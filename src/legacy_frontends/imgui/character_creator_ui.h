@@ -7,9 +7,9 @@
 
 #include "avatar.h"
 #include "cata_imgui.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "player_difficulty.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "scenario.h"
 
 const int CHARACTER_CREATOR_TAB_COUNT = 8;

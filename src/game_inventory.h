@@ -10,10 +10,7 @@
 #include <vector>
 
 #include "bodypart.h"
-#include "cata_imgui.h"
 #include "coordinates.h"
-#include "input_context.h"
-#include "inventory_ui.h"
 #include "item.h"
 #include "item_location.h"
 #include "type_id.h"
@@ -32,20 +29,6 @@ namespace Pickup
 struct pick_info;
 } // namespace Pickup
 
-/**
-* A boiled-down shortcut for inventory_selector_preset.
-* @param filter - function solely determines what is shown in the item list.
-*/
-class inventory_filter_preset : public inventory_selector_preset
-{
-    public:
-        explicit inventory_filter_preset( const item_location_filter &filter );
-
-        bool is_shown( const item_location &location ) const override;
-
-    private:
-        item_location_filter filter;
-};
 namespace game_menus
 {
 
@@ -85,25 +68,8 @@ void swap_letters();
 * pressed, false for "quit" input.
 * @return False if confirm_message is empty or QUIT input was pressed.
 */
-class compare_item_menu : public cataimgui::window
-{
-    public:
-        compare_item_menu( const item &first, const item &second, const std::string &confirm_message = "" );
-        bool show();
-
-    protected:
-        void draw_controls() override;
-        cataimgui::bounds get_bounds() override;
-
-    private:
-        item first;
-        item second;
-        const std::string confirm_message;
-        input_context ctxt;
-        std::vector<iteminfo> first_info;
-        std::vector<iteminfo> second_info;
-        cataimgui::scroll s = cataimgui::scroll::none;
-};
+bool confirm_compare_items( const item &first, const item &second,
+                            const std::string &confirm_message = "" );
 bool compare_items( const item &first, const item &second,
                     const std::string &confirm_message = "" );
 

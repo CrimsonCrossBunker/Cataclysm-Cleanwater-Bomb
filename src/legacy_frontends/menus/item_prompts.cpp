@@ -6,21 +6,24 @@
 #include <vector>
 
 #include "avatar.h"
+#include "cata_utility.h"
 #include "character.h"
 #include "game_inventory.h"
+#include "legacy_frontends/menus/game_inventory_ui.h"
 #include "legacy_frontends/ui_prompt_hook.h"
-#include "input.h"
-#include "input_context.h"
-#include "input_popup.h"
-#include "inventory_ui.h"
+#include "legacy_frontends/input/input.h"
+#include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/input_popup.h"
+#include "legacy_frontends/menus/inventory_ui.h"
 #include "magic.h"
+#include "legacy_frontends/menus/spellbook_callback.h"
 #include "messages.h"
 #include "output.h"
-#include "popup.h"
-#include "string_input_popup.h"
+#include "legacy_frontends/menus/popup.h"
+#include "legacy_frontends/menus/string_input_popup.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "viewer.h"
 
 namespace ccb::legacy_frontends::menus
@@ -479,6 +482,27 @@ drop_locations prompt_item_multiselect_nearby(
         return {};
     }
     return inv_s.execute();
+}
+
+std::string format_item_stat_ratio( const int cur_value, const int max_value,
+                                    const std::function<std::string( int )> &disp_func )
+{
+    return string_join( display_stat( "", cur_value, max_value, disp_func ), "" );
+}
+
+drop_locations prompt_haul_items(
+    Character &who,
+    const tripoint_bub_ms &pos,
+    std::vector<item_location> &current_selection,
+    const std::string &title,
+    const std::string &hint )
+{
+    inventory_haul_selector selector( who );
+    selector.add_map_items( pos );
+    selector.apply_selection( current_selection );
+    selector.set_title( title );
+    selector.set_hint( hint );
+    return selector.execute( true );
 }
 
 bool is_inventory_key_bound_for_avatar( const char ch )

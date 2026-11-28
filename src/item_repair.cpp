@@ -25,7 +25,7 @@
 #include "requirements.h"
 #include "translations.h"
 #include "type_id.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "vehicle.h"
 #include "vehicle_selector.h"
 

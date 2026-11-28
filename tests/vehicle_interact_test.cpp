@@ -23,7 +23,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "veh_appliance.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "veh_type.h"
 #include "vehicle.h"
 

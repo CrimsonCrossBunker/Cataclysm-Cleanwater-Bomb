@@ -14,18 +14,18 @@
 #include "color.h"
 #include "cursesdef.h"
 #include "debug.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "memory_fast.h"
 #include "output.h"
 #include "point.h"
 #include "proficiency.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
+#include "legacy_frontends/menus/string_input_popup.h"
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 // Basic layout:
 //

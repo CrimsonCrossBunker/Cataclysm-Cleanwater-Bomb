@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "coordinates.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "vpart_position.h"
 
 class map;

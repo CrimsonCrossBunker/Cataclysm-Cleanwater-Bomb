@@ -1,12 +1,12 @@
 #pragma once
 #ifndef CATA_SRC_SDL_FONT_H
 #define CATA_SRC_SDL_FONT_H
-#include "font_loader.h"
+#include "legacy_frontends/sdl/font_loader.h"
 
 #if defined(TILES)
 
 #include "cursesdef.h" // IWYU pragma: associated
-#include "sdltiles.h" // IWYU pragma: associated
+#include "legacy_frontends/sdl/sdltiles.h" // IWYU pragma: associated
 
 #include <array>
 #include <cstddef>

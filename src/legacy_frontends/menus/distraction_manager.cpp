@@ -5,13 +5,13 @@
 
 #include "color.h"
 #include "cursesdef.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "output.h"
 #include "point.h"
 #include "translations.h"
-#include "ui_helpers.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/ui_helpers.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "uistate.h"
 
 namespace distraction_manager

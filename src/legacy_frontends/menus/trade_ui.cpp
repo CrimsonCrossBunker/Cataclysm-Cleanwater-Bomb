@@ -1,5 +1,5 @@
 
-#include "trade_ui.h"
+#include "legacy_frontends/menus/trade_ui.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,7 +17,7 @@
 #include "craft_reservation.h"
 #include "enums.h"
 #include "game_constants.h"
-#include "inventory_ui.h"
+#include "legacy_frontends/menus/inventory_ui.h"
 #include "item.h"
 #include "item_category.h"
 #include "map.h"

@@ -7,7 +7,7 @@
 #include "activities/activity_helpers.h"
 #include "activity_item_handling.h"
 #include "activity_liquid_handling.h"
-#include "advanced_inv.h"
+#include "legacy_frontends/menus/advanced_inv.h"
 #include "avatar_action.h"
 #include "character_action_guard.h"
 #include "coordinates.h"

@@ -54,7 +54,7 @@
 #include "game_ui.h"
 #include "iexamine.h"
 #include "imgui/imgui.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "item.h"
 #include "item_factory.h"
 #include "iteminfo_query.h"
@@ -79,13 +79,13 @@
 #include "options.h"
 #include "output.h"
 #include "overmapbuffer.h"
-#include "panels.h"
+#include "legacy_frontends/menus/panels.h"
 #include "path_info.h"
 #include "pimpl.h"
 #include "point.h"
 #include "rng.h"
 #include "scent_map.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 #include "sounds.h"
 #include "speed_description.h"
 #include "string_formatter.h"
@@ -95,13 +95,14 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "uistate.h"
 #include "value_ptr.h"
 #include "vehicle.h"
 #include "vpart_position.h"
 #if defined(TILES)
-    #include "cata_tiles.h"
+    #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/sdl_utils.h"
 #endif
 
@@ -705,19 +706,6 @@ void prime_imgui_frame_bridge()
     }
 }
 
-struct scoped_main_ui_bridge::impl {
-    shared_ptr_fast<ui_adaptor> ui;
-};
-
-scoped_main_ui_bridge::scoped_main_ui_bridge()
-    : pimpl_( std::make_unique<impl>( impl{ g->create_or_get_main_ui_adaptor() } ) )
-{
-}
-
-scoped_main_ui_bridge::~scoped_main_ui_bridge() = default;
-
-} // namespace ccb::legacy_frontends::menus
-
 namespace
 {
 
@@ -751,6 +739,37 @@ nc_color scent_severity_color( const size_t level )
     return level < colors.size() ? colors[level] : c_dark_gray;
 }
 
+} // namespace
+
+void draw_scent_map( const scent_map &scent, const catacurses::window &win,
+                     const int div, const tripoint_bub_ms &center )
+{
+    cata_assert( div != 0 );
+    const point max( getmaxx( win ), getmaxy( win ) );
+    for( int x = 0; x < max.x; ++x ) {
+        for( int y = 0; y < max.y; ++y ) {
+            const int sn = scent.get( center + point( -max.x / 2 + x, -max.y / 2 + y ) ) / div;
+            mvwprintz( win, point( x, y ), scent_severity_color( sn / 10 ), "%d", sn % 10 );
+        }
+    }
+}
+
+struct scoped_main_ui_bridge::impl {
+    shared_ptr_fast<ui_adaptor> ui;
+};
+
+scoped_main_ui_bridge::scoped_main_ui_bridge()
+    : pimpl_( std::make_unique<impl>( impl{ g->create_or_get_main_ui_adaptor() } ) )
+{
+}
+
+scoped_main_ui_bridge::~scoped_main_ui_bridge() = default;
+
+} // namespace ccb::legacy_frontends::menus
+
+namespace
+{
+
 std::optional<char32_t> get_map_memory_symbol_at( const tripoint_bub_ms &p )
 {
     const memorized_tile &mt = get_avatar().get_memorized_tile( get_map().get_abs( p ) );
@@ -761,19 +780,6 @@ std::optional<char32_t> get_map_memory_symbol_at( const tripoint_bub_ms &p )
 }
 
 } // namespace
-
-void scent_map::draw( const catacurses::window &win, const int div,
-                      const tripoint_bub_ms &center ) const
-{
-    cata_assert( div != 0 );
-    const point max( getmaxx( win ), getmaxy( win ) );
-    for( int x = 0; x < max.x; ++x ) {
-        for( int y = 0; y < max.y; ++y ) {
-            const int sn = get( center + point( -max.x / 2 + x, -max.y / 2 + y ) ) / div;
-            mvwprintz( win, point( x, y ), scent_severity_color( sn / 10 ), "%d", sn % 10 );
-        }
-    }
-}
 
 void map::update_map_memory( avatar &you )
 {

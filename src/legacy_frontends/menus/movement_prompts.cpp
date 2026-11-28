@@ -4,14 +4,14 @@
 #include "color.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "distraction_manager.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "options.h"
 #include "output.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 
 namespace ccb::legacy_frontends::menus
 {

@@ -1,8 +1,8 @@
-#include "main_menu.h"
+#include "legacy_frontends/menus/main_menu.h"
 
 #include <cuboid_rectangle.h>
 #include <cursesdef.h>
-#include <input_context.h>
+#include "legacy_frontends/input/input_context.h"
 #include <input_enums.h>
 #include <point.h>
 #include <algorithm>
@@ -53,7 +53,7 @@
 #include "gamemode.h"
 #include "get_version.h"
 #include "help.h"
-#include "imgui_demo.h"
+#include "legacy_frontends/imgui/imgui_demo.h"
 #include "localized_comparator.h"
 #include "mapbuffer.h"
 #include "mapsharing.h"
@@ -66,7 +66,7 @@
 #include "output.h"
 #include "overmapbuffer.h"
 #include "path_info.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #include "rng.h"
 #include "safemode_ui.h"
 #include "save_snapshot.h"
@@ -78,12 +78,13 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "ui_profile.h" // IWYU pragma: keep
 #include "ui_style_picker.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "wcwidth.h"
 #include "worldfactory.h"
+#include "legacy_frontends/worldfactory_ui.h"
 
 static const mod_id MOD_INFORMATION_ccb( "ccb" );
 static const mod_id MOD_INFORMATION_ccb_tutorial( "dda_tutorial" );
@@ -420,8 +421,8 @@ class main_menu_imgui : public cataimgui::window
             const float panel_width_max = std::max(
                                               1.0F,
                                               std::min( profile.width_wide,
-                                                      window_size.x -
-                                                      panel_padding * 2.0F ) );
+                                                  window_size.x -
+                                                  panel_padding * 2.0F ) );
             const float panel_width_min = std::min( profile.width_normal,
                                                     panel_width_max );
             const float panel_width = std::clamp(
@@ -502,7 +503,7 @@ static std::string aligned_submenu_shortcut_text( const nc_color shortcut_color,
 
     const size_t separator = std::min( text.find( '|', shortcut_begin ), shortcut_end );
     const std::string shortcut = text.substr( shortcut_begin + 1,
-                                 separator - shortcut_begin - 1 );
+        separator - shortcut_begin - 1 );
     if( shortcut.empty() ) {
         return text;
     }
@@ -578,7 +579,7 @@ std::vector<int> main_menu::print_menu_items( const catacurses::window &w_in,
         text += main ? string_format( "[ %s ]",
                                       colorize( temp, iSel == i ? hilite( c_white ) : c_white ) ) :
                 string_format( "[%s]", colorize( temp,
-                               iSel == i ? hilite( c_white ) : c_white ) );
+                    iSel == i ? hilite( c_white ) : c_white ) );
 #endif
     }
 
@@ -608,7 +609,7 @@ std::vector<int> main_menu::print_menu_items( const catacurses::window &w_in,
                         const int horizontal_padding = std::max( 0, ( spacing - 1 ) / 2 );
                         const point window_min = win_offset;
                         const point window_max = win_offset + point( getmaxx( w_in ) - 1,
-                                                 getmaxy( w_in ) - 1 );
+                            getmaxy( w_in ) - 1 );
                         const point button_min(
                             std::max( window_min.x,
                                       win_offset.x + offset.x + display_x - horizontal_padding ),
@@ -817,7 +818,7 @@ void main_menu::print_menu( const catacurses::window &w_open, int iSel, const po
 #endif
 
     center_print( w_open, window_height - 1, c_light_cyan, string_format( _( "Tip of the day: %s" ),
-                  vdaytip ) );
+            vdaytip ) );
 
     // Leave a little breathing room above the title in the touch overlay.
     int iLine = android_ui_mode::is_new_ui_build() ? 2 : 0;
@@ -854,7 +855,7 @@ void main_menu::print_menu( const catacurses::window &w_open, int iSel, const po
 
     iLine++;
     center_print( w_open, iLine, c_light_blue, string_format( _( "Version: %s" ),
-                  getVersionString() ) );
+            getVersionString() ) );
 
     if( !android_ui_mode::is_new_ui_build() ) {
         int menu_length = 0;
@@ -1008,7 +1009,7 @@ void main_menu::init_strings()
         _( "Creates random character, but lets you preview the generated character and the scenario and change character and/or scenario if needed." ) );
     if( !MAP_SHARING::isSharing() ) { // "Play Now" function doesn't play well together with shared maps
         vNewGameSubItems.emplace_back( pgettext( "Main Menu|New Game",
-                                       "Play Now!  (<D|d>efault Scenario)" ) );
+                "Play Now!  (<D|d>efault Scenario)" ) );
         vNewGameHints.emplace_back(
             _( "Puts you right in the game, randomly choosing character's traits, profession, skills and other parameters.  Scenario is fixed to Evacuee." ) );
         vNewGameSubItems.emplace_back( pgettext( "Main Menu|New Game", "Play N<o|O>w!" ) );
@@ -1096,10 +1097,10 @@ void main_menu::display_text( const std::string &text, const std::string &title,
     const int vert_off = clamp( ( w_open_height - FULL_SCREEN_HEIGHT ) / 2, getbegy( w_open ), TERMY );
 
     catacurses::window w_border = catacurses::newwin( b_height, FULL_SCREEN_WIDTH,
-                                  point( clamp( ( TERMX - FULL_SCREEN_WIDTH ) / 2, 0, TERMX ), vert_off ) );
+        point( clamp( ( TERMX - FULL_SCREEN_WIDTH ) / 2, 0, TERMX ), vert_off ) );
 
     catacurses::window w_text = catacurses::newwin( b_height - 2, FULL_SCREEN_WIDTH - 2,
-                                point( 1 + clamp( ( TERMX - FULL_SCREEN_WIDTH ) / 2, 0, TERMX ), 1 + vert_off ) );
+        point( 1 + clamp( ( TERMX - FULL_SCREEN_WIDTH ) / 2, 0, TERMX ), 1 + vert_off ) );
 
     draw_border( w_border, BORDER_COLOR, title );
 
@@ -1832,9 +1833,9 @@ bool main_menu::opening_screen()
                             break;
                         }
                         const bool any_worlds_with_saves = [] {
-                            for( const auto &kv : world_generator->get_all_worlds() )
-                            {
-                                if( !kv.second->world_saves.empty() ) {
+for( const auto &kv : world_generator->get_all_worlds() )
+                        {
+                            if( !kv.second->world_saves.empty() ) {
                                     return true;
                                 }
                             }
@@ -1894,7 +1895,7 @@ bool main_menu::opening_screen()
                                     const bool has_coop = cata_mp::mp_world_has_history( name );
                                     const std::string display = name +
                                                                 ( has_coop ? colorize( cata_mp::mp_world_marker_badge( name ),
-                                                                        c_light_green )
+                                                                    c_light_green )
                                                                   : "  " + colorize( "(solo)", c_dark_gray ) );
                                     wpick.entries.emplace_back( idx++, true, MENU_AUTOASSIGN, display );
                                 }
@@ -1973,7 +1974,7 @@ bool main_menu::new_character_tab()
                     } );
                 }
                 const std::optional<int> template_choice = adaptive_imgui_dialog::select(
-                            _( "Choose a preset character template" ), template_entries );
+                        _( "Choose a preset character template" ), template_entries );
                 if( !template_choice ) {
                     return false;
                 }
@@ -2003,9 +2004,9 @@ bool main_menu::new_character_tab()
                     { _( "Cancel" ), _( "Return to the template list." ), true, false }
                 };
                 const std::optional<int> template_action = adaptive_imgui_dialog::select(
-                            _( "Character template" ), template_actions,
-                            string_format( _( "What to do with template \"%s\"?" ),
-                                           templates[opt_val] ) );
+                        _( "Character template" ), template_actions,
+                        string_format( _( "What to do with template \"%s\"?" ),
+                                       templates[opt_val] ) );
                 res = !template_action || *template_action == 2 ? "CANCEL" :
                       ( *template_action == 0 ? "LOAD" : "DELETE" );
             } else
@@ -2284,7 +2285,7 @@ bool main_menu::load_character_tab( const std::string &worldname )
 #if defined(__ANDROID__)
     if( use_adaptive_dialogs ) {
         const std::optional<int> selected_save = adaptive_imgui_dialog::select(
-                    string_format( _( "Load character from \"%s\"" ), worldname ), save_entries );
+                string_format( _( "Load character from \"%s\"" ), worldname ), save_entries );
         if( !selected_save ) {
             return false;
         }
@@ -2371,9 +2372,9 @@ void main_menu::world_tab( const std::string &worldname )
     const std::vector<save_t> &saves ) -> std::optional<int> {
 #if defined(__ANDROID__)
         if( android_ui_mode::is_new_ui_build() )
-        {
-            std::vector<adaptive_imgui_dialog::entry> character_entries;
-            character_entries.reserve( saves.size() );
+    {
+        std::vector<adaptive_imgui_dialog::entry> character_entries;
+        character_entries.reserve( saves.size() );
             for( const save_t &s : saves ) {
                 character_entries.push_back( {
                     s.decoded_name(), std::string(), true, false
@@ -2386,23 +2387,23 @@ void main_menu::world_tab( const std::string &worldname )
         character_menu.title = title;
         character_menu.border_color = c_white;
         int index = 0;
-        for( const save_t &s : saves )
-        {
-            character_menu.entries.emplace_back(
-                index++, true, MENU_AUTOASSIGN, s.decoded_name() );
+for( const save_t &s : saves )
+    {
+        character_menu.entries.emplace_back(
+            index++, true, MENU_AUTOASSIGN, s.decoded_name() );
         }
         character_menu.entries.emplace_back(
             index, true, 'q', _( "<- Back" ), c_yellow, c_yellow );
         character_menu.query();
         if( character_menu.ret < 0 ||
             static_cast<size_t>( character_menu.ret ) >= saves.size() )
-        {
-            return std::nullopt;
-        }
-        return character_menu.ret;
-    };
+    {
+        return std::nullopt;
+    }
+    return character_menu.ret;
+};
 
-    auto clear_world = [this, &worldname]( bool do_delete ) {
+auto clear_world = [this, &worldname]( bool do_delete ) {
         // NOLINTNEXTLINE(cata-use-localized-sorting)
         const bool shift_last_world_pos = last_world_pos > 0 &&
                                           worldname <= world_generator->all_worldnames()[last_world_pos];
@@ -2431,8 +2432,8 @@ void main_menu::world_tab( const std::string &worldname )
 
     switch( opt_val ) {
         case 0: // Active World Mods
-            world_generator->show_active_world_mods(
-                world_generator->get_world( worldname )->active_mod_order );
+            worldfactory_ui::show_active_world_mods(
+                *world_generator, world_generator->get_world( worldname )->active_mod_order );
             break;
         case 1: // Copy World settings
             world_generator->make_new_world( true, worldname );
@@ -2487,7 +2488,7 @@ void main_menu::world_tab( const std::string &worldname )
                 break;
             }
             const std::optional<int> selected_character = select_world_character(
-                        _( "Copy personal zones from which character?" ), saves );
+                    _( "Copy personal zones from which character?" ), saves );
             if( !selected_character ) {
                 break;
             }
@@ -2496,7 +2497,7 @@ void main_menu::world_tab( const std::string &worldname )
                                    ( saves[char_opt].base_path() + ".zones.json" );
             int zone_count = 0;
             clipboard_personal_zones = zone_manager::copy_personal_zones( zones_file,
-                                       zone_count );
+                zone_count );
             if( zone_count > 0 ) {
                 popup( n_gettext( "Copied %d personal zone.",
                                   "Copied %d personal zones.", zone_count ), zone_count );
@@ -2517,7 +2518,7 @@ void main_menu::world_tab( const std::string &worldname )
                 break;
             }
             const std::optional<int> selected_character = select_world_character(
-                        _( "Paste personal zones to which character?" ), saves );
+                    _( "Paste personal zones to which character?" ), saves );
             if( !selected_character ) {
                 break;
             }

@@ -1,4 +1,4 @@
-#include "surroundings_menu.h"
+#include "legacy_frontends/menus/surroundings_menu.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -38,9 +38,9 @@
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "game_ui.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
+#include "legacy_frontends/menus/input_popup.h"
 #include "item.h"
 #include "item_contents.h"
 #include "item_location.h"
@@ -57,9 +57,9 @@
 #include "npc.h"
 #include "options.h"
 #include "output.h"
-#include "panels.h"
+#include "legacy_frontends/menus/panels.h"
 #include "point.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #if defined(TILES)
     #include "render3d.h"
 #endif
@@ -70,10 +70,10 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_extended_description.h"
-#include "ui_iteminfo.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/ui_extended_description.h"
+#include "legacy_frontends/menus/ui_iteminfo.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "uistate.h"
 
 static const trait_id trait_INATTENTIVE( "INATTENTIVE" );

@@ -75,7 +75,7 @@
 #include "game_inventory.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
 #include "item_contents.h"
@@ -132,7 +132,7 @@
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "vehicle_control.h"
 #include "viewer.h"
 #include "vitamin.h"
@@ -416,7 +416,7 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
 
         modded_gun.put_in( mod_copy, pocket_type::MOD );
 
-        if( !game_menus::inv::compare_item_menu( *loc, modded_gun, _( "Attach modification?" ) ).show() ) {
+        if( !game_menus::inv::confirm_compare_items( *loc, modded_gun, _( "Attach modification?" ) ) ) {
             continue;
         }
 

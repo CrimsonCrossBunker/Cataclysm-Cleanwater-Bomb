@@ -1,4 +1,4 @@
-#include "iuse_software_lightson.h"
+#include "legacy_frontends/menus/iuse_software_lightson.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -11,13 +11,13 @@
 #include "color.h"
 #include "coordinates.h"
 #include "cursesdef.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "output.h"
 #include "point.h"
 #include "rng.h"
 #include "translations.h"
-#include "ui_helpers.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_helpers.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 void lightson_game::new_level()
 {

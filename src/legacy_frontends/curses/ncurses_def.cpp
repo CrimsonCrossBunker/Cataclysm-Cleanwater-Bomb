@@ -4,7 +4,7 @@
 
 // input.h must be include *before* the ncurses header. The latter has some macro
 // defines that clash with the constants defined in input.h (e.g. KEY_UP).
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "input_replay.h"
 #include "dev_bridge.h"
 #include "point.h"
@@ -42,7 +42,7 @@
 #include "game_constants.h"
 #include "game_ui.h"
 #include "output.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 #if defined(_WIN32)
     #include <windows.h>

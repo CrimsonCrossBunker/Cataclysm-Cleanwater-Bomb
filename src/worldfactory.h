@@ -3,15 +3,14 @@
 #define CATA_SRC_WORLDFACTORY_H
 
 #include <cstddef>
-#include <functional>
 #include <iosfwd>
 #include <map>
 #include <memory>
+#include <optional>
 #include <vector>
 #include <string>
 #include <string_view>
 
-#include "cuboid_rectangle.h"
 #include "options.h"
 #include "pimpl.h"
 #include "type_id.h"
@@ -24,11 +23,6 @@ class JsonObject;
 
 constexpr std::string_view zzip_overmap_directory = "overmaps";
 constexpr std::string_view zzip_suffix = ".zzip";
-
-namespace catacurses
-{
-class window;
-} // namespace catacurses
 
 class save_t
 {
@@ -107,7 +101,7 @@ struct WORLD {
 
 class mod_manager;
 class mod_ui;
-class input_context;
+struct worldfactory_ui;
 
 class worldfactory
 {
@@ -158,38 +152,21 @@ class worldfactory
          */
         bool delete_world( const std::string &worldname, bool delete_folder );
 
-        static std::map<size_t, inclusive_rectangle<point>> draw_worldgen_tabs( const catacurses::window &w,
-                size_t current );
-        void show_active_world_mods( const std::vector<mod_id> &world_mods );
-
         const std::map<std::string, std::unique_ptr<WORLD>> &get_all_worlds() const;
 
     private:
+        friend struct worldfactory_ui;
+
         std::map<std::string, std::unique_ptr<WORLD>> all_worlds;
 
         void load_last_world_info();
 
         std::string pick_random_name();
-        int show_worldgen_tab_options( const catacurses::window &win, WORLD *world, bool with_tabs );
-        int show_worldgen_tab_modselection( const catacurses::window &win, WORLD *world, bool with_tabs );
-        int show_worldgen_basic( WORLD *world );
-        int show_worldgen_advanced( WORLD *world );
-
-        void draw_modselection_borders( const catacurses::window &win, const input_context &ctxtp );
-        std::map<int, inclusive_rectangle<point>> draw_mod_list( const catacurses::window &w, int &start,
-                                               size_t cursor, const std::vector<mod_id> &mods,
-                                               bool is_active_list, const std::string &text_if_empty,
-                                               const catacurses::window &w_shift, bool recalc_start,
-                                               const std::vector<mod_id> &potential_conflicts = std::vector<mod_id>() );
 
         WORLD *add_world( std::unique_ptr<WORLD> retworld );
 
         pimpl<mod_manager> mman;
         pimpl<mod_ui> mman_ui;
-
-        using worldgen_display = std::function<int ( const catacurses::window &, WORLD *, bool )>;
-
-        std::vector<worldgen_display> tabs;
 };
 
 void load_world_option( const JsonObject &jo );

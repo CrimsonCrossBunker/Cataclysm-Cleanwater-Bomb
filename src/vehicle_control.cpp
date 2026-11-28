@@ -22,7 +22,7 @@
 #include "item_uid.h"
 #include "veh_utils.h"
 #include "vehicle_uid.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "legacy_frontends/menus/item_prompts.h"

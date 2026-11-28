@@ -137,7 +137,7 @@ static const trap_str_id tr_portal( "tr_portal" );
 void computer_session::use()
 {
     ccb::legacy_frontends::menus::scoped_computer_terminal_ui ui_guard(
-    win, [this]() {
+    *win, [this]() {
         refresh();
     } );
 

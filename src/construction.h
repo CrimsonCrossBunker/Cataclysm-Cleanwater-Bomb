@@ -30,10 +30,6 @@ class Character;
 class temp_crafting_inventory;
 struct point;
 
-namespace catacurses
-{
-class window;
-} // namespace catacurses
 class JsonObject;
 class nc_color;
 
@@ -106,8 +102,8 @@ struct construction {
         // NPC assistance adjusted
         int adjusted_time() const;
         int adjusted_time( const Character &builder ) const;
-        int print_time( const catacurses::window &w, const point &, int width, nc_color col ) const;
         std::vector<std::string> get_folded_time_string( int width ) const;
+        std::string get_time_string() const;
         // Result of construction scaling option
         float time_scale() const;
 
@@ -123,7 +119,6 @@ struct construction {
         float activity_level = MODERATE_EXERCISE;
     private:
         void set_builtin_preconditions( const std::vector<std::string> &names );
-        std::string get_time_string() const;
 };
 
 const std::vector<construction> &get_constructions();

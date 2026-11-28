@@ -1,4 +1,4 @@
-#include "smart_controller_ui.h"
+#include "legacy_frontends/menus/smart_controller_ui.h"
 
 #include <algorithm>
 #include <functional>
@@ -15,8 +15,8 @@
 #include "text_snippets.h"
 #include "translation.h"
 #include "translations.h"
-#include "uilist.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 static catacurses::window init_window()
 {

@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "advanced_inv_area.h"
-#include "advanced_inv_pane.h"
+#include "legacy_frontends/menus/advanced_inv_pane.h"
 #include "cursesdef.h"
 
 class Character;

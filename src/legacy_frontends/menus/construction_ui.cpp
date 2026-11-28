@@ -43,8 +43,9 @@
 #include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
-#include "input.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input.h"
+#include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "item.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
@@ -64,7 +65,7 @@
 #include "npc.h"
 #include "options.h"
 #include "output.h"
-#include "panels.h"
+#include "legacy_frontends/menus/panels.h"
 #include "player_activity.h"
 #include "point.h"
 #include "requirements.h"
@@ -76,7 +77,7 @@
 #include "translation_cache.h"
 #include "translations.h"
 #include "trap.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -87,10 +88,10 @@
 
 #if defined(TILES)
     #include "cached_options.h"    // for use_tiles
-    #include "cata_tiles.h"        // for cata_tiles
+    #include "legacy_frontends/sdl/cata_tiles.h"        // for cata_tiles
     #include "cuboid_rectangle.h"  // for half_open_rectangle
-    #include "cursesport.h"        // for get_scaling_factor (??)
-    #include "sdltiles.h"          // for tilecontext
+    #include "legacy_frontends/curses/cursesport.h"        // for get_scaling_factor (??)
+    #include "legacy_frontends/sdl/sdltiles.h"          // for tilecontext
 #endif
 
 #include "domains/crafting/crafting_internal.h"
@@ -727,9 +728,15 @@ void place_construction( std::vector<construction_group_str_id> const &groups )
     finish_place_construction( pnt, valid, cons );
 }
 
-int construction::print_time( const catacurses::window &w, const point &p, int width,
-                              nc_color col ) const
+namespace
 {
-    std::string text = get_time_string();
+
+[[maybe_unused]] int print_construction_time(
+    const construction &c, const catacurses::window &w, const point &p,
+    const int width, const nc_color col )
+{
+    std::string text = c.get_time_string();
     return fold_and_print( w, p, width, col, text );
 }
+
+} // namespace

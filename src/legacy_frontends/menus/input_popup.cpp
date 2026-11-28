@@ -1,4 +1,4 @@
-#include "input_popup.h"
+#include "legacy_frontends/menus/input_popup.h"
 
 #include <cstddef>
 
@@ -11,13 +11,13 @@
 #include "text.h"
 #include "translations.h"
 #include "try_parse_integer.h"
-#include "uilist.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "uistate.h"
 
 #if defined(__ANDROID__)
     #include "legacy_frontends/sdl/sdl_wrappers.h"
-    #include "sdltiles.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
 #endif
 
 input_popup::input_popup( int width, const std::string &title, const point &pos,

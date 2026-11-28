@@ -9,13 +9,13 @@
 
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "input_enums.h"
-#include "input_popup.h"
+#include "legacy_frontends/menus/input_popup.h"
 #include "messages.h"
 #include "output.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/string_input_popup.h"
+#include "legacy_frontends/menus/uilist.h"
 
 namespace ccb::legacy_frontends::menus
 {

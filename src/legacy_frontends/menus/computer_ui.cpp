@@ -11,7 +11,11 @@
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "output.h"
 #include "point.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
+
+struct computer_terminal_window {
+    catacurses::window w;
+};
 
 namespace
 {
@@ -24,24 +28,30 @@ catacurses::window init_computer_window()
     return catacurses::newwin( height, width, p );
 }
 
+void destroy_computer_terminal_window( computer_terminal_window *ptr )
+{
+    delete ptr;
+}
+
 } // namespace
 
 computer_session::computer_session( computer &comp ) : comp( comp ),
-    win( init_computer_window() ), left( 1 ), top( 1 ), width( getmaxx( win ) - 2 ),
-    height( getmaxy( win ) - 2 )
+    win( new computer_terminal_window{ init_computer_window() }, &destroy_computer_terminal_window ),
+    left( 1 ), top( 1 ), width( getmaxx( win->w ) - 2 ),
+    height( getmaxy( win->w ) - 2 )
 {
 }
 
 void computer_session::refresh()
 {
-    werase( win );
-    draw_border( win );
+    werase( win->w );
+    draw_border( win->w );
     for( size_t i = 0; i < lines.size(); ++i ) {
         nc_color dummy = c_green;
-        print_colored_text( win, point( left + lines[i].first, top + static_cast<int>( i ) ),
+        print_colored_text( win->w, point( left + lines[i].first, top + static_cast<int>( i ) ),
                             dummy, dummy, lines[i].second );
     }
-    wnoutrefresh( win );
+    wnoutrefresh( win->w );
 }
 
 namespace ccb::legacy_frontends::menus
@@ -52,15 +62,15 @@ struct scoped_computer_terminal_ui::impl {
 };
 
 scoped_computer_terminal_ui::scoped_computer_terminal_ui(
-    catacurses::window &win, std::function<void()> on_redraw )
+    computer_terminal_window &win, std::function<void()> on_redraw )
     : pimpl_( std::make_unique<impl>() )
 {
     pimpl_->ui.on_screen_resize( [&win]( ui_adaptor & ui ) {
-        const int width = getmaxx( win );
-        const int height = getmaxy( win );
+        const int width = getmaxx( win.w );
+        const int height = getmaxy( win.w );
         const point p( std::max( 0, ( TERMX - width ) / 2 ), std::max( 0, ( TERMY - height ) / 2 ) );
-        win = catacurses::newwin( height, width, p );
-        ui.position_from_window( win );
+        win.w = catacurses::newwin( height, width, p );
+        ui.position_from_window( win.w );
     } );
     pimpl_->ui.mark_resize();
     pimpl_->ui.on_redraw( [on_redraw = std::move( on_redraw )]( const ui_adaptor & ) {

@@ -7,7 +7,7 @@
 #include "cata_catch.h"
 #include "coordinates.h"
 #include "flexbuffer_json.h"
-#include "inventory_ui.h"
+#include "legacy_frontends/menus/inventory_ui.h"
 #include "item.h"
 #include "item_location.h"
 #include "item_pocket.h"

@@ -1,4 +1,4 @@
-#include "cursesport.h"
+#include "legacy_frontends/curses/cursesport.h"
 #ifndef TUI
 
 #include <cstdint>

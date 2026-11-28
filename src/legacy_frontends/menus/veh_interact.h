@@ -17,7 +17,7 @@
 #include "color.h"
 #include "coordinates.h"
 #include "cursesdef.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "item_location.h"
 #include "item_source.h"

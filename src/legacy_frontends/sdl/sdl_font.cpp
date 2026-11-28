@@ -3,12 +3,12 @@
 
 #include <optional>
 
-#include "font_loader.h"
+#include "legacy_frontends/sdl/font_loader.h"
 #include "glyph_shelf_packer.h"
 #include "output.h"
 #include "legacy_frontends/sdl/sdl_quad_batch.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 #if defined(_WIN32)
     #if 1 // HACK: Hack to prevent reordering of #include "platform_win.h" by IWYU

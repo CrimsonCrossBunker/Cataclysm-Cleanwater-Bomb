@@ -4,16 +4,16 @@
 #include <iterator>
 
 #include "color.h"
-#include "dialogue_win.h"
-#include "input_context.h"
+#include "legacy_frontends/menus/dialogue_win.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "legacy_frontends/ui_prompt_hook.h"
-#include "input_popup.h"
+#include "legacy_frontends/menus/input_popup.h"
 #include "output.h"
-#include "popup.h"
-#include "string_input_popup.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/popup.h"
+#include "legacy_frontends/menus/string_input_popup.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 
 namespace ccb::legacy_frontends::menus
 {

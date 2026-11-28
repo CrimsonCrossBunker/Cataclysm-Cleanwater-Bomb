@@ -16,7 +16,7 @@
 #include "filesystem.h"
 #include "flexbuffer_json.h"
 #include "hash_utils.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "json_loader.h"
 #include "memorial_logger.h"
 #include "output.h"

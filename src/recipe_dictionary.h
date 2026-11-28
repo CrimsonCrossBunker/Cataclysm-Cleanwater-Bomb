@@ -12,7 +12,7 @@
 #include <unordered_set>
 #include <vector>
 
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "recipe.h"
 #include "type_id.h"
 

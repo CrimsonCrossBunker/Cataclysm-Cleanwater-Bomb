@@ -24,7 +24,7 @@
 #include "cuboid_rectangle.h"
 #include "cursesdef.h"
 #include "debug.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "item.h"
 #include "item_category.h"
 #include "item_location.h"

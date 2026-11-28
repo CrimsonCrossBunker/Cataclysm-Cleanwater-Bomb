@@ -8,7 +8,7 @@
 #include "cata_imgui.h"
 #include "cata_path.h"
 #include "path_info.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/uilist.h"
 
 static std::vector<cata_path> load_styles()
 {

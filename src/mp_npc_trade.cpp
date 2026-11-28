@@ -18,7 +18,7 @@
 #include "point.h"
 #include "rng.h"
 #include "string_formatter.h"
-#include "trade_ui.h"
+#include "legacy_frontends/menus/trade_ui.h"
 #include "translations.h"
 
 namespace cata_mp

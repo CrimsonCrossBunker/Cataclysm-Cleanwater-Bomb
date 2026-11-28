@@ -59,7 +59,7 @@
 #include "recipe.h"
 #include "requirements.h"
 #include "type_id.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "veh_type.h"
 #include "veh_utils.h"
 #include "vehicle_control.h"

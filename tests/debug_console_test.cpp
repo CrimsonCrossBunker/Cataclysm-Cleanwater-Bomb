@@ -9,7 +9,7 @@
 
 #include "cata_catch.h"
 #include "debug_actions_table.h"
-#include "debug_console.h"
+#include "legacy_frontends/imgui/debug_console.h"
 #include "debug_menu_types.h"
 #include "debug_monitor_targets.h"
 #include "flexbuffer_json.h"

@@ -1,9 +1,9 @@
-#include "inventory_ui.h"
+#include "legacy_frontends/menus/inventory_ui.h"
 
 #include <color.h>
 #include <coordinates.h>
 #include <cursesdef.h>
-#include <input_context.h>
+#include "legacy_frontends/input/input_context.h"
 #include <item_location.h>
 #include <pimpl.h>
 #include <pocket_type.h>
@@ -31,7 +31,7 @@
 #include "flat_set.h"
 #include "flexbuffer_json.h"
 #include "game_inventory.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "input_enums.h"
 #include "inventory.h"
 #include "item.h"
@@ -54,18 +54,18 @@
 #include "pickup.h"
 #include "point.h"
 #include "ret_val.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
+#include "legacy_frontends/menus/string_input_popup.h"
 #include "temp_crafting_inventory.h"
-#include "trade_ui.h"
+#include "legacy_frontends/menus/trade_ui.h"
 #include "translation.h"
 #include "translation_cache.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_iteminfo.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/ui_iteminfo.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"

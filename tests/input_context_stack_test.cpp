@@ -1,7 +1,7 @@
 #include <memory>
 
 #include "cata_catch.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 
 TEST_CASE( "input_context_activation_preserves_later_contexts", "[input]" )
 {

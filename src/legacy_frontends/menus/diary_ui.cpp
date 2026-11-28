@@ -10,15 +10,15 @@
 #include "color.h"
 #include "cursesdef.h"
 #include "diary.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "output.h"
 #include "point.h"
 #include "scores_ui.h"
-#include "string_editor_window.h"
+#include "legacy_frontends/menus/string_editor_window.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "uilist.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 namespace
 {
@@ -59,7 +59,7 @@ void print_list_scrollable( catacurses::window *win, const std::vector<std::stri
     }
     if( active && entries_per_page < static_cast<int>( list.size() ) ) {
         draw_scrollbar( *win, *selection, entries_per_page, list.size(), point( xoffset,
-                        0 + borderspace ) );
+                0 + borderspace ) );
     }
 
 }
@@ -246,7 +246,7 @@ void diary::show_diary_ui( diary *c_diary )
         const point &max = beg_and_max.second;
 
         w_pages = catacurses::newwin( max.y + 5, max.x * 3 / 10 + 1, point( beg.x - 5 - max.x * 3 / 10,
-                                      beg.y - 2 ) );
+            beg.y - 2 ) );
 
         ui.position_from_window( w_pages );
     } );
@@ -257,7 +257,7 @@ void diary::show_diary_ui( diary *c_diary )
         print_list_scrollable( &w_pages, c_diary->get_pages_list(), &selected[window_mode::PAGE_WIN],
                                currwin == window_mode::PAGE_WIN, true, report_color_error::yes );
         center_print( w_pages, 0, c_light_gray, string_format( _( "pages: %d" ),
-                      c_diary->get_pages_list().size() ) );
+                c_diary->get_pages_list().size() ) );
 
         wnoutrefresh( w_pages );
     } );
@@ -269,7 +269,7 @@ void diary::show_diary_ui( diary *c_diary )
         const point &max = beg_and_max.second;
 
         w_desc = catacurses::newwin( 4, max.x * 3 / 10 + max.x + 10, point( beg.x - 5 - max.x * 3 / 10,
-                                     beg.y - 6 ) );
+            beg.y - 6 ) );
 
         ui.position_from_window( w_desc );
     } );
@@ -287,7 +287,7 @@ void diary::show_diary_ui( diary *c_diary )
                                         );
         center_print( w_desc, 1,  c_white, desc );
         center_print( w_desc, 2,  c_white, ctxt.get_desc( "VIEW_SCORES",
-                      _( "View achievements, scores, and kills" ), input_context::allow_all_keys ) );
+                _( "View achievements, scores, and kills" ), input_context::allow_all_keys ) );
 
         wnoutrefresh( w_desc );
     } );
@@ -301,7 +301,7 @@ void diary::show_diary_ui( diary *c_diary )
         int lines = std::clamp( max.y / 2 - 4, 3, 7 );
 
         w_info = catacurses::newwin( lines, max.x + 9, beg + point( -4,
-                                     3 + max.y + ( max.y > 12 ) ) );
+            3 + max.y + ( max.y > 12 ) ) );
 
         ui.position_from_window( w_info );
     } );
@@ -355,7 +355,36 @@ void diary::show_diary_ui( diary *c_diary )
             }
         } else if( action == "CONFIRM" ) {
             if( !c_diary->pages.empty() ) {
-                c_diary->edit_page_ui( [&]() {
+                const auto edit_page_ui = [&]( const std::function<catacurses::window()> &create_window ) {
+                    if( c_diary->get_page_ptr()->is_summary() ) {
+                        return;
+                    }
+                    // Modify the stored text so the new text is displayed after exiting from
+                    // the editor window and before confirming or canceling the y/n query.
+                    std::string &new_text = c_diary->get_page_ptr()->m_text;
+                    const std::string old_text = new_text;
+
+                    string_editor_window ed( create_window, new_text );
+
+                    do {
+                        const std::pair<bool, std::string> result = ed.query_string();
+                        new_text = result.second;
+
+                        // Confirmed or unchanged
+                        if( result.first || old_text == new_text ) {
+                            break;
+                        }
+
+                        const query_ynq_result res = query_ynq( _( "Save entry?" ) );
+                        if( res == query_ynq_result::yes ) {
+                            break;
+                        } else if( res == query_ynq_result::no ) {
+                            new_text = old_text;
+                            break;
+                        }
+                    } while( true );
+                };
+                edit_page_ui( [&]() {
                     return w_text;
                 } );
             }
@@ -384,35 +413,4 @@ void diary::show_diary_ui( diary *c_diary )
         }
 
     }
-}
-
-void diary::edit_page_ui( const std::function<catacurses::window()> &create_window )
-{
-    if( get_page_ptr()->is_summary() ) {
-        return;
-    }
-    // Modify the stored text so the new text is displayed after exiting from
-    // the editor window and before confirming or canceling the y/n query.
-    std::string &new_text = get_page_ptr()->m_text;
-    const std::string old_text = new_text;
-
-    string_editor_window ed( create_window, new_text );
-
-    do {
-        const std::pair<bool, std::string> result = ed.query_string();
-        new_text = result.second;
-
-        // Confirmed or unchanged
-        if( result.first || old_text == new_text ) {
-            break;
-        }
-
-        const query_ynq_result res = query_ynq( _( "Save entry?" ) );
-        if( res == query_ynq_result::yes ) {
-            break;
-        } else if( res == query_ynq_result::no ) {
-            new_text = old_text;
-            break;
-        }
-    } while( true );
 }

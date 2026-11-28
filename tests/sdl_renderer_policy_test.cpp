@@ -10,7 +10,7 @@
 #include "debug.h"
 #include "legacy_frontends/sdl/sdl_renderer_policy.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 #include "smooth_lighting.h"
 
 TEST_CASE( "compatible_renderer_preserves_software_surface_rendering",

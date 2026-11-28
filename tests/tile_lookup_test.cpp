@@ -8,9 +8,9 @@
 
 #include "calendar.h"
 #include "cata_catch.h"
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 #include "mapdata.h"
-#include "tile_lookup.h"
+#include "legacy_frontends/sdl/tile_lookup.h"
 #include "type_id.h"
 
 static_assert( std::is_same_v<decltype( std::declval<const tile_lookup_res &>().tile() ),

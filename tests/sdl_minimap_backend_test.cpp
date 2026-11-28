@@ -9,7 +9,7 @@
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
 #include "cata_shader.h"
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 #include "cached_options.h"
 #include "character.h"
 #include "game.h"
@@ -22,7 +22,7 @@
 #include "legacy_frontends/sdl/sdl_geometry.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 #include "smooth_lighting.h"
 #include "type_id.h"
 

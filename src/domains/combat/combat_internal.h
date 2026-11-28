@@ -18,7 +18,7 @@
 #include "character.h"
 #include "color.h"
 #include "coordinates.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "memory_fast.h"
 #include "options.h"
 #include "ranged.h"

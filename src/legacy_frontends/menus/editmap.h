@@ -14,7 +14,7 @@
 #include "coordinates.h"
 #include "cursesdef.h"
 #include "game.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "memory_fast.h"
 #include "point.h"
 #include "translations.h"

@@ -1,9 +1,9 @@
 #include "legacy_frontends/tileset_bridge.h"
 
 #if defined(TILES)
-    #include "cata_tiles.h"
+    #include "legacy_frontends/sdl/cata_tiles.h"
     #include "screen_shake.h"
-    #include "sdltiles.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
     #include "tile_category.h"
 #elif !(defined(WIN32) || defined(CYGWIN)) && !defined(HEADLESS)
     #include <curses.h>

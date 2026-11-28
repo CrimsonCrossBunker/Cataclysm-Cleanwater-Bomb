@@ -1,4 +1,4 @@
-#include "dialogue_win.h"
+#include "legacy_frontends/menus/dialogue_win.h"
 
 #include <array>
 #include <string>
@@ -6,11 +6,11 @@
 
 #include "catacharset.h"
 #include "debug.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "output.h"
 #include "point.h"
 #include "translations.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 // Height of the response section
 static const int RESPONSES_LINES = 15;

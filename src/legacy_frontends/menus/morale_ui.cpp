@@ -9,13 +9,13 @@
 #include "catacharset.h"
 #include "color.h"
 #include "cursesdef.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "localized_comparator.h"
 #include "output.h"
 #include "point.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 void player_morale::display( int focus_eq, int pain_penalty, int sleepiness_penalty )
 {

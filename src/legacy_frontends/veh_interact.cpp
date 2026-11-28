@@ -1,9 +1,9 @@
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 
 #include <color.h>
 #include <coordinates.h>
 #include <cursesdef.h>
-#include <input_context.h>
+#include "legacy_frontends/input/input_context.h"
 #include <input_enums.h>
 #include <item_location.h>
 #include <type_id.h>
@@ -44,7 +44,7 @@
 #include "game_constants.h"
 #include "handle_liquid.h"
 #include "imgui/imgui.h"
-#include "input_popup.h"
+#include "legacy_frontends/menus/input_popup.h"
 #include "item.h"
 #include "item_uid.h"
 #include "itype.h"
@@ -76,12 +76,13 @@
 #include "tileray.h"
 #include "translation.h"
 #include "translations.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
+#include "legacy_frontends/menus/veh_appliance_ui.h"
 #include "veh_shape.h"
 #include "veh_type.h"
 #include "veh_utils.h"
@@ -95,9 +96,9 @@
 #if defined(TILES)
     // Only for the graphical vehicle-layout branch in display_veh(): use_tiles (cached_options),
     // get_option (options), and tilecontext / cata_tiles::draw_vehicle_preview (sdltiles / cata_tiles).
-    #include "cata_tiles.h"
+    #include "legacy_frontends/sdl/cata_tiles.h"
     #include "options.h"
-    #include "sdltiles.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
 #endif
 
 static const ammotype ammo_battery( "battery" );
@@ -139,7 +140,7 @@ static constexpr units::mass JACK_LIMIT = 8500_kilogram; // 8500kg ( 8.5 metric 
 static double jack_quality( map &here, const vehicle &veh )
 {
     const units::quantity<double, units::mass::unit_type> mass = std::min( veh.total_mass( here ),
-            JACK_LIMIT );
+        JACK_LIMIT );
     return std::ceil( mass / lifting_quality_to_mass( 1 ) );
 }
 
@@ -609,7 +610,7 @@ std::optional<vpart_reference> veh_interact::select_part( map &here, const vehic
         res = vpart_reference( const_cast<vehicle &>( veh ), veh.index_of_part( &pt ) );
     };
     std::function<bool( const vpart_reference & )> sel_wrapper = [sel,
-    &here]( const vpart_reference & vpr ) {
+        &here]( const vpart_reference & vpr ) {
         return sel( here, vpr.part() );
     };
 
@@ -714,7 +715,7 @@ std::optional<std::string> veh_interact::service_installation_position_denial( m
         const vehicle &veh, const point_rel_ms &mount, const vpart_info &vpart, int mount_level )
 {
     const tripoint_bub_ms position = veh.mount_to_tripoint( &here,
-                                     tripoint_rel_ms( mount, mount_level ) );
+        tripoint_rel_ms( mount, mount_level ) );
     if( !here.inbounds( position ) ) {
         return _( "The installation position is outside the loaded map." );
     }
@@ -911,7 +912,7 @@ void veh_interact::allocate_windows()
     w_stats_1 = catacurses::newwin( stats_h, disp_w - 2, point( grid.x + 1, stats_y ) );
     w_stats_2 = catacurses::newwin( stats_h, pane_w - 2, point( grid.x + disp_w + 2, stats_y ) );
     w_stats_3 = catacurses::newwin( stats_h, pane_w - 2, point( grid.x + disp_w + pane_w + 3,
-                                    stats_y ) );
+        stats_y ) );
 
 }
 
@@ -943,7 +944,7 @@ bool veh_interact::format_reqs( std::string &msg, const requirement_data &reqs,
     }
 
     auto comps = reqs.get_folded_components_list( &player_character, getmaxx( w_msg ) - 2, c_white, inv,
-                 is_crafting_component );
+        is_crafting_component );
     for( const std::string &line : comps ) {
         msg += line + "\n";
     }
@@ -1311,12 +1312,12 @@ std::optional<veh_interact::service_selection> veh_interact::do_service_batch_in
             result.mount_level = cursor_level;
             result.part_id = sel_vpart_info->id;
             result.mounts = service_installation_mounts( here, *veh, *service_area_start,
-                            *service_area_end, *sel_vpart_info, cursor_level );
+                *service_area_end, *sel_vpart_info, cursor_level );
             if( result.mounts.empty() ) {
                 return std::nullopt;
             }
             const int skipped = service_installation_area_size( *service_area_start,
-                                *service_area_end ) - static_cast<int>( result.mounts.size() );
+                *service_area_end ) - static_cast<int>( result.mounts.size() );
             if( skipped > 0 ) {
                 uilist menu;
                 menu.text = string_format( _( "%1$d tiles in the selected rectangle cannot accept %2$s.  "
@@ -1414,7 +1415,7 @@ void veh_interact::cache_tool_availability()
     Character &player_character = get_player_character();
     crafting_inv = &player_character.crafting_inventory();
     install_requirements_available = installation_requirement_availability( player_character,
-                                     *crafting_inv );
+        *crafting_inv );
     install_candidates_by_name.clear();
     for( const vpart_info &vpi : vehicles::parts::get_all() ) {
         if( !vpi.has_flag( "NO_INSTALL_HIDDEN" ) && !vpi.has_flag( VPFLAG_APPLIANCE ) ) {
@@ -1428,7 +1429,7 @@ void veh_interact::cache_tool_availability()
 
     cache_tool_availability_update_lifting( player_character.pos_bub() );
     max_jack = lifting_quality_to_mass( available_vehicle_jack_quality( player_character, here,
-                                        *veh ) );
+        *veh ) );
 }
 
 void veh_interact::cache_tool_availability_update_lifting( const tripoint_bub_ms &world_cursor_pos )
@@ -1606,7 +1607,7 @@ bool veh_interact::update_part_requirements( map &here )
             return eligible > 0;
         }
         const std::optional<std::string> denial = service_installation_denial(
-                    *veh, -cursor_vp_mount, *sel_vpart_info, cursor_level );
+                *veh, -cursor_vp_mount, *sel_vpart_info, cursor_level );
         if( denial ) {
             nmsg += _( "<color_white>Cannot install due to:</color>\n> " );
             nmsg += colorize( *denial, c_red ) + "\n";
@@ -1702,7 +1703,7 @@ bool veh_interact::update_part_requirements( map &here )
     nmsg += res.second;
 
     const ret_val<void> can_mount = veh->can_mount( tripoint_rel_ms( -cursor_vp_mount, cursor_level ),
-                                    *sel_vpart_info );
+        *sel_vpart_info );
     if( !can_mount.success() ) {
         ok = false;
         nmsg += _( "<color_white>Cannot install due to:</color>\n> " ) +
@@ -2276,7 +2277,7 @@ void veh_interact::calc_overview( map &here )
                                                 hotkey ) : input_event(),
                                             tank_details );
             } else if( vpr.part().is_fuel_store() && !( vpr.part().is_turret() ||
-                       vpr.part().is_battery() || vpr.part().is_reactor() ) ) {
+                    vpr.part().is_battery() || vpr.part().is_reactor() ) ) {
                 overview_opts.emplace_back( "2_TANK", &vpr.part(), selectable, selectable ? next_hotkey(
                                                 hotkey ) : input_event(),
                                             no_tank_details );
@@ -2553,8 +2554,8 @@ vehicle_part *veh_interact::get_most_damaged_part() const
     };
     const vehicle_part_range vpr = veh->get_all_parts();
     auto high_damage_iterator = std::max_element( vpr.begin(),
-                                vpr.end(),
-                                part_damage_comparison );
+        vpr.end(),
+        part_damage_comparison );
     if( high_damage_iterator == vpr.end() ||
         high_damage_iterator->part().removed ) {
         return nullptr;
@@ -3081,7 +3082,7 @@ void veh_interact::change_deck( map &here, int dz )
     const int next = cursor_level + dz;
     if( next < 0 || next > std::min( highest + 1, 10 ) ||
         !here.inbounds( veh->mount_to_tripoint( &here,
-                        tripoint_rel_ms( -cursor_vp_mount, next ) ) ) ) {
+                tripoint_rel_ms( -cursor_vp_mount, next ) ) ) ) {
         return;
     }
     cursor_level = next;
@@ -3103,7 +3104,7 @@ void veh_interact::move_cursor( map &here, const point_rel_ms &d, int dstart_at 
     cpart = part_at( point_rel_ms::zero );
     const point_rel_ms vd = -cursor_vp_mount;
     const tripoint_bub_ms vehp = veh->mount_to_tripoint( &here,
-                                 tripoint_rel_ms( vd, cursor_level ) );
+        tripoint_rel_ms( vd, cursor_level ) );
     const bool has_critter = get_creature_tracker().creature_at( vehp );
     terrain_here = here.ter( vehp ).obj();
     bool obstruct = here.impassable_ter_furn( vehp );
@@ -3243,9 +3244,9 @@ void veh_interact::display_veh( map &here )
         const point_rel_ms pivot_s = ( pivot + cursor_vp_mount ).rotate( 3 ) + h_size;
 
         mvwhline( w_disp, point( 0, com_s.y() ), c_green, LINE_OXOX, std::min( getmaxx( w_disp ),
-                  com_s.x() + 1 ) );
+                com_s.x() + 1 ) );
         mvwvline( w_disp, point( com_s.x(), 0 ), c_green, LINE_XOXO, std::min( getmaxy( w_disp ),
-                  com_s.y() + 1 ) );
+                com_s.y() + 1 ) );
 
         mvwhline( w_disp, point( std::max( 0, pivot_s.x() ), pivot_s.y() ), c_red, LINE_OXOX,
                   getmaxx( w_disp ) - std::max( 0, pivot_s.x() ) + 1 );
@@ -3302,7 +3303,7 @@ void veh_interact::display_veh( map &here )
 
     const point pt_disp( getmaxx( w_disp ) / 2, getmaxy( w_disp ) / 2 );
     const tripoint_bub_ms pos_at_cursor = veh->mount_to_tripoint( &here,
-                                          tripoint_rel_ms( -cursor_vp_mount, cursor_level ) );
+        tripoint_rel_ms( -cursor_vp_mount, cursor_level ) );
     const optional_vpart_position ovp = here.veh_at( pos_at_cursor );
     col_at_cursor = hilite( col_at_cursor );
     if( here.impassable_ter_furn( pos_at_cursor ) || ( ovp && &ovp->vehicle() != veh ) ) {
@@ -3565,7 +3566,7 @@ void veh_interact::display_stats( map &here ) const
     fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                     _( "Offroad:        <color_light_blue>%4d</color>%%" ),
                     static_cast<int>( veh->k_traction( here, veh->wheel_area() *
-                                      veh->average_offroad_rating() ) * 100 ) );
+                            veh->average_offroad_rating() ) * 100 ) );
     i += 1;
 
     if( is_boat ) {
@@ -3612,13 +3613,13 @@ static std::string veh_act_desc( const input_context &ctxt, const std::string &i
                                  const std::string &desc, const task_reason reason )
 {
     static const translation inline_fmt_enabled = to_translation(
-                "keybinding", "<color_light_gray>%1$s<color_light_green>%2$s</color>%3$s</color>" );
+            "keybinding", "<color_light_gray>%1$s<color_light_green>%2$s</color>%3$s</color>" );
     static const translation inline_fmt_disabled = to_translation(
-                "keybinding", "<color_dark_gray>%1$s<color_green>%2$s</color>%3$s</color>" );
+            "keybinding", "<color_dark_gray>%1$s<color_green>%2$s</color>%3$s</color>" );
     static const translation separate_fmt_enabled = to_translation(
-                "keybinding", "<color_light_gray><color_light_green>%1$s</color>-%2$s</color>" );
+            "keybinding", "<color_light_gray><color_light_green>%1$s</color>-%2$s</color>" );
     static const translation separate_fmt_disabled = to_translation(
-                "keybinding", "<color_dark_gray><color_green>%1$s</color>-%2$s</color>" );
+            "keybinding", "<color_dark_gray><color_green>%1$s</color>-%2$s</color>" );
     if( reason == task_reason::CAN_DO ) {
         return ctxt.get_desc( id, desc, input_context::allow_all_keys,
                               inline_fmt_enabled, separate_fmt_enabled );
@@ -3976,7 +3977,7 @@ void act_vehicle_siphon( map &here, vehicle *veh )
         return pt.contains_liquid();
     };
     if( const std::optional<vpart_reference> tank = veh_interact::select_part( here, *veh, sel,
-            title ) ) {
+        title ) ) {
         if( cata_mp::client_siphon_vehicle( get_player_character(), here, *veh, tank->part() ) ) {
             return;
         }
@@ -4137,18 +4138,18 @@ void draw_appliance_connections( vehicle *veh )
     const point mid_tile_offset( tilecontext->get_tile_width() / 2,
                                  tilecontext->get_tile_height() / 2 );
     point start = tilecontext->player_to_screen( veh->bub_part_pos( here,
-                  veh->part( 0 ) ).xy() ) + mid_tile_offset;
+        veh->part( 0 ) ).xy() ) + mid_tile_offset;
 
     for( const auto &other_vehicle : veh->search_connected_vehicles( here ) ) {
         vehicle *that_veh = other_vehicle.first;
         point end = tilecontext->player_to_screen( that_veh->bub_part_pos( here,
-                    that_veh->part( 0 ) ).xy() ) + mid_tile_offset;
+            that_veh->part( 0 ) ).xy() ) + mid_tile_offset;
         draw_connection_lines( start, end );
     }
 
     for( vpart_reference some_part : veh->get_all_parts() ) {
         point end = tilecontext->player_to_screen( veh->bub_part_pos( here,
-                    some_part.part() ).xy() ) + mid_tile_offset;
+            some_part.part() ).xy() ) + mid_tile_offset;
         draw_connection_lines( start, end );
     }
 }
@@ -4496,7 +4497,7 @@ void veh_app_interact::refill( )
     };
 
     item_location target = g->inv_map_splice( validate, string_format( _( "Refill %s" ), pt->name() ),
-                           1 );
+        1 );
     if( target ) {
         if( cata_mp::is_client_mode() ) {
             cata_mp::client_start_vehicle_work( get_map(), VEHICLE_REFILL, *veh, pt->mount_pos3(), pt->info(),
@@ -4598,7 +4599,7 @@ void veh_app_interact::remove( map &here )
         }
         you.set_moves( 0 );
         you.assign_activity( vehicle_activity_actor( VEHICLE_REMOVE_APPLIANCE, time, veh,
-                             a_point_abs, tripoint_rel_ms( a_point, 0 ), veh->index_of_part( vp ), vpinfo.id ) );
+                a_point_abs, tripoint_rel_ms( a_point, 0 ), veh->index_of_part( vp ), vpinfo.id ) );
     }
 }
 

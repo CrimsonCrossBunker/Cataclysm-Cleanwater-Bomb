@@ -1,4 +1,4 @@
-#include "debug_console.h"
+#include "legacy_frontends/imgui/debug_console.h"
 #include "lua_platform_loader.h"
 
 // Flag containers instantiate cata::transparent_less_than in this translation unit.
@@ -58,7 +58,7 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "global_vars.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "item.h"
 #include "item_category.h"
@@ -93,7 +93,7 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "units.h"
 #include "vehicle.h"
 #include "visitable.h"

@@ -39,7 +39,7 @@
 #include "ret_val.h"
 #include "rng.h"
 #include "skill.h"
-#include "trade_ui.h"
+#include "legacy_frontends/menus/trade_ui.h"
 #include "type_id.h"
 #include "units.h"
 

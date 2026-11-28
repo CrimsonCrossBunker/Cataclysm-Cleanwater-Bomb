@@ -82,7 +82,7 @@
 #include "trap.h"
 #include "units.h"
 #include "value_ptr.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "veh_type.h"
 #include "vehicle_selector.h"
 #include "visitable.h"

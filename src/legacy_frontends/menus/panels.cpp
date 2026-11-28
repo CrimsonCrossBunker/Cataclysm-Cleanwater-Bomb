@@ -1,4 +1,4 @@
-#include "panels.h"
+#include "legacy_frontends/menus/panels.h"
 
 #include <translation.h>
 #include <algorithm>
@@ -28,7 +28,7 @@
 #include "game_constants.h"
 #include "game_ui.h"
 #include "imgui/imgui.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "json.h"
 #include "map.h"
 #include "messages.h"
@@ -42,7 +42,7 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "widget.h"
 
 //TODO: Use these variables again later to enhance the limb health widget.

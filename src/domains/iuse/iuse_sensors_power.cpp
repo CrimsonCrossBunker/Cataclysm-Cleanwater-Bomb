@@ -75,7 +75,7 @@
 #include "game_inventory.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
 #include "item_contents.h"
@@ -133,7 +133,7 @@
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "vehicle_control.h"
 #include "viewer.h"
 #include "vitamin.h"
@@ -169,7 +169,7 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
 
     map &here = get_map();
 
-    int ch = UILIST_CANCEL;
+    int ch = ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL;
     const std::string title = _( "Geiger counter:" );
     const std::vector<std::string> geiger_opts = {
         _( "Scan yourself or other person" ), _( "Scan the ground" ), _( "Turn continuous scan on" )

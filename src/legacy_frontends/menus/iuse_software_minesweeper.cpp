@@ -10,16 +10,16 @@
 #include "color.h"
 #include "coordinates.h"
 #include "cursesdef.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "output.h"
 #include "point.h"
 #include "rng.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
+#include "legacy_frontends/menus/string_input_popup.h"
 #include "translations.h"
-#include "ui_helpers.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/ui_helpers.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 
 minesweeper_game::minesweeper_game()
 {

@@ -28,7 +28,7 @@
 #include "fungal_effects.h"
 #include "game.h"
 #include "game_constants.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "item.h"
 #include "item_location.h"
 #include "magic_enchantment.h"

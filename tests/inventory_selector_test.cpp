@@ -8,7 +8,7 @@
 #include "cata_catch.h"
 #include "cata_utility.h"
 #include "coordinates.h"
-#include "inventory_ui.h"
+#include "legacy_frontends/menus/inventory_ui.h"
 #include "item.h"
 #include "item_location.h"
 #include "map.h"

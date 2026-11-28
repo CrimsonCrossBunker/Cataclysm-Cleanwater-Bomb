@@ -1,4 +1,4 @@
-#include "iuse_software_snake.h"
+#include "legacy_frontends/menus/iuse_software_snake.h"
 
 #include <cstddef>
 #include <map>
@@ -9,14 +9,14 @@
 #include "catacharset.h"  // utf8_width()
 #include "color.h"
 #include "cursesdef.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "output.h"
 #include "point.h"
 #include "rng.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "ui_helpers.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_helpers.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 snake_game::snake_game() = default;
 

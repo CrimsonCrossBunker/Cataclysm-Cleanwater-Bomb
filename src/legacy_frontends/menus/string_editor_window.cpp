@@ -1,4 +1,4 @@
-#include "string_editor_window.h"
+#include "legacy_frontends/menus/string_editor_window.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -8,7 +8,7 @@
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/sdl_wrappers.h"
-    #include "sdltiles.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
 #endif
 
 #if defined(__ANDROID__)
@@ -21,11 +21,11 @@
 #include "cata_utility.h"
 #include "catacharset.h"
 #include "color.h"
-#include "input.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "output.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "unicode.h"
 #include "wcwidth.h"
 

@@ -1,4 +1,4 @@
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 
 #include <algorithm>
 #include <array>
@@ -34,21 +34,21 @@
 #include "game.h"
 #include "help.h"
 #include "imgui/imgui.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "input_context_actions.h"
 #include "map.h"
 #include "options.h"
 #include "output.h"
 #include "point.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #include "render3d.h"
-#include "sdltiles.h" // IWYU pragma: keep
-#include "cursesport.h" // IWYU pragma: keep
+#include "legacy_frontends/sdl/sdltiles.h" // IWYU pragma: keep
+#include "legacy_frontends/curses/cursesport.h" // IWYU pragma: keep
 #include "string_formatter.h"
-#include "string_input_popup.h"
+#include "legacy_frontends/menus/string_input_popup.h"
 #include "translations.h"
 #include "ui_profile.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/sdl/sdl_gamepad.h"
 
 enum class kb_menu_status {

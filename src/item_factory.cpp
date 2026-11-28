@@ -43,7 +43,7 @@
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "generic_factory.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "item.h"
 #include "item_activation.h"
 #include "item_contents.h"

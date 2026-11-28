@@ -10,7 +10,7 @@
     #include <memory>
 
     #include "avatar.h"
-    #include "cata_tiles.h"
+    #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #endif
 

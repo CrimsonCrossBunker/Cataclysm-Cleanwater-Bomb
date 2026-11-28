@@ -8,19 +8,19 @@
 
 #include "coordinates.h"
 #include "legacy_frontends/ui_prompt_hook.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
-#include "live_view.h"
+#include "legacy_frontends/menus/live_view.h"
 #include "options.h"
 #include "output.h"
 #include "point.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "uistate.h"
 #if !defined(TUI)
-    #include "cursesport.h"
-    #include "sdltiles.h"
+    #include "legacy_frontends/curses/cursesport.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
 #elif defined(TILES)
-    #include "sdltiles.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
 #endif
 
 // Checks input to see if mouse was moved and handles the mouse view box accordingly.

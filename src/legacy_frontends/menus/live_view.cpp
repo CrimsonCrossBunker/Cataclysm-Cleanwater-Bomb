@@ -1,4 +1,4 @@
-#include "live_view.h"
+#include "legacy_frontends/menus/live_view.h"
 
 #include <algorithm> // min & max
 #include <memory>
@@ -12,9 +12,9 @@
 #include "map.h"
 #include "options.h"
 #include "output.h"
-#include "panels.h"
+#include "legacy_frontends/menus/panels.h"
 #include "translations.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 namespace
 {

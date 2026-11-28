@@ -1,4 +1,4 @@
-#include "font_loader.h"
+#include "legacy_frontends/sdl/font_loader.h"
 
 #if defined( TILES )
 

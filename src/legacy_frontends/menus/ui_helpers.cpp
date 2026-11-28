@@ -1,9 +1,9 @@
-#include "ui_helpers.h"
+#include "legacy_frontends/menus/ui_helpers.h"
 
 #include "cursesdef.h"
 #include "output.h"
 #include "point.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 void ui_helpers::full_screen_window( ui_adaptor &ui,
                                      catacurses::window *w, catacurses::window *const w_border,

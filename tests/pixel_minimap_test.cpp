@@ -16,7 +16,7 @@
 #include "legacy_frontends/sdl/sdl_geometry.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 #include "type_id.h"
 
 static const ter_str_id ter_t_grass( "t_grass" );

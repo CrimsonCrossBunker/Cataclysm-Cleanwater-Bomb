@@ -47,6 +47,7 @@
 #include "cuboid_rectangle.h"
 #include "cursesdef.h"
 #include "legacy_frontends/menus/dialogue_prompts.h"
+#include "legacy_frontends/menus/game_inventory_ui.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "legacy_frontends/menus/iexamine_prompts.h"
 #include "legacy_frontends/menus/item_prompts.h"
@@ -63,12 +64,12 @@
 #include "game.h"
 #include "game_constants.h"
 #include "gunmod_ui.h"
-#include "input.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
+#include "legacy_frontends/menus/input_popup.h"
 #include "inventory.h"
-#include "inventory_ui.h"
+#include "legacy_frontends/menus/inventory_ui.h"
 #include "item.h"
 #include "item_action.h"
 #include "item_category.h"
@@ -99,13 +100,13 @@
 #include "overmap.h"
 #include "overmap_ui.h"
 #include "overmapbuffer.h"
-#include "panels.h"
+#include "legacy_frontends/menus/panels.h"
 #include "pickup.h"
 #include "pimpl.h"
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -120,10 +121,10 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_extended_description.h"
-#include "ui_helpers.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/ui_extended_description.h"
+#include "legacy_frontends/menus/ui_helpers.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
@@ -2678,6 +2679,31 @@ drop_locations game_menus::inv::smoke_food( Character &you, units::volume total_
     return smoke_s.execute();
 }
 
+namespace game_menus::inv
+{
+
+class compare_item_menu : public cataimgui::window
+{
+    public:
+        compare_item_menu( const item &first, const item &second, const std::string &confirm_message = "" );
+        bool show();
+
+    protected:
+        void draw_controls() override;
+        cataimgui::bounds get_bounds() override;
+
+    private:
+        item first;
+        item second;
+        const std::string confirm_message;
+        input_context ctxt;
+        std::vector<iteminfo> first_info;
+        std::vector<iteminfo> second_info;
+        cataimgui::scroll s = cataimgui::scroll::none;
+};
+
+} // namespace game_menus::inv
+
 game_menus::inv::compare_item_menu::compare_item_menu( const item &first, const item &second,
         const std::string &confirm_message ) :
     cataimgui::window( "compare", ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
@@ -2780,6 +2806,12 @@ bool game_menus::inv::compare_item_menu::show()
     }
 
     return false;
+}
+
+bool game_menus::inv::confirm_compare_items( const item &first, const item &second,
+        const std::string &confirm_message )
+{
+    return compare_item_menu( first, second, confirm_message ).show();
 }
 
 void game_menus::inv::compare( const std::optional<tripoint_rel_ms> &offset )

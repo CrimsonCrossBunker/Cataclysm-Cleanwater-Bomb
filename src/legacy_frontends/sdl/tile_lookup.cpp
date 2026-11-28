@@ -1,5 +1,5 @@
 #if defined(TILES)
-#include "tile_lookup.h"
+#include "legacy_frontends/sdl/tile_lookup.h"
 
 #include <algorithm>
 #include <functional>

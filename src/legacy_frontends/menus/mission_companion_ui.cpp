@@ -19,7 +19,8 @@
 #include "faction.h"
 #include "faction_camp.h"
 #include "game.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/faction_camp_ui.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "map_scale_constants.h"
@@ -33,8 +34,8 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 
 static const std::string role_id_faction_camp = "FACTION_CAMP";
 

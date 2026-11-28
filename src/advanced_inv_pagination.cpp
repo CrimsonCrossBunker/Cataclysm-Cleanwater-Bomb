@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "advanced_inv_listitem.h"
-#include "advanced_inv_pane.h"
+#include "legacy_frontends/menus/advanced_inv_pane.h"
 
 class item_category;
 

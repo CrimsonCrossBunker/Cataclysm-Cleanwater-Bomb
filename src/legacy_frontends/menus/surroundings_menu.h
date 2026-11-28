@@ -15,7 +15,7 @@
 #include "coordinates.h"
 #include "core/item_fwd.h"
 #include "enums.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "map_entity_stack.h"
 #include "translations.h"
 #include "view_action.h"

@@ -1,4 +1,4 @@
-#include "adaptive_character_creator.h"
+#include "legacy_frontends/imgui/adaptive_character_creator.h"
 
 #if defined(TILES)
 
@@ -8,7 +8,7 @@
 #include <utility>
 
 #include "cata_utility.h"
-#include "character_creator_ui.h"
+#include "legacy_frontends/imgui/character_creator_ui.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_stdlib.h"
 #include "translations.h"

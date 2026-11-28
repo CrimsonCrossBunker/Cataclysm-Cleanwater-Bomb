@@ -7,7 +7,7 @@
 #include <unordered_map>
 
 #include "color.h"
-#include "font_loader.h"
+#include "legacy_frontends/sdl/font_loader.h"
 
 class nc_color;
 struct input_event;

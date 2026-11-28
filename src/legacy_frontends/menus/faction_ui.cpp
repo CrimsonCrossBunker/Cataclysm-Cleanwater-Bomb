@@ -1,4 +1,4 @@
-#include "faction_ui.h"
+#include "legacy_frontends/menus/faction_ui.h"
 #include "legacy_frontends/menus/dialogue_prompts.h"
 
 #include <algorithm>
@@ -29,7 +29,7 @@
 #include "faction.h"
 #include "faction_camp.h"
 #include "game.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "line.h"
 #include "localized_comparator.h"
 #include "map.h"
@@ -53,8 +53,8 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "vitamin.h"
 
 template <typename T> struct enum_traits;

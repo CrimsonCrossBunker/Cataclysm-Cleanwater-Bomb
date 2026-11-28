@@ -3,15 +3,16 @@
 #define CATA_SRC_COMPUTER_SESSION_H
 
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "computer.h"
-#include "cursesdef.h"
 #include "type_id.h"
 
 class Character;
+struct computer_terminal_window;
 
 class computer_session
 {
@@ -24,7 +25,7 @@ class computer_session
     private:
         computer &comp;
         // Output window. This class assumes win's size does not change.
-        catacurses::window win;
+        std::unique_ptr<computer_terminal_window, void ( * )( computer_terminal_window * )> win;
         const int left;
         const int top;
         const int width;

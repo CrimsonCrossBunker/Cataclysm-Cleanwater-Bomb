@@ -21,7 +21,7 @@
 #include "pocket_type.h"
 #include "point.h"
 #include "ret_val.h"
-#include "trade_ui.h"
+#include "legacy_frontends/menus/trade_ui.h"
 #include "type_id.h"
 #include "units.h"
 

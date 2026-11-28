@@ -17,7 +17,7 @@
 
 #include "cached_options.h"
 #include "cata_assert.h"
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "color.h"
@@ -35,7 +35,7 @@
 #include "mtype.h"
 #include "pixel_minimap_projectors.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 #include "type_id.h"
 #include "vehicle.h"
 #include "viewer.h"

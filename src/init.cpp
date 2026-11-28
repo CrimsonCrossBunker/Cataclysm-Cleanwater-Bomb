@@ -70,7 +70,7 @@
 #include "harvest.h"
 #include "help.h"
 #include "hsv_color.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "item_action.h"
 #include "item_category.h"
 #include "item_factory.h"

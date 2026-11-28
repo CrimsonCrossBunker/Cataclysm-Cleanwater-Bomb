@@ -13,22 +13,22 @@
 #include "cata_utility.h"
 #include "color.h"
 #include "cursesdef.h"
-#include "cursesport.h" // IWYU pragma: keep
+#include "legacy_frontends/curses/cursesport.h" // IWYU pragma: keep
 #include "game_constants.h"
 #include "imgui/imgui.h"
-#include "input.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input.h"
+#include "legacy_frontends/input/input_context.h"
 #include "item.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "line.h"
 #include "options.h"
 #include "point.h"
-#include "popup.h"
-#include "sdltiles.h" // IWYU pragma: keep
-#include "string_input_popup.h"
+#include "legacy_frontends/menus/popup.h"
+#include "legacy_frontends/sdl/sdltiles.h" // IWYU pragma: keep
+#include "legacy_frontends/menus/string_input_popup.h"
 #include "translations.h"
-#include "ui_iteminfo.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_iteminfo.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 #if defined(__ANDROID__)
     #include <jni.h>

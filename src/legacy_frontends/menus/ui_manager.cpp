@@ -1,4 +1,4 @@
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 #include <cuboid_rectangle.h>
 #include <functional>
@@ -19,7 +19,7 @@
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/sdl_wrappers.h"
-    #include "sdltiles.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
 #endif
 
 using ui_stack_t = std::vector<std::reference_wrapper<ui_adaptor>>;

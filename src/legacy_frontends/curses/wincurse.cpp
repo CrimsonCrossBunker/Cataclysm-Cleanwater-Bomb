@@ -4,7 +4,7 @@
     #define _UNICODE 1
 #endif
 #define UNICODE 1
-#include "cursesport.h" // IWYU pragma: associated
+#include "legacy_frontends/curses/cursesport.h" // IWYU pragma: associated
 #ifndef TUI
 #include <cstdlib>
 #include <fstream>
@@ -19,7 +19,7 @@
 #include "color.h"
 #include "catacharset.h"
 #include "init.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "input_replay.h"
 #include "json.h"
 #include "path_info.h"
@@ -30,10 +30,10 @@
 #include "cata_utility.h"
 #include "string_formatter.h"
 #include "color_loader.h"
-#include "font_loader.h"
+#include "legacy_frontends/sdl/font_loader.h"
 #include "platform_win.h"
 #include "mmsystem.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "wcwidth.h"
 
 

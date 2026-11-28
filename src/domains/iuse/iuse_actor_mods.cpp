@@ -456,7 +456,7 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
                             "iuse_actor::detach_gunmod_skill", prompt_msg );
         }
         if( confirmed ) {
-            if( game_menus::inv::compare_item_menu( it, gun_copy, _( "Remove modification?" ) ).show() ) {
+            if( game_menus::inv::confirm_compare_items( it, gun_copy, _( "Remove modification?" ) ) ) {
                 p->gunmod_remove( it, *mods[mod_index] );
                 return 0;
             }

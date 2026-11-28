@@ -1,4 +1,4 @@
-#include "editmap.h"
+#include "legacy_frontends/menus/editmap.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -34,7 +34,7 @@
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "input_enums.h"
-#include "input_popup.h"
+#include "legacy_frontends/menus/input_popup.h"
 #include "item.h"
 #include "level_cache.h"
 #include "line.h"
@@ -52,15 +52,15 @@
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "scent_map.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 #include "shadowcasting.h"
 #include "string_formatter.h"
 #include "submap.h"
 #include "translation.h"
 #include "translations.h"
 #include "trap.h"
-#include "uilist.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "uistate.h"
 #include "vehicle.h"
 #include "vpart_position.h"

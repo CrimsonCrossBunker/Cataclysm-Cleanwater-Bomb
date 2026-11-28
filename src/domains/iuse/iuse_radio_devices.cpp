@@ -75,7 +75,7 @@
 #include "game_inventory.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
 #include "item_contents.h"
@@ -133,7 +133,7 @@
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "vehicle_control.h"
 #include "viewer.h"
 #include "vitamin.h"
@@ -188,7 +188,7 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
     }
     item &modded = *loc;
 
-    int choice = UILIST_CANCEL;
+    int choice = ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL;
     const std::string title = _( "Which signal should activate the item?" );
     const std::vector<std::string> signal_labels = {
         _( "\"Red\"" ), _( "\"Blue\"" ), _( "\"Green\"" )

@@ -2,7 +2,7 @@
 
 #include "skill.h"
 #include "type_id.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/uilist.h"
 
 std::vector<HeaderSkill> get_HeaderSkills( const std::vector<const Skill *> &sorted_skills )
 {

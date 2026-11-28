@@ -4,8 +4,8 @@
 
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
-#include "cata_tiles.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "sprite_command_frame.h"
 #include <stdexcept>

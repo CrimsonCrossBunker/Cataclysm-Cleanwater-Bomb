@@ -74,7 +74,7 @@
 #include "game_inventory.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
 #include "item_contents.h"
@@ -131,7 +131,7 @@
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "vehicle_control.h"
 #include "viewer.h"
 #include "vitamin.h"
@@ -481,10 +481,10 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
             }
             return string_format( "%3d", val );
         };
-        const std::string water = string_join( display_stat( "", required.water, available_water,
-            to_string ), "" );
-        const std::string cleanser = string_join( display_stat( "", required.cleanser, available_cleanser,
-            to_string ), "" );
+        const std::string water = ccb::legacy_frontends::menus::format_item_stat_ratio(
+                                      required.water, available_water, to_string );
+        const std::string cleanser = ccb::legacy_frontends::menus::format_item_stat_ratio(
+                                         required.cleanser, available_cleanser, to_string );
         return {
             { _( "Water" ), water },
             { _( "Cleanser" ), cleanser },

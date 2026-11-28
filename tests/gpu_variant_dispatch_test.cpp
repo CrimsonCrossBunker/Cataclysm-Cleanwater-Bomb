@@ -3,7 +3,7 @@
 
 #include "cata_catch.h"
 #include "cata_shader.h"
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 #include "lightmap.h"
 
 TEST_CASE( "compute_variant_kind_dispatch_table", "[tiles][gpu]" )

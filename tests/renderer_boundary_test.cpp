@@ -9,9 +9,9 @@
 #include "cata_catch.h"
 #include "cata_path.h"
 #include "cata_scope_helpers.h"
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 #include "color.h"
-#include "cursesport.h"
+#include "legacy_frontends/curses/cursesport.h"
 #include "output.h"
 #include "item.h"
 #include "level_cache.h"
@@ -26,7 +26,7 @@
 #include "point.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 #include "type_id.h"
 
 static const itype_id itype_rock( "rock" );

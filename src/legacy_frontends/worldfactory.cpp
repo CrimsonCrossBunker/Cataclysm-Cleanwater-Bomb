@@ -1,4 +1,5 @@
 #include "worldfactory.h"
+#include "legacy_frontends/worldfactory_ui.h"
 #include "world_identity_store.h"
 
 #include <algorithm>
@@ -8,6 +9,7 @@
 #include <ctime>
 #include <deque>
 #include <exception>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <set>
@@ -32,24 +34,24 @@
 #include "enums.h"
 #include "filesystem.h"
 #include "native_file_path.h"
-#include "input.h"
-#include "input_context.h"
-#include "input_popup.h"
+#include "legacy_frontends/input/input.h"
+#include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/input_popup.h"
 #include "json.h"
 #include "json_loader.h"
 #include "mod_manager.h"
 #include "output.h"
 #include "path_info.h"
 #include "point.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #include "sounds.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
+#include "legacy_frontends/menus/string_input_popup.h"
 #include "text_snippets.h"
 #include "translations.h"
 #include "ui_profile.h"
-#include "uilist.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "zzip.h"
 #include "zzip_stack.h"
 
@@ -575,9 +577,9 @@ class adaptive_mod_imgui : public cataimgui::window
             const float details_upper = std::max(
                                             1.0F,
                                             std::min( profile.width_wide,
-                                                    available_width -
-                                                    profile.width_compact * 2.0F -
-                                                    gap * 2.0F ) );
+                                                available_width -
+                                                profile.width_compact * 2.0F -
+                                                gap * 2.0F ) );
             const float details_lower = std::min( profile.width_normal, details_upper );
             const float details_width = std::clamp(
                                             available_width * 0.27F,
@@ -921,15 +923,6 @@ worldfactory::worldfactory()
     : active_world( nullptr )
     , mman_ui( *mman )
 {
-    // prepare tab display order
-    tabs.emplace_back(
-    [this]( const catacurses::window & win, WORLD * w, bool b ) {
-        return show_worldgen_tab_modselection( win, w, b );
-    } );
-    tabs.emplace_back(
-    [this]( const catacurses::window & win, WORLD * w, bool b ) {
-        return show_worldgen_tab_options( win, w, b );
-    } );
 }
 
 worldfactory::~worldfactory() = default;
@@ -984,17 +977,17 @@ WORLD *worldfactory::make_new_world( bool show_prompt, const std::string &world_
 
     if( show_prompt ) {
         if( world_to_copy.empty() ) {
-            if( show_worldgen_basic( retworld.get() ) < 0 ) {
+            if( worldfactory_ui::show_worldgen_basic( *this, retworld.get() ) < 0 ) {
                 return nullptr;
             }
-        } else if( show_worldgen_advanced( retworld.get() ) < 0 ) {
+        } else if( worldfactory_ui::show_worldgen_advanced( *this, retworld.get() ) < 0 ) {
             return nullptr;
         }
     }
 
     for( const mod_id &checked_mod : retworld->active_mod_order ) {
         std::optional<mod_id> conflict = mman_ui->find_mod_conflict( checked_mod,
-                                         retworld->active_mod_order );
+            retworld->active_mod_order );
         if( conflict ) {
             popup( _( "Unable to create new world: %s conflicts with %s." ),
                    checked_mod->name(), ( *conflict )->name() );
@@ -1030,7 +1023,7 @@ static std::optional<std::string> prompt_world_name( const std::string &title,
     return message;
 }
 
-int worldfactory::show_worldgen_advanced( WORLD *world )
+int worldfactory_ui::show_worldgen_advanced( worldfactory &wf, WORLD *world )
 {
 #if defined(__ANDROID__)
     if( android_ui_mode::is_new_ui_build() ) {
@@ -1040,7 +1033,7 @@ int worldfactory::show_worldgen_advanced( WORLD *world )
         int current_page = 0;
         while( current_page >= 0 ) {
             if( current_page == 0 ) {
-                current_page += show_worldgen_tab_modselection( bridge, world, true );
+                current_page += show_worldgen_tab_modselection( wf, bridge, world, true );
                 continue;
             }
             if( current_page == 1 ) {
@@ -1048,7 +1041,7 @@ int worldfactory::show_worldgen_advanced( WORLD *world )
                 continue;
             }
             const std::optional<std::string> result = prompt_world_name(
-                        _( "Choose a new name for this world." ), world->world_name );
+                    _( "Choose a new name for this world." ), world->world_name );
             if( !result ) {
                 current_page = 1;
                 continue;
@@ -1061,7 +1054,7 @@ int worldfactory::show_worldgen_advanced( WORLD *world )
                     current_page = 1;
                     continue;
                 }
-                world->world_name = pick_random_name();
+                world->world_name = wf.pick_random_name();
             } else {
                 world->world_name = *result;
             }
@@ -1090,6 +1083,17 @@ int worldfactory::show_worldgen_advanced( WORLD *world )
         wnoutrefresh( wf_win );
     } );
 
+    const std::array<std::function<int ( const catacurses::window &, WORLD *, bool )>, 2> tabs = {{
+            [&wf]( const catacurses::window & win, WORLD * w, bool b )
+            {
+                return show_worldgen_tab_modselection( wf, win, w, b );
+            },
+            []( const catacurses::window & win, WORLD * w, bool b )
+            {
+                return show_worldgen_tab_options( win, w, b );
+            }
+        }
+    };
     const size_t numtabs = tabs.size();
     bool done = false;
     while( !done ) {
@@ -1099,14 +1103,14 @@ int worldfactory::show_worldgen_advanced( WORLD *world )
         }
         if( curtab >= 0 ) {
             std::optional<std::string> ret = prompt_world_name( _( "Choose a new name for this world." ),
-                                             world->world_name );
+                world->world_name );
             if( !ret.has_value() ) {
                 // return to settings tab
                 curtab = 1;
             } else if( ret.value().empty() ) {
                 // no name entered
                 if( query_yn( _( "World name is empty.  Randomize the name?" ) ) ) {
-                    world->world_name = pick_random_name();
+                    world->world_name = wf.pick_random_name();
                 }
             } else {
                 // done, generate world
@@ -1169,7 +1173,7 @@ bool WORLD::save() const
     if( !assure_dir_exist( folder_path() ) ) {
         debugmsg( "Unable to create or open world[%s] directory for saving", world_name );
         DebugLog( D_ERROR, DC_ALL ) << "Unable to create or open world[" << world_name <<
-                                    "] directory for saving";
+                                       "] directory for saving";
         return false;
     }
 
@@ -1625,7 +1629,7 @@ std::string worldfactory::pick_random_name()
     return get_next_valid_worldname();
 }
 
-int worldfactory::show_worldgen_tab_options( const catacurses::window &, WORLD *world,
+int worldfactory_ui::show_worldgen_tab_options( const catacurses::window &, WORLD *world,
         bool with_tabs )
 {
     get_options().set_world_options( &world->WORLD_OPTIONS );
@@ -1644,11 +1648,11 @@ int worldfactory::show_worldgen_tab_options( const catacurses::window &, WORLD *
     return 0;
 }
 
-std::map<int, inclusive_rectangle<point>> worldfactory::draw_mod_list( const catacurses::window &w,
-                                       int &start, size_t cursor, const std::vector<mod_id> &mods,
-                                       bool is_active_list, const std::string &text_if_empty,
-                                       const catacurses::window &w_shift, bool recalc_start,
-                                       const std::vector<mod_id> &potential_conflicts )
+std::map<int, inclusive_rectangle<point>> worldfactory_ui::draw_mod_list(
+    worldfactory &wf, const catacurses::window &w, int &start, size_t cursor,
+    const std::vector<mod_id> &mods, bool is_active_list, const std::string &text_if_empty,
+    const catacurses::window &w_shift, bool recalc_start,
+    const std::vector<mod_id> &potential_conflicts )
 {
     werase( w );
     werase( w_shift );
@@ -1736,8 +1740,8 @@ std::map<int, inclusive_rectangle<point>> worldfactory::draw_mod_list( const cat
 
                     }
                     mod_entry_name += string_format( _( " [%s]" ), mod_entry_id.str() );
-                    std::optional<mod_id> conflict = mman_ui->find_mod_conflict( mod_entry_id,
-                                                     potential_conflicts );
+                    std::optional<mod_id> conflict = wf.mman_ui->find_mod_conflict( mod_entry_id,
+                        potential_conflicts );
                     if( conflict ) {
                         mod_entry_name += string_format( _( " --- conflicts with %s" ),
                                                          ( *conflict )->name() );
@@ -1752,13 +1756,13 @@ std::map<int, inclusive_rectangle<point>> worldfactory::draw_mod_list( const cat
                         std::string shift_display;
                         const size_t iPos = std::distance( mods.begin(), iter );
 
-                        if( mman_ui->can_shift_up( iPos, mods ) ) {
+                        if( wf.mman_ui->can_shift_up( iPos, mods ) ) {
                             shift_display += "<color_blue>+</color> ";
                         } else {
                             shift_display += "<color_dark_gray>+</color> ";
                         }
 
-                        if( mman_ui->can_shift_down( iPos, mods ) ) {
+                        if( wf.mman_ui->can_shift_down( iPos, mods ) ) {
                             shift_display += "<color_blue>-</color>";
                         } else {
                             shift_display += "<color_dark_gray>-</color>";
@@ -1793,7 +1797,8 @@ std::map<int, inclusive_rectangle<point>> worldfactory::draw_mod_list( const cat
     return ent_map;
 }
 
-void worldfactory::show_active_world_mods( const std::vector<mod_id> &world_mods )
+void worldfactory_ui::show_active_world_mods( worldfactory &wf,
+        const std::vector<mod_id> &world_mods )
 {
 #if defined(__ANDROID__)
     if( android_ui_mode::is_new_ui_build() ) {
@@ -1821,7 +1826,7 @@ void worldfactory::show_active_world_mods( const std::vector<mod_id> &world_mods
             }
             if( selected >= 0 && world_mods[selected].is_valid() ) {
                 snapshot.description = remove_color_tags(
-                                           mman_ui->get_information( &world_mods[selected].obj() ) );
+                                           wf.mman_ui->get_information( &world_mods[selected].obj() ) );
             }
             viewer.set_snapshot( std::move( snapshot ) );
             ui_manager::redraw();
@@ -1877,7 +1882,7 @@ void worldfactory::show_active_world_mods( const std::vector<mod_id> &world_mods
         draw_border( w_border, BORDER_COLOR, _( "Active world mods" ) );
         wnoutrefresh( w_border );
 
-        ent_map = draw_mod_list( w_mods, start, static_cast<size_t>( cursor ), world_mods,
+        ent_map = draw_mod_list( wf, w_mods, start, static_cast<size_t>( cursor ), world_mods,
                                  true, _( "--NO ACTIVE MODS--" ), catacurses::window(), recalc_start );
         wnoutrefresh( w_mods );
     } );
@@ -1908,8 +1913,8 @@ void worldfactory::show_active_world_mods( const std::vector<mod_id> &world_mods
     }
 }
 
-int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win, WORLD *world,
-        bool with_tabs )
+int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
+        const catacurses::window &win, WORLD *world, bool with_tabs )
 {
     // Use active_mod_order of the world,
     // saves us from writing 'world->active_mod_order' all the time.
@@ -1920,7 +1925,7 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
         // that changes (like changing dependencies) get updated
         tmp_mod_order.swap( active_mod_order );
         for( auto &elem : tmp_mod_order ) {
-            mman_ui->try_add( elem, active_mod_order );
+            wf.mman_ui->try_add( elem, active_mod_order );
         }
     }
 
@@ -1935,7 +1940,7 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
             adaptive_tabs.push_back( { tab.first, {} } );
         }
         const std::map<std::string, std::string> &category_tabs = get_mod_list_cat_tab();
-        for( const mod_id &mod : mman->get_usable_mods() ) {
+        for( const mod_id &mod : wf.mman->get_usable_mods() ) {
             const int category_index = mod->category.first;
             if( category_index < 0 ||
                 static_cast<size_t>( category_index ) >= get_mod_list_categories().size() ) {
@@ -2019,7 +2024,7 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
                 entry.category = mod->category.second.translated();
                 entry.active = std::find( active_mod_order.begin(), active_mod_order.end(), mod ) !=
                                active_mod_order.end();
-                entry.warning = mman_ui->find_mod_conflict( mod, active_mod_order ).has_value();
+                entry.warning = wf.mman_ui->find_mod_conflict( mod, active_mod_order ).has_value();
                 snapshot.available.push_back( std::move( entry ) );
             }
             for( size_t index = 0; index < active_mod_order.size(); ++index ) {
@@ -2028,8 +2033,8 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
                 entry.name = mod.is_valid() ? mod->name() : mod.c_str();
                 entry.category = mod.is_valid() ? mod->category.second.translated() : _( "Missing mod" );
                 entry.warning = !mod.is_valid();
-                entry.can_move_up = mman_ui->can_shift_up( index, active_mod_order );
-                entry.can_move_down = mman_ui->can_shift_down( index, active_mod_order );
+                entry.can_move_up = wf.mman_ui->can_shift_up( index, active_mod_order );
+                entry.can_move_down = wf.mman_ui->can_shift_down( index, active_mod_order );
                 snapshot.active.push_back( std::move( entry ) );
             }
             const MOD_INFORMATION *selected_mod = nullptr;
@@ -2042,7 +2047,7 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
                 selected_mod = &visible_mods[selected_available].obj();
             }
             if( selected_mod ) {
-                snapshot.description = remove_color_tags( mman_ui->get_information( selected_mod ) );
+                snapshot.description = remove_color_tags( wf.mman_ui->get_information( selected_mod ) );
             }
             viewer.set_snapshot( std::move( snapshot ) );
             ui_manager::redraw();
@@ -2073,7 +2078,7 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
                         static_cast<size_t>( selected_available ) < visible_mods.size() ) {
                         const mod_id selected = visible_mods[selected_available];
                         const std::optional<mod_id> conflict =
-                            mman_ui->find_mod_conflict( selected, active_mod_order );
+                            wf.mman_ui->find_mod_conflict( selected, active_mod_order );
                         if( conflict ) {
                             show_message( _( "Mod conflict" ),
                                           string_format( _( "Unable to add %s. It conflicts with %s." ),
@@ -2081,7 +2086,7 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
                             break;
                         }
                         const size_t previous_size = active_mod_order.size();
-                        mman_ui->try_add( selected, active_mod_order, true );
+                        wf.mman_ui->try_add( selected, active_mod_order, true );
                         const auto active_it = std::find( active_mod_order.begin(), active_mod_order.end(), selected );
                         if( active_it != active_mod_order.end() ) {
                             selected_active = static_cast<int>( std::distance( active_mod_order.begin(), active_it ) );
@@ -2094,7 +2099,7 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
                     break;
                 case adaptive_mod_action_type::remove:
                     if( selected_active >= 0 ) {
-                        mman_ui->try_rem( static_cast<size_t>( selected_active ), active_mod_order );
+                        wf.mman_ui->try_rem( static_cast<size_t>( selected_active ), active_mod_order );
                         if( active_mod_order.empty() ) {
                             selected_active = -1;
                             active_pane = false;
@@ -2108,8 +2113,8 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
                 case adaptive_mod_action_type::move_down:
                     if( selected_active >= 0 ) {
                         size_t selection = static_cast<size_t>( selected_active );
-                        mman_ui->try_shift( ui_action->type == adaptive_mod_action_type::move_up ? '-' : '+',
-                                            selection, active_mod_order );
+                        wf.mman_ui->try_shift( ui_action->type == adaptive_mod_action_type::move_up ? '-' : '+',
+                                               selection, active_mod_order );
                         selected_active = static_cast<int>( selection );
                         active_pane = true;
                     }
@@ -2124,7 +2129,7 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
                     break;
                 }
                 case adaptive_mod_action_type::save_default:
-                    if( mman->set_default_mods( active_mod_order ) ) {
+                    if( wf.mman->set_default_mods( active_mod_order ) ) {
                         show_message( _( "Default mods" ), _( "Saved list of active mods as default." ) );
                     }
                     break;
@@ -2247,7 +2252,7 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
     }
 
     const std::map<std::string, std::string> &cat_tab_map = get_mod_list_cat_tab();
-    for( const mod_id &mod : mman->get_usable_mods() ) {
+    for( const mod_id &mod : wf.mman->get_usable_mods() ) {
         int cat_idx = mod->category.first;
         const std::string &cat_id = get_mod_list_categories()[cat_idx].first;
 
@@ -2356,7 +2361,7 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
             // NOLINTNEXTLINE(cata-use-named-point-constants)
             int num_lines = fold_and_print( w_description, point( 1, 0 ),
                                             getmaxx( w_description ) - 1,
-                                            c_white, mman_ui->get_information( selmod ) );
+                                            c_white, wf.mman_ui->get_information( selmod ) );
             int window_height = catacurses::getmaxy( w_description );
             int window_width = catacurses::getmaxx( w_description );
             if( num_lines > window_height ) {
@@ -2407,11 +2412,11 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
         const mod_tab &current_tab = all_tabs[iCurrentTab];
         const char *msg = current_tab.mods_unfiltered.empty() ?
                           _( "--NO AVAILABLE MODS--" ) : _( "--NO RESULTS FOUND--" );
-        inact_mod_map = draw_mod_list( w_list, startsel[0], cursel[0], current_tab.mods,
+        inact_mod_map = draw_mod_list( wf, w_list, startsel[0], cursel[0], current_tab.mods,
                                        active_header == 0, msg, catacurses::window(), recalc_start, active_mod_order );
 
         // Draw active mods
-        act_mod_map = draw_mod_list( w_active, startsel[1], cursel[1], active_mod_order,
+        act_mod_map = draw_mod_list( wf, w_active, startsel[1], cursel[1], active_mod_order,
                                      active_header == 1, _( "--NO ACTIVE MODS--" ), w_shift, recalc_start );
     } );
 
@@ -2531,10 +2536,10 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
             const std::vector<mod_id> &current_tab_mods = all_tabs[iCurrentTab].mods;
             if( active_header == 0 && !current_tab_mods.empty() ) {
                 // try-add
-                mman_ui->try_add( current_tab_mods[cursel[0]], active_mod_order, true );
+                wf.mman_ui->try_add( current_tab_mods[cursel[0]], active_mod_order, true );
             } else if( active_header == 1 && !active_mod_order.empty() ) {
                 // try-rem
-                mman_ui->try_rem( cursel[1], active_mod_order );
+                wf.mman_ui->try_rem( cursel[1], active_mod_order );
                 if( active_mod_order.empty() ) {
                     // switch back to other list, we can't change
                     // anything in the empty active mods list.
@@ -2543,12 +2548,12 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
             }
         } else if( action == "MOVE_MOD_DOWN" ) {
             if( active_header == 1 && active_mod_order.size() > 1 ) {
-                mman_ui->try_shift( '+', cursel[1], active_mod_order );
+                wf.mman_ui->try_shift( '+', cursel[1], active_mod_order );
             }
             recalc_start = true;
         } else if( action == "MOVE_MOD_UP" ) {
             if( active_header == 1 && active_mod_order.size() > 1 ) {
-                mman_ui->try_shift( '-', cursel[1], active_mod_order );
+                wf.mman_ui->try_shift( '-', cursel[1], active_mod_order );
             }
             recalc_start = true;
         } else if( action == "NEXT_CATEGORY_TAB" ) {
@@ -2577,13 +2582,13 @@ int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win,
         } else if( action == "PREV_TAB" ) {
             tab_output = -1;
         } else if( action == "SAVE_DEFAULT_MODS" ) {
-            if( mman->set_default_mods( active_mod_order ) ) {
+            if( wf.mman->set_default_mods( active_mod_order ) ) {
                 popup( _( "Saved list of active mods as default" ) );
                 draw_modselection_borders( win, ctxt );
             }
         } else if( action == "VIEW_MOD_DESCRIPTION" ) {
             if( const MOD_INFORMATION *selmod = get_selected_mod() ) {
-                popup( "%s", mman_ui->get_information( selmod ) );
+                popup( "%s", wf.mman_ui->get_information( selmod ) );
             }
         } else if( action == "QUIT" ) {
             tab_output = -999;
@@ -2644,7 +2649,7 @@ static std::string get_opt_slider( int width, int current, int max, bool no_colo
     return ret;
 }
 
-int worldfactory::show_worldgen_basic( WORLD *world )
+int worldfactory_ui::show_worldgen_basic( worldfactory &wf, WORLD *world )
 {
 #if defined(__ANDROID__)
     if( android_ui_mode::is_new_ui_build() ) {
@@ -2712,14 +2717,14 @@ int worldfactory::show_worldgen_basic( WORLD *world )
             switch( ui_action->type ) {
                 case adaptive_worldgen_action_type::rename: {
                     const std::optional<std::string> result = prompt_world_name( _( "World name:" ),
-                            worldname );
+                        worldname );
                     if( result && !result->empty() ) {
                         world->world_name = worldname = *result;
                     }
                     break;
                 }
                 case adaptive_worldgen_action_type::random_name:
-                    world->world_name = worldname = pick_random_name();
+                    world->world_name = worldname = wf.pick_random_name();
                     break;
                 case adaptive_worldgen_action_type::previous_value:
                 case adaptive_worldgen_action_type::next_value: {
@@ -2748,7 +2753,7 @@ int worldfactory::show_worldgen_basic( WORLD *world )
                 case adaptive_worldgen_action_type::mods: {
                     viewer.set_visible( false );
                     catacurses::window bridge = make_bridge_window();
-                    show_worldgen_tab_modselection( bridge, world, false );
+                    show_worldgen_tab_modselection( wf, bridge, world, false );
                     viewer.set_visible( true );
                     break;
                 }
@@ -2796,12 +2801,12 @@ int worldfactory::show_worldgen_basic( WORLD *world )
                                       _( "Finish" ) ) ) {
                             break;
                         }
-                        world->world_name = worldname = pick_random_name();
+                        world->world_name = worldname = wf.pick_random_name();
                     } else if( !confirm( _( "Finish world" ), _( "Are you SURE you're finished?" ),
                                          _( "Finish" ) ) ) {
                         break;
                     }
-                    if( valid_worldname( worldname ) ) {
+                    if( wf.valid_worldname( worldname ) ) {
                         world->world_name = worldname;
                         return 1;
                     }
@@ -2912,7 +2917,7 @@ int worldfactory::show_worldgen_basic( WORLD *world )
                 name_txt_width = utf8_width( worldname );
             }
             btn_map.emplace( 0, inclusive_rectangle<point>( namebar_pos,
-                             namebar_pos + point( name_txt_width, 0 ) ) );
+                    namebar_pos + point( name_txt_width, 0 ) ) );
         }
 
         // Slider options
@@ -2933,7 +2938,7 @@ int worldfactory::show_worldgen_basic( WORLD *world )
             }
             slider_inc_map.emplace( i * 2, inclusive_rectangle<point>( point( 1, y ), point( 1, y ) ) );
             slider_inc_map.emplace( i * 2 + 1, inclusive_rectangle<point>( point( 2 + win_width / 2, y ),
-                                    point( 2 + win_width / 2, y ) ) );
+                    point( 2 + win_width / 2, y ) ) );
             mvwprintz( w_confirmation, point( 5 + win_width / 2, y++ ), c_white,
                        custom_opts ? _( "Custom" ) : wg_sliders[i]->level_name( wg_slevels[i] ).translated() );
             btn_map.emplace( 1 + i,
@@ -2992,9 +2997,9 @@ int worldfactory::show_worldgen_basic( WORLD *world )
         // Hint text
         std::string hint_txt =
             string_format( _( "Press [<color_yellow>%s</color>] to pick a random name for your world.\n"
-                              "Navigate options with [<color_yellow>directional keys</color>] "
-                              "and confirm with [<color_yellow>%s</color>].\n"
-                              "Press [<color_yellow>%s</color>] to see additional control information." ),
+                          "Navigate options with [<color_yellow>directional keys</color>] "
+                          "and confirm with [<color_yellow>%s</color>].\n"
+                          "Press [<color_yellow>%s</color>] to see additional control information." ),
                            ctxt.get_desc( "PICK_RANDOM_WORLDNAME", 1U ), ctxt.get_desc( "CONFIRM", 1U ),
                            ctxt.get_desc( "HELP_KEYBINDINGS", 1U ) );
         if( !custom_opts && sel_opt > 0 && sel_opt <= static_cast<int>( wg_sliders.size() ) ) {
@@ -3089,13 +3094,13 @@ int worldfactory::show_worldgen_basic( WORLD *world )
                         continue;
                     } else {
                         noname = false;
-                        world->world_name = pick_random_name();
-                        if( !valid_worldname( world->world_name ) ) {
+                        world->world_name = wf.pick_random_name();
+                        if( !wf.valid_worldname( world->world_name ) ) {
                             continue;
                         }
                         return 1;
                     }
-                } else if( valid_worldname( worldname ) && query_yn( _( "Are you SURE you're finished?" ) ) ) {
+                } else if( wf.valid_worldname( worldname ) && query_yn( _( "Are you SURE you're finished?" ) ) ) {
                     world->world_name = worldname;
                     return 1;
                 }
@@ -3137,7 +3142,7 @@ int worldfactory::show_worldgen_basic( WORLD *world )
                 }
             }
         } else if( action == "PICK_MODS" ) {
-            show_worldgen_tab_modselection( w_confirmation, world, false );
+            show_worldgen_tab_modselection( wf, w_confirmation, world, false );
         } else if( action == "ADVANCED_SETTINGS" ) {
             options_manager::options_container WOPTIONS_OLD = world->WORLD_OPTIONS;
             show_worldgen_tab_options( w_confirmation, world, false );
@@ -3148,7 +3153,7 @@ int worldfactory::show_worldgen_basic( WORLD *world )
                 }
             }
         } else if( action == "PICK_RANDOM_WORLDNAME" ) {
-            world->world_name = worldname = pick_random_name();
+            world->world_name = worldname = wf.pick_random_name();
         } else if( action == "WORLDGEN_CONFIRM.QUIT" &&
                    query_yn( _( "Do you want to abort World Generation?" ) ) ) {
             world->world_name = worldname;
@@ -3159,7 +3164,7 @@ int worldfactory::show_worldgen_basic( WORLD *world )
     return 0;
 }
 
-void worldfactory::draw_modselection_borders( const catacurses::window &win,
+void worldfactory_ui::draw_modselection_borders( const catacurses::window &win,
         const input_context &ctxtp )
 {
 
@@ -3219,8 +3224,8 @@ void worldfactory::draw_modselection_borders( const catacurses::window &win,
     wnoutrefresh( win );
 }
 
-std::map<size_t, inclusive_rectangle<point>> worldfactory::draw_worldgen_tabs(
-            const catacurses::window &w, size_t current )
+std::map<size_t, inclusive_rectangle<point>> worldfactory_ui::draw_worldgen_tabs(
+    const catacurses::window &w, size_t current )
 {
     werase( w );
 
@@ -3234,7 +3239,7 @@ std::map<size_t, inclusive_rectangle<point>> worldfactory::draw_worldgen_tabs(
                    tab_strings_translated.end(), []( std::string & str )->void { str = _( str ); } );
 
     std::map<size_t, inclusive_rectangle<point>> tab_map =
-                draw_tabs( w, tab_strings_translated, current );
+        draw_tabs( w, tab_strings_translated, current );
     draw_border_below_tabs( w );
     return tab_map;
 }
@@ -3345,7 +3350,7 @@ void WORLD::load_options( const JsonArray &options_json )
         jo.allow_omitted_members();
         const std::string name = opts.migrateOptionName( jo.get_string( "name" ) );
         const std::string value = opts.migrateOptionValue( jo.get_string( "name" ),
-                                  jo.get_string( "value" ) );
+            jo.get_string( "value" ) );
 
         if( opts.has_option( name ) && opts.get_option( name ).getPage() == "world_default" ) {
             WORLD_OPTIONS[ name ].setValue( value );
@@ -3490,9 +3495,9 @@ bool WORLD::set_compression_enabled( bool enabled )
 
                     // Each overmap gets put into its own zzip indexed by its own file name.
                     std::optional<zzip> overmap_zzip = zzip::create_from_folder_with_files( (
-                                                           dimension_folder / zzip_overmap_directory / overmap_file_name + zzip_suffix ).get_unrelative_path(),
-                                                       world_folder_unrelative_path, { overmap_file_path }, 0,
-                                                       overmaps_dict.get_unrelative_path() );
+                            dimension_folder / zzip_overmap_directory / overmap_file_name + zzip_suffix ).get_unrelative_path(),
+                        world_folder_unrelative_path, { overmap_file_path }, 0,
+                        overmaps_dict.get_unrelative_path() );
                     if( !overmap_zzip ) {
                         return false;
                     }
@@ -3513,14 +3518,14 @@ bool WORLD::set_compression_enabled( bool enabled )
                     inp_mngr.pump_events();
 
                     std::vector<cata_path> character_map_memory_files = get_files_from_path( ".mmr",
-                            character_map_memory_folder, false, true );
+                        character_map_memory_folder, false, true );
                     std::filesystem::path mmr_path = character_map_memory_folder.get_unrelative_path();
                     for( const cata_path &map_memory : character_map_memory_files ) {
                         std::filesystem::path map_memory_filename = map_memory.get_unrelative_path().filename();
                         std::shared_ptr<zzip_stack> map_memory_zzip = zzip_stack::create_from_folder_with_files(
-                                    character_map_memory_folder.get_unrelative_path(),
-                                    mmr_path, { mmr_path / map_memory_filename }, 0,
-                                    mmr_dict.get_unrelative_path() );
+                                character_map_memory_folder.get_unrelative_path(),
+                                mmr_path, { mmr_path / map_memory_filename }, 0,
+                                mmr_dict.get_unrelative_path() );
                         if( !map_memory_zzip ) {
                             return false;
                         }
@@ -3575,7 +3580,7 @@ bool WORLD::set_compression_enabled( bool enabled )
                     };
 
                     std::optional<zzip> save_zzip = zzip::load( ( dimension_folder / save_file_name +
-                                                    zzip_suffix ).get_unrelative_path() );
+                        zzip_suffix ).get_unrelative_path() );
                     if( !save_zzip ) {
                         return false;
                     }
@@ -3616,15 +3621,15 @@ bool WORLD::set_compression_enabled( bool enabled )
             std::vector<cata_path> zzips_to_clean;
 
             std::vector<cata_path> maps_zzips = get_files_from_path( "zzip", dimension_folder / "maps", false,
-                                                true );
+                true );
             std::vector<cata_path> overmap_zzips = get_files_from_path( "zzip",
-                                                   dimension_folder / zzip_overmap_directory,
-                                                   false, true );
+                dimension_folder / zzip_overmap_directory,
+                false, true );
             std::vector<cata_path> character_map_memory_folders = get_files_from_path( ".mm1",
-                    dimension_folder, false, true );
+                dimension_folder, false, true );
             std::vector<cata_path> save_zzips = get_files_from_path( ".sav" + std::string( zzip_suffix ),
-                                                dimension_folder,
-                                                false, true );
+                dimension_folder,
+                false, true );
 
             zzips_to_clean.reserve( maps_zzips.size() + overmap_zzips.size() +
                                     character_map_memory_folders.size() * 3 );
@@ -3794,7 +3799,7 @@ static void make_world_tree_writable( const std::filesystem::path &worldpath )
         const std::filesystem::file_status status = iter->symlink_status( status_ec );
         if( !status_ec && !std::filesystem::is_symlink( status ) ) {
             const std::filesystem::perms permissions = std::filesystem::is_directory( status ) ?
-                    std::filesystem::perms::owner_all : std::filesystem::perms::owner_write;
+                std::filesystem::perms::owner_all : std::filesystem::perms::owner_write;
             std::error_code permissions_ec;
             std::filesystem::permissions( entry_path, permissions,
                                           std::filesystem::perm_options::add, permissions_ec );

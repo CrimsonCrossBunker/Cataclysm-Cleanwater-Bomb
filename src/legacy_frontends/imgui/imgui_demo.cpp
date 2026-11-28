@@ -1,14 +1,14 @@
-#include "imgui_demo.h"
+#include "legacy_frontends/imgui/imgui_demo.h"
 
 #include <imgui/imgui.h>
 #include <string>
 
 #include "cata_imgui.h"
 #include "color.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "text.h"
 #include "translations.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 
 imgui_demo_ui::imgui_demo_ui(): cataimgui::window( _( "ImGui Demo Screen" ) )

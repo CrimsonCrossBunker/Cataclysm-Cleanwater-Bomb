@@ -7,13 +7,13 @@
 #include "avatar.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "game.h"
-#include "input_popup.h"
+#include "legacy_frontends/menus/input_popup.h"
 #include "output.h"
 #include "overmap_ui.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #include "ranged.h"
-#include "string_input_popup.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/string_input_popup.h"
+#include "legacy_frontends/menus/uilist.h"
 
 namespace ccb::legacy_frontends::menus
 {

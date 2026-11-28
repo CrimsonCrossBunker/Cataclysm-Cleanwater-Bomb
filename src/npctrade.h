@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "item_location.h"
-#include "trade_ui.h"
+#include "legacy_frontends/menus/trade_ui.h"
 #include "units.h"
 
 constexpr char const *VAR_TRADE_IGNORE = "trade_ignore";

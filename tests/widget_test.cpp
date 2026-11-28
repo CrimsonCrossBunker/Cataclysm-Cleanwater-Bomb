@@ -31,6 +31,7 @@
 #include "game.h"
 #include "game_constants.h"
 #include "item.h"
+#include "legacy_frontends/menus/widget_draw.h"
 #include "magic.h"
 #include "map.h"
 #include "map_helpers.h"
@@ -60,7 +61,7 @@
     #include <cstddef>
 
     #include "cursesdef.h"
-    #include "cursesport.h"
+    #include "legacy_frontends/curses/cursesport.h"
 #endif
 
 static const efftype_id effect_bandaged( "bandaged" );
@@ -1989,7 +1990,7 @@ TEST_CASE( "Custom_widget_height_and_multiline_formatting", "[widget]" )
         werase( w );
         SECTION( "Single-line layout" ) {
             std::string layout1 = "abcd efgh ijkl mnop qrst";
-            CHECK( widget::custom_draw_multiline( layout1, w, 1, 30, 0 ) == 1 );
+            CHECK( widget_custom_draw_multiline( layout1, w, 1, 30, 0 ) == 1 );
             std::vector<std::string> lines = scrape_win_at( w, point::zero, cols, rows );
             CHECK( lines[0] == " abcd efgh ijkl mnop qrst       " );
             CHECK( lines[1] == "                                " );
@@ -2001,7 +2002,7 @@ TEST_CASE( "Custom_widget_height_and_multiline_formatting", "[widget]" )
         werase( w );
         SECTION( "Single-line layout" ) {
             std::string layout5 = "abcd\nefgh\nijkl\nmnop\nqrst";
-            CHECK( widget::custom_draw_multiline( layout5, w, 1, 30, 0 ) == 5 );
+            CHECK( widget_custom_draw_multiline( layout5, w, 1, 30, 0 ) == 5 );
             std::vector<std::string> lines = scrape_win_at( w, point::zero, cols, rows );
             CHECK( lines[0] == " abcd                           " );
             CHECK( lines[1] == " efgh                           " );
@@ -2570,7 +2571,7 @@ TEST_CASE( "widget_disabled_when_empty", "[widget]" )
         SECTION( "Not empty" ) {
             // Show widget text when character is not blind
             REQUIRE( !ava.is_blind() );
-            CHECK( widget::custom_draw_multiline( wgt.layout( ava ), w, 1, 30, 0 ) == 1 );
+            CHECK( widget_custom_draw_multiline( wgt.layout( ava ), w, 1, 30, 0 ) == 1 );
             std::vector<std::string> lines = scrape_win_at( w, point::zero, cols, rows );
             CHECK( lines[0] == " NOT EMPTY: Text exists         " );
             CHECK( lines[1] == "                                " );
@@ -2585,7 +2586,7 @@ TEST_CASE( "widget_disabled_when_empty", "[widget]" )
             ava.wear_item( blindfold );
             REQUIRE( ava.is_blind() );
             // Shouldn't be called (height should be decremented), but check it just in case
-            CHECK( widget::custom_draw_multiline( wgt.layout( ava ), w, 1, 30, 0 ) == 1 );
+            CHECK( widget_custom_draw_multiline( wgt.layout( ava ), w, 1, 30, 0 ) == 1 );
             std::vector<std::string> lines = scrape_win_at( w, point::zero, cols, rows );
             CHECK( lines[0] == "                                " );
             CHECK( lines[1] == "                                " );
@@ -2747,8 +2748,8 @@ TEST_CASE( "thick_sidebar_hud_layout_preserves_original_and_custom_columns",
     original.inherited_separator = ": ";
     original.inherited_padding = 2;
     const std::vector<std::string> original_lines = string_split(
-                remove_color_tags( thick.layout_for_hud( ava, original ) ),
-                '\n' );
+            remove_color_tags( thick.layout_for_hud( ava, original ) ),
+            '\n' );
     REQUIRE_FALSE( original_lines.empty() );
     for( const std::string &line : original_lines ) {
         CHECK( utf8_width( line ) == 64 );
@@ -2767,10 +2768,10 @@ TEST_CASE( "thick_sidebar_hud_layout_preserves_original_and_custom_columns",
     widget_hud_layout custom = original;
     custom.mode = widget_hud_layout_mode::custom;
     custom.node_overrides[
-     "thick_side_by_side@0/thick_body_graph@0"].width_columns = 10;
+        "thick_side_by_side@0/thick_body_graph@0"].width_columns = 10;
     const std::vector<std::string> custom_lines = string_split(
-                remove_color_tags( thick.layout_for_hud( ava, custom ) ),
-                '\n' );
+            remove_color_tags( thick.layout_for_hud( ava, custom ) ),
+            '\n' );
     const auto custom_movement = std::find_if(
                                      custom_lines.begin(), custom_lines.end(),
     []( const std::string_view line ) {
@@ -2784,8 +2785,8 @@ TEST_CASE( "thick_sidebar_hud_layout_preserves_original_and_custom_columns",
     widget_hud_layout loose = original;
     loose.mode = widget_hud_layout_mode::loose;
     const std::vector<std::string> loose_lines = string_split(
-                remove_color_tags( thick.layout_for_hud( ava, loose ) ),
-                '\n' );
+            remove_color_tags( thick.layout_for_hud( ava, loose ) ),
+            '\n' );
     REQUIRE_FALSE( loose_lines.empty() );
     for( const std::string &line : loose_lines ) {
         CHECK( ( line.empty() || line.back() != ' ' ) );

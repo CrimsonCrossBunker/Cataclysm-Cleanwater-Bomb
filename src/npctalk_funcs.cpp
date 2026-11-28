@@ -3,8 +3,8 @@
 #include "domains/dialogue/dialogue_internal.h"
 
 #include "legacy_frontends/menus/dialogue_prompts.h"
-#include "trade_ui.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/trade_ui.h"
+#include "legacy_frontends/menus/veh_interact.h"
 
 static const std::string vehicle_part_service_status = "vehicle_part_service_status";
 

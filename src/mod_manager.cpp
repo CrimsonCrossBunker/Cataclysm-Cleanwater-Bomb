@@ -25,7 +25,7 @@
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
 #include "get_version.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "json.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "localized_comparator.h"

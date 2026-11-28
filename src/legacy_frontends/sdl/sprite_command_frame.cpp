@@ -5,8 +5,8 @@
 #include <atomic>
 #include <limits>
 
-#include "cata_tiles.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 #include "mod_tileset.h"
 #include "sprite_submission.h"
 

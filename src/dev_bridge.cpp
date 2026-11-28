@@ -50,7 +50,7 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "get_version.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "item.h"
 #include "itype.h"
 #include "json.h"

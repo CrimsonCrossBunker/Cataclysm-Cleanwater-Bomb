@@ -12,7 +12,7 @@
 #include "player_helpers.h"
 #include "requirements.h"
 #include "type_id.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "veh_type.h"
 #include "visitable.h"
 #include "temp_crafting_inventory.h"

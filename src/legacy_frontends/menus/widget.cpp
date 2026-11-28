@@ -1,5 +1,7 @@
 #include "widget.h"
 
+#include "legacy_frontends/menus/widget_draw.h"
+
 #include <bodypart.h>
 #include <dialogue_helpers.h>
 #include <translation.h>
@@ -43,7 +45,7 @@
 #include "output.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
-#include "panels.h"
+#include "legacy_frontends/menus/panels.h"
 #include "pimpl.h"
 #include "point.h"
 #include "string_formatter.h"
@@ -544,7 +546,7 @@ int widget_clause::get_val_for_id( const std::string &clause_id, const widget_id
                                    bool skip_condition )
 {
     const widget_clause *wp = widget_clause::get_clause_for_id( clause_id, wgt, INT_MIN,
-                              skip_condition );
+        skip_condition );
     return wp == nullptr ? INT_MIN : wp->value;
 }
 
@@ -553,7 +555,7 @@ const translation &widget_clause::get_text_for_id( const std::string &clause_id,
 {
     static const translation none;
     const widget_clause *wp = widget_clause::get_clause_for_id( clause_id, wgt, INT_MIN,
-                              skip_condition );
+        skip_condition );
     return wp == nullptr ? none : wp->text;
 }
 
@@ -562,7 +564,7 @@ const std::string &widget_clause::get_sym_for_id( const std::string &clause_id,
 {
     static const std::string none;
     const widget_clause *wp = widget_clause::get_clause_for_id( clause_id, wgt, INT_MIN,
-                              skip_condition );
+        skip_condition );
     return wp == nullptr ? none : wp->sym;
 }
 
@@ -570,7 +572,7 @@ nc_color widget_clause::get_color_for_id( const std::string &clause_id, const wi
         bool skip_condition )
 {
     const widget_clause *wp = widget_clause::get_clause_for_id( clause_id, wgt, INT_MIN,
-                              skip_condition );
+        skip_condition );
     return wp == nullptr ? c_white : wp->color;
 }
 
@@ -765,8 +767,10 @@ void widget::load( const JsonObject &jo, const std::string_view source )
         child_list_edits.clear();
     }
     if( inherits_own_list && !edit.replace ) {
-        for( const auto &[member, output] : { std::pair{ "extend", &edit.append },
-                                              std::pair{ "delete", &edit.remove } } ) {
+        for( const auto &[member, output] : {
+                 std::pair{ "extend", &edit.append },
+                 std::pair{ "delete", &edit.remove }
+             } ) {
             if( jo.has_object( member ) ) {
                 JsonObject edits = jo.get_object( member );
                 edits.allow_omitted_members();
@@ -937,7 +941,7 @@ void widget::append_sidebar_children( const std::string &source,
     child_list_edits.push_back( { source, false, children, {} } );
     const DynamicDataLoader &loader = DynamicDataLoader::get_instance();
     std::stable_sort( child_list_edits.begin(), child_list_edits.end(), [&loader](
-    const child_list_edit &a, const child_list_edit &b ) {
+    const child_list_edit & a, const child_list_edit & b ) {
         return loader.source_load_order( a.source ) < loader.source_load_order( b.source );
     } );
 
@@ -1418,8 +1422,8 @@ std::string widget::show( const avatar &ava, const unsigned int max_width )
 }
 
 // Returns the new row index after drawing
-int widget::custom_draw_multiline( const std::string &widget_string, const catacurses::window &w,
-                                   const int margin, const int width, int row_num )
+int widget_custom_draw_multiline( const std::string &widget_string, const catacurses::window &w,
+                                  const int margin, const int width, int row_num )
 {
     std::string wgt_str = widget_string;
     size_t strpos = 0;
@@ -1471,13 +1475,13 @@ static int custom_draw_func( const draw_args &args )
                 widget row_widget = row_wid.obj();
 
                 const std::string txt = row_widget.layout( u, widt, wgt->_label_width,
-                                        skip_pad || row_wid->has_flag( json_flag_W_NO_PADDING ) );
+                    skip_pad || row_wid->has_flag( json_flag_W_NO_PADDING ) );
                 if( row_wid->has_flag( json_flag_W_DISABLED_WHEN_EMPTY ) && txt.empty() ) {
                     // reclaim the skipped height in the sidebar
                     height_diff -= row_widget._height;
                 } else {
                     // draw normally
-                    row_num = widget::custom_draw_multiline( txt, w, margin, widt, row_num );
+                    row_num = widget_custom_draw_multiline( txt, w, margin, widt, row_num );
                 }
             }
 
@@ -1499,7 +1503,7 @@ static int custom_draw_func( const draw_args &args )
                 height_diff -= wgt->_height;
             } else {
                 // draw normally
-                widget::custom_draw_multiline( txt, w, margin, widt, 0 );
+                widget_custom_draw_multiline( txt, w, margin, widt, 0 );
             }
         }
     } else {
@@ -1510,7 +1514,7 @@ static int custom_draw_func( const draw_args &args )
             height_diff -= wgt->_height;
         } else {
             // draw normally
-            widget::custom_draw_multiline( txt, w, margin, widt, 0 );
+            widget_custom_draw_multiline( txt, w, margin, widt, 0 );
         }
     }
     wnoutrefresh( w );
@@ -1642,31 +1646,31 @@ std::string widget::color_text_function_string( const avatar &ava, unsigned int 
             break;
         case widget_var::body_graph:
             desc.first = display::colorized_bodygraph_text( ava, _body_graph,
-                         bodygraph_var::hp, _width == 0 ? max_width : _width, _height_max, _height );
+                bodygraph_var::hp, _width == 0 ? max_width : _width, _height_max, _height );
             update_height = true; // Dynamically adjusted height
             apply_color = false; // Already colorized
             break;
         case widget_var::body_graph_temp:
             desc.first = display::colorized_bodygraph_text( ava, _body_graph,
-                         bodygraph_var::temp, _width == 0 ? max_width : _width, _height_max, _height );
+                bodygraph_var::temp, _width == 0 ? max_width : _width, _height_max, _height );
             update_height = true; // Dynamically adjusted height
             apply_color = false; // Already colorized
             break;
         case widget_var::body_graph_encumb:
             desc.first = display::colorized_bodygraph_text( ava, _body_graph,
-                         bodygraph_var::encumb, _width == 0 ? max_width : _width, _height_max, _height );
+                bodygraph_var::encumb, _width == 0 ? max_width : _width, _height_max, _height );
             update_height = true; // Dynamically adjusted height
             apply_color = false; // Already colorized
             break;
         case widget_var::body_graph_status:
             desc.first = display::colorized_bodygraph_text( ava, _body_graph,
-                         bodygraph_var::status, _width == 0 ? max_width : _width, _height_max, _height );
+                bodygraph_var::status, _width == 0 ? max_width : _width, _height_max, _height );
             update_height = true; // Dynamically adjusted height
             apply_color = false; // Already colorized
             break;
         case widget_var::body_graph_wet:
             desc.first = display::colorized_bodygraph_text( ava, _body_graph,
-                         bodygraph_var::wet, _width == 0 ? max_width : _width, _height_max, _height );
+                bodygraph_var::wet, _width == 0 ? max_width : _width, _height_max, _height );
             update_height = true; // Dynamically adjusted height
             apply_color = false; // Already colorized
             break;
@@ -1784,7 +1788,7 @@ std::string widget::color_text_function_string( const avatar &ava, unsigned int 
             break;
         case widget_var::compass_legend_text:
             desc.first = display::colorized_compass_legend_text( _width == 0 ? max_width : _width, _height_max,
-                         _height );
+                _height );
             update_height = true; // Dynamically adjusted height
             apply_color = false; // Already colorized
             break;
@@ -2329,11 +2333,11 @@ int widget::maximum_separator_width( std::set<widget_id> &visited,
 
     int result = 0;
     const auto include_child = [&result, &visited,
-             &label_override]( const widget_id & child_id ) {
+    &label_override]( const widget_id & child_id ) {
         if( child_id.is_valid() && !child_id->has_flag( json_flag_W_NO_PADDING ) ) {
             result = std::max( result,
                                child_id->maximum_separator_width( visited,
-                                       label_override ) );
+                                   label_override ) );
         }
     };
     for( const widget_id &child_id : _widgets ) {
@@ -2424,7 +2428,7 @@ std::string widget::layout_with_label_width( const avatar &ava,
     label_override.label_width = std::max( 0, label_width );
     std::set<widget_id> visited;
     label_override.separator_width = maximum_separator_width( visited,
-                                     label_override );
+        label_override );
     return layout_internal( ava, max_width, 0, skip_pad, label_override );
 }
 
@@ -2633,13 +2637,13 @@ std::string widget::layout_internal( const avatar &ava,
             const auto configured_child_width =
             [&]( const std::size_t index ) -> std::optional<int> {
                 if( !custom )
-                {
-                    return std::nullopt;
-                }
-                const auto configured = hud_layout->node_overrides.find(
-                    child_paths[index] );
+            {
+                return std::nullopt;
+            }
+            const auto configured = hud_layout->node_overrides.find(
+                child_paths[index] );
                 if( configured == hud_layout->node_overrides.end() ||
-                    !configured->second.width_columns.has_value() )
+                        !configured->second.width_columns.has_value() )
                 {
                     return std::nullopt;
                 }

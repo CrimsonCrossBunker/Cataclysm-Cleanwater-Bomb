@@ -1,4 +1,4 @@
-#include "uilist.h"
+#include "legacy_frontends/menus/uilist.h"
 
 #include <cctype>
 #include <algorithm>
@@ -15,13 +15,13 @@
 #include "catacharset.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "game.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "memory_fast.h"
 #include "output.h"
-#include "sdltiles.h"
-#include "input_popup.h"
+#include "legacy_frontends/sdl/sdltiles.h"
+#include "legacy_frontends/menus/input_popup.h"
 #include "translations.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "cata_imgui.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"

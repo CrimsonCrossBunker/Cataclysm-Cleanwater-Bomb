@@ -1,5 +1,5 @@
 #include "map_internal.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 
 
 // Map stack methods.

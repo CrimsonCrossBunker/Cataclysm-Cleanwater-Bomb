@@ -12,7 +12,7 @@
 #include "filesystem.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "json.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map_extras.h"
@@ -23,8 +23,8 @@
 #include "string_formatter.h"
 #include "translation.h"
 #include "translations.h"
-#include "ui_helpers.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_helpers.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "worldfactory.h"
 
 namespace auto_notes

@@ -1,4 +1,4 @@
-#include "ui_iteminfo.h"
+#include "legacy_frontends/menus/ui_iteminfo.h"
 
 #include <imgui/imgui.h>
 #include <string>
@@ -7,7 +7,7 @@
 #include "color.h"
 #include "input_enums.h"
 #include "translations.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 
 iteminfo_window::iteminfo_window( item_info_data &info, point pos, int width, int height,

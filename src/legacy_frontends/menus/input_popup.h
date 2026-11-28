@@ -14,7 +14,7 @@
 #include "color.h"
 #include "coords_fwd.h"
 #include "imgui/imgui.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "point.h"
 #include "translation.h"
 

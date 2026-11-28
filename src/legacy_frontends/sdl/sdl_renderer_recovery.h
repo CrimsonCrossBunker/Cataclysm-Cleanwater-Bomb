@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 #include "view_snapshot.h"
 
 class Font;

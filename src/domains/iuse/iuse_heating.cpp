@@ -74,7 +74,7 @@
 #include "game_inventory.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
 #include "item_contents.h"
@@ -132,7 +132,7 @@
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "vehicle_control.h"
 #include "viewer.h"
 #include "vitamin.h"
@@ -474,12 +474,10 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
                 }
                 return string_format( "%3d", val );
             };
-            const std::string volume = string_join( display_stat( "", used_volume.value(),
-                available_volume.value(),
-                to_string ), "" );
-            const std::string ammo = string_join( display_stat( "", required.ammo * heater_data.heating_effect,
-                heater_data.available_heater,
-                to_string ), "" );
+            const std::string volume = ccb::legacy_frontends::menus::format_item_stat_ratio(
+                                           used_volume.value(), available_volume.value(), to_string );
+            const std::string ammo = ccb::legacy_frontends::menus::format_item_stat_ratio(
+                                         required.ammo * heater_data.heating_effect, heater_data.available_heater, to_string );
             return {
                 { _( "Container" ), volume },
                 { _( "Fuel" ), ammo },

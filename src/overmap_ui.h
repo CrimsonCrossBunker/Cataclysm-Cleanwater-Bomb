@@ -12,7 +12,6 @@
 #include <tuple>
 #include <vector>
 
-#include "cata_imgui.h"
 #include "city.h"
 #include "color.h"
 #include "coordinates.h"
@@ -25,7 +24,6 @@ class input_context;
 
 constexpr int RANDOM_CITY_ENTRY = INT_MIN;
 
-class uilist;
 struct weather_type;
 
 using weather_type_id = string_id<weather_type>;
@@ -110,11 +108,6 @@ tripoint_abs_omt choose_point( const std::string &message, int z, bool show_debu
 tripoint_abs_omt choose_point( const std::string &message, const tripoint_abs_omt &origin,
                                bool show_debug_info = false, const int distance = INT_MAX );
 
-void setup_cities_menu( uilist &cities_menu, std::vector<city> &cities_container );
-
-std::optional<city> select_city( uilist &cities_menu, std::vector<city> &cities_container,
-                                 bool random = false );
-
 void range_mark( const tripoint_abs_omt &origin, int range, bool add_notes = true,
                  const std::string &message = "Y;X: MAX RANGE" );
 
@@ -194,33 +187,3 @@ bool is_generated_omt( const point_abs_omt &omp );
 
 } // namespace overmap_ui
 #endif // CATA_SRC_OVERMAP_UI_H
-
-class overmap_sidebar : public cataimgui::window
-{
-        overmap_ui::overmap_draw_data_t &draw_data;
-        const input_context &ictxt;
-        //uses input context to print a keybind hint
-        void draw_sidebar_text( const std::string_view &original_text, const nc_color &color );
-        void print_hint( const std::string &action, nc_color color = c_magenta );
-        void draw_tile_info();
-        void draw_mission_info();
-        void draw_settings_info();
-        void draw_quick_reference();
-        void draw_layer_info();
-        void draw_debug();
-    public:
-        // A modal search shares the sidebar's ImGui surface so it remains
-        // visible above the map on both desktop and Android.
-        std::function<void()> draw_search_controls;
-        int width = 0;
-        int x_pos = 0;
-        overmap_sidebar( overmap_ui::overmap_draw_data_t &data, const input_context &ictxt );
-
-        void init();
-        void draw_controls() override;
-    protected:
-        cataimgui::bounds get_bounds() override;
-        void on_resized() override {
-            init();
-        };
-};

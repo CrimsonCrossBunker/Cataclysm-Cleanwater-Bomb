@@ -5,14 +5,14 @@
 #include "cata_assert.h"
 #include "color.h"
 #include "cursesdef.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "loading_ui.h"
 #include "output.h"
 #include "point.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 #if defined(__ANDROID__)
-    #include "input_context.h"
+    #include "legacy_frontends/input/input_context.h"
 #endif
 #if defined(TILES)
     #include "legacy_frontends/sdl/sdl_wrappers.h"

@@ -1,4 +1,4 @@
-#include "ui_extended_description.h"
+#include "legacy_frontends/menus/ui_extended_description.h"
 
 #include <imgui/imgui.h>
 
@@ -15,7 +15,7 @@
 #include "text.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "viewer.h"
 #include "vpart_position.h"
 

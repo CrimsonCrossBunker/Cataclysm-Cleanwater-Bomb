@@ -37,10 +37,10 @@
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "generic_factory.h"
-#include "input.h"
-#include "input_context.h"
-#include "input_popup.h"
-#include "inventory_ui.h"
+#include "legacy_frontends/input/input.h"
+#include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/input_popup.h"
+#include "legacy_frontends/menus/inventory_ui.h"
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
@@ -51,7 +51,7 @@
 #include "options.h"
 #include "output.h"
 #include "point.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -64,9 +64,9 @@
 #include "translation_cache.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_iteminfo.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/ui_iteminfo.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "uistate.h"
 #include "visitable.h"
 #include "vitamin.h"
@@ -752,7 +752,7 @@ void crafting_ui_impl::draw_controls()
         // Section 3: main content table (recipe list + info panels)
         float list_width = 28.f * char_w;
         float item_info_width = is_wide ? std::min( 40.f * char_w,
-                                ( window_width - full_screen_width ) ) : 0.f;
+            ( window_width - full_screen_width ) ) : 0.f;
 
         int num_columns = is_wide ? 3 : 2;
         ImGuiTableFlags main_flags = debug_layout
@@ -929,7 +929,7 @@ void crafting_ui_impl::draw_recipe_list()
     }
 
     if( ImGui::BeginChild( "##RECIPES", ImVec2( avail_width,
-                           ImGui::GetContentRegionAvail().y ),
+            ImGui::GetContentRegionAvail().y ),
                            ImGuiChildFlags_FrameStyle, ImGuiWindowFlags_NoNav ) ) {
         ImGuiListClipper clipper;
         clipper.Begin( static_cast<int>( current.size() ) );
@@ -1090,7 +1090,7 @@ void crafting_ui_impl::draw_recipe_info_panel()
                 std::string source_text;
                 if( !crafter->knows_recipe( &recp ) ) {
                     const temp_crafting_inventory &src_inv = avail.inv_override
-                            ? *avail.inv_override : crafter->crafting_inventory();
+                        ? *avail.inv_override : crafter->crafting_inventory();
                     const std::set<itype_id> books = crafter->get_books_for_recipe( src_inv, &recp );
                     if( !books.empty() ) {
                         auto it = books.begin();
@@ -1183,7 +1183,7 @@ void crafting_ui_impl::draw_recipe_info_panel()
 
                 // Lowercase activity name
                 std::string activity_lc = lowercase_first_letter( display::activity_level_str(
-                                              recp.exertion_level() ) );
+                        recp.exertion_level() ) );
 
                 const std::string chance_str = string_format( "~%.0f%%", success );
                 const std::string time_str = approx_craft_time( expected_turns );
@@ -1371,7 +1371,7 @@ void crafting_ui_impl::draw_recipe_info_panel()
             ImGui::Separator();
 
             const temp_crafting_inventory &crafting_inv = avail.inv_override
-                    ? *avail.inv_override : crafter->crafting_inventory();
+                ? *avail.inv_override : crafter->crafting_inventory();
 
             // Single step recipes
             if( recp.has_steps() && ( recp.steps().size() <= 1 ) ) {
@@ -1556,7 +1556,7 @@ void crafting_ui_impl::draw_recipe_info_panel()
                     continue;
                 }
                 const availability &child_avail = cached_availability( *availability_cache, *crafter,
-                                                  child, camp_crafting, inventory_override );
+                    child, camp_crafting, inventory_override );
                 nc_color col = child_avail.color();
                 std::string child_name = child.result_name( true );
                 ImGui::TextColored( cataimgui::imvec4_from_color( c_white ), "  \u2022 " );
@@ -1951,7 +1951,7 @@ void crafting_ui_impl::draw_components( const recipe &rec,
     auto found = component_cache.find( key );
     if( found == component_cache.end() ) {
         found = component_cache.emplace( key, build_component_display( rec, *crafter,
-                                         crafting_inv, batch_size ) ).first;
+            crafting_inv, batch_size ) ).first;
     }
     const crafting_component_groups &comp_groups = found->second;
     if( comp_groups.empty() ) {
@@ -2411,8 +2411,8 @@ void crafting_ui_impl::recalculate_recipes()
             picking.insert( picking.end(), filtered_recipes.begin(), filtered_recipes.end() );
         } else {
             const std::pair<std::vector<const recipe *>, bool> result = recipes_from_cat(
-                        *available_recipes,
-                        crafting_category_id( tab.cur() ), subtab.cur() );
+                    *available_recipes,
+                    crafting_category_id( tab.cur() ), subtab.cur() );
             picking = result.first;
             skip_hidden = result.second;
             show_hidden = result.second;
@@ -2746,11 +2746,11 @@ void crafting_ui_impl::process_action( const std::string &action_in,
         recalc_unread = highlight_unread;
 
         int info_width = std::min( static_cast<int>( ImGui::GetMainViewport()->Size.x /
-                                   ImGui::CalcTextSize( "X" ).x ), 80 );
+            ImGui::CalcTextSize( "X" ).x ), 80 );
         int info_height = static_cast<int>( ImGui::GetMainViewport()->Size.y /
                                             ImGui::GetTextLineHeightWithSpacing() );
         item_info_data data = result_info->get_result_data( current[line], 1,
-                              line_item_info_popup, info_width );
+            line_item_info_popup, info_width );
         data.handle_scrolling = true;
         data.arrow_scrolling = true;
         iteminfo_window info_window( data,
@@ -3239,8 +3239,7 @@ static void compare_recipe_with_item( const item &recipe_item, Character &crafte
         if( !to_compare ) {
             break;
         }
-        game_menus::inv::compare_item_menu menu( recipe_item, *to_compare );
-        menu.show();
+        game_menus::inv::confirm_compare_items( recipe_item, *to_compare );
     } while( true );
 }
 

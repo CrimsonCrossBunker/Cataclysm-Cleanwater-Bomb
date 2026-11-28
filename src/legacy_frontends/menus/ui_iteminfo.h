@@ -4,7 +4,7 @@
 
 #include "cata_imgui.h"
 #include "imgui/imgui.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "output.h"
 #include "point.h"
 

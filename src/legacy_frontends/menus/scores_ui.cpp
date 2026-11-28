@@ -17,7 +17,7 @@
 #include "enum_traits.h"
 #include "event_statistics.h"
 #include "game.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "kill_tracker.h"
 #include "localized_comparator.h"
 #include "mtype.h"
@@ -27,7 +27,7 @@
 #include "string_id.h"
 #include "translation.h"
 #include "translations.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 template <typename E> struct enum_traits;
 

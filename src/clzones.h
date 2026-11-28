@@ -30,12 +30,6 @@
 
 class cata_path;
 class Character;
-
-namespace catacurses
-{
-class window;
-} //namespace catacurses
-
 class JsonObject;
 class JsonOut;
 class JsonValue;
@@ -897,12 +891,6 @@ class zone_manager_ui
             const std::optional < tripoint_bub_ms > &zone_start,
             const std::optional < tripoint_bub_ms > &zone_end,
             const bool &zone_blink, const bool &zone_cursor, const bool &is_moving_zone = false );
-    private:
-        static void zones_manager_draw_borders( const catacurses::window &w_border,
-                                                const catacurses::window &w_info_border,
-                                                int iInfoHeight, int width );
-        static void zones_manager_shortcuts( const catacurses::window &w_info, faction_id const &faction,
-                                             bool show_all_zones, const input_context &ctxt, int width );
 };
 
 void mapgen_place_zone( tripoint_abs_ms const &start, tripoint_abs_ms const &end,

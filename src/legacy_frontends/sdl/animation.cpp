@@ -23,7 +23,7 @@
 #include "explosion_light.h" // IWYU pragma: keep
 #include "game.h"
 #include "game_constants.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "map.h"
 #include "memory_fast.h"
 #include "monster.h"
@@ -32,19 +32,19 @@
 #include "output.h"
 #include "player_activity.h"
 #include "point.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #include "screen_shake.h" // IWYU pragma: keep
 #include "shockwave.h" // IWYU pragma: keep
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "units_fwd.h"
 #include "viewer.h"
 #include "weather.h"
 
 #if defined(TILES)
-    #include "cata_tiles.h" // all animation functions will be pushed out to a cata_tiles function in some manner
-    #include "sdltiles.h"
+    #include "legacy_frontends/sdl/cata_tiles.h" // all animation functions will be pushed out to a cata_tiles function in some manner
+    #include "legacy_frontends/sdl/sdltiles.h"
     #include "weather_type.h"
 #endif
 

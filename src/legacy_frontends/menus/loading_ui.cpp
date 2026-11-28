@@ -1,11 +1,11 @@
 #include "loading_ui.h"
 
 #include "cached_options.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "loading_ui_random.h"
 #include "options.h"
 #include "output.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 #if defined(TILES)
     #define IMGUI_DEFINE_MATH_OPERATORS
@@ -13,7 +13,7 @@
     #undef IMGUI_DEFINE_MATH_OPERATORS
     #include "mod_manager.h"
     #include "path_info.h"
-    #include "sdltiles.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
     #include "legacy_frontends/sdl/sdl_wrappers.h"
     #include "cata_imgui.h"
     #include "worldfactory.h"

@@ -58,7 +58,7 @@
 #include "get_version.h"
 #include "hash_utils.h"
 #include "init.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "item.h"
 #include "json.h"
 #include "loading_ui.h"

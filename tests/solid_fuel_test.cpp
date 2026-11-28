@@ -6,7 +6,7 @@
 
 #if defined(TILES)
     #include "cursesdef.h"
-    #include "cursesport.h"
+    #include "legacy_frontends/curses/cursesport.h"
 #endif
 
 #include "cata_catch.h"

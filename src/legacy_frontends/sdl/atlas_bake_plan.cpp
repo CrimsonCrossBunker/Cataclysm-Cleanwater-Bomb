@@ -3,7 +3,7 @@
 #if defined(TILES)
 
 #include "cata_shader.h"
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 
 atlas_bake_plan compute_atlas_bake_plan( const bool shader_variants_available,
         const std::optional<cata_shader::memory_preset> preset,

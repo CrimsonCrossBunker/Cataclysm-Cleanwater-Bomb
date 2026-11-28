@@ -15,14 +15,14 @@
 #include "cached_options.h"
 #include "color.h"
 #if defined(TILES)
-    #include "cursesport.h"
+    #include "legacy_frontends/curses/cursesport.h"
 #endif
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "output.h"
 #include "path_info.h"
 #include "point.h"
-#include "ui_manager.h"
-#include "input_context.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/input/input_context.h"
 
 static ImGuiKey cata_key_to_imgui( int cata_key );
 
@@ -277,9 +277,9 @@ RGBTuple color_loader<RGBTuple>::from_rgb( const int r, const int g, const int b
 #else
 #include "legacy_frontends/sdl/sdl_utils.h"
 #include "legacy_frontends/sdl/sdl_font.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "font_loader.h"
+#include "legacy_frontends/sdl/font_loader.h"
 #include <imgui/imgui_impl_sdl3.h>
 #include <imgui/imgui_impl_sdlrenderer3.h>
 

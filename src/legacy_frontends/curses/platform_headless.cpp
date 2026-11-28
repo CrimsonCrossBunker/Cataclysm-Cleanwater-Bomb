@@ -38,11 +38,11 @@
 #include "cursesdef.h"
 #include "dev_bridge.h"
 #include "game_ui.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "input_replay.h"
 #include "output.h"
 #include "point.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 // ImTui platform-layer shims. We reuse imtui-impl-text.cpp (the in-memory
 // renderer) but NOT imtui-impl-ncurses.cpp (the terminal driver); the latter

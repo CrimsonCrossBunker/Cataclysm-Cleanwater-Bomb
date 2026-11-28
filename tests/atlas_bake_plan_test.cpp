@@ -9,13 +9,13 @@
 #include "atlas_bake_plan.h"
 #include "cata_catch.h"
 #include "cata_shader.h"
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 #include "options.h"
 #include "options_helpers.h"
 #include "point.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 
 TEST_CASE( "atlas_bake_plan_full_when_shaders_unavailable", "[tiles][gpu]" )
 {

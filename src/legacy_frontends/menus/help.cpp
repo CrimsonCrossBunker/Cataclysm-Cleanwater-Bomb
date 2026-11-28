@@ -26,7 +26,7 @@
 #include "cursesdef.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "mod_id_compat.h"
 #include "output.h"
@@ -35,9 +35,9 @@
 #include "string_formatter.h"
 #include "text_snippets.h"
 #include "translations.h"
-#include "ui_helpers.h"
+#include "legacy_frontends/menus/ui_helpers.h"
 #include "ui_profile.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 #if defined(__ANDROID__)
 namespace
@@ -301,8 +301,14 @@ std::string help::get_dir_grid()
     return movement;
 }
 
-std::map<int, inclusive_rectangle<point>> help::draw_menu( const catacurses::window &win,
-        int selected, std::map<int, input_event> &hotkeys ) const
+struct help_ui {
+    static std::map<int, inclusive_rectangle<point>> draw_menu(
+        const help &self, const catacurses::window &win,
+        int selected, std::map<int, input_event> &hotkeys );
+};
+
+std::map<int, inclusive_rectangle<point>> help_ui::draw_menu( const help &self,
+        const catacurses::window &win, int selected, std::map<int, input_event> &hotkeys )
 {
     std::map<int, inclusive_rectangle<point>> opt_map;
 
@@ -312,10 +318,10 @@ std::map<int, inclusive_rectangle<point>> help::draw_menu( const catacurses::win
                             _( "Please press one of the following for help on that topic:\n"
                                "Press ESC to return to the game." ) ) + 1;
 
-    size_t half_size = help_texts.size() / 2 + 1;
+    size_t half_size = self.help_texts.size() / 2 + 1;
     int second_column = divide_round_up( getmaxx( win ), 2 );
     size_t i = 0;
-    for( const auto &text : help_texts ) {
+    for( const auto &text : self.help_texts ) {
         std::string cat_name;
         auto hotkey_it = hotkeys.find( text.first );
         if( hotkey_it != hotkeys.end() ) {
@@ -463,7 +469,7 @@ void help::display_help() const
     ui.on_redraw( [&]( const ui_adaptor & ) {
         draw_border( w_help_border, BORDER_COLOR, _( "Help" ) );
         wnoutrefresh( w_help_border );
-        opt_map = draw_menu( w_help, sel, hotkeys );
+        opt_map = help_ui::draw_menu( *this, w_help, sel, hotkeys );
     } );
 
     do {

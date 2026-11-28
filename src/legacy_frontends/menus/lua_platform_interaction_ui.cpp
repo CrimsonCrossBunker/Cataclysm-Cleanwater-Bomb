@@ -17,14 +17,16 @@
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "game.h"
 #include "game_inventory.h"
-#include "input_popup.h"
-#include "inventory_ui.h"
+#include "legacy_frontends/menus/input_popup.h"
+#include "legacy_frontends/menus/inventory_ui.h"
+#include "legacy_frontends/menus/game_inventory_ui.h"
 #include "lua_platform_interaction.h"
+#include "legacy_frontends/menus/lua_platform_interaction_ui.h"
 #include "output.h"
 #include "overmap_ui.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #include "ranged.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/uilist.h"
 
 namespace cata::lua_platform
 {

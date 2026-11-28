@@ -2,7 +2,7 @@
 #include <utility>
 
 #include "cata_catch.h"
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 #include "coordinates.h"
 #include "point.h"
 

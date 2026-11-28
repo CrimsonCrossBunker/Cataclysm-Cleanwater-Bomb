@@ -16,19 +16,19 @@
 #include "lua_platform_canvas.h"
 #include "music.h"
 #include "output.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #include "sdlsound.h"
 #include "sounds.h"
-#include "string_input_popup.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/string_input_popup.h"
+#include "legacy_frontends/menus/uilist.h"
 
 #if defined(TILES)
     #include "cata_imgui.h"
-    #include "cata_tiles.h"
+    #include "legacy_frontends/sdl/cata_tiles.h"
     #include "imgui/imgui.h"
-    #include "input_context.h"
-    #include "sdltiles.h"
-    #include "ui_manager.h"
+    #include "legacy_frontends/input/input_context.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
+    #include "legacy_frontends/menus/ui_manager.h"
 #endif
 
 namespace cata::lua_platform

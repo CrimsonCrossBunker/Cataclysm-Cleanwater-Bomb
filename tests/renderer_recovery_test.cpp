@@ -9,13 +9,13 @@
 
 #include "cata_catch.h"
 #include "cata_imgui.h"
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 #include "cursesdef.h"
 #include "options_helpers.h"
 #include "output.h"
 #include "point.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 
 namespace
 {

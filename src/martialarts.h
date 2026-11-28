@@ -16,7 +16,6 @@
 #include "flat_set.h"
 #include "translation.h"
 #include "type_id.h"
-#include "uilist.h"
 
 class Character;
 class Creature;
@@ -511,27 +510,11 @@ class martialart
         std::map<std::string, lua_phase_handler, std::less<>> lua_phase_handlers;
 };
 
-class ma_style_callback : public uilist_callback
-{
-    private:
-        size_t offset;
-        const std::vector<matype_id> &styles;
-
-    public:
-        ma_style_callback( int style_offset, const std::vector<matype_id> &selectable_styles )
-            : offset( style_offset )
-            , styles( selectable_styles )
-        {}
-
-        bool key( const input_context &ctxt, const input_event &event, int entnum, uilist *menu ) override;
-        ~ma_style_callback() override = default;
-};
-
 tech_effect_data load_tech_effect_data( const JsonObject &e, std::string_view source = "" );
 void load_technique( const JsonObject &jo, const std::string &src );
 void load_martial_art( const JsonObject &jo, const std::string &src );
 void set_ordered_martial_art_handler( const matype_id &id, const std::string &phase,
-                                     std::string_view owner, const std::string &handler );
+                                      std::string_view owner, const std::string &handler );
 void check_martialarts();
 void clear_techniques_and_martial_arts();
 void finalize_martial_arts();

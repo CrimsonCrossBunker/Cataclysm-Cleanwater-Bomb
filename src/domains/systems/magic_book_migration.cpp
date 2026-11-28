@@ -43,7 +43,7 @@
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "generic_factory.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
 #include "json.h"
@@ -572,12 +572,6 @@ spellbook_effect_labels build_spellbook_effect_labels( const spell_type &sp,
     return labels;
 }
 } // namespace ccb::internal::magic_split
-
-
-void spellbook_callback::add_spell( const spell_id &sp )
-{
-    spells.emplace_back( sp.obj() );
-}
 
 static std::string color_number( const int num )
 {

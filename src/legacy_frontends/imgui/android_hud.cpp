@@ -23,7 +23,7 @@
     #include "color.h"
     #include "coordinates.h"
     #include "creature.h"
-    #include "cursesport.h"
+    #include "legacy_frontends/curses/cursesport.h"
     #include "input_context_actions.h"
     #include "item_location.h"
     #include "json.h"
@@ -31,7 +31,7 @@
     #include "omdata.h"
     #include "output.h"
     #include "overmapbuffer.h"
-    #include "sdltiles.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
     #include "translations.h"
     #include "widget.h"
 #endif

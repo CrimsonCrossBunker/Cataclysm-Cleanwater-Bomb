@@ -1,7 +1,7 @@
 #include "sprite_submission.h"
 
 #if defined(TILES)
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 #include "output.h"
 
 bool submit_sprite_command( const sprite_draw_command &command, const sprite_asset_binding &binding,

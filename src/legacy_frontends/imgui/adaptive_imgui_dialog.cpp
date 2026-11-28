@@ -9,10 +9,10 @@
 
 #include "cata_imgui.h"
 #include "imgui/imgui.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "translations.h"
 #include "ui_profile.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 namespace adaptive_imgui_dialog
 {

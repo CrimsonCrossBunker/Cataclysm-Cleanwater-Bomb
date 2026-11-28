@@ -1,5 +1,5 @@
 #if defined(TILES)
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 
 #include <cstddef>
 #include <cstdint>

@@ -2,7 +2,7 @@
 
 #if defined(TILES)
 
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 #include "output.h"
 
 sdl_render_backend::sdl_render_backend() = default;

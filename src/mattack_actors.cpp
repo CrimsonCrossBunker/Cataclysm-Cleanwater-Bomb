@@ -33,7 +33,7 @@
 #include "game.h"
 #include "generic_factory.h"
 #include "gun_mode.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "item.h"
 #include "item_factory.h"
 #include "item_location.h"

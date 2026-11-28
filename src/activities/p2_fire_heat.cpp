@@ -20,6 +20,7 @@
 #include "liquid_transfer.h"
 #include "vpart_position.h"
 #include "game_inventory.h"
+#include "legacy_frontends/menus/item_prompts.h"
 
 static const activity_id ACT_CONSUME( "ACT_CONSUME" );
 static const itype_id itype_battery( "battery" );
@@ -309,14 +310,13 @@ void fire_start_activity_actor::do_turn( player_activity &act, Character &who )
             act.execution() != activity_execution::authoritative ) {
             // Compatibility for an old single-player save that had not yet
             // displayed its tinder picker. New activities select before start.
-            inventory_filter_preset preset( []( const item_location & loc ) {
+            const item_location tinder = ccb::legacy_frontends::menus::prompt_item_pick_nearby(
+                                             who,
+            []( const item_location & loc ) {
                 return loc->has_flag( flag_TINDER );
-            } );
-            inventory_pick_selector selector( who, preset );
-            selector.add_nearby_items( pickup_range );
-            selector.add_character_items( who );
-            selector.set_title( _( "Select tinder to use for lighting a fire" ) );
-            const item_location tinder = selector.empty() ? item_location() : selector.execute();
+            },
+            _( "Select tinder to use for lighting a fire" ),
+            pickup_range );
             if( !still_working() ) {
                 return;
             }

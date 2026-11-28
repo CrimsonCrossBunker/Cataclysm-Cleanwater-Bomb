@@ -19,11 +19,6 @@ class JsonOut;
 class JsonValue;
 class Skill;
 
-namespace catacurses
-{
-class window;
-}  // namespace catacurses
-
 ///Compares two string_id by translated name
 template<typename T>
 class id_translated_name_comp
@@ -142,8 +137,6 @@ class diary
         void open_summary_page();
         time_accuracy time_acc() const;
 
-        /*Uses editor window class to edit the text.*/
-        void edit_page_ui( const std::function<catacurses::window()> &create_window );
         /*set page to be shown in ui*/
         int set_opened_page( int pagenum );
         /*create a new page and adds current character progression*/

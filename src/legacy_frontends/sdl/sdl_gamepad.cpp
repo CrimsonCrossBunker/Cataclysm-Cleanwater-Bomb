@@ -6,10 +6,10 @@
 #include <ostream>
 
 #include "debug.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "input_enums.h"
 #include "point.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "game.h"
 
 #ifndef M_PI

@@ -15,13 +15,13 @@
 #include "core/character_fwd.h"
 #include "creature.h"
 #include "cursesdef.h"
-#include "input_context.h"
-#include "inventory_ui.h"
+#include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/inventory_ui.h"
 #include "item_location.h"
 #include "memory_fast.h"
 #include "point.h"
 #include "translations.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "units.h"
 
 class npc;

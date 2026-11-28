@@ -14,7 +14,7 @@
 #include "display.h"
 #include "game_constants.h"
 #include "imgui/imgui.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "line.h"
 #include "mission.h"
 #include "npc.h"
@@ -26,7 +26,7 @@
 #include "timed_event.h"
 #include "translation.h"
 #include "translations.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "units.h"
 #include "units_utility.h"
 

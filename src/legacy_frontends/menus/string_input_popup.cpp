@@ -1,4 +1,4 @@
-#include "string_input_popup.h"
+#include "legacy_frontends/menus/string_input_popup.h"
 
 #include <cctype>
 #include <climits>
@@ -7,8 +7,8 @@
 #include "catacharset.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "generic_factory.h"
-#include "input.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "output.h"
 #include "point.h"
@@ -16,14 +16,14 @@
 #include "translation.h"
 #include "translations.h"
 #include "try_parse_integer.h"
-#include "uilist.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "uistate.h"
 #include "wcwidth.h"
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/sdl_wrappers.h"
-    #include "sdltiles.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
 #endif
 
 #if defined(__ANDROID__)

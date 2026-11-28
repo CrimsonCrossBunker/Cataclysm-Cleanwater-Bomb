@@ -27,7 +27,7 @@
 #include "mp_world_session.h"
 #include "npc.h"
 #include "output.h"
-#include "panels.h"
+#include "legacy_frontends/menus/panels.h"
 #include "player_activity.h"
 #include "point.h"
 #include "sleep.h"
@@ -35,7 +35,7 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "worldfactory.h"
 #ifdef TILES
     #include "legacy_frontends/sdl/sdl_wrappers.h"

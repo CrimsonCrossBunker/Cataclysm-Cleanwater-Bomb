@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "editmap.h"
+#include "legacy_frontends/menus/editmap.h"
 #include "enums.h"
 #include "flat_set.h"
 #include "item_location.h"

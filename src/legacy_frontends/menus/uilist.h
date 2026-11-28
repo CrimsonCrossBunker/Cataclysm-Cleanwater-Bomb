@@ -21,7 +21,7 @@
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "imgui/imgui.h"
 #undef IMGUI_DEFINE_MATH_OPERATORS
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "memory_fast.h"
 #include "pimpl.h"
 #include "point.h"

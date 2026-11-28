@@ -26,7 +26,7 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "advanced_inv.h"
+#include "legacy_frontends/menus/advanced_inv.h"
 #include "android_ui_mode.h" // IWYU pragma: keep
 #include "auto_note.h"
 #include "auto_pickup.h"
@@ -60,13 +60,14 @@
 #include "gun_mode.h"
 #include "hauling.h"
 #include "help.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "itype.h"
 #include "iuse.h"
 #include "legacy_frontends/menus/combat_prompts.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "level_cache.h"
-#include "live_view.h"
+#include "legacy_frontends/menus/live_view.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "magic_type.h"
@@ -86,7 +87,7 @@
 #include "options.h"
 #include "output.h"
 #include "overmap_ui.h"
-#include "panels.h"
+#include "legacy_frontends/menus/panels.h"
 #include "pathfinding.h"
 #include "player_activity.h"
 #include "ret_val.h"
@@ -281,12 +282,11 @@ void action_haul()
             choice.action = "all";
             break;
         case 2: {
-            inventory_haul_selector selector( player_character );
-            selector.add_map_items( player_character.pos_bub() );
-            selector.apply_selection( player_character.haul_list );
-            selector.set_title( _( "Select items to haul" ) );
-            selector.set_hint( _( "To select items, type a number before selecting." ) );
-            const drop_locations result = selector.execute( true );
+            const drop_locations result = ccb::legacy_frontends::menus::prompt_haul_items(
+                                              player_character, player_character.pos_bub(),
+                                              player_character.haul_list,
+                                              _( "Select items to haul" ),
+                                              _( "To select items, type a number before selecting." ) );
             choice.action = "select";
             for( const drop_location &entry : result ) {
                 choice.items.push_back( { capture_item_source( player_character, entry.first ), entry.second } );

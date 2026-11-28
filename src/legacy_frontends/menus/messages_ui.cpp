@@ -15,17 +15,17 @@
 #include "cursesdef.h"
 #include "debug.h"
 #include "enums.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "messages.h"
 #include "output.h"
-#include "panels.h"
+#include "legacy_frontends/menus/panels.h"
 #include "point.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
+#include "legacy_frontends/menus/string_input_popup.h"
 #include "translation.h"
 #include "translations.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 namespace ccb::legacy_frontends::menus
 {

@@ -17,7 +17,9 @@
 
 class basecamp;
 class Character;
+struct computer_terminal_window;
 class map;
+class scent_map;
 class static_popup;
 class tinymap;
 
@@ -305,7 +307,7 @@ class scoped_computer_terminal_ui
 {
     public:
         scoped_computer_terminal_ui(
-            catacurses::window &win, std::function<void()> on_redraw );
+            computer_terminal_window &win, std::function<void()> on_redraw );
         ~scoped_computer_terminal_ui();
         scoped_computer_terminal_ui( const scoped_computer_terminal_ui & ) = delete;
         scoped_computer_terminal_ui &operator=( const scoped_computer_terminal_ui & ) = delete;
@@ -315,6 +317,8 @@ class scoped_computer_terminal_ui
         std::unique_ptr<impl> pimpl_;
 };
 
+void draw_scent_map( const scent_map &scent, const catacurses::window &win,
+                     int div, const tripoint_bub_ms &center );
 void set_imgui_alloced_pair_count_bridge( int count );
 void reset_imgui_client_bridge();
 void prime_imgui_frame_bridge();

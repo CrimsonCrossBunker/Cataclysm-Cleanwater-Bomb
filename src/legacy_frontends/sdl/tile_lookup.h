@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 
 // One renderer-owned query frame. The bundle and season remain fixed while
 // requests are resolved; cached misses and borrowed results end with the frame.

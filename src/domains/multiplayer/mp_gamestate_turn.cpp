@@ -47,7 +47,7 @@
 #include "creature_tracker.h"
 #include "creature.h"
 #include "effect.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "do_turn.h"
 #include "inventory.h"
 #include "line.h"

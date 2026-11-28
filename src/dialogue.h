@@ -17,7 +17,7 @@
 #include "cata_lazy.h"
 #include "character_id.h"
 #include "dialogue_helpers.h"
-#include "dialogue_win.h"
+#include "legacy_frontends/menus/dialogue_win.h"
 #include "global_vars.h"
 #include "npc_opinion.h"
 #include "talker.h"

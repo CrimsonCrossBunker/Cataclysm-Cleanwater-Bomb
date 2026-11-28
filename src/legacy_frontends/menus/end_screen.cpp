@@ -17,12 +17,22 @@
 #include "game.h"
 #include "generic_factory.h"
 #include "imgui/imgui_stdlib.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "lua_platform_content.h"
 #include "lua_platform_runtime.h"
 #include "npc.h" // for parse_tags()! Why!
 #include "talker.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
+
+class end_screen_ui_impl : public cataimgui::window
+{
+    public:
+        std::string text;
+        explicit end_screen_ui_impl() : cataimgui::window( _( "The End" ) ) {
+        }
+    protected:
+        void draw_controls() override;
+};
 
 static const ascii_art_id ascii_art_ascii_tombstone( "ascii_tombstone" );
 

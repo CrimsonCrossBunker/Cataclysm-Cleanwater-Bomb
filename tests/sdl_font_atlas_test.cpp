@@ -14,7 +14,7 @@
 #include "legacy_frontends/sdl/sdl_font.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 
 namespace
 {

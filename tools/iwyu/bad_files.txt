@@ -18,7 +18,7 @@ src/catacharset.cpp
 src/debug.cpp
 src/editmap.cpp
 src/filesystem.cpp
-src/font_loader.cpp
+src/legacy_frontends/sdl/font_loader.cpp
 src/game.cpp
 src/input_context.cpp
 src/loading_ui.cpp

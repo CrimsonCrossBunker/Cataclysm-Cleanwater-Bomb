@@ -1,6 +1,6 @@
 #include "dialogue_internal.h"
-#include "trade_ui.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/trade_ui.h"
+#include "legacy_frontends/menus/veh_interact.h"
 
 static const efftype_id effect_currently_busy( "currently_busy" );
 static const furn_str_id furn_f_counter( "f_counter" );

@@ -26,7 +26,7 @@
 #include "faction.h"
 #include "hash_utils.h"
 #include "horde_entity.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "item_wakeup.h"
 #include "json.h"
 #include "json_loader.h"
@@ -73,7 +73,7 @@ static const oter_str_id oter_omt_obsolete( "omt_obsolete" );
 static const string_id<overmap_connection> overmap_connection_local_road( "local_road" );
 
 #if defined(__ANDROID__)
-    #include "input.h"
+    #include "legacy_frontends/input/input.h"
 
     extern std::map<std::string, std::list<input_event>> quick_shortcuts_map;
 #endif

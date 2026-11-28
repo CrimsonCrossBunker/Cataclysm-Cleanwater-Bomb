@@ -1,6 +1,6 @@
 #include "recipe_dictionary.h"
 
-#include <input_context.h>
+#include "legacy_frontends/input/input_context.h"
 #include <recipe.h>
 #include <type_id.h>
 #include <algorithm>
@@ -31,7 +31,7 @@
 #include "flag.h"
 #include "flexbuffer_json.h"
 #include "init.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "item.h"
 #include "item_factory.h"
 #include "itype.h"

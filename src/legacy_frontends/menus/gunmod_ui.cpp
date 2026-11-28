@@ -24,7 +24,7 @@
 #include "game.h"
 #include "game_inventory.h"
 #include "gun_mode.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "item.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -43,10 +43,10 @@
 #include "ret_val.h"
 #include "skill.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
+#include "legacy_frontends/menus/string_input_popup.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -429,7 +429,7 @@ std::vector<std::string> requirements( const Character &who, const item_location
     if( installing ) {
         const auto options = installation_options( who, gun, *mod );
         const installation_option &option = options[std::min( state.tool,
-                                                      static_cast<int>( options.size() ) - 1 )];
+            static_cast<int>( options.size() ) - 1 )];
         lines.push_back( string_format( _( "Tool: %1$s; charges: %2$d [%3$s]" ), option.name(),
                                         option.charges, option.available ? _( "available" ) : _( "unavailable" ) ) );
         lines.push_back( string_format( _( "Success: %1$d%%; damage on failure: %2$d%%" ),
@@ -525,14 +525,14 @@ void show( Character &who, item_location gun, bool resume )
         trim_and_print( display.root, point::south_east, std::max( 1, TERMX - 2 ), c_light_gray,
                         string_format( _( "Filter: %1$s [%2$s]" ), filter, availability ) );
         const std::string controls = string_format( _( "%1$s Switch  %2$s Install/remove  %3$s Filter  "
-                                     "%4$s Tool  %5$s Details  %6$s Help  %7$s Back" ),
-                                     context.get_desc( "NEXT_TAB" ), context.get_desc( "CONFIRM" ),
-                                     context.get_desc( "FILTER" ), context.get_desc( "CHANGE_TOOL" ),
-                                     context.get_desc( "EXAMINE" ), context.get_desc( "HELP_KEYBINDINGS" ),
-                                     context.get_desc( "QUIT" ) );
+                                                       "%4$s Tool  %5$s Details  %6$s Help  %7$s Back" ),
+            context.get_desc( "NEXT_TAB" ), context.get_desc( "CONFIRM" ),
+            context.get_desc( "FILTER" ), context.get_desc( "CHANGE_TOOL" ),
+            context.get_desc( "EXAMINE" ), context.get_desc( "HELP_KEYBINDINGS" ),
+            context.get_desc( "QUIT" ) );
         const std::string compact = string_format( _( "%1$s Switch  %2$s Confirm  %3$s Help  %4$s Back" ),
-                                    context.get_desc( "NEXT_TAB" ), context.get_desc( "CONFIRM" ),
-                                    context.get_desc( "HELP_KEYBINDINGS" ), context.get_desc( "QUIT" ) );
+            context.get_desc( "NEXT_TAB" ), context.get_desc( "CONFIRM" ),
+            context.get_desc( "HELP_KEYBINDINGS" ), context.get_desc( "QUIT" ) );
         trim_and_print( display.root, point( 1, TERMY - 2 ), std::max( 1, TERMX - 2 ), c_light_gray,
                         utf8_width( controls, true ) > TERMX - 2 ? compact : controls );
         wnoutrefresh( display.root );
@@ -595,7 +595,7 @@ void show( Character &who, item_location gun, bool resume )
             denial.clear();
             preview.emplace( *gun );
             const bool compatible = display_mod && ( !installing ||
-                                    gun->is_gunmod_compatible( *display_mod ).success() );
+                gun->is_gunmod_compatible( *display_mod ).success() );
             if( display_mod ) {
                 denial = installing ? installation_denial( who, gun, *display_mod ) :
                          removal_denial( *gun, *display_mod );
@@ -707,7 +707,7 @@ void show( Character &who, item_location gun, bool resume )
                 return catacurses::newwin( TERMY, TERMX, point::zero );
             }, _( "Modification details" ), text );
         } else if( action == "COMPARE" && selected && preview ) {
-            game_menus::inv::compare_item_menu( *gun, *preview, _( "Modification preview" ) ).show();
+            game_menus::inv::confirm_compare_items( *gun, *preview, _( "Modification preview" ) );
         } else if( action == "CONFIRM" ) {
             if( state.right_active && !selected && !right_rows.empty() ) {
                 state.slot_filter = right_rows[state.right.selected].location;
@@ -740,7 +740,7 @@ void show( Character &who, item_location gun, bool resume )
             } else {
                 const auto options = installation_options( who, gun, *selected );
                 const installation_option option = options[std::min( state.tool,
-                                                             static_cast<int>( options.size() ) - 1 )];
+                    static_cast<int>( options.size() ) - 1 )];
                 if( !option.available ) {
                     popup( _( "The selected tool does not have enough charges." ) );
                     continue;

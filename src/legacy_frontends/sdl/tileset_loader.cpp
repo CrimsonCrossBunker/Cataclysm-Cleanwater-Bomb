@@ -1,5 +1,5 @@
 #if defined(TILES)
-#include "tileset_loader.h"
+#include "legacy_frontends/sdl/tileset_loader.h"
 
 #include <algorithm>
 #include <array>
@@ -30,7 +30,7 @@
 #include "cursesdef.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "json_loader.h"
 #include "mod_tileset.h"
 #include "options.h"
@@ -41,7 +41,7 @@
 #include "legacy_frontends/sdl/sdl_utils.h"
 #include "legacy_frontends/sdl/sdl_version_wrappers.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 #include "smooth_lighting.h"
 #include "translation.h"
 #include "type_id.h"

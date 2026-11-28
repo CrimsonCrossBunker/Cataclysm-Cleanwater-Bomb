@@ -1,4 +1,4 @@
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 
 #include <algorithm>
 #include <array>
@@ -10,10 +10,10 @@
 #include "color.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "imgui/imgui.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "output.h"
 #include "string_formatter.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 class query_popup_impl : public cataimgui::window
 {

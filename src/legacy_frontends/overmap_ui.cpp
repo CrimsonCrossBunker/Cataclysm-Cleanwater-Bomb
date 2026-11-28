@@ -1,5 +1,7 @@
 #include "overmap_ui.h"
 
+#include "legacy_frontends/menus/overmap_sidebar_ui.h"
+
 #include <map_scale_constants.h>
 #include <algorithm>
 #include <array>
@@ -46,7 +48,7 @@
 #include "horde_entity.h"
 #include "horde_map.h"
 #include "imgui/imgui.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "json.h"
 #include "line.h"
@@ -73,21 +75,21 @@
 #include "overmap_debug.h"
 #include "overmap_types.h"
 #include "overmapbuffer.h"
-#include "panels.h"
+#include "legacy_frontends/menus/panels.h"
 #include "point.h"
 #include "regional_settings.h"
 #include "rng.h"
-#include "sdltiles.h" // IWYU pragma: keep
+#include "legacy_frontends/sdl/sdltiles.h" // IWYU pragma: keep
 #include "simple_pathfinding.h"
 #include "sounds.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
+#include "legacy_frontends/menus/string_input_popup.h"
 #include "text.h"
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
@@ -98,7 +100,7 @@
 
 #ifdef TILES
     #include "cached_options.h"
-    #include "cata_tiles.h"
+    #include "legacy_frontends/sdl/cata_tiles.h"
 #endif // TILES
 
 enum class cube_direction : int;
@@ -3121,10 +3123,10 @@ std::optional<tripoint_abs_omt> teleporter_list::choose_teleport_location()
     uilist teleport_selector;
     teleport_selector.desired_bounds = {
         -1.0,
-            -1.0,
-            std::max( 80, TERMX * 3 / 8 ) *ImGui::CalcTextSize( "X" ).x,
-            clamp( static_cast<int>( known_teleporters.size() ), 24, TERMY * 9 / 10 ) *ImGui::GetTextLineHeightWithSpacing(),
-        };
+        -1.0,
+        std::max( 80, TERMX * 3 / 8 ) *ImGui::CalcTextSize( "X" ).x,
+        clamp( static_cast<int>( known_teleporters.size() ), 24, TERMY * 9 / 10 ) *ImGui::GetTextLineHeightWithSpacing(),
+    };
 
     int index = 0;
     std::map<int, tripoint_abs_omt> index_pairs;

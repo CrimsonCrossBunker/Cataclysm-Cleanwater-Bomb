@@ -1,4 +1,4 @@
-#include "iuse_software_kitten.h"
+#include "legacy_frontends/menus/iuse_software_kitten.h"
 
 #include <algorithm>
 #include <chrono>
@@ -9,15 +9,15 @@
 #include <vector>
 
 #include "cuboid_rectangle.h"
-#include "input.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "output.h"
 #include "rng.h"
 #include "text_snippets.h"
 #include "translation.h"
 #include "translations.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 static constexpr int EMPTY = -1;
 static constexpr int ROBOT = 0;

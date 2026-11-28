@@ -26,7 +26,7 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "advanced_inv.h"
+#include "legacy_frontends/menus/advanced_inv.h"
 #include "android_ui_mode.h" // IWYU pragma: keep
 #include "auto_note.h"
 #include "auto_pickup.h"
@@ -61,13 +61,14 @@
 #include "gun_mode.h"
 #include "hauling.h"
 #include "help.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "itype.h"
 #include "iuse.h"
 #include "legacy_frontends/menus/combat_prompts.h"
+#include "legacy_frontends/worldfactory_ui.h"
 #include "level_cache.h"
-#include "live_view.h"
+#include "legacy_frontends/menus/live_view.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "magic_type.h"
@@ -87,7 +88,7 @@
 #include "options.h"
 #include "output.h"
 #include "overmap_ui.h"
-#include "panels.h"
+#include "legacy_frontends/menus/panels.h"
 #include "pathfinding.h"
 #include "player_activity.h"
 #include "ret_val.h"
@@ -289,7 +290,8 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             break;
 
         case ACTION_WORLD_MODS:
-            world_generator->show_active_world_mods( world_generator->active_world->active_mod_order );
+            worldfactory_ui::show_active_world_mods(
+                *world_generator, world_generator->active_world->active_mod_order );
             break;
 
         case ACTION_EXPORT_BUG_REPORT_ARCHIVE:

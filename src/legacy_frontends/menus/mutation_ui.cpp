@@ -21,20 +21,21 @@
 #include "enums.h"
 #include "game_constants.h"
 #include "imgui/imgui.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "inventory.h"
 #include "localized_comparator.h"
 #include "magic.h"
+#include "legacy_frontends/menus/spellbook_callback.h"
 #include "mutation.h"
 #include "npc.h"
 #include "npc_attack.h"
 #include "output.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #include "requirements.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 namespace
 {
 enum class mutation_menu_mode {
@@ -1232,6 +1233,11 @@ static void draw_spellbook_info( const spell_type &sp )
 
         ImGui::EndTable();
     }
+}
+
+void spellbook_callback::add_spell( const spell_id &sp )
+{
+    spells.emplace_back( sp.obj() );
 }
 
 float spellbook_callback::desired_extra_space_right( )

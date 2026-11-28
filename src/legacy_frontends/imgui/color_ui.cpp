@@ -21,17 +21,17 @@
 #include "cursesdef.h"
 #include "filesystem.h"
 #include "imgui/imgui.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "output.h"
 #include "path_info.h"
 #include "point.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "ui_helpers.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_helpers.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "ui_profile.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/uilist.h"
 
 nc_color::operator ImVec4() const
 {

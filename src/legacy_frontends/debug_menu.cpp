@@ -1,5 +1,7 @@
 #include "debug_menu.h"
 
+#include "legacy_frontends/menus/overmap_sidebar_ui.h"
+
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -41,7 +43,7 @@
     #include "cata_shader.h"
 
     #include "legacy_frontends/sdl/sdl_utils.h"
-    #include "sdltiles.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
     #include "shader_tint_self_test.h"
     #include "tile_tint.h"
 #endif
@@ -76,11 +78,11 @@
 #include "game_inventory.h"
 #include "global_vars.h"
 #include "imgui/imgui.h"
-#include "imgui_demo.h"
-#include "input.h"
-#include "input_context.h"
+#include "legacy_frontends/imgui/imgui_demo.h"
+#include "legacy_frontends/input/input.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
+#include "legacy_frontends/menus/input_popup.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_location.h"
@@ -122,7 +124,7 @@
 #include "pathfinding.h"
 #include "pimpl.h"
 #include "point.h"
-#include "popup.h"
+#include "legacy_frontends/menus/popup.h"
 #include "proficiency.h"
 #include "recipe_dictionary.h"
 #include "relic.h"
@@ -138,8 +140,8 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"

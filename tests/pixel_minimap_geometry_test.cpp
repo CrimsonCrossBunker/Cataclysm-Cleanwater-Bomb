@@ -8,7 +8,7 @@
 #include "point.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 
 TEST_CASE( "render_read_pixels_honors_requested_format", "[tiles][pixel_minimap]" )
 {

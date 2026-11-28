@@ -18,14 +18,14 @@
 #include "mp_gamestate.h"
 #include "game.h"
 #include "imgui/imgui.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "localized_comparator.h"
 #include "memory_fast.h"
 #include "npc.h"
 #include "overmapbuffer.h"
 #include "skill.h"
 #include "translations.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 
 static int filter_skill_input_callback( ImGuiInputTextCallbackData *data )

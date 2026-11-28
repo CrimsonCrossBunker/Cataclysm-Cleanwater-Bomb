@@ -10,7 +10,7 @@
 #include "avatar.h"
 #include "cata_scope_helpers.h"
 #include "rng.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "vpart_position.h"
 #include "flag.h"
 #include "game_constants.h"

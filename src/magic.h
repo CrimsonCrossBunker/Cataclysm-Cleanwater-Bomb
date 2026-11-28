@@ -26,7 +26,6 @@
 #include "sounds.h"
 #include "translation.h"
 #include "type_id.h"
-#include "uilist.h"
 
 class Character;
 class Creature;
@@ -991,16 +990,6 @@ effect_map{
     { "none", spell_effect::none }
 };
 } // namespace spell_effect
-
-class spellbook_callback : public uilist_callback
-{
-    private:
-        std::vector<spell_type> spells;
-    public:
-        void add_spell( const spell_id &sp );
-        void refresh( uilist *menu ) override;
-        float desired_extra_space_right( ) override;
-};
 
 // Utility structure to run area queries over weight map. It uses shortest-path-expanding-tree,
 // similar to the ones used in pathfinding. Some spell effects, like area_pull use the final

@@ -14,7 +14,7 @@
 #include "cursesdef.h"
 #include "debug.h"
 #include "game.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "line.h"
 #include "map.h"
 #include "mp_client_conn.h"
@@ -27,14 +27,14 @@
 #include "options.h"
 #include "output.h"
 #include "overmap_ui.h"
-#include "panels.h"
-#include "popup.h"
+#include "legacy_frontends/menus/panels.h"
+#include "legacy_frontends/menus/popup.h"
 #include "rng.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
+#include "legacy_frontends/menus/string_input_popup.h"
 #include "translations.h"
-#include "ui_manager.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "enums.h"
 #include "item.h"
 #include "item_uid.h"
@@ -119,9 +119,12 @@ shared_ptr_fast<game::draw_callback_t> zone_manager_ui::create_zone_callback(
     } );
 }
 
-void zone_manager_ui::zones_manager_shortcuts( const catacurses::window &w_info,
-        faction_id const &faction,
-        bool show_all_zones, const input_context &ctxt, const int width )
+namespace
+{
+
+void zones_manager_shortcuts( const catacurses::window &w_info,
+                              faction_id const &faction,
+                              bool show_all_zones, const input_context &ctxt, const int width )
 {
     werase( w_info );
 
@@ -161,9 +164,9 @@ void zone_manager_ui::zones_manager_shortcuts( const catacurses::window &w_info,
     wnoutrefresh( w_info );
 }
 
-void zone_manager_ui::zones_manager_draw_borders( const catacurses::window &w_border,
-        const catacurses::window &w_info_border,
-        const int iInfoHeight, const int width )
+void zones_manager_draw_borders( const catacurses::window &w_border,
+                                 const catacurses::window &w_info_border,
+                                 const int iInfoHeight, const int width )
 {
     wattron( w_border, c_light_gray );
     // NOLINTNEXTLINE(cata-use-named-point-constants)
@@ -196,6 +199,8 @@ void zone_manager_ui::zones_manager_draw_borders( const catacurses::window &w_bo
 
     wnoutrefresh( w_info_border );
 }
+
+} // namespace
 
 void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_session> &server_draft )
 {
@@ -255,7 +260,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
         w_zones_info = catacurses::newwin( zone_ui_height - zone_options_height - 1,
                                            zone_ui_width - 2, point( offsetX + 1, w_zone_height ) );
         w_zones_info_border = catacurses::newwin( zone_ui_height, zone_ui_width,
-                              point( offsetX, w_zone_height ) );
+            point( offsetX, w_zone_height ) );
         w_zones_options = catacurses::newwin( zone_options_height - 1, zone_ui_width - 2,
                                               point( offsetX + 1, TERMY - zone_options_height ) );
 
@@ -372,7 +377,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
     bool zone_blink = false;
     bool zone_cursor = false;
     shared_ptr_fast<game::draw_callback_t> zone_cb = create_zone_callback(
-                zone_start, zone_end, zone_blink, zone_cursor );
+            zone_start, zone_end, zone_blink, zone_cursor );
     g->add_draw_callback( zone_cb );
 
     // This lambda returns either absolute coordinates or relative-to-player
@@ -402,11 +407,11 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
         const look_around_result first =
         g->look_around( /*show_window=*/false, center, center, false, true, false );
         if( first.position )
-        {
-            popup.message( "%s", _( "Select second point." ) );
+    {
+        popup.message( "%s", _( "Select second point." ) );
 
             const look_around_result second = g->look_around( /*show_window=*/false, center, *first.position,
-                    true, true, false );
+                true, true, false );
             if( second.position ) {
                 tripoint_abs_ms first_abs =
                 here.get_abs(
@@ -451,11 +456,11 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
         const look_around_result first =
         g->look_around( /*show_window=*/false, center, center, false, true, false );
         if( first.position )
-        {
-            popup.message( "%s", _( "Select second point." ) );
+    {
+        popup.message( "%s", _( "Select second point." ) );
 
             const look_around_result second = g->look_around( /*show_window=*/false, center, *first.position,
-                    true, true, false );
+                true, true, false );
             if( second.position ) {
                 tripoint_rel_ms first_rel(
                     std::min( first.position->x() - pos.x(), second.position->x() - pos.x() ),
@@ -520,7 +525,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                     mvwprintz( w_zones, point( zone_ui_width - 13, iNum - start_index ), colorLine, "%*d %s",
                                5, static_cast<int>( trig_dist( player_absolute_pos, center ) ),
                                direction_name_short( direction_from( player_absolute_pos,
-                                                     center ) ) );
+                                       center ) ) );
 
                     //Draw Vehicle Indicator
                     mvwprintz( w_zones, point( zone_ui_width - 4, iNum - start_index ), colorLine,
@@ -659,7 +664,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                 const std::string &name = maybe_name.value();
 
                 const std::optional<std::pair<tripoint_rel_ms, tripoint_rel_ms>> position =
-                            query_personal_position();
+                    query_personal_position();
                 if( !position ) {
                     break;
                 }
@@ -800,8 +805,8 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                         // could center the screen to the position it represents
                         tripoint_bub_ms view_center = here.get_bub( zone.get_center_point() );
                         const look_around_result result_local = g->look_around( false, view_center,
-                                                                zone_local_start_point, false, false,
-                                                                false, true, zone_local_end_point );
+                            zone_local_start_point, false, false,
+                            false, true, zone_local_end_point );
                         if( result_local.position ) {
                             const tripoint_abs_ms new_start_point = here.get_abs( *result_local.position );
                             const tripoint_abs_ms new_end_point = zone.get_end_point() - zone.get_start_point() +

@@ -56,7 +56,7 @@
 #include "mp_item_source.h"
 #include "output.h"
 #include "remote_vehicle_activity.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "walking.h"
 #include "cata_scope_helpers.h"
 

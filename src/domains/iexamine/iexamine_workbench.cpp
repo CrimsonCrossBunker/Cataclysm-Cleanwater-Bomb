@@ -66,7 +66,7 @@
 #include "handle_liquid.h"
 #include "harvest.h"
 #include "iexamine.h"
-#include "input_context.h"
+#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
 #include "item_components.h"
@@ -330,7 +330,7 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
         work_on_craft,
         get_items,
         undeploy,
-        cancel_menu = UILIST_CANCEL
+        cancel_menu = ccb::legacy_frontends::menus::IEXAMINE_PROMPT_CANCEL
     };
 
     const std::string menu_title = string_format( pgettext( "furniture", "What to do at the %s?" ),
@@ -339,13 +339,16 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
     std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
     options.emplace_back( start_craft, "start_craft", _( "Craft items" ), true, '1' );
     options.emplace_back( repeat_craft, "repeat_craft", _( "Recraft last recipe" ), true, '2' );
-    options.emplace_back( start_long_craft, "start_long_craft", _( "Craft as long as possible" ), true, '3' );
-    options.emplace_back( work_on_craft, "work_on_craft", _( "Work on craft or disassembly" ), !crafts.empty(), '4' );
+    options.emplace_back( start_long_craft, "start_long_craft", _( "Craft as long as possible" ), true,
+                          '3' );
+    options.emplace_back( work_on_craft, "work_on_craft", _( "Work on craft or disassembly" ),
+                          !crafts.empty(), '4' );
     if( has_get_items ) {
         options.emplace_back( get_items, "get_items", _( "Get items" ), items_at_loc, 'g' );
     }
     if( is_undeployable ) {
-        options.emplace_back( undeploy, "undeploy", string_format( _( "Take down the %s" ), name ), true, 't' );
+        options.emplace_back( undeploy, "undeploy", string_format( _( "Take down the %s" ), name ), true,
+                              't' );
     }
     ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
     menu_cfg.text = menu_title;

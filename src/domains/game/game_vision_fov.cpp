@@ -29,13 +29,13 @@
 #include "construction.h"
 #include "creature_tracker.h"
 #include "current_map.h"
-#include "editmap.h"
+#include "legacy_frontends/menus/editmap.h"
 #include "enums.h"
 #include "event_bus.h"
 #include "flexbuffer_json-inl.h"
 #include "gates.h"
 #include "iexamine.h"
-#include "input.h"
+#include "legacy_frontends/input/input.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_activation.h"
@@ -52,7 +52,7 @@
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "level_cache.h"
 #include "lightmap.h"
-#include "live_view.h"
+#include "legacy_frontends/menus/live_view.h"
 #include "lua_platform_loader.h"
 #include "lua_platform_runtime.h"
 #include "magic.h"
@@ -75,7 +75,7 @@
 #include "rng.h"
 #include "scent_map.h"
 #include "start_location.h"
-#include "surroundings_menu.h"
+#include "legacy_frontends/menus/surroundings_menu.h"
 #include "talker.h"
 #include "temp_crafting_inventory.h"
 #include "timed_event.h"
@@ -83,7 +83,7 @@
 #include "translations.h"
 #include "trap.h"
 #include "veh_appliance.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "vehicle.h"
 #include "vehicle_control.h"
 #include "vertical_movement.h"
@@ -372,7 +372,8 @@ void game::display_scent()
         }
         div = *chosen_div;
         shared_ptr_fast<game::draw_callback_t> scent_cb = make_shared_fast<game::draw_callback_t>( [&]() {
-            scent.draw( w_terrain, div * 2, u.pos_bub() + u.view_offset );
+            ccb::legacy_frontends::menus::draw_scent_map(
+                scent, w_terrain, div * 2, u.pos_bub() + u.view_offset );
         } );
         g->add_draw_callback( scent_cb );
 

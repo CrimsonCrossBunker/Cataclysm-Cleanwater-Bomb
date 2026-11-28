@@ -44,7 +44,7 @@
 #include "translations.h"
 #include "type_id.h"
 #include "units.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "vehicle.h"
 #include "vehicle_selector.h"
 #include "vpart_position.h"

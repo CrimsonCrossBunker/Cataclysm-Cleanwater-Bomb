@@ -9,10 +9,10 @@
 
 #include "color.h"
 #include "color_loader.h"
-#include "cursesport.h"
+#include "legacy_frontends/curses/cursesport.h"
 #include "debug.h"
 #include "point.h"
-#include "sdltiles.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 
 static color_pixel_function_map builtin_color_pixel_functions = {
     { "color_pixel_none", nullptr },

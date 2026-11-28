@@ -51,7 +51,7 @@
 #include "mp_item_source.h"
 #include "remote_vehicle_activity.h"
 #include "spell_casting_choice.h"
-#include "veh_interact.h"
+#include "legacy_frontends/menus/veh_interact.h"
 #include "cata_scope_helpers.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)

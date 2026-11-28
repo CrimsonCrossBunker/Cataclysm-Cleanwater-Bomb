@@ -21,7 +21,7 @@
 #include "point.h"
 #include "submap.h"
 #include "type_id.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 struct ImGuiContext;
 

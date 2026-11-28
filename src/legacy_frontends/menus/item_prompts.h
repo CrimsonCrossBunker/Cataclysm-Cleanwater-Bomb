@@ -129,6 +129,15 @@ drop_locations prompt_item_multiselect_nearby(
     const std::string &empty_msg,
     int radius );
 
+std::string format_item_stat_ratio( int cur_value, int max_value,
+                                    const std::function<std::string( int )> &disp_func );
+drop_locations prompt_haul_items(
+    Character &who,
+    const tripoint_bub_ms &pos,
+    std::vector<item_location> &current_selection,
+    const std::string &title,
+    const std::string &hint );
+
 bool is_inventory_key_bound_for_avatar( char ch );
 int run_exosuit_interact_ui( item *it );
 

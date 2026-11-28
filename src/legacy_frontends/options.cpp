@@ -20,14 +20,14 @@
 #include "catacharset.h"
 #include "color.h"
 #include "cursesdef.h"
-#include "cursesport.h" // IWYU pragma: keep
+#include "legacy_frontends/curses/cursesport.h" // IWYU pragma: keep
 #include "debug.h"
 #include "filesystem.h"
 #include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
-#include "input_context.h"
-#include "input_popup.h"
+#include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/input_popup.h"
 #include "json.h"
 #include "lang_stats.h"
 #include "line.h"
@@ -35,18 +35,19 @@
 #include "output.h"
 #include "path_info.h"
 #include "point.h"
-#include "popup.h"
-#include "sdltiles.h" // IWYU pragma: keep
+#include "legacy_frontends/menus/popup.h"
+#include "legacy_frontends/sdl/sdltiles.h" // IWYU pragma: keep
 #include "sdlsound.h"
 #include "sounds.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
+#include "legacy_frontends/menus/string_input_popup.h"
 #include "system_locale.h"
 #include "translations.h"
 #include "try_parse_integer.h"
 #include "ui_profile.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "worldfactory.h"
+#include "legacy_frontends/worldfactory_ui.h"
 
 #if defined(TILES)
     #include "cata_imgui.h"
@@ -60,7 +61,7 @@
 #endif
 
 #if defined(TILES)
-    #include "cata_tiles.h"
+    #include "legacy_frontends/sdl/cata_tiles.h"
 #endif // TILES
 
 #include <algorithm>
@@ -4439,7 +4440,7 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
         opt_tab_map.clear();
         if( world_options_only ) {
             if( with_tabs ) {
-                worldgen_tab_map = worldfactory::draw_worldgen_tabs( w_options_border, sel_worldgen_tab );
+                worldgen_tab_map = worldfactory_ui::draw_worldgen_tabs( w_options_border, sel_worldgen_tab );
             } else {
                 werase( w_options_border );
                 draw_border( w_options_border );

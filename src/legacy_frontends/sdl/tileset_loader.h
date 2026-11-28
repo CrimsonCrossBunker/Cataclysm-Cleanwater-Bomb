@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "atlas_bake_plan.h"
-#include "cata_tiles.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
 #include "point.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 

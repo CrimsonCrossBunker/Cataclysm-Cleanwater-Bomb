@@ -6,7 +6,7 @@
 #include "cata_scope_helpers.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/ui_manager.h"
 
 #if defined(TILES)
     #include <initializer_list>
@@ -15,7 +15,7 @@
     #include "point.h"
     #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
     #include "legacy_frontends/sdl/sdl_wrappers.h"
-    #include "sdltiles.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
 #endif
 
 namespace
