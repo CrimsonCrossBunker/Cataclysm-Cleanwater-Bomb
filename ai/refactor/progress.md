@@ -287,6 +287,23 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - Sub-WP verification note: Full `cataclysm-tiles` link and `RELEASE=1` `tests/cata_test` / L4 / sharded L5 / L6 checks are deferred from `WP3.7d` directly to the Phase 3 Exit Gate immediately following `[R3.7d]` (`319` cached `PCH=0` test `.o` files preserved in `build/obj-tests-saved`).
   - Completion Gate (`--wp --update-ratchet` and `--phase 3`, `ast=libclang`): `Overall: PASSED` — `G1: 5029 -> 4660 <= 4753`, `G2: 959`, `G3: 450`, `G4: 4877`, `U1=0`, `U2=0`, `U3=0`, `T1: 617`, `T2: 1016`, `T3=(851,91,4)`, `F1: 136`, `F2: 463`, `S1: 1196`, `S2: 79`, `S3: 23`, `H1_total=1205 <= 1205`, `D1..D5=0`, `B1=2, B2=0`, `Q4=(1387, 1804)`.
 
+### Phase 3 Exit Gate (L5/L6 Verification & Tag)
+- **Inventory Refresh & L4 Contracts (`[R3.exit-prep]` `4caaec7c72b`)**:
+  - Refreshed generated contract/ledger files after Phase 3 source/header refactors (`data/lua/reference/ccb_platform_{native_inventory,api_v1}.json`, `data/reference/json/ccb_{json_object_types,eoc_conditions,eoc_effects}.json`, `ai/lua-first-replacement-ledger.yml`), preserving `184` Platform v1 export roots, `1387` classes, `1804` functions/methods, `8032` fields, `192` JSON object types, and `276` EOC conditions.
+  - All L4 checks passed: `check_platform_native_inventory.py`, `check_platform_contract.py`, `check_platform_coverage.py`, `check_luals_declarations.py`, `check_cmake_contract.py`, `check_lua_first_replacement_ledger.py`, `generate_contracts.py --check`, `check_project_metadata.py`, `tools/lua_api` (`96` tests: `85` OK, `11` skipped), `tools/agent` (`206` OK), `tools/json_api` (`17` OK).
+- **3-Target Build & `tileset_bridge` Fix (`[R3.exit-fix]` `fdc5710f5a8`)**:
+  - Routed `Creature::on_move` sprite glide through `ccb::legacy_frontends::start_creature_move_anim_bridge` (`src/legacy_frontends/tileset_bridge.h`, `src/legacy_frontends/sdl/tileset_bridge.cpp`, `src/creature.cpp`).
+  - Built and verified all 3 `RELEASE=1 PCH=0` targets via `safe-build`: `./cataclysm-tiles` (`TILES=1 SOUND=1`, `+tiles, +sound`), `./cataclysm` (`TILES=0`, `-tiles, -sound`), and `./tests/cata_test` (`cataclysm.a` + swapped `build/obj-tests-saved/obj-release`; `tests/build/` absent and `build/obj-tests-saved/obj-release/` restored).
+  - Static checks: `check_arch_boundaries.py --check --strict-target` (`0 errors, 0 warnings`), `check_ui_blocking.py --check` (`0 errors`, `files=526, legacy_calls=0, headless_guards=0`, `Global Modal Hooks: 5/5`), `check_include_hygiene.py --manifest-only` (`valid`).
+- **L5 Full Catch2 Sweep (`/tmp/phase3_l5_report.json`) & `[refactor_safety]`**:
+  - Executed `4,128/4,128` tests across `8` shards (`max_workers=2`, cgroup `MemoryHigh=3000M`/`MemoryMax=4000M`, `env PATH=`, `--rng-seed 20261125 --order lex`, `wall_elapsed_sec=1049.48`, `missing_count=0`, `crashes=[]`, `known_baseline_uilist_aborts=[]`): `3,979` passed, `141` pre-existing baseline failures reproduced, `19` baseline failures now passing, and all `8` initial batch-noise failures passed isolated (`unexpected_after_isolated_recheck=[]`) -> `0` regressions.
+  - Explicit `[refactor_safety]` run passed (`663 assertions in 24 test cases`).
+- **L6 Live MCP & Simulation Benchmark**:
+  - `tools/dev_mcp/smoke_e2e.py --binary ./cataclysm` (`18/18`, `ALL LIVE MCP E2E CHECKS PASSED!`) and `tools/dev_mcp/scenario_regression.py --binary ./cataclysm --verify-determinism` (`0 errors / 0 debugmsg` + `CROSS-RUN DETERMINISM CHECK PASSED!`).
+  - `bench_refactor_perf.py --skip-rebuild` (3 runs x 1,000 turns, seed `20261125`): `mean_ms_per_turn = 16.126017` (`min=16.113607, median=16.127470, max=16.136974, stdev=0.011751`, `-0.37%` vs Phase 0 baseline `16.186161` and within `<= 110%` cap `17.805`; `monsters_cleared=137`, `0` debugmsg errors).
+- **Phase 3 Gate (`check_refactor_completion.py --phase 3` and `--wp`, `ast=libclang`)**: `Overall: PASSED` (`G1=4660 <= 4753, G2=959, G3=450, G4=4877, U1=0, U2=0, U3=0, T1=617, T2=1016, T3=(851,91,4), F1=136, F2=463, S1=1196, S2=79, S3=23, H1_total=1205, D1=0, D2=0, D3=0, D4=0, D5=0, B1=2, B2=0, Q4=(1387, 1804)`). Tagged `r-phase3-done`.
+
+
 
 
 
