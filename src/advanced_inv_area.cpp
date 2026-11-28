@@ -71,7 +71,11 @@ static void populate_vehicle_cargo( const map &here, const tripoint_bub_ms &pos,
     veh = nullptr;
     vstor = -1;
     vstor_parts.clear();
-    const std::vector<vpart_reference> cargo = here.veh_at( pos ).cargo_parts( true, true );
+    const optional_vpart_position target_vp = here.veh_at( pos );
+    if( !target_vp || target_vp->vehicle().is_tile_cargo_locked_from( here, pos, &get_avatar() ) ) {
+        return;
+    }
+    const std::vector<vpart_reference> cargo = target_vp.cargo_parts( true, true );
     if( cargo.empty() ) {
         return;
     }

@@ -6,7 +6,12 @@
     "name": "Hearse",
     "grid_scale": 8,
     "curb_mass": "2250 kg",
-    "blueprint": [ [ "o''-+-o" ], [ "+==|#'|" ], [ "+==|#'|" ], [ "o''-+-o" ] ],
+    "blueprint": [
+      [ "o''-+-o" ],
+      [ "+==|#'|" ],
+      [ "+==|#'|" ],
+      [ "o''-+-o" ]
+    ],
     "parts": [
       { "x": 0, "y": 0, "parts": [ "frame_narrow#vertical", "shifter_console" ] },
       {
@@ -47,38 +52,18 @@
       {
         "x": -18,
         "y": -6,
-        "parts": [
-          "frame_narrow#vertical",
-          "windshield#full_wheel_left",
-          "wheel_mount_medium",
-          "wheel",
-          "v_curtain",
-          "roof"
-        ]
+        "parts": [ "frame_narrow#vertical", "windshield#full_wheel_left", "wheel_mount_medium", "wheel", "v_curtain", "roof" ]
       },
       {
         "x": -18,
         "y": -4,
-        "parts": [
-          "frame#cross",
-          { "part": "tank", "fuel": "gasoline" },
-          "trunk",
-          "muffler",
-          "roof"
-        ]
+        "parts": [ "frame#cross", { "part": "tank", "fuel": "gasoline" }, "trunk", "muffler", "roof" ]
       },
       { "x": -18, "y": 4, "parts": [ "frame#cross", "trunk", "roof" ] },
       {
         "x": -18,
         "y": 6,
-        "parts": [
-          "frame_narrow#vertical",
-          "windshield#full_wheel_right",
-          "wheel_mount_medium",
-          "wheel",
-          "v_curtain",
-          "roof"
-        ]
+        "parts": [ "frame_narrow#vertical", "windshield#full_wheel_right", "wheel_mount_medium", "wheel", "v_curtain", "roof" ]
       },
       { "x": -24, "y": -6, "parts": [ "frame_narrow#vertical", "board#sw", "roof" ] },
       { "x": -24, "y": -4, "parts": [ "frame#horizontal_rear", "door#rear", "door_window", "v_curtain", "roof" ] },
@@ -89,7 +74,11 @@
       { "x": -12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -6, "y": 0, "parts": [ "frame_narrow#vertical", "shell_long_body" ] },
       { "x": 6, "y": 0, "parts": [ "frame_narrow#vertical" ] },
-      { "x": 12, "y": 0, "parts": [ "frame#horizontal_front", "engine_inline4", "alternator_car", "hood#horizontal_front" ] }
+      {
+        "x": 12,
+        "y": 0,
+        "parts": [ "frame#horizontal_front", "engine_inline4", "alternator_car", "hood#horizontal_front" ]
+      }
     ]
   },
   {
@@ -99,7 +88,12 @@
     "name": "Technical",
     "grid_scale": 8,
     "curb_mass": "2540 kg",
-    "blueprint": [ [ "o--+-ox" ], [ "=='#'|x" ], [ ".#'#'|x" ], [ "o--+-ox" ] ],
+    "blueprint": [
+      [ "o--+-ox" ],
+      [ "=='#'|x" ],
+      [ ".#'#'|x" ],
+      [ "o--+-ox" ]
+    ],
     "parts": [
       { "x": 0, "y": 0, "parts": [ "frame_narrow#vertical", "shifter_console", "shell_commercial" ] },
       {
@@ -121,7 +115,11 @@
       { "x": 0, "y": -7, "parts": [ "frame_narrow#vertical", "door_subtile#nw", "door_window" ] },
       { "x": 0, "y": 4, "parts": [ "frame#cross", "seat#windshield_front", "seatbelt", "roof" ] },
       { "x": 0, "y": 7, "parts": [ "frame_narrow#vertical", "door_subtile#ne", "door_window" ] },
-      { "x": 6, "y": -6, "parts": [ "frame_narrow#vertical", "rebar_plate", "wheel_mount_medium_steerable", "wheel" ] },
+      {
+        "x": 6,
+        "y": -6,
+        "parts": [ "frame_narrow#vertical", "rebar_plate", "wheel_mount_medium_steerable", "wheel" ]
+      },
       { "x": 6, "y": -4, "parts": [ "frame#horizontal_2", "windshield#cover_left", "rebar_plate" ] },
       { "x": 6, "y": 4, "parts": [ "frame#horizontal_2", "windshield#cover_right", "rebar_plate" ] },
       { "x": 6, "y": 6, "parts": [ "frame_narrow#vertical", "rebar_plate", "wheel_mount_medium_steerable", "wheel" ] },
@@ -145,13 +143,7 @@
       {
         "x": -12,
         "y": -4,
-        "parts": [
-          "frame#cross",
-          { "part": "tank", "fuel": "gasoline" },
-          "trunk",
-          "muffler",
-          "roof"
-        ]
+        "parts": [ "hdframe#vertical", { "part": "tank", "fuel": "gasoline" }, "trunk", "muffler", "roof" ]
       },
       {
         "x": -12,
@@ -171,14 +163,20 @@
         "parts": [ "frame_narrow#vertical", "halfboard#wheel_right", "wheel_mount_medium", "wheel" ]
       },
       { "x": -18, "y": -6, "parts": [ "frame_narrow#vertical", "halfboard#sw", "spring_plate" ] },
-      { "x": -18, "y": -4, "parts": [ "frame#horizontal_rear", "trunk" ] },
-      { "x": -18, "y": 4, "parts": [ "frame#horizontal_rear", "aisle#vertical" ] },
+      { "x": -18, "y": -4, "parts": [ "hdframe#horizontal_rear", "trunk" ] },
+      { "x": -18, "y": 4, "parts": [ "hdframe#horizontal_rear", "aisle#vertical" ] },
       { "x": -18, "y": 6, "parts": [ "frame_narrow#vertical", "halfboard#se", "spring_plate" ] },
       { "x": -18, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -6, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": 6, "y": 0, "parts": [ "frame_narrow#vertical" ] },
-      { "x": 12, "y": 0, "parts": [ "frame#horizontal_front", "engine_v6", "alternator_car", "hood#horizontal_front" ] }
+      {
+        "x": 12,
+        "y": 0,
+        "parts": [ "frame#horizontal_front", "engine_v6", "alternator_car", "hood#horizontal_front" ]
+      },
+      { "x": -22, "y": -4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
+      { "x": -22, "y": 4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] }
     ],
     "items": [
       { "x": 0, "y": 4, "chance": 90, "item_groups": "car_misc" },
@@ -199,7 +197,13 @@
     "//": "This is for use in part 2 of Luke Isherwoods' truck explosive mission.",
     "grid_scale": 8,
     "curb_mass": "7725 kg",
-    "blueprint": [ [ "--OO------" ], [ "||OO||||||" ], [ "+|++|=|++|" ], [ "||OO||||||" ], [ "--OO------" ] ],
+    "blueprint": [
+      [ "--OO------" ],
+      [ "||OO||||||" ],
+      [ "+|++|=|++|" ],
+      [ "||OO||||||" ],
+      [ "--OO------" ]
+    ],
     "parts": [
       { "x": 0, "y": 0, "parts": [ "hdframe#vertical", "cargo_space", "roof", "shell_long_body" ] },
       { "x": 0, "y": 5, "parts": [ "hdframe#vertical", "cargo_space", "roof" ] },
@@ -242,14 +246,22 @@
         "y": -7,
         "parts": [ "frame_narrow#vertical", "board#vertical_left", "wheel_mount_medium", "wheel_wide" ]
       },
-      { "x": -6, "y": 5, "parts": [ "hdframe#horizontal", "cargo_space", "roof", "wheel_mount_medium", "wheel_wide" ] },
+      {
+        "x": -6,
+        "y": 5,
+        "parts": [ "hdframe#horizontal", "cargo_space", "roof", "wheel_mount_medium", "wheel_wide" ]
+      },
       {
         "x": -6,
         "y": 7,
         "parts": [ "frame_narrow#vertical", "board#vertical_right", "wheel_mount_medium", "wheel_wide" ]
       },
       { "x": -12, "y": 0, "parts": [ "hdframe#vertical", "cargo_space", "roof" ] },
-      { "x": -12, "y": -5, "parts": [ "hdframe#vertical", "cargo_space", "roof", "wheel_mount_medium", "wheel_wide" ] },
+      {
+        "x": -12,
+        "y": -5,
+        "parts": [ "hdframe#vertical", "cargo_space", "roof", "wheel_mount_medium", "wheel_wide" ]
+      },
       {
         "x": -12,
         "y": -7,
@@ -345,7 +357,7 @@
     "name": "DARPA SilentEagle Motorbike",
     "//": "This is used in part 2 of the XEDRA fieldstation quests.  Based on the very real DARPA SilentHawk.",
     "grid_scale": 8,
-    "curb_mass": "203 kg",
+    "curb_mass": "245 kg",
     "blueprint": [ "o#o" ],
     "parts": [
       {
@@ -386,22 +398,15 @@
     "//": "This only occurs in the super soldier serum transport map extra",
     "grid_scale": 8,
     "curb_mass": "6400 kg",
-    "blueprint": [ [ "O-++-O>" ], [ "|H##'|>" ], [ "t###'|>" ], [ "|H#t'|>" ], [ "O-++-O>" ] ],
+    "blueprint": [
+      [ "O-++-O>" ],
+      [ "|H##'|>" ],
+      [ "t###'|>" ],
+      [ "|H#t'|>" ],
+      [ "O-++-O>" ]
+    ],
     "parts": [
-      {
-        "x": 0,
-        "y": 0,
-        "parts": [
-          "hdframe#cross",
-          "seat",
-          "seatbelt",
-          "hdroof",
-          "diesel_engine_v8",
-          "alternator_truck",
-          "battery_car",
-          "shell_armored_hull"
-        ]
-      },
+      { "x": 0, "y": 0, "parts": [ "hdframe#cross", "seat", "seatbelt", "hdroof", "shell_armored_hull" ] },
       {
         "x": 0,
         "y": -5,
@@ -421,25 +426,17 @@
       {
         "x": 0,
         "y": -9,
-        "parts": [
-          "frame_narrow#vertical",
-          "door_subtile_heavy#left",
-          "door_window",
-          "door_lock",
-          "plating_steel"
-        ]
+        "parts": [ "frame_narrow#vertical", "door_subtile_heavy#left", "door_window", "door_lock", "plating_steel" ]
       },
-      { "x": 0, "y": 5, "parts": [ "hdframe#cross", "seat", "hdroof", { "part": "tank", "fuel": "jp8" }, "seatbelt" ] },
+      {
+        "x": 0,
+        "y": 5,
+        "parts": [ "hdframe#cross", "seat", "hdroof", { "part": "tank", "fuel": "jp8" }, "seatbelt" ]
+      },
       {
         "x": 0,
         "y": 9,
-        "parts": [
-          "frame_narrow#vertical",
-          "door_subtile_heavy#right",
-          "door_window",
-          "door_lock",
-          "plating_steel"
-        ]
+        "parts": [ "frame_narrow#vertical", "door_subtile_heavy#right", "door_window", "door_lock", "plating_steel" ]
       },
       { "x": 6, "y": -7, "parts": [ "frame_narrow#vertical", "reinforced_windshield#nw" ] },
       {
@@ -453,20 +450,18 @@
       {
         "x": 12,
         "y": -7,
-        "parts": [
-          "frame_narrow#vertical",
-          "hdhalfboard#nw",
-          "plating_steel",
-          "wheel_mount_heavy_steerable",
-          "wheel_armor"
-        ]
+        "parts": [ "frame_narrow#vertical", "hdhalfboard#nw", "plating_steel", "wheel_mount_heavy_steerable", "wheel_armor" ]
       },
       {
         "x": 12,
         "y": -5,
         "parts": [ "hdframe#horizontal_2", "hdhalfboard#horizontal", "plating_steel", "headlight_reinforced" ]
       },
-      { "x": 12, "y": 0, "parts": [ "hdframe#horizontal_2", "hdhalfboard#horizontal", "plating_steel" ] },
+      {
+        "x": 12,
+        "y": 0,
+        "parts": [ "hdframe#horizontal_2", "hdhood#cover", "plating_steel", "diesel_engine_v8", "alternator_truck", "battery_car" ]
+      },
       {
         "x": 12,
         "y": 5,
@@ -475,13 +470,7 @@
       {
         "x": 12,
         "y": 7,
-        "parts": [
-          "frame_narrow#vertical",
-          "hdhalfboard#ne",
-          "plating_steel",
-          "wheel_mount_heavy_steerable",
-          "wheel_armor"
-        ]
+        "parts": [ "frame_narrow#vertical", "hdhalfboard#ne", "plating_steel", "wheel_mount_heavy_steerable", "wheel_armor" ]
       },
       { "x": 18, "y": -7, "parts": [ "frame_narrow#vertical", "plating_steel" ] },
       { "x": 18, "y": -5, "parts": [ "hdframe#horizontal_front", "plating_steel" ] },
@@ -491,13 +480,7 @@
       {
         "x": -6,
         "y": -9,
-        "parts": [
-          "frame_narrow#vertical",
-          "door_subtile_heavy#left",
-          "door_window",
-          "door_lock",
-          "plating_steel"
-        ]
+        "parts": [ "frame_narrow#vertical", "door_subtile_heavy#left", "door_window", "door_lock", "plating_steel" ]
       },
       { "x": -6, "y": -5, "parts": [ "hdframe#cross", "seat", "seatbelt", "hdroof" ] },
       { "x": -6, "y": 0, "parts": [ "hdframe#cross", "seat", "seatbelt", "hdroof" ] },
@@ -505,13 +488,7 @@
       {
         "x": -6,
         "y": 9,
-        "parts": [
-          "frame_narrow#vertical",
-          "door_subtile_heavy#right",
-          "door_window",
-          "door_lock",
-          "plating_steel"
-        ]
+        "parts": [ "frame_narrow#vertical", "door_subtile_heavy#right", "door_window", "door_lock", "plating_steel" ]
       },
       { "x": -12, "y": -7, "parts": [ "frame_narrow#vertical", "hdboard#vertical_left", "plating_steel" ] },
       { "x": -12, "y": -5, "parts": [ "hdframe#cross", "trunk", "hdroof" ] },

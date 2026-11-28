@@ -2344,8 +2344,19 @@ class vehicle
         void close( map &here, int part_index );
         void lock( int part_index );
         void unlock( int part_index );
-        // returns whether the door can be locked with an attached DOOR_LOCKING part.
+        // returns whether the door can be locked with an attached DOOR_LOCKING or DOOR_ELOCKING part.
         bool part_has_lock( int part_index ) const;
+        bool part_has_electronic_lock( int part_index ) const;
+        bool has_locked_electronic_part_at( const map &here, const tripoint_bub_ms &pos ) const;
+        bool is_part_locked_or_covered( int part_index, const Character *who = nullptr,
+                                        bool check_cargo_lids = true ) const;
+        bool is_tile_cargo_locked_from( const map &here, const tripoint_bub_ms &pos,
+                                        const Character *who = nullptr ) const;
+        bool has_broken_window_for_part( int part_index ) const;
+        bool character_has_matching_key( const Character &who ) const;
+        bool try_unlock_with_key( Character &who, const tripoint_bub_ms *pos = nullptr );
+        void lock_all_closed();
+        void assign_electronic_key_id();
         bool can_close( int part_index, Character &who );
 
         // @returns true if vehicle only has foldable parts
@@ -2785,6 +2796,12 @@ class vehicle
         bool tracking_on = false;
         // vehicle has no key
         bool is_locked = false;
+        // unique pairing identifier shared with paired car_key_fob items (0 if none)
+        std::uint64_t lock_key_id = 0;
+        // true when doors/trunks/hoods use an electronic central lock requiring key fob or electrohack
+        bool has_electronic_lock = false;
+        // true when a world-spawned electronic-lock vehicle still has a pending nearby paired key spawn
+        bool key_spawn_pending = false;
         // vehicle has alarm on
         bool is_alarm_on = false;
         bool camera_on = false;

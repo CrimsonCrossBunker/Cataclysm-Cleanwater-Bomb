@@ -3468,6 +3468,7 @@ static void debug_menu_spawn_vehicle()
                                    selected_opt, dest, -90_degrees, 100, static_cast<veh_spawn_status>( veh_cond_menu.ret - 1 ), true,
                                    true );
                 if( veh != nullptr ) {
+                    veh->unlock();
                     if( here.veh_at( dest ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
                         here.board_vehicle( dest, &player_character );
                     } else {

@@ -1990,6 +1990,43 @@ void iexamine::gunsafe_el( Character &you, const tripoint_bub_ms &examp )
 /**
  * Checks whether PC has a crowbar then calls iuse.crowbar.
  */
+static void pry_locked_vehicle_part( Character &you, item &best_prying, const tripoint_bub_ms &examp,
+                                     vehicle &veh, int locked_part )
+{
+    if( locked_part < 0 || locked_part >= veh.part_count() ) {
+        return;
+    }
+    vehicle_part &vp = veh.part( locked_part );
+    const std::string part_name = vp.name();
+    const std::string &pid = vp.info().id.str();
+    const int pry_req = ( pid.rfind( "hd", 0 ) == 0 || pid.rfind( "xl", 0 ) == 0 ) ? 3 : 2;
+    const int pry_has = best_prying.get_quality( qual_PRY );
+    if( pry_has < pry_req ) {
+        you.add_msg_if_player( m_info,
+                               _( "You can't get sufficient leverage to pry open the %1$s with your %2$s." ),
+                               part_name, best_prying.tname() );
+        you.mod_moves( -50 );
+        return;
+    }
+    if( !veh.handle_potential_theft( you ) ) {
+        return;
+    }
+    map &here = get_map();
+    you.add_msg_if_player( m_bad, _( "You violently pry open the %1$s using your %2$s!" ),
+                           part_name, best_prying.tname() );
+    if( veh.has_security_working( here ) ) {
+        veh.is_alarm_on = true;
+    }
+    sounds::sound( examp, 20, sounds::sound_t::combat, _( "CRACK-SCRAPE!" ) );
+    const int dmg = rng( 35, 85 );
+    veh.damage_direct( here, vp, dmg, damage_type_id( "bash" ) );
+    if( locked_part < veh.part_count() && !vp.removed && !vp.is_broken() ) {
+        vp.locked = false;
+        veh.open( here, locked_part );
+    }
+    you.mod_moves( -to_moves<int>( 10_seconds ) );
+}
+
 void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
@@ -1997,14 +2034,87 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
     item &best_lockpick = you.best_item_with_quality( qual_LOCKPICK );
     optional_vpart_position veh = here.veh_at( examp );
     int locked_part = -1;
+    int pickable_part = -1;
 
     // Check if the locked thing is a lockable door part.
     if( veh ) {
         std::vector<vehicle_part *> parts_at_target = veh->vehicle().get_parts_at(
                     &here, examp, "LOCKABLE_DOOR", part_status_flag::available );
-        if( !parts_at_target.empty() ) {
-            locked_part = veh->vehicle().next_part_to_unlock(
-                              veh->vehicle().index_of_part( parts_at_target.front() ) );
+        for( vehicle_part *vp_cand : parts_at_target ) {
+            if( !vp_cand->open && vp_cand->locked ) {
+                const int idx = veh->vehicle().index_of_part( vp_cand );
+                if( locked_part < 0 ) {
+                    locked_part = idx;
+                }
+                const int unlock_idx = veh->vehicle().next_part_to_unlock( idx );
+                if( unlock_idx >= 0 && pickable_part < 0 ) {
+                    pickable_part = unlock_idx;
+                }
+            }
+        }
+        if( locked_part >= 0 ) {
+            vehicle &v = veh->vehicle();
+            if( v.try_unlock_with_key( you, &examp ) ) {
+                return;
+            }
+            const bool is_elock = v.has_locked_electronic_part_at( here, examp );
+            const std::string target_name = v.part( locked_part ).name();
+            const bool has_prying = !best_prying.is_null();
+            const bool can_pick = !is_elock && pickable_part >= 0 &&
+                                  ( !best_lockpick.is_null() || you.has_bionic( bio_lockpick ) );
+            item &best_hack = you.best_item_with_quality( qual_HACK );
+            const bool can_hack_veh = is_elock && !you.has_trait( trait_ILLITERATE ) &&
+                                      !best_hack.is_null() &&
+                                      item_location{ you, &best_hack }->ammo_sufficient( &you );
+
+            enum veh_act {
+                veh_hack = 0,
+                veh_pick = 1,
+                veh_pry = 2,
+                veh_none = 3
+            };
+            int vaction = veh_none;
+            std::vector<std::pair<int, std::string>> opts;
+            if( can_hack_veh ) {
+                opts.emplace_back( veh_hack, _( "Hack the electronic lock" ) );
+            }
+            if( can_pick ) {
+                opts.emplace_back( veh_pick, _( "Pick the lock" ) );
+            }
+            if( has_prying ) {
+                opts.emplace_back( veh_pry, _( "Pry open (destructive)" ) );
+            }
+            if( opts.size() > 1 ) {
+                uilist amenu;
+                amenu.text = string_format( _( "What to do with the %s?" ), target_name );
+                for( const auto &opt : opts ) {
+                    const int hotkey = opt.first == veh_hack ? 'h' : opt.first == veh_pick ? 'l' : 'p';
+                    amenu.addentry( opt.first, true, hotkey, opt.second );
+                }
+                amenu.query();
+                if( amenu.ret < 0 || amenu.ret >= veh_none ) {
+                    return;
+                }
+                vaction = amenu.ret;
+            } else if( opts.size() == 1 ) {
+                vaction = opts.front().first;
+            }
+
+            if( vaction == veh_hack ) {
+                try_start_hacking( you, examp );
+            } else if( vaction == veh_pick ) {
+                locked_object_pickable( you, examp );
+            } else if( vaction == veh_pry ) {
+                pry_locked_vehicle_part( you, best_prying, examp, v, locked_part );
+            } else if( is_elock ) {
+                add_msg( m_info,
+                         _( "The %s is electronically locked.  You need its paired car key fob, an electrohack, or a heavy prying tool…" ),
+                         target_name );
+            } else {
+                add_msg( m_info, _( "The %s is locked.  You could pry it open with the right tool…" ),
+                         target_name );
+            }
+            return;
         }
     }
 
@@ -2075,9 +2185,23 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
     if( veh ) {
         const std::vector<vehicle_part *> parts_at_target = veh->vehicle().get_parts_at(
                     &here, examp, "LOCKABLE_DOOR", part_status_flag::available );
-        if( !parts_at_target.empty() ) {
-            locked_part = veh->vehicle().next_part_to_unlock(
-                              veh->vehicle().index_of_part( parts_at_target.front() ) );
+        const vehicle_part *locked_vp = nullptr;
+        for( vehicle_part *vp_cand : parts_at_target ) {
+            if( !vp_cand->open && vp_cand->locked ) {
+                locked_vp = vp_cand;
+                const int unlock_idx = veh->vehicle().next_part_to_unlock(
+                                           veh->vehicle().index_of_part( vp_cand ) );
+                if( unlock_idx >= 0 ) {
+                    locked_part = unlock_idx;
+                    break;
+                }
+            }
+        }
+        if( locked_part < 0 && locked_vp != nullptr &&
+            veh->vehicle().has_locked_electronic_part_at( here, examp ) ) {
+            add_msg( m_info, _( "The %s has an electronic lock and cannot be mechanically picked." ),
+                     locked_vp->name() );
+            return;
         }
     }
 

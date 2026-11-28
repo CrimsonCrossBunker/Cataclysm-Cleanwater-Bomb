@@ -2390,12 +2390,15 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
     add_vehicle_appliance_menu( menu, *here, *this, here->get_abs( vppos ) );
 
     const std::vector<vpart_reference> vp_cargo = vp.cargo_parts( true, true );
+    const bool cargo_locked = is_tile_cargo_locked_from( *here, vp.pos_bub( *here ),
+                              &get_player_character() );
     // Whether vehicle part (cargo) contains items, and whether map tile (ground) has items
     if( with_pickup && (
             here->has_items( vp.pos_bub( *here ) ) ||
+            ( !cargo_locked &&
     std::any_of( vp_cargo.begin(), vp_cargo.end(), []( const vpart_reference & vpr ) {
     return !vpr.items().empty();
-    } ) ) ) {
+    } ) ) ) ) {
         menu.add( _( "Get items" ) )
         .hotkey( "GET_ITEMS" )
         .skip_locked_check()
@@ -2478,29 +2481,60 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
         .on_submit( [control_action] { control_action( "fold" ); } );
     }
 
-    const std::optional<vpart_reference> vp_lockable_door =
-        vp.avail_part_with_feature( "LOCKABLE_DOOR" );
-    const std::optional<vpart_reference> vp_door_lock = vp.avail_part_with_feature( "DOOR_LOCKING" );
-    if( vp_lockable_door && vp_door_lock && !vp_lockable_door->part().open ) {
-        if( doors::can_lock_door( *here, get_player_character(), p ) ) {
-            menu.add( string_format( _( "Lock %s" ), vp_lockable_door->part().name() ) )
-            .hotkey( "LOCK_DOOR" )
-            .on_submit( [p, here] {
-                doors::lock_door( *here, get_player_character(), p );
+    const std::vector<vehicle_part *> doors_here = get_parts_at( here, p, "LOCKABLE_DOOR",
+            part_status_flag::available );
+    vehicle_part *locked_door_vp = nullptr;
+    vehicle_part *closed_unlocked_door_vp = nullptr;
+    bool tile_has_elock = false;
+    for( vehicle_part *d : doors_here ) {
+        if( d->open ) {
+            continue;
+        }
+        const int d_idx = index_of_part( d );
+        if( d->locked ) {
+            if( locked_door_vp == nullptr ) {
+                locked_door_vp = d;
+            }
+            if( part_has_electronic_lock( d_idx ) ) {
+                tile_has_elock = true;
+            }
+        } else if( part_has_lock( d_idx ) && closed_unlocked_door_vp == nullptr ) {
+            closed_unlocked_door_vp = d;
+        }
+    }
+    if( locked_door_vp != nullptr ) {
+        if( character_has_matching_key( get_player_character() ) ) {
+            menu.add( string_format( _( "Unlock %s with key fob" ), locked_door_vp->name() ) )
+            .hotkey( "UNLOCK_DOOR" )
+            .on_submit( [this, p] {
+                try_unlock_with_key( get_player_character(), &p );
             } );
         } else if( doors::can_unlock_door( *here, get_player_character(), p ) ) {
-            menu.add( string_format( _( "Unlock %s" ), vp_lockable_door->part().name() ) )
+            menu.add( string_format( _( "Unlock %s" ), locked_door_vp->name() ) )
             .hotkey( "UNLOCK_DOOR" )
             .on_submit( [p, here] {
                 doors::unlock_door( *here, get_player_character(), p );
             } );
-        } else if( vp_lockable_door->part().locked ) {
-            menu.add( string_format( _( "Check the lock on %s" ), vp_lockable_door->part().name() ) )
+        } else if( tile_has_elock ) {
+            menu.add( string_format( _( "Bypass electronic lock on %s" ), locked_door_vp->name() ) )
+            .hotkey( "LOCKPICK" )
+            .on_submit( [p] {
+                iexamine::locked_object( get_player_character(), p );
+            } );
+        } else {
+            menu.add( string_format( _( "Check the lock on %s" ), locked_door_vp->name() ) )
             .hotkey( "LOCKPICK" )
             .on_submit( [p] {
                 iexamine::locked_object( get_player_character(), p );
             } );
         }
+    } else if( closed_unlocked_door_vp != nullptr &&
+               doors::can_lock_door( *here, get_player_character(), p ) ) {
+        menu.add( string_format( _( "Lock %s" ), closed_unlocked_door_vp->name() ) )
+        .hotkey( "LOCK_DOOR" )
+        .on_submit( [p, here] {
+            doors::lock_door( *here, get_player_character(), p );
+        } );
     }
 }
 

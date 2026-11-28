@@ -296,7 +296,20 @@ doors::opening doors::begin_open( map &here, Character &who, const tripoint_bub_
         if( !veh.handle_potential_theft( who ) ) {
             return {};
         }
-        const int part = veh.next_part_to_open( vp->part_index() );
+        int part = veh.next_part_to_open( vp->part_index() );
+        if( part < 0 ) {
+            if( Character *const ch = who.as_character() ) {
+                const std::vector<vehicle_part *> doors_here = veh.get_parts_at( &here, target, "LOCKABLE_DOOR",
+                        part_status_flag::available );
+                const bool has_locked_closed = std::any_of( doors_here.begin(), doors_here.end(),
+                []( const vehicle_part * d ) {
+                    return !d->open && d->locked;
+                } );
+                if( has_locked_closed && veh.try_unlock_with_key( *ch, &target ) ) {
+                    part = veh.next_part_to_open( vp->part_index() );
+                }
+            }
+        }
         if( part >= 0 ) {
             const bool outside = veh_pointer_or_null( here.veh_at( who.pos_bub( here ) ) ) != &veh;
             if( !outside ) {
@@ -307,13 +320,33 @@ doors::opening doors::begin_open( map &here, Character &who, const tripoint_bub_
             }
             who.add_msg_if_player( m_info, _( "That %s can only be opened from the inside." ),
                                    veh.part( part ).name() );
-        } else if( const std::optional<vpart_reference> openable = vp.part_with_feature( "OPENABLE",
-                   true ) ) {
-            const std::string name = openable->info().name();
-            if( veh.part( openable->part_index() ).locked ) {
-                who.add_msg_if_player( m_info, _( "That %s is locked." ), name );
-            } else {
-                who.add_msg_if_player( m_info, _( "That %s is already open." ), name );
+        } else {
+            const std::vector<vehicle_part *> openables = veh.get_parts_at( &here, target, "OPENABLE",
+                    part_status_flag::available );
+            const vehicle_part *locked_vp = nullptr;
+            for( const vehicle_part *ovp : openables ) {
+                if( !ovp->open && ovp->locked ) {
+                    locked_vp = ovp;
+                    break;
+                }
+            }
+            if( locked_vp != nullptr ) {
+                const int locked_idx = veh.index_of_part( locked_vp );
+                if( veh.part_has_electronic_lock( locked_idx ) ) {
+                    who.add_msg_if_player( m_info,
+                                           _( "That %s is electronically locked.  Use a paired car key fob or an electrohack." ),
+                                           locked_vp->name() );
+                } else {
+                    who.add_msg_if_player( m_info, _( "That %s is locked." ), locked_vp->name() );
+                }
+            } else if( const std::optional<vpart_reference> openable = vp.part_with_feature( "OPENABLE",
+                       true ) ) {
+                const std::string name = openable->info().name();
+                if( veh.part( openable->part_index() ).locked ) {
+                    who.add_msg_if_player( m_info, _( "That %s is locked." ), name );
+                } else {
+                    who.add_msg_if_player( m_info, _( "That %s is already open." ), name );
+                }
             }
         }
         return {};
@@ -586,8 +619,18 @@ bool doors::lock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
                 didit = true;
             }
         } else if( inside_lockable >= 0 ) {
-            who.add_msg_if_player( m_info, _( "That %s can only be locked from the inside." ),
-                                   veh->part( inside_lockable ).name() );
+            if( const Character *const ch = who.as_character();
+                ch != nullptr && veh->character_has_matching_key( *ch ) ) {
+                if( !veh->handle_potential_theft( *ch ) ) {
+                    return false;
+                }
+                veh->lock_all_closed();
+                who.add_msg_if_player( _( "You lock the %s with your paired car key fob." ), veh->name );
+                didit = true;
+            } else {
+                who.add_msg_if_player( m_info, _( "That %s can only be locked from the inside." ),
+                                       veh->part( inside_lockable ).name() );
+            }
         } else if( already_locked_part >= 0 ) {
             who.add_msg_if_player( m_info, _( "That %s is already locked." ),
                                    veh->part( already_locked_part ).name() );
@@ -612,6 +655,10 @@ bool doors::can_lock_door( const map &m, const Creature &who, const tripoint_bub
                                     &vp->vehicle() == &vp_here->vehicle();
         const int vpart = vp->part_index();
         lockable = veh->next_part_to_lock( vpart, !inside_vehicle );
+        if( lockable < 0 && who.as_character() != nullptr &&
+            veh->character_has_matching_key( *who.as_character() ) ) {
+            lockable = veh->next_part_to_lock( vpart );
+        }
     }
     return lockable >= 0;
 }
@@ -627,6 +674,22 @@ bool doors::unlock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
         const optional_vpart_position &vp_here = m.veh_at( who.pos_bub() );
         const bool inside_vehicle = vp_here &&
                                     &vp->vehicle() == &vp_here->vehicle();
+        const std::vector<vehicle_part *> doors_here = veh->get_parts_at( &m, lockp, "LOCKABLE_DOOR",
+                part_status_flag::available );
+        const vehicle_part *locked_door_vp = nullptr;
+        for( const vehicle_part *door_vp : doors_here ) {
+            if( !door_vp->open && door_vp->locked ) {
+                locked_door_vp = door_vp;
+                break;
+            }
+        }
+        if( locked_door_vp != nullptr ) {
+            if( Character *const ch = who.as_character();
+                ch != nullptr && veh->try_unlock_with_key( *ch, &lockp ) ) {
+                who.mod_moves( -90 );
+                return true;
+            }
+        }
         const int already_unlocked_part = veh->next_part_to_lock( vpart );
         const int inside_unlockable = veh->next_part_to_unlock( vpart );
         const int unlockable = veh->next_part_to_unlock( vpart, !inside_vehicle );
@@ -639,9 +702,7 @@ bool doors::unlock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
             // TODO: Separate this out into a function or something not awful.
             // It's a lambda right now so we don't have to check it unless we need it.
             auto has_broken_window = [&]() {
-                std::vector<vehicle_part *> parts_at_target = veh->get_parts_at( &m, lockp, "WINDOW",
-                        part_status_flag::available );
-                return !parts_at_target.empty() && parts_at_target.front()->has_fault( fault_broken_window );
+                return veh->has_broken_window_for_part( unlockable );
             };
             const bool reaches_in = !inside_vehicle && has_broken_window();
             veh->unlock( unlockable );
@@ -665,6 +726,12 @@ bool doors::unlock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
         } else if( inside_unlockable >= 0 ) {
             who.add_msg_if_player( m_info, _( "That %s can only be unlocked from the inside." ),
                                    veh->part( inside_unlockable ).name() );
+        } else if( veh->has_locked_electronic_part_at( m, lockp ) ) {
+            const std::string lock_name = locked_door_vp != nullptr ? locked_door_vp->name() :
+                                          veh->part( vpart ).name();
+            who.add_msg_if_player( m_info,
+                                   _( "That %s has an electronic lock; you need its paired car key fob or an electrohack." ),
+                                   lock_name );
         } else if( already_unlocked_part >= 0 ) {
             who.add_msg_if_player( m_info, _( "That %s is already unlocked." ),
                                    veh->part( already_unlocked_part ).name() );
@@ -689,6 +756,20 @@ bool doors::can_unlock_door( const map &m, const Creature &who, const tripoint_b
                                     &vp->vehicle() == &vp_here->vehicle();
         const int vpart = vp->part_index();
         unlockable = veh->next_part_to_unlock( vpart, !inside_vehicle );
+        if( unlockable < 0 && who.as_character() != nullptr &&
+            veh->character_has_matching_key( *who.as_character() ) ) {
+            const tripoint_rel_ms rel = lockp - veh->pos_bub( m );
+            const std::vector<int> &parts_here = veh->is_subtile()
+                                                 ? veh->parts_at_world_tile( rel )
+                                                 : veh->parts_at_relative( rel, true, true );
+            for( const int elem : parts_here ) {
+                const vehicle_part &door_vp = veh->part( elem );
+                if( !door_vp.removed && !door_vp.is_fake && door_vp.is_available() &&
+                    door_vp.info().has_flag( "LOCKABLE_DOOR" ) && !door_vp.open && door_vp.locked ) {
+                    return true;
+                }
+            }
+        }
     }
 
     return unlockable >= 0;

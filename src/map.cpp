@@ -247,6 +247,7 @@ static const itype_id itype_HEW_printout_data_vitrified( "HEW_printout_data_vitr
 static const itype_id
 itype_HEW_printout_data_void_spider_lair( "HEW_printout_data_void_spider_lair" );
 static const itype_id itype_battery( "battery" );
+static const itype_id itype_car_key_fob( "car_key_fob" );
 static const itype_id itype_maple_sap( "maple_sap" );
 static const itype_id itype_mws_monster_corpse_weather_data( "mws_monster_corpse_weather_data" );
 static const itype_id itype_mws_portal_storm_weather_data( "mws_portal_storm_weather_data" );
@@ -275,6 +276,7 @@ static const material_id material_mushroom( "mushroom" );
 static const mtype_id mon_zombie( "mon_zombie" );
 
 static const species_id species_FERAL( "FERAL" );
+static const species_id species_ZOMBIE( "ZOMBIE" );
 
 static const ter_str_id ter_t_bars( "t_bars" );
 static const ter_str_id ter_t_card_industrial( "t_card_industrial" );
@@ -361,12 +363,15 @@ void for_each_item_at( map &here, const tripoint_bub_ms &p, const Character *ch,
             }
         }
     }
-    for( const vpart_reference &vp : here.veh_at( p ).cargo_parts( true, false ) ) {
-        for( const item &it : vp.items() ) {
-            if( filter_vehicle_ownership && ch && !it.is_owned_by( *ch, true ) ) {
-                continue;
+    if( const optional_vpart_position vpos = here.veh_at( p );
+        vpos && !vpos->vehicle().is_tile_cargo_locked_from( here, p, ch ) ) {
+        for( const vpart_reference &vp : vpos.cargo_parts( true, false ) ) {
+            for( const item &it : vp.items() ) {
+                if( filter_vehicle_ownership && ch && !it.is_owned_by( *ch, true ) ) {
+                    continue;
+                }
+                fn( it );
             }
-            fn( it );
         }
     }
 }
@@ -8887,9 +8892,12 @@ std::list<item> map::use_amount_square( const tripoint_bub_ms &p, const itype_id
         return ret;
     }
 
-    for( const vpart_reference &ovp : veh_at( p ).cargo_parts( true, false ) ) {
-        std::list<item> tmp = use_amount_stack( ovp.items(), type, quantity, filter );
-        ret.splice( ret.end(), tmp );
+    if( const optional_vpart_position vpos = veh_at( p );
+        vpos && !vpos->vehicle().is_tile_cargo_locked_from( *this, p ) ) {
+        for( const vpart_reference &ovp : vpos.cargo_parts( true, false ) ) {
+            std::list<item> tmp = use_amount_stack( ovp.items(), type, quantity, filter );
+            ret.splice( ret.end(), tmp );
+        }
     }
     std::list<item> tmp = use_amount_stack( i_at( p ), type, quantity, filter );
     ret.splice( ret.end(), tmp );
@@ -8900,10 +8908,13 @@ std::list<item_location> map::items_with( const tripoint_bub_ms &p,
         const std::function<bool( const item & )> &filter )
 {
     std::list<item_location> ret;
-    for( const vpart_reference &vp : veh_at( p ).cargo_parts( true, false ) ) {
-        for( item &it : vp.items() ) {
-            if( filter( it ) ) {
-                ret.emplace_back( vehicle_cursor( vp.vehicle(), vp.part_index() ), &it );
+    if( const optional_vpart_position vpos = veh_at( p );
+        vpos && !vpos->vehicle().is_tile_cargo_locked_from( *this, p ) ) {
+        for( const vpart_reference &vp : vpos.cargo_parts( true, false ) ) {
+            for( item &it : vp.items() ) {
+                if( filter( it ) ) {
+                    ret.emplace_back( vehicle_cursor( vp.vehicle(), vp.part_index() ), &it );
+                }
             }
         }
     }
@@ -12828,6 +12839,7 @@ void map::spawn_monsters_submap_group( const tripoint_rel_sm &gp, mongroup &grou
                                     local_pos );
             if( placed ) {
                 placed->on_load();
+                try_attach_paired_key_to_monster( *placed );
             }
             break;
         }
@@ -12912,8 +12924,11 @@ void map::spawn_monsters_submap( const tripoint_rel_sm &gp, bool ignore_sight, b
             // reality bubble reloaded them. Only run the evolution catch-up (not the whole
             // on_load()) and leave mission targets alone so MGOAL_KILL_MONSTERS still sees its
             // original target type.
-            if( placed != nullptr && i.mission_id <= 0 ) {
-                placed->try_upgrade( false );
+            if( placed != nullptr ) {
+                if( i.mission_id <= 0 ) {
+                    placed->try_upgrade( false );
+                }
+                try_attach_paired_key_to_monster( *placed );
             }
         }
     }
@@ -14771,4 +14786,195 @@ const ter_str_id &drawsq_params::terrain_override() const
 const furn_str_id &drawsq_params::furniture_override() const
 {
     return furn_override;
+}
+
+namespace
+{
+bool is_residential_house_omt( const oter_id &om )
+{
+    if( !om ) {
+        return false;
+    }
+    const std::string &id = om.id().str();
+    const auto starts = [&id]( std::string_view prefix ) {
+        return id.rfind( prefix, 0 ) == 0;
+    };
+    return starts( "house" ) || starts( "bungalow" ) || starts( "rural_house" ) ||
+           starts( "duplex" ) || starts( "apart" ) || starts( "mansion" ) ||
+           starts( "trailer_residential" ) || starts( "mobile_home" ) ||
+           starts( "trailer_hub" ) || starts( "farm" );
+}
+
+bool is_preferred_key_surface( const furn_id &fid )
+{
+    static const std::array<furn_str_id, 8> surfaces = {
+        furn_str_id( "f_dresser" ), furn_str_id( "f_table" ), furn_str_id( "f_table_fancy" ),
+        furn_str_id( "f_coffee_table" ), furn_str_id( "f_desk" ), furn_str_id( "f_counter" ),
+        furn_str_id( "f_sofa" ), furn_str_id( "f_armchair" )
+    };
+    for( const furn_str_id &s : surfaces ) {
+        if( fid == s.id() ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+item make_paired_car_key( const vehicle &veh )
+{
+    item key( itype_car_key_fob, calendar::start_of_cataclysm );
+    key.set_var( "vehicle_lock_id", std::to_string( veh.lock_key_id ) );
+    key.set_var( "vehicle_key_name", veh.name );
+    return key;
+}
+
+bool place_key_in_house_bounds( map &m, const tripoint_bub_ms &bmin, const tripoint_bub_ms &bmax,
+                                const item &key )
+{
+    std::vector<tripoint_bub_ms> preferred;
+    std::vector<tripoint_bub_ms> fallback;
+    const int z = bmin.z();
+    for( int y = bmin.y(); y <= bmax.y(); ++y ) {
+        for( int x = bmin.x(); x <= bmax.x(); ++x ) {
+            const tripoint_bub_ms p( x, y, z );
+            if( !m.inbounds( p ) || m.veh_at( p ) || m.is_outside( p ) ||
+                !m.can_put_items_ter_furn( p ) ||
+                m.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NOITEM, p ) ) {
+                continue;
+            }
+            if( m.has_furn( p ) && is_preferred_key_surface( m.furn( p ) ) ) {
+                preferred.push_back( p );
+            } else if( m.passable( p ) ) {
+                fallback.push_back( p );
+            }
+        }
+    }
+    std::vector<tripoint_bub_ms> &pool = !preferred.empty() ? preferred : fallback;
+    if( pool.empty() ) {
+        return false;
+    }
+    const tripoint_bub_ms chosen = random_entry( pool );
+    m.add_item_or_charges( chosen, key );
+    return true;
+}
+
+bool monster_already_has_car_key( const monster &mon )
+{
+    return std::any_of( mon.inv.begin(), mon.inv.end(), []( const item & it ) {
+        return it.typeId() == itype_car_key_fob;
+    } );
+}
+} // namespace
+
+void map::try_place_paired_key_for_vehicle( vehicle &veh )
+{
+    if( !veh.has_electronic_lock || veh.lock_key_id == 0 || !veh.key_spawn_pending ) {
+        return;
+    }
+    const tripoint_bub_ms vpos = veh.pos_bub( *this );
+
+    std::vector<monster *> zombie_cands;
+    for( const shared_ptr_fast<monster> &mon_sp : get_creature_tracker().get_monsters_list() ) {
+        monster *mon = mon_sp.get();
+        if( mon == nullptr || mon->is_dead() || mon->is_hallucination() || !mon->death_drops ||
+            !mon->type->in_species( species_ZOMBIE ) || mon->posz() != vpos.z() ||
+            monster_already_has_car_key( *mon ) ) {
+            continue;
+        }
+        if( rl_dist( mon->pos_bub( *this ), vpos ) <= 48 ) {
+            zombie_cands.push_back( mon );
+        }
+    }
+
+    std::vector<tripoint_bub_ms> house_preferred;
+    std::vector<tripoint_bub_ms> house_fallback;
+    const int min_x = std::max( 0, vpos.x() - 36 );
+    const int max_x = std::min( my_MAPSIZE * SEEX - 1, vpos.x() + 36 );
+    const int min_y = std::max( 0, vpos.y() - 36 );
+    const int max_y = std::min( my_MAPSIZE * SEEY - 1, vpos.y() + 36 );
+    tripoint_abs_omt cached_omt;
+    bool cached_is_house = false;
+    bool has_cached = false;
+    for( int y = min_y; y <= max_y; ++y ) {
+        for( int x = min_x; x <= max_x; ++x ) {
+            const tripoint_bub_ms p( x, y, vpos.z() );
+            const tripoint_abs_omt omt = project_to<coords::omt>( get_abs( p ) );
+            if( !has_cached || omt != cached_omt ) {
+                cached_omt = omt;
+                cached_is_house = is_residential_house_omt( overmap_buffer.ter_existing( omt ) );
+                has_cached = true;
+            }
+            if( !cached_is_house || veh_at( p ) || is_outside( p ) ||
+                !can_put_items_ter_furn( p ) ||
+                has_flag_ter_or_furn( ter_furn_flag::TFLAG_NOITEM, p ) ) {
+                continue;
+            }
+            if( has_furn( p ) && is_preferred_key_surface( furn( p ) ) ) {
+                house_preferred.push_back( p );
+            } else if( passable( p ) ) {
+                house_fallback.push_back( p );
+            }
+        }
+    }
+    const bool has_house = !house_preferred.empty() || !house_fallback.empty();
+    const bool has_zombie = !zombie_cands.empty();
+    if( !has_house && !has_zombie ) {
+        return;
+    }
+
+    const bool choose_house = has_house && ( !has_zombie || one_in( 2 ) );
+    if( choose_house ) {
+        std::vector<tripoint_bub_ms> &pool = !house_preferred.empty() ? house_preferred : house_fallback;
+        add_item_or_charges( random_entry( pool ), make_paired_car_key( veh ) );
+        veh.key_spawn_pending = false;
+    } else if( has_zombie ) {
+        monster *chosen = random_entry( zombie_cands );
+        chosen->inv.push_back( make_paired_car_key( veh ) );
+        veh.key_spawn_pending = false;
+    }
+}
+
+void map::try_place_keys_for_house_area( const tripoint_abs_omt &omt_pos )
+{
+    if( !is_residential_house_omt( overmap_buffer.ter_existing( omt_pos ) ) ) {
+        return;
+    }
+    const tripoint_abs_ms abs_origin = project_to<coords::ms>( omt_pos );
+    const tripoint_bub_ms bmin = get_bub( abs_origin );
+    const tripoint_bub_ms bmax = bmin + point( SEEX * 2 - 1, SEEY * 2 - 1 );
+    if( !inbounds( bmin ) ) {
+        return;
+    }
+    const tripoint_bub_ms center = bmin + point( SEEX, SEEY );
+    for( const wrapped_vehicle &wv : get_vehicles() ) {
+        if( wv.v == nullptr || !wv.v->key_spawn_pending || wv.v->lock_key_id == 0 ||
+            wv.pos.z() != omt_pos.z() ) {
+            continue;
+        }
+        if( rl_dist( wv.pos, center ) <= 60 && x_in_y( 55, 100 ) ) {
+            if( place_key_in_house_bounds( *this, bmin, bmax, make_paired_car_key( *wv.v ) ) ) {
+                wv.v->key_spawn_pending = false;
+            }
+        }
+    }
+}
+
+void map::try_attach_paired_key_to_monster( monster &mon )
+{
+    if( !mon.type->in_species( species_ZOMBIE ) || mon.is_hallucination() ||
+        !mon.death_drops || monster_already_has_car_key( mon ) ) {
+        return;
+    }
+    const tripoint_bub_ms mpos = mon.pos_bub( *this );
+    for( const wrapped_vehicle &wv : get_vehicles() ) {
+        if( wv.v == nullptr || !wv.v->key_spawn_pending || wv.v->lock_key_id == 0 ||
+            wv.pos.z() != mpos.z() ) {
+            continue;
+        }
+        if( rl_dist( wv.pos, mpos ) <= 48 && one_in( 6 ) ) {
+            mon.inv.push_back( make_paired_car_key( *wv.v ) );
+            wv.v->key_spawn_pending = false;
+            break;
+        }
+    }
 }

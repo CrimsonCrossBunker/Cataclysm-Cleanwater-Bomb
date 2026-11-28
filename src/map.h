@@ -1944,6 +1944,9 @@ class map
                               int init_veh_fuel = -1, veh_spawn_status init_veh_status = veh_spawn_status::DEFAULT_LIGHT_DMG,
                               bool merge_wrecks = true,
                               bool force_status = false );
+        void try_place_paired_key_for_vehicle( vehicle &veh );
+        void try_place_keys_for_house_area( const tripoint_abs_omt &omt_pos );
+        void try_attach_paired_key_to_monster( monster &mon );
 
         // Light/transparency
         float light_transparency( const tripoint_bub_ms &p ) const;

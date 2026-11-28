@@ -134,7 +134,13 @@
     "name": "Two-Seated Motorized Draisine",
     "grid_scale": 8,
     "curb_mass": "195 kg",
-    "blueprint": [ [ "O-O" ], [ "|#|" ], [ "|X|" ], [ "|#|" ], [ "O-O" ] ],
+    "blueprint": [
+      [ "O-O" ],
+      [ "|#|" ],
+      [ "|X|" ],
+      [ "|#|" ],
+      [ "O-O" ]
+    ],
     "parts": [
       {
         "x": 0,
@@ -144,7 +150,8 @@
           "engine_vtwin",
           "alternator_motorbike",
           "battery_motorbike",
-          { "part": "tank_small", "fuel": "gasoline" }
+          { "part": "tank_small", "fuel": "gasoline" },
+          "xlhood#cover"
         ]
       },
       { "x": 6, "y": 0, "parts": [ "xlframe#horizontal" ] },
@@ -169,7 +176,15 @@
     "name": "Six-Seated Motorized Draisine",
     "grid_scale": 8,
     "curb_mass": "364 kg",
-    "blueprint": [ "|───|", "│#┃#│", "|───|", "│#┃#│", "|───|", "│#┃#│", "|───|" ],
+    "blueprint": [
+      "|───|",
+      "│#┃#│",
+      "|───|",
+      "│#┃#│",
+      "|───|",
+      "│#┃#│",
+      "|───|"
+    ],
     "parts": [
       {
         "x": 0,
@@ -179,7 +194,8 @@
           "engine_vtwin",
           "alternator_motorbike",
           "battery_motorbike",
-          { "part": "tank_small", "fuel": "gasoline" }
+          { "part": "tank_small", "fuel": "gasoline" },
+          "xlhood#cover"
         ]
       },
       { "x": -6, "y": 0, "parts": [ "xlframe" ] },
@@ -247,12 +263,7 @@
       {
         "x": 4,
         "y": 0,
-        "parts": [
-          "frame_handle",
-          { "part": "tank_small", "fuel": "gasoline" },
-          "headlight",
-          "battery_motorbike"
-        ]
+        "parts": [ "frame_handle", { "part": "tank_small", "fuel": "gasoline" }, "headlight", "battery_motorbike" ]
       },
       { "x": -4, "y": 0, "parts": [ "frame#vertical", "rail_wheel", "muffler", "box" ] },
       { "x": 8, "y": 0, "parts": [ "frame#vertical", "rail_wheel_steerable" ] }
@@ -269,15 +280,9 @@
       {
         "x": 0,
         "y": 0,
-        "parts": [
-          "frame#vertical_2",
-          "seat",
-          "controls",
-          "rail_wheel_small_pair",
-          { "part": "fuel_bunker", "fuel": "coal_lump" }
-        ]
+        "parts": [ "frame#vertical_2", "seat", "controls", "rail_wheel_small_pair", { "part": "fuel_bunker", "fuel": "coal_lump" } ]
       },
-      { "x": 5, "y": 0, "parts": [ "frame#vertical_2", "engine_steam_small", "rail_wheel_small_pair" ] }
+      { "x": 5, "y": 0, "parts": [ "frame#vertical_2", "engine_steam_small", "rail_wheel_small_pair", "hood#cover" ] }
     ]
   },
   {
@@ -299,15 +304,7 @@
       {
         "x": 6,
         "y": -6,
-        "parts": [
-          "hdframe#cross",
-          "seat",
-          "controls",
-          "integrated_heater_small",
-          "dashboard",
-          "roof",
-          "seatbelt"
-        ]
+        "parts": [ "hdframe#cross", "seat", "controls", "integrated_heater_small", "dashboard", "roof", "seatbelt" ]
       },
       { "x": 6, "y": 0, "parts": [ "hdframe#cross", "cam_control", "aisle#vertical", "dashboard", "roof" ] },
       { "x": 6, "y": 6, "parts": [ "hdframe#cross", "seat", "dashboard", "roof", "seatbelt" ] },
@@ -321,7 +318,11 @@
       { "x": 12, "y": 12, "parts": [ "hdframe#sw", "board#horizontal" ] },
       { "x": 12, "y": 18, "parts": [ "hdframe#ne", "halfboard#ne" ] },
       { "x": 18, "y": -12, "parts": [ "hdframe#nw", "halfboard#nw", "plating_steel" ] },
-      { "x": 18, "y": -6, "parts": [ "hdframe#horizontal_2", "halfboard#horizontal_2", "headlight", "plating_steel" ] },
+      {
+        "x": 18,
+        "y": -6,
+        "parts": [ "hdframe#horizontal_2", "halfboard#horizontal_2", "headlight", "plating_steel" ]
+      },
       { "x": 18, "y": 0, "parts": [ "hdframe#horizontal_2", "halfboard#horizontal_2", "plating_steel" ] },
       { "x": 18, "y": 6, "parts": [ "hdframe#horizontal_2", "halfboard#horizontal_2", "headlight", "plating_steel" ] },
       { "x": 18, "y": 12, "parts": [ "hdframe#ne", "halfboard#ne", "plating_steel" ] },
@@ -357,7 +358,7 @@
       {
         "x": -30,
         "y": -12,
-        "parts": [ "hdframe#cross", "engine_electric_train", "large_storage_battery", "spring_plate", "roof" ]
+        "parts": [ "hdframe#cross", "engine_electric_train", "large_storage_battery", "spring_plate", "roof", "hdhood#cover" ]
       },
       { "x": -30, "y": -6, "parts": [ "hdframe#cross", "board#vertical_right", "roof" ] },
       { "x": -30, "y": 0, "parts": [ "hdframe#cross", "aisle#vertical", "roof" ] },
@@ -368,7 +369,7 @@
       {
         "x": -36,
         "y": -12,
-        "parts": [ "hdframe#cross", "engine_electric_train", "large_storage_battery", "spring_plate", "roof" ]
+        "parts": [ "hdframe#cross", "engine_electric_train", "large_storage_battery", "spring_plate", "roof", "hdhood#cover" ]
       },
       { "x": -36, "y": -6, "parts": [ "hdframe#cross", "board#vertical_right", "roof" ] },
       { "x": -36, "y": 0, "parts": [ "hdframe#cross", "aisle#vertical", "roof" ] },
@@ -376,7 +377,7 @@
       {
         "x": -36,
         "y": 12,
-        "parts": [ "hdframe#cross", "engine_electric_train", "large_storage_battery", "spring_plate", "roof" ]
+        "parts": [ "hdframe#cross", "engine_electric_train", "large_storage_battery", "spring_plate", "roof", "hdhood#cover" ]
       },
       { "x": -36, "y": 18, "parts": [ "hdframe#vertical_2", "board#vertical_right" ] },
       { "x": -42, "y": -18, "parts": [ "hdframe#vertical_2", "board#vertical_T_left" ] },
@@ -435,7 +436,11 @@
         "parts": [ "hdframe#horizontal_2", "halfboard#horizontal_2", "headlight", "plating_steel" ]
       },
       { "x": -84, "y": 0, "parts": [ "hdframe#horizontal_2", "halfboard#horizontal_2", "plating_steel" ] },
-      { "x": -84, "y": 6, "parts": [ "hdframe#horizontal_2", "halfboard#horizontal_2", "headlight", "plating_steel" ] },
+      {
+        "x": -84,
+        "y": 6,
+        "parts": [ "hdframe#horizontal_2", "halfboard#horizontal_2", "headlight", "plating_steel" ]
+      },
       { "x": -84, "y": 12, "parts": [ "hdframe#se", "halfboard#se", "plating_steel" ] }
     ]
   },
@@ -457,22 +462,8 @@
     "curb_mass": "406 kg",
     "blueprint": [ "##oo" ],
     "parts": [
-      {
-        "x": 0,
-        "y": 0,
-        "parts": [
-          "frame#vertical_2",
-          "seat",
-          "controls",
-          "rail_wheel",
-          { "part": "storage_battery" }
-        ]
-      },
-      {
-        "x": 5,
-        "y": 0,
-        "parts": [ "frame#vertical_2", "engine_electric", "rail_wheel_steerable", "halfboard#vertical" ]
-      },
+      { "x": 0, "y": 0, "parts": [ "frame#vertical_2", "seat", "controls", "rail_wheel", { "part": "storage_battery" } ] },
+      { "x": 5, "y": 0, "parts": [ "frame#vertical_2", "engine_electric", "rail_wheel_steerable", "hood#cover" ] },
       { "x": -5, "y": 0, "parts": [ "frame#vertical_2", "livestock_stall", "rail_wheel" ] }
     ]
   },
@@ -484,22 +475,8 @@
     "curb_mass": "362 kg",
     "blueprint": [ "##oo" ],
     "parts": [
-      {
-        "x": 0,
-        "y": 0,
-        "parts": [
-          "frame#vertical_2",
-          "seat",
-          "controls",
-          "rail_wheel",
-          { "part": "storage_battery" }
-        ]
-      },
-      {
-        "x": 5,
-        "y": 0,
-        "parts": [ "frame#vertical_2", "engine_electric", "rail_wheel_steerable", "halfboard#vertical" ]
-      },
+      { "x": 0, "y": 0, "parts": [ "frame#vertical_2", "seat", "controls", "rail_wheel", { "part": "storage_battery" } ] },
+      { "x": 5, "y": 0, "parts": [ "frame#vertical_2", "engine_electric", "rail_wheel_steerable", "hood#cover" ] },
       { "x": -5, "y": 0, "parts": [ "frame#vertical_2", "animal_compartment", "rail_wheel" ] },
       { "x": -10, "y": 0, "parts": [ "frame#vertical_2", "animal_compartment", "rail_wheel" ] }
     ]
@@ -512,22 +489,8 @@
     "curb_mass": "449 kg",
     "blueprint": [ "##oo" ],
     "parts": [
-      {
-        "x": 0,
-        "y": 0,
-        "parts": [
-          "frame#vertical_2",
-          "seat",
-          "controls",
-          "rail_wheel",
-          { "part": "storage_battery" }
-        ]
-      },
-      {
-        "x": 5,
-        "y": 0,
-        "parts": [ "frame#vertical_2", "engine_electric", "rail_wheel_steerable", "halfboard#vertical" ]
-      },
+      { "x": 0, "y": 0, "parts": [ "frame#vertical_2", "seat", "controls", "rail_wheel", { "part": "storage_battery" } ] },
+      { "x": 5, "y": 0, "parts": [ "frame#vertical_2", "engine_electric", "rail_wheel_steerable", "hood#cover" ] },
       { "x": -5, "y": 0, "parts": [ "frame#vertical_2", "animal_compartment", "rail_wheel" ] },
       { "x": -10, "y": 0, "parts": [ "frame#vertical_2", "cargo_space", "rail_wheel" ] }
     ]
@@ -559,14 +522,7 @@
       {
         "x": -6,
         "y": 12,
-        "parts": [
-          "hdframe#cross",
-          "roof",
-          "rail_wheel",
-          "stowboard#vertical_left",
-          "spring_plate",
-          "medium_storage_battery"
-        ]
+        "parts": [ "hdframe#cross", "roof", "rail_wheel", "stowboard#vertical_left", "spring_plate", "medium_storage_battery" ]
       },
       { "x": -6, "y": 18, "parts": [ "hdframe#vertical_2", "hdboard#vertical_right" ] },
       { "x": 0, "y": -6, "parts": [ "hdframe#cross", "roof", "board" ] },
@@ -609,7 +565,11 @@
       { "x": -18, "y": 6, "parts": [ "hdframe#cross", "roof", "aisle#vertical" ] },
       { "x": -18, "y": 12, "parts": [ "hdframe#cross", "roof", "stowboard#vertical_left", "medium_storage_battery" ] },
       { "x": -18, "y": 18, "parts": [ "hdframe#vertical_2", "hdboard#vertical_right" ] },
-      { "x": -12, "y": -6, "parts": [ "hdframe#cover", "roof", "diesel_engine_v12", "alternator_truck" ] },
+      {
+        "x": -12,
+        "y": -6,
+        "parts": [ "hdframe#cover", "roof", "diesel_engine_v12", "alternator_truck", "hdhood#cover" ]
+      },
       { "x": -6, "y": -12, "parts": [ "hdframe#cross", "roof", "rail_wheel", "board#vertical_left", "spring_plate" ] },
       { "x": 0, "y": -18, "parts": [ "hdframe#vertical_2", "hdboard#vertical_2_left" ] },
       { "x": 6, "y": -18, "parts": [ "hdframe#vertical_2", "hddoor#left", "door_window" ] },
@@ -620,32 +580,41 @@
       {
         "x": -24,
         "y": 12,
-        "parts": [
-          "hdframe#cross",
-          "roof",
-          "rail_wheel",
-          "stowboard#vertical_left",
-          "spring_plate",
-          "medium_storage_battery"
-        ]
+        "parts": [ "hdframe#cross", "roof", "rail_wheel", "stowboard#vertical_left", "spring_plate", "medium_storage_battery" ]
       },
       { "x": -24, "y": 18, "parts": [ "hdframe#vertical_2", "hdboard#vertical_right" ] },
-      { "x": -18, "y": -6, "parts": [ "hdframe#cover", "roof", "diesel_engine_v12", "alternator_truck" ] },
-      { "x": -12, "y": -12, "parts": [ "hdframe#cover", "roof", "diesel_engine_v12", "alternator_truck" ] },
+      {
+        "x": -18,
+        "y": -6,
+        "parts": [ "hdframe#cover", "roof", "diesel_engine_v12", "alternator_truck", "hdhood#cover" ]
+      },
+      {
+        "x": -12,
+        "y": -12,
+        "parts": [ "hdframe#cover", "roof", "diesel_engine_v12", "alternator_truck", "hdhood#cover" ]
+      },
       { "x": -6, "y": -18, "parts": [ "hdframe#vertical_2", "hdboard#vertical_2_left" ] },
       { "x": -30, "y": 0, "parts": [ "hdframe#cross", "roof", "board#horizontal_2" ] },
       { "x": -30, "y": 6, "parts": [ "hdframe#cross", "roof", "aisle#vertical" ] },
       { "x": -30, "y": 12, "parts": [ "hdframe#cross", "roof", "rail_wheel", "board", "spring_plate" ] },
       { "x": -30, "y": 18, "parts": [ "hdframe#vertical_2", "hdboard#vertical_right" ] },
       { "x": -24, "y": -6, "parts": [ "hdframe#cover", "roof", { "part": "tank_55gal_drum", "fuel": "diesel" } ] },
-      { "x": -18, "y": -12, "parts": [ "hdframe#cover", "roof", "diesel_engine_v12", "alternator_truck" ] },
+      {
+        "x": -18,
+        "y": -12,
+        "parts": [ "hdframe#cover", "roof", "diesel_engine_v12", "alternator_truck", "hdhood#cover" ]
+      },
       { "x": -12, "y": -18, "parts": [ "hdframe#vertical_2", "hdboard#vertical_2_left" ] },
       { "x": -36, "y": 0, "parts": [ "hdframe#cross", "roof", "aisle" ] },
       { "x": -36, "y": 6, "parts": [ "hdframe#cross", "roof", "aisle" ] },
       { "x": -36, "y": 12, "parts": [ "hdframe#cross", "roof", "rail_wheel_steerable", "spring_plate", "aisle" ] },
       { "x": -36, "y": 18, "parts": [ "hdframe#vertical_2", "hddoor#full_right", "door_window" ] },
       { "x": -30, "y": -6, "parts": [ "hdframe#cross", "roof", "board" ] },
-      { "x": -24, "y": -12, "parts": [ "hdframe#cross", "roof", "rail_wheel", "board#vertical_left", "spring_plate" ] },
+      {
+        "x": -24,
+        "y": -12,
+        "parts": [ "hdframe#cross", "roof", "rail_wheel", "board#vertical_left", "spring_plate" ]
+      },
       { "x": -18, "y": -18, "parts": [ "hdframe#vertical_2", "hdboard#vertical_2_left" ] },
       {
         "x": -42,

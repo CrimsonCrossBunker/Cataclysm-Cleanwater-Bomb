@@ -58,7 +58,11 @@ bool destination_matches( Character &who, map &here, const item_move_selection &
     if( selection.cargo == 0 ) {
         return here.can_put_items_ter_furn( pos );
     }
-    const auto cargo_parts = here.veh_at( pos ).cargo_parts( false, true );
+    const optional_vpart_position target_vp = here.veh_at( pos );
+    if( !target_vp || target_vp->vehicle().is_tile_cargo_locked_from( here, pos, &who ) ) {
+        return false;
+    }
+    const auto cargo_parts = target_vp.cargo_parts( false, true );
     return std::any_of( cargo_parts.begin(), cargo_parts.end(), [&]( const vpart_reference & c ) {
         return usable_cargo( c ) && c.part().get_base().uid().get_value() == selection.cargo;
     } );
@@ -99,7 +103,11 @@ item_location resolve_movable( Character &who, map &here, const item_move_select
                 root = root.parent_item();
             }
             const vehicle_cursor *cursor = root.veh_cursor();
-            const std::vector<vpart_reference> cargo_parts = here.veh_at( pos ).cargo_parts( false, true );
+            const optional_vpart_position src_vp = here.veh_at( pos );
+            if( !src_vp || src_vp->vehicle().is_tile_cargo_locked_from( here, pos, &who ) ) {
+                return item_location();
+            }
+            const std::vector<vpart_reference> cargo_parts = src_vp.cargo_parts( false, true );
             const bool valid_cursor = cursor && cursor->part >= 0 &&
             std::any_of( cargo_parts.begin(), cargo_parts.end(), [&]( const vpart_reference & c ) {
                 return &cursor->veh == &c.vehicle() &&
@@ -184,8 +192,13 @@ int place_item( Character &who, map &here, const item_move_selection &selection,
                 item_location source, item portion )
 {
     const tripoint_bub_ms dest = here.get_bub( selection.target.position );
+    const optional_vpart_position dest_vp = here.veh_at( dest );
+    if( selection.cargo != 0 &&
+        ( !dest_vp || dest_vp->vehicle().is_tile_cargo_locked_from( here, dest, &who ) ) ) {
+        return 0;
+    }
     const std::vector<vpart_reference> cargo_parts =
-        selection.cargo != 0 ? here.veh_at( dest ).cargo_parts( false, true )
+        selection.cargo != 0 ? dest_vp.cargo_parts( false, true )
         : std::vector<vpart_reference>();
     if( who.is_worn( *source ) ) {
         std::list<item> removed;

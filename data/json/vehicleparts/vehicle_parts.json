@@ -435,11 +435,7 @@
     "location": "roof",
     "requirements": {
       "install": { "time": "5 m", "components": [ [ [ "string_6", 2 ], [ "duct_tape", 25 ] ] ] },
-      "repair": {
-        "skills": [ [ "tailor", 1 ] ],
-        "time": "150 s",
-        "using": [ [ "sewing_standard", 50 ], [ "fabric_standard", 1 ] ]
-      }
+      "repair": { "skills": [ [ "tailor", 1 ] ], "time": "150 s", "using": [ [ "sewing_standard", 50 ], [ "fabric_standard", 1 ] ] }
     },
     "flags": [ "ROOF" ],
     "breaks_into": "ig_vp_cloth",
@@ -528,11 +524,7 @@
         "skills": [ [ "mechanics", 5 ], [ "electronics", 5 ], [ "computer", 5 ] ],
         "qualities": [ { "id": "SCREW", "level": 1 } ]
       },
-      "repair": {
-        "skills": [ [ "mechanics", 3 ] ],
-        "time": "3 m",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 8 ] ]
-      },
+      "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "3 m", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 8 ] ] },
       "removal": { "skills": [ [ "mechanics", 3 ] ], "qualities": [ { "id": "SCREW", "level": 1 } ] }
     },
     "breaks_into": [
@@ -598,11 +590,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 2 ] ], "time": "10 m", "qualities": [ { "id": "WRENCH", "level": 1 } ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "5 m", "qualities": [ { "id": "WRENCH", "level": 1 } ] },
-      "repair": {
-        "skills": [ [ "mechanics", 3 ] ],
-        "time": "5 m",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 3 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "5 m", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 3 ] ] }
     },
     "flags": [ "HANDHELD_BATTERY_MOUNT" ],
     "breaks_into": [ { "item": "power_supply", "prob": 50 }, { "item": "scrap", "count": [ 1, 4 ] } ],
@@ -621,10 +609,7 @@
     "broken_color": "dark_gray",
     "flags": [ "NO_REPAIR" ],
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 2 ] ],
-        "qualities": [ { "id": "SCREW", "level": 3 }, { "id": "WRENCH", "level": 3 } ]
-      },
+      "install": { "skills": [ [ "mechanics", 2 ] ], "qualities": [ { "id": "SCREW", "level": 3 }, { "id": "WRENCH", "level": 3 } ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "using": [ [ "vehicle_screw", 1 ] ] }
     },
     "breaks_into": [ { "item": "black_box" } ],
@@ -967,11 +952,7 @@
       "repair": { "skills": [ [ "fabrication", 2 ] ], "time": "15 m", "using": [ [ "adhesive", 2 ] ] }
     },
     "flags": [ "CARGO", "OBSTACLE", "FLAT_SURF", "WORKBENCH" ],
-    "breaks_into": [
-      { "item": "2x4", "prob": 5 },
-      { "item": "splinter", "count": [ 4, 8 ] },
-      { "item": "nail", "charges": [ 4, 7 ] }
-    ],
+    "breaks_into": [ { "item": "2x4", "prob": 5 }, { "item": "splinter", "count": [ 4, 8 ] }, { "item": "nail", "charges": [ 4, 7 ] } ],
     "workbench": { "multiplier": 1.1, "mass": "150 kg", "volume": "20 L" },
     "damage_reduction": { "all": 24 },
     "sub_size": [ 5, 5 ],
@@ -996,11 +977,7 @@
       "repair": { "skills": [ [ "fabrication", 2 ] ], "time": "15 m", "using": [ [ "adhesive", 2 ] ] }
     },
     "flags": [ "CARGO", "OBSTACLE", "FLAT_SURF", "WORKBENCH" ],
-    "breaks_into": [
-      { "item": "2x4", "prob": 5 },
-      { "item": "splinter", "count": [ 4, 8 ] },
-      { "item": "nail", "charges": [ 4, 7 ] }
-    ],
+    "breaks_into": [ { "item": "2x4", "prob": 5 }, { "item": "splinter", "count": [ 4, 8 ] }, { "item": "nail", "charges": [ 4, 7 ] } ],
     "workbench": { "multiplier": 1.1, "mass": "150 kg", "volume": "20 L" },
     "damage_reduction": { "all": 16 },
     "sub_size": [ 5, 5 ],
@@ -1155,11 +1132,7 @@
     "item": "plastic_boat_hull",
     "location": "under",
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 3 ] ],
-        "time": "40 m",
-        "using": [ [ "vehicle_screw", 1 ], [ "drilling_light", 40 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 3 ] ], "time": "40 m", "using": [ [ "vehicle_screw", 1 ], [ "drilling_light", 40 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "30 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "repair": { "skills": [ [ "mechanics", 4 ] ], "time": "30 m", "using": [ [ "soldering_standard", 15 ] ] }
     },
@@ -1213,11 +1186,7 @@
     "item": "carbonfiber_boat_hull",
     "location": "under",
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 6 ] ],
-        "time": "40 m",
-        "using": [ [ "vehicle_screw", 1 ], [ "drilling_light", 40 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 6 ] ], "time": "40 m", "using": [ [ "vehicle_screw", 1 ], [ "drilling_light", 40 ] ] },
       "removal": { "skills": [ [ "mechanics", 4 ] ], "time": "30 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "repair": { "skills": [ [ "mechanics", 7 ] ], "time": "60 m", "using": [ [ "adhesive", 3 ] ] }
     },
@@ -1243,11 +1212,7 @@
     "unfolding_tools": [ "hand_pump" ],
     "unfolding_time": "150 seconds",
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 3 ] ],
-        "time": "60 m",
-        "using": [ [ "vehicle_screw", 1 ], [ "drilling_light", 10 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 3 ] ], "time": "60 m", "using": [ [ "vehicle_screw", 1 ], [ "drilling_light", 10 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "30 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "repair": { "skills": [ [ "mechanics", 4 ] ], "time": "60 m", "using": [ [ "adhesive", 2 ] ] }
     },
@@ -1272,17 +1237,9 @@
     "unfolding_tools": [ "hand_pump" ],
     "unfolding_time": "150 seconds",
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 2 ] ],
-        "time": "60 m",
-        "using": [ [ "vehicle_screw", 1 ], [ "drilling_light", 10 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 2 ] ], "time": "60 m", "using": [ [ "vehicle_screw", 1 ], [ "drilling_light", 10 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "30 m", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 3 ] ],
-        "time": "60 m",
-        "using": [ [ "adhesive_rubber", 2 ], [ "tire_rubber", 2 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "60 m", "using": [ [ "adhesive_rubber", 2 ], [ "tire_rubber", 2 ] ] }
     },
     "flags": [ "FLOATS", "VARIABLE_SIZE", "NO_INSTALL_HIDDEN", "NO_UNINSTALL" ],
     "breaks_into": [ { "item": "plastic_chunk", "count": [ 10, 20 ] } ],
@@ -1309,21 +1266,9 @@
     "requirements": {
       "install": { "skills": [ [ "fabrication", 2 ] ], "time": "30 m" },
       "removal": { "skills": [ [ "fabrication", 2 ] ], "time": "60 m" },
-      "repair": {
-        "skills": [ [ "tailor", 1 ] ],
-        "time": "150 s",
-        "using": [ [ "sewing_standard", 50 ], [ "fabric_standard", 1 ] ]
-      }
+      "repair": { "skills": [ [ "tailor", 1 ] ], "time": "150 s", "using": [ [ "sewing_standard", 50 ], [ "fabric_standard", 1 ] ] }
     },
-    "flags": [
-      "ENGINE",
-      "CONTROLS",
-      "PROTRUSION",
-      "E_STARTS_INSTANTLY",
-      "WIND_POWERED",
-      "STABLE",
-      "UNMOUNT_ON_DAMAGE"
-    ],
+    "flags": [ "ENGINE", "CONTROLS", "PROTRUSION", "E_STARTS_INSTANTLY", "WIND_POWERED", "STABLE", "UNMOUNT_ON_DAMAGE" ],
     "breaks_into": [ { "item": "splinter", "count": [ 2, 4 ] }, { "item": "cotton_patchwork", "count": [ 1, 3 ] } ],
     "sub_size": [ 4, 6 ],
     "hardness": 4,
@@ -1355,12 +1300,7 @@
       "repair": {
         "skills": [ [ "mechanics", 3 ] ],
         "time": "30 m",
-        "using": [
-          [ "repair_welding_standard", 3 ],
-          [ "soldering_standard", 8 ],
-          [ "vehicle_wrench_1", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 3 ], [ "soldering_standard", 8 ], [ "vehicle_wrench_1", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "flags": [ "CONTROLS", "NEED_LEG", "INOPERABLE_SMALL" ],
@@ -1445,11 +1385,7 @@
     "epower": "-25 W",
     "item": "vehicle_dashboard",
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ],
-        "time": "350 s",
-        "using": [ [ "vehicle_screw", 1 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ], "time": "350 s", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "350 s", "using": [ [ "vehicle_screw", 1 ] ] },
       "repair": { "skills": [ [ "mechanics", 1 ] ], "time": "80 s", "using": [ [ "adhesive", 1 ] ] }
     },
@@ -1477,17 +1413,9 @@
     "epower": "-700 W",
     "bonus": 10,
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ],
-        "time": "2 m",
-        "using": [ [ "vehicle_screw", 1 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ], "time": "2 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "1 m", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 1 ] ],
-        "time": "30 s",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 5 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 1 ] ], "time": "30 s", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 5 ] ] }
     },
     "flags": [ "CTRL_ELECTRONIC", "ENABLED_DRAINS_EPOWER", "SPACE_HEATER" ],
     "emissions": [ "emit_heater_vehicle" ],
@@ -1511,17 +1439,9 @@
     "epower": "-350 W",
     "folded_volume": "3750 ml",
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ],
-        "time": "2 m",
-        "using": [ [ "vehicle_screw", 1 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ], "time": "2 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "1 m", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 1 ] ],
-        "time": "30 s",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 4 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 1 ] ], "time": "30 s", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 4 ] ] }
     },
     "flags": [ "CTRL_ELECTRONIC", "ENABLED_DRAINS_EPOWER", "SPACE_HEATER" ],
     "emissions": [ "emit_hot_air2_stream" ],
@@ -1545,9 +1465,7 @@
     "sub_size": [ 2, 2 ],
     "hardness": 12,
     "extend": { "flags": [ "NO_INSTALL_HIDDEN" ] },
-    "requirements": {
-      "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "5 m", "qualities": [ { "id": "SAW_M", "level": 2 } ] }
-    },
+    "requirements": { "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "5 m", "qualities": [ { "id": "SAW_M", "level": 2 } ] } },
     "breaks_into": [
       { "item": "lc_steel_lump", "prob": 70 },
       { "item": "lc_steel_chunk", "count": [ 1, 2 ] },
@@ -1566,11 +1484,7 @@
     "epower": "-120 W",
     "bonus": 10,
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ],
-        "time": "2 m",
-        "using": [ [ "vehicle_screw", 1 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ], "time": "2 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "1 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "repair": { "skills": [ [ "mechanics", 1 ] ], "time": "30 s", "using": [ [ "adhesive", 1 ] ] }
     },
@@ -1596,16 +1510,8 @@
     "location": "",
     "item": "integrated_cooler",
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 4 ], [ "electronics", 1 ] ],
-        "time": "3 h",
-        "using": [ [ "vehicle_screw", 1 ] ]
-      },
-      "removal": {
-        "skills": [ [ "mechanics", 4 ], [ "electronics", 1 ] ],
-        "time": "3 h",
-        "using": [ [ "vehicle_screw", 1 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 4 ], [ "electronics", 1 ] ], "time": "3 h", "using": [ [ "vehicle_screw", 1 ] ] },
+      "removal": { "skills": [ [ "mechanics", 4 ], [ "electronics", 1 ] ], "time": "3 h", "using": [ [ "vehicle_screw", 1 ] ] },
       "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "60 s", "using": [ [ "adhesive", 1 ] ] }
     },
     "sub_size": [ 2, 2 ],
@@ -1625,17 +1531,9 @@
     "description": "Some switches and knobs to control the vehicle's electrical systems.",
     "folded_volume": "750 ml",
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 3 ], [ "electronics", 3 ] ],
-        "time": "350 s",
-        "using": [ [ "vehicle_screw", 1 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 3 ], [ "electronics", 3 ] ], "time": "350 s", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 3 ] ], "time": "350 s", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 2 ] ],
-        "time": "80 s",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 10 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "80 s", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 10 ] ] }
     },
     "flags": [ "CTRL_ELECTRONIC", "DOME_LIGHT", "ENABLED_DRAINS_EPOWER", "CABLE_PORTS" ],
     "breaks_into": [
@@ -1806,11 +1704,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 1 ] ], "time": "5 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "5 m", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "tailor", 1 ] ],
-        "time": "150 s",
-        "using": [ [ "sewing_standard", 50 ], [ "fabric_standard", 1 ] ]
-      }
+      "repair": { "skills": [ [ "tailor", 1 ] ], "time": "150 s", "using": [ [ "sewing_standard", 50 ], [ "fabric_standard", 1 ] ] }
     },
     "flags": [ "OPENABLE", "OPENCLOSE_INSIDE", "OPAQUE", "CURTAIN", "MULTISQUARE", "NEEDS_WINDOW", "SIMPLE_PART" ],
     "breaks_into": [
@@ -1841,11 +1735,7 @@
         "using": [ [ "rope_natural_short", 1 ], [ "vehicle_screw", 1 ], [ "sewing_standard", 1 ] ]
       },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "5 m", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "tailor", 1 ] ],
-        "time": "150 s",
-        "using": [ [ "sewing_standard", 50 ], [ "fabric_standard", 1 ] ]
-      }
+      "repair": { "skills": [ [ "tailor", 1 ] ], "time": "150 s", "using": [ [ "sewing_standard", 50 ], [ "fabric_standard", 1 ] ] }
     },
     "flags": [ "OPENABLE", "OPAQUE", "OPENCLOSE_INSIDE", "CURTAIN", "MULTISQUARE", "SIMPLE_PART" ],
     "breaks_into": [
@@ -2044,12 +1934,7 @@
       "repair": {
         "skills": [ [ "electronics", 6 ] ],
         "time": "50 m",
-        "using": [
-          [ "vehicle_screw", 1 ],
-          [ "solar_panel", 1 ],
-          [ "soldering_standard", 8 ],
-          [ "repair_welding_standard", 1 ]
-        ]
+        "using": [ [ "vehicle_screw", 1 ], [ "solar_panel", 1 ], [ "soldering_standard", 8 ], [ "repair_welding_standard", 1 ] ]
       }
     },
     "breaks_into": [
@@ -2107,12 +1992,7 @@
       "repair": {
         "skills": [ [ "electronics", 8 ] ],
         "time": "75 m",
-        "using": [
-          [ "vehicle_screw", 1 ],
-          [ "solar_panel_v2", 1 ],
-          [ "soldering_standard", 16 ],
-          [ "repair_welding_standard", 1 ]
-        ]
+        "using": [ [ "vehicle_screw", 1 ], [ "solar_panel_v2", 1 ], [ "soldering_standard", 16 ], [ "repair_welding_standard", 1 ] ]
       }
     },
     "breaks_into": [
@@ -2436,11 +2316,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 2 ] ], "time": "150 s", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "150 s", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 2 ] ],
-        "time": "20 s",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "20 s", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 1 ] ] }
     },
     "flags": [ "HORN" ],
     "breaks_into": [ { "item": "scrap", "count": [ 0, 2 ] }, { "item": "plastic_chunk", "count": [ 1, 2 ] } ],
@@ -2461,11 +2337,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 1 ] ], "time": "150 s", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "150 s", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 1 ] ],
-        "time": "20 s",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 2 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 1 ] ], "time": "20 s", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 2 ] ] }
     },
     "flags": [ "HORN" ],
     "breaks_into": [
@@ -2491,11 +2363,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 2 ] ], "time": "150 s", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "150 s", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 2 ] ],
-        "time": "20 s",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "20 s", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 1 ] ] }
     },
     "flags": [ "BEEPER", "ODDTURN" ],
     "breaks_into": "ig_vp_device",
@@ -2609,11 +2477,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 3 ] ], "time": "30 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "30 m", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 4 ] ],
-        "time": "30 m",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 8 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 4 ] ], "time": "30 m", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 8 ] ] }
     },
     "flags": [ "INTERNAL", "RECHARGE" ],
     "folded_volume": "2 L",
@@ -2638,11 +2502,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 1 ] ], "time": "5 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "5 m", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 3 ] ],
-        "time": "30 m",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 4 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "30 m", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 4 ] ] }
     },
     "folded_volume": "250 ml",
     "breaks_into": "ig_vp_device",
@@ -2665,11 +2525,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 2 ] ], "time": "60 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "30 m", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 3 ] ],
-        "time": "30 m",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 3 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "30 m", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 3 ] ] }
     },
     "flags": [ "STEREO", "ENABLED_DRAINS_EPOWER", "SIMPLE_PART" ],
     "breaks_into": "ig_vp_device",
@@ -2690,11 +2546,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 2 ] ], "time": "60 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "30 m", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 3 ] ],
-        "time": "30 m",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "30 m", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 1 ] ] }
     },
     "flags": [ "CHIMES", "ENABLED_DRAINS_EPOWER" ],
     "location": "on_roof",
@@ -2968,11 +2820,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 2 ] ], "time": "30 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "30 m", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 3 ] ],
-        "time": "30 m",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 3 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "30 m", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 3 ] ] }
     },
     "flags": [ "BOARD_INTERNAL", "DOOR_MOTOR", "UNMOUNT_ON_DAMAGE" ],
     "breaks_into": [
@@ -3016,11 +2864,7 @@
       }
     },
     "flags": [ "CONTROLS", "REMOTE_CONTROLS" ],
-    "breaks_into": [
-      { "item": "motor_tiny" },
-      { "item": "lc_steel_chunk", "count": [ 1, 3 ] },
-      { "item": "scrap", "count": [ 1, 3 ] }
-    ],
+    "breaks_into": [ { "item": "motor_tiny" }, { "item": "lc_steel_chunk", "count": [ 1, 3 ] }, { "item": "scrap", "count": [ 1, 3 ] } ],
     "sub_size": [ 2, 2 ],
     "hardness": 14,
     "variants": [ { "symbols": "$", "symbols_broken": "$" } ]
@@ -3040,11 +2884,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 3 ] ], "time": "60 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "30 m", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 4 ] ],
-        "time": "60 m",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 2 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 4 ] ], "time": "60 m", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 2 ] ] }
     },
     "flags": [ "VISION", "CAMERA", "CAMERA_CONTROL", "ENABLED_DRAINS_EPOWER" ],
     "breaks_into": [
@@ -3074,11 +2914,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 4 ] ], "time": "60 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "30 m", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 5 ] ],
-        "time": "60 m",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 3 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 5 ] ], "time": "60 m", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 3 ] ] }
     },
     "flags": [ "VISION", "CAMERA", "ENABLED_DRAINS_EPOWER" ],
     "breaks_into": [
@@ -3102,11 +2938,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 4 ] ], "time": "60 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "30 m", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 5 ] ],
-        "time": "60 m",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 4 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 5 ] ], "time": "60 m", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 4 ] ] }
     },
     "flags": [ "VISION", "CAMERA", "ENABLED_DRAINS_EPOWER" ],
     "breaks_into": [
@@ -3354,11 +3186,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 4 ] ], "time": "30 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "15 m", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 5 ] ],
-        "time": "15 m",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 2 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 5 ] ], "time": "15 m", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 2 ] ] }
     },
     "flags": [  ],
     "pseudo_tools": [ { "id": "water_purifier", "hotkey": "p" } ],
@@ -3487,15 +3315,7 @@
       },
       "repair": { "skills": [ [ "mechanics", 5 ] ], "time": "10 m", "using": [ [ "repair_welding_standard", 6 ] ] }
     },
-    "flags": [
-      "PLANTER",
-      "PROTRUSION",
-      "CARGO",
-      "ADVANCED_PLANTER",
-      "EXTRA_DRAG",
-      "CARGO_PASSABLE",
-      "ENABLED_DRAINS_EPOWER"
-    ],
+    "flags": [ "PLANTER", "PROTRUSION", "CARGO", "ADVANCED_PLANTER", "EXTRA_DRAG", "CARGO_PASSABLE", "ENABLED_DRAINS_EPOWER" ],
     "breaks_into": [
       { "item": "cable", "count": [ 1, 2 ] },
       { "item": "e_scrap", "count": [ 4, 10 ] },
@@ -3677,15 +3497,21 @@
         "qualities": [ { "id": "SCREW", "level": 1 }, { "id": "DRILL", "level": 2 } ]
       },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "24 m", "qualities": [ { "id": "SCREW", "level": 1 } ] },
-      "repair": {
-        "skills": [ [ "mechanics", 2 ], [ "traps", 1 ] ],
-        "time": "12 m",
-        "using": [ [ "soldering_standard", 3 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 2 ], [ "traps", 1 ] ], "time": "12 m", "using": [ [ "soldering_standard", 3 ] ] }
     },
     "flags": [ "BOARD_INTERNAL", "DOOR_LOCKING", "UNMOUNT_ON_DAMAGE", "SIMPLE_PART" ],
     "breaks_into": [ { "item": "clockworks", "prob": 30 }, { "item": "scrap", "prob": 75 } ],
     "damage_reduction": { "all": 60 }
+  },
+  {
+    "type": "vehicle_part",
+    "id": "door_elock",
+    "copy-from": "door_lock",
+    "name": { "str": "electronic door lock" },
+    "description": "An electronic central-locking actuator for a vehicle door, trunk lid, or hood.  Requires a paired car key fob or an electrohack to unlock from outside.",
+    "item": "door_elock",
+    "flags": [ "BOARD_INTERNAL", "DOOR_ELOCKING", "UNMOUNT_ON_DAMAGE", "SIMPLE_PART" ],
+    "breaks_into": [ { "item": "e_scrap", "prob": 30 }, { "item": "scrap", "prob": 75 } ]
   },
   {
     "type": "vehicle_part",
@@ -3706,11 +3532,7 @@
         "skills": [ [ "mechanics", 3 ], [ "electronics", 3 ] ],
         "qualities": [ { "id": "SCREW", "level": 1 } ]
       },
-      "repair": {
-        "skills": [ [ "mechanics", 2 ] ],
-        "time": "3 m",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 5 ] ]
-      },
+      "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "3 m", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 5 ] ] },
       "removal": { "skills": [ [ "mechanics", 3 ] ], "qualities": [ { "id": "SCREW", "level": 1 } ] }
     },
     "breaks_into": "ig_vp_device",

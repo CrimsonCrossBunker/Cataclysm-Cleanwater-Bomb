@@ -682,8 +682,10 @@ void put_into_vehicle_or_drop( Character &you, item_drop_reason reason,
                                const std::list<item> &items,
                                map *here, const tripoint_bub_ms &where, bool force_ground )
 {
-    const std::vector<vpart_reference> cargo_parts = here->veh_at( where ).cargo_parts( false, true );
-    if( !cargo_parts.empty() && !force_ground ) {
+    const optional_vpart_position vp = here->veh_at( where );
+    const std::vector<vpart_reference> cargo_parts = vp.cargo_parts( false, true );
+    if( !cargo_parts.empty() && !force_ground &&
+        !vp->vehicle().is_tile_cargo_locked_from( *here, where, &you ) ) {
         try_to_put_into_vehicle( you, reason, items, cargo_parts );
         return;
     }
@@ -709,8 +711,10 @@ std::vector<item_location> put_into_vehicle_or_drop_ret_locs( Character &you,
         const std::list<item> &items,
         map *here, const tripoint_bub_ms &where, bool force_ground )
 {
-    const std::vector<vpart_reference> cargo_parts = here->veh_at( where ).cargo_parts( false, true );
-    if( !cargo_parts.empty() && !force_ground ) {
+    const optional_vpart_position vp = here->veh_at( where );
+    const std::vector<vpart_reference> cargo_parts = vp.cargo_parts( false, true );
+    if( !cargo_parts.empty() && !force_ground &&
+        !vp->vehicle().is_tile_cargo_locked_from( *here, where, &you ) ) {
         return try_to_put_into_vehicle( you, reason, items, cargo_parts );
     }
     return drop_on_map( you, reason, items, here, where );

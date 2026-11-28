@@ -153,6 +153,8 @@ std::optional<int> papr_blower( Character *, item *, const tripoint_bub_ms & );
 std::optional<int> papr_mask( Character *, item *, const tripoint_bub_ms & );
 std::optional<int> papr_mask_activate( Character *, item *, const tripoint_bub_ms & );
 std::optional<int> pick_lock( Character *p, item *it, const tripoint_bub_ms &pos );
+std::optional<int> car_key( Character *p, item *it, const tripoint_bub_ms &pos );
+std::optional<int> hack_device( Character *p, item *it, const tripoint_bub_ms &pos );
 std::optional<int> pickaxe( Character *, item *, const tripoint_bub_ms & );
 std::optional<int> play_game( Character *, item *, const tripoint_bub_ms & );
 std::optional<int> portable_game( Character *, item *, const tripoint_bub_ms & );

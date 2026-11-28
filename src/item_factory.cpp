@@ -2319,6 +2319,8 @@ void Item_factory::init()
     add_iuse( "PAPR_MASK_ACTIVATE", &iuse::papr_mask_activate );
     add_iuse( "PETFOOD", &iuse::petfood );
     add_iuse( "PICK_LOCK", &iuse::pick_lock );
+    add_iuse( "CAR_KEY", &iuse::car_key );
+    add_iuse( "HACK", &iuse::hack_device );
     add_iuse( "PICKAXE", &iuse::pickaxe );
     add_iuse( "PLANTBLECH", &iuse::plantblech );
     add_iuse( "POISON", &iuse::poison );

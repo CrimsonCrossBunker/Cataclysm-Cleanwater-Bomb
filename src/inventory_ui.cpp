@@ -2278,7 +2278,12 @@ void inventory_selector::add_inaccessible_map_items( const tripoint_bub_ms &targ
 void inventory_selector::add_vehicle_items( const tripoint_bub_ms &target, bool add_efiles,
         std::set<std::pair<const vehicle *, int>> *seen_parts )
 {
-    for( const vpart_reference &ovp : get_map().veh_at( target ).cargo_parts( true, true ) ) {
+    map &here = get_map();
+    const optional_vpart_position target_vp = here.veh_at( target );
+    if( !target_vp || target_vp->vehicle().is_tile_cargo_locked_from( here, target, &u ) ) {
+        return;
+    }
+    for( const vpart_reference &ovp : target_vp.cargo_parts( true, true ) ) {
         if( seen_parts &&
             !seen_parts->emplace( &ovp.vehicle(), static_cast<int>( ovp.part_index() ) ).second ) {
             continue;

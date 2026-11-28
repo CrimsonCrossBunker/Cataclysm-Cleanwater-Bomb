@@ -7,7 +7,12 @@
     "//": "Basically a pickup truck, but spawns some different items in the bed.  Later versions could have a mounted gun, a ram, and some armour.",
     "grid_scale": 8,
     "curb_mass": "2240 kg",
-    "blueprint": [ [ "-o--+o-" ], [ "==='#'|" ], [ "==='#'|" ], [ "-o--+o-" ] ],
+    "blueprint": [
+      [ "-o--+o-" ],
+      [ "==='#'|" ],
+      [ "==='#'|" ],
+      [ "-o--+o-" ]
+    ],
     "parts": [
       { "x": 0, "y": 0, "parts": [ "frame_narrow#vertical", "shifter_console" ] },
       {
@@ -45,12 +50,7 @@
       {
         "x": -12,
         "y": -4,
-        "parts": [
-          "frame#cross",
-          { "part": "tank", "fuel": "gasoline" },
-          "cargo_space",
-          "muffler"
-        ]
+        "parts": [ "frame#cross", { "part": "tank", "fuel": "gasoline" }, "cargo_space", "muffler" ]
       },
       { "x": -12, "y": 4, "parts": [ "frame#cross", "cargo_space" ] },
       { "x": -12, "y": 6, "parts": [ "frame_narrow#vertical", "halfboard#vertical_right" ] },
@@ -75,7 +75,13 @@
       { "x": -12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -6, "y": 0, "parts": [ "frame_narrow#vertical", "shell_commercial" ] },
       { "x": 6, "y": 0, "parts": [ "frame_narrow#vertical" ] },
-      { "x": 12, "y": 0, "parts": [ "frame#horizontal_front", "engine_v6", "alternator_truck", "hood#horizontal_front" ] }
+      {
+        "x": 12,
+        "y": 0,
+        "parts": [ "frame#horizontal_front", "engine_v6", "alternator_truck", "hood#horizontal_front" ]
+      },
+      { "x": -28, "y": -4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
+      { "x": -28, "y": 4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] }
     ],
     "items": [
       { "x": 0, "y": 4, "chance": 30, "item_groups": [ "car_misc" ] },
@@ -103,7 +109,12 @@
     "//": "Just a normal mini RV with a few different items included.  Later versions could inlcude things like makeshift armor, a trailer, or a ram.",
     "grid_scale": 8,
     "curb_mass": "2920 kg",
-    "blueprint": [ [ "-o--+o-" ], [ "+=&&#'|" ], [ "+=#=#'|" ], [ "-o+-+o-" ] ],
+    "blueprint": [
+      [ "-o--+o-" ],
+      [ "+=&&#'|" ],
+      [ "+=#=#'|" ],
+      [ "-o+-+o-" ]
+    ],
     "parts": [
       { "x": 0, "y": 0, "parts": [ "frame_narrow#vertical", "shifter_console" ] },
       {
@@ -159,13 +170,7 @@
       {
         "x": -12,
         "y": -4,
-        "parts": [
-          "frame#cross",
-          { "part": "tank", "fuel": "gasoline" },
-          "minifridge",
-          "roof",
-          "solar_panel"
-        ]
+        "parts": [ "frame#cross", { "part": "tank", "fuel": "gasoline" }, "minifridge", "roof", "solar_panel" ]
       },
       { "x": -12, "y": 4, "parts": [ "frame#cross", "bed", "roof", "solar_panel", "large_storage_battery" ] },
       { "x": -12, "y": 7, "parts": [ "frame_narrow#vertical", "door_subtile_opaque#full_right", "door_motor" ] },
@@ -190,7 +195,11 @@
       { "x": -12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -6, "y": 0, "parts": [ "frame_narrow#vertical", "shell_commercial" ] },
       { "x": 6, "y": 0, "parts": [ "frame_narrow#vertical" ] },
-      { "x": 12, "y": 0, "parts": [ "frame#horizontal_front", "engine_v6", "alternator_car", "hood#horizontal_front" ] }
+      {
+        "x": 12,
+        "y": 0,
+        "parts": [ "frame#horizontal_front", "engine_v6", "alternator_car", "hood#horizontal_front" ]
+      }
     ],
     "items": [
       { "x": 0, "y": -4, "chance": 10, "items": [ "roadmap" ] },

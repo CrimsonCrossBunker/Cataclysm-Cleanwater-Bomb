@@ -1313,6 +1313,7 @@ enum class hack_type : int {
     SAFE,
     DOOR,
     GAS,
+    VEHICLE,
     NONE
 };
 } // namespace
@@ -1363,6 +1364,11 @@ static hack_type get_hack_type( const tripoint_bub_ms &examp )
 {
     hack_type type = hack_type::NONE;
     map &here = get_map();
+    if( const optional_vpart_position vp = here.veh_at( examp ) ) {
+        if( vp->vehicle().has_locked_electronic_part_at( here, examp ) ) {
+            return hack_type::VEHICLE;
+        }
+    }
     const furn_t &xfurn_t = here.furn( examp ).obj();
     const ter_t &xter_t = here.ter( examp ).obj();
     if( xter_t.has_examine( iexamine::pay_gas ) || xfurn_t.has_examine( iexamine::pay_gas ) ) {
@@ -1379,7 +1385,8 @@ static hack_type get_hack_type( const tripoint_bub_ms &examp )
 
 void hacking_activity_actor::finish( player_activity &act, Character &who )
 {
-    tripoint_bub_ms examp = get_map().get_bub( act.placement );
+    map &here = get_map();
+    tripoint_bub_ms examp = here.get_bub( act.placement );
     hack_type type = get_hack_type( examp );
     switch( hack_attempt( who, tool ) ) {
         case hack_result::UNABLE:
@@ -1388,6 +1395,11 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
         case hack_result::FAIL:
             // currently all things that can be hacked have equivalent alarm failure states.
             // this may not always be the case with new hackable things.
+            if( type == hack_type::VEHICLE ) {
+                if( const optional_vpart_position vp = here.veh_at( examp ) ) {
+                    vp->vehicle().is_alarm_on = vp->vehicle().has_security_working( here );
+                }
+            }
             get_event_bus().send<event_type::triggers_alarm>( who.getID() );
             sounds::sound( who.pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::music, _( "an alarm sound!" ),
                            true,
@@ -1397,7 +1409,6 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
             who.add_msg_if_player( _( "You fail the hack, but no alarms are triggered." ) );
             break;
         case hack_result::SUCCESS:
-            map &here = get_map();
             if( type == hack_type::GAS ) {
                 int tankUnits;
                 fuel_station_fuel_type fuelType;
@@ -1428,6 +1439,16 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
                         here.ter_set( tmp, ter_t_door_metal_c );
                     }
                 }
+            } else if( type == hack_type::VEHICLE ) {
+                if( const optional_vpart_position vp = here.veh_at( examp ) ) {
+                    vehicle &veh = vp->vehicle();
+                    veh.unlock();
+                    sounds::sound( examp, 6, sounds::sound_t::electronic_speech, _( "Beep-beep!" ),
+                                   true, "tool", "lockpick_success" );
+                    who.add_msg_if_player( m_good,
+                                           _( "You bypass the %s's electronic security system, unlocking it!" ),
+                                           veh.name );
+                }
             }
             break;
     }
@@ -1436,7 +1457,9 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
 
 void hacking_activity_actor::serialize( JsonOut &jsout ) const
 {
-    jsout.write_null();
+    jsout.start_object();
+    jsout.member( "tool", tool );
+    jsout.end_object();
 }
 
 std::unique_ptr<activity_actor> hacking_activity_actor::deserialize( JsonValue &jsin )

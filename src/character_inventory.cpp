@@ -784,7 +784,14 @@ void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,
         return;
     }
     invalidate_leak_level_cache();
-    const std::optional<vpart_reference> vp = here.veh_at( target ).cargo();
+    const optional_vpart_position vpos = here.veh_at( target );
+    const std::optional<vpart_reference> vp = vpos.cargo();
+    if( !stash && vp.has_value() &&
+        vpos->vehicle().is_tile_cargo_locked_from( here, target, this ) ) {
+        add_msg_player_or_npc( m_info, _( "That compartment is locked!" ),
+                               _( "<npcname> can't place items here!" ) );
+        return;
+    }
     if( rl_dist( pos_bub(), target ) > 1 || !( stash || here.can_put_items( target ) )
         || ( vp.has_value() && vp->part().is_cleaner_on() ) ) {
         add_msg_player_or_npc( m_info, _( "You can't place items here!" ),

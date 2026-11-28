@@ -305,6 +305,9 @@ std::optional<std::string> vehicle_part_removal_denial( const vehicle &target,
         !info.has_flag( "SMASH_REMOVE" ) ) {
         return _( "This vehicle cannot be modified in this way.\n" );
     }
+    if( target.is_part_locked_or_covered( target.index_of_part( &part ) ) ) {
+        return _( "You must unlock this compartment before removing this part.\n" );
+    }
     if( info.has_flag( "NO_UNINSTALL" ) ) {
         return _( "This part cannot be uninstalled.\n" );
     }
@@ -420,7 +423,8 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
             return std::nullopt;
         }
         const item_location source = part->is_tank() && fuel.has_parent() ? fuel.parent_item() : fuel;
-        if( ( part->is_tank() && source == fuel ) || !can_refill_vehicle_part( *part, *source ) ) {
+        if( ( part->is_tank() && source == fuel ) || !can_refill_vehicle_part( *part, *source ) ||
+            target.is_part_locked_or_covered( target.index_of_part( part ) ) ) {
             return std::nullopt;
         }
         return vehicle_work_duration( action, who, target, info, part );
@@ -463,6 +467,7 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
         }
         case VEHICLE_REPAIR:
             if( ( !part->is_broken() && !part->is_repairable() ) ||
+                target.is_part_locked_or_covered( target.index_of_part( part ), &who ) ||
                 ( target.would_repair_prevent_flyable( *part, who ) && !selection.allow_flight_loss ) ) {
                 return std::nullopt;
             }
@@ -779,6 +784,9 @@ std::optional<std::string> veh_interact::service_removal_denial( const vehicle &
     if( veh.has_part( "NO_MODIFY_VEHICLE" ) && !info.has_flag( "SIMPLE_PART" ) &&
         !smash_remove ) {
         return _( "This vehicle cannot be modified in this way." );
+    }
+    if( veh.is_part_locked_or_covered( part_index ) ) {
+        return _( "You must unlock this compartment before removing this part." );
     }
     if( info.has_flag( "NO_UNINSTALL" ) ) {
         return _( "This part cannot be uninstalled." );
@@ -1491,8 +1499,9 @@ task_reason veh_interact::cant_do( const map &here, vehicle_action mode )
         break;
 
         case VEHICLE_REFILL:
-            valid_target = std::any_of( vpr.begin(), vpr.end(), [&here]( const vpart_reference & pt ) {
-                return can_refill( here, pt.part() );
+            valid_target = std::any_of( vpr.begin(), vpr.end(), [this, &here]( const vpart_reference & pt ) {
+                return can_refill( here, pt.part() ) &&
+                       !veh->is_part_locked_or_covered( static_cast<int>( pt.part_index() ) );
             } );
             has_tools = true;
             break;
@@ -1950,7 +1959,11 @@ void veh_interact::do_repair( map &here )
 
         // this will always be set, but the gcc thinks that sometimes it won't be
         bool ok = true;
-        if( pt.is_broken() ) {
+        if( veh->is_part_locked_or_covered( parts_here[need_repair[pos]], &player_character ) ) {
+            nmsg += colorize( _( "You must unlock the door, hood, or trunk covering this part before repairing it.\n" ),
+                              c_light_red );
+            ok = false;
+        } else if( pt.is_broken() ) {
             ok = format_reqs( nmsg, vp.install_requirements(), vp.install_skills,
                               vp.install_time( player_character ) );
 
@@ -2063,7 +2076,10 @@ void veh_interact::do_mend( map &here )
 
     avatar &player_character = get_avatar();
     const bool toggling = player_character.has_trait( trait_DEBUG_HS );
-    auto sel = [toggling]( const map &, const vehicle_part & pt ) {
+    auto sel = [this, toggling]( const map &, const vehicle_part & pt ) {
+        if( veh->is_part_locked_or_covered( veh->index_of_part( &pt ) ) ) {
+            return false;
+        }
         if( toggling ) {
             return !pt.faults_potential().empty();
         } else {
@@ -2110,7 +2126,12 @@ void veh_interact::do_refill( map &here )
         }
     };
 
-    overview( here, can_refill, act );
+    auto refill_pred = [this]( const map & here_map, const vehicle_part & pt ) {
+        return can_refill( here_map, pt ) &&
+               !veh->is_part_locked_or_covered( veh->index_of_part( &pt ) );
+    };
+
+    overview( here, refill_pred, act );
 }
 
 void veh_interact::calc_overview( map &here )
@@ -2752,7 +2773,8 @@ void veh_interact::do_siphon( map &here )
     title = _( "Select part to siphon:" );
 
     auto sel = [&]( const map &,  const vehicle_part & pt ) {
-        return pt.is_tank() && !pt.base.empty() &&
+        return !veh->is_part_locked_or_covered( veh->index_of_part( &pt ) ) &&
+               pt.is_tank() && !pt.base.empty() &&
                pt.base.only_item().made_of( phase_id::LIQUID );
     };
 

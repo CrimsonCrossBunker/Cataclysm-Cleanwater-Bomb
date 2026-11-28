@@ -506,6 +506,7 @@ void mapbuffer::save_quad(
     // for this step of just checking if the quad exists approaches 70% of the
     // total cost of saving the mapbuffer, in one test save I had.
     if( storage().compressed() ) {
+        assure_dir_exist( zzip_name.parent_path() );
         z = zzip::load( zzip_name.get_unrelative_path(),
                         storage().dictionary().get_unrelative_path() );
         if( !z ) {

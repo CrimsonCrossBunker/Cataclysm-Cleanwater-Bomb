@@ -176,6 +176,7 @@ static const itype_id fuel_type_muscle( "muscle" );
 static const itype_id fuel_type_plutonium_cell( "plut_cell" );
 static const itype_id fuel_type_wind( "wind" );
 static const itype_id itype_battery( "battery" );
+static const itype_id itype_car_key_fob( "car_key_fob" );
 static const itype_id itype_generic_folded_vehicle( "generic_folded_vehicle" );
 static const itype_id itype_plut_cell( "plut_cell" );
 static const itype_id itype_plut_slurry_dense( "plut_slurry_dense" );
@@ -197,6 +198,8 @@ static const proficiency_id proficiency_prof_driver( "prof_driver" );
 
 static const skill_id skill_swimming( "swimming" );
 
+static const vpart_id vpart_door_elock( "door_elock" );
+static const vpart_id vpart_door_lock( "door_lock" );
 static const vpart_id vpart_power_cord( "power_cord" );
 
 static const vpart_location_id vpart_location_center( "center" );
@@ -743,6 +746,48 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
         }
     }
 
+    if( init_veh_status != veh_spawn_status::PRISTINE &&
+        veh_status != veh_spawn_status::UNDAMAGED &&
+        !is_appliance() && !magic && !force_status &&
+        has_part( "LOCKABLE_DOOR" ) ) {
+        const bool should_lock_doors = is_locked || has_no_key || !one_in( 4 );
+        if( should_lock_doors ) {
+            const bool prefer_electronic = has_part( "DOOR_ELOCKING" ) ||
+                                           has_part( "SECURITY" ) ||
+                                           has_part( "CTRL_ELECTRONIC" ) ||
+                                           has_engine_type( fuel_type_battery, false ) ||
+                                           one_in( 3 );
+            if( prefer_electronic ) {
+                has_electronic_lock = true;
+                assign_electronic_key_id();
+                key_spawn_pending = !x_in_y( 35, 100 );
+                is_locked = true;
+            }
+            const vpart_id &lock_vpart = has_electronic_lock ? vpart_door_elock : vpart_door_lock;
+            const std::string lock_flag = has_electronic_lock ? "DOOR_ELOCKING" : "DOOR_LOCKING";
+            const int orig_parts = static_cast<int>( parts.size() );
+            for( int i = 0; i < orig_parts; ++i ) {
+                vehicle_part &pt = parts[i];
+                if( pt.removed || pt.is_fake || !pt.is_available() || pt.open ||
+                    !pt.info().has_flag( "LOCKABLE_DOOR" ) ) {
+                    continue;
+                }
+                if( has_broken_window_for_part( i ) ) {
+                    continue;
+                }
+                const tripoint_rel_ms mpos = pt.mount_pos3();
+                const int existing_lock = part_with_feature( mpos, lock_flag, true );
+                if( existing_lock < 0 && can_mount( mpos, lock_vpart.obj() ).success() ) {
+                    const int installed = install_part( placed_on, mpos, lock_vpart );
+                    if( installed >= 0 ) {
+                        set_hp( parts[installed], lock_vpart->durability, false );
+                    }
+                }
+                parts[i].locked = true;
+            }
+        }
+    }
+
     for( const int p : engines ) {
         auto_select_fuel( placed_on, parts[p] );
     }
@@ -1250,7 +1295,10 @@ bool vehicle::has_security_working( map &here ) const
 void vehicle::unlock()
 {
     is_locked = false;
+    is_alarm_on = false;
+    key_spawn_pending = false;
     for( vehicle_part &vp : parts ) {
+        vp.locked = false;
         if( vp.info().has_flag( "SECURITY" ) ) {
             vp.enabled = false;
         }
@@ -1258,6 +1306,263 @@ void vehicle::unlock()
             vp.base.remove_fault( fault_engine_immobiliser );
         }
     }
+}
+
+void vehicle::assign_electronic_key_id()
+{
+    if( lock_key_id == 0 ) {
+        lock_key_id = ( static_cast<std::uint64_t>( rng( 1, INT_MAX ) ) << 31 ) |
+                      static_cast<std::uint64_t>( rng( 1, INT_MAX ) );
+        if( lock_key_id == 0 ) {
+            lock_key_id = 1;
+        }
+    }
+}
+
+void vehicle::lock_all_closed()
+{
+    for( int i = 0; i < part_count(); ++i ) {
+        vehicle_part &vp = parts[i];
+        if( !vp.removed && !vp.is_fake && vp.is_available() && !vp.open &&
+            vp.info().has_flag( "LOCKABLE_DOOR" ) && part_has_lock( i ) ) {
+            lock( i );
+        }
+    }
+}
+
+bool vehicle::has_broken_window_for_part( int part_index ) const
+{
+    if( part_index < 0 || part_index >= part_count() ) {
+        return false;
+    }
+    const vehicle_part &target = parts[part_index];
+    if( target.info().has_flag( "ENGINE_HOOD" ) ) {
+        return false;
+    }
+    for( const int elem : parts_at_relative( target.mount_pos3(), true, true ) ) {
+        const vehicle_part &vp = parts[elem];
+        if( vp.info().has_flag( VPFLAG_WINDOW ) &&
+            ( vp.has_fault( fault_broken_window ) || vp.is_broken() ) ) {
+            return true;
+        }
+    }
+    if( is_subtile() && target.info().has_flag( "DOOR" ) && !target.info().has_flag( "CABIN_WINDOW" ) ) {
+        for( const int elem : parts_at_world_tile( target.precalc[0] ) ) {
+            const vehicle_part &vp = parts[elem];
+            if( !vp.removed && vp.mount_level == target.mount_level &&
+                rl_dist( tripoint( vp.mount.raw(), 0 ), tripoint( target.mount.raw(), 0 ) ) <= 2 &&
+                vp.info().has_flag( VPFLAG_WINDOW ) &&
+                ( vp.has_fault( fault_broken_window ) || vp.is_broken() ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool vehicle::part_has_electronic_lock( int p ) const
+{
+    if( p < 0 || p >= part_count() ) {
+        return false;
+    }
+    const vehicle_part &target = parts[p];
+    if( !target.info().has_flag( "LOCKABLE_DOOR" ) ) {
+        return false;
+    }
+    const std::vector<int> parts_here = is_subtile()
+                                        ? parts_at_world_tile( target.precalc[0] )
+                                        : parts_at_relative( target.mount_pos3(), true, true );
+    for( const int elem : parts_here ) {
+        const vehicle_part &vp = parts[elem];
+        if( vp.info().has_flag( "DOOR_ELOCKING" ) && vp.is_available() ) {
+            return true;
+        }
+    }
+    return has_electronic_lock;
+}
+
+bool vehicle::has_locked_electronic_part_at( const map &here, const tripoint_bub_ms &pos ) const
+{
+    const tripoint_rel_ms rel = pos - pos_bub( here );
+    const std::vector<int> parts_here = is_subtile()
+                                        ? parts_at_world_tile( rel )
+                                        : parts_at_relative( rel, true, true );
+    for( const int elem : parts_here ) {
+        const vehicle_part &vp = parts[elem];
+        if( vp.removed || vp.is_fake || !vp.is_available() ) {
+            continue;
+        }
+        if( vp.locked && part_has_electronic_lock( elem ) ) {
+            return true;
+        }
+    }
+    if( has_electronic_lock && is_locked ) {
+        for( const int elem : parts_here ) {
+            const vehicle_part &vp = parts[elem];
+            if( !vp.removed && !vp.is_fake && vp.is_available() &&
+                vp.info().has_flag( "CONTROLS" ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool vehicle::character_has_matching_key( const Character &who ) const
+{
+    if( lock_key_id == 0 ) {
+        return false;
+    }
+    const std::string target_id = std::to_string( lock_key_id );
+    return !who.items_with( [&target_id]( const item & it ) {
+        return it.typeId() == itype_car_key_fob &&
+               it.get_var( "vehicle_lock_id" ) == target_id;
+    } ).empty();
+}
+
+bool vehicle::try_unlock_with_key( Character &who, const tripoint_bub_ms *pos )
+{
+    if( !character_has_matching_key( who ) ) {
+        return false;
+    }
+    const bool any_locked = is_locked || std::any_of( parts.begin(), parts.end(),
+    []( const vehicle_part & vp ) {
+        return !vp.removed && vp.locked;
+    } );
+    if( !any_locked ) {
+        return false;
+    }
+    if( !handle_potential_theft( who ) ) {
+        return false;
+    }
+    unlock();
+    if( pos != nullptr ) {
+        sounds::sound( *pos, 4, sounds::sound_t::activity, _( "chirp!" ) );
+    }
+    who.add_msg_if_player( m_good, _( "You unlock the %s with your paired car key fob." ), name );
+    return true;
+}
+
+bool vehicle::is_part_locked_or_covered( int part_index, const Character *who,
+        bool check_cargo_lids ) const
+{
+    if( part_index < 0 || part_index >= part_count() ) {
+        return false;
+    }
+    const vehicle_part &vp = parts[part_index];
+    if( vp.removed || vp.is_fake ) {
+        return false;
+    }
+    if( !vp.is_broken() && vp.locked && !vp.open ) {
+        return true;
+    }
+    const bool protect_door_lock = vp.info().has_flag( "DOOR_LOCKING" ) ||
+                                   vp.info().has_flag( "DOOR_ELOCKING" );
+    const bool is_underhood_item = vp.is_engine() || vp.is_battery() || vp.is_tank() ||
+                                   vp.is_fuel_store() || vp.is_reactor() ||
+                                   vp.info().has_flag( "ALTERNATOR" ) ||
+                                   vp.info().has_flag( "SECURITY" );
+    for( int i = 0; i < part_count(); ++i ) {
+        if( i == part_index ) {
+            continue;
+        }
+        const vehicle_part &cover = parts[i];
+        if( cover.removed || cover.is_fake || !cover.is_available() || cover.open || !cover.locked ||
+            cover.mount_level != vp.mount_level ) {
+            continue;
+        }
+        const vpart_info &cvpi = cover.info();
+        if( !cvpi.has_flag( "LOCKABLE_DOOR" ) ) {
+            continue;
+        }
+        if( cvpi.has_flag( "ENGINE_HOOD" ) ) {
+            if( is_underhood_item &&
+                ( cover.mount == vp.mount || ( is_subtile() && sub_footprints_touch( cover, vp ) ) ) ) {
+                return true;
+            }
+            continue;
+        }
+        if( protect_door_lock && cover.mount == vp.mount ) {
+            return true;
+        }
+        if( check_cargo_lids && vp.info().has_flag( VPFLAG_CARGO ) &&
+            ( cover.mount == vp.mount || cover.precalc[0] == vp.precalc[0] ) &&
+            ( cvpi.id.str().find( "trunk" ) != std::string::npos ||
+              cvpi.has_flag( "OPAQUE" ) || who == nullptr ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool vehicle::is_tile_cargo_locked_from( const map &here, const tripoint_bub_ms &pos,
+        const Character *who ) const
+{
+    const tripoint_rel_ms rel = pos - pos_bub( here );
+    const bool inside_this = who != nullptr &&
+                             veh_pointer_or_null( here.veh_at( who->pos_bub( here ) ) ) == this;
+    const std::vector<int> &tile_parts = is_subtile()
+                                         ? parts_at_world_tile( rel )
+                                         : parts_at_relative( rel, true, true );
+    bool has_trunk_cargo = false;
+    int trunk_level = 0;
+    point_rel_ms trunk_mount = point_rel_ms::zero;
+    for( const int idx : tile_parts ) {
+        const vehicle_part &vp = parts[idx];
+        if( vp.removed || vp.is_fake || !vp.is_available() ) {
+            continue;
+        }
+        const vpart_info &vpi = vp.info();
+        if( vp.locked && !vp.open && vpi.has_flag( "LOCKABLE_DOOR" ) ) {
+            const std::string &id_str = vpi.id.str();
+            const bool is_lid = id_str.find( "trunk" ) != std::string::npos ||
+                                id_str.find( "hatch" ) != std::string::npos ||
+                                id_str == "door_shutter" ||
+                                vpi.has_flag( "ENGINE_HOOD" );
+            if( is_lid ) {
+                if( !has_broken_window_for_part( idx ) ) {
+                    return true;
+                }
+            } else if( !inside_this && !has_broken_window_for_part( idx ) ) {
+                return true;
+            }
+        }
+        if( vpi.has_flag( VPFLAG_CARGO ) ) {
+            if( vpi.has_flag( "LOCKABLE_DOOR" ) && vp.locked && !vp.open ) {
+                return true;
+            }
+            const std::string &id_str = vpi.id.str();
+            if( vpi.has_flag( "LOCKABLE_CARGO" ) ||
+                id_str == "trunk" || id_str == "trunk_floor" || id_str == "stow_board" ||
+                id_str == "box" ) {
+                has_trunk_cargo = true;
+                trunk_level = vp.mount_level;
+                trunk_mount = vp.mount;
+            }
+        }
+    }
+    // Check adjacent rear trunk lids guarding this trunk cargo when standing outside.
+    if( has_trunk_cargo && !inside_this ) {
+        const int max_gap = std::max( 1, grid_scale );
+        for( int idx = 0; idx < part_count(); ++idx ) {
+            const vehicle_part &lid = parts[idx];
+            if( lid.removed || lid.is_fake || !lid.is_available() || lid.open || !lid.locked ||
+                lid.mount_level != trunk_level ) {
+                continue;
+            }
+            const std::string &lid_id = lid.info().id.str();
+            if( lid_id != "door_trunk" && lid_id != "hddoor_trunk" &&
+                lid_id != "hatchback_trunk" && lid_id != "door_shutter" ) {
+                continue;
+            }
+            if( std::abs( lid.mount.x() - trunk_mount.x() ) <= max_gap &&
+                std::abs( lid.mount.y() - trunk_mount.y() ) <= max_gap &&
+                !has_broken_window_for_part( idx ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 void vehicle::backfire( map *here, const vehicle_part &vp ) const
@@ -2818,6 +3123,8 @@ bool vehicle::find_and_split_vehicles( map &here, std::set<int> exclude )
         };
 
         std::vector<int> veh_parts;
+        std::set<tripoint_rel_ms> queued_mounts;
+        queued_mounts.insert( parts[test_part].mount_pos3() );
         push_neighbor( test_part, parts_at_relative( parts[test_part].mount_pos3(), true ) );
         while( !search_queue.empty() ) {
             std::pair<int, std::vector<int>> test_set = pop_neighbor();
@@ -2829,22 +3136,41 @@ bool vehicle::find_and_split_vehicles( map &here, std::set<int> exclude )
                 veh_parts.push_back( p );
             }
             checked_parts.insert( test_part );
-            for( const tripoint &offset : vehicle_structure_neighbors ) {
-                const tripoint_rel_ms dp = parts[test_part].mount_pos3() + offset;
-                std::vector<int> all_neighbor_parts = parts_at_relative( dp, true );
-                int neighbor_struct_part = -1;
-                for( const int p : all_neighbor_parts ) {
+            if( is_subtile() ) {
+                for( int p = 0; p < static_cast<int>( parts.size() ); ++p ) {
                     const vehicle_part &vp_neighbor = parts[p];
-                    if( vp_neighbor.removed ) {
+                    if( vp_neighbor.removed || vp_neighbor.is_fake ||
+                        vp_neighbor.has_flag( vp_flag::carried_flag ) ||
+                        vp_neighbor.info().location != vpart_location_structure ||
+                        checked_parts.count( p ) != 0 ) {
                         continue;
                     }
-                    if( vp_neighbor.info().location == vpart_location_structure ) {
-                        neighbor_struct_part = p;
-                        break;
+                    const tripoint_rel_ms dp = vp_neighbor.mount_pos3();
+                    if( queued_mounts.count( dp ) != 0 ||
+                        !sub_footprints_touch( parts[test_part], vp_neighbor ) ) {
+                        continue;
                     }
+                    queued_mounts.insert( dp );
+                    push_neighbor( p, parts_at_relative( dp, true ) );
                 }
-                if( neighbor_struct_part != -1 ) {
-                    push_neighbor( neighbor_struct_part, all_neighbor_parts );
+            } else {
+                for( const tripoint &offset : vehicle_structure_neighbors ) {
+                    const tripoint_rel_ms dp = parts[test_part].mount_pos3() + offset;
+                    std::vector<int> all_neighbor_parts = parts_at_relative( dp, true );
+                    int neighbor_struct_part = -1;
+                    for( const int p : all_neighbor_parts ) {
+                        const vehicle_part &vp_neighbor = parts[p];
+                        if( vp_neighbor.removed ) {
+                            continue;
+                        }
+                        if( vp_neighbor.info().location == vpart_location_structure ) {
+                            neighbor_struct_part = p;
+                            break;
+                        }
+                    }
+                    if( neighbor_struct_part != -1 ) {
+                        push_neighbor( neighbor_struct_part, all_neighbor_parts );
+                    }
                 }
             }
         }
@@ -3743,7 +4069,6 @@ int vehicle::next_part_to_close( int p, bool outside, bool include_hood ) const
 
 int vehicle::next_part_to_open( int p, bool outside, bool include_hood ) const
 {
-    const bool has_lock = part_has_lock( p );
     // We want forwards, since we open the outermost thing first (curtains), and then the innermost thing (door)
     const std::vector<int> parts_here = is_subtile()
                                         ? parts_at_world_tile( parts[p].precalc[0] )
@@ -3754,7 +4079,7 @@ int vehicle::next_part_to_open( int p, bool outside, bool include_hood ) const
         if( vpi.has_flag( VPFLAG_OPENABLE ) && !vpi.has_flag( "CABIN_WINDOW" ) &&
             ( include_hood || !vpi.has_flag( "ENGINE_HOOD" ) ) &&
             vp.is_available() && vp.open == 0 &&
-            !( vp.locked && has_lock ) &&
+            !( vp.locked && part_has_lock( elem ) ) &&
             ( !outside || !vpi.has_flag( "OPENCLOSE_INSIDE" ) ) ) {
             return elem;
         }
@@ -3764,12 +4089,19 @@ int vehicle::next_part_to_open( int p, bool outside, bool include_hood ) const
 
 bool vehicle::part_has_lock( int p ) const
 {
+    if( p < 0 || p >= part_count() ) {
+        return false;
+    }
+    if( part_has_electronic_lock( p ) ) {
+        return true;
+    }
     const std::vector<int> parts_here = is_subtile()
                                         ? parts_at_world_tile( parts[p].precalc[0] )
                                         : parts_at_relative( parts[p].mount_pos3(), true, true );
     for( const int elem : parts_here ) {
         const vehicle_part &vp = parts[elem];
-        if( vp.info().has_flag( "DOOR_LOCKING" ) && vp.is_available() ) {
+        if( ( vp.info().has_flag( "DOOR_LOCKING" ) || vp.info().has_flag( "DOOR_ELOCKING" ) ) &&
+            vp.is_available() ) {
             return true;
         }
     }
@@ -3781,9 +4113,11 @@ int vehicle::next_part_to_lock( int p, bool outside ) const
     if( !part_has_lock( p ) ) {
         return -1;
     }
-    std::vector<int> parts_here = parts_at_relative( parts[p].mount_pos3(), true, true );
+    const std::vector<int> parts_here = is_subtile()
+                                        ? parts_at_world_tile( parts[p].precalc[0] )
+                                        : parts_at_relative( parts[p].mount_pos3(), true, true );
     // We want reverse, since we lock the innermost thing first (door), and then the outermost thing
-    for( std::vector<int>::reverse_iterator part_it = parts_here.rbegin();
+    for( std::vector<int>::const_reverse_iterator part_it = parts_here.rbegin();
          part_it != parts_here.rend();
          ++part_it ) {
         const vehicle_part &vp = part( *part_it );
@@ -3802,15 +4136,20 @@ int vehicle::next_part_to_unlock( int p, bool outside ) const
     if( !part_has_lock( p ) ) {
         return -1;
     }
-    const std::vector<int> parts_here = parts_at_relative( parts[p].mount_pos3(), true, true );
-    const bool accessible_lock = !outside || std::any_of( parts_here.begin(), parts_here.end(),
-    [this]( const int elem ) {
-        const vehicle_part &vp = part( elem );
-        return vp.info().has_flag( VPFLAG_WINDOW ) && vp.has_fault( fault_broken_window );
-    } );
+    const std::vector<int> parts_here = is_subtile()
+                                        ? parts_at_world_tile( parts[p].precalc[0] )
+                                        : parts_at_relative( parts[p].mount_pos3(), true, true );
     for( const int elem : parts_here ) {
         const vehicle_part &vp = part( elem );
-        if( vp.info().has_flag( "LOCKABLE_DOOR" ) && vp.is_available() && vp.locked && accessible_lock ) {
+        if( !vp.info().has_flag( "LOCKABLE_DOOR" ) || !vp.is_available() || !vp.locked ) {
+            continue;
+        }
+        // Electronic locks cannot be mechanically picked or bypassed via broken windows;
+        // they require a paired car key fob or an electrohack.
+        if( part_has_electronic_lock( elem ) ) {
+            continue;
+        }
+        if( !outside || has_broken_window_for_part( elem ) ) {
             return elem;
         }
     }

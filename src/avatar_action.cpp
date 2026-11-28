@@ -46,6 +46,7 @@
 #include "game_inventory.h"
 #include "gun_mode.h"
 #include "gunmod_ui.h"
+#include "iexamine.h"
 #include "input.h"
 #include "input_context.h"
 #include "inventory.h"
@@ -767,8 +768,20 @@ bool avatar_action::move( Character &you, map &m, const tripoint_rel_ms &d,
                         return false;
                     }
                     if( refreshed->vehicle().part( interior_door ).locked ) {
-                        you.add_msg_if_player( m_info, _( "The %s is locked." ),
-                                               refreshed->vehicle().part( interior_door ).name() );
+                        if( refreshed->vehicle().try_unlock_with_key( you, &dest_loc ) ) {
+                            return false;
+                        }
+                        const tripoint_bub_ms idoor_pos = refreshed->vehicle().bub_part_pos( m, interior_door );
+                        if( doors::can_unlock_door( m, you, idoor_pos ) ) {
+                            doors::unlock_door( m, you, idoor_pos );
+                        } else if( refreshed->vehicle().part_has_electronic_lock( interior_door ) ) {
+                            you.add_msg_if_player( m_info,
+                                                   _( "The %s is electronically locked.  Use a paired car key fob or an electrohack." ),
+                                                   refreshed->vehicle().part( interior_door ).name() );
+                        } else {
+                            you.add_msg_if_player( m_info, _( "The %s is locked." ),
+                                                   refreshed->vehicle().part( interior_door ).name() );
+                        }
                         return false;
                     }
                     const std::string vname = refreshed->vehicle().name;
@@ -803,8 +816,20 @@ bool avatar_action::move( Character &you, map &m, const tripoint_rel_ms &d,
                         }
                         if( refreshed->vehicle().part( exit_door ).locked &&
                             refreshed->vehicle().part_has_lock( exit_door ) ) {
-                            you.add_msg_if_player( m_info, _( "The %s is locked." ),
-                                                   refreshed->vehicle().part( exit_door ).name() );
+                            if( refreshed->vehicle().try_unlock_with_key( you, &dest_loc ) ) {
+                                return false;
+                            }
+                            const tripoint_bub_ms edoor_pos = refreshed->vehicle().bub_part_pos( m, exit_door );
+                            if( doors::can_unlock_door( m, you, edoor_pos ) ) {
+                                doors::unlock_door( m, you, edoor_pos );
+                            } else if( refreshed->vehicle().part_has_electronic_lock( exit_door ) ) {
+                                you.add_msg_if_player( m_info,
+                                                       _( "The %s is electronically locked.  Use a paired car key fob or an electrohack." ),
+                                                       refreshed->vehicle().part( exit_door ).name() );
+                            } else {
+                                you.add_msg_if_player( m_info, _( "The %s is locked." ),
+                                                       refreshed->vehicle().part( exit_door ).name() );
+                            }
                             return false;
                         }
                         const std::string vname = refreshed->vehicle().name;
@@ -844,8 +869,18 @@ bool avatar_action::move( Character &you, map &m, const tripoint_rel_ms &d,
                 }
                 if( refreshed->vehicle().part( entry_door ).locked &&
                     refreshed->vehicle().part_has_lock( entry_door ) ) {
-                    if( doors::can_unlock_door( m, you, refreshed->vehicle().bub_part_pos( m, entry_door ) ) ) {
-                        doors::unlock_door( m, you, refreshed->vehicle().bub_part_pos( m, entry_door ) );
+                    if( refreshed->vehicle().try_unlock_with_key( you, &dest_loc ) ) {
+                        return false;
+                    }
+                    const tripoint_bub_ms door_pos = refreshed->vehicle().bub_part_pos( m, entry_door );
+                    if( doors::can_unlock_door( m, you, door_pos ) ) {
+                        doors::unlock_door( m, you, door_pos );
+                    } else if( you.is_avatar() && !you.is_auto_moving() ) {
+                        iexamine::locked_object( you, door_pos );
+                    } else if( refreshed->vehicle().part_has_electronic_lock( entry_door ) ) {
+                        you.add_msg_if_player( m_info,
+                                               _( "That %s has an electronic lock; you need its paired car key fob or an electrohack." ),
+                                               refreshed->vehicle().part( entry_door ).name() );
                     } else {
                         you.add_msg_if_player( m_info, _( "That door is locked!" ) );
                     }

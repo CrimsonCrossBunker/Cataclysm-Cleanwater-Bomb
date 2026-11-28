@@ -322,6 +322,12 @@
     "info": "Attached to a door or a hatch, it can be used to lock it."
   },
   {
+    "id": "DOOR_ELOCKING",
+    "type": "json_flag",
+    "requires_flag": "LOCKABLE_DOOR",
+    "info": "Attached to a door, trunk lid, or hood, it locks electronically and requires the paired car key or an electrohack to unlock."
+  },
+  {
     "id": "DOOR_MOTOR",
     "type": "json_flag",
     "requires_flag": "OPENABLE"
