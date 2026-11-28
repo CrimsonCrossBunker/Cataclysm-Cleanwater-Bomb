@@ -146,10 +146,10 @@ sol::table character_service_state(
     result["bitten"] = character.has_effect( effect_bite );
     result["infected"] = character.has_effect( effect_infected );
     result["inventory_stacks"] = character.inv_dump().size();
-    if( character.activity ) {
+    if( character.mind().activity ) {
         result["activity"] = script_game_id(
                                  "activity",
-                                 character.activity.id().str() );
+                                 character.mind().activity.id().str() );
     } else {
         result["activity"] = sol::nil;
     }

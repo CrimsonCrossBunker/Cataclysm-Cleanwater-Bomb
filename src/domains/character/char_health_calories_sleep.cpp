@@ -103,33 +103,33 @@ int Character::get_lifestyle() const
                                             5 * ( bmi - character_weight_category::obese ) ) );
     int under_factor = std::round( std::max( 0.0f,
         50 * ( character_weight_category::normal - bmi ) ) );
-    return std::max( lifestyle - ( over_factor + under_factor ), -200 );
+    return std::max( metabolism_.lifestyle - ( over_factor + under_factor ), -200 );
 }
 
 int Character::get_daily_health() const
 {
-    return daily_health;
+    return metabolism_.daily_health;
 }
 
 int Character::get_health_tally() const
 {
-    return health_tally;
+    return metabolism_.health_tally;
 }
 
 void Character::set_lifestyle( int nhealthy )
 {
-    lifestyle = nhealthy;
+    metabolism_.lifestyle = nhealthy;
 }
 void Character::mod_livestyle( int nhealthy )
 {
-    lifestyle += enchantment_cache->modify_value( enchant_vals::mod::HEALTHY_RATE, nhealthy );
+    metabolism_.lifestyle += enchantment_cache->modify_value( enchant_vals::mod::HEALTHY_RATE, nhealthy );
     // Clamp lifestyle between [-200, 200]
-    lifestyle = std::max( lifestyle, -200 );
-    lifestyle = std::min( lifestyle, 200 );
+    metabolism_.lifestyle = std::max( metabolism_.lifestyle, -200 );
+    metabolism_.lifestyle = std::min( metabolism_.lifestyle, 200 );
 }
 void Character::set_daily_health( int nhealthy_mod )
 {
-    daily_health = nhealthy_mod;
+    metabolism_.daily_health = nhealthy_mod;
 }
 void Character::mod_daily_health( int nhealthy_mod, int cap )
 {
@@ -154,27 +154,27 @@ void Character::mod_daily_health( int nhealthy_mod, int cap )
     }
 
     // If we're already out-of-bounds, we don't need to do anything.
-    if( ( daily_health <= low_cap && nhealthy_mod < 0 ) ||
-        ( daily_health >= high_cap && nhealthy_mod > 0 ) ) {
+    if( ( metabolism_.daily_health <= low_cap && nhealthy_mod < 0 ) ||
+        ( metabolism_.daily_health >= high_cap && nhealthy_mod > 0 ) ) {
         return;
     }
 
-    daily_health += nhealthy_mod;
+    metabolism_.daily_health += nhealthy_mod;
 
     // Since we already bailed out if we were out-of-bounds, we can
     // just clamp to the boundaries here.
-    daily_health = std::min( daily_health, high_cap );
-    daily_health = std::max( daily_health, low_cap );
+    metabolism_.daily_health = std::min( metabolism_.daily_health, high_cap );
+    metabolism_.daily_health = std::max( metabolism_.daily_health, low_cap );
 }
 
 void Character::mod_health_tally( int mod )
 {
-    health_tally += mod;
+    metabolism_.health_tally += mod;
 }
 
 int Character::get_stored_kcal() const
 {
-    return stored_calories / 1000;
+    return metabolism_.stored_calories / 1000;
 }
 
 int Character::kcal_speed_penalty() const
@@ -198,12 +198,12 @@ int Character::kcal_speed_penalty() const
 
 std::string Character::debug_weary_info() const
 {
-    int amt = activity_history.weariness();
+    int amt = metabolism_.activity_history.weariness();
     std::string max_act = activity_level_str( maximum_exertion_level() );
     float move_mult = exertion_adjusted_move_multiplier( EXTRA_EXERCISE );
 
     int bmr = base_bmr();
-    std::string weary_internals = activity_history.debug_weary_info();
+    std::string weary_internals = metabolism_.activity_history.debug_weary_info();
     int cardio_mult = get_cardiofit();
     int thresh = weary_threshold();
     int current = weariness_level();
@@ -213,7 +213,7 @@ std::string Character::debug_weary_info() const
 
     return string_format( "Weariness: %d Max Full Exert: %s Mult: %g\n BMR: %d CARDIO FITNESS: %d\n %s Thresh: %d At: %d\n Kcal: %d/%d Sleepiness: %d Morale: %d Wgt: %d (BMI %.1f)",
                           amt, max_act, move_mult, bmr, cardio_mult, weary_internals, thresh, current,
-                          get_stored_kcal(), get_healthy_kcal(), sleepiness, morale, weight, bmi );
+                          get_stored_kcal(), get_healthy_kcal(), metabolism_.sleepiness, morale, weight, bmi );
 }
 
 void Character::mod_stored_kcal( int nkcal, const bool ignore_weariness )
@@ -233,10 +233,10 @@ void Character::mod_stored_calories( int ncal, const bool ignore_weariness )
     }
 
     if( !ignore_weariness ) {
-        activity_history.calorie_adjust( ncal );
+        metabolism_.activity_history.calorie_adjust( ncal );
     }
-    if( ncal < 0 || std::numeric_limits<int>::max() - ncal > stored_calories ) {
-        set_stored_calories( stored_calories + ncal );
+    if( ncal < 0 || std::numeric_limits<int>::max() - ncal > metabolism_.stored_calories ) {
+        set_stored_calories( metabolism_.stored_calories + ncal );
     }
 }
 
@@ -247,9 +247,9 @@ void Character::set_stored_kcal( int kcal )
 
 void Character::set_stored_calories( int cal )
 {
-    if( stored_calories != cal ) {
+    if( metabolism_.stored_calories != cal ) {
         int cached_bmi = std::floor( get_bmi_fat() );
-        stored_calories = cal;
+        metabolism_.stored_calories = cal;
 
         //some mutant change their max_hp according to their bmi
         recalc_hp();
@@ -273,22 +273,22 @@ float Character::get_kcal_percent() const
 
 int Character::get_hunger() const
 {
-    return hunger;
+    return metabolism_.hunger;
 }
 
 void Character::mod_hunger( int nhunger )
 {
     if( needs_food() ) {
-        set_hunger( hunger + nhunger );
+        set_hunger( metabolism_.hunger + nhunger );
     }
 }
 
 void Character::set_hunger( int nhunger )
 {
-    if( hunger != nhunger ) {
+    if( metabolism_.hunger != nhunger ) {
         // cap hunger at 300, just below famished
-        hunger = std::min( 300, nhunger );
-        on_stat_change( "hunger", hunger );
+        metabolism_.hunger = std::min( 300, nhunger );
+        on_stat_change( "hunger", metabolism_.hunger );
     }
 }
 
@@ -309,13 +309,13 @@ int Character::get_starvation() const
 
 int Character::get_thirst() const
 {
-    return thirst;
+    return metabolism_.thirst;
 }
 
 int Character::get_instant_thirst() const
 {
-    return thirst - std::max( units::to_milliliter<int>
-                              ( stomach.get_water() / 10 ), 0 );
+    return metabolism_.thirst - std::max( units::to_milliliter<int>
+                              ( metabolism_.stomach.get_water() / 10 ), 0 );
 }
 
 void Character::mod_thirst( int nthirst )
@@ -323,14 +323,14 @@ void Character::mod_thirst( int nthirst )
     if( has_flag( json_flag_NO_THIRST ) || !needs_food() ) {
         return;
     }
-    set_thirst( std::max( -100, thirst + nthirst ) );
+    set_thirst( std::max( -100, metabolism_.thirst + nthirst ) );
 }
 
 void Character::set_thirst( int nthirst )
 {
-    if( thirst != nthirst ) {
-        thirst = nthirst;
-        on_stat_change( "thirst", thirst );
+    if( metabolism_.thirst != nthirst ) {
+        metabolism_.thirst = nthirst;
+        on_stat_change( "thirst", metabolism_.thirst );
     }
 }
 
@@ -339,20 +339,20 @@ void Character::mod_sleepiness( int nsleepiness )
     if( is_npc() && !needs_food() ) {
         return;
     }
-    set_sleepiness( sleepiness + nsleepiness );
+    set_sleepiness( metabolism_.sleepiness + nsleepiness );
 }
 
 void Character::mod_sleep_deprivation( int nsleep_deprivation )
 {
-    set_sleep_deprivation( sleep_deprivation + nsleep_deprivation );
+    set_sleep_deprivation( metabolism_.sleep_deprivation + nsleep_deprivation );
 }
 
 void Character::set_sleepiness( int nsleepiness )
 {
     nsleepiness = std::max( nsleepiness, -1000 );
-    if( sleepiness != nsleepiness ) {
-        sleepiness = nsleepiness;
-        on_stat_change( "sleepiness", sleepiness );
+    if( metabolism_.sleepiness != nsleepiness ) {
+        metabolism_.sleepiness = nsleepiness;
+        on_stat_change( "sleepiness", metabolism_.sleepiness );
     }
 }
 
@@ -363,48 +363,48 @@ void Character::set_sleepiness( sleepiness_levels nsleepiness )
 
 void Character::set_sleep_deprivation( int nsleep_deprivation )
 {
-    sleep_deprivation = std::min( static_cast< int >( SLEEP_DEPRIVATION_MASSIVE ), std::max( 0,
+    metabolism_.sleep_deprivation = std::min( static_cast< int >( SLEEP_DEPRIVATION_MASSIVE ), std::max( 0,
         nsleep_deprivation ) );
 }
 
 time_duration Character::get_daily_sleep() const
 {
-    return daily_sleep;
+    return metabolism_.daily_sleep;
 }
 
 void Character::mod_daily_sleep( time_duration mod )
 {
-    daily_sleep += mod;
+    metabolism_.daily_sleep += mod;
 }
 
 void Character::reset_daily_sleep()
 {
-    daily_sleep = 0_turns;
+    metabolism_.daily_sleep = 0_turns;
 }
 
 time_duration Character::get_continuous_sleep() const
 {
-    return continuous_sleep;
+    return metabolism_.continuous_sleep;
 }
 
 void Character::mod_continuous_sleep( time_duration mod )
 {
-    continuous_sleep += mod;
+    metabolism_.continuous_sleep += mod;
 }
 
 void Character::reset_continuous_sleep()
 {
-    continuous_sleep = 0_turns;
+    metabolism_.continuous_sleep = 0_turns;
 }
 
 int Character::get_sleepiness() const
 {
-    return sleepiness;
+    return metabolism_.sleepiness;
 }
 
 int Character::get_sleep_deprivation() const
 {
-    return sleep_deprivation;
+    return metabolism_.sleep_deprivation;
 }
 
 
@@ -474,7 +474,7 @@ int Character::ugliness() const
             continue;
         }
         ugliness += bp->ugliness_mandatory;
-        ugliness += bp->ugliness - ( bp->ugliness * worn.get_coverage( bp ) / 100 );
+        ugliness += bp->ugliness - ( bp->ugliness * inventory_.worn.get_coverage( bp ) / 100 );
     }
     ugliness = enchantment_cache->modify_value( enchant_vals::mod::UGLINESS, ugliness );
     return ugliness;
@@ -482,6 +482,6 @@ int Character::ugliness() const
 
 int Character::get_bmr() const
 {
-    return base_bmr() * std::ceil( clamp( activity_history.average_activity(), NO_EXERCISE,
+    return base_bmr() * std::ceil( clamp( metabolism_.activity_history.average_activity(), NO_EXERCISE,
                                           maximum_exertion_level() ) );
 }

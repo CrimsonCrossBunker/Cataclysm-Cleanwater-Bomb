@@ -287,8 +287,8 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
     map &here = get_map();
     const character_action_guard lifetime( who );
     const tripoint_abs_ms origin = who.pos_abs();
-    const tripoint_rel_ms old_grab = who.grab_point;
-    const auto position = who.pos_bub() + who.grab_point;
+    const tripoint_rel_ms old_grab = who.body_state().grab_point;
+    const auto position = who.pos_bub() + who.body_state().grab_point;
     optional_vpart_position from = here.veh_at( position );
     if( !from || !from->has_loaded_furniture() ) {
         who.add_msg_if_player( m_warning, _( "The grabbed furniture has been lost." ) );
@@ -301,7 +301,7 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
         who.add_msg_if_player( m_warning, _( "Can't drag to there." ) );
         return true;
     }
-    const bool shifting = dp.xy() != who.grab_point.xy() && dp.xy() != -who.grab_point.xy();
+    const bool shifting = dp.xy() != who.body_state().grab_point.xy() && dp.xy() != -who.body_state().grab_point.xy();
     optional_vpart_position to = here.veh_at( destination );
     const auto tiedown = from->part_with_feature( "FURNITURE_TIEDOWN", true );
     if( !tiedown ) {
@@ -322,10 +322,10 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
         to->vehicle().invalidate_mass();
     } else {
         tiedown->part().unload_furniture( here, destination );
-        if( !lifetime || who.pos_abs() != origin || who.grab_point != old_grab ) {
+        if( !lifetime || who.pos_abs() != origin || who.body_state().grab_point != old_grab ) {
             return true;
         }
-        who.grab( object_type::FURNITURE, who.grab_point );
+        who.grab( object_type::FURNITURE, who.body_state().grab_point );
     }
     who.rebind_grab( here, destination );
     if( vehicle *current = vehicle::find_vehicle_by_uid( here, source_vehicle ) ) {
@@ -335,9 +335,9 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
         return true;
     }
     if( shifting ) {
-        const auto offset = who.grab_point + dp;
+        const auto offset = who.body_state().grab_point + dp;
         if( std::abs( offset.x() ) < 2 && std::abs( offset.y() ) < 2 ) {
-            who.grab_point = offset;
+            who.body_state().grab_point = offset;
         } else {
             who.grab( object_type::NONE );
         }
@@ -349,7 +349,7 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
 bool move_furniture_activity_actor::owns_grab( const Character &who ) const
 {
     return operator_id == who.getID() && grab_generation == who.grab_generation() &&
-           source.position == who.pos_abs() + who.grab_point &&
+           source.position == who.pos_abs() + who.body_state().grab_point &&
            who.get_grab_type() == ( source.loaded_furniture ? object_type::FURNITURE_ON_VEHICLE :
                                     object_type::FURNITURE );
 }
@@ -394,7 +394,7 @@ bool move_furniture_activity_actor::bind_target( Character &who )
     operator_id = who.getID();
     grab_generation = who.grab_generation();
     origin = who.pos_abs();
-    source.position = who.pos_abs() + who.grab_point;
+    source.position = who.pos_abs() + who.body_state().grab_point;
     if( !here.inbounds( source.position ) ) {
         return false;
     }
@@ -458,7 +458,7 @@ void move_furniture_activity_actor::finish( player_activity &act, Character &who
     // Clear before stepping: placement may create hauling or another native
     // activity. Never erase that successor or access this actor after clearing.
     act.set_to_null();
-    who.activity.set_execution( execution );
+    who.mind().activity.set_execution( execution );
     if( !stay ) {
         g->walk_move( who, who.pos_bub() + step, ramp, true, decisions ? &*decisions : nullptr );
         if( lifetime && who.grab_generation() == held_generation &&
@@ -466,7 +466,7 @@ void move_furniture_activity_actor::finish( player_activity &act, Character &who
             const auto offset = held_destination - who.pos_abs();
             if( std::abs( offset.x() ) < 2 && std::abs( offset.y() ) < 2 &&
                 std::abs( offset.z() ) < 2 ) {
-                who.grab_point = offset;
+                who.body_state().grab_point = offset;
             }
             if( std::abs( offset.x() ) >= 2 || std::abs( offset.y() ) >= 2 ||
                 std::abs( offset.z() ) >= 2 || !who.grab_matches( get_map() ) ) {

@@ -288,13 +288,13 @@ void Character::pick_up( const drop_locations &what, Pickup::pick_info &info )
         quantities.emplace_back( dl.second );
     }
 
-    last_item = item( *items.back() ).typeId();
+    inventory_.last_item = item( *items.back() ).typeId();
     assign_activity( pickup_activity_actor( items, quantities, pos_bub(), false, info ) );
 }
 
 invlets_bitset Character::allocated_invlets() const
 {
-    invlets_bitset invlets = inv->allocated_invlets();
+    invlets_bitset invlets = inventory_.inv->allocated_invlets();
 
     visit_items( [&invlets]( item * i, item * ) -> VisitResponse {
         invlets.set( i->invlet );
@@ -325,11 +325,11 @@ void Character::drop_invalid_inventory()
 {
     map &here = get_map();
 
-    if( cache_inventory_is_valid ) {
+    if( inventory_.cache_inventory_is_valid ) {
         return;
     }
     bool dropped_liquid = false;
-    for( const std::list<item> *stack : inv->const_slice() ) {
+    for( const std::list<item> *stack : inventory_.inv->const_slice() ) {
         const item &it = stack->front();
         if( it.made_of( phase_id::LIQUID ) ) {
             dropped_liquid = true;
@@ -346,8 +346,8 @@ void Character::drop_invalid_inventory()
     if( weap ) {
         weap.overflow( here );
     }
-    worn.overflow( *this );
-    cache_inventory_is_valid = true;
+    inventory_.worn.overflow( *this );
+    inventory_.cache_inventory_is_valid = true;
 }
 
 namespace

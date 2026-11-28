@@ -129,7 +129,7 @@ int remaining_capacity( map &here, const tripoint_bub_ms &tile, const item &ammo
 bool execute( Character &who, map &here, const command &choice,
               std::vector<tripoint_abs_ms> *changed_tiles )
 {
-    if( who.activity || who.get_moves() <= 0 || who.pos_abs() != choice.origin ||
+    if( who.mind().activity || who.get_moves() <= 0 || who.pos_abs() != choice.origin ||
         !reachable_station( who, here, choice.target ) ) {
         return false;
     }

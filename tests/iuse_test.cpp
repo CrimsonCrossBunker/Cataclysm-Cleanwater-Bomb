@@ -425,7 +425,7 @@ TEST_CASE( "caffeine_and_atomic_caffeine", "[iuse][caff][atomic_caff]" )
     SECTION( "coffee delivers caffeine to the stomach without an instant effect" ) {
         item coffee( itype_coffee, calendar::turn_zero, item::default_charges_tag{} );
         dummy.consume( coffee );
-        CHECK( dummy.stomach.get_vitamin( vitamin_caffeine ) == 90 );
+        CHECK( dummy.metabolism().stomach.get_vitamin( vitamin_caffeine ) == 90 );
         CHECK( dummy.get_stim() == 0 );
         // Drug vitamins absorb on the first stomach step, so any sleepiness
         // relief comes later through the caffeine_eff effect, not right away.
@@ -435,7 +435,7 @@ TEST_CASE( "caffeine_and_atomic_caffeine", "[iuse][caff][atomic_caff]" )
     SECTION( "atomic coffee delivers a larger dose" ) {
         item atomic_coffee( itype_atomic_coffee, calendar::turn_zero, item::default_charges_tag{} );
         dummy.consume( atomic_coffee );
-        CHECK( dummy.stomach.get_vitamin( vitamin_caffeine ) == 200 );
+        CHECK( dummy.metabolism().stomach.get_vitamin( vitamin_caffeine ) == 200 );
         CHECK( dummy.get_stim() == 0 );
         CHECK( dummy.get_sleepiness() == sleepiness_before );
     }
@@ -743,7 +743,7 @@ TEST_CASE( "gasmask_filter_drains_on_full_absorption", "[iuse][gasmask]" )
 
     item_location mask_loc = dummy.i_add( mask );
     REQUIRE( dummy.wear( mask_loc, false ) );
-    item *worn_mask = dummy.worn.top_items_loc( dummy ).front().get_item();
+    item *worn_mask = dummy.inventory_state().worn.top_items_loc( dummy ).front().get_item();
     REQUIRE( worn_mask != nullptr );
     REQUIRE( dummy.is_worn( *worn_mask ) );
 

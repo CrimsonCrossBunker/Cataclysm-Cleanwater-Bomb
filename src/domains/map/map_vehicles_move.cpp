@@ -590,7 +590,7 @@ vehicle *map::move_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const tiler
     veh.check_falling_or_floating();
     // If the PC is in the currently moved vehicle, adjust the
     //  view offset.
-    if( player_character.controlling_vehicle &&
+    if( player_character.body_state().controlling_vehicle &&
         veh_pointer_or_null( veh_at( player_character.pos_bub() ) ) == &veh ) {
         g->calc_driving_offset( &veh );
         if( veh.skidding && can_move ) {
@@ -644,7 +644,7 @@ vehicle *map::move_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const tiler
     }
     // Redraw scene, but only if the player is not engaged in an activity and
     // the vehicle was seen before or after the move.
-    if( !player_character.activity && ( seen || sees_veh( player_character, veh, true ) ) ) {
+    if( !player_character.mind().activity && ( seen || sees_veh( player_character, veh, true ) ) ) {
         g->invalidate_main_ui_adaptor();
         ccb::legacy_frontends::menus::redraw_invalidated_gameplay_ui();
         handle_key_blocking_activity();

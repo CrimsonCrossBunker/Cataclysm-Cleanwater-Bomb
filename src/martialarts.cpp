@@ -855,12 +855,12 @@ bool ma_requirements::is_valid_character( const Character &u ) const
     // There are 4 different cases of "armedness":
     // Truly unarmed, unarmed weapon, style-allowed weapon, generic weapon
     const item_location weapon = u.get_wielded_item();
-    bool melee_style = u.martial_arts_data->selected_strictly_melee();
+    bool melee_style = u.progression().martial_arts_data->selected_strictly_melee();
     bool is_armed = u.is_armed();
-    bool forced_unarmed = u.martial_arts_data->selected_force_unarmed();
+    bool forced_unarmed = u.progression().martial_arts_data->selected_force_unarmed();
     bool weapon_ok = melee_allowed && weapon && is_valid_weapon( *weapon );
-    bool style_weapon = weapon && u.martial_arts_data->selected_has_weapon( weapon->typeId() );
-    bool all_weapons = u.martial_arts_data->selected_allow_all_weapons();
+    bool style_weapon = weapon && u.progression().martial_arts_data->selected_has_weapon( weapon->typeId() );
+    bool all_weapons = u.progression().martial_arts_data->selected_allow_all_weapons();
 
     bool melee_ok = weapon_ok && ( style_weapon || all_weapons );
 
@@ -1686,7 +1686,7 @@ std::vector<matec_id> character_martial_arts::get_all_techniques( const item_loc
 
 static ma_technique get_valid_technique( const Character &owner, bool ma_technique::*  purpose )
 {
-    const auto &ma_data = owner.martial_arts_data;
+    const auto &ma_data = owner.progression().martial_arts_data;
 
     for( const matec_id &candidate_id : ma_data->get_all_techniques( owner.get_wielded_item(),
             owner ) ) {
@@ -1875,7 +1875,7 @@ damage_instance character_martial_arts::calculate_vector_damage( const Character
     }
     // Add any bonus from worn armor if the vector allows it
     if( vec->armor_bonus ) {
-        outfit current_worn = user.worn;
+        outfit current_worn = user.inventory_state().worn;
         item *unarmed_weapon = current_worn.current_unarmed_weapon( contact_area );
         if( unarmed_weapon != nullptr ) {
             ret.add( unarmed_weapon->base_damage_melee() );
@@ -2246,7 +2246,7 @@ bool Character::has_mabuff( const mabuff_id &id ) const
 
 bool Character::has_grab_break_tec() const
 {
-    return martial_arts_data->get_grab_break( *this ).id != tec_none;
+    return progression_.martial_arts_data->get_grab_break( *this ).id != tec_none;
 }
 
 bool character_martial_arts::has_martialart( const matype_id &ma ) const

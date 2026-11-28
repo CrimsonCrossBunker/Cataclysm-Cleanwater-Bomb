@@ -316,7 +316,7 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
 {
     map &here = get_map();
     const auto *actor = dynamic_cast<const build_construction_activity_actor *>
-                        ( who.activity.actor.get() );
+                        ( who.mind().activity.actor.get() );
     const bool owned = actor && actor->is_server_owned();
     // Only run once at the start of construction
     if( here.partial_con_at( p )->counter == 0 && ( who.is_avatar() || owned ) &&
@@ -367,7 +367,7 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
     if( !who.has_morale( morale_gravedigger ) ) {
         if( who.has_trait( trait_SPIRITUAL ) && !who.has_flag( json_flag_PSYCHOPATH ) )  {
             const auto *actor = dynamic_cast<const build_construction_activity_actor *>
-                                ( who.activity.actor.get() );
+                                ( who.mind().activity.actor.get() );
             const bool proceed = actor && actor->is_server_owned() ? actor->confirmed( "exhume" ) :
                                  ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
                                      who, "construction::exhume",
@@ -379,7 +379,7 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
                     who.vomit();
                 }
             } else {
-                who.activity.set_to_null();
+                who.mind().activity.set_to_null();
             }
         } else if( who.has_flag( json_flag_PSYCHOPATH ) ) {
             who.add_msg_if_player(

@@ -150,10 +150,10 @@ sol::table choose_npc_combat_style(
         return make_game_error_result( state, *error );
     }
     const matype_id before =
-        entry->martial_arts_data->selected_style();
+        entry->progression().martial_arts_data->selected_style();
     talk_function::pick_style( *entry );
     const matype_id after =
-        entry->martial_arts_data->selected_style();
+        entry->progression().martial_arts_data->selected_style();
     sol::table value = state.create_table();
     value["changed"] = before != after;
     value["before"] = script_game_id(
@@ -558,19 +558,19 @@ sol::table start_npc_training(
     }
 
     const std::string activity_before =
-        teacher->activity ?
-        teacher->activity.id().str() :
+        teacher->mind().activity ?
+        teacher->mind().activity.id().str() :
         std::string();
     talk_function::start_training_gen(
         *teacher, students, domain );
     const std::string activity_after =
-        teacher->activity ?
-        teacher->activity.id().str() :
+        teacher->mind().activity ?
+        teacher->mind().activity.id().str() :
         std::string();
     sol::table value = state.create_table();
     value["started"] =
-        teacher->activity &&
-        teacher->activity.id() == ACT_TRAIN;
+        teacher->mind().activity &&
+        teacher->mind().activity.id() == ACT_TRAIN;
     value["teacher"] = teacher_handle;
     value["subject"] = subject;
     value["student_count"] = students.size();
@@ -651,12 +651,12 @@ sol::table start_selected_npc_training(
     value["provider"] = provider_handle;
     value["student"] = student_handle;
     value["provider_training"] =
-        provider_lifetime && provider->activity &&
-        provider->activity.id() ==
+        provider_lifetime && provider->mind().activity &&
+        provider->mind().activity.id() ==
         ACT_TRAIN;
     value["player_training"] =
-        student_lifetime && student->activity &&
-        student->activity.id() ==
+        student_lifetime && student->mind().activity &&
+        student->mind().activity.id() ==
         ACT_TRAIN;
     return make_game_value_result(
                state, sol::make_object(

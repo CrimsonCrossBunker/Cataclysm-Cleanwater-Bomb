@@ -145,7 +145,7 @@ std::vector<item_location> character_transfer_items( Character &who )
     // Explicitly enumerate the inventory stacks.  This is the source used by
     // the ordinary inventory selectors and is required for loose items such
     // as horse tack, stirrups, saddlebags, and pet armor.
-    for( std::list<item> *stack : who.inv->slice() ) {
+    for( std::list<item> *stack : who.inventory_state().inv->slice() ) {
         if( stack == nullptr ) {
             continue;
         }

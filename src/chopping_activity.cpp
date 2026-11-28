@@ -64,7 +64,7 @@ bool start_chopping_work( Character &who, const item_location &tool,
                           const tripoint_abs_ms &position, bool automatic )
 {
     map &here = get_map();
-    if( !tool || tool->is_broken() || ( who.activity && !automatic ) ||
+    if( !tool || tool->is_broken() || ( who.mind().activity && !automatic ) ||
         !here.inbounds( position ) ||
         resolve_item_source( who, here, capture_item_source( who, tool ) ) != tool ) {
         return false;
@@ -91,7 +91,7 @@ bool start_chopping_work( Character &who, const item_location &tool,
     const auto context = here.get_context_reference();
     const activity_id type = proposed.id();
     who.assign_activity( proposed );
-    return lifetime && context && who.activity.id() == type && who.activity.placement == position;
+    return lifetime && context && who.mind().activity.id() == type && who.mind().activity.placement == position;
 }
 
 namespace
@@ -203,7 +203,7 @@ void chop_logs_activity_actor::finish( player_activity &act, Character &who )
     const auto generation = act.identity_generation();
     here.ter_set( position, ter_str_id( "t_dirt" ) );
     for( const item_location &result : results ) {
-        if( !lifetime || !context || who.activity.identity_generation() != generation ) {
+        if( !lifetime || !context || who.mind().activity.identity_generation() != generation ) {
             return;
         }
         if( result ) {
@@ -250,8 +250,8 @@ bool chop_tree_activity_actor::apply_direction( Character &who, const tripoint_r
 {
     if( !waiting_for_direction || direction || choice.z() != 0 ||
         choice.x() < -1 || choice.x() > 1 || choice.y() < -1 || choice.y() > 1 ||
-        choice == tripoint_rel_ms::zero || who.activity.actor.get() != this ||
-        !continue_work( who.activity, who ) ) {
+        choice == tripoint_rel_ms::zero || who.mind().activity.actor.get() != this ||
+        !continue_work( who.mind().activity, who ) ) {
         return false;
     }
     direction = choice;
@@ -272,7 +272,7 @@ void chop_tree_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     if( automatic || !who.is_player_controlled() ||
-        ( !who.backlog.empty() && who.backlog.front().id() == activity_id( "ACT_MULTIPLE_CHOP_TREES" ) ) ) {
+        ( !who.mind().backlog.empty() && who.mind().backlog.front().id() == activity_id( "ACT_MULTIPLE_CHOP_TREES" ) ) ) {
         direction = automatic_fall_direction( who, get_map().get_bub( source->target.position ) );
         return;
     }
@@ -282,7 +282,7 @@ void chop_tree_activity_actor::do_turn( player_activity &act, Character &who )
         const auto context = get_map().get_context_reference();
         const auto generation = act.identity_generation();
         const auto selected = choose_direction( _( "Select a direction for the tree to fall in." ) );
-        if( !lifetime || !context || who.activity.identity_generation() != generation ) {
+        if( !lifetime || !context || who.mind().activity.identity_generation() != generation ) {
             return;
         }
         if( selected ) {
@@ -405,7 +405,7 @@ bool start_plank_work( Character &who, const item_location &tool, const lumber_s
 {
     map &here = get_map();
     if( who.is_dead_state() || who.is_mounted() || who.has_effect( efftype_id( "incorporeal" ) ) ||
-        ( who.activity && !automatic ) || !available_plank_tool( who, tool, automatic ) ||
+        ( who.mind().activity && !automatic ) || !available_plank_tool( who, tool, automatic ) ||
         !tool->ammo_sufficient( &who, "LUMBER" ) ) {
         return false;
     }
@@ -419,10 +419,10 @@ bool start_plank_work( Character &who, const item_location &tool, const lumber_s
     }
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
-    const auto generation = who.activity.identity_generation();
+    const auto generation = who.mind().activity.identity_generation();
     const auto origin = who.pos_abs();
     const auto continuing = [&]() {
-        return lifetime && context && who.activity.identity_generation() == generation &&
+        return lifetime && context && who.mind().activity.identity_generation() == generation &&
                who.pos_abs() == origin;
     };
     const int count = log->count();
@@ -528,7 +528,7 @@ void chop_planks_activity_actor::finish( player_activity &act, Character &who )
     const auto generation = act.identity_generation();
     for( const item_location &result : results ) {
         if( !lifetime || !context || who.pos_abs() != work_origin ||
-            who.activity.identity_generation() != generation ) {
+            who.mind().activity.identity_generation() != generation ) {
             return;
         }
         if( result ) {

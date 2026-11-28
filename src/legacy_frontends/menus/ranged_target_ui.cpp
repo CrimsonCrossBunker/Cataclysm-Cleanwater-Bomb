@@ -399,7 +399,7 @@ void target_ui::panel_burst_selection( int text_y )
 
 void target_ui::draw_terrain_overlay()
 {
-    tripoint_bub_ms center = you->pos_bub() + you->view_offset;
+    tripoint_bub_ms center = you->pos_bub() + you->mind().view_offset;
 
     // Removes parts that don't belong to currently visible Z level
     const auto filter_this_z = [&center]( const std::vector < tripoint_bub_ms > &traj ) {

@@ -161,35 +161,35 @@ static const trait_id trait_VISCOUS( "VISCOUS" );
 
 units::energy Character::get_power_level() const
 {
-    return power_level;
+    return body_state_.power_level;
 }
 
 units::energy Character::get_max_power_level() const
 {
     units::energy val = enchantment_cache->modify_value( enchant_vals::mod::BIONIC_POWER,
-        max_power_level_cached + max_power_level_modifier );
+        body_state_.max_power_level_cached + body_state_.max_power_level_modifier );
     return clamp( val, 0_kJ, units::energy::max() );
 }
 
 void Character::set_power_level( const units::energy &npower )
 {
-    power_level = clamp( npower, 0_kJ, get_max_power_level() );
+    body_state_.power_level = clamp( npower, 0_kJ, get_max_power_level() );
 }
 
 void Character::set_max_power_level_modifier( const units::energy &capacity )
 {
-    max_power_level_modifier = clamp( capacity, units::energy::min(), units::energy::max() );
+    body_state_.max_power_level_modifier = clamp( capacity, units::energy::min(), units::energy::max() );
 }
 
 void Character::set_max_power_level( const units::energy &capacity )
 {
-    max_power_level_modifier = clamp( capacity - max_power_level_cached, units::energy::min(),
+    body_state_.max_power_level_modifier = clamp( capacity - body_state_.max_power_level_cached, units::energy::min(),
                                       units::energy::max() );
 }
 
 void Character::mod_power_level( const units::energy &npower )
 {
-    set_power_level( power_level + npower );
+    set_power_level( body_state_.power_level + npower );
     if( npower < 0_kJ && !has_power() ) {
         for( const bodypart_id &bp : get_all_body_parts() ) {
             if( !bp->no_power_effect.is_null() ) {
@@ -201,7 +201,7 @@ void Character::mod_power_level( const units::energy &npower )
 
 void Character::mod_max_power_level_modifier( const units::energy &npower )
 {
-    max_power_level_modifier = clamp( max_power_level_modifier + npower, units::energy::min(),
+    body_state_.max_power_level_modifier = clamp( body_state_.max_power_level_modifier + npower, units::energy::min(),
                                       units::energy::max() );
 }
 
@@ -398,23 +398,23 @@ units::mass Character::bionics_weight() const
 int Character::get_arms_power_use() const
 {
     // millijoules
-    return arms_power_use;
+    return body_state_.arms_power_use;
 }
 
 int Character::get_legs_power_use() const
 {
     // millijoules
-    return legs_power_use;
+    return body_state_.legs_power_use;
 }
 
 float Character::get_arms_stam_mult() const
 {
-    return arms_stam_mult;
+    return body_state_.arms_stam_mult;
 }
 
 float Character::get_legs_stam_mult() const
 {
-    return legs_stam_mult;
+    return body_state_.legs_stam_mult;
 }
 
 void Character::recalc_limb_energy_usage()
@@ -438,18 +438,18 @@ void Character::recalc_limb_energy_usage()
             bionic_powercost = bionic_powercost * 2;
         }
     }
-    arms_power_use = bionic_powercost;
+    body_state_.arms_power_use = bionic_powercost;
     if( bionic_limb_count > 0 ) {
-        arms_stam_mult = 1 - ( bionic_limb_count / total_limb_count );
+        body_state_.arms_stam_mult = 1 - ( bionic_limb_count / total_limb_count );
     } else {
-        arms_stam_mult = 1.0f;
+        body_state_.arms_stam_mult = 1.0f;
     }
     //sanity check ourselves in debug
     add_msg_debug( debugmode::DF_CHAR_HEALTH, "Total arms in use: %.1f, Bionic arms: %.1f",
                    total_limb_count,
                    bionic_limb_count );
-    add_msg_debug( debugmode::DF_CHAR_HEALTH, "bionic power per arms stamina: %d", arms_power_use );
-    add_msg_debug( debugmode::DF_CHAR_HEALTH, "arms stam usage mult by %.1f", arms_stam_mult );
+    add_msg_debug( debugmode::DF_CHAR_HEALTH, "bionic power per arms stamina: %d", body_state_.arms_power_use );
+    add_msg_debug( debugmode::DF_CHAR_HEALTH, "arms stam usage mult by %.1f", body_state_.arms_stam_mult );
 
     // calculate energy usage of legs
     total_limb_count = 0.0f;
@@ -470,18 +470,18 @@ void Character::recalc_limb_energy_usage()
             bionic_powercost = bionic_powercost * 2;
         }
     }
-    legs_power_use = bionic_powercost;
+    body_state_.legs_power_use = bionic_powercost;
     if( bionic_limb_count > 0 ) {
-        legs_stam_mult = 1 - ( bionic_limb_count / total_limb_count );
+        body_state_.legs_stam_mult = 1 - ( bionic_limb_count / total_limb_count );
     } else {
-        legs_stam_mult = 1.0f;
+        body_state_.legs_stam_mult = 1.0f;
     }
     //sanity check ourselves in debug
     add_msg_debug( debugmode::DF_CHAR_HEALTH, "Total legs in use: %.1f, Bionic legs: %.1f",
                    total_limb_count,
                    bionic_limb_count );
-    add_msg_debug( debugmode::DF_CHAR_HEALTH, "bionic power per legs stamina: %d", legs_power_use );
-    add_msg_debug( debugmode::DF_CHAR_HEALTH, "legs stam usage mult by %.1f", legs_stam_mult );
+    add_msg_debug( debugmode::DF_CHAR_HEALTH, "bionic power per legs stamina: %d", body_state_.legs_power_use );
+    add_msg_debug( debugmode::DF_CHAR_HEALTH, "legs stam usage mult by %.1f", body_state_.legs_stam_mult );
 }
 
 void Character::burn_energy_arms( int mod )
@@ -511,31 +511,31 @@ void Character::burn_energy_all( int mod )
 
 bool Character::has_bionic_with_flag( const json_character_flag &flag ) const
 {
-    auto iter = bio_flag_cache.find( flag );
-    if( iter != bio_flag_cache.end() ) {
+    auto iter = body_state_.bio_flag_cache.find( flag );
+    if( iter != body_state_.bio_flag_cache.end() ) {
         return iter->second;
     }
-    for( const bionic &bio : *my_bionics ) {
+    for( const bionic &bio : *body_state_.my_bionics ) {
         if( bio.info().has_flag( flag ) ) {
-            bio_flag_cache[flag] = true;
+            body_state_.bio_flag_cache[flag] = true;
             return true;
         }
         if( bio.info().activated ) {
             if( ( bio.info().has_active_flag( flag ) && has_active_bionic( bio.id ) ) ||
                 ( bio.info().has_inactive_flag( flag ) && !has_active_bionic( bio.id ) ) ) {
-                bio_flag_cache[flag] = true;
+                body_state_.bio_flag_cache[flag] = true;
                 return true;
             }
         }
     }
-    bio_flag_cache[flag] = false;
+    body_state_.bio_flag_cache[flag] = false;
     return false;
 }
 
 int Character::count_bionic_with_flag( const json_character_flag &flag ) const
 {
     int ret = 0;
-    for( const bionic &bio : *my_bionics ) {
+    for( const bionic &bio : *body_state_.my_bionics ) {
         if( bio.info().has_flag( flag ) ) {
             ret++;
         }
@@ -619,7 +619,7 @@ bionic *Character::bionic_by_invlet( const int ch )
         return nullptr;
     }
 
-    for( bionic &elem : *my_bionics ) {
+    for( bionic &elem : *body_state_.my_bionics ) {
         if( elem.invlet == ch ) {
             return &elem;
         }

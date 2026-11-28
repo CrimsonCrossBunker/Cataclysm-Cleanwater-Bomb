@@ -227,8 +227,8 @@ std::optional<int> heal_actor::use( Character *p, item &it, map *here,
     // container from the inventory window, so an item_on_person impl is all that is needed.
     // Otherwise the proper item_location provided by menu selection supercedes it in consume::finish().
     // NPC: Will only use its inventory for first aid items.
-    p->activity.targets.emplace_back( *p, &it );
-    p->activity.str_values.emplace_back( hpp.c_str() );
+    p->mind().activity.targets.emplace_back( *p, &it );
+    p->mind().activity.str_values.emplace_back( hpp.c_str() );
     p->set_moves( 0 );
     return 0;
 }
@@ -583,7 +583,7 @@ bodypart_id heal_actor::use_healing_item( Character &healer, Character &patient,
         }
     } else if( patient.is_avatar() ) {
         // Player healing self - let player select
-        if( healer.activity.id() != ACT_FIRSTAID ) {
+        if( healer.mind().activity.id() != ACT_FIRSTAID ) {
             const std::string menu_header = _( "Select a body part for: " ) + it.tname();
             healed = pick_part_to_heal( healer, patient, menu_header, limb_power, head_bonus, torso_bonus,
                                         get_stopbleed_level( healer ), bite, infect, force, get_bandaged_level( healer ),
@@ -595,7 +595,7 @@ bodypart_id heal_actor::use_healing_item( Character &healer, Character &patient,
             return healed;
         } else {
             // Completed activity, extract body part from it.
-            healed =  bodypart_id( healer.activity.str_values[0] );
+            healed =  bodypart_id( healer.mind().activity.str_values[0] );
         }
     } else {
         // Player healing NPC

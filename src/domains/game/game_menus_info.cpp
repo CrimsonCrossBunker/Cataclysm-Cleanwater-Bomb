@@ -188,7 +188,7 @@ bool game::npc_menu( npc &who )
     if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
         cata_mp::is_partner_npc( who.getID() ) &&
         cata_mp::partner_activity_accepts_help( who.getID() ) &&
-        !u.activity ) {
+        !u.mind().activity ) {
         entries.push_back( { help_with_task, true, 'h', "help_with_task", _( "Help with task" ) } );
     }
     if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
@@ -263,7 +263,7 @@ bool game::npc_menu( npc &who )
         if( !obeys ) {
             if( !ccb::internal::game_split::confirm_yn_or_headless( "game::npc_push",
                     string_format( _( "%s may be upset by this.  Continue?" ),
-                                   who.name ) ) ) {
+                                   who.identity().name ) ) ) {
                 return true;
             }
             npc_opinion &attitude = who.op_of_u;
@@ -316,7 +316,7 @@ bool game::npc_menu( npc &who )
     } else if( choice == help_with_task ) {
 #ifdef MP_ENABLED
         if( cata_mp::start_helping_partner( who.getID() ) ) {
-            add_msg( m_info, _( "You join %s to help with their task." ), who.name );
+            add_msg( m_info, _( "You join %s to help with their task." ), who.identity().name );
         }
 #endif
     } else if( choice == pass_item ) {
@@ -385,7 +385,7 @@ bool game::npc_menu( npc &who )
         if( who.is_hallucination() ) {
             who.say( SNIPPET.random_from_category( "<no>" ).value_or( translation() ).translated() );
         } else {
-            who.worn.sort_armor( who );
+            who.inventory_state().worn.sort_armor( who );
             u.mod_moves( -100 );
         }
     } else if( choice == attack ) {

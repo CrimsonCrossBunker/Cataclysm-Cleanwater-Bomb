@@ -133,7 +133,7 @@ TEST_CASE( "rm13_power_mod_consumes_external_energy", "[item][battery][toolmod][
     clear_map();
     avatar &you = get_avatar();
     you.set_power_level( 0_kJ );
-    you.worn.wear_item( you, item( itype_backpack ), false, false );
+    you.inventory_state().worn.wear_item( you, item( itype_backpack ), false, false );
     map &here = get_map();
     const bool ups_power = GENERATE( false, true );
     const bool rebreather = GENERATE( false, true );
@@ -209,7 +209,7 @@ TEST_CASE( "rm13_hit_uses_the_installed_power_source", "[item][battery][toolmod]
     clear_map();
     avatar &you = get_avatar();
     you.set_power_level( 0_kJ );
-    you.worn.wear_item( you, item( itype_backpack ), false, false );
+    you.inventory_state().worn.wear_item( you, item( itype_backpack ), false, false );
     const itype_id source = GENERATE( itype_rm13_battery, itype_battery_ups, itype_battery_bionic );
     const bool rebreather = GENERATE( false, true );
     const bool subpart = GENERATE( false, true );
@@ -237,7 +237,7 @@ TEST_CASE( "rm13_hit_uses_the_installed_power_source", "[item][battery][toolmod]
         REQUIRE( armor.put_in( cartridge, pocket_type::MAGAZINE_WELL ).success() );
     }
     const std::optional<std::list<item>::iterator> worn =
-        you.worn.wear_item( you, armor, false, false );
+        you.inventory_state().worn.wear_item( you, armor, false, false );
     REQUIRE( worn.has_value() );
     item &worn_armor = **worn;
     REQUIRE( worn_armor.active );
@@ -264,7 +264,7 @@ TEST_CASE( "ups_available_energy_includes_partial_battery_charges", "[item][batt
     clear_avatar();
     avatar &you = get_avatar();
     you.set_power_level( 0_kJ );
-    you.worn.wear_item( you, item( itype_backpack ), false, false );
+    you.inventory_state().worn.wear_item( you, item( itype_backpack ), false, false );
     item ups( itype_UPS_ON );
     item battery( ups.magazine_default() );
     battery.ammo_set( battery.ammo_default(), 1 );
@@ -318,7 +318,7 @@ TEST_CASE( "ups_fuel_sources_keep_charge_based_availability", "[item][battery][u
     clear_avatar();
     avatar &you = get_avatar();
     you.set_power_level( 0_kJ );
-    you.worn.wear_item( you, item( itype_backpack ), false, false );
+    you.inventory_state().worn.wear_item( you, item( itype_backpack ), false, false );
     item ups( itype_methanol_fuel_cell );
     item fuel( ups.magazine_default() );
     fuel.ammo_set( fuel.ammo_default(), 2 );
@@ -373,7 +373,7 @@ TEST_CASE( "rm13_external_power_activation_does_not_require_a_battery",
     clear_map();
     avatar &you = get_avatar();
     you.set_power_level( 0_kJ );
-    you.worn.wear_item( you, item( itype_backpack ), false, false );
+    you.inventory_state().worn.wear_item( you, item( itype_backpack ), false, false );
     const bool ups_power = GENERATE( false, true );
     const bool rebreather = GENERATE( false, true );
     item armor( itype_rm13_armor );
@@ -395,7 +395,7 @@ TEST_CASE( "rm13_external_power_activation_does_not_require_a_battery",
         REQUIRE( armor.put_in( cartridge, pocket_type::MAGAZINE_WELL ).success() );
     }
     const std::optional<std::list<item>::iterator> worn =
-        you.worn.wear_item( you, armor, false, false );
+        you.inventory_state().worn.wear_item( you, armor, false, false );
     REQUIRE( worn.has_value() );
     item &worn_armor = **worn;
     Messages::clear_messages();

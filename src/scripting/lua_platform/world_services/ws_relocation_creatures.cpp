@@ -368,13 +368,13 @@ sol::table relocate_avatar(
         } );
     }
 
-    if( value->is_mounted() || value->mounted_creature != nullptr ) {
+    if( value->is_mounted() || value->body_state().mounted_creature != nullptr ) {
         return make_game_error_result( state, {
             "unsupported_state",
             "services.relocation.move does not support a mounted Avatar"
         } );
     }
-    if( value->in_vehicle ) {
+    if( value->body_state().in_vehicle ) {
         return make_game_error_result( state, {
             "unsupported_state",
             "services.relocation.move does not support an Avatar in a vehicle"
@@ -392,7 +392,7 @@ sol::table relocate_avatar(
             "services.relocation.move does not support a hauling Avatar"
         } );
     }
-    if( !value->activity.is_null() ) {
+    if( !value->mind().activity.is_null() ) {
         return make_game_error_result( state, {
             "unsupported_state",
             "services.relocation.move does not support an Avatar with an active activity"
@@ -468,13 +468,13 @@ sol::table travel_avatar_to_omt(
                    world_generation );
     }
 
-    if( value->is_mounted() || value->mounted_creature != nullptr ) {
+    if( value->is_mounted() || value->body_state().mounted_creature != nullptr ) {
         return make_game_error_result( state, {
             "unsupported_state",
             "services.relocation.move does not support a mounted Avatar"
         } );
     }
-    if( value->in_vehicle ) {
+    if( value->body_state().in_vehicle ) {
         return make_game_error_result( state, {
             "unsupported_state",
             "services.relocation.move does not support an Avatar in a vehicle"
@@ -492,7 +492,7 @@ sol::table travel_avatar_to_omt(
             "services.relocation.move does not support a hauling Avatar"
         } );
     }
-    if( !value->activity.is_null() ) {
+    if( !value->mind().activity.is_null() ) {
         return make_game_error_result( state, {
             "unsupported_state",
             "services.relocation.move does not support an Avatar with an active activity"

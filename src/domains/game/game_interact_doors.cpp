@@ -278,7 +278,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
                 if( controls_ok ) {
                     veh->interact_with( &here, u.pos_bub() );
                 } else if( reins_idx >= 0 ) {
-                    u.controlling_vehicle = false;
+                    u.body_state().controlling_vehicle = false;
                     add_msg( m_info, _( "You let go of the reins." ) );
                 }
                 return;
@@ -300,7 +300,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
                 return;
             }
             // Success!
-            if( u.controlling_vehicle ) {
+            if( u.body_state().controlling_vehicle ) {
                 for( const tripoint_abs_ms &target : veh->get_points() ) {
                     u.memorize_clear_decoration( target, "vp_" );
                     here.memory_cache_dec_set_dirty( here.get_bub( target ), true );
@@ -361,7 +361,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
         add_msg( _( "No vehicle controls found there." ) );
     }
 
-    if( u.controlling_vehicle && veh ) {
+    if( u.body_state().controlling_vehicle && veh ) {
         for( const tripoint_abs_ms &target : veh->get_points() ) {
             u.memorize_clear_decoration( target, "vp_" );
             here.memory_cache_dec_set_dirty( here.get_bub( target ), true );
@@ -400,9 +400,9 @@ void game::examine( bool with_pickup )
     if( !examp ) {
         return;
     }
-    u.manual_examine = true;
+    u.mind().manual_examine = true;
     examine( *examp, with_pickup );
-    u.manual_examine = false;
+    u.mind().manual_examine = false;
 }
 
 std::string game::get_fire_fuel_string( const tripoint_bub_ms &examp ) const
@@ -525,7 +525,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
 
     const optional_vpart_position vp = here.veh_at( examp );
     if( vp ) {
-        if( !u.is_mounted() || u.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+        if( !u.is_mounted() || u.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             if( !vp->vehicle().is_appliance() ) {
                 vp->vehicle().interact_with( &here, examp, with_pickup );
             } else {

@@ -51,7 +51,7 @@ class control_fixture
             clear_avatar();
             clear_map();
             local.setID( g->assign_npc_id(), true );
-            local.name = "Local controller";
+            local.identity().name = "Local controller";
             local.set_save_id( "local-control-slot" );
             local.ensure_player_id();
             g->bind_local_player_control();
@@ -288,10 +288,10 @@ TEST_CASE( "native_control_excludes_automatic_overmap_travel",
     const tripoint_abs_omt destination( origin.x() + 2, origin.y(), origin.z() );
     const tripoint_abs_omt next( origin.x() + 1, origin.y(), origin.z() );
     second.goal = destination;
-    second.omt_path = { next };
+    second.mind().omt_path = { next };
     auto control = g->player_controls().claim( player_id( std::string( 32, 'a' ) ), second );
     const auto position = second.pos_abs();
-    const auto route = second.omt_path;
+    const auto route = second.mind().omt_path;
     second.set_moves( -37 );
 
     // This production boundary also runs automatic overmap travel for NPCs
@@ -300,7 +300,7 @@ TEST_CASE( "native_control_excludes_automatic_overmap_travel",
     g->simulate_turn_suffix();
     CHECK( second.pos_abs() == position );
     CHECK( second.goal == destination );
-    CHECK( second.omt_path == route );
+    CHECK( second.mind().omt_path == route );
     CHECK( second.get_moves() == -37 + second.get_speed() );
 
     // Release control, suppress local AI movement with a negative move budget,
@@ -341,7 +341,7 @@ TEST_CASE( "host_wait_activity_keeps_monsters_advancing",
     calendar::turn += 1_turns;
     g->simulate_turn_suffix();
     CHECK( zombie->get_effect_dur( stunned ) == 9_turns );
-    CHECK( fixture.local.activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( fixture.local.mind().activity.id() == activity_id( "ACT_WAIT" ) );
 }
 
 TEST_CASE( "remote_player_body_and_combat_effects_advance_without_npc_ai",

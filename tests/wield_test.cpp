@@ -49,7 +49,7 @@ static void wield_check_from_inv( avatar &guy, const itype_id &item_name, const 
     item spawned_item( item_name, calendar::turn, 1 );
     item backpack( itype_backpack );
     REQUIRE( backpack.can_contain( spawned_item ).success() );
-    auto item_iter = guy.worn.wear_item( guy, backpack, false, false );
+    auto item_iter = guy.inventory_state().worn.wear_item( guy, backpack, false, false );
 
     item_location backpack_loc( guy, & **item_iter );
     backpack_loc->put_in( spawned_item, pocket_type::CONTAINER );
@@ -181,7 +181,7 @@ TEST_CASE( "Wield_test", "[wield]" )
         GIVEN( "Wearing an sheath with another item in its pocket" ) {
             REQUIRE( player.amount_worn( itype_sheath ) == 0 );
             player.wear_item( sheath );
-            item_location sheath_loc = player.worn.top_items_loc( player ).front();
+            item_location sheath_loc = player.inventory_state().worn.top_items_loc( player ).front();
             REQUIRE( sheath_loc );
             REQUIRE( player.amount_worn( itype_sheath ) == 1 );
             REQUIRE( sheath_loc->empty() );
@@ -209,7 +209,7 @@ TEST_CASE( "Wield_test", "[wield]" )
                 }
 
                 AND_THEN( "you no longer wear the item" ) {
-                    INFO( player.worn.top_items_loc( player ).size() );
+                    INFO( player.inventory_state().worn.top_items_loc( player ).size() );
                     REQUIRE( player.amount_worn( itype_sheath ) == 0 );
                 }
 
@@ -314,7 +314,7 @@ TEST_CASE( "Wield_test", "[wield]" )
         GIVEN( "Wearing an sheath with another item in its pocket" ) {
             REQUIRE( guy.amount_worn( itype_sheath ) == 0 );
             guy.wear_item( sheath );
-            item_location sheath_loc = guy.worn.top_items_loc( guy ).front();
+            item_location sheath_loc = guy.inventory_state().worn.top_items_loc( guy ).front();
             REQUIRE( sheath_loc );
             REQUIRE( sheath_loc->typeId() == itype_sheath );
             REQUIRE( guy.amount_worn( itype_sheath ) == 1 );
@@ -341,7 +341,7 @@ TEST_CASE( "Wield_test", "[wield]" )
                 }
 
                 AND_THEN( "you no longer wear the item" ) {
-                    INFO( guy.worn.top_items_loc( guy ).size() );
+                    INFO( guy.inventory_state().worn.top_items_loc( guy ).size() );
                     REQUIRE( guy.amount_worn( itype_sheath ) == 0 );
                 }
 
@@ -412,7 +412,7 @@ TEST_CASE( "Wield_time_test", "[wield]" )
 
         avatar guy;
         guy.set_body();
-        auto item_iter = guy.worn.wear_item( guy, backpack, false, false );
+        auto item_iter = guy.inventory_state().worn.wear_item( guy, backpack, false, false );
         item_location backpack_loc( guy, & **item_iter );
         backpack_loc->put_in( plastic_bag, pocket_type::CONTAINER );
         REQUIRE( backpack_loc->num_item_stacks() == 1 );
@@ -462,7 +462,7 @@ TEST_CASE( "unwield_to_pocket_preserves_inventory_cache",
     clear_character( they );
 
     item backpack( itype_backpack_hiking );
-    auto iter = they.worn.wear_item( they, backpack, false, false );
+    auto iter = they.inventory_state().worn.wear_item( they, backpack, false, false );
     REQUIRE( iter.has_value() );
     item_location backpack_loc( they, & **iter );
     REQUIRE( backpack_loc );

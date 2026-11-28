@@ -1274,7 +1274,7 @@ void spell_effect::spawn_ethereal_item( const spell &sp, Creature &caster,
                 it.set_flag( json_flag_FIT );
                 character_at_target->wear_item( it, false );
             } else if( !character_at_target->has_wield_conflicts( it ) &&
-                       !character_at_target->martial_arts_data->keep_hands_free && //No wield if hands free
+                       !character_at_target->progression().martial_arts_data->keep_hands_free && //No wield if hands free
                        character_at_target->wield( it ) ) {
                 // nothing to do
             } else {
@@ -1308,7 +1308,7 @@ void spell_effect::recover_energy( const spell &sp, Creature &caster,
     }
 
     if( energy_source == "MANA" ) {
-        you->magic->mod_mana( *you, healing );
+        you->progression().magic->mod_mana( *you, healing );
     } else if( energy_source == "STAMINA" ) {
         you->mod_stamina( healing );
     } else if( energy_source == "SLEEPINESS" ) {

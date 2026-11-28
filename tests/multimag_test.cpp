@@ -1110,7 +1110,7 @@ TEST_CASE( "multimag_reload_chains_to_sibling_well",
 
     item::reload_option opt( &you, gun_loc, glock_loc, glock_idx );
     you.assign_activity( reload_activity_actor( std::move( opt ) ) );
-    REQUIRE( you.activity );
+    REQUIRE( you.mind().activity );
 
     process_activity( you );
 
@@ -1464,7 +1464,7 @@ TEST_CASE( "multimag_gun_external_energy_drain_uses_declared_sources",
     clear_avatar();
     clear_map();
     Character &chr = get_avatar();
-    chr.worn.wear_item( chr, item( itype_backpack ), false, false );
+    chr.inventory_state().worn.wear_item( chr, item( itype_backpack ), false, false );
     map &here = get_map();
     const tripoint_bub_ms pos = tripoint_bub_ms::zero;
 
@@ -2060,7 +2060,7 @@ TEST_CASE( "charges_of_for_multimag_tool_reports_local_uses",
 
     SECTION( "routes external UPS pool when item has USE_UPS + battery pocket" ) {
         // UPS=100 covers 5 uses at per_use=5; oxygen/rod cap at 5.
-        chr.worn.wear_item( chr, item( itype_backpack ), false, false );
+        chr.inventory_state().worn.wear_item( chr, item( itype_backpack ), false, false );
         item_location welder = chr.i_add( make_multimag_welder( 0, 10, 5 ) );
         REQUIRE( welder );
 
@@ -2080,7 +2080,7 @@ TEST_CASE( "charges_of_for_multimag_tool_reports_local_uses",
         // (crafting_inventory) sees it. apply_external_pools_multimag must
         // query main, not the character, so a multimag tool reaches it.
         clear_map();
-        chr.worn.wear_item( chr, item( itype_backpack ), false, false );
+        chr.inventory_state().worn.wear_item( chr, item( itype_backpack ), false, false );
         item_location welder = chr.i_add( make_multimag_welder( 0, 10, 5 ) );
         REQUIRE( welder );
         REQUIRE( units::to_kilojoule( chr.available_ups() ) == 0 );
@@ -2098,7 +2098,7 @@ TEST_CASE( "charges_of_for_multimag_tool_reports_local_uses",
 
     SECTION( "inventory dedup: two multimag USE_UPS welders share one UPS" ) {
         // Without dedup both tools claim UPS=10 (3+3=6); shared gives 3+1=4.
-        chr.worn.wear_item( chr, item( itype_backpack ), false, false );
+        chr.inventory_state().worn.wear_item( chr, item( itype_backpack ), false, false );
         REQUIRE( chr.i_add( make_multimag_welder( 5, 6, 3 ) ) );
         REQUIRE( chr.i_add( make_multimag_welder( 5, 6, 3 ) ) );
 

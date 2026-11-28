@@ -118,7 +118,7 @@ void Character::store_player_state( JsonOut &out ) const
     out.member( "character" );
     out.start_object();
     store( out );
-    out.member( "weapon_bionic_uid", weapon_bionic_uid );
+    out.member( "weapon_bionic_uid", body_state_.weapon_bionic_uid );
     out.end_object();
     out.end_object();
 }
@@ -127,14 +127,14 @@ void Character::store_turn_state( JsonOut &out ) const
 {
     out.start_object();
     out.member( "schema", 1 );
-    out.member( "kill_xp", kill_xp );
+    out.member( "kill_xp", identity_.kill_xp );
     store_grab_state( out );
-    out.member( "hauling", hauling );
-    out.member( "autohaul", autohaul );
-    out.member( "suppress_autohaul", suppress_autohaul );
-    out.member( "hauling_filter", hauling_filter );
+    out.member( "hauling", inventory_.hauling );
+    out.member( "autohaul", inventory_.autohaul );
+    out.member( "suppress_autohaul", inventory_.suppress_autohaul );
+    out.member( "hauling_filter", inventory_.hauling_filter );
     std::vector<item_source> haul_sources;
-    for( const item_location &loc : haul_list ) {
+    for( const item_location &loc : inventory_.haul_list ) {
         if( loc ) {
             haul_sources.push_back( capture_item_source( *this, loc ) );
         }
@@ -142,28 +142,28 @@ void Character::store_turn_state( JsonOut &out ) const
     out.member( "haul_sources", haul_sources );
     out.member( "needs" );
     store_needs_state( out );
-    out.member( "mana", magic->available_mana() );
-    out.member( "str_max", str_max );
-    out.member( "dex_max", dex_max );
-    out.member( "int_max", int_max );
-    out.member( "per_max", per_max );
+    out.member( "mana", progression_.magic->available_mana() );
+    out.member( "str_max", body_state_.str_max );
+    out.member( "dex_max", body_state_.dex_max );
+    out.member( "int_max", body_state_.int_max );
+    out.member( "per_max", body_state_.per_max );
     out.member( "str_bonus", get_str_bonus() );
     out.member( "dex_bonus", get_dex_bonus() );
     out.member( "int_bonus", get_int_bonus() );
     out.member( "per_bonus", get_per_bonus() );
-    out.member( "stamina", stamina );
-    out.member( "cardio_acc", cardio_acc );
-    out.member( "activity_history", activity_history );
-    out.member( "daily_sleep", daily_sleep );
-    out.member( "continuous_sleep", continuous_sleep );
-    out.member( "radiation", radiation );
-    out.member( "focus_pool", focus_pool );
-    out.member( "oxygen", oxygen );
-    out.member( "scent", scent );
-    out.member( "type_of_scent", type_of_scent );
-    out.member( "recoil", recoil );
-    out.member( "power_level", power_level );
-    out.member( "max_power_level_modifier", max_power_level_modifier );
+    out.member( "stamina", metabolism_.stamina );
+    out.member( "cardio_acc", metabolism_.cardio_acc );
+    out.member( "activity_history", metabolism_.activity_history );
+    out.member( "daily_sleep", metabolism_.daily_sleep );
+    out.member( "continuous_sleep", metabolism_.continuous_sleep );
+    out.member( "radiation", metabolism_.radiation );
+    out.member( "focus_pool", mind_.focus_pool );
+    out.member( "oxygen", metabolism_.oxygen );
+    out.member( "scent", body_state_.scent );
+    out.member( "type_of_scent", body_state_.type_of_scent );
+    out.member( "recoil", body_state_.recoil );
+    out.member( "power_level", body_state_.power_level );
+    out.member( "max_power_level_modifier", body_state_.max_power_level_modifier );
     out.member( "pain", get_pain() );
     out.member( "speed_base", speed_base );
     out.member( "speed_bonus", speed_bonus );
@@ -171,7 +171,7 @@ void Character::store_turn_state( JsonOut &out ) const
     out.member( "num_dodges", num_dodges );
     out.member( "num_blocks_bonus", num_blocks_bonus );
     out.member( "num_dodges_bonus", num_dodges_bonus );
-    out.member( "free_dodges_left", free_dodges_left );
+    out.member( "free_dodges_left", body_state_.free_dodges_left );
     out.member( "armor_bonus", armor_bonus );
     out.member( "dodge_bonus", dodge_bonus );
     out.member( "block_bonus", block_bonus );
@@ -184,15 +184,15 @@ void Character::store_turn_state( JsonOut &out ) const
     out.member( "throw_resist", throw_resist );
     out.member( "archery_aim_counter", archery_aim_counter );
     out.member( "underwater", underwater );
-    out.member( "traits", my_traits );
-    out.member( "mutations", my_mutations );
-    out.member( "cached_mutations", cached_mutations );
-    out.member( "bionics", *my_bionics );
-    out.member( "weapon_bionic_uid", weapon_bionic_uid );
+    out.member( "traits", body_state_.my_traits );
+    out.member( "mutations", body_state_.my_mutations );
+    out.member( "cached_mutations", body_state_.cached_mutations );
+    out.member( "bionics", *body_state_.my_bionics );
+    out.member( "weapon_bionic_uid", body_state_.weapon_bionic_uid );
     out.member( "radio_car" );
     write_radio_car_binding( *this, get_map(), out );
-    out.member( "next_bionic_uid", next_bionic_uid );
-    out.member( "martial_arts_data", martial_arts_data );
+    out.member( "next_bionic_uid", body_state_.next_bionic_uid );
+    out.member( "martial_arts_data", progression_.martial_arts_data );
     out.member( "effects", *effects );
     out.member( "damage_over_time", damage_over_time_map );
     out.member( "body", body );
@@ -233,31 +233,31 @@ void Character::load_turn_state( const JsonObject &snapshot )
                 data.throw_error_at( member, "Missing character turn state field" );
             }
         };
-        read( "str_max", str_max );
-        read( "dex_max", dex_max );
-        read( "int_max", int_max );
-        read( "per_max", per_max );
+        read( "str_max", body_state_.str_max );
+        read( "dex_max", body_state_.dex_max );
+        read( "int_max", body_state_.int_max );
+        read( "per_max", body_state_.per_max );
         load_stat_bonuses_from_json( data, *this, "Missing character turn state field" );
-        read( "stamina", stamina );
-        read( "cardio_acc", cardio_acc );
-        read( "activity_history", activity_history );
-        read( "daily_sleep", daily_sleep );
-        read( "continuous_sleep", continuous_sleep );
-        read( "radiation", radiation );
-        read( "focus_pool", focus_pool );
-        read( "oxygen", oxygen );
-        read( "scent", scent );
-        read( "type_of_scent", type_of_scent );
-        read( "recoil", recoil );
-        read( "power_level", power_level );
-        read( "max_power_level_modifier", max_power_level_modifier );
+        read( "stamina", metabolism_.stamina );
+        read( "cardio_acc", metabolism_.cardio_acc );
+        read( "activity_history", metabolism_.activity_history );
+        read( "daily_sleep", metabolism_.daily_sleep );
+        read( "continuous_sleep", metabolism_.continuous_sleep );
+        read( "radiation", metabolism_.radiation );
+        read( "focus_pool", mind_.focus_pool );
+        read( "oxygen", metabolism_.oxygen );
+        read( "scent", body_state_.scent );
+        read( "type_of_scent", body_state_.type_of_scent );
+        read( "recoil", body_state_.recoil );
+        read( "power_level", body_state_.power_level );
+        read( "max_power_level_modifier", body_state_.max_power_level_modifier );
         read( "speed_base", speed_base );
         read( "speed_bonus", speed_bonus );
         read( "num_blocks", num_blocks );
         read( "num_dodges", num_dodges );
         read( "num_blocks_bonus", num_blocks_bonus );
         read( "num_dodges_bonus", num_dodges_bonus );
-        read( "free_dodges_left", free_dodges_left );
+        read( "free_dodges_left", body_state_.free_dodges_left );
         read( "armor_bonus", armor_bonus );
         read( "dodge_bonus", dodge_bonus );
         read( "block_bonus", block_bonus );
@@ -273,34 +273,34 @@ void Character::load_turn_state( const JsonObject &snapshot )
         if( data.has_member( "grab_type" ) ) {
             load_grab_state( data );
         }
-        read( "hauling", hauling );
-        read( "autohaul", autohaul );
-        read( "suppress_autohaul", suppress_autohaul );
-        read( "hauling_filter", hauling_filter );
+        read( "hauling", inventory_.hauling );
+        read( "autohaul", inventory_.autohaul );
+        read( "suppress_autohaul", inventory_.suppress_autohaul );
+        read( "hauling_filter", inventory_.hauling_filter );
         if( data.has_array( "haul_sources" ) ) {
-            haul_list.clear();
+            inventory_.haul_list.clear();
             std::vector<item_source> sources;
             data.read( "haul_sources", sources, true );
             for( const item_source &source : sources ) {
                 if( const item_location loc = resolve_item_source( *this, get_map(), source, 2 ) ) {
-                    haul_list.push_back( loc );
+                    inventory_.haul_list.push_back( loc );
                 }
             }
         }
-        read( "traits", my_traits );
-        read( "mutations", my_mutations );
-        read( "cached_mutations", cached_mutations );
-        read( "bionics", *my_bionics );
-        weapon_bionic_uid = read_bionic_weapon_binding( data, weapon, *my_bionics, false );
+        read( "traits", body_state_.my_traits );
+        read( "mutations", body_state_.my_mutations );
+        read( "cached_mutations", body_state_.cached_mutations );
+        read( "bionics", *body_state_.my_bionics );
+        body_state_.weapon_bionic_uid = read_bionic_weapon_binding( data, inventory_.weapon, *body_state_.my_bionics, false );
         if( data.has_object( "radio_car" ) ) {
             apply_radio_car_binding( *this, data.get_object( "radio_car" ) );
         }
         // Older turn projections omit martial preferences; keep their existing value.
-        data.read( "martial_arts_data", martial_arts_data );
-        if( !martial_arts_data->selected_style().is_valid() ) {
+        data.read( "martial_arts_data", progression_.martial_arts_data );
+        if( !progression_.martial_arts_data->selected_style().is_valid() ) {
             data.throw_error_at( "martial_arts_data", "Unknown selected martial style" );
         }
-        for( const matype_id &style : martial_arts_data->get_known_styles( false ) ) {
+        for( const matype_id &style : progression_.martial_arts_data->get_known_styles( false ) ) {
             if( !style.is_valid() ) {
                 data.throw_error_at( "martial_arts_data", "Unknown learned martial style" );
             }
@@ -318,32 +318,32 @@ void Character::load_turn_state( const JsonObject &snapshot )
         }
         // Direct assignment avoids Character::set_pain/add_effect:
         // those can wake a character, cancel an activity, or run gameplay hooks.
-        trait_flag_cache.clear();
-        next_bionic_uid = 0;
-        data.read( "next_bionic_uid", next_bionic_uid );
+        body_state_.trait_flag_cache.clear();
+        body_state_.next_bionic_uid = 0;
+        data.read( "next_bionic_uid", body_state_.next_bionic_uid );
         update_last_bionic_uid();
-        *morale = player_morale();
-        kill_xp = data.get_int( "kill_xp", kill_xp );
+        *mind_.morale = player_morale();
+        identity_.kill_xp = data.get_int( "kill_xp", identity_.kill_xp );
         const JsonObject needs = data.get_object( "needs" );
         load_needs_state( needs );
         for( const trait_id &mut : get_functioning_mutations() ) {
-            morale->on_mutation_gain( mut );
+            mind_.morale->on_mutation_gain( mut );
         }
         for( const effect &eff : get_effects() ) {
-            morale->on_effect_int_change( eff.get_id(), eff.get_intensity(), eff.get_bp() );
+            mind_.morale->on_effect_int_change( eff.get_id(), eff.get_intensity(), eff.get_bp() );
         }
         Creature::set_pain( data.get_int( "pain" ) );
-        morale->on_stat_change( "perceived_pain", get_perceived_pain() );
-        morale->on_stat_change( "radiation", radiation );
+        mind_.morale->on_stat_change( "perceived_pain", get_perceived_pain() );
+        mind_.morale->on_stat_change( "radiation", metabolism_.radiation );
         // Cache reconstruction can change permanent bonuses. The owner-provided
         // points are authoritative and must be applied after those callbacks.
-        morale->load( needs );
-        magic->set_mana( data.get_int( "mana" ) );
+        mind_.morale->load( needs );
+        progression_.magic->set_mana( data.get_int( "mana" ) );
         recalculate_enchantment_cache( false );
-        my_mutations_dirty.clear();
-        old_mutation_cache->clear();
-        old_mutation_cache->mutations = enchantment_cache->mutations;
-        new_mutation_cache->clear();
+        body_state_.my_mutations_dirty.clear();
+        body_state_.old_mutation_cache->clear();
+        body_state_.old_mutation_cache->mutations = enchantment_cache->mutations;
+        body_state_.new_mutation_cache->clear();
         recalculate_size();
         calc_mutation_levels();
         update_bionic_power_capacity();
@@ -390,80 +390,80 @@ void Character::load_player_state( const JsonObject &snapshot )
                 data.throw_error_at( member, "Missing player character state field" );
             }
         };
-        read( "str_max", str_max );
-        read( "dex_max", dex_max );
-        read( "int_max", int_max );
-        read( "per_max", per_max );
+        read( "str_max", body_state_.str_max );
+        read( "dex_max", body_state_.dex_max );
+        read( "int_max", body_state_.int_max );
+        read( "per_max", body_state_.per_max );
         load_stat_bonuses_from_json( data, *this, "Missing player character state field" );
-        read( "name", name );
-        read( "play_name", play_name );
-        read( "base_age", init_age );
-        read( "base_height", init_height );
-        read( "blood_type", my_blood_type );
-        read( "blood_rh_factor", blood_rh_factor );
-        read( "avg_nat_bpm", avg_nat_bpm );
-        read( "custom_profession", custom_profession );
-        read( "healthy", lifestyle );
-        read( "healthy_mod", daily_health );
-        read( "health_tally", health_tally );
-        read( "sensitive", sensitive );
-        read( "sensitive_mod", sensitive_mod );
-        read( "daily_sleep", daily_sleep );
-        read( "continuous_sleep", continuous_sleep );
-        read( "thirst", thirst );
-        read( "hunger", hunger );
-        read( "sleepiness", sleepiness );
-        read( "cardio_acc", cardio_acc );
-        read( "activity_history", activity_history );
-        read( "sleep_deprivation", sleep_deprivation );
-        read( "stored_calories", stored_calories );
-        read( "radiation", radiation );
-        read( "stamina", stamina );
-        read( "vitamin_levels", vitamin_levels );
-        read( "daily_vitamins", daily_vitamins );
-        read( "pkill", pkill );
-        read( "consumption_history", consumption_history );
-        read( "stim", stim );
-        read( "type_of_scent", type_of_scent );
-        read( "focus_pool", focus_pool );
-        read( "kill_xp", kill_xp );
+        read( "name", identity_.name );
+        read( "play_name", identity_.play_name );
+        read( "base_age", identity_.init_age );
+        read( "base_height", identity_.init_height );
+        read( "blood_type", body_state_.my_blood_type );
+        read( "blood_rh_factor", body_state_.blood_rh_factor );
+        read( "avg_nat_bpm", body_state_.avg_nat_bpm );
+        read( "custom_profession", identity_.custom_profession );
+        read( "healthy", metabolism_.lifestyle );
+        read( "healthy_mod", metabolism_.daily_health );
+        read( "health_tally", metabolism_.health_tally );
+        read( "sensitive", metabolism_.sensitive );
+        read( "sensitive_mod", metabolism_.sensitive_mod );
+        read( "daily_sleep", metabolism_.daily_sleep );
+        read( "continuous_sleep", metabolism_.continuous_sleep );
+        read( "thirst", metabolism_.thirst );
+        read( "hunger", metabolism_.hunger );
+        read( "sleepiness", metabolism_.sleepiness );
+        read( "cardio_acc", metabolism_.cardio_acc );
+        read( "activity_history", metabolism_.activity_history );
+        read( "sleep_deprivation", metabolism_.sleep_deprivation );
+        read( "stored_calories", metabolism_.stored_calories );
+        read( "radiation", metabolism_.radiation );
+        read( "stamina", metabolism_.stamina );
+        read( "vitamin_levels", metabolism_.vitamin_levels );
+        read( "daily_vitamins", metabolism_.daily_vitamins );
+        read( "pkill", metabolism_.pkill );
+        read( "consumption_history", metabolism_.consumption_history );
+        read( "stim", metabolism_.stim );
+        read( "type_of_scent", body_state_.type_of_scent );
+        read( "focus_pool", mind_.focus_pool );
+        read( "kill_xp", identity_.kill_xp );
         // Personal history travels with an initially imported character. This
         // loader is not an in-session client authority update path.
-        read( "kill_tracker", kill_statistics_ );
-        read( "oxygen", oxygen );
-        read( "traits", my_traits );
-        read( "mutations", my_mutations );
-        read( "cached_mutations", cached_mutations );
-        trait_flag_cache.clear();
-        read( "my_bionics", *my_bionics );
-        next_bionic_uid = 0;
-        data.read( "next_bionic_uid", next_bionic_uid );
+        read( "kill_tracker", identity_.kill_statistics_ );
+        read( "oxygen", metabolism_.oxygen );
+        read( "traits", body_state_.my_traits );
+        read( "mutations", body_state_.my_mutations );
+        read( "cached_mutations", body_state_.cached_mutations );
+        body_state_.trait_flag_cache.clear();
+        read( "my_bionics", *body_state_.my_bionics );
+        body_state_.next_bionic_uid = 0;
+        data.read( "next_bionic_uid", body_state_.next_bionic_uid );
         update_last_bionic_uid();
-        read( "move_mode", move_mode );
-        read( "known_monsters", known_monsters );
-        read( "power_level", power_level );
-        read( "max_power_level_modifier", max_power_level_modifier );
-        read( "stomach", stomach );
-        read( "guts", guts );
-        read( "last_sleep_check", last_sleep_check );
-        read( "slow_rad", slow_rad );
-        read( "scent", scent );
-        read( "male", male );
-        read( "free_dodges_left", free_dodges_left );
-        read( "cash", cash );
-        read( "recoil", recoil );
-        read( "book_chapters", book_chapters );
+        read( "move_mode", body_state_.move_mode );
+        read( "known_monsters", progression_.known_monsters );
+        read( "power_level", body_state_.power_level );
+        read( "max_power_level_modifier", body_state_.max_power_level_modifier );
+        read( "stomach", metabolism_.stomach );
+        read( "guts", metabolism_.guts );
+        read( "last_sleep_check", metabolism_.last_sleep_check );
+        read( "slow_rad", metabolism_.slow_rad );
+        read( "scent", body_state_.scent );
+        read( "male", identity_.male );
+        read( "free_dodges_left", body_state_.free_dodges_left );
+        read( "cash", identity_.cash );
+        read( "recoil", body_state_.recoil );
+        read( "book_chapters", progression_.book_chapters );
         load_grab_state( data );
-        items_identified.clear();
+        inventory_.items_identified.clear();
         // Old schema-1 projections predate per-player book discovery.
         if( data.has_member( "items_identified" ) ) {
-            read( "items_identified", items_identified );
+            read( "items_identified", inventory_.items_identified );
         }
-        read( "addictions", addictions );
-        read( "death_eocs", death_eocs );
-        read( "lua_character_state", lua_character_state );
-        read( "lua_platform_death_mod", lua_platform_death_mod );
-        read( "lua_platform_death_handler", lua_platform_death_handler );
+        read( "addictions", metabolism_.addictions );
+        read( "death_eocs", identity_.death_eocs );
+        read( "lua_character_state", identity_.lua_character_state );
+        read( "lua_platform_death_mod", identity_.lua_platform_death_mod );
+        read( "lua_platform_death_handler", identity_.lua_platform_death_handler );
         read( "effects", *effects );
         read( "damage_over_time_map", damage_over_time_map );
         read( "blocks_left", num_blocks );
@@ -488,34 +488,34 @@ void Character::load_player_state( const JsonObject &snapshot )
             data.throw_error_at( "body", "Player character state requires a body" );
         }
         const JsonObject metrics = data.get_object( "mental_metrics" );
-        mental_metric_guilt_kills = metrics.get_int( "guilt_kills" );
-        mental_metric_human_dissections = metrics.get_int( "human_dissections" );
-        mental_metric_cannibalism = metrics.get_int( "cannibalism" );
+        mind_.mental_metric_guilt_kills = metrics.get_int( "guilt_kills" );
+        mind_.mental_metric_human_dissections = metrics.get_int( "human_dissections" );
+        mind_.mental_metric_cannibalism = metrics.get_int( "cannibalism" );
         // These loaders have legacy merge behavior; start from empty owners.
-        *magic = known_magic();
-        read( "magic", magic );
-        read( "martial_arts_data", martial_arts_data );
-        read( "proficiencies", _proficiencies );
-        read( "learned_recipes", *learned_recipes );
-        _skills->clear();
+        *progression_.magic = known_magic();
+        read( "magic", progression_.magic );
+        read( "martial_arts_data", progression_.martial_arts_data );
+        read( "proficiencies", progression_._proficiencies );
+        read( "learned_recipes", *progression_.learned_recipes );
+        progression_._skills->clear();
         for( const JsonMember member : data.get_object( "skills" ) ) {
             const skill_id id( member.name() );
             if( !id.is_valid() ) {
                 data.throw_error_at( "skills", "Unknown skill in player character state" );
             }
-            member.read( ( *_skills )[id] );
+            member.read( ( *progression_._skills )[id] );
         }
-        *morale = player_morale();
+        *mind_.morale = player_morale();
         for( const trait_id &mut : get_functioning_mutations() ) {
-            morale->on_mutation_gain( mut );
+            mind_.morale->on_mutation_gain( mut );
         }
         for( const effect &eff : get_effects() ) {
-            morale->on_effect_int_change( eff.get_id(), eff.get_intensity(), eff.get_bp() );
+            mind_.morale->on_effect_int_change( eff.get_id(), eff.get_intensity(), eff.get_bp() );
         }
         Creature::set_pain( data.get_int( "pain" ) );
-        morale->on_stat_change( "perceived_pain", get_perceived_pain() );
-        morale->on_stat_change( "radiation", radiation );
-        morale->load( data );
+        mind_.morale->on_stat_change( "perceived_pain", get_perceived_pain() );
+        mind_.morale->on_stat_change( "radiation", metabolism_.radiation );
+        mind_.morale->load( data );
 
         global_variables::impl_t restored_values = values;
         read( "values", restored_values );
@@ -530,17 +530,17 @@ void Character::load_player_state( const JsonObject &snapshot )
             }
         }
         values = std::move( restored_values );
-        queued_effects.clear();
+        metabolism_.queued_effects.clear();
         if( data.has_array( "queued_effects" ) ) {
             for( JsonObject entry : data.get_array( "queued_effects" ) ) {
                 delayed_effect value;
                 entry.read( "effect", value.effect );
                 value.due = time_point( entry.get_int( "due" ) );
                 value.duration = time_duration::from_turns<int>( entry.get_int( "duration" ) );
-                queued_effects.push_back( std::move( value ) );
+                metabolism_.queued_effects.push_back( std::move( value ) );
             }
         }
-        lua_turn_tasks.clear();
+        identity_.lua_turn_tasks.clear();
         if( data.has_array( "lua_turn_tasks" ) ) {
             for( JsonObject entry : data.get_array( "lua_turn_tasks" ) ) {
                 lua_turn_task value;
@@ -548,7 +548,7 @@ void Character::load_player_state( const JsonObject &snapshot )
                 entry.read( "mod", value.mod );
                 entry.read( "handler", value.handler );
                 entry.read( "data", value.data );
-                lua_turn_tasks.push_back( std::move( value ) );
+                identity_.lua_turn_tasks.push_back( std::move( value ) );
             }
         }
         outfit restored_outfit;
@@ -557,20 +557,20 @@ void Character::load_player_state( const JsonObject &snapshot )
         restored_inventory.json_load_items( data.get_array( "inv" ) );
         item restored_weapon;
         data.read( "weapon", restored_weapon );
-        worn = std::move( restored_outfit );
-        *inv = std::move( restored_inventory );
-        weapon = std::move( restored_weapon );
-        weapon_bionic_uid = read_bionic_weapon_binding( data, weapon, *my_bionics );
+        inventory_.worn = std::move( restored_outfit );
+        *inventory_.inv = std::move( restored_inventory );
+        inventory_.weapon = std::move( restored_weapon );
+        body_state_.weapon_bionic_uid = read_bionic_weapon_binding( data, inventory_.weapon, *body_state_.my_bionics );
         invalidate_pseudo_items();
         invalidate_leak_level_cache();
         invalidate_weight_carried_cache();
         invalidate_inventory_validity_cache();
         invalidate_crafting_inventory();
         recalculate_enchantment_cache( false );
-        my_mutations_dirty.clear();
-        old_mutation_cache->clear();
-        old_mutation_cache->mutations = enchantment_cache->mutations;
-        new_mutation_cache->clear();
+        body_state_.my_mutations_dirty.clear();
+        body_state_.old_mutation_cache->clear();
+        body_state_.old_mutation_cache->mutations = enchantment_cache->mutations;
+        body_state_.new_mutation_cache->clear();
         recalculate_size();
         calc_mutation_levels();
         update_bionic_power_capacity();

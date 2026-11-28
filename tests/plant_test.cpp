@@ -478,7 +478,7 @@ TEST_CASE( "plant_fertilizer_quality_affects_reduction", "[plant][fertilize]" )
     clear_avatar();
     clear_map_without_vision();
     reset_test_globals();
-    u.worn.wear_item( u, item( itype_debug_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_debug_backpack ), false, false );
 
     const tripoint_bub_ms plot_commercial = u.pos_bub() + tripoint::east;
     const tripoint_bub_ms plot_liquid = u.pos_bub() + tripoint::west;
@@ -564,7 +564,7 @@ TEST_CASE( "newly_planted_crop_can_be_watered", "[plant][water]" )
     you.i_add( item( itype_test_seed_eoc, calendar::turn, 1 ) );
 
     iexamine::plant_seed( you, plot, itype_test_seed_eoc );
-    REQUIRE( you.activity );
+    REQUIRE( you.mind().activity );
     process_activity( you );
     REQUIRE( here.furn( plot ) == furn_f_plant_seed );
     REQUIRE( iexamine::get_seed_at( here, plot ) );
@@ -603,10 +603,10 @@ TEST_CASE( "plant_vehicle_operations", "[plant][vehicle]" )
     REQUIRE( veh != nullptr );
 
     u.setpos( here, vehicle_pos );
-    u.controlling_vehicle = true;
+    u.body_state().controlling_vehicle = true;
     REQUIRE( veh->get_driver( here ) == &u );
     const on_out_of_scope release_controls( [&]() {
-        u.controlling_vehicle = false;
+        u.body_state().controlling_vehicle = false;
     } );
 
     // Spawning a vehicle leaves most parts disabled; enable the ones we test.
@@ -1653,7 +1653,7 @@ TEST_CASE( "delayed_planting_owns_the_character_and_unoccupied_plot",
     clear_character( remote, true );
     remote.setpos( here, host.pos_bub() + tripoint::south );
     const on_out_of_scope cleanup( [&]() {
-        host.activity.set_to_null();
+        host.mind().activity.set_to_null();
         clear_npcs();
     } );
     here.ter_set( plot, ter_t_dirtmound );
@@ -1663,12 +1663,12 @@ TEST_CASE( "delayed_planting_owns_the_character_and_unoccupied_plot",
     remote.i_add( seeds );
     iexamine::plant_seed( host, plot, itype_test_seed_eoc );
     iexamine::plant_seed( remote, plot, itype_test_seed_eoc );
-    REQUIRE( host.activity.actor );
-    REQUIRE( remote.activity.actor );
+    REQUIRE( host.mind().activity.actor );
+    REQUIRE( remote.mind().activity.actor );
 
     SECTION( "only_the_first_completion_consumes_a_seed" ) {
-        remote.activity.actor->finish( remote.activity, remote );
-        host.activity.actor->finish( host.activity, host );
+        remote.mind().activity.actor->finish( remote.mind().activity, remote );
+        host.mind().activity.actor->finish( host.mind().activity, host );
         CHECK( remote.charges_of( itype_test_seed_eoc ) == 4 );
         CHECK( host.charges_of( itype_test_seed_eoc ) == 5 );
         REQUIRE( iexamine::get_seed_at( here, plot ) );
@@ -1677,7 +1677,7 @@ TEST_CASE( "delayed_planting_owns_the_character_and_unoccupied_plot",
     SECTION( "saved_work_cannot_be_finished_by_another_character" ) {
         std::ostringstream serialized;
         JsonOut out( serialized );
-        remote.activity.serialize( out );
+        remote.mind().activity.serialize( out );
         player_activity restored;
         restored.deserialize( json_loader::from_string( serialized.str() ).get_object() );
         REQUIRE( restored.actor );
@@ -1687,7 +1687,7 @@ TEST_CASE( "delayed_planting_owns_the_character_and_unoccupied_plot",
         CHECK( host.charges_of( itype_test_seed_eoc ) == 5 );
         CHECK( remote.charges_of( itype_test_seed_eoc ) == 5 );
         // The original owner's activity remains usable.
-        remote.activity.actor->finish( remote.activity, remote );
+        remote.mind().activity.actor->finish( remote.mind().activity, remote );
         CHECK( remote.charges_of( itype_test_seed_eoc ) == 4 );
     }
     SECTION( "event_can_remove_the_seed_and_replace_the_activity" ) {
@@ -1703,9 +1703,9 @@ TEST_CASE( "delayed_planting_owns_the_character_and_unoccupied_plot",
         const on_out_of_scope unsubscribe( [&]() {
             get_event_bus().unsubscribe( &sub );
         } );
-        remote.activity.actor->finish( remote.activity, remote );
-        CHECK( remote.activity.id() == activity_id( "ACT_WAIT" ) );
-        CHECK( remote.activity.moves_left == 321 );
+        remote.mind().activity.actor->finish( remote.mind().activity, remote );
+        CHECK( remote.mind().activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( remote.mind().activity.moves_left == 321 );
         CHECK( remote.charges_of( itype_test_seed_eoc ) == 4 );
         CHECK( here.i_at( plot ).empty() );
         // The per-seed hook must not dereference the erased seed after the event.
@@ -1725,7 +1725,7 @@ TEST_CASE( "fertilizing_revalidates_the_original_plant_before_spending_material"
     clear_character( remote, true );
     remote.setpos( here, host.pos_bub() + tripoint::south );
     const on_out_of_scope cleanup( [&]() {
-        host.activity.set_to_null();
+        host.mind().activity.set_to_null();
         clear_npcs();
     } );
     here.add_item( plot, item( itype_test_seed_eoc, calendar::turn ) );
@@ -1736,12 +1736,12 @@ TEST_CASE( "fertilizing_revalidates_the_original_plant_before_spending_material"
     remote.i_add( fertilizer );
     iexamine::fertilize_plant( host, plot, itype_fertilizer_commercial );
     iexamine::fertilize_plant( remote, plot, itype_fertilizer_commercial );
-    REQUIRE( host.activity.actor );
-    REQUIRE( remote.activity.actor );
+    REQUIRE( host.mind().activity.actor );
+    REQUIRE( remote.mind().activity.actor );
 
     SECTION( "two_players_do_not_fertilize_the_same_plant_twice" ) {
-        remote.activity.actor->finish( remote.activity, remote );
-        host.activity.actor->finish( host.activity, host );
+        remote.mind().activity.actor->finish( remote.mind().activity, remote );
+        host.mind().activity.actor->finish( host.mind().activity, host );
         CHECK( remote.charges_of( itype_fertilizer_commercial ) == 4 );
         CHECK( host.charges_of( itype_fertilizer_commercial ) == 5 );
         REQUIRE( iexamine::get_seed_at( here, plot ) );
@@ -1750,7 +1750,7 @@ TEST_CASE( "fertilizing_revalidates_the_original_plant_before_spending_material"
     SECTION( "saved_activity_tracks_absolute_plot_and_seed_identity" ) {
         std::ostringstream serialized;
         JsonOut out( serialized );
-        remote.activity.serialize( out );
+        remote.mind().activity.serialize( out );
         player_activity restored;
         restored.deserialize( json_loader::from_string( serialized.str() ).get_object() );
         REQUIRE( restored.actor );
@@ -1783,9 +1783,9 @@ TEST_CASE( "fertilizing_revalidates_the_original_plant_before_spending_material"
         const on_out_of_scope unsubscribe( [&]() {
             get_event_bus().unsubscribe( &sub );
         } );
-        remote.activity.actor->finish( remote.activity, remote );
-        CHECK( remote.activity.id() == activity_id( "ACT_WAIT" ) );
-        CHECK( remote.activity.moves_left == 432 );
+        remote.mind().activity.actor->finish( remote.mind().activity, remote );
+        CHECK( remote.mind().activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( remote.mind().activity.moves_left == 432 );
         CHECK( remote.charges_of( itype_fertilizer_commercial ) == 4 );
         CHECK( here.i_at( plot ).empty() );
     }
@@ -1828,7 +1828,7 @@ TEST_CASE( "harvest_commits_once_before_reentrant_events_and_preserves_new_work"
     get_event_bus().subscribe( &sub );
     const on_out_of_scope cleanup( [&]() {
         get_event_bus().unsubscribe( &sub );
-        who.activity.set_to_null();
+        who.mind().activity.set_to_null();
     } );
     iexamine::harvest_plant( who, plot, false );
     REQUIRE( sub.events.size() == 1 );
@@ -1836,8 +1836,8 @@ TEST_CASE( "harvest_commits_once_before_reentrant_events_and_preserves_new_work"
     CHECK( iexamine::get_seed_at( here, plot )->typeId() == itype_test_seed_simple );
     CHECK( here.furn( plot ) == furn_test_f_plant_seed );
     CHECK( product_count() == committed_items );
-    CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
-    CHECK( who.activity.moves_left == 654 );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( who.mind().activity.moves_left == 654 );
     CHECK( get_globals().get_global_value( "test_harvest_count" ).to_string() ==
            std::to_string( sub.events.front().get<int>( "plant_count" ) ) );
 }
@@ -1881,8 +1881,8 @@ TEST_CASE( "watering_event_can_replace_crop_without_dereferencing_the_old_seed",
     CHECK( iexamine::get_plant_water( *iexamine::get_seed_at( here, plot ) ) == 0 );
     CHECK( host.charges_of( itype_water_clean ) == 2 );
     CHECK( remote.charges_of( itype_water_clean ) == 1 );
-    CHECK( remote.activity.id() == activity_id( "ACT_WAIT" ) );
-    CHECK( remote.activity.moves_left == 456 );
+    CHECK( remote.mind().activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( remote.mind().activity.moves_left == 456 );
 }
 
 TEST_CASE( "spore_exposure_uses_each_players_body_with_the_same_native_random_sequence",
@@ -1939,7 +1939,7 @@ TEST_CASE( "vehicle_farming_uses_the_driver_and_commits_before_callbacks",
     npc &driver = spawn_npc( origin.xy(), "test_talker" );
     clear_character( driver, true );
     driver.setpos( here, origin );
-    driver.controlling_vehicle = true;
+    driver.body_state().controlling_vehicle = true;
     const character_id driver_id = driver.getID();
     REQUIRE( vehicle_operator( *machine, here ) == &driver );
     int planter = -1;
@@ -2076,7 +2076,7 @@ TEST_CASE( "vehicle_farming_uses_the_driver_and_commits_before_callbacks",
         CHECK( here.furn( harvesting ) == furn_str_id::NULL_ID() );
     }
     SECTION( "unattended_machinery_produces_items_without_assigning_host_effects" ) {
-        driver.controlling_vehicle = false;
+        driver.body_state().controlling_vehicle = false;
         REQUIRE( vehicle_operator( *machine, here ) == nullptr );
         machine->operate_planter( here );
         machine->operate_reaper( here );
@@ -2180,7 +2180,7 @@ TEST_CASE( "wild_harvest_owns_its_worker_and_depletes_the_observed_plant_once",
     remote.set_moves( 100 );
     host.set_moves( 100 );
     const on_out_of_scope cleanup( [&]() {
-        host.activity.set_to_null();
+        host.mind().activity.set_to_null();
         clear_npcs();
         calendar::turn = previous_time;
         cata_mp::set_client_mode( false );
@@ -2189,8 +2189,8 @@ TEST_CASE( "wild_harvest_owns_its_worker_and_depletes_the_observed_plant_once",
         farming_action::gather );
     REQUIRE( execute_farming_command( remote, command ) );
     REQUIRE( execute_farming_command( host, command ) );
-    REQUIRE( remote.activity.actor );
-    REQUIRE( host.activity.actor );
+    REQUIRE( remote.mind().activity.actor );
+    REQUIRE( host.mind().activity.actor );
     const auto yield_count = [&]() {
         int count = 0;
         const itype_id apple( "apple" );
@@ -2211,36 +2211,36 @@ TEST_CASE( "wild_harvest_owns_its_worker_and_depletes_the_observed_plant_once",
         return count;
     };
     SECTION( "the_second_worker_cannot_repeat_the_yield" ) {
-        remote.activity.actor->finish( remote.activity, remote );
-        CHECK_FALSE( remote.activity );
+        remote.mind().activity.actor->finish( remote.mind().activity, remote );
+        CHECK_FALSE( remote.mind().activity );
         const int harvested = yield_count();
         REQUIRE( harvested > 0 );
         const auto random_before = rng_get_engine();
-        host.activity.actor->finish( host.activity, host );
-        CHECK_FALSE( host.activity );
+        host.mind().activity.actor->finish( host.mind().activity, host );
+        CHECK_FALSE( host.mind().activity );
         CHECK( yield_count() == harvested );
         CHECK( rng_get_engine() == random_before );
     }
     SECTION( "a_saved_activity_rejects_another_operator_but_can_resume_for_its_owner" ) {
         std::ostringstream saved;
         JsonOut out( saved );
-        remote.activity.serialize( out );
+        remote.mind().activity.serialize( out );
         player_activity restored;
         restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
         REQUIRE( restored.actor );
         restored.actor->finish( restored, host );
         CHECK_FALSE( restored );
         CHECK( yield_count() == 0 );
-        remote.activity.deserialize( json_loader::from_string( saved.str() ).get_object() );
-        REQUIRE( remote.activity.actor );
-        remote.activity.actor->finish( remote.activity, remote );
+        remote.mind().activity.deserialize( json_loader::from_string( saved.str() ).get_object() );
+        REQUIRE( remote.mind().activity.actor );
+        remote.mind().activity.actor->finish( remote.mind().activity, remote );
         CHECK( yield_count() > 0 );
     }
     SECTION( "changed_ground_cancels_before_rng_or_yield" ) {
         here.ter_set( tree, ter_t_dirt );
         const auto random_before = rng_get_engine();
-        remote.activity.actor->finish( remote.activity, remote );
-        CHECK_FALSE( remote.activity );
+        remote.mind().activity.actor->finish( remote.mind().activity, remote );
+        CHECK_FALSE( remote.mind().activity );
         CHECK( yield_count() == 0 );
         CHECK( rng_get_engine() == random_before );
         CHECK( here.ter( tree ) == ter_t_dirt );
@@ -2265,7 +2265,7 @@ TEST_CASE( "foraging_duration_and_completion_are_authoritative_and_bound_to_the_
         farming_action::forage );
     const on_out_of_scope cleanup( [&]() {
         cata_mp::set_client_mode( false );
-        host.activity.set_to_null();
+        host.mind().activity.set_to_null();
         clear_npcs();
     } );
     SECTION( "a_client_cannot_start_native_work_or_draw_its_duration" ) {
@@ -2273,37 +2273,37 @@ TEST_CASE( "foraging_duration_and_completion_are_authoritative_and_bound_to_the_
         const auto random_before = rng_get_engine();
         CHECK_FALSE( execute_farming_command( remote, choice ) );
         remote.assign_activity( forage_activity_actor( here.get_abs( bush ) ) );
-        CHECK_FALSE( remote.activity );
+        CHECK_FALSE( remote.mind().activity );
         CHECK( rng_get_engine() == random_before );
         CHECK( here.ter( bush ) == ter_str_id( "t_underbrush" ) );
     }
     SECTION( "saved_work_finishes_for_the_remote_player_once" ) {
         REQUIRE( execute_farming_command( remote, choice ) );
-        REQUIRE( remote.activity.id() == activity_id( "ACT_FORAGE" ) );
-        CHECK( remote.activity.execution() == activity_execution::authoritative );
-        CHECK( remote.activity.moves_total > 0 );
-        CHECK_FALSE( host.activity );
+        REQUIRE( remote.mind().activity.id() == activity_id( "ACT_FORAGE" ) );
+        CHECK( remote.mind().activity.execution() == activity_execution::authoritative );
+        CHECK( remote.mind().activity.moves_total > 0 );
+        CHECK_FALSE( host.mind().activity );
         std::ostringstream saved;
         JsonOut out( saved );
-        remote.activity.serialize( out );
-        remote.activity.deserialize( json_loader::from_string( saved.str() ).get_object() );
-        REQUIRE( remote.activity.actor );
-        remote.activity.actor->finish( remote.activity, remote );
-        CHECK_FALSE( remote.activity );
+        remote.mind().activity.serialize( out );
+        remote.mind().activity.deserialize( json_loader::from_string( saved.str() ).get_object() );
+        REQUIRE( remote.mind().activity.actor );
+        remote.mind().activity.actor->finish( remote.mind().activity, remote );
+        CHECK_FALSE( remote.mind().activity );
         CHECK( here.ter( bush ) != ter_str_id( "t_underbrush" ) );
         const auto random_before = rng_get_engine();
-        remote.activity.deserialize( json_loader::from_string( saved.str() ).get_object() );
-        REQUIRE( remote.activity.actor );
-        remote.activity.actor->finish( remote.activity, remote );
-        CHECK_FALSE( remote.activity );
+        remote.mind().activity.deserialize( json_loader::from_string( saved.str() ).get_object() );
+        REQUIRE( remote.mind().activity.actor );
+        remote.mind().activity.actor->finish( remote.mind().activity, remote );
+        CHECK_FALSE( remote.mind().activity );
         CHECK( rng_get_engine() == random_before );
     }
     SECTION( "moving_away_cancels_before_completion" ) {
         REQUIRE( execute_farming_command( remote, choice ) );
         remote.setpos( here, remote.pos_bub() + tripoint::south * 3 );
         const auto random_before = rng_get_engine();
-        remote.activity.actor->finish( remote.activity, remote );
-        CHECK_FALSE( remote.activity );
+        remote.mind().activity.actor->finish( remote.mind().activity, remote );
+        CHECK_FALSE( remote.mind().activity );
         CHECK( here.ter( bush ) == ter_str_id( "t_underbrush" ) );
         CHECK( rng_get_engine() == random_before );
     }
@@ -2329,7 +2329,7 @@ TEST_CASE( "harvest_self_care_callbacks_cannot_erase_new_work_or_the_remaining_y
     const tripoint_bub_ms tree = origin + tripoint::east;
     here.ter_set( tree, ter_str_id( "t_tree_apple" ) );
     worker.assign_activity( harvest_activity_actor( tree ) );
-    REQUIRE( worker.activity.actor );
+    REQUIRE( worker.mind().activity.actor );
     class observer : public event_subscriber
     {
         public:
@@ -2373,12 +2373,12 @@ TEST_CASE( "harvest_self_care_callbacks_cannot_erase_new_work_or_the_remaining_y
         clear_npcs();
         calendar::turn = previous_time;
     } );
-    worker.activity.actor->finish( worker.activity, worker );
+    worker.mind().activity.actor->finish( worker.mind().activity, worker );
     REQUIRE( events == 1 );
     CHECK( ground_yield() == remaining_at_callback );
     if( !retire ) {
-        CHECK( worker.activity.id() == activity_id( "ACT_WAIT" ) );
-        CHECK( worker.activity.moves_left == 321 );
+        CHECK( worker.mind().activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( worker.mind().activity.moves_left == 321 );
     }
 }
 
@@ -2528,11 +2528,11 @@ TEST_CASE( "marloss_flower_commits_before_callbacks_and_keeps_remaining_output",
     REQUIRE( sub.events.size() == 1 );
     CHECK( seeds() == 3 );
     CHECK( here.i_at( origin ).size() == 2 );
-    CHECK_FALSE( host.activity );
+    CHECK_FALSE( host.mind().activity );
     if( !remove_operator ) {
         CHECK( here.furn( flower ) == furn_str_id( "f_dahlia" ) );
-        CHECK( remote.activity.id() == activity_id( "ACT_WAIT" ) );
-        CHECK( remote.activity.moves_left == 321 );
+        CHECK( remote.mind().activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( remote.mind().activity.moves_left == 321 );
     }
 }
 
@@ -2581,7 +2581,7 @@ TEST_CASE( "special_tree_harvest_uses_native_traits_and_tools_of_the_operator",
         REQUIRE( execute_farming_command( remote, choice ) );
         CHECK( remote.get_moves() == 1000 - to_moves<int>( 20_seconds ) / 4 + 100 );
         CHECK( here.ter( tree ) == ter_str_id( "t_tree_hickory_dead" ) );
-        CHECK_FALSE( remote.activity );
+        CHECK_FALSE( remote.mind().activity );
         const auto random_after = rng_get_engine();
         const auto repeated = capture_farming_command( remote, here, here.get_abs( tree ),
             farming_action::hickory_roots );
@@ -2648,8 +2648,8 @@ TEST_CASE( "plant_damage_events_can_remove_the_victim_or_start_replacement_work"
     if( remove_worker ) {
         CHECK( reference.resolve( g->npc_lifetimes() ) == nullptr );
     } else {
-        CHECK( worker.activity.id() == activity_id( "ACT_WAIT" ) );
-        CHECK( worker.activity.moves_left == 321 );
+        CHECK( worker.mind().activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( worker.mind().activity.moves_left == 321 );
     }
 }
 

@@ -48,7 +48,7 @@ static const trait_id trait_THRESH_SPECIES_RAVENFOLK( "THRESH_SPECIES_RAVENFOLK"
 
 void Character::update_morale()
 {
-    morale->decay( 1_minutes );
+    mind_.morale->decay( 1_minutes );
     apply_persistent_morale();
 }
 
@@ -57,8 +57,8 @@ void Character::hoarder_morale_penalty()
     units::volume no_penalty_volume = 8000_ml;
     units::volume total_volume = 0_ml;
 
-    std::vector<item_pocket *> top_pockets = weapon.get_container_pockets();
-    for( item &it : worn.worn ) {
+    std::vector<item_pocket *> top_pockets = inventory_.weapon.get_container_pockets();
+    for( item &it : inventory_.worn.worn ) {
         std::vector<item_pocket *> worn_pockets = it.get_container_pockets();
         top_pockets.insert( top_pockets.end(), worn_pockets.begin(), worn_pockets.end() );
     }
@@ -110,8 +110,8 @@ void Character::apply_persistent_morale()
             if( dist > max_dist ) {
                 continue;
             }
-            const auto iter = overmap_time.find( pos.xy() );
-            if( iter == overmap_time.end() ) {
+            const auto iter = progression_.overmap_time.find( pos.xy() );
+            if( iter == progression_.overmap_time.end() ) {
                 continue;
             }
             // Count time in own tile fully, tiles one away as 4/5, tiles two away as 3/5, etc.
@@ -162,29 +162,29 @@ void Character::apply_persistent_morale()
 
 int Character::get_morale_level() const
 {
-    return morale->get_level();
+    return mind_.morale->get_level();
 }
 
 void Character::add_morale( const morale_type &type, int bonus, int max_bonus,
                             const time_duration &duration, const time_duration &decay_start,
                             bool capped, const itype *item_type )
 {
-    morale->add( type, bonus, max_bonus, duration, decay_start, capped, item_type );
+    mind_.morale->add( type, bonus, max_bonus, duration, decay_start, capped, item_type );
 }
 
 int Character::has_morale( const morale_type &type ) const
 {
-    return morale->has( type );
+    return mind_.morale->has( type );
 }
 
 void Character::rem_morale( const morale_type &type, const itype *item_type )
 {
-    morale->remove( type, item_type );
+    mind_.morale->remove( type, item_type );
 }
 
 void Character::clear_morale()
 {
-    morale->clear();
+    mind_.morale->clear();
 }
 
 bool Character::has_morale_to_read() const
@@ -203,7 +203,7 @@ void Character::check_and_recover_morale()
 {
     player_morale test_morale;
 
-    worn.check_and_recover_morale( test_morale );
+    inventory_.worn.check_and_recover_morale( test_morale );
 
     for( const trait_id &mut : get_functioning_mutations() ) {
         test_morale.on_mutation_gain( mut );
@@ -226,13 +226,13 @@ void Character::check_and_recover_morale()
 
     apply_persistent_morale();
 
-    if( !morale->consistent_with( test_morale ) ) {
+    if( !mind_.morale->consistent_with( test_morale ) ) {
 
         add_msg_debug( debugmode::DF_CHARACTER, "Test morale:\n%s\n", test_morale.to_string_writable() );
         add_msg_debug( debugmode::DF_CHARACTER, "Actual %s morale:\n%s\n", disp_name( true ),
-                       morale->to_string_writable() );
+                       mind_.morale->to_string_writable() );
 
-        morale->sync_permanent( test_morale ); // Recover only permanent morale
+        mind_.morale->sync_permanent( test_morale ); // Recover only permanent morale
         add_msg_debug( debugmode::DF_CHARACTER, "%s morale was recovered.", disp_name( true ) );
     }
 }
@@ -254,5 +254,5 @@ void Character::disp_morale()
         pain_penalty = calc_focus_equilibrium( true ) - equilibrium - sleepiness_penalty;
     }
 
-    morale->display( equilibrium, pain_penalty, sleepiness_penalty );
+    mind_.morale->display( equilibrium, pain_penalty, sleepiness_penalty );
 }

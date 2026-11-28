@@ -676,15 +676,15 @@ void sounds::process_sound_markers( Character *you )
 
         // Player volume meter includes all sounds from their tile and adjacent tiles
         if( distance_to_sound <= 1 ) {
-            you->volume = std::max( you->volume, heard_volume );
+            you->body_state().volume = std::max( you->body_state().volume, heard_volume );
         }
 
         // Noises from vehicle player is in.
-        if( you->controlling_vehicle ) {
+        if( you->body_state().controlling_vehicle ) {
             vehicle *veh = veh_pointer_or_null( here.veh_at( you->pos_abs() ) );
             const int noise = veh ? static_cast<int>( veh->vehicle_noise ) : 0;
 
-            you->volume = std::max( you->volume, noise );
+            you->body_state().volume = std::max( you->body_state().volume, noise );
         }
 
         // Secure the flag before wake_up() clears the effect
@@ -720,8 +720,8 @@ void sounds::process_sound_markers( Character *you )
         // don't print our own noise or things without descriptions
         if( !sound.ambient && ( pos != you->pos_bub() ) && !here.pl_sees( pos, distance_to_sound ) ) {
             if( uistate.distraction_noise &&
-                !you->activity.is_distraction_ignored( distraction_type::noise ) &&
-                !get_safemode().is_sound_safe( sound.description, distance_to_sound, you->controlling_vehicle ) ) {
+                !you->mind().activity.is_distraction_ignored( distraction_type::noise ) &&
+                !get_safemode().is_sound_safe( sound.description, distance_to_sound, you->body_state().controlling_vehicle ) ) {
                 const std::string query = string_format( _( "Heard %s!" ),
                                           trim_trailing_punctuations( description ) );
                 g->cancel_activity_or_ignore_query( distraction_type::noise, query );
@@ -760,7 +760,7 @@ void sounds::process_sound_markers( Character *you )
                     add_msg( _( "Your alarm clock wakes you up." ) );
                 } else {
                     add_msg( _( "Your alarm clock goes off and you haven't slept a wink." ) );
-                    you->activity.set_to_null();
+                    you->mind().activity.set_to_null();
                 }
                 add_msg( _( "You turn off your alarm-clock." ) );
                 you->get_effect( effect_alarm_clock ).set_duration( 0_turns );
@@ -955,7 +955,7 @@ void sfx::do_vehicle_engine_sfx()
 
     static const channel ch = channel::interior_engine_sound;
     const Character &player_character = get_player_character();
-    if( !player_character.in_vehicle ) {
+    if( !player_character.body_state().in_vehicle ) {
         fade_audio_channel( ch, 300 );
         add_msg_debug( debugmode::DF_SOUND, "STOP interior_engine_sound, OUT OF CAR" );
         return;
@@ -1095,7 +1095,7 @@ void sfx::do_vehicle_exterior_engine_sfx()
     static const channel ch = channel::exterior_engine_sound;
     const Character &player_character = get_player_character();
     // early bail-outs for efficiency
-    if( player_character.in_vehicle ) {
+    if( player_character.body_state().in_vehicle ) {
         fade_audio_channel( ch, 300 );
         add_msg_debug( debugmode::DF_SOUND, "STOP exterior_engine_sound, IN CAR" );
         return;
@@ -1553,7 +1553,7 @@ void sfx::do_player_death_hurt( const Character &target, bool death )
     const bool indoors = !is_creature_outside( get_player_character() );
     const bool night = is_night( calendar::turn );
     int heard_volume = get_heard_volume( target.pos_bub() );
-    const bool male = target.male;
+    const bool male = target.identity().male;
     if( !male && !death ) {
         play_variant_sound( "deal_damage", "hurt_f", seas_str, indoors, night, heard_volume );
     } else if( male && !death ) {
@@ -1647,20 +1647,20 @@ void sfx::do_low_stamina_sfx()
         return;
     } else if( player_character.get_stamina() <= player_character.get_stamina_max() * .74 &&
                player_character.get_stamina() >= player_character.get_stamina_max() * .5 &&
-               player_character.male && !is_channel_playing( channel::stamina_75 ) ) {
+               player_character.identity().male && !is_channel_playing( channel::stamina_75 ) ) {
         fade_audio_group( group::low_stamina, 1000 );
         play_ambient_variant_sound( "plmove", "fatigue_m_low", seas_str, indoors,
                                     night, 100, channel::stamina_75, 1000 );
         return;
     } else if( player_character.get_stamina() <= player_character.get_stamina_max() * .49 &&
                player_character.get_stamina() >= player_character.get_stamina_max() * .25 &&
-               player_character.male && !is_channel_playing( channel::stamina_50 ) ) {
+               player_character.identity().male && !is_channel_playing( channel::stamina_50 ) ) {
         fade_audio_group( group::low_stamina, 1000 );
         play_ambient_variant_sound( "plmove", "fatigue_m_med", seas_str, indoors,
                                     night, 100, channel::stamina_50, 1000 );
         return;
     } else if( player_character.get_stamina() <= player_character.get_stamina_max() * .24 &&
-               player_character.get_stamina() >= 0 && player_character.male &&
+               player_character.get_stamina() >= 0 && player_character.identity().male &&
                !is_channel_playing( channel::stamina_35 ) ) {
         fade_audio_group( group::low_stamina, 1000 );
         play_ambient_variant_sound( "plmove", "fatigue_m_high", seas_str, indoors,
@@ -1668,20 +1668,20 @@ void sfx::do_low_stamina_sfx()
         return;
     } else if( player_character.get_stamina() <= player_character.get_stamina_max() * .74 &&
                player_character.get_stamina() >= player_character.get_stamina_max() * .5 &&
-               !player_character.male && !is_channel_playing( channel::stamina_75 ) ) {
+               !player_character.identity().male && !is_channel_playing( channel::stamina_75 ) ) {
         fade_audio_group( group::low_stamina, 1000 );
         play_ambient_variant_sound( "plmove", "fatigue_f_low", seas_str, indoors,
                                     night, 100, channel::stamina_75, 1000 );
         return;
     } else if( player_character.get_stamina() <= player_character.get_stamina_max() * .49 &&
                player_character.get_stamina() >= player_character.get_stamina_max() * .25 &&
-               !player_character.male && !is_channel_playing( channel::stamina_50 ) ) {
+               !player_character.identity().male && !is_channel_playing( channel::stamina_50 ) ) {
         fade_audio_group( group::low_stamina, 1000 );
         play_ambient_variant_sound( "plmove", "fatigue_f_med", seas_str, indoors,
                                     night, 100, channel::stamina_50, 1000 );
         return;
     } else if( player_character.get_stamina() <= player_character.get_stamina_max() * .24 &&
-               player_character.get_stamina() >= 0 && !player_character.male &&
+               player_character.get_stamina() >= 0 && !player_character.identity().male &&
                !is_channel_playing( channel::stamina_35 ) ) {
         fade_audio_group( group::low_stamina, 1000 );
         play_ambient_variant_sound( "plmove", "fatigue_f_high", seas_str, indoors,
@@ -1940,8 +1940,8 @@ void sfx::play_activity_sound( std::string_view id, std::string_view variant,
     Character &player_character = get_player_character();
     const bool indoors = !is_creature_outside( player_character );
     const bool night = is_night( calendar::turn );
-    if( act != player_character.activity.id() ) {
-        act = player_character.activity.id();
+    if( act != player_character.mind().activity.id() ) {
+        act = player_character.mind().activity.id();
         play_ambient_variant_sound( id, variant, season, indoors, night,
                                     volume, channel::player_activities, 0 );
     }

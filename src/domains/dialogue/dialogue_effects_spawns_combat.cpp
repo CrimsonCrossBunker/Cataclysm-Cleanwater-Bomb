@@ -13,7 +13,7 @@ talk_effect_fun_t::func f_level_spell_class( const JsonObject &jo, std::string_v
     dbl_or_var levels = get_dbl_or_var( jo, "levels", false, 1 );
     const bool random = jo.get_bool( "random", false );
     return [spell_class, levels, random, is_npc]( dialogue const & d ) {
-        std::vector < spell_id > known_spells = d.actor( is_npc )->get_character()->magic->spells();
+        std::vector < spell_id > known_spells = d.actor( is_npc )->get_character()->progression().magic->spells();
         std::vector < spell_id > valid_spells ;
         if( spell_class.evaluate( d ) == "all" ) {
             valid_spells = known_spells;

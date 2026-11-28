@@ -208,11 +208,11 @@ static void test_craft_via_rig( const std::vector<item> &items, int give_battery
 
         REQUIRE_FALSE( character.is_armed() );
         character.make_craft( recipe.ident(), 1 );
-        REQUIRE( character.activity );
-        REQUIRE( character.activity.id() == ACT_CRAFT );
-        while( character.activity.id() == ACT_CRAFT ) {
+        REQUIRE( character.mind().activity );
+        REQUIRE( character.mind().activity.id() == ACT_CRAFT );
+        while( character.mind().activity.id() == ACT_CRAFT ) {
             character.set_moves( 100 );
-            character.activity.do_turn( character );
+            character.mind().activity.do_turn( character );
         }
 
         REQUIRE( character.get_wielded_item()->type->get_id() == recipe.result() );

@@ -105,7 +105,7 @@ TEST_CASE( "destroy_grabbed_furniture" )
             here.destroy( grab_point );
             THEN( "The player's grab is released" ) {
                 CHECK( player_character.get_grab_type() == object_type::NONE );
-                CHECK( player_character.grab_point == tripoint_rel_ms::zero );
+                CHECK( player_character.body_state().grab_point == tripoint_rel_ms::zero );
             }
         }
     }

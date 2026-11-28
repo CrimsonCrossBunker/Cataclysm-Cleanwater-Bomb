@@ -241,12 +241,12 @@ std::optional<farming_command> query_maple_work( Character &who,
     map &here = get_map();
     const auto context = here.get_context_reference();
     const auto origin = who.pos_abs();
-    const auto generation = who.activity.identity_generation();
+    const auto generation = who.mind().activity.identity_generation();
     farming_command choice = capture_farming_command( who, here, here.get_abs( position ),
         farming_action::maple_tap );
     const auto valid = [&]() {
         return lifetime && context && who.pos_abs() == origin &&
-               who.activity.identity_generation() == generation && choice.target.matches( here );
+               who.mind().activity.identity_generation() == generation && choice.target.matches( here );
     };
     if( installing ) {
         if( !who.crafting_inventory().has_quality( qual_DRILL ) ) {

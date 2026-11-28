@@ -1302,10 +1302,10 @@ pointmenu_cb::impl_t::impl_t( const std::vector<tripoint_bub_ms> &pts ) : points
 {
     last = INT_MIN;
     avatar &player_character = get_avatar();
-    last_view = player_character.view_offset;
+    last_view = player_character.mind().view_offset;
     terrain_draw_cb = make_shared_fast<game::draw_callback_t>( [this, &player_character]() {
         if( last >= 0 && static_cast<size_t>( last ) < points.size() ) {
-            g->draw_trail_to_square( player_character.view_offset, true );
+            g->draw_trail_to_square( player_character.mind().view_offset, true );
         }
     } );
     g->add_draw_callback( terrain_draw_cb );
@@ -1313,7 +1313,7 @@ pointmenu_cb::impl_t::impl_t( const std::vector<tripoint_bub_ms> &pts ) : points
 
 pointmenu_cb::impl_t::~impl_t()
 {
-    get_avatar().view_offset = last_view;
+    get_avatar().mind().view_offset = last_view;
 }
 
 void pointmenu_cb::impl_t::select( uilist *const menu )
@@ -1324,12 +1324,12 @@ void pointmenu_cb::impl_t::select( uilist *const menu )
     last = menu->selected;
     avatar &player_character = get_avatar();
     if( menu->selected < 0 || menu->selected >= static_cast<int>( points.size() ) ) {
-        player_character.view_offset = tripoint_rel_ms::zero;
+        player_character.mind().view_offset = tripoint_rel_ms::zero;
     } else {
         const tripoint_bub_ms &center = points[menu->selected];
-        player_character.view_offset = center - player_character.pos_bub();
+        player_character.mind().view_offset = center - player_character.pos_bub();
         // TODO: Remove this line when it's safe
-        player_character.view_offset.z() = 0;
+        player_character.mind().view_offset.z() = 0;
     }
     g->invalidate_main_ui_adaptor();
 }

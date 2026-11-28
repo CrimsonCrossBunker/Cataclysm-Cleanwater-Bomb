@@ -73,7 +73,7 @@ void arm_firearm_shooter( Character &actor, const tripoint_bub_ms &position )
     actor.set_skill_level( skill_id( "gun" ), 5 );
     actor.set_skill_level( skill_id( "pistol" ), 5 );
     actor.set_moves( 1000 );
-    actor.recoil = 3000;
+    actor.body_state().recoil = 3000;
 }
 
 class firearm_fixture
@@ -125,7 +125,7 @@ static item_location equip_bow( Character &who )
                           pocket_type::CONTAINER ).success() );
     who.set_moves( 2000 );
     who.set_stamina( who.get_stamina_max() );
-    who.recoil = 3000;
+    who.body_state().recoil = 3000;
     return item_location( bag, &bag->only_item() );
 }
 
@@ -230,9 +230,9 @@ TEST_CASE( "authoritative_bow_matches_avatar_loading_damage_stamina_and_rng",
     REQUIRE( get_creature_tracker().add( first ) );
     REQUIRE( get_creature_tracker().add( second ) );
     get_map().build_map_cache( 0 );
-    actor.last_target_pos = first->pos_abs();
-    reference.last_target_pos = second->pos_abs();
-    reference.last_target = second;
+    actor.mind().last_target_pos = first->pos_abs();
+    reference.mind().last_target_pos = second->pos_abs();
+    reference.mind().last_target = second;
     const bool aim_first = GENERATE( false, true );
     const auto before = rng_get_engine();
     item &gun = *reference.get_wielded_item();
@@ -276,7 +276,7 @@ TEST_CASE( "authoritative_bow_matches_avatar_loading_damage_stamina_and_rng",
     CHECK( actor.get_moves() == reference.get_moves() );
     CHECK( actor.get_stamina() == reference_stamina );
     CHECK( reference.get_stamina() == reference_stamina ); // Remote firing must not charge the host.
-    CHECK( actor.recoil == Approx( reference.recoil ) );
+    CHECK( actor.body_state().recoil == Approx( reference.body_state().recoil ) );
     CHECK( rng_get_engine() == expected_rng );
 }
 
@@ -369,9 +369,9 @@ TEST_CASE( "firearm_intent_matches_native_aim_ammo_damage_and_rng", "[multiplaye
     REQUIRE( get_creature_tracker().add( first ) );
     REQUIRE( get_creature_tracker().add( second ) );
     get_map().build_map_cache( 0 );
-    actor.last_target_pos = first->pos_abs();
-    reference.last_target_pos = second->pos_abs();
-    reference.last_target = second;
+    actor.mind().last_target_pos = first->pos_abs();
+    reference.mind().last_target_pos = second->pos_abs();
+    reference.mind().last_target = second;
     std::string action = "FIRE";
     SECTION( "immediate_shot" ) {}
     SECTION( "precise_aim_and_shot" ) {
@@ -409,7 +409,7 @@ TEST_CASE( "firearm_intent_matches_native_aim_ammo_damage_and_rng", "[multiplaye
              cata_mp::firearm_outcome::finished );
     CHECK( first->get_hp() == second->get_hp() );
     CHECK( actor.get_moves() == reference.get_moves() );
-    CHECK( actor.recoil == Approx( reference.recoil ) );
+    CHECK( actor.body_state().recoil == Approx( reference.body_state().recoil ) );
     CHECK( actor.get_wielded_item()->ammo_remaining() == 14 );
     CHECK( actor.get_skill_level_object( skill_id( "gun" ) ).exercise( true ) ==
            reference.get_skill_level_object( skill_id( "gun" ) ).exercise( true ) );
@@ -460,7 +460,7 @@ TEST_CASE( "firearm_queue_rejects_wrong_weapon_and_duplicate_shots", "[multiplay
     CHECK( actor.get_wielded_item()->ammo_remaining() == 15 );
     const int aim_moves = peer.turn.remote_moves;
     send( packet( "DROP_AIM", weapon ) );
-    CHECK( actor.recoil == MAX_RECOIL );
+    CHECK( actor.body_state().recoil == MAX_RECOIL );
     CHECK( peer.turn.remote_moves == aim_moves );
     const std::string shot = packet( "FIRE", weapon );
     send( shot );
@@ -522,12 +522,12 @@ TEST_CASE( "client_firearm_result_finishes_view_without_firing_again", "[multipl
     CHECK( actor.get_wielded_item()->uid().get_value() == id );
     REQUIRE( actor.get_moves() == 0 );
     cata_mp::client_finish_ready_firearm_activity();
-    CHECK_FALSE( actor.activity );
+    CHECK_FALSE( actor.mind().activity );
     CHECK( cata_mp::client_firearm_phase() == cata_mp::firearm_view_phase::inactive );
     CHECK( actor.get_wielded_item()->ammo_remaining() == 14 );
     CHECK( rng_get_engine() == before_apply );
     REQUIRE( cata_mp::client_apply_message( wire ) );
-    CHECK_FALSE( actor.activity );
+    CHECK_FALSE( actor.mind().activity );
     CHECK( actor.get_wielded_item()->ammo_remaining() == 14 );
     CHECK( events.starts == 0 );
     CHECK( events.finishes == 0 );
@@ -544,7 +544,7 @@ TEST_CASE( "client_firearm_cancellation_does_not_replay_gameplay_events",
     const auto before = rng_get_engine();
     actor.assign_activity( aim_activity_actor::use_wielded() );
     actor.cancel_activity();
-    CHECK_FALSE( actor.activity );
+    CHECK_FALSE( actor.mind().activity );
     CHECK( cata_mp::client_firearm_phase() == cata_mp::firearm_view_phase::inactive );
     CHECK( events.starts == 0 );
     CHECK( events.finishes == 0 );
@@ -593,8 +593,8 @@ TEST_CASE( "bionic_firearm_aim_fire_and_repeat_keep_operator_gun_and_power",
     REQUIRE( state.bionic_weapon );
     CHECK( state.bionic == intent.bionic );
     CHECK( who.get_power_level() == power );
-    CHECK_FALSE( who.activity );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( who.mind().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
     CHECK( events.starts == 1 );
     const int moves = who.get_moves();
     const auto prepared_rng = rng_get_engine();
@@ -619,7 +619,7 @@ TEST_CASE( "bionic_firearm_aim_fire_and_repeat_keep_operator_gun_and_power",
     CHECK( who.get_wielded_item()->ammo_remaining() == ammo );
     CHECK( get_avatar().get_power_level() == host_power );
     CHECK( get_avatar().get_moves() == host_moves );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
     CHECK( events.finishes == 1 );
     const auto fired_rng = rng_get_engine();
     CHECK( cata_mp::execute_firearm_intent( who, get_map(), state, intent ) ==
@@ -697,7 +697,7 @@ TEST_CASE( "bionic_firearm_client_activation_only_opens_an_owned_aim_view",
     bool close_ui = false;
     REQUIRE( who.activate_bionic( **who.find_bionic_by_uid( intent.bionic ), false, &close_ui ) );
     CHECK( close_ui );
-    auto *aim = dynamic_cast<aim_activity_actor *>( who.activity.actor.get() );
+    auto *aim = dynamic_cast<aim_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( aim );
     CHECK( aim->bionic_source() == intent.bionic );
     REQUIRE( aim->get_weapon( who ) );
@@ -781,7 +781,7 @@ ccb.runtime.hook("on_bionic_activated", "activated")
     if( remove_during_hook ) {
         CHECK( outcome == cata_mp::firearm_outcome::rejected );
         CHECK_FALSE( state.bionic_weapon );
-        CHECK_FALSE( get_avatar().activity );
+        CHECK_FALSE( get_avatar().mind().activity );
         CHECK( who.get_power_level() == 200_kJ );
         return;
     }

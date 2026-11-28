@@ -116,12 +116,12 @@ void npc::discharge_cbm_weapon( bool fired, bool stow_real_weapon )
             mod_power_level( -pseudo_gun->get_gun_bionic_drain() );
         }
     } else {
-        debugmsg( "NPC tried to use a non-existent bionic gun with UID %d", weapon_bionic_uid );
+        debugmsg( "NPC tried to use a non-existent bionic gun with UID %d", body_state_.weapon_bionic_uid );
     }
 
     set_wielded_item( real_weapon );
     real_weapon = item();
-    weapon_bionic_uid = 0;
+    body_state_.weapon_bionic_uid = 0;
 
     item *real_weapon_ptr = get_wielded_item().get_item();
     if( stow_real_weapon && real_weapon_ptr != nullptr ) {
@@ -137,7 +137,7 @@ void npc::deactivate_or_discharge_bionic_weapon( bool stow_real_weapon )
 
     std::optional<bionic *> bio_opt = find_bionic_by_uid( get_weapon_bionic_uid() );
     if( !bio_opt ) {
-        debugmsg( "NPC tried to use a non-existent gun bionic with UID %d", weapon_bionic_uid );
+        debugmsg( "NPC tried to use a non-existent gun bionic with UID %d", body_state_.weapon_bionic_uid );
         return;
     }
 
@@ -165,7 +165,7 @@ void npc::check_or_use_weapon_cbm( const bionic_id &cbm_id )
 
     int index = 0;
     bool found = false;
-    for( bionic &i : *my_bionics ) {
+    for( bionic &i : *body_state_.my_bionics ) {
         if( i.id == cbm_id && !i.powered ) {
             found = true;
             break;
@@ -175,7 +175,7 @@ void npc::check_or_use_weapon_cbm( const bionic_id &cbm_id )
     if( !found ) {
         return;
     }
-    bionic &bio = ( *my_bionics )[index];
+    bionic &bio = ( *body_state_.my_bionics )[index];
 
     item_location weapon = get_wielded_item();
     const item &weap = weapon ? *weapon : null_item_reference();
@@ -214,7 +214,7 @@ void npc::check_or_use_weapon_cbm( const bionic_id &cbm_id )
                 real_weapon = weap;
             }
             set_wielded_item( cbm_weapon );
-            weapon_bionic_uid = bio.get_uid();
+            body_state_.weapon_bionic_uid = bio.get_uid();
         }
 
     } else if( bio.info().has_flag( json_flag_BIONIC_WEAPON ) && !weap.has_flag( flag_NO_UNWIELD ) &&
@@ -238,7 +238,7 @@ void npc::check_or_use_weapon_cbm( const bionic_id &cbm_id )
             set_wielded_item( cbm_weapon );
             mod_power_level( -bio.info().power_activate );
             bio.powered = true;
-            weapon_bionic_uid = bio.get_uid();
+            body_state_.weapon_bionic_uid = bio.get_uid();
         }
     }
 }
@@ -286,7 +286,7 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     const map &here = get_map();
 
     const auto can_deactivate = can_deactivate_bionic( initial_bio, eff_only );
-    bio_flag_cache.clear();
+    body_state_.bio_flag_cache.clear();
     if( !can_deactivate.success() ) {
         if( !can_deactivate.str().empty() ) {
             add_msg_if_player( m_info, can_deactivate.str() );
@@ -332,20 +332,20 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     if( bio.info().has_flag( json_flag_BIONIC_WEAPON ) ) {
         if( bio.get_uid() == get_weapon_bionic_uid() ) {
             bio.set_weapon( *get_wielded_item() );
-            add_msg_if_player( _( "You withdraw your %s." ), weapon.tname() );
+            add_msg_if_player( _( "You withdraw your %s." ), inventory_.weapon.tname() );
             if( get_player_view().sees( here, pos_bub( here ) ) ) {
-                if( male ) {
-                    add_msg_if_npc( m_info, _( "<npcname> withdraws his %s." ), weapon.tname() );
+                if( identity_.male ) {
+                    add_msg_if_npc( m_info, _( "<npcname> withdraws his %s." ), inventory_.weapon.tname() );
                 } else {
-                    add_msg_if_npc( m_info, _( "<npcname> withdraws her %s." ), weapon.tname() );
+                    add_msg_if_npc( m_info, _( "<npcname> withdraws her %s." ), inventory_.weapon.tname() );
                 }
             }
             set_wielded_item( item() );
-            weapon_bionic_uid = 0;
-            cached_info.erase( "weapon_value" );
+            body_state_.weapon_bionic_uid = 0;
+            mind_.cached_info.erase( "weapon_value" );
         }
     } else if( bio.id == bio_cqb ) {
-        martial_arts_data->selected_style_check();
+        progression_.martial_arts_data->selected_style_check();
     } else if( bio.id == bio_remote ) {
         if( get_remote_vehicle( *this, get_map() ) != nullptr &&
             !has_active_item( itype_remotevehcontrol ) ) {
@@ -535,7 +535,7 @@ bool Character::is_using_bionic_weapon() const
 
 bionic_uid Character::get_weapon_bionic_uid() const
 {
-    return weapon_bionic_uid;
+    return body_state_.weapon_bionic_uid;
 }
 
 float Character::bionic_armor_bonus( const bodypart_id &bp, const damage_type_id &dt ) const
@@ -553,11 +553,11 @@ float Character::bionic_armor_bonus( const bodypart_id &bp, const damage_type_id
 
 void Character::update_bionic_power_capacity()
 {
-    max_power_level_cached = 0_kJ;
+    body_state_.max_power_level_cached = 0_kJ;
     for( const bionic_id &bid : get_bionics() ) {
-        max_power_level_cached += bid->capacity;
+        body_state_.max_power_level_cached += bid->capacity;
     }
-    max_power_level_cached = clamp( max_power_level_cached, 0_kJ, units::energy::max() );
+    body_state_.max_power_level_cached = clamp( body_state_.max_power_level_cached, 0_kJ, units::energy::max() );
 
     set_power_level( get_power_level() );
 }

@@ -741,7 +741,7 @@ const std::set<skill_id> *study_zone_options::get_skill_preferences( const Chara
     if( current != character_skill_preferences.end() ) {
         return &current->second;
     }
-    const auto legacy = npc_skill_preferences.find( who.name );
+    const auto legacy = npc_skill_preferences.find( who.identity().name );
     return legacy == npc_skill_preferences.end() || legacy->second.empty() ? nullptr : &legacy->second;
 }
 
@@ -1132,7 +1132,7 @@ bool zone_manager::has_type( const zone_type_id &type ) const
 
 bool start_owned_zone_sort( Character &who, zone_scope scope )
 {
-    if( who.is_dead_state() || who.activity || who.get_moves() <= 0 ||
+    if( who.is_dead_state() || who.mind().activity || who.get_moves() <= 0 ||
         ( scope != zone_scope::all && scope != zone_scope::static_only &&
           scope != zone_scope::personal_only ) ) {
         return false;
@@ -1142,7 +1142,7 @@ bool start_owned_zone_sort( Character &who, zone_scope scope )
     activity.set_execution( activity_execution::authoritative );
     const character_action_guard lifetime( who );
     who.assign_activity( activity );
-    return lifetime && who.activity.id() == activity_id( "ACT_MOVE_LOOT" );
+    return lifetime && who.mind().activity.id() == activity_id( "ACT_MOVE_LOOT" );
 }
 
 zone_query_context zone_query_context::for_character( const Character &who,

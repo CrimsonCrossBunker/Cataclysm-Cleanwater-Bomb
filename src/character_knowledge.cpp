@@ -76,12 +76,12 @@ static const trait_id trait_SPIRITUAL( "SPIRITUAL" );
 
 std::vector<matype_id> Character::known_styles( bool teachable_only ) const
 {
-    return martial_arts_data->get_known_styles( teachable_only );
+    return progression_.martial_arts_data->get_known_styles( teachable_only );
 }
 
 bool Character::has_identified( const itype_id &item_id ) const
 {
-    return items_identified.count( item_id ) > 0;
+    return inventory_.items_identified.count( item_id ) > 0;
 }
 
 void Character::identify( const item &item )
@@ -96,7 +96,7 @@ void Character::identify( const item &item )
 
     const ::item &book = item; // alias
     cata_assert( !has_identified( item.typeId() ) );
-    items_identified.insert( item.typeId() );
+    inventory_.items_identified.insert( item.typeId() );
     cata_assert( has_identified( item.typeId() ) );
 
     const auto &reading = item.type->book;
@@ -164,12 +164,12 @@ void Character::identify( const item &item )
 
 void Character::clear_identified()
 {
-    items_identified.clear();
+    inventory_.items_identified.clear();
 }
 
 bool Character::has_martialart( const matype_id &m ) const
 {
-    return martial_arts_data->has_martialart( m );
+    return progression_.martial_arts_data->has_martialart( m );
 }
 
 void Character::handle_skill_warning( const skill_id &id, bool force_warning )
@@ -191,7 +191,7 @@ void Character::handle_skill_warning( const skill_id &id, bool force_warning )
 std::vector<skill_id> Character::skills_offered_to( const Character *you ) const
 {
     std::vector<skill_id> ret;
-    for( const auto &pair : *_skills ) {
+    for( const auto &pair : *progression_._skills ) {
         const skill_id &id = pair.first;
         if( id->is_teachable() && pair.second.level() > 0 &&
             ( !you || you->get_knowledge_level( id ) < pair.second.level() ) ) {
@@ -204,19 +204,19 @@ std::vector<skill_id> Character::skills_offered_to( const Character *you ) const
 std::vector<matype_id> Character::styles_offered_to( const Character *you ) const
 {
     if( you ) {
-        return you->martial_arts_data->get_unknown_styles( *martial_arts_data, true );
+        return you->progression().martial_arts_data->get_unknown_styles( *progression_.martial_arts_data, true );
     }
-    return martial_arts_data->get_known_styles( true );
+    return progression_.martial_arts_data->get_known_styles( true );
 }
 
 std::vector<spell_id> Character::spells_offered_to( const Character *you ) const
 {
     std::vector<spell_id> teachable;
-    for( const spell_id &sp : magic->spells() ) {
-        const spell &teacher_spell = magic->get_spell( sp );
-        if( sp->teachable && ( !you || you->magic->can_learn_spell( *you, sp ) ) ) {
-            if( you && you->magic->knows_spell( sp ) ) {
-                const spell &student_spell = you->magic->get_spell( sp );
+    for( const spell_id &sp : progression_.magic->spells() ) {
+        const spell &teacher_spell = progression_.magic->get_spell( sp );
+        if( sp->teachable && ( !you || you->progression().magic->can_learn_spell( *you, sp ) ) ) {
+            if( you && you->progression().magic->knows_spell( sp ) ) {
+                const spell &student_spell = you->progression().magic->get_spell( sp );
                 if( student_spell.is_max_level( *you ) ||
                     student_spell.get_level() >= teacher_spell.get_level() ) {
                     continue;
@@ -242,7 +242,7 @@ void Character::set_all_skills( const int lvl )
 
 SkillLevelMap Character::get_all_skills() const
 {
-    SkillLevelMap skills = *_skills;
+    SkillLevelMap skills = *progression_._skills;
     for( std::pair<const skill_id, SkillLevel> &sk : skills ) {
         sk.second.level( std::round( enchantment_cache->modify_value( sk.first, sk.second.level() ) ) );
     }
@@ -251,40 +251,40 @@ SkillLevelMap Character::get_all_skills() const
 
 const SkillLevel &Character::get_skill_level_object( const skill_id &ident ) const
 {
-    return _skills->get_skill_level_object( ident );
+    return progression_._skills->get_skill_level_object( ident );
 }
 
 SkillLevel &Character::get_skill_level_object( const skill_id &ident )
 {
-    return _skills->get_skill_level_object( ident );
+    return progression_._skills->get_skill_level_object( ident );
 }
 
 float Character::get_skill_level( const skill_id &ident ) const
 {
     return enchantment_cache->modify_value( ident,
-                                            _skills->get_skill_level( ident ) + _skills->get_progress_level( ident ) );
+                                            progression_._skills->get_skill_level( ident ) + progression_._skills->get_progress_level( ident ) );
 }
 
 float Character::get_skill_level( const skill_id &ident, const item &context ) const
 {
-    return enchantment_cache->modify_value( ident, _skills->get_skill_level( ident,
-                                            context ) + _skills->get_progress_level( ident,
+    return enchantment_cache->modify_value( ident, progression_._skills->get_skill_level( ident,
+                                            context ) + progression_._skills->get_progress_level( ident,
                                                     context ) );
 }
 
 int Character::get_knowledge_level( const skill_id &ident ) const
 {
-    return _skills->get_knowledge_level( ident );
+    return progression_._skills->get_knowledge_level( ident );
 }
 
 float Character::get_knowledge_plus_progress( const skill_id &ident ) const
 {
-    return _skills->get_knowledge_level( ident ) + _skills->get_knowledge_progress_level( ident );
+    return progression_._skills->get_knowledge_level( ident ) + progression_._skills->get_knowledge_progress_level( ident );
 }
 
 int Character::get_knowledge_level( const skill_id &ident, const item &context ) const
 {
-    return _skills->get_knowledge_level( ident, context );
+    return progression_._skills->get_knowledge_level( ident, context );
 }
 
 float Character::get_average_skill_level( const skill_id &ident ) const
@@ -305,7 +305,7 @@ void Character::set_skill_level( const skill_id &ident, const int level )
 
 void Character::mod_skill_level( const skill_id &ident, const int delta )
 {
-    _skills->mod_skill_level( ident, delta );
+    progression_._skills->mod_skill_level( ident, delta );
 }
 void Character::set_knowledge_level( const skill_id &ident, const int level )
 {
@@ -314,7 +314,7 @@ void Character::set_knowledge_level( const skill_id &ident, const int level )
 
 void Character::mod_knowledge_level( const skill_id &ident, const int delta )
 {
-    _skills->mod_knowledge_level( ident, delta );
+    progression_._skills->mod_knowledge_level( ident, delta );
 }
 
 int Character::read_speed() const
@@ -335,7 +335,7 @@ int Character::read_speed() const
 bool Character::meets_skill_requirements( const std::map<skill_id, int> &req,
         const item &context ) const
 {
-    return _skills->meets_skill_requirements( req, context );
+    return progression_._skills->meets_skill_requirements( req, context );
 }
 
 bool Character::meets_skill_requirements( const construction &con ) const
@@ -348,7 +348,7 @@ bool Character::meets_skill_requirements( const construction &con ) const
 
 void Character::do_skill_rust()
 {
-    for( std::pair<const skill_id, SkillLevel> &pair : *_skills ) {
+    for( std::pair<const skill_id, SkillLevel> &pair : *progression_._skills ) {
         const Skill &aSkill = *pair.first;
         SkillLevel &skill_level_obj = pair.second;
 
@@ -392,7 +392,7 @@ bool Character::knows_creature_type( const Creature *c ) const
 
 bool Character::knows_creature_type( const mtype_id &c ) const
 {
-    return known_monsters.count( c ) > 0;
+    return progression_.known_monsters.count( c ) > 0;
 }
 
 void Character::set_knows_creature_type( const Creature *c )
@@ -404,23 +404,23 @@ void Character::set_knows_creature_type( const Creature *c )
 
 void Character::set_knows_creature_type( const mtype_id &c )
 {
-    known_monsters.emplace( c );
+    progression_.known_monsters.emplace( c );
 }
 
 bool Character::knows_trap( const tripoint_bub_ms &pos ) const
 {
     const tripoint_abs_ms p = get_map().get_abs( pos );
-    return known_traps.count( p ) > 0;
+    return progression_.known_traps.count( p ) > 0;
 }
 
 void Character::add_known_trap( const tripoint_bub_ms &pos, const trap &t )
 {
     const tripoint_abs_ms p = get_map().get_abs( pos );
     if( t.is_null() ) {
-        known_traps.erase( p );
+        progression_.known_traps.erase( p );
     } else {
         // TODO: known_traps should map to a trap_str_id
-        known_traps[p] = t.id.str();
+        progression_.known_traps[p] = t.id.str();
     }
 }
 

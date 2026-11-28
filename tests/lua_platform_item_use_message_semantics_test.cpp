@@ -53,7 +53,7 @@ TEST_CASE( "lua_platform_item_use_context_message_matches_native_u_message_sever
 
     avatar user;
     user.normalize();
-    item &efile_map = user.inv->add_item( item( itype_efile_map ), false, false, false );
+    item &efile_map = user.inventory_state().inv->add_item( item( itype_efile_map ), false, false, false );
     item_location item_talker( user, &efile_map );
     dialogue native_context( get_talker_for( &user ), get_talker_for( item_talker ) );
 
@@ -129,7 +129,7 @@ TEST_CASE( "native_fidget_spinner_inline_eoc_returns_zero_for_avatar_and_null_al
 
     avatar user;
     user.normalize();
-    item &avatar_spinner = user.inv->add_item(
+    item &avatar_spinner = user.inventory_state().inv->add_item(
                                item( itype_fidget_spinner ), false, false, false );
     REQUIRE( avatar_spinner.type->has_use() );
 
@@ -168,11 +168,11 @@ TEST_CASE( "lua_platform_item_use_context_keeps_the_native_npc_and_item_beta",
     const on_out_of_scope retire_user( [&user]() {
         retire_npc_handle_identity( user );
     } );
-    item &used_item = user.inv->add_item(
+    item &used_item = user.inventory_state().inv->add_item(
                           item( itype_efile_map ), false, false, false );
     avatar avatar_user;
     avatar_user.normalize();
-    item &avatar_item = avatar_user.inv->add_item(
+    item &avatar_item = avatar_user.inventory_state().inv->add_item(
                             item( itype_efile_map ), false, false, false );
     map &here = get_map();
     const tripoint_bub_ms map_use_position( 60, 60, 0 );

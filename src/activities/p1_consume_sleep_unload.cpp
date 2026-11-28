@@ -506,7 +506,7 @@ void unload_activity_actor::unload( Character &who, item_location &target,
         target.remove_item();
     }
 
-    who.recoil = MAX_RECOIL;
+    who.body_state().recoil = MAX_RECOIL;
 }
 
 void unload_activity_actor::serialize( JsonOut &jsout ) const

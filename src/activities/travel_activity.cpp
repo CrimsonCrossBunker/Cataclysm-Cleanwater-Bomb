@@ -31,18 +31,18 @@ void travel_activity_actor::start( player_activity &act, Character & )
 
 void travel_activity_actor::do_turn( player_activity &act, Character &who )
 {
-    if( !who.omt_path.empty() ) {
-        who.omt_path.pop_back();
-        if( who.omt_path.empty() ) {
+    if( !who.mind().omt_path.empty() ) {
+        who.mind().omt_path.pop_back();
+        if( who.mind().omt_path.empty() ) {
             who.add_msg_if_player( m_info, _( "You have reached your destination." ) );
             act.set_to_null();
             ui::omap::force_quit();
             return;
         }
-        const tripoint_abs_omt next_omt = who.omt_path.back();
+        const tripoint_abs_omt next_omt = who.mind().omt_path.back();
         constexpr int waypoint_radius = 2;
         tripoint_abs_ms waypoint;
-        if( who.omt_path.size() == 1 ) {
+        if( who.mind().omt_path.size() == 1 ) {
             // if next omt is the final one, target its midpoint
             waypoint = midpoint( project_bounds<coords::ms>( next_omt ) );
         } else {

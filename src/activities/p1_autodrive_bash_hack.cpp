@@ -67,7 +67,7 @@ static const ter_str_id ter_t_door_metal_locked( "t_door_metal_locked" );
 
 void autodrive_activity_actor::update_player_vehicle( Character &who )
 {
-    const bool in_vehicle = who.in_vehicle && who.controlling_vehicle;
+    const bool in_vehicle = who.body_state().in_vehicle && who.body_state().controlling_vehicle;
     const optional_vpart_position vp = get_map().veh_at( who.pos_bub() );
     if( !( vp && in_vehicle ) ) {
         player_vehicle = nullptr;
@@ -90,7 +90,7 @@ void autodrive_activity_actor::do_turn( player_activity &act, Character &who )
 {
     map &here = get_map();
 
-    if( who.in_vehicle && who.controlling_vehicle && player_vehicle ) {
+    if( who.body_state().in_vehicle && who.body_state().controlling_vehicle && player_vehicle ) {
         if( who.get_moves() <= 0 ) {
             // out of moves? the driver's not doing anything this turn
             // (but the vehicle will continue moving)
@@ -161,7 +161,7 @@ bash_activity_actor::bash_activity_actor( const Character &who, const tripoint_a
 bool bash_activity_actor::can_smash_at( const Character &who, map &here ) const
 {
     if( !owned_target || who.getID() != operator_id || who.pos_abs() != origin ||
-        who.is_dead_state() || who.controlling_vehicle || who.has_effect( effect_incorporeal ) ||
+        who.is_dead_state() || who.body_state().controlling_vehicle || who.has_effect( effect_incorporeal ) ||
         who.has_flag( json_flag_CANNOT_ATTACK ) ||
         who.has_active_mutation( trait_SHELL2 ) ||
         who.has_active_mutation( trait_SHELL3 ) ||
@@ -195,7 +195,7 @@ void bash_activity_actor::do_turn( player_activity &act, Character &who )
         tripoint_bub_ms position = owned ? here.get_bub( *owned_target ) : target;
         const int moves = who.get_moves();
         const Character::smash_result result = who.smash( here, position, theft );
-        if( !actor || !context || who.activity.identity_generation() != generation ) {
+        if( !actor || !context || who.mind().activity.identity_generation() != generation ) {
             return;
         }
         if( !owned ) {
@@ -270,7 +270,7 @@ void contextual_action_activity_actor::do_turn( player_activity &act, Character 
         player_activity continuation( contextual_action_activity_actor( target, actions,
                 next_action + 1 ) );
         continuation.auto_resume = true;
-        you.backlog.push_front( continuation );
+        you.mind().backlog.push_front( continuation );
     }
 
     const action_id action = actions[next_action];

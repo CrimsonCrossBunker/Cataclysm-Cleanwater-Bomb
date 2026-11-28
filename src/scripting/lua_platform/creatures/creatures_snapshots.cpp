@@ -20,8 +20,8 @@ static sol::table snapshot_character(
     result["name"] = character.get_name();
     result["avatar"] = character.is_avatar();
     result["npc"] = character.is_npc();
-    result["male"] = character.male;
-    result["cash"] = character.cash;
+    result["male"] = character.identity().male;
+    result["cash"] = character.identity().cash;
     result["faction_id"] = character.get_faction_id().str();
 
     result["demographics"] =
@@ -31,7 +31,7 @@ static sol::table snapshot_character(
                           lua, character );
 
     sol::table progression = lua.create_table();
-    progression["kill_xp"] = character.kill_xp;
+    progression["kill_xp"] = character.identity().kill_xp;
     result["progression"] = std::move( progression );
 
     sol::table needs = lua.create_table();
@@ -42,7 +42,7 @@ static sol::table snapshot_character(
     needs["sleepiness"] = character.get_sleepiness();
     needs["sleep_deprivation"] = character.get_sleep_deprivation();
     needs["instant_thirst"] = character.get_instant_thirst();
-    needs["oxygen"] = character.oxygen;
+    needs["oxygen"] = character.metabolism().oxygen;
     needs["oxygen_max"] = character.get_oxygen_max();
     needs["stimulant"] = character.get_stim();
     needs["stored_kcal"] = character.get_stored_kcal();
@@ -120,7 +120,7 @@ static sol::table snapshot_character(
     movement["speed_bonus"] = character.get_speed_bonus();
     movement["mounted"] = character.is_mounted();
     movement["driving"] = character.is_driving();
-    movement["in_vehicle"] = character.in_vehicle;
+    movement["in_vehicle"] = character.body_state().in_vehicle;
     const optional_vpart_position vehicle_position =
         get_map().veh_at( character.pos_bub() );
     movement["controlling_vehicle"] = vehicle_position &&
@@ -129,11 +129,11 @@ static sol::table snapshot_character(
     result["movement"] = std::move( movement );
 
     sol::table activity = lua.create_table();
-    activity["active"] = !character.activity.is_null();
+    activity["active"] = !character.mind().activity.is_null();
     activity["level_index"] = character.activity_level_index();
-    if( !character.activity.is_null() ) {
+    if( !character.mind().activity.is_null() ) {
         activity["id"] = script_game_id(
-                             "activity", character.activity.id().str() );
+                             "activity", character.mind().activity.id().str() );
     }
     result["activity"] = std::move( activity );
 
@@ -167,7 +167,7 @@ static sol::table snapshot_character(
     result["npc_state"] = std::move( npc_state );
 
     sol::table travel = lua.create_table();
-    travel["has_path"] = !character.omt_path.empty();
+    travel["has_path"] = !character.mind().omt_path.empty();
     result["travel"] = std::move( travel );
 
     result["body_parts"] = character_body_parts(

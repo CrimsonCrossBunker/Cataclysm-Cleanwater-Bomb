@@ -216,7 +216,7 @@ void spell::consume_spell_cost( Character &caster, bool cast_success ) const
     }
     switch( energy_source() ) {
         case magic_energy_type::mana:
-            caster.magic->mod_mana( caster, -cost );
+            caster.progression().magic->mod_mana( caster, -cost );
             break;
         case magic_energy_type::stamina:
             caster.mod_stamina( -cost );

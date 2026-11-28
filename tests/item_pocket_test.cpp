@@ -2431,8 +2431,8 @@ static void test_pickup_autoinsert_results( Character &u, bool wear, const item_
 {
     map &m = get_map();
     u.set_moves( 100 );
-    while( !u.activity.is_null() ) {
-        u.activity.do_turn( u );
+    while( !u.mind().activity.is_null() ) {
+        u.mind().activity.do_turn( u );
     }
     if( count_by_charges ) {
         size_t charges_on_ground = 0;
@@ -2482,7 +2482,7 @@ static void test_pickup_autoinsert_results( Character &u, bool wear, const item_
         } else {
             CHECK( nested->all_items_top().size() == in_nested );
         }
-        item *top_it = wear ? &u.worn.front() : &*u.get_wielded_item();
+        item *top_it = wear ? &u.inventory_state().worn.front() : &*u.get_wielded_item();
         // top-level container still contains nested container
         CHECK( !!top_it->contained_where( *nested.get_item() ) );
     }

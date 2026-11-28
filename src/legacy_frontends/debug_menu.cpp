@@ -576,7 +576,7 @@ bool is_debug_character()
     static const std::unordered_set<std::string> debug_names = {
         "Debug", "Test", "Sandbox", "Staging", "QA", "UAT"
     };
-    return debug_names.count( first_word( get_player_character().name ) ) ||
+    return debug_names.count( first_word( get_player_character().identity().name ) ) ||
            debug_names.count( first_word( world_generator->active_world->world_name ) );
 }
 
@@ -659,7 +659,7 @@ static void normalize_body( Character &u )
         u.set_skill_level( pair.first, 0 );
     }
     u.forget_all_recipes();
-    u._proficiencies->clear();
+    u.progression()._proficiencies->clear();
     u.initialize( true );
     u.clear_effects();
     u.clear_morale();
@@ -1463,7 +1463,7 @@ static void change_spells( Character &character )
     spname_len += 2;
 
     // fill the levels for spells the character knowns
-    for( const spell *sp : character.magic->get_spells() ) {
+    for( const spell *sp : character.progression().magic->get_spells() ) {
         auto iterator = std::find_if( spells_all.begin(),
         spells_all.end(), [&sp]( spell_tuple & spt ) -> bool {
             return std::get<0>( spt ).id == sp->id();
@@ -1474,16 +1474,16 @@ static void change_spells( Character &character )
 
     auto set_spell = [&character]( spell_type & splt, int spell_level ) {
         if( spell_level == -1 ) {
-            character.magic->get_spellbook().erase( splt.id );
+            character.progression().magic->get_spellbook().erase( splt.id );
             return;
-        } else if( !character.magic->knows_spell( splt.id ) ) {
+        } else if( !character.progression().magic->knows_spell( splt.id ) ) {
             spell spl( splt.id );
-            character.magic->get_spellbook().emplace( splt.id, spl );
+            character.progression().magic->get_spellbook().emplace( splt.id, spl );
         }
 
         // storing the spell to be used instead of getting it twice somehow breaks the debug functionality.
-        int set_to_exp = character.magic->get_spell( splt.id ).exp_for_level( spell_level );
-        character.magic->get_spell( splt.id ).set_exp( set_to_exp );
+        int set_to_exp = character.progression().magic->get_spell( splt.id ).exp_for_level( spell_level );
+        character.progression().magic->get_spell( splt.id ).set_exp( set_to_exp );
     };
 
     ui_adaptor spellsui;
@@ -1994,31 +1994,31 @@ static void character_edit_needs_menu( Character &you )
             weariness_pair.second ) ) << std::endl;
     data << std::endl;
     data << _( "Stored kcal: " ) << you.get_stored_kcal() << std::endl;
-    data << _( "Total kcal: " ) << you.get_stored_kcal() + you.stomach.get_calories() +
-         you.guts.get_calories() << std::endl;
+    data << _( "Total kcal: " ) << you.get_stored_kcal() + you.metabolism().stomach.get_calories() +
+         you.metabolism().guts.get_calories() << std::endl;
     data << std::endl;
     data << _( "Stomach contents" ) << std::endl;
-    data << _( "  Total volume: " ) << vol_to_string( you.stomach.contains() ) << std::endl;
-    data << _( "  Water volume: " ) << vol_to_string( you.stomach.get_water() ) << std::endl;
-    data << string_format( _( "  kcal: %d" ), you.stomach.get_calories() ) << std::endl;
+    data << _( "  Total volume: " ) << vol_to_string( you.metabolism().stomach.contains() ) << std::endl;
+    data << _( "  Water volume: " ) << vol_to_string( you.metabolism().stomach.get_water() ) << std::endl;
+    data << string_format( _( "  kcal: %d" ), you.metabolism().stomach.get_calories() ) << std::endl;
     data << std::endl;
     data << _( "Gut contents" ) << std::endl;
-    data << _( "  Total volume: " ) << vol_to_string( you.guts.contains() ) << std::endl;
-    data << _( "  Water volume: " ) << vol_to_string( you.guts.get_water() ) << std::endl;
-    data << string_format( _( "  kcal: %d" ), you.guts.get_calories() ) << std::endl;
+    data << _( "  Total volume: " ) << vol_to_string( you.metabolism().guts.contains() ) << std::endl;
+    data << _( "  Water volume: " ) << vol_to_string( you.metabolism().guts.get_water() ) << std::endl;
+    data << string_format( _( "  kcal: %d" ), you.metabolism().guts.get_calories() ) << std::endl;
 
     uilist smenu;
     smenu.text = data.str();
     smenu.addentry( 0, true, 'h', "%s: %d", _( "Hunger" ), you.get_hunger() );
     smenu.addentry( 1, true, 's', "%s: %d", _( "Stored kcal" ), you.get_stored_kcal() );
-    smenu.addentry( 2, true, 'S', "%s: %d", _( "Stomach kcal" ), you.stomach.get_calories() );
-    smenu.addentry( 3, true, 'G', "%s: %d", _( "Gut kcal" ), you.guts.get_calories() );
+    smenu.addentry( 2, true, 'S', "%s: %d", _( "Stomach kcal" ), you.metabolism().stomach.get_calories() );
+    smenu.addentry( 3, true, 'G', "%s: %d", _( "Gut kcal" ), you.metabolism().guts.get_calories() );
     smenu.addentry( 4, true, 't', "%s: %d", _( "Thirst" ), you.get_thirst() );
     smenu.addentry( 5, true, 'f', "%s: %d", _( "Sleepiness" ), you.get_sleepiness() );
     smenu.addentry( 6, true, 'd', "%s: %d", _( "Sleep Deprivation" ), you.get_sleep_deprivation() );
     smenu.addentry( 7, true, 'w', "%s: %d", _( "Weariness" ), you.weariness() );
     smenu.addentry( 8, true, 'W', "%s: %d", _( "Weariness tracker" ),
-                    you.activity_history.debug_get_tracker() );
+                    you.metabolism().activity_history.debug_get_tracker() );
     smenu.addentry( 9, true, 'a', _( "Reset all basic needs" ) );
     smenu.addentry( 10, true, 'e', _( "Empty stomach and guts" ) );
 
@@ -2048,16 +2048,16 @@ static void character_edit_needs_menu( Character &you )
             break;
 
         case 2:
-            value = you.stomach.get_calories();
+            value = you.metabolism().stomach.get_calories();
             if( query_int( value, true, _( "Set stomach kcal to?" ) ) ) {
-                you.stomach.mod_calories( value - you.stomach.get_calories() );
+                you.metabolism().stomach.mod_calories( value - you.metabolism().stomach.get_calories() );
             }
             break;
 
         case 3:
-            value = you.guts.get_calories();
+            value = you.metabolism().guts.get_calories();
             if( query_int( value, true, _( "Set gut kcal to?" ) ) ) {
-                you.guts.mod_calories( value - you.guts.get_calories() );
+                you.metabolism().guts.mod_calories( value - you.metabolism().guts.get_calories() );
             }
             break;
 
@@ -2085,13 +2085,13 @@ static void character_edit_needs_menu( Character &you )
         case 7:
             value = you.weariness();
             if( query_int( value, true, _( "Set weariness to?" ) ) ) {
-                you.activity_history.weary_clear();
+                you.metabolism().activity_history.weary_clear();
             }
             break;
         case 8:
-            value = you.activity_history.debug_get_tracker();
+            value = you.metabolism().activity_history.debug_get_tracker();
             if( query_int( value, true, _( "Set weariness tracker to?" ) ) ) {
-                you.activity_history.debug_set_tracker( value );
+                you.metabolism().activity_history.debug_set_tracker( value );
             }
             break;
         case 9:
@@ -2101,11 +2101,11 @@ static void character_edit_needs_menu( Character &you )
             you.set_sleepiness( 0 );
             you.set_sleep_deprivation( 0 );
             you.set_stored_kcal( you.get_healthy_kcal() );
-            you.activity_history.weary_clear();
+            you.metabolism().activity_history.weary_clear();
             break;
         case 10:
-            you.stomach.empty();
-            you.guts.empty();
+            you.metabolism().stomach.empty();
+            you.metabolism().guts.empty();
             break;
         default:
             if( smenu.ret >= vitamin_entry_base &&
@@ -2258,13 +2258,13 @@ static void character_edit_personality_menu( npc *np )
 static void character_edit_desc_menu( Character &you )
 {
     uilist smenu;
-    std::string current_bloodt = io::enum_to_string( you.my_blood_type ) + ( you.blood_rh_factor ? "+" :
+    std::string current_bloodt = io::enum_to_string( you.body_state().my_blood_type ) + ( you.body_state().blood_rh_factor ? "+" :
         "-" );
     smenu.text = _( "Select a value and press enter to change it." );
     if( you.is_avatar() ) {
         smenu.addentry( 0, true, 's', "%s: %s", _( "Current save file name" ), get_avatar().get_save_id() );
     }
-    smenu.addentry( 1, true, 'n', "%s: %s", _( "Current pre-Cataclysm name" ), you.name );
+    smenu.addentry( 1, true, 'n', "%s: %s", _( "Current pre-Cataclysm name" ), you.identity().name );
     smenu.addentry( 2, true, 'a', "%s: %d", _( "Current age" ), you.base_age() );
     smenu.addentry( 3, true, 'h', "%s: %d", _( "Current height in cm" ), you.base_height() );
     smenu.addentry( 4, true, 'b', "%s: %s", _( "Current blood type" ), current_bloodt );
@@ -2281,12 +2281,12 @@ static void character_edit_desc_menu( Character &you )
         }
         break;
         case 1: {
-            std::string filterstring = you.name;
+            std::string filterstring = you.identity().name;
             string_input_popup_imgui popup( 85, filterstring );
             popup.set_label( _( "Rename character:" ) );
             filterstring = popup.query();
             if( !popup.cancelled() ) {
-                you.name = filterstring;
+                you.identity().name = filterstring;
             }
         }
         break;
@@ -2325,8 +2325,8 @@ static void character_edit_desc_menu( Character &you )
             if( bfac.ret < 0 ) {
                 break;
             }
-            you.my_blood_type = static_cast<blood_type>( btype.ret );
-            you.blood_rh_factor = static_cast<bool>( bfac.ret );
+            you.body_state().my_blood_type = static_cast<blood_type>( btype.ret );
+            you.body_state().blood_rh_factor = static_cast<bool>( bfac.ret );
             break;
         }
     }
@@ -2387,7 +2387,7 @@ static void character_edit_menu()
 
     if( np != nullptr ) {
         std::stringstream data;
-        data << np->get_name() << " - " << ( np->male ? _( "Male" ) : _( "Female" ) ) << " " <<
+        data << np->get_name() << " - " << ( np->identity().male ? _( "Male" ) : _( "Female" ) ) << " " <<
              np->myclass->get_name() << " " << _( "class ID:" ) << np->myclass.obj().id << std::endl;
         if( !np->get_unique_id().empty() ) {
             data << string_format( _( "Unique Id: %s" ), np->get_unique_id() ) << std::endl;
@@ -2502,9 +2502,9 @@ static void character_edit_menu()
             if( !query_yn( _( "Delete all items from the target?" ) ) ) {
                 break;
             }
-            you.worn.on_takeoff( you );
+            you.inventory_state().worn.on_takeoff( you );
             you.clear_worn();
-            you.inv->clear();
+            you.inventory_state().inv->clear();
             you.remove_weapon();
             break;
         case D_DROP_ITEMS:
@@ -2518,7 +2518,7 @@ static void character_edit_menu()
             item &to_wear = *loc;
             if( to_wear.is_armor() ) {
                 you.on_item_wear( to_wear );
-                you.worn.wear_item( you, to_wear, false, false );
+                you.inventory_state().worn.wear_item( you, to_wear, false, false );
             } else if( !to_wear.is_null() ) {
                 you.set_wielded_item( to_wear );
                 item_location loc = you.get_wielded_item();
@@ -2559,9 +2559,9 @@ static void character_edit_menu()
         }
         break;
         case D_KILL_XP: {
-            int value = you.kill_xp;
+            int value = you.identity().kill_xp;
             if( query_int( value, true, _( "Set kill XP to?" ) ) ) {
-                you.kill_xp = value;
+                you.identity().kill_xp = value;
             }
         }
         break;
@@ -2691,7 +2691,7 @@ static void character_edit_menu()
                 you.setpos( here, *newpos );
                 if( you.is_avatar() ) {
                     if( you.is_mounted() ) {
-                        you.mounted_creature->setpos( here, *newpos );
+                        you.body_state().mounted_creature->setpos( here, *newpos );
                     }
                     g->update_map( player_character );
                 }
@@ -3048,19 +3048,19 @@ void mission_debug::edit_player()
 
     avatar &player_character = get_avatar();
     add_header( mmenu, _( "Active missions:" ) );
-    for( mission *m : player_character.active_missions ) {
+    for( mission *m : player_character.identity().active_missions ) {
         mmenu.addentry( all_missions.size(), true, MENU_AUTOASSIGN, "%s", m->type->id.c_str() );
         all_missions.emplace_back( m );
     }
 
     add_header( mmenu, _( "Completed missions:" ) );
-    for( mission *m : player_character.completed_missions ) {
+    for( mission *m : player_character.identity().completed_missions ) {
         mmenu.addentry( all_missions.size(), true, MENU_AUTOASSIGN, "%s", m->type->id.c_str() );
         all_missions.emplace_back( m );
     }
 
     add_header( mmenu, _( "Failed missions:" ) );
-    for( mission *m : player_character.failed_missions ) {
+    for( mission *m : player_character.identity().failed_missions ) {
         mmenu.addentry( all_missions.size(), true, MENU_AUTOASSIGN, "%s", m->type->id.c_str() );
         all_missions.emplace_back( m );
     }
@@ -3084,18 +3084,18 @@ static bool remove_from_vec( std::vector<mission *> &vec, mission *m )
 void mission_debug::remove_mission( mission &m )
 {
     avatar &player_character = get_avatar();
-    if( remove_from_vec( player_character.active_missions, &m ) ) {
+    if( remove_from_vec( player_character.identity().active_missions, &m ) ) {
         add_msg( _( "Removing from active_missions" ) );
     }
-    if( remove_from_vec( player_character.completed_missions, &m ) ) {
+    if( remove_from_vec( player_character.identity().completed_missions, &m ) ) {
         add_msg( _( "Removing from completed_missions" ) );
     }
-    if( remove_from_vec( player_character.failed_missions, &m ) ) {
+    if( remove_from_vec( player_character.identity().failed_missions, &m ) ) {
         add_msg( _( "Removing from failed_missions" ) );
     }
 
-    if( player_character.active_mission == &m ) {
-        player_character.active_mission = nullptr;
+    if( player_character.identity().active_mission == &m ) {
+        player_character.identity().active_mission = nullptr;
         add_msg( _( "Unsetting current objective" ) );
     }
 
@@ -3344,14 +3344,14 @@ static void debug_menu_game_state()
     add_msg( m_info, _( "(you: %d:%d)" ), pos.x(), pos.y() );
     std::string stom =
         _( "Stomach Contents: %d mL / %d mL kcal: %d, Water: %d mL" );
-    add_msg( m_info, stom.c_str(), units::to_milliliter( player_character.stomach.contains() ),
-             units::to_milliliter( player_character.stomach.capacity( player_character ) ),
-             player_character.stomach.get_calories(),
-             units::to_milliliter( player_character.stomach.get_water() ), player_character.get_hunger() );
+    add_msg( m_info, stom.c_str(), units::to_milliliter( player_character.metabolism().stomach.contains() ),
+             units::to_milliliter( player_character.metabolism().stomach.capacity( player_character ) ),
+             player_character.metabolism().stomach.get_calories(),
+             units::to_milliliter( player_character.metabolism().stomach.get_water() ), player_character.get_hunger() );
     stom = _( "Guts Contents: %d mL / %d mL kcal: %d, Water: %d mL\nHunger: %d, Thirst: %d, kcal: %d / %d" );
-    add_msg( m_info, stom.c_str(), units::to_milliliter( player_character.guts.contains() ),
-             units::to_milliliter( player_character.guts.capacity( player_character ) ),
-             player_character.guts.get_calories(), units::to_milliliter( player_character.guts.get_water() ),
+    add_msg( m_info, stom.c_str(), units::to_milliliter( player_character.metabolism().guts.contains() ),
+             units::to_milliliter( player_character.metabolism().guts.capacity( player_character ) ),
+             player_character.metabolism().guts.get_calories(), units::to_milliliter( player_character.metabolism().guts.get_water() ),
              player_character.get_hunger(), player_character.get_thirst(), player_character.get_stored_kcal(),
              player_character.get_healthy_kcal() );
     add_msg( m_info, _( "Body Mass Index: %.0f\nBasal Metabolic Rate: %i" ), player_character.get_bmi(),
@@ -3863,7 +3863,7 @@ static void map_extra()
 static void print_npc_magic()
 {
     for( npc &guy : g->all_npcs() ) {
-        const std::vector<spell_id> spells = guy.magic->spells();
+        const std::vector<spell_id> spells = guy.progression().magic->spells();
         if( spells.empty() ) {
             std::cout << guy.disp_name() << " does not know any spells." << std::endl;
             continue;
@@ -3893,7 +3893,7 @@ static void show_sound()
 
     shared_ptr_fast<game::draw_callback_t> sound_cb = make_shared_fast<game::draw_callback_t>( [&]() {
         const point offset {
-            player_character.view_offset.xy().raw() + point( POSX - pos.x(), POSY - pos.y() )
+            player_character.mind().view_offset.xy().raw() + point( POSX - pos.x(), POSY - pos.y() )
         };
         const catacurses::window &w_ter = game_windows( *g ).w_terrain;
         wattron( w_ter, c_yellow );
@@ -3946,10 +3946,10 @@ static void spawn_npc()
     temp->add_new_mission( mission::reserve_random( ORIGIN_ANY_NPC, temp->pos_abs_omt(),
             temp->getID() ) );
     std::string new_fac_id = "solo_";
-    new_fac_id += temp->name;
+    new_fac_id += temp->identity().name;
     new_fac_id += std::to_string( temp->getID().get_value() );
     // create a new "lone wolf" faction for this one NPC
-    faction *new_solo_fac = g->faction_manager_ptr->add_new_faction( temp->name,
+    faction *new_solo_fac = g->faction_manager_ptr->add_new_faction( temp->identity().name,
         faction_id( new_fac_id ), faction_no_faction );
     temp->set_fac( new_solo_fac ? new_solo_fac->id : faction_no_faction );
     g->load_npcs();
@@ -4351,7 +4351,7 @@ const std::vector<debug_action_entry> &all_actions()
                 add_msg( _( "Your eyes blink rapidly as knowledge floods your brain." ) );
                 for( auto &style : all_martialart_types() ) {
                     if( style != style_none ) {
-                        get_avatar().martial_arts_data->add_martialart( style );
+                        get_avatar().progression().martial_arts_data->add_martialart( style );
                     }
                 }
                 add_msg( m_good, _( "You now know a lot more than just 10 styles of kung fu." ) );
@@ -4428,7 +4428,7 @@ const std::vector<debug_action_entry> &all_actions()
                 if( !export_me ) {
                     return;
                 }
-                cata_path export_name = prepare_export_dir_and_find_unused_name( export_me->name );
+                cata_path export_name = prepare_export_dir_and_find_unused_name( export_me->identity().name );
                 export_me->export_to( export_name );
                 popup( _( "Written: %s" ), export_name.get_unrelative_path().string() );
             }
@@ -4436,7 +4436,7 @@ const std::vector<debug_action_entry> &all_actions()
         {
             debug_menu_index::EXPORT_SELF, translate_marker( "Export self" ), "export self npc", "Player", []()
             {
-                cata_path export_name = prepare_export_dir_and_find_unused_name( get_avatar().name );
+                cata_path export_name = prepare_export_dir_and_find_unused_name( get_avatar().identity().name );
                 get_avatar().export_as_npc( export_name );
                 popup( _( "Written: %s" ), export_name.get_unrelative_path().string() );
             }
@@ -4788,7 +4788,7 @@ const std::vector<debug_action_entry> &all_actions()
         {
             debug_menu_index::SHOW_MUT_CAT, translate_marker( "Mutation categories" ), "mutation category", "Data", []()
             {
-                for( const auto &elem : get_avatar().mutation_category_level ) {
+                for( const auto &elem : get_avatar().body_state().mutation_category_level ) {
                     add_msg( "%s: %d", elem.first.c_str(), elem.second );
                 }
             },

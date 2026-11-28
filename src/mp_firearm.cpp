@@ -116,7 +116,7 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
             weapon = item_location( who, &*initial_weapon );
         }
     }
-    if( !actor || who.activity || who.is_dead_state() || who.get_moves() <= 0 ||
+    if( !actor || who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ||
         who.pos_abs() != intent.origin ||
         !weapon || ( !intent.bionic && weapon->uid().get_value() != intent.weapon ) ||
         !supports_firearm_intents( *weapon ) ||
@@ -193,7 +193,7 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
                                 state.bionic == intent.bionic && state.bionic_weapon;
         if( !continuing ) {
             finish_firearm_activity( who, state, true );
-            if( !actor || who.activity ) {
+            if( !actor || who.mind().activity ) {
                 return firearm_outcome::rejected;
             }
             if( intent.bionic ) {
@@ -202,14 +202,14 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
                 if( !bio || !installed || installed->uid().get_value() != intent.weapon ) {
                     return firearm_outcome::rejected;
                 }
-                const auto previous = who.activity.execution();
-                who.activity.set_execution( activity_execution::authoritative );
+                const auto previous = who.mind().activity.execution();
+                who.mind().activity.set_execution( activity_execution::authoritative );
                 const on_out_of_scope restore_role( [&]() {
                     if( actor ) {
-                        who.activity.set_execution( who.activity ? activity_execution::authoritative : previous );
+                        who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
                     }
                 } );
-                if( !who.activate_bionic( **bio ) || !actor || who.activity ) {
+                if( !who.activate_bionic( **bio ) || !actor || who.mind().activity ) {
                     return firearm_outcome::rejected;
                 }
                 installed = bionic_firearm_source( who, intent.bionic );
@@ -237,7 +237,7 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
             finish_firearm_activity( who, state, true );
             return firearm_outcome::rejected;
         }
-        if( !actor || who.activity ) {
+        if( !actor || who.mind().activity ) {
             reset_firearm_state( state );
             return firearm_outcome::rejected;
         }
@@ -245,7 +245,7 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
         state.activity_started = true;
         get_event_bus().send<event_type::character_starts_activity>(
             who.getID(), activity_id( "ACT_AIM" ), false );
-        if( !actor || who.activity ) {
+        if( !actor || who.mind().activity ) {
             reset_firearm_state( state );
             return firearm_outcome::rejected;
         }
@@ -283,7 +283,7 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
             return firearm_outcome::rejected;
         }
         if( gun->has_flag( flag_id( "ALWAYS_AIMED" ) ) ) {
-            who.recoil = 0;
+            who.body_state().recoil = 0;
         }
         state.checked_turn = turn;
     }
@@ -291,18 +291,18 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
         return firearm_outcome::aiming;
     }
     if( drop ) {
-        who.recoil = MAX_RECOIL;
+        who.body_state().recoil = MAX_RECOIL;
         return firearm_outcome::aiming;
     }
     const tripoint_bub_ms target = here.get_bub( intent.target );
     if( aim || threshold ) {
-        const auto previous = who.last_target_pos ?
-                              std::optional<tripoint_bub_ms>( here.get_bub( *who.last_target_pos ) ) : std::nullopt;
-        who.recoil = aim_turning_recoil( who, who.pos_bub(), previous, target );
+        const auto previous = who.mind().last_target_pos ?
+                              std::optional<tripoint_bub_ms>( here.get_bub( *who.mind().last_target_pos ) ) : std::nullopt;
+        who.body_state().recoil = aim_turning_recoil( who, who.pos_bub(), previous, target );
     }
-    who.last_target_pos = intent.target;
+    who.mind().last_target_pos = intent.target;
     Creature *victim = get_creature_tracker().creature_at( target, true );
-    who.last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
+    who.mind().last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
     if( aim ) {
         aim_gun_for_moves( who, *weapon, target, 10 );
         if( who.get_moves() > 0 && ammo ) {

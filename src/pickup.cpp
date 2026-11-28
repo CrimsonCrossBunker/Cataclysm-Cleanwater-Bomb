@@ -479,7 +479,7 @@ bool Pickup::do_pickup( Character &player_character, std::vector<item_location> 
         add_msg( m_bad, _( "You're overburdened!" ) );
     }
 
-    player_character.recoil = MAX_RECOIL;
+    player_character.body_state().recoil = MAX_RECOIL;
 
     return !problem;
 }
@@ -544,7 +544,7 @@ void Pickup::autopickup( const tripoint_bub_ms &p )
     player.assign_activity( actor );
 
     // Auto pickup will need to auto resume since there can be several of them on the stack.
-    player.activity.auto_resume = true;
+    player.mind().activity.auto_resume = true;
 }
 
 int Pickup::cost_to_move_item( const Character &who, const item &it )

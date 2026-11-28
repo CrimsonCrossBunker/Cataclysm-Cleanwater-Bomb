@@ -97,10 +97,10 @@ TEST_CASE( "integrated_ar_books_remain_readable_and_supply_recipes_after_reload"
         you.invalidate_crafting_inventory();
         CHECK( you.get_recipes_from_ebooks( you.crafting_inventory() ).contains( expected_recipe ) );
         REQUIRE( you.fine_detail_vision_mod() == 1 );
-        you.activity = player_activity( read_activity_actor( 1_minutes, book, device, false ) );
-        you.activity.start_or_resume( you, false );
-        you.activity.do_turn( you );
-        CHECK( you.activity.id() == ACT_READ );
+        you.mind().activity = player_activity( read_activity_actor( 1_minutes, book, device, false ) );
+        you.mind().activity.start_or_resume( you, false );
+        you.mind().activity.do_turn( you );
+        CHECK( you.mind().activity.id() == ACT_READ );
         you.cancel_activity();
 
         const std::string saved = serialize( you );
@@ -134,8 +134,8 @@ TEST_CASE( "scanning_via_integrated_ar_item_action_persists_the_actual_books",
     REQUIRE( reader );
     item_location paper = get_map().add_item_or_charges_ret_loc( you.pos_bub(),
                           item( itype_manual_electronics ) );
-    you.activity = player_activity( ebooksave_activity_actor( { paper }, reader ) );
-    you.activity.start_or_resume( you, false );
+    you.mind().activity = player_activity( ebooksave_activity_actor( { paper }, reader ) );
+    you.mind().activity.start_or_resume( you, false );
     process_activity( you, true );
     REQUIRE( reader->get_contents().ebooks().size() == 1 );
     const auto recipes = reader->get_contents().ebooks().front()->get_available_recipes( you );
@@ -163,9 +163,9 @@ TEST_CASE( "scanning_via_integrated_ar_item_action_persists_the_actual_books",
     CHECK( you.has_identified( book->typeId() ) );
     you.invalidate_crafting_inventory();
     CHECK( you.get_recipes_from_ebooks( you.crafting_inventory() ).contains( expected_recipe ) );
-    you.activity = player_activity( read_activity_actor( 1_minutes, book, reader, false ) );
-    you.activity.start_or_resume( you, false );
-    you.activity.do_turn( you );
-    CHECK( you.activity.id() == ACT_READ );
+    you.mind().activity = player_activity( read_activity_actor( 1_minutes, book, reader, false ) );
+    you.mind().activity.start_or_resume( you, false );
+    you.mind().activity.do_turn( you );
+    CHECK( you.mind().activity.id() == ACT_READ );
     you.cancel_activity();
 }

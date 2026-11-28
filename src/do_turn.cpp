@@ -312,9 +312,9 @@ void handle_key_blocking_activity( int timeout )
         return;
     }
     avatar &u = get_avatar();
-    const bool has_unfinished_activity = u.activity && (
-            u.activity.id()->based_on() == based_on_type::NEITHER
-            || u.activity.moves_left > 0 );
+    const bool has_unfinished_activity = u.mind().activity && (
+            u.mind().activity.id()->based_on() == based_on_type::NEITHER
+            || u.mind().activity.moves_left > 0 );
     // MP-locked host has no activity but should still be able to zoom, check
     // inventory, see messages, etc. while waiting for the client to act.
     if( has_unfinished_activity || u.has_destination()
@@ -331,7 +331,7 @@ void handle_key_blocking_activity( int timeout )
         }
         bool refresh = true;
         if( action == "pause" ) {
-            if( u.activity.is_interruptible_with_kb() ) {
+            if( u.mind().activity.is_interruptible_with_kb() ) {
                 if( cata_mp::is_client_mode() ) {
                     u.cancel_activity();
                     u.abort_automove();
@@ -379,8 +379,8 @@ void update_avatar_memory( avatar &u )
 {
     // Memory belongs to the local observer even when the host owns simulation.
     const bool view_blocked = u.has_effect( effect_sleep ) ||
-                              ( u.activity.id() != ACT_AUTODRIVE &&
-                                static_cast<bool>( u.activity.get_progress_message( u ) ) );
+                              ( u.mind().activity.id() != ACT_AUTODRIVE &&
+                                static_cast<bool>( u.mind().activity.get_progress_message( u ) ) );
     if( !view_blocked ) {
         get_map().update_map_memory( u );
     }
@@ -429,7 +429,7 @@ void finish_character_turn( Character &u )
     }
 
     // reset player noise
-    u.volume = 0;
+    u.body_state().volume = 0;
 }
 
 void update_avatar_power_display( avatar &u )
@@ -445,19 +445,19 @@ void process_avatar_activity( avatar &u )
     // the currently running actor.  Some zone stages do not consume moves,
     // so waiting until the whole move budget is spent can starve input.
     static std::chrono::steady_clock::time_point last_poll = std::chrono::steady_clock::now();
-    while( u.get_moves() > 0 && u.activity ) {
+    while( u.get_moves() > 0 && u.mind().activity ) {
         const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
         // A charge advances one tile per actor call.  Poll at every tile so a
         // fast mount cannot consume all four steps before cancellation input.
-        if( u.activity.id() == ACT_MOUNTED_CHARGE ||
+        if( u.mind().activity.id() == ACT_MOUNTED_CHARGE ||
             now - last_poll >= std::chrono::milliseconds( 100 ) ) {
             last_poll = now;
             handle_key_blocking_activity( 0 );
-            if( !u.activity || u.get_moves() <= 0 ) {
+            if( !u.mind().activity || u.get_moves() <= 0 ) {
                 break;
             }
         }
-        u.activity.do_turn( u );
+        u.mind().activity.do_turn( u );
     }
 }
 
@@ -666,7 +666,7 @@ static void monmove( game &g_inst, avatar &u )
             guy.process_turn();
         }
         while( !player_controlled && !guy.is_dead() && ( !guy.in_sleep_state() ||
-                guy.activity.id() == ACT_OPERATION || guy.activity.id() == ACT_MIGRATION_CANCEL ) &&
+                guy.mind().activity.id() == ACT_OPERATION || guy.mind().activity.id() == ACT_MIGRATION_CANCEL ) &&
                guy.get_moves() > 0 && turns < 10 ) {
             const int moves = guy.get_moves();
             const bool has_destination = guy.has_destination_activity();
@@ -683,7 +683,7 @@ static void monmove( game &g_inst, avatar &u )
             // there will be no meaningful debug output.
             if( turns == 9 ) {
                 debugmsg( "NPC '%s' entered infinite loop, npc activity id: '%s'",
-                          guy.get_name(), guy.activity.id().str() );
+                          guy.get_name(), guy.mind().activity.id().str() );
             }
         }
 
@@ -718,7 +718,7 @@ static void monmove( game &g_inst, avatar &u )
                                        std::chrono::steady_clock::now() - npc_t0 ).count() );
             if( npc_ms >= 10 ) {
                 cata_mp::mp_log( "[cdda-mp] monmove slow NPC: " + guy.get_name() +
-                                 " activity=" + guy.activity.id().str() +
+                                 " activity=" + guy.mind().activity.id().str() +
                                  " " + std::to_string( npc_ms ) + "ms" );
             }
         }
@@ -749,22 +749,22 @@ void overmap_npc_move( game &g_inst, const avatar &u )
     bool npcs_need_reload = false;
     for( npc *&elem : travelling_npcs ) {
         if( elem->has_omt_destination() ) {
-            if( !elem->omt_path.empty() ) {
-                if( rl_dist( elem->omt_path.back(), elem->pos_abs_omt() ) > 2 ) {
+            if( !elem->mind().omt_path.empty() ) {
+                if( rl_dist( elem->mind().omt_path.back(), elem->pos_abs_omt() ) > 2 ) {
                     // recalculate path, we got distracted doing something else probably
-                    elem->omt_path.clear();
-                } else if( elem->omt_path.back() == elem->pos_abs_omt() ) {
-                    elem->omt_path.pop_back();
+                    elem->mind().omt_path.clear();
+                } else if( elem->mind().omt_path.back() == elem->pos_abs_omt() ) {
+                    elem->mind().omt_path.pop_back();
                 }
             }
-            if( elem->omt_path.empty() ) {
-                elem->omt_path = omb.get_travel_path( elem->pos_abs_omt(), elem->goal,
+            if( elem->mind().omt_path.empty() ) {
+                elem->mind().omt_path = omb.get_travel_path( elem->pos_abs_omt(), elem->goal,
                                                       overmap_path_params::for_npc() ).points;
-                if( elem->omt_path.empty() ) { // goal is unreachable, or already reached goal, reset it
+                if( elem->mind().omt_path.empty() ) { // goal is unreachable, or already reached goal, reset it
                     elem->goal = npc::no_goal_point;
                 }
             } else {
-                elem->travel_overmap( elem->omt_path.back() );
+                elem->travel_overmap( elem->mind().omt_path.back() );
                 npcs_need_reload = true;
             }
         }
@@ -792,24 +792,24 @@ void game::handle_progress_ui()
         wait_redraw = true;
         wait_message = _( "Wait till you wake up…" );
         wait_refresh_rate = 30_minutes;
-    } else if( const std::optional<std::string> progress = u.activity.get_progress_message( u ) ) {
+    } else if( const std::optional<std::string> progress = u.mind().activity.get_progress_message( u ) ) {
         wait_redraw = true;
         wait_message = *progress;
         // MP: when our local activity is ACT_HELP_PARTNER, mirror the partner's
         // reported progress.  Our own moves_total uses a long fallback that
         // doesn't track the actual craft/build/etc the partner is doing.
         if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
-            u.activity.id().str() == "ACT_HELP_PARTNER" ) {
+            u.mind().activity.id().str() == "ACT_HELP_PARTNER" ) {
             wait_message = string_format( _( "%s: %d%%" ),
-                                          u.activity.get_verb().translated(),
+                                          u.mind().activity.get_verb().translated(),
                                           cata_mp::partner_activity_pct() );
         }
-        if( u.activity.is_interruptible() && u.activity.interruptable_with_kb ) {
+        if( u.mind().activity.is_interruptible() && u.mind().activity.interruptable_with_kb ) {
             wait_message += string_format( _( "\n%s to interrupt" ), press_x( ACTION_PAUSE ) );
         }
-        if( u.activity.id() == ACT_AUTODRIVE ) {
+        if( u.mind().activity.id() == ACT_AUTODRIVE ) {
             wait_refresh_rate = 1_turns;
-        } else if( u.activity.id() == ACT_FIRSTAID ) {
+        } else if( u.mind().activity.id() == ACT_FIRSTAID ) {
             wait_refresh_rate = 5_turns;
         } else {
             wait_refresh_rate = 5_minutes;
@@ -913,8 +913,8 @@ bool game::do_turn()
             }
             const bool sleeping = u.has_effect( effect_sleep );
             const int moves = u.get_moves();
-            const activity_id activity = u.activity.id();
-            cata_mp::set_client_turn_activity( u.activity ? activity.str() : "" );
+            const activity_id activity = u.mind().activity.id();
+            cata_mp::set_client_turn_activity( u.mind().activity ? activity.str() : "" );
             process_avatar_activity( u );
             if( moves > 0 && ( sleeping || u.has_effect( effect_sleep ) ) ) {
                 u.set_moves( 0 );
@@ -936,7 +936,7 @@ bool game::do_turn()
             here.invalidate_visibility_cache();
             // Body, effects, item processing and recurring scripts belong to
             // the server. A new view clock only advances presentation/input.
-            u.volume = 0;
+            u.body_state().volume = 0;
             update_avatar_power_display( u );
             sounds::process_sound_markers( &u );
         }
@@ -977,7 +977,7 @@ bool game::step_headless_turn( bool process_avatar_activities )
         return true;
     }
 
-    if( process_avatar_activities && u.activity ) {
+    if( process_avatar_activities && u.mind().activity ) {
         process_avatar_activity( u );
         if( is_game_over() ) {
             return true;
@@ -1034,7 +1034,7 @@ void game::simulate_turn_prefix()
     }
     // If controlling a vehicle that is owned by someone else
     if( calendar::once_every( 1_minutes ) ) {
-        if( u.in_vehicle && u.controlling_vehicle ) {
+        if( u.body_state().in_vehicle && u.body_state().controlling_vehicle ) {
             vehicle *veh = veh_pointer_or_null( m.veh_at( u.pos_bub() ) );
             if( veh && !veh->handle_potential_theft( u, true ) ) {
                 veh->handle_potential_theft( u, false, false );
@@ -1132,7 +1132,7 @@ bool game::do_avatar_action_loop()
 
     // Capture pre-loop state for MP client dispatch.
     const int pre_act_moves = u.get_moves();
-    const bool pre_act_had_activity = static_cast<bool>( u.activity );
+    const bool pre_act_had_activity = static_cast<bool>( u.mind().activity );
 
     // avatar processes human input through handle_action()
     if( !u.has_effect( effect_sleep ) || uquit == QUIT_WATCH ) {
@@ -1153,7 +1153,7 @@ bool game::do_avatar_action_loop()
                 process_npc_sounds( *this, u );
                 explosion_handler::process_explosions();
                 sounds::process_sound_markers( &u );
-                if( !u.activity && uquit != QUIT_WATCH
+                if( !u.mind().activity && uquit != QUIT_WATCH
                     && ( !u.has_distant_destination() || calendar::once_every( 10_seconds ) ) ) {
                     render_mid_step( u, m, last_memorized_pos );
                 }
@@ -1190,15 +1190,15 @@ bool game::do_avatar_action_loop()
                 }
 
                 // avatar processes moves for activities started by handle_action()
-                const activity_id iter_pre_act = u.activity ? u.activity.id()
+                const activity_id iter_pre_act = u.mind().activity ? u.mind().activity.id()
                                                  : activity_id::NULL_ID();
                 process_avatar_activity( u );
                 // Client: if a multi-turn activity just ended mid-input-loop,
                 // emit the end signal immediately and burn remaining moves to ack.
                 const std::string &mid_iter_act = cata_mp::get_client_turn_activity();
                 const bool mid_iter_orphan =
-                    !mid_iter_act.empty() && !u.activity;
-                if( cata_mp::is_client_mode() && ( iter_pre_act || mid_iter_orphan ) && !u.activity ) {
+                    !mid_iter_act.empty() && !u.mind().activity;
+                if( cata_mp::is_client_mode() && ( iter_pre_act || mid_iter_orphan ) && !u.mind().activity ) {
                     const std::string ended_id = iter_pre_act ? iter_pre_act.str() : mid_iter_act;
                     cata_mp::set_client_turn_activity( std::string() );
                     cata_mp::client_send_activity_end( ended_id );
@@ -1211,11 +1211,11 @@ bool game::do_avatar_action_loop()
             }
             // Client: detect activity end post-loop.
             const std::string &post_loop_act = cata_mp::get_client_turn_activity();
-            const bool post_orphan = !post_loop_act.empty() && !u.activity;
-            const bool activity_just_ended = ( pre_act_had_activity || post_orphan ) && !u.activity;
+            const bool post_orphan = !post_loop_act.empty() && !u.mind().activity;
+            const bool activity_just_ended = ( pre_act_had_activity || post_orphan ) && !u.mind().activity;
             const bool moves_consumed = pre_act_moves > 0 && u.get_moves() <= 0;
             if( cata_mp::is_client_mode() && activity_just_ended ) {
-                const std::string ended_id = pre_act_had_activity ? u.activity ?
+                const std::string ended_id = pre_act_had_activity ? u.mind().activity ?
                                              activity_id::NULL_ID().str() : "" : post_loop_act;
                 cata_mp::set_client_turn_activity( std::string() );
                 if( !ended_id.empty() ) {
@@ -1226,7 +1226,7 @@ bool game::do_avatar_action_loop()
                 ( moves_consumed || activity_just_ended ) &&
                 !cata_mp::is_client_waiting_for_ack() ) {
                 cata_mp::client_dispatch_wait_for_activity(
-                    u.activity ? u.activity.id() : activity_id::NULL_ID(), /*force_idle=*/true );
+                    u.mind().activity ? u.mind().activity.id() : activity_id::NULL_ID(), /*force_idle=*/true );
             }
             // Reset displayed sound markers now that the turn is over.
             sounds::reset_markers();
@@ -1241,9 +1241,9 @@ bool game::do_avatar_action_loop()
                                  std::chrono::steady_clock::now() );
             if( ( now - start ).count() > 100 ) {
                 // Client: detect activity cancellation during passive wait.
-                const bool had_act_pre = cata_mp::is_client_mode() && u.activity;
+                const bool had_act_pre = cata_mp::is_client_mode() && u.mind().activity;
                 handle_key_blocking_activity( 0 );
-                if( cata_mp::is_client_mode() && had_act_pre && !u.activity ) {
+                if( cata_mp::is_client_mode() && had_act_pre && !u.mind().activity ) {
                     cata_mp::set_client_turn_activity( std::string() );
                     cata_mp::client_send_activity_end( "" );
                     if( !cata_mp::is_client_waiting_for_ack() ) {
@@ -1259,8 +1259,8 @@ bool game::do_avatar_action_loop()
             // If player is performing a task, a monster is dangerously close,
             // and monster can reach to the player or it has some sort of a ranged attack,
             // warn them regardless of previous safemode warnings
-            if( u.activity ) {
-                for( std::pair<const distraction_type, std::string> &dist : u.activity.get_distractions() ) {
+            if( u.mind().activity ) {
+                for( std::pair<const distraction_type, std::string> &dist : u.mind().activity.get_distractions() ) {
                     if( cancel_activity_or_ignore_query( dist.first, dist.second ) ) {
                         break;
                     }
@@ -1292,8 +1292,8 @@ void game::simulate_turn_suffix()
     overmapbuffer &omb = overmap_buffer;
     // No-scent debug mutation has to be processed here or else it takes time to start working
     if( !u.has_flag( json_flag_NO_SCENT ) ) {
-        scent.set( u.pos_bub(), u.scent, u.get_type_of_scent() );
-        omb.set_scent( u.pos_abs_omt(), u.scent );
+        scent.set( u.pos_bub(), u.body_state().scent, u.get_type_of_scent() );
+        omb.set_scent( u.pos_abs_omt(), u.body_state().scent );
     }
     scent.update( u.pos_bub(), m );
 
@@ -1322,8 +1322,8 @@ void game::simulate_turn_suffix()
                                              player_controls() ) ) {
                 const tripoint_bub_ms position = actor->pos_bub( terrain );
                 if( !actor->has_flag( json_flag_NO_SCENT ) ) {
-                    region.scent->set( position, actor->scent, actor->get_type_of_scent() );
-                    omb.set_scent( actor->pos_abs_omt(), actor->scent );
+                    region.scent->set( position, actor->body_state().scent, actor->get_type_of_scent() );
+                    omb.set_scent( actor->pos_abs_omt(), actor->body_state().scent );
                 }
                 region.scent->update( position, terrain );
             }

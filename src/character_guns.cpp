@@ -220,7 +220,7 @@ void Character::gunmod_add( item &gun, item &mod, const std::optional<itype_id> 
             }
         }
         std::pair<item_location, item_pocket *> destination;
-        worn.best_pocket( *this, mod, &gun, destination );
+        inventory_.worn.best_pocket( *this, mod, &gun, destination );
         if( !destination.second ) {
             add_msg_if_player( _( "You have no room to store the %s." ), mod_name );
             return;
@@ -317,12 +317,12 @@ void Character::gunmod_add( item &gun, item &mod, const std::optional<itype_id> 
                       ( moved_mod.type->gunmod->install_time ) : 0;
 
     assign_activity( gunmod_add_activity_actor( moves, tool ) );
-    activity.targets.emplace_back( wielded_gun );
-    activity.targets.emplace_back( *this, &moved_mod );
-    activity.values.push_back( 0 ); // dummy value
-    activity.values.push_back( option.success ); // chance of success (%)
-    activity.values.push_back( option.damage ); // chance of damage (%)
-    activity.values.push_back( qty ); // tool charges
+    mind_.activity.targets.emplace_back( wielded_gun );
+    mind_.activity.targets.emplace_back( *this, &moved_mod );
+    mind_.activity.values.push_back( 0 ); // dummy value
+    mind_.activity.values.push_back( option.success ); // chance of success (%)
+    mind_.activity.values.push_back( option.damage ); // chance of damage (%)
+    mind_.activity.values.push_back( qty ); // tool charges
 }
 
 bool Character::gunmod_remove( item &gun, item &mod )

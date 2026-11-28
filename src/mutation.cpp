@@ -137,8 +137,8 @@ std::string enum_to_string<mutagen_technique>( mutagen_technique data )
 
 bool Character::has_trait( const trait_id &b ) const
 {
-    auto mutit = cached_mutations.find( b );
-    if( mutit != cached_mutations.end() ) {
+    auto mutit = body_state_.cached_mutations.find( b );
+    if( mutit != body_state_.cached_mutations.end() ) {
         return mutit->second.corrupted == 0;
     }
     return false;
@@ -146,13 +146,13 @@ bool Character::has_trait( const trait_id &b ) const
 
 bool Character::has_permanent_trait( const trait_id &b ) const
 {
-    return my_mutations.count( b );
+    return body_state_.my_mutations.count( b );
 }
 
 bool Character::has_trait_variant( const trait_and_var &test ) const
 {
-    auto mutit = cached_mutations.find( test.trait );
-    if( mutit != cached_mutations.end() ) {
+    auto mutit = body_state_.cached_mutations.find( test.trait );
+    if( mutit != body_state_.cached_mutations.end() ) {
         if( mutit->second.variant != nullptr ) {
             return mutit->second.variant->id == test.variant;
         } else {
@@ -165,26 +165,26 @@ bool Character::has_trait_variant( const trait_and_var &test ) const
 
 bool Character::has_trait_flag( const json_character_flag &b ) const
 {
-    auto iter = trait_flag_cache.find( b );
-    if( iter != trait_flag_cache.end() ) {
+    auto iter = body_state_.trait_flag_cache.find( b );
+    if( iter != body_state_.trait_flag_cache.end() ) {
         return iter->second;
     }
 
     for( const trait_id &mut : get_functioning_mutations() ) {
         const mutation_branch &mut_data = mut.obj();
         if( mut_data.flags.count( b ) > 0 ) {
-            trait_flag_cache[b] = true;
+            body_state_.trait_flag_cache[b] = true;
             return true;
         } else if( mut_data.activated ) {
             if( ( mut_data.active_flags.count( b ) > 0 && has_active_mutation( mut ) ) ||
                 ( mut_data.inactive_flags.count( b ) > 0 && !has_active_mutation( mut ) ) ) {
-                trait_flag_cache[b] = true;
+                body_state_.trait_flag_cache[b] = true;
                 return true;
             }
         }
     }
 
-    trait_flag_cache[b] = false;
+    body_state_.trait_flag_cache[b] = false;
     return false;
 }
 
@@ -210,7 +210,7 @@ int Character::count_trait_flag( const json_character_flag &b ) const
 bool Character::has_base_trait( const trait_id &b ) const
 {
     // Look only at base traits
-    return my_traits.find( b ) != my_traits.end();
+    return body_state_.my_traits.find( b ) != body_state_.my_traits.end();
 }
 
 int Character::get_instability_per_category( const mutation_category_id &categ ) const
@@ -300,14 +300,14 @@ void Character::toggle_trait( const trait_id &trait_, const std::string &var_ )
     // we're about to erase from.
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
     const trait_id trait = trait_;
-    const auto titer = my_traits.find( trait );
-    const auto miter = my_mutations.find( trait );
-    const bool not_found_in_traits = titer == my_traits.end();
-    const bool not_found_in_mutations = miter == my_mutations.end();
+    const auto titer = body_state_.my_traits.find( trait );
+    const auto miter = body_state_.my_mutations.find( trait );
+    const bool not_found_in_traits = titer == body_state_.my_traits.end();
+    const bool not_found_in_mutations = miter == body_state_.my_mutations.end();
     if( not_found_in_traits ) {
-        my_traits.insert( trait );
+        body_state_.my_traits.insert( trait );
     } else {
-        my_traits.erase( titer );
+        body_state_.my_traits.erase( titer );
     }
     // Checking this after toggling my_traits, if we exit the two are now consistent.
     if( not_found_in_traits != not_found_in_mutations ) {
@@ -324,15 +324,15 @@ void Character::toggle_trait( const trait_id &trait_, const std::string &var_ )
 
 void Character::set_mutation_unsafe( const trait_id &trait, const mutation_variant *variant )
 {
-    const auto iter = my_mutations.find( trait );
-    if( iter != my_mutations.end() ) {
+    const auto iter = body_state_.my_mutations.find( trait );
+    if( iter != body_state_.my_mutations.end() ) {
         return;
     }
     if( variant == nullptr ) {
         variant = trait->pick_variant();
     }
-    my_mutations.emplace( trait, trait_data{variant} );
-    my_mutations_dirty.emplace( trait, trait_data{variant} );
+    body_state_.my_mutations.emplace( trait, trait_data{variant} );
+    body_state_.my_mutations_dirty.emplace( trait, trait_data{variant} );
     if( !trait.obj().enchantments.empty() ) {
         recalculate_enchantment_cache();
     } else {
@@ -362,13 +362,13 @@ void Character::set_mutation( const trait_id &trait, const mutation_variant *var
 
 void Character::set_mut_variant( const trait_id &trait, const mutation_variant *variant )
 {
-    auto mutit = cached_mutations.find( trait );
-    if( mutit != cached_mutations.end() ) {
+    auto mutit = body_state_.cached_mutations.find( trait );
+    if( mutit != body_state_.cached_mutations.end() ) {
         mutit->second.variant = variant;
-        if( my_mutations.count( trait ) ) {
-            my_mutations[trait].variant = variant;
+        if( body_state_.my_mutations.count( trait ) ) {
+            body_state_.my_mutations[trait].variant = variant;
         }
-        trait_flag_cache.clear();
+        body_state_.trait_flag_cache.clear();
     }
 }
 
@@ -380,17 +380,17 @@ void Character::unset_mutation( const trait_id &trait_ )
     add_msg_debug( debugmode::DF_MUTATION, "unset_mutation: attempting to unset trait %s",
                    trait_.c_str() );
     const trait_id trait = trait_;
-    const auto iter = my_mutations.find( trait );
-    if( iter == my_mutations.end() ) {
+    const auto iter = body_state_.my_mutations.find( trait );
+    if( iter == body_state_.my_mutations.end() ) {
         add_msg_debug( debugmode::DF_MUTATION, "unset_mutation: didn't find trait %s", trait.c_str() );
         return;
     }
     const mutation_branch &mut = *trait;
-    my_mutations.erase( iter );
-    auto exists = find( old_mutation_cache->mutations.begin(), old_mutation_cache->mutations.end(),
+    body_state_.my_mutations.erase( iter );
+    auto exists = find( body_state_.old_mutation_cache->mutations.begin(), body_state_.old_mutation_cache->mutations.end(),
                         trait_ );
-    if( exists == old_mutation_cache->mutations.end() ) {
-        cached_mutations.erase( trait_ );
+    if( exists == body_state_.old_mutation_cache->mutations.end() ) {
+        body_state_.cached_mutations.erase( trait_ );
         if( !mut.enchantments.empty() ) {
             recalculate_enchantment_cache();
         } else {
@@ -413,9 +413,9 @@ void Character::switch_mutations( const trait_id &switched, const trait_id &targ
         set_mutation( target );
     }
     if( has_trait( target ) ) {
-        cached_mutations[target].powered = start_powered;
+        body_state_.cached_mutations[target].powered = start_powered;
     }
-    trait_flag_cache.clear();
+    body_state_.trait_flag_cache.clear();
 }
 
 bool Character::can_power_mutation( const trait_id &mut ) const
@@ -423,7 +423,7 @@ bool Character::can_power_mutation( const trait_id &mut ) const
     bool hunger = mut->hunger && get_kcal_percent() < 0.5f;
     bool thirst = mut->thirst && get_thirst() >= 260;
     bool sleepiness = mut->sleepiness && get_sleepiness() >= sleepiness_levels::EXHAUSTED;
-    bool mana = mut->mana && magic->available_mana() <= mut->cost;
+    bool mana = mut->mana && progression_.magic->available_mana() <= mut->cost;
     bool stamina = mut->stamina && get_stamina() <= mut->cost;
 
     return !hunger && !sleepiness && !thirst && !mana && !stamina;
@@ -551,30 +551,30 @@ void Character::recalculate_size()
 {
     if( has_flag( json_flag_TEMPORARY_SHAPESHIFT ) ) {
         if( has_flag( json_flag_SHAPESHIFT_SIZE_TINY ) ) {
-            size_class = creature_size::tiny;
+            body_state_.size_class = creature_size::tiny;
         } else if( has_flag( json_flag_SHAPESHIFT_SIZE_SMALL ) ) {
-            size_class = creature_size::small;
+            body_state_.size_class = creature_size::small;
         } else if( has_flag( json_flag_SHAPESHIFT_SIZE_LARGE ) ) {
-            size_class = creature_size::large;
+            body_state_.size_class = creature_size::large;
         } else if( has_flag( json_flag_SHAPESHIFT_SIZE_HUGE ) ) {
-            size_class = creature_size::huge;
+            body_state_.size_class = creature_size::huge;
         } else {
-            size_class = creature_size::medium;
+            body_state_.size_class = creature_size::medium;
         }
     } else {
         if( has_flag( json_flag_TINY ) ) {
-            size_class = creature_size::tiny;
+            body_state_.size_class = creature_size::tiny;
         } else if( has_flag( json_flag_SMALL ) ) {
-            size_class = creature_size::small;
+            body_state_.size_class = creature_size::small;
         } else if( has_flag( json_flag_LARGE ) ) {
-            size_class = creature_size::large;
+            body_state_.size_class = creature_size::large;
         } else if( has_flag( json_flag_HUGE ) ) {
-            size_class = creature_size::huge;
+            body_state_.size_class = creature_size::huge;
         } else {
-            size_class = creature_size::medium;
+            body_state_.size_class = creature_size::medium;
         }
     }
-    path_settings->size = size_class;
+    mind_.path_settings->size = body_state_.size_class;
 }
 
 void Character::mutation_effect( const trait_id &mut, const bool worn_destroyed_override )
@@ -586,13 +586,13 @@ void Character::mutation_effect( const trait_id &mut, const bool worn_destroyed_
     }
 
     if( mut == trait_ACIDBLOOD ) {
-        my_blood_type = blood_type::blood_acid;
+        body_state_.my_blood_type = blood_type::blood_acid;
     }
 
     if( mut == trait_GLASSJAW ) {
         recalc_hp();
     }
-    trait_flag_cache.clear();
+    body_state_.trait_flag_cache.clear();
     recalculate_size();
 
     const mutation_branch &branch = mut.obj();
@@ -666,9 +666,9 @@ void Character::mutation_effect( const trait_id &mut, const bool worn_destroyed_
     }
 
     if( branch.starts_active ) {
-        cached_mutations[mut].powered = true;
-        if( my_mutations.count( mut ) ) {
-            my_mutations[mut].powered = true;
+        body_state_.cached_mutations[mut].powered = true;
+        if( body_state_.my_mutations.count( mut ) ) {
+            body_state_.my_mutations[mut].powered = true;
         }
     }
     on_mutation_gain( mut );
@@ -688,7 +688,7 @@ void Character::mutation_loss_effect( const trait_id &mut )
     if( mut == trait_GLASSJAW ) {
         recalc_hp();
     }
-    trait_flag_cache.clear();
+    body_state_.trait_flag_cache.clear();
     recalculate_size();
 
     const mutation_branch &branch = mut.obj();
@@ -712,16 +712,16 @@ void Character::mutation_loss_effect( const trait_id &mut )
 
 bool Character::has_active_mutation( const trait_id &b ) const
 {
-    const auto iter = cached_mutations.find( b );
-    return iter != cached_mutations.end() && iter->second.powered;
+    const auto iter = body_state_.cached_mutations.find( b );
+    return iter != body_state_.cached_mutations.end() && iter->second.powered;
 }
 
 time_duration Character::get_cost_timer( const trait_id &mut ) const
 {
-    const auto iter = cached_mutations.find( mut );
+    const auto iter = body_state_.cached_mutations.find( mut );
     const std::vector<trait_id> &all_mut = get_functioning_mutations();
     const auto all_iter = std::find( all_mut.begin(), all_mut.end(), mut );
-    if( iter != cached_mutations.end() ) {
+    if( iter != body_state_.cached_mutations.end() ) {
         return iter->second.charge;
     } else if( all_iter == all_mut.end() ) {
         // dont have the mutation personally and can't find it in enchantments (this shouldn't happen)
@@ -733,12 +733,12 @@ time_duration Character::get_cost_timer( const trait_id &mut ) const
 
 void Character::set_cost_timer( const trait_id &mut, time_duration set )
 {
-    const auto iter = cached_mutations.find( mut );
+    const auto iter = body_state_.cached_mutations.find( mut );
     const std::vector<trait_id> &all_mut = get_functioning_mutations();
     const auto all_iter = std::find( all_mut.begin(), all_mut.end(), mut );
-    if( iter != cached_mutations.end() ) {
+    if( iter != body_state_.cached_mutations.end() ) {
         iter->second.charge = set;
-        trait_flag_cache.clear();
+        body_state_.trait_flag_cache.clear();
     } else if( all_iter == all_mut.end() ) {
         // don't have the mutation and don't have it from an item
         debugmsg( "Tried to set cost timer of %s but doesn't have this mutation.", mut.c_str() );
@@ -840,8 +840,8 @@ bool Character::can_install_cbm_on_bp( const std::vector<bodypart_id> &bps ) con
 void Character::activate_mutation( const trait_id &mut )
 {
     activate_cached_mutation( mut );
-    if( my_mutations.count( mut ) ) {
-        my_mutations[mut] = cached_mutations[mut];
+    if( body_state_.my_mutations.count( mut ) ) {
+        body_state_.my_mutations[mut] = body_state_.cached_mutations[mut];
     }
 }
 
@@ -850,7 +850,7 @@ void Character::activate_cached_mutation( const trait_id &mut )
     map &here = get_map();
 
     const mutation_branch &mdata = mut.obj();
-    trait_data &initial = cached_mutations[mut];
+    trait_data &initial = body_state_.cached_mutations[mut];
     int cost = mdata.cost;
     // You can take yourself halfway to Near Death levels of hunger/thirst.
     // Sleepiness can go to Exhausted.
@@ -861,7 +861,7 @@ void Character::activate_cached_mutation( const trait_id &mut )
         return;
     }
 
-    trait_flag_cache.clear();
+    body_state_.trait_flag_cache.clear();
     if( initial.powered && initial.charge > 0_turns ) {
         // Already-on units just lose a bit of charge
         initial.charge -= 1_turns;
@@ -881,7 +881,7 @@ void Character::activate_cached_mutation( const trait_id &mut )
             mod_sleepiness( cost );
         }
         if( mdata.mana ) {
-            magic->mod_mana( *this, -cost );
+            progression_.magic->mod_mana( *this, -cost );
         }
         if( mdata.stamina ) {
             mod_stamina( -cost );
@@ -896,8 +896,8 @@ void Character::activate_cached_mutation( const trait_id &mut )
 
     if( mdata.platform_on_activate ) {
         mdata.platform_on_activate( *this, mut );
-        const auto current = cached_mutations.find( mut );
-        if( current == cached_mutations.end() ) {
+        const auto current = body_state_.cached_mutations.find( mut );
+        if( current == body_state_.cached_mutations.end() ) {
             return;
         }
         current->second.powered = mdata.activated_is_setup;
@@ -906,8 +906,8 @@ void Character::activate_cached_mutation( const trait_id &mut )
         { "character", static_cast<const Character *>( this ) },
         { "mutation", cata::lua_platform::native_callback_id{ "mutation", mut.str() } }
     } );
-    const auto current = cached_mutations.find( mut );
-    if( current == cached_mutations.end() ) {
+    const auto current = body_state_.cached_mutations.find( mut );
+    if( current == body_state_.cached_mutations.end() ) {
         return;
     }
     trait_data &tdata = current->second;
@@ -1034,8 +1034,8 @@ void Character::activate_cached_mutation( const trait_id &mut )
 void Character::deactivate_mutation( const trait_id &mut )
 {
     const bool was_powered = has_active_mutation( mut );
-    cached_mutations[mut].powered = false;
-    trait_flag_cache.clear();
+    body_state_.cached_mutations[mut].powered = false;
+    body_state_.trait_flag_cache.clear();
 
     recalc_sight_limits();
     const mutation_branch &mdata = mut.obj();
@@ -1066,7 +1066,7 @@ void Character::deactivate_mutation( const trait_id &mut )
 
 trait_id Character::trait_by_invlet( const int ch ) const
 {
-    for( const std::pair<const trait_id, trait_data> &mut : cached_mutations ) {
+    for( const std::pair<const trait_id, trait_data> &mut : body_state_.cached_mutations ) {
         if( mut.second.key == ch ) {
             return mut.first;
         }
@@ -1683,7 +1683,7 @@ bool Character::mutate_towards( const trait_id &mut, const mutation_category_id 
         return true;
     }
     add_msg_debug( debugmode::DF_MUTATION,
-                   "mutate_towards: %s attempting to mutate %s, removed_base_trait %s", name,
+                   "mutate_towards: %s attempting to mutate %s, removed_base_trait %s", identity_.name,
                    mut.c_str(), removed_base_trait ? "true" : "false" );
     const mutation_branch &mdata = mut.obj();
     // character has...
@@ -1745,7 +1745,7 @@ bool Character::mutate_towards( const trait_id &mut, const mutation_category_id 
                                cancel[i].c_str() );
                 // Need to pass this on, since we might end up gaining prerequisites that would not know about the removal otherwise
                 removed_base_trait = true;
-                my_traits.erase( removed );
+                body_state_.my_traits.erase( removed );
                 add_msg_if_player( _( "Something integral to you has changed.  Good riddance." ) );
             }
             remove_mutation( removed );
@@ -2191,7 +2191,7 @@ std::unordered_set<trait_id> Character::get_same_type_traits( const trait_id &fl
 
 bool Character::purifiable( const trait_id &flag ) const
 {
-    if( my_intrinsic_mutations.count( flag ) > 0 ) {
+    if( body_state_.my_intrinsic_mutations.count( flag ) > 0 ) {
         return false;
     }
     // If we haven't set the trait unpurifiable in gametime check its definition
@@ -2449,7 +2449,7 @@ void Character::remove_child_flag( const trait_id &flag )
 void Character::try_crossing_threshold( const mutation_category_id &mutation_category )
 {
     if( can_cross_threshold( mutation_category ) ) {
-        int breach_power = mutation_category_level[mutation_category];
+        int breach_power = body_state_.mutation_category_level[mutation_category];
         if( breach_power >= 100 || x_in_y( breach_power, 100 ) ) {
             cross_threshold( mutation_category );
         }
@@ -2482,7 +2482,7 @@ bool Character::can_cross_threshold( const mutation_category_id &mutation_catego
     }
 
     // Threshold-breaching
-    int breach_power = mutation_category_level[mutation_category];
+    int breach_power = body_state_.mutation_category_level[mutation_category];
     add_msg_debug( debugmode::DF_MUTATION, "test_crossing_treshold: breach power %d", breach_power );
     // You're required to have hit third-stage dreams first.
     if( breach_power >= 30 &&
@@ -2639,8 +2639,8 @@ void Character::unset_all_mutations()
 
 std::string Character::mutation_name( const trait_id &mut ) const
 {
-    auto it = cached_mutations.find( mut );
-    if( it != cached_mutations.end() && it->second.variant != nullptr ) {
+    auto it = body_state_.cached_mutations.find( mut );
+    if( it != body_state_.cached_mutations.end() && it->second.variant != nullptr ) {
         return mut->name( it->second.variant->id );
     }
 
@@ -2650,8 +2650,8 @@ std::string Character::mutation_name( const trait_id &mut ) const
 std::string Character::mutation_desc( const trait_id &mut ) const
 {
     std::string description;
-    auto it = cached_mutations.find( mut );
-    if( it != cached_mutations.end() && it->second.variant != nullptr ) {
+    auto it = body_state_.cached_mutations.find( mut );
+    if( it != body_state_.cached_mutations.end() && it->second.variant != nullptr ) {
         description = mut->desc( it->second.variant->id );
     } else {
         description = mut->desc();

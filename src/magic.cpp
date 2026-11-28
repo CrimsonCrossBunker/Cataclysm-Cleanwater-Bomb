@@ -121,7 +121,7 @@ std::optional<tripoint_bub_ms> spell::select_target( Creature *source )
             npc_attack_spell npc_spell( id() );
             // recalculate effectiveness because it's been a few turns since the npc started casting.
             const npc_attack_rating effectiveness = npc_spell.evaluate( source_npc,
-                source_npc.last_target.lock().get() );
+                source_npc.mind().last_target.lock().get() );
             if( effectiveness < 0 ) {
                 add_msg_debug( debugmode::debug_filter::DF_NPC, "%s cancels casting %s, target lost",
                                source_npc.disp_name(), name() );

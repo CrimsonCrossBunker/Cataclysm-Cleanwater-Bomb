@@ -207,7 +207,7 @@ static void do_activity( advanced_inventory &advinv, const std::string &activity
     avatar &u = get_avatar();
     advinv.process_action( activity );
     process_activity( u );
-    REQUIRE_FALSE( u.activity );
+    REQUIRE_FALSE( u.mind().activity );
     recalc_panes( advinv );
 }
 
@@ -264,7 +264,7 @@ TEST_CASE( "advanced_inventory_keeps_transfer_ui_but_hides_during_consumption",
 
     SECTION( "Moving items retains the UI and batch transfer progress" ) {
         advinv.process_action( "MOVE_SINGLE_ITEM" );
-        REQUIRE( you.activity );
+        REQUIRE( you.mind().activity );
         uistate.transfer_save.re_enter_move_all = aim_entry::MAP;
         advinv.hide_for_activity();
         CHECK( advinv.is_visible() );
@@ -275,7 +275,7 @@ TEST_CASE( "advanced_inventory_keeps_transfer_ui_but_hides_during_consumption",
 
     SECTION( "Consuming hides the UI before the consume menu can take over" ) {
         you.assign_activity( consume_activity_actor( item( itype_water_clean ) ) );
-        REQUIRE( you.activity );
+        REQUIRE( you.mind().activity );
         advinv.hide_for_activity();
         CHECK_FALSE( advinv.is_visible() );
         CHECK( advinv.get_src() == source );
@@ -314,7 +314,7 @@ TEST_CASE( "AIM_unload_nested_container_from_container_view", "[items][advanced_
     clear_map_without_vision();
 
     // Give unloaded contents somewhere to go instead of dropping at the avatar's feet.
-    u.worn.wear_item( u, item( itype_debug_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_debug_backpack ), false, false );
 
     item inner_container( itype_bag_plastic );
     REQUIRE( inner_container.put_in( item( itype_test_9mm_ammo ),
@@ -343,10 +343,10 @@ TEST_CASE( "AIM_unload_nested_container_from_container_view", "[items][advanced_
     REQUIRE_FALSE( spane.get_cur_item_ptr()->items.front()->empty_container() );
 
     advinv.process_action( "UNLOAD_CONTAINER" );
-    REQUIRE( u.activity );
+    REQUIRE( u.mind().activity );
     process_activity( u );
 
-    REQUIRE_FALSE( u.activity );
+    REQUIRE_FALSE( u.mind().activity );
     REQUIRE( u.has_amount( itype_test_9mm_ammo, 1 ) );
     REQUIRE( outer_on_map.all_items_top().front()->empty_container() );
 }
@@ -403,7 +403,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
 
             AND_GIVEN( "there is enough space in the inventory for some" ) {
                 AND_GIVEN( "there is enough space in the inventory for some" ) {
-                    u.worn.wear_item( u, backpack, false, false );
+                    u.inventory_state().worn.wear_item( u, backpack, false, false );
                     REQUIRE( u.can_stash( knife_combat_map ) );
 
                     WHEN( "trying to move the item" ) {
@@ -451,7 +451,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
 
                 // TODO: allow different limiting factors, without exploding in code size
                 AND_GIVEN( "there is enough space for some, but not all items" ) {
-                    u.worn.wear_item( u, backpack, false, false );
+                    u.inventory_state().worn.wear_item( u, backpack, false, false );
 
                     const int expected_transfered = u_carry_amount( knife_combat_map );
                     CAPTURE( expected_transfered );
@@ -512,7 +512,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                 }
 
                 GIVEN( "there is enough space for all items" ) {
-                    u.worn.wear_item( u, debug_backpack, false, false );
+                    u.inventory_state().worn.wear_item( u, debug_backpack, false, false );
                     REQUIRE( u.can_stash_partial( knife_combat_map, remaining_stash ) );
                     REQUIRE( remaining_stash == 0 );
 
@@ -556,7 +556,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                 GIVEN( "there is enough space for some, but not all items" ) {
 
                     GIVEN( "pocket weight capacity is the limiting factor" ) {
-                        u.worn.wear_item( u, backpack, false, false );
+                        u.inventory_state().worn.wear_item( u, backpack, false, false );
                         const int expected_transfered = u_carry_amount( map_i_9mm_ammo );
                         REQUIRE( expected_transfered < num_charges );
                         const int expected_remaining = num_charges - expected_transfered;
@@ -584,7 +584,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                     GIVEN( "overburden is the constraining factor" ) {
                         // has to be an item that fits all items and has a higher pocket weight capacity then the character,
                         // but still transfers weight to character. No current item fits that, so make a custom one.
-                        u.worn.wear_item( u, debug_heavy_backpack, false, false );
+                        u.inventory_state().worn.wear_item( u, debug_heavy_backpack, false, false );
                         const int expected_transfered = u_carry_amount( map_i_9mm_ammo );
                         REQUIRE( u.can_stash_partial( i_9mm_ammo, left_over ) );
                         // can stash all items ignoring overburden
@@ -614,7 +614,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
 
                 GIVEN( "you can fit all items" ) {
                     // debug backpack has weight_multiplier of 0.01, so overburden is not the constraining factor
-                    u.worn.wear_item( u, debug_backpack, false, false );
+                    u.inventory_state().worn.wear_item( u, debug_backpack, false, false );
 
                     // still need to reduce the number of charges.
                     const int num_can_fit = u_carry_amount( map_i_9mm_ammo );

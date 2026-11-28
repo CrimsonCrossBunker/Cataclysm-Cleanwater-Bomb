@@ -42,11 +42,11 @@ sol::table rename_npc(
     if( entry == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const std::string before = entry->name;
-    entry->name = requested_name;
+    const std::string before = entry->identity().name;
+    entry->identity().name = requested_name;
     sol::table value = state.create_table();
     value["before"] = before;
-    value["after"] = entry->name;
+    value["after"] = entry->identity().name;
     return make_game_value_result(
                state, sol::make_object(
                    state, std::move( value ) ) );
@@ -490,9 +490,9 @@ sol::table set_npc_radio_representative(
     const bool before = entry->faction_representative;
     entry->faction_representative = enabled;
     if( enabled ) {
-        owner->faction_representatives.insert( entry->getID() );
+        owner->identity().faction_representatives.insert( entry->getID() );
     } else {
-        owner->faction_representatives.erase( entry->getID() );
+        owner->identity().faction_representatives.erase( entry->getID() );
     }
     sol::table value = state.create_table();
     value["before"] = before;

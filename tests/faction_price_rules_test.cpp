@@ -144,8 +144,8 @@ TEST_CASE( "npc_trade_settles_the_player_and_exact_charge_stack",
     trader.op_of_u.owed = 80;
     trader.opinion_of( remote.getID() ).owed = 30000;
     trader.opinion_of( remote.getID() ).sold = 0;
-    remote.cash = 56;
-    host.cash = 11;
+    remote.identity().cash = 56;
+    host.identity().cash = 11;
 
     const auto offer = quote_trade( remote, trader, sales, purchases, 0, false );
     REQUIRE( offer );
@@ -167,8 +167,8 @@ TEST_CASE( "npc_trade_settles_the_player_and_exact_charge_stack",
     CHECK( trader.opinion_of( remote.getID() ).owed == current->owed_after );
     CHECK( trader.opinion_of( remote.getID() ).sold == current->sale_value );
     CHECK( trader.op_of_u.owed == 80 );
-    CHECK( remote.cash == 56 );
-    CHECK( host.cash == 11 );
+    CHECK( remote.identity().cash == 56 );
+    CHECK( host.identity().cash == 11 );
     CHECK_FALSE( commit_trade( remote, trader, sales, purchases, 0, false, *current ) );
     CHECK( selected->charges == 27 );
 }
@@ -177,7 +177,7 @@ TEST_CASE( "faction_price_rules", "[npc][factions][trade]" )
 {
     clear_avatar();
     npc &guy = spawn_npc( { 50, 50 }, "test_npc_trader" );
-    faction const &fac = *guy.my_fac;
+    faction const &fac = *guy.identity().my_fac;
 
     WHEN( "item has no rules (default adjustment)" ) {
         item const hammer( itype_hammer );

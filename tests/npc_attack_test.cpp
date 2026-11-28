@@ -306,8 +306,8 @@ TEST_CASE( "NPC_automatic_fire_respects_distance_and_burst_orders", "[npc_attack
     REQUIRE( zombie );
     zombie->set_hp( 10000 );
     const tripoint_bub_ms target = zombie->pos_bub();
-    shooter.last_target_pos = get_map().get_abs( target );
-    shooter.recoil = 0;
+    shooter.mind().last_target_pos = get_map().get_abs( target );
+    shooter.body_state().recoil = 0;
     const int turn_moves = shooter.get_speed();
     shooter.set_moves( turn_moves );
     const int ammo_before = rifle.ammo_remaining();
@@ -345,17 +345,17 @@ TEST_CASE( "NPC_automatic_bursts_use_remaining_moves_and_resume_aim",
     REQUIRE( zombie );
     zombie->set_hp( 10000 );
     const tripoint_bub_ms target = zombie->pos_bub();
-    shooter.last_target_pos = get_map().get_abs( target );
+    shooter.mind().last_target_pos = get_map().get_abs( target );
     const int ammo_before = rifle.ammo_remaining();
     const npc_attack_gun burst( rifle, gun_mode_AUTO, mode );
 
     SECTION( "Aim continues on the next turn when moves run out" ) {
-        shooter.recoil = MAX_RECOIL;
+        shooter.body_state().recoil = MAX_RECOIL;
         shooter.set_moves( 1 );
         burst.use( shooter, target );
         CHECK( shooter.get_moves() == 0 );
         CHECK( rifle.ammo_remaining() == ammo_before );
-        REQUIRE( shooter.recoil < MAX_RECOIL );
+        REQUIRE( shooter.body_state().recoil < MAX_RECOIL );
         restore_on_out_of_scope restore_turn( calendar::turn );
         calendar::turn += 1_seconds;
         shooter.mod_moves( shooter.get_speed() );
@@ -365,11 +365,11 @@ TEST_CASE( "NPC_automatic_bursts_use_remaining_moves_and_resume_aim",
 
     SECTION( "A second burst spends moves on aim and firing in the same second" ) {
         const int regular_aim = shooter.get_aim_types( rifle )[1].threshold;
-        shooter.recoil = regular_aim;
+        shooter.body_state().recoil = regular_aim;
         shooter.set_moves( shooter.get_speed() );
         burst.use( shooter, target );
         REQUIRE( rifle.ammo_remaining() == ammo_before - 3 );
-        REQUIRE( shooter.recoil > regular_aim );
+        REQUIRE( shooter.body_state().recoil > regular_aim );
         const int moves_after_first = shooter.get_moves();
         REQUIRE( moves_after_first > 0 );
         burst.use( shooter, target );
@@ -398,19 +398,19 @@ TEST_CASE( "NPC_fixed_bursts_keep_the_configured_count_under_full_auto_orders",
     monster *zombie = npc_attack_setup::spawn_zombie_at_range( 4 );
     REQUIRE( zombie );
     const tripoint_bub_ms target = zombie->pos_bub();
-    shooter.last_target_pos = get_map().get_abs( target );
+    shooter.mind().last_target_pos = get_map().get_abs( target );
     const npc_attack_gun burst( rifle, gun_mode_BURST, mode );
     const int ammo_before = rifle.ammo_remaining();
     REQUIRE( ammo_before >= 3 );
 
-    shooter.recoil = MAX_RECOIL;
+    shooter.body_state().recoil = MAX_RECOIL;
     shooter.set_moves( 1 );
     burst.use( shooter, target );
     CHECK( rifle.ammo_remaining() == ammo_before );
     CHECK( shooter.get_moves() == 0 );
-    CHECK( shooter.recoil < MAX_RECOIL );
+    CHECK( shooter.body_state().recoil < MAX_RECOIL );
 
-    shooter.recoil = 0;
+    shooter.body_state().recoil = 0;
     shooter.set_moves( shooter.get_speed() );
     const int moves_before = shooter.get_moves();
 
@@ -494,7 +494,7 @@ TEST_CASE( "NPC treats bleeding only with time to finish before the enemy reache
     follower.set_moves( 100 );
     follower.move();
 
-    CHECK( ( follower.activity.id() == ACT_FIRSTAID ) == ( enemy_distance == 12 ) );
+    CHECK( ( follower.mind().activity.id() == ACT_FIRSTAID ) == ( enemy_distance == 12 ) );
     CHECK( follower.get_moves() < 100 );
 }
 
@@ -947,7 +947,7 @@ TEST_CASE( "NPC_fires_the_evaluated_burst_instead_of_the_previous_single_shot_mo
     REQUIRE( burst.qty == 3 );
     const int rounds = gun->ammo_remaining();
     REQUIRE( rounds >= burst.qty );
-    shooter.recoil = 0;
+    shooter.body_state().recoil = 0;
     shooter.set_moves( 1000 );
     npc_attack_gun attack( *gun, gun_mode_BURST, burst );
     attack.use( shooter, shooter.pos_bub() + tripoint::east );

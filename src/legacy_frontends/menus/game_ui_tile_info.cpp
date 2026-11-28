@@ -1143,7 +1143,7 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
         sym = curr_furn->symbol();
         tercol = curr_furn->color();
         if( !vehicle_ladder_furn && !( player_character.get_grab_type() == object_type::FURNITURE
-                                       && p == player_character.pos_bub() + player_character.grab_point ) ) {
+                                       && p == player_character.pos_bub() + player_character.body_state().grab_point ) ) {
             memory_sym = sym;
         }
     }
@@ -1242,7 +1242,7 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
         if( !veh->forward_velocity() && !veh->player_in_control( here, player_character )
             && !( player_character.get_grab_type() == object_type::VEHICLE
                   && veh->get_points().count( ( player_character.pos_abs() +
-                                                player_character.grab_point ) ) ) ) {
+                                                player_character.body_state().grab_point ) ) ) ) {
             memory_sym = sym;
         }
         if( !vd.carried_furn.empty() ) {
@@ -1824,12 +1824,12 @@ void game::draw( ui_adaptor &ui )
 
     try_activate_zone_sort_viewport();
 
-    const tripoint_rel_ms real_offset = u.view_offset;
+    const tripoint_rel_ms real_offset = u.mind().view_offset;
     if( u.zone_sort_viewport.active ) {
-        u.view_offset = here.get_bub( u.zone_sort_viewport.center ) - u.pos_bub( here );
+        u.mind().view_offset = here.get_bub( u.zone_sort_viewport.center ) - u.pos_bub( here );
     }
 
-    ter_view_p.z() = ( u.pos_bub() + u.view_offset ).z();
+    ter_view_p.z() = ( u.pos_bub() + u.mind().view_offset ).z();
     here.build_map_cache( ter_view_p.z() );
     here.update_visibility_cache( ter_view_p.z() );
 
@@ -1863,9 +1863,9 @@ void game::draw( ui_adaptor &ui )
     draw_panels( true );
 #endif
 
-    ui.set_cursor( w_ter, -u.view_offset.xy().raw() + point( POSX, POSY ) );
+    ui.set_cursor( w_ter, -u.mind().view_offset.xy().raw() + point( POSX, POSY ) );
 
-    u.view_offset = real_offset;
+    u.mind().view_offset = real_offset;
 }
 
 void game_tile_info_ui::draw_pixel_minimap( game &g_inst, const catacurses::window &w )
@@ -1877,7 +1877,7 @@ bool game::is_in_viewport( const tripoint_bub_ms &p, int margin ) const
 {
     map &here = get_map();
 
-    const tripoint_rel_ms diff( u.pos_bub( here ) + u.view_offset - p );
+    const tripoint_rel_ms diff( u.pos_bub( here ) + u.mind().view_offset - p );
     const catacurses::window &w_ter = game_windows( *this ).w_terrain;
 
     return ( std::abs( diff.x() ) <= getmaxx( w_ter ) / 2 - margin ) &&
@@ -2075,7 +2075,7 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
     bool use_bank = here.has_flag_furn( "BANK_NETWORKED", examp );
 
     if( use_bank ) {
-        money = you.cash + you.charges_of( itype_cash_card_ui );
+        money = you.identity().cash + you.charges_of( itype_cash_card_ui );
     }
 
     if( vend_items.empty() ) {
@@ -2151,7 +2151,7 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
             if( iprice < you.charges_of( itype_cash_card_ui ) ) {
                 you.use_charges( itype_cash_card_ui, iprice );
             } else if( use_bank ) {
-                you.cash -= iprice;
+                you.identity().cash -= iprice;
             }
             you.i_add_or_drop( *cur_item );
 
@@ -2300,7 +2300,7 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
                 // necessary to check just your cash card charges here because aftershock charges your cards first then your bank
                 you.use_charges( itype_cash_card_ui, iprice );
             } else if( use_bank ) {
-                you.cash -= iprice;
+                you.identity().cash -= iprice;
             }
             you.i_add_or_drop( *cur_item );
 

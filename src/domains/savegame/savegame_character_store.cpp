@@ -185,10 +185,10 @@ void activity_tracker::deserialize( const JsonObject &jo )
  */
 void Character::store_grab_state( JsonOut &out ) const
 {
-    out.member( "grab_point", grab_point );
-    out.member( "grab_type", obj_type_name[static_cast<int>( grab_type )] );
-    out.member( "grab_generation", grab_generation_ );
-    out.member( "grab_target", grab_target );
+    out.member( "grab_point", body_state_.grab_point );
+    out.member( "grab_type", obj_type_name[static_cast<int>( body_state_.grab_type )] );
+    out.member( "grab_generation", body_state_.grab_generation_ );
+    out.member( "grab_target", body_state_.grab_target );
 }
 
 void Character::load_grab_state( const JsonObject &data )
@@ -200,22 +200,22 @@ void Character::load_grab_state( const JsonObject &data )
     const std::array<std::string, static_cast<size_t>( object_type::NUM_OBJECT_TYPES )>::const_iterator
     found = std::find( obj_type_name.begin(), obj_type_name.end(), type );
     // Projection/save restoration must not invoke local view or gameplay callbacks.
-    grab_type = point == tripoint_rel_ms::zero || found == obj_type_name.end() ? object_type::NONE :
+    body_state_.grab_type = point == tripoint_rel_ms::zero || found == obj_type_name.end() ? object_type::NONE :
                 static_cast<object_type>( std::distance( obj_type_name.begin(), found ) );
-    grab_point = grab_type == object_type::NONE ? tripoint_rel_ms::zero : point;
-    path_settings->avoid_rough_terrain = grab_type != object_type::NONE;
-    grab_generation_ = 0;
-    data.read( "grab_generation", grab_generation_ );
-    grab_target.reset();
-    data.read( "grab_target", grab_target );
+    body_state_.grab_point = body_state_.grab_type == object_type::NONE ? tripoint_rel_ms::zero : point;
+    mind_.path_settings->avoid_rough_terrain = body_state_.grab_type != object_type::NONE;
+    body_state_.grab_generation_ = 0;
+    data.read( "grab_generation", body_state_.grab_generation_ );
+    body_state_.grab_target.reset();
+    data.read( "grab_target", body_state_.grab_target );
 }
 
 void Character::store_mission_state( JsonOut &out ) const
 {
-    out.member( "active_mission", active_mission ? active_mission->get_id() : -1 );
-    out.member( "active_missions", mission::to_uid_vector( active_missions ) );
-    out.member( "completed_missions", mission::to_uid_vector( completed_missions ) );
-    out.member( "failed_missions", mission::to_uid_vector( failed_missions ) );
+    out.member( "active_mission", identity_.active_mission ? identity_.active_mission->get_id() : -1 );
+    out.member( "active_missions", mission::to_uid_vector( identity_.active_missions ) );
+    out.member( "completed_missions", mission::to_uid_vector( identity_.completed_missions ) );
+    out.member( "failed_missions", mission::to_uid_vector( identity_.failed_missions ) );
 }
 
 void Character::load_mission_state( const JsonObject &data )
@@ -230,34 +230,34 @@ void Character::load_mission_state( const JsonObject &data )
             }
         }
     };
-    read_list( "active_missions", active_missions );
-    read_list( "completed_missions", completed_missions );
-    read_list( "failed_missions", failed_missions );
+    read_list( "active_missions", identity_.active_missions );
+    read_list( "completed_missions", identity_.completed_missions );
+    read_list( "failed_missions", identity_.failed_missions );
     const int selected = data.get_int( "active_mission", -1 );
-    const auto selected_it = std::find_if( active_missions.begin(), active_missions.end(),
+    const auto selected_it = std::find_if( identity_.active_missions.begin(), identity_.active_missions.end(),
     [selected]( const mission * entry ) {
         return entry->get_id() == selected;
     } );
-    active_mission = selected_it == active_missions.end() ? nullptr : *selected_it;
+    identity_.active_mission = selected_it == identity_.active_missions.end() ? nullptr : *selected_it;
 
     // A disconnected character's mission can finish while its ledger is saved.
     // Reconcile without replaying completion rewards, dialogue or Lua callbacks.
-    for( auto it = active_missions.begin(); it != active_missions.end(); ) {
+    for( auto it = identity_.active_missions.begin(); it != identity_.active_missions.end(); ) {
         mission *entry = *it;
         if( !entry->has_failed() && !entry->has_succeeded() ) {
             ++it;
             continue;
         }
         if( !entry->get_type().invisible_on_complete ) {
-            auto &finished = entry->has_failed() ? failed_missions : completed_missions;
+            auto &finished = entry->has_failed() ? identity_.failed_missions : identity_.completed_missions;
             if( std::find( finished.begin(), finished.end(), entry ) == finished.end() ) {
                 finished.push_back( entry );
             }
         }
-        it = active_missions.erase( it );
+        it = identity_.active_missions.erase( it );
     }
-    if( active_mission && std::find( active_missions.begin(), active_missions.end(),
-                                     active_mission ) == active_missions.end() ) {
+    if( identity_.active_mission && std::find( identity_.active_missions.begin(), identity_.active_missions.end(),
+                                     identity_.active_mission ) == identity_.active_missions.end() ) {
         update_active_mission();
     }
 }
@@ -269,149 +269,149 @@ void Character::store( JsonOut &json ) const
 {
     Creature::store( json );
 
-    if( !weapon.is_null() ) {
-        json.member( "weapon", weapon ); // also saves contents
+    if( !inventory_.weapon.is_null() ) {
+        json.member( "weapon", inventory_.weapon ); // also saves contents
     }
 
     // stat
-    json.member( "str_max", str_max );
-    json.member( "dex_max", dex_max );
-    json.member( "int_max", int_max );
-    json.member( "per_max", per_max );
+    json.member( "str_max", body_state_.str_max );
+    json.member( "dex_max", body_state_.dex_max );
+    json.member( "int_max", body_state_.int_max );
+    json.member( "per_max", body_state_.per_max );
 
     json.member( "str_bonus", get_str_bonus() );
     json.member( "dex_bonus", get_dex_bonus() );
     json.member( "per_bonus", get_per_bonus() );
     json.member( "int_bonus", get_int_bonus() );
 
-    json.member( "name", name );
-    json.member( "play_name", play_name );
+    json.member( "name", identity_.name );
+    json.member( "play_name", identity_.play_name );
 
-    json.member( "base_age", init_age );
-    json.member( "base_height", init_height );
-    json.member_as_string( "blood_type", my_blood_type );
-    json.member( "blood_rh_factor", blood_rh_factor );
-    json.member( "avg_nat_bpm", avg_nat_bpm );
+    json.member( "base_age", identity_.init_age );
+    json.member( "base_height", identity_.init_height );
+    json.member_as_string( "blood_type", body_state_.my_blood_type );
+    json.member( "blood_rh_factor", body_state_.blood_rh_factor );
+    json.member( "avg_nat_bpm", body_state_.avg_nat_bpm );
 
-    json.member( "custom_profession", custom_profession );
+    json.member( "custom_profession", identity_.custom_profession );
 
     // health
-    json.member( "healthy", lifestyle );
-    json.member( "healthy_mod", daily_health );
-    json.member( "health_tally", health_tally );
+    json.member( "healthy", metabolism_.lifestyle );
+    json.member( "healthy_mod", metabolism_.daily_health );
+    json.member( "health_tally", metabolism_.health_tally );
 
     // sensitivity
-    json.member( "sensitive", sensitive );
-    json.member( "sensitive_mod", sensitive_mod );
+    json.member( "sensitive", metabolism_.sensitive );
+    json.member( "sensitive_mod", metabolism_.sensitive_mod );
 
     //sleep
-    json.member( "daily_sleep", daily_sleep );
-    json.member( "continuous_sleep", continuous_sleep );
+    json.member( "daily_sleep", metabolism_.daily_sleep );
+    json.member( "continuous_sleep", metabolism_.continuous_sleep );
 
     // needs
-    json.member( "thirst", thirst );
-    json.member( "hunger", hunger );
-    json.member( "sleepiness", sleepiness );
-    json.member( "cardio_acc", cardio_acc );
-    json.member( "activity_history", activity_history );
-    json.member( "sleep_deprivation", sleep_deprivation );
-    json.member( "stored_calories", stored_calories );
-    json.member( "radiation", radiation );
-    json.member( "stamina", stamina );
-    json.member( "vitamin_levels", vitamin_levels );
-    json.member( "daily_vitamins", daily_vitamins );
-    json.member( "pkill", pkill );
-    json.member( "omt_path", omt_path );
-    json.member( "consumption_history", consumption_history );
+    json.member( "thirst", metabolism_.thirst );
+    json.member( "hunger", metabolism_.hunger );
+    json.member( "sleepiness", metabolism_.sleepiness );
+    json.member( "cardio_acc", metabolism_.cardio_acc );
+    json.member( "activity_history", metabolism_.activity_history );
+    json.member( "sleep_deprivation", metabolism_.sleep_deprivation );
+    json.member( "stored_calories", metabolism_.stored_calories );
+    json.member( "radiation", metabolism_.radiation );
+    json.member( "stamina", metabolism_.stamina );
+    json.member( "vitamin_levels", metabolism_.vitamin_levels );
+    json.member( "daily_vitamins", metabolism_.daily_vitamins );
+    json.member( "pkill", metabolism_.pkill );
+    json.member( "omt_path", mind_.omt_path );
+    json.member( "consumption_history", metabolism_.consumption_history );
 
     // crafting etc
-    json.member( "destination_activity", destination_activity );
-    json.member( "activity", activity );
-    json.member( "stashed_outbounds_activity", stashed_outbounds_activity );
-    json.member( "stashed_outbounds_backlog", stashed_outbounds_backlog );
-    json.member( "backlog", backlog );
-    json.member( "activity_vehicle_part_index", activity_vehicle_part_index ); // NPC activity
+    json.member( "destination_activity", mind_.destination_activity );
+    json.member( "activity", mind_.activity );
+    json.member( "stashed_outbounds_activity", mind_.stashed_outbounds_activity );
+    json.member( "stashed_outbounds_backlog", mind_.stashed_outbounds_backlog );
+    json.member( "backlog", mind_.backlog );
+    json.member( "activity_vehicle_part_index", mind_.activity_vehicle_part_index ); // NPC activity
 
     // handling for storing activity requirements
-    if( !backlog.empty() && !backlog.front().str_values.empty() && ( ( activity &&
-            activity.id() == ACT_FETCH_REQUIRED ) || ( destination_activity &&
-                    destination_activity.id() == ACT_FETCH_REQUIRED ) ) ) {
-        requirement_data things_to_fetch = requirement_id( backlog.front().str_values.back() ).obj();
+    if( !mind_.backlog.empty() && !mind_.backlog.front().str_values.empty() && ( ( mind_.activity &&
+            mind_.activity.id() == ACT_FETCH_REQUIRED ) || ( mind_.destination_activity &&
+                    mind_.destination_activity.id() == ACT_FETCH_REQUIRED ) ) ) {
+        requirement_data things_to_fetch = requirement_id( mind_.backlog.front().str_values.back() ).obj();
         json.member( "fetch_data", things_to_fetch );
     }
 
-    json.member( "stim", stim );
-    json.member( "type_of_scent", type_of_scent );
-    json.member( "focus_pool", focus_pool );
+    json.member( "stim", metabolism_.stim );
+    json.member( "type_of_scent", body_state_.type_of_scent );
+    json.member( "focus_pool", mind_.focus_pool );
 
     //legacy value, maintained until kill_xp dependency removed from in-repo mods
-    json.member( "kill_xp", kill_xp );
+    json.member( "kill_xp", identity_.kill_xp );
 
     json.member( "mental_metrics" );
     json.start_object();
-    json.member( "guilt_kills", mental_metric_guilt_kills );
-    json.member( "human_dissections", mental_metric_human_dissections );
-    json.member( "cannibalism", mental_metric_cannibalism );
+    json.member( "guilt_kills", mind_.mental_metric_guilt_kills );
+    json.member( "human_dissections", mind_.mental_metric_human_dissections );
+    json.member( "cannibalism", mind_.mental_metric_cannibalism );
     json.end_object();
 
     // breathing
     json.member( "underwater", underwater );
-    json.member( "oxygen", oxygen );
+    json.member( "oxygen", metabolism_.oxygen );
 
     // traits: permanent 'mutations' more or less
-    json.member( "traits", my_traits );
-    json.member( "mutations", my_mutations );
-    json.member( "cached_mutations", cached_mutations );
-    json.member( "moncams", moncams );
-    json.member( "magic", magic );
-    json.member( "martial_arts_data", martial_arts_data );
+    json.member( "traits", body_state_.my_traits );
+    json.member( "mutations", body_state_.my_mutations );
+    json.member( "cached_mutations", body_state_.cached_mutations );
+    json.member( "moncams", body_state_.moncams );
+    json.member( "magic", progression_.magic );
+    json.member( "martial_arts_data", progression_.martial_arts_data );
     // "Fracking Toasters" - Saul Tigh, toaster
-    json.member( "my_bionics", *my_bionics );
-    json.member( "next_bionic_uid", next_bionic_uid );
+    json.member( "my_bionics", *body_state_.my_bionics );
+    json.member( "next_bionic_uid", body_state_.next_bionic_uid );
 
-    json.member_as_string( "move_mode",  move_mode );
-    json.member_as_string( "desired_move_mode",  desired_move_mode );
+    json.member_as_string( "move_mode",  body_state_.move_mode );
+    json.member_as_string( "desired_move_mode",  body_state_.desired_move_mode );
 
     // monsters recorded by the character
-    json.member( "known_monsters", known_monsters );
+    json.member( "known_monsters", progression_.known_monsters );
 
     // storing the mount
     if( is_mounted() ) {
-        json.member( "mounted_creature", g->critter_tracker->temporary_id( *mounted_creature ) );
+        json.member( "mounted_creature", g->critter_tracker->temporary_id( *body_state_.mounted_creature ) );
     }
 
-    morale->store( json );
+    mind_.morale->store( json );
 
     // skills
     json.member( "skills" );
     json.start_object();
-    for( const auto &pair : *_skills ) {
+    for( const auto &pair : *progression_._skills ) {
         json.member( pair.first.str(), pair.second );
     }
     json.end_object();
 
-    json.member( "proficiencies", _proficiencies );
-    json.member( "learned_recipes", *learned_recipes );
+    json.member( "proficiencies", progression_._proficiencies );
+    json.member( "learned_recipes", *progression_.learned_recipes );
 
     // npc; unimplemented
-    json.member( "power_level", power_level );
-    json.member( "max_power_level_modifier", max_power_level_modifier );
+    json.member( "power_level", body_state_.power_level );
+    json.member( "max_power_level_modifier", body_state_.max_power_level_modifier );
 
-    if( !overmap_time.empty() ) {
+    if( !progression_.overmap_time.empty() ) {
         json.member( "overmap_time" );
         json.start_array();
-        for( const std::pair<const point_abs_omt, time_duration> &pr : overmap_time ) {
+        for( const std::pair<const point_abs_omt, time_duration> &pr : progression_.overmap_time ) {
             json.write( pr.first );
             json.write( pr.second );
         }
         json.end_array();
     }
-    json.member( "stomach", stomach );
-    json.member( "guts", guts );
-    json.member( "automoveroute", auto_move_route );
+    json.member( "stomach", metabolism_.stomach );
+    json.member( "guts", metabolism_.guts );
+    json.member( "automoveroute", mind_.auto_move_route );
     json.member( "known_traps" );
     json.start_array();
-    for( const auto &elem : known_traps ) {
+    for( const auto &elem : progression_.known_traps ) {
         json.start_object();
         json.member( "x", elem.first.x() );
         json.member( "y", elem.first.y() );
@@ -422,40 +422,40 @@ void Character::store( JsonOut &json ) const
     json.end_array();
 
     // energy
-    json.member( "last_sleep_check", last_sleep_check );
+    json.member( "last_sleep_check", metabolism_.last_sleep_check );
     // misc levels
-    json.member( "slow_rad", slow_rad );
-    json.member( "scent", static_cast<int>( scent ) );
+    json.member( "slow_rad", metabolism_.slow_rad );
+    json.member( "scent", static_cast<int>( body_state_.scent ) );
 
     // gender
-    json.member( "male", male );
+    json.member( "male", identity_.male );
 
     // Some misc values that are character-specific
-    json.member( "free_dodges_left", free_dodges_left );
-    json.member( "cash", cash );
-    json.member( "recoil", recoil );
-    json.member( "book_chapters", book_chapters );
+    json.member( "free_dodges_left", body_state_.free_dodges_left );
+    json.member( "cash", identity_.cash );
+    json.member( "recoil", body_state_.recoil );
+    json.member( "book_chapters", progression_.book_chapters );
     store_grab_state( json );
     store_mission_state( json );
-    if( is_avatar() || !faction_representatives.empty() ) {
-        json.member( "faction_representatives", faction_representatives );
+    if( is_avatar() || !identity_.faction_representatives.empty() ) {
+        json.member( "faction_representatives", identity_.faction_representatives );
     }
-    json.member( "kill_tracker", kill_statistics_ );
-    json.member( "items_identified", items_identified );
-    json.member( "in_vehicle", in_vehicle );
+    json.member( "kill_tracker", identity_.kill_statistics_ );
+    json.member( "items_identified", inventory_.items_identified );
+    json.member( "in_vehicle", body_state_.in_vehicle );
     json.member( "id", getID() );
 
     // "Looks like I picked the wrong week to quit smoking." - Steve McCroskey
-    json.member( "addictions", addictions );
-    json.member( "death_eocs", death_eocs );
-    json.member( "lua_character_state", lua_character_state );
-    json.member( "lua_platform_death_mod", lua_platform_death_mod );
-    json.member( "lua_platform_death_handler", lua_platform_death_handler );
-    json.member( "worn", worn ); // also saves contents
+    json.member( "addictions", metabolism_.addictions );
+    json.member( "death_eocs", identity_.death_eocs );
+    json.member( "lua_character_state", identity_.lua_character_state );
+    json.member( "lua_platform_death_mod", identity_.lua_platform_death_mod );
+    json.member( "lua_platform_death_handler", identity_.lua_platform_death_handler );
+    json.member( "worn", inventory_.worn ); // also saves contents
     json.member( "inv" );
-    inv->json_save_items( json );
+    inventory_.inv->json_save_items( json );
 
-    if( const auto lt_ptr = last_target.lock() ) {
+    if( const auto lt_ptr = mind_.last_target.lock() ) {
         if( const npc *const guy = dynamic_cast<const npc *>( lt_ptr.get() ) ) {
             json.member( "last_target", guy->getID() );
             json.member( "last_target_type", +1 );
@@ -465,17 +465,17 @@ void Character::store( JsonOut &json ) const
             json.member( "last_target_type", -1 );
         }
     } else {
-        json.member( "last_target_pos", last_target_pos );
+        json.member( "last_target_pos", mind_.last_target_pos );
     }
 
-    json.member( "last_magic_target_pos", last_magic_target_pos );
+    json.member( "last_magic_target_pos", mind_.last_magic_target_pos );
 
-    json.member( "destination_point", destination_point );
+    json.member( "destination_point", mind_.destination_point );
 
     // faction warnings
     json.member( "faction_warnings" );
     json.start_array();
-    for( const auto &elem : warning_record ) {
+    for( const auto &elem : identity_.warning_record ) {
         json.start_object();
         json.member( "fac_warning_id", elem.first );
         json.member( "fac_warning_num", elem.second.first );
@@ -484,13 +484,13 @@ void Character::store( JsonOut &json ) const
     }
     json.end_array();
 
-    if( ammo_location ) {
-        json.member( "ammo_location", ammo_location );
+    if( inventory_.ammo_location ) {
+        json.member( "ammo_location", inventory_.ammo_location );
     }
 
     json.member( "camps" );
     json.start_array();
-    for( const tripoint_abs_omt &bcpt : camps ) {
+    for( const tripoint_abs_omt &bcpt : identity_.camps ) {
         json.start_object();
         json.member( "pos", bcpt );
         json.end_object();
@@ -498,16 +498,16 @@ void Character::store( JsonOut &json ) const
     json.end_array();
 
     // Hauling state
-    json.member( "hauling", hauling );
-    json.member( "autohaul", autohaul );
-    json.member( "hauling_filter", hauling_filter );
-    json.member( "haul_list", haul_list );
-    json.member( "suppress_autohaul", suppress_autohaul );
+    json.member( "hauling", inventory_.hauling );
+    json.member( "autohaul", inventory_.autohaul );
+    json.member( "hauling_filter", inventory_.hauling_filter );
+    json.member( "haul_list", inventory_.haul_list );
+    json.member( "suppress_autohaul", inventory_.suppress_autohaul );
 
     // Save queued delayed effects and Lua turn tasks
     json.member( "queued_effects" );
     json.start_array();
-    for( const delayed_effect &entry : queued_effects ) {
+    for( const delayed_effect &entry : metabolism_.queued_effects ) {
         json.start_object();
         json.member( "effect", entry.effect );
         json.member( "due", entry.due );
@@ -518,7 +518,7 @@ void Character::store( JsonOut &json ) const
 
     json.member( "lua_turn_tasks" );
     json.start_array();
-    for( const lua_turn_task &task : lua_turn_tasks ) {
+    for( const lua_turn_task &task : identity_.lua_turn_tasks ) {
         json.start_object();
         json.member( "due", task.due );
         json.member( "mod", task.mod );

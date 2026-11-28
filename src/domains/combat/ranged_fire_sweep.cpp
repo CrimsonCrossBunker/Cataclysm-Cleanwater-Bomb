@@ -392,8 +392,8 @@ int Character::fire_gun_sweep( map &here, const firearm_sweep &sweep, const gun_
                                std::min( duration, std::max( 1, fired ) * 60.0 / mode.rpm );
         mod_moves( -sweep_move_cost( seconds, get_speed() ) );
         if( fired > 0 ) {
-            last_target_pos = here.get_abs( targets[fired - 1] );
-            last_target.reset();
+            mind_.last_target_pos = here.get_abs( targets[fired - 1] );
+            mind_.last_target.reset();
             if( is_avatar() ) {
                 as_avatar()->mark_aim_cache_dirty();
             }
@@ -423,7 +423,7 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
     }
     bool is_mech_weapon = false;
     if( is_mounted() &&
-        mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+        body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
         is_mech_weapon = true;
     }
 
@@ -611,7 +611,7 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
             if( gun.gun_current_mode().flags.count( "VOLLEY" ) ) {
                 delay += added_recoil;
             } else {
-                recoil += added_recoil;
+                body_state_.recoil += added_recoil;
             }
         }
 
@@ -666,7 +666,7 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
         }
     }
     // Carry the last shot's aim displacement into the next trigger pull.
-    recoil += burst_recoil;
+    body_state_.recoil += burst_recoil;
 
     // Interrupted bursts only occupy the time spent firing, with one interval for a failed trigger.
     const int burst_moves = spend_burst_moves
@@ -725,21 +725,21 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
 
     if( gun.has_flag( flag_RELOAD_AND_SHOOT ) ) {
         // Reset aim for bows and other reload-and-shoot weapons.
-        recoil = MAX_RECOIL;
+        body_state_.recoil = MAX_RECOIL;
     } else {
         if( !recoil_control ) {
-            recoil += enchantment_cache->modify_value( enchant_vals::mod::RECOIL_MODIFIER, delay );
+            body_state_.recoil += enchantment_cache->modify_value( enchant_vals::mod::RECOIL_MODIFIER, delay );
         }
         if( is_mech_weapon ) {
             // mechs can handle recoil far better. they are built around their main gun.
             // TODO: shouldn't this affect only recoil accumulated during this function?
-            recoil = recoil / 2;
+            body_state_.recoil = body_state_.recoil / 2;
         }
 
-        recoil += get_action_penalty( here, *this, gun );
+        body_state_.recoil += get_action_penalty( here, *this, gun );
 
         // Cap
-        recoil = std::min( MAX_RECOIL, recoil );
+        body_state_.recoil = std::min( MAX_RECOIL, body_state_.recoil );
     }
 
     if( is_avatar() ) {

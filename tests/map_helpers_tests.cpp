@@ -103,14 +103,14 @@ void player_add_headlamp()
     battery.ammo_set( battery.ammo_default(), -1 );
     headlamp.put_in( battery, pocket_type::MAGAZINE_WELL );
     Character &you = get_player_character();
-    you.worn.wear_item( you, headlamp, false, true );
+    you.inventory_state().worn.wear_item( you, headlamp, false, true );
 }
 
 void player_wear_blindfold()
 {
     item blindfold( itype_blindfold );
     Character &you = get_player_character();
-    you.worn.wear_item( you, blindfold, false, true );
+    you.inventory_state().worn.wear_item( you, blindfold, false, true );
 }
 
 void set_time_to_day()

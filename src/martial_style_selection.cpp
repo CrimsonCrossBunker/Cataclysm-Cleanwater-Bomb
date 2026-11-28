@@ -36,12 +36,12 @@ std::vector<matype_id> available_martial_styles( const Character &who,
         std::optional<unsigned int> activating_bionic )
 {
     std::set<matype_id> bio_styles;
-    for( const bionic &bio : *who.my_bionics ) {
+    for( const bionic &bio : *who.body_state().my_bionics ) {
         if( who.has_active_bionic( bio.id ) || activating_bionic == bio.get_uid() ) {
             bio_styles.insert( bio.info().ma_styles.begin(), bio.info().ma_styles.end() );
         }
     }
-    return bio_styles.empty() ? who.martial_arts_data->get_known_styles( false ) :
+    return bio_styles.empty() ? who.progression().martial_arts_data->get_known_styles( false ) :
            std::vector<matype_id>( bio_styles.begin(), bio_styles.end() );
 }
 
@@ -73,14 +73,14 @@ bool execute_martial_style_choice( Character &who, const martial_style_choice &c
     if( !lifetime || !valid_martial_style_choice( who, choice ) ) {
         return false;
     }
-    const activity_execution previous = who.activity.execution();
-    who.activity.set_execution( activity_execution::authoritative );
+    const activity_execution previous = who.mind().activity.execution();
+    who.mind().activity.set_execution( activity_execution::authoritative );
     const on_out_of_scope restore_role( [&]() {
         if( lifetime ) {
-            who.activity.set_execution( who.activity ? activity_execution::authoritative : previous );
+            who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
         }
     } );
-    auto &arts = *who.martial_arts_data;
+    auto &arts = *who.progression().martial_arts_data;
     switch( choice.action ) {
         case martial_style_action::select:
             arts.clear_all_effects( who );

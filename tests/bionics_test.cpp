@@ -115,15 +115,15 @@ TEST_CASE( "bionic_UIDs", "[bionics]" )
             dummy.add_bionic( bio_power_storage );
 
             THEN( "its UID is set" ) {
-                CHECK( dummy.my_bionics->back().get_uid() );
+                CHECK( dummy.body_state().my_bionics->back().get_uid() );
             }
         }
     }
 
     GIVEN( "character has multiple CBMs installed" ) {
-        dummy.my_bionics->emplace_back( bio_power_storage, get_free_invlet( dummy ), 1000 );
-        dummy.my_bionics->emplace_back( bio_power_storage, get_free_invlet( dummy ), 1050 );
-        dummy.my_bionics->emplace_back( bio_power_storage, get_free_invlet( dummy ), 2000 );
+        dummy.body_state().my_bionics->emplace_back( bio_power_storage, get_free_invlet( dummy ), 1000 );
+        dummy.body_state().my_bionics->emplace_back( bio_power_storage, get_free_invlet( dummy ), 1050 );
+        dummy.body_state().my_bionics->emplace_back( bio_power_storage, get_free_invlet( dummy ), 2000 );
         dummy.update_last_bionic_uid();
         bionic_uid expected_bionic_uid = dummy.generate_bionic_uid() + 1;
         REQUIRE( dummy.get_bionics().size() == 3 );
@@ -132,7 +132,7 @@ TEST_CASE( "bionic_UIDs", "[bionics]" )
             dummy.add_bionic( bio_power_storage );
 
             THEN( "its UID is set to the next available UID" ) {
-                CHECK( dummy.my_bionics->back().get_uid() == expected_bionic_uid );
+                CHECK( dummy.body_state().my_bionics->back().get_uid() == expected_bionic_uid );
             }
         }
     }
@@ -215,7 +215,7 @@ TEST_CASE( "bionic_weapons", "[bionics] [weapon] [item]" )
     GIVEN( "character has a customizable weapon CBM" ) {
         bionic_id customizable_weapon_bionic_id( "bio_blade" );
         dummy.add_bionic( customizable_weapon_bionic_id );
-        bionic &customizable_bionic = dummy.bionic_at_index( dummy.my_bionics->size() - 1 );
+        bionic &customizable_bionic = dummy.bionic_at_index( dummy.body_state().my_bionics->size() - 1 );
         REQUIRE_FALSE( dummy.get_bionics().empty() );
         REQUIRE_FALSE( dummy.has_weapon() );
         std::set<json_character_flag> *allowed_flags = const_cast<std::set<json_character_flag> *>
@@ -480,7 +480,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
         REQUIRE( !dummy.has_power() );
 
         // Connect to empty ups. Bionic shouldn't work
-        dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+        dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
         item_location ups = dummy.i_add( item( itype_UPS_ON ) );
         item_location cable = dummy.i_add( item( itype_jumper_cable ) );
         cable->link().source = link_state::ups;

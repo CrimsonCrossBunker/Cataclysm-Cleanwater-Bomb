@@ -432,7 +432,7 @@ void debug_menu::wishbionics( Character *you )
                 break;
             }
             case 1: {
-                const bionic_collection &installed_bionics = *you->my_bionics;
+                const bionic_collection &installed_bionics = *you->body_state().my_bionics;
                 std::vector<std::string> bionic_names;
                 std::vector<const bionic *> bionics;
                 for( const bionic &bio : installed_bionics ) {

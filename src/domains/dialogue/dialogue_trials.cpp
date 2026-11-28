@@ -329,10 +329,10 @@ int calc_ma_style_training_cost( const Character &teacher, const Character &stud
 time_duration calc_spell_training_time( const Character &, const Character &student,
                                         const spell_id &id )
 {
-    if( student.magic->knows_spell( id ) ) {
+    if( student.progression().magic->knows_spell( id ) ) {
         return 1_hours;
     } else {
-        const int learn_moves = to_moves < int > ( student.magic->time_to_learn_spell( student, id ) ) / 50;
+        const int learn_moves = to_moves < int > ( student.progression().magic->time_to_learn_spell( student, id ) ) / 50;
         return time_duration::from_seconds( clamp( learn_moves, 7200, 21600 ) );
     }
 }
@@ -352,8 +352,8 @@ int calc_spell_training_cost( const Character &teacher, const Character &student
     if( ccb::internal::dialogue_split::friendly_teacher( student, teacher ) ) {
         return 0;
     }
-    const spell &temp_spell = teacher.magic->get_spell( id );
-    const bool knows = student.magic->knows_spell( id );
+    const spell &temp_spell = teacher.progression().magic->get_spell( id );
+    const bool knows = student.progression().magic->knows_spell( id );
     return calc_spell_training_cost_gen( knows, temp_spell.get_difficulty( student ),
                                          temp_spell.get_level() );
 }

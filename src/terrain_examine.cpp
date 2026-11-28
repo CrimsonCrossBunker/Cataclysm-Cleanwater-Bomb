@@ -129,7 +129,7 @@ bool can_access_curtains( const Character &who, map &here, const tripoint_bub_ms
 bool execute_terrain_examine( Character &who, map &here, const terrain_examine_selection &choice,
                               std::vector<tripoint_abs_ms> *changed_tiles )
 {
-    if( who.activity || who.get_moves() <= 0 || who.is_dead_state() || who.is_mounted() ||
+    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || who.is_mounted() ||
         who.has_effect( efftype_id( "incorporeal" ) ) || who.pos_abs() != choice.origin ||
         !here.inbounds( choice.origin ) || !here.inbounds( choice.target ) ||
         choice.origin.z() != choice.target.z() || square_dist( choice.origin, choice.target ) > 1 ) {

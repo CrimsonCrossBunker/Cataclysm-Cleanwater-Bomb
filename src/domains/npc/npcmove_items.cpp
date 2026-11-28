@@ -36,14 +36,14 @@ void npc::find_item()
     if( is_player_ally() && !rules.has_flag( ally_rule::allow_pick_up ) ) {
         // Grabbing stuff not allowed by our "owner"
         add_msg_debug( debugmode::DF_NPC_ITEMAI,
-                       "%s considered picking something up but player said not to.", name );
+                       "%s considered picking something up but player said not to.", identity_.name );
         return;
     }
 
     fetching_item = false;
     wanted_item = {};
     if( is_player_ally() ) {
-        if( !is_safe() || in_vehicle ) {
+        if( !is_safe() || body_state_.in_vehicle ) {
             return;
         }
         refresh_autonomous_inventory();
@@ -59,7 +59,7 @@ void npc::find_item()
 
     if( volume_allowed <= 0_ml || weight_allowed <= 0_gram ) {
         add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s considered picking something up, but no storage left.",
-                       name );
+                       identity_.name );
         return;
     }
 
@@ -127,7 +127,7 @@ void npc::find_item()
         // TODO: Optimize that zone check
         if( is_player_ally() && g->check_zone( zone_type_NO_NPC_PICKUP, p ) ) {
             add_msg_debug( debugmode::DF_NPC_ITEMAI,
-                           "%s didn't pick up an item because it's in a no-pickup zone.", name );
+                           "%s didn't pick up an item because it's in a no-pickup zone.", identity_.name );
             continue;
         }
 
@@ -241,7 +241,7 @@ void npc::pick_up_item()
     }
 
     if( is_player_ally() && ( !rules.has_flag( ally_rule::allow_pick_up ) ||
-                              !is_safe() || in_vehicle ) ) {
+                              !is_safe() || body_state_.in_vehicle ) ) {
         add_msg_debug( debugmode::DF_NPC, "%s::pick_up_item(); Canceling unsafe or forbidden pickup",
                        get_name() );
         fetching_item = false;

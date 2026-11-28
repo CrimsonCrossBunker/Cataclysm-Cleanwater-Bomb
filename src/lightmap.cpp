@@ -968,7 +968,7 @@ map::apparent_light_info apparent_light_helper( const level_cache &map_cache,
     };
 
     // possibly reduce view if aiming (also blocks light)
-    if( u.recoil < MAX_RECOIL ) {
+    if( u.body_state().recoil < MAX_RECOIL ) {
         if( u.cant_see( p ) ) {
             return { true, true, 0.0 };
         }
@@ -1054,7 +1054,7 @@ lit_level apparent_light_at( const level_cache &map_cache, const tripoint_bub_ms
         // With neither visibility path, both obstruction flags are true and
         // lighting cannot make this cell visible. Clairvoyance was handled by
         // the caller. Preserve the helper's lazy aiming-cache side effect.
-        if( observer.character.recoil < MAX_RECOIL ) {
+        if( observer.character.body_state().recoil < MAX_RECOIL ) {
             static_cast<void>( observer.character.cant_see( p ) );
         }
         return lit_level::BLANK;

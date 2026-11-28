@@ -38,7 +38,7 @@ static const trait_id trait_IGNORE_SOUND( "IGNORE_SOUND" );
 // NPCs should neither path toward it (collision risk) nor try to board it.
 static const vehicle *player_moving_vehicle( const Character &p )
 {
-    if( !p.in_vehicle ) {
+    if( !p.body_state().in_vehicle ) {
         return nullptr;
     }
     const optional_vpart_position vp = get_map().veh_at( p.pos_bub() );
@@ -111,7 +111,7 @@ status_t character_oracle_t::needs_food_badly( std::string_view ) const
         return status_t::running;
     }
     // Long-term: severe caloric deficit (same threshold as address_needs extreme path).
-    if( subject->get_stored_kcal() + subject->stomach.get_calories() <
+    if( subject->get_stored_kcal() + subject->metabolism().stomach.get_calories() <
         subject->get_healthy_kcal() * 3 / 4 ) {
         return status_t::running;
     }
@@ -478,7 +478,7 @@ status_t character_oracle_t::npc_should_embark( std::string_view ) const
         return status_t::failure;
     }
     const Character *leader = n->follower_leader();
-    if( !leader || !leader->in_vehicle ) {
+    if( !leader || !leader->body_state().in_vehicle ) {
         return status_t::failure;
     }
     // Boarding a moving vehicle is impossible; wait for the player to stop.

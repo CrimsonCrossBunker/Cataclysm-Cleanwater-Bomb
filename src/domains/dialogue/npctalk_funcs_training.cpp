@@ -95,13 +95,13 @@ void talk_function::start_training_seminar( npc &p )
         if( d.skill != skill_id() ) {
             return c->get_knowledge_level( d.skill ) < p.get_knowledge_level( d.skill );
         } else if( d.style != matype_id() ) {
-            return !c->martial_arts_data->has_martialart( d.style );
+            return !c->progression().martial_arts_data->has_martialart( d.style );
         } else if( d.prof != proficiency_id() ) {
             return !c->has_proficiency( d.prof );
         } else if( d.spell != spell_id() ) {
-            const bool knows = c->magic->knows_spell( d.spell );
-            return !knows || c->magic->get_spell( d.spell ).get_level() <
-                   p.magic->get_spell( d.spell ).get_level();
+            const bool knows = c->progression().magic->knows_spell( d.spell );
+            return !knows || c->progression().magic->get_spell( d.spell ).get_level() <
+                   p.progression().magic->get_spell( d.spell ).get_level();
         }
         return false;
     };
@@ -146,7 +146,7 @@ std::optional<training_terms> price_training( const Character &teacher,
             cost += calc_skill_training_cost_char( teacher, *student, domain.skill );
             duration = calc_skill_training_time_char( teacher, *student, domain.skill );
         } else if( domain.style != matype_id() &&
-                   !student->martial_arts_data->has_martialart( domain.style ) ) {
+                   !student->progression().martial_arts_data->has_martialart( domain.style ) ) {
             cost += calc_ma_style_training_cost( teacher, *student, domain.style );
             duration = calc_ma_style_training_time( teacher, *student, domain.style );
         } else if( domain.spell != spell_id() ) {
@@ -235,7 +235,7 @@ class training_group
             const Character *teacher = teacher_.get();
             const Character *payer = patron.get();
             if( !teacher || !payer || !payer->has_native_player_control() ||
-                teacher->activity || payer->activity ||
+                teacher->mind().activity || payer->mind().activity ||
                 ( npc_trading::merchant( *teacher ) && teacher->has_effect( effect_asked_to_train ) ) ) {
                 return false;
             }
@@ -252,7 +252,7 @@ class training_group
             if( students.empty() || !here.inbounds( teacher->pos_abs() ) ||
                 !within_training_range( *teacher, *payer, here ) ||
             std::any_of( students.begin(), students.end(), [&]( const Character * student ) {
-            return student->activity || !within_training_range( *teacher, *student, here ) ||
+            return student->mind().activity || !within_training_range( *teacher, *student, here ) ||
                        ( npc_teacher && student != payer &&
                          !is_seminar_follower( *teacher, *student, here, roster ) ) ||
                        !course_is_offered( *teacher, *student, domain_ );
@@ -388,8 +388,8 @@ void request_remote_seminar( dialogue &conversation, npc &teacher, Character &pa
         const Character *current_payer = patron.get();
         const map &here = get_map();
         if( !current_teacher || !current_payer || !current_payer->has_native_player_control() ||
-            !npc_trading::merchant( *current_teacher ) || current_teacher->activity ||
-            current_payer->activity || current_teacher->has_effect( effect_asked_to_train ) ||
+            !npc_trading::merchant( *current_teacher ) || current_teacher->mind().activity ||
+            current_payer->mind().activity || current_teacher->has_effect( effect_asked_to_train ) ||
             !here.inbounds( current_teacher->pos_abs() ) ||
             !within_training_range( *current_teacher, *current_payer, here ) ) {
             return students;
@@ -397,7 +397,7 @@ void request_remote_seminar( dialogue &conversation, npc &teacher, Character &pa
         const auto roster = g->get_follower_list();
         for( const character_action_guard &entry : *offered ) {
             Character *student = entry.get();
-            if( student && !student->activity &&
+            if( student && !student->mind().activity &&
                 within_training_range( *current_teacher, *student, here ) &&
                 ( student == current_payer || is_seminar_follower( *current_teacher, *student, here, roster ) ) &&
                 course_is_offered( *current_teacher, *student, domain ) ) {

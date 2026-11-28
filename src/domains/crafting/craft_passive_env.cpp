@@ -166,11 +166,11 @@ void end_live_wait_for( const item_location &loc )
 {
     avatar &u = get_avatar();
     if( activity_targets_loc( u, loc ) ) {
-        u.activity.set_to_null();
+        u.mind().activity.set_to_null();
     }
     for( npc &n : g->all_npcs() ) {
         if( activity_targets_loc( n, loc ) ) {
-            n.activity.set_to_null();
+            n.mind().activity.set_to_null();
         }
     }
 }
@@ -352,8 +352,8 @@ void fire_step_complete_distraction( const std::string &interrupt_msg,
     if( loc && loc->is_craft() && loc->get_craft_results().owner_selects_destination &&
         loc->get_crafter_id() != u.getID() ) {
         if( Character *owner = ccb::internal::crafting_split::resolve_crafter( loc->get_crafter_id() ) ) {
-            const bool already_working = !owner->activity.targets.empty() &&
-                                         owner->activity.targets.back() == loc;
+            const bool already_working = !owner->mind().activity.targets.empty() &&
+                                         owner->mind().activity.targets.back() == loc;
             if( !already_working ) {
                 cata_mp::notify_craft_owner( owner->getID(),
                                              owner->has_watch() || owner->has_alarm_clock() ? interrupt_msg : no_watch_msg );
@@ -361,8 +361,8 @@ void fire_step_complete_distraction( const std::string &interrupt_msg,
         }
         return;
     }
-    const bool activity_is_crafting = u.activity.id() == ACT_CRAFT || u.activity.id() == ACT_CRAFT_WAIT;
-    const bool we_already_craft_it = !u.activity.targets.empty() && u.activity.targets.back() == loc;
+    const bool activity_is_crafting = u.mind().activity.id() == ACT_CRAFT || u.mind().activity.id() == ACT_CRAFT_WAIT;
+    const bool we_already_craft_it = !u.mind().activity.targets.empty() && u.mind().activity.targets.back() == loc;
 
     if( activity_is_crafting && we_already_craft_it ) {
         return;
@@ -377,7 +377,7 @@ void fire_step_complete_distraction( const std::string &interrupt_msg,
     }
     const bool interrupted =
         g->cancel_activity_or_ignore_query( distraction_type::craft_step_complete, interrupt_msg );
-    if( !interrupted && u.activity.id().is_null() && !u.has_destination() ) {
+    if( !interrupted && u.mind().activity.id().is_null() && !u.has_destination() ) {
         add_msg( m_info, interrupt_msg );
     }
 }

@@ -24,15 +24,15 @@ TEST_CASE( "hauling_keeps_one_location_per_item", "[activity][hauling]" )
     clear_map_without_vision();
     avatar &you = get_avatar();
     map &here = get_map();
-    restore_on_out_of_scope restore_haul_list( you.haul_list );
+    restore_on_out_of_scope restore_haul_list( you.inventory_state().haul_list );
     const tripoint_bub_ms pos = you.pos_bub();
     item &rock = here.add_item_or_charges( pos, item( itype_test_rock, calendar::turn ) );
     const item_location location( map_cursor( pos ), &rock );
 
-    you.haul_list = { location, location };
+    you.inventory_state().haul_list = { location, location };
     CHECK_FALSE( you.trim_haul_list( here.get_haulable_items( pos ) ) );
-    REQUIRE( you.haul_list.size() == 1 );
-    CHECK( you.haul_list.front() == location );
+    REQUIRE( you.inventory_state().haul_list.size() == 1 );
+    CHECK( you.inventory_state().haul_list.front() == location );
 }
 
 TEST_CASE( "autohauling_skips_a_target_already_moved", "[activity][hauling]" )
@@ -41,13 +41,13 @@ TEST_CASE( "autohauling_skips_a_target_already_moved", "[activity][hauling]" )
     clear_map_without_vision();
     avatar &you = get_avatar();
     map &here = get_map();
-    restore_on_out_of_scope restore_haul_list( you.haul_list );
+    restore_on_out_of_scope restore_haul_list( you.inventory_state().haul_list );
     const tripoint_bub_ms dest = you.pos_bub();
     const tripoint_bub_ms src = dest + tripoint_rel_ms::west;
     item &rock = here.add_item_or_charges( src, item( itype_test_rock, calendar::turn ) );
     const item_location location( map_cursor( src ), &rock );
 
-    you.haul_list.clear();
+    you.inventory_state().haul_list.clear();
     you.set_moves( 100000 );
     player_activity activity( move_items_activity_actor( { location, location }, { 0, 0 },
             false, tripoint_rel_ms::zero, true ) );

@@ -530,8 +530,8 @@ void item::on_wield( Character &you, bool combat )
     }
     you.add_msg_if_player( m_neutral, msg, tname() );
 
-    if( combat && !you.martial_arts_data->selected_is_none() ) {
-        you.martial_arts_data->martialart_use_message( you );
+    if( combat && !you.progression().martial_arts_data->selected_is_none() ) {
+        you.progression().martial_arts_data->martialart_use_message( you );
     }
 
     // Update encumbrance and discomfort in case we were wearing it

@@ -268,7 +268,7 @@ void vehicle::drive_to_local_target( map *here, const tripoint_abs_ms &target,
                                      bool follow_protocol )
 {
     Character *followed = follow_protocol ? get_follow_target() : nullptr;
-    if( follow_protocol && ( !followed || followed->in_vehicle ||
+    if( follow_protocol && ( !followed || followed->body_state().in_vehicle ||
                              !here->inbounds( followed->pos_abs() ) ) ) {
         if( here == &reality_bubble() ) { // TODO: Make sound handling map aware
             sounds::sound( pos_bub( *here ), 30, sounds::sound_t::alert,
@@ -356,7 +356,7 @@ bool vehicle::precollision_check( units::angle &angle, map &here, bool follow_pr
         bool its_a_pet = false;
         if( Creature *creature = creatures.creature_at( {elem, sm_pos.z()} ) ) {
             if( const Character *person = creature->as_character() ) {
-                if( person == followed || ( person->in_vehicle && ovp && &ovp->vehicle() == this ) ) {
+                if( person == followed || ( person->body_state().in_vehicle && ovp && &ovp->vehicle() == this ) ) {
                     continue;
                 }
                 stop = true;

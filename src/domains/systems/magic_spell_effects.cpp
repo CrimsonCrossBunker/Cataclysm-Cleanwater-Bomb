@@ -361,7 +361,7 @@ std::string spell::energy_cur_string( const Character &guy ) const
         return colorize( std::to_string( units::to_kilojoule( guy.get_power_level() ) ), c_light_blue );
     }
     if( energy_source() == magic_energy_type::mana ) {
-        return colorize( std::to_string( guy.magic->available_mana() ), c_light_blue );
+        return colorize( std::to_string( guy.progression().magic->available_mana() ), c_light_blue );
     }
     if( energy_source() == magic_energy_type::stamina ) {
         auto pair = get_hp_bar( guy.get_stamina(), guy.get_stamina_max() );

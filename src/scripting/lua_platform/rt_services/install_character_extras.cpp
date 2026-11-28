@@ -544,7 +544,7 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
         }
         const matype_id native_id( id.value() );
         const bool before = character->has_martialart( native_id );
-        character->martial_arts_data->add_martialart( native_id );
+        character->progression().martial_arts_data->add_martialart( native_id );
         const bool known = character->has_martialart( native_id );
         sol::table value = lua_state.create_table();
         value["changed"] = known != before;
@@ -574,7 +574,7 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
         }
         const matype_id native_id( id.value() );
         const bool before = character->has_martialart( native_id );
-        character->martial_arts_data->clear_style( native_id );
+        character->progression().martial_arts_data->clear_style( native_id );
         const bool known = character->has_martialart( native_id );
         sol::table value = lua_state.create_table();
         value["changed"] = known != before;

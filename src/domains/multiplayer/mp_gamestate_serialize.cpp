@@ -203,7 +203,7 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
         }
     }
 
-    const std::string host_male_str = host.male ? "true" : "false";
+    const std::string host_male_str = host.identity().male ? "true" : "false";
 
     // Build host mutation array — ALL active mutations (cosmetics like skin/hair
     // plus physical mutations like Fangs / Sleek Fur / Spines / Feathered Arms).
@@ -253,7 +253,7 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
         std::ostringstream inv_oss;
         {
             JsonOut inv_out( inv_oss );
-            host.inv->json_save_items( inv_out );
+            host.inventory_state().inv->json_save_items( inv_out );
         }
         host_inv_json = inv_oss.str();
     }
@@ -261,7 +261,7 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
     // Host worn items — cached; JSON only rebuilt when worn list or appearance changes.
 
     std::vector<const item *> host_worn_items;
-    host.worn.inv_dump( host_worn_items );
+    host.inventory_state().worn.inv_dump( host_worn_items );
 
     std::string host_worn_sig;
     for( const item *it : host_worn_items ) {
@@ -546,7 +546,7 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
            "\"radio_contacts\":" + radio_state.str() + ","
            "\"npcs\":" + build_npc_roster( recipient, *remote ) + ","
            "\"calendar_turn\":" + std::to_string( to_turn<int>( calendar::turn ) ) + ","
-           "\"host_name\":\"" + host.name + "\","
+           "\"host_name\":\"" + host.identity().name + "\","
            "\"pos\":{\"x\":" + std::to_string( pos.x() ) +
            ",\"y\":" + std::to_string( pos.y() ) +
            ",\"z\":" + std::to_string( pos.z() ) + "},"
@@ -560,17 +560,17 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
            "\"host_weight\":" + std::to_string( host.weight_carried().value() ) + ","
            "\"host_male\":" + host_male_str + ","
            "\"host_appearance\":" + host_appearance_json + ","
-           "\"host_move_mode\":\"" + host.move_mode.str() + "\","
+           "\"host_move_mode\":\"" + host.body_state().move_mode.str() + "\","
            "\"host_facing\":" + std::to_string( host.facing == FacingDirection::LEFT ? 0 : 1 ) + ","
            "\"host_light\":" + std::to_string( host.active_light() ) + ","
-           "\"host_in_vehicle\":" + std::string( host.in_vehicle ? "true" : "false" ) + ","
-           "\"host_ctrl_veh\":" + std::string( host.controlling_vehicle ? "true" : "false" ) + ","
-           "\"host_activity\":\"" + ( host.activity ? host.activity.id().str() : "" ) + "\","
-           "\"host_help_target\":" + wire_quote( activity_help_target( host.activity ) ) + ","
+           "\"host_in_vehicle\":" + std::string( host.body_state().in_vehicle ? "true" : "false" ) + ","
+           "\"host_ctrl_veh\":" + std::string( host.body_state().controlling_vehicle ? "true" : "false" ) + ","
+           "\"host_activity\":\"" + ( host.mind().activity ? host.mind().activity.id().str() : "" ) + "\","
+           "\"host_help_target\":" + wire_quote( activity_help_target( host.mind().activity ) ) + ","
            "\"host_activity_pct\":" + std::to_string(
-               mp_compute_activity_pct( host.activity ) ) + ","
+               mp_compute_activity_pct( host.mind().activity ) ) + ","
            "\"host_activity_moves_total\":" + std::to_string(
-               host.activity ? host.activity.moves_total : 0 ) + ","
+               host.mind().activity ? host.mind().activity.moves_total : 0 ) + ","
            "\"host_morale\":" + std::to_string( host.get_morale_level() ) + ","
            "\"host_hp_cur\":" + std::to_string( mp_worst_limb_hp( host ).first ) + ","
            "\"host_hp_max\":" + std::to_string( mp_worst_limb_hp( host ).second ) + ","
@@ -597,15 +597,15 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
     }() ) +
     "\"character_revision\":" + std::to_string( ++recipient.turn.character_revision ) +
     ",\"character_turn\":" + character_turn.str() + kill_statistics_update +
-                                           ( owns_inventory_activity( *remote ) && is_rest_activity( remote->activity.id().str() ) ?
-                                                   R"(,"rest_activity":{"kind":)" + wire_quote( remote->activity.id().str() ) +
-                                                   R"(,"activity":")" + std::to_string( remote->activity.identity_generation() ) +
-                                                   R"(","moves_total":)" + std::to_string( remote->activity.moves_total ) +
-                                                   R"(,"moves_left":)" + std::to_string( remote->activity.moves_left ) + "}" : "" ) +
+                                           ( owns_inventory_activity( *remote ) && is_rest_activity( remote->mind().activity.id().str() ) ?
+                                                   R"(,"rest_activity":{"kind":)" + wire_quote( remote->mind().activity.id().str() ) +
+                                                   R"(,"activity":")" + std::to_string( remote->mind().activity.identity_generation() ) +
+                                                   R"(","moves_total":)" + std::to_string( remote->mind().activity.moves_total ) +
+                                                   R"(,"moves_left":)" + std::to_string( remote->mind().activity.moves_left ) + "}" : "" ) +
                                            ",\"bodyparts\":" + bparts_json +
                                            ",\"moves\":" + std::to_string( recipient.turn.remote_moves ) +
                                            ",\"speed\":" + std::to_string( remote->get_speed() ) +
-                                           R"(,"client_move_mode":")" + remote->move_mode.str() + "\""
+                                           R"(,"client_move_mode":")" + remote->body_state().move_mode.str() + "\""
      ",\"client_stamina\":" + std::to_string( remote->get_stamina() ) +
      ",\"client_stamina_max\":" + std::to_string( remote->get_stamina_max() ) +
      ",\"client_ctrl_veh\":" + ( controlled_vehicle( *remote, get_map() ) ? "true" : "false" ) +

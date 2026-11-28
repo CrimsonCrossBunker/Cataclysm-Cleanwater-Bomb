@@ -177,7 +177,7 @@ void Character::on_effect_int_change( const efftype_id &eid, int intensity,
         on_stat_change( "perceived_pain", get_perceived_pain() );
     }
 
-    morale->on_effect_int_change( eid, intensity, bp );
+    mind_.morale->on_effect_int_change( eid, intensity, bp );
 }
 
 

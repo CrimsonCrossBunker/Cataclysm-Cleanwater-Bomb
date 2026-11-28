@@ -62,7 +62,7 @@ int get_remaining_charges( const itype_id &tool_id )
 
 bool player_has_item_of_type( const itype_id &id )
 {
-    std::vector<item *> matching_items = get_player_character().inv->items_with(
+    std::vector<item *> matching_items = get_player_character().inventory_state().inv->items_with(
     [&]( const item & i ) {
         return i.typeId() == id;
     } );
@@ -82,7 +82,7 @@ bool character_has_item_with_var_val( const Character &they, const std::string &
 void clear_character( Character &dummy, bool skip_nutrition )
 {
     map &here = get_map();
-    dummy.lua_character_state = {};
+    dummy.identity().lua_character_state = {};
 
     dummy.set_body();
     dummy.normalize(); // In particular this clears martial arts style
@@ -91,22 +91,22 @@ void clear_character( Character &dummy, bool skip_nutrition )
     dummy.clear_worn();
     dummy.calc_encumbrance();
     dummy.invalidate_crafting_inventory();
-    dummy.inv->clear();
+    dummy.inventory_state().inv->clear();
     dummy.remove_weapon();
     dummy.clear_mutations();
     // clear_mutations() removes traits but does not rebuild bodypart topology.
     // Rebuild anatomy now so tests see baseline human limbs (e.g. feet, not talons).
     dummy.set_body();
     dummy.tally_organic_size();
-    dummy.mutation_category_level.clear();
+    dummy.body_state().mutation_category_level.clear();
     dummy.clear_bionics();
 
     // Clear stomach and then eat a nutritious meal to normalize stomach
     // contents (needs to happen before clear_morale).
-    dummy.stomach.empty();
-    dummy.guts.empty();
+    dummy.metabolism().stomach.empty();
+    dummy.metabolism().guts.empty();
     dummy.clear_vitamins();
-    dummy.health_tally = 0;
+    dummy.metabolism().health_tally = 0;
     dummy.set_sensitive( 100 );
     dummy.set_sensitive_mod( 100 );
     dummy.update_body( calendar::turn, calendar::turn ); // sets last_updated to current turn
@@ -115,14 +115,14 @@ void clear_character( Character &dummy, bool skip_nutrition )
         dummy.consume( food );
     }
 
-    dummy.prof = profession::generic();
-    dummy.hobbies.clear();
-    dummy._skills->clear();
-    *dummy.martial_arts_data = character_martial_arts();
+    dummy.identity().prof = profession::generic();
+    dummy.identity().hobbies.clear();
+    dummy.progression()._skills->clear();
+    *dummy.progression().martial_arts_data = character_martial_arts();
     dummy.clear_morale();
-    dummy.activity.set_to_null();
-    dummy.activity = player_activity();
-    dummy.backlog.clear();
+    dummy.mind().activity.set_to_null();
+    dummy.mind().activity = player_activity();
+    dummy.mind().backlog.clear();
     // Reset age/height before stored kcal since get_healthy_kcal()
     // depends on height.
     dummy.reset_chargen_attributes();
@@ -135,7 +135,7 @@ void clear_character( Character &dummy, bool skip_nutrition )
     dummy.set_speed_bonus( 0 );
     dummy.set_sleep_deprivation( 0 );
     dummy.set_moves( 0 );
-    dummy.oxygen = dummy.get_oxygen_max();
+    dummy.metabolism().oxygen = dummy.get_oxygen_max();
     for( const proficiency_id &prof : dummy.known_proficiencies() ) {
         dummy.lose_proficiency( prof, true );
     }
@@ -165,12 +165,12 @@ void clear_character( Character &dummy, bool skip_nutrition )
     dummy.set_int_bonus( 0 );
     dummy.set_per_bonus( 0 );
 
-    dummy.cash = 0;
+    dummy.identity().cash = 0;
 
     const tripoint_bub_ms spot( 60, 60, 0 );
     dummy.setpos( here, spot );
     dummy.clear_values();
-    dummy.magic = pimpl<known_magic>();
+    dummy.progression().magic = pimpl<known_magic>();
     dummy.forget_all_recipes();
     dummy.set_focus( dummy.calc_focus_equilibrium() );
 
@@ -187,7 +187,7 @@ void arm_shooter( Character &shooter, const itype_id &gun_type,
     shooter.remove_weapon();
     // XL so arrows can fit.
     if( !shooter.is_wearing( itype_debug_backpack ) ) {
-        shooter.worn.wear_item( shooter, item( itype_debug_backpack ), false, false );
+        shooter.inventory_state().worn.wear_item( shooter, item( itype_debug_backpack ), false, false );
     }
 
     const itype_id &gun_id( gun_type );
@@ -242,9 +242,9 @@ void clear_avatar()
 
 void equip_shooter( npc &shooter, const std::vector<itype_id> &apparel )
 {
-    CHECK( !shooter.in_vehicle );
+    CHECK( !shooter.body_state().in_vehicle );
     shooter.clear_worn();
-    shooter.inv->clear();
+    shooter.inventory_state().inv->clear();
     for( const itype_id &article : apparel ) {
         shooter.wear_item( item( article ) );
     }
@@ -254,30 +254,30 @@ void process_activity( Character &dummy, bool pass_time )
 {
     do {
         dummy.mod_moves( dummy.get_speed() );
-        while( dummy.get_moves() > 0 && dummy.activity ) {
-            dummy.activity.do_turn( dummy );
+        while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+            dummy.mind().activity.do_turn( dummy );
             if( pass_time ) {
                 calendar::turn += 1_seconds;
             }
         }
-    } while( dummy.activity );
+    } while( dummy.mind().activity );
 }
 
 bool process_activity_bounded( Character &dummy, const int max_turns, const int max_dispatches )
 {
     int turns = 0;
     int dispatches = 0;
-    while( dummy.activity && turns < max_turns ) {
+    while( dummy.mind().activity && turns < max_turns ) {
         dummy.mod_moves( dummy.get_speed() );
-        while( dummy.get_moves() > 0 && dummy.activity ) {
-            dummy.activity.do_turn( dummy );
+        while( dummy.get_moves() > 0 && dummy.mind().activity ) {
+            dummy.mind().activity.do_turn( dummy );
             if( ++dispatches >= max_dispatches ) {
                 return false;
             }
         }
         ++turns;
     }
-    return !dummy.activity;
+    return !dummy.mind().activity;
 }
 
 npc &spawn_npc( const point_bub_ms &p, const std::string &npc_class )
@@ -288,7 +288,7 @@ npc &spawn_npc( const point_bub_ms &p, const std::string &npc_class )
 
     npc *guy = g->find_npc( model_id );
     REQUIRE( guy != nullptr );
-    CHECK( !guy->in_vehicle );
+    CHECK( !guy->body_state().in_vehicle );
     return *guy;
 }
 
@@ -311,8 +311,8 @@ void give_and_activate_bionic( Character &you, bionic_id const &bioid )
 
     // get bionic's index - might not be "last added" due to "integrated" ones
     int bioindex = -1;
-    for( size_t i = 0; i < you.my_bionics->size(); i++ ) {
-        const bionic &bio = ( *you.my_bionics )[ i ];
+    for( size_t i = 0; i < you.body_state().my_bionics->size(); i++ ) {
+        const bionic &bio = ( *you.body_state().my_bionics )[ i ];
         if( bio.id == bioid ) {
             bioindex = i;
         }

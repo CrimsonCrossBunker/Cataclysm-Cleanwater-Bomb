@@ -547,7 +547,7 @@ void craft_actualize_alarm( item &craft, time_point now, const item_location &lo
     }
     sounds::sound( u.pos_bub(), 16, sounds::sound_t::alarm,
                    _( "beep-beep-beep!" ), false, "tool", "alarm_clock" );
-    if( !u.activity.id().is_null() ) {
+    if( !u.mind().activity.id().is_null() ) {
         g->cancel_activity_or_ignore_query( distraction_type::noise, alarm_msg );
     } else if( !u.has_destination() ) {
         add_msg( m_info, alarm_msg );

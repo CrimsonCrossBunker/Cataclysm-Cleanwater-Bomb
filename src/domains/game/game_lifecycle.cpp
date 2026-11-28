@@ -390,7 +390,7 @@ bool game::is_game_over()
         return false;
     }
     if( uquit == QUIT_DIED ) {
-        if( u.in_vehicle ) {
+        if( u.body_state().in_vehicle ) {
             here.unboard_vehicle( u.pos_bub() );
         }
         u.place_corpse( &here );
@@ -398,7 +398,7 @@ bool game::is_game_over()
     }
     if( uquit == QUIT_SUICIDE ) {
         bury_screen();
-        if( u.in_vehicle ) {
+        if( u.body_state().in_vehicle ) {
             here.unboard_vehicle( u.pos_bub() );
         }
         return true;
@@ -437,7 +437,7 @@ void game::bury_screen() const
 {
     if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
         const bool is_suicide = uquit == QUIT_SUICIDE;
-        get_event_bus().send<event_type::game_avatar_death>( u.getID(), u.name, is_suicide,
+        get_event_bus().send<event_type::game_avatar_death>( u.getID(), u.identity().name, is_suicide,
                 std::string() );
     } else {
         end_screen_data new_instance;

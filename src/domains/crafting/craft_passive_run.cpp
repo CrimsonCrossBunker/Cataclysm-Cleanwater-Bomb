@@ -611,7 +611,7 @@ void Character::start_craft( craft_command &command, const std::optional < tripo
                                                command.is_owned_start() ? this : nullptr ) );
     } else {
         // set flag to craft
-        craft_in_world.get_item()->set_var( "crafter", name );
+        craft_in_world.get_item()->set_var( "crafter", identity_.name );
         assign_activity( multi_craft_activity_actor() );
     }
 

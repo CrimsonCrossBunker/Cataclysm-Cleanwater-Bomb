@@ -82,16 +82,16 @@ TEST_CASE( "airborne_vehicle_supports_unboarded_character_above_monster", "[vehi
     // Moving between vehicle parts temporarily clears in_vehicle.
     you.setpos( here, seat, false );
     spawn_test_monster( "mon_zombie", seat + tripoint::below );
-    REQUIRE_FALSE( you.in_vehicle );
+    REQUIRE_FALSE( you.body_state().in_vehicle );
     const tripoint_abs_ms original = you.pos_abs();
     CHECK_FALSE( here.try_fall( seat, &you ) );
     CHECK( you.pos_abs() == original );
     here.board_vehicle( seat, &you );
-    you.controlling_vehicle = true;
+    you.body_state().controlling_vehicle = true;
     CHECK( capture_debugmsg_during( [&]() {
         here.board_vehicle( seat, &you );
     } ).empty() );
-    CHECK( you.controlling_vehicle );
+    CHECK( you.body_state().controlling_vehicle );
     CHECK( veh->is_passenger( you ) );
     here.unboard_vehicle( you.pos_bub() );
     you.setpos( here, tripoint_bub_ms( 61, 60, 0 ) );

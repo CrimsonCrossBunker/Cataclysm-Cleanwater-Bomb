@@ -191,8 +191,8 @@ double Character::evaluate_weapon_internal( const item &maybe_weapon, bool can_u
         bool use_silent, const int pretend_ammo ) const
 {
     if( is_wielding( maybe_weapon ) || ( !get_wielded_item() && maybe_weapon.is_null() ) ) {
-        auto cached_value = cached_info.find( "weapon_value" );
-        if( cached_value != cached_info.end() ) {
+        auto cached_value = mind_.cached_info.find( "weapon_value" );
+        if( cached_value != mind_.cached_info.end() ) {
             return cached_value->second;
         }
     }
@@ -218,7 +218,7 @@ double Character::evaluate_weapon_internal( const item &maybe_weapon, bool can_u
 
 
     if( is_wielding( maybe_weapon ) || ( !get_wielded_item() && maybe_weapon.is_null() ) ) {
-        cached_info.emplace( "weapon_value", val );
+        mind_.cached_info.emplace( "weapon_value", val );
     }
     return val;
 }
@@ -234,12 +234,12 @@ double Character::melee_value( const item &weap ) const
         my_value *= 1.0f + 0.5f * ( std::sqrt( reach ) - 1.0f );
     }
     // value polearms less to account for the trickiness of keeping the right range
-    if( weapon.has_flag( flag_POLEARM ) ) {
+    if( inventory_.weapon.has_flag( flag_POLEARM ) ) {
         my_value *= 0.8;
     }
 
     // value style weapons more
-    if( !martial_arts_data->enumerate_known_styles( weap.type->get_id() ).empty() ) {
+    if( !progression_.martial_arts_data->enumerate_known_styles( weap.type->get_id() ).empty() ) {
         my_value *= 1.5;
     }
 

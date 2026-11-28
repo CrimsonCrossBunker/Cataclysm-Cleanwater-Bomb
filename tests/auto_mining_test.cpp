@@ -68,10 +68,10 @@ TEST_CASE( "automatic_mining_recognizes_powered_mining_tools", "[movement][minin
 
     CHECK( you.pos_bub() == pos );
     if( fueled ) {
-        CHECK( you.activity.id() == ACT_JACKHAMMER );
+        CHECK( you.mind().activity.id() == ACT_JACKHAMMER );
         CHECK( you.has_destination() == automatic );
     } else {
-        CHECK_FALSE( you.activity );
+        CHECK_FALSE( you.mind().activity );
         CHECK_FALSE( you.has_destination() );
     }
 }

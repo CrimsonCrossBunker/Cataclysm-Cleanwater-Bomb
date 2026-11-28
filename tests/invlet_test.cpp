@@ -233,8 +233,8 @@ static invlet_state check_invlet( Character &you, item &it, const char invlet )
     if( it.invlet == '\0' ) {
         return NONE;
     } else if( it.invlet == invlet ) {
-        if( you.inv->assigned_invlet.find( invlet ) != you.inv->assigned_invlet.end() &&
-            you.inv->assigned_invlet[invlet] == it.typeId() ) {
+        if( you.inventory_state().inv->assigned_invlet.find( invlet ) != you.inventory_state().inv->assigned_invlet.end() &&
+            you.inventory_state().inv->assigned_invlet[invlet] == it.typeId() ) {
             return ASSIGNED;
         } else {
             return CACHED;
@@ -252,7 +252,7 @@ static void drop_at_feet( Character &you, const std::string &id )
     item_location loc( you, found );
     you.set_moves( 100 );
     you.drop( loc, you.pos_bub() );
-    you.activity.do_turn( you );
+    you.mind().activity.do_turn( you );
 
     REQUIRE( get_map().i_at( you.pos_bub() ).size() == size_before + 1 );
 }
@@ -268,7 +268,7 @@ static void pick_up_from_feet( Character &you, const std::string &id )
     you.set_moves( 100 );
     const std::vector<item_location> target_items = { item_location( map_cursor( you.pos_abs() ), found ) };
     you.assign_activity( pickup_activity_actor( target_items, { 0 }, you.pos_bub(), false ) );
-    you.activity.do_turn( you );
+    you.mind().activity.do_turn( you );
 
     REQUIRE( items.size() == size_before - 1 );
 }
@@ -416,9 +416,9 @@ static void move_item( Character &you, const std::string &id, const inventory_lo
             switch( to ) {
                 case GROUND:
                     drop_at_feet( you, id );
-                    if( !you.is_armed() && !you.worn.empty() ) {
+                    if( !you.is_armed() && !you.inventory_state().worn.empty() ) {
                         // wield the first worn item
-                        you.wield( you.worn.front() );
+                        you.wield( you.inventory_state().worn.front() );
                     }
                     break;
                 case INVENTORY:
@@ -427,9 +427,9 @@ static void move_item( Character &you, const std::string &id, const inventory_lo
                     } else {
                         you.takeoff( item_location( you, &item_at( you, id, from ) ) );
                     }
-                    if( !you.is_armed() && !you.worn.empty() ) {
+                    if( !you.is_armed() && !you.inventory_state().worn.empty() ) {
                         // wield the first worn item
-                        you.wield( you.worn.front() );
+                        you.wield( you.inventory_state().worn.front() );
                     }
                     break;
                 case WORN:
@@ -466,11 +466,11 @@ static void invlet_test( avatar &dummy, const inventory_location from, const inv
         invlet_state expected_second_invlet_state = second_invlet_state;
 
         // remove all items
-        dummy.inv->clear();
+        dummy.inventory_state().inv->clear();
         dummy.clear_worn();
         dummy.remove_weapon();
         get_map().i_clear( dummy.pos_bub() );
-        dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+        dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
         // some two items that can be wielded, worn, and picked up
         item tshirt( itype_tshirt );
@@ -548,11 +548,11 @@ static void stack_invlet_test( avatar &dummy, inventory_location from, inventory
     }
 
     // remove all items
-    dummy.inv->clear();
+    dummy.inventory_state().inv->clear();
     dummy.clear_worn();
     dummy.remove_weapon();
     get_map().i_clear( dummy.pos_bub() );
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     // some stackable item that can be wielded and worn
     item tshirt1( itype_tshirt );
@@ -601,7 +601,7 @@ static void swap_invlet_test( avatar &dummy, inventory_location loc )
     REQUIRE( loc != GROUND );
 
     // remove all items
-    dummy.inv->clear();
+    dummy.inventory_state().inv->clear();
     dummy.clear_worn();
     dummy.remove_weapon();
     get_map().i_clear( dummy.pos_bub() );
@@ -686,11 +686,11 @@ static void merge_invlet_test( avatar &dummy, inventory_location from )
                                       invlet_2 : 0;
 
         // remove all items
-        dummy.inv->clear();
+        dummy.inventory_state().inv->clear();
         dummy.clear_worn();
         dummy.remove_weapon();
         get_map().i_clear( dummy.pos_bub() );
-        dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+        dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
         // some stackable item
         item tshirt1( itype_tshirt );

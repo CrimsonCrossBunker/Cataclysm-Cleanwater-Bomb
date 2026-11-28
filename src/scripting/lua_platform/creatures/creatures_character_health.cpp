@@ -20,7 +20,7 @@ static sol::table character_mutable_state(
     result["radiation"] = character.get_rad();
     result["painkiller"] = character.get_painkiller();
     result["stored_kcal"] = character.get_stored_kcal();
-    result["cash"] = character.cash;
+    result["cash"] = character.identity().cash;
     return result;
 }
 
@@ -74,8 +74,8 @@ sol::table adjust_character(
     }
     if( adjustments.cash != 0 ) {
         const std::int64_t next_cash =
-            static_cast<std::int64_t>( character->cash ) + adjustments.cash;
-        character->cash = static_cast<int>( std::clamp<std::int64_t>(
+            static_cast<std::int64_t>( character->identity().cash ) + adjustments.cash;
+        character->identity().cash = static_cast<int>( std::clamp<std::int64_t>(
                                                 next_cash,
                                                 std::numeric_limits<int>::min(),
                                                 std::numeric_limits<int>::max() ) );

@@ -261,7 +261,7 @@ npc_snapshot_data capture_npc_snapshot(
     snapshot.mission = io::enum_to_string( entry.mission );
     snapshot.status = entry.get_current_status();
     snapshot.activity = entry.get_current_activity();
-    snapshot.male = entry.male;
+    snapshot.male = entry.identity().male;
     snapshot.dead = entry.is_dead();
     snapshot.hallucination = entry.is_hallucination();
     snapshot.enemy = entry.is_enemy();
@@ -294,7 +294,7 @@ npc_snapshot_data capture_npc_snapshot(
             selected_mission->has_generic_rewards()
         };
     }
-    snapshot.travelling = !entry.omt_path.empty();
+    snapshot.travelling = !entry.mind().omt_path.empty();
     snapshot.ai_rules = capture_ai_rules( entry );
     snapshot.opinion = entry.op_of_u;
     // Preserve negative values in the native signed personality fields.

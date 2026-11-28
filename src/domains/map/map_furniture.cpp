@@ -97,7 +97,7 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
                 return;
             }
             who.invalidate_grabbed_furniture( get_abs( p ) );
-            if( !furn_reset && who.pos_bub() + who.grab_point == p && !new_f.is_movable() ) {
+            if( !furn_reset && who.pos_bub() + who.body_state().grab_point == p && !new_f.is_movable() ) {
                 who.add_msg_if_player( _( "The %s you were grabbing is destroyed!" ), old_f.name() );
                 who.grab( object_type::NONE );
             }
@@ -191,7 +191,7 @@ bool map::can_move_furniture( const tripoint_bub_ms &pos, Character *you ) const
     ///\EFFECT_STR determines what furniture the player can move
     int adjusted_str = you->get_str();
     if( you->is_mounted() ) {
-        auto *mons = you->mounted_creature.get();
+        auto *mons = you->body_state().mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) && mons->mech_str_addition() != 0 ) {
             adjusted_str = mons->mech_str_addition();
         }

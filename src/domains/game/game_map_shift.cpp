@@ -190,8 +190,8 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     for( monster &critter : all_monsters() ) {
         despawn_monster( critter );
     }
-    bool controlling_vehicle = player.controlling_vehicle;
-    if( player.in_vehicle ) {
+    bool controlling_vehicle = player.body_state().controlling_vehicle;
+    if( player.body_state().in_vehicle ) {
         here.unboard_vehicle( player.pos_bub() );
     }
     std::unique_ptr<vehicle> vehicle_ref;
@@ -244,7 +244,7 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     here.reset_vehicles_sm_pos();
     if( here.veh_at( player.pos_bub() ) ) {
         here.board_vehicle( player.pos_bub(), &player );
-        player.controlling_vehicle = controlling_vehicle;
+        player.body_state().controlling_vehicle = controlling_vehicle;
     }
     if( !place_items.empty() && !undo_shift ) {
         tripoint_bub_ms item_center = item_travellers_location.value_or( player.pos_bub( here ) );

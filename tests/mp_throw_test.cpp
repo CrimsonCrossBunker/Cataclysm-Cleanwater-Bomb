@@ -164,8 +164,8 @@ TEST_CASE( "authoritative_throw_matches_native_damage_cost_and_rng", "[multiplay
     if( blind ) {
         reference.mod_moves( -reference.get_speed() * 2 );
     }
-    reference.last_target = expected_victim;
-    reference.last_target_pos = expected_victim->pos_abs();
+    reference.mind().last_target = expected_victim;
+    reference.mind().last_target_pos = expected_victim->pos_abs();
     mark_ranged_target( reference, true );
     item thrown = *reference.get_wielded_item();
     reference.get_wielded_item()->mod_charges( -1 );
@@ -411,8 +411,8 @@ TEST_CASE( "authoritative_sling_matches_native_ignition_damage_cost_and_rng",
     const int64_t weapon_uid = who.get_wielded_item()->uid().get_value();
     const cata_default_random_engine before =
         rng_get_engine(); // NOLINT(cata-determinism) Snapshot only; no independent draws.
-    reference.last_target = expected_victim;
-    reference.last_target_pos = expected_victim->pos_abs();
+    reference.mind().last_target = expected_victim;
+    reference.mind().last_target_pos = expected_victim->pos_abs();
     mark_ranged_target( reference, true );
     const auto expected = launch_sling( reference, reference_ammo, expected_victim->pos_bub() );
     REQUIRE( expected );
@@ -427,7 +427,7 @@ TEST_CASE( "authoritative_sling_matches_native_ignition_damage_cost_and_rng",
     CHECK( lighter->ammo_remaining() == reference_lighter->ammo_remaining() );
     CHECK( who.get_moves() == reference.get_moves() );
     CHECK( who.get_stamina() == reference.get_stamina() );
-    CHECK( who.recoil == reference.recoil );
+    CHECK( who.body_state().recoil == reference.body_state().recoil );
     CHECK( who.get_skill_level_object( skill_throw ).exercise( true ) ==
            reference.get_skill_level_object( skill_throw ).exercise( true ) );
     CHECK( victim->get_hp() == expected_victim->get_hp() );

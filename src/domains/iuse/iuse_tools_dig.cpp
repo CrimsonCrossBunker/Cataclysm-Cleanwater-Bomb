@@ -162,7 +162,7 @@ std::optional<int> iuse::crowbar_weak( Character *p, item *it, const tripoint_bu
 
 std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    if( !p || !it || ( p->activity.execution() == activity_execution::authoritative &&
+    if( !p || !it || ( p->mind().activity.execution() == activity_execution::authoritative &&
                        !valid_adjacent_tool_target( adjacent_tool_action::pry, *p, get_map(), *it,
                                get_map().get_abs( pos ) ) ) ) {
         return std::nullopt;
@@ -247,7 +247,7 @@ std::optional<int> iuse::makemound( Character *who, item *tool, const tripoint_b
         return std::nullopt;
     }
     map &here = get_map();
-    const bool authority = who->activity.execution() == activity_execution::authoritative;
+    const bool authority = who->mind().activity.execution() == activity_execution::authoritative;
     if( !authority && !who->is_avatar() ) {
         return std::nullopt;
     }
@@ -409,7 +409,7 @@ static std::optional<int> dig_tool( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    if( p->activity.execution() == activity_execution::authoritative &&
+    if( p->mind().activity.execution() == activity_execution::authoritative &&
         !valid_adjacent_tool_target( activity == ACT_PICKAXE ? adjacent_tool_action::mine :
                                      adjacent_tool_action::drill, *p, get_map(), *it,
                                      get_map().get_abs( target ) ) ) {
@@ -495,7 +495,7 @@ std::optional<int> iuse::pick_lock( Character *p, item *it, const tripoint_bub_m
     map &here = get_map();
     std::optional<tripoint_bub_ms> target = pos;
     if( pos == p->pos_bub() ) {
-        if( !p->is_avatar() || p->activity.execution() == activity_execution::authoritative ) {
+        if( !p->is_avatar() || p->mind().activity.execution() == activity_execution::authoritative ) {
             return std::nullopt;
         }
         target = lockpick_activity_actor::select_location( static_cast<avatar &>( *p ) );

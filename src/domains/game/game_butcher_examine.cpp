@@ -253,7 +253,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     map &here = get_map();
 
     static const std::string salvage_string = "salvage";
-    if( u.controlling_vehicle ) {
+    if( u.body_state().controlling_vehicle ) {
         add_msg( m_info, _( "You can't butcher while driving!" ) );
         return;
     }
@@ -628,7 +628,7 @@ pulp_data game::calculate_character_ability_to_pulp( const Character &you )
 
     add_msg_debug( debugmode::DF_ACTIVITY,
                    "you: %s\nbash weapon: %s\nfinal pulp_power_bash: %s\npulp_power_stomps: %s\n",
-                   you.name.c_str(), pair_bash.second.type->id.c_str(), pair_bash.first, pulp_power_bash,
+                   you.identity().name.c_str(), pair_bash.second.type->id.c_str(), pair_bash.first, pulp_power_bash,
                    pulp_power_stomps, bash_factor );
 
     bash_factor = std::pow( bash_factor, 1.8f );

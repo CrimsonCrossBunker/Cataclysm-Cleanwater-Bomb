@@ -769,10 +769,10 @@ TEST_CASE( "lua_npc_services_use_the_owned_dialogue_selection",
     const sol::table training = npc_services["training"];
     const sol::protected_function start_training = training["start_selected"];
     REQUIRE( invoke( start_training( provider_handle, remote_handle, "player" ) )["ok"].get<bool>() );
-    CHECK( remote.activity.id() == activity_id( "ACT_TRAIN" ) );
-    CHECK( remote.activity.execution() == activity_execution::authoritative );
+    CHECK( remote.mind().activity.id() == activity_id( "ACT_TRAIN" ) );
+    CHECK( remote.mind().activity.execution() == activity_execution::authoritative );
     CHECK( provider.opinion_of( remote.getID() ).owed < debt_before + remote_mission->get_value() );
-    CHECK_FALSE( host.activity );
+    CHECK_FALSE( host.mind().activity );
     CHECK( provider.op_of_u.owed == 27 );
     CHECK( provider.chatbin.mission_selected == host_selection );
 }

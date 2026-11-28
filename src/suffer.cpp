@@ -305,13 +305,13 @@ void suffer::mutation_power( Character &you, const trait_id &mut_id )
         }
         if( mut_id->mana ) {
             // no enough mana
-            if( you.magic->available_mana() < mut_id->cost ) {
+            if( you.progression().magic->available_mana() < mut_id->cost ) {
                 you.add_msg_if_player( m_warning,
                                        _( "You don't have enough mana to keep your %s going." ),
                                        you.mutation_name( mut_id ) );
                 you.deactivate_mutation( mut_id );
             } else {
-                you.magic->mod_mana( you, -mut_id->cost );
+                you.progression().magic->mod_mana( you, -mut_id->cost );
             }
         }
 
@@ -342,17 +342,17 @@ void suffer::mutation_power( Character &you, const trait_id &mut_id )
 void suffer::while_underwater( Character &you )
 {
     if( !you.has_flag( json_flag_GILLS ) ) {
-        you.oxygen--;
+        you.metabolism().oxygen--;
     }
-    if( you.oxygen < 12 && ( you.worn_with_flag( flag_REBREATHER ) ||
+    if( you.metabolism().oxygen < 12 && ( you.worn_with_flag( flag_REBREATHER ) ||
                              you.has_flag( json_flag_REBREATHER_INTERNAL ) ||
                              ( you.worn_with_flag( flag_SCBA_ON ) &&
                                you.has_item_with_flag( flag_SCBA_TANK_ON ) ) ) ) {
-        you.oxygen += 12;
+        you.metabolism().oxygen += 12;
     }
-    if( you.oxygen <= 5 ) {
+    if( you.metabolism().oxygen <= 5 ) {
         if( you.has_bionic( bio_gills ) && you.get_power_level() >= bio_gills->power_trigger ) {
-            you.oxygen += 5;
+            you.metabolism().oxygen += 5;
             you.mod_power_level( -bio_gills->power_trigger );
         } else {
             you.add_msg_if_player( m_bad, _( "You're drowning!" ) );
@@ -460,17 +460,17 @@ void suffer::while_grabbed( Character &you )
 
     if( crowd == crush_grabs_req ) {
         // only a chance to lose breath at minimum grabs
-        you.oxygen -= rng( 0, 1 );
+        you.metabolism().oxygen -= rng( 0, 1 );
     } else if( crowd <= crush_grabs_req * 2 ) {
-        you.oxygen -= 1;
+        you.metabolism().oxygen -= 1;
     } else if( crowd <= crush_grabs_req * 3 ) {
-        you.oxygen -= rng( 1, 2 );
+        you.metabolism().oxygen -= rng( 1, 2 );
     } else if( crowd <= crush_grabs_req * 4 ) {
-        you.oxygen -= 2;
+        you.metabolism().oxygen -= 2;
     }
 
     // a few warnings before starting to take damage
-    if( you.oxygen <= 5 ) {
+    if( you.metabolism().oxygen <= 5 ) {
         you.add_msg_if_player( m_bad, _( "You're suffocating!" ) );
         if( uistate.distraction_oxygen && you.is_avatar() ) {
             g->cancel_activity_or_ignore_query( distraction_type::oxygen, _( "You're suffocating!" ) );
@@ -478,9 +478,9 @@ void suffer::while_grabbed( Character &you )
         // your characters chest is being crushed and you are dying
         you.apply_damage( nullptr, you.get_random_body_part_of_type( bp_type::torso ), rng( 1,
                 4 ) );
-    } else if( you.oxygen <= 15 ) {
+    } else if( you.metabolism().oxygen <= 15 ) {
         you.add_msg_if_player( m_bad, _( "You can't breathe with all this weight!" ) );
-    } else if( you.oxygen <= 25 ) {
+    } else if( you.metabolism().oxygen <= 25 ) {
         you.add_msg_if_player( m_bad, _( "You're having difficulty breathing!" ) );
     }
 }
@@ -493,7 +493,7 @@ void suffer::from_addictions( Character &you )
     } else if( you.has_trait( trait_NONADDICTIVE ) ) {
         timer = -3_hours;
     }
-    for( addiction &cur_addiction : you.addictions ) {
+    for( addiction &cur_addiction : you.metabolism().addictions ) {
         for( const efftype_id &effect : cur_addiction.type->get_satisfying_effects() ) {
             if( you.has_effect( effect ) ) {
                 cur_addiction.sated = cur_addiction.type->get_default_sated();
@@ -685,7 +685,7 @@ void suffer::from_asthma( Character &you, const int current_stim )
     bool oxygenator = you.has_bionic( bio_gills ) &&
                       you.get_power_level() >= ( bio_gills->power_trigger / 8 );
     if( you.underwater ) {
-        you.oxygen = you.oxygen / 2;
+        you.metabolism().oxygen = you.metabolism().oxygen / 2;
         auto_use = false;
     }
 
@@ -864,7 +864,7 @@ std::map<bodypart_id, float> Character::bodypart_exposure()
         bp_exposure[bp] = 1.0f;
     }
     // For every item worn, for every body part, adjust coverage
-    worn.bodypart_exposure( bp_exposure, all_body_parts );
+    inventory_.worn.bodypart_exposure( bp_exposure, all_body_parts );
     return bp_exposure;
 }
 
@@ -1160,13 +1160,13 @@ void suffer::from_other_mutations( Character &you )
         }
     }
     //Web Weavers...weave web
-    if( you.has_active_mutation( trait_WEB_WEAVER ) && !you.in_vehicle ) {
+    if( you.has_active_mutation( trait_WEB_WEAVER ) && !you.body_state().in_vehicle ) {
         // this adds intensity to if its not already there.
         here.add_field( position, fd_web, 1 );
 
     }
 
-    if( you.has_active_mutation( trait_SNAIL_TRAIL ) && !you.in_vehicle ) {
+    if( you.has_active_mutation( trait_SNAIL_TRAIL ) && !you.body_state().in_vehicle ) {
         here.add_field( position, fd_sludge, 1 );
 
     }
@@ -1190,12 +1190,12 @@ void suffer::from_other_mutations( Character &you )
         }
     }
 
-    if( you.has_trait( trait_WEB_SPINNER ) && !you.in_vehicle && one_in( 3 ) ) {
+    if( you.has_trait( trait_WEB_SPINNER ) && !you.body_state().in_vehicle && one_in( 3 ) ) {
         // this adds intensity to if its not already there.
         here.add_field( position, fd_web, 1 );
     }
 
-    if( you.has_trait( trait_MUCUS_SECRETION ) && !you.in_vehicle && one_in( 2033 ) ) {
+    if( you.has_trait( trait_MUCUS_SECRETION ) && !you.body_state().in_vehicle && one_in( 2033 ) ) {
         here.add_field( position, fd_sludge, 1 );
     }
 
@@ -1297,7 +1297,7 @@ void suffer::from_radiation( Character &you )
             get_event_bus().send<event_type::character_radioactively_mutates>( you.getID() );
         }
         if( you.get_rad() > 50 && rng( 1, 3000 ) < you.get_rad() &&
-            ( you.stomach.contains() > 0_ml || radiation_increasing || !you.in_sleep_state() ) ) {
+            ( you.metabolism().stomach.contains() > 0_ml || radiation_increasing || !you.in_sleep_state() ) ) {
             you.vomit();
             you.mod_rad( -1 );
         }
@@ -1327,9 +1327,9 @@ void suffer::from_radiation( Character &you )
         you.mod_rad( -5 );
     }
 
-    while( you.slow_rad >= 1000 ) {
+    while( you.metabolism().slow_rad >= 1000 ) {
         you.mod_rad( 1 );
-        you.slow_rad -= 1000;
+        you.metabolism().slow_rad -= 1000;
     }
 }
 
@@ -1536,20 +1536,20 @@ void suffer::from_exertion( Character &you )
     float max_activity = you.maximum_exertion_level();
 
     // Only if there are changes (duh)
-    if( new_weary_level != you.old_weary_level ) {
-        apply_weariness( you, new_weary_level, you.old_weary_level );
+    if( new_weary_level != you.metabolism().old_weary_level ) {
+        apply_weariness( you, new_weary_level, you.metabolism().old_weary_level );
     }
 
     // Significantly slow the rate of messaging when in an activity
-    const int chance = you.activity ? to_turns<int>( 48_minutes ) : to_turns<int>( 5_minutes );
-    if( !you.in_sleep_state() && you.activity_history.activity( false ) > max_activity &&
+    const int chance = you.mind().activity ? to_turns<int>( 48_minutes ) : to_turns<int>( 5_minutes );
+    if( !you.in_sleep_state() && you.metabolism().activity_history.activity( false ) > max_activity &&
         one_in( chance ) ) {
         you.add_msg_if_player( m_bad,
                                _( "You're tiring out; continuing to work at this rate will be slower." ) );
     }
 
     // This must happen at the end, for hopefully obvious reasons
-    you.old_weary_level = new_weary_level;
+    you.metabolism().old_weary_level = new_weary_level;
 }
 
 void suffer::without_sleep( Character &you, const int sleep_deprivation )
@@ -1729,7 +1729,7 @@ void suffer::from_artifact_resonance( Character &you, int amt )
         } else if( amt > 4500 && one_in( 2 ) ) {
             //bad effects from moderately high resonance
             rng_outcome = rng( 1, 3 );
-            if( rng_outcome == 1  && !you.in_vehicle ) {
+            if( rng_outcome == 1  && !you.body_state().in_vehicle ) {
                 you.add_msg_player_or_npc( m_bad, _( "You suddenly shift slightly." ),
                                            _( "<npcname> suddenly shifts slightly." ) );
                 teleport::teleport_creature( you, 1, 1, true, false );
@@ -1781,7 +1781,7 @@ void Character::suffer()
         mod_power_level( trickle );
     }
 
-    for( bionic &bio : *my_bionics ) {
+    for( bionic &bio : *body_state_.my_bionics ) {
         process_bionic( bio );
     }
 
@@ -1892,7 +1892,7 @@ bool Character::irradiate( float rads, bool bypass )
             it->irradiation += delta;
 
             // If in inventory (not worn), don't print anything.
-            if( inv->has_item( *it ) ) {
+            if( inventory_.inv->has_item( *it ) ) {
                 continue;
             }
 
@@ -2184,7 +2184,7 @@ void Character::add_addiction( const addiction_id &type, int strength )
         timer = 6_hours;
     }
     //Update existing addiction
-    for( addiction &i : addictions ) {
+    for( addiction &i : metabolism_.addictions ) {
         if( i.type != type ) {
             continue;
         }
@@ -2213,14 +2213,14 @@ void Character::add_addiction( const addiction_id &type, int strength )
     if( roll < strength ) {
         const std::string type_name = type->get_type_name().translated();
         add_msg_debug( debugmode::DF_CHAR_HEALTH, "%s got addicted to %s", disp_name(), type_name );
-        addictions.emplace_back( type, 1 );
+        metabolism_.addictions.emplace_back( type, 1 );
         get_event_bus().send<event_type::gains_addiction>( getID(), type );
     }
 }
 
 bool Character::has_addiction( const addiction_id &type ) const
 {
-    return std::any_of( addictions.begin(), addictions.end(),
+    return std::any_of( metabolism_.addictions.begin(), metabolism_.addictions.end(),
     [type]( const addiction & ad ) {
         return ad.type == type && ad.intensity >= MIN_ADDICTION_LEVEL;
     } );
@@ -2228,22 +2228,22 @@ bool Character::has_addiction( const addiction_id &type ) const
 
 void Character::rem_addiction( const addiction_id &type )
 {
-    auto iter = std::find_if( addictions.begin(), addictions.end(),
+    auto iter = std::find_if( metabolism_.addictions.begin(), metabolism_.addictions.end(),
     [type]( const addiction & ad ) {
         return ad.type == type;
     } );
 
-    if( iter != addictions.end() ) {
-        addictions.erase( iter );
+    if( iter != metabolism_.addictions.end() ) {
+        metabolism_.addictions.erase( iter );
         get_event_bus().send<event_type::loses_addiction>( getID(), type );
     }
 }
 
 int Character::addiction_level( const addiction_id &type ) const
 {
-    auto iter = std::find_if( addictions.begin(), addictions.end(),
+    auto iter = std::find_if( metabolism_.addictions.begin(), metabolism_.addictions.end(),
     [type]( const addiction & ad ) {
         return ad.type == type;
     } );
-    return iter != addictions.end() ? iter->intensity : 0;
+    return iter != metabolism_.addictions.end() ? iter->intensity : 0;
 }

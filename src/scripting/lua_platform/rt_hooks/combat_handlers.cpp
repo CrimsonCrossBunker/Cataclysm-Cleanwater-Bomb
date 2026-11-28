@@ -271,15 +271,15 @@ std::optional<bool> invoke_technique_condition_handler(
     payload["stamina"] = character.get_stamina();
     payload["mounted"] = character.is_mounted();
     payload["mount_kind"] = std::move( mount_kind );
-    payload["activity_active"] = !character.activity.is_null();
-    payload["activity_id"] = character.activity.is_null() ? std::string() :
-                             character.activity.id().str();
+    payload["activity_active"] = !character.mind().activity.is_null();
+    payload["activity_id"] = character.mind().activity.is_null() ? std::string() :
+                             character.mind().activity.id().str();
     payload["grabbed"] = player != nullptr &&
                          player->get_grab_type() != object_type::NONE;
     payload["auto_moving"] = character.is_auto_moving();
     payload["hauling"] = character.is_hauling();
-    payload["in_vehicle"] = character.in_vehicle;
-    payload["controlling_vehicle"] = character.controlling_vehicle;
+    payload["in_vehicle"] = character.body_state().in_vehicle;
+    payload["controlling_vehicle"] = character.body_state().controlling_vehicle;
     payload["crouching"] = character.is_crouching();
     payload["prone"] = character.is_prone();
     payload["in_shell"] = character.has_active_mutation( trait_SHELL2 ) ||

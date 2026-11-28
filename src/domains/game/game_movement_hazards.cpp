@@ -163,7 +163,7 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
         return true;
     }
     // Currently driving around, ignore the monster, they have no chance against a proper car anyway (-:
-    if( u.controlling_vehicle && !get_option<bool>( "SAFEMODEVEH" ) ) {
+    if( u.body_state().controlling_vehicle && !get_option<bool>( "SAFEMODEVEH" ) ) {
         return true;
     }
     // Monsters around and we don't want to run
@@ -365,7 +365,7 @@ bool game::prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_lo
     }
     if( !harmful_stuff->empty() && who.is_mounted() && here.is_open_air( dest_loc ) ) {
         who.add_msg_if_player( m_warning, _( "Your %s refuses to move over that ledge!" ),
-                               who.mounted_creature->get_name() );
+                               who.body_state().mounted_creature->get_name() );
         return false;
     }
     return true;
@@ -484,10 +484,10 @@ std::vector<std::string> game::get_dangerous_tile( const Character &who,
     } else if( here.has_flag( ter_furn_flag::TFLAG_SHARP, dest_loc ) &&
                !here.has_flag( ter_furn_flag::TFLAG_SHARP, who.pos_bub() ) &&
                !who.has_flag( json_flag_ALL_TERRAIN_NAVIGATION ) &&
-               !( who.in_vehicle || here.veh_at( dest_loc ) ) &&
+               !( who.body_state().in_vehicle || here.veh_at( dest_loc ) ) &&
                who.get_dex() < magic_number_78 &&
                !( who.is_mounted() &&
-                  who.mounted_creature->get_armor_type( damage_cut, bodypart_id( "torso" ) ) >= 10 ) &&
+                  who.body_state().mounted_creature->get_armor_type( damage_cut, bodypart_id( "torso" ) ) >= 10 ) &&
                !std::all_of( sharp_bps.begin(), sharp_bps.end(), sharp_bp_check ) ) {
         harmful_stuff.push_back( here.name( dest_loc ) );
     }
@@ -559,7 +559,7 @@ void game::on_move_effects( Character &who )
         return;
     }
     // apply martial art move bonuses
-    who.martial_arts_data->ma_onmove_effects( who );
+    who.progression().martial_arts_data->ma_onmove_effects( who );
 
     if( lifetime && who.is_avatar() ) {
         sfx::do_ambient();
@@ -618,17 +618,17 @@ void game::start_hauling( Character &who, const tripoint_bub_ms &pos )
     } ), candidate_items.end() );
     // Find target items and quantities thereof for the new activity
     who.trim_haul_list( candidate_items );
-    std::vector<item_location> target_items = who.haul_list;
+    std::vector<item_location> target_items = who.inventory_state().haul_list;
 
-    if( who.is_autohauling() && !who.suppress_autohaul ) {
-        for( const item_location &item : who.haul_list ) {
+    if( who.is_autohauling() && !who.inventory_state().suppress_autohaul ) {
+        for( const item_location &item : who.inventory_state().haul_list ) {
             candidate_items.erase( std::remove( candidate_items.begin(), candidate_items.end(), item ),
                                    candidate_items.end() );
         }
-        if( who.hauling_filter.empty() ) {
+        if( who.inventory_state().hauling_filter.empty() ) {
             target_items.insert( target_items.end(), candidate_items.begin(), candidate_items.end() );
         } else {
-            std::function<bool( const item & )> filter = item_filter_from_string( who.hauling_filter );
+            std::function<bool( const item & )> filter = item_filter_from_string( who.inventory_state().hauling_filter );
             std::copy_if( candidate_items.begin(), candidate_items.end(), std::back_inserter( target_items ),
             [&filter]( const item_location & item ) {
                 return filter( *item );
@@ -636,8 +636,8 @@ void game::start_hauling( Character &who, const tripoint_bub_ms &pos )
         }
     }
 
-    who.suppress_autohaul = false;
-    who.haul_list.clear();
+    who.inventory_state().suppress_autohaul = false;
+    who.inventory_state().haul_list.clear();
 
     // Quantity of 0 means move all
     const std::vector<int> quantities( target_items.size(), 0 );
@@ -658,7 +658,7 @@ void game::start_hauling( Character &who, const tripoint_bub_ms &pos )
     const move_items_activity_actor actor( target_items, quantities, to_vehicle, relative_destination,
                                            true );
     player_activity activity( actor );
-    activity.set_execution( who.activity.execution() );
+    activity.set_execution( who.mind().activity.execution() );
     who.assign_activity( activity );
 }
 

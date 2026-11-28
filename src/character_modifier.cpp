@@ -342,7 +342,7 @@ static float move_mode_move_cost_modifier( const Character &c, const skill_id & 
 {
     // Both walk and run speed drop to half their maximums as stamina approaches 0.
     // Convert stamina to a float first to allow for decimal place carrying
-    return c.move_mode->move_speed_mult();
+    return c.body_state().move_mode->move_speed_mult();
 }
 
 static float stamina_move_cost_modifier( const Character &c, const skill_id & )

@@ -64,10 +64,10 @@ static void remove_and_reinstall_gunmod( item_location gun, const itype_id &mod_
     const ret_val<void> compatible = gun->is_gunmod_compatible( *detached );
     INFO( compatible.str() );
     REQUIRE( compatible.success() );
-    you.activity = player_activity( gunmod_add_activity_actor( 100, "" ) );
-    you.activity.targets = { gun, detached };
-    you.activity.values = { 0, 100, 0, 0 };
-    you.activity.start_or_resume( you, false );
+    you.mind().activity = player_activity( gunmod_add_activity_actor( 100, "" ) );
+    you.mind().activity.targets = { gun, detached };
+    you.mind().activity.values = { 0, 100, 0, 0 };
+    you.mind().activity.start_or_resume( you, false );
     process_activity( you, true );
     REQUIRE( gun->gunmod_find( mod_type ) );
     CHECK( gun->weight() == before_weight );

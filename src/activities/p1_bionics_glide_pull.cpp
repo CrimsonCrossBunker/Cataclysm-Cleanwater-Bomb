@@ -445,11 +445,11 @@ void glide_activity_actor::start( player_activity &act, Character &who )
     }
     const std::uint64_t generation = act.identity_generation();
     const auto still_current = [&]() {
-        return lifetime && who.activity.identity_generation() == generation &&
-               who.activity.actor.get() == this;
+        return lifetime && who.mind().activity.identity_generation() == generation &&
+               who.mind().activity.actor.get() == this;
     };
     const on_out_of_scope clear_replaced_glide( [&]() {
-        if( lifetime && !still_current() && who.activity.id() != ACT_GLIDE &&
+        if( lifetime && !still_current() && who.mind().activity.id() != ACT_GLIDE &&
             who.has_effect( effect_gliding ) ) {
             end_glide_effect( who );
         }
@@ -496,11 +496,11 @@ void glide_activity_actor::do_turn( player_activity &act, Character &who )
     }
     const std::uint64_t generation = act.identity_generation();
     const auto still_current = [&]() {
-        return lifetime && who.activity.identity_generation() == generation &&
-               who.activity.actor.get() == this;
+        return lifetime && who.mind().activity.identity_generation() == generation &&
+               who.mind().activity.actor.get() == this;
     };
     const on_out_of_scope clear_replaced_glide( [&]() {
-        if( lifetime && !still_current() && who.activity.id() != ACT_GLIDE &&
+        if( lifetime && !still_current() && who.mind().activity.id() != ACT_GLIDE &&
             who.has_effect( effect_gliding ) ) {
             end_glide_effect( who );
         }

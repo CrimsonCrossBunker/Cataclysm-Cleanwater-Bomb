@@ -127,7 +127,7 @@ void zone_activity_actor::start( player_activity &act, Character &who )
 void zone_activity_actor::do_turn( player_activity &act, Character &you )
 {
     const character_action_guard lifetime( you );
-    const uint64_t activity_generation = you.activity.identity_generation();
+    const uint64_t activity_generation = you.mind().activity.identity_generation();
     ensure_zone_origin( you );
     update_vehicle_zone_cache();
 
@@ -137,7 +137,7 @@ void zone_activity_actor::do_turn( player_activity &act, Character &you )
     }
     if( stage == INIT ) {
         stage_init( act, you );
-        if( !lifetime || you.activity.identity_generation() != activity_generation ||
+        if( !lifetime || you.mind().activity.identity_generation() != activity_generation ||
             act.actor.get() != this ) {
             return;
         }
@@ -149,7 +149,7 @@ void zone_activity_actor::do_turn( player_activity &act, Character &you )
                        you.has_destination() ? 1 : 0,
                        coord_set.size() );
         if( !stage_think( act, you ) || !lifetime ||
-            you.activity.identity_generation() != activity_generation || act.actor.get() != this ) {
+            you.mind().activity.identity_generation() != activity_generation || act.actor.get() != this ) {
             return;
         }
     }
@@ -165,7 +165,7 @@ void zone_activity_actor::do_turn( player_activity &act, Character &you )
         // stage_do can null this activity (routing) or swap in another one
         // (gunmod removal); either destroys this actor, so read no member
         // unless the activity still holds the dispatched actor
-        if( !lifetime || you.activity.identity_generation() != activity_generation || act.is_null() ||
+        if( !lifetime || you.mind().activity.identity_generation() != activity_generation || act.is_null() ||
             act.actor.get() != dispatched ) {
             return;
         }
@@ -181,7 +181,7 @@ void zone_activity_actor::do_turn( player_activity &act, Character &you )
                            zero_move_dispatches );
             zero_move_dispatches = 0;
             on_no_progress( you );
-            if( !lifetime || you.activity.identity_generation() != activity_generation || act.is_null() ||
+            if( !lifetime || you.mind().activity.identity_generation() != activity_generation || act.is_null() ||
                 act.actor.get() != dispatched ) {
                 return;
             }

@@ -493,7 +493,7 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
     const tripoint_abs_ms origin = who.pos_abs();
     const season_type foraging_season = static_cast<season_type>( season );
     act.set_to_null();
-    const std::uint64_t generation = who.activity.identity_generation();
+    const std::uint64_t generation = who.mind().activity.identity_generation();
     const tripoint_bub_ms bush = here.get_bub( position );
     here.ter_set( bush, here.get_ter_transforms_into( bush ) );
     const ter_id depleted = here.ter( bush );
@@ -556,7 +556,7 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
     }
     for( const item_location &product : products ) {
         if( !lifetime || !context || who.pos_abs() != origin ||
-            who.activity.identity_generation() != generation ) {
+            who.mind().activity.identity_generation() != generation ) {
             return;
         }
         if( product && product.pos_abs() == origin ) {
@@ -570,12 +570,12 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
         }
     }
     if( !lifetime || !context || who.pos_abs() != origin ||
-        who.activity.identity_generation() != generation ) {
+        who.mind().activity.identity_generation() != generation ) {
         return;
     }
     iexamine::practice_survival_while_foraging( who );
     if( lifetime && context && who.pos_abs() == origin &&
-        who.activity.identity_generation() == generation && here.ter( bush ) == depleted ) {
+        who.mind().activity.identity_generation() == generation && here.ter( bush ) == depleted ) {
         here.maybe_trigger_trap( bush, who, true );
     }
 }

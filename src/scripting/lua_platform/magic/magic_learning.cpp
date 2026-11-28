@@ -50,7 +50,7 @@ sol::table snapshot_known_spell(
     sol::state_view lua, Character &character,
     const spell_id &id )
 {
-    known_magic &magic = *character.magic;
+    known_magic &magic = *character.progression().magic;
     spell &known = magic.get_spell( id );
     sol::table result = lua.create_table();
     result["id"] = script_game_id( "spell", id.str() );
@@ -125,7 +125,7 @@ sol::table list_known(
         return make_game_error_result( state, *error );
     }
     std::vector<spell_id> spells =
-        character->magic->spells();
+        character->progression().magic->spells();
     std::sort(
         spells.begin(), spells.end(),
     []( const spell_id & lhs, const spell_id & rhs ) {
@@ -175,7 +175,7 @@ sol::table knows_spell(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const bool known = character->magic->knows_spell(
+    const bool known = character->progression().magic->knows_spell(
                            spell_id( requested_id.value() ) );
     return make_game_value_result(
                state, sol::make_object( state, known ) );
@@ -198,7 +198,7 @@ sol::table get_known(
         return make_game_error_result( state, *error );
     }
     const spell_id id( requested_id.value() );
-    if( !character->magic->knows_spell( id ) ) {
+    if( !character->progression().magic->knows_spell( id ) ) {
         return make_game_error_result(
         state, game_handle_error{
             "not_known",
@@ -231,11 +231,11 @@ sol::table effective_spell_level(
     const spell_id id( raw_spell_id );
     int level = -1;
     if( id == spell_id::NULL_ID() ) {
-        for( const spell *known : character->magic->get_spells() ) {
+        for( const spell *known : character->progression().magic->get_spells() ) {
             level = std::max( known->get_effective_level(), level );
         }
-    } else if( character->magic->knows_spell( id ) ) {
-        level = character->magic->get_spell( id ).get_effective_level();
+    } else if( character->progression().magic->knows_spell( id ) ) {
+        level = character->progression().magic->get_spell( id ).get_effective_level();
     }
     return make_game_value_result(
                state, sol::make_object( state, level ) );
@@ -260,13 +260,13 @@ sol::table can_learn_spell(
     const spell_id id( requested_id.value() );
     sol::table value = state.create_table();
     value["known"] =
-        character->magic->knows_spell( id );
+        character->progression().magic->knows_spell( id );
     value["can_learn"] =
-        character->magic->can_learn_spell(
+        character->progression().magic->can_learn_spell(
             *character, id );
     value["time"] =
         script_time_duration::from_native(
-            character->magic->time_to_learn_spell(
+            character->progression().magic->time_to_learn_spell(
                 *character, id ) );
     return make_game_value_result(
                state,
@@ -349,7 +349,7 @@ sol::table learn_spell(
         return make_game_error_result( state, *error );
     }
     const spell_id id( requested_id.value() );
-    known_magic &magic = *character->magic;
+    known_magic &magic = *character->progression().magic;
     if( magic.knows_spell( id ) ) {
         return make_game_error_result(
         state, game_handle_error{
@@ -408,7 +408,7 @@ sol::table forget_spell(
         return make_game_error_result( state, *error );
     }
     const spell_id id( requested_id.value() );
-    known_magic &magic = *character->magic;
+    known_magic &magic = *character->progression().magic;
     if( !magic.knows_spell( id ) ) {
         return make_game_error_result(
         state, game_handle_error{
@@ -468,7 +468,7 @@ sol::table adjust_spell(
         return make_game_error_result( state, *error );
     }
     const spell_id id( requested_id.value() );
-    known_magic &magic = *character->magic;
+    known_magic &magic = *character->progression().magic;
     if( !native_assignment && !magic.knows_spell( id ) ) {
         return make_game_error_result(
         state, game_handle_error{
@@ -531,7 +531,7 @@ sol::table adjust_school_levels(
     }
     const trait_id school( requested_school.value() );
     const character_action_guard lifetime( *character );
-    known_magic &magic = *character->magic;
+    known_magic &magic = *character->progression().magic;
     int adjusted = 0;
     for( const spell_id &id : magic.spells() ) {
         if( !lifetime ) {
@@ -567,7 +567,7 @@ sol::table spell_count(
         return make_game_error_result( state, *error );
     }
     int count = 0;
-    for( const spell *known : character->magic->get_spells() ) {
+    for( const spell *known : character->progression().magic->get_spells() ) {
         if( !school || known->spell_class() == *school ) {
             ++count;
         }
@@ -602,7 +602,7 @@ sol::table spell_level_sum(
         return make_game_error_result( state, *error );
     }
     std::int64_t sum = 0;
-    for( const spell *known : character->magic->get_spells() ) {
+    for( const spell *known : character->progression().magic->get_spells() ) {
         const int level = known->get_effective_level();
         if( ( !school || known->spell_class() == *school ) &&
             level >= minimum_level ) {
@@ -631,7 +631,7 @@ sol::table school_level(
     }
     const trait_id school( requested_school.value() );
     int level = -1;
-    for( const spell *known : character->magic->get_spells() ) {
+    for( const spell *known : character->progression().magic->get_spells() ) {
         if( known->spell_class() == school ) {
             level = std::max(
                         level, known->get_effective_level() );
@@ -661,9 +661,9 @@ sol::table spell_difficulty(
     const spell_id id( requested_id.value() );
     const bool baseline = requested_baseline.value_or( false );
     const int value = baseline ||
-                      !character->magic->knows_spell( id ) ?
+                      !character->progression().magic->knows_spell( id ) ?
                       id->get_difficulty( *character ) :
-                      character->magic->get_spell( id ).get_difficulty(
+                      character->progression().magic->get_spell( id ).get_difficulty(
                           *character );
     return make_game_value_result(
                state, sol::make_object( state, value ) );

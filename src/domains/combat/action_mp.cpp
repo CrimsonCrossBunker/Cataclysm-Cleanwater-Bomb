@@ -133,9 +133,9 @@ void do_deathcam_action( const action_id &act, avatar &player_character )
 {
     switch( act ) {
         case ACTION_CENTER:
-            player_character.view_offset.x() = g->driving_view_offset.x();
-            player_character.view_offset.y() = g->driving_view_offset.y();
-            player_character.view_offset.z() = 0;
+            player_character.mind().view_offset.x() = g->driving_view_offset.x();
+            player_character.mind().view_offset.y() = g->driving_view_offset.y();
+            player_character.mind().view_offset.z() = 0;
             break;
 
         case ACTION_SHIFT_N:
@@ -157,7 +157,7 @@ void do_deathcam_action( const action_id &act, avatar &player_character )
                 { ACTION_SHIFT_NW, { point::north_west, point::north } },
             };
             int soffset = get_option<int>( "MOVE_VIEW_OFFSET" );
-            player_character.view_offset += g->is_tileset_isometric()
+            player_character.mind().view_offset += g->is_tileset_isometric()
                                             ? shift_delta.at( act ).second * soffset
                                             : shift_delta.at( act ).first * soffset;
         }
@@ -330,7 +330,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
         };
 
         if( act == ACTION_MOVE_UP || act == ACTION_MOVE_DOWN ) {
-            if( mp_locked || cata_mp::is_client_waiting_for_ack() || player_character.activity ) {
+            if( mp_locked || cata_mp::is_client_waiting_for_ack() || player_character.mind().activity ) {
                 return false;
             }
             map &here = get_map();
@@ -367,7 +367,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
                 return true;
             }
 
-            if( mp_locked || cata_mp::is_client_waiting_for_ack() || player_character.activity ) {
+            if( mp_locked || cata_mp::is_client_waiting_for_ack() || player_character.mind().activity ) {
                 return false;
             }
             const tripoint_rel_ms direction( get_delta_from_movement_action( act, iso_rotate::yes ), 0 );
@@ -417,7 +417,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
             return true;
         }
         if( act == ACTION_PAUSE ) {
-            if( player_character.activity && player_character.activity.is_interruptible_with_kb() ) {
+            if( player_character.mind().activity && player_character.mind().activity.is_interruptible_with_kb() ) {
                 g->cancel_activity_query( _( "Confirm:" ) );
                 return true;
             }
@@ -571,7 +571,7 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
     // together.  If a follower slower than the avatar has fallen
     // behind, spend the rest of the turn waiting for it to catch up
     // instead of stepping away again.
-    if( player_character.is_auto_moving() && !player_character.in_vehicle ) {
+    if( player_character.is_auto_moving() && !player_character.body_state().in_vehicle ) {
         npc *slowest_follower = nullptr;
         int worst_lag = 0;
         const int player_speed = player_character.get_speed();

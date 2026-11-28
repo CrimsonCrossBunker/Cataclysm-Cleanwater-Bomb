@@ -340,7 +340,7 @@ static void configure_swimmer( avatar &swimmer, const move_mode_id move_mode,
     }
 
     if( config.prof != nullptr ) {
-        swimmer.prof = config.prof;
+        swimmer.identity().prof = config.prof;
         swimmer.add_profession_items();
     }
 

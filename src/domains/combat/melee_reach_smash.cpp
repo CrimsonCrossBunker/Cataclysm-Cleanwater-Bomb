@@ -118,7 +118,7 @@ Character::smash_result Character::smash( map &here, tripoint_bub_ms &smashp,
     const auto context = here.get_context_reference();
     const tripoint_abs_ms origin = pos_abs();
     if( is_mounted() ) {
-        auto *mons = mounted_creature.get();
+        auto *mons = body_state_.mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             if( !mons->check_mech_powered() ) {
                 add_msg( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
@@ -151,7 +151,7 @@ Character::smash_result Character::smash( map &here, tripoint_bub_ms &smashp,
         return ret;
     }
     if( is_mounted() ) {
-        monster *crit = mounted_creature.get();
+        monster *crit = body_state_.mounted_creature.get();
         if( crit->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             crit->use_mech_power( 3_kJ );
         }
@@ -282,7 +282,7 @@ Character::smash_result Character::smash( map &here, tripoint_bub_ms &smashp,
             }
         }
         mod_moves( -move_cost * weary_mult );
-        recoil = MAX_RECOIL;
+        body_state_.recoil = MAX_RECOIL;
 
         if( bash_result.success ) {
             ret.success = true;
@@ -364,7 +364,7 @@ void Character::reach_attack( const tripoint_bub_ms &p, int forced_movecost,
     static const matec_id no_technique_id( "" );
     matec_id force_technique = no_technique_id;
     /** @EFFECT_MELEE >5 allows WHIP_DISARM technique */
-    if( weapon.has_flag( flag_WHIP ) && ( get_skill_level( skill_melee ) > 5 ) && one_in( 3 ) ) {
+    if( inventory_.weapon.has_flag( flag_WHIP ) && ( get_skill_level( skill_melee ) > 5 ) && one_in( 3 ) ) {
         force_technique = WHIP_DISARM;
     }
 
@@ -376,11 +376,11 @@ void Character::reach_attack( const tripoint_bub_ms &p, int forced_movecost,
     // Original target size, used when there are monsters in front of our target
     const int target_size = critter != nullptr ? static_cast<int>( critter->get_size() ) : 2;
     // Reset last target pos
-    last_target_pos = std::nullopt;
+    mind_.last_target_pos = std::nullopt;
     // Max out recoil
-    recoil = MAX_RECOIL;
+    body_state_.recoil = MAX_RECOIL;
 
-    int move_cost = attack_speed( weapon );
+    int move_cost = attack_speed( inventory_.weapon );
     float skill = std::min( 10.0f, get_skill_level( skill_melee ) );
     int t = 0;
     map &here = get_map();
@@ -415,10 +415,10 @@ void Character::reach_attack( const tripoint_bub_ms &p, int forced_movecost,
             break;
         } else if( here.impassable( path_point ) &&
                    // Fences etc. Spears can stab through those
-                   !( weapon.has_flag( flag_SPEAR ) &&
+                   !( inventory_.weapon.has_flag( flag_SPEAR ) &&
                       here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, path_point ) ) ) {
             /** @ARM_STR increases bash effects when reach attacking past something */
-            here.bash( path_point, get_arm_str() + weapon.damage_melee( damage_bash ) );
+            here.bash( path_point, get_arm_str() + inventory_.weapon.damage_melee( damage_bash ) );
             handle_melee_wear( get_wielded_item() );
             reduce_moves_from_attack( forced_movecost, move_cost );
             return;
@@ -428,7 +428,7 @@ void Character::reach_attack( const tripoint_bub_ms &p, int forced_movecost,
     if( critter == nullptr ) {
         add_msg_if_player( _( "You swing at the air." ) );
 
-        const ma_technique miss_recovery = martial_arts_data->get_miss_recovery( *this );
+        const ma_technique miss_recovery = progression_.martial_arts_data->get_miss_recovery( *this );
 
         if( miss_recovery.id != tec_none ) {
             move_cost /= 3; // "Probing" is faster than a regular miss
@@ -443,8 +443,8 @@ void Character::reach_attack( const tripoint_bub_ms &p, int forced_movecost,
         return;
     }
 
-    reach_attacking = true;
+    body_state_.reach_attacking = true;
     melee_attack_abstract( *critter, true, force_technique, false, forced_movecost );
-    reach_attacking = false;
+    body_state_.reach_attacking = false;
 }
 

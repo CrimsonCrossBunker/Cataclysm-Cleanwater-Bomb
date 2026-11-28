@@ -203,7 +203,7 @@ void draw_trail( const tripoint_bub_ms &start, const tripoint_bub_ms &end, const
     std::vector<tripoint_bub_ms> pts;
     avatar &player_character = get_avatar();
     const tripoint_bub_ms pos = player_character.pos_bub( here );
-    tripoint_bub_ms center = pos + player_character.view_offset;
+    tripoint_bub_ms center = pos + player_character.mind().view_offset;
     if( start != end ) {
         //Draw trail
         pts = line_to( start, end, 0, 0 );
@@ -224,7 +224,7 @@ void draw_trail( const tripoint_bub_ms &start, const tripoint_bub_ms &end, const
             ccb::legacy_frontends::menus::draw_terrain_putch( *g, point( POSX, POSY ), c_white, sym );
         } else {
             ccb::legacy_frontends::menus::draw_terrain_putch(
-                *g, pts.back().raw().xy() - player_character.view_offset.xy().raw() +
+                *g, pts.back().raw().xy() - player_character.mind().view_offset.xy().raw() +
                 point( POSX - pos.x(), POSY - pos.y() ),
                 c_white, sym );
         }
@@ -270,8 +270,8 @@ bool game::apply_view_action( const view_action &selection )
         }
     } else if( selection.action == view_action::kind::fire ) {
         if( selection.subject && u.sees( here, *selection.subject ) ) {
-            u.last_target = shared_from( *selection.subject );
-            u.recoil = MAX_RECOIL;
+            u.mind().last_target = shared_from( *selection.subject );
+            u.body_state().recoil = MAX_RECOIL;
             avatar_action::fire_wielded_weapon( u );
             return true;
         }

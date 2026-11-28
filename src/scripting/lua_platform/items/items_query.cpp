@@ -79,13 +79,13 @@ std::optional<game_handle_error> build_item_query_root(
                 result.roots.push_back( location.get_item() );
             }
         } else if( descriptor.slot == "worn" ) {
-            for( item_location location : character.worn.top_items_loc( character ) ) {
+            for( item_location location : character.inventory_state().worn.top_items_loc( character ) ) {
                 if( location && !location->is_null() ) {
                     result.roots.push_back( location.get_item() );
                 }
             }
         } else {
-            for( std::list<item> *stack : character.inv->slice() ) {
+            for( std::list<item> *stack : character.inventory_state().inv->slice() ) {
                 if( stack == nullptr ) {
                     return game_handle_error{
                         "traversal_invalid",

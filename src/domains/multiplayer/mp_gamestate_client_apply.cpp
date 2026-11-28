@@ -128,7 +128,7 @@ bool client_apply_message( const std::string &msg )
                 } else {
                     mp_session().client_pickup.revision = revision;
                 }
-                you.recoil = message.get_float( "recoil" );
+                you.body_state().recoil = message.get_float( "recoil" );
                 you.mark_aim_cache_dirty();
                 firearm_view_state &view = mp_session().client_firearm;
                 if( view.phase == firearm_view_phase::pending && view.weapon ==
@@ -498,7 +498,7 @@ bool client_apply_message( const std::string &msg )
                 }
             }
             mp_log( "[cdda-mp] DIAG cli-render: proxy='" + host_name + "' own_av='" +
-                    you.name + "'" );
+                    you.identity().name + "'" );
             if( jo.has_bool( "partner_swapped" ) && jo.get_bool( "partner_swapped" ) ) {
                 add_msg( _( "%s swaps places with you." ), jo.get_string( "swap_from", host_name ) );
             }
@@ -522,7 +522,7 @@ bool client_apply_message( const std::string &msg )
             if( host_npc ) {
                 const move_mode_id mode_id( jo.get_string( "host_move_mode" ) );
                 if( mode_id.is_valid() ) {
-                    host_npc->move_mode = mode_id;
+                    host_npc->body_state().move_mode = mode_id;
                 }
             }
         }
@@ -617,7 +617,7 @@ bool client_apply_message( const std::string &msg )
         }
         if( jo.has_string( "client_move_mode" ) ) {
             const move_mode_id mode_id( jo.get_string( "client_move_mode" ) );
-            you.move_mode = mode_id;
+            you.body_state().move_mode = mode_id;
             // Do NOT cancel desired_move_mode here — that would nuke a pending run/crouch
             // toggle the player just pressed before this state packet arrived.
             // The commit in handle_action already calls cancel_desired when set_movement_mode

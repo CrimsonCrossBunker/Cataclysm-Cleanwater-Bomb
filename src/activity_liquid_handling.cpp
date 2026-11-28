@@ -59,8 +59,8 @@ bool apply_activity_liquid_choice( Character &who, std::vector<item_location> &p
     const character_action_guard lifetime( who );
     map &here = get_map();
     const auto context = here.get_context_reference();
-    const auto generation = who.activity.identity_generation();
-    const activity_actor *const actor = who.activity.actor.get();
+    const auto generation = who.mind().activity.identity_generation();
+    const activity_actor *const actor = who.mind().activity.actor.get();
     item_location source = pending.back();
     const auto position = source.pos_abs();
     const int before = source->charges;
@@ -93,8 +93,8 @@ bool apply_activity_liquid_choice( Character &who, std::vector<item_location> &p
             remainder = item_location( map_cursor( position ), &placed );
         }
     }
-    if( lifetime && context && who.activity.identity_generation() == generation &&
-        who.activity.actor.get() == actor ) {
+    if( lifetime && context && who.mind().activity.identity_generation() == generation &&
+        who.mind().activity.actor.get() == actor ) {
         if( remainder ) {
             pending.push_back( remainder );
         }
@@ -118,13 +118,13 @@ bool process_activity_liquids( Character &who, std::vector<item_location> &pendi
     } else if( who.is_avatar() && !cata_mp::is_client_mode() ) {
         const character_action_guard lifetime( who );
         const auto context = get_map().get_context_reference();
-        const auto generation = who.activity.identity_generation();
-        const activity_actor *const actor = who.activity.actor.get();
+        const auto generation = who.mind().activity.identity_generation();
+        const activity_actor *const actor = who.mind().activity.actor.get();
         const item liquid( *pending.back() );
         const auto choice = query_liquid_destination( liquid, nullptr, pending.back()->uid().get_value(),
             true );
-        if( lifetime && context && who.activity.identity_generation() == generation &&
-            who.activity.actor.get() == actor ) {
+        if( lifetime && context && who.mind().activity.identity_generation() == generation &&
+            who.mind().activity.actor.get() == actor ) {
             if( choice.kind == LD_NULL ) {
                 who.cancel_activity();
             } else if( choice.kind != LD_CONSUME || who.will_eat( liquid, true ).success() ) {

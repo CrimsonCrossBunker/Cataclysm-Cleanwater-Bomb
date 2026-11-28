@@ -42,9 +42,9 @@ player_activity veh_shape::start( const tripoint_bub_ms &pos )
     map &temp = here; // Work around to get 'here' to be accepted into the lambda list
     avatar &you = get_avatar();
     on_out_of_scope cleanup( [&temp]() {
-        temp.invalidate_map_cache( get_avatar().view_offset.z() );
+        temp.invalidate_map_cache( get_avatar().mind().view_offset.z() );
     } );
-    restore_on_out_of_scope view_offset_prev( you.view_offset );
+    restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
 
     cursor_allowed.clear();
     for( const vpart_reference &part : veh.get_all_parts() ) {
@@ -62,7 +62,7 @@ player_activity veh_shape::start( const tripoint_bub_ms &pos )
     const auto target_ui_cb = make_shared_fast<game::draw_callback_t>(
     [&]() {
         const avatar &you = get_avatar();
-        g->draw_cursor_unobscuring( you.pos_bub( here ) + you.view_offset );
+        g->draw_cursor_unobscuring( you.pos_bub( here ) + you.mind().view_offset );
     } );
     g->add_draw_callback( target_ui_cb );
     ui_adaptor ui;
@@ -97,7 +97,7 @@ player_activity veh_shape::start( const tripoint_bub_ms &pos )
                 }, part );
                 if( part.has_value() ) {
                     change_part_shape( part.value() );
-                    if( cata_mp::is_client_mode() && you.activity.execution() == activity_execution::presentation ) {
+                    if( cata_mp::is_client_mode() && you.mind().activity.execution() == activity_execution::presentation ) {
                         return player_activity();
                     }
                 }
@@ -240,7 +240,7 @@ bool veh_shape::set_cursor_pos( const tripoint_bub_ms &new_pos )
         here.invalidate_map_cache( z );
     }
     cursor_pos = target_pos;
-    you.view_offset = cursor_pos - you.pos_bub();
+    you.mind().view_offset = cursor_pos - you.pos_bub();
     return true;
 }
 

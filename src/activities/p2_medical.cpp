@@ -61,8 +61,8 @@ bool firstaid_activity_actor::prepare_owned_turn( Character &who )
         !healing_allowed( who, *patient, source, selected_part.id(), allow_theft ) ) {
         return false;
     }
-    who.activity.targets = { source };
-    who.activity.str_values = { selected_part.str() };
+    who.mind().activity.targets = { source };
+    who.mind().activity.str_values = { selected_part.str() };
     return true;
 }
 
@@ -248,11 +248,11 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
     }
 
     // A native healing callback may have installed a replacement activity.
-    if( who.activity.identity_generation() != identity ) {
+    if( who.mind().activity.identity_generation() != identity ) {
         return;
     }
-    who.activity.set_to_null();
-    who.activity.values.clear();
+    who.mind().activity.set_to_null();
+    who.mind().activity.values.clear();
 
     if( !owned && who.is_avatar() && patient->is_avatar() ) {
         uistate.open_menu = []() {

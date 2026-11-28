@@ -133,7 +133,7 @@ target_handler::trajectory target_ui::run()
 
     avatar &player_character = get_avatar();
     on_out_of_scope cleanup( [&here, &player_character]() {
-        here.invalidate_map_cache( player_character.posz() + player_character.view_offset.z() );
+        here.invalidate_map_cache( player_character.posz() + player_character.mind().view_offset.z() );
     } );
 
     shared_ptr_fast < game::draw_callback_t > target_ui_cb = make_shared_fast <
@@ -175,7 +175,7 @@ target_handler::trajectory target_ui::run()
         set_view_offset( src - you->pos_bub( here ) );
     }
     if( mode == TargetMode::Fire ) {
-        last_aim_pos = you->last_target_pos ? here.get_bub( *you->last_target_pos ) : src;
+        last_aim_pos = you->mind().last_target_pos ? here.get_bub( *you->mind().last_target_pos ) : src;
     }
     update_target_list();
 

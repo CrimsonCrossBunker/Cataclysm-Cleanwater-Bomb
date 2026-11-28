@@ -141,21 +141,6 @@ item extract_item_or_charges( Character &who, item_location &loc, int max_count,
     taken = loc->count_by_charges() ? std::max( 1, loc->charges ) : 1;
     return who.i_rem( loc.get_item() );
 }
-body_part_tag map_bp_tag( const body_part_type &bpt ) noexcept
-{
-    const bp_type t = bpt.primary_limb_type();
-    if( t == bp_type::leg || t == bp_type::foot || t == bp_type::wing ) {
-        return body_part_tag::locomotion;
-    }
-    if( t == bp_type::arm || t == bp_type::hand || t == bp_type::tail ) {
-        return body_part_tag::manipulator;
-    }
-    if( t == bp_type::sensor ) {
-        return body_part_tag::sensor;
-    }
-    return ( t == bp_type::head || t == bp_type::torso || bpt.is_vital )
-           ? body_part_tag::vital : body_part_tag::organ;
-}
 
 int total_hp( const Creature &target )
 {
@@ -200,11 +185,7 @@ class live_body_adapter final : public sim::body::creature_body_iface
             shared_ptr_fast<monster> keep_mon;
             Creature *c = resolve_entity( target, keep_mon );
             if( const Character *ch = c ? c->as_character() : nullptr ) {
-                for( const bodypart_id &bp : ch->get_all_body_parts() ) {
-                    const body_part_type &bpt = bp.obj();
-                    out.push_back( { bp.id().str(), map_bp_tag( bpt ), ch->get_part_hp_cur( bp ),
-                                     ch->get_part_hp_max( bp ), std::max( 0.1f, bpt.hit_size ) } );
-                }
+                return ch->body_state().read_sim_parts( *ch );
             } else if( const monster *mon = c ? c->as_monster() : nullptr ) {
                 out.push_back( { "torso", sim::body::body_part_tag::vital, mon->get_hp(), mon->get_hp_max(), 1.0f } );
             }
@@ -443,13 +424,13 @@ class live_item_adapter final : public sim::items::item_world_iface
                 }
             }
             const int moves_before = who->get_moves();
-            const std::uint64_t act_gen_before = who->activity.identity_generation();
+            const std::uint64_t act_gen_before = who->mind().activity.identity_generation();
             const int charges_before = loc->count_by_charges() ? loc->charges : 1;
             const auto ref = loc->get_safe_reference();
             const auto execution_progressed = [&]( const bool destroyed ) -> bool {
                 item *ref_ptr = ref.get();
                 return destroyed || !ref_ptr || who->get_moves() != moves_before ||
-                who->activity.identity_generation() != act_gen_before ||
+                who->mind().activity.identity_generation() != act_gen_before ||
                              ( ref_ptr->count_by_charges() && ref_ptr->charges != charges_before );
             };
             if( has_native_use || has_lua || has_explicit_coord ) {
@@ -593,7 +574,7 @@ class live_craft_adapter final : public sim::crafting::craft_world_iface
                 return fail( err, "Actor cannot start craft non-interactively: " + id );
             }
             who->make_craft( rid, batch );
-            if( !who->activity ) {
+            if( !who->mind().activity ) {
                 return fail( err, "Craft failed to start activity: " + id );
             }
             return true;

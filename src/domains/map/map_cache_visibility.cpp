@@ -514,7 +514,7 @@ void map::build_map_cache( const int zlev, bool skip_lightmap )
     avatar &u = get_avatar();
     Character::moncam_cache_t mcache = u.get_active_moncams();
     Character::moncam_cache_t diff;
-    std::set_symmetric_difference( u.moncam_cache.begin(), u.moncam_cache.end(), mcache.begin(),
+    std::set_symmetric_difference( u.body_state().moncam_cache.begin(), u.body_state().moncam_cache.end(), mcache.begin(),
                                    mcache.end(), std::inserter( diff, diff.end() ) );
     camera_cache_dirty |= !diff.empty();
     const tripoint_abs_ms p = get_abs( observer_position( get_player_character() ) );
@@ -531,9 +531,9 @@ void map::build_map_cache( const int zlev, bool skip_lightmap )
         set_draw_points_cache_dirty();
     }
     if( camera_cache_dirty ) {
-        u.moncam_cache = mcache;
+        u.body_state().moncam_cache = mcache;
         bool cumulative = seen_cache_dirty;
-        for( Character::cached_moncam const &mon : u.moncam_cache ) {
+        for( Character::cached_moncam const &mon : u.body_state().moncam_cache ) {
             if( inbounds( mon.second ) ) {
                 int const range = mon.first->type->vision_day;
                 build_seen_cache( get_bub( mon.second ), mon.second.z(), range, cumulative,

@@ -146,8 +146,8 @@ bool are_requirements_nearby(
                id == ACT_MULTIPLE_MINE ||
                id == ACT_MULTIPLE_MOP;
     };
-    const bool check_weight = check_weight_if( activity_to_restore ) || ( !you.backlog.empty() &&
-        check_weight_if( you.backlog.front().id() ) );
+    const bool check_weight = check_weight_if( activity_to_restore ) || ( !you.mind().backlog.empty() &&
+        check_weight_if( you.mind().backlog.front().id() ) );
 
     if( check_weight ) {
         volume_allowed = you.free_space();
@@ -455,13 +455,13 @@ std::optional<requirement_id> vehicle_work_requirements( Character &you,
         const vehicle *veh = veh_pointer_or_null( here.veh_at( src_loc ) );
         // we already checked this in can_do_activity() but check again just incase.
         if( !veh ) {
-            you.activity_vehicle_part_index = 1;
+            you.mind().activity_vehicle_part_index = 1;
             return std::nullopt;
         }
         requirement_data reqs;
-        if( you.activity_vehicle_part_index >= 0 &&
-            you.activity_vehicle_part_index < static_cast<int>( veh->part_count() ) ) {
-            const vpart_info &vpi = veh->part( you.activity_vehicle_part_index ).info();
+        if( you.mind().activity_vehicle_part_index >= 0 &&
+            you.mind().activity_vehicle_part_index < static_cast<int>( veh->part_count() ) ) {
+            const vpart_info &vpi = veh->part( you.mind().activity_vehicle_part_index ).info();
             if( reason == do_activity_reason::NEEDS_VEH_DECONST ) {
                 reqs = vpi.removal_requirements();
             } else if( reason == do_activity_reason::NEEDS_VEH_REPAIR ) {

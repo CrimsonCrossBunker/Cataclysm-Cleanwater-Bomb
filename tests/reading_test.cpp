@@ -89,7 +89,7 @@ TEST_CASE( "identifying_unread_books", "[reading][book][identify]" )
 {
     clear_avatar();
     Character &dummy = get_avatar();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     GIVEN( "character has some unidentified books" ) {
         item_location book1 = dummy.i_add( item( itype_novel_western ) );
@@ -115,7 +115,7 @@ TEST_CASE( "reading_a_book_for_fun", "[reading][book][fun]" )
     clear_avatar();
     Character &dummy = get_avatar();
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     GIVEN( "a fun book" ) {
         item_location book = dummy.i_add( item( itype_novel_western ) );
@@ -186,7 +186,7 @@ TEST_CASE( "character_reading_speed", "[reading][character][speed]" )
 {
     clear_avatar();
     Character &dummy = get_avatar();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     // Note: read_speed() returns number of moves;
     // 6000 == 60 seconds
@@ -236,7 +236,7 @@ TEST_CASE( "estimated_reading_time_for_a_book", "[reading][book][time]" )
     REQUIRE( dummy.has_part( bodypart_id( "eyes" ) ) );
     REQUIRE( dummy.get_limb_score( limb_score_vision ) != 0 );
 
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     // Easy, medium, and hard books
     item_location child = dummy.i_add( item( itype_child_book ) );
@@ -326,7 +326,7 @@ TEST_CASE( "reasons_for_not_being_able_to_read", "[reading][reasons]" )
     clear_map_without_vision();
     Character &dummy = get_avatar();
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
     set_time_to_day();
     std::vector<std::string> reasons;
     std::vector<std::string> expect_reasons;
@@ -408,7 +408,7 @@ TEST_CASE( "reasons_for_not_being_able_to_read", "[reading][reasons]" )
         WHEN( "there is nothing preventing you from reading" ) {
             REQUIRE_FALSE( dummy.has_trait( trait_ILLITERATE ) );
             REQUIRE_FALSE( dummy.has_trait( trait_HYPEROPIC ) );
-            REQUIRE_FALSE( dummy.in_vehicle );
+            REQUIRE_FALSE( dummy.body_state().in_vehicle );
             REQUIRE( dummy.has_morale_to_read() );
 
             THEN( "you can read!" ) {
@@ -429,7 +429,7 @@ TEST_CASE( "determining_book_mastery", "[reading][book][mastery]" )
 
     avatar dummy;
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     item_location child = dummy.i_add( item( itype_child_book ) );
     item_location alpha = dummy.i_add( item( itype_recipe_alpha ) );
@@ -480,7 +480,7 @@ TEST_CASE( "reading_a_book_for_skill", "[reading][book][skill]" )
     clear_avatar();
     Character &dummy = get_avatar();
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     item_location alpha = dummy.i_add( item( itype_recipe_alpha ) );
     REQUIRE( alpha->is_book() );
@@ -519,20 +519,20 @@ static void test_ebook_is_reading( avatar &dummy, item_location ereader, item_lo
         CHECK( dummy.time_to_read( *booklc, dummy ) == chapter_time );
         read_activity_actor actor( dummy.time_to_read( *booklc, dummy ), booklc, ereader, true,
                                    dummy.getID().get_value() );
-        dummy.activity = player_activity( actor );
+        dummy.mind().activity = player_activity( actor );
 
         REQUIRE( ereader->ammo_remaining( ) == 100 );
 
-        dummy.activity.start_or_resume( dummy, false );
-        REQUIRE( dummy.activity.id() == ACT_READ );
-        CHECK( dummy.activity.moves_total == to_moves<int>( chapter_time ) );
-        CHECK( dummy.activity.moves_left == to_moves<int>( chapter_time ) );
+        dummy.mind().activity.start_or_resume( dummy, false );
+        REQUIRE( dummy.mind().activity.id() == ACT_READ );
+        CHECK( dummy.mind().activity.moves_total == to_moves<int>( chapter_time ) );
+        CHECK( dummy.mind().activity.moves_left == to_moves<int>( chapter_time ) );
 
         CHECK( ereader->ammo_remaining( ) == 99 );
 
-        dummy.activity.do_turn( dummy );
+        dummy.mind().activity.do_turn( dummy );
 
-        CHECK( dummy.activity.id() == ACT_READ );
+        CHECK( dummy.mind().activity.id() == ACT_READ );
 
         AND_THEN( "the displayed chapter time matches a complete reading activity" ) {
             const int speed = GENERATE( 80, 100, 125, 150 );
@@ -549,24 +549,24 @@ static void test_ebook_is_reading( avatar &dummy, item_location ereader, item_lo
 
             const std::string displayed = game_menus::inv::read_chapter_time( dummy, *booklc, dummy );
             CHECK( displayed.find( "<color_light_red>" ) == std::string::npos );
-            dummy.activity = player_activity( read_activity_actor( work, booklc, ereader, false ) );
-            dummy.activity.start_or_resume( dummy, false );
-            REQUIRE( dummy.activity.moves_total == to_moves<int>( work ) );
-            REQUIRE( dummy.activity.moves_left == to_moves<int>( work ) );
+            dummy.mind().activity = player_activity( read_activity_actor( work, booklc, ereader, false ) );
+            dummy.mind().activity.start_or_resume( dummy, false );
+            REQUIRE( dummy.mind().activity.moves_total == to_moves<int>( work ) );
+            REQUIRE( dummy.mind().activity.moves_left == to_moves<int>( work ) );
 
             const time_point start = calendar::turn;
             process_activity( dummy, true );
             const time_duration elapsed = calendar::turn - start;
-            REQUIRE_FALSE( dummy.activity );
+            REQUIRE_FALSE( dummy.mind().activity );
             CHECK( displayed == to_string_approx( elapsed, false ) );
         }
 
         AND_THEN( "the next chapter takes the same amount of time" ) {
-            dummy.activity.moves_left = 0;
-            dummy.activity.actor->finish( dummy.activity, dummy );
-            REQUIRE( dummy.activity.id() == ACT_READ );
-            CHECK( dummy.activity.moves_total == to_moves<int>( chapter_time ) );
-            CHECK( dummy.activity.moves_left == to_moves<int>( chapter_time ) );
+            dummy.mind().activity.moves_left = 0;
+            dummy.mind().activity.actor->finish( dummy.mind().activity, dummy );
+            REQUIRE( dummy.mind().activity.id() == ACT_READ );
+            CHECK( dummy.mind().activity.moves_total == to_moves<int>( chapter_time ) );
+            CHECK( dummy.mind().activity.moves_left == to_moves<int>( chapter_time ) );
         }
 
         AND_THEN( "ereader has spent a charge while reading" ) {
@@ -574,10 +574,10 @@ static void test_ebook_is_reading( avatar &dummy, item_location ereader, item_lo
 
             AND_THEN( "ereader runs out of battery" ) {
                 ereader->ammo_consume( ereader->ammo_remaining( ), dummy.pos_bub(), &dummy );
-                dummy.activity.do_turn( dummy );
+                dummy.mind().activity.do_turn( dummy );
 
                 THEN( "reading stops" ) {
-                    CHECK( dummy.activity.id() != ACT_READ );
+                    CHECK( dummy.mind().activity.id() != ACT_READ );
                 }
             }
         }
@@ -680,7 +680,7 @@ TEST_CASE( "reading_a_book_with_an_ebook_reader", "[reading][book][ereader]" )
 
     WHEN( "having a book in the inventory" ) {
 
-        dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+        dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
         item_location ereader = dummy.i_add( item( itype_test_ebook_reader ) );
 
         ereader->put_in( book, pocket_type::E_FILE_STORAGE );

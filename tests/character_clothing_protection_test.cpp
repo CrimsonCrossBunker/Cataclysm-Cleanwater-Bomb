@@ -41,7 +41,7 @@ TEST_CASE( "clothing_warmth_ignores_absent_body_parts", "[character][clothing][w
 
     std::map<bodypart_id, int> warmth;
     const std::string debug_message = capture_debugmsg_during( [&] {
-        warmth = dummy.worn.warmth( dummy );
+        warmth = dummy.inventory_state().worn.warmth( dummy );
     } );
 
     CHECK( debug_message.empty() );
@@ -143,7 +143,7 @@ TEST_CASE( "burnt_out_smoking_items_do_not_provide_wind_resistance", "[character
         avatar &dummy = get_avatar();
         clear_character( dummy );
         dummy.wear_item( item( itype_test_protective_clothing ), false );
-        const auto expected = dummy.worn.wind_resistance( dummy );
+        const auto expected = dummy.inventory_state().worn.wind_resistance( dummy );
         const auto worn = dummy.wear_item( item( itype_id( smoking_item.first ) ), false );
         REQUIRE( worn.has_value() );
         // Smoking converts the worn item in place when it burns out.
@@ -151,7 +151,7 @@ TEST_CASE( "burnt_out_smoking_items_do_not_provide_wind_resistance", "[character
         REQUIRE( ( **worn ).get_covered_body_parts().none() );
         std::map<bodypart_id, int> actual;
         const std::string debug_message = capture_debugmsg_during( [&] {
-            actual = dummy.worn.wind_resistance( dummy );
+            actual = dummy.inventory_state().worn.wind_resistance( dummy );
         } );
         CHECK( debug_message.empty() );
         CHECK( actual == expected );

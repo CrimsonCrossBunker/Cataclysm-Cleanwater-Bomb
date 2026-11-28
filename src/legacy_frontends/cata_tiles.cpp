@@ -2109,13 +2109,13 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
         if( do_draw_async_anim ) {
             draw_async_anim();
         }
-    } else if( you.view_offset != tripoint_rel_ms::zero && !you.in_vehicle ) {
+    } else if( you.mind().view_offset != tripoint_rel_ms::zero && !you.body_state().in_vehicle ) {
         // check to see if player is located at ter
         draw_from_id_string( "cursor", TILE_CATEGORY::NONE, empty_string,
                              tripoint_bub_ms( g->ter_view_p.xy(), center.z() ), 0, 0, lit_level::LIT,
                              false );
     }
-    if( you.controlling_vehicle ) {
+    if( you.body_state().controlling_vehicle ) {
         std::optional<tripoint_rel_ms> indicator_offset = g->get_veh_dir_indicator_location( true );
         if( indicator_offset ) {
             draw_from_id_string( "cursor", TILE_CATEGORY::NONE, empty_string,
@@ -2223,7 +2223,7 @@ std::optional<smooth_lighting::lit_failure> smooth_lightmap::fill( const map &he
         const level_cache &ch = here.access_cache( z );
         const smooth_lighting::layer_inputs inputs{ ch.lightmap_generation, ch.visibility_generation,
                 here.seen_generation(), u.aim_generation(),
-                ( u.recoil < MAX_RECOIL ) &&u.last_target_pos.has_value() };
+                ( u.body_state().recoil < MAX_RECOIL ) &&u.mind().last_target_pos.has_value() };
         if( !keys_.needs_fill( z, inputs ) ) {
             continue;
         }
@@ -3764,7 +3764,7 @@ unsigned int cata_tiles::resolve_sprite_seed( const map &here, const std::string
         default:
             // player
             if( string_starts_with( found_id, "player_" ) ) {
-                seed = std::hash<std::string> {}( get_player_character().name );
+                seed = std::hash<std::string> {}( get_player_character().identity().name );
                 break;
             }
             // NPC

@@ -4637,7 +4637,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             overlays = m->get_overlay_ids();
         } else if( const Character *ch = critter.as_character() ) {
             size_scale = CHARACTER_SIZE_SCALE;
-            male = ch->male;
+            male = ch->identity().male;
             const std::vector<trait_id> look_muts = ch->get_functioning_mutations( true, false,
             []( const mutation_branch & mut ) {
                 return mut.override_look.has_value();
@@ -4837,7 +4837,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         return false;
     };
     std::optional<tripoint_bub_ms> move_marker;
-    if( !get_avatar().controlling_vehicle && upos.z() == center.z() ) {
+    if( !get_avatar().body_state().controlling_vehicle && upos.z() == center.z() ) {
         const point_rel_ms w = compass8[camera_forward_octant()];
         const tripoint_bub_ms tp = upos + tripoint( w.x(), w.y(), 0 );
         if( here.inbounds( tp ) && !has_game_cursor( tp ) ) {

@@ -244,8 +244,8 @@ bool construction_selection::start( Character &who, bool server_owned ) const
     // Zone work replaces its real parent through assign_activity, which keeps
     // that parent's origin and progress in the backlog. Other activities must
     // still finish or be canceled before starting a construction.
-    if( ( who.activity &&
-          !dynamic_cast<const multi_build_construction_activity_actor *>( who.activity.actor.get() ) ) ||
+    if( ( who.mind().activity &&
+          !dynamic_cast<const multi_build_construction_activity_actor *>( who.mind().activity.actor.get() ) ) ||
         !valid( who ) ) {
         return false;
     }
@@ -458,7 +458,7 @@ void build_construction_activity_actor::complete_construction( player_activity &
              built.group->name() );
     // clear the activity
     act.set_to_null();
-    you.recoil = MAX_RECOIL;
+    you.body_state().recoil = MAX_RECOIL;
 
     // This comes after clearing the activity, in case the function interrupts
     // activities

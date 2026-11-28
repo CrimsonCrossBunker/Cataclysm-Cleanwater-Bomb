@@ -330,7 +330,7 @@ std::optional<int> iuse::antiparasitic( Character *p, item *, const tripoint_bub
     }
     if( p->has_effect( effect_tapeworm ) ) {
         p->remove_effect( effect_tapeworm );
-        p->guts.mod_nutr( -1 ); // You just digested the tapeworm.
+        p->metabolism().guts.mod_nutr( -1 ); // You just digested the tapeworm.
         if( p->has_flag( json_flag_PAIN_IMMUNE ) ) {
             p->add_msg_if_player( m_good, _( "Your bowels clench as something inside them dies." ) );
         } else {

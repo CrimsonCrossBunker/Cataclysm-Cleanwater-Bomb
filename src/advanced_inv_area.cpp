@@ -34,9 +34,9 @@ int advanced_inv_area::get_item_count() const
 {
     Character &player_character = get_player_character();
     if( id == AIM_INVENTORY ) {
-        return player_character.inv->size();
+        return player_character.inventory_state().inv->size();
     } else if( id == AIM_WORN ) {
-        return player_character.worn.size();
+        return player_character.inventory_state().worn.size();
     } else if( id == AIM_ALL ) {
         return 0;
     } else if( id == AIM_DRAGGED ) {
@@ -83,7 +83,7 @@ void advanced_inv_area::init()
                 break;
             }
             // offset for dragged vehicles is not statically initialized, so get it
-            off = player_character.grab_point;
+            off = player_character.body_state().grab_point;
             // Reset position because offset changed
             pos = player_character.pos_bub() + off;
             if( const std::optional<vpart_reference> vp = here.veh_at( pos ).cargo() ) {
@@ -224,7 +224,7 @@ void advanced_inv_area::set_container_position()
     avatar &player_character = get_avatar();
     // update the offset of the container based on location
     if( uistate.adv_inv_container_location == AIM_DRAGGED ) {
-        off = player_character.grab_point;
+        off = player_character.body_state().grab_point;
     } else {
         off = aim_vector( static_cast<aim_location>( uistate.adv_inv_container_location ) );
     }

@@ -37,17 +37,17 @@ static bool wants_to_reload( const npc &guy, const item &candidate )
     if( !candidate.is_reloadable() ) {
         if( !candidate.is_magazine() || !candidate.is_gun() ) {
             add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s considered reloading %s, but decided it was silly.",
-                           guy.name, candidate.tname() );
+                           guy.identity().name, candidate.tname() );
         } else {
             add_msg_debug( debugmode::DF_NPC_ITEMAI,
-                           "%s considered reloading %s, but feels it is inappropriate.", guy.name, candidate.tname() );
+                           "%s considered reloading %s, but feels it is inappropriate.", guy.identity().name, candidate.tname() );
         }
 
         return false;
     }
 
     if( !guy.can_reload( candidate ) ) {
-        add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s doesn't think they can reload %s.", guy.name,
+        add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s doesn't think they can reload %s.", guy.identity().name,
                        candidate.tname() );
         return false;
     }
@@ -55,11 +55,11 @@ static bool wants_to_reload( const npc &guy, const item &candidate )
     const int required = candidate.ammo_required();
     // TODO: Add bandolier check here, once they can be reloaded
     if( required < 1 && !candidate.is_magazine() ) {
-        add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s couldn't find requirements to reload %s.", guy.name,
+        add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s couldn't find requirements to reload %s.", guy.identity().name,
                        candidate.tname() );
         return false;
     }
-    add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s might try reloading %s.", guy.name,
+    add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s might try reloading %s.", guy.identity().name,
                    candidate.tname() );
     return true;
 }
@@ -71,8 +71,8 @@ static bool wants_to_reload_with( const item &weap, const item &ammo )
 
 item_location npc::find_reloadable()
 {
-    auto cached_value = cached_info.find( "reloadables" );
-    if( cached_value != cached_info.end() ) {
+    auto cached_value = mind_.cached_info.find( "reloadables" );
+    if( cached_value != mind_.cached_info.end() ) {
         return item_location();
     }
     // Check wielded gun, non-wielded guns, mags and tools
@@ -93,7 +93,7 @@ item_location npc::find_reloadable()
         const item_location it_loc = select_ammo( node_loc ).ammo;
         if( it_loc && wants_to_reload_with( *node, *it_loc ) ) {
             reloadable = node_loc;
-            add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s has decided to reload %s!", name, node->tname() );
+            add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s has decided to reload %s!", identity_.name, node->tname() );
             return VisitResponse::ABORT;
         }
 
@@ -104,7 +104,7 @@ item_location npc::find_reloadable()
         return reloadable;
     }
 
-    cached_info.emplace( "reloadables", 0.0 );
+    mind_.cached_info.emplace( "reloadables", 0.0 );
     return item_location();
 }
 
@@ -217,12 +217,12 @@ void npc::deactivate_combat_cbms()
         deactivate_bionic_by_id( cbm_id );
     }
     deactivate_or_discharge_bionic_weapon();
-    weapon_bionic_uid = 0;
+    body_state_.weapon_bionic_uid = 0;
 }
 
 bool npc::activate_bionic_by_id( const bionic_id &cbm_id, bool eff_only )
 {
-    for( bionic &i : *my_bionics ) {
+    for( bionic &i : *body_state_.my_bionics ) {
         if( i.id == cbm_id ) {
             if( !i.powered ) {
                 return activate_bionic( i, eff_only );
@@ -236,7 +236,7 @@ bool npc::activate_bionic_by_id( const bionic_id &cbm_id, bool eff_only )
 
 bool npc::use_bionic_by_id( const bionic_id &cbm_id, bool eff_only )
 {
-    for( bionic &i : *my_bionics ) {
+    for( bionic &i : *body_state_.my_bionics ) {
         if( i.id == cbm_id ) {
             if( !i.powered ) {
                 return activate_bionic( i, eff_only );
@@ -250,7 +250,7 @@ bool npc::use_bionic_by_id( const bionic_id &cbm_id, bool eff_only )
 
 bool npc::deactivate_bionic_by_id( const bionic_id &cbm_id, bool eff_only )
 {
-    for( bionic &i : *my_bionics ) {
+    for( bionic &i : *body_state_.my_bionics ) {
         if( i.id == cbm_id ) {
             if( i.powered ) {
                 return deactivate_bionic( i, eff_only );
@@ -354,7 +354,7 @@ void outfit::activate_combat_items( npc &guy )
 
 void npc::activate_combat_items()
 {
-    worn.activate_combat_items( *this );
+    inventory_.worn.activate_combat_items( *this );
 }
 
 void outfit::deactivate_combat_items( npc &guy )
@@ -374,7 +374,7 @@ void outfit::deactivate_combat_items( npc &guy )
 
 void npc::deactivate_combat_items()
 {
-    worn.deactivate_combat_items( *this );
+    inventory_.worn.deactivate_combat_items( *this );
 }
 
 void npc::prepare_for_combat()
@@ -524,7 +524,7 @@ bool npc::enough_time_to_reload( const item &gun ) const
     const Creature *target = current_target();
     if( target == nullptr ) {
         add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s can't see anyone around: great time to reload.",
-                       name );
+                       identity_.name );
         return true;
     }
 
@@ -539,13 +539,13 @@ bool npc::enough_time_to_reload( const item &gun ) const
             weapon->gun_range( true ) > distance + turns_til_reloaded / target_speed ) {
             // Don't take longer than 2 turns if player has a gun
             add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s is shy about reloading with &s standing right there.",
-                           name, foe.name );
+                           identity_.name, foe.identity().name );
             return false;
         }
     }
 
     // TODO: Handle monsters with ranged attacks and players with CBMs
-    add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s turns to reload: %i./nTurns til reached: %i.", name,
+    add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s turns to reload: %i./nTurns til reached: %i.", identity_.name,
                    static_cast<int>( turns_til_reloaded ), static_cast<int>( turns_til_reached ) );
     return turns_til_reloaded < turns_til_reached;
 }
@@ -555,18 +555,18 @@ void npc::aim( const Target_attributes &target_attributes )
     const item_location weapon = get_wielded_item();
     const aim_mods_cache aim_cache = gen_aim_mods_cache( *weapon );
     int hold_moves = moves;
-    double hold_recoil = recoil;
-    while( recoil > 0 && moves > 0 ) {
-        const double aim_amount = aim_per_move( *weapon, recoil, target_attributes, aim_cache );
+    double hold_recoil = body_state_.recoil;
+    while( body_state_.recoil > 0 && moves > 0 ) {
+        const double aim_amount = aim_per_move( *weapon, body_state_.recoil, target_attributes, aim_cache );
         if( aim_amount <= MIN_RECOIL_IMPROVEMENT ) {
             break;
         }
         moves--;
-        recoil = std::max( 0.0, recoil - aim_amount );
+        body_state_.recoil = std::max( 0.0, body_state_.recoil - aim_amount );
     }
     add_msg_debug( debugmode::debug_filter::DF_NPC_COMBATAI,
                    "%s reduced recoil from %f to %f in %d moves",
-                   this->get_name(), hold_recoil, recoil, hold_moves );
+                   this->get_name(), hold_recoil, body_state_.recoil, hold_moves );
 }
 
 void npc::do_reload( const item_location &it )
@@ -574,7 +574,7 @@ void npc::do_reload( const item_location &it )
     const map &here = get_map();
 
     if( !it ) {
-        debugmsg( "do_reload failed: %s tried to reload a none", name );
+        debugmsg( "do_reload failed: %s tried to reload a none", identity_.name );
         return;
     }
 
@@ -602,7 +602,7 @@ void npc::do_reload( const item_location &it )
     }
 
     mod_moves( -reload_time );
-    recoil = MAX_RECOIL;
+    body_state_.recoil = MAX_RECOIL;
 
     if( get_player_view().sees( here, *this ) ) {
         add_msg( _( "%1$s reloads their %2$s." ), get_name(), it->tname() );
@@ -611,8 +611,8 @@ void npc::do_reload( const item_location &it )
     }
 
     invalidate_range_cache();
-    cached_info.erase( "weapon_value" );
-    cached_info.erase( "reloadables" );
+    mind_.cached_info.erase( "weapon_value" );
+    mind_.cached_info.erase( "reloadables" );
     // Otherwise the NPC may not equip the weapon until they see danger
     has_new_items = true;
     if( is_player_ally() ) {

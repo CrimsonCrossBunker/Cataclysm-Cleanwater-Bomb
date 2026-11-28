@@ -46,6 +46,6 @@ TEST_CASE( "vertical_movement_preserves_drag_choice_cancellation", "[movement][v
     CHECK( who.get_moves() == 900 );
     const bool cancelled = !supplied_choices || direction == "cancel";
     CHECK( who.get_grab_type() == ( cancelled ? object_type::NONE : object_type::FURNITURE ) );
-    CHECK( who.grab_point == ( cancelled ? tripoint_rel_ms::zero :
+    CHECK( who.body_state().grab_point == ( cancelled ? tripoint_rel_ms::zero :
                                tripoint_rel_ms( 1, 0, 1 ) ) );
 }

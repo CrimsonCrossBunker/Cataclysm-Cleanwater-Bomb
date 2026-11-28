@@ -665,9 +665,9 @@ TEST_CASE( "lua_platform_mutation_activation_rejects_non_wooded_tree_communion_l
     CHECK_FALSE( platform.player.has_active_mutation( trait_TREE_COMMUNION ) );
     CHECK( legacy.player.has_active_mutation( trait_TREE_COMMUNION ) ==
            platform.player.has_active_mutation( trait_TREE_COMMUNION ) );
-    CHECK( legacy.player.activity.id() != ACT_TREE_COMMUNION );
-    CHECK( platform.player.activity.id() != ACT_TREE_COMMUNION );
-    CHECK( legacy.player.activity.id() == platform.player.activity.id() );
+    CHECK( legacy.player.mind().activity.id() != ACT_TREE_COMMUNION );
+    CHECK( platform.player.mind().activity.id() != ACT_TREE_COMMUNION );
+    CHECK( legacy.player.mind().activity.id() == platform.player.mind().activity.id() );
     CHECK_FALSE( legacy.other.has_trait( trait_TREE_COMMUNION ) );
     CHECK_FALSE( platform.other.has_trait( trait_TREE_COMMUNION ) );
 }

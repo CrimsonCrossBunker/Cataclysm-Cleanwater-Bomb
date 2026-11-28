@@ -339,7 +339,7 @@ void harvest_activity_actor::finish( player_activity &act, Character &who )
     const bool drink_nectar = nectar;
     const harvest_id harvest_type = harvest;
     act.set_to_null();
-    const std::uint64_t generation = who.activity.identity_generation();
+    const std::uint64_t generation = who.mind().activity.identity_generation();
     // Nectar uses the same native consumption activity for this character.
     // No remote action can open a host menu or consume from the host inventory.
     if( drink_nectar && iexamine_helper::drink_nectar( who ) ) {
@@ -376,7 +376,7 @@ void harvest_activity_actor::finish( player_activity &act, Character &who )
     }
     for( const item_location &product : products ) {
         if( !lifetime || !context || who.pos_abs() != origin ||
-            who.activity.identity_generation() != generation ) {
+            who.mind().activity.identity_generation() != generation ) {
             return;
         }
         if( product && product.pos_abs() == origin ) {
@@ -384,7 +384,7 @@ void harvest_activity_actor::finish( player_activity &act, Character &who )
         }
     }
     if( lifetime && context && who.pos_abs() == origin &&
-        who.activity.identity_generation() == generation ) {
+        who.mind().activity.identity_generation() == generation ) {
         iexamine::practice_survival_while_foraging( who );
     }
 }

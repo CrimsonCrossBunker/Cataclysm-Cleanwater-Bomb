@@ -321,7 +321,7 @@ void action_fire( bool sweeping )
     // offer to draw a gun from worn holster
     std::vector<std::string> options;
     std::vector<std::function<void()>> actions;
-    you.worn.fire_options( you, options, actions );
+    you.inventory_state().worn.fire_options( you, options, actions );
     if( !options.empty() ) {
         const int sel = ccb::legacy_frontends::menus::choose_combat_label(
                             "handle_action", _( "Draw what?" ), options, true );
@@ -383,10 +383,10 @@ void action_cast_spell( bool recast_spell )
         return;
     }
     Character &player_character = get_player_character();
-    player_character.magic->clear_opens_spellbook_data();
+    player_character.progression().magic->clear_opens_spellbook_data();
     get_event_bus().send<event_type::opens_spellbook>( player_character.getID() ); // trigger EoC
-    player_character.magic->evaluate_opens_spellbook_data( player_character );
-    std::vector<spell_id> spells = player_character.magic->spells();
+    player_character.progression().magic->evaluate_opens_spellbook_data( player_character );
+    std::vector<spell_id> spells = player_character.progression().magic->spells();
 
     if( player_character.has_flag( json_flag_CANNOT_ATTACK ) ) {
         add_msg( game_message_params{ m_bad, gmf_bypass_cooldown },
@@ -400,7 +400,7 @@ void action_cast_spell( bool recast_spell )
     }
 
     std::map<magic_type_id, bool> success_tracker = {};
-    if( !player_character.magic->can_cast_any_spell( player_character, success_tracker ) ) {
+    if( !player_character.progression().magic->can_cast_any_spell( player_character, success_tracker ) ) {
         for( auto const& [m_type, any_success] : success_tracker ) {
             if( !any_success && m_type->cannot_cast_message.has_value() ) {
                 add_msg( game_message_params{ m_bad, gmf_bypass_cooldown },
@@ -409,19 +409,19 @@ void action_cast_spell( bool recast_spell )
         }
     }
 
-    if( recast_spell && player_character.magic->last_spell.is_null() ) {
+    if( recast_spell && player_character.progression().magic->last_spell.is_null() ) {
         ccb::legacy_frontends::menus::notify_combat_popup( "handle_action", _( "Cast a spell first" ) );
         return;
     }
 
     spell &sp = recast_spell
-                ? player_character.magic->get_spell( player_character.magic->last_spell )
-                : player_character.magic->select_spell( player_character );
+                ? player_character.progression().magic->get_spell( player_character.progression().magic->last_spell )
+                : player_character.progression().magic->select_spell( player_character );
     // if no spell was selected
     if( sp.id().is_null() ) {
         return;
     }
-    player_character.magic->last_spell = sp.id();
+    player_character.progression().magic->last_spell = sp.id();
     player_character.cast_spell( sp, false, std::nullopt );
 }
 
@@ -451,7 +451,7 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
         return false;
     }
 
-    if( !magic->has_enough_energy( *this, sp ) ) {
+    if( !progression_.magic->has_enough_energy( *this, sp ) ) {
         add_msg( game_message_params{ m_bad, gmf_bypass_cooldown },
                  _( "You don't have enough %s to cast the spell." ),
                  sp.energy_string() );
@@ -505,7 +505,7 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
 // this is here because it shares some things in common with cast_spell
 bool bionic::activate_spell( Character &caster ) const
 {
-    if( ( !caster.is_avatar() && caster.activity.execution() != activity_execution::authoritative ) ||
+    if( ( !caster.is_avatar() && caster.mind().activity.execution() != activity_execution::authoritative ) ||
         !id->spell_on_activate ) {
         // the return value tells us if the spell fails. if it has no spell it can't fail
         return true;

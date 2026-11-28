@@ -335,8 +335,8 @@ void finalize_vertical_landing( Character &who, map &here, creature_tracker &cre
     const tripoint_bub_ms old_pos = here.get_bub( old_abs_pos );
     const tripoint_bub_ms stairs = here.get_bub( destination );
 
-    if( who.grab_point != tripoint_rel_ms::zero ) {
-        who.grab_point.z() -= movez;
+    if( who.body_state().grab_point != tripoint_rel_ms::zero ) {
+        who.body_state().grab_point.z() -= movez;
         std::optional<tripoint_rel_ms> dir;
         if( choices ) {
             dir = choices->drag_direction;
@@ -347,7 +347,7 @@ void finalize_vertical_landing( Character &who, map &here, creature_tracker &cre
         if( !dir ) {
             who.grab( object_type::NONE );
         } else {
-            const tripoint_rel_ms new_rel = pos - old_pos - who.grab_point;
+            const tripoint_rel_ms new_rel = pos - old_pos - who.body_state().grab_point;
             if( dir->z() == 0 && std::abs( dir->x() ) <= 1 && std::abs( dir->y() ) <= 1 &&
                 *dir != tripoint_rel_ms::zero ) {
                 ccb::internal::game_split::dispatch_grabbed_move( who, new_rel + *dir, false, true, nullptr );
@@ -358,7 +358,7 @@ void finalize_vertical_landing( Character &who, map &here, creature_tracker &cre
         return;
     }
     if( who.is_mounted() ) {
-        who.mounted_creature->setpos( here, pos );
+        who.body_state().mounted_creature->setpos( here, pos );
     }
     if( rl_dist( pos, old_pos ) <= 1 ) {
         for( const auto &follower : monsters_following ) {
@@ -395,7 +395,7 @@ void finalize_vertical_landing( Character &who, map &here, creature_tracker &cre
     }
     here.invalidate_map_cache( who.posz() );
     here.build_map_cache( who.posz() );
-    if( has_vehicle_stairs && landing_context && !who.in_vehicle &&
+    if( has_vehicle_stairs && landing_context && !who.body_state().in_vehicle &&
         who.pos_abs() == destination ) {
         const optional_vpart_position landing = here.veh_at( who.pos_bub( here ) );
         if( landing && landing->vehicle().uid().get_value() == deck_vehicle_uid &&
@@ -409,7 +409,7 @@ void finalize_vertical_landing( Character &who, map &here, creature_tracker &cre
     if( !lifetime ) {
         return;
     }
-    who.recoil = MAX_RECOIL;
+    who.body_state().recoil = MAX_RECOIL;
     cata_event_dispatch::character_moves( old_abs_pos, who, here );
 }
 
@@ -425,9 +425,9 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     }
     const bool local_input = who.is_avatar() && !choices;
     const tripoint_abs_ms origin = who.pos_abs();
-    const auto mount = who.mounted_creature;
+    const auto mount = who.body_state().mounted_creature;
     const auto at_origin = [&]() {
-        return lifetime && who.pos_abs() == origin && who.mounted_creature == mount;
+        return lifetime && who.pos_abs() == origin && who.body_state().mounted_creature == mount;
     };
     const int64_t requested_z = static_cast<int64_t>( who.posz() ) + movez;
     if( requested_z < -OVERMAP_DEPTH || requested_z > OVERMAP_HEIGHT ) {
@@ -438,7 +438,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         return;
     }
     if( who.is_mounted() ) {
-        monster *mons = who.mounted_creature.get();
+        monster *mons = who.body_state().mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) && !mons->check_mech_powered() ) {
             who.add_msg_if_player( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
                                    mons->get_name() );
@@ -566,7 +566,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
             creatures.creature_at( stairs ) ) {
             return;
         }
-        if( who.in_vehicle ) {
+        if( who.body_state().in_vehicle ) {
             here.unboard_vehicle( pos );
             if( !at_origin() || !map_context ) {
                 return;
@@ -578,11 +578,11 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         collect_vertical_followers( who, here, creatures, pos, movez );
 
     if( who.is_mounted() ) {
-        monster *crit = who.mounted_creature.get();
+        monster *crit = who.body_state().mounted_creature.get();
         if( crit->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             crit->use_mech_power( who.current_movement_mode()->mech_power_use() + 1_kJ );
         }
-    } else if( !who.in_vehicle ) {
+    } else if( !who.body_state().in_vehicle ) {
         who.mod_moves( -move_cost );
         who.burn_energy_all( -move_cost );
     }

@@ -157,7 +157,7 @@ bool execute_fireplace_selection( Character &who, map &here, const fireplace_sel
                                   activity_execution execution,
                                   std::vector<tripoint_abs_ms> *changed_tiles )
 {
-    if( who.activity || who.get_moves() <= 0 || who.is_dead_state() || who.cant_do_mounted( false ) ||
+    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || who.cant_do_mounted( false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || who.pos_abs() != choice.origin ||
         choice.target.position.z() != choice.origin.z() || !here.inbounds( choice.target.position ) ||
         !here.inbounds( choice.origin ) || square_dist( choice.origin, choice.target.position ) > 1 ) {
@@ -212,11 +212,11 @@ bool execute_fireplace_selection( Character &who, map &here, const fireplace_sel
     }
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
-    const activity_execution previous = who.activity.execution();
-    who.activity.set_execution( execution );
+    const activity_execution previous = who.mind().activity.execution();
+    who.mind().activity.set_execution( execution );
     const on_out_of_scope restore_execution( [&]() {
-        if( lifetime && !who.activity ) {
-            who.activity.set_execution( previous );
+        if( lifetime && !who.mind().activity ) {
+            who.mind().activity.set_execution( previous );
         }
     } );
     item_activation_choices activation;

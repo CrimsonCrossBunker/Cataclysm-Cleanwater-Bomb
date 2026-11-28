@@ -68,7 +68,7 @@ bool check_walk_passage_and_mount( Character &who, const map &here,
             who.add_msg_if_player( m_warning, _( "You can't fit there." ) );
             return false;
         }
-        if( who.is_mounted() && who.mounted_creature->get_size() > creature_size::medium ) {
+        if( who.is_mounted() && who.body_state().mounted_creature->get_size() > creature_size::medium ) {
             who.add_msg_if_player( m_warning, _( "Your mount can't fit there." ) );
             return false;
         }
@@ -87,7 +87,7 @@ bool check_walk_passage_and_mount( Character &who, const map &here,
     }
 
     if( who.is_mounted() ) {
-        monster *mons = who.mounted_creature.get();
+        monster *mons = who.body_state().mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) && !mons->check_mech_powered() ) {
             who.add_msg_if_player( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
                                    mons->get_name() );
@@ -125,23 +125,23 @@ WalkGrabState inspect_walk_grab_state( Character &who, const map &here,
 {
     WalkGrabState st;
     const optional_vpart_position vp_there = here.veh_at( dest_loc );
-    const optional_vpart_position vp_grab = here.veh_at( pos + who.grab_point );
+    const optional_vpart_position vp_grab = here.veh_at( pos + who.body_state().grab_point );
     const vehicle *grabbed_vehicle = veh_pointer_or_null( vp_grab );
     st.expected_grab_vehicle = grabbed_vehicle ? grabbed_vehicle->uid().get_value() : 0;
     st.expected_grab_type = who.get_grab_type();
     st.expected_grab_generation = who.grab_generation();
-    st.expected_grab_point = who.grab_point;
-    st.expected_grab_furniture = here.furn( pos + who.grab_point );
-    st.furn_pos = pos + who.grab_point;
-    st.furn_dest = dest_loc + who.grab_point.xy();
+    st.expected_grab_point = who.body_state().grab_point;
+    st.expected_grab_furniture = here.furn( pos + who.body_state().grab_point );
+    st.furn_pos = pos + who.body_state().grab_point;
+    st.furn_dest = dest_loc + who.body_state().grab_point.xy();
     st.grabbed = st.expected_grab_type != object_type::NONE;
     if( st.grabbed ) {
         const tripoint_rel_ms dp = dest_loc - pos;
-        st.pushing = dp.xy() == who.grab_point.xy();
-        st.pulling = dp.xy() == -who.grab_point.xy();
+        st.pushing = dp.xy() == who.body_state().grab_point.xy();
+        st.pulling = dp.xy() == -who.body_state().grab_point.xy();
     }
     if( st.grabbed && st.expected_grab_type == object_type::FURNITURE ) {
-        if( here.has_furn( pos + who.grab_point ) ) {
+        if( here.has_furn( pos + who.body_state().grab_point ) ) {
             st.shifting_furniture = !st.pushing && !st.pulling;
         } else {
             st.grabbed = false;
@@ -160,7 +160,7 @@ WalkGrabState inspect_walk_grab_state( Character &who, const map &here,
     } else if( st.grabbed && st.expected_grab_type != object_type::FURNITURE_ON_VEHICLE ) {
         st.grabbed = false;
     }
-    if( who.grab_point != tripoint_rel_ms::zero && !st.grabbed && !furniture_move ) {
+    if( who.body_state().grab_point != tripoint_rel_ms::zero && !st.grabbed && !furniture_move ) {
         debugmsg( "Can't find grabbed object." );
         who.grab( object_type::NONE );
     }
@@ -182,7 +182,7 @@ bool dispatch_lua_try_move_hooks( Character &who, const tripoint_bub_ms &pos,
     if( !has_player && !has_char ) {
         return true;
     }
-    const auto mount = who.is_mounted() ? who.mounted_creature : shared_ptr_fast<monster>();
+    const auto mount = who.is_mounted() ? who.body_state().mounted_creature : shared_ptr_fast<monster>();
     cata::lua_platform::native_callback_arguments payload = {
         { "player", static_cast<const Character *>( &who ) },
         { "from", cata::lua_platform::native_callback_point{ "bub_ms", tripoint_rel_ms( pos.x(), pos.y(), pos.z() ) } },
@@ -196,14 +196,14 @@ bool dispatch_lua_try_move_hooks( Character &who, const tripoint_bub_ms &pos,
     if( has_player ) {
         allowed = cata::lua_platform::dispatch_native_hook( "on_player_try_move", payload ) && allowed;
     }
-    if( !still_at_origin() || who.mounted_creature != mount ) {
+    if( !still_at_origin() || who.body_state().mounted_creature != mount ) {
         return false;
     }
     if( has_char ) {
         payload.front().name = "character";
         allowed = cata::lua_platform::dispatch_native_hook( "on_character_try_move", payload ) && allowed;
     }
-    return allowed && still_at_origin() && who.mounted_creature == mount;
+    return allowed && still_at_origin() && who.body_state().mounted_creature == mount;
 }
 
 bool check_walk_dangers( Character &who, map &here, const tripoint_bub_ms &dest_loc,
@@ -349,7 +349,7 @@ bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms
     const bool diag = trigdist && pos.x() != dest_loc.x() && pos.y() != dest_loc.y();
     const int previous_moves = who.get_moves();
     if( who.is_mounted() ) {
-        monster *crit = who.mounted_creature.get();
+        monster *crit = who.body_state().mounted_creature.get();
         if( !crit->has_flag( mon_flag_RIDEABLE_MECH ) &&
             ( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_MOUNTABLE, dest_loc ) ||
               here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_BARRICADABLE_DOOR, dest_loc ) ||
@@ -373,8 +373,8 @@ bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms
         return true;
     }
 
-    who.recoil = MAX_RECOIL;
-    who.last_target_pos = std::nullopt;
+    who.body_state().recoil = MAX_RECOIL;
+    who.mind().last_target_pos = std::nullopt;
     report_slow_walk( who, here, pos, dest_loc, mcost_from );
     if( !who.is_mounted() && who.has_trait( trait_LEG_TENT_BRACE ) && who.is_barefoot() &&
         !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, dest_loc ) &&
@@ -383,10 +383,10 @@ bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms
         who.mod_sleepiness( 1 );
     }
     who.make_footstep_noise();
-    if( to_turns<int>( calendar::turn - who.last_pocket_noise ) >
+    if( to_turns<int>( calendar::turn - who.inventory_state().last_pocket_noise ) >
         std::max( static_cast<int>( 10 - who.activity_level() ), 1 ) ) {
         who.make_clatter_sound();
-        who.last_pocket_noise = calendar::turn;
+        who.inventory_state().last_pocket_noise = calendar::turn;
     }
     if( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_HIDE_PLACE, dest_loc ) ) {
         who.add_msg_if_player( m_good, _( "You are hiding in the %s." ), here.name( dest_loc ) );
@@ -421,7 +421,7 @@ void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos
     }
 
     if( furniture_move ) {
-        who.grab_point.z() -= pos.z() - oldpos.z();
+        who.body_state().grab_point.z() -= pos.z() - oldpos.z();
     }
     if( grab_st.grabbed_vehicle_id != 0 && who.get_grab_type() == object_type::VEHICLE ) {
         vehicle *live = vehicle::find_vehicle_by_uid( here, grab_st.grabbed_vehicle_id );
@@ -429,7 +429,7 @@ void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos
         if( live ) {
             for( const vpart_reference &part : live->get_all_parts() ) {
                 if( part.part().get_base().uid().get_value() == grab_st.grabbed_part_id ) {
-                    who.grab_point.z() = part.pos_abs().z() - who.posz();
+                    who.body_state().grab_point.z() = part.pos_abs().z() - who.posz();
                     found = true;
                     break;
                 }
@@ -544,13 +544,13 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
           ( !impassable_field_ids.empty() && !who.is_immune_fields( impassable_field_ids ) ) ) &&
         !grab_st.pushing && !grab_st.shifting_furniture ) {
         const optional_vpart_position vp_there = here.veh_at( dest_loc );
-        if( vp_there && who.mounted_creature &&
-            who.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) &&
+        if( vp_there && who.body_state().mounted_creature &&
+            who.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) &&
             permitted_vehicle( vp_there->vehicle() ) ) {
             tripoint_rel_ms diff = dest_loc - pos;
             diff.x() += diff.x() < 0 ? -2 : ( diff.x() > 0 ? 2 : 0 );
             diff.y() += diff.y() < 0 ? -2 : ( diff.y() > 0 ? 2 : 0 );
-            who.mounted_creature->shove_vehicle( dest_loc + diff.xy(), dest_loc );
+            who.body_state().mounted_creature->shove_vehicle( dest_loc + diff.xy(), dest_loc );
         } else if( who.is_avatar() && vp_there &&
                    vp_there->vehicle().part_has_lock( vp_there->part_index() ) ) {
             if( doors::can_unlock_door( here, who, dest_loc ) ) {
@@ -562,7 +562,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
         return false;
     }
 
-    if( const optional_vpart_position vp_grab = here.veh_at( pos + who.grab_point );
+    if( const optional_vpart_position vp_grab = here.veh_at( pos + who.body_state().grab_point );
         choices && vp_grab && who.get_grab_type() == object_type::VEHICLE &&
         vp_grab->vehicle().has_owner() && !vp_grab->vehicle().is_owned_by( who ) &&
         !choices->permits_theft( vp_grab->vehicle() ) ) {
@@ -585,7 +585,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
         return false;
     }
 
-    const optional_vpart_position vp_grab_now = here.veh_at( pos + who.grab_point );
+    const optional_vpart_position vp_grab_now = here.veh_at( pos + who.body_state().grab_point );
     const vehicle *grabbed_vehicle = veh_pointer_or_null( vp_grab_now );
     impassable_field_ids = here.get_impassable_field_type_ids_at( dest_loc );
     if( !still_at_origin() ||
@@ -597,12 +597,12 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
     if( grab_st.grabbed && ( ( !furniture_move && !who.grab_matches( here ) ) ||
                              who.grab_generation() != grab_st.expected_grab_generation ||
                              who.get_grab_type() != grab_st.expected_grab_type ||
-                             who.grab_point != grab_st.expected_grab_point ||
+                             who.body_state().grab_point != grab_st.expected_grab_point ||
                              ( grab_st.expected_grab_type == object_type::VEHICLE &&
                                ( !grabbed_vehicle ||
                                  grabbed_vehicle->uid().get_value() != grab_st.expected_grab_vehicle ) ) ||
                              ( grab_st.expected_grab_type == object_type::FURNITURE &&
-                               here.furn( pos + who.grab_point ) != grab_st.expected_grab_furniture ) ) ) {
+                               here.furn( pos + who.body_state().grab_point ) != grab_st.expected_grab_furniture ) ) ) {
         return false;
     }
 
@@ -626,7 +626,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
     const int mcost_from = here.move_cost( pos );
     int modifier = 0;
     if( grab_st.grabbed && who.get_grab_type() == object_type::FURNITURE &&
-        ( pos + who.grab_point ) == dest_loc ) {
+        ( pos + who.body_state().grab_point ) == dest_loc ) {
         modifier = -here.furn( dest_loc ).obj().movecost;
     }
     const int mcost = here.combined_movecost( pos, dest_loc,

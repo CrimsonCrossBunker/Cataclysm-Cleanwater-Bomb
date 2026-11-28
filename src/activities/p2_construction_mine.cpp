@@ -194,7 +194,7 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
     if( !pc ) {
         if( you.is_npc() ) {
             // if player completes the work while NPC still in activity loop
-            you.activity = player_activity();
+            you.mind().activity = player_activity();
             you.set_moves( 0 );
         } else {
             you.cancel_activity();
@@ -214,7 +214,7 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
         add_msg( m_info, _( "%s can't work on this construction anymore." ), you.disp_name() );
         you.cancel_activity();
         if( you.is_npc() ) {
-            you.activity = player_activity();
+            you.mind().activity = player_activity();
             you.set_moves( 0 );
         }
         return;
@@ -234,12 +234,12 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
     const double current_progress = old_counter * base_total_moves / 10000000.0 +
                                     delta_progress;
     you.set_moves( 0 );
-    const std::uint64_t identity = you.activity.identity_generation();
+    const std::uint64_t identity = you.mind().activity.identity_generation();
     const int64_t original_site = pc->uid;
     const safe_reference<Creature> lifetime = you.get_safe_reference();
     pc->id->do_turn_special( construction_bub, you );
     // A deconstruction refusal removes the site and cancels this actor.
-    if( !lifetime || you.activity.identity_generation() != identity ) {
+    if( !lifetime || you.mind().activity.identity_generation() != identity ) {
         return;
     }
     pc = here.partial_con_at( construction_bub );
@@ -446,10 +446,10 @@ void mine_activity_actor::finish( player_activity &act, Character &who )
     if( !lifetime ) {
         return;
     }
-    if( !who.backlog.empty() && who.backlog.front().id() == ACT_MULTIPLE_MINE ) {
+    if( !who.mind().backlog.empty() && who.mind().backlog.front().id() == ACT_MULTIPLE_MINE ) {
         for( item &elem : here.i_at( pos ) ) {
             activity_helpers::mark_activity_item( elem, who );
-            who.may_activity_occupancy_after_end_items_loc.emplace_back( map_cursor{ here.get_abs( pos ) },
+            who.inventory_state().may_activity_occupancy_after_end_items_loc.emplace_back( map_cursor{ here.get_abs( pos ) },
                     &elem );
         }
     }
@@ -540,7 +540,7 @@ void build_construction_activity_actor::handle_host_operation(
     } else if( operation == "choose" ) {
         apply_owned_choice( who, request );
     } else if( operation == "step" && who.get_moves() > 0 && waiting_for().empty() ) {
-        who.activity.do_turn( who );
+        who.mind().activity.do_turn( who );
     }
 }
 

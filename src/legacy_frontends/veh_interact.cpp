@@ -320,7 +320,7 @@ std::optional<std::string> vehicle_part_removal_denial( const vehicle &target,
 int available_vehicle_jack_quality( Character &who, map &here, vehicle &target )
 {
     const tripoint_bub_ms origin = who.pos_bub( here );
-    const int mech = who.is_mounted() ? who.mounted_creature->mech_str_addition() + 10 : 0;
+    const int mech = who.is_mounted() ? who.body_state().mounted_creature->mech_str_addition() + 10 : 0;
     return std::max( { who.max_quality( qual_JACK ), mech,
                        map_selector( origin, pickup_range ).max_quality( qual_JACK ),
                        vehicle_selector( here, origin, 2, true, target ).max_quality( qual_JACK ) } );
@@ -391,7 +391,7 @@ vehicle_installation_skills additional_installation_skills( vehicle &target,
 std::optional<time_duration> validate_vehicle_work( Character &who, map &here, vehicle &target,
         const vehicle_work_selection &selection, const vehicle_part *part, item_location fuel )
 {
-    if( who.is_dead_state() || who.pos_abs() != selection.origin || who.controlling_vehicle ||
+    if( who.is_dead_state() || who.pos_abs() != selection.origin || who.body_state().controlling_vehicle ||
         !here.inbounds( selection.origin ) || !here.inbounds( selection.position ) ||
         selection.origin.z() != selection.position.z() || std::abs( target.velocity ) > 100 ||
         target.magic || target.get_owner() != selection.owner ||
@@ -558,8 +558,8 @@ units::angle query_vehicle_part_direction( map &here, const tripoint_bub_ms &pos
     avatar &player_character = get_avatar();
     // Stash offset and set it to the location of the part so look_around will
     // start there.
-    const tripoint_rel_ms old_view_offset = player_character.view_offset;
-    player_character.view_offset = position - player_character.pos_bub( here );
+    const tripoint_rel_ms old_view_offset = player_character.mind().view_offset;
+    player_character.mind().view_offset = position - player_character.pos_bub( here );
 
     point_rel_ms delta;
     do {
@@ -576,7 +576,7 @@ units::angle query_vehicle_part_direction( map &here, const tripoint_bub_ms &pos
     } while( delta == point_rel_ms::zero );
 
     // Restore previous view offsets.
-    player_character.view_offset = old_view_offset;
+    player_character.mind().view_offset = old_view_offset;
 
     return normalize( atan2( delta.raw() ) - facing );
 }
@@ -1118,7 +1118,7 @@ void veh_interact::do_main_loop( map &here )
                 do_siphon( here );
                 // Siphoning may have started a player activity. If so, we should close the
                 // vehicle dialog and continue with the activity.
-                finish = !player_character.activity.is_null();
+                finish = !player_character.mind().activity.is_null();
                 if( !finish ) {
                     // it's possible we just invalidated our crafting inventory
                     cache_tool_availability();
@@ -1167,7 +1167,7 @@ void veh_interact::do_main_loop( map &here )
         } else if( action == "PAGE_UP" ) {
             move_cursor( here, point_rel_ms::zero, -description_scroll_lines );
         }
-        if( sel_cmd != VEHICLE_QUIT || ( cata_mp::is_client_mode() && player_character.activity ) ) {
+        if( sel_cmd != VEHICLE_QUIT || ( cata_mp::is_client_mode() && player_character.mind().activity ) ) {
             finish = true;
         }
     }
@@ -1558,7 +1558,7 @@ task_reason veh_interact::cant_do( const map &here, vehicle_action mode )
             return task_reason::UNKNOWN_TASK;
     }
 
-    if( std::abs( veh->velocity ) > 100 || player_character.controlling_vehicle ) {
+    if( std::abs( veh->velocity ) > 100 || player_character.body_state().controlling_vehicle ) {
         return task_reason::MOVING_VEHICLE;
     }
     if( !valid_target ) {
@@ -4060,17 +4060,17 @@ class veh_menu_cb : public uilist_callback
         explicit veh_menu_cb( const std::vector<tripoint> &pts ) : points( pts ) {
             last = INT_MIN;
             avatar &player_character = get_avatar();
-            last_view = player_character.view_offset;
+            last_view = player_character.mind().view_offset;
             terrain_draw_cb = make_shared_fast<game::draw_callback_t>( [this, &player_character]() {
                 if( draw_trail && last >= 0 && static_cast<size_t>( last ) < points.size() ) {
-                    g->draw_trail_to_square( player_character.view_offset, true );
+                    g->draw_trail_to_square( player_character.mind().view_offset, true );
                 }
             } );
             g->add_draw_callback( terrain_draw_cb );
         }
 
         ~veh_menu_cb() override {
-            get_avatar().view_offset = last_view;
+            get_avatar().mind().view_offset = last_view;
         }
 
         std::function<void()> on_select;
@@ -4088,11 +4088,11 @@ class veh_menu_cb : public uilist_callback
             last = menu->selected;
             avatar &player_character = get_avatar();
             if( menu->selected < 0 || menu->selected >= static_cast<int>( points.size() ) ) {
-                player_character.view_offset = tripoint_rel_ms::zero;
+                player_character.mind().view_offset = tripoint_rel_ms::zero;
             } else {
                 const tripoint &center = points[menu->selected];
-                player_character.view_offset = tripoint_rel_ms( center - player_character.pos_bub().raw() );
-                player_character.view_offset.z() = 0;
+                player_character.mind().view_offset = tripoint_rel_ms( center - player_character.pos_bub().raw() );
+                player_character.mind().view_offset.z() = 0;
             }
             g->invalidate_main_ui_adaptor();
             if( on_select ) {
@@ -4785,7 +4785,7 @@ void veh_app_interact::app_loop( map &here )
         } else if( imenu.entries[ret].enabled ) {
             app_actions[ret]();
         }
-        if( veh == nullptr || you.activity ) {
+        if( veh == nullptr || you.mind().activity ) {
             done = true;
         }
     }

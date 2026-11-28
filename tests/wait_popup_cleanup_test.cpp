@@ -76,9 +76,9 @@ TEST_CASE( "session_cleanup_removes_wait_popup_and_restarts_progress_ui",
 
     restore_on_out_of_scope restore_turn( calendar::turn );
     restore_on_out_of_scope restore_quit( g->uquit );
-    restore_on_out_of_scope restore_activity( u.activity );
-    restore_on_out_of_scope restore_backlog( u.backlog );
-    restore_on_out_of_scope restore_view_offset( u.view_offset );
+    restore_on_out_of_scope restore_activity( u.mind().activity );
+    restore_on_out_of_scope restore_backlog( u.mind().backlog );
+    restore_on_out_of_scope restore_view_offset( u.mind().view_offset );
     const point_rel_ms driving_offset = g->driving_view_offset;
     on_out_of_scope restore_driving_offset( [&]() {
         g->set_driving_view_offset( driving_offset );
@@ -86,11 +86,11 @@ TEST_CASE( "session_cleanup_removes_wait_popup_and_restarts_progress_ui",
     restore_on_out_of_scope restore_zones( zone_manager::get_manager() );
     on_out_of_scope restore_progress_ui( [&]() {
         u.remove_effect( effect_sleep );
-        u.activity = player_activity();
+        u.mind().activity = player_activity();
         g->handle_progress_ui();
     } );
 
-    u.activity = player_activity();
+    u.mind().activity = player_activity();
     g->handle_progress_ui();
     const size_t baseline = ui_adaptor::ui_stack_size();
     calendar::turn = calendar::turn_zero + 17_seconds;
@@ -102,10 +102,10 @@ TEST_CASE( "session_cleanup_removes_wait_popup_and_restarts_progress_ui",
         REQUIRE( u.has_effect( effect_sleep ) );
     }
     SECTION( "trying_to_fall_asleep" ) {
-        u.activity = player_activity( try_sleep_activity_actor( 1_hours ) );
+        u.mind().activity = player_activity( try_sleep_activity_actor( 1_hours ) );
     }
     SECTION( "waiting" ) {
-        u.activity = player_activity( ACT_WAIT, to_moves<int>( 1_hours ) );
+        u.mind().activity = player_activity( ACT_WAIT, to_moves<int>( 1_hours ) );
     }
     SECTION( "no_wait_popup" ) {
         has_popup = false;
@@ -128,7 +128,7 @@ TEST_CASE( "session_cleanup_removes_wait_popup_and_restarts_progress_ui",
     calendar::turn += 1_seconds;
     REQUIRE_FALSE( calendar::once_every( 1_minutes ) );
     if( !has_popup ) {
-        u.activity = player_activity( ACT_WAIT, to_moves<int>( 1_hours ) );
+        u.mind().activity = player_activity( ACT_WAIT, to_moves<int>( 1_hours ) );
     }
     // No idle progress frame runs between sessions; a loaded save may already
     // contain sleep or an activity. Its first popup must appear immediately.

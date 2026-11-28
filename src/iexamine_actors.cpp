@@ -127,7 +127,7 @@ bool appliance_convert_examine_actor::execute( Character &who, map &here,
 {
     const tripoint_abs_ms position = choice.target.position;
     const tripoint_abs_ms origin = who.pos_abs();
-    if( who.activity || who.get_moves() <= 0 || who.is_dead_state() || who.cant_do_mounted( false ) ||
+    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || who.cant_do_mounted( false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || origin != choice.origin ||
         origin.z() != position.z() || !here.inbounds( position ) || square_dist( origin, position ) > 1 ||
         get_craft_reservations().provider_tile_reserved( position ) ||

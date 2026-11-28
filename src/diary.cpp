@@ -209,7 +209,7 @@ static diary_entry_opt spell_change( const std::pair<const string_id<spell_type>
     const bool improved = prevpage && prevpage->known_spells.count( elem.first ) > 0;
     const int prevlvl = improved ? prevpage->known_spells[ elem.first ] : -1;
     if( elem.second != prevlvl ) {
-        const spell s = u->magic->get_spell( elem.first );
+        const spell s = u->progression().magic->get_spell( elem.first );
         return { {
                 improved ?
                 string_format( _( "%s: %d -> %d" ), s.name(), prevlvl, elem.second ) :
@@ -532,7 +532,7 @@ void diary::add_summary_page()
 
 diary::diary()
 {
-    owner = get_avatar().name;
+    owner = get_avatar().identity().name;
     add_summary_page();
 }
 
@@ -560,14 +560,14 @@ void diary::new_page()
     page -> mission_completed = mission::to_uid_vector( u->get_completed_missions() );
     page -> mission_active = mission::to_uid_vector( u->get_active_missions() );
     page -> mission_failed = mission::to_uid_vector( u->get_failed_missions() );
-    page -> male = u->male;
+    page -> male = u->identity().male;
     page->strength = u->get_str_base();
     page->dexterity = u->get_dex_base();
     page->intelligence = u->get_int_base();
     page->perception = u->get_per_base();
     page->traits = u->get_mutations_variants( false );
     std::sort( page->traits.begin(), page->traits.end(), trait_var_display_sort );
-    const auto spells = u->magic->get_spells();
+    const auto spells = u->progression().magic->get_spells();
     for( const spell *spell : spells ) {
         const spell_id &id = spell->id();
         const int lvl = spell->get_level();
@@ -578,9 +578,9 @@ void diary::new_page()
         int level = u->get_skill_level_object( elem.ident() ).level();
         page->skillsL.insert( { elem.ident(), level } );
     }
-    page -> known_profs = u->_proficiencies->known_profs();
+    page -> known_profs = u->progression()._proficiencies->known_profs();
     std::sort( page->known_profs.begin(), page->known_profs.end() );
-    page -> learning_profs = u->_proficiencies->learning_profs();
+    page -> learning_profs = u->progression()._proficiencies->learning_profs();
     std::sort( page->learning_profs.begin(), page->learning_profs.end() );
     page->max_power_level = u->get_max_power_level();
     diary::pages.push_back( std::move( page ) );

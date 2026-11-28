@@ -226,7 +226,7 @@ std::optional<int> salvage_actor::use_with_choices( Character *p, item &cutter, 
         return std::nullopt;
     }
     if( !choices.salvage_batch.empty() ) {
-        if( p->activity || !p->has_morale_to_craft() ||
+        if( p->mind().activity || !p->has_morale_to_craft() ||
             choices.salvage_batch.size() > here->i_at( p->pos_bub() ).size() ) {
             return std::nullopt;
         }
@@ -527,7 +527,7 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
     const auto tool = cutter.get_safe_reference();
     const itype_id cutter_type = cutter.typeId();
     const auto origin = p.pos_abs();
-    const uint64_t generation = p.activity.identity_generation();
+    const uint64_t generation = p.mind().activity.identity_generation();
     const item_source source = capture_item_source( p, cut );
     if( resolve_item_source( p, here, source ) != cut ) {
         return false;
@@ -536,7 +536,7 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
     const auto unchanged = [&]() {
         return lifetime && context && tool && cutter.typeId() == cutter_type && !cutter.is_broken() &&
                cutter.ammo_sufficient( &p, "salvage" ) && p.pos_abs() == origin &&
-               p.activity.identity_generation() == generation && cut &&
+               p.mind().activity.identity_generation() == generation && cut &&
                resolve_item_source( p, here, source ) == cut && cut->count() == original.count() &&
                cut->stacks_with( original, true, false, false, 0, 999, true );
     };
@@ -605,7 +605,7 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
     p.calc_encumbrance();
     for( item_location &product : products ) {
         if( !lifetime || !context || p.pos_abs() != origin ||
-            p.activity.identity_generation() != generation ) {
+            p.mind().activity.identity_generation() != generation ) {
             break;
         }
         if( !product || product.where() != item_location::type::map ||
@@ -617,7 +617,7 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
             p.can_pickVolume( *product ) && ( product->is_gun() || !product->is_irremovable() ) ) {
             p.transfer_item_to_inventory( product, item( *product ) );
             if( !lifetime || !context || p.pos_abs() != origin ||
-                p.activity.identity_generation() != generation ) {
+                p.mind().activity.identity_generation() != generation ) {
                 break;
             }
             if( !product ) {

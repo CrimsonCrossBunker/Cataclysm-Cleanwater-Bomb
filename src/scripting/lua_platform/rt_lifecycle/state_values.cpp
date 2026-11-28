@@ -253,7 +253,7 @@ bool task_belongs_to_callback( runtime &owner, const persistent_task &task )
 persistent_state &state_values( runtime &owner, persistent_state runtime::*member )
 {
     return member == &runtime::character_state ?
-           state_character( owner ).lua_character_state.for_mod( owner.mod_id ) : owner.*member;
+           state_character( owner ).identity().lua_character_state.for_mod( owner.mod_id ) : owner.*member;
 }
 
 } // namespace cata::lua_platform::rt_lifecycle_detail

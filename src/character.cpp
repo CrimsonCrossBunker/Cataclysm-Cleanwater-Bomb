@@ -175,105 +175,102 @@ int character_max_int = 20;
 
 object_type Character::get_grab_type() const
 {
-    return grab_type;
+    return body_state_.grab_type;
 }
 
 
 // *INDENT-OFF*
-Character::Character() :
-    id( -1 ),
-    next_climate_control_check( calendar::before_time_starts ),
-    last_climate_control_ret( false )
+Character::Character()
 {
     randomize_blood();
-    cached_organic_size = 1.0f;
-    str_max = 8;
-    dex_max = 8;
-    int_max = 8;
-    per_max = 8;
+    body_state_.cached_organic_size = 1.0f;
+    body_state_.str_max = 8;
+    body_state_.dex_max = 8;
+    body_state_.int_max = 8;
+    body_state_.per_max = 8;
     set_dodges_left(1);
     set_free_dodges_left(0);
     // NPC/proxy construction and old saves need a defined resting baseline.
     // Character creation can still randomize it without changing constructor RNG.
-    avg_nat_bpm = 80;
-    blocks_left = 1;
-    ppen_str = 0;
-    ppen_dex = 0;
-    ppen_int = 0;
-    ppen_per = 0;
-    ppen_spd = 0;
-    lifestyle = 0;
-    daily_health = 0;
-    health_tally = 0;
-    hunger = 0;
-    thirst = 0;
-    sleepiness = 0;
-    sleep_deprivation = 0;
-    daily_sleep = 0_turns;
-    continuous_sleep = 0_turns;
-    radiation = 0;
-    slow_rad = 0;
+    body_state_.avg_nat_bpm = 80;
+    body_state_.blocks_left = 1;
+    body_state_.ppen_str = 0;
+    body_state_.ppen_dex = 0;
+    body_state_.ppen_int = 0;
+    body_state_.ppen_per = 0;
+    body_state_.ppen_spd = 0;
+    metabolism_.lifestyle = 0;
+    metabolism_.daily_health = 0;
+    metabolism_.health_tally = 0;
+    metabolism_.hunger = 0;
+    metabolism_.thirst = 0;
+    metabolism_.sleepiness = 0;
+    metabolism_.sleep_deprivation = 0;
+    metabolism_.daily_sleep = 0_turns;
+    metabolism_.continuous_sleep = 0_turns;
+    metabolism_.radiation = 0;
+    metabolism_.slow_rad = 0;
     set_stim( 0 );
-    arms_power_use = 0;
-    legs_power_use = 0;
-    arms_stam_mult = 1.0f;
-    legs_stam_mult = 1.0f;
+    body_state_.arms_power_use = 0;
+    body_state_.legs_power_use = 0;
+    body_state_.arms_stam_mult = 1.0f;
+    body_state_.legs_stam_mult = 1.0f;
     set_stamina( 10000 ); //Temporary value for stamina. It will be reset later from external json option.
-    cardio_acc = 1000; // Temporary cardio accumulator. It will be updated when reset_cardio_acc is called.
+    metabolism_.cardio_acc = 1000; // Temporary cardio accumulator. It will be updated when reset_cardio_acc is called.
     set_anatomy( anatomy_human_anatomy );
     update_type_of_scent( true );
-    pkill = 0;
+    metabolism_.pkill = 0;
     // 55 Mcal or 55k kcal
-    healthy_calories = 55000000;
-    base_cardio_acc = 1000;
+    metabolism_.healthy_calories = 55000000;
+    metabolism_.base_cardio_acc = 1000;
     // this makes sure characters start with normal bmi
-    stored_calories = healthy_calories - 1000000;
+    metabolism_.stored_calories = metabolism_.healthy_calories - 1000000;
     initialize_stomach_contents();
 
-    name.clear();
-    custom_profession.clear();
+    identity_.name.clear();
+    identity_.custom_profession.clear();
 
-    *path_settings = pathfinding_settings{ {}, 1000, 1000, 0, true, true, true, true, false, true, creature_size::medium };
+    *mind_.path_settings = pathfinding_settings{ {}, 1000, 1000, 0, true, true, true, true, false, true, creature_size::medium };
 
-    move_mode = move_mode_walk;
-    desired_move_mode = move_mode_walk;
-    next_expected_position = std::nullopt;
+    body_state_.move_mode = move_mode_walk;
+    body_state_.desired_move_mode = move_mode_walk;
+    mind_.next_expected_position = std::nullopt;
     invalidate_crafting_inventory();
 
     set_power_level( 0_kJ );
-    cash = 0;
-    scent = 500;
-    male = true;
-    prof = profession::has_initialized() ? profession::generic() :
+    identity_.cash = 0;
+    body_state_.scent = 500;
+    identity_.male = true;
+    identity_.prof = profession::has_initialized() ? profession::generic() :
            nullptr; //workaround for a potential structural limitation, see player::create
-    start_location = start_location_sloc_shelter_safe;
+    identity_.start_location = start_location_sloc_shelter_safe;
     moves = 100;
-    oxygen = 0;
-    in_vehicle = false;
-    controlling_vehicle = false;
-    grab_point = tripoint_rel_ms::zero;
-    hauling = false;
+    metabolism_.oxygen = 0;
+    body_state_.in_vehicle = false;
+    body_state_.controlling_vehicle = false;
+    body_state_.grab_point = tripoint_rel_ms::zero;
+    inventory_.hauling = false;
     set_focus( 100 );
-    last_item = itype_id::NULL_ID();
-    sight_max = 9999;
-    last_batch = 0;
-    death_drops = true;
-    nv_cached = false;
-    leak_level = 0.0f;
-    leak_level_dirty = true;
-    volume = 0;
+    inventory_.last_item = itype_id::NULL_ID();
+    body_state_.sight_max = 9999;
+    inventory_.last_batch = 0;
+    identity_.death_drops = true;
+    body_state_.nv_cached = false;
+    inventory_.leak_level = 0.0f;
+    inventory_.leak_level_dirty = true;
+    body_state_.volume = 0;
     set_value( "THIEF_MODE", "THIEF_ASK" );
     for( const vitamin &v : vitamin::all() ) {
-        vitamin_levels[v.id] = 0;
-        daily_vitamins[v.id] = { 0,0 };
+        metabolism_.vitamin_levels[v.id] = 0;
+        metabolism_.daily_vitamins[v.id] = { 0,0 };
     }
     // Only call these if game is initialized
     if( !!g && json_flag::is_ready() ) {
         recalc_sight_limits();
-        trait_flag_cache.clear();
-        bio_flag_cache.clear();
+        body_state_.trait_flag_cache.clear();
+        body_state_.bio_flag_cache.clear();
         calc_encumbrance();
-        worn.recalc_ablative_blocking(this);
+        inventory_.worn.recalc_ablative_blocking(this);
     }
 }
 // *INDENT-ON*
@@ -284,18 +281,18 @@ Character &Character::operator=( Character && ) noexcept( list_is_noexcept ) = d
 
 void Character::setID( character_id i, bool force )
 {
-    if( id.is_valid() && !force ) {
-        debugmsg( "tried to set id of an npc/player, but has already a id: %d", id.get_value() );
+    if( identity_.id.is_valid() && !force ) {
+        debugmsg( "tried to set id of an npc/player, but has already a id: %d", identity_.id.get_value() );
     } else if( !i.is_valid() && !force ) {
         debugmsg( "tried to set invalid id of an npc/player: %d", i.get_value() );
     } else {
-        id = i;
+        identity_.id = i;
     }
 }
 
 character_id Character::getID() const
 {
-    return this->id;
+    return this->identity().id;
 }
 
 void Character::swap_character( Character &other )
@@ -583,16 +580,16 @@ std::list < item > Character::use_amount( const itype_id &it, int quantity,
             tmp.erase( tmp.begin() + choice );
         }
     }
-    if( quantity > 0 && !craft_reservation::contains_reserved( weapon ) &&
-        weapon.use_amount( it, quantity, ret, filter ) ) {
+    if( quantity > 0 && !craft_reservation::contains_reserved( inventory_.weapon ) &&
+        inventory_.weapon.use_amount( it, quantity, ret, filter ) ) {
         remove_weapon();
     }
-    ret = worn.use_amount( it, quantity, ret, filter, *this );
+    ret = inventory_.worn.use_amount( it, quantity, ret, filter, *this );
 
     if( quantity <= 0 ) {
         return ret;
     }
-    std::list < item > tmp = inv->use_amount( it, quantity, filter );
+    std::list < item > tmp = inventory_.inv->use_amount( it, quantity, filter );
     ret.splice( ret.end(), tmp );
     return ret;
 }

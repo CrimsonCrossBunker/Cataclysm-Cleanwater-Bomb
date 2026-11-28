@@ -56,7 +56,7 @@ std::vector<std::string> npc::extended_description() const
 std::string npc::get_epilogue() const
 {
     return SNIPPET.random_from_category(
-               male ? "epilogue_npc_male" : "epilogue_npc_female"
+               identity_.male ? "epilogue_npc_male" : "epilogue_npc_female"
            ).value_or( translation() ).translated();
 }
 
@@ -65,7 +65,7 @@ std::pair<std::string, nc_color> npc::hp_description() const
     int cur_hp = hp_percentage();
     std::string damage_info;
     std::string pronoun;
-    if( male ) {
+    if( identity_.male ) {
         pronoun = _( "He " );
     } else {
         pronoun = _( "She " );

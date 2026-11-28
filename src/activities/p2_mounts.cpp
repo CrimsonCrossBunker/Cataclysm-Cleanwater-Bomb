@@ -140,9 +140,9 @@ void find_mount_activity_actor::do_turn( player_activity &act, Character &who )
             mon->remove_effect( effect_controlled );
             return;
         } else {
-            who.activity = player_activity();
+            who.mind().activity = player_activity();
             mon->add_effect( effect_controlled, 40_turns );
-            if( g->find_npc( npc_id ) != &guy || who.activity ||
+            if( g->find_npc( npc_id ) != &guy || who.mind().activity ||
                 get_creature_tracker().find_by_uid( selected_uid ) != strong_monster ) {
                 return;
             }
@@ -187,8 +187,8 @@ bool mounted_charge_activity_actor::valid_state( Character &who, const item *&we
         charge_item_type.is_null() ) {
         return false;
     }
-    if( !who.is_avatar() || !who.is_mounted() || !who.mounted_creature ||
-        who.mounted_creature->uid().get_value() != mount_uid ) {
+    if( !who.is_avatar() || !who.is_mounted() || !who.body_state().mounted_creature ||
+        who.body_state().mounted_creature->uid().get_value() != mount_uid ) {
         return false;
     }
 
@@ -211,7 +211,7 @@ bool mounted_charge_activity_actor::valid_state( Character &who, const item *&we
         return false;
     }
     const tripoint_abs_ms expected = completed_steps == 0 ? origin : path[completed_steps - 1];
-    if( who.pos_abs() != expected || who.mounted_creature->pos_abs() != who.pos_abs() ) {
+    if( who.pos_abs() != expected || who.body_state().mounted_creature->pos_abs() != who.pos_abs() ) {
         return false;
     }
 
@@ -229,7 +229,7 @@ void mounted_charge_activity_actor::start( player_activity &act, Character &who 
     const item *weapon = nullptr;
     if( !valid_state( who, weapon ) ||
         ( !cooldown_started &&
-          who.martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) > 0_turns ) ||
+          who.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) > 0_turns ) ||
         !tec_mounted_charge->activation_allowed( who, cooldown_started ? "continue" : "start" ) ) {
         stop( act );
         return;
@@ -264,7 +264,7 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
     const item *weapon = nullptr;
     if( !valid_state( who, weapon ) ||
         ( !cooldown_started &&
-          who.martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) > 0_turns ) ||
+          who.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) > 0_turns ) ||
         !tec_mounted_charge->activation_allowed( who, "continue" ) ) {
         stop( act );
         return;
@@ -314,7 +314,7 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
         constexpr int knockback_mass_ratio = 4;
         const bool light_monster = struck_monster != nullptr &&
                                    struck_monster->get_weight() * knockback_mass_ratio <=
-                                   who.get_weight() + who.mounted_creature->get_weight();
+                                   who.get_weight() + who.body_state().mounted_creature->get_weight();
         const std::optional<tripoint_bub_ms> landing = light_monster ?
             mounted_charge_knockback_tile( here, current, next ) : std::nullopt;
         std::vector<int64_t> existing_corpse_uids;
@@ -331,7 +331,7 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
         const bool attacked = who.melee_attack( *target, false, matec_id(), false );
         who.clear_mounted_charge_stab_multiplier();
         if( attacked && !cooldown_started ) {
-            who.martial_arts_data->start_technique_cooldown( tec_mounted_charge, cooldown );
+            who.progression().martial_arts_data->start_technique_cooldown( tec_mounted_charge, cooldown );
             cooldown_started = true;
         }
         if( npc *const person = target->as_npc() ) {
@@ -366,13 +366,13 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
     const tripoint_rel_ms direction = next - current;
     avatar_action::move( *player, here, direction );
     if( !cooldown_started && ( who.pos_abs() != before || who.get_moves() < moves_before ) ) {
-        who.martial_arts_data->start_technique_cooldown( tec_mounted_charge, cooldown );
+        who.progression().martial_arts_data->start_technique_cooldown( tec_mounted_charge, cooldown );
         cooldown_started = true;
     }
     const tripoint_abs_ms expected_after = next_abs;
-    if( who.pos_abs() != expected_after || !who.is_mounted() || !who.mounted_creature ||
-        who.mounted_creature->uid().get_value() != mount_uid ||
-        who.mounted_creature->pos_abs() != who.pos_abs() ) {
+    if( who.pos_abs() != expected_after || !who.is_mounted() || !who.body_state().mounted_creature ||
+        who.body_state().mounted_creature->uid().get_value() != mount_uid ||
+        who.body_state().mounted_creature->pos_abs() != who.pos_abs() ) {
         stop( act );
         return;
     }

@@ -266,7 +266,7 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
     }
 
     if( is_martialarts ) {
-        if( actor.martial_arts_data->has_martialart( martial_art_learned_from( *book->type ) ) ) {
+        if( actor.progression().martial_arts_data->has_martialart( martial_art_learned_from( *book->type ) ) ) {
             actor.add_msg_if_player( m_info, _( "You already know all this book has to teach." ) );
             return false;
         }
@@ -363,7 +363,7 @@ void longpull_interactive( Character &actor, const std::string &name )
 {
     avatar *ava = actor.as_avatar();
     if( ava == nullptr ) {
-        const std::optional<tripoint_abs_ms> &last_target = actor.last_target_pos;
+        const std::optional<tripoint_abs_ms> &last_target = actor.mind().last_target_pos;
         if( last_target ) {
             actor.longpull( name, get_map().get_bub( *last_target ) );
         }
@@ -474,7 +474,7 @@ void reassign_bionic_invlet( Character &actor, bionic &target, const int new_inv
 
 void assign_missing_mutation_invlets( Character &actor )
 {
-    for( std::pair<const trait_id, Character::trait_data> &mut : actor.cached_mutations ) {
+    for( std::pair<const trait_id, Character::trait_data> &mut : actor.body_state().cached_mutations ) {
         if( mut.second.corrupted > 0 || !mut.first->player_display || !mut.first->activated ) {
             continue;
         }
@@ -492,14 +492,14 @@ void assign_missing_mutation_invlets( Character &actor )
 void reassign_mutation_invlet( Character &actor, const trait_id &mut_id, const char new_invlet )
 {
     if( new_invlet == ' ' ) {
-        actor.cached_mutations[mut_id].key = ' ';
+        actor.body_state().cached_mutations[mut_id].key = ' ';
         return;
     }
     const trait_id other_mut_id = actor.trait_by_invlet( new_invlet );
     if( !other_mut_id.is_null() ) {
-        std::swap( actor.cached_mutations[mut_id].key, actor.cached_mutations[other_mut_id].key );
+        std::swap( actor.body_state().cached_mutations[mut_id].key, actor.body_state().cached_mutations[other_mut_id].key );
     } else {
-        actor.cached_mutations[mut_id].key = new_invlet;
+        actor.body_state().cached_mutations[mut_id].key = new_invlet;
     }
 }
 
@@ -510,7 +510,7 @@ bool can_activate_mutation_manually( const Character &actor, const trait_id &mut
     return ( !mut_data.hunger || actor.get_kcal_percent() >= 0.8f ) &&
            ( !mut_data.thirst || actor.get_thirst() <= 400 ) &&
            ( !mut_data.sleepiness || actor.get_sleepiness() <= 400 ) &&
-           ( !mut_data.mana || actor.magic->available_mana() >= mut_data.cost ) &&
+           ( !mut_data.mana || actor.progression().magic->available_mana() >= mut_data.cost ) &&
            ( !check_stamina || !mut_data.stamina || actor.get_stamina() >= mut_data.cost );
 }
 
@@ -520,7 +520,7 @@ bool toggle_mutation_power( Character &actor, const trait_id &mut_id )
     if( !mut_data.activated ) {
         return false;
     }
-    if( actor.cached_mutations[mut_id].powered ) {
+    if( actor.body_state().cached_mutations[mut_id].powered ) {
         actor.add_msg_if_player( m_neutral, _( "You stop using your %s." ),
                                  actor.mutation_name( mut_data.id ) );
         actor.deactivate_mutation( mut_id );
@@ -538,7 +538,7 @@ bool toggle_mutation_power( Character &actor, const trait_id &mut_id )
 
 void toggle_mutation_sprite( Character &actor, const trait_id &mut_id )
 {
-    actor.cached_mutations[mut_id].show_sprite = !actor.cached_mutations[mut_id].show_sprite;
+    actor.body_state().cached_mutations[mut_id].show_sprite = !actor.body_state().cached_mutations[mut_id].show_sprite;
 }
 
 } // namespace ccb::domains::character

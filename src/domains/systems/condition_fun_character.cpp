@@ -126,7 +126,7 @@ conditional_t::func f_has_profession( const JsonObject &jo, std::string_view mem
     str_or_var prof_to_check_var = get_str_or_var( jo.get_member( member ), member, true );
     return [prof_to_check_var, is_npc ]( const_dialogue const & d ) {
         const Character *ch = d.const_actor( is_npc )->get_const_character();
-        const profession *prof_present = ch->prof;
+        const profession *prof_present = ch->identity().prof;
         const profession_id prof_to_check( prof_to_check_var.evaluate( d ) );
         if( !!prof_present ) {
             if( prof_present->get_profession_id() == prof_to_check ) {

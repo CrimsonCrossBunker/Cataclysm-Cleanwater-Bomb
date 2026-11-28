@@ -254,7 +254,7 @@ class vehicle_heating_activity_actor : public activity_actor
                 }
             }
             who.invalidate_crafting_inventory();
-            if( who.activity.identity_generation() != generation ) {
+            if( who.mind().activity.identity_generation() != generation ) {
                 return;
             }
             if( pending.empty() ) {
@@ -266,14 +266,14 @@ class vehicle_heating_activity_actor : public activity_actor
         void local_liquids( Character &who ) {
             const character_action_guard lifetime( who );
             while( lifetime ) {
-                const item *preview = vehicle_heating_liquid( who.activity );
+                const item *preview = vehicle_heating_liquid( who.mind().activity );
                 if( !preview ) {
                     break;
                 }
-                const auto generation = who.activity.identity_generation();
+                const auto generation = who.mind().activity.identity_generation();
                 const item liquid = *preview;
                 const auto choice = query_liquid_destination( liquid, nullptr, liquid.uid().get_value(), true );
-                if( !lifetime || who.activity.identity_generation() != generation ) {
+                if( !lifetime || who.mind().activity.identity_generation() != generation ) {
                     break;
                 }
                 if( choice.kind == LD_NULL ) {
@@ -323,7 +323,7 @@ class vehicle_heating_activity_actor : public activity_actor
                 ctx.refresh_observers = true;
                 apply_vehicle_heating_liquid( who, choice, request.get_bool( "allow_consequences", false ) );
             } else if( operation == "step" && who.get_moves() > 0 ) {
-                who.activity.do_turn( who );
+                who.mind().activity.do_turn( who );
             }
         }
         void write_host_status(
@@ -420,8 +420,8 @@ bool execute_vehicle_heating( Character &who, map &here, vehicle &target,
             current->drain( here, plan->fuel, plan->startup_cost );
         }
     }
-    who.activity.set_execution( activity_execution::authoritative );
-    return static_cast<bool>( who.activity );
+    who.mind().activity.set_execution( activity_execution::authoritative );
+    return static_cast<bool>( who.mind().activity );
 }
 
 static std::optional<vehicle_control_selection> select_mounted_heating( Character &who,
@@ -555,7 +555,7 @@ const item *vehicle_heating_liquid( const player_activity &activity )
 bool apply_vehicle_heating_liquid( Character &who, const unload_liquid_choice &choice,
                                    bool allow_consequences )
 {
-    auto *actor = dynamic_cast<vehicle_heating_activity_actor *>( who.activity.actor.get() );
+    auto *actor = dynamic_cast<vehicle_heating_activity_actor *>( who.mind().activity.actor.get() );
     if( !actor || actor->pending.empty() ||
         choice.source != actor->pending.front().uid().get_value() ) {
         return false;
@@ -569,7 +569,7 @@ bool apply_vehicle_heating_liquid( Character &who, const unload_liquid_choice &c
         return false;
     }
     const character_action_guard lifetime( who );
-    const auto generation = who.activity.identity_generation();
+    const auto generation = who.mind().activity.identity_generation();
     const tripoint_bub_ms fallback = who.pos_bub();
     item liquid = std::move( actor->pending.front() );
     actor->pending.erase( actor->pending.begin() );
@@ -582,8 +582,8 @@ bool apply_vehicle_heating_liquid( Character &who, const unload_liquid_choice &c
     } else {
         receive_unloaded_item( who, liquid, liquid, nullptr, std::vector<unload_liquid_choice> { choice } );
     }
-    auto *current = lifetime && who.activity.identity_generation() == generation ?
-                    dynamic_cast<vehicle_heating_activity_actor *>( who.activity.actor.get() ) : nullptr;
+    auto *current = lifetime && who.mind().activity.identity_generation() == generation ?
+                    dynamic_cast<vehicle_heating_activity_actor *>( who.mind().activity.actor.get() ) : nullptr;
     const bool transferred = liquid.charges < before;
     if( liquid.charges > 0 ) {
         if( current ) {
@@ -593,7 +593,7 @@ bool apply_vehicle_heating_liquid( Character &who, const unload_liquid_choice &c
         }
     }
     if( current && current->pending.empty() ) {
-        who.activity.set_to_null();
+        who.mind().activity.set_to_null();
     }
     return transferred;
 }

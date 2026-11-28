@@ -49,9 +49,9 @@ TEST_CASE( "kill_credit_separates_remote_players_from_native_followers", "[missi
     g->add_npc_follower( remote.getID() );
     g->add_npc_follower( follower.getID() );
     host.get_kill_statistics().clear();
-    const int host_xp = host.kill_xp;
-    const int remote_xp = remote.kill_xp;
-    const int follower_xp = follower.kill_xp;
+    const int host_xp = host.identity().kill_xp;
+    const int remote_xp = remote.identity().kill_xp;
+    const int follower_xp = follower.identity().kill_xp;
     kill_tracker collector;
     for( Character *killer : std::array<Character *, 3> { &host, &remote, &follower } ) {
         collector.notify( cata::event::make<event_type::character_kills_monster>(
@@ -61,20 +61,20 @@ TEST_CASE( "kill_credit_separates_remote_players_from_native_followers", "[missi
     CHECK( remote.get_kill_statistics().kill_count( mon_zombie ) == 1 );
     CHECK( follower.get_kill_statistics().kill_count( mon_zombie ) == 1 );
     CHECK( g->get_kill_tracker().monster_kill_count() == 2 );
-    CHECK( host.kill_xp == host_xp + 17 );
-    CHECK( remote.kill_xp == remote_xp + 17 );
-    CHECK( follower.kill_xp == follower_xp + 17 );
+    CHECK( host.identity().kill_xp == host_xp + 17 );
+    CHECK( remote.identity().kill_xp == remote_xp + 17 );
+    CHECK( follower.identity().kill_xp == follower_xp + 17 );
     collector.notify( cata::event::make<event_type::character_kills_character>(
                           remote.getID(), character_id( 700019 ), std::string( "Victim" ),
                           std::string( "test_talker" ) ) );
     CHECK( remote.get_kill_statistics().npc_kill_count() == 1 );
     CHECK( host.get_kill_statistics().npc_kill_count() == 0 );
-    CHECK( remote.kill_xp == remote_xp + 27 );
+    CHECK( remote.identity().kill_xp == remote_xp + 27 );
     cata_mp::set_client_mode( true );
     collector.notify( cata::event::make<event_type::character_kills_monster>(
                           host.getID(), mon_zombie, 17 ) );
     CHECK( host.get_kill_statistics().monster_kill_count() == 2 );
-    CHECK( host.kill_xp == host_xp + 17 );
+    CHECK( host.identity().kill_xp == host_xp + 17 );
 }
 
 TEST_CASE( "kill_mission_thresholds_and_progress_use_the_assigned_character",
@@ -132,7 +132,7 @@ TEST_CASE( "kill_history_load_replaces_records_without_replaying_rewards", "[sav
         clear_npcs();
     } );
     owner.get_kill_statistics().reset( { { mon_zombie, 4 } }, { "One", "Two" } );
-    owner.kill_xp = 45;
+    owner.identity().kill_xp = 45;
     std::ostringstream saved;
     JsonOut out( saved );
     owner.serialize( out );
@@ -141,7 +141,7 @@ TEST_CASE( "kill_history_load_replaces_records_without_replaying_rewards", "[sav
     restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
     CHECK( restored.get_kill_statistics().kill_count( mon_zombie ) == 4 );
     CHECK( restored.get_kill_statistics().npc_kill_count() == 2 );
-    CHECK( restored.kill_xp == 45 );
+    CHECK( restored.identity().kill_xp == 45 );
     const auto rng_before = rng_get_engine();
     std::ostringstream portable;
     JsonOut portable_out( portable );
@@ -149,7 +149,7 @@ TEST_CASE( "kill_history_load_replaces_records_without_replaying_rewards", "[sav
     restored.load_player_state( json_loader::from_string( portable.str() ).get_object() );
     CHECK( rng_get_engine() == rng_before );
     CHECK( restored.get_kill_statistics().kill_count( mon_zombie ) == 4 );
-    CHECK( restored.kill_xp == 45 );
+    CHECK( restored.identity().kill_xp == 45 );
     kill_statistics old_save;
     const JsonObject legacy = json_loader::from_string(
                                   R"({ "kills": { "mon_zombie": 9 }, "npc_kills": [ "Legacy" ] })" ).get_object();

@@ -165,14 +165,14 @@ TEST_CASE( "direct_turret_fire_honors_reaim_after_firing", "[vehicle][gun][turre
     command.turret->target = you.pos_abs() + tripoint( 5, 0, 0 );
     REQUIRE( execute_vehicle_control( you, here, command ) );
     CHECK( gun.ammo_remaining() == 2 );
-    CHECK( static_cast<bool>( you.activity ) == reaim );
+    CHECK( static_cast<bool>( you.mind().activity ) == reaim );
     if( reaim ) {
-        CHECK( you.activity.id() == activity_id( "ACT_AIM" ) );
+        CHECK( you.mind().activity.id() == activity_id( "ACT_AIM" ) );
         // A pending continuation cannot open a different turret after the operator moves.
         you.setpos( here, pos + tripoint( 0, 3, 0 ) );
         you.set_moves( 100 );
-        you.activity.do_turn( you );
-        CHECK_FALSE( you.activity );
+        you.mind().activity.do_turn( you );
+        CHECK_FALSE( you.mind().activity );
         CHECK( gun.ammo_remaining() == 2 );
     }
     here.destroy_vehicle( veh );
@@ -475,7 +475,7 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         vp.set_base( std::move( base_copy ) );
 
         // Give the player a charged UPS so available_ups returns nonzero.
-        player_character.worn.wear_item( player_character, item( itype_backpack ),
+        player_character.inventory_state().worn.wear_item( player_character, item( itype_backpack ),
                                          false, false );
         item ups( itype_UPS_ON );
         item ups_mag( ups.magazine_default() );

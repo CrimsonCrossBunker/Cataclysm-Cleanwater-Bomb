@@ -47,7 +47,7 @@ void apply_npc_moved_effects( npc &who, map &here, const tripoint_bub_ms &p,
     who.make_footstep_noise();
     const tripoint_bub_ms old_pos = who.pos_bub();
     const tripoint_abs_ms old_abs = here.get_abs( old_pos );
-    if( who.in_vehicle ) {
+    if( who.body_state().in_vehicle ) {
         here.unboard_vehicle( old_pos );
     }
     who.setpos( here, p );
@@ -56,12 +56,12 @@ void apply_npc_moved_effects( npc &who, map &here, const tripoint_bub_ms &p,
     } else {
         who.facing = FacingDirection::LEFT;
     }
-    if( who.is_mounted() && who.mounted_creature->pos_abs() != who.pos_abs() ) {
-        who.mounted_creature->setpos( who.pos_abs() );
-        who.mounted_creature->facing = who.facing;
-        who.mounted_creature->process_triggers();
-        here.creature_in_field( *who.mounted_creature );
-        here.creature_on_trap( *who.mounted_creature );
+    if( who.is_mounted() && who.body_state().mounted_creature->pos_abs() != who.pos_abs() ) {
+        who.body_state().mounted_creature->setpos( who.pos_abs() );
+        who.body_state().mounted_creature->facing = who.facing;
+        who.body_state().mounted_creature->process_triggers();
+        here.creature_in_field( *who.body_state().mounted_creature );
+        here.creature_on_trap( *who.body_state().mounted_creature );
     }
     if( here.has_flag( ter_furn_flag::TFLAG_UNSTABLE, who.pos_bub() ) &&
         !here.has_vehicle_floor( who.pos_bub() ) ) {
@@ -183,8 +183,8 @@ bool MovementSystem::execute_npc_step( npc &who, map &here, const tripoint_bub_m
                                       100.0 / who.mount_speed();
             const double encumb_moves = who.get_weight() / 4800.0_gram;
             who.mod_moves( -static_cast<int>( std::ceil( base_moves + encumb_moves ) ) );
-            if( who.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-                who.mounted_creature->use_mech_power( 1_kJ );
+            if( who.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+                who.body_state().mounted_creature->use_mech_power( 1_kJ );
             }
         } else {
             who.mod_moves( -who.run_cost( here.combined_movecost( pos, p ), diag, p ) );

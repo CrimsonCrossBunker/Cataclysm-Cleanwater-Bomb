@@ -627,12 +627,12 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     avatar native_character;
     native_character.normalize();
     native_character.setID( character_id( 6401 ), true );
-    item &native_inventory_match = native_character.inv->add_item(
+    item &native_inventory_match = native_character.inventory_state().inv->add_item(
                                        item( itype_backpack ), false, false, false );
     item native_nested_container( itype_debug_backpack );
     REQUIRE( native_nested_container.put_in(
                  item( itype_backpack ), pocket_type::CONTAINER ).success() );
-    item &native_inventory_container = native_character.inv->add_item(
+    item &native_inventory_container = native_character.inventory_state().inv->add_item(
                                            std::move( native_nested_container ),
                                            false, false, false );
     item *native_nested_match = nullptr;
@@ -672,7 +672,7 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     } );
     CHECK( native_rocks.size() == 1 );
     CHECK_FALSE( native_character.has_weapon() );
-    native_character.inv->add_item( item( itype_2x4 ), false, false, false );
+    native_character.inventory_state().inv->add_item( item( itype_2x4 ), false, false, false );
     const auto native_unknown = native_character.remove_items_with(
     []( const item & entry ) {
         return entry.typeId() == itype_unknown_remove_type_test_;
@@ -684,12 +684,12 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     character.normalize();
     character.setID( character_id( 6402 ), true );
 
-    item &inventory_match = character.inv->add_item(
+    item &inventory_match = character.inventory_state().inv->add_item(
                                 item( itype_backpack ), false, false, false );
     item nested_container( itype_debug_backpack );
     REQUIRE( nested_container.put_in(
                  item( itype_backpack ), pocket_type::CONTAINER ).success() );
-    item &nested_inventory_container = character.inv->add_item(
+    item &nested_inventory_container = character.inventory_state().inv->add_item(
                                            std::move( nested_container ), false, false, false );
     item *nested_inventory_match = nullptr;
     for( item *contained : nested_inventory_container.all_items_top() ) {
@@ -782,7 +782,7 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     CHECK( wielded_item_handle.validation_error(
                runtime, world_generation ).has_value() );
 
-    character.inv->add_item( item( itype_2x4 ), false, false, false );
+    character.inventory_state().inv->add_item( item( itype_2x4 ), false, false, false );
     const std::uint64_t before_unknown_id =
         cata::lua_platform::item_holder_mutation_generation();
     const sol::protected_function_result unknown_result = remove_type(
@@ -799,13 +799,13 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     CHECK( character.has_amount( itype_2x4, 1 ) );
 
     avatar &avatar_decoy = character;
-    item &avatar_decoy_apple = avatar_decoy.inv->add_item(
+    item &avatar_decoy_apple = avatar_decoy.inventory_state().inv->add_item(
                                    item( itype_apple ), false, false, false );
     REQUIRE( avatar_decoy.has_item( avatar_decoy_apple ) );
     npc native_npc;
     native_npc.normalize();
     native_npc.setID( character_id( 6410 ), true );
-    item &native_npc_apple = native_npc.inv->add_item(
+    item &native_npc_apple = native_npc.inventory_state().inv->add_item(
                                  item( itype_apple ), false, false, false );
     REQUIRE( native_npc.has_item( native_npc_apple ) );
     const auto native_npc_removed = native_npc.remove_items_with(
@@ -817,7 +817,7 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     npc platform_npc;
     platform_npc.normalize();
     platform_npc.setID( character_id( 6411 ), true );
-    item &platform_npc_apple = platform_npc.inv->add_item(
+    item &platform_npc_apple = platform_npc.inventory_state().inv->add_item(
                                    item( itype_apple ), false, false, false );
     REQUIRE( platform_npc.has_item( platform_npc_apple ) );
     cata::lua_platform::register_npc_handle_identity( platform_npc );
@@ -1012,14 +1012,14 @@ TEST_CASE( "lua_platform_item_page_binds_cursor_to_root_and_generations",
     avatar character;
     character.normalize();
     character.setID( character_id( 6401 ), true );
-    character.inv->add_item(
+    character.inventory_state().inv->add_item(
         item( itype_rock ), false, false, false );
-    character.inv->add_item(
+    character.inventory_state().inv->add_item(
         item( itype_2x4 ), false, false, false );
     item nested_container( itype_debug_backpack );
     REQUIRE( nested_container.put_in(
                  item( itype_rock ), pocket_type::CONTAINER ).success() );
-    character.inv->add_item(
+    character.inventory_state().inv->add_item(
         std::move( nested_container ), false, false, false );
 
     const cata::lua_platform::game_handle character_handle =
@@ -1143,11 +1143,11 @@ TEST_CASE( "lua_platform_item_page_binds_cursor_to_root_and_generations",
     CHECK( depth_page["truncated"].get<bool>() );
     CHECK( depth_page["stop_reason"].get<std::string>() == "max_depth" );
 
-    character.inv->clear();
+    character.inventory_state().inv->clear();
     for( int index = 0; index < 65; ++index ) {
         item entry( itype_rock );
         entry.set_var( "page_entry", index );
-        character.inv->add_item( std::move( entry ), false, false, false );
+        character.inventory_state().inv->add_item( std::move( entry ), false, false, false );
     }
     cata::lua_platform::bump_item_query_mutation_epoch();
     lua.open_libraries( sol::lib::base );
@@ -1805,7 +1805,7 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
     beta.set_wielded_item( partial_native_battery );
     run_native_effect( "npc_consume_item_sum", { { "battery", 2 } }, native_pair );
     CHECK( beta.charges_of( itype_battery ) == 3 );
-    beta.inv->clear();
+    beta.inventory_state().inv->clear();
     item partial_platform_battery( itype_battery );
     partial_platform_battery.charges = 5;
     partial_platform_battery.set_owner( beta_faction );
@@ -1819,7 +1819,7 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
     // Beta-absent mutable actor fallback is the native event shape used by
     // npc_becomes_hostile. Both the native effect and Platform call target
     // the exact live alpha NPC in this case.
-    beta.inv->clear();
+    beta.inventory_state().inv->clear();
     item fallback_native_battery( itype_battery );
     fallback_native_battery.charges = 5;
     fallback_native_battery.set_owner( beta_faction );
@@ -1830,7 +1830,7 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
     } );
     CHECK( beta_fallback_diagnostic.find( "invalid beta talker" ) != std::string::npos );
     CHECK( beta.charges_of( itype_battery ) == 3 );
-    beta.inv->clear();
+    beta.inventory_state().inv->clear();
     item fallback_platform_battery( itype_battery );
     fallback_platform_battery.charges = 5;
     fallback_platform_battery.set_owner( beta_faction );
@@ -1843,7 +1843,7 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
 
     // The opposite participant fallback is also part of mutable dialogue
     // actor selection: an absent alpha resolves to the provided beta.
-    beta.inv->clear();
+    beta.inventory_state().inv->clear();
     item alpha_fallback_native_battery( itype_battery );
     alpha_fallback_native_battery.charges = 5;
     alpha_fallback_native_battery.set_owner( beta_faction );
@@ -1854,7 +1854,7 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
     } );
     CHECK( alpha_fallback_diagnostic.find( "invalid alpha talker" ) != std::string::npos );
     CHECK( beta.charges_of( itype_battery ) == 3 );
-    beta.inv->clear();
+    beta.inventory_state().inv->clear();
     item alpha_fallback_platform_battery( itype_battery );
     alpha_fallback_platform_battery.charges = 5;
     alpha_fallback_platform_battery.set_owner( beta_faction );
@@ -1935,11 +1935,11 @@ TEST_CASE( "lua_platform_item_conditions_match_native_alpha_beta_and_item_talker
     alpha.setID( character_id( 6510 ), true );
     const tripoint_bub_ms alpha_pos( 60, 60, 0 );
     alpha.setpos( here, alpha_pos );
-    item &alpha_rock = alpha.inv->add_item(
+    item &alpha_rock = alpha.inventory_state().inv->add_item(
                            item( itype_rock ), false, false, false );
     REQUIRE( alpha.has_item( alpha_rock ) );
     alpha_rock.set_flag( json_flag_FIRE );
-    item &alpha_water = alpha.inv->add_item(
+    item &alpha_water = alpha.inventory_state().inv->add_item(
                             item( itype_water_clean ), false, false, false );
     alpha_water.charges = 3;
     item alpha_tool( itype_soldering_iron_portable );
@@ -1947,7 +1947,7 @@ TEST_CASE( "lua_platform_item_conditions_match_native_alpha_beta_and_item_talker
     alpha_cell.ammo_set( itype_battery, 5 );
     REQUIRE( alpha_tool.put_in( alpha_cell, pocket_type::MAGAZINE_WELL ).success() );
     REQUIRE( alpha_tool.ammo_remaining() == 5 );
-    item &stored_alpha_tool = alpha.inv->add_item(
+    item &stored_alpha_tool = alpha.inventory_state().inv->add_item(
                                   std::move( alpha_tool ), false, false, false );
     REQUIRE( alpha.has_item( stored_alpha_tool ) );
 
@@ -1963,10 +1963,10 @@ TEST_CASE( "lua_platform_item_conditions_match_native_alpha_beta_and_item_talker
     } retire_beta_identity{ beta };
     const tripoint_bub_ms beta_pos( 65, 60, 0 );
     beta.spawn_at_precise( here.get_abs( beta_pos ) );
-    item &beta_bandages = beta.inv->add_item(
+    item &beta_bandages = beta.inventory_state().inv->add_item(
                               item( itype_bandages ), false, false, false );
     REQUIRE( beta.has_item( beta_bandages ) );
-    item &beta_water = beta.inv->add_item(
+    item &beta_water = beta.inventory_state().inv->add_item(
                            item( itype_water_clean ), false, false, false );
     beta_water.charges = 2;
 

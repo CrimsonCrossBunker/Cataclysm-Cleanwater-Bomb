@@ -295,10 +295,10 @@ void world_content_transaction::impl::apply_npc()
             native.personality->altruism = ( *source.personality )[3];
         }
         for( const std::string &eoc : source.death_eocs ) {
-            native.guy.death_eocs.emplace_back( eoc );
+            native.guy.identity().death_eocs.emplace_back( eoc );
         }
-        native.guy.lua_platform_death_mod = owner;
-        native.guy.lua_platform_death_handler = source.death_handler;
+        native.guy.identity().lua_platform_death_mod = owner;
+        native.guy.identity().lua_platform_death_handler = source.death_handler;
         registry.emplace( id, std::move( native ) );
     }
 }

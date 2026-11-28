@@ -112,7 +112,7 @@ bool target_ui::handle_cursor_movement( const std::string &action, bool &skip_re
     std::optional < tripoint_bub_ms > mouse_pos;
     const auto shift_view_or_cursor = [this]( const tripoint_rel_ms & delta ) {
         if( this->shifting_view ) {
-            this->set_view_offset( this->you->view_offset + delta );
+            this->set_view_offset( this->you->mind().view_offset + delta );
         } else {
             this->set_cursor_pos( dst + delta );
         }
@@ -130,7 +130,7 @@ bool target_ui::handle_cursor_movement( const std::string &action, bool &skip_re
             if( snap_to_target ) {
                 set_cursor_pos( dst + edge_scroll );
             } else {
-                set_view_offset( you->view_offset + edge_scroll );
+                set_view_offset( you->mind().view_offset + edge_scroll );
             }
         }
     } else if( const std::optional < tripoint_rel_ms > delta = ctxt.get_direction_rel_ms( action ) ) {
@@ -140,7 +140,7 @@ bool target_ui::handle_cursor_movement( const std::string &action, bool &skip_re
                ( mouse_pos = ccb::legacy_frontends::menus::get_terrain_mouse_coordinates(
                                  *g, ctxt, g->ter_view_p.raw().xy() ) ) ) {
         // Set pos by clicking with mouse
-        mouse_pos->z() = you->posz() + you->view_offset.z();
+        mouse_pos->z() = you->posz() + you->mind().view_offset.z();
         set_cursor_pos( *mouse_pos );
     } else if( action == "LEVEL_UP" || action == "LEVEL_DOWN" ) {
         // Shift view/cursor up/down one z level
@@ -389,7 +389,7 @@ tripoint_bub_ms target_ui::choose_initial_target()
     map &here = get_map();
 
     // Try previously targeted creature
-    shared_ptr_fast < Creature > cr = you->last_target.lock();
+    shared_ptr_fast < Creature > cr = you->mind().last_target.lock();
     if( cr && !cr->is_dead_state() && pl_sees( *cr ) && dist_fn( cr->pos_bub() ) <= range ) {
         return cr->pos_bub();
     }
@@ -418,7 +418,7 @@ bool target_ui::try_reacquire_target( bool critter, tripoint_bub_ms &new_dst )
 {
     if( critter ) {
         // Try to re-acquire the creature
-        shared_ptr_fast < Creature > cr = you->last_target.lock();
+        shared_ptr_fast < Creature > cr = you->mind().last_target.lock();
         if( cr && cr->is_dead_state() ) {
             new_dst = choose_initial_target();
             return false;
@@ -429,13 +429,13 @@ bool target_ui::try_reacquire_target( bool critter, tripoint_bub_ms &new_dst )
         }
     }
 
-    if( !you->last_target_pos.has_value() ) {
+    if( !you->mind().last_target_pos.has_value() ) {
         // This shouldn't happen
         return false;
     }
 
     // Try to re-acquire target tile or tile where the target creature used to be
-    tripoint_bub_ms local_lt = get_map().get_bub( *you->last_target_pos );
+    tripoint_bub_ms local_lt = get_map().get_bub( *you->mind().last_target_pos );
     if( dist_fn( local_lt ) <= range ) {
         new_dst = local_lt;
         // Abort aiming if a creature moved in
@@ -505,15 +505,15 @@ void target_ui::set_last_target()
 {
     map &here = get_map();
 
-    if( !you->last_target_pos.has_value() ||
-        you->last_target_pos.value() != here.get_abs( dst ) ) {
+    if( !you->mind().last_target_pos.has_value() ||
+        you->mind().last_target_pos.value() != here.get_abs( dst ) ) {
         you->mark_aim_cache_dirty();
     }
-    you->last_target_pos = here.get_abs( dst );
+    you->mind().last_target_pos = here.get_abs( dst );
     if( dst_critter ) {
-        you->last_target = g->shared_from( *dst_critter );
+        you->mind().last_target = g->shared_from( *dst_critter );
     } else {
-        you->last_target.reset();
+        you->mind().last_target.reset();
     }
 }
 
@@ -653,8 +653,8 @@ void target_ui::set_view_offset( const tripoint_rel_ms &new_offset ) const
         -OVERMAP_DEPTH ),
                                 std::min( src.z() + get_map().observer_z_range( *you ), OVERMAP_HEIGHT ) );
     tripoint_rel_ms new_( new_offset.xy(), target_z - you->posz() );
-    const bool changed_z = you->view_offset.z() != new_.z();
-    you->view_offset = new_;
+    const bool changed_z = you->mind().view_offset.z() != new_.z();
+    you->mind().view_offset = new_;
     if( changed_z ) {
         get_map().invalidate_map_cache( target_z );
     }

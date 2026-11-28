@@ -16,7 +16,7 @@ tripoint_bub_ms drawsq_params::center() const
 {
     if( view_center.raw() == tripoint::min ) {
         avatar &player_character = get_avatar();
-        return player_character.pos_bub() + player_character.view_offset;
+        return player_character.pos_bub() + player_character.mind().view_offset;
     } else {
         return view_center;
     }

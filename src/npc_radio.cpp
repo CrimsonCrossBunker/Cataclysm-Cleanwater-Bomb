@@ -103,6 +103,6 @@ radio_contact_result can_radio_contact( const Character &alpha, const Character 
 bool knows_representative( const Character &who, const npc &representative )
 {
     return representative.faction_representative &&
-           who.faction_representatives.count( representative.getID() ) > 0;
+           who.identity().faction_representatives.count( representative.getID() ) > 0;
 }
 } // namespace npc_radio

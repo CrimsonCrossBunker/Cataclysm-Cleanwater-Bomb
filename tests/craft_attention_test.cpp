@@ -2434,20 +2434,20 @@ TEST_CASE( "craft_activity_do_wait_env_check_fires_when_cursor_due",
     REQUIRE( on_map.get_pause_started_at() == calendar::before_time_starts );
 
     craft_activity_actor craft_actor( loc, /*is_long=*/false );
-    u.activity = player_activity( craft_actor );
-    u.activity.targets.push_back( loc );
+    u.mind().activity = player_activity( craft_actor );
+    u.mind().activity.targets.push_back( loc );
 
     SECTION( "cursor not yet due: env_check is throttled, no pause this turn" ) {
         // Cursor armed one minute out (as craft_stamp_passive_entry would).
         on_map.set_env_check_at( t0 + 1_minutes );
-        u.activity.do_turn( u );
+        u.mind().activity.do_turn( u );
         CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
     }
 
     SECTION( "cursor due: env_check fires and pauses on the missing quality" ) {
         // Cursor due now -> the throttled fast-path runs the env check.
         on_map.set_env_check_at( t0 );
-        u.activity.do_turn( u );
+        u.mind().activity.do_turn( u );
         CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
         CHECK( on_map.get_saved_ready_at() == t0 + 10_minutes );
     }
@@ -3788,8 +3788,8 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
 
         WHEN( "it is stored into a worn container" ) {
             item worn_backpack( itype_backpack );
-            u.worn.wear_item( u, worn_backpack, false, false );
-            item &worn_pack = u.worn.front();
+            u.inventory_state().worn.wear_item( u, worn_backpack, false, false );
+            item &worn_pack = u.inventory_state().worn.front();
             item craft_copy = boiling;
             boil_loc.remove_item();
             item_location put_loc = u.i_add( craft_copy );
@@ -5036,7 +5036,7 @@ TEST_CASE( "reservation_preflight_models_the_charge_debit",
     }
 
     GIVEN( "a player-sourced allocation whose charges are only on the ground" ) {
-        u.worn.wear_item( u, item( itype_backpack ), false, false );
+        u.inventory_state().worn.wear_item( u, item( itype_backpack ), false, false );
         u.i_add( item( itype_test_reserve_tool_a ) );
         item powered( itype_test_reserve_charged_tool );
         powered.ammo_set( itype_battery, 100 );
@@ -5056,7 +5056,7 @@ TEST_CASE( "reservation_preflight_models_the_charge_debit",
     }
 
     GIVEN( "the same allocation with the charges carried beside a wielded provider" ) {
-        u.worn.wear_item( u, item( itype_backpack ), false, false );
+        u.inventory_state().worn.wear_item( u, item( itype_backpack ), false, false );
         item tool_a( itype_test_reserve_tool_a );
         REQUIRE( u.wield( tool_a ) );
         item powered( itype_test_reserve_charged_tool );
@@ -5151,7 +5151,7 @@ TEST_CASE( "reservation_pool_and_root_claims_span_the_whole_unit",
     };
 
     GIVEN( "one carried stack owed to a player draw and a both draw at once" ) {
-        u.worn.wear_item( u, item( itype_backpack ), false, false );
+        u.inventory_state().worn.wear_item( u, item( itype_backpack ), false, false );
         item tool_a( itype_test_reserve_tool_a );
         REQUIRE( u.wield( tool_a ) );
         item powered( itype_test_reserve_charged_tool );
@@ -5529,7 +5529,7 @@ TEST_CASE( "reservation_counts_liquid_providers_post_merge",
     clear_avatar();
     clear_map();
     avatar &u = get_avatar();
-    u.worn.wear_item( u, item( itype_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_backpack ), false, false );
     map &here = get_map();
     const tripoint_bub_ms origin( 60, 60, 0 );
     const tripoint_bub_ms east( 61, 60, 0 );
@@ -5615,7 +5615,7 @@ TEST_CASE( "reservation_pauses_when_two_bound_liquids_become_merge_equivalent",
     clear_avatar();
     clear_map();
     avatar &u = get_avatar();
-    u.worn.wear_item( u, item( itype_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_backpack ), false, false );
     map &here = get_map();
     const tripoint_bub_ms origin( 60, 60, 0 );
     u.setpos( here, origin );
@@ -5670,7 +5670,7 @@ TEST_CASE( "reservation_prefers_a_free_member_of_a_liquid_merge_class",
     clear_avatar();
     clear_map();
     avatar &u = get_avatar();
-    u.worn.wear_item( u, item( itype_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_backpack ), false, false );
     map &here = get_map();
     const tripoint_bub_ms origin( 60, 60, 0 );
     u.setpos( here, origin );
@@ -6100,7 +6100,7 @@ TEST_CASE( "reservation_fingerprint_reads_the_power_behind_a_carried_tool",
     }
     // Empty and carried, so everything it contributes to the draw is bionic power.  That
     // term moves without any item moving, which no class key can see.
-    u.worn.wear_item( u, item( itype_debug_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_debug_backpack ), false, false );
     REQUIRE( u.i_add( item( itype_test_reserve_bionic_powered_tool ) ) );
     u.set_max_power_level( units::from_kilojoule( 300 ) );
     u.set_power_level( units::from_kilojoule( 150 ) );
@@ -6425,7 +6425,7 @@ TEST_CASE( "reservation_counts_a_carried_held_provider_once",
     map &here = get_map();
     const tripoint_bub_ms origin( 60, 60, 0 );
     u.setpos( here, origin );
-    u.worn.wear_item( u, item( itype_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_backpack ), false, false );
 
     item ingredient( itype_2x4, calendar::turn );
     item placed( &recipe_cudgel_test_unattended_two_qualities.obj(), 1, ingredient );
@@ -6589,7 +6589,7 @@ TEST_CASE( "reserved_providers_are_hidden_from_crafting_inventory",
     GIVEN( "a bound pot inside a worn container" ) {
         item backpack( itype_backpack );
         REQUIRE( backpack.put_in( item( itype_pot ), pocket_type::CONTAINER ).success() );
-        u.worn.wear_item( u, backpack, false, false );
+        u.inventory_state().worn.wear_item( u, backpack, false, false );
         u.invalidate_crafting_inventory();
         REQUIRE( u.crafting_inventory( origin, pickup_range ).has_quality( qual_BOIL, 1, 1 ) );
 
@@ -6739,7 +6739,7 @@ TEST_CASE( "reservation_keeps_node_local_npc_selectors_off_a_bound_item",
 
     npc &guy = spawn_npc( point_bub_ms( 60, 62 ), "thug" );
     guy.clear_worn();
-    guy.inv->clear();
+    guy.inventory_state().inv->clear();
     guy.remove_weapon();
     guy.wear_item( item( itype_debug_backpack ) );
     guy.set_attitude( NPCATT_NULL );
@@ -6795,7 +6795,7 @@ TEST_CASE( "reservation_keeps_npc_pickup_off_a_bound_provider",
 
     npc &scavenger = spawn_npc( point_bub_ms( 60, 62 ), "thug" );
     scavenger.clear_worn();
-    scavenger.inv->clear();
+    scavenger.inventory_state().inv->clear();
     scavenger.remove_weapon();
     scavenger.wear_item( item( itype_debug_backpack ) );
     scavenger.set_attitude( NPCATT_NULL );
@@ -7143,7 +7143,7 @@ TEST_CASE( "reservation_keeps_farm_actors_off_a_bound_consumable",
     const tripoint_bub_ms origin( 60, 60, 0 );
     const tripoint_bub_ms plant_pos( 61, 60, 0 );
     u.setpos( here, origin );
-    u.worn.wear_item( u, item( itype_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_backpack ), false, false );
 
     item ingredient( itype_2x4, calendar::turn );
     item placed( &recipe_cudgel_test_unattended_presence_or.obj(), 1, ingredient );
@@ -7219,7 +7219,7 @@ TEST_CASE( "reservation_keeps_direct_quality_selection_off_a_bound_tool",
     map &here = get_map();
     const tripoint_bub_ms origin( 60, 60, 0 );
     u.setpos( here, origin );
-    u.worn.wear_item( u, item( itype_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_backpack ), false, false );
 
     item ingredient( itype_2x4, calendar::turn );
     item placed( &recipe_cudgel_test_unattended_furn_qual.obj(), 1, ingredient );
@@ -7283,11 +7283,11 @@ TEST_CASE( "reservation_keeps_npc_selectors_off_a_bound_provider",
     npc &hostile = spawn_npc( player_character.pos_bub().xy() + five_tiles_south, "thug" );
     hostile.clear_worn();
     hostile.invalidate_crafting_inventory();
-    hostile.inv->clear();
+    hostile.inventory_state().inv->clear();
     hostile.remove_weapon();
     hostile.clear_mutations();
     hostile.set_body();
-    hostile.mutation_category_level.clear();
+    hostile.body_state().mutation_category_level.clear();
     hostile.clear_bionics();
     hostile.set_attitude( NPCATT_KILL );
     // Storage, or everything handed over below lands on the floor instead.
@@ -7491,7 +7491,7 @@ TEST_CASE( "reservation_keeps_zone_planning_off_a_bound_tool",
     const tripoint_bub_ms origin( 60, 60, 0 );
     const tripoint_bub_ms work_pos( 61, 60, 0 );
     u.setpos( here, origin );
-    u.worn.wear_item( u, item( itype_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_backpack ), false, false );
 
     const auto claim = []( const item_location & held ) {
         REQUIRE( held );

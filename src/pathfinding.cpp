@@ -973,7 +973,7 @@ bool has_grabbed_single_tile_vehicle( const Character &you, const map &here )
     if( you.get_grab_type() != object_type::VEHICLE || !you.grab_matches( here ) ) {
         return false;
     }
-    const tripoint_bub_ms veh_pos = you.pos_bub() + you.grab_point;
+    const tripoint_bub_ms veh_pos = you.pos_bub() + you.body_state().grab_point;
     const optional_vpart_position ovp = here.veh_at( veh_pos );
     return ovp && ovp->vehicle().get_points().size() == 1;
 }
@@ -994,7 +994,7 @@ std::vector<tripoint_bub_ms> route_with_grab(
     }
 
     const tripoint_bub_ms start = you.pos_bub();
-    const tripoint_rel_ms start_grab = you.grab_point;
+    const tripoint_rel_ms start_grab = you.body_state().grab_point;
     const tripoint_bub_ms veh_pos = start + start_grab;
     const optional_vpart_position ovp = here.veh_at( veh_pos );
     if( !ovp ) {

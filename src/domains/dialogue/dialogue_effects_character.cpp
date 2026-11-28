@@ -526,15 +526,15 @@ talk_effect_fun_t::func f_fill_stomach( const JsonObject &jo, std::string_view m
             return;
         }
         const int desired_ml = static_cast < int >(
-                                   units::to_milliliter( target->stomach.capacity( *target ) ) *
+                                   units::to_milliliter( target->metabolism().stomach.capacity( *target ) ) *
                                    capacity_fraction.evaluate( d ) );
         const int amount_ml = std::max( desired_ml -
-                                        units::to_milliliter( target->stomach.contains() ), 0 );
+                                        units::to_milliliter( target->metabolism().stomach.contains() ), 0 );
         const units::volume amount = units::from_milliliter( amount_ml );
         if( amount > 0_ml ) {
-            target->stomach.mod_calories( static_cast < int >( amount_ml *
+            target->metabolism().stomach.mod_calories( static_cast < int >( amount_ml *
                     calories_per_ml.evaluate( d ) ) );
-            target->stomach.mod_contents( amount );
+            target->metabolism().stomach.mod_contents( amount );
             run_eoc_vector( true_eocs, d );
         } else {
             run_eoc_vector( false_eocs, d );

@@ -71,7 +71,7 @@ void peek_authorization::deserialize( const JsonObject &data )
 std::optional<peek_authorization> authorize_ledge_peek( Character &who, map &here,
         const tripoint_abs_ms &origin, const tripoint_abs_ms &ledge, int64_t request )
 {
-    if( request <= 0 || !can_peek( who ) || who.activity || who.get_moves() <= 0 ||
+    if( request <= 0 || !can_peek( who ) || who.mind().activity || who.get_moves() <= 0 ||
         who.pos_abs() != origin ) {
         return std::nullopt;
     }
@@ -86,7 +86,7 @@ std::optional<peek_authorization> authorize_ledge_peek( Character &who, map &her
 std::optional<peek_authorization> authorize_peek( Character &who, map &here,
         const tripoint_abs_ms &origin, const tripoint_abs_ms &target, int direction, int64_t request )
 {
-    if( request <= 0 || !can_peek( who ) || who.activity || who.get_moves() <= 0 ||
+    if( request <= 0 || !can_peek( who ) || who.mind().activity || who.get_moves() <= 0 ||
         who.pos_abs() != origin ) {
         return std::nullopt;
     }

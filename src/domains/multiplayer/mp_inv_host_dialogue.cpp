@@ -210,15 +210,15 @@ struct owned_dialogue_session {
         const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
         you.dialogue_by_radio = radio_contact;
         you.dialogue_remote_name = remote_name;
-        const activity_execution previous = who.activity.execution();
-        who.activity.set_execution( activity_execution::authoritative );
+        const activity_execution previous = who.mind().activity.execution();
+        who.mind().activity.set_execution( activity_execution::authoritative );
         const on_out_of_scope restore_execution( [&]() {
             if( actor ) {
-                who.activity.set_execution( who.activity ? activity_execution::authoritative : previous );
+                who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
             }
         } );
         session.finish_conversation();
-        if( actor && who.activity.id() == ACT_AIM && !who.has_weapon() ) {
+        if( actor && who.mind().activity.id() == ACT_AIM && !who.has_weapon() ) {
             who.cancel_activity();
         }
     }
@@ -402,11 +402,11 @@ struct owned_dialogue_session {
         const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
         you.dialogue_by_radio = radio_contact;
         you.dialogue_remote_name = remote_name;
-        const activity_execution previous = who.activity.execution();
-        who.activity.set_execution( activity_execution::authoritative );
+        const activity_execution previous = who.mind().activity.execution();
+        who.mind().activity.set_execution( activity_execution::authoritative );
         const on_out_of_scope restore_execution( [&]() {
             if( actor ) {
-                who.activity.set_execution( who.activity ? activity_execution::authoritative : previous );
+                who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
             }
         } );
         if( session.begin_conversation( radio_contact, "", false ) !=
@@ -455,11 +455,11 @@ struct owned_dialogue_session {
         const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
         you.dialogue_by_radio = radio_contact;
         you.dialogue_remote_name = remote_name;
-        const activity_execution previous = who.activity.execution();
-        who.activity.set_execution( activity_execution::authoritative );
+        const activity_execution previous = who.mind().activity.execution();
+        who.mind().activity.set_execution( activity_execution::authoritative );
         const on_out_of_scope restore_execution( [&]() {
             if( actor ) {
-                who.activity.set_execution( who.activity ? activity_execution::authoritative : previous );
+                who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
             }
         } );
 
@@ -595,7 +595,7 @@ using namespace cata_mp;
 void start_owned_dialogue( Character &who, map &here, const JsonObject &request,
                            inventory_activity_host_state &state )
 {
-    if( who.activity || state.dialogue_session || who.is_dead_state() || who.get_moves() <= 0 ||
+    if( who.mind().activity || state.dialogue_session || who.is_dead_state() || who.get_moves() <= 0 ||
         state.next_dialogue_session == std::numeric_limits<uint64_t>::max() ) {
         return;
     }

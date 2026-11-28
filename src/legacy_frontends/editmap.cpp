@@ -364,8 +364,8 @@ void editmap_ui::handle_action()
     editmap_uistate &editmap_state = uistate.editmap_state;
     editmap_brush &brush = get_brush();
     avatar &player_character = get_avatar();
-    restore_on_out_of_scope view_offset_prev( player_character.view_offset );
-    brush.target = player_character.pos_bub() + player_character.view_offset;
+    restore_on_out_of_scope view_offset_prev( player_character.mind().view_offset );
+    brush.target = player_character.pos_bub() + player_character.mind().view_offset;
 
     if( brush.shape_basic_brush == editmap_point ) {
         brush.origin = brush.target;
@@ -529,7 +529,7 @@ void editmap_ui::do_ui_invalidation()
 {
     avatar &player_character = get_avatar();
     const editmap_brush &brush = get_brush();
-    player_character.view_offset = brush.target - player_character.pos_bub();
+    player_character.mind().view_offset = brush.target - player_character.pos_bub();
     g->invalidate_main_ui_adaptor();
 }
 

@@ -141,10 +141,10 @@ bool work_maple_tree( Character &who, map &here, const farming_command &command 
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const tripoint_abs_ms origin = who.pos_abs();
-    const auto generation = who.activity.identity_generation();
+    const auto generation = who.mind().activity.identity_generation();
     const auto valid = [&]() {
         return lifetime && context && who.pos_abs() == origin &&
-               who.activity.identity_generation() == generation;
+               who.mind().activity.identity_generation() == generation;
     };
     if( command.action == farming_action::maple_sap ) {
         const auto &choice = command.sap_destination;
@@ -251,10 +251,10 @@ void deliver_vegetation_products( Character &who, map &here, const tripoint_abs_
 {
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
-    const auto generation = who.activity.identity_generation();
+    const auto generation = who.mind().activity.identity_generation();
     for( const auto &product : products ) {
         if( !lifetime || !context || who.pos_abs() != origin ||
-            who.activity.identity_generation() != generation ) {
+            who.mind().activity.identity_generation() != generation ) {
             return;
         }
         if( product.first && product.first.pos_abs() == origin ) {
@@ -288,10 +288,10 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const tripoint_abs_ms origin = who.pos_abs();
-    auto generation = who.activity.identity_generation();
+    auto generation = who.mind().activity.identity_generation();
     const auto valid = [&]() {
         return lifetime && context && who.pos_abs() == origin &&
-               who.activity.identity_generation() == generation;
+               who.mind().activity.identity_generation() == generation;
     };
     vegetation_products products;
     if( command.pick ) {
@@ -320,10 +320,10 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
             who.assign_activity( consume_activity_actor( item( itype_id( "poppy_nectar" ),
                                  calendar::turn, 1 ) ) );
             if( !lifetime || !context || who.pos_abs() != origin ||
-                who.activity.id() != activity_id( "ACT_CONSUME" ) ) {
+                who.mind().activity.id() != activity_id( "ACT_CONSUME" ) ) {
                 return true;
             }
-            generation = who.activity.identity_generation();
+            generation = who.mind().activity.identity_generation();
             who.mod_sleepiness( 20 );
             if( !valid() ) {
                 return true;
@@ -356,10 +356,10 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
             who.fall_asleep( 2_hours );
             // Falling asleep cancels our nectar activity. A callback-created
             // replacement activity belongs to that callback and must survive.
-            if( !lifetime || !context || who.pos_abs() != origin || who.activity ) {
+            if( !lifetime || !context || who.pos_abs() != origin || who.mind().activity ) {
                 return true;
             }
-            generation = who.activity.identity_generation();
+            generation = who.mind().activity.identity_generation();
             who.add_msg_if_player( m_bad, _( "Your legs are covered in the poppy's roots!" ) );
             who.apply_damage( nullptr, bodypart_id( "leg_l" ), 4 );
             if( !valid() ) {
@@ -404,10 +404,10 @@ bool harvest_special_tree( Character &who, map &here, const farming_command &com
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const tripoint_abs_ms origin = who.pos_abs();
-    const auto generation = who.activity.identity_generation();
+    const auto generation = who.mind().activity.identity_generation();
     const auto valid = [&]() {
         return lifetime && context && who.pos_abs() == origin &&
-               who.activity.identity_generation() == generation;
+               who.mind().activity.identity_generation() == generation;
     };
     const bool mycus = who.has_trait( trait_id( "THRESH_MYCUS" ) );
     const bool offering = !mycus && who.has_trait( trait_id( "THRESH_MARLOSS" ) );
@@ -528,7 +528,7 @@ bool execute_farming_command( Character &who, const farming_command &command )
 {
     map &here = get_map();
     const tripoint_abs_ms position = command.target.position;
-    if( cata_mp::is_client_mode() || who.activity || who.get_moves() <= 0 || who.is_dead_state() ||
+    if( cata_mp::is_client_mode() || who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() ||
         !here.inbounds( position ) ||
         position.z() != who.pos_abs().z() || rl_dist( who.pos_abs(), position ) > 1 ||
         !command.target.matches( here ) ) {
@@ -582,7 +582,7 @@ bool execute_farming_command( Character &who, const farming_command &command )
                 return false;
             }
             who.assign_activity( harvest_activity_actor( tile ) );
-            return lifetime && who.activity.id() == activity_id( "ACT_HARVEST" );
+            return lifetime && who.mind().activity.id() == activity_id( "ACT_HARVEST" );
         }
         case farming_action::forage:
             if( command.seed || who.is_mounted() ||
@@ -590,7 +590,7 @@ bool execute_farming_command( Character &who, const farming_command &command )
                 return false;
             }
             who.assign_activity( forage_activity_actor( position ) );
-            return lifetime && who.activity.id() == activity_id( "ACT_FORAGE" );
+            return lifetime && who.mind().activity.id() == activity_id( "ACT_FORAGE" );
         case farming_action::plant: {
             if( command.seed || !command.material.is_valid() || !command.material->seed ||
                 !here.i_at( tile ).empty() ||
@@ -605,22 +605,22 @@ bool execute_farming_command( Character &who, const farming_command &command )
                 return false;
             }
             iexamine::plant_seed( who, tile, command.material );
-            return lifetime && who.activity.id() == activity_id( "ACT_PLANT_SEED" );
+            return lifetime && who.mind().activity.id() == activity_id( "ACT_PLANT_SEED" );
         }
         case farming_action::fertilize:
             if( !command.seed && !here.ter( tile )->terrain_growth ) {
                 return false;
             }
             iexamine::fertilize_plant( who, tile, command.material );
-            return lifetime && who.activity.id() == activity_id( "ACT_FERTILIZE_PLANT" );
+            return lifetime && who.mind().activity.id() == activity_id( "ACT_FERTILIZE_PLANT" );
         case farming_action::harvest:
         case farming_action::clear: {
             if( !command.seed ) {
                 return false;
             }
-            const auto generation = who.activity.identity_generation();
+            const auto generation = who.mind().activity.identity_generation();
             here.grow_plant( tile, &who );
-            if( !lifetime || !context || who.activity.identity_generation() != generation ||
+            if( !lifetime || !context || who.mind().activity.identity_generation() != generation ||
                 !resolve_planted_seed( here, *command.seed ) ) {
                 return false;
             }

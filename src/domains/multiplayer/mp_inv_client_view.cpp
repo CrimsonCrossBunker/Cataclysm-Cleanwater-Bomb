@@ -115,17 +115,17 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
         const bool zone_action_menu = view.zone_action_menu;
         const bool spellbook = view.spellbook_ready && !view.cancel_requested;
         const bool recast = view.spellbook_recast;
-        const activity_actor *actor = who.activity ? who.activity.actor.get() : nullptr;
+        const activity_actor *actor = who.mind().activity ? who.mind().activity.actor.get() : nullptr;
         const bool reprompt = !view.cancel_requested && actor && actor->should_reprompt_client_view();
         const bool blueprint = actor && actor->supports_blueprint_resume() &&
-                               !who.backlog.empty() &&
-                               who.backlog.front().id() == ACT_MULTIPLE_CONSTRUCTION;
+                               !who.mind().backlog.empty() &&
+                               who.mind().backlog.front().id() == ACT_MULTIPLE_CONSTRUCTION;
         const bool resume_blueprint = blueprint && !view.cancel_requested && !view.activity.empty();
         if( blueprint && !resume_blueprint ) {
-            who.backlog.front().auto_resume = false;
+            who.mind().backlog.front().auto_resume = false;
         }
-        if( inventory_activity_view( who.activity ) ) {
-            who.activity.set_to_null();
+        if( inventory_activity_view( who.mind().activity ) ) {
+            who.mind().activity.set_to_null();
         }
         const int64_t sequence = view.next_request;
         view = {};
@@ -181,14 +181,14 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
             const restore_on_out_of_scope restore_rng( rng_get_engine() );
             if( who.has_flag( json_flag_CANNOT_ATTACK ) ) {
                 add_msg( m_bad, _( "You cannot cast spells at this moment." ) );
-            } else if( !who.magic->knows_spell() ) {
+            } else if( !who.progression().magic->knows_spell() ) {
                 add_msg( m_bad, _( "You don't know any spells to cast." ) );
-            } else if( recast && !who.magic->knows_spell( who.magic->last_spell ) ) {
+            } else if( recast && !who.progression().magic->knows_spell( who.progression().magic->last_spell ) ) {
                 add_msg( m_info, _( "Cast a spell first" ) );
             } else if( recast || !ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
-                const spell_id selected = recast ? who.magic->last_spell : who.magic->select_spell( who ).id();
-                if( selected.is_valid() && who.magic->knows_spell( selected ) ) {
-                    who.magic->last_spell = selected;
+                const spell_id selected = recast ? who.progression().magic->last_spell : who.progression().magic->select_spell( who ).id();
+                if( selected.is_valid() && who.progression().magic->knows_spell( selected ) ) {
+                    who.progression().magic->last_spell = selected;
                     client_cast_spell( selected );
                 }
             }
@@ -483,7 +483,7 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
             }
         } );
     } else if( !view.activity.empty() && !inventory_activity_needs_input( view ) &&
-               inventory_activity_view( who.activity ) ) {
+               inventory_activity_view( who.mind().activity ) ) {
         // A response can return unused AP in the current grant. Start
         // stepping before waiting for the host to advance the calendar.
         send_inventory_activity( "step" );

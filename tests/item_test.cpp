@@ -1112,9 +1112,9 @@ TEST_CASE( "module_inheritance", "[item][armor]" )
 
     test_exo.force_insert_item( test_module, pocket_type::CONTAINER );
 
-    guy.worn.wear_item( guy, test_exo, false, false, false );
+    guy.inventory_state().worn.wear_item( guy, test_exo, false, false, false );
 
-    CHECK( guy.worn.worn_with_flag( json_flag_FIX_NEARSIGHT ) );
+    CHECK( guy.inventory_state().worn.worn_with_flag( json_flag_FIX_NEARSIGHT ) );
 
     clear_avatar();
     item hat_hard( itype_hat_hard );
@@ -1122,7 +1122,7 @@ TEST_CASE( "module_inheritance", "[item][armor]" )
     REQUIRE( hat_hard.put_in( ear_muffs, pocket_type::CONTAINER ).success() );
     REQUIRE( !hat_hard.has_flag( json_flag_DEAF ) );
     guy.wear_item( hat_hard );
-    item_location worn_hat = guy.worn.top_items_loc( guy ).front();
+    item_location worn_hat = guy.inventory_state().worn.top_items_loc( guy ).front();
     item_location worn_muffs( worn_hat, &worn_hat->only_item() );
     avatar_action::use_item( guy, worn_muffs, "transform" );
     CHECK( worn_hat->has_flag( json_flag_DEAF ) );
@@ -1137,8 +1137,8 @@ TEST_CASE( "worn_exoskeleton_transform_refreshes_encumbrance", "[item][armor][tr
                                        std::string( "combat_exoskeleton_light" ) );
     CAPTURE( suit );
     guy.wear_item( item( itype_id( suit ) ) );
-    REQUIRE( guy.worn.top_items_loc( guy ).size() == 1 );
-    item_location worn_suit = guy.worn.top_items_loc( guy ).front();
+    REQUIRE( guy.inventory_state().worn.top_items_loc( guy ).size() == 1 );
+    item_location worn_suit = guy.inventory_state().worn.top_items_loc( guy ).front();
     const bodypart_id torso( "torso" );
     const int inactive_encumbrance = guy.get_part_encumbrance( torso );
 
@@ -1168,11 +1168,11 @@ TEST_CASE( "rigid_armor_compliance", "[item][armor]" )
 
     REQUIRE( guy.wear( guy.used_weapon(), false ) );
 
-    CHECK( guy.worn.top_items_loc( guy ).front().get_item()->get_side() == side::LEFT );
+    CHECK( guy.inventory_state().worn.top_items_loc( guy ).front().get_item()->get_side() == side::LEFT );
 
-    guy.change_side( *guy.worn.top_items_loc( guy ).front().get_item() );
+    guy.change_side( *guy.inventory_state().worn.top_items_loc( guy ).front().get_item() );
 
-    CHECK( guy.worn.top_items_loc( guy ).front().get_item()->get_side() == side::RIGHT );
+    CHECK( guy.inventory_state().worn.top_items_loc( guy ).front().get_item()->get_side() == side::RIGHT );
 
     // check if you can't wear 3 rigid armors
     clear_avatar();
@@ -1198,10 +1198,10 @@ TEST_CASE( "one_per_layer_sided_armor_compliance", "[item][armor]" )
     item first_ring( itype_test_one_per_layer_ring_a );
     REQUIRE( guy.wield( first_ring ) );
     REQUIRE( guy.wear( guy.used_weapon(), false ) );
-    CHECK( guy.worn.is_wearing_on_bp( first_ring.typeId(), bodypart_id( "hand_l" ) ) );
-    CHECK_FALSE( guy.worn.is_wearing_on_bp( first_ring.typeId(), bodypart_id( "hand_r" ) ) );
+    CHECK( guy.inventory_state().worn.is_wearing_on_bp( first_ring.typeId(), bodypart_id( "hand_l" ) ) );
+    CHECK_FALSE( guy.inventory_state().worn.is_wearing_on_bp( first_ring.typeId(), bodypart_id( "hand_r" ) ) );
 
-    item &worn_first_ring = *guy.worn.top_items_loc( guy ).front();
+    item &worn_first_ring = *guy.inventory_state().worn.top_items_loc( guy ).front();
     REQUIRE( guy.change_side( worn_first_ring, false ) );
     CHECK( worn_first_ring.get_side() == side::RIGHT );
     REQUIRE( guy.change_side( worn_first_ring, false ) );
@@ -1210,8 +1210,8 @@ TEST_CASE( "one_per_layer_sided_armor_compliance", "[item][armor]" )
     item second_ring( itype_test_one_per_layer_ring_b );
     REQUIRE( guy.wield( second_ring ) );
     REQUIRE( guy.wear( guy.used_weapon(), false ) );
-    CHECK( guy.worn.is_wearing_on_bp( second_ring.typeId(), bodypart_id( "hand_r" ) ) );
-    CHECK_FALSE( guy.worn.is_wearing_on_bp( second_ring.typeId(), bodypart_id( "hand_l" ) ) );
+    CHECK( guy.inventory_state().worn.is_wearing_on_bp( second_ring.typeId(), bodypart_id( "hand_r" ) ) );
+    CHECK_FALSE( guy.inventory_state().worn.is_wearing_on_bp( second_ring.typeId(), bodypart_id( "hand_l" ) ) );
 
     item third_ring( itype_test_one_per_layer_ring_c );
     REQUIRE( guy.wield( third_ring ) );
@@ -1243,9 +1243,9 @@ TEST_CASE( "rigid_splint_compliance", "[item][armor]" )
     guy.set_part_hp_cur( bodypart_id( "arm_r" ), 0 );
     REQUIRE( guy.wear( guy.used_weapon(), false ) );
 
-    CHECK( guy.worn.top_items_loc( guy ).front().get_item()->get_side() == side::LEFT );
+    CHECK( guy.inventory_state().worn.top_items_loc( guy ).front().get_item()->get_side() == side::LEFT );
     // swap side to the broken arm side
-    guy.change_side( *guy.worn.top_items_loc( guy ).front().get_item() );
+    guy.change_side( *guy.inventory_state().worn.top_items_loc( guy ).front().get_item() );
     // should fail to wear
     REQUIRE( guy.wield( second_splint ) );
     REQUIRE( !guy.wear( guy.used_weapon(), false ) );
@@ -1257,7 +1257,7 @@ TEST_CASE( "rigid_splint_compliance", "[item][armor]" )
     guy.set_part_hp_cur( bodypart_id( "arm_r" ), 0 );
     REQUIRE( guy.wear( guy.used_weapon(), false ) );
 
-    CHECK( guy.worn.top_items_loc( guy ).front().get_item()->get_side() == side::LEFT );
+    CHECK( guy.inventory_state().worn.top_items_loc( guy ).front().get_item()->get_side() == side::LEFT );
 
     // should be able to wear the arm is open
     REQUIRE( guy.wield( third_splint ) );
@@ -1532,7 +1532,7 @@ TEST_CASE( "inventory_restack_preserves_unmergeable_charge_stacks", "[item][stac
 {
     clear_avatar();
     Character &character = get_player_character();
-    inventory &inv = *character.inv;
+    inventory &inv = *character.inventory_state().inv;
     item lhs( itype_string_6, calendar::turn, 10 );
     item rhs = lhs;
     SECTION( "different_damage_in_same_display_bucket" ) {

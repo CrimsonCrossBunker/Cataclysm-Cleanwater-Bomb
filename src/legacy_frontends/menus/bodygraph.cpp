@@ -517,7 +517,7 @@ void bodygraph_display::prepare_infolist()
         }
     }
 
-    u->worn.prepare_bodymap_info( info, bp, sub_parts, *u );
+    u->inventory_state().worn.prepare_bodymap_info( info, bp, sub_parts, *u );
 
     // update info text cache
     prepare_infotext( true );

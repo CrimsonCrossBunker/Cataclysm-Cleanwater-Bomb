@@ -41,14 +41,14 @@ void npc::say( const std::string &line, const sounds::sound_t spriority ) const
     // Sound happens even if we can't hear it
     if( spriority == sounds::sound_t::order || spriority == sounds::sound_t::alert ) {
         sounds::sound( pos_bub(), get_shout_volume(), spriority, sound, false, "speech",
-                       male ? "NPC_m" : "NPC_f" );
+                       identity_.male ? "NPC_m" : "NPC_f" );
     } else {
         // Always shouting when in danger or short time since being in danger
         sounds::sound( pos_bub(), danger_assessment() > NPC_DANGER_VERY_LOW ?
                        get_shout_volume() : indoor_voice(),
                        sounds::sound_t::speech,
                        sound, false, "speech",
-                       male ? "NPC_m_loud" : "NPC_f_loud" );
+                       identity_.male ? "NPC_m_loud" : "NPC_f_loud" );
     }
 }
 
@@ -232,22 +232,22 @@ const pathfinding_settings &npc::get_pathfinding_settings() const
 
 const pathfinding_settings &npc::get_pathfinding_settings( bool no_bashing ) const
 {
-    path_settings->bash_strength = !no_bashing ? smash_ability() : std::map<damage_type_id, int>();
+    mind_.path_settings->bash_strength = !no_bashing ? smash_ability() : std::map<damage_type_id, int>();
     if( has_trait( trait_NO_BASH ) ) {
-        path_settings->bash_strength = {};
+        mind_.path_settings->bash_strength = {};
     }
     // TODO: Extract climb skill
     const int climb = std::min( 20, get_dex() );
     if( climb > 1 ) {
         // Success is !one_in(dex), so 0%, 50%, 66%, 75%...
         // Penalty for failure chance is 1/success = 1/(1-failure) = 1/(1-(1/dex)) = dex/(dex-1)
-        path_settings->climb_cost = ( 10 - climb / 5.0f ) * climb / ( climb - 1 );
+        mind_.path_settings->climb_cost = ( 10 - climb / 5.0f ) * climb / ( climb - 1 );
     } else {
         // Climbing at this dexterity will always fail
-        path_settings->climb_cost = 0;
+        mind_.path_settings->climb_cost = 0;
     }
 
-    return *path_settings;
+    return *mind_.path_settings;
 }
 
 std::function<bool( const tripoint_bub_ms & )> npc::get_path_avoid() const
@@ -291,9 +291,9 @@ std::function<bool( const tripoint_bub_ms & )> npc::get_path_avoid() const
 
 mfaction_id npc::get_monster_faction() const
 {
-    if( my_fac ) {
-        if( my_fac->mon_faction.is_valid() ) {
-            return my_fac->mon_faction;
+    if( identity_.my_fac ) {
+        if( identity_.my_fac->mon_faction.is_valid() ) {
+            return identity_.my_fac->mon_faction;
         }
     }
 

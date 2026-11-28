@@ -84,11 +84,11 @@ character_activity_snapshot_data capture_character_activity_snapshot(
     const Character &character )
 {
     character_activity_snapshot_data result;
-    result.activity = capture_activity_snapshot( character.activity );
-    result.backlog_size = character.backlog.size();
+    result.activity = capture_activity_snapshot( character.mind().activity );
+    result.backlog_size = character.mind().backlog.size();
     result.backlog.reserve( std::min( result.backlog_size,
                                       maximum_backlog_snapshot ) );
-    for( const player_activity &entry : character.backlog ) {
+    for( const player_activity &entry : character.mind().backlog ) {
         if( result.backlog.size() >= maximum_backlog_snapshot ) {
             break;
         }

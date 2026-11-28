@@ -58,8 +58,8 @@ static void pass_time( Character &p, time_duration amt )
 
 static void clear_stomach( Character &p )
 {
-    p.stomach.empty();
-    p.guts.empty();
+    p.metabolism().stomach.empty();
+    p.metabolism().guts.empty();
 }
 
 static void set_all_vitamins( int target, Character &p )
@@ -95,13 +95,13 @@ static void print_stomach_contents( Character &p, const bool print )
     if( !print ) {
         return;
     }
-    printf( "stomach: %d guts: %d player: %d/%d hunger: %d\n", p.stomach.get_calories(),
-            p.guts.get_calories(), p.get_stored_kcal(), p.get_healthy_kcal(), p.get_hunger() );
+    printf( "stomach: %d guts: %d player: %d/%d hunger: %d\n", p.metabolism().stomach.get_calories(),
+            p.metabolism().guts.get_calories(), p.get_stored_kcal(), p.get_healthy_kcal(), p.get_hunger() );
     printf( "stomach: %d mL/ %d mL guts %d mL/ %d mL\n",
-            units::to_milliliter<int>( p.stomach.contains() ),
-            units::to_milliliter<int>( p.stomach.capacity( p ) ),
-            units::to_milliliter<int>( p.guts.contains() ),
-            units::to_milliliter<int>( p.guts.capacity( p ) ) );
+            units::to_milliliter<int>( p.metabolism().stomach.contains() ),
+            units::to_milliliter<int>( p.metabolism().stomach.capacity( p ) ),
+            units::to_milliliter<int>( p.metabolism().guts.contains() ),
+            units::to_milliliter<int>( p.metabolism().guts.capacity( p ) ) );
     printf( "metabolic rate: %.2f\n", p.metabolic_rate() );
 }
 
@@ -136,7 +136,7 @@ TEST_CASE( "starve_test", "[starve][slow]" )
     CAPTURE( dummy.bodyweight() );
     CAPTURE( dummy.age() );
     CAPTURE( dummy.base_bmr() );
-    CAPTURE( dummy.activity_history.average_activity() );
+    CAPTURE( dummy.metabolism().activity_history.average_activity() );
     CAPTURE( dummy.get_bmr() );
 
     // A specific BMR isn't the real target of this test, the number of days
@@ -390,12 +390,12 @@ TEST_CASE( "tape_worm_halves_nutrients" )
     clear_stomach( dummy );
     eat_all_nutrients( dummy );
     print_stomach_contents( dummy, print_tests );
-    int regular_kcal = dummy.stomach.get_calories();
+    int regular_kcal = dummy.metabolism().stomach.get_calories();
     clear_stomach( dummy );
     dummy.add_effect( effect_tapeworm, 1_days );
     eat_all_nutrients( dummy );
     print_stomach_contents( dummy, print_tests );
-    int tapeworm_kcal = dummy.stomach.get_calories();
+    int tapeworm_kcal = dummy.metabolism().stomach.get_calories();
 
     CHECK( tapeworm_kcal == regular_kcal / 2 );
 }

@@ -12,7 +12,7 @@ void npc_template::load( const JsonObject &jsobj, std::string_view src )
     npc_template tem;
     npc &guy = tem.guy;
     jsobj.get_member( "id" ).read( guy.idz );
-    guy.name.clear();
+    guy.identity().name.clear();
     jsobj.read( "name_unique", tem.name_unique );
     jsobj.read( "name_suffix", tem.name_suffix );
     if( jsobj.has_string( "gender" ) ) {
@@ -197,8 +197,8 @@ void npc_template::load( const JsonObject &jsobj, std::string_view src )
         if( handler->has_source_file() ) {
             handler->throw_error( "NPC death handler metadata is reserved for ordered Lua definitions" );
         }
-        guy.lua_platform_death_mod = std::string( src );
-        guy.lua_platform_death_handler = handler->get_string();
+        guy.identity().lua_platform_death_mod = std::string( src );
+        guy.identity().lua_platform_death_handler = handler->get_string();
     }
 
     npc_templates.emplace( guy.idz, std::move( tem ) );
@@ -206,12 +206,12 @@ void npc_template::load( const JsonObject &jsobj, std::string_view src )
 
 void npc::migrate_death_effects()
 {
-    if( death_eocs.empty() || !lua_platform_death_handler.empty() ) {
+    if( identity_.death_eocs.empty() || !identity_.lua_platform_death_handler.empty() ) {
         return;
     }
     const auto definition = npc_templates.find( idz );
     if( definition == npc_templates.end() ||
-        definition->second.guy.lua_platform_death_handler.empty() ) {
+        definition->second.guy.identity().lua_platform_death_handler.empty() ) {
         return;
     }
     const npc &current = definition->second.guy;
@@ -224,17 +224,17 @@ void npc::migrate_death_effects()
         }
     };
     for( const auto &[legacy_id, handler] : migrated ) {
-        if( current.lua_platform_death_handler != handler ) {
+        if( current.identity().lua_platform_death_handler != handler ) {
             continue;
         }
-        const auto obsolete = std::remove_if( death_eocs.begin(), death_eocs.end(),
+        const auto obsolete = std::remove_if( identity_.death_eocs.begin(), identity_.death_eocs.end(),
         [legacy_id]( const effect_on_condition_id & effect ) {
             return effect.str() == legacy_id;
         } );
-        if( obsolete != death_eocs.end() ) {
-            death_eocs.erase( obsolete, death_eocs.end() );
-            lua_platform_death_mod = current.lua_platform_death_mod;
-            lua_platform_death_handler = current.lua_platform_death_handler;
+        if( obsolete != identity_.death_eocs.end() ) {
+            identity_.death_eocs.erase( obsolete, identity_.death_eocs.end() );
+            identity_.lua_platform_death_mod = current.identity().lua_platform_death_mod;
+            identity_.lua_platform_death_handler = current.identity().lua_platform_death_handler;
         }
         return;
     }
@@ -299,20 +299,20 @@ void npc::load_npc_template( const string_id<npc_template> &ident )
     myclass = npc_class_id( tguy.myclass );
     randomize( myclass, ident );
     if( tem.gender_override != npc_template::gender::random ) {
-        male = tem.gender_override == npc_template::gender::male;
+        identity_.male = tem.gender_override == npc_template::gender::male;
     }
-    name = SNIPPET.expand( male ? "<male_full_name>" : "<female_full_name>" );
+    identity_.name = SNIPPET.expand( identity_.male ? "<male_full_name>" : "<female_full_name>" );
     if( !tem.name_unique.empty() ) {
-        name = tem.name_unique.translated();
+        identity_.name = tem.name_unique.translated();
     }
     if( !tem.name_suffix.empty() ) {
-        play_name_suffix = tem.name_suffix.translated();
+        identity_.play_name_suffix = tem.name_suffix.translated();
     }
     if( !tem.temp_suffix.empty() ) {
-        custom_profession = tem.temp_suffix.translated();
+        identity_.custom_profession = tem.temp_suffix.translated();
     }
-    fac_id = tguy.fac_id;
-    set_fac( fac_id );
+    identity_.fac_id = tguy.identity().fac_id;
+    set_fac( identity_.fac_id );
     attitude = tguy.attitude;
     mission = tguy.mission;
     chatbin.first_topic = tguy.chatbin.first_topic;
@@ -334,7 +334,7 @@ void npc::load_npc_template( const string_id<npc_template> &ident )
     for( const mission_type_id &miss_id : tguy.miss_ids ) {
         add_new_mission( mission::reserve_new( miss_id, getID() ) );
     }
-    death_eocs = tguy.death_eocs;
-    lua_platform_death_mod = tguy.lua_platform_death_mod;
-    lua_platform_death_handler = tguy.lua_platform_death_handler;
+    identity_.death_eocs = tguy.identity().death_eocs;
+    identity_.lua_platform_death_mod = tguy.identity().lua_platform_death_mod;
+    identity_.lua_platform_death_handler = tguy.identity().lua_platform_death_handler;
 }

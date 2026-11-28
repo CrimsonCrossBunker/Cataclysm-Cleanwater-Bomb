@@ -125,7 +125,7 @@ void DefaultRemovePartHandler::removed( map *here, vehicle &veh, const int part 
     const tripoint_bub_ms part_pos = veh.bub_part_pos( *here, vp );
 
     // If the player is currently working on the removed part, stop them as it's futile now.
-    const player_activity &act = player_character.activity;
+    const player_activity &act = player_character.mind().activity;
     if( act.id() == ACT_VEHICLE && act.moves_left > 0 && act.values.size() > 6 ) {
         if( veh_pointer_or_null( here->veh_at( tripoint_bub_ms( act.values[0], act.values[1],
                 player_character.posz() ) ) ) == &veh ) {
@@ -137,7 +137,7 @@ void DefaultRemovePartHandler::removed( map *here, vehicle &veh, const int part 
     }
     // TODO: maybe do this for all the nearby NPCs as well?
     if( player_character.get_grab_type() == object_type::VEHICLE &&
-        player_character.pos_bub() + player_character.grab_point == part_pos ) {
+        player_character.pos_bub() + player_character.body_state().grab_point == part_pos ) {
         if( veh.parts_at_relative( vp.mount_pos3(), false ).empty() ) {
             add_msg( m_info, _( "The vehicle part you were holding has been destroyed!" ) );
             player_character.grab( object_type::NONE );

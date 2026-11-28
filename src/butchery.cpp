@@ -373,7 +373,7 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
 bool start_owned_butchery( Character &who, const std::vector<butchery_selection> &selected )
 {
     map &here = get_map();
-    if( cata_mp::is_client_mode() || who.activity || who.get_moves() <= 0 || who.is_dead_state() ||
+    if( cata_mp::is_client_mode() || who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() ||
         !who.has_morale_to_craft() || selected.empty() ) {
         return false;
     }
@@ -799,7 +799,7 @@ static std::vector<item> create_charge_items( const itype *drop, int count,
         for( const fault_id &flt : entry.faults ) {
             obj.set_fault( flt, false, nullptr, true );
         }
-        if( !you.backlog.empty() && you.backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
+        if( !you.mind().backlog.empty() && you.mind().backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
             activity_helpers::mark_activity_item( obj, you );
 
         }
@@ -814,10 +814,10 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
     const character_action_guard lifetime( you );
     map &here = get_map();
     const auto context = here.get_context_reference();
-    const auto generation = you.activity.identity_generation();
+    const auto generation = you.mind().activity.identity_generation();
     const auto origin = you.pos_abs();
     const auto continuing = [&]() {
-        return lifetime && context && you.activity.identity_generation() == generation &&
+        return lifetime && context && you.mind().activity.identity_generation() == generation &&
                you.pos_abs() == origin && bt.corpse;
     };
     const butcher_type action = bt.b_type;
@@ -1080,7 +1080,7 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
                 for( const fault_id &flt : entry.faults ) {
                     obj.remove_fault( flt );
                 }
-                if( !you.backlog.empty() && you.backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
+                if( !you.mind().backlog.empty() && you.mind().backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
                     activity_helpers::mark_activity_item( obj, you );
                 }
                 for( int i = 0; i != roll; ++i ) {
@@ -1123,7 +1123,7 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
             ruined_parts.set_mtype( &mt );
             ruined_parts.set_item_temperature( corpse_item.temperature );
             ruined_parts.set_rot( corpse_item.get_rot() );
-            if( !you.backlog.empty() && you.backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
+            if( !you.mind().backlog.empty() && you.mind().backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
                 activity_helpers::mark_activity_item( ruined_parts, you );
             }
             for( int i = 0; i < item_charges; ++i ) {
@@ -1293,7 +1293,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
     map &here = get_map();
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
-    const auto generation = you.activity.identity_generation();
+    const auto generation = you.mind().activity.identity_generation();
     const auto origin = you.pos_abs();
     item_location target = bd.corpse;
     if( !lifetime || !accessible_butchery_corpse( you, target ) ||
@@ -1309,7 +1309,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
     const butcher_type action = bd.b_type;
     const mtype *corpse = original.get_mtype();
     const auto continuing = [&]() {
-        return lifetime && context && you.activity.identity_generation() == generation &&
+        return lifetime && context && you.mind().activity.identity_generation() == generation &&
                you.pos_abs() == origin;
     };
     std::vector<butchery_product> products;
@@ -1387,7 +1387,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
         item_location location( map_cursor( product.position ), &value );
         if( activity_helpers::activity_item_owned_by( *location, owner ) ) {
             claimed.push_back( location );
-            you.may_activity_occupancy_after_end_items_loc.push_back( location );
+            you.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( location );
         }
         if( product.collect_liquid ) {
             blood.push_back( location );
@@ -1422,7 +1422,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
             if( destination && activity_helpers::activity_item_owned_by( *destination, owner ) ) {
                 claimed.push_back( destination );
                 if( lifetime ) {
-                    you.may_activity_occupancy_after_end_items_loc.push_back( destination );
+                    you.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( destination );
                 }
             }
         }
@@ -1430,7 +1430,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
             return blood;
         }
         if( location && activity_helpers::activity_item_owned_by( *location, you ) ) {
-            you.may_activity_occupancy_after_end_items_loc.push_back( location );
+            you.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( location );
         }
     }
     const field_type_id type_blood = corpse->bloodType();
@@ -1487,7 +1487,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
         you.record_mental_metric_human_dissection();
     }
     if( continuing() ) {
-        you.recoil = MAX_RECOIL;
+        you.body_state().recoil = MAX_RECOIL;
         get_event_bus().send<event_type::character_butchered_corpse>( you.getID(),
                 corpse->id, "ACT_" + io::enum_to_string<butcher_type>( action ) );
     }

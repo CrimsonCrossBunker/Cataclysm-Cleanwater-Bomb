@@ -224,7 +224,7 @@ static std::string get_list_of_npcs( const std::string &title )
     std::ostringstream npc_list;
     npc_list << title << ":\n";
     for( const npc &n : g->all_npcs() ) {
-        npc_list << "  " << &n << ": " << n.name << '\n';
+        npc_list << "  " << &n << ": " << n.identity().name << '\n';
     }
     return npc_list.str();
 }
@@ -490,13 +490,13 @@ TEST_CASE( "npc-board-player-vehicle" )
                                              veh_spawn_status::PRISTINE );
             REQUIRE( veh != nullptr );
             here.board_vehicle( data.player_pos, &pc );
-            REQUIRE( pc.in_vehicle );
+            REQUIRE( pc.body_state().in_vehicle );
 
             npc *companion = make_companion( data.npc_pos );
             REQUIRE( companion != nullptr );
             REQUIRE( companion->get_attitude() == NPCATT_FOLLOW );
-            REQUIRE( companion->path_settings->allow_open_doors );
-            REQUIRE( companion->path_settings->allow_unlock_doors );
+            REQUIRE( companion->mind().path_settings->allow_open_doors );
+            REQUIRE( companion->mind().path_settings->allow_unlock_doors );
 
             /* Uncomment for some extra info when test fails
             debug_mode = true;
@@ -536,8 +536,8 @@ TEST_CASE( "npc-board-player-vehicle" )
                     UNSCOPED_INFO( "target tile: " << p.to_string() << " - vehicle part : " << part_name );
 
                     int hp = vp.hp();
-                    int bash = std::accumulate( companion->path_settings->bash_strength.begin(),
-                                                companion->path_settings->bash_strength.end(), 0,
+                    int bash = std::accumulate( companion->mind().path_settings->bash_strength.begin(),
+                                                companion->mind().path_settings->bash_strength.end(), 0,
                     []( int so_far, const std::pair<damage_type_id, int> &dam ) {
                         return so_far + static_cast<int>( dam.second * dam.first->bash_conversion_factor );
                     } );
@@ -699,7 +699,7 @@ TEST_CASE( "npc_can_target_player" )
     npc &hostile = spawn_npc( player_character.pos_bub().xy() + point::south, "thug" );
     REQUIRE( rl_dist( player_character.pos_bub(), hostile.pos_bub() ) <= 1 );
     hostile.set_attitude( NPCATT_KILL );
-    hostile.name = "Enemy NPC";
+    hostile.identity().name = "Enemy NPC";
 
     INFO( get_list_of_npcs( "NPCs after spawning one" ) );
     INFO( get_list_of_monsters( "Monsters after spawning NPC" ) );
@@ -728,15 +728,15 @@ TEST_CASE( "npc_uses_guns", "[npc_ai]" )
     npc &hostile = spawn_npc( player_character.pos_bub().xy() + five_tiles_south, "thug" );
     hostile.clear_worn();
     hostile.invalidate_crafting_inventory();
-    hostile.inv->clear();
+    hostile.inventory_state().inv->clear();
     hostile.remove_weapon();
     hostile.clear_mutations();
     hostile.set_body();
-    hostile.mutation_category_level.clear();
+    hostile.body_state().mutation_category_level.clear();
     hostile.clear_bionics();
     REQUIRE( rl_dist( player_character.pos_bub(), hostile.pos_bub() ) >= 4 );
     hostile.set_attitude( NPCATT_KILL );
-    hostile.name = "Enemy NPC";
+    hostile.identity().name = "Enemy NPC";
     arm_shooter( hostile, itype_M24 );
     // Give them an excuse to use it by making them aware the player (an enemy) exists
     arm_shooter( player_character, itype_M24 );
@@ -769,15 +769,15 @@ TEST_CASE( "npc_prefers_guns", "[npc_ai]" )
     npc &hostile = spawn_npc( player_character.pos_bub().xy() + five_tiles_south, "thug" );
     hostile.clear_worn();
     hostile.invalidate_crafting_inventory();
-    hostile.inv->clear();
+    hostile.inventory_state().inv->clear();
     hostile.remove_weapon();
     hostile.clear_mutations();
     hostile.set_body();
-    hostile.mutation_category_level.clear();
+    hostile.body_state().mutation_category_level.clear();
     hostile.clear_bionics();
     REQUIRE( rl_dist( player_character.pos_bub(), hostile.pos_bub() ) >= 4 );
     hostile.set_attitude( NPCATT_KILL );
-    hostile.name = "Enemy NPC";
+    hostile.identity().name = "Enemy NPC";
     item backpack( itype_debug_backpack );
     hostile.wear_item( backpack );
     // Give them a bat and a belt
@@ -823,15 +823,15 @@ TEST_CASE( "npc_extracts_weapon_from_wielded_container", "[npc_ai]" )
     npc &hostile = spawn_npc( player_character.pos_bub().xy() + five_tiles_south, "thug" );
     hostile.clear_worn();
     hostile.invalidate_crafting_inventory();
-    hostile.inv->clear();
+    hostile.inventory_state().inv->clear();
     hostile.remove_weapon();
     hostile.clear_mutations();
     hostile.set_body();
-    hostile.mutation_category_level.clear();
+    hostile.body_state().mutation_category_level.clear();
     hostile.clear_bionics();
     REQUIRE( rl_dist( player_character.pos_bub(), hostile.pos_bub() ) >= 4 );
     hostile.set_attitude( NPCATT_KILL );
-    hostile.name = "Enemy NPC";
+    hostile.identity().name = "Enemy NPC";
 
     // Wield a non-melee container with a melee weapon inside
     item backpack( itype_debug_backpack );
@@ -1057,7 +1057,7 @@ TEST_CASE( "npc_warmth_response_in_address_needs", "[npc]" )
     calendar::turn = calendar::start_of_cataclysm;
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
 
     SECTION( "freezing NPC with sweater wears it" ) {
         guy.set_all_parts_temp_conv( BODYTEMP_VERY_COLD );
@@ -1252,7 +1252,7 @@ TEST_CASE( "npc_camp_water_through_stomach", "[npc][needs][camp]" )
 {
     clear_avatar();
     clear_map_without_vision();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     map &m = get_map();
     // Use mid-map position so NPC and camp share the same OMT regardless
     // of where the map's absolute origin falls.
@@ -1275,8 +1275,8 @@ TEST_CASE( "npc_camp_water_through_stomach", "[npc][needs][camp]" )
     npc &guy = spawn_npc( mid.xy(), "test_talker" );
     clear_character( guy, true );
     guy.set_fac( faction_your_followers );
-    guy.stomach.empty();
-    guy.guts.empty();
+    guy.metabolism().stomach.empty();
+    guy.metabolism().guts.empty();
     guy.set_hunger( 0 );
     camp_faction->empty_food_supply();
 
@@ -1285,27 +1285,27 @@ TEST_CASE( "npc_camp_water_through_stomach", "[npc][needs][camp]" )
         REQUIRE( guy.get_thirst() > 40 );
 
         CHECK( guy.consume_food_from_camp() );
-        CHECK( guy.stomach.get_water() > 0_ml );
+        CHECK( guy.metabolism().stomach.get_water() > 0_ml );
         CHECK( guy.get_thirst() < 200 );
     }
 
     SECTION( "intake capped at stomach capacity" ) {
         // Pre-fill stomach near capacity, leaving only 50ml room
-        const units::volume room = guy.stomach.stomach_remaining( guy );
+        const units::volume room = guy.metabolism().stomach.stomach_remaining( guy );
         if( room > 50_ml ) {
-            guy.stomach.ingest( { room - 50_ml, 0_ml, {} } );
+            guy.metabolism().stomach.ingest( { room - 50_ml, 0_ml, {} } );
         }
         guy.set_thirst( 800 );
 
         guy.consume_food_from_camp();
 
-        CHECK( guy.stomach.contains() <= guy.stomach.capacity( guy ) );
+        CHECK( guy.metabolism().stomach.contains() <= guy.metabolism().stomach.capacity( guy ) );
     }
 
     SECTION( "full stomach does not waste turn" ) {
         // Fill stomach to capacity
-        const units::volume room = guy.stomach.stomach_remaining( guy );
-        guy.stomach.ingest( { room, 0_ml, {} } );
+        const units::volume room = guy.metabolism().stomach.stomach_remaining( guy );
+        guy.metabolism().stomach.ingest( { room, 0_ml, {} } );
         // Raw thirst must exceed 40 + capacity/5 so NPC-facing thirst
         // still passes the > 40 gate despite stomach water subtraction.
         guy.set_thirst( 600 );
@@ -1531,7 +1531,7 @@ TEST_CASE( "npc_drink_from_water_source", "[npc][needs]" )
     clear_map_without_vision();
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
-    guy.stomach.empty();
+    guy.metabolism().stomach.empty();
     set_time_to_day();
     map &here = get_map();
     const tripoint_bub_ms adj = guy.pos_bub() + point::east;
@@ -1544,20 +1544,20 @@ TEST_CASE( "npc_drink_from_water_source", "[npc][needs]" )
         guy.set_thirst( 200 );
         const int thirst_before = guy.get_thirst();
         const tripoint_bub_ms pos_before = guy.pos_bub();
-        const units::volume water_before = guy.stomach.get_water();
+        const units::volume water_before = guy.metabolism().stomach.get_water();
         REQUIRE( guy.drink_from_water_source( water_pos ) );
-        CHECK( guy.stomach.get_water() > water_before );
+        CHECK( guy.metabolism().stomach.get_water() > water_before );
         CHECK( guy.get_thirst() < thirst_before );
         CHECK( guy.pos_bub() == pos_before );
     }
 
     SECTION( "full stomach returns false, no water added" ) {
-        const units::volume room = guy.stomach.stomach_remaining( guy );
-        guy.stomach.ingest( { room, 0_ml, {} } );
-        const units::volume water_before = guy.stomach.get_water();
+        const units::volume room = guy.metabolism().stomach.stomach_remaining( guy );
+        guy.metabolism().stomach.ingest( { room, 0_ml, {} } );
+        const units::volume water_before = guy.metabolism().stomach.get_water();
         guy.set_thirst( 600 );
         CHECK_FALSE( guy.drink_from_water_source( water_pos ) );
-        CHECK( guy.stomach.get_water() == water_before );
+        CHECK( guy.metabolism().stomach.get_water() == water_before );
     }
 
     SECTION( "zero thirst returns false" ) {
@@ -1570,7 +1570,7 @@ TEST_CASE( "npc_find_nearby_food", "[npc][needs]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_weather().forced_temperature = 20_C;
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
@@ -1647,7 +1647,7 @@ TEST_CASE( "npc_find_nearby_warm_clothing", "[npc][needs]" )
     set_time_to_day();
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
     map &here = get_map();
     here.build_map_cache( 0 );
     const tripoint_bub_ms adj = guy.pos_bub() + point::east;
@@ -1798,7 +1798,7 @@ TEST_CASE( "npc_wear_item_at_helper", "[npc][needs]" )
     clear_map_without_vision();
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
     map &here = get_map();
     const tripoint_bub_ms adj = guy.pos_bub() + point::east;
 
@@ -1825,7 +1825,7 @@ TEST_CASE( "npc_address_needs_ground_water", "[npc][needs]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     set_time_to_day();
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
@@ -1834,8 +1834,8 @@ TEST_CASE( "npc_address_needs_ground_water", "[npc][needs]" )
     guy.set_stored_kcal( guy.get_healthy_kcal() );
     guy.set_all_parts_temp_conv( BODYTEMP_NORM );
     guy.set_all_parts_temp_cur( BODYTEMP_NORM );
-    guy.stomach.empty();
-    guy.guts.empty();
+    guy.metabolism().stomach.empty();
+    guy.metabolism().guts.empty();
     REQUIRE_FALSE( guy.is_player_ally() );
     map &here = get_map();
     const tripoint_bub_ms adj = guy.pos_bub() + point::east;
@@ -1848,7 +1848,7 @@ TEST_CASE( "npc_address_needs_ground_water", "[npc][needs]" )
 
         guy.address_needs( NPC_DANGER_VERY_LOW + 1 );
 
-        CHECK( guy.stomach.get_water() > 0_ml );
+        CHECK( guy.metabolism().stomach.get_water() > 0_ml );
         CHECK( guy.pos_bub() == before );
     }
 
@@ -1861,7 +1861,7 @@ TEST_CASE( "npc_address_needs_ground_water", "[npc][needs]" )
 
         guy.address_needs( NPC_DANGER_VERY_LOW + 1 );
 
-        CHECK( guy.stomach.get_water() == 0_ml );
+        CHECK( guy.metabolism().stomach.get_water() == 0_ml );
         CHECK( guy.pos_bub() == before );
     }
 
@@ -1904,7 +1904,7 @@ TEST_CASE( "npc_address_needs_ground_food", "[npc][needs]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
@@ -1914,8 +1914,8 @@ TEST_CASE( "npc_address_needs_ground_food", "[npc][needs]" )
     guy.set_stored_kcal( guy.get_healthy_kcal() );
     guy.set_all_parts_temp_conv( BODYTEMP_NORM );
     guy.set_all_parts_temp_cur( BODYTEMP_NORM );
-    guy.stomach.empty();
-    guy.guts.empty();
+    guy.metabolism().stomach.empty();
+    guy.metabolism().guts.empty();
     REQUIRE_FALSE( guy.is_player_ally() );
     map &here = get_map();
     const tripoint_bub_ms adj = guy.pos_bub() + point::east;
@@ -1951,7 +1951,7 @@ TEST_CASE( "npc_address_needs_ground_food", "[npc][needs]" )
         guy.set_stored_kcal( 2000 );
         guy.set_hunger( 300 );
         guy.set_thirst( 100 );
-        REQUIRE( guy.get_stored_kcal() + guy.stomach.get_calories() <
+        REQUIRE( guy.get_stored_kcal() + guy.metabolism().stomach.get_calories() <
                  guy.get_healthy_kcal() * 0.75 );
         tripoint_bub_ms food_at = guy.pos_bub() + tripoint( 3, 0, 0 );
         here.add_item_or_charges( food_at, item( itype_sandwich_cheese_grilled ) );
@@ -2012,7 +2012,7 @@ TEST_CASE( "npc_address_needs_ground_clothing", "[npc][needs]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     set_time_to_day();
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
@@ -2021,15 +2021,15 @@ TEST_CASE( "npc_address_needs_ground_clothing", "[npc][needs]" )
     guy.set_stored_kcal( guy.get_healthy_kcal() );
     guy.set_all_parts_temp_conv( BODYTEMP_NORM );
     guy.set_all_parts_temp_cur( BODYTEMP_NORM );
-    guy.stomach.empty();
-    guy.guts.empty();
+    guy.metabolism().stomach.empty();
+    guy.metabolism().guts.empty();
     REQUIRE_FALSE( guy.is_player_ally() );
     map &here = get_map();
     const tripoint_bub_ms adj = guy.pos_bub() + point::east;
 
     SECTION( "freezing NPC wears adjacent sweater from ground" ) {
         guy.set_all_parts_temp_conv( BODYTEMP_VERY_COLD );
-        guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+        guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
         here.add_item_or_charges( adj, item( itype_sweater ) );
         const tripoint_bub_ms before = guy.pos_bub();
 
@@ -2041,7 +2041,7 @@ TEST_CASE( "npc_address_needs_ground_clothing", "[npc][needs]" )
 
     SECTION( "adjacent sweater worn even during combat, no movement" ) {
         guy.set_all_parts_temp_conv( BODYTEMP_VERY_COLD );
-        guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+        guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
         here.add_item_or_charges( adj, item( itype_sweater ) );
         const tripoint_bub_ms before = guy.pos_bub();
 
@@ -2078,7 +2078,7 @@ TEST_CASE( "npc_address_needs_ground_clothing", "[npc][needs]" )
 
     SECTION( "prefers inventory over ground" ) {
         guy.set_all_parts_temp_conv( BODYTEMP_VERY_COLD );
-        guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+        guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
         guy.i_add( item( itype_sweater ) );
         here.add_item_or_charges( adj, item( itype_sweater ) );
         const size_t ground_before = here.i_at( adj ).size();
@@ -2099,7 +2099,7 @@ TEST_CASE( "npc_thirst_dominant_filter_fallback", "[npc][needs]" )
     set_time_to_day();
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
     map &here = get_map();
     const tripoint_bub_ms adj = guy.pos_bub() + point::east;
 
@@ -2148,7 +2148,7 @@ TEST_CASE( "npc_rate_food_quench_surplus_floor", "[npc][needs]" )
     set_time_to_day();
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
     map &here = get_map();
     const tripoint_bub_ms adj = guy.pos_bub() + point::east;
 
@@ -2270,7 +2270,7 @@ TEST_CASE( "npc_shelter_pathfinding", "[npc][needs]" )
     set_time_to_day();
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
     map &here = get_map();
 
     SECTION( "NPC paths toward indoor tile 4 away at low danger" ) {
@@ -2363,7 +2363,7 @@ TEST_CASE( "npc_find_food_vehicle_cargo", "[npc][needs]" )
     set_time_to_day();
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
     map &here = get_map();
     const tripoint_bub_ms adj = guy.pos_bub() + point::east;
     guy.set_hunger( 300 );
@@ -2432,7 +2432,7 @@ TEST_CASE( "npc_find_clothing_vehicle_cargo", "[npc][needs]" )
     set_time_to_day();
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
     map &here = get_map();
     const tripoint_bub_ms adj = guy.pos_bub() + point::east;
 
@@ -2552,7 +2552,7 @@ TEST_CASE( "npc_harvest_scavenging", "[npc][needs]" )
     set_time_to_day();
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
     map &here = get_map();
     const tripoint_bub_ms adj = guy.pos_bub() + point::east;
 
@@ -2566,9 +2566,9 @@ TEST_CASE( "npc_harvest_scavenging", "[npc][needs]" )
 
         guy.address_needs( 0 );
 
-        REQUIRE( guy.activity );
-        CHECK( guy.activity.id() == ACT_FORAGE );
-        CHECK( guy.activity.placement == here.get_abs( adj ) );
+        REQUIRE( guy.mind().activity );
+        CHECK( guy.mind().activity.id() == ACT_FORAGE );
+        CHECK( guy.mind().activity.placement == here.get_abs( adj ) );
     }
 
     // NOTE: Normal-hunger path also wires scavenging as fallback (after the
@@ -2778,7 +2778,7 @@ TEST_CASE( "npc_no_go_zone_blocks_needs", "[npc][needs]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     calendar::turn = calendar::turn_zero + 1_hours;
     get_weather().forced_temperature = 20_C;
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
@@ -2788,8 +2788,8 @@ TEST_CASE( "npc_no_go_zone_blocks_needs", "[npc][needs]" )
     guy.set_stored_kcal( guy.get_healthy_kcal() );
     guy.set_all_parts_temp_conv( BODYTEMP_NORM );
     guy.set_all_parts_temp_cur( BODYTEMP_NORM );
-    guy.stomach.empty();
-    guy.guts.empty();
+    guy.metabolism().stomach.empty();
+    guy.metabolism().guts.empty();
     REQUIRE_FALSE( guy.is_player_ally() );
     map &here = get_map();
 
@@ -2844,7 +2844,7 @@ TEST_CASE( "npc_no_go_zone_blocks_needs", "[npc][needs]" )
 
         guy.address_needs( 0 );
 
-        CHECK( guy.stomach.get_water() == 0_ml );
+        CHECK( guy.metabolism().stomach.get_water() == 0_ml );
     }
 
     SECTION( "shelter: indoor tile in NPC_NO_GO skipped" ) {
@@ -4105,8 +4105,8 @@ TEST_CASE( "player_embarks_clears_follow_commitment", "[npc][behavior]" )
                                      0_degrees, 100, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
     here.board_vehicle( pc.pos_bub(), &pc );
-    REQUIRE( pc.in_vehicle );
-    REQUIRE_FALSE( guy.in_vehicle );
+    REQUIRE( pc.body_state().in_vehicle );
+    REQUIRE_FALSE( guy.body_state().in_vehicle );
 
     // Vehicle mismatch clears follow commitment.
     guy.set_moves( 100 );
@@ -4137,8 +4137,8 @@ TEST_CASE( "follower_yields_to_moving_player_vehicle", "[npc][behavior][vehicle]
                                      0_degrees, 100, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
     here.board_vehicle( pc.pos_bub(), &pc );
-    REQUIRE( pc.in_vehicle );
-    REQUIRE_FALSE( guy.in_vehicle );
+    REQUIRE( pc.body_state().in_vehicle );
+    REQUIRE_FALSE( guy.body_state().in_vehicle );
 
     behavior::character_oracle_t oracle( &guy );
 
@@ -4347,7 +4347,7 @@ TEST_CASE( "activity_npc_without_task_reverts_to_follower", "[npc][behavior]" )
     guy.regen_ai_cache();
 
     REQUIRE( guy.get_attitude() == NPCATT_ACTIVITY );
-    REQUIRE_FALSE( guy.activity );
+    REQUIRE_FALSE( guy.mind().activity );
 
     guy.set_moves( 100 );
     guy.move();
@@ -4576,7 +4576,7 @@ TEST_CASE( "camp_resident_guard_transitions", "[npc][camp]" )
         CHECK( guy.assigned_camp == camp_pos );
         CHECK_FALSE( guy.get_guard_post().has_value() );
         CHECK( guy.goal == npc::no_goal_point );
-        CHECK( guy.omt_path.empty() );
+        CHECK( guy.mind().omt_path.empty() );
     }
     SECTION( "return_to_camp_duties away from camp: sets goal" ) {
         guy.setpos( here, tripoint_bub_ms( 50 + SEEX * 4, 50, 0 ) );
@@ -4640,13 +4640,13 @@ TEST_CASE( "on_load_migrates_legacy_camp_npcs", "[npc][camp]" )
         guy.assigned_camp = project_to<coords::omt>( guy.pos_abs() );
         guy.set_guard_pos( guy.pos_abs() );
         guy.goal = project_to<coords::omt>( guy.pos_abs() + tripoint( 10 * SEEX, 0, 0 ) );
-        guy.omt_path.push_back( guy.goal );
+        guy.mind().omt_path.push_back( guy.goal );
         guy.path.push_back( here.get_bub( tripoint_abs_ms( 55, 50, 0 ) ) );
         guy.set_committed_goal( "return_to_guard_pos" );
         guy.on_load( &here );
         CHECK( guy.mission == NPC_MISSION_CAMP_RESIDENT );
         CHECK( guy.goal == npc::no_goal_point );
-        CHECK( guy.omt_path.empty() );
+        CHECK( guy.mind().omt_path.empty() );
         CHECK( guy.path.empty() );
         CHECK( guy.get_committed_goal().empty() );
     }
@@ -4673,7 +4673,7 @@ TEST_CASE( "npc_no_infinite_loop_foraging", "[npc][needs][forage]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 10, 10, 0 } );
     get_weather().forced_temperature = 20_C;
 
@@ -4758,7 +4758,7 @@ TEST_CASE( "npc_no_infinite_loop_foraging", "[npc][needs][forage]" )
             guy.set_moves( 100 );
             guy.move();
         }
-        CHECK( guy.backlog.size() < 10 );
+        CHECK( guy.mind().backlog.size() < 10 );
     }
 }
 
@@ -4768,7 +4768,7 @@ TEST_CASE( "npc_bt_commits_to_food_when_starving", "[npc][needs][forage]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 10, 10, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -4798,7 +4798,7 @@ TEST_CASE( "npc_bt_commits_to_food_when_starving", "[npc][needs][forage]" )
     for( int turn = 0; turn < 10; ++turn ) {
         guy.set_moves( 100 );
         guy.move();
-        if( guy.activity.id() == ACT_FORAGE ) {
+        if( guy.mind().activity.id() == ACT_FORAGE ) {
             forage_turns++;
         }
         const std::string &goal = guy.get_committed_goal();
@@ -4817,7 +4817,7 @@ TEST_CASE( "npc_eat_food_commitment_clears_when_unobtainable", "[npc][needs][for
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 10, 10, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -4853,7 +4853,7 @@ TEST_CASE( "npc_food_executor_contract", "[npc][needs][forage]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 55, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -4933,7 +4933,7 @@ TEST_CASE( "npc_food_executor_contract", "[npc][needs][forage]" )
             guy.set_moves( 100 );
             guy.move();
         }
-        REQUIRE_FALSE( guy.activity );
+        REQUIRE_FALSE( guy.mind().activity );
 
         // Remove the target mid-plan.
         here.ter_set( bush, ter_t_floor );
@@ -4952,7 +4952,7 @@ TEST_CASE( "npc_food_executor_contract", "[npc][needs][forage]" )
         }
         CHECK( rl_dist( guy.pos_bub(), bush2 ) <= 1 );
         CHECK( ( guy.get_committed_goal() == "eat_food" ||
-                 guy.activity.id() == ACT_FORAGE ) );
+                 guy.mind().activity.id() == ACT_FORAGE ) );
     }
 
     SECTION( "follow does not regress distance to food target" ) {
@@ -5190,7 +5190,7 @@ TEST_CASE( "npc_food_executor_contract", "[npc][needs][forage]" )
         npc::need_result result = guy.execute_need_goal( "eat_food" );
         // The NPC should eat the adjacent food, not return impossible.
         CHECK( result == npc::need_result::satisfied );
-        CHECK( guy.get_stored_kcal() + guy.stomach.get_calories() > kcal_before );
+        CHECK( guy.get_stored_kcal() + guy.metabolism().stomach.get_calories() > kcal_before );
     }
 }
 
@@ -5199,7 +5199,7 @@ TEST_CASE( "npc_eats_foraged_food_immediately", "[npc][needs][forage]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 52, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -5231,7 +5231,7 @@ TEST_CASE( "npc_eats_foraged_food_immediately", "[npc][needs][forage]" )
     }
 
     // The NPC should have consumed at least some harvested food.
-    CHECK( guy.get_stored_kcal() + guy.stomach.get_calories() > kcal_before );
+    CHECK( guy.get_stored_kcal() + guy.metabolism().stomach.get_calories() > kcal_before );
 }
 
 // handle_harvest auto-eating must charge consume time, not eat for free.
@@ -5239,7 +5239,7 @@ TEST_CASE( "npc_harvest_consume_charges_moves", "[npc][needs][forage]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 52, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -5332,7 +5332,7 @@ TEST_CASE( "npc_can_obtain_food_camp_fallback", "[npc][needs][forage][camp]" )
 {
     clear_avatar();
     clear_map_without_vision();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     map &m = get_map();
 
     const tripoint_bub_ms mid{ MAPSIZE_X / 2, MAPSIZE_Y / 2, 0 };
@@ -5407,7 +5407,7 @@ TEST_CASE( "npc_find_food_candidates", "[npc][needs][forage]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
     calendar::turn = calendar::turn_zero + 2 * calendar::season_length() + 12_hours;
@@ -5511,7 +5511,7 @@ TEST_CASE( "npc_find_water_candidates", "[npc][needs][water]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
 
@@ -5606,7 +5606,7 @@ TEST_CASE( "npc_water_executor_contract", "[npc][needs][water]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 55, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -5735,7 +5735,7 @@ TEST_CASE( "npc_find_warmth_candidates", "[npc][needs][warmth]" )
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
     guy.set_all_parts_temp_conv( BODYTEMP_VERY_COLD );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
 
     map &here = get_map();
     const tripoint_bub_ms adj = guy.pos_bub() + point::east;
@@ -5804,7 +5804,7 @@ TEST_CASE( "npc_warmth_executor_contract", "[npc][needs][warmth]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 55, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -5817,7 +5817,7 @@ TEST_CASE( "npc_warmth_executor_contract", "[npc][needs][warmth]" )
     guy.set_hunger( 0 );
     guy.set_thirst( 0 );
     guy.set_all_parts_temp_conv( BODYTEMP_VERY_COLD );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
     guy.rules.set_flag( ally_rule::allow_pick_up );
 
     map &here = get_map();
@@ -6006,7 +6006,7 @@ TEST_CASE( "npc_seek_warmth_commitment_lifecycle", "[npc][needs][warmth]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 55, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -6019,7 +6019,7 @@ TEST_CASE( "npc_seek_warmth_commitment_lifecycle", "[npc][needs][warmth]" )
     guy.set_hunger( 0 );
     guy.set_thirst( 0 );
     guy.set_all_parts_temp_conv( BODYTEMP_VERY_COLD );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
     guy.rules.set_flag( ally_rule::allow_pick_up );
 
     map &here = get_map();
@@ -6102,7 +6102,7 @@ TEST_CASE( "same_category_preemption", "[npc][needs]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     // Player adjacent to NPC so following urgency stays near zero.
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 51, 0 } );
     set_time_to_day();
@@ -6113,7 +6113,7 @@ TEST_CASE( "same_category_preemption", "[npc][needs]" )
     guy.set_attitude( NPCATT_FOLLOW );
     guy.set_stored_kcal( 55000 );
     guy.set_hunger( 0 );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
 
     map &here = get_map();
 
@@ -6221,7 +6221,7 @@ TEST_CASE( "npc_fire_executor_contract", "[npc][needs][warmth][fire]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 55, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -6234,7 +6234,7 @@ TEST_CASE( "npc_fire_executor_contract", "[npc][needs][warmth][fire]" )
     guy.set_hunger( 0 );
     guy.set_thirst( 0 );
     guy.set_all_parts_temp_conv( BODYTEMP_VERY_COLD );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
 
     map &here = get_map();
     here.build_map_cache( 0 );
@@ -6278,7 +6278,7 @@ TEST_CASE( "npc_fire_executor_contract", "[npc][needs][warmth][fire]" )
         npc::need_result result = guy.execute_need_goal( "seek_warmth" );
         CHECK( result == npc::need_result::progressed );
         // Lighter is fast enough for instant fire or activity.
-        CHECK( ( here.get_field( adj, fd_fire ) || guy.activity ) );
+        CHECK( ( here.get_field( adj, fd_fire ) || guy.mind().activity ) );
     }
 
     SECTION( "charged lighter + firewood + nonflammable tile: starts fire" ) {
@@ -6297,7 +6297,7 @@ TEST_CASE( "npc_fire_executor_contract", "[npc][needs][warmth][fire]" )
         REQUIRE( guy.get_warmth_plan().active() );
         REQUIRE( guy.get_warmth_plan().source_kind == npc_short_term_cache::need_source::fire_spot );
         const tripoint_bub_ms target = here.get_bub( guy.get_warmth_plan().target );
-        CHECK( ( here.get_field( target, fd_fire ) || guy.activity ) );
+        CHECK( ( here.get_field( target, fd_fire ) || guy.mind().activity ) );
     }
 
     SECTION( "adjacent fire already exists: holding" ) {
@@ -6397,7 +6397,7 @@ TEST_CASE( "npc_harvest_for_water", "[npc][needs][forage]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 55, 0 } );
     get_weather().forced_temperature = 20_C;
     // Apple tree requires autumn to be harvestable. set_time refreshes
@@ -6413,7 +6413,7 @@ TEST_CASE( "npc_harvest_for_water", "[npc][needs][forage]" )
     guy.set_thirst( 200 );
     guy.set_all_parts_temp_conv( BODYTEMP_NORM );
     guy.set_all_parts_temp_cur( BODYTEMP_NORM );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
 
     map &here = get_map();
     const tripoint_bub_ms tree_pos = guy.pos_bub() + tripoint( 3, 0, 0 );
@@ -6436,7 +6436,7 @@ TEST_CASE( "start_fire_does_not_block_needs_forever", "[npc][needs]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 51, 0 } );
     set_time_to_day();
     get_weather().forced_temperature = 20_C;
@@ -6448,7 +6448,7 @@ TEST_CASE( "start_fire_does_not_block_needs_forever", "[npc][needs]" )
     guy.set_stored_kcal( 55000 );
     guy.set_hunger( 0 );
     guy.set_thirst( 900 );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
     // Give water so the BT can select drink_water.
     const item_group::ItemList water_items = item_group::items_from(
             Item_spawn_data_test_bottle_water );
@@ -6502,7 +6502,7 @@ TEST_CASE( "camp_candidates_not_planned", "[npc][needs][camp]" )
 {
     clear_avatar();
     clear_map_without_vision();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     map &m = get_map();
 
     const tripoint_bub_ms mid{ MAPSIZE_X / 2, MAPSIZE_Y / 2, 0 };
@@ -6619,7 +6619,7 @@ TEST_CASE( "impossible_dispatch_preserves_failed_targets", "[npc][needs]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 55, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -6696,7 +6696,7 @@ TEST_CASE( "npc_drink_water_commitment_clears_when_unobtainable", "[npc][needs][
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 10, 10, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -6760,7 +6760,7 @@ TEST_CASE( "npc_sleep_executor_contract", "[npc][needs][sleep]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 55, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -6774,7 +6774,7 @@ TEST_CASE( "npc_sleep_executor_contract", "[npc][needs][sleep]" )
     guy.set_thirst( 0 );
     guy.set_all_parts_temp_conv( BODYTEMP_NORM );
     guy.set_all_parts_temp_cur( BODYTEMP_NORM );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
 
     map &here = get_map();
     using need_source = npc_short_term_cache::need_source;
@@ -6851,7 +6851,7 @@ TEST_CASE( "npc_sleep_lying_down_returns_holding", "[npc][needs][sleep]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 55, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -6876,7 +6876,7 @@ TEST_CASE( "npc_sleep_preemption", "[npc][needs][sleep]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 55, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -6889,7 +6889,7 @@ TEST_CASE( "npc_sleep_preemption", "[npc][needs][sleep]" )
     guy.set_hunger( 0 );
     guy.set_all_parts_temp_conv( BODYTEMP_NORM );
     guy.set_all_parts_temp_cur( BODYTEMP_NORM );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
 
     // Moderate sleepiness so sleep urgency is moderate.
     guy.set_sleepiness( 400 );
@@ -6932,7 +6932,7 @@ TEST_CASE( "npc_forage_yields_to_danger", "[npc][needs][forage]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
 
@@ -6957,12 +6957,12 @@ TEST_CASE( "npc_forage_yields_to_danger", "[npc][needs][forage]" )
         const tripoint_bub_ms bush = guy.pos_bub() + point::west;
         here.ter_set( bush, ter_t_underbrush );
         guy.assign_activity( forage_activity_actor( here.get_abs( bush ) ) );
-        REQUIRE( guy.activity.id() == ACT_FORAGE );
+        REQUIRE( guy.mind().activity.id() == ACT_FORAGE );
 
         guy.set_moves( 100 );
         guy.move();
 
-        CHECK( guy.activity.id() == ACT_FORAGE );
+        CHECK( guy.mind().activity.id() == ACT_FORAGE );
     }
 
     SECTION( "foraging NPC cancels activity on real danger" ) {
@@ -6976,12 +6976,12 @@ TEST_CASE( "npc_forage_yields_to_danger", "[npc][needs][forage]" )
         const tripoint_bub_ms bush = guy.pos_bub() + point::west;
         here.ter_set( bush, ter_t_underbrush );
         guy.assign_activity( forage_activity_actor( here.get_abs( bush ) ) );
-        REQUIRE( guy.activity.id() == ACT_FORAGE );
+        REQUIRE( guy.mind().activity.id() == ACT_FORAGE );
 
         guy.set_moves( 100 );
         guy.move();
 
-        CHECK( guy.activity.id() != ACT_FORAGE );
+        CHECK( guy.mind().activity.id() != ACT_FORAGE );
     }
 
     SECTION( "harvesting NPC cancels activity on real danger" ) {
@@ -6996,12 +6996,12 @@ TEST_CASE( "npc_forage_yields_to_danger", "[npc][needs][forage]" )
         REQUIRE( here.is_harvestable( tree ) );
 
         guy.assign_activity( harvest_activity_actor( tree, false ) );
-        REQUIRE( guy.activity.id() == ACT_HARVEST );
+        REQUIRE( guy.mind().activity.id() == ACT_HARVEST );
 
         guy.set_moves( 100 );
         guy.move();
 
-        CHECK( guy.activity.id() != ACT_HARVEST );
+        CHECK( guy.mind().activity.id() != ACT_HARVEST );
     }
 }
 
@@ -7012,7 +7012,7 @@ TEST_CASE( "npc_harvest_auto_eat_restricted_to_self_care", "[npc][needs][forage]
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 52, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -7024,7 +7024,7 @@ TEST_CASE( "npc_harvest_auto_eat_restricted_to_self_care", "[npc][needs][forage]
     guy.set_stored_kcal( 1000 );
     guy.set_hunger( 300 );
     guy.set_thirst( 0 );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
     REQUIRE( guy.has_calorie_deficit() );
 
     SECTION( "NPC on eat_food goal: auto-eats harvested food" ) {
@@ -7073,7 +7073,7 @@ TEST_CASE( "npc_guard_uses_warmth_executor", "[npc][needs][warmth][guard]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     map &here = get_map();
     // Player far away so the NPC doesn't try to follow.
     get_player_character().setpos( here, tripoint_bub_ms{ 50, 55, 0 } );
@@ -7085,7 +7085,7 @@ TEST_CASE( "npc_guard_uses_warmth_executor", "[npc][needs][warmth][guard]" )
     guy.set_all_parts_temp_conv( BODYTEMP_VERY_COLD );
     guy.set_all_parts_temp_cur( BODYTEMP_VERY_COLD );
     guy.set_sleepiness( 0 );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
     guy.regen_ai_cache();
 
     REQUIRE( guy.guard_pos.has_value() );
@@ -7113,7 +7113,7 @@ TEST_CASE( "npc_guard_uses_warmth_executor", "[npc][needs][warmth][guard]" )
                 break;
             }
         }
-        CHECK( ( has_fire || guy.activity ) );
+        CHECK( ( has_fire || guy.mind().activity ) );
     }
 }
 
@@ -7124,7 +7124,7 @@ TEST_CASE( "npc_clear_goal_removes_sleep_effects", "[npc][needs][sleep]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 55, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -7180,7 +7180,7 @@ TEST_CASE( "npc_clear_goal_cancels_self_care_activities", "[npc][needs]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 55, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -7200,12 +7200,12 @@ TEST_CASE( "npc_clear_goal_cancels_self_care_activities", "[npc][needs]" )
         const tripoint_bub_ms bush = guy.pos_bub() + point::west;
         here.ter_set( bush, ter_t_underbrush );
         guy.assign_activity( forage_activity_actor( here.get_abs( bush ) ) );
-        REQUIRE( guy.activity );
-        REQUIRE( guy.activity.id() == ACT_FORAGE );
+        REQUIRE( guy.mind().activity );
+        REQUIRE( guy.mind().activity.id() == ACT_FORAGE );
 
         guy.clear_committed_goal();
 
-        CHECK_FALSE( guy.activity );
+        CHECK_FALSE( guy.mind().activity );
     }
 
     SECTION( "harvest activity cancelled on goal clear" ) {
@@ -7217,12 +7217,12 @@ TEST_CASE( "npc_clear_goal_cancels_self_care_activities", "[npc][needs]" )
         here.build_map_cache( 0 );
         REQUIRE( here.is_harvestable( tree ) );
         guy.assign_activity( harvest_activity_actor( tree, false ) );
-        REQUIRE( guy.activity );
-        REQUIRE( guy.activity.id() == ACT_HARVEST );
+        REQUIRE( guy.mind().activity );
+        REQUIRE( guy.mind().activity.id() == ACT_HARVEST );
 
         guy.clear_committed_goal();
 
-        CHECK_FALSE( guy.activity );
+        CHECK_FALSE( guy.mind().activity );
     }
 
     SECTION( "fire-starting activity cancelled on goal clear" ) {
@@ -7234,22 +7234,22 @@ TEST_CASE( "npc_clear_goal_cancels_self_care_activities", "[npc][needs]" )
         const tripoint_bub_ms fire_pos = guy.pos_bub() + point::east;
         guy.assign_activity( fire_start_activity_actor(
                                  here.get_abs( fire_pos ), tool_loc, 5, 500 ) );
-        REQUIRE( guy.activity );
-        REQUIRE( guy.activity.id() == ACT_START_FIRE );
+        REQUIRE( guy.mind().activity );
+        REQUIRE( guy.mind().activity.id() == ACT_START_FIRE );
 
         guy.clear_committed_goal();
 
-        CHECK_FALSE( guy.activity );
+        CHECK_FALSE( guy.mind().activity );
     }
 
     SECTION( "unrelated activity preserved on goal clear" ) {
         guy.set_committed_goal( "eat_food" );
         guy.assign_activity( wait_activity_actor( 10_minutes ) );
-        REQUIRE( guy.activity );
+        REQUIRE( guy.mind().activity );
 
         guy.clear_committed_goal();
 
-        CHECK( guy.activity );
+        CHECK( guy.mind().activity );
     }
 }
 
@@ -7260,7 +7260,7 @@ TEST_CASE( "npc_warmth_indoor_hold_timeout", "[npc][needs][warmth]" )
 {
     clear_map_without_vision();
     clear_avatar();
-    get_player_character().camps.clear();
+    get_player_character().identity().camps.clear();
     get_player_character().setpos( get_map(), tripoint_bub_ms{ 50, 55, 0 } );
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
@@ -7274,7 +7274,7 @@ TEST_CASE( "npc_warmth_indoor_hold_timeout", "[npc][needs][warmth]" )
     guy.set_thirst( 0 );
     guy.set_all_parts_temp_conv( BODYTEMP_VERY_COLD );
     guy.set_all_parts_temp_cur( BODYTEMP_VERY_COLD );
-    guy.worn.wear_item( guy, item( itype_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
 
     map &here = get_map();
 
@@ -7382,32 +7382,32 @@ TEST_CASE( "npc_work_route_waits_without_growing_backlog", "[npc][activity][craf
         worker.assign_activity( multi_disassemble_activity_actor() );
     }
 
-    const activity_id original = worker.activity.id();
-    const std::size_t backlog_size = worker.backlog.size();
+    const activity_id original = worker.mind().activity.id();
+    const std::size_t backlog_size = worker.mind().backlog.size();
     const tripoint_bub_ms destination{ 64, 60, 0 };
     requirement_failure_reasons failures;
 
     for( int turn = 0; turn < 110; ++turn ) {
         worker.set_moves( turn % 2 == 0 ? 0 : -1 );
-        player_activity current = worker.activity;
+        player_activity current = worker.mind().activity;
         const std::optional<bool> routed = multi_activity_actor::route(
                                                worker, current, destination, failures, false );
         REQUIRE( routed.has_value() );
         REQUIRE( *routed );
-        REQUIRE( worker.backlog.size() == backlog_size );
-        REQUIRE( worker.activity.id() == original );
+        REQUIRE( worker.mind().backlog.size() == backlog_size );
+        REQUIRE( worker.mind().activity.id() == original );
         REQUIRE_FALSE( worker.has_destination() );
     }
 
     // Once moves are available, the same task can start travelling normally.
     worker.set_moves( 100 );
-    player_activity current = worker.activity;
+    player_activity current = worker.mind().activity;
     const std::optional<bool> routed = multi_activity_actor::route(
                                            worker, current, destination, failures, false );
     REQUIRE( routed.has_value() );
     CHECK( *routed );
     CHECK( worker.has_destination() );
-    CHECK( worker.backlog.size() == backlog_size );
+    CHECK( worker.mind().backlog.size() == backlog_size );
 }
 
 } // namespace merged_npc_activity_route_test
@@ -7646,8 +7646,8 @@ TEST_CASE( "following_npc_sleep_search_respects_moving_vehicle",
     here.add_vehicle_to_cache( veh );
     here.board_vehicle( driver, &player );
     here.board_vehicle( passenger, &companion );
-    REQUIRE( player.in_vehicle );
-    REQUIRE( companion.in_vehicle );
+    REQUIRE( player.body_state().in_vehicle );
+    REQUIRE( companion.body_state().in_vehicle );
     REQUIRE_FALSE( player.in_sleep_state() );
     here.furn_set( bed, furn_id( "f_bed" ) );
     here.build_map_cache( 0 );

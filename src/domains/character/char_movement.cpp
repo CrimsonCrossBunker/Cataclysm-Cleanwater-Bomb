@@ -179,32 +179,32 @@ bool Character::can_run() const
 
 move_mode_id Character::current_movement_mode() const
 {
-    return move_mode;
+    return body_state_.move_mode;
 }
 
 bool Character::movement_mode_is( const move_mode_id &mode ) const
 {
-    return move_mode == mode;
+    return body_state_.move_mode == mode;
 }
 
 bool Character::is_running() const
 {
-    return move_mode->type() == move_mode_type::RUNNING;
+    return body_state_.move_mode->type() == move_mode_type::RUNNING;
 }
 
 bool Character::is_walking() const
 {
-    return move_mode->type() == move_mode_type::WALKING;
+    return body_state_.move_mode->type() == move_mode_type::WALKING;
 }
 
 bool Character::is_crouching() const
 {
-    return move_mode->type() == move_mode_type::CROUCHING;
+    return body_state_.move_mode->type() == move_mode_type::CROUCHING;
 }
 
 bool Character::is_prone() const
 {
-    return move_mode->type() == move_mode_type::PRONE;
+    return body_state_.move_mode->type() == move_mode_type::PRONE;
 }
 
 int Character::footstep_sound() const
@@ -217,7 +217,7 @@ int Character::footstep_sound() const
     if( volume > 0 ) {
         volume *= current_movement_mode()->sound_mult();
         if( is_mounted() ) {
-            monster *mons = mounted_creature.get();
+            monster *mons = body_state_.mounted_creature.get();
             switch( mons->get_size() ) {
                 case creature_size::tiny:
                     volume = 0; // No sound for the tinies
@@ -250,7 +250,7 @@ int Character::footstep_sound() const
 
 int Character::clatter_sound() const
 {
-    return worn.clatter_sound();
+    return inventory_.worn.clatter_sound();
 }
 
 void Character::make_footstep_noise() const
@@ -265,7 +265,7 @@ void Character::make_footstep_noise() const
     }
     if( is_mounted() ) {
         sounds::sound( pos_bub(), volume, sounds::sound_t::movement,
-                       mounted_creature.get()->type->get_footsteps(),
+                       body_state_.mounted_creature.get()->type->get_footsteps(),
                        false, "none", "none" );
     } else {
         sounds::sound( pos_bub(), volume, sounds::sound_t::movement, _( "footsteps" ), true,
@@ -297,14 +297,14 @@ void Character::set_player_movement_mode( const move_mode_id &new_mode )
             stop_hauling();
         }
         add_msg_if_player( new_mode->change_message( true, get_steed_type() ) );
-        move_mode = new_mode;
+        body_state_.move_mode = new_mode;
         // Enchantments based on move modes can stack inappropriately without a recalc here
         recalculate_enchantment_cache();
         // crouching affects visibility
         //TODO: Replace with dirtying vision_transparency_cache
         here.set_transparency_cache_dirty( pos_bub() );
         here.set_seen_cache_dirty( posz() );
-        recoil = MAX_RECOIL;
+        body_state_.recoil = MAX_RECOIL;
     } else {
         add_msg_if_player( new_mode->change_message( false, get_steed_type() ) );
     }
@@ -331,14 +331,14 @@ void Character::activate_crouch_mode()
 
 bool Character::is_waiting_to_change_mode_mode() const
 {
-    return move_mode != desired_move_mode;
+    return body_state_.move_mode != body_state_.desired_move_mode;
 }
 
 void Character::set_desired_movement_mode( const move_mode_id &new_mode )
 {
     if( can_switch_to( new_mode ) ) {
         add_msg_if_player( new_mode->prepare_message( get_steed_type() ) );
-        desired_move_mode = new_mode;
+        body_state_.desired_move_mode = new_mode;
     } else {
         add_msg_if_player( new_mode->change_message( false, get_steed_type() ) );
     }
@@ -346,7 +346,7 @@ void Character::set_desired_movement_mode( const move_mode_id &new_mode )
 
 move_mode_id Character::get_desired_move_mode() const
 {
-    return desired_move_mode;
+    return body_state_.desired_move_mode;
 }
 
 bool Character::can_switch_to( const move_mode_id &mode ) const
@@ -420,7 +420,7 @@ void Character::on_move( const tripoint_abs_ms &old_pos )
         get_map().build_map_cache( this->posz() );
     }
     // In case we've moved out of range of lifting assist.
-    if( using_lifting_assist ) {
+    if( inventory_.using_lifting_assist ) {
         invalidate_weight_carried_cache();
     }
 }
@@ -485,7 +485,7 @@ std::vector < run_cost_effect > Character::run_cost_effects( float &movecost,
                                                  config.minimum_move_cost_multiplier,
                                                  ( 1.0 + config.mounted_move_cost_penalty -
                                                    get_skill_level( skill_swimming ) * config.move_cost_skill_reduction ) *
-                                                 mounted_creature->pet_equipment_mounted_move_cost_multiplier() );
+                                                 body_state_.mounted_creature->pet_equipment_mounted_move_cost_multiplier() );
             run_cost_effect_mul( riding_multiplier, _( "Mounted movement" ) );
         }
         return effects;
@@ -605,7 +605,7 @@ std::vector < run_cost_effect > Character::run_cost_effects( float &movecost,
     }
 
     if( !has_flag( json_flag_LEVITATION ) && !has_flag( json_flag_SNOWWALKING ) &&
-        !( is_mounted() && mounted_creature && mounted_creature->flies() ) ) {
+        !( is_mounted() && body_state_.mounted_creature && body_state_.mounted_creature->flies() ) ) {
         const int penalty = snow_move_penalty(
                                 get_weather().get_snow_cover( here, destination.value_or( pos_bub() ) ) );
         if( penalty > 0 ) {
@@ -654,16 +654,16 @@ bool Character::defer_move( const tripoint_bub_ms &next )
     }
     // Native opening/mining can already have queued this step before its
     // movement result is processed. Retrying the same step is idempotent.
-    if( has_destination() && auto_move_route.front() == next ) {
-        next_expected_position = pos_bub();
+    if( has_destination() && mind_.auto_move_route.front() == next ) {
+        mind_.next_expected_position = pos_bub();
         return true;
     }
     // next must be adjacent to subsequent move in any preexisting automove route
-    if( has_destination() && square_dist( auto_move_route.front(), next ) != 1 ) {
+    if( has_destination() && square_dist( mind_.auto_move_route.front(), next ) != 1 ) {
         return false;
     }
-    auto_move_route.insert( auto_move_route.begin(), next );
-    next_expected_position = pos_bub();
+    mind_.auto_move_route.insert( mind_.auto_move_route.begin(), next );
+    mind_.next_expected_position = pos_bub();
     return true;
 }
 

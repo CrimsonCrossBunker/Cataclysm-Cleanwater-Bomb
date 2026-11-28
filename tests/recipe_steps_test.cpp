@@ -782,17 +782,17 @@ static void setup_step_craft( const recipe_id &rid )
     set_time( calendar::turn_zero + 12_hours );
     guy.remove_weapon();
     guy.make_craft( rid, 1 );
-    REQUIRE( guy.activity );
-    REQUIRE( guy.activity.id() == ACT_CRAFT );
+    REQUIRE( guy.mind().activity );
+    REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 }
 
 static int run_craft_to_completion( avatar &guy )
 {
     int turns = 0;
-    while( guy.activity.id() == ACT_CRAFT ) {
+    while( guy.mind().activity.id() == ACT_CRAFT ) {
         ++turns;
         guy.set_moves( 100 );
-        guy.activity.do_turn( guy );
+        guy.mind().activity.do_turn( guy );
         if( turns % 60 == 0 ) {
             guy.update_mental_focus();
         }
@@ -842,18 +842,18 @@ TEST_CASE( "step_recipe_interrupt_and_resume", "[recipe][steps][crafting]" )
     REQUIRE( expected_turns > 10 );
 
     int first_turns = 0;
-    while( guy.activity.id() == ACT_CRAFT && first_turns < 5 ) {
+    while( guy.mind().activity.id() == ACT_CRAFT && first_turns < 5 ) {
         ++first_turns;
         guy.set_moves( 100 );
-        guy.activity.do_turn( guy );
+        guy.mind().activity.do_turn( guy );
     }
     REQUIRE( first_turns == 5 );
 
     // Kill light to force interrupt
     set_time( calendar::turn_zero + 0_hours );
     guy.set_moves( 100 );
-    guy.activity.do_turn( guy );
-    const bool craft_stopped = !guy.activity || guy.activity.id() != ACT_CRAFT;
+    guy.mind().activity.do_turn( guy );
+    const bool craft_stopped = !guy.mind().activity || guy.mind().activity.id() != ACT_CRAFT;
     REQUIRE( craft_stopped );
 
     // Find in-progress craft and resume
@@ -864,10 +864,10 @@ TEST_CASE( "step_recipe_interrupt_and_resume", "[recipe][steps][crafting]" )
     item *craft = crafts.front();
 
     set_time( calendar::turn_zero + 12_hours );
-    REQUIRE( !guy.activity );
+    REQUIRE( !guy.mind().activity );
     guy.use( guy.get_item_position( craft ) );
-    REQUIRE( guy.activity );
-    REQUIRE( guy.activity.id() == ACT_CRAFT );
+    REQUIRE( guy.mind().activity );
+    REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 
     const int resume_turns = run_craft_to_completion( guy );
 
@@ -904,16 +904,16 @@ static void setup_step_craft_no_profs( const recipe_id &rid )
     guy.invalidate_crafting_inventory();
     guy.set_focus( 100 );
     guy.make_craft( rid, 1 );
-    REQUIRE( guy.activity );
-    REQUIRE( guy.activity.id() == ACT_CRAFT );
+    REQUIRE( guy.mind().activity );
+    REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 }
 
 // Helper: advance N turns, with periodic focus updates
 static void advance_turns( avatar &guy, int n )
 {
-    for( int i = 0; i < n && guy.activity.id() == ACT_CRAFT; ++i ) {
+    for( int i = 0; i < n && guy.mind().activity.id() == ACT_CRAFT; ++i ) {
         guy.set_moves( 100 );
-        guy.activity.do_turn( guy );
+        guy.mind().activity.do_turn( guy );
         if( i % 60 == 0 ) {
             guy.update_mental_focus();
         }
@@ -924,7 +924,7 @@ static void advance_turns( avatar &guy, int n )
 static void advance_until_step( avatar &guy, int target_step )
 {
     int safety = 0;
-    while( guy.activity.id() == ACT_CRAFT && safety < 100000 ) {
+    while( guy.mind().activity.id() == ACT_CRAFT && safety < 100000 ) {
         // Find the in-progress craft item
         item *craft = nullptr;
         for( item *it : guy.items_with( []( const item & itm ) {
@@ -943,7 +943,7 @@ static void advance_until_step( avatar &guy, int target_step )
             break;
         }
         guy.set_moves( 100 );
-        guy.activity.do_turn( guy );
+        guy.mind().activity.do_turn( guy );
         ++safety;
         if( safety % 60 == 0 ) {
             guy.update_mental_focus();
@@ -1055,12 +1055,12 @@ TEST_CASE( "step_multi_boundary_single_turn", "[recipe][steps][crafting]" )
     // Step budgets: 60000 + 30000 + 30000 = 120000mv.
     // Give 100000 moves -> crosses step 0 and step 1, lands in step 2.
     guy.set_moves( 100000 );
-    guy.activity.do_turn( guy );
+    guy.mind().activity.do_turn( guy );
 
     CHECK( craft->get_current_step() == 2 );
     CHECK( craft->get_step_progress() == Approx( 100000.0 - 60000.0 - 30000.0 ).margin( 100.0 ) );
     // Should NOT have completed (need 120000 total)
-    CHECK( guy.activity.id() == ACT_CRAFT );
+    CHECK( guy.mind().activity.id() == ACT_CRAFT );
 }
 
 // exertion changes per step
@@ -1071,20 +1071,20 @@ TEST_CASE( "step_exertion_per_step", "[recipe][steps][crafting]" )
 
     const recipe &r = recipe_cudgel_test_steps_basic.obj();
     // Step 0: MODERATE_EXERCISE
-    CHECK( guy.activity.exertion_level() == Approx( r.steps()[0].exertion ) );
+    CHECK( guy.mind().activity.exertion_level() == Approx( r.steps()[0].exertion ) );
 
     // Advance to step 1 (LIGHT_EXERCISE)
     advance_until_step( guy, 1 );
     // Need one more do_turn for exertion_level to read the updated step
     guy.set_moves( 100 );
-    guy.activity.do_turn( guy );
-    CHECK( guy.activity.exertion_level() == Approx( r.steps()[1].exertion ) );
+    guy.mind().activity.do_turn( guy );
+    CHECK( guy.mind().activity.exertion_level() == Approx( r.steps()[1].exertion ) );
 
     // Advance to step 2 (NO_EXERCISE)
     advance_until_step( guy, 2 );
     guy.set_moves( 100 );
-    guy.activity.do_turn( guy );
-    CHECK( guy.activity.exertion_level() == Approx( r.steps()[2].exertion ) );
+    guy.mind().activity.do_turn( guy );
+    CHECK( guy.mind().activity.exertion_level() == Approx( r.steps()[2].exertion ) );
 }
 
 // exertion correct on resume
@@ -1099,9 +1099,9 @@ TEST_CASE( "step_exertion_correct_on_resume", "[recipe][steps][crafting]" )
     // Interrupt (kill light)
     set_time( calendar::turn_zero + 0_hours );
     guy.set_moves( 100 );
-    guy.activity.do_turn( guy );
+    guy.mind().activity.do_turn( guy );
     {
-        const bool craft_stopped = !guy.activity || guy.activity.id() != ACT_CRAFT;
+        const bool craft_stopped = !guy.mind().activity || guy.mind().activity.id() != ACT_CRAFT;
         REQUIRE( craft_stopped );
     }
 
@@ -1112,12 +1112,12 @@ TEST_CASE( "step_exertion_correct_on_resume", "[recipe][steps][crafting]" )
 
     set_time( calendar::turn_zero + 12_hours );
     guy.use( guy.get_item_position( craft ) );
-    REQUIRE( guy.activity );
-    REQUIRE( guy.activity.id() == ACT_CRAFT );
+    REQUIRE( guy.mind().activity );
+    REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 
     // Exertion should be step 1's value (LIGHT_EXERCISE), not step 0 or average
     const recipe &r = recipe_cudgel_test_steps_basic.obj();
-    CHECK( guy.activity.exertion_level() == Approx( r.steps()[1].exertion ) );
+    CHECK( guy.mind().activity.exertion_level() == Approx( r.steps()[1].exertion ) );
 }
 
 // proficiency learning is targeted to current step
@@ -1146,8 +1146,8 @@ TEST_CASE( "step_proficiency_learning_targeted", "[recipe][steps][crafting]" )
     while( craft->get_current_step() == 1 &&
            craft->item_counter / 500000 == counter_at_step1_entry / 500000 ) {
         guy.set_moves( 100 );
-        guy.activity.do_turn( guy );
-        if( !guy.activity || guy.activity.id() != ACT_CRAFT ) {
+        guy.mind().activity.do_turn( guy );
+        if( !guy.mind().activity || guy.mind().activity.id() != ACT_CRAFT ) {
             break;
         }
     }
@@ -1165,8 +1165,8 @@ TEST_CASE( "step_proficiency_learning_targeted", "[recipe][steps][crafting]" )
     while( craft->get_current_step() == 2 &&
            craft->item_counter / 500000 == counter_at_step2_entry / 500000 ) {
         guy.set_moves( 100 );
-        guy.activity.do_turn( guy );
-        if( !guy.activity || guy.activity.id() != ACT_CRAFT ) {
+        guy.mind().activity.do_turn( guy );
+        if( !guy.mind().activity || guy.mind().activity.id() != ACT_CRAFT ) {
             break;
         }
     }
@@ -1185,7 +1185,7 @@ TEST_CASE( "step_retroactive_repricing", "[recipe][steps][crafting]" )
     // Step 0 budget with missing prof_A (2x) = 120000mv = 1200 turns.
     // Run 800 turns (2/3 of doubled budget).
     advance_turns( guy, 800 );
-    REQUIRE( guy.activity.id() == ACT_CRAFT );
+    REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
     CHECK( craft->get_current_step() == 0 );
 
     // Grant prof_A. Budget drops to 60000mv. step_progress (~80000) > new budget.
@@ -1193,7 +1193,7 @@ TEST_CASE( "step_retroactive_repricing", "[recipe][steps][crafting]" )
 
     // Next turn should transition past step 0.
     guy.set_moves( 100 );
-    guy.activity.do_turn( guy );
+    guy.mind().activity.do_turn( guy );
     CHECK( craft->get_current_step() == 1 );
 }
 
@@ -1203,22 +1203,22 @@ TEST_CASE( "step_progress_message_contains_step_name", "[recipe][steps][crafting
     setup_step_craft( recipe_cudgel_test_steps_basic );
     avatar &guy = get_avatar();
 
-    std::optional<std::string> msg = guy.activity.get_progress_message( guy );
+    std::optional<std::string> msg = guy.mind().activity.get_progress_message( guy );
     REQUIRE( msg.has_value() );
     CHECK( msg->find( "Shape" ) != std::string::npos );
 
     advance_until_step( guy, 1 );
     // Need one turn to update the progress message path
     guy.set_moves( 100 );
-    guy.activity.do_turn( guy );
-    msg = guy.activity.get_progress_message( guy );
+    guy.mind().activity.do_turn( guy );
+    msg = guy.mind().activity.get_progress_message( guy );
     REQUIRE( msg.has_value() );
     CHECK( msg->find( "Sand" ) != std::string::npos );
 
     advance_until_step( guy, 2 );
     guy.set_moves( 100 );
-    guy.activity.do_turn( guy );
-    msg = guy.activity.get_progress_message( guy );
+    guy.mind().activity.do_turn( guy );
+    msg = guy.mind().activity.get_progress_message( guy );
     REQUIRE( msg.has_value() );
     CHECK( msg->find( "Finish" ) != std::string::npos );
 }
@@ -1287,9 +1287,9 @@ TEST_CASE( "step_interrupt_resume_completes", "[recipe][steps][crafting]" )
     // Interrupt
     set_time( calendar::turn_zero + 0_hours );
     guy.set_moves( 100 );
-    guy.activity.do_turn( guy );
+    guy.mind().activity.do_turn( guy );
     {
-        const bool craft_stopped = !guy.activity || guy.activity.id() != ACT_CRAFT;
+        const bool craft_stopped = !guy.mind().activity || guy.mind().activity.id() != ACT_CRAFT;
         REQUIRE( craft_stopped );
     }
 
@@ -1298,7 +1298,7 @@ TEST_CASE( "step_interrupt_resume_completes", "[recipe][steps][crafting]" )
     REQUIRE( craft );
     set_time( calendar::turn_zero + 12_hours );
     guy.use( guy.get_item_position( craft ) );
-    REQUIRE( guy.activity.id() == ACT_CRAFT );
+    REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 
     const int resume_turns = run_craft_to_completion( guy );
     const int total_turns = first_turns + resume_turns;
@@ -1335,7 +1335,7 @@ TEST_CASE( "step_legacy_migration", "[recipe][steps][crafting]" )
     const int total_turns = divide_round_up(
                                 static_cast<int>( r.batch_time( guy, 1, 1.0f, 0, {} ) ), 100 );
     advance_turns( guy, total_turns * 6 / 10 );
-    REQUIRE( guy.activity.id() == ACT_CRAFT );
+    REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 
     item *craft = find_craft_item( guy );
     REQUIRE( craft );
@@ -1344,9 +1344,9 @@ TEST_CASE( "step_legacy_migration", "[recipe][steps][crafting]" )
     // Interrupt the craft so we can swap the item
     set_time( calendar::turn_zero + 0_hours );
     guy.set_moves( 100 );
-    guy.activity.do_turn( guy );
+    guy.mind().activity.do_turn( guy );
     {
-        const bool craft_stopped = !guy.activity || guy.activity.id() != ACT_CRAFT;
+        const bool craft_stopped = !guy.mind().activity || guy.mind().activity.id() != ACT_CRAFT;
         REQUIRE( craft_stopped );
     }
 
@@ -1390,8 +1390,8 @@ TEST_CASE( "step_legacy_migration", "[recipe][steps][crafting]" )
     item *legacy_craft = find_craft_item( guy );
     REQUIRE( legacy_craft );
     guy.use( guy.get_item_position( legacy_craft ) );
-    REQUIRE( guy.activity );
-    REQUIRE( guy.activity.id() == ACT_CRAFT );
+    REQUIRE( guy.mind().activity );
+    REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 
     // Find the craft item again (may have moved due to wielding)
     legacy_craft = find_craft_item( guy );
@@ -1399,7 +1399,7 @@ TEST_CASE( "step_legacy_migration", "[recipe][steps][crafting]" )
 
     // Run one turn to trigger migration
     guy.set_moves( 100 );
-    guy.activity.do_turn( guy );
+    guy.mind().activity.do_turn( guy );
 
     // At 60% progress: step 0 is 50% of total, so migration should land in step 1
     CHECK( legacy_craft->get_current_step() == 1 );
@@ -1421,16 +1421,16 @@ TEST_CASE( "stepless_recipe_step_state_unchanged", "[recipe][steps][crafting]" )
 
     // Run partway
     advance_turns( guy, 50 );
-    REQUIRE( guy.activity.id() == ACT_CRAFT );
+    REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 
     CHECK( craft->get_current_step() == 0 );
     CHECK( craft->get_step_progress() == 0.0 );
 
     // Exertion is recipe-level
-    CHECK( guy.activity.exertion_level() == Approx( r.exertion_level() ) );
+    CHECK( guy.mind().activity.exertion_level() == Approx( r.exertion_level() ) );
 
     // Progress message contains craft name but no step names
-    std::optional<std::string> msg = guy.activity.get_progress_message( guy );
+    std::optional<std::string> msg = guy.mind().activity.get_progress_message( guy );
     REQUIRE( msg.has_value() );
     CHECK( msg->find( "Shape" ) == std::string::npos );
     CHECK( msg->find( "Sand" ) == std::string::npos );
@@ -1841,8 +1841,8 @@ TEST_CASE( "step_recipe_required_prof_no_crash_in_learning", "[recipe][steps][cr
     guy.remove_weapon();
     guy.set_focus( 100 );
     guy.make_craft( recipe_cudgel_test_steps_required_prof, 1 );
-    REQUIRE( guy.activity );
-    REQUIRE( guy.activity.id() == ACT_CRAFT );
+    REQUIRE( guy.mind().activity );
+    REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 
     // Without the zero-divisor guard this crashes with SIGFPE
     const int turns = run_craft_to_completion( guy );
@@ -2196,8 +2196,8 @@ static void setup_step_craft_with_tool( const recipe_id &rid, const itype_id &cu
     guy.remove_weapon();
     guy.set_focus( 100 );
     guy.make_craft( rid, 1 );
-    REQUIRE( guy.activity );
-    REQUIRE( guy.activity.id() == ACT_CRAFT );
+    REQUIRE( guy.mind().activity );
+    REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 }
 
 TEST_CASE( "craft_completes_faster_with_fast_tool", "[recipe][steps][tool_speed]" )

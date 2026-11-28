@@ -299,8 +299,8 @@ std::string mp_partner_display_name()
 {
     if( const npc *partner = cata_mp::is_hosting() ? cata_mp::get_partner_npc() :
                              mp_host_view_actor() ) {
-        if( !partner->name.empty() ) {
-            return partner->name;
+        if( !partner->identity().name.empty() ) {
+            return partner->identity().name;
         }
     }
     return _( "Partner" );

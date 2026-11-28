@@ -138,7 +138,7 @@ item_location set_item_inventory( Character &p, item &newit )
     if( newit.made_of( phase_id::LIQUID ) ) {
         liquid_handler::handle_all_or_npc_liquid( p, newit, pickup_range );
     } else {
-        p.inv->assign_empty_invlet( newit, p );
+        p.inventory_state().inv->assign_empty_invlet( newit, p );
         // We might not have space for the item
         if( !p.can_pickVolume( newit ) ) { //Accounts for result_mult
             put_into_vehicle_or_drop( p, item_drop_reason::too_large, { newit } );
@@ -526,9 +526,9 @@ std::string compose_unattend_message( const item &craft, const recipe_step &step
 
 bool activity_targets_loc( const Character &c, const item_location &loc )
 {
-    return ( c.activity.id() == ACT_CRAFT || c.activity.id() == ACT_CRAFT_WAIT )
-           && !c.activity.targets.empty()
-           && c.activity.targets.back() == loc;
+    return ( c.mind().activity.id() == ACT_CRAFT || c.mind().activity.id() == ACT_CRAFT_WAIT )
+           && !c.mind().activity.targets.empty()
+           && c.mind().activity.targets.back() == loc;
 }
 
 std::optional < tripoint_bub_ms > craft_loc_for_complete( const item_location &loc )
@@ -616,10 +616,10 @@ item_location place_disassembly_result( Character &who, map &here, item_location
     }
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
-    const auto generation = who.activity.identity_generation();
+    const auto generation = who.mind().activity.identity_generation();
     const auto origin = who.pos_abs();
     const auto continuing = [&]() {
-        return lifetime && context && who.activity.identity_generation() == generation &&
+        return lifetime && context && who.mind().activity.identity_generation() == generation &&
                who.pos_abs() == origin;
     };
     if( here.veh_at( position ).cargo() && source->is_bucket_nonempty() ) {
@@ -668,8 +668,8 @@ void deliver_immediate_disassembly_liquids( Character &who, std::vector < item_l
 {
     const character_action_guard lifetime( who );
     const auto context = get_map().get_context_reference();
-    const auto generation = who.activity.identity_generation();
-    while( lifetime && context && who.activity.identity_generation() == generation &&
+    const auto generation = who.mind().activity.identity_generation();
+    while( lifetime && context && who.mind().activity.identity_generation() == generation &&
            !liquids.empty() ) {
         if( who.is_player_controlled() && ( !who.is_avatar() || cata_mp::is_client_mode() ) ) {
             return; // Only the operator's frontend may choose a destination.

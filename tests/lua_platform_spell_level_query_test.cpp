@@ -42,10 +42,10 @@ TEST_CASE( "lua_platform_spell_level_query_matches_native_math_scope",
     } );
 
     REQUIRE( spell_test_spell_pew.is_valid() );
-    alpha.magic->learn_spell( spell_test_spell_pew, alpha, true );
-    alpha.magic->set_spell_level( spell_test_spell_pew, 4, &alpha );
-    beta.magic->learn_spell( spell_test_spell_pew, beta, true );
-    beta.magic->set_spell_level( spell_test_spell_pew, 2, &beta );
+    alpha.progression().magic->learn_spell( spell_test_spell_pew, alpha, true );
+    alpha.progression().magic->set_spell_level( spell_test_spell_pew, 4, &alpha );
+    beta.progression().magic->learn_spell( spell_test_spell_pew, beta, true );
+    beta.progression().magic->set_spell_level( spell_test_spell_pew, 2, &beta );
 
     dialogue native_pair( get_talker_for( alpha ), get_talker_for( beta ) );
     math_exp alpha_level;

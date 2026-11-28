@@ -102,9 +102,9 @@ TEST_CASE( "memorials", "[memorial]" )
     get_achievements().clear();
 
     avatar &player_character = get_avatar();
-    player_character.male = false;
+    player_character.identity().male = false;
     character_id ch = player_character.getID();
-    std::string u_name = player_character.name;
+    std::string u_name = player_character.identity().name;
     character_id ch2 = character_id( ch.get_value() + 1 );
     mutagen_technique mutagen = mutagen_technique::injected_purifier;
     mtype_id mon( "mon_zombie_kevlar_2" );
@@ -251,7 +251,7 @@ TEST_CASE( "memorials", "[memorial]" )
 
     check_memorial<event_type::game_avatar_new>(
         m,  u_name + " began their journey into the Cataclysm.", true, false, ch, u_name,
-        player_character.custom_profession );
+        player_character.identity().custom_profession );
 
     check_memorial<event_type::installs_cbm>(
         m,  "Installed bionic: Alarm System.", ch, cbm );

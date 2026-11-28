@@ -194,7 +194,7 @@ trade_ui::trade_ui( party_t &you, npc &trader, currency_t cost, std::string titl
         _cost = trader.op_of_u.owed - cost;
     }
     _balance = _cost;
-    _bank = you.cash;
+    _bank = you.identity().cash;
     _delta_bank = 0;
     _panes[_you]->get_active_column().on_deactivate();
 

@@ -80,7 +80,7 @@ static cata_path mp_npc_cleanup_path()
 
 static void release_guest_seat( npc &guest )
 {
-    if( !guest.in_vehicle ) {
+    if( !guest.body_state().in_vehicle ) {
         return;
     }
     map &here = get_map();
@@ -222,8 +222,8 @@ void mp_save_npc_ids()
         if( recipient.actor.id().is_valid() ) {
             ids.push_back( recipient.actor.id().get_value() );
             npc *rn = mp_remote_actor( recipient );
-            if( rn && !rn->name.empty() ) {
-                names.push_back( rn->name );
+            if( rn && !rn->identity().name.empty() ) {
+                names.push_back( rn->identity().name );
             }
         }
     }
@@ -317,7 +317,7 @@ void mp_cull_local_npcs()
     for( const character_id &id : to_remove ) {
         if( const npc *n = g->critter_by_id<npc>( id ) ) {
             mp_log( "[cdda-mp] CLI-NPC-CULL-LOCAL: id=" +
-                    std::to_string( id.get_value() ) + " name=\"" + n->name + "\"" );
+                    std::to_string( id.get_value() ) + " name=\"" + n->identity().name + "\"" );
         }
         g->remove_npc( id );             // active (loaded) copy
         overmap_buffer.remove_npc( id ); // overmap copy, so it can't re-load
@@ -382,14 +382,14 @@ void spawn_remote_player( const std::string &name, const peer_admission &admissi
     } else {
         remote->normalize();
         remote->load_player_state( *initial );
-        if( remote->is_dead_state() || remote->name.empty() ) {
+        if( remote->is_dead_state() || remote->identity().name.empty() ) {
             throw std::runtime_error( "Initial player character is dead or unnamed" );
         }
     }
     recipient.player_state_initialized = true;
     // Cache the partner's name so the Co-op panel has a stable fallback even
     // if the NPC pointer briefly becomes unresolvable (load/unload races).
-    recipient.observation.partner_name_cached = remote->name;
+    recipient.observation.partner_name_cached = remote->identity().name;
 
     map *spawn_map = &primary;
     bool created_region = false;
@@ -435,8 +435,8 @@ void spawn_remote_player( const std::string &name, const peer_admission &admissi
     if( !remote->getID().is_valid() ) {
         remote->setID( g->assign_npc_id() );
     }
-    remote->in_vehicle = false;
-    remote->controlling_vehicle = false;
+    remote->body_state().in_vehicle = false;
+    remote->body_state().controlling_vehicle = false;
     remote->spawn_at_precise( *spawn_pos );
 
     // Commit the identity/actor binding before inserting the live proxy. An I/O
@@ -500,7 +500,7 @@ void spawn_remote_player( const std::string &name, const peer_admission &admissi
     recipient.turn.client_acted_this_turn = false;
     mp_save_npc_ids();  // persist ID so next session can clean it up
 
-    add_msg( m_good, _( "%s has connected and joined the game." ), remote->name );
+    add_msg( m_good, _( "%s has connected and joined the game." ), remote->identity().name );
     // Establish the authoritative body and inventory before queued legacy
     // uploads can run. Existing records retain their saved state, including
     // records made before full character bootstrap was implemented.

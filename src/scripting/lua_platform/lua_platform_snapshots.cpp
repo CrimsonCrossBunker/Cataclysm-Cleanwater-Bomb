@@ -181,7 +181,7 @@ sol::table bionics_snapshot( sol::this_state lua, const Character &player,
 {
     const int limit = bounded_limit( requested_limit, default_bionic_snapshot_limit,
                                      maximum_snapshot_limit, "services.bionics_snapshot" );
-    const bionic_collection &bionics = *player.my_bionics;
+    const bionic_collection &bionics = *player.body_state().my_bionics;
     const std::size_t returned = std::min( bionics.size(), static_cast<std::size_t>( limit ) );
     sol::state_view state( lua );
     sol::table items = state.create_table();
@@ -311,12 +311,12 @@ sol::table activity_snapshot( sol::this_state lua, const Character &player,
                                      maximum_snapshot_limit, "services.activity_snapshot" );
     sol::state_view state( lua );
     sol::table result = state.create_table();
-    result["current"] = snapshot_activity( state, player, player.activity );
-    result["active"] = static_cast<bool>( player.activity );
+    result["current"] = snapshot_activity( state, player, player.mind().activity );
+    result["active"] = static_cast<bool>( player.mind().activity );
 
     sol::table backlog = state.create_table();
     std::size_t returned = 0;
-    for( const player_activity &entry : player.backlog ) {
+    for( const player_activity &entry : player.mind().backlog ) {
         if( returned >= static_cast<std::size_t>( limit ) ) {
             break;
         }
@@ -324,10 +324,10 @@ sol::table activity_snapshot( sol::this_state lua, const Character &player,
         ++returned;
     }
     result["backlog"] = std::move( backlog );
-    result["backlog_total"] = player.backlog.size();
+    result["backlog_total"] = player.mind().backlog.size();
     result["backlog_returned"] = returned;
     result["backlog_limit"] = limit;
-    result["backlog_truncated"] = returned < player.backlog.size();
+    result["backlog_truncated"] = returned < player.mind().backlog.size();
     return result;
 }
 

@@ -163,13 +163,13 @@ void Character::tally_organic_size()
             ret += part->hit_size;
         }
     }
-    cached_organic_size = ret / 100.0f;
+    body_state_.cached_organic_size = ret / 100.0f;
     //return creature_anatomy->get_organic_size_sum() / 100.0f;
 }
 
 float Character::get_cached_organic_size() const
 {
-    return cached_organic_size;
+    return body_state_.cached_organic_size;
 }
 
 units::volume Character::get_total_volume() const
@@ -210,7 +210,7 @@ units::mass Character::best_nearby_lifting_assist( const tripoint_bub_ms &world_
     map &here = get_map();
     int mech_lift = 0;
     if( is_mounted() ) {
-        auto *mons = mounted_creature.get();
+        auto *mons = body_state_.mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             mech_lift = mons->mech_str_addition() + 10;
         }
@@ -238,7 +238,7 @@ units::mass Character::weight_capacity() const
         ret = 0_gram;
     }
     if( is_mounted() ) {
-        auto *mons = mounted_creature.get();
+        auto *mons = body_state_.mounted_creature.get();
         // the mech has an effective strength for other purposes, like hitting.
         // but for lifting, its effective strength is even higher, due to its sturdy construction, leverage,
         // and being built entirely for that purpose with hydraulics etc.
@@ -255,12 +255,12 @@ units::mass Character::max_pickup_capacity() const
 units::mass Character::get_weight() const
 {
     units::mass ret = 0_gram;
-    units::mass wornWeight = worn.weight();
+    units::mass wornWeight = inventory_.worn.weight();
 
     ret += bodyweight();       // The base weight of the player's body
-    ret += inv->weight();           // Weight of the stored inventory
+    ret += inventory_.inv->weight();           // Weight of the stored inventory
     ret += wornWeight;             // Weight of worn items
-    ret += weapon.weight();        // Weight of wielded item
+    ret += inventory_.weapon.weight();        // Weight of wielded item
     ret += bionics_weight();       // Weight of installed bionics
     return enchantment_cache->modify_value( enchant_vals::mod::TOTAL_WEIGHT, ret );
 }
@@ -388,36 +388,36 @@ int Character::get_int() const
 
 int Character::get_str_base() const
 {
-    return std::min( character_max_str, str_max );
+    return std::min( character_max_str, body_state_.str_max );
 }
 int Character::get_dex_base() const
 {
-    return std::min( character_max_dex, dex_max );
+    return std::min( character_max_dex, body_state_.dex_max );
 }
 int Character::get_per_base() const
 {
-    return std::min( character_max_per, per_max );
+    return std::min( character_max_per, body_state_.per_max );
 }
 int Character::get_int_base() const
 {
-    return std::min( character_max_int, int_max );
+    return std::min( character_max_int, body_state_.int_max );
 }
 
 int Character::get_str_bonus() const
 {
-    return static_cast<int>( stat_modifiers.evaluate( ccb::sim::StatId::str ) );
+    return static_cast<int>( body_state_.stat_modifiers.evaluate( ccb::sim::StatId::str ) );
 }
 int Character::get_dex_bonus() const
 {
-    return static_cast<int>( stat_modifiers.evaluate( ccb::sim::StatId::dex ) );
+    return static_cast<int>( body_state_.stat_modifiers.evaluate( ccb::sim::StatId::dex ) );
 }
 int Character::get_per_bonus() const
 {
-    return static_cast<int>( stat_modifiers.evaluate( ccb::sim::StatId::per ) );
+    return static_cast<int>( body_state_.stat_modifiers.evaluate( ccb::sim::StatId::per ) );
 }
 int Character::get_int_bonus() const
 {
-    return static_cast<int>( stat_modifiers.evaluate( ccb::sim::StatId::intel ) );
+    return static_cast<int>( body_state_.stat_modifiers.evaluate( ccb::sim::StatId::intel ) );
 }
 
 int Character::get_primary_stat_value( const scaling_stat stat ) const
@@ -438,7 +438,7 @@ int Character::get_primary_stat_value( const scaling_stat stat ) const
 
 int Character::get_enchantment_speed_bonus() const
 {
-    return enchantment_speed_bonus;
+    return body_state_.enchantment_speed_bonus;
 }
 
 int Character::get_speed() const
@@ -479,22 +479,22 @@ int Character::ranged_per_mod() const
 
 void Character::set_str_bonus( int nstr )
 {
-    stat_modifiers.clear_stat( ccb::sim::StatId::str );
+    body_state_.stat_modifiers.clear_stat( ccb::sim::StatId::str );
     set_stat_modifier( ccb::sim::StatId::str, "manual", "Manual", static_cast<double>( nstr ) );
 }
 void Character::set_dex_bonus( int ndex )
 {
-    stat_modifiers.clear_stat( ccb::sim::StatId::dex );
+    body_state_.stat_modifiers.clear_stat( ccb::sim::StatId::dex );
     set_stat_modifier( ccb::sim::StatId::dex, "manual", "Manual", static_cast<double>( ndex ) );
 }
 void Character::set_per_bonus( int nper )
 {
-    stat_modifiers.clear_stat( ccb::sim::StatId::per );
+    body_state_.stat_modifiers.clear_stat( ccb::sim::StatId::per );
     set_stat_modifier( ccb::sim::StatId::per, "manual", "Manual", static_cast<double>( nper ) );
 }
 void Character::set_int_bonus( int nint )
 {
-    stat_modifiers.clear_stat( ccb::sim::StatId::intel );
+    body_state_.stat_modifiers.clear_stat( ccb::sim::StatId::intel );
     set_stat_modifier( ccb::sim::StatId::intel, "manual", "Manual", static_cast<double>( nint ) );
 }
 void Character::mod_str_bonus( int nstr )
@@ -518,10 +518,10 @@ void Character::set_stat_modifier( ccb::sim::StatId stat, std::string_view sourc
                                    std::string_view label, double value, int priority )
 {
     if( value == 0.0 ) {
-        stat_modifiers.remove_source( stat, std::string( source_id ) );
+        body_state_.stat_modifiers.remove_source( stat, std::string( source_id ) );
         return;
     }
-    stat_modifiers.set_source( ccb::sim::ModifierEntry{
+    body_state_.stat_modifiers.set_source( ccb::sim::ModifierEntry{
         std::string( source_id ), std::string( label ), stat,
         ccb::sim::ModifierOp::flat_add, value, priority
     } );
@@ -530,7 +530,7 @@ void Character::set_stat_modifier( ccb::sim::StatId stat, std::string_view sourc
 void Character::add_stat_modifier( ccb::sim::StatId stat, std::string_view source_id,
                                    std::string_view label, double delta, int priority )
 {
-    stat_modifiers.add_or_accumulate_flat( stat, source_id, label, delta, priority );
+    body_state_.stat_modifiers.add_or_accumulate_flat( stat, source_id, label, delta, priority );
 }
 
 void Character::clear_hardcoded_effect_stat_modifiers()
@@ -539,28 +539,28 @@ void Character::clear_hardcoded_effect_stat_modifiers()
              ccb::sim::StatId::str, ccb::sim::StatId::dex,
              ccb::sim::StatId::per, ccb::sim::StatId::intel
          } ) {
-        stat_modifiers.remove_sources_by_prefix( stat, "hardcoded_effect:" );
+        body_state_.stat_modifiers.remove_sources_by_prefix( stat, "hardcoded_effect:" );
     }
 }
 
 void Character::set_str_base( int nstr )
 {
-    str_max = std::min( std::max( 0, nstr ), character_max_str );
+    body_state_.str_max = std::min( std::max( 0, nstr ), character_max_str );
 }
 
 void Character::set_dex_base( int ndex )
 {
-    dex_max = std::min( std::max( 0, ndex ), character_max_dex );
+    body_state_.dex_max = std::min( std::max( 0, ndex ), character_max_dex );
 }
 
 void Character::set_per_base( int nper )
 {
-    per_max = std::min( std::max( 0, nper ), character_max_per );
+    body_state_.per_max = std::min( std::max( 0, nper ), character_max_per );
 }
 
 void Character::set_int_base( int nint )
 {
-    int_max = std::min( std::max( 0, nint ), character_max_int );
+    body_state_.int_max = std::min( std::max( 0, nint ), character_max_int );
 }
 
 namespace io
@@ -614,7 +614,7 @@ void Character::reset_bonuses()
              ccb::sim::StatId::str, ccb::sim::StatId::dex,
              ccb::sim::StatId::per, ccb::sim::StatId::intel
          } ) {
-        stat_modifiers.clear_stat( stat );
+        body_state_.stat_modifiers.clear_stat( stat );
     }
     Creature::reset_bonuses();
 }
@@ -625,14 +625,14 @@ void Character::reset_bonuses_preserving_hardcoded()
              ccb::sim::StatId::str, ccb::sim::StatId::dex,
              ccb::sim::StatId::per, ccb::sim::StatId::intel
          } ) {
-        stat_modifiers.keep_only_sources_by_prefix( stat, "hardcoded_effect:" );
+        body_state_.stat_modifiers.keep_only_sources_by_prefix( stat, "hardcoded_effect:" );
     }
     Creature::reset_bonuses();
 }
 
 float Character::instantaneous_activity_level() const
 {
-    return activity_history.instantaneous_activity_level();
+    return metabolism_.activity_history.instantaneous_activity_level();
 }
 
 int Character::activity_level_index() const
@@ -645,7 +645,7 @@ int Character::activity_level_index() const
 float Character::activity_level() const
 {
     float max = maximum_exertion_level();
-    float attempted_level = activity_history.activity( in_sleep_state() );
+    float attempted_level = metabolism_.activity_history.activity( in_sleep_state() );
     return std::min( max, attempted_level );
 }
 
@@ -667,17 +667,17 @@ void Character::set_activity_level( float new_level )
         new_level = std::min( new_level, SLEEP_EXERCISE );
     }
 
-    activity_history.log_activity( new_level );
+    metabolism_.activity_history.log_activity( new_level );
 }
 
 void Character::reset_activity_level()
 {
-    activity_history.reset_activity_level();
+    metabolism_.activity_history.reset_activity_level();
 }
 
 std::string Character::activity_level_str() const
 {
-    return activity_history.activity_level_str();
+    return metabolism_.activity_history.activity_level_str();
 }
 
 std::string get_stat_name( character_stat Stat )
@@ -698,29 +698,29 @@ std::string get_stat_name( character_stat Stat )
 
 std::vector < speed_bonus_effect > Character::get_speed_bonus_effects() const
 {
-    return speed_bonus_effects;
+    return body_state_.speed_bonus_effects;
 }
 
 void Character::mod_speed_bonus( int nspeed, const std::string &desc )
 {
     if( nspeed != 0 ) {
         speed_bonus_effect effect { desc, nspeed };
-        speed_bonus_effects.push_back( effect );
+        body_state_.speed_bonus_effects.push_back( effect );
         speed_bonus += nspeed;
     }
 }
 
 void Character::recalc_speed_bonus()
 {
-    speed_bonus_effects.clear();
-    stat_modifiers.clear_stat( ccb::sim::StatId::speed );
+    body_state_.speed_bonus_effects.clear();
+    body_state_.stat_modifiers.clear_stat( ccb::sim::StatId::speed );
     const int base_speed = get_speed_base();
-    stat_modifiers.set_base( ccb::sim::StatId::speed,
+    body_state_.stat_modifiers.set_base( ccb::sim::StatId::speed,
                              static_cast<double>( base_speed + get_speed_bonus() ) );
     auto add_speed_mod = [&]( const std::string & id, const std::string & desc, const int delta ) {
         if( delta != 0 ) {
-            speed_bonus_effects.push_back( speed_bonus_effect{ desc, delta } );
-            stat_modifiers.add_source( ccb::sim::ModifierEntry{
+            body_state_.speed_bonus_effects.push_back( speed_bonus_effect{ desc, delta } );
+            body_state_.stat_modifiers.add_source( ccb::sim::ModifierEntry{
                 id, desc, ccb::sim::StatId::speed, ccb::sim::ModifierOp::flat_add,
                 static_cast<double>( delta ), 0
             } );
@@ -753,23 +753,23 @@ void Character::recalc_speed_bonus()
         add_speed_mod( "sunlight_dependent", _( "Sunlight Dependent" ),
                        -( g->light_level( posz() ) >= 12 ? 5 : 10 ) );
     }
-    const int pre_enchant_speed = static_cast<int>( stat_modifiers.evaluate(
+    const int pre_enchant_speed = static_cast<int>( body_state_.stat_modifiers.evaluate(
                                       ccb::sim::StatId::speed ) );
     const int prev_speed_bonus = pre_enchant_speed - base_speed;
     const int speed_bonus_with_enchant = std::round( enchantment_cache->modify_value(
             enchant_vals::mod::SPEED, pre_enchant_speed ) - base_speed );
-    enchantment_speed_bonus = speed_bonus_with_enchant - prev_speed_bonus;
-    add_speed_mod( "enchantments", _( "Bio/Mut/Etc Effects" ), enchantment_speed_bonus );
-    const int post_enchant_speed = static_cast<int>( stat_modifiers.evaluate(
+    body_state_.enchantment_speed_bonus = speed_bonus_with_enchant - prev_speed_bonus;
+    add_speed_mod( "enchantments", _( "Bio/Mut/Etc Effects" ), body_state_.enchantment_speed_bonus );
+    const int post_enchant_speed = static_cast<int>( body_state_.stat_modifiers.evaluate(
                                        ccb::sim::StatId::speed ) );
     const int min_speed_bonus = static_cast<int>( -0.75 * base_speed );
-    stat_modifiers.add_source( ccb::sim::ModifierEntry{
+    body_state_.stat_modifiers.add_source( ccb::sim::ModifierEntry{
         "penalty_cap", _( "Penalty Cap" ), ccb::sim::StatId::speed,
         ccb::sim::ModifierOp::min_clamp, static_cast<double>( base_speed + min_speed_bonus ), 100
     } );
-    const int final_speed = static_cast<int>( stat_modifiers.evaluate( ccb::sim::StatId::speed ) );
+    const int final_speed = static_cast<int>( body_state_.stat_modifiers.evaluate( ccb::sim::StatId::speed ) );
     if( final_speed > post_enchant_speed ) {
-        speed_bonus_effects.push_back( speed_bonus_effect{
+        body_state_.speed_bonus_effects.push_back( speed_bonus_effect{
             _( "Penalty Cap" ), final_speed - post_enchant_speed
         } );
     }

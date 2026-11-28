@@ -75,7 +75,7 @@ void npc::move()
     regen_ai_cache();
     // Surgery and spellcasting must complete without re-evaluation
     // (they have their own internal state machines).
-    if( activity.id() == ACT_OPERATION || activity.id() == ACT_SPELLCASTING ) {
+    if( mind_.activity.id() == ACT_OPERATION || mind_.activity.id() == ACT_SPELLCASTING ) {
         execute_action( npc_player_activity );
         return;
     }
@@ -109,7 +109,7 @@ void npc::move()
     act_on_danger_assessment();
     // Forage/harvest activities skip BT re-evaluation to prevent backlog
     // flooding, but must yield to danger so the NPC can fight or flee.
-    if( activity.id() == ACT_FORAGE || activity.id() == ACT_HARVEST ) {
+    if( mind_.activity.id() == ACT_FORAGE || mind_.activity.id() == ACT_HARVEST ) {
         if( ai_cache.danger <= NPC_DANGER_VERY_LOW ) {
             execute_action( npc_player_activity );
             return;
@@ -180,7 +180,7 @@ void npc::move()
      * them from inadvertently getting themselves run over and/or cause vehicle related errors.
      * NPCs flee from uncontained fires within 3 tiles
      */
-    if( !in_vehicle && ( sees_dangerous_field( pos_bub() ) || has_effect( effect_npc_fire_bad ) ) &&
+    if( !body_state_.in_vehicle && ( sees_dangerous_field( pos_bub() ) || has_effect( effect_npc_fire_bad ) ) &&
         !has_flag( json_flag_CANNOT_MOVE ) ) {
         if( sees_dangerous_field( pos_bub() ) ) {
             path.clear();
@@ -465,7 +465,7 @@ void npc::move()
                     goal = *assigned_camp;
                     tripoint_abs_omt surface = pos_abs_omt();
                     surface.z() = 0;
-                    omt_path = overmap_buffer.get_travel_path( surface, *assigned_camp,
+                    mind_.omt_path = overmap_buffer.get_travel_path( surface, *assigned_camp,
                         overmap_path_params::for_npc() ).points;
                 }
                 action = npc_goto_destination;
@@ -497,7 +497,7 @@ void npc::move()
                 }
             } else if( is_executor_goal( new_goal ) ) {
                 const need_result result = execute_need_goal( new_goal );
-                if( result == need_result::progressed && activity ) {
+                if( result == need_result::progressed && mind_.activity ) {
                     // Undo attitude/mission change from assign_activity.
                     attitude = saved_att;
                     mission = saved_mis;
@@ -567,8 +567,8 @@ void npc::move()
         std::vector<tripoint_bub_ms> activity_route = get_auto_move_route();
         if( !activity_route.empty() && !has_destination_activity() ) {
             tripoint_bub_ms final_destination;
-            if( destination_point ) {
-                final_destination = here.get_bub( *destination_point );
+            if( mind_.destination_point ) {
+                final_destination = here.get_bub( *mind_.destination_point );
             } else {
                 final_destination = activity_route.back();
             }
@@ -588,7 +588,7 @@ void npc::move()
     if( action == npc_undecided ) {
         // an interrupted activity can cause this situation. stops allied NPCs zooming off
         // like random NPCs
-        if( attitude == NPCATT_ACTIVITY && !activity ) {
+        if( attitude == NPCATT_ACTIVITY && !mind_.activity ) {
             revert_after_activity();
             if( is_ally( player_character ) && !assigned_camp ) {
                 attitude = NPCATT_FOLLOW;
@@ -606,7 +606,7 @@ void npc::move()
         }
         if( is_stationary( true ) && !assigned_camp && !has_flag( json_flag_CANNOT_MOVE ) ) {
             // if we're in a vehicle, stay in the vehicle
-            if( in_vehicle ) {
+            if( body_state_.in_vehicle ) {
                 action = npc_pause;
                 goal = pos_abs_omt();
             } else {
@@ -655,13 +655,13 @@ void npc::move()
     if( leader && ai_cache.danger > 0 && target != nullptr &&
         is_passive_follow_action( action ) && !has_flag( json_flag_CANNOT_ATTACK ) ) {
         bool engage = false;
-        if( leader->in_vehicle && in_vehicle && is_walking_with() ) {
+        if( leader->body_state().in_vehicle && body_state_.in_vehicle && is_walking_with() ) {
             // Both must occupy the same vehicle; player in a different vehicle
             // does not justify forcing combat.
             const optional_vpart_position pvp = here.veh_at( leader->pos_bub() );
             const optional_vpart_position nvp = here.veh_at( pos_bub() );
             engage = pvp && nvp && &pvp->vehicle() == &nvp->vehicle();
-        } else if( !leader->in_vehicle && is_following() ) {
+        } else if( !leader->body_state().in_vehicle && is_following() ) {
             // is_following() excludes LEAD: leaders do not get pulled into
             // close-follow combat. follow_distance() is the rule-driven radius.
             engage = rl_dist( pos_bub(), leader->pos_bub() ) <= follow_distance() ||

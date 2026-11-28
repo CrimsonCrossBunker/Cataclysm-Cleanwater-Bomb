@@ -71,12 +71,12 @@ TEST_CASE( "overmap_travel_near_blocked_waypoint", "[pathfinding][overmap][activ
     const tripoint_bub_ms reachable = target + step;
     REQUIRE_FALSE( here.route( dummy, pathfinding_target::point( reachable ) ).empty() );
 
-    dummy.omt_path = { dest_omt, next_omt, start_omt };
+    dummy.mind().omt_path = { dest_omt, next_omt, start_omt };
     if( final_waypoint ) {
-        dummy.omt_path.erase( dummy.omt_path.begin() );
+        dummy.mind().omt_path.erase( dummy.mind().omt_path.begin() );
     }
     dummy.assign_activity( travel_activity_actor() );
-    dummy.activity.do_turn( dummy );
+    dummy.mind().activity.do_turn( dummy );
     CHECK( dummy.has_destination() );
     const std::vector<tripoint_bub_ms> &route = dummy.get_auto_move_route();
     if( !route.empty() ) {
@@ -87,7 +87,7 @@ TEST_CASE( "overmap_travel_near_blocked_waypoint", "[pathfinding][overmap][activ
     }
 
     dummy.clear_destination();
-    dummy.omt_path.clear();
+    dummy.mind().omt_path.clear();
 }
 
 TEST_CASE( "automove_continues_and_arrives_across_map_shifts", "[automove][overmap]" )

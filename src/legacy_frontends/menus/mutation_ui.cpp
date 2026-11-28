@@ -124,7 +124,7 @@ static void show_mutations_menu( Character &actor )
     ccb::domains::character::assign_missing_mutation_invlets( actor );
     std::vector<trait_id> passive;
     std::vector<trait_id> active;
-    for( const std::pair<const trait_id, Character::trait_data> &mut : actor.cached_mutations ) {
+    for( const std::pair<const trait_id, Character::trait_data> &mut : actor.body_state().cached_mutations ) {
         if( mut.second.corrupted > 0 ) {
             continue;
         }
@@ -276,7 +276,7 @@ static void show_mutations_menu( Character &actor )
         } else {
             for( int i = scroll_position; static_cast<size_t>( i ) < passive.size(); i++ ) {
                 const mutation_branch &md = passive[i].obj();
-                const Character::trait_data &td = actor.cached_mutations[passive[i]];
+                const Character::trait_data &td = actor.body_state().cached_mutations[passive[i]];
                 const bool is_highlighted = cursor == static_cast<int>( i );
                 if( i - scroll_position == list_height ) {
                     break;
@@ -300,7 +300,7 @@ static void show_mutations_menu( Character &actor )
         } else {
             for( int i = scroll_position; static_cast<size_t>( i ) < active.size(); i++ ) {
                 const mutation_branch &md = active[i].obj();
-                const Character::trait_data &td = actor.cached_mutations[active[i]];
+                const Character::trait_data &td = actor.body_state().cached_mutations[active[i]];
                 const bool is_highlighted = cursor == static_cast<int>( i );
                 if( i - scroll_position == list_height ) {
                     break;
@@ -453,7 +453,7 @@ static void show_mutations_menu( Character &actor )
                     }
                     case mutation_menu_mode::activating: {
                         if( mut_data.activated ) {
-                            if( actor.cached_mutations[mut_id].powered ||
+                            if( actor.body_state().cached_mutations[mut_id].powered ||
                                 ccb::domains::character::can_activate_mutation_manually( actor, mut_id, true ) ) {
                                 // Reset menu in advance
                                 ui.reset();
@@ -468,7 +468,7 @@ static void show_mutations_menu( Character &actor )
                             popup( _( "You cannot activate %1$s!  To read a description of "
                                       "%1$s, press '%2$s', then '%3$c'." ),
                                    actor.mutation_name( mut_data.id ), ctxt.get_desc( "TOGGLE_EXAMINE" ),
-                                   actor.cached_mutations[mut_id].key );
+                                   actor.body_state().cached_mutations[mut_id].key );
                         }
                         break;
                     }
@@ -610,7 +610,7 @@ static void show_mutations_menu( Character &actor )
                         }
                         case mutation_menu_mode::activating: {
                             if( mut_data.activated ) {
-                                if( actor.cached_mutations[mut_id].powered ||
+                                if( actor.body_state().cached_mutations[mut_id].powered ||
                                     ccb::domains::character::can_activate_mutation_manually( actor, mut_id, true ) ) {
                                     // Reset menu in advance
                                     ui.reset();
@@ -670,7 +670,7 @@ static const trait_id trait_NONE( "NONE" );
 static void refresh_favorite( uilist *menu, std::vector<spell *> known_spells )
 {
     for( uilist_entry &entry : menu->entries ) {
-        if( get_player_character().magic->is_favorite( known_spells[entry.retval]->id() ) ) {
+        if( get_player_character().progression().magic->is_favorite( known_spells[entry.retval]->id() ) ) {
             entry.extratxt.left = 0;
             entry.extratxt.txt = _( "*" );
             entry.extratxt.color = c_white;
@@ -718,12 +718,12 @@ class spellcasting_callback : public uilist_callback
                         ccb::internal::magic_split::notify_popup_or_headless( "magic::reserved_hotkey",
                                 _( "Can't use a reserved hotkey." ) );
                     } else {
-                        const bool invlet_set = get_player_character().magic->set_invlet(
+                        const bool invlet_set = get_player_character().progression().magic->set_invlet(
                                                     known_spells[entnum]->id(), invlet );
                         if( !invlet_set ) {
                             if( ccb::internal::magic_split::confirm_yn_or_headless( "magic::swap_hotkeys",
                                     _( "Hotkey already used.  Swap hotkeys?" ) ) ) {
-                                get_player_character().magic->swap_invlet( known_spells[entnum]->id(), invlet );
+                                get_player_character().progression().magic->swap_invlet( known_spells[entnum]->id(), invlet );
                                 ccb::internal::magic_split::notify_popup_or_headless(
                                     "magic::hotkey_set",
                                     string_format(
@@ -741,11 +741,11 @@ class spellcasting_callback : public uilist_callback
                 } else {
                     ccb::internal::magic_split::notify_popup_or_headless( "magic::hotkey_removed",
                             _( "Hotkey removed." ) );
-                    get_player_character().magic->rem_invlet( known_spells[entnum]->id() );
+                    get_player_character().progression().magic->rem_invlet( known_spells[entnum]->id() );
                 }
                 return true;
             } else if( action == "SCROLL_FAVORITE" ) {
-                get_player_character().magic->toggle_favorite( known_spells[entnum]->id() );
+                get_player_character().progression().magic->toggle_favorite( known_spells[entnum]->id() );
                 refresh_favorite( menu, known_spells );
             } else if( action == "SCROLL_UP_SPELL_MENU" ) {
                 spell_info_scroll = cataimgui::scroll::line_up;
@@ -869,7 +869,7 @@ void spellcasting_callback::display_spell_info( size_t index )
     ImGui::NewLine();
 
     const bool cost_encumb = sp.energy_cost_encumbered( pc );
-    if( pc.magic->has_enough_energy( pc, sp ) ) {
+    if( pc.progression().magic->has_enough_energy( pc, sp ) ) {
         std::string cost_string = cost_encumb ? _( "Casting Cost (impeded)" ) : _( "Casting Cost" );
         std::string psi_cost_string = cost_encumb ? _( "Channeling Cost (impeded)" ) :
                                       _( "Channeling Cost" );
@@ -955,8 +955,8 @@ spell &known_magic::select_spell( Character &guy )
 
     sort( known_spells_sorted.begin(), known_spells_sorted.end(),
     [&guy, this]( spell * left, spell * right ) -> int {
-        const bool l_fav = guy.magic->is_favorite( left->id() );
-        const bool r_fav = guy.magic->is_favorite( right->id() );
+        const bool l_fav = guy.progression().magic->is_favorite( left->id() );
+        const bool r_fav = guy.progression().magic->is_favorite( right->id() );
         if( l_fav != r_fav )
         {
             return l_fav > r_fav;
@@ -1046,7 +1046,7 @@ spell &known_magic::select_spell( Character &guy )
             return true;
         } else if( key == "favorites" )
         {
-            return guy.magic->is_favorite( known_spells_sorted[entry.retval]->id() );
+            return guy.progression().magic->is_favorite( known_spells_sorted[entry.retval]->id() );
         }
         return ( known_spells_sorted[entry.retval]->spell_class().is_valid() ||
                  known_spells_sorted[entry.retval]->spell_class() == trait_NONE ) &&

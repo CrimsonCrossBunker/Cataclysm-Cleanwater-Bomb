@@ -139,7 +139,7 @@ void create_advanced_inv()
     }
     advinv->display();
     if( uistate.transfer_save.exit_code == aim_exit::re_entry &&
-        !get_avatar().activity.is_null() ) {
+        !get_avatar().mind().activity.is_null() ) {
         advinv->hide_for_activity();
     } else {
         advinv.reset();
@@ -1875,7 +1875,7 @@ void advanced_inventory::action_examine( advanced_inv_listitem *sitem,
         const item_location &loc = sitem->items.front();
         // Setup for a "return to AIM" in case examining the item creates a new activity
         // (e.g. reading, reloading, activating).
-        activity_id last_activity = player_character.activity.id();
+        activity_id last_activity = player_character.mind().activity.id();
         // `inventory_item_menu` may call functions that move items, so we should
         // always recalculate during this period to ensure all item references are valid
         always_recalc = true;
@@ -1890,7 +1890,7 @@ void advanced_inventory::action_examine( advanced_inv_listitem *sitem,
             return;
         }
         // If examining the item did create a new activity, we have to add "return to AIM".
-        if( last_activity != player_character.activity.id() || !ui ) {
+        if( last_activity != player_character.mind().activity.id() || !ui ) {
             exit = true;
             do_return_entry();
         } else {
@@ -1898,7 +1898,7 @@ void advanced_inventory::action_examine( advanced_inv_listitem *sitem,
         }
         // Might have changed a stack (activated an item, repaired an item, etc.)
         if( spane.get_area() == AIM_INVENTORY ) {
-            player_character.inv->restack( player_character );
+            player_character.inventory_state().inv->restack( player_character );
         }
         recalc = true;
     } else {
@@ -2122,7 +2122,7 @@ void advanced_inventory::display()
     exit = false;
     if( !is_processing() ) {
 
-        player_character.inv->restack( player_character );
+        player_character.inventory_state().inv->restack( player_character );
 
         recalc = true;
         g->wait_popup_reset();
@@ -2580,7 +2580,7 @@ void advanced_inventory::hide_for_activity()
 {
     // Transfers return to this UI, so keep its adaptor and move-all progress.
     // Consuming can reopen a different menu; hide AIM to avoid a stale overlay.
-    if( get_avatar().activity.id() == ACT_CONSUME ) {
+    if( get_avatar().mind().activity.id() == ACT_CONSUME ) {
         temp_hide();
     }
 }

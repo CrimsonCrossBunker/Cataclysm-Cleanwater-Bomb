@@ -208,7 +208,7 @@ bool start_automatic_reading( Character &you, item_location book )
     activity_helpers::reserve_activity_item( you, book );
     player_activity activity( read_activity_actor( you.time_to_read( *book, *reader ), book, ereader,
             true, you.getID().get_value() ) );
-    activity.set_execution( you.activity.execution() );
+    activity.set_execution( you.mind().activity.execution() );
     you.assign_activity( activity );
     return true;
 }

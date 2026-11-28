@@ -140,11 +140,11 @@ int melee::blocking_ability( const item &shield )
 item_location Character::best_shield()
 {
     // Note: wielded weapon, not one used for attacks
-    int best_value = melee::blocking_ability( weapon );
+    int best_value = melee::blocking_ability( inventory_.weapon );
     // "BLOCK_WHILE_WORN" without a blocking tech need to be worn for the bonus
     best_value = best_value == 2 ? 0 : best_value;
     item_location best = best_value > 0 ? get_wielded_item() : item_location();
-    item *best_worn = worn.best_shield();
+    item *best_worn = inventory_.worn.best_shield();
     if( best_worn && melee::blocking_ability( *best_worn ) >= best_value ) {
         best = item_location( *this, best_worn );
     }
@@ -163,11 +163,11 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
 
     // fire martial arts on-getting-hit-triggered effects
     // these fire even if the attack is blocked (you still got hit)
-    martial_arts_data->ma_ongethit_effects( *this );
+    progression_.martial_arts_data->ma_ongethit_effects( *this );
 
-    magic->break_channeling( *this );
+    progression_.magic->break_channeling( *this );
 
-    if( blocks_left < 1 ) {
+    if( body_state_.blocks_left < 1 ) {
         return false;
     }
 
@@ -195,7 +195,7 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
         return false;
     }
 
-    blocks_left--;
+    body_state_.blocks_left--;
 
     // This bonus absorbs damage from incoming attacks before they land,
     // but it still counts as a block even if it absorbs all the damage.
@@ -211,9 +211,9 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
 
     bool conductive_shield = false;
     bool unarmed = !is_armed();
-    bool force_unarmed = martial_arts_data->is_force_unarmed();
-    bool allow_weapon_blocking = martial_arts_data->can_weapon_block();
-    bool armed_body_block = weapon.has_flag( flag_ALLOWS_BODY_BLOCK );
+    bool force_unarmed = progression_.martial_arts_data->is_force_unarmed();
+    bool allow_weapon_blocking = progression_.martial_arts_data->can_weapon_block();
+    bool armed_body_block = inventory_.weapon.has_flag( flag_ALLOWS_BODY_BLOCK );
 
     // boolean check if blocking is being done with unarmed or not
     const bool item_blocking = allow_weapon_blocking && has_shield && !unarmed && !armed_body_block;
@@ -235,9 +235,9 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
     /** @EFFECT_UNARMED increases attack blocking effectiveness with a limb or worn item */
     if( unarmed || force_unarmed || worn_shield || armed_body_block || ( has_shield &&
             !allow_weapon_blocking ) ) {
-        arm_block = martial_arts_data->can_arm_block( *this );
-        leg_block = martial_arts_data->can_leg_block( *this );
-        nonstandard_block = martial_arts_data->can_nonstandard_block( *this );
+        arm_block = progression_.martial_arts_data->can_arm_block( *this );
+        leg_block = progression_.martial_arts_data->can_leg_block( *this );
+        nonstandard_block = progression_.martial_arts_data->can_nonstandard_block( *this );
         if( arm_block || leg_block || nonstandard_block ) {
             // block_bonus for limb blocks will be added when the limb is decided
             block_score = get_arm_str() + unarmed_skill;
@@ -386,7 +386,7 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
     add_msg_debug( debugmode::DF_MELEE, "Blocking stamina cost %.1f", block_stamina_cost );
 
     // fire martial arts block-triggered effects
-    martial_arts_data->ma_onblock_effects( *this );
+    progression_.martial_arts_data->ma_onblock_effects( *this );
     cata::lua_platform::dispatch_native_hook(
     "on_creature_blocked", {
         { "creature", static_cast<const Character *>( this ) },
@@ -398,10 +398,10 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
     matec_id tec = std::get<0>( pick_technique( *source, shield, false, false, true ) );
 
     if( tec != tec_none && !is_dead_state() ) {
-        int twenty_percent = std::round( ( 20 * weapon.type->mat_portion_total ) / 100.0f );
+        int twenty_percent = std::round( ( 20 * inventory_.weapon.type->mat_portion_total ) / 100.0f );
         if( get_stamina() < get_stamina_max() / 3 ) {
             add_msg( m_bad, _( "You try to counterattack, but you are too exhausted!" ) );
-        } else if( weapon.made_of( material_glass ) > twenty_percent ) {
+        } else if( inventory_.weapon.made_of( material_glass ) > twenty_percent ) {
             add_msg( m_bad, _( "The item you are wielding is too fragile to counterattack with!" ) );
         } else {
             melee_attack( *source, false, tec );
@@ -450,7 +450,7 @@ std::string Character::melee_special_effects( Creature &t, damage_instance &d, i
     std::string target = t.disp_name();
 
     if( has_active_bionic( bio_shock ) && get_power_level() >= bio_shock->power_trigger &&
-        ( weap.is_null() || weap.conductive() || weapon.conductive() ) ) {
+        ( weap.is_null() || weap.conductive() || inventory_.weapon.conductive() ) ) {
         mod_power_level( -bio_shock->power_trigger );
         d.add_damage( damage_electric, rng( 2, 10 ) );
 
@@ -528,7 +528,7 @@ std::string Character::melee_special_effects( Creature &t, damage_instance &d, i
     }
 
     // on-hit effects for martial arts
-    martial_arts_data->ma_onhit_effects( *this );
+    progression_.martial_arts_data->ma_onhit_effects( *this );
 
     return dump;
 }

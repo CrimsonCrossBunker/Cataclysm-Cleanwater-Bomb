@@ -69,7 +69,7 @@ void show_dialogue_npc_om_path( npc &p )
         return;
     }
     g->follower_path_to_show = &p; // Necessary for overmap display in tiles version...
-    ui::omap::display_npc_path( p.pos_abs_omt(), p.omt_path );
+    ui::omap::display_npc_path( p.pos_abs_omt(), p.mind().omt_path );
     g->follower_path_to_show = nullptr;
 }
 
@@ -91,7 +91,7 @@ void faction_manager::display() const
 
 static std::vector<npc *> get_known_faction_radio_representative( const faction *fac )
 {
-    const std::set<character_id> &known_fac_repres = get_avatar().faction_representatives;
+    const std::set<character_id> &known_fac_repres = get_avatar().identity().faction_representatives;
 
     std::vector<npc *> applicable_repres;
     for( const character_id &guy : known_fac_repres ) {
@@ -206,7 +206,7 @@ void faction_ui::draw_your_factions_list()
     Character &player_character = get_player_character();
     std::vector<basecamp *> camps;
     g->validate_camps();
-    for( tripoint_abs_omt elem : player_character.camps ) {
+    for( tripoint_abs_omt elem : player_character.identity().camps ) {
         std::optional<basecamp *> p = overmap_buffer.find_camp( elem.xy() );
         if( !p ) {
             continue;

@@ -218,10 +218,10 @@ void temp_crafting_inventory::add_all_ref( const Character &guy )
     if( guy.is_armed() ) {
         add_item_loc( non_const_guy.get_wielded_item() );
     }
-    for( const item_location &fit : non_const_guy.worn.top_items_loc( non_const_guy ) ) {
+    for( const item_location &fit : non_const_guy.inventory_state().worn.top_items_loc( non_const_guy ) ) {
         add_item_loc( fit );
     }
-    non_const_guy.inv->visit_items(
+    non_const_guy.inventory_state().inv->visit_items(
     [&]( item * node, item * ) {
         add_item_loc( item_location( non_const_guy, node ) );
         return VisitResponse::SKIP;

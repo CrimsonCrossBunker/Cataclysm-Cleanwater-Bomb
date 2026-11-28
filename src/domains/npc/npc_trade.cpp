@@ -195,10 +195,10 @@ void npc::shop_restock()
 
     std::list<item> ret;
     int shop_value = 75000;
-    if( my_fac ) {
-        shop_value = my_fac->wealth * 0.0075;
-        if( !my_fac->currency.is_empty() ) {
-            item my_currency( my_fac->currency );
+    if( identity_.my_fac ) {
+        shop_value = identity_.my_fac->wealth * 0.0075;
+        if( !identity_.my_fac->currency.is_empty() ) {
+            item my_currency( identity_.my_fac->currency );
             if( !my_currency.is_null() ) {
                 my_currency.set_owner( *this );
                 int my_amount = rng( 5, 15 ) * shop_value / 100 / my_currency.price( true );
@@ -320,8 +320,8 @@ void npc::reconcile_schedule()
         remove_effect( effect_sleep );
         remove_effect( effect_lying_down );
         remove_effect( effect_npc_suspend );
-        if( activity.id() == ACT_TRY_SLEEP ) {
-            activity.set_to_null();
+        if( mind_.activity.id() == ACT_TRY_SLEEP ) {
+            mind_.activity.set_to_null();
         }
         if( !needs_food() ) {
             set_sleepiness( 0 );
@@ -376,7 +376,7 @@ void npc::update_worst_item_value()
 {
     worst_item_value = 99999;
     // TODO: Cache this
-    int inv_val = inv->worst_item_value( this );
+    int inv_val = inventory_.inv->worst_item_value( this );
     if( inv_val < worst_item_value ) {
         worst_item_value = inv_val;
     }
@@ -396,7 +396,7 @@ double npc::value( const item &it, double market_price ) const
 {
     if( is_shopkeeper() ||
         // faction currency trades at market price
-        ( my_fac != nullptr && my_fac->currency == it.typeId() ) ) {
+        ( identity_.my_fac != nullptr && identity_.my_fac->currency == it.typeId() ) ) {
         return market_price;
     }
 
@@ -413,7 +413,7 @@ double npc::value( const item &it, double market_price ) const
     }
 
     if( it.is_food() && will_eat( it ).success() ) {
-        int const kcal_need = get_healthy_kcal() - get_stored_kcal() + stomach.get_calories();
+        int const kcal_need = get_healthy_kcal() - get_stored_kcal() + metabolism_.stomach.get_calories();
         int const quench_need = get_thirst();
         if( kcal_need > compute_effective_nutrients( it ).kcal() * 2 ) {
             ret += std::min( 3.0, 0.00005 * kcal_need );

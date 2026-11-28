@@ -544,7 +544,7 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
 
         auto &current_tab = tab == GLOBAL_TAB ? global_rules : character_rules;
 
-        if( tab == CHARACTER_TAB && player_character.name.empty() ) {
+        if( tab == CHARACTER_TAB && player_character.identity().name.empty() ) {
             character_rules.clear();
             mvwprintz( w, point( 15, 8 ), c_white, _( "Please load a character first to use this page!" ) );
         } else if( empty() ) {
@@ -615,7 +615,7 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
             line = 0;
         } else if( action == "QUIT" ) {
             break;
-        } else if( ( tab == CHARACTER_TAB && player_character.name.empty() )
+        } else if( ( tab == CHARACTER_TAB && player_character.identity().name.empty() )
                    || navigate_ui_list( action, line, scroll_rate, recmax, true ) ) {
             // NO FURTHER ACTION REQUIRED
         } else if( action == "ADD_DEFAULT_RULESET" ) {
@@ -645,7 +645,7 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
             current_tab.push_back( current_tab[line] );
             line = current_tab.size() - 1;
         } else if( action == "SWAP_RULE_GLOBAL_CHAR" && !current_tab.empty() ) {
-            if( ( tab == GLOBAL_TAB && !player_character.name.empty() ) || tab == CHARACTER_TAB ) {
+            if( ( tab == GLOBAL_TAB && !player_character.identity().name.empty() ) || tab == CHARACTER_TAB ) {
                 changes_made = true;
                 //copy over
                 auto &temp_rules_from = ( tab == GLOBAL_TAB ) ? global_rules : character_rules;
@@ -807,7 +807,7 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
     if( query_yn( _( "Save changes?" ) ) ) {
         if( is_safemode_in ) {
             save_global();
-            if( !player_character.name.empty() ) {
+            if( !player_character.identity().name.empty() ) {
                 save_character();
             }
         } else {
@@ -1091,7 +1091,7 @@ void safemode::test_pattern( const int tab_in, const int row_in )
     }
 
     Character &player_character = get_player_character();
-    if( player_character.name.empty() ) {
+    if( player_character.identity().name.empty() ) {
         popup( _( "No monsters loaded.  Please start a game first." ) );
         return;
     }

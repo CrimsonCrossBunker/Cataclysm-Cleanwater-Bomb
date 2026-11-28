@@ -193,7 +193,7 @@ void Character::on_damage_of_type( const effect_source &source, int adjusted_dam
     // Electrical damage has a chance to temporarily incapacitate bionics in the damaged body_part.
     if( dt == damage_electric ) {
         const time_duration min_disable_time = 10_turns * adjusted_damage;
-        for( bionic &i : *my_bionics ) {
+        for( bionic &i : *body_state_.my_bionics ) {
             if( !i.powered ) {
                 // Unpowered bionics are protected from power surges.
                 continue;
@@ -224,7 +224,7 @@ void Character::apply_wound( bodypart_id bp, wound_type_id wd )
 {
     bodypart &body_bp = body.at( bp.id() );
     body_bp.add_or_worsen_wound( wd );
-    morale->on_stat_change( "perceived_pain", get_perceived_pain() );
+    mind_.morale->on_stat_change( "perceived_pain", get_perceived_pain() );
 }
 
 void Character::update_wounds( time_duration time_passed )
@@ -232,7 +232,7 @@ void Character::update_wounds( time_duration time_passed )
     for( auto &bp : body ) {
         bp.second.update_wounds( time_passed );
     }
-    morale->on_stat_change( "perceived_pain", get_perceived_pain() );
+    mind_.morale->on_stat_change( "perceived_pain", get_perceived_pain() );
 }
 
 /*
@@ -253,7 +253,7 @@ void Character::apply_damage( Creature *source, bodypart_id hurt, int dam,
     // Damage events can unload this character or start unrelated work. Retain
     // the original body until the callback returns, including a lethal hit.
     const character_action_guard lifetime( *this, true );
-    const auto activity_generation = activity.identity_generation();
+    const auto activity_generation = mind_.activity.identity_generation();
 
     if( hurt == bodypart_str_id::NULL_ID() ) {
         debugmsg( "Wacky body part hurt!" );
@@ -293,19 +293,19 @@ void Character::apply_damage( Creature *source, bodypart_id hurt, int dam,
         get_event_bus().send<event_type::character_takes_damage>( getID(), dam_to_bodypart,
                 part_to_damage.id(), pain );
     }
-    if( !lifetime || activity.identity_generation() != activity_generation ) {
+    if( !lifetime || mind_.activity.identity_generation() != activity_generation ) {
         return;
     }
 
-    if( !weapon.is_null() && !can_wield( weapon ).success() &&
-        can_drop( weapon ).success() ) {
+    if( !inventory_.weapon.is_null() && !can_wield( inventory_.weapon ).success() &&
+        can_drop( inventory_.weapon ).success() ) {
         add_msg_if_player( _( "You are no longer able to wield your %s and drop it!" ),
-                           weapon.display_name() );
-        put_into_vehicle_or_drop( *this, item_drop_reason::tumbling, { weapon } );
-        if( !lifetime || activity.identity_generation() != activity_generation ) {
+                           inventory_.weapon.display_name() );
+        put_into_vehicle_or_drop( *this, item_drop_reason::tumbling, { inventory_.weapon } );
+        if( !lifetime || mind_.activity.identity_generation() != activity_generation ) {
             return;
         }
-        i_rem( &weapon );
+        i_rem( &inventory_.weapon );
     }
     if( has_effect( effect_mending, part_to_damage.id() ) && ( source == nullptr ||
             !source->is_hallucination() ) ) {
@@ -453,8 +453,8 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
     }
 
     // TODO: Scale with damage in a way that makes sense for power armors, plate armor and naked skin.
-    recoil += recoil_mul * weapon.volume() / 250_ml;
-    recoil = std::min( MAX_RECOIL, recoil );
+    body_state_.recoil += recoil_mul * inventory_.weapon.volume() / 250_ml;
+    body_state_.recoil = std::min( MAX_RECOIL, body_state_.recoil );
 
     int sum_cover = 0;
     bool dealt_melee = false;
@@ -470,7 +470,7 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
             dealt_melee = true;
         }
     }
-    sum_cover += worn.sum_filthy_cover( dealt_ranged, dealt_melee, bp );
+    sum_cover += inventory_.worn.sum_filthy_cover( dealt_ranged, dealt_melee, bp );
 
     // Chance of infection is damage (with cut and stab x4) * sum of coverage on affected body part, in percent.
     // i.e. if the body part has a sum of 100 coverage from filthy clothing,
@@ -621,7 +621,7 @@ bool Character::immune_to( const bodypart_id &bp, damage_unit dam ) const
 
     passive_absorb_hit( bp, dam );
 
-    worn.damage_mitigate( bp, dam );
+    inventory_.worn.damage_mitigate( bp, dam );
 
     return dam.amount <= 0;
 }

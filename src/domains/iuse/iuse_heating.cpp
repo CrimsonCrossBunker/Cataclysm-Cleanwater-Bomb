@@ -504,7 +504,7 @@ static bool heat_items( Character *p, item *it, bool liquid_items, bool solid_it
         it->type->get_use( method ) ) {
         return query_mounted_heating( *p, *it, *mounted_position, method );
     }
-    p->inv->restack( *p );
+    p->inventory_state().inv->restack( *p );
     heater heater_data = find_heater( p, it, force_use_it );
     if( heater_data.available_heater == -1 ) {
         add_msg( m_info, _( "Never mind." ) );

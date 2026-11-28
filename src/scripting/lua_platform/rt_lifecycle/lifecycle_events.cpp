@@ -213,7 +213,7 @@ void runtime_world_ready( bool new_game, const std::function<void()> &finish_nat
     }
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
         if( owner ) {
-            get_avatar().lua_character_state.migrate_legacy( owner->mod_id,
+            get_avatar().identity().lua_character_state.migrate_legacy( owner->mod_id,
                     std::move( owner->character_state ) );
             owner->character_state.clear();
             owner->world_is_ready = true;
@@ -502,7 +502,7 @@ void queue_character_task( Character &actor, time_point due, std::string_view mo
     for( const auto &[key, value] : data ) {
         prefixed_data.emplace( std::string( character_task_data_prefix ) + key, value );
     }
-    actor.lua_turn_tasks.push_back( lua_turn_task{
+    actor.identity().lua_turn_tasks.push_back( lua_turn_task{
         due, std::string( mod ), std::string( handler ), std::move( prefixed_data )
     } );
 }
@@ -510,7 +510,7 @@ void queue_character_task( Character &actor, time_point due, std::string_view mo
 bool has_character_turn_task( const Character &actor, std::string_view mod,
                               std::string_view handler )
 {
-    return has_turn_task_entry( actor.lua_turn_tasks, mod, handler );
+    return has_turn_task_entry( actor.identity().lua_turn_tasks, mod, handler );
 }
 
 bool has_avatar_turn_task( std::string_view mod, std::string_view handler )
@@ -538,7 +538,7 @@ void ensure_avatar_turn_task( time_point due, std::string_view mod, std::string_
 void process_character_turn_tasks( Character &actor )
 {
     const time_point now = calendar::turn;
-    const bool actor_alive = process_turn_task_queue( actor.lua_turn_tasks, actor, now );
+    const bool actor_alive = process_turn_task_queue( actor.identity().lua_turn_tasks, actor, now );
     if( actor_alive && actor.is_avatar() && g ) {
         process_turn_task_queue( g->lua_avatar_turn_tasks, actor, now );
     }
@@ -546,7 +546,7 @@ void process_character_turn_tasks( Character &actor )
 
 void clear_character_turn_tasks( Character &actor )
 {
-    actor.lua_turn_tasks.clear();
+    actor.identity().lua_turn_tasks.clear();
     if( g ) {
         g->lua_avatar_turn_tasks.clear();
     }

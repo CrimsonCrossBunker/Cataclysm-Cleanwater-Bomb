@@ -178,32 +178,32 @@ void Character::mod_free_dodges( int added )
 
 int Character::get_dodges_left() const
 {
-    return dodges_left;
+    return body_state_.dodges_left;
 }
 
 void Character::set_dodges_left( int dodges )
 {
-    dodges_left = dodges;
+    body_state_.dodges_left = dodges;
 }
 
 void Character::mod_dodges_left( int mod )
 {
-    dodges_left += mod;
+    body_state_.dodges_left += mod;
 }
 
 int Character::get_free_dodges_left() const
 {
-    return free_dodges_left;
+    return body_state_.free_dodges_left;
 }
 
 void Character::set_free_dodges_left( int dodges )
 {
-    free_dodges_left = dodges;
+    body_state_.free_dodges_left = dodges;
 }
 
 void Character::mod_free_dodges_left( int mod )
 {
-    free_dodges_left += mod;
+    body_state_.free_dodges_left += mod;
 }
 
 void Character::consume_dodge_attempts()
@@ -284,10 +284,10 @@ void Character::on_dodge( Creature *source, float difficulty, float training_lev
     }
 
     // dodging throws of our aim unless we are either skilled at dodging or using a small weapon
-    if( is_armed() && weapon.is_gun() ) {
-        recoil += std::max( weapon.volume() / 250_ml - get_skill_level( skill_dodge ), 0.0f ) * rng( 0,
+    if( is_armed() && inventory_.weapon.is_gun() ) {
+        body_state_.recoil += std::max( inventory_.weapon.volume() / 250_ml - get_skill_level( skill_dodge ), 0.0f ) * rng( 0,
             100 );
-        recoil = std::min( MAX_RECOIL, recoil );
+        body_state_.recoil = std::min( MAX_RECOIL, body_state_.recoil );
     }
 
     difficulty = std::max( difficulty, 0.0f );
@@ -301,9 +301,9 @@ void Character::on_dodge( Creature *source, float difficulty, float training_lev
         source->times_combatted_player++;
         practice_combat( skill_dodge, difficulty * 2, difficulty );
     }
-    martial_arts_data->ma_ondodge_effects( *this );
+    progression_.martial_arts_data->ma_ondodge_effects( *this );
 
-    magic->break_channeling( *this );
+    progression_.magic->break_channeling( *this );
 
     // For adjacent attackers check for techniques usable upon successful dodge
     if( source && square_dist( pos_bub(), source->pos_bub() ) == 1 ) {
@@ -353,12 +353,12 @@ bool Character::uncanny_dodge()
     tripoint_bub_ms adjacent{ adjacent_tile() };
 
     const optional_vpart_position veh_part = here.veh_at( pos_bub( here ) );
-    if( in_vehicle && veh_part && veh_part.avail_part_with_feature( "SEATBELT" ) ) {
+    if( body_state_.in_vehicle && veh_part && veh_part.avail_part_with_feature( "SEATBELT" ) ) {
         return false;
     }
 
     //uncanny dodge triggered in car and wasn't secured by seatbelt
-    if( in_vehicle && veh_part ) {
+    if( body_state_.in_vehicle && veh_part ) {
         here.unboard_vehicle( pos_bub( here ) );
     }
     if( adjacent.xy() != pos_bub().xy() ) {
@@ -406,7 +406,7 @@ std::pair<bodypart_id, int> Character::best_part_to_smash() const
     std::pair<bodypart_id, int> best_part_to_smash = {bodypart_str_id::NULL_ID().id(), 0};
     int tmp_bash_armor = 0;
     for( const bodypart_id &bp : get_all_body_parts() ) {
-        tmp_bash_armor += worn.damage_resist( damage_bash, bp );
+        tmp_bash_armor += inventory_.worn.damage_resist( damage_bash, bp );
         for( const trait_id &mut : get_functioning_mutations() ) {
             const resistances &res = mut->damage_resistance( bp );
             tmp_bash_armor += std::floor( res.type_resist( damage_bash ) );
@@ -431,7 +431,7 @@ std::map<damage_type_id, int> Character::smash_ability() const
     bonus += get_arm_str();
     bonus += enchantment_cache->get_value_add( enchant_vals::mod::SMASH_BONUS );
     if( is_mounted() ) {
-        auto *mon = mounted_creature.get();
+        auto *mon = body_state_.mounted_creature.get();
         bonus += mon->mech_str_addition() + mon->type->melee_dice * mon->type->melee_sides;
     } else if( get_wielded_item() ) {
         for( const damage_unit &dam : get_wielded_item()->base_damage_melee() ) {
@@ -581,7 +581,7 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
     }
 
     const optional_vpart_position veh_part = here->veh_at( pos_abs() );
-    bool in_skater_vehicle = in_vehicle && veh_part.part_with_feature( "SEAT_REQUIRES_BALANCE", false );
+    bool in_skater_vehicle = body_state_.in_vehicle && veh_part.part_with_feature( "SEAT_REQUIRES_BALANCE", false );
 
     if( ( worn_with_flag( flag_REQUIRES_BALANCE ) || in_skater_vehicle ) && !is_on_ground() )  {
         int rolls = 4;
@@ -645,16 +645,16 @@ float Character::power_rating() const
     int dmg = 0;
     for( const damage_type &dt : damage_type::get_all() ) {
         if( dt.melee_only ) {
-            int tdmg = weapon.damage_melee( dt.id );
+            int tdmg = inventory_.weapon.damage_melee( dt.id );
             dmg = dmg < tdmg ? tdmg : dmg;
         }
     }
 
     int ret = 2;
     // Small guns can be easily hidden from view
-    if( weapon.volume() <= 250_ml ) {
+    if( inventory_.weapon.volume() <= 250_ml ) {
         ret = 2;
-    } else if( weapon.is_gun() ) {
+    } else if( inventory_.weapon.is_gun() ) {
         ret = 4;
     } else if( dmg > 12 ) {
         ret = 3; // Melee weapon or weapon-y tool

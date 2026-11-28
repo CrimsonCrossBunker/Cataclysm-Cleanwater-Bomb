@@ -129,7 +129,7 @@ bool available_supply( Character &who, const item_location &supply )
 bool execute( Character &who, map &here, const command &choice, bool remote,
               std::vector<tripoint_abs_ms> *changed_tiles )
 {
-    if( who.activity || who.get_moves() <= 0 || who.pos_abs() != choice.origin ||
+    if( who.mind().activity || who.get_moves() <= 0 || who.pos_abs() != choice.origin ||
         !reachable( who, here, choice.target ) || !choice.target.matches( here ) ||
         ( choice.action != operation::fill && !choice.supplies.empty() ) ||
         ( choice.action != operation::dispense && choice.destination ) ) {
@@ -160,7 +160,7 @@ bool execute( Character &who, map &here, const command &choice, bool remote,
         }
         const character_action_guard lifetime( who );
         who.assign_activity( consume_activity_actor( batch, false, remote, choice.allow_consequences ) );
-        return lifetime && who.activity.id() == activity_id( "ACT_CONSUME" );
+        return lifetime && who.mind().activity.id() == activity_id( "ACT_CONSUME" );
     }
     if( choice.action == operation::dispense ) {
         return choice.destination &&

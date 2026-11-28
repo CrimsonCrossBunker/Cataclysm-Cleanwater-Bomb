@@ -26,11 +26,11 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
     }
 
     set_wielded_item( item( itype_id::NULL_ID(), calendar::turn_zero ) );
-    inv->clear();
+    inventory_.inv->clear();
     randomize_personality();
     moves = 100;
     mission = NPC_MISSION_NULL;
-    male = one_in( 2 );
+    identity_.male = one_in( 2 );
     pick_name();
     randomize_height();
     set_base_age( rng( NPC_RAND_AGE_MIN, NPC_RAND_AGE_MAX ) );
@@ -111,7 +111,7 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
         set_stored_kcal( get_healthy_kcal() );
     }
     starting_weapon( myclass );
-    starting_clothes( *this, myclass, male );
+    starting_clothes( *this, myclass, identity_.male );
     starting_inv( *this, myclass );
     has_new_items = true;
     clear_mutations();
@@ -156,8 +156,8 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
     learn_ma_styles_from_traits();
     // Add spells for magiclysm mod
     for( const std::pair<const spell_id, int> &spell_pair : myclass->_starting_spells ) {
-        this->magic->learn_spell( spell_pair.first, *this, true );
-        spell &sp = this->magic->get_spell( spell_pair.first );
+        this->progression().magic->learn_spell( spell_pair.first, *this, true );
+        spell &sp = this->progression().magic->get_spell( spell_pair.first );
         while( sp.get_level() < spell_pair.second && !sp.is_max_level( *this ) ) {
             sp.gain_level( *this );
         }
@@ -233,8 +233,8 @@ void npc::learn_ma_styles_from_traits()
             std::shuffle( shuffled_trait_styles.begin(), shuffled_trait_styles.end(), rng_get_engine() );
 
             for( const matype_id &style : shuffled_trait_styles ) {
-                if( !martial_arts_data->has_martialart( style ) ) {
-                    martial_arts_data->learn_style( style, false );
+                if( !progression_.martial_arts_data->has_martialart( style ) ) {
+                    progression_.martial_arts_data->learn_style( style, false );
                     break;
                 }
             }
@@ -251,15 +251,15 @@ void npc::randomize_from_faction( faction *fac )
 
 void npc::set_fac( const faction_id &id )
 {
-    if( my_fac ) {
-        my_fac->remove_member( getID() );
+    if( identity_.my_fac ) {
+        identity_.my_fac->remove_member( getID() );
     }
-    my_fac = g->faction_manager_ptr->get( id );
-    if( my_fac ) {
+    identity_.my_fac = g->faction_manager_ptr->get( id );
+    if( identity_.my_fac ) {
         if( !is_fake() && !is_hallucination() ) {
-            my_fac->add_to_membership( getID(), disp_name(), known_to_u );
+            identity_.my_fac->add_to_membership( getID(), disp_name(), known_to_u );
         }
-        fac_id = my_fac->id;
+        identity_.fac_id = identity_.my_fac->id;
     } else {
         return;
     }
@@ -275,15 +275,15 @@ void npc::apply_ownership_to_inv()
 
 faction_id npc::get_fac_id() const
 {
-    return fac_id;
+    return identity_.fac_id;
 }
 
 faction *npc::get_faction() const
 {
-    if( !my_fac ) {
+    if( !identity_.my_fac ) {
         return g->faction_manager_ptr->get( faction_no_faction );
     }
-    return my_fac;
+    return identity_.my_fac;
 }
 
 // item id from "<class-name>_<what>_<gender>" or from "npc_<what>_<gender>"
@@ -342,7 +342,7 @@ void starting_clothes( npc &who, const npc_class_id &type, bool male )
         ret.push_back( ccb::internal::npc_split::random_item_from( type, "extra" ) );
     }
 
-    who.worn.on_takeoff( who );
+    who.inventory_state().worn.on_takeoff( who );
     who.clear_worn();
     for( item &it : ret ) {
         if( it.has_flag( flag_VARSIZE ) ) {
@@ -350,7 +350,7 @@ void starting_clothes( npc &who, const npc_class_id &type, bool male )
         }
         if( who.can_wear( it ).success() ) {
             it.on_wear( who );
-            who.worn.wear_item( who, it, false, false, true, true );
+            who.inventory_state().worn.wear_item( who, it, false, false, true, true );
             it.set_owner( who );
         }
     }
@@ -359,9 +359,9 @@ void starting_clothes( npc &who, const npc_class_id &type, bool male )
 void starting_inv( npc &who, const npc_class_id &type )
 {
     std::list<item> res;
-    who.inv->clear();
+    who.inventory_state().inv->clear();
     if( item_group::group_is_defined( type->carry_override ) ) {
-        *who.inv += item_group::items_from( type->carry_override );
+        *who.inventory_state().inv += item_group::items_from( type->carry_override );
         return;
     }
 
@@ -395,7 +395,7 @@ void starting_inv( npc &who, const npc_class_id &type )
     for( item &it : res ) {
         it.set_owner( who );
     }
-    *who.inv += res;
+    *who.inventory_state().inv += res;
 }
 
 /**
@@ -446,13 +446,13 @@ void npc::starting_inv_passtime()
 
     std::map<const bodypart_id, int> starting_coverage;
     for( const bodypart_id &part : get_all_body_parts() ) {
-        starting_coverage.emplace( part, worn.get_coverage( part ) );
+        starting_coverage.emplace( part, inventory_.worn.get_coverage( part ) );
     }
 
     int days_since_cata = std::min( to_days<int>( calendar::turn - calendar::start_of_cataclysm ),
                                     max_time );
     //give storage item if too little volume
-    if( worn.volume_capacity() < 10000_ml ) {
+    if( inventory_.worn.volume_capacity() < 10000_ml ) {
         item storage = ccb::internal::npc_split::random_item_from( found_good_item( days_since_cata ),
             "storage" );
         starting_inv_wear_item( this, storage );
@@ -461,7 +461,7 @@ void npc::starting_inv_passtime()
     starting_inv_damage_worn( days_since_cata );
     //replace equipment for basic coverage
     for( const bodypart_id &part : get_all_body_parts() ) {
-        int cov = worn.get_coverage( part );
+        int cov = inventory_.worn.get_coverage( part );
         if( cov < starting_coverage[part] || cov == 0 ) {
             item clothing = ccb::internal::npc_split::random_item_from( found_good_item( days_since_cata ),
                 io::enum_to_string( part->primary_limb_type() ) );
@@ -530,7 +530,7 @@ void npc::starting_inv_wear_item( npc *who, item &it )
     }
     if( who->can_wear( it ).success() ) {
         it.on_wear( *who );
-        who->worn.wear_item( *who, it, false, false );
+        who->inventory_state().worn.wear_item( *who, it, false, false );
         it.set_owner( *who );
     }
 }

@@ -520,7 +520,7 @@ void item::melee_combat_info( std::vector<iteminfo> &info, const iteminfo_query 
 
     // display which martial arts styles character can use with this weapon
     if( parts->test( iteminfo_parts::DESCRIPTION_APPLICABLEMARTIALARTS ) ) {
-        const std::string valid_styles = player_character.martial_arts_data->enumerate_known_styles(
+        const std::string valid_styles = player_character.progression().martial_arts_data->enumerate_known_styles(
                                              typeId() );
         if( !valid_styles.empty() ) {
             insert_separation_line( info );

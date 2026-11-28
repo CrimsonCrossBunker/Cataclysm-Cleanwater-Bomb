@@ -112,11 +112,11 @@ bool read_activity_actor::cancel_if_invalid( player_activity &act, Character &wh
 
 static bool handle_study_zone_resume( player_activity &act, Character &who )
 {
-    if( who.backlog.empty() || who.backlog.front().id() != ACT_MULTIPLE_STUDY ) {
+    if( who.mind().backlog.empty() || who.mind().backlog.front().id() != ACT_MULTIPLE_STUDY ) {
         return false;
     }
     // Set auto_resume so the backlog will automatically restart
-    who.backlog.front().auto_resume = true;
+    who.mind().backlog.front().auto_resume = true;
     // Set activity to null so the backlog will restart the multi-activity
     act.set_to_null();
     return true;
@@ -174,7 +174,7 @@ void read_activity_actor::do_turn( player_activity &act, Character &who )
     // do not spam the message log
     if( calendar::once_every( 5_minutes ) ) {
         add_msg_debug( debugmode::DF_ACT_READ, "%s reading time = %s",
-                       who.name, to_string_writable( time_duration::from_moves( act.moves_left ) ) );
+                       who.identity().name, to_string_writable( time_duration::from_moves( act.moves_left ) ) );
     }
 
     if( using_ereader && !ereader ) {
@@ -264,7 +264,7 @@ bool read_activity_actor::player_read( Character &you )
     const character_action_guard owner_lifetime( you );
     const character_action_guard reader_lifetime( *const_cast<Character *>( reader ) );
     const auto activity_current = [&]() {
-        return owner_lifetime && reader_lifetime && you.activity.actor.get() == this &&
+        return owner_lifetime && reader_lifetime && you.mind().activity.actor.get() == this &&
                is_valid_book( book );
     };
     std::vector<character_action_guard> learners;
@@ -563,7 +563,7 @@ void read_activity_actor::finish( player_activity &act, Character &who )
 
     const character_action_guard lifetime( who );
     const auto activity_current = [&]() {
-        return lifetime && who.activity.actor.get() == this;
+        return lifetime && who.mind().activity.actor.get() == this;
     };
     const bool player_reader = who.is_avatar() || who.is_player_controlled();
     const bool is_mabook = book->type->use_methods.count( "MA_MANUAL" ) != 0;

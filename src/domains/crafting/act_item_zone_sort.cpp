@@ -373,7 +373,7 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
     // (virtual pickup) so the player carry capacity check doesn't apply.
     bool virtual_pickup_available = false;
     if( grabbed_cart( you, get_map() ) ) {
-        const tripoint_bub_ms cart_pos = you.pos_bub() + you.grab_point;
+        const tripoint_bub_ms cart_pos = you.pos_bub() + you.body_state().grab_point;
         if( get_map().get_abs( cart_pos ) == src ) {
             virtual_pickup_available = get_map().veh_at( cart_pos ).cargo().has_value();
         }
@@ -413,7 +413,7 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
         if( !( virtual_pickup_available && it_pair.second ) && !you.can_add( *it ) ) {
             bool vehicle_can_hold = false;
             if( grabbed_cart( you, get_map() ) ) {
-                const tripoint_bub_ms cart_pos = you.pos_bub() + you.grab_point;
+                const tripoint_bub_ms cart_pos = you.pos_bub() + you.body_state().grab_point;
                 if( std::optional<vpart_reference> ovp = get_map().veh_at( cart_pos ).cargo() ) {
                     // Approximation: only checks volume, not weight or other cargo constraints.
                     // If this over-reports, the empty-pickup guard in stage_do handles it.
@@ -632,12 +632,12 @@ std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
                                                   item_location( map_cursor( src_bub ), it );
                     // Keep the zone activity in the backlog while the removable
                     // mod is processed, including its viewport and tile progress.
-                    const bool was_auto_resume = you.activity.auto_resume;
-                    you.activity.auto_resume = true;
+                    const bool was_auto_resume = you.mind().activity.auto_resume;
+                    you.mind().activity.auto_resume = true;
                     if( you.gunmod_remove( gun_loc, *mod ) ) {
                         return std::nullopt;
                     }
-                    you.activity.auto_resume = was_auto_resume;
+                    you.mind().activity.auto_resume = was_auto_resume;
                 }
             }
 

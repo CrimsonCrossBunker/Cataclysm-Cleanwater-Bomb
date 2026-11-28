@@ -111,7 +111,7 @@ double aim_turning_recoil( const Character &you, const tripoint_bub_ms &src,
                            const std::optional < tripoint_bub_ms > &last_aim_pos,
                            const tripoint_bub_ms &dst )
 {
-    const double curr_recoil = you.recoil;
+    const double curr_recoil = you.body_state().recoil;
     const tripoint_bub_ms curr_recoil_pos = last_aim_pos.value_or( src );
 
     if( curr_recoil_pos == dst ) {
@@ -175,7 +175,7 @@ void target_ui::recalc_aim_turning_penalty()
 
 void target_ui::apply_aim_turning_penalty() const
 {
-    you->recoil = predicted_recoil;
+    you->body_state().recoil = predicted_recoil;
 }
 
 void target_ui::update_ammo_range_from_gun_mode()
@@ -331,11 +331,11 @@ bool target_ui::action_switch_ammo()
 bool target_ui::action_aim()
 {
     apply_aim_turning_penalty();
-    const double hold_recoil = you->recoil;
+    const double hold_recoil = you->body_state().recoil;
     aim_gun_for_moves( *you, *relevant, dst, 10 );
     add_msg_debug( debugmode::debug_filter::DF_RANGED,
                    "you reduced recoil from %f to %f in 10 moves",
-                   hold_recoil, you->recoil );
+                   hold_recoil, you->body_state().recoil );
     set_last_target();
     last_aim_pos = dst;
     // We've changed pc.recoil, update penalty
@@ -346,7 +346,7 @@ bool target_ui::action_aim()
 
 bool target_ui::action_drop_aim()
 {
-    you->recoil = MAX_RECOIL;
+    you->body_state().recoil = MAX_RECOIL;
 
     // We've changed pc.recoil, update penalty
     recalc_aim_turning_penalty();
@@ -479,7 +479,7 @@ static bool aim_gun_until_recoil( Character &you, const item &weapon,
     const double min_recoil = calculate_aim_cap( you, dst );
     const auto aimed = [&]() {
         // Aim to the requested threshold or the best the sights and target allow.
-        return you.recoil <= aim_threshold || you.recoil - sight_dispersion <= min_recoil;
+        return you.body_state().recoil <= aim_threshold || you.body_state().recoil - sight_dispersion <= min_recoil;
     };
     if( require_aim_move ) {
         do_aim( you, weapon, target, min_recoil );
@@ -487,7 +487,7 @@ static bool aim_gun_until_recoil( Character &you, const item &weapon,
     while( you.get_moves() > 0 && !aimed() ) {
         do_aim( you, weapon, target, min_recoil );
     }
-    return aimed() || ( !get_creature_tracker().creature_at( dst ) && you.recoil <= min_recoil );
+    return aimed() || ( !get_creature_tracker().creature_at( dst ) && you.body_state().recoil <= min_recoil );
 }
 
 bool aim_gun_until_threshold( Character &you, const item &weapon,

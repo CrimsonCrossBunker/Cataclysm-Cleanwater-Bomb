@@ -123,21 +123,21 @@ static activity_reason_info vehicle_work_can_do( const activity_id &, Character 
     {
         return do_activity_reason::ALREADY_WORKING;
     }
-    if( const auto *work = dynamic_cast<const vehicle_activity_actor *>( other.activity.actor.get() ) )
+    if( const auto *work = dynamic_cast<const vehicle_activity_actor *>( other.mind().activity.actor.get() ) )
         {
             if( const auto index = work->target_part_index( *veh ) ) {
                 already_working_indexes.push_back( *index );
             }
         }
-        if( other.activity && other.activity.placement != player_activity::invalid_place )
+        if( other.mind().activity && other.mind().activity.placement != player_activity::invalid_place )
     {
-        const auto work_spot = here.get_bub( other.activity.placement );
+        const auto work_spot = here.get_bub( other.mind().activity.placement );
             if( work_spot == src_loc ) {
                 return do_activity_reason::ALREADY_WORKING;
             }
             const vehicle *other_vehicle = veh_pointer_or_null( here.veh_at( work_spot ) );
-            if( other_vehicle == veh && other.activity_vehicle_part_index >= 0 ) {
-                already_working_indexes.push_back( other.activity_vehicle_part_index );
+            if( other_vehicle == veh && other.mind().activity_vehicle_part_index >= 0 ) {
+                already_working_indexes.push_back( other.mind().activity_vehicle_part_index );
             }
         }
         return std::nullopt;
@@ -214,14 +214,14 @@ activity_reason_info multi_vehicle_deconstruct_activity_actor::multi_activity_ca
         const bool can_make = reqs.can_make_with_inventory( &you, inv, is_crafting_component );
         you.set_value( "veh_index_type", vpinfo.name() );
         // temporarily store the intended index, we do this so two NPCs don't try and work on the same part at same time.
-        you.activity_vehicle_part_index = vpindex;
+        you.mind().activity_vehicle_part_index = vpindex;
         if( !can_make ) {
             return activity_reason_info::fail( do_activity_reason::NEEDS_VEH_DECONST );
         } else {
             return activity_reason_info::ok( do_activity_reason::NEEDS_VEH_DECONST );
         }
     }
-    you.activity_vehicle_part_index = -1;
+    you.mind().activity_vehicle_part_index = -1;
     return activity_reason_info::fail( failed_work );
 }
 
@@ -272,14 +272,14 @@ activity_reason_info multi_vehicle_repair_activity_actor::multi_activity_can_do(
         const bool can_make = reqs.can_make_with_inventory( &you, inv, is_crafting_component );
         you.set_value( "veh_index_type", vpinfo.name() );
         // temporarily store the intended index, we do this so two NPCs don't try and work on the same part at same time.
-        you.activity_vehicle_part_index = vpindex;
+        you.mind().activity_vehicle_part_index = vpindex;
         if( !can_make ) {
             return activity_reason_info::fail( do_activity_reason::NEEDS_VEH_REPAIR );
         } else {
             return activity_reason_info::ok( do_activity_reason::NEEDS_VEH_REPAIR );
         }
     }
-    you.activity_vehicle_part_index = -1;
+    you.mind().activity_vehicle_part_index = -1;
     return activity_reason_info::fail( failed_work );
 }
 

@@ -78,8 +78,8 @@ TEST_CASE( "chemistry_set_can_heat_with_its_hotplate", "[activity][heating]" )
     REQUIRE( food );
     heating_requirements cost{ 250_ml, 1, 100 };
     you.assign_activity( heat_activity_actor( { { food, 1 } }, cost, source ) );
-    you.activity.actor->finish( you.activity, you );
-    CHECK_FALSE( you.activity );
+    you.mind().activity.actor->finish( you.mind().activity, you );
+    CHECK_FALSE( you.mind().activity );
     CHECK( veh->connected_battery_power_level( here ).first == 99 );
     const auto is_heated_food = []( const item & heated ) {
         return heated.typeId() == itype_meat_cooked && heated.has_flag( json_flag_HOT );
@@ -106,10 +106,10 @@ TEST_CASE( "heating_completion_handles_removed_target", "[activity][heating]" )
     water.remove_item();
     REQUIRE_FALSE( water );
 
-    guy.activity.actor->finish( guy.activity, guy );
+    guy.mind().activity.actor->finish( guy.mind().activity, guy );
 
-    CHECK_FALSE( guy.activity );
-    CHECK( guy.backlog.empty() );
+    CHECK_FALSE( guy.mind().activity );
+    CHECK( guy.mind().backlog.empty() );
 }
 
 TEST_CASE( "heating_completion_handles_removed_heater", "[activity][heating]" )
@@ -129,9 +129,9 @@ TEST_CASE( "heating_completion_handles_removed_heater", "[activity][heating]" )
     // A heater location may become invalid while the activity completes.
     guy.assign_activity( heat_activity_actor( { { water, 1 } }, cost, source ) );
 
-    guy.activity.actor->finish( guy.activity, guy );
+    guy.mind().activity.actor->finish( guy.mind().activity, guy );
 
-    CHECK_FALSE( guy.activity );
+    CHECK_FALSE( guy.mind().activity );
     REQUIRE( water );
     CHECK( water->charges == charges );
 }
@@ -190,13 +190,13 @@ TEST_CASE( "vehicle_heating_uses_the_selected_fuel", "[activity][heating][vehicl
     heating_requirements cost{ 250_ml, 1, 100 };
     you.assign_activity( heat_activity_actor( { { food, 1 } }, cost, source ) );
 
-    you.activity.actor->do_turn( you.activity, you );
-    CHECK( static_cast<bool>( you.activity ) == fueled );
-    if( you.activity ) {
-        you.activity.actor->finish( you.activity, you );
+    you.mind().activity.actor->do_turn( you.mind().activity, you );
+    CHECK( static_cast<bool>( you.mind().activity ) == fueled );
+    if( you.mind().activity ) {
+        you.mind().activity.actor->finish( you.mind().activity, you );
     }
 
-    CHECK_FALSE( you.activity );
+    CHECK_FALSE( you.mind().activity );
     CHECK( veh->fuel_left( here, itype_propane ) == ( fueled ? 8 : 0 ) );
     CHECK( veh->fuel_left( here, itype_battery ) == battery_charge );
     if( !fueled ) {

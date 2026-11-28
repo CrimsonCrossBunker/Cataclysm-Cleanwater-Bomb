@@ -23,7 +23,7 @@ void npc::set_guard_pos( const tripoint_abs_ms &p )
 
 bool npc::is_no_go_position( const tripoint_abs_ms &p ) const
 {
-    return zone_manager::get_manager().has( zone_type_NPC_NO_GO, p, fac_id );
+    return zone_manager::get_manager().has( zone_type_NPC_NO_GO, p, identity_.fac_id );
 }
 
 bool npc::is_valid_sleep_candidate( const tripoint_bub_ms &p ) const
@@ -198,10 +198,10 @@ void npc::mug_player( Character &mark )
 
     Character &player_character = get_player_character();
     const bool u_see = player_character.sees( here, *this ) || player_character.sees( here, mark );
-    if( mark.cash > 0 ) {
+    if( mark.identity().cash > 0 ) {
         if( !is_hallucination() ) { // hallucinations can't take items
-            cash += mark.cash;
-            mark.cash = 0;
+            identity_.cash += mark.identity().cash;
+            mark.identity().cash = 0;
         }
         set_moves( 0 );
         // Describe the action
@@ -371,8 +371,8 @@ bool npc::has_omt_destination() const
 
 void npc::reach_omt_destination()
 {
-    if( !omt_path.empty() ) {
-        omt_path.clear();
+    if( !mind_.omt_path.empty() ) {
+        mind_.omt_path.clear();
     }
     map &here = get_map();
     if( is_travelling() ) {
@@ -489,29 +489,29 @@ void npc::set_omt_destination()
             cache.goal = goal;
             cache.omt_loc = surface_omt_loc;
         }
-        omt_path.clear();
+        mind_.omt_path.clear();
         if( !goal.is_invalid() ) {
-            omt_path = overmap_buffer.get_travel_path( surface_omt_loc, goal,
+            mind_.omt_path = overmap_buffer.get_travel_path( surface_omt_loc, goal,
                 overmap_path_params::for_npc() ).points;
         }
-        if( !omt_path.empty() ) {
+        if( !mind_.omt_path.empty() ) {
             dest_type = overmap_buffer.ter( goal )->get_type_id().str();
             break;
         }
     }
 
     // couldn't find any places to go, so go somewhere.
-    if( goal.is_invalid() || omt_path.empty() ) {
+    if( goal.is_invalid() || mind_.omt_path.empty() ) {
         goal = surface_omt_loc + point( rng( -90, 90 ), rng( -90, 90 ) );
-        omt_path = overmap_buffer.get_travel_path( surface_omt_loc, goal,
+        mind_.omt_path = overmap_buffer.get_travel_path( surface_omt_loc, goal,
             overmap_path_params::for_npc() ).points;
         // try one more time
-        if( omt_path.empty() ) {
+        if( mind_.omt_path.empty() ) {
             goal = surface_omt_loc + point( rng( -90, 90 ), rng( -90, 90 ) );
-            omt_path = overmap_buffer.get_travel_path( surface_omt_loc, goal,
+            mind_.omt_path = overmap_buffer.get_travel_path( surface_omt_loc, goal,
                 overmap_path_params::for_npc() ).points;
         }
-        if( omt_path.empty() ) {
+        if( mind_.omt_path.empty() ) {
             goal = no_goal_point;
         }
         return;
@@ -534,7 +534,7 @@ void npc::go_to_omt_destination()
             return;
         }
     }
-    if( goal == no_goal_point || omt_path.empty() ) {
+    if( goal == no_goal_point || mind_.omt_path.empty() ) {
         add_msg_debug( debugmode::DF_NPC, "npc::go_to_destination with no goal" );
         move_pause();
         reach_omt_destination();
@@ -553,19 +553,19 @@ void npc::go_to_omt_destination()
         return;
     }
     // get the next path point
-    if( omt_path.back() == omt_pos ) {
+    if( mind_.omt_path.back() == omt_pos ) {
         // this should be the square we are at.
-        omt_path.pop_back();
+        mind_.omt_path.pop_back();
     }
-    if( !omt_path.empty() ) {
-        point_rel_omt omt_diff = omt_path.back().xy() - omt_pos.xy();
+    if( !mind_.omt_path.empty() ) {
+        point_rel_omt omt_diff = mind_.omt_path.back().xy() - omt_pos.xy();
         if( omt_diff.x() > 3 || omt_diff.x() < -3 || omt_diff.y() > 3 || omt_diff.y() < -3 ) {
             // we've gone wandering somehow, reset destination.
             if( mission == NPC_MISSION_CAMP_RESIDENT && assigned_camp ) {
                 goal = *assigned_camp;
                 tripoint_abs_omt surface = pos_abs_omt();
                 surface.z() = 0;
-                omt_path = overmap_buffer.get_travel_path( surface, *assigned_camp,
+                mind_.omt_path = overmap_buffer.get_travel_path( surface, *assigned_camp,
                     overmap_path_params::for_npc() ).points;
             } else if( !is_player_ally() ) {
                 set_omt_destination();
@@ -575,7 +575,7 @@ void npc::go_to_omt_destination()
             return;
         }
     }
-    tripoint_bub_ms sm_tri = here.get_bub( project_to<coords::ms>( omt_path.back() ) );
+    tripoint_bub_ms sm_tri = here.get_bub( project_to<coords::ms>( mind_.omt_path.back() ) );
     tripoint_bub_ms centre_sub = sm_tri + point( SEEX, SEEY );
     path = here.route( *this, pathfinding_target::radius( centre_sub, 2 ) );
     add_msg_debug( debugmode::DF_NPC, "%s going %s->%s", get_name(), omt_pos.to_string_writable(),
@@ -630,7 +630,7 @@ void npc::set_movement_mode( const move_mode_id &new_mode )
     }
     // Enchantments based on move modes can stack inappropriately without a recalc here
     recalculate_enchantment_cache();
-    mod_moves( -move_mode_switch_cost( move_mode, new_mode ) );
-    move_mode = new_mode;
-    desired_move_mode = new_mode;
+    mod_moves( -move_mode_switch_cost( body_state_.move_mode, new_mode ) );
+    body_state_.move_mode = new_mode;
+    body_state_.desired_move_mode = new_mode;
 }

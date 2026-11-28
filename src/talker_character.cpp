@@ -82,7 +82,7 @@ character_id talker_character_const::getID() const
 
 bool talker_character_const::is_male() const
 {
-    return me_chr_const->male;
+    return me_chr_const->identity().male;
 }
 
 std::vector<std::string> talker_character_const::get_grammatical_genders() const
@@ -238,7 +238,7 @@ void talker_character::set_per_bonus( int value )
 
 void talker_character::set_cash( int value )
 {
-    me_chr->cash = value;
+    me_chr->identity().cash = value;
 }
 
 int talker_character_const::get_str_max() const
@@ -349,13 +349,13 @@ void talker_character::set_trait_purifiability( const trait_id &trait, const boo
 {
     // If we want to set it non-purifiable and we didn't already do that and we really do have the trait
     if( me_chr->has_trait( trait ) ) {
-        if( !purifiable && !me_chr->my_intrinsic_mutations.count( trait ) ) {
-            me_chr->my_intrinsic_mutations.insert( trait );
+        if( !purifiable && !me_chr->body_state().my_intrinsic_mutations.count( trait ) ) {
+            me_chr->body_state().my_intrinsic_mutations.insert( trait );
             add_msg_debug( debugmode::DF_MUTATION, "Setting trait %s unpurifiable", trait.c_str() );
         };
         // If we want to set it purifiable
-        if( purifiable && me_chr->my_intrinsic_mutations.count( trait ) ) {
-            me_chr->my_intrinsic_mutations.erase( trait );
+        if( purifiable && me_chr->body_state().my_intrinsic_mutations.count( trait ) ) {
+            me_chr->body_state().my_intrinsic_mutations.erase( trait );
             add_msg_debug( debugmode::DF_MUTATION, "Setting trait %s purifiable", trait.c_str() );
         }
     }
@@ -388,14 +388,14 @@ bool talker_character_const::has_flag( const json_character_flag &trait_flag_to_
 
 bool talker_character_const::has_species( const species_id &species ) const
 {
-    add_msg_debug( debugmode::DF_TALKER, "Character %s checked for species %s", me_chr_const->name,
+    add_msg_debug( debugmode::DF_TALKER, "Character %s checked for species %s", me_chr_const->identity().name,
                    species.c_str() );
     return me_chr_const->in_species( species );
 }
 
 bool talker_character_const::bodytype( const bodytype_id &bt ) const
 {
-    add_msg_debug( debugmode::DF_TALKER, "Character %s checked for bodytype %s", me_chr_const->name,
+    add_msg_debug( debugmode::DF_TALKER, "Character %s checked for bodytype %s", me_chr_const->identity().name,
                    bt );
     // All characters are human-bodytyped for now
     // TODO: Change that for very limby characters
@@ -429,7 +429,7 @@ bool talker_character_const::has_bionic( const bionic_id &bionics_id ) const
 
 bool talker_character_const::knows_spell( const spell_id &sp ) const
 {
-    return me_chr_const->magic->knows_spell( sp );
+    return me_chr_const->progression().magic->knows_spell( sp );
 }
 
 int talker_character_const::get_skill_level( const skill_id &skill ) const
@@ -463,16 +463,16 @@ int talker_character_const::get_spell_level( const trait_id &spell_school ) cons
 
 int talker_character_const::get_spell_level( const spell_id &spell_name ) const
 {
-    if( !me_chr_const->magic->knows_spell( spell_name ) ) {
+    if( !me_chr_const->progression().magic->knows_spell( spell_name ) ) {
         return -1;
     }
-    return me_chr_const->magic->get_spell( spell_name ).get_effective_level();
+    return me_chr_const->progression().magic->get_spell( spell_name ).get_effective_level();
 }
 
 int talker_character_const::get_highest_spell_level() const
 {
     int spell_level = -1;
-    for( const spell *sp : me_chr_const->magic->get_spells() ) {
+    for( const spell *sp : me_chr_const->progression().magic->get_spells() ) {
         spell_level = std::max( sp->get_effective_level(), spell_level );
     }
     return spell_level;
@@ -480,25 +480,25 @@ int talker_character_const::get_highest_spell_level() const
 
 int talker_character_const::get_spell_exp( const spell_id &spell_name ) const
 {
-    if( !me_chr_const->magic->knows_spell( spell_name ) ) {
+    if( !me_chr_const->progression().magic->knows_spell( spell_name ) ) {
         return -1;
     }
-    return me_chr_const->magic->get_spell( spell_name ).xp();
+    return me_chr_const->progression().magic->get_spell( spell_name ).xp();
 }
 
 int talker_character_const::get_spell_difficulty( const spell_id &spell_name,
         bool ignore_modifiers = false ) const
 {
-    if( ignore_modifiers || !me_chr_const->magic->knows_spell( spell_name ) ) {
+    if( ignore_modifiers || !me_chr_const->progression().magic->knows_spell( spell_name ) ) {
         return spell_name->get_difficulty( *me_chr_const );
     }
-    return me_chr_const->magic->get_spell( spell_name ).get_difficulty( *me_chr_const );
+    return me_chr_const->progression().magic->get_spell( spell_name ).get_difficulty( *me_chr_const );
 }
 
 int talker_character_const::get_spell_count( const trait_id &school ) const
 {
     int count = 0;
-    for( const spell *sp : me_chr_const->magic->get_spells() ) {
+    for( const spell *sp : me_chr_const->progression().magic->get_spells() ) {
         if( school.is_null() || sp->spell_class() == school ) {
             count++;
         }
@@ -510,7 +510,7 @@ int talker_character_const::get_spell_sum( const trait_id &school, int min_level
 {
     int count = 0;
 
-    for( const spell *sp : me_chr_const->magic->get_spells() ) {
+    for( const spell *sp : me_chr_const->progression().magic->get_spells() ) {
         if( school.is_null() || ( sp->spell_class() == school &&
                                   sp->get_effective_level() >= min_level ) ) {
             count = count + sp->get_effective_level() ;
@@ -521,12 +521,12 @@ int talker_character_const::get_spell_sum( const trait_id &school, int min_level
 
 void talker_character::set_spell_level( const spell_id &sp, int new_level )
 {
-    me_chr->magic->set_spell_level( sp, new_level, me_chr );
+    me_chr->progression().magic->set_spell_level( sp, new_level, me_chr );
 }
 
 void talker_character::set_spell_exp( const spell_id &sp, int new_level )
 {
-    me_chr->magic->set_spell_exp( sp, new_level, me_chr );
+    me_chr->progression().magic->set_spell_exp( sp, new_level, me_chr );
 }
 
 bool talker_character_const::knows_proficiency( const proficiency_id &proficiency ) const
@@ -661,7 +661,7 @@ int talker_character_const::get_amount( const itype_id &item_id ) const
 
 int talker_character_const::cash() const
 {
-    return me_chr_const->cash;
+    return me_chr_const->identity().cash;
 }
 
 std::vector<const item *> talker_character_const::const_items_with( const
@@ -690,7 +690,7 @@ void talker_character::i_add_or_drop( item &new_item, bool force_equip )
             me_chr->wear_item( new_item, false );
             return;
         } else if( !me_chr->has_wield_conflicts( new_item ) &&
-                   !me_chr->martial_arts_data->keep_hands_free && //No wield if hands free
+                   !me_chr->progression().martial_arts_data->keep_hands_free && //No wield if hands free
                    me_chr->wield( new_item ) ) {
             return;
         }
@@ -750,7 +750,7 @@ std::string talker_character_const::short_description() const
 
 bool talker_character_const::has_activity() const
 {
-    return !me_chr_const->activity.is_null();
+    return !me_chr_const->mind().activity.is_null();
 }
 
 bool talker_character_const::is_mounted() const
@@ -785,7 +785,7 @@ int talker_character_const::get_instant_thirst() const
 
 int talker_character_const::get_oxygen() const
 {
-    return me_chr_const->oxygen;
+    return me_chr_const->metabolism().oxygen;
 }
 
 int talker_character_const::get_oxygen_max() const
@@ -805,7 +805,7 @@ int talker_character_const::get_healthy_kcal() const
 
 int talker_character_const::get_size() const
 {
-    add_msg_debug( debugmode::DF_TALKER, "Size category of character %s = %d", me_chr_const->name,
+    add_msg_debug( debugmode::DF_TALKER, "Size category of character %s = %d", me_chr_const->identity().name,
                    me_chr_const->get_size() - 0 );
     return me_chr_const->get_size() - 0;
 }
@@ -847,12 +847,12 @@ int talker_character_const::perceived_pain_cur() const
 
 double talker_character_const::armor_at( damage_type_id &dt, bodypart_id &bp ) const
 {
-    return me_chr_const->worn.damage_resist( dt, bp );
+    return me_chr_const->inventory_state().worn.damage_resist( dt, bp );
 }
 
 int talker_character_const::coverage_at( bodypart_id &id ) const
 {
-    return me_chr_const->worn.get_coverage( id );
+    return me_chr_const->inventory_state().worn.get_coverage( id );
 }
 
 int talker_character_const::encumbrance_at( bodypart_id &id ) const
@@ -945,17 +945,17 @@ units::energy talker_character_const::power_max() const
 
 int talker_character_const::mana_cur() const
 {
-    return me_chr_const->magic->available_mana();
+    return me_chr_const->progression().magic->available_mana();
 }
 
 int talker_character_const::mana_max() const
 {
-    return me_chr_const->magic->max_mana( *me_chr_const );
+    return me_chr_const->progression().magic->max_mana( *me_chr_const );
 }
 
 void talker_character::set_mana_cur( int value )
 {
-    me_chr->magic->set_mana( value );
+    me_chr->progression().magic->set_mana( value );
 }
 
 bool talker_character_const::can_see() const
@@ -998,7 +998,7 @@ int talker_character_const::morale_cur() const
 
 void talker_character::set_oxygen( int value )
 {
-    me_chr->oxygen = std::clamp( value, 0, get_oxygen_max() );
+    me_chr->metabolism().oxygen = std::clamp( value, 0, get_oxygen_max() );
 }
 
 void talker_character::set_fac_relation( const Character *guy, npc_factions::relationship rule,
@@ -1064,7 +1064,7 @@ int talker_character_const::get_addiction_intensity( const addiction_id &add_id 
 
 int talker_character_const::get_addiction_turns( const addiction_id &add_id ) const
 {
-    for( const addiction &add : me_chr_const->addictions ) {
+    for( const addiction &add : me_chr_const->metabolism().addictions ) {
         if( add.type == add_id ) {
             return to_turns<int>( add.sated );
         }
@@ -1074,7 +1074,7 @@ int talker_character_const::get_addiction_turns( const addiction_id &add_id ) co
 
 void talker_character::set_addiction_turns( const addiction_id &add_id, int amount )
 {
-    for( addiction &add : me_chr->addictions ) {
+    for( addiction &add : me_chr->metabolism().addictions ) {
         if( add.type == add_id ) {
             add.sated += time_duration::from_turns( amount );
         }
@@ -1143,12 +1143,12 @@ void talker_character::set_sleep_deprivation( int amount )
 
 void talker_character::set_kill_xp( int amount )
 {
-    me_chr->kill_xp = amount;
+    me_chr->identity().kill_xp = amount;
 }
 
 int talker_character_const::get_kill_xp() const
 {
-    return me_chr_const->kill_xp;
+    return me_chr_const->identity().kill_xp;
 }
 
 void talker_character::set_age( int amount )
@@ -1195,7 +1195,7 @@ int talker_character_const::get_height() const
 
 const move_mode_id &talker_character_const::get_move_mode() const
 {
-    return me_chr_const->move_mode;
+    return me_chr_const->body_state().move_mode;
 }
 
 int talker_character_const::get_fine_detail_vision_mod() const
@@ -1243,12 +1243,12 @@ units::temperature_delta talker_character_const::get_body_temp_delta() const
 
 bool talker_character_const::knows_martial_art( const matype_id &id ) const
 {
-    return me_chr_const->martial_arts_data->has_martialart( id );
+    return me_chr_const->progression().martial_arts_data->has_martialart( id );
 }
 
 bool talker_character_const::using_martial_art( const matype_id &id ) const
 {
-    return me_chr_const->martial_arts_data->selected_style() == id;
+    return me_chr_const->progression().martial_arts_data->selected_style() == id;
 }
 
 void talker_character::add_bionic( const bionic_id &new_bionic )
@@ -1390,8 +1390,8 @@ std::string talker_character_const::spell_training_text( const_talker const &stu
     if( !pupil ) {
         return "";
     }
-    const spell &temp_spell = me_chr_const->magic->get_spell( sp );
-    const bool knows = pupil->magic->knows_spell( sp );
+    const spell &temp_spell = me_chr_const->progression().magic->get_spell( sp );
+    const bool knows = pupil->progression().magic->knows_spell( sp );
     const int cost = me_chr_const->calc_spell_training_cost( knows, temp_spell.get_difficulty( *pupil ),
                      temp_spell.get_level() );
     std::string text;
@@ -1491,12 +1491,12 @@ void talker_character::attack_target( Creature &t, bool allow_special,
 
 void talker_character::learn_martial_art( const matype_id &id )
 {
-    me_chr->martial_arts_data->add_martialart( id );
+    me_chr->progression().martial_arts_data->add_martialart( id );
 }
 
 void talker_character::forget_martial_art( const matype_id &id )
 {
-    me_chr->martial_arts_data->clear_style( id );
+    me_chr->progression().martial_arts_data->clear_style( id );
 }
 
 int talker_character_const::climate_control_str_heat() const

@@ -173,7 +173,7 @@ void kill_tracker::notify( const cata::event &event )
             local.get_kill_statistics().record_monster( victim );
         }
         if( receives_practice ) {
-            killer->kill_xp += event.get<int>( "exp" );
+            killer->identity().kill_xp += event.get<int>( "exp" );
             // Practice can call scripts; all bookkeeping is committed before it.
             victim.obj().families.practice_kill( *killer );
         }
@@ -184,7 +184,7 @@ void kill_tracker::notify( const cata::event &event )
             local.get_kill_statistics().record_character( name );
         }
         if( receives_practice ) {
-            killer->kill_xp += npc_kill_xp;
+            killer->identity().kill_xp += npc_kill_xp;
         }
     }
 }

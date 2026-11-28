@@ -455,13 +455,13 @@ void install_crafting_api(
             return make_game_error_result( lua_state, *error );
         }
 
-        const bool craft_activity_active = character->activity &&
-                                           ( character->activity.id() == ACT_CRAFT ||
-                                             character->activity.id() ==
+        const bool craft_activity_active = character->mind().activity &&
+                                           ( character->mind().activity.id() == ACT_CRAFT ||
+                                             character->mind().activity.id() ==
                                              ACT_CRAFT_WAIT );
-        const std::optional<script_game_id> activity = character->activity ?
+        const std::optional<script_game_id> activity = character->mind().activity ?
             std::make_optional( script_game_id(
-                                    "activity", character->activity.id().str() ) ) : std::nullopt;
+                                    "activity", character->mind().activity.id().str() ) ) : std::nullopt;
         sol::table value = lua_state.create_table();
         value["recipe"] = id;
         value["batch"] = batch;

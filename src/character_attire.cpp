@@ -260,7 +260,7 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
     }
 
     {
-        ret_val<void> power_armor_conflicts = worn.power_armor_conflicts( it );
+        ret_val<void> power_armor_conflicts = inventory_.worn.power_armor_conflicts( it );
         if( !power_armor_conflicts.success() ) {
             return power_armor_conflicts;
         }
@@ -268,13 +268,13 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
 
     // Check if we don't have both hands available before wearing a briefcase, shield, etc. Also occurs if we're already wearing one.
     if( it.has_flag( flag_RESTRICT_HANDS ) && ( worn_with_flag( flag_RESTRICT_HANDS ) ||
-            weapon.is_two_handed( *this ) ) ) {
+            inventory_.weapon.is_two_handed( *this ) ) ) {
         return ret_val<void>::make_failure( ( is_avatar() ? _( "You don't have a hand free to wear that." )
                                               : string_format( _( "%s doesn't have a hand free to wear that." ), get_name() ) ) );
     }
 
     {
-        ret_val<void> conflict = worn.only_one_conflicts( it );
+        ret_val<void> conflict = inventory_.worn.only_one_conflicts( it );
         if( !conflict.success() ) {
             return conflict;
         }
@@ -282,7 +282,7 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
 
     // if the item is rigid make sure other rigid items aren't already equipped
     if( it.is_rigid() ) {
-        ret_val<void> conflict = worn.check_rigid_conflicts( it );
+        ret_val<void> conflict = inventory_.worn.check_rigid_conflicts( it );
         if( !conflict.success() ) {
             return conflict;
         }
@@ -355,15 +355,15 @@ Character::wear( item_location item_wear, bool interactive, std::optional<bool> 
     item &to_wear = *item_wear;
     item to_wear_copy( to_wear );
     const bool partial = quantity > 0 && quantity < to_wear.count();
-    const bool was_weapon = !partial && &to_wear == &weapon;
+    const bool was_weapon = !partial && &to_wear == &inventory_.weapon;
     if( partial ) {
         if( !to_wear.count_by_charges() || !to_wear.all_items_top().empty() ) {
             return std::nullopt;
         }
         to_wear_copy.charges = quantity;
     }
-    worn.check_rigid_sidedness( to_wear_copy );
-    worn.one_per_layer_sidedness( to_wear_copy );
+    inventory_.worn.check_rigid_sidedness( to_wear_copy );
+    inventory_.worn.one_per_layer_sidedness( to_wear_copy );
 
     // A rejected server request must leave the original item in its pocket or on its tile.
     if( theft_consent && !was_weapon ) {
@@ -378,7 +378,7 @@ Character::wear( item_location item_wear, bool interactive, std::optional<bool> 
     if( partial ) {
         to_wear.charges -= quantity;
     } else if( was_weapon ) {
-        weapon = item();
+        inventory_.weapon = item();
     } else if( has_item( to_wear ) ) {
         remove_item( to_wear );
     } else {
@@ -403,7 +403,7 @@ Character::wear( item_location item_wear, bool interactive, std::optional<bool> 
         // set it to no longer be sided
         to_wear_copy.set_side( side::BOTH );
         if( was_weapon ) {
-            weapon = to_wear_copy;
+            inventory_.weapon = to_wear_copy;
         } else {
             i_add( to_wear_copy );
         }
@@ -411,7 +411,7 @@ Character::wear( item_location item_wear, bool interactive, std::optional<bool> 
     }
 
     if( was_weapon ) {
-        cata::event e = cata::event::make<event_type::character_wields_item>( getID(), weapon.typeId() );
+        cata::event e = cata::event::make<event_type::character_wields_item>( getID(), inventory_.weapon.typeId() );
         get_event_bus().send_with_talker( this, &item_wear, e );
     }
 
@@ -426,7 +426,7 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
 
     const bool was_deaf = guy.is_deaf();
     const bool supertinymouse = guy.get_size() == creature_size::tiny;
-    guy.last_item = to_wear.typeId();
+    guy.inventory_state().last_item = to_wear.typeId();
 
     std::list<item>::iterator new_item_it = worn.end();
 
@@ -448,7 +448,7 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
             return std::nullopt;
         }
     }
-    cata::event e = cata::event::make<event_type::character_wears_item>( guy.getID(), guy.last_item );
+    cata::event e = cata::event::make<event_type::character_wears_item>( guy.getID(), guy.inventory_state().last_item );
     get_event_bus().send_with_talker( &guy, &loc, e );
     if( transferred_lifetime && ( !*transferred_lifetime || !loc ) ) {
         return std::nullopt;
@@ -493,8 +493,8 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
     if( do_sort_items ) {
         new_item_it->on_wear( guy );
 
-        guy.inv->update_invlet( *new_item_it );
-        guy.inv->update_cache_with_item( *new_item_it );
+        guy.inventory_state().inv->update_invlet( *new_item_it );
+        guy.inventory_state().inv->update_cache_with_item( *new_item_it );
     }
 
     if( do_calc_encumbrance ) {
@@ -507,7 +507,7 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
         recalc_ablative_blocking( &guy );
     }
 
-    guy.recoil = MAX_RECOIL;
+    guy.body_state().recoil = MAX_RECOIL;
 
     return new_item_it;
 }
@@ -559,12 +559,12 @@ std::optional<std::list<item>::iterator> Character::wear_item( const item &to_we
         return std::nullopt;
     }
 
-    return worn.wear_item( *this, to_wear, interactive, do_calc_encumbrance, do_sort_items, quiet );
+    return inventory_.worn.wear_item( *this, to_wear, interactive, do_calc_encumbrance, do_sort_items, quiet );
 }
 
 int Character::amount_worn( const itype_id &id ) const
 {
-    return worn.amount_worn( id );
+    return inventory_.worn.amount_worn( id );
 }
 
 bool Character::wear_transferred_item( item_location &source, Character &donor )
@@ -576,14 +576,14 @@ bool Character::wear_transferred_item( item_location &source, Character &donor )
     }
     item prepared = *source;
     prepared.set_owner( *this );
-    worn.check_rigid_sidedness( prepared );
-    worn.one_per_layer_sidedness( prepared );
+    inventory_.worn.check_rigid_sidedness( prepared );
+    inventory_.worn.one_per_layer_sidedness( prepared );
     if( !can_wear( prepared ).success() ) {
         return false;
     }
     invalidate_inventory_validity_cache();
     invalidate_leak_level_cache();
-    worn.wear_item( *this, prepared, false, true, true, false, &source );
+    inventory_.worn.wear_item( *this, prepared, false, true, true, false, &source );
     // The source is debited before a wear callback can consume the new item.
     return !source;
 }
@@ -624,7 +624,7 @@ int Character::item_wear_cost( const item &it ) const
 
 ret_val<void> Character::can_takeoff( const item &it, const std::list<item> *res )
 {
-    if( !worn.is_worn( it ) ) {
+    if( !inventory_.worn.is_worn( it ) ) {
         return ret_val<void>::make_failure( !is_npc() ? _( "You are not wearing that item." ) :
                                             _( "<npcname> isn't wearing that item." ) );
     }
@@ -655,7 +655,7 @@ ret_val<void> Character::can_takeoff( const item &it, const std::list<item> *res
 bool Character::takeoff( item_location loc, std::list<item> *res )
 {
     const std::string name = loc->tname();
-    const bool success = worn.takeoff( loc, res, *this );
+    const bool success = inventory_.worn.takeoff( loc, res, *this );
 
     if( success ) {
         add_msg_player_or_npc( _( "You take off your %s." ),
@@ -664,9 +664,9 @@ bool Character::takeoff( item_location loc, std::list<item> *res )
 
         recalc_sight_limits();
         calc_encumbrance();
-        worn.recalc_ablative_blocking( this );
+        inventory_.worn.recalc_ablative_blocking( this );
         calc_discomfort();
-        recoil = MAX_RECOIL;
+        body_state_.recoil = MAX_RECOIL;
         return true;
     } else {
         return false;
@@ -681,52 +681,52 @@ bool Character::takeoff( int pos )
 
 bool Character::is_wearing( const itype_id &it ) const
 {
-    return worn.is_worn( it );
+    return inventory_.worn.is_worn( it );
 }
 
 bool Character::is_wearing_on_bp( const itype_id &it, const bodypart_id &bp ) const
 {
-    return worn.is_wearing_on_bp( it, bp );
+    return inventory_.worn.is_wearing_on_bp( it, bp );
 }
 
 bool Character::worn_with_flag( const flag_id &f, const bodypart_id &bp ) const
 {
-    return worn.worn_with_flag( f, bp );
+    return inventory_.worn.worn_with_flag( f, bp );
 }
 
 bool Character::worn_with_flag( const flag_id &f ) const
 {
-    return worn.worn_with_flag( f );
+    return inventory_.worn.worn_with_flag( f );
 }
 
 item Character::item_worn_with_flag( const flag_id &f, const bodypart_id &bp ) const
 {
-    return worn.item_worn_with_flag( f, bp );
+    return inventory_.worn.item_worn_with_flag( f, bp );
 }
 
 item Character::item_worn_with_flag( const flag_id &f ) const
 {
-    return worn.item_worn_with_flag( f );
+    return inventory_.worn.item_worn_with_flag( f );
 }
 
 item *Character::item_worn_with_id( const itype_id &i )
 {
-    return worn.item_worn_with_id( i );
+    return inventory_.worn.item_worn_with_id( i );
 }
 
 bool Character::wearing_something_on( const bodypart_id &bp ) const
 {
-    return worn.wearing_something_on( bp );
+    return inventory_.worn.wearing_something_on( bp );
 }
 
 bool Character::wearing_fitting_on( const bodypart_id &bp ) const
 {
-    return worn.wearing_fitting_on( bp );
+    return inventory_.worn.wearing_fitting_on( bp );
 }
 
 bool Character::is_barefoot() const
 {
-    return worn.is_barefoot();
+    return inventory_.worn.is_barefoot();
 }
 
 std::optional<const item *> outfit::item_worn_with_inv_let( const char invlet ) const
@@ -789,7 +789,7 @@ bool Character::is_wearing_shoes( const side &check_side ) const
         if( !part->has_type( bp_type::foot ) ) {
             continue;
         }
-        side_covered = worn.is_wearing_shoes( part );
+        side_covered = inventory_.worn.is_wearing_shoes( part );
 
         // early return if we've found a match
         switch( side_covered ) {
@@ -826,12 +826,12 @@ bool Character::is_wearing_shoes( const side &check_side ) const
 bool Character::is_worn_item_visible( std::list<item>::const_iterator worn_item ) const
 {
     const body_part_set worn_item_body_parts = worn_item->get_covered_body_parts();
-    return worn.is_worn_item_visible( worn_item, worn_item_body_parts );
+    return inventory_.worn.is_worn_item_visible( worn_item, worn_item_body_parts );
 }
 
 std::list<item_location> Character::get_visible_worn_items() const
 {
-    return const_cast<outfit &>( worn ).get_visible_worn_items( *this );
+    return const_cast<outfit &>( inventory_.worn ).get_visible_worn_items( *this );
 }
 
 double Character::armwear_factor() const
@@ -914,11 +914,11 @@ bool Character::change_side( item &it, bool interactive )
         return false;
     }
 
-    if( !worn.one_per_layer_change_side( it, *this ) ) {
+    if( !inventory_.worn.one_per_layer_change_side( it, *this ) ) {
         return false;
     }
 
-    if( !worn.check_rigid_change_side( it, *this ) ) {
+    if( !inventory_.worn.check_rigid_change_side( it, *this ) ) {
         return false;
     }
 
@@ -954,17 +954,17 @@ bool Character::change_side( item_location &loc, bool interactive )
 
 bool Character::is_wearing_power_armor( bool *hasHelmet ) const
 {
-    return worn.is_wearing_power_armor( hasHelmet );
+    return inventory_.worn.is_wearing_power_armor( hasHelmet );
 }
 
 bool Character::is_wearing_active_power_armor() const
 {
-    return worn.is_wearing_active_power_armor();
+    return inventory_.worn.is_wearing_active_power_armor();
 }
 
 bool Character::is_wearing_active_optcloak() const
 {
-    return worn.is_wearing_active_optcloak();
+    return inventory_.worn.is_wearing_active_optcloak();
 }
 
 static void layer_item( std::map<bodypart_id, encumbrance_data> &vals, const item &it,

@@ -126,8 +126,8 @@ void client_sync_rest_activity( const JsonObject &state )
 {
     inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
     avatar &who = get_avatar();
-    const bool rest_view = who.activity.execution() == activity_execution::presentation &&
-                           is_rest_activity( who.activity.id().str() );
+    const bool rest_view = who.mind().activity.execution() == activity_execution::presentation &&
+                           is_rest_activity( who.mind().activity.id().str() );
     if( !state.has_object( "rest_activity" ) ) {
         if( view.active && view.pending_request == 0 && rest_view ) {
             view.finished = true;
@@ -135,7 +135,7 @@ void client_sync_rest_activity( const JsonObject &state )
         return;
     }
     if( view.finished || view.pending_request != 0 ||
-        ( view.active ? !rest_view : static_cast<bool>( who.activity ) ) ) {
+        ( view.active ? !rest_view : static_cast<bool>( who.mind().activity ) ) ) {
         return;
     }
     const JsonObject rest = state.get_object( "rest_activity" );
@@ -146,17 +146,17 @@ void client_sync_rest_activity( const JsonObject &state )
     const int total = rest.get_int( "moves_total" );
     const int left = rest.get_int( "moves_left" );
     view.activity = rest.get_string( "activity" );
-    if( !view.active || who.activity.id().str() != kind ) {
+    if( !view.active || who.mind().activity.id().str() != kind ) {
         // A reconnect or the selected wait mode can change the displayed actor.
         player_activity presentation( activity_id( kind ), total );
         presentation.set_execution( activity_execution::presentation );
         view.active = true;
-        who.activity = std::move( presentation );
+        who.mind().activity = std::move( presentation );
         set_client_turn_activity( kind );
     }
-    who.activity.moves_total = total;
-    who.activity.moves_left = left;
-    view.item_use_progress = who.activity.get_verb().translated();
+    who.mind().activity.moves_total = total;
+    who.mind().activity.moves_left = left;
+    view.item_use_progress = who.mind().activity.get_verb().translated();
 }
 
 bool client_walk( const tripoint_rel_ms &direction, const walk_move_choices &choices )

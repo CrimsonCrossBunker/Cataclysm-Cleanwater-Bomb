@@ -174,14 +174,14 @@ static const trait_id trait_WHISKERS_RAT( "WHISKERS_RAT" );
 void Character::queue_effect( const std::string &name, const time_duration &delay,
                               const time_duration &effect_duration )
 {
-    queued_effects.push_back( delayed_effect{
+    metabolism_.queued_effects.push_back( delayed_effect{
         name, calendar::turn + delay, effect_duration
     } );
 }
 
 int Character::count_queued_effects( const std::string &effect ) const
 {
-    return std::count_if( queued_effects.begin(), queued_effects.end(),
+    return std::count_if( metabolism_.queued_effects.begin(), metabolism_.queued_effects.end(),
     [&effect]( const delayed_effect & entry ) {
         return entry.effect == effect;
     } );
@@ -232,15 +232,15 @@ void Character::process_turn_tasks()
     const time_point now = calendar::turn;
     std::vector<delayed_effect> due_effects;
     std::vector<delayed_effect> pending_effects;
-    pending_effects.reserve( queued_effects.size() );
-    for( delayed_effect &entry : queued_effects ) {
+    pending_effects.reserve( metabolism_.queued_effects.size() );
+    for( delayed_effect &entry : metabolism_.queued_effects ) {
         if( entry.due <= now ) {
             due_effects.push_back( std::move( entry ) );
         } else {
             pending_effects.push_back( std::move( entry ) );
         }
     }
-    queued_effects = std::move( pending_effects );
+    metabolism_.queued_effects = std::move( pending_effects );
     std::stable_sort( due_effects.begin(), due_effects.end(),
     []( const delayed_effect & lhs, const delayed_effect & rhs ) {
         return lhs.due < rhs.due;
@@ -259,7 +259,7 @@ void Character::process_turn_tasks()
 
 void Character::clear_turn_tasks()
 {
-    queued_effects.clear();
+    metabolism_.queued_effects.clear();
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     cata::lua_platform::clear_character_turn_tasks( *this );
 #endif
@@ -273,7 +273,7 @@ void Character::mod_stat( const std::string &stat, float modifier )
     } else if( stat == "sleepiness" ) {
         mod_sleepiness( modifier );
     } else if( stat == "oxygen" ) {
-        oxygen += modifier;
+        metabolism_.oxygen += modifier;
     } else if( stat == "stamina" ) {
         mod_stamina( modifier );
     } else if( stat == "str" ) {
@@ -302,7 +302,7 @@ int Character::swim_speed() const
 {
     int ret;
     if( is_mounted() ) {
-        monster *mon = mounted_creature.get();
+        monster *mon = body_state_.mounted_creature.get();
         // no difference in swim speed by monster type yet.
         // TODO: difference in swim speed by monster type.
         // No monsters are currently mountable and can swim, though mods may allow this.
@@ -349,7 +349,7 @@ int Character::swim_speed() const
     }
     /** @EFFECT_SWIMMING increases swim speed */
     ret *= get_modifier( character_modifier_swim_mod );
-    ret += worn.swim_modifier( round( get_skill_level( skill_swimming ) ) );
+    ret += inventory_.worn.swim_modifier( round( get_skill_level( skill_swimming ) ) );
     /** @EFFECT_STR increases swim speed */
 
     /** @EFFECT_DEX increases swim speed */
@@ -363,7 +363,7 @@ int Character::swim_speed() const
         ret -= 50;
     }
 
-    ret += move_mode->swim_speed_mod();
+    ret += body_state_.move_mode->swim_speed_mod();
 
     if( ret < 30 ) {
         ret = 30;
@@ -373,7 +373,7 @@ int Character::swim_speed() const
 
 bool Character::is_on_ground() const
 {
-    return ( !enough_working_legs() && !weapon.has_flag( flag_CRUTCHES ) ) ||
+    return ( !enough_working_legs() && !inventory_.weapon.has_flag( flag_CRUTCHES ) ) ||
            has_effect( effect_downed ) || is_prone();
 }
 
@@ -383,15 +383,15 @@ void Character::normalize()
 {
     Creature::normalize();
 
-    activity_history.weary_clear();
-    martial_arts_data->reset_style();
-    weapon = item( itype_id::NULL_ID(), calendar::turn_zero );
+    metabolism_.activity_history.weary_clear();
+    progression_.martial_arts_data->reset_style();
+    inventory_.weapon = item( itype_id::NULL_ID(), calendar::turn_zero );
 
     set_body();
     recalc_hp();
     set_all_parts_temp_conv( BODYTEMP_NORM );
     set_stamina( get_stamina_max() );
-    oxygen = get_oxygen_max();
+    metabolism_.oxygen = get_oxygen_max();
 }
 
 
@@ -402,7 +402,7 @@ void Character::reset_stats()
              ccb::sim::StatId::str, ccb::sim::StatId::dex,
              ccb::sim::StatId::per, ccb::sim::StatId::intel
          } ) {
-        stat_modifiers.remove_sources_by_prefix( stat, "reset_stats:" );
+        body_state_.stat_modifiers.remove_sources_by_prefix( stat, "reset_stats:" );
     }
 
     const int current_stim = get_stim();
@@ -459,24 +459,24 @@ void Character::reset_stats()
     // Pain
     if( get_perceived_pain() > 0 ) {
         const stat_mod ppen = get_pain_penalty();
-        ppen_str = ppen.strength;
-        ppen_dex = ppen.dexterity;
-        ppen_int = ppen.intelligence;
-        ppen_per = ppen.perception;
-        ppen_spd = ppen.speed;
-        add_stat_modifier( ccb::sim::StatId::str, "reset_stats:pain", "Pain", -ppen_str );
-        add_stat_modifier( ccb::sim::StatId::dex, "reset_stats:pain", "Pain", -ppen_dex );
-        add_stat_modifier( ccb::sim::StatId::intel, "reset_stats:pain", "Pain", -ppen_int );
-        add_stat_modifier( ccb::sim::StatId::per, "reset_stats:pain", "Pain", -ppen_per );
+        body_state_.ppen_str = ppen.strength;
+        body_state_.ppen_dex = ppen.dexterity;
+        body_state_.ppen_int = ppen.intelligence;
+        body_state_.ppen_per = ppen.perception;
+        body_state_.ppen_spd = ppen.speed;
+        add_stat_modifier( ccb::sim::StatId::str, "reset_stats:pain", "Pain", -body_state_.ppen_str );
+        add_stat_modifier( ccb::sim::StatId::dex, "reset_stats:pain", "Pain", -body_state_.ppen_dex );
+        add_stat_modifier( ccb::sim::StatId::intel, "reset_stats:pain", "Pain", -body_state_.ppen_int );
+        add_stat_modifier( ccb::sim::StatId::per, "reset_stats:pain", "Pain", -body_state_.ppen_per );
         if( ppen.dexterity > 0 ) {
             add_miss_reason( _( "Your pain distracts you!" ), static_cast<unsigned>( ppen.dexterity ) );
         }
     } else {
-        ppen_str = 0;
-        ppen_dex = 0;
-        ppen_int = 0;
-        ppen_per = 0;
-        ppen_spd = 0;
+        body_state_.ppen_str = 0;
+        body_state_.ppen_dex = 0;
+        body_state_.ppen_int = 0;
+        body_state_.ppen_per = 0;
+        body_state_.ppen_spd = 0;
     }
 
     // Radiation
@@ -558,7 +558,7 @@ void Character::reset_stats()
     }
 
     // Apply static martial arts buffs
-    martial_arts_data->ma_static_effects( *this );
+    progression_.martial_arts_data->ma_static_effects( *this );
 
     // Effects
     for( const auto &maps : *effects ) {
@@ -621,8 +621,8 @@ bool Character::can_lift( item &obj ) const
 {
     // avoid comparing by weight as different objects use differing scales (grams vs kilograms etc)
     int str = get_lift_str();
-    if( mounted_creature ) {
-        auto *const mons = mounted_creature.get();
+    if( body_state_.mounted_creature ) {
+        auto *const mons = body_state_.mounted_creature.get();
         str = mons->mech_str_addition() == 0 ? str : mons->mech_str_addition();
     }
     const int npc_str = get_lift_assist();
@@ -633,8 +633,8 @@ bool Character::can_lift( vehicle &veh, map &here ) const
 {
     // avoid comparing by weight as different objects use differing scales (grams vs kilograms etc)
     int str = get_lift_str();
-    if( mounted_creature ) {
-        auto *const mons = mounted_creature.get();
+    if( body_state_.mounted_creature ) {
+        auto *const mons = body_state_.mounted_creature.get();
         str = mons->mech_str_addition() == 0 ? str : mons->mech_str_addition();
     }
     const int npc_str = get_lift_assist();

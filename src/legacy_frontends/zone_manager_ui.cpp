@@ -95,7 +95,7 @@ shared_ptr_fast<game::draw_callback_t> zone_manager_ui::create_zone_callback(
         if( zone_blink && zone_start && zone_end ) {
             avatar &player_character = get_avatar();
             const tripoint_bub_ms pos = player_character.pos_bub( here );
-            const point_rel_ms offset2( player_character.view_offset.xy() +
+            const point_rel_ms offset2( player_character.mind().view_offset.xy() +
                                         point( pos.x() - getmaxx( game_windows( *g ).w_terrain ) / 2,
                                                pos.y() - getmaxy( game_windows( *g ).w_terrain ) / 2 ) );
 
@@ -220,9 +220,9 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
     menu_rng.emplace( rng_get_engine() );
     const tripoint_bub_ms pos = u.pos_bub();
 
-    const tripoint_rel_ms stored_view_offset = u.view_offset;
+    const tripoint_rel_ms stored_view_offset = u.mind().view_offset;
 
-    u.view_offset = tripoint_rel_ms::zero;
+    u.mind().view_offset = tripoint_rel_ms::zero;
 
     const int zone_ui_height = 14;
     const int zone_options_height = debug_mode ? 6 : 7;
@@ -404,7 +404,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
         popup.on_top( true );
         popup.message( "%s", _( "Select first point." ) );
 
-        tripoint_bub_ms center = pos + u.view_offset;
+        tripoint_bub_ms center = pos + u.mind().view_offset;
 
         const look_around_result first =
         g->look_around( /*show_window=*/false, center, center, false, true, false );
@@ -453,7 +453,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
         popup.on_top( true );
         popup.message( "%s", _( "Select first point." ) );
 
-        tripoint_bub_ms center = pos + u.view_offset;
+        tripoint_bub_ms center = pos + u.mind().view_offset;
 
         const look_around_result first =
         g->look_around( /*show_window=*/false, center, center, false, true, false );
@@ -955,7 +955,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
         }
     }
 
-    u.view_offset = stored_view_offset;
+    u.mind().view_offset = stored_view_offset;
 }
 
 void zone_manager_ui::display_zone_actions( const std::shared_ptr<zone_edit_session> &server_draft )

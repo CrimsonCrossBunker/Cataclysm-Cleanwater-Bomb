@@ -213,7 +213,7 @@ std::vector<const item *> Character::get_eligible_containers_for_crafting() cons
         conts = get_eligible_containers_recursive( *weapon, true );
     }
 
-    worn.get_eligible_containers_for_crafting( conts );
+    inventory_.worn.get_eligible_containers_for_crafting( conts );
 
     map &here = get_map();
     // get all potential containers within pickup_range tiles including vehicles
@@ -298,18 +298,18 @@ const temp_crafting_inventory &Character::crafting_inventory( map *here,
         inv_pos = pos_bub( *here );
     }
     const uint64_t reservation_generation = get_craft_reservations().generation();
-    if( crafting_cache.valid
-        && moves == crafting_cache.moves
-        && radius == crafting_cache.radius
-        && calendar::turn == crafting_cache.time
-        && inv_pos == crafting_cache.position
-        && reservation_generation == crafting_cache.reservation_generation
+    if( inventory_.crafting_cache.valid
+        && moves == inventory_.crafting_cache.moves
+        && radius == inventory_.crafting_cache.radius
+        && calendar::turn == inventory_.crafting_cache.time
+        && inv_pos == inventory_.crafting_cache.position
+        && reservation_generation == inventory_.crafting_cache.reservation_generation
       ) {
-        return *crafting_cache.crafting_inventory;
+        return *inventory_.crafting_cache.crafting_inventory;
     }
-    crafting_cache.crafting_inventory->clear();
+    inventory_.crafting_cache.crafting_inventory->clear();
     if( radius >= 0 ) {
-        crafting_cache.crafting_inventory->form_from_map( here, inv_pos, radius, this, clear_path );
+        inventory_.crafting_cache.crafting_inventory->form_from_map( here, inv_pos, radius, this, clear_path );
     }
 
     std::map<itype_id, int> tmp_liq_list;
@@ -330,38 +330,38 @@ const temp_crafting_inventory &Character::crafting_inventory( map *here,
             if( !it->is_watertight_container() || it->get_quality( qual_BOIL, false ) <= 0 ) {
                 item tmp = item( it->typeId(), it->birthday() );
                 tmp.is_favorite = it->is_favorite;
-                crafting_cache.crafting_inventory->add_item_copy( tmp );
+                inventory_.crafting_cache.crafting_inventory->add_item_copy( tmp );
             }
             return VisitResponse::NEXT;
         } else if( it->is_watertight_container() ) {
             const int count = it->count_by_charges() ? it->charges : 1;
             tmp_liq_list[it->typeId()] += count;
         }
-        crafting_cache.crafting_inventory->add_item_copy( *it );
+        inventory_.crafting_cache.crafting_inventory->add_item_copy( *it );
         return VisitResponse::SKIP;
     }
     );
-    crafting_cache.crafting_inventory->replace_liq_container_count( tmp_liq_list, true );
+    inventory_.crafting_cache.crafting_inventory->replace_liq_container_count( tmp_liq_list, true );
 
 
     if( has_trait( trait_BURROW ) || has_trait( trait_BURROWLARGE ) ) {
-        crafting_cache.crafting_inventory->add_pseudo_item( itype_pickaxe );
-        crafting_cache.crafting_inventory->add_pseudo_item( itype_shovel );
+        inventory_.crafting_cache.crafting_inventory->add_pseudo_item( itype_pickaxe );
+        inventory_.crafting_cache.crafting_inventory->add_pseudo_item( itype_shovel );
     }
 
-    crafting_cache.valid = true;
-    crafting_cache.reservation_generation = reservation_generation;
-    crafting_cache.moves = moves;
-    crafting_cache.time = calendar::turn;
-    crafting_cache.position = inv_pos;
-    crafting_cache.radius = radius;
-    return *crafting_cache.crafting_inventory;
+    inventory_.crafting_cache.valid = true;
+    inventory_.crafting_cache.reservation_generation = reservation_generation;
+    inventory_.crafting_cache.moves = moves;
+    inventory_.crafting_cache.time = calendar::turn;
+    inventory_.crafting_cache.position = inv_pos;
+    inventory_.crafting_cache.radius = radius;
+    return *inventory_.crafting_cache.crafting_inventory;
 }
 
 void Character::invalidate_crafting_inventory()
 {
-    crafting_cache.valid = false;
-    crafting_cache.crafting_inventory->clear();
+    inventory_.crafting_cache.valid = false;
+    inventory_.crafting_cache.crafting_inventory->clear();
 }
 
 book_proficiency_bonuses Character::book_bonuses_nearby( int radius ) const
@@ -410,6 +410,6 @@ void Character::make_craft_with_command( const recipe_id &id_to_make, int batch_
         return;
     }
 
-    *last_craft = craft_command( &recipe_to_make, batch_size, is_long, this, loc );
-    last_craft->execute();
+    *inventory_.last_craft = craft_command( &recipe_to_make, batch_size, is_long, this, loc );
+    inventory_.last_craft->execute();
 }

@@ -635,7 +635,7 @@ step_controller::outcome step_controller::tick( input_context &ctxt )
     // activity; drain moves to skip that. With an activity queued, let it
     // consume them normally.
     avatar &av = get_avatar();
-    if( !av.activity ) {
+    if( !av.mind().activity ) {
         av.set_moves( 0 );
     }
     if( g->do_turn() ) {
@@ -2290,12 +2290,12 @@ void render_char_metabolism( Character &ch )
                             snap::char_metabolism( ch.getID() ) );
         ImGui::Text( "%s", string_format(
                          "Stomach: %d/%d mL, %d kcal  |  Guts: %d/%d mL, %d kcal",
-                         units::to_milliliter( ch.stomach.contains() ),
-                         units::to_milliliter( ch.stomach.capacity( ch ) ),
-                         ch.stomach.get_calories(),
-                         units::to_milliliter( ch.guts.contains() ),
-                         units::to_milliliter( ch.guts.capacity( ch ) ),
-                         ch.guts.get_calories() ).c_str() );
+                         units::to_milliliter( ch.metabolism().stomach.contains() ),
+                         units::to_milliliter( ch.metabolism().stomach.capacity( ch ) ),
+                         ch.metabolism().stomach.get_calories(),
+                         units::to_milliliter( ch.metabolism().guts.contains() ),
+                         units::to_milliliter( ch.metabolism().guts.capacity( ch ) ),
+                         ch.metabolism().guts.get_calories() ).c_str() );
         ImGui::SameLine();
         add_monitor_button( "p_gi_mon", ch.get_name() + ":gi",
                             snap::char_gi( ch.getID() ) );

@@ -130,7 +130,7 @@ static bool activate_owned_item( Character &who, item_location source,
 {
     map &here = get_map();
     const character_action_guard lifetime( who );
-    if( !lifetime || who.activity || who.get_moves() <= 0 || !source ||
+    if( !lifetime || who.mind().activity || who.get_moves() <= 0 || !source ||
         resolve_item_source( who, here, capture_item_source( who, source ) ) != source ||
         ( examine_pry ? source->get_quality( quality_id( "PRY" ) ) < 1 :
           !valid_item_activation_choices( *source, method, choices ) ) || source->is_broken() ||
@@ -181,11 +181,11 @@ static bool activate_owned_item( Character &who, item_location source,
         }
     }
 
-    const activity_execution previous_execution = who.activity.execution();
-    who.activity.set_execution( activity_execution::authoritative );
+    const activity_execution previous_execution = who.mind().activity.execution();
+    who.mind().activity.set_execution( activity_execution::authoritative );
     const on_out_of_scope continue_authority( [&]() {
         if( lifetime ) {
-            who.activity.set_execution( who.activity ? activity_execution::authoritative :
+            who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative :
                                         previous_execution );
         }
     } );
@@ -224,7 +224,7 @@ static bool activate_owned_item( Character &who, item_location source,
     if( map_light ) {
         here.update_lum( source, false );
     }
-    who.last_item = source->typeId();
+    who.inventory_state().last_item = source->typeId();
     if( examine_pry ) {
         iuse::crowbar( &who, source.get_item(), position );
     } else if( method.empty() ) {
@@ -244,7 +244,7 @@ static bool activate_owned_item( Character &who, item_location source,
         }
         source.on_contents_changed();
     }
-    who.recoil = MAX_RECOIL;
+    who.body_state().recoil = MAX_RECOIL;
     return true;
 }
 

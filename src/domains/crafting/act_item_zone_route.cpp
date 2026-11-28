@@ -99,7 +99,7 @@ vehicle *grabbed_cart( const Character &who, const map &here )
     if( who.get_grab_type() != object_type::VEHICLE || !who.grab_matches( here ) ) {
         return nullptr;
     }
-    const auto vp = here.veh_at( who.pos_bub( here ) + who.grab_point );
+    const auto vp = here.veh_at( who.pos_bub( here ) + who.body_state().grab_point );
     return vp ? &vp->vehicle() : nullptr;
 }
 
@@ -131,7 +131,7 @@ struct zone_route_cache {
     void ensure_valid( const Character &who ) {
         map &here = get_map();
         const object_type gt = who.get_grab_type();
-        const tripoint_rel_ms gp = who.grab_point;
+        const tripoint_rel_ms gp = who.body_state().grab_point;
         int cur_arm_str = 0;
         units::mass cur_veh_mass = 0_gram;
         const vehicle *cart = grabbed_cart( who, here );
@@ -240,7 +240,7 @@ bool route_to_destination( Character &you, player_activity &act,
     // the activity will be restarted only if player arrives on destination tile
     stage = DO;
     you.set_destination( route, act );
-    you.activity.set_to_null();
+    you.mind().activity.set_to_null();
     return true;
 }
 
@@ -276,7 +276,7 @@ std::optional<tripoint_bub_ms> worst_drag_tile_on_route(
         return std::nullopt;
     }
     map &here = get_map();
-    const tripoint_bub_ms veh_pos = who.pos_bub() + who.grab_point;
+    const tripoint_bub_ms veh_pos = who.pos_bub() + who.body_state().grab_point;
     const optional_vpart_position ovp = here.veh_at( veh_pos );
     if( !ovp || ovp->vehicle().get_points().size() != 1 ) {
         return std::nullopt;

@@ -94,12 +94,12 @@ std::function<std::string()> avatar_gi()
     return []() {
         const avatar &a = get_avatar();
         return string_format( "stomach=%d/%d (%d kcal) guts=%d/%d (%d kcal)",
-                              units::to_milliliter( a.stomach.contains() ),
-                              units::to_milliliter( a.stomach.capacity( a ) ),
-                              a.stomach.get_calories(),
-                              units::to_milliliter( a.guts.contains() ),
-                              units::to_milliliter( a.guts.capacity( a ) ),
-                              a.guts.get_calories() );
+                              units::to_milliliter( a.metabolism().stomach.contains() ),
+                              units::to_milliliter( a.metabolism().stomach.capacity( a ) ),
+                              a.metabolism().stomach.get_calories(),
+                              units::to_milliliter( a.metabolism().guts.contains() ),
+                              units::to_milliliter( a.metabolism().guts.capacity( a ) ),
+                              a.metabolism().guts.get_calories() );
     };
 }
 
@@ -109,7 +109,7 @@ std::function<std::string()> avatar_stamina_focus_mana_power()
         const avatar &a = get_avatar();
         return string_format( "stamina=%d focus=%d mana=%d power=%dkJ/%dkJ",
                               a.get_stamina(), a.get_focus(),
-                              a.magic->available_mana(),
+                              a.progression().magic->available_mana(),
                               units::to_kilojoule( a.get_power_level() ),
                               units::to_kilojoule( a.get_max_power_level() ) );
     };
@@ -151,12 +151,12 @@ std::function<std::string()> avatar_activity()
 {
     return []() {
         const avatar &a = get_avatar();
-        if( !a.activity ) {
+        if( !a.mind().activity ) {
             return std::string( "(idle)" );
         }
         return string_format( "%s moves_left=%d",
-                              a.activity.id().str(),
-                              a.activity.moves_left );
+                              a.mind().activity.id().str(),
+                              a.mind().activity.moves_left );
     };
 }
 
@@ -271,7 +271,7 @@ std::function<std::string()> world_active_eoc_depth()
     return []() {
         return string_format( "global=%d avatar=%d",
                               static_cast<int>( g->lua_avatar_turn_tasks.size() ),
-                              static_cast<int>( get_avatar().lua_turn_tasks.size() ) );
+                              static_cast<int>( get_avatar().identity().lua_turn_tasks.size() ) );
     };
 }
 
@@ -467,12 +467,12 @@ std::function<std::string()> char_gi( character_id id )
             return std::string( "(gone)" );
         }
         return string_format( "stomach=%d/%d (%d kcal) guts=%d/%d (%d kcal)",
-                              units::to_milliliter( c->stomach.contains() ),
-                              units::to_milliliter( c->stomach.capacity( *c ) ),
-                              c->stomach.get_calories(),
-                              units::to_milliliter( c->guts.contains() ),
-                              units::to_milliliter( c->guts.capacity( *c ) ),
-                              c->guts.get_calories() );
+                              units::to_milliliter( c->metabolism().stomach.contains() ),
+                              units::to_milliliter( c->metabolism().stomach.capacity( *c ) ),
+                              c->metabolism().stomach.get_calories(),
+                              units::to_milliliter( c->metabolism().guts.contains() ),
+                              units::to_milliliter( c->metabolism().guts.capacity( *c ) ),
+                              c->metabolism().guts.get_calories() );
     };
 }
 
@@ -663,9 +663,9 @@ std::function<std::string()> npc_distance( std::string name )
                                     : att == Creature::Attitude::FRIENDLY ? "F" : "N";
                 const faction *f = n.get_faction();
                 const std::string fac_s = f ? f->id.str() : std::string( "?" );
-                const std::string act_s = n.activity.id().is_null()
+                const std::string act_s = n.mind().activity.id().is_null()
                                           ? std::string( "idle" )
-                                          : n.activity.id().str();
+                                          : n.mind().activity.id().str();
                 return string_format( "%s [%s] hp=%d/%d dist=%d fac=%s act=%s",
                                       nm, att_s, n.get_hp(), n.get_hp_max(),
                                       d, fac_s, act_s );

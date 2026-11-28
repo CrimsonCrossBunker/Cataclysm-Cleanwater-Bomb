@@ -242,7 +242,7 @@ void map::creature_on_trap( Creature &c, const bool may_avoid ) const
     // gliding or boarded in a vehicle means the player is above the trap
     // like a flying monster and can never trigger the trap.
     const Character *const you = c.as_character();
-    if( you != nullptr && ( you->in_vehicle || you->has_effect( effect_gliding ) ) ) {
+    if( you != nullptr && ( you->body_state().in_vehicle || you->has_effect( effect_gliding ) ) ) {
         return;
     }
 

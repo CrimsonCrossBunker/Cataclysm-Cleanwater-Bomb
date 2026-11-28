@@ -31,7 +31,7 @@ TEST_CASE( "local_player_identity_is_independent_of_character_and_filename",
     avatar second;
     first.normalize();
     second.normalize();
-    first.name = second.name = "Same name";
+    first.identity().name = second.identity().name = "Same name";
     first.set_save_id( "same-slot" );
     second.set_save_id( "same-slot" );
     first.setID( character_id( 12020 ), true );
@@ -44,7 +44,7 @@ TEST_CASE( "local_player_identity_is_independent_of_character_and_filename",
     CHECK_FALSE( first.get_player_id() == second.get_player_id() );
     CHECK( rng_get_engine() == before );
     const auto player = first.get_player_id();
-    first.name = "Renamed character";
+    first.identity().name = "Renamed character";
     first.set_save_id( "moved-slot" );
     first.setID( character_id( 12021 ), true );
     first.ensure_player_id();

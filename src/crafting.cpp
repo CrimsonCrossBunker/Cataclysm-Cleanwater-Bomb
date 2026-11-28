@@ -429,11 +429,11 @@ void Character::craft( const std::optional<tripoint_bub_ms> &loc, const recipe_i
 
 void Character::recraft( const std::optional<tripoint_bub_ms> &loc )
 {
-    if( lastrecipe.str().empty() ) {
+    if( inventory_.lastrecipe.str().empty() ) {
         const std::string msg = _( "Craft something first" );
         ccb::legacy_frontends::menus::notify_crafting_popup( "crafting::recraft", msg );
-    } else if( making_would_work( lastrecipe, last_batch ) ) {
-        last_craft->execute( loc );
+    } else if( making_would_work( inventory_.lastrecipe, inventory_.last_batch ) ) {
+        inventory_.last_craft->execute( loc );
     }
 }
 

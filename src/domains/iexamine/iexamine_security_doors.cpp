@@ -198,7 +198,7 @@ bool iexamine::try_start_hacking( Character &you, const tripoint_bub_ms &examp )
         item_location hacking_tool = item_location{you, &you.best_item_with_quality( qual_HACK )};
         hacking_tool->consume_tool_uses( 1, here, hacking_tool.pos_bub( here ), &you );
         you.assign_activity( hacking_activity_actor( hacking_tool ) );
-        you.activity.placement = here.get_abs( examp );
+        you.mind().activity.placement = here.get_abs( examp );
         return true;
     }
 }
@@ -364,7 +364,7 @@ void iexamine::rubble( Character &you, const tripoint_bub_ms &examp )
         }
     }
     you.assign_activity( clear_rubble_activity_actor( moves ) );
-    you.activity.placement = here.get_abs( examp );
+    you.mind().activity.placement = here.get_abs( examp );
 }
 
 /**
@@ -451,7 +451,7 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
     add_msg_debug( debugmode::DF_IEXAMINE,
                    "Final move cost %d", move_cost );
     you.mod_moves( -move_cost );
-    if( you.in_vehicle ) {
+    if( you.body_state().in_vehicle ) {
         here.unboard_vehicle( you.pos_bub() );
     }
     you.setpos( here, examp );

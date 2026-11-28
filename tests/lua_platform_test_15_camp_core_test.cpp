@@ -186,11 +186,11 @@ TEST_CASE( "lua_platform_player_owned_camp_query_matches_native_condition",
 {
     avatar &player = get_avatar();
     REQUIRE( player.get_faction() != nullptr );
-    const auto previous_camps = player.camps;
+    const auto previous_camps = player.identity().camps;
     const on_out_of_scope restore_camps( [&player, previous_camps]() {
-        player.camps = previous_camps;
+        player.identity().camps = previous_camps;
     } );
-    player.camps.clear();
+    player.identity().camps.clear();
 
     const tripoint_abs_omt camp_position{ 17, 19, 0 };
     platform_test_camp_scope camp_scope(
@@ -230,14 +230,14 @@ TEST_CASE( "lua_platform_player_owned_camp_query_matches_native_condition",
         return native_result;
     };
 
-    player.camps.insert( tripoint_abs_omt{ 900, 900, 0 } );
+    player.identity().camps.insert( tripoint_abs_omt{ 900, 900, 0 } );
     CHECK_FALSE( compare_with_native() );
-    player.camps.clear();
-    player.camps.insert( camp_position );
+    player.identity().camps.clear();
+    player.identity().camps.insert( camp_position );
     CHECK_FALSE( compare_with_native() );
     camp_scope.camp->set_owner( player.get_faction()->id );
     CHECK( compare_with_native() );
-    player.camps.clear();
+    player.identity().camps.clear();
     CHECK_FALSE( compare_with_native() );
 }
 

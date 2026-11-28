@@ -107,8 +107,8 @@ TEST_CASE( "item_repair_menu_starts_ordinary_damage_repair", "[item][repair][rep
     REQUIRE( target->degradation() == 0 );
     REQUIRE( target->faults.empty() );
     you.mend_item( item_location( target ), false );
-    REQUIRE( you.activity.id() == ACT_REPAIR_ITEM );
-    const auto *repair = dynamic_cast<const repair_activity_actor *>( you.activity.actor.get() );
+    REQUIRE( you.mind().activity.id() == ACT_REPAIR_ITEM );
+    const auto *repair = dynamic_cast<const repair_activity_actor *>( you.mind().activity.actor.get() );
     REQUIRE( repair );
     REQUIRE( repair->preferred_target );
     CHECK( resolve_item_source( you, get_map(), repair->source.portable ) == tool );
@@ -179,7 +179,7 @@ TEST_CASE( "item_repair_tools_preserve_tool_and_material_requirements",
         CHECK( options[0].available == available );
         if( available ) {
             REQUIRE( item_repair::start( you, target, options[0] ) );
-            const auto *repair = dynamic_cast<const repair_activity_actor *>( you.activity.actor.get() );
+            const auto *repair = dynamic_cast<const repair_activity_actor *>( you.mind().activity.actor.get() );
             REQUIRE( repair );
             REQUIRE( repair->preferred_target );
             CHECK( resolve_item_source( you, get_map(), repair->source.portable ) == options[0].tool );
@@ -188,7 +188,7 @@ TEST_CASE( "item_repair_tools_preserve_tool_and_material_requirements",
     }
     if( !discoverable || !available ) {
         you.mend_item( item_location( target ), false );
-        CHECK( you.activity.is_null() );
+        CHECK( you.mind().activity.is_null() );
         CHECK( target->damage() == 2000 );
     }
 }
@@ -205,7 +205,7 @@ TEST_CASE( "item_repair_fault_mending_remains_available", "[item][repair][repair
     target->set_fault( fault_spearhead_bent_socket, true, nullptr, true );
     REQUIRE( target->has_fault( fault_spearhead_bent_socket ) );
     you.mend_item( item_location( target ), false );
-    CHECK( you.activity.id() == ACT_MEND_ITEM );
+    CHECK( you.mind().activity.id() == ACT_MEND_ITEM );
 }
 
 TEST_CASE( "item_repair_restores_faultless_combat_wear_to_full", "[item][repair][repair_menu]" )
@@ -260,8 +260,8 @@ TEST_CASE( "item_repair_restores_faultless_combat_wear_to_full", "[item][repair]
         REQUIRE( actor->can_use_tool( you, *tool, false ) );
         REQUIRE( actor->can_repair_target( you, *target, false, true ) );
         you.mend_item( item_location( target ), false );
-        REQUIRE( you.activity.id() == ACT_REPAIR_ITEM );
-        auto *repair = dynamic_cast<repair_activity_actor *>( you.activity.actor.get() );
+        REQUIRE( you.mind().activity.id() == ACT_REPAIR_ITEM );
+        auto *repair = dynamic_cast<repair_activity_actor *>( you.mind().activity.actor.get() );
         REQUIRE( repair );
         REQUIRE( repair->preferred_target );
         repair_activity_choice choice;
@@ -269,13 +269,13 @@ TEST_CASE( "item_repair_restores_faultless_combat_wear_to_full", "[item][repair]
         choice.repeat = static_cast<int>( repair_repeat::FULL );
         choice.material = { usage_from::map, item_comp( itype_mc_steel_chunk, 1 ) };
         REQUIRE( repair->apply_choice( you, choice ) );
-        for( int attempt = 0; attempt < 100 && you.activity && !repair->waiting; ++attempt ) {
-            repair->finish( you.activity, you );
-            if( you.activity && !repair->waiting ) {
-                CHECK( you.activity.moves_left == actor->move_cost );
+        for( int attempt = 0; attempt < 100 && you.mind().activity && !repair->waiting; ++attempt ) {
+            repair->finish( you.mind().activity, you );
+            if( you.mind().activity && !repair->waiting ) {
+                CHECK( you.mind().activity.moves_left == actor->move_cost );
             }
         }
-        CHECK( ( !you.activity || repair->waiting ) );
+        CHECK( ( !you.mind().activity || repair->waiting ) );
         you.cancel_activity();
         CHECK( target->damage() == 0 );
         CHECK( target->degradation() == 0 );
@@ -290,8 +290,8 @@ static void finish_mending( Character &you, const item_location &target,
 {
     REQUIRE( target->has_fault( fault ) );
     you.assign_activity( mend_item_activity_actor( fix->time, target, fault, fix ) );
-    you.activity.actor->finish( you.activity, you );
-    REQUIRE( you.activity.is_null() );
+    you.mind().activity.actor->finish( you.mind().activity, you );
+    REQUIRE( you.mind().activity.is_null() );
 }
 
 TEST_CASE( "item_mending_restores_residual_wear_after_the_last_fault",

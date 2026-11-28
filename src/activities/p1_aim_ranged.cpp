@@ -73,7 +73,7 @@ static const std::string gun_mechanical_simple( "gun_mechanical_simple" );
 
 aim_activity_actor::aim_activity_actor()
 {
-    initial_view_offset = get_avatar().view_offset;
+    initial_view_offset = get_avatar().mind().view_offset;
 }
 
 aim_activity_actor aim_activity_actor::use_wielded( bool sweeping )
@@ -211,7 +211,7 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
     }
 
     if( gun->has_flag( json_flag_ALWAYS_AIMED ) ) {
-        you.recoil = 0;
+        you.body_state().recoil = 0;
     }
 
     g->temp_exit_fullscreen();
@@ -303,9 +303,9 @@ void aim_activity_actor::finish( player_activity &act, Character &who )
     aim_actor.initial_view_offset = this->initial_view_offset;
 
     // if invalid target or it's dead - reset it so a new one is acquired
-    shared_ptr_fast<Creature> last_target = who.last_target.lock();
+    shared_ptr_fast<Creature> last_target = who.mind().last_target.lock();
     if( !last_target || last_target->is_dead_state() ) {
-        who.last_target.reset();
+        who.mind().last_target.reset();
     }
     if( remote ) {
         cata_mp::client_finish_firearm_activity();
@@ -428,11 +428,11 @@ void aim_activity_actor::update_bionic_weapon( unsigned int uid, const item &wea
 void aim_activity_actor::restore_view() const
 {
     avatar &player_character = get_avatar();
-    bool changed_z = player_character.view_offset.z() != initial_view_offset.z();
-    player_character.view_offset = initial_view_offset;
+    bool changed_z = player_character.mind().view_offset.z() != initial_view_offset.z();
+    player_character.mind().view_offset = initial_view_offset;
     if( changed_z ) {
         // reality_bubble to indicate need to adjust when/if remote operation is implemented.
-        reality_bubble().invalidate_map_cache( player_character.view_offset.z() );
+        reality_bubble().invalidate_map_cache( player_character.mind().view_offset.z() );
         g->invalidate_main_ui_adaptor();
     }
 }
@@ -446,22 +446,22 @@ bool aim_activity_actor::load_RAS_weapon()
     // selected gun_mode might come from a gunmod
     item_location used_gun = &*gun != &*weapon ? item_location( weapon, &*gun ) : weapon;
     const auto ammo_location_is_valid = [&]() -> bool {
-        if( !you.ammo_location )
+        if( !you.inventory_state().ammo_location )
     {
         return false;
     }
-    if( !gun->can_reload_with( *you.ammo_location.get_item(), false ) )
+    if( !gun->can_reload_with( *you.inventory_state().ammo_location.get_item(), false ) )
         {
             return false;
         }
-        if( square_dist( you.pos_abs(), you.ammo_location.pos_abs() ) > 1 )
+        if( square_dist( you.pos_abs(), you.inventory_state().ammo_location.pos_abs() ) > 1 )
         {
             return false;
         }
         return true;
     };
     item::reload_option opt = ammo_location_is_valid() ? item::reload_option( &you, weapon,
-        you.ammo_location, item::reload_option::POCKET_FALLBACK ) : you.select_ammo( used_gun );
+        you.inventory_state().ammo_location, item::reload_option::POCKET_FALLBACK ) : you.select_ammo( used_gun );
     if( !opt ) {
         // Menu canceled
         return false;

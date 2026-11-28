@@ -190,9 +190,9 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
     std::vector<const bionic *> bionics;
 
     if( ctx.has_patient ) {
-        ctx.patient_busy = patient.activity.id() == ACT_OPERATION;
+        ctx.patient_busy = patient.mind().activity.id() == ACT_OPERATION;
         if( ctx.patient_busy ) {
-            ctx.busy_remaining = to_string( time_duration::from_moves( patient.activity.moves_left ) );
+            ctx.busy_remaining = to_string( time_duration::from_moves( patient.mind().activity.moves_left ) );
         } else {
             ctx.unsafe_usage = &Operator == &null_player || ( &Operator == &you && &patient == &you );
             for( const item &supplies : here.i_at( examp ) ) {
@@ -207,7 +207,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
             ctx.leg_splint_count = static_cast<int>( leg_splints.size() );
             ctx.patient_is_avatar = patient.is_avatar();
             ctx.patient_disp_name = patient.disp_name();
-            for( const bionic &bio : *patient.my_bionics ) {
+            for( const bionic &bio : *patient.body_state().my_bionics ) {
                 if( item::type_is_defined( bio.info().itype() ) ) {
                     bio_list.emplace_back( bio.id );
                     bionics.push_back( &bio );

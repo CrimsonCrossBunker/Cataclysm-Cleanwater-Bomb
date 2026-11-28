@@ -24,8 +24,8 @@ namespace
 {
 bool throwing_in_mech( Character &who )
 {
-    return who.is_mounted() && who.mounted_creature &&
-           who.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH );
+    return who.is_mounted() && who.body_state().mounted_creature &&
+           who.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH );
 }
 
 
@@ -61,7 +61,7 @@ bool can_prepare_throw( Character &who, const item_location &source )
         return false;
     }
     if( throwing_in_mech( who ) ) {
-        return who.mounted_creature->check_mech_powered();
+        return who.body_state().mounted_creature->check_mech_powered();
     }
     return throw_keeps_wielded( who, source ) || who.can_wield( *source ).success();
 }
@@ -101,9 +101,9 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
             return false;
         }
         const tripoint_bub_ms target = here.get_bub( *intent.target );
-        who.last_target_pos = *intent.target;
+        who.mind().last_target_pos = *intent.target;
         Creature *victim = get_creature_tracker().creature_at( target, true );
-        who.last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
+        who.mind().last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
         const safe_reference<Creature> actor = who.get_safe_reference();
         mark_ranged_target( who, true );
         return actor && source && wielded && launch_sling( who, source, target ).has_value();
@@ -174,9 +174,9 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
         return false;
     }
     const tripoint_bub_ms target = here.get_bub( *intent.target );
-    who.last_target_pos = *intent.target;
+    who.mind().last_target_pos = *intent.target;
     Creature *victim = get_creature_tracker().creature_at( target, true );
-    who.last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
+    who.mind().last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
     mark_ranged_target( who, true );
     if( !actor || !weapon || ( keep_wielded && !source ) ) {
         return false;

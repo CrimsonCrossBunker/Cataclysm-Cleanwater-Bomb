@@ -625,12 +625,12 @@ struct platform_trade_quote_fixture {
                    tripoint_abs_omt{ 220, 220, 0 } ) ) {
         seller.normalize();
         seller.setID( character_id( seller_number ), true );
-        buyer->cash = std::numeric_limits<int>::max();
+        buyer->identity().cash = std::numeric_limits<int>::max();
         cata::lua_platform::register_npc_handle_identity( *buyer );
 
         item charge_stack( itype_id( "9mm" ), calendar::turn_zero );
         charge_stack.charges = 8;
-        live_item = &seller.inv->add_item(
+        live_item = &seller.inventory_state().inv->add_item(
                          std::move( charge_stack ), false, false, false );
 
         seller_handle = cata::lua_platform::game_handle::from_creature(
@@ -785,16 +785,16 @@ struct platform_trade_commit_fixture {
                    tripoint_abs_omt{ 230, 230, 0 } ) ) {
         seller.normalize();
         seller.setID( character_id( seller_number ), true );
-        buyer->cash = std::numeric_limits<int>::max();
+        buyer->identity().cash = std::numeric_limits<int>::max();
         cata::lua_platform::register_npc_handle_identity( *buyer );
 
         item seller_stack( itype_id( "9mm" ), calendar::turn_zero );
         seller_stack.charges = 8;
-        live_item = &seller.inv->add_item(
+        live_item = &seller.inventory_state().inv->add_item(
                          std::move( seller_stack ), false, false, false );
 
         item buyer_value( itype_id( "2x4" ), calendar::turn_zero );
-        buyer_item = &buyer->inv->add_item(
+        buyer_item = &buyer->inventory_state().inv->add_item(
                           std::move( buyer_value ), false, false, false );
 
         seller_handle = cata::lua_platform::game_handle::from_creature(
@@ -913,7 +913,7 @@ struct platform_trade_commit_fixture {
         if( charges > 0 && value.count_by_charges() ) {
             value.charges = charges;
         }
-        return &buyer->inv->add_item(
+        return &buyer->inventory_state().inv->add_item(
                    std::move( value ), false, false, false );
     }
 

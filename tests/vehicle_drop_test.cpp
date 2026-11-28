@@ -74,7 +74,7 @@ TEST_CASE( "deliberate_vehicle_drop_does_not_return_items_to_character",
         REQUIRE_FALSE( veh->add_item( here, cargo_part, dropped ) );
     }
     if( wear_backpack ) {
-        REQUIRE( you.worn.wear_item( you, item( itype_backpack ), false, false ) );
+        REQUIRE( you.inventory_state().worn.wear_item( you, item( itype_backpack ), false, false ) );
         REQUIRE( you.can_stash( dropped ) );
     }
     const size_t original_cargo_size = cargo.size();

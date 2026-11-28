@@ -147,10 +147,10 @@ void craft_activity_actor::deliver_owned_results( Character &who,
     }
     if( input_needed == "components" ) {
         const safe_reference<Creature> lifetime = who.get_safe_reference();
-        const std::uint64_t identity = who.activity.identity_generation();
+        const std::uint64_t identity = who.mind().activity.identity_generation();
         item_location workpiece = craft_item;
         const bool ready = unload_craft_components( who, workpiece, liquids );
-        if( !lifetime || who.activity.identity_generation() != identity ) {
+        if( !lifetime || who.mind().activity.identity_generation() != identity ) {
             return;
         }
         if( !workpiece ) {
@@ -174,16 +174,16 @@ void craft_activity_actor::deliver_owned_results( Character &who,
     next_location = craft_item.where_recursive() == item_location::type::character ?
                     std::nullopt : std::make_optional( craft_item.pos_abs() );
     const safe_reference<Creature> lifetime = who.get_safe_reference();
-    const std::uint64_t identity = who.activity.identity_generation();
+    const std::uint64_t identity = who.mind().activity.identity_generation();
     // Completion callbacks can replace the activity. Do not give them a
     // reference to storage owned by this actor, which they may destroy.
     item_location workpiece = craft_item;
     const bool done = deliver_owned_craft( who, workpiece, liquids );
-    if( !lifetime || who.activity.identity_generation() != identity ) {
+    if( !lifetime || who.mind().activity.identity_generation() != identity ) {
         return;
     }
     craft_item = workpiece;
-    who.activity.targets = workpiece ? std::vector<item_location> { workpiece } :
+    who.mind().activity.targets = workpiece ? std::vector<item_location> { workpiece } :
                            std::vector<item_location> {};
     if( done ) {
         if( is_long ) {
@@ -571,7 +571,7 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
                 if( ccb::legacy_frontends::menus::confirm_item_yn(
                         "p1_craft::keep_practicing", prompt_msg ) ) {
                     is_long = true;
-                    *( crafter.last_craft ) = craft_command( &craft.get_making(), 1, is_long, &crafter, location );
+                    *( crafter.inventory_state().last_craft ) = craft_command( &craft.get_making(), 1, is_long, &crafter, location );
                 }
             }
         }
@@ -582,8 +582,8 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
         crafter.cancel_activity();
         crafter.complete_craft( craft_copy, location );
         if( will_continue ) {
-            if( crafter.making_would_work( crafter.lastrecipe, craft_copy.get_making_batch_size() ) ) {
-                crafter.last_craft->execute( location );
+            if( crafter.making_would_work( crafter.inventory_state().lastrecipe, craft_copy.get_making_batch_size() ) ) {
+                crafter.inventory_state().last_craft->execute( location );
             }
         }
     } else {

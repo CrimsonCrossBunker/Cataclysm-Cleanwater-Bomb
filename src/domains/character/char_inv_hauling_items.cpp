@@ -115,26 +115,26 @@ std::string Character::weapname( bool color_faults ) const
 std::string Character::weapname_simple( bool color_faults ) const
 {
     //To make wield state consistent, gun_nam; when calling tname, is disabling 'with_collapsed' flag
-    if( weapon.is_gun() ) {
-        gun_mode current_mode = weapon.gun_current_mode();
+    if( inventory_.weapon.is_gun() ) {
+        gun_mode current_mode = inventory_.weapon.gun_current_mode();
         const bool no_mode = !current_mode.target;
         tname::segment_bitset segs( tname::default_tname );
         segs.reset( tname::segments::TAGS );
-        std::string gun_name = no_mode ? weapon.display_name( 1, color_faults ) :
+        std::string gun_name = no_mode ? inventory_.weapon.display_name( 1, color_faults ) :
                                current_mode->tname( 1, segs, color_faults );
         return gun_name;
 
     } else if( !is_armed() ) {
         return _( "fists" );
     } else {
-        return weapon.tname( 1, tname::default_tname, color_faults );
+        return inventory_.weapon.tname( 1, tname::default_tname, color_faults );
     }
 }
 
 std::string Character::weapname_mode() const
 {
-    if( weapon.is_gun() ) {
-        gun_mode current_mode = weapon.gun_current_mode();
+    if( inventory_.weapon.is_gun() ) {
+        gun_mode current_mode = inventory_.weapon.gun_current_mode();
         const bool no_mode = !current_mode.target;
         std::string gunmode;
         if( !no_mode && current_mode->gun_all_modes().size() > 1 ) {
@@ -151,9 +151,9 @@ std::string Character::weapname_ammo() const
     // Per-pocket summary for multimag guns. Single-well aggregation
     // resolves ammo_capacity(NULL_ID) == 0 on an empty projectile
     // pocket and prints "/0".
-    if( weapon.uses_firing_requirements() && weapon.is_gun() ) {
+    if( inventory_.weapon.uses_firing_requirements() && inventory_.weapon.is_gun() ) {
         std::vector<std::string> parts;
-        for( const item_pocket *p : weapon.get_pockets( []( const item_pocket & ) {
+        for( const item_pocket *p : inventory_.weapon.get_pockets( []( const item_pocket & ) {
         return true;
     } ) ) {
             int cur = 0;
@@ -214,8 +214,8 @@ std::string Character::weapname_ammo() const
         }
         return "(" + joined + ")";
     }
-    if( weapon.is_gun() ) {
-        gun_mode current_mode = weapon.gun_current_mode();
+    if( inventory_.weapon.is_gun() ) {
+        gun_mode current_mode = inventory_.weapon.gun_current_mode();
         const bool no_mode = !current_mode.target;
         // only required for empty mags and empty guns
         std::string mag_ammo;
@@ -261,7 +261,7 @@ void Character::toggle_hauling()
 {
     map &here = get_map();
 
-    if( hauling ) {
+    if( inventory_.hauling ) {
         stop_hauling();
     } else {
         std::vector<item_location> items = here.get_haulable_items( pos_bub() );
@@ -294,17 +294,17 @@ void Character::start_hauling( const std::vector<item_location> &items_to_haul =
         add_msg_if_player( m_warning, _( "Your hands are not free, which makes hauling slower." ) );
     }
 
-    hauling = true;
-    haul_list = items_to_haul;
+    inventory_.hauling = true;
+    inventory_.haul_list = items_to_haul;
 }
 
 void Character::stop_hauling()
 {
-    if( hauling ) {
+    if( inventory_.hauling ) {
         add_msg_if_player( _( "You stop hauling items." ) );
-        hauling = false;
-        autohaul = false;
-        haul_list.clear();
+        inventory_.hauling = false;
+        inventory_.autohaul = false;
+        inventory_.haul_list.clear();
     }
     if( has_activity( ACT_MOVE_ITEMS ) ) {
         cancel_activity();
@@ -313,12 +313,12 @@ void Character::stop_hauling()
 
 bool Character::is_hauling() const
 {
-    return hauling;
+    return inventory_.hauling;
 }
 
 void Character::start_autohaul()
 {
-    autohaul = true;
+    inventory_.autohaul = true;
     if( !is_hauling() ) {
         start_hauling();
     }
@@ -326,43 +326,43 @@ void Character::start_autohaul()
 
 void Character::stop_autohaul()
 {
-    autohaul = false;
-    if( haul_list.empty() ) {
+    inventory_.autohaul = false;
+    if( inventory_.haul_list.empty() ) {
         stop_hauling();
     }
 }
 
 bool Character::is_autohauling() const
 {
-    return autohaul;
+    return inventory_.autohaul;
 }
 
 bool Character::trim_haul_list( const std::vector<item_location> &valid_items )
 {
-    size_t qty_before = haul_list.size();
-    haul_list.erase( std::remove_if( haul_list.begin(),
-    haul_list.end(), [&valid_items]( const item_location & it ) {
+    size_t qty_before = inventory_.haul_list.size();
+    inventory_.haul_list.erase( std::remove_if( inventory_.haul_list.begin(),
+    inventory_.haul_list.end(), [&valid_items]( const item_location & it ) {
         return std::count( valid_items.begin(), valid_items.end(), it ) == 0;
-    } ), haul_list.end() );
+    } ), inventory_.haul_list.end() );
 
-    const bool lost_items = qty_before != haul_list.size();
+    const bool lost_items = qty_before != inventory_.haul_list.size();
     // Several charge stacks can merge when dropped on the same tile.  Their
     // returned locations then all refer to one item, which must only be moved once.
     std::unordered_set<const item *> seen;
-    haul_list.erase( std::remove_if( haul_list.begin(),
-    haul_list.end(), [&seen]( const item_location & it ) {
+    inventory_.haul_list.erase( std::remove_if( inventory_.haul_list.begin(),
+    inventory_.haul_list.end(), [&seen]( const item_location & it ) {
         return !seen.insert( it.get_item() ).second;
-    } ), haul_list.end() );
+    } ), inventory_.haul_list.end() );
 
     return lost_items;
 }
 
 void Character::migrate_items_to_storage( bool disintegrate )
 {
-    inv->visit_items( [&]( const item * it, item * ) {
+    inventory_.inv->visit_items( [&]( const item * it, item * ) {
         if( disintegrate ) {
             if( try_add( *it, /*avoid=*/nullptr, it ) == item_location::nowhere ) {
-                std::string profession_id = prof->ident().str();
+                std::string profession_id = identity_.prof->ident().str();
                 debugmsg( "ERROR: Could not put %s (%s) into inventory.  Check if the "
                           "profession (%s) has enough space.",
                           it->tname(), it->typeId().str(), profession_id );
@@ -377,7 +377,7 @@ void Character::migrate_items_to_storage( bool disintegrate )
         }
         return VisitResponse::SKIP;
     } );
-    inv->clear();
+    inventory_.inv->clear();
 }
 
 std::string Character::is_snuggling() const
@@ -387,7 +387,7 @@ std::string Character::is_snuggling() const
     item_stack::const_iterator begin = items_here.begin();
     item_stack::const_iterator end = items_here.end();
 
-    if( in_vehicle ) {
+    if( body_state_.in_vehicle ) {
         if( const std::optional<vpart_reference> ovp = here.veh_at( pos_bub() ).cargo() ) {
             const vehicle_stack vs = ovp->items();
             begin = vs.begin();
@@ -428,7 +428,7 @@ std::string Character::is_snuggling() const
 bool Character::can_use_pockets() const
 {
     // TODO Check that the pocket actually has enough space for the wielded item?
-    return weapon.volume() < 500_ml;
+    return inventory_.weapon.volume() < 500_ml;
 }
 
 // If the player's head is not encumbered, check if hood can be put up
@@ -458,13 +458,13 @@ bool Character::add_or_drop_with_msg( item &it, const bool /*unloading*/, const 
         bool wielded_has_it = false;
         // Cannot use weapon.has_item(it) because it skips any pockets that
         // are not containers such as magazines and magazine wells.
-        for( const item *scan_contents : weapon.all_items_top() ) {
+        for( const item *scan_contents : inventory_.weapon.all_items_top() ) {
             if( scan_contents == &it ) {
                 wielded_has_it = true;
                 break;
             }
         }
-        const std::vector<item *> wielded_mags = weapon.magazines_current();
+        const std::vector<item *> wielded_mags = inventory_.weapon.magazines_current();
         const bool wielded_mag_collision = std::find( wielded_mags.begin(), wielded_mags.end(),
             &it ) != wielded_mags.end();
         const bool allow_wield = !wielded_has_it && !wielded_mag_collision;
@@ -496,12 +496,12 @@ bool Character::unload( item_location &loc, bool bypass_activity,
 
 void Character::invalidate_pseudo_items()
 {
-    pseudo_items_valid = false;
+    inventory_.pseudo_items_valid = false;
 }
 
 void Character::on_worn_item_transform( const item &old_it, const item &new_it )
 {
-    morale->on_worn_item_transform( old_it, new_it );
+    mind_.morale->on_worn_item_transform( old_it, new_it );
 }
 
 void Character::leak_items()
@@ -509,15 +509,15 @@ void Character::leak_items()
     map &here = get_map();
 
     std::vector<item_location> removed_items;
-    if( weapon.is_container() ) {
-        if( weapon.leak( here, this, pos_bub() ) ) {
-            weapon.spill_contents( pos_bub() );
+    if( inventory_.weapon.is_container() ) {
+        if( inventory_.weapon.leak( here, this, pos_bub() ) ) {
+            inventory_.weapon.spill_contents( pos_bub() );
         }
-    } else if( weapon.made_of( phase_id::LIQUID ) ) {
-        if( weapon.leak( here, this, pos_bub() ) ) {
-            here.add_item_or_charges( pos_bub(), weapon );
-            removed_items.emplace_back( *this, &weapon );
-            add_msg_if_player( m_warning, _( "%s spilled from your hand." ), weapon.tname() );
+    } else if( inventory_.weapon.made_of( phase_id::LIQUID ) ) {
+        if( inventory_.weapon.leak( here, this, pos_bub() ) ) {
+            here.add_item_or_charges( pos_bub(), inventory_.weapon );
+            removed_items.emplace_back( *this, &inventory_.weapon );
+            add_msg_if_player( m_warning, _( "%s spilled from your hand." ), inventory_.weapon.tname() );
         }
     }
 
@@ -537,8 +537,8 @@ void Character::leak_items()
 
 void Character::process_items( map *here )
 {
-    if( weapon.process( *here, this, pos_bub( *here ) ) ) {
-        weapon.spill_contents( here,  pos_bub( *here ) );
+    if( inventory_.weapon.process( *here, this, pos_bub( *here ) ) ) {
+        inventory_.weapon.spill_contents( here,  pos_bub( *here ) );
         remove_weapon();
     }
 
@@ -557,7 +557,7 @@ void Character::process_items( map *here )
     }
 
     // Active item processing done, now we're recharging.
-    if( worn.check_item_encumbrance_flag( get_check_encumbrance() ) ) {
+    if( inventory_.worn.check_item_encumbrance_flag( get_check_encumbrance() ) ) {
         calc_encumbrance();
         set_check_encumbrance( false );
     }
@@ -595,7 +595,7 @@ void Character::process_items( map *here )
 
 void Character::search_surroundings()
 {
-    if( controlling_vehicle ) {
+    if( body_state_.controlling_vehicle ) {
         return;
     }
     if( has_effect( effect_subaquatic_sonar ) && is_underwater() && calendar::once_every( 4_turns ) ) {

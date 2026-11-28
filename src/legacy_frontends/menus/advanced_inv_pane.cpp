@@ -158,7 +158,7 @@ std::vector<advanced_inv_listitem> avatar::get_AIM_inventory( const advanced_inv
 {
     size_t item_index = 0;
 
-    std::vector<advanced_inv_listitem> items = worn.get_AIM_inventory( item_index, *this, pane,
+    std::vector<advanced_inv_listitem> items = inventory_.worn.get_AIM_inventory( item_index, *this, pane,
         square );
 
     item_location weapon = get_wielded_item();
@@ -227,7 +227,7 @@ void advanced_inventory_pane::add_items_from_area( advanced_inv_area &square,
             }
         }
 
-        u.worn.add_AIM_items_from_area( u, square, *this );
+        u.inventory_state().worn.add_AIM_items_from_area( u, square, *this );
     } else if( square.id == AIM_CONTAINER ) {
         square.volume = 0_ml;
         square.weight = 0_gram;

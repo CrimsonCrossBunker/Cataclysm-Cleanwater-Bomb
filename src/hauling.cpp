@@ -51,7 +51,7 @@ void hauling_selection::deserialize( const JsonObject &data )
 
 bool execute_hauling( Character &who, map &here, const hauling_selection &choice )
 {
-    if( who.activity || who.pos_abs() != choice.position ) {
+    if( who.mind().activity || who.pos_abs() != choice.position ) {
         return false;
     }
     if( choice.action == "stop" ) {
@@ -62,7 +62,7 @@ bool execute_hauling( Character &who, map &here, const hauling_selection &choice
         if( choice.filter.size() > 4096 ) {
             return false;
         }
-        who.hauling_filter = choice.filter;
+        who.inventory_state().hauling_filter = choice.filter;
         return true;
     }
     if( choice.action == "autohaul" && !choice.enable_autohaul ) {
@@ -134,8 +134,8 @@ bool execute_hauling( Character &who, map &here, const hauling_selection &choice
                 selected[i] = split;
             }
         }
-        if( selected != who.haul_list ) {
-            who.suppress_autohaul = true;
+        if( selected != who.inventory_state().haul_list ) {
+            who.inventory_state().suppress_autohaul = true;
         }
     }
     who.start_hauling( selected );

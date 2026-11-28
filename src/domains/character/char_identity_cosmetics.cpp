@@ -171,7 +171,7 @@ void Character::randomize_height()
     // Height distribution data is taken from CDC distributes statistics for the US population
     // https://github.com/CleverRaven/Cataclysm-DDA/pull/49270#issuecomment-861339732
     const int x = std::round( normal_roll( 168.35, 15.50 ) );
-    init_height = clamp( x, Character::min_height(), Character::max_height() );
+    identity_.init_height = clamp( x, Character::min_height(), Character::max_height() );
 }
 
 int Character::count_threshold_substitute_traits() const
@@ -198,7 +198,7 @@ int Character::get_oxygen_max() const
 void Character::randomize_heartrate()
 {
     // assume starting character is sedentary so we have some room to go down for cardio hr lowering
-    avg_nat_bpm = rng_normal( 70, 90 );
+    body_state_.avg_nat_bpm = rng_normal( 70, 90 );
 }
 
 void Character::randomize_blood()
@@ -224,13 +224,13 @@ void Character::randomize_blood()
     for( const std::tuple<double, blood_type, bool> &type : blood_type_distribution ) {
         cumulative_prob += std::get<0>( type );
         if( x <= cumulative_prob ) {
-            my_blood_type = std::get<1>( type );
-            blood_rh_factor = std::get<2>( type );
+            body_state_.my_blood_type = std::get<1>( type );
+            body_state_.blood_rh_factor = std::get<2>( type );
             return;
         }
     }
-    my_blood_type = blood_type::blood_AB;
-    blood_rh_factor = false;
+    body_state_.my_blood_type = blood_type::blood_AB;
+    body_state_.blood_rh_factor = false;
 }
 void Character::randomize_cosmetics()
 {
@@ -239,7 +239,7 @@ void Character::randomize_cosmetics()
     randomize_cosmetic_trait( type_skin_tone );
     randomize_cosmetic_trait( type_eye_color );
     //arbitrary 50% chance to add beard to male characters
-    if( male && one_in( 2 ) ) {
+    if( identity_.male && one_in( 2 ) ) {
         randomize_cosmetic_trait( type_facial_hair );
     } else {
         set_mutation( trait_FACIAL_HAIR_NONE );
@@ -252,7 +252,7 @@ void Character::starting_inv_damage_worn( int days )
     int chances_to_damage = std::max( days / 14 + rng( -3, 3 ), 0 );
     do {
         std::vector<item *> worn_items;
-        worn.inv_dump( worn_items );
+        inventory_.worn.inv_dump( worn_items );
         if( !worn_items.empty() ) {
             item *to_damage = random_entry( worn_items );
             int damage_count = rng( 1, 3 );
@@ -304,7 +304,7 @@ const std::string &Character::symbol() const
 
 creature_size Character::get_size() const
 {
-    return size_class;
+    return body_state_.size_class;
 }
 
 std::string Character::disp_name( bool possessive, bool capitalize_first ) const
@@ -315,16 +315,16 @@ std::string Character::disp_name( bool possessive, bool capitalize_first ) const
 
 std::string Character::disp_profession() const
 {
-    if( !custom_profession.empty() ) {
-        return custom_profession;
+    if( !identity_.custom_profession.empty() ) {
+        return identity_.custom_profession;
     }
     if( is_npc() && as_npc()->myclass != npc_class_id::NULL_ID() ) {
-        if( play_name_suffix ) {
-            return play_name_suffix.value();
+        if( identity_.play_name_suffix ) {
+            return identity_.play_name_suffix.value();
         }
     }
-    if( prof != nullptr && prof != profession::generic() ) {
-        return prof->gender_appropriate_name( male );
+    if( identity_.prof != nullptr && identity_.prof != profession::generic() ) {
+        return identity_.prof->gender_appropriate_name( identity_.male );
     }
     return "";
 }
@@ -381,12 +381,12 @@ void Character::add_msg_player_or_say( const game_message_params &params,
 
 std::string Character::get_name() const
 {
-    return play_name.value_or( name );
+    return identity_.play_name.value_or( identity_.name );
 }
 
 std::vector<std::string> Character::get_grammatical_genders() const
 {
-    if( male ) {
+    if( identity_.male ) {
         return { "m" };
     } else {
         return { "f" };
@@ -438,30 +438,30 @@ nc_color Character::symbol_color() const
 
 void Character::reset_chargen_attributes()
 {
-    init_age = 25;
-    init_height = 175;
+    identity_.init_age = 25;
+    identity_.init_height = 175;
 }
 
 int Character::base_age() const
 {
-    return init_age;
+    return identity_.init_age;
 }
 
 void Character::set_base_age( int age )
 {
-    init_age = age;
+    identity_.init_age = age;
 }
 
 void Character::mod_base_age( int mod )
 {
-    init_age += mod;
+    identity_.init_age += mod;
 }
 
 int Character::age( time_point when ) const
 {
     int years_since_cataclysm = to_turns<int>( when - calendar::turn_zero ) /
                                 to_turns<int>( calendar::year_length() );
-    return init_age + years_since_cataclysm;
+    return identity_.init_age + years_since_cataclysm;
 }
 
 std::string Character::age_string( time_point when ) const
@@ -506,17 +506,17 @@ int Character::max_height( creature_size size_category )
 
 int Character::base_height() const
 {
-    return init_height;
+    return identity_.init_height;
 }
 
 void Character::set_base_height( int height )
 {
-    init_height = height;
+    identity_.init_height = height;
 }
 
 void Character::mod_base_height( int mod )
 {
-    init_height += mod;
+    identity_.init_height += mod;
 }
 
 std::string Character::height_string() const
@@ -561,11 +561,11 @@ int Character::intimidation() const
 {
     /** @EFFECT_STR increases intimidation factor */
     int ret = get_str() * 2;
-    if( weapon.is_gun() ) {
+    if( inventory_.weapon.is_gun() ) {
         ret += 10;
     }
     for( const damage_type &dt : damage_type::get_all() ) {
-        if( dt.melee_only && weapon.damage_melee( dt.id ) >= 12 ) {
+        if( dt.melee_only && inventory_.weapon.damage_melee( dt.id ) >= 12 ) {
             ret += 5;
             break;
         }
@@ -636,18 +636,18 @@ bool Character::empathizes_with_monster( const mtype_id &monster ) const
 
 void Character::record_mental_metric_guilt_kill()
 {
-    mental_metric_guilt_kills++;
+    mind_.mental_metric_guilt_kills++;
     maybe_gain_insensitivity();
 }
 
 void Character::record_mental_metric_human_dissection()
 {
-    mental_metric_human_dissections++;
+    mind_.mental_metric_human_dissections++;
 }
 
 void Character::record_mental_metric_cannibalism()
 {
-    mental_metric_cannibalism++;
+    mind_.mental_metric_cannibalism++;
 }
 
 int Character::insensitivity_score() const
@@ -655,12 +655,12 @@ int Character::insensitivity_score() const
     const int days_survived = std::max( to_days < int > ( calendar::turn -
         calendar::start_of_cataclysm ),
                                         0 );
-    return mental_metric_guilt_kills * 5 +
-           std::max( std::min( mental_metric_human_dissections, 100 ) * 10,
+    return mind_.mental_metric_guilt_kills * 5 +
+           std::max( std::min( mind_.mental_metric_human_dissections, 100 ) * 10,
                      has_proficiency( proficiency_prof_dissect_humans ) ? 125 : 0 ) +
            std::min( get_kill_statistics().monster_kill_count(), 5000 ) / 10 +
            days_survived * 2 +
-           std::min( mental_metric_cannibalism, 100 );
+           std::min( mind_.mental_metric_cannibalism, 100 );
 }
 
 void Character::maybe_gain_insensitivity()
@@ -673,8 +673,8 @@ void Character::maybe_gain_insensitivity()
         calendar::start_of_cataclysm ),
                                         0 );
     if( days_survived < 30 || get_kill_statistics().monster_kill_count() < 100 ||
-        mental_metric_guilt_kills < 50 ||
-        ( mental_metric_human_dissections < 1 &&
+        mind_.mental_metric_guilt_kills < 50 ||
+        ( mind_.mental_metric_human_dissections < 1 &&
           !has_proficiency( proficiency_prof_dissect_humans ) ) ) {
         return;
     }

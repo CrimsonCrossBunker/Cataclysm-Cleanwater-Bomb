@@ -574,7 +574,7 @@ void npc::pretend_fire( const gun_mode &mode, int burst_rounds )
     }
     if( timed_burst ) {
         mod_moves( -firearm_burst_move_cost( std::max( 1, curshot ), mode.rpm, get_speed() ) );
-        recoil = MAX_RECOIL;
+        body_state_.recoil = MAX_RECOIL;
     }
 }
 
@@ -593,7 +593,7 @@ bool prepare_gun_to_fire( Character &who, item &it )
         // was the previous one successful or not will be resolved,
         // it would be safer to limit it somewhat
         who.mod_moves( -who.get_speed() );
-        who.recoil = MAX_RECOIL;
+        who.body_state().recoil = MAX_RECOIL;
         if( it.has_fault( fault_fail_to_feed ) ) {
             who.add_msg_if_player( m_good,
                                    _( "You manually cycle your %s, and load a new round." ),

@@ -130,9 +130,9 @@ sol::table list_npc_destinations(
     const Character &player = get_player_character();
     const tripoint_abs_omt npc_position = entry->pos_abs_omt();
     std::vector<npc_destination_entry> destinations;
-    destinations.reserve( player.camps.size() + 2 );
+    destinations.reserve( player.identity().camps.size() + 2 );
 
-    for( const tripoint_abs_omt &camp_position : player.camps ) {
+    for( const tripoint_abs_omt &camp_position : player.identity().camps ) {
         if( camp_position == npc_position ||
             overmap_buffer.seen( camp_position ) == om_vision_level::unseen ) {
             continue;
@@ -158,11 +158,11 @@ sol::table list_npc_destinations(
             player.pos_abs_omt()
         } );
     }
-    if( !player.omt_path.empty() ) {
+    if( !player.mind().omt_path.empty() ) {
         destinations.push_back( {
             "player_destination", "player",
             to_translation( "My destination" ).translated(),
-            player.omt_path.front()
+            player.mind().omt_path.front()
         } );
     }
 
@@ -228,7 +228,7 @@ sol::table set_npc_goal(
                          destination.is_invalid() || path.empty();
     if( invalid ) {
         entry->goal = npc::no_goal_point;
-        entry->omt_path.clear();
+        entry->mind().omt_path.clear();
         sol::table value = state.create_table();
         value["accepted"] = false;
         value["changed"] = false;
@@ -240,7 +240,7 @@ sol::table set_npc_goal(
     const bool changed = entry->goal != destination ||
                          entry->mission != NPC_MISSION_TRAVELLING;
     entry->goal = destination;
-    entry->omt_path = path;
+    entry->mind().omt_path = path;
     entry->set_mission( NPC_MISSION_TRAVELLING );
     entry->guard_pos = std::nullopt;
     entry->set_attitude( NPCATT_NULL );
@@ -251,7 +251,7 @@ sol::table set_npc_goal(
                         coords::origin::abs,
                         coords::scale::overmap_terrain,
                         entry->goal.raw() );
-    value["path_length"] = entry->omt_path.size();
+    value["path_length"] = entry->mind().omt_path.size();
     value["mission"] = io::enum_to_string( entry->mission );
     value["attitude"] = npc_attitude_id( entry->get_attitude() );
     return make_game_value_result(

@@ -287,11 +287,11 @@ avatar_talk_to_result avatar::talk_to( std::unique_ptr < talker > talk_with,
         return avatar_talk_to_result::completed;
     }
 
-    if( activity.id() == ACT_AIM && !has_weapon() ) {
+    if( mind_.activity.id() == ACT_AIM && !has_weapon() ) {
         cancel_activity();
         // don't query certain activities that are started from dialogue
-    } else if( activity.id() == ACT_TRAIN || activity.id() == ACT_WAIT_NPC ||
-               activity.id() == ACT_SOCIALIZE || activity.index == d.actor( true )->getID().get_value() ) {
+    } else if( mind_.activity.id() == ACT_TRAIN || mind_.activity.id() == ACT_WAIT_NPC ||
+               mind_.activity.id() == ACT_SOCIALIZE || mind_.activity.index == d.actor( true )->getID().get_value() ) {
         return avatar_talk_to_result::completed;
     }
 

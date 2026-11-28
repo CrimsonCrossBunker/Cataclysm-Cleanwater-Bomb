@@ -492,9 +492,9 @@ std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & 
         p->add_msg_if_player( m_bad, _( "Blech, that tastes gross!" ) );
         //reverse the harmful values of drinking this acid.
         double multiplier = -1;
-        p->stomach.mod_nutr( -p->nutrition_for( *it ) * multiplier );
+        p->metabolism().stomach.mod_nutr( -p->nutrition_for( *it ) * multiplier );
         p->mod_thirst( -it->get_comestible()->quench * multiplier );
-        p->stomach.mod_quench( 20 ); //acidproof people can drink acids like diluted water.
+        p->metabolism().stomach.mod_quench( 20 ); //acidproof people can drink acids like diluted water.
         p->mod_daily_health( it->get_comestible()->healthy * multiplier,
                              it->get_comestible()->healthy * multiplier );
         p->add_morale( morale_food_bad, it->get_comestible_fun() * multiplier, 60, 1_hours, 30_minutes,
@@ -549,7 +549,7 @@ std::optional<int> iuse::plantblech( Character *p, item *it, const tripoint_bub_
         }
 
         //reverses the harmful values of drinking fertilizer
-        p->stomach.mod_nutr( p->nutrition_for( *it ) * multiplier );
+        p->metabolism().stomach.mod_nutr( p->nutrition_for( *it ) * multiplier );
         p->mod_thirst( -it->get_comestible()->quench * multiplier );
         p->mod_daily_health( it->get_comestible()->healthy * multiplier,
                              it->get_comestible()->healthy * multiplier );

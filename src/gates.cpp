@@ -433,7 +433,7 @@ bool doors::forced_door_closing( const tripoint_bub_ms &p,
         } else if( npc_or_player->is_avatar() ) {
             add_msg( m_bad, _( "The %s hits you." ), door_name );
         }
-        if( npc_or_player->activity ) {
+        if( npc_or_player->mind().activity ) {
             npc_or_player->cancel_activity();
         }
         // TODO: make the npc angry?

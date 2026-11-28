@@ -409,7 +409,7 @@ bool execute( Character &who, map &here, const command &choice,
 {
     const tripoint_abs_ms origin = who.pos_abs();
     const tripoint_abs_ms target = choice.target.position;
-    if( who.activity || who.is_dead_state() || who.get_moves() <= 0 || who.cant_do_mounted( false ) ||
+    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 || who.cant_do_mounted( false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || origin != choice.origin ||
         origin.z() != target.z() || !here.inbounds( target ) || square_dist( origin, target ) > 1 ||
         get_craft_reservations().provider_tile_reserved( target ) ||

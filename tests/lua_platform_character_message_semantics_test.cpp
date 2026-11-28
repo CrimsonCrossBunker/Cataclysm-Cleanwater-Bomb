@@ -80,7 +80,7 @@ TEST_CASE( "lua_platform_character_messages_match_native_actor_targeted_hook",
     avatar &player_target = get_avatar();
     avatar item_user;
     item_user.normalize();
-    item &used_item = item_user.inv->add_item(
+    item &used_item = item_user.inventory_state().inv->add_item(
                           item( itype_efile_map ), false, false, false );
     npc beta;
     beta.normalize();

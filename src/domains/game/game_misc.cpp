@@ -230,10 +230,10 @@ void game::set_driving_view_offset( const point_rel_ms &p )
 {
     // remove the previous driving offset,
     // store the new offset and apply the new offset.
-    u.view_offset.raw() -=
+    u.mind().view_offset.raw() -=
                      driving_view_offset.raw(); // TODO: Implement -= etc. for relative coordinates.
     driving_view_offset = p;
-    u.view_offset.raw() +=
+    u.mind().view_offset.raw() +=
                      driving_view_offset.raw(); // TODO: Implement -= etc. for relative coordinates.
 }
 void game::init_draw_async_anim_curses( const tripoint_bub_ms &p, const std::string &ncstr,
@@ -251,7 +251,7 @@ void game::draw_async_anim_curses()
     // game::draw_async_anim_curses can be called multiple times, storing each animation to be played in async_anim_layer_curses
     // Iterate through every animation in async_anim_layer
     for( const auto &anim : async_anim_layer_curses ) {
-        const tripoint_bub_ms p = anim.first - u.view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
+        const tripoint_bub_ms p = anim.first - u.mind().view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
             -pos.z() );
         const std::string ncstr = anim.second.first;
         const nc_color nccol = anim.second.second;
@@ -285,7 +285,7 @@ void game::draw_blink_curses()
     const tripoint_bub_ms pos = u.pos_bub( here );
 
     for( const auto &anim : blink_layer_curses ) {
-        const tripoint_bub_ms p = anim.first - u.view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
+        const tripoint_bub_ms p = anim.first - u.mind().view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
             -u.posz() );
         const std::string ncstr = anim.second.first;
         const nc_color nccol = anim.second.second;
@@ -362,12 +362,12 @@ void game::draw_vehicle_guidance()
 {
     map &here = get_map();
     const vehicle *veh = controlled_vehicle( u, here );
-    if( !vehicle_guidance || !veh || is_looking || u.view_offset.z() != 0 ||
+    if( !vehicle_guidance || !veh || is_looking || u.mind().view_offset.z() != 0 ||
         veh->skidding || veh->is_flying_in_air() || veh->is_on_ramp ) {
         return;
     }
     const tripoint_bub_ms origin = veh->pos_bub( here );
-    const tripoint_bub_ms center = u.pos_bub( here ) + u.view_offset;
+    const tripoint_bub_ms center = u.pos_bub( here ) + u.mind().view_offset;
     const double heading = to_radians( veh->face.dir() );
     double left = 0.0;
     double right = 0.0;
@@ -550,7 +550,7 @@ void game::draw_veh_dir_indicator( bool next )
             next ) ) {
         nc_color col = next ? c_white : c_dark_gray;
         ccb::legacy_frontends::menus::draw_terrain_putch(
-            *this, indicator_offset->raw().xy() - u.view_offset.xy().raw() + point( POSX, POSY ),
+            *this, indicator_offset->raw().xy() - u.mind().view_offset.xy().raw() + point( POSX, POSY ),
             col, 'X' );
     }
 }

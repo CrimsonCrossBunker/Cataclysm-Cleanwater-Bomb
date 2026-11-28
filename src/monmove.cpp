@@ -489,7 +489,7 @@ void monster::anger_hostile_seen( const monster_plan &mon_plan )
             add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by seeing you", name() );
         } else {
             add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by seeing %s", name(),
-                           mon_plan.target->as_npc()->name );
+                           mon_plan.target->as_npc()->identity().name );
         }
         aggro_character = true;
     }
@@ -698,7 +698,7 @@ void monster::plan()
             anger = near_reaction.values.anger;
             if( near_reaction.draw_aggro && x_in_y( anger, near_reaction.denominator ) ) {
                 add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by proximity to %s", name(),
-                               who.name );
+                               who.identity().name );
                 aggro_character = true;
             }
             morale = near_reaction.values.morale;
@@ -1504,7 +1504,7 @@ void monster::nursebot_operate( Character *dragged_foe )
     if( get_effect_dur( effect_countdown ) == 1_turns && !has_effect( effect_operating ) ) {
         if( dragged_foe->has_effect( effect_grabbed ) ) {
 
-            const bionic_collection &collec = *dragged_foe->my_bionics;
+            const bionic_collection &collec = *dragged_foe->body_state().my_bionics;
             cata_assert( !collec.empty() );
             const int index = rng( 0, collec.size() - 1 );
             const bionic *const target_cbm = &collec[index];

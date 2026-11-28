@@ -286,7 +286,7 @@ bool validate_disassembly_preparation( Character &who, const disassembly_selecti
 bool start_owned_disassembly( Character &who, const std::vector<disassembly_selection> &selected,
                               bool recursive )
 {
-    if( cata_mp::is_client_mode() || who.activity || who.is_dead_state() || who.get_moves() <= 0 ||
+    if( cata_mp::is_client_mode() || who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ||
         !who.has_morale_to_craft() || selected.empty() ) {
         return false;
     }

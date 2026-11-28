@@ -1933,7 +1933,7 @@ for( const auto &kv : world_generator->get_all_worlds() )
         }
     }
     if( start && !load_game && get_scenario() ) {
-        add_msg( get_scenario()->description( player_character.male ) );
+        add_msg( get_scenario()->description( player_character.identity().male ) );
 
         if( get_option<std::string>( "ETERNAL_WEATHER" ) != "normal" ) {
             if( player_character.posz() >= 0 ) {
@@ -2444,7 +2444,7 @@ auto clear_world = [this, &worldname]( bool do_delete ) {
                 avatar &pc = get_avatar();
                 pc.setID( character_id(), true );
                 pc.reset_all_missions();
-                pc.character_to_template( pc.name );
+                pc.character_to_template( pc.identity().name );
                 pc = avatar();
                 MAPBUFFER.clear();
                 overmap_buffer.clear();

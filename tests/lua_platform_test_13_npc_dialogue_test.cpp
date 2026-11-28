@@ -2015,7 +2015,7 @@ TEST_CASE( "lua_platform_dialogue_kind_conditions_match_native_context_identitie
     item_owner.normalize();
     item_owner.setID( character_id( 1582 ), true );
     item_owner.setpos( here, tripoint_bub_ms( 62, 60, 0 ) );
-    item &native_item = item_owner.inv->add_item(
+    item &native_item = item_owner.inventory_state().inv->add_item(
                             item( itype_rock, calendar::turn_zero ),
                             false, false, false );
     item_location native_item_location( item_owner, &native_item );

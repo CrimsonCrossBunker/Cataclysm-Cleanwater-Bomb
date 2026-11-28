@@ -317,7 +317,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             ++recipient.pickup.revision;
         }
         out.member( "inventory_revision", recipient.pickup.revision );
-        out.member( "recoil", remote->recoil );
+        out.member( "recoil", remote->body_state().recoil );
         out.end_object();
         g->cleanup_dead();
         if( const auto server = get_active_server() ) {

@@ -87,8 +87,8 @@ TEST_CASE( "liquid_transfer_charges_its_actor_and_refreshes_its_carried_weight",
     CHECK( who.weight_carried() == target.item_loc->weight() );
     CHECK( who.get_moves() == 1400 );
     CHECK( get_avatar().get_moves() == 517 );
-    CHECK_FALSE( who.activity );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( who.mind().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
     CHECK_FALSE( liquid_handler::transfer_liquid( who, water, target ) );
     CHECK( water.charges == 1 );
     CHECK( who.get_moves() == 1400 );
@@ -124,7 +124,7 @@ TEST_CASE( "liquid_transfer_rejects_missing_self_and_non_transfer_destinations",
     CHECK( water.charges == 2 );
     CHECK( who.get_moves() == 1500 );
     CHECK( get_avatar().get_moves() == 517 );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
 }
 
 TEST_CASE( "liquid_transfer_uses_only_the_selected_vehicle_tank", "[liquid][transfer_owner]" )
@@ -172,7 +172,7 @@ TEST_CASE( "liquid_transfer_uses_only_the_selected_vehicle_tank", "[liquid][tran
         CHECK( who.get_moves() == 1500 );
     }
     CHECK( get_avatar().get_moves() == 517 );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
 }
 
 TEST_CASE( "liquid_transfer_ground_and_keg_keep_quantity_on_invalid_targets",
@@ -220,12 +220,12 @@ TEST_CASE( "native_unload_updates_the_operating_characters_recoil", "[unload][tr
     revolver.ammo_set( revolver.ammo_default(), 1 );
     who.set_wielded_item( revolver );
     item_location source = who.get_wielded_item();
-    who.recoil = 11;
-    get_avatar().recoil = 29;
+    who.body_state().recoil = 11;
+    get_avatar().body_state().recoil = 29;
     REQUIRE( who.Character::unload( source, true ) );
     CHECK( who.get_wielded_item()->ammo_remaining() == 0 );
-    CHECK( who.recoil == MAX_RECOIL );
-    CHECK( get_avatar().recoil == 29 );
+    CHECK( who.body_state().recoil == MAX_RECOIL );
+    CHECK( get_avatar().body_state().recoil == 29 );
     CHECK( get_avatar().get_moves() == 517 );
 }
 
@@ -305,8 +305,8 @@ TEST_CASE( "integral_unload_settles_only_fuel_actually_transferred",
     CHECK( who.weight_carried() == gun->weight() );
     CHECK( who.get_moves() == 1500 - unload_cost - ( transferred > 0 ? 100 : 0 ) );
     CHECK( get_avatar().get_moves() == 517 );
-    CHECK_FALSE( get_avatar().activity );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( get_avatar().mind().activity );
+    CHECK_FALSE( who.mind().activity );
 }
 
 TEST_CASE( "integral_unload_keeps_earlier_transfers_when_a_later_stack_is_partial",

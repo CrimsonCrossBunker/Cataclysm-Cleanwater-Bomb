@@ -144,25 +144,25 @@ bool Character::has_software( const itype_id &software_id, int min_charges,
 
 units::length Character::max_single_item_length() const
 {
-    return std::max( weapon.max_containable_length(), worn.max_single_item_length() );
+    return std::max( inventory_.weapon.max_containable_length(), inventory_.worn.max_single_item_length() );
 }
 
 units::volume Character::max_single_item_volume() const
 {
-    return std::max( weapon.max_containable_volume(), worn.max_single_item_volume() );
+    return std::max( inventory_.weapon.max_containable_volume(), inventory_.worn.max_single_item_volume() );
 }
 
 std::pair<item_location, item_pocket *> Character::best_pocket( const item &it, const item *avoid,
         bool ignore_settings )
 {
-    item_location weapon_loc( *this, &weapon );
+    item_location weapon_loc( *this, &inventory_.weapon );
     std::pair<item_location, item_pocket *> ret = std::make_pair( item_location(), nullptr );
-    if( &weapon != &it && &weapon != avoid &&
-        !( weapon.count_by_charges() && weapon.charges > 1 &&
-           weapon.is_container() && !weapon.container_type_pockets_empty() ) ) {
-        ret = weapon.best_pocket( it, weapon_loc, avoid, false, ignore_settings );
+    if( &inventory_.weapon != &it && &inventory_.weapon != avoid &&
+        !( inventory_.weapon.count_by_charges() && inventory_.weapon.charges > 1 &&
+           inventory_.weapon.is_container() && !inventory_.weapon.container_type_pockets_empty() ) ) {
+        ret = inventory_.weapon.best_pocket( it, weapon_loc, avoid, false, ignore_settings );
     }
-    worn.best_pocket( *this, it, avoid, ret, ignore_settings );
+    inventory_.worn.best_pocket( *this, it, avoid, ret, ignore_settings );
     return ret;
 }
 
@@ -212,12 +212,12 @@ item_location Character::try_add_impl( item it, const item *avoid,
     invalidate_inventory_validity_cache();
     invalidate_leak_level_cache();
     itype_id item_type_id = it.typeId();
-    last_item = item_type_id;
+    inventory_.last_item = item_type_id;
 
     // if there's a desired invlet for this item type, try to use it
     bool keep_invlet = false;
     const invlets_bitset cur_inv = allocated_invlets();
-    for( const auto &iter : inv->assigned_invlet ) {
+    for( const auto &iter : inventory_.inv->assigned_invlet ) {
         if( iter.second == item_type_id && !cur_inv[iter.first] ) {
             it.invlet = iter.first;
             keep_invlet = true;
@@ -241,7 +241,7 @@ item_location Character::try_add_impl( item it, const item *avoid,
             return ret;
         }
         if( !keep_invlet && ( !it.count_by_charges() || it.charges == newit->charges ) ) {
-            inv->update_invlet( *newit, true, original_inventory_item );
+            inventory_.inv->update_invlet( *newit, true, original_inventory_item );
         }
         pocket.first.on_contents_changed();
         pocket.second->on_contents_changed();
@@ -263,7 +263,7 @@ item_location Character::try_add_impl( item it, const item *avoid,
     if( !lifetime ) {
         return ret;
     }
-    cached_info.erase( "reloadables" );
+    mind_.cached_info.erase( "reloadables" );
     return ret;
 }
 
@@ -274,12 +274,12 @@ item_location Character::try_add( item it, int &copies_remaining, const item *av
     invalidate_inventory_validity_cache();
     invalidate_leak_level_cache();
     itype_id item_type_id = it.typeId();
-    last_item = item_type_id;
+    inventory_.last_item = item_type_id;
 
     // if there's a desired invlet for this item type, try to use it
     char invlet = 0;
     const invlets_bitset cur_inv = allocated_invlets();
-    for( const auto &iter : inv->assigned_invlet ) {
+    for( const auto &iter : inventory_.inv->assigned_invlet ) {
         if( iter.second == item_type_id && !cur_inv[iter.first] ) {
             invlet = iter.first;
             break;
@@ -326,7 +326,7 @@ item_location Character::try_add( item it, int &copies_remaining, const item *av
             }
         }
         if( !invlet ) {
-            inv->update_invlet( *newits.front(), true, original_inventory_item );
+            inventory_.inv->update_invlet( *newits.front(), true, original_inventory_item );
         }
 
         copies_remaining -= max_copies;
@@ -341,11 +341,11 @@ item_location Character::try_add( item it, int &copies_remaining, const item *av
     if( copies_remaining > 0 && allow_wield && !has_weapon() && wield( it ) ) {
         copies_remaining--;
         if( !first_item_added ) {
-            first_item_added = item_location( *this, &weapon );
+            first_item_added = item_location( *this, &inventory_.weapon );
         }
     }
     if( first_item_added ) {
-        cached_info.erase( "reloadables" );
+        mind_.cached_info.erase( "reloadables" );
     }
     return first_item_added;
 }
@@ -386,7 +386,7 @@ item_location Character::i_add( item it, bool /* should_stack */, const item *av
                 return added;
             }
         } else {
-            return item_location( *this, &weapon );
+            return item_location( *this, &inventory_.weapon );
         }
     } else {
         return added;
@@ -411,7 +411,7 @@ item_location Character::i_add( item it, int &copies_remaining,
     if( copies_remaining > 0 ) {
         if( allow_wield && wield( it ) ) {
             copies_remaining--;
-            added = added ? added : item_location( *this, &weapon );
+            added = added ? added : item_location( *this, &inventory_.weapon );
         }
         if( allow_drop && copies_remaining > 0 ) {
             item map_added = get_map().add_item_or_charges( pos_bub(), it, copies_remaining );
@@ -430,7 +430,7 @@ ret_val<item_location> Character::i_add_or_fill( item &it, bool should_stack, co
     if( it.count_by_charges() && it.charges >= 2 && !ignore_pkt_settings ) {
         const int last_charges = it.charges;
         int new_charge = last_charges;
-        this->worn.add_stash( *this, it, new_charge, false );
+        this->inventory_state().worn.add_stash( *this, it, new_charge, false );
 
         if( new_charge < last_charges ) {
             it.charges = new_charge;
@@ -445,7 +445,7 @@ ret_val<item_location> Character::i_add_or_fill( item &it, bool should_stack, co
                         it ) );
                 }
             } else {
-                loc = item_location( *this, &weapon );
+                loc = item_location( *this, &inventory_.weapon );
             }
         }
         if( success ) {
@@ -464,13 +464,13 @@ ret_val<item_location> Character::i_add_or_fill( item &it, bool should_stack, co
 const item &Character::i_at( int position ) const
 {
     if( position == -1 ) {
-        return weapon;
+        return inventory_.weapon;
     }
     if( position < -1 ) {
-        return worn.i_at( worn_position_to_index( position ) );
+        return inventory_.worn.i_at( worn_position_to_index( position ) );
     }
 
-    return inv->find_item( position );
+    return inventory_.inv->find_item( position );
 }
 
 item &Character::i_at( int position )
@@ -502,7 +502,7 @@ bool Character::i_add_or_drop( item &it, int qty, const item *avoid,
     bool retval = true;
     bool drop = it.made_of( phase_id::LIQUID );
     bool add = it.is_gun() || !it.is_irremovable();
-    inv->assign_empty_invlet( it, *this );
+    inventory_.inv->assign_empty_invlet( it, *this );
     map &here = get_map();
     for( int i = 0; i < qty; ++i ) {
         drop |= !can_pickWeight( it, false ) || !can_pickVolume( it );
@@ -540,12 +540,12 @@ bool Character::i_drop_at( item &it, int qty )
 void Character::store_carried_items( JsonOut &json ) const
 {
     json.start_object();
-    json.member( "outfit", worn );
+    json.member( "outfit", inventory_.worn );
     json.member( "inventory" );
-    inv->json_save_items( json );
-    json.member( "has_weapon", !weapon.is_null() );
-    if( !weapon.is_null() ) {
-        json.member( "weapon", weapon );
+    inventory_.inv->json_save_items( json );
+    json.member( "has_weapon", !inventory_.weapon.is_null() );
+    if( !inventory_.weapon.is_null() ) {
+        json.member( "weapon", inventory_.weapon );
     }
     json.end_object();
 }
@@ -570,13 +570,13 @@ void Character::load_carried_items( const JsonObject &data )
         restored_weapon = item::from_current_state( data.get_object( "weapon" ) );
     }
 
-    item::reuse_current_nodes( worn.worn, restored_outfit.worn );
-    worn = std::move( restored_outfit );
-    inv->apply_current_state( std::move( restored_inventory ) );
-    if( !weapon.is_null() && weapon.uid() == restored_weapon.uid() ) {
-        weapon.apply_current_state( std::move( restored_weapon ) );
+    item::reuse_current_nodes( inventory_.worn.worn, restored_outfit.worn );
+    inventory_.worn = std::move( restored_outfit );
+    inventory_.inv->apply_current_state( std::move( restored_inventory ) );
+    if( !inventory_.weapon.is_null() && inventory_.weapon.uid() == restored_weapon.uid() ) {
+        inventory_.weapon.apply_current_state( std::move( restored_weapon ) );
     } else {
-        weapon = std::move( restored_weapon );
+        inventory_.weapon = std::move( restored_weapon );
     }
     refresh_carried_item_caches();
 }

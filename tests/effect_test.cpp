@@ -633,7 +633,7 @@ TEST_CASE( "bleed_effect_attribution", "[effect][bleed][monster]" )
 
         npc *guy = g->find_npc( model_id );
         REQUIRE( guy != nullptr );
-        CHECK( !guy->in_vehicle );
+        CHECK( !guy->body_state().in_vehicle );
         return guy;
     };
 
@@ -699,8 +699,8 @@ TEST_CASE( "Vitamin_Effects", "[effect][vitamins]" )
 {
     Character &subject = get_avatar();
     clear_avatar();
-    subject.stomach.empty();
-    subject.guts.empty();
+    subject.metabolism().stomach.empty();
+    subject.metabolism().guts.empty();
     subject.clear_effects();
 
     // Our effect influencing vitamins, and the two vitamins it influences

@@ -339,10 +339,10 @@ platform_avatar_relocation_fixture::platform_avatar_relocation_fixture(
 
     avatar &player = get_avatar();
     player.setpos( get_map(), local );
-    player.in_vehicle = false;
-    player.grab_point = tripoint_rel_ms::zero;
-    player.hauling = false;
-    player.activity = player_activity();
+    player.body_state().in_vehicle = false;
+    player.body_state().grab_point = tripoint_rel_ms::zero;
+    player.inventory_state().hauling = false;
+    player.mind().activity = player_activity();
     player.clear_destination();
 
     services = lua.create_table();
@@ -444,10 +444,10 @@ platform_npc_relocation_fixture::platform_npc_relocation_fixture(
     g->load_npcs();
     test_npc = g->find_npc( npc_id );
     if( test_npc != nullptr ) {
-        test_npc->in_vehicle = false;
-        test_npc->grab_point = tripoint_rel_ms::zero;
-        test_npc->hauling = false;
-        test_npc->activity = player_activity();
+        test_npc->body_state().in_vehicle = false;
+        test_npc->body_state().grab_point = tripoint_rel_ms::zero;
+        test_npc->inventory_state().hauling = false;
+        test_npc->mind().activity = player_activity();
         test_npc->clear_destination();
     }
 
@@ -505,7 +505,7 @@ platform_npc_relocation_fixture::platform_npc_relocation_fixture(
 platform_npc_relocation_fixture::~platform_npc_relocation_fixture()
 {
     if( test_npc != nullptr ) {
-        test_npc->in_vehicle = false;
+        test_npc->body_state().in_vehicle = false;
     }
     clear_npcs();
     cata::lua_platform::reset_map_tile_tokens();
@@ -519,7 +519,7 @@ platform_vehicle_relocation_fixture::platform_vehicle_relocation_fixture(
     active_world_generation( world_number )
 {
     clear_avatar();
-    get_avatar().in_vehicle = false;
+    get_avatar().body_state().in_vehicle = false;
     clear_vehicles();
     get_creature_tracker().clear();
     clear_map_without_vision();
@@ -626,7 +626,7 @@ platform_vehicle_relocation_fixture::~platform_vehicle_relocation_fixture()
     avatar &player = get_avatar();
     player.grab( object_type::NONE );
     bool unboarded = false;
-    if( player.in_vehicle && test_vehicle != nullptr ) {
+    if( player.body_state().in_vehicle && test_vehicle != nullptr ) {
         for( const int part_index : test_vehicle->boarded_parts() ) {
             if( test_vehicle->get_passenger( part_index ) == &player ) {
                 get_map().unboard_vehicle(
@@ -637,7 +637,7 @@ platform_vehicle_relocation_fixture::~platform_vehicle_relocation_fixture()
         }
     }
     if( !unboarded ) {
-        player.in_vehicle = false;
+        player.body_state().in_vehicle = false;
     }
     clear_avatar();
     clear_vehicles();

@@ -106,7 +106,7 @@ class explosion_animation : public basic_animation
 
 bool skip_bullet_animation_delay()
 {
-    return get_avatar().activity.id() == ACT_TARGET_PRACTICE;
+    return get_avatar().mind().activity.id() == ACT_TARGET_PRACTICE;
 }
 
 class bullet_animation : public basic_animation
@@ -149,7 +149,7 @@ bool is_layer_visible( const std::map<tripoint_bub_ms, explosion_tile> &layer )
 //! Get p relative to u's current position and view
 tripoint_rel_ms relative_view_pos( const avatar &u, const tripoint_bub_ms &p ) noexcept
 {
-    return p - u.pos_bub() - u.view_offset + point_rel_ms( POSX, POSY );
+    return p - u.pos_bub() - u.mind().view_offset + point_rel_ms( POSX, POSY );
 }
 
 // Convert p to screen position relative to the current terrain view
@@ -222,7 +222,7 @@ void draw_custom_explosion_curses( game &g,
 {
     avatar &player_character = get_avatar();
     // calculate screen offset relative to player + view offset position
-    const tripoint_bub_ms center = player_character.pos_bub() + player_character.view_offset;
+    const tripoint_bub_ms center = player_character.pos_bub() + player_character.mind().view_offset;
     const catacurses::window &w_ter = game_windows( g ).w_terrain;
     const tripoint topleft( center.x() - getmaxx( w_ter ) / 2,
                             center.y() - getmaxy( w_ter ) / 2, 0 );
@@ -665,7 +665,7 @@ void draw_bullet_curses( map &m, const tripoint_bub_ms &t, const char bullet,
     }
 
     avatar &player_character = get_avatar();
-    const tripoint_bub_ms vp = player_character.pos_bub() + player_character.view_offset;
+    const tripoint_bub_ms vp = player_character.pos_bub() + player_character.mind().view_offset;
 
     if( vp.z() != t.z() ) {
         return;
@@ -841,7 +841,7 @@ void game::draw_bullet_line( const std::vector<tripoint_bub_ms> &trajectory, con
     if( !use_tiles ) {
         // Curses fallback: highlight every visible tile of the trajectory in one frame.
         avatar &player_character = get_avatar();
-        const tripoint_bub_ms vp = player_character.pos_bub() + player_character.view_offset;
+        const tripoint_bub_ms vp = player_character.pos_bub() + player_character.mind().view_offset;
         map &here = get_map();
         shared_ptr_fast<draw_callback_t> line_cb = make_shared_fast<draw_callback_t>( [&]() {
             const catacurses::window &w_ter = game_windows( *g ).w_terrain;
@@ -950,7 +950,7 @@ void game::draw_bullet_line( const std::vector<tripoint_bub_ms> &trajectory, con
         return;
     }
     avatar &player_character = get_avatar();
-    const tripoint_bub_ms vp = player_character.pos_bub() + player_character.view_offset;
+    const tripoint_bub_ms vp = player_character.pos_bub() + player_character.mind().view_offset;
     map &here = get_map();
     shared_ptr_fast<draw_callback_t> line_cb = make_shared_fast<draw_callback_t>( [&]() {
         const catacurses::window &w_ter = game_windows( *g ).w_terrain;

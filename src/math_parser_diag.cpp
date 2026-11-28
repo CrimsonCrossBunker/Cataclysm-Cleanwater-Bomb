@@ -290,7 +290,7 @@ double consumption_count_eval( const_dialogue const & d, char scope,
                                  ? 48_hours
                                  : time_duration::from_hours( hours_val.dbl( d ) );
     int count = 0;
-    for( const consumption_event &event : ch->consumption_history ) {
+    for( const consumption_event &event : ch->metabolism().consumption_history ) {
         if( event.time > calendar::turn - window &&
             resolve_eats_like( event.type_id ) == canonical ) {
             ++count;
@@ -312,7 +312,7 @@ double consumption_count_total_eval( const_dialogue const & d, char scope,
                                  ? 48_hours
                                  : time_duration::from_hours( hours_val.dbl( d ) );
     int count = 0;
-    for( const consumption_event &event : ch->consumption_history ) {
+    for( const consumption_event &event : ch->metabolism().consumption_history ) {
         if( event.time > calendar::turn - window ) {
             ++count;
         }
@@ -725,13 +725,13 @@ void spellcasting_adjustment_ass( double val, dialogue & d, char scope,
         case scope_spell:
             d.actor( is_beta( scope ) )
              ->get_character()
-             ->magic->get_spell( spell_id( filter_str ) )
+             ->progression().magic->get_spell( spell_id( filter_str ) )
              .set_temp_adjustment( spellcasting_property.str( d ), val );
             break;
         case scope_school: {
             const trait_id school_id( filter_str );
             for( spell *spellIt :
-                 d.actor( is_beta( scope ) )->get_character()->magic->get_spells() ) {
+                 d.actor( is_beta( scope ) )->get_character()->progression().magic->get_spells() ) {
                 if( spellIt->spell_class() == school_id &&
                     ( whitelist.str( d ).empty() || spellIt->has_flag( whitelist.str( d ) ) ) &&
                     ( blacklist.str( d ).empty() || !spellIt->has_flag( blacklist.str( d ) ) ) ) {
@@ -743,7 +743,7 @@ void spellcasting_adjustment_ass( double val, dialogue & d, char scope,
         case scope_mod: {
             const mod_id target_mod_id( filter_str );
             for( spell *spellIt :
-                 d.actor( is_beta( scope ) )->get_character()->magic->get_spells() ) {
+                 d.actor( is_beta( scope ) )->get_character()->progression().magic->get_spells() ) {
                 if( get_mod_base_id_from_src( spellIt->get_src() ) == target_mod_id &&
                     ( whitelist.str( d ).empty() || spellIt->has_flag( whitelist.str( d ) ) ) &&
                     ( blacklist.str( d ).empty() || !spellIt->has_flag( blacklist.str( d ) ) ) ) {
@@ -754,7 +754,7 @@ void spellcasting_adjustment_ass( double val, dialogue & d, char scope,
         }
         case scope_all:
             for( spell *spellIt :
-                 d.actor( is_beta( scope ) )->get_character()->magic->get_spells() ) {
+                 d.actor( is_beta( scope ) )->get_character()->progression().magic->get_spells() ) {
                 if( ( whitelist.str( d ).empty() || spellIt->has_flag( whitelist.str( d ) ) ) &&
                     ( blacklist.str( d ).empty() || !spellIt->has_flag( blacklist.str( d ) ) ) ) {
                     spellIt->set_temp_adjustment( spellcasting_property.str( d ), val );
@@ -1255,8 +1255,8 @@ double school_level_adjustment_eval( const_dialogue const & d, char scope,
     const Character *ch = d.const_actor( is_beta( scope ) )->get_const_character();
     if( ch ) {
         const trait_id school( params[0].str( d ) );
-        auto it = ch->magic->caster_level_adjustment_by_school.find( school );
-        if( it != ch->magic->caster_level_adjustment_by_school.end() ) {
+        auto it = ch->progression().magic->caster_level_adjustment_by_school.find( school );
+        if( it != ch->progression().magic->caster_level_adjustment_by_school.end() ) {
             return it->second;
         } else {
             return 0.0;
@@ -1272,11 +1272,11 @@ void school_level_adjustment_ass( double val, dialogue & d, char scope,
     const Character *ch = d.actor( is_beta( scope ) )->get_character();
     if( ch ) {
         const trait_id school( params[0].str( d ) );
-        auto it = ch->magic->caster_level_adjustment_by_school.find( school );
-        if( it != ch->magic->caster_level_adjustment_by_school.end() ) {
+        auto it = ch->progression().magic->caster_level_adjustment_by_school.find( school );
+        if( it != ch->progression().magic->caster_level_adjustment_by_school.end() ) {
             it->second = val;
         } else {
-            ch->magic->caster_level_adjustment_by_school.insert( { school, val } );
+            ch->progression().magic->caster_level_adjustment_by_school.insert( { school, val } );
         }
     }
 }
@@ -1429,11 +1429,11 @@ double spell_level_adjustment_eval( const_dialogue const & d, char scope,
     if( ch ) {
         const spell_id spell( params[0].str( d ) );
         if( spell == spell_id::NULL_ID() ) {
-            return ch->magic->caster_level_adjustment;
+            return ch->progression().magic->caster_level_adjustment;
         } else {
             std::map<spell_id, double>::iterator it =
-                ch->magic->caster_level_adjustment_by_spell.find( spell );
-            if( it != ch->magic->caster_level_adjustment_by_spell.end() ) {
+                ch->progression().magic->caster_level_adjustment_by_spell.find( spell );
+            if( it != ch->progression().magic->caster_level_adjustment_by_spell.end() ) {
                 return it->second;
             }
         }
@@ -1449,14 +1449,14 @@ void spell_level_adjustment_ass( double val, dialogue & d, char scope,
     if( ch ) {
         const spell_id spell( params[0].str( d ) );
         if( spell == spell_id::NULL_ID() ) {
-            ch->magic->caster_level_adjustment = val;
+            ch->progression().magic->caster_level_adjustment = val;
         } else {
             std::map<spell_id, double>::iterator it =
-                ch->magic->caster_level_adjustment_by_spell.find( spell );
-            if( it != ch->magic->caster_level_adjustment_by_spell.end() ) {
+                ch->progression().magic->caster_level_adjustment_by_spell.find( spell );
+            if( it != ch->progression().magic->caster_level_adjustment_by_spell.end() ) {
                 it->second = val;
             } else {
-                ch->magic->caster_level_adjustment_by_spell.insert( { spell, val } );
+                ch->progression().magic->caster_level_adjustment_by_spell.insert( { spell, val } );
             }
         }
     }
@@ -1887,7 +1887,7 @@ double gender_eval( const_dialogue const & d, char scope,
     // This has no talker overload because it's only relevant to characters.
     const Character *maybe_guy = d.const_actor( is_beta( scope ) )->get_const_character();
     if( maybe_guy ) {
-        return maybe_guy->male;
+        return maybe_guy->identity().male;
     } else {
         return 0;
     }
@@ -1899,7 +1899,7 @@ void gender_ass( double val, dialogue & d, char scope,
     // This has no talker overload because it's only relevant to characters.
     Character *maybe_guy_maybe_girl_soon = d.actor( is_beta( scope ) )->get_character();
     if( maybe_guy_maybe_girl_soon ) {
-        maybe_guy_maybe_girl_soon->male = val;
+        maybe_guy_maybe_girl_soon->identity().male = val;
     }
 }
 
@@ -1953,7 +1953,7 @@ double gut_calories_eval( const_dialogue const & d, char scope,
                           diag_kwargs const & /* kwargs */ )
 {
     if( const Character *const chr = d.const_actor( is_beta( scope ) )->get_const_character() ) {
-        return chr->guts.get_calories();
+        return chr->metabolism().guts.get_calories();
     }
     throw math::runtime_error( "For gut_calories(), talker is not character" );
 }
@@ -1965,8 +1965,8 @@ void gut_calories_ass( double val, dialogue & d, char scope,
     if( Character *const chr = d.actor( is_beta( scope ) )->get_character() ) {
         const int desired = static_cast<int>( std::clamp( val, 0.0,
             static_cast<double>( std::numeric_limits<int>::max() ) ) );
-        const int difference = desired - chr->guts.get_calories();
-        chr->guts.mod_calories( difference );
+        const int difference = desired - chr->metabolism().guts.get_calories();
+        chr->metabolism().guts.mod_calories( difference );
         return;
     }
     throw math::runtime_error( "For gut_calories(), talker is not character" );
@@ -1981,7 +1981,7 @@ double gut_vitamin_eval( const_dialogue const & d, char scope,
         throw math::runtime_error( "Invalid vitamin for gut_vitamin()" );
     }
     if( const Character *const chr = d.const_actor( is_beta( scope ) )->get_const_character() ) {
-        return chr->guts.get_vitamin( vit );
+        return chr->metabolism().guts.get_vitamin( vit );
     }
     throw math::runtime_error( "For gut_vitamin(), talker is not character" );
 }
@@ -1995,7 +1995,7 @@ void gut_vitamin_ass( double val, dialogue & d, char scope,
         throw math::runtime_error( "Invalid vitamin for gut_vitamin()" );
     }
     if( Character *const chr = d.actor( is_beta( scope ) )->get_character() ) {
-        chr->guts.set_vitamin( vit, val );
+        chr->metabolism().guts.set_vitamin( vit, val );
         return;
     }
     throw math::runtime_error( "For gut_vitamin(), talker is not character" );

@@ -443,7 +443,7 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
     if( p->cant_do_mounted() ) {
         return std::nullopt;
     }
-    p->inv->restack( *p );
+    p->inventory_state().inv->restack( *p );
     const temp_crafting_inventory &crafting_inv = p->crafting_inventory();
 
     auto is_liquid = []( const item & it ) {

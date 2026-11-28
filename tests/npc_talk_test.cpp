@@ -159,7 +159,7 @@ static npc &create_test_talker( bool shopkeep = false )
     for( const trait_id &tr : model_npc->get_mutations() ) {
         model_npc->unset_mutation( tr );
     }
-    model_npc->name = "Beta NPC";
+    model_npc->identity().name = "Beta NPC";
     model_npc->set_hunger( 0 );
     model_npc->set_thirst( 0 );
     model_npc->set_sleepiness( 0 );
@@ -214,8 +214,8 @@ static npc &prep_test( dialogue &d, bool shopkeep = false )
     clear_map_without_vision();
     avatar &player_character = get_avatar();
     player_character.set_value( "test_var", "It's avatar" );
-    player_character.name = "Alpha Avatar";
-    REQUIRE_FALSE( player_character.in_vehicle );
+    player_character.identity().name = "Alpha Avatar";
+    REQUIRE_FALSE( player_character.body_state().in_vehicle );
 
     const tripoint_bub_ms test_origin( 15, 15, 0 );
     player_character.setpos( here, test_origin );
@@ -403,11 +403,11 @@ TEST_CASE( "npc_talk_service", "[npc_talk]" )
     Character &player_character = get_avatar();
 
     d.add_topic( "TALK_TEST_SERVICE" );
-    player_character.cash = 0;
+    player_character.identity().cash = 0;
     talker_npc.add_effect( effect_currently_busy, 9999_turns );
     gen_response_lines( d, 1 );
     CHECK( d.responses[0].text == "This is a basic test response." );
-    player_character.cash = 800;
+    player_character.identity().cash = 800;
     gen_response_lines( d, 2 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a cash test response." );
@@ -603,23 +603,23 @@ TEST_CASE( "npc_talk_switch", "[npc_talk]" )
     Character &player_character = get_avatar();
 
     d.add_topic( "TALK_TEST_SWITCH" );
-    player_character.cash = 1000;
+    player_character.identity().cash = 1000;
     gen_response_lines( d, 3 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a switch 1 test response." );
     CHECK( d.responses[2].text == "This is another basic test response." );
-    player_character.cash = 100;
+    player_character.identity().cash = 100;
     gen_response_lines( d, 3 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a switch 2 test response." );
     CHECK( d.responses[2].text == "This is another basic test response." );
-    player_character.cash = 10;
+    player_character.identity().cash = 10;
     gen_response_lines( d, 4 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a switch default 1 test response." );
     CHECK( d.responses[2].text == "This is a switch default 2 test response." );
     CHECK( d.responses[3].text == "This is another basic test response." );
-    player_character.cash = 0;
+    player_character.identity().cash = 0;
     gen_response_lines( d, 3 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a switch default 2 test response." );
@@ -633,7 +633,7 @@ TEST_CASE( "npc_talk_or", "[npc_talk]" )
     Character &player_character = get_avatar();
 
     d.add_topic( "TALK_TEST_OR" );
-    player_character.cash = 0;
+    player_character.identity().cash = 0;
     talker_npc.add_effect( effect_currently_busy, 9999_turns );
     gen_response_lines( d, 1 );
     CHECK( d.responses[0].text == "This is a basic test response." );
@@ -653,7 +653,7 @@ TEST_CASE( "npc_talk_and", "[npc_talk]" )
     d.add_topic( "TALK_TEST_AND" );
     gen_response_lines( d, 1 );
     CHECK( d.responses[0].text == "This is a basic test response." );
-    player_character.cash = 800;
+    player_character.identity().cash = 800;
     talker_npc.remove_effect( effect_currently_busy );
     gen_response_lines( d, 2 );
     CHECK( d.responses[0].text == "This is a basic test response." );
@@ -668,10 +668,10 @@ TEST_CASE( "npc_talk_nested", "[npc_talk]" )
 
     d.add_topic( "TALK_TEST_NESTED" );
     talker_npc.add_effect( effect_currently_busy, 9999_turns );
-    player_character.cash = 0;
+    player_character.identity().cash = 0;
     gen_response_lines( d, 1 );
     CHECK( d.responses[0].text == "This is a basic test response." );
-    player_character.cash = 800;
+    player_character.identity().cash = 800;
     player_character.set_int_base( 11 );
     player_character.set_int_bonus( 0 );
     gen_response_lines( d, 2 );
@@ -684,7 +684,7 @@ TEST_CASE( "npc_talk_conditionals", "[npc_talk]" )
     dialogue d;
     Character &player_character = get_avatar();
     prep_test( d );
-    player_character.cash = 800;
+    player_character.identity().cash = 800;
 
     d.add_topic( "TALK_TEST_TRUE_FALSE_CONDITIONAL" );
     gen_response_lines( d, 3 );
@@ -696,7 +696,7 @@ TEST_CASE( "npc_talk_conditionals", "[npc_talk]" )
     CHECK( trial_success == true );
     talk_effect_t &trial_effect = trial_success ? chosen.success : chosen.failure;
     CHECK( trial_effect.next_topic.id == "TALK_TEST_TRUE_CONDITION_NEXT" );
-    player_character.cash = 0;
+    player_character.identity().cash = 0;
     gen_response_lines( d, 3 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a true/false false response." );
@@ -737,9 +737,9 @@ TEST_CASE( "npc_talk_items", "[npc_talk]" )
     const auto has_beer_bottle = [&]( Character & p, int count ) {
         return has_item( p, itype_bottle_glass, 1 ) && has_item( p, itype_beer, count );
     };
-    player_character.cash = 1000;
+    player_character.identity().cash = 1000;
     player_character.set_int_base( 8 );
-    player_character.worn.wear_item( player_character, item( itype_backpack ), false, false );
+    player_character.inventory_state().worn.wear_item( player_character, item( itype_backpack ), false, false );
     d.add_topic( "TALK_TEST_EFFECTS" );
     gen_response_lines( d, 19 );
     // add and remove effect
@@ -1005,7 +1005,7 @@ TEST_CASE( "npc_talk_effects", "[npc_talk]" )
     Character &player_character = get_avatar();
 
     // speaker effects just use are owed because I don't want to do anything complicated
-    player_character.cash = 1000;
+    player_character.identity().cash = 1000;
     talker_npc.op_of_u.owed = 2000;
     CHECK( talker_npc.op_of_u.owed == 2000 );
     d.add_topic( "TALK_TEST_SPEAKER_EFFECT_SIMPLE" );
@@ -1195,11 +1195,11 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     beta.set_dex_base( 8 );
     beta.set_int_base( 8 );
     beta.set_per_base( 8 );
-    player_character.kill_xp = 50;
+    player_character.identity().kill_xp = 50;
     for( npc *guy : g->allies() ) {
         talk_function::leave( *guy );
     }
-    player_character.cash = 0;
+    player_character.identity().cash = 0;
     beta.op_of_u.owed = 0;
     const skill_id skill = skill_driving;
     player_character.set_skill_level( skill, 0 );
@@ -1224,7 +1224,7 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     calendar::turn = calendar::turn_zero;
 
     int expected_answers = 7;
-    if( player_character.magic->max_mana( player_character ) == 900 ) {
+    if( player_character.progression().magic->max_mana( player_character ) == 900 ) {
         expected_answers++;
     }
 
@@ -1254,7 +1254,7 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     effects = d.responses[ 2 ].success;
     effects.apply( d );
     talk_function::follow( beta );
-    player_character.cash = 13;
+    player_character.identity().cash = 13;
     beta.op_of_u.owed = 14;
     player_character.set_skill_level( skill, 8 );
     get_weather().weather_precise->temperature = units::from_fahrenheit( 21 );
@@ -1272,21 +1272,21 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     player_character.set_hunger( 26 );
     player_character.set_thirst( 27 );
     player_character.set_stored_kcal( 118169 );
-    player_character.worn.wear_item( player_character, item( itype_backpack ), false, false );
-    player_character.inv->add_item( item( itype_bottle_glass ) );
-    player_character.inv->add_item( item( itype_bottle_glass ) );
-    player_character.inv->add_item( item( itype_bottle_glass ) );
+    player_character.inventory_state().worn.wear_item( player_character, item( itype_backpack ), false, false );
+    player_character.inventory_state().inv->add_item( item( itype_bottle_glass ) );
+    player_character.inventory_state().inv->add_item( item( itype_bottle_glass ) );
+    player_character.inventory_state().inv->add_item( item( itype_bottle_glass ) );
     cata::event e = cata::event::make<event_type::character_kills_monster>(
                         get_player_character().getID(), mon_zombie, 0 );
     get_event_bus().send_with_talker( get_player_character().as_character(), dummy_monster.as_monster(),
                                       e );
-    player_character.magic->learn_spell( spell_test_spell_json, player_character, false );
+    player_character.progression().magic->learn_spell( spell_test_spell_json, player_character, false );
     player_character.set_mutation( trait_test_trait ); // Give the player the spell scool test_trait
-    player_character.magic->set_spell_level( spell_test_spell_json, 1, &player_character );
-    player_character.magic->learn_spell( spell_test_spell_pew, player_character, true );
-    player_character.magic->set_spell_level( spell_test_spell_pew, 4, &player_character );
-    player_character.magic->learn_spell( spell_test_spell_lava, player_character, true );
-    player_character.magic->set_spell_level( spell_test_spell_lava, 12, &player_character );
+    player_character.progression().magic->set_spell_level( spell_test_spell_json, 1, &player_character );
+    player_character.progression().magic->learn_spell( spell_test_spell_pew, player_character, true );
+    player_character.progression().magic->set_spell_level( spell_test_spell_pew, 4, &player_character );
+    player_character.progression().magic->learn_spell( spell_test_spell_lava, player_character, true );
+    player_character.progression().magic->set_spell_level( spell_test_spell_lava, 12, &player_character );
     player_character.set_proficiency_practice( proficiency_prof_test, 12_hours );
     // Set focus after killing monster, since the character
     // gains weakpoint proficiency practice which lowers focus
@@ -1300,7 +1300,7 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     player_character.set_dex_base( 6 );
     player_character.set_int_base( 7 );
     player_character.set_per_base( 8 );
-    player_character.magic->set_mana( 25 );
+    player_character.progression().magic->set_mana( 25 );
 
     // Each response is separated out into a single line for easier browsing.
     // TODO: Reliably test the random number generator.
@@ -1518,12 +1518,12 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     // "Sets mana to 21."
     effects = d.responses[ 19 ].success;
     effects.apply( d );
-    CHECK( player_character.magic->available_mana() == 21 );
+    CHECK( player_character.progression().magic->available_mana() == 21 );
 
     // "Sets mana to 25%."
     effects = d.responses[ 20 ].success;
     effects.apply( d );
-    CHECK( player_character.magic->available_mana() == ( player_character.magic->max_mana(
+    CHECK( player_character.progression().magic->available_mana() == ( player_character.progression().magic->max_mana(
                 player_character ) * 25 ) / 100 );
 
     // "Sets thirst to 22."
@@ -1537,37 +1537,37 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     CHECK( player_character.get_stored_kcal() == 23 );
 
     // Spell tests setup
-    if( player_character.magic->knows_spell( spell_test_spell_pew ) ) {
-        player_character.magic->forget_spell( spell_test_spell_pew );
+    if( player_character.progression().magic->knows_spell( spell_test_spell_pew ) ) {
+        player_character.progression().magic->forget_spell( spell_test_spell_pew );
     }
-    CHECK( player_character.magic->knows_spell( spell_test_spell_pew ) == false );
+    CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == false );
 
     // "Sets pew pew's level to -1."
     effects = d.responses[23].success;
     effects.apply( d );
-    CHECK( player_character.magic->knows_spell( spell_test_spell_pew ) == false );
+    CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == false );
 
     // "Sets pew pew's level to 4."
     effects = d.responses[24].success;
     effects.apply( d );
-    CHECK( player_character.magic->knows_spell( spell_test_spell_pew ) == true );
-    CHECK( player_character.magic->get_spell( spell_test_spell_pew ).get_level() == 4 );
+    CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == true );
+    CHECK( player_character.progression().magic->get_spell( spell_test_spell_pew ).get_level() == 4 );
 
     // "Sets pew pew's level to -1."
     effects = d.responses[23].success;
     effects.apply( d );
-    CHECK( player_character.magic->knows_spell( spell_test_spell_pew ) == false );
+    CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == false );
 
     // "Sets pew pew's exp to 11006."
     effects = d.responses[26].success;
     effects.apply( d );
-    CHECK( player_character.magic->knows_spell( spell_test_spell_pew ) == true );
-    CHECK( player_character.magic->get_spell( spell_test_spell_pew ).get_level() == 4 );
+    CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == true );
+    CHECK( player_character.progression().magic->get_spell( spell_test_spell_pew ).get_level() == 4 );
 
     // "Sets pew pew's exp to -1."
     effects = d.responses[25].success;
     effects.apply( d );
-    CHECK( player_character.magic->knows_spell( spell_test_spell_pew ) == false );
+    CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == false );
 
     // Setup proficiency tests
     if( player_character.has_proficiency( proficiency_prof_test ) ) {
@@ -1679,7 +1679,7 @@ TEST_CASE( "test_topic_item_mutator", "[npc_talk]" )
     global_variables &globvars = get_globals();
     globvars.clear_global_values();
 
-    player_character.inv->add_item( item( itype_bottle_glass ) );
+    player_character.inventory_state().inv->add_item( item( itype_bottle_glass ) );
     CHECK( player_character.has_amount( itype_bottle_glass, 1 ) );
     d.add_topic( "TALK_TEST_TOPIC_ITEM_MUTATOR" );
     gen_response_lines( d, 2 );
@@ -2421,7 +2421,7 @@ TEST_CASE( "dialogue_training_uses_its_selected_reward_and_preserves_paid_traini
     mission::clear_all();
     npc &teacher = create_test_talker();
     const on_out_of_scope cleanup( [&]() {
-        owner.activity.set_to_null();
+        owner.mind().activity.set_to_null();
         owner.reset_all_missions();
         mission::clear_all();
         clear_npcs();
@@ -2447,8 +2447,8 @@ TEST_CASE( "dialogue_training_uses_its_selected_reward_and_preserves_paid_traini
     talk_effect_t start;
     start.set_effect( &talk_function::start_training );
     start.apply( conversation );
-    CHECK( static_cast<bool>( owner.activity ) );
-    CHECK( static_cast<bool>( teacher.activity ) );
+    CHECK( static_cast<bool>( owner.mind().activity ) );
+    CHECK( static_cast<bool>( teacher.mind().activity ) );
     if( use_reward ) {
         CHECK( teacher.op_of_u.owed == 1000000 );
         CHECK( teacher.chatbin.missions_assigned.empty() );
@@ -2669,29 +2669,29 @@ TEST_CASE( "dialogue_native_topic_actions_run_once_outside_text_preview",
     remote.setID( character_id( 87434 ), true );
     remote.setpos( get_map(), tripoint_bub_ms( 26, 25, 0 ) );
     remote.set_underwater( true );
-    remote.oxygen = 200;
+    remote.metabolism().oxygen = 200;
     const on_out_of_scope cleanup( []() {
         sounds::reset_sounds();
         clear_npcs();
     } );
     avatar &host = get_avatar();
-    const int host_oxygen = host.oxygen;
+    const int host_oxygen = host.metabolism().oxygen;
     dialogue conversation( get_talker_for( remote ), get_talker_for( provider ) );
     const std::string preview_rng = gameplay_rng_state();
     CHECK_FALSE( conversation.dynamic_line( talk_topic( "TALK_SHOUT" ) ).empty() );
-    CHECK( remote.oxygen == 200 );
+    CHECK( remote.metabolism().oxygen == 200 );
     CHECK( gameplay_rng_state() == preview_rng );
     REQUIRE( conversation.begin_conversation( false, "TALK_SHOUT", true ) ==
              dialogue_start_result::started );
     REQUIRE( conversation.prepare_topic() );
-    const int after_shout = remote.oxygen;
+    const int after_shout = remote.metabolism().oxygen;
     CHECK( after_shout == 200 - remote.get_shout_volume() );
-    CHECK( host.oxygen == host_oxygen );
+    CHECK( host.metabolism().oxygen == host_oxygen );
     const std::uint64_t revision = conversation.response_revision();
     const std::string after_rng = gameplay_rng_state();
     const std::string line = conversation.prepared_challenge();
     REQUIRE( conversation.prepare_topic() );
-    CHECK( remote.oxygen == after_shout );
+    CHECK( remote.metabolism().oxygen == after_shout );
     CHECK( conversation.prepared_challenge() == line );
     CHECK( conversation.response_revision() == revision );
     CHECK( gameplay_rng_state() == after_rng );
@@ -2699,7 +2699,7 @@ TEST_CASE( "dialogue_native_topic_actions_run_once_outside_text_preview",
     conversation.finish_conversation();
     CHECK_FALSE( conversation.prepare_topic() );
     CHECK_FALSE( conversation.select_response( 0, revision ) );
-    CHECK( remote.oxygen == after_shout );
+    CHECK( remote.metabolism().oxygen == after_shout );
 }
 
 TEST_CASE( "dialogue_native_lifecycle_rejects_a_retired_participant",
@@ -2740,7 +2740,7 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
     clear_map();
     npc &provider = create_test_talker();
     npc &remote = create_test_talker();
-    remote.name = "Remote Player";
+    remote.identity().name = "Remote Player";
     remote.setpos( get_map(), tripoint_bub_ms( 26, 25, 0 ) );
 
     const on_out_of_scope cleanup( [&]() {
@@ -2750,8 +2750,8 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
     } );
 
     avatar &host = get_avatar();
-    host.cash = 1000;
-    remote.cash = 2000;
+    host.identity().cash = 1000;
+    remote.identity().cash = 2000;
     provider.op_of_u.owed = 50000;
     provider.opinion_of( remote.getID() ).owed = 50000;
 
@@ -2763,15 +2763,15 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
         learn_contact.apply( remote_d );
 
         CHECK( provider.faction_representative );
-        CHECK( remote.faction_representatives.count( provider.getID() ) == 1 );
-        CHECK( host.faction_representatives.count( provider.getID() ) == 0 );
+        CHECK( remote.identity().faction_representatives.count( provider.getID() ) == 1 );
+        CHECK( host.identity().faction_representatives.count( provider.getID() ) == 0 );
 
         std::ostringstream encoded;
         JsonOut out( encoded );
         remote.serialize( out );
         npc restored;
         restored.deserialize( json_loader::from_string( encoded.str() ).get_object() );
-        CHECK( restored.faction_representatives == remote.faction_representatives );
+        CHECK( restored.identity().faction_representatives == remote.identity().faction_representatives );
     }
 
     SECTION( "session_training_selection_and_remote_paid_or_reward_training" ) {
@@ -2802,8 +2802,8 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
 
         CHECK( provider.op_of_u.owed == host_owed_before );
         CHECK( provider.opinion_of( remote.getID() ).owed < remote_owed_before );
-        CHECK( remote.activity.id() == ACT_TRAIN );
-        CHECK_FALSE( host.activity.id() == ACT_TRAIN );
+        CHECK( remote.mind().activity.id() == ACT_TRAIN );
+        CHECK_FALSE( host.mind().activity.id() == ACT_TRAIN );
 
         remote.cancel_activity();
         provider.cancel_activity();
@@ -2825,7 +2825,7 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
 
         CHECK( provider.opinion_of( remote.getID() ).owed == remote_owed_after_paid );
         CHECK( provider.chatbin.missions_assigned.empty() );
-        CHECK( remote.activity.id() == ACT_TRAIN );
+        CHECK( remote.mind().activity.id() == ACT_TRAIN );
     }
 
     SECTION( "remote_mission_reward_credits_remote_debt_without_host_ui" ) {
@@ -2907,13 +2907,13 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
         CHECK( provider.op_of_u.owed == host_owed_before );
         CHECK( provider.opinion_of( remote.getID() ).owed == remote_owed_before - 1500 );
 
-        provider.cash = 750;
-        const int host_cash_before = host.cash;
-        const int remote_cash_before = remote.cash;
+        provider.identity().cash = 750;
+        const int host_cash_before = host.identity().cash;
+        const int remote_cash_before = remote.identity().cash;
         CHECK( remote_d.actor( true )->enslave_mind() );
-        CHECK( host.cash == host_cash_before );
-        CHECK( remote.cash == remote_cash_before + 750 );
-        CHECK( provider.cash == 0 );
+        CHECK( host.identity().cash == host_cash_before );
+        CHECK( remote.identity().cash == remote_cash_before + 750 );
+        CHECK( provider.identity().cash == 0 );
 
         talk_effect_t haircut_effect;
         haircut_effect.set_effect( &talk_function::buy_haircut );

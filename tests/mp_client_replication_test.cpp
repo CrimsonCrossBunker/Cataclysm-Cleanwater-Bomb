@@ -360,7 +360,7 @@ TEST_CASE( "client_turn_packets_do_not_execute_activities_or_replay_a_grant",
         return text.str();
     };
     REQUIRE( cata_mp::client_apply_message( packet( 1000, 41, 100 ) ) );
-    CHECK( actor.activity.moves_left == 10000 );
+    CHECK( actor.mind().activity.moves_left == 10000 );
     CHECK( actor.get_moves() == 100 );
     CHECK_FALSE( cata_mp::should_advance_calendar() );
     CHECK( cata_mp::client_begin_simulation_turn() );
@@ -383,7 +383,7 @@ TEST_CASE( "client_turn_packets_do_not_execute_activities_or_replay_a_grant",
     REQUIRE( cata_mp::client_apply_message( packet( 1002, 42, -50 ) ) );
     CHECK( cata_mp::client_begin_simulation_turn() );
     CHECK( actor.get_moves() == -50 );
-    CHECK( actor.activity.moves_left == 10000 );
+    CHECK( actor.mind().activity.moves_left == 10000 );
 }
 
 TEST_CASE( "client_autoattack_submits_intent_without_local_damage_or_rng", "[multiplayer][melee]" )

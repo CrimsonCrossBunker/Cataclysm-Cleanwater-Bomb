@@ -61,8 +61,8 @@ bool query_hacksaw_work( Character &who, const item &tool, const tripoint_abs_ms
     if( !*proposed ) {
         return false;
     }
-    const bool resume = !who.backlog.empty() && who.backlog.front().can_resume_with( *proposed, who );
-    player_activity preview = resume ? who.backlog.front() : *proposed;
+    const bool resume = !who.mind().backlog.empty() && who.mind().backlog.front().can_resume_with( *proposed, who );
+    player_activity preview = resume ? who.mind().backlog.front() : *proposed;
     if( resume ) {
         preview.set_resume_values( *proposed, who );
     }
@@ -101,7 +101,7 @@ bool start_hacksaw_work( Character &who, const item_location &tool,
     map &here = get_map();
     const auto proxy = mounted ? mounted_tool_item( who, here, *mounted ) : std::nullopt;
     const item *used = mounted ? ( proxy ? &*proxy : nullptr ) : ( tool ? tool.get_item() : nullptr );
-    if( !used || who.activity ) {
+    if( !used || who.mind().activity ) {
         return false;
     }
     auto proposed = proposed_work( who, tool, target, mounted, *used );
@@ -118,5 +118,5 @@ bool start_hacksaw_work( Character &who, const item_location &tool,
     if( !lifetime ) {
         return false;
     }
-    return who.activity.id() == activity_id( "ACT_HACKSAW" );
+    return who.mind().activity.id() == activity_id( "ACT_HACKSAW" );
 }

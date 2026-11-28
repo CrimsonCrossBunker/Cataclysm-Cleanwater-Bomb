@@ -329,9 +329,9 @@ void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
     }
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
-    const auto generation = you.activity.identity_generation();
+    const auto generation = you.mind().activity.identity_generation();
     here.grow_plant( examp, &you );
-    if( !lifetime || !context || you.activity.identity_generation() != generation ||
+    if( !lifetime || !context || you.mind().activity.identity_generation() != generation ||
         !is_plant_overgrown( here, examp ) || !here.furn( examp )->plant ) {
         return;
     }
@@ -361,9 +361,9 @@ void iexamine::harvest_plant_ex( Character &you, const tripoint_bub_ms &examp )
     }
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
-    const auto generation = you.activity.identity_generation();
+    const auto generation = you.mind().activity.identity_generation();
     here.grow_plant( examp, &you );
-    if( lifetime && context && you.activity.identity_generation() == generation &&
+    if( lifetime && context && you.mind().activity.identity_generation() == generation &&
         is_plant_harvestable( here, examp ) ) {
         harvest_plant( you, examp, false );
     }
@@ -466,7 +466,7 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     if( !lifetime || !context ) {
         return;
     }
-    const auto generation = you.activity.identity_generation();
+    const auto generation = you.mind().activity.identity_generation();
     you.add_msg_if_player( m_neutral, _( "You harvest the plant." ) );
     get_event_bus().send<event_type::character_harvests_plant>(
         you.getID(), plot.raw(), seed_type, furniture, plant_count, seed_count );
@@ -481,7 +481,7 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     }, furniture );
     for( const item_location &product : products ) {
         if( !lifetime || !context || you.pos_abs() != origin ||
-            you.activity.identity_generation() != generation ) {
+            you.mind().activity.identity_generation() != generation ) {
             return;
         }
         if( product ) {
@@ -527,9 +527,9 @@ void iexamine::fertilize_plant( Character &you, const tripoint_bub_ms &tile,
 {
     const character_action_guard lifetime( you );
     const auto context = get_map().get_context_reference();
-    const auto generation = you.activity.identity_generation();
+    const auto generation = you.mind().activity.identity_generation();
     ret_val<void> can_fert = can_fertilize( you, tile, fertilizer );
-    if( !lifetime || !context || you.activity.identity_generation() != generation ) {
+    if( !lifetime || !context || you.mind().activity.identity_generation() != generation ) {
         return;
     }
     if( !can_fert.success() ) {
@@ -566,11 +566,11 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     map &here = get_map();
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
-    const auto generation = you.activity.identity_generation();
+    const auto generation = you.mind().activity.identity_generation();
     if( !cata_mp::is_client_mode() ) {
         here.grow_plant( examp, &you );
     }
-    if( !lifetime || !context || you.activity.identity_generation() != generation ) {
+    if( !lifetime || !context || you.mind().activity.identity_generation() != generation ) {
         return;
     }
     item *seed = get_seed_at( here, examp );

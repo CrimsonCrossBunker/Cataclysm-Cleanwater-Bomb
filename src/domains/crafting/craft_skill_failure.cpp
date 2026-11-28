@@ -209,9 +209,9 @@ bool Character::craft_proficiency_gain( const item &craft, const time_duration &
             if( prof.time_multiplier == 0.0f ) {
                 continue;
             }
-            if( !p->_proficiencies->has_learned( prof.id ) &&
+            if( !p->progression()._proficiencies->has_learned( prof.id ) &&
                 prof.id->can_learn() &&
-                p->_proficiencies->has_prereqs( prof.id ) ) {
+                p->progression()._proficiencies->has_prereqs( prof.id ) ) {
                 learn_subject subject{
                     prof.id,
                     prof.learning_time_mult / prof.time_multiplier,

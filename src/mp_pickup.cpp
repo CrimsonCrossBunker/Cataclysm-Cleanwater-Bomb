@@ -52,8 +52,8 @@ std::string record_inventory_result( const Character &who, int64_t sequence, boo
     out.member( "request", sequence );
     out.member( "inventory_revision", state.revision + 1 );
     out.member( "complete", accepted );
-    out.member( "recoil", who.recoil );
-    out.member( "last_item", who.last_item.str() );
+    out.member( "recoil", who.body_state().recoil );
+    out.member( "last_item", who.inventory_state().last_item.str() );
     out.member( "carried" );
     who.store_carried_items( out );
     out.end_object();
@@ -217,7 +217,7 @@ std::string execute_pickup_request( Character &who, map &here, const JsonObject 
     }
     if( accepted ) {
         if( !targets.empty() && targets.back() ) {
-            who.last_item = targets.back()->typeId();
+            who.inventory_state().last_item = targets.back()->typeId();
         }
         const int saved_moves = who.get_moves();
         const character_action_guard lifetime( who );
@@ -330,8 +330,8 @@ bool apply_pickup_result( Character &who, const JsonObject &result, pickup_clien
         result.throw_error_at( "last_item", "Unknown last picked item" );
     }
     who.load_carried_items( result.get_object( "carried" ) );
-    who.recoil = recoil;
-    who.last_item = last_item;
+    who.body_state().recoil = recoil;
+    who.inventory_state().last_item = last_item;
     state.revision = revision;
     state.pending_request = 0;
     return true;

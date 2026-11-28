@@ -69,8 +69,8 @@ npc &bind_test_player( cata_mp::world_session &session )
 
 std::string initial_player_packet( const std::string &name )
 {
-    const restore_on_out_of_scope restore_name( get_avatar().name );
-    get_avatar().name = name;
+    const restore_on_out_of_scope restore_name( get_avatar().identity().name );
+    get_avatar().identity().name = name;
     std::ostringstream encoded;
     JsonOut out( encoded );
     out.start_object();
@@ -110,13 +110,13 @@ TEST_CASE( "mp_cleanup_never_claims_npcs_by_name_or_unverified_cleanup_ids",
         session.reset();
     } );
     npc &same_name = spawn_npc( { 60, 60 }, "test_talker" );
-    same_name.name = get_avatar().name;
+    same_name.identity().name = get_avatar().identity().name;
     const auto same_id = same_name.getID();
     npc &default_name = spawn_npc( { 61, 60 }, "test_talker" );
-    default_name.name = "player2";
+    default_name.identity().name = "player2";
     const auto default_id = default_name.getID();
     npc &proxy = spawn_npc( { 62, 60 }, "test_talker" );
-    proxy.name = same_name.name;
+    proxy.identity().name = same_name.identity().name;
     proxy.set_value( "mp_proxy", std::string( "1" ) );
     const auto proxy_id = proxy.getID();
     write_to_file( cleanup_path, [&]( std::ostream & out ) {
@@ -254,8 +254,8 @@ TEST_CASE( "mp_three_remote_players_keep_actions_baselines_and_reconnects_separa
     send( admissions[0], R"({"action":"wait"})" );
     send( admissions[1], R"({"action":"wait"})" );
     cata_mp::process_mp_events();
-    CHECK( first_actor->name == "first owner" );
-    CHECK( second_actor->name == "second owner" );
+    CHECK( first_actor->identity().name == "first owner" );
+    CHECK( second_actor->identity().name == "second owner" );
     CHECK( first->turn.client_acted_this_turn );
     CHECK( second->turn.client_acted_this_turn );
     CHECK_FALSE( third->turn.client_acted_this_turn );
@@ -276,7 +276,7 @@ TEST_CASE( "mp_three_remote_players_keep_actions_baselines_and_reconnects_separa
     CHECK( first_actor->pos_bub() == tripoint_bub_ms( 61, 60, 0 ) );
     CHECK( second_actor->pos_bub() == tripoint_bub_ms( 60, 60, 0 ) );
     CHECK( third_actor->pos_abs() == third_position );
-    CHECK( first_actor->name == "first owner" );
+    CHECK( first_actor->identity().name == "first owner" );
     CHECK( second->turn.pending_partner_swap );
     CHECK_FALSE( third->turn.pending_partner_swap );
 
@@ -311,10 +311,10 @@ TEST_CASE( "mp_three_remote_players_keep_actions_baselines_and_reconnects_separa
     CHECK( cata_mp::partner_activity_pct() == 53 );
     send( admissions[1], R"({"action":"activity_end","client_activity":""})" );
     cata_mp::process_mp_events();
-    CHECK( get_avatar().activity.id().str() == "ACT_HELP_PARTNER" );
+    CHECK( get_avatar().mind().activity.id().str() == "ACT_HELP_PARTNER" );
     send( admissions[2], R"({"action":"activity_end","client_activity":""})" );
     cata_mp::process_mp_events();
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 
     first->observation.partner_activity = "ACT_CRAFT";
     REQUIRE( cata_mp::start_helping_partner( first_actor->getID() ) );
@@ -325,7 +325,7 @@ TEST_CASE( "mp_three_remote_players_keep_actions_baselines_and_reconnects_separa
             "same display name", "", admissions[0] } ) );
     cata_mp::process_mp_events();
     CHECK_FALSE( session.find_remote( admissions[0] ) );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
     CHECK( session.find_remote( admissions[1] ) == second );
     CHECK( second->replication.server_mon_last_sent == second_baseline );
     const auto replacement = cata_mp::peer_admission::create( 801 );
@@ -339,8 +339,8 @@ TEST_CASE( "mp_three_remote_players_keep_actions_baselines_and_reconnects_separa
     CHECK( first->replication.server_mon_last_sent.empty() );
     send( admissions[0], R"({"action":"activity_start","activity_id":"ACT_CRAFT"})" );
     cata_mp::process_mp_events();
-    CHECK( first->actor.retained( g->npc_lifetimes() )->name == "first owner" );
-    CHECK( second_actor->name == "second owner" );
+    CHECK( first->actor.retained( g->npc_lifetimes() )->identity().name == "first owner" );
+    CHECK( second_actor->identity().name == "second owner" );
     CHECK( first->observation.partner_activity.empty() );
 }
 
@@ -351,7 +351,7 @@ TEST_CASE( "mp_player_view_rebuild_preserves_rng_and_does_not_create_a_controlle
     clear_map_without_vision();
     npc source;
     source.normalize();
-    source.name = "other player";
+    source.identity().name = "other player";
     source.spawn_at_precise( get_map().get_abs( tripoint_bub_ms( 62, 62, 0 ) ) );
     source.set_wielded_item( item( itype_id( "rock" ) ) );
     source.add_effect( efftype_id( "glowing" ), 10_turns );
@@ -377,7 +377,7 @@ TEST_CASE( "mp_player_view_rebuild_preserves_rng_and_does_not_create_a_controlle
     npc *replica = view.actor.retained( g->npc_lifetimes() );
     REQUIRE( replica );
     CHECK_FALSE( g->player_controls().is_claimed( *replica ) );
-    CHECK( replica->name == source.name );
+    CHECK( replica->identity().name == source.identity().name );
     REQUIRE( replica->get_wielded_item() );
     CHECK( replica->get_wielded_item()->uid() == source.get_wielded_item()->uid() );
     CHECK( view.observation.partner_activity_pct == 35 );
@@ -574,7 +574,7 @@ TEST_CASE( "mp_turn_grants_reject_repeats_future_actions_and_stale_payloads",
     const auto initial_turn = peer.observation.partner_calendar_turn;
     const auto original_mode = actor.current_movement_mode();
     REQUIRE( original_mode != move_mode_id( "run" ) );
-    const std::string original_name = actor.name;
+    const std::string original_name = actor.identity().name;
     const int original_strength = actor.get_str_base();
     const efftype_id bleed( "bleed" );
     const bodypart_id arm = bodypart_str_id( "arm_l" ).id();
@@ -597,7 +597,7 @@ TEST_CASE( "mp_turn_grants_reject_repeats_future_actions_and_stale_payloads",
     CHECK( peer.turn.client_acted_this_turn );
     CHECK( peer.observation.partner_calendar_turn == 450 );
     CHECK( actor.current_movement_mode() == original_mode );
-    CHECK( actor.name == original_name );
+    CHECK( actor.identity().name == original_name );
     CHECK( actor.get_str_base() == original_strength );
     CHECK( actor.get_stamina() == 500 );
     CHECK( actor.get_effect( bleed, arm ).get_duration() == 3_turns );
@@ -775,7 +775,7 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     g->load_npcs();
     CHECK( only_test_remote( session ).actor.resolve_loaded( actor, g->npc_lifetimes() ) == actor );
     CHECK_FALSE( before_unload.resolve( g->npc_lifetimes() ) );
-    actor->name = "Rosalee Blanco";
+    actor->identity().name = "Rosalee Blanco";
     actor->set_value( "identity_regression", std::string( "retained" ) );
     std::filesystem::rename( record.get_unrelative_path(), backup.get_unrelative_path() );
     std::filesystem::create_directory( record.get_unrelative_path() );
@@ -790,7 +790,7 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     CHECK( only_test_remote( session ).detach_pending );
     CHECK( only_test_remote( session ).admission.peer_id() == 0 );
     CHECK( g->critter_by_id<npc>( original_id ) == actor );
-    CHECK( actor->name == "Rosalee Blanco" );
+    CHECK( actor->identity().name == "Rosalee Blanco" );
     CHECK( actor->is_player_controlled() );
     CHECK( cata_mp::is_partner_npc( original_id ) );
     cata_mp::wait_for_client_action(); // Must not wait for the disconnected peer.
@@ -806,7 +806,7 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     CHECK( only_test_remote( session ).actor.id() == original_id );
     actor = g->critter_by_id<npc>( original_id );
     REQUIRE( actor );
-    CHECK( actor->name == "Rosalee Blanco" );
+    CHECK( actor->identity().name == "Rosalee Blanco" );
     CHECK( actor->get_value( "identity_regression" ).str() == "retained" );
     CHECK( actor->get_str_base() == 17 );
     CHECK( actor->knows_recipe( &known_recipe.obj() ) );
@@ -814,7 +814,7 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     CHECK( actor->get_wielded_item()->charges == 3 );
     CHECK( only_test_remote( session ).pickup.revision > 0 );
     finish_player_creation( admissions.at( 202 ), "replacement attempt" );
-    CHECK( actor->name == "Rosalee Blanco" );
+    CHECK( actor->identity().name == "Rosalee Blanco" );
     REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action, "nickname",
             R"({"action":"worn_sync","wielded":"","char_stats":{"name":"stale local save"}})",
             admissions.at( 202 ) } ) );
@@ -822,7 +822,7 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     REQUIRE( actor->get_wielded_item() );
     CHECK( actor->get_wielded_item()->typeId() == itype_id( "chocolate" ) );
     CHECK( actor->get_wielded_item()->charges == 3 );
-    CHECK( actor->name == "Rosalee Blanco" );
+    CHECK( actor->identity().name == "Rosalee Blanco" );
     REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::disconnect, "nickname", "", admissions.at( 101 ) } ) );
     cata_mp::process_mp_events();
     CHECK( only_test_remote( session ).connected );
@@ -920,12 +920,12 @@ TEST_CASE( "mp_dispatch_never_controls_an_unloaded_or_replaced_actor",
         replacement->spawn_at_precise( actor.pos_abs() );
         replacement->set_value( "mp_proxy", std::string( "1" ) );
         replacement->set_value( "mp_player_id", test_player().str() );
-        replacement->name = "replacement";
+        replacement->identity().name = "replacement";
         overmap_buffer.insert_npc( replacement );
         g->load_npcs();
         REQUIRE( g->critter_by_id<npc>( actor.getID() ) == replacement.get() );
         start_wait();
-        CHECK( replacement->name == "replacement" );
+        CHECK( replacement->identity().name == "replacement" );
         CHECK( activity.empty() );
         CHECK_FALSE( replacement->is_player_controlled() );
         CHECK_FALSE( cata_mp::is_partner_npc( replacement->getID() ) );
@@ -1171,7 +1171,7 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
     open_room();
     CHECK( session.host_info.world == isolated_world->identity() );
     CHECK( session.host_info.world_name == isolated_world->world_name );
-    CHECK( session.host_info.player_name == host.name );
+    CHECK( session.host_info.player_name == host.identity().name );
 
     const cata_mp::player_credentials profile{ player_id( std::string( 32, '8' ) ),
             std::string( 64, 'd' ) };
@@ -1331,9 +1331,9 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
     REQUIRE( restored );
     CHECK( restored->getID() == guest_id );
     CHECK( restored->pos_abs() == saved_guest_position );
-    CHECK( restored->in_vehicle );
+    CHECK( restored->body_state().in_vehicle );
     CHECK( seat->part().passenger_id == guest_id );
-    CHECK_FALSE( restored->controlling_vehicle );
+    CHECK_FALSE( restored->body_state().controlling_vehicle );
 
     // Walk one window away without changing the local player's map, then close
     // and reopen the room. The guest's exact position and remote edits survive.
@@ -1662,7 +1662,7 @@ TEST_CASE( "group_wait_requires_every_grant_even_when_every_player_is_passive",
     auto &last = *session.remote_players.at( 803 );
     npc *sleeper = last.actor.retained( g->npc_lifetimes() );
     REQUIRE( sleeper );
-    sleeper->activity.set_to_null();
+    sleeper->mind().activity.set_to_null();
     CHECK_FALSE( cata_mp::should_fast_forward() );
     REQUIRE( queue.push( { cata_mp::mp_event::type::action, "player",
                            R"({"action":"activity_start","activity_id":"ACT_TRY_SLEEP","client_sleeping":true})",
@@ -1672,7 +1672,7 @@ TEST_CASE( "group_wait_requires_every_grant_even_when_every_player_is_passive",
     const efftype_id sleep( "sleep" );
     sleeper->add_effect( sleep, 10_hours );
     CHECK( cata_mp::should_fast_forward() );
-    local.activity.set_to_null();
+    local.mind().activity.set_to_null();
     local.add_effect( sleep, 10_hours );
     CHECK( cata_mp::should_fast_forward() );
     sleeper->remove_effect( sleep );
@@ -1689,7 +1689,7 @@ TEST_CASE( "group_wait_requires_every_grant_even_when_every_player_is_passive",
         return test_granted_action(
                    R"({"action":"inventory_activity","operation":"step","request":1,"inventory_revision":0,"activity":")"
                    +
-                   std::to_string( actor.activity.identity_generation() ) + "\"}", 1 );
+                   std::to_string( actor.mind().activity.identity_generation() ) + "\"}", 1 );
     };
     for( int i = 0; i < 2; ++i ) {
         const auto &peer = *session.remote_players.at( 801 + i );
@@ -1766,8 +1766,8 @@ TEST_CASE( "authoritative_melee_uses_native_rng_damage_and_action_cost", "[multi
              } ) {
             person->set_wielded_item( item( itype_id( "test_weapon1" ) ) );
             const matype_id style( "test_style_ma1" );
-            person->martial_arts_data->add_martialart( style );
-            person->martial_arts_data->set_style( style );
+            person->progression().martial_arts_data->add_martialart( style );
+            person->progression().martial_arts_data->set_style( style );
         }
     }
     const int distance = action == cata_mp::melee_action::reach ? 2 : 1;

@@ -396,20 +396,20 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
     clear_avatar();
     Character &dummy = get_player_character();
     dummy.set_underwater( false );
-    dummy.oxygen = dummy.get_oxygen_max();
-    REQUIRE( dummy.oxygen == 46 );
+    dummy.metabolism().oxygen = dummy.get_oxygen_max();
+    REQUIRE( dummy.metabolism().oxygen == 46 );
 
     GIVEN( "character is not grabbed or underwater" ) {
         REQUIRE( !dummy.is_underwater() );
         REQUIRE( !dummy.has_effect( effect_grabbed, body_part_torso ) );
-        dummy.oxygen = 0;
+        dummy.metabolism().oxygen = 0;
 
         WHEN( "at full stamina" ) {
             REQUIRE( dummy.get_stamina() == dummy.get_stamina_max() );
 
             THEN( "recover 5 stamina per turn" ) {
                 test_suffer( dummy, 3_turns, true );
-                CHECK( dummy.oxygen == 15 );
+                CHECK( dummy.metabolism().oxygen == 15 );
             }
         }
 
@@ -419,7 +419,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
 
             THEN( "recover 3 stamina per turn" ) {
                 test_suffer( dummy, 3_turns, true );
-                CHECK( dummy.oxygen == 9 );
+                CHECK( dummy.metabolism().oxygen == 9 );
             }
         }
 
@@ -429,7 +429,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
 
             THEN( "recover 2 stamina per turn" ) {
                 test_suffer( dummy, 3_turns, true );
-                CHECK( dummy.oxygen == 6 );
+                CHECK( dummy.metabolism().oxygen == 6 );
             }
         }
 
@@ -439,7 +439,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
 
             THEN( "recover 1 stamina per turn" ) {
                 test_suffer( dummy, 3_turns, true );
-                CHECK( dummy.oxygen == 3 );
+                CHECK( dummy.metabolism().oxygen == 3 );
             }
         }
 
@@ -449,7 +449,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
 
             THEN( "recover 1 stamina per turn" ) {
                 test_suffer( dummy, 3_turns, true );
-                CHECK( dummy.oxygen == 3 );
+                CHECK( dummy.metabolism().oxygen == 3 );
             }
         }
 
@@ -459,7 +459,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
 
             THEN( "recover 1 stamina per turn" ) {
                 test_suffer( dummy, 3_turns, true );
-                CHECK( dummy.oxygen == 3 );
+                CHECK( dummy.metabolism().oxygen == 3 );
             }
         }
     }
@@ -467,17 +467,17 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
     GIVEN( "character is underwater" ) {
         dummy.set_underwater( true );
         REQUIRE( dummy.is_underwater() );
-        REQUIRE( dummy.oxygen == 46 );
+        REQUIRE( dummy.metabolism().oxygen == 46 );
         REQUIRE( dummy.get_stamina() == dummy.get_stamina_max() );
 
         THEN( "they lose 1 oxygen per turn" ) {
             test_suffer( dummy, 10_turns, true );
-            CHECK( dummy.oxygen == 36 );
+            CHECK( dummy.metabolism().oxygen == 36 );
         }
     }
 
     GIVEN( "character is grabbed" ) {
-        REQUIRE( dummy.oxygen == 46 );
+        REQUIRE( dummy.metabolism().oxygen == 46 );
         REQUIRE( !dummy.is_underwater() );
         REQUIRE( dummy.get_stamina() == dummy.get_stamina_max() );
         // Always spawn the first two grabbers, no need for intensity checks
@@ -489,19 +489,19 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
 
             THEN( "they lose 0 or 1 oxygen per turn" ) {
                 test_suffer( dummy, 10_turns, true );
-                CHECK( dummy.oxygen == Approx( 41 ).margin( 5 ) );
+                CHECK( dummy.metabolism().oxygen == Approx( 41 ).margin( 5 ) );
             }
         }
 
         WHEN( "their breathing parts are protected by armor" ) {
             REQUIRE( dummy.wear_item( item( itype_test_hazmat_suit ), false ).has_value() );
-            dummy.oxygen = 0;
+            dummy.metabolism().oxygen = 0;
 
             THEN( "they recover oxygen instead of suffocating" ) {
                 const float breathing = dummy.get_limb_score( limb_score_breathing );
                 REQUIRE( breathing > 0.0f );
                 test_suffer( dummy, 3_turns, true );
-                CHECK( dummy.oxygen == 3 * std::max( 1, static_cast<int>( 5 * breathing ) ) );
+                CHECK( dummy.metabolism().oxygen == 3 * std::max( 1, static_cast<int>( 5 * breathing ) ) );
                 CHECK_FALSE( dummy.has_effect( effect_crowd_crushed ) );
             }
         }
@@ -532,7 +532,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
             spawn_test_monster( "mon_debug_memory", dummy.pos_bub() + tripoint::south );
             THEN( "they lose 1 oxygen per turn" ) {
                 test_suffer( dummy, 10_turns, true );
-                CHECK( dummy.oxygen == 36 );
+                CHECK( dummy.metabolism().oxygen == 36 );
             }
         }
 
@@ -543,7 +543,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
             spawn_test_monster( "mon_debug_memory", dummy.pos_bub() + tripoint::south_west );
             THEN( "they lose 1 or 2 oxygen per turn" ) {
                 test_suffer( dummy, 10_turns, true );
-                CHECK( dummy.oxygen == Approx( 31 ).margin( 5 ) );
+                CHECK( dummy.metabolism().oxygen == Approx( 31 ).margin( 5 ) );
             }
         }
 
@@ -556,7 +556,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
             spawn_test_monster( "mon_debug_memory", dummy.pos_bub() + tripoint::south_east );
             THEN( "they lose 2 oxygen per turn" ) {
                 test_suffer( dummy, 10_turns, true );
-                CHECK( dummy.oxygen == 26 );
+                CHECK( dummy.metabolism().oxygen == 26 );
             }
         }
 
@@ -569,7 +569,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
 
             THEN( "they lose 1 oxygen per turn, just like four grabbers" ) {
                 test_suffer( dummy, 10_turns, true );
-                CHECK( dummy.oxygen == 36 );
+                CHECK( dummy.metabolism().oxygen == 36 );
             }
         }
     }
@@ -578,11 +578,11 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
         spawn_test_monster( "mon_debug_group_bash_no_damage", dummy.pos_bub() + tripoint::east );
         spawn_test_monster( "mon_debug_group_bash_no_damage", dummy.pos_bub() + tripoint::west );
         dummy.add_effect( effect_grabbed, 20_turns, body_part_torso, false, 2, true );
-        dummy.oxygen = 0;
+        dummy.metabolism().oxygen = 0;
 
         THEN( "they recover oxygen" ) {
             test_suffer( dummy, 3_turns, true );
-            CHECK( dummy.oxygen == 15 );
+            CHECK( dummy.metabolism().oxygen == 15 );
             CHECK_FALSE( dummy.has_effect( effect_crowd_crushed ) );
         }
     }

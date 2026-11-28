@@ -233,7 +233,7 @@ void write_status_fields( JsonOut &js )
         const avatar &you = get_avatar();
         js.member( "player" );
         js.start_object();
-        js.member( "name", you.name );
+        js.member( "name", you.identity().name );
         write_point_obj( js, "pos_bub", you.pos_bub() );
         write_point_obj( js, "pos_abs", you.pos_abs() );
         js.member( "hp_percentage", you.hp_percentage() );
@@ -243,7 +243,7 @@ void write_status_fields( JsonOut &js )
         js.member( "stamina_max", you.get_stamina_max() );
         js.member( "focus", you.get_focus() );
         js.member( "moves", you.get_moves() );
-        js.member( "in_vehicle", you.in_vehicle );
+        js.member( "in_vehicle", you.body_state().in_vehicle );
         js.end_object();
     }
 }
@@ -522,7 +522,7 @@ std::string handle_snapshot( const JsonObject &params )
     if( want_player ) {
         js.member( "player" );
         js.start_object();
-        js.member( "name", you.name );
+        js.member( "name", you.identity().name );
         write_point_obj( js, "pos_bub", you.pos_bub() );
         write_point_obj( js, "pos_abs", you.pos_abs() );
         js.member( "str", you.get_str() );
@@ -540,7 +540,7 @@ std::string handle_snapshot( const JsonObject &params )
         js.member( "hunger", you.get_hunger() );
         js.member( "thirst", you.get_thirst() );
         js.member( "sleepiness", you.get_sleepiness() );
-        js.member( "in_vehicle", you.in_vehicle );
+        js.member( "in_vehicle", you.body_state().in_vehicle );
         js.member( "wielded", you.get_wielded_item() ? you.get_wielded_item()->typeId().str() : "" );
 
         js.member( "traits" );
@@ -624,7 +624,7 @@ std::string handle_snapshot( const JsonObject &params )
             }
             const tripoint_bub_ms np = guy->pos_bub( here );
             js.start_object();
-            js.member( "name", guy->name );
+            js.member( "name", guy->identity().name );
             write_point_obj( js, "pos_bub", np );
             js.member( "dist", rl_dist( center, np ) );
             js.member( "hp_percentage", guy->hp_percentage() );
@@ -812,7 +812,7 @@ std::string handle_debug_action( const JsonObject &params )
         }
         js.member( "npc_id", npc_id_str );
         js.member( "actor_id", static_cast<std::int64_t>( placed->getID().get_value() ) );
-        js.member( "name", placed->name );
+        js.member( "name", placed->identity().name );
         write_point_obj( js, "pos_bub", placed->pos_bub( here ) );
         write_point_obj( js, "pos_abs", placed->pos_abs() );
     } else if( action == "clear_monsters" ) {

@@ -517,7 +517,7 @@ bool execute( Character &who, map &here, const command &request,
     const tripoint_abs_ms position = request.target.position;
     const int64_t dx = static_cast<int64_t>( position.x() ) - origin.x();
     const int64_t dy = static_cast<int64_t>( position.y() ) - origin.y();
-    if( who.activity || who.get_moves() <= 0 || who.is_dead_state() || request.origin != origin ||
+    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || request.origin != origin ||
         position.z() != origin.z() || dx < -1 || dx > 1 || dy < -1 || dy > 1 ||
         request.target.tool_source || !request.target.matches( here ) ||
         request.items.size() > max_portions ) {

@@ -269,9 +269,9 @@ bool execute_vehicle_turret_control( Character &who, map &here, vehicle &target,
     const int64_t vehicle_id = target.uid().get_value();
     const character_action_guard lifetime( who );
     if( aim ) {
-        who.last_target_pos = *choice.target;
+        who.mind().last_target_pos = *choice.target;
         Creature *victim = get_creature_tracker().creature_at( here.get_bub( *choice.target ), true );
-        who.last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
+        who.mind().last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
         mark_ranged_target( who, true );
         if( !lifetime ) {
             return false;
@@ -340,7 +340,7 @@ bool execute_vehicle_turret_control( Character &who, map &here, vehicle &target,
             if( vehicle_part *remaining = find_turret( *live, selected ) ) {
                 remaining->reset_target( live->abs_part_pos( *remaining ) );
                 if( direct && shots > 0 && !choice.sweep_end && lifetime && who.is_avatar() &&
-                    !who.activity && !cata_mp::is_client_mode() &&
+                    !who.mind().activity && !cata_mp::is_client_mode() &&
                     get_option<bool>( "AIM_AFTER_FIRING" ) && who.pos_abs() == selected.position &&
                     live->turret_query( *remaining ).query() == turret_data::status::ready ) {
                     who.assign_activity( aim_activity_actor::reaim_turret( vehicle_id, selected.part ) );
@@ -479,9 +479,9 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
             choice.turrets.push_back( capture_vehicle_turret( target, *part ) );
         }
         avatar &viewer = static_cast<avatar &>( who );
-        const restore_on_out_of_scope last_target( who.last_target );
-        const restore_on_out_of_scope last_position( who.last_target_pos );
-        const restore_on_out_of_scope recoil( who.recoil );
+        const restore_on_out_of_scope last_target( who.mind().last_target );
+        const restore_on_out_of_scope last_position( who.mind().last_target_pos );
+        const restore_on_out_of_scope recoil( who.body_state().recoil );
         target_handler::trajectory trajectory;
         if( selected_operation == "fire_direct" ) {
             vehicle_part preview = preview_part( *options.front() );

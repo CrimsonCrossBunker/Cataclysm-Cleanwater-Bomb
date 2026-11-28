@@ -17,7 +17,7 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
     map &here = get_map();
     // if NPC is repositioning rather than fleeing, they do smarter things
     add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                   "<color_brown>good_escape_direction</color> activated by %s", name );
+                   "<color_brown>good_escape_direction</color> activated by %s", identity_.name );
 
     // To do: Eventually careful_retreat should determine if NPC will go to previously identified
     // safe locations.  For now it just sends them to a retreat zone if one exists.
@@ -26,10 +26,10 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
         careful_retreat = mem_combat.panic < 10 + personality.bravery + get_int();
         if( !careful_retreat ) {
             add_msg_debug( debugmode::DF_NPC_MOVEAI, "%s is panicking too much to use retreat zones and stuff.",
-                           name );
+                           identity_.name );
         } else {
             add_msg_debug( debugmode::DF_NPC_MOVEAI, "%s is running away but still being smart about it.",
-                           name );
+                           identity_.name );
         }
     }
     //if not, consider regrouping on the player if they're getting far away.
@@ -40,18 +40,18 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
     }
     if( path.empty() && careful_retreat ) {
         add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                       "%s doesn't already have an escape path.  Checking for retreat zone.", name );
+                       "%s doesn't already have an escape path.  Checking for retreat zone.", identity_.name );
         zone_type_id retreat_zone = zone_type_NPC_RETREAT;
         const tripoint_abs_ms abs_pos = pos_abs();
         const zone_manager &mgr = zone_manager::get_manager();
         std::optional<tripoint_abs_ms> retreat_target = mgr.get_nearest( retreat_zone, abs_pos,
-            MAX_VIEW_DISTANCE, fac_id );
+            MAX_VIEW_DISTANCE, identity_.fac_id );
         // if there is a retreat zone in range, go there
 
 
         if( retreat_target && *retreat_target != abs_pos ) {
             add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                           "<color_light_gray>%s is </color><color_brown>repositioning</color> to %s", name,
+                           "<color_light_gray>%s is </color><color_brown>repositioning</color> to %s", identity_.name,
                            here.get_bub( *retreat_target ).to_string_writable() );
             update_path( here.get_bub( *retreat_target ) );
         }
@@ -60,7 +60,7 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
         } else {
             add_msg_debug( debugmode::DF_NPC_MOVEAI,
                            "<color_light_gray>%s did not detect a zone to reposition to, or is too panicked.  Checking to see if there's an ally.</color>",
-                           name );
+                           identity_.name );
         }
     }
     if( path.empty() && run_to_friend && is_player_ally() ) {
@@ -69,7 +69,7 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
         int def_radius = desired_follow_radius();
         if( dist > def_radius ) {
             add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                           "<color_light_gray>%s is repositioning closer to</color> you", name );
+                           "<color_light_gray>%s is repositioning closer to</color> you", identity_.name );
             tripoint_bub_ms destination = get_player_character().pos_bub();
             int loop_avoider = 0;
             while( !can_move_to( destination ) && loop_avoider < 10 ) {
@@ -81,13 +81,13 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
             if( loop_avoider == 10 ) {
                 add_msg_debug( debugmode::DF_NPC_MOVEAI,
                                "<color_red>%s had to break out of an infinite loop when looking for a good escape destination</color>.  This might not be that big a deal but if you're seeing this a lot, there might be something wrong in good_escape_direction().",
-                               name );
+                               identity_.name );
             }
         }
     } else {
         add_msg_debug( debugmode::DF_NPC_MOVEAI,
                        "<color_light_gray>%s couldn't find anywhere preset to reposition to.  Looking for a random location.</color>",
-                       name );
+                       identity_.name );
     }
 
 
@@ -102,7 +102,7 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
         if( !can_move_to( pt, !rules.has_flag( ally_rule::allow_bash ) ) ) {
             add_msg_debug( debugmode::DF_NPC_MOVEAI,
                            "<color_dark_gray>%s can't move to %s. Rate_pt returning absurdly high rating.</color>",
-                           name, pt.to_string_writable() );
+                           identity_.name, pt.to_string_writable() );
             return MAX_FLOAT;
         }
         float rating = threat_val;
@@ -111,7 +111,7 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
                 // Note, field danger should be rated more specifically than this,
                 // to distinguish eg fire vs smoke. Probably needs to be handled by field code, not here.
                 add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                               "<color_dark_gray>%s spotted field %s at %s; adding %f to rating</color>", name,
+                               "<color_dark_gray>%s spotted field %s at %s; adding %f to rating</color>", identity_.name,
                                e.second.name(), pt.to_string_writable(), e.second.get_field_intensity() );
                 rating += e.second.get_field_intensity();
             }
@@ -131,13 +131,13 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
         if( cur_rating == best_rating ) {
             add_msg_debug( debugmode::DF_NPC_MOVEAI,
                            "<color_light_gray>%s thinks </color><color_light_blue>%s</color><color_light_gray> is the best retreat spot they've seen so far</color><color_light_blue> rated %1.2f</color><color_light_gray>after checking %i candidates</color>",
-                           name, pt.to_string_writable(), best_rating, num_points_searched );
+                           identity_.name, pt.to_string_writable(), best_rating, num_points_searched );
             candidates.emplace_back( pos_bub() + displace_XY( pt_dir ) );
         } else if( cur_rating < best_rating ) {
             if( one_in( 5 ) ) {
                 add_msg_debug( debugmode::DF_NPC_MOVEAI,
                                "<color_dark_gray>%s just wants to let you know, esteemed debugger, that they're still checking escape points but haven't found any new good ones.  Checked %i.</color>",
-                               name, num_points_searched );
+                               identity_.name, num_points_searched );
             }
             candidates.clear();
             candidates.emplace_back( pos_bub() + displace_XY( pt_dir ) );
@@ -147,7 +147,7 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
     }
     ( void )num_points_searched;
     tripoint_bub_ms redirect_goal = random_entry( candidates );
-    add_msg_debug( debugmode::DF_NPC_MOVEAI, "%s is repositioning to %s", name,
+    add_msg_debug( debugmode::DF_NPC_MOVEAI, "%s is repositioning to %s", identity_.name,
                    redirect_goal.to_string_writable() );
     return redirect_goal;
 }
@@ -227,12 +227,12 @@ float npc::evaluate_monster( const monster &target, int dist ) const
                            NPC_DANGER_VERY_LOW );
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_yellow>evaluate_monster </color><color_dark_gray>%s thinks %s threat level is <color_light_gray>%1.2f</color><color_dark_gray> before considering situation.  Speed rating: %1.2f; dist: %i; scaled_distance: %1.0f; HP: %1.0f%%</color>",
-                   name, target.type->nname(), diff, speed, dist, scaled_distance, hp_percent * 100 );
+                   identity_.name, target.type->nname(), diff, speed, dist, scaled_distance, hp_percent * 100 );
     // Note that the danger can pass below "very low" if the monster is weak and far away.
     diff *= ( hp_percent * 0.5f + 0.5f ) / scaled_distance;
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_light_gray>%s puts final %s threat level at </color>%1.2f<color_light_gray> after counting speed, distance, hp</color>",
-                   name, target.type->nname(), diff );
+                   identity_.name, target.type->nname(), diff );
     return std::min( diff, NPC_MONSTER_DANGER_MAX );
 }
 
@@ -281,21 +281,21 @@ float npc::evaluate_character( const Character &candidate, bool my_gun, bool ene
     threat += armour;
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_cyan>evaluate_character </color><color_light_gray>%s assesses %s defense value as %1.2f.</color>",
-                   name, candidate.disp_name( true ), threat );
+                   identity_.name, candidate.disp_name( true ), threat );
 
     if( enemy && candidate_gun && !my_gun ) {
         add_msg_debug( debugmode::DF_NPC_COMBATAI,
                        "<color_light_gray>%s has a gun and %s doesn't; %s adjusts threat accordingly.</color>",
-                       candidate.disp_name(), name, name );
+                       candidate.disp_name(), identity_.name, identity_.name );
         candidate_weap_val *= 1.5f;
     }
     threat += candidate_weap_val;
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_light_gray>%s assesses %s weapon value as %1.2f.</color>",
-                   name, candidate.disp_name( true ), candidate_weap_val );
+                   identity_.name, candidate.disp_name( true ), candidate_weap_val );
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_light_gray>%s assesses</color> %s threat: %1.2f <color_light_gray>before personality and situation changes.</color>",
-                   name,
+                   identity_.name,
                    candidate.disp_name( true ), threat );
     if( enemy ) {
         threat -= static_cast<float>( personality.aggression );
@@ -306,21 +306,21 @@ float npc::evaluate_character( const Character &candidate, bool my_gun, bool ene
     threat *= speed;
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_light_gray>%s scales %s threat by %1.0f%% based on speed.</color>",
-                   name, candidate.disp_name( true ), speed * 100.0f );
+                   identity_.name, candidate.disp_name( true ), speed * 100.0f );
     threat *= candidate_health;
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
-                   "<color_light_gray>%s scales %s threat by %1.0f%% based on remaining health.</color>", name,
+                   "<color_light_gray>%s scales %s threat by %1.0f%% based on remaining health.</color>", identity_.name,
                    candidate.disp_name( true ), candidate_health * 100.0f );
 
     if( is_fleeing ) {
         threat *= 0.5f;
         add_msg_debug( debugmode::DF_NPC_COMBATAI,
-                       "<color_light_gray>%s scales %s threat by 50%% because they're running away.</color>", name,
+                       "<color_light_gray>%s scales %s threat by 50%% because they're running away.</color>", identity_.name,
                        candidate.disp_name( true ) );
     }
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_light_gray>%s sets </color>%s threat: %1.2f <color_light_gray>before perception randomization.</color>",
-                   name,
+                   identity_.name,
                    candidate.disp_name( true ), threat );
     // the math for perception fuzz is this way to make it more human readable because I kept making silly errors.
     // I hope this helps you too. If not, well, sorry bud.
@@ -331,12 +331,12 @@ float npc::evaluate_character( const Character &candidate, bool my_gun, bool ene
 
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_light_gray>%s randomizes %s threat by %1.1f%% based on perception factor %i.</color>  Final threat %1.2f",
-                   name, candidate.disp_name( true ), threat * perception_factor / 1000.0f, perception_factor,
+                   identity_.name, candidate.disp_name( true ), threat * perception_factor / 1000.0f, perception_factor,
                    threat +  threat * perception_factor / 1000.0f );
     threat += threat * perception_factor / 1000.0f;
 
     add_msg_debug( debugmode::DF_NPC, "<color_light_gray>%s assesses </color>%s final threat: %1.2f",
-                   name,
+                   identity_.name,
                    candidate.disp_name( true ),
                    threat );
     return std::min( threat, NPC_CHARACTER_DANGER_MAX );
@@ -368,7 +368,7 @@ float npc::evaluate_self( bool my_gun )
         }
         mem_combat.my_health *= std::max( 1.0f - bleed_intensity / 10.0f, 0.25f );
         add_msg_debug( debugmode::DF_NPC_COMBATAI,
-                       "<color_red>%s is bleeeeeeding…</color>, intensity %i", name, bleed_intensity );
+                       "<color_red>%s is bleeeeeeding…</color>, intensity %i", identity_.name, bleed_intensity );
         if( mem_combat.my_health < 0.25f ) {
             mem_combat.panic += 1;
         }
@@ -380,13 +380,13 @@ float npc::evaluate_self( bool my_gun )
     threat += armour;
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_light_green>evaluate_self </color><color_light_gray>%s assesses own defense value as %1.2f.</color>",
-                   name, threat );
+                   identity_.name, threat );
     mem_combat.my_defence_assess = threat * mem_combat.my_health;
 
     threat += my_weap_val;
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_light_gray>%s assesses own weapon value as %1.2f.",
-                   name, my_weap_val );
+                   identity_.name, my_weap_val );
 
     if( personality_factor > 0 ) {
         threat *= 1 + personality_factor;
@@ -396,18 +396,18 @@ float npc::evaluate_self( bool my_gun )
 
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_light_gray>%s updates own threat to %1.2f based on personality factor %i.",
-                   name, threat, ( personality.bravery + personality.aggression ) / 10 );
+                   identity_.name, threat, ( personality.bravery + personality.aggression ) / 10 );
 
     threat *= speed;
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_light_gray>%s scales own threat by %1.0f%% based on speed.",
-                   name, speed * 100.0f );
+                   identity_.name, speed * 100.0f );
     threat *= mem_combat.my_health;
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_light_gray>%s scales own threat by %1.0f%% based on remaining health (reduced by %1.2f%% due to pain).</color>  Final value: %1.2f",
-                   name,
+                   identity_.name,
                    mem_combat.my_health * 100.0f, pain_factor, threat );
-    add_msg_debug( debugmode::DF_NPC, "%s assesses own threat as %1.2f", name, threat );
+    add_msg_debug( debugmode::DF_NPC, "%s assesses own threat as %1.2f", identity_.name, threat );
     return std::min( threat, NPC_CHARACTER_DANGER_MAX );
 }
 
@@ -425,7 +425,7 @@ float npc::estimate_armour( const Character &candidate ) const
         armour_step += candidate.get_armor_type( damage_stab, part_id );
         armour_step += candidate.get_armor_type( damage_bullet, part_id );
         add_msg_debug( debugmode::DF_NPC_ITEMAI,
-                       "<color_light_gray>%s: %s armour value for %s rated as %i.</color>", name,
+                       "<color_light_gray>%s: %s armour value for %s rated as %i.</color>", identity_.name,
                        candidate.disp_name( true ), body_part_name( part_id ), armour_step );
         if( part_id == bodypart_id( "head" ) || part_id == bodypart_id( "torso" ) ) {
             armour_step *= 4;
@@ -437,7 +437,7 @@ float npc::estimate_armour( const Character &candidate ) const
     armour /= number_of_parts;
 
     add_msg_debug( debugmode::DF_NPC_ITEMAI,
-                   "<color_light_gray>%s rates </color>%s total armour value: %1.2f.", name,
+                   "<color_light_gray>%s rates </color>%s total armour value: %1.2f.", identity_.name,
                    candidate.disp_name( true ), armour );
     // this is a value we could easily cache.
     // I don't know how to do that, I'm supposed to be a writer.
@@ -486,7 +486,7 @@ void npc::regen_ai_cache()
             npc *const sound_source = creatures.creature_at<npc>( here.get_bub( tripoint_abs_ms(
                     i->abs_pos ) ) );
             if( sound_source ) {
-                if( my_fac == sound_source->my_fac && sound_source->known_stolen_item ) {
+                if( identity_.my_fac == sound_source->identity().my_fac && sound_source->known_stolen_item ) {
                     sound_source->known_stolen_item = nullptr;
                     set_attitude( NPCATT_RECOVER_GOODS );
                 }
@@ -532,7 +532,7 @@ void npc::regen_ai_cache()
     assess_danger();
     if( autonomy.plan.task != npc_autonomy_task::none ) {
         const Character *leader = follower_leader();
-        if( attitude != NPCATT_FOLLOW || in_vehicle || ( leader && leader->in_vehicle ) ) {
+        if( attitude != NPCATT_FOLLOW || body_state_.in_vehicle || ( leader && leader->body_state().in_vehicle ) ) {
             autonomy.plan = {};
         }
     }

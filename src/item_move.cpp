@@ -261,7 +261,7 @@ bool submit_client_item_move( Character &who, const drop_locations &items,
 
 bool start_owned_item_move( Character &who, map &here, item_move_selection selection )
 {
-    if( who.activity || who.get_moves() <= 0 || who.is_dead_state() || selection.cargo < 0 ||
+    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || selection.cargo < 0 ||
         selection.items.empty() || selection.items.size() > max_selection ||
         !destination_matches( who, here, selection ) ) {
         return false;
@@ -284,7 +284,7 @@ bool start_owned_item_move( Character &who, map &here, item_move_selection selec
     player_activity activity{ move_items_activity_actor( std::move( selection ), who.getID() ) };
     activity.set_execution( activity_execution::authoritative );
     who.assign_activity( activity );
-    return static_cast<bool>( who.activity );
+    return static_cast<bool>( who.mind().activity );
 }
 
 void do_owned_item_move( Character &who, player_activity &activity, item_move_selection &selection )
@@ -294,7 +294,7 @@ void do_owned_item_move( Character &who, player_activity &activity, item_move_se
     const auto context = here.get_context_reference();
     const uint64_t generation = activity.identity_generation();
     const auto active = [&]() {
-        return lifetime && context && who.activity.identity_generation() == generation;
+        return lifetime && context && who.mind().activity.identity_generation() == generation;
     };
     // Snapshot the endpoint independently of the queue. A drop effect may
     // cancel or replace the activity while the transfer is in progress.

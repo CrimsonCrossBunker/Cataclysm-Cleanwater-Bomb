@@ -200,9 +200,9 @@ TEST_CASE( "detaching_vehicle_unboards_passengers", "[vehicle]" )
     vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_bicycle, vehicle_origin, -90_degrees, 0,
                                          veh_spawn_status::UNDAMAGED );
     here.board_vehicle( test_origin, &player_character );
-    REQUIRE( player_character.in_vehicle );
+    REQUIRE( player_character.body_state().in_vehicle );
     here.detach_vehicle( veh_ptr );
-    REQUIRE( !player_character.in_vehicle );
+    REQUIRE( !player_character.body_state().in_vehicle );
 }
 
 TEST_CASE( "destroy_grabbed_vehicle_section", "[vehicle]" )
@@ -219,13 +219,13 @@ TEST_CASE( "destroy_grabbed_vehicle_section", "[vehicle]" )
         tripoint_bub_ms grab_point = test_origin + tripoint::east;
         player_character.grab( object_type::VEHICLE, tripoint_rel_ms::east );
         REQUIRE( player_character.get_grab_type() == object_type::VEHICLE );
-        REQUIRE( player_character.grab_point == tripoint_rel_ms::east );
+        REQUIRE( player_character.body_state().grab_point == tripoint_rel_ms::east );
         WHEN( "The vehicle section grabbed by the player is destroyed" ) {
             here.destroy( grab_point );
             REQUIRE( veh_ptr->get_parts_at( &here, grab_point, "", part_status_flag::available ).empty() );
             THEN( "The player's grab is released" ) {
                 CHECK( player_character.get_grab_type() == object_type::NONE );
-                CHECK( player_character.grab_point == tripoint_rel_ms::zero );
+                CHECK( player_character.body_state().grab_point == tripoint_rel_ms::zero );
             }
         }
     }
@@ -265,7 +265,7 @@ TEST_CASE( "starting_bicycle_damaged_pedal", "[vehicle]" )
     vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_bicycle, vehicle_origin, -90_degrees, 0,
                                          veh_spawn_status::UNDAMAGED );
     here.board_vehicle( test_origin, &player_character );
-    REQUIRE( player_character.in_vehicle );
+    REQUIRE( player_character.body_state().in_vehicle );
     REQUIRE( veh_ptr->engines.size() == 1 );
 
     vehicle_part &pedal = veh_ptr->part( veh_ptr->engines[ 0 ] );
@@ -309,9 +309,9 @@ struct damage_preset {
 static void complete_activity( Character &u, const activity_actor &act )
 {
     u.assign_activity( act );
-    while( !u.activity.is_null() ) {
+    while( !u.mind().activity.is_null() ) {
         u.set_moves( u.get_speed() );
-        u.activity.do_turn( u );
+        u.mind().activity.do_turn( u );
     }
 }
 
@@ -339,7 +339,7 @@ static void unfold_and_check( const vehicle_preset &veh_preset, const damage_pre
     clear_map_without_vision();
     clear_vehicles( &m );
 
-    u.worn.wear_item( u, item( itype_debug_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_debug_backpack ), false, false );
 
     item veh_item( veh_preset.vehicle_itype_id );
 
@@ -484,7 +484,7 @@ static void check_folded_item_to_parts_damage_transfer( const folded_item_damage
     map &m = get_map();
     Character &u = get_player_character();
 
-    u.worn.wear_item( u, item( itype_debug_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_debug_backpack ), false, false );
 
     item veh_item( preset.folded_vehicle_item );
 
@@ -913,7 +913,7 @@ static int test_autopilot_moving( const vproto_id &veh_id, const vpart_id &extra
     map &here = get_map();
     Character &player_character = get_player_character();
     // Move player somewhere safe
-    REQUIRE_FALSE( player_character.in_vehicle );
+    REQUIRE_FALSE( player_character.body_state().in_vehicle );
     player_character.setpos( here, tripoint_bub_ms::zero );
 
     const tripoint_bub_ms map_starting_point( 60, 60, 0 );
@@ -1065,7 +1065,7 @@ TEST_CASE( "autodrive_replanning_a_two_step_path_maintains_speed",
     veh->velocity = cautious_speed;
     veh->cruise_velocity = cautious_speed;
     veh->is_autodriving = true;
-    driver.omt_path = { current_omt + tripoint::east };
+    driver.mind().omt_path = { current_omt + tripoint::east };
     driver.set_moves( 1000 );
 
     REQUIRE( veh->do_autodrive( here, driver ) == autodrive_result::ok );
@@ -1089,7 +1089,7 @@ TEST_CASE( "autodrive_replanning_a_two_step_path_maintains_speed",
     REQUIRE( veh->do_autodrive( here, driver ) == autodrive_result::ok );
     CHECK( veh->cruise_velocity == planned_speed );
 
-    driver.omt_path.clear();
+    driver.mind().omt_path.clear();
     here.destroy_vehicle( veh );
 }
 
@@ -1100,7 +1100,7 @@ TEST_CASE( "vehicle_enchantments", "[vehicle][enchantments]" )
     map &here = get_map();
     Character &player_character = get_player_character();
     // Move player somewhere safe
-    REQUIRE_FALSE( player_character.in_vehicle );
+    REQUIRE_FALSE( player_character.body_state().in_vehicle );
     player_character.setpos( here, tripoint_bub_ms::zero );
 
     const tripoint_bub_ms map_starting_point( 60, 60, 0 );
@@ -1137,7 +1137,7 @@ TEST_CASE( "vehicle_effects", "[vehicle][effects]" )
     map &here = get_map();
     Character &player_character = get_player_character();
     // Move player somewhere safe
-    REQUIRE_FALSE( player_character.in_vehicle );
+    REQUIRE_FALSE( player_character.body_state().in_vehicle );
     player_character.setpos( here, tripoint_bub_ms::zero );
 
     const tripoint_bub_ms map_starting_point( 60, 60, 0 );
@@ -1570,7 +1570,7 @@ TEST_CASE( "unboarding_repairs_stale_passenger_state", "[vehicle][character]" )
         veh->refresh();
         here.add_vehicle_to_cache( veh );
         here.board_vehicle( location, &you );
-        REQUIRE( you.in_vehicle );
+        REQUIRE( you.body_state().in_vehicle );
         seat = here.veh_at( location ).part_with_feature( "BOARDABLE", true );
         REQUIRE( seat );
         if( state == "missing_flag" ) {
@@ -1579,9 +1579,9 @@ TEST_CASE( "unboarding_repairs_stale_passenger_state", "[vehicle][character]" )
             seat->part().passenger_id = character_id( 999999 );
         }
     } else {
-        you.in_vehicle = true;
+        you.body_state().in_vehicle = true;
     }
-    you.controlling_vehicle = true;
+    you.body_state().controlling_vehicle = true;
     const std::string diagnostics = capture_debugmsg_during( [&here, &location, &you, npc_movement]() {
         if( npc_movement ) {
             you.as_npc()->move_to( location + tripoint::east );
@@ -1591,8 +1591,8 @@ TEST_CASE( "unboarding_repairs_stale_passenger_state", "[vehicle][character]" )
     } );
     CHECK( diagnostics.empty() );
     CHECK( you.pos_bub() == ( npc_movement ? location + tripoint::east : location ) );
-    CHECK_FALSE( you.in_vehicle );
-    CHECK_FALSE( you.controlling_vehicle );
+    CHECK_FALSE( you.body_state().in_vehicle );
+    CHECK_FALSE( you.body_state().controlling_vehicle );
     if( seat ) {
         CHECK_FALSE( seat->part().has_flag( vp_flag::passenger_flag ) );
     }

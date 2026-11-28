@@ -29,7 +29,7 @@ TEST_CASE( "monster_pulping_test" )
         // to reset character weight
         you.set_stored_kcal( 120000 );
 
-        you.worn.wear_item( you, item( itype_debug_backpack ), false, false );
+        you.inventory_state().worn.wear_item( you, item( itype_debug_backpack ), false, false );
 
         for( const itype_id it : test.items ) {
             you.i_add( item( it ) );

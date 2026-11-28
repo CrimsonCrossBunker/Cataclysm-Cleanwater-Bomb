@@ -1006,7 +1006,7 @@ static void draw_ascii( const catacurses::window &w, overmap_draw_data_t &data )
     std::vector<std::pair<nc_color, std::string>> corner_text;
 
     if( data.overmap_only_auto_travel ) {
-        tripoint_abs_omt &next_path = player_character.omt_path.back();
+        tripoint_abs_omt &next_path = player_character.mind().omt_path.back();
         data.cursor_pos = next_path;
         oter_opts.center = next_path;
         blink = true;
@@ -1093,14 +1093,14 @@ static void draw_ascii( const catacurses::window &w, overmap_draw_data_t &data )
                     continue;
                 }
                 npc *npc_to_add = elem.get();
-                if( npc_to_add->mission == NPC_MISSION_TRAVELLING && !npc_to_add->omt_path.empty() ) {
-                    for( auto &elem : npc_to_add->omt_path ) {
+                if( npc_to_add->mission == NPC_MISSION_TRAVELLING && !npc_to_add->mind().omt_path.empty() ) {
+                    for( auto &elem : npc_to_add->mind().omt_path ) {
                         npc_path_route.insert( elem );
                     }
                 }
             }
         }
-        for( auto &elem : player_character.omt_path ) {
+        for( auto &elem : player_character.mind().omt_path ) {
             player_path_route[ elem.xy() ] = elem.z();
         }
         for( npc * const &np : followers ) {
@@ -2119,7 +2119,7 @@ static void show_north_america_chart( point_abs_omt center, bool reveal_all )
 static bool try_travel_to_destination( avatar &player_character, const tripoint_abs_omt curs,
                                        const tripoint_abs_omt dest, const bool driving )
 {
-    std::vector<tripoint_abs_omt> path = player_character.omt_path;
+    std::vector<tripoint_abs_omt> path = player_character.mind().omt_path;
     // No existing path or path does not contain our destination, get a new one!
     if( path.empty() || std::find( path.begin(), path.end(), dest ) == path.end() ) {
         path = get_overmap_path_to( dest, driving );
@@ -2146,16 +2146,16 @@ static bool try_travel_to_destination( avatar &player_character, const tripoint_
 
     bool dest_is_curs = curs == dest;
     bool path_changed = false;
-    if( path.front() == player_character.omt_path.front() && path != player_character.omt_path ) {
+    if( path.front() == player_character.mind().omt_path.front() && path != player_character.mind().omt_path ) {
         // the player is trying to go to their existing destination but the path has changed
         path_changed = true;
-        player_character.omt_path.swap( path );
+        player_character.mind().omt_path.swap( path );
         ui_manager::redraw();
     }
     std::string confirm_msg;
     if( !driving && player_character.weight_carried() > player_character.weight_capacity() ) {
         confirm_msg = _( "You are overburdened, are you sure you want to travel (it may be painful)?" );
-    } else if( !driving && player_character.in_vehicle ) {
+    } else if( !driving && player_character.body_state().in_vehicle ) {
         confirm_msg = _( "You are in a vehicle but not driving.  Are you sure you want to walk?" );
     } else if( driving ) {
         if( dest_is_curs ) {
@@ -2172,7 +2172,7 @@ static bool try_travel_to_destination( avatar &player_character, const tripoint_
     }
     if( query_yn( confirm_msg ) ) {
         if( !path_changed ) {
-            player_character.omt_path.swap( path );
+            player_character.mind().omt_path.swap( path );
         }
         if( driving ) {
             player_character.assign_activity( autodrive_activity_actor() );
@@ -2183,7 +2183,7 @@ static bool try_travel_to_destination( avatar &player_character, const tripoint_
         return true;
     }
     if( path_changed ) {
-        player_character.omt_path.swap( path );
+        player_character.mind().omt_path.swap( path );
     }
     return false;
 }
@@ -2445,9 +2445,9 @@ static tripoint_abs_omt display()
             toggle_point_of_interest( curs );
         } else if( action == "GO_TO_DESTINATION" ) {
             avatar &player_character = get_avatar();
-            if( !player_character.omt_path.empty() ) {
-                const bool driving = player_character.in_vehicle && player_character.controlling_vehicle;
-                if( try_travel_to_destination( player_character, curs, player_character.omt_path.front(),
+            if( !player_character.mind().omt_path.empty() ) {
+                const bool driving = player_character.body_state().in_vehicle && player_character.body_state().controlling_vehicle;
+                if( try_travel_to_destination( player_character, curs, player_character.mind().omt_path.front(),
                                                driving ) ) {
                     action = "QUIT";
                     if( uistate.overmap_only_auto_travel ) {
@@ -2457,23 +2457,23 @@ static tripoint_abs_omt display()
             }
         } else if( action == "CENTER_ON_DESTINATION" ) {
             avatar &player_character = get_avatar();
-            if( !player_character.omt_path.empty() ) {
-                tripoint_abs_omt p = player_character.omt_path[0];
+            if( !player_character.mind().omt_path.empty() ) {
+                tripoint_abs_omt p = player_character.mind().omt_path[0];
                 curs.x() = p.x();
                 curs.y() = p.y();
             }
         } else if( action == "CHOOSE_DESTINATION" || action == "CHOOSE_DESTINATION_DIRECT" ) {
             avatar &player_character = get_avatar();
-            const bool driving = player_character.in_vehicle && player_character.controlling_vehicle;
+            const bool driving = player_character.body_state().in_vehicle && player_character.body_state().controlling_vehicle;
             bool direct = action == "CHOOSE_DESTINATION_DIRECT";
             std::vector<tripoint_abs_omt> path = get_overmap_path_to( curs, driving, direct );
             bool same_path_selected = false;
-            if( path == player_character.omt_path ) {
+            if( path == player_character.mind().omt_path ) {
                 same_path_selected = true;
             } else {
-                player_character.omt_path.swap( path );
+                player_character.mind().omt_path.swap( path );
             }
-            if( same_path_selected && !player_character.omt_path.empty() ) {
+            if( same_path_selected && !player_character.mind().omt_path.empty() ) {
                 if( try_travel_to_destination( player_character, curs, curs, driving ) ) {
                     action = "QUIT";
                     if( uistate.overmap_only_auto_travel ) {
@@ -2775,7 +2775,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
         ret.second = c_red;
         ret.first = "!";
     } else if( blink && opts.show_map_revealed &&
-               player_character.map_revealed_omts.find( omp ) != player_character.map_revealed_omts.end() ) {
+               player_character.progression().map_revealed_omts.find( omp ) != player_character.progression().map_revealed_omts.end() ) {
         // Revealed map tiles
         ret.second = c_magenta;
         ret.first = "&";

@@ -2869,7 +2869,7 @@ TEST_CASE( "show_available_recipes_with_item_as_an_ingredient", "[iteminfo][reci
     std::vector<iteminfo_parts> crafting = { iteminfo_parts::DESCRIPTION_APPLICABLE_RECIPES };
 
     GIVEN( "character has a potassium iodide tablet and no skill" ) {
-        player_character.worn.wear_item( player_character, item( itype_backpack ), false, false );
+        player_character.inventory_state().worn.wear_item( player_character, item( itype_backpack ), false, false );
         item_location iodine = player_character.i_add( item( itype_iodine ) );
         player_character.empty_skills();
         REQUIRE( !player_character.knows_recipe( purtab ) );

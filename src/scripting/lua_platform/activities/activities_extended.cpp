@@ -164,7 +164,7 @@ void install_activity_api_extended(
             return make_game_error_result( state, *error );
         }
         const activity_snapshot_data activity =
-            capture_activity_snapshot( character->activity );
+            capture_activity_snapshot( character->mind().activity );
         sol::table value = state.create_table();
         value["quantity"] = quantity;
         value["item_uid"] = item_uid;
@@ -229,7 +229,7 @@ void install_activity_api_extended(
             return make_game_error_result( state, *error );
         }
         const activity_snapshot_data activity =
-            capture_activity_snapshot( character->activity );
+            capture_activity_snapshot( character->mind().activity );
         sol::table value = state.create_table();
         value["scheduled"] = !selected.empty();
         value["selected_count"] = static_cast<std::int64_t>( selected.size() );
@@ -326,15 +326,15 @@ void install_activity_api_extended(
             return make_game_error_result( state, *error );
         }
         const auto *accepted_teaching =
-            dynamic_cast<const training_activity_actor *>( teacher->activity.actor.get() );
-        if( !teacher->activity || accepted_teaching == nullptr ||
+            dynamic_cast<const training_activity_actor *>( teacher->mind().activity.actor.get() );
+        if( !teacher->mind().activity || accepted_teaching == nullptr ||
             !accepted_teaching->matches_assignment( teaching_assignment ) ) {
             return make_game_error_result( state, {
                 "assignment_rejected",
                 "A synchronous activity callback replaced the teaching activity"
             } );
         }
-        const std::uint64_t teaching_identity = teacher->activity.identity_generation();
+        const std::uint64_t teaching_identity = teacher->mind().activity.identity_generation();
         for( const game_handle &trainee_handle : trainee_handles_native ) {
             error.reset();
             teacher = resolve_exact_character(
@@ -343,7 +343,7 @@ void install_activity_api_extended(
             if( teacher == nullptr ) {
                 return make_game_error_result( state, *error );
             }
-            if( !teacher->activity || teacher->activity.identity_generation() != teaching_identity ) {
+            if( !teacher->mind().activity || teacher->mind().activity.identity_generation() != teaching_identity ) {
                 return make_game_error_result( state, {
                     "assignment_rejected",
                     "A synchronous activity callback replaced the teaching activity"
@@ -391,7 +391,7 @@ void install_activity_api_extended(
         if( teacher == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        if( !teacher->activity || teacher->activity.identity_generation() != teaching_identity ) {
+        if( !teacher->mind().activity || teacher->mind().activity.identity_generation() != teaching_identity ) {
             return make_game_error_result( state, {
                 "assignment_rejected",
                 "A synchronous activity callback replaced the teaching activity"
@@ -465,7 +465,7 @@ void install_activity_api_extended(
             return make_game_error_result( state, *error );
         }
         const activity_snapshot_data activity =
-            capture_activity_snapshot( character->activity );
+            capture_activity_snapshot( character->mind().activity );
         sol::table value = state.create_table();
         value["npc_id"] = npc_id;
         value["activity"] = activity_snapshot( state, activity );
@@ -508,7 +508,7 @@ void install_activity_api_extended(
             return make_game_error_result( state, *error );
         }
         const activity_snapshot_data activity =
-            capture_activity_snapshot( character->activity );
+            capture_activity_snapshot( character->mind().activity );
         return make_game_value_result(
                    state, sol::make_object(
                        state, activity_snapshot( state, activity ) ) );
@@ -538,19 +538,19 @@ void install_activity_api_extended(
                 "The activity target is not owned by the active game"
             } );
         }
-        if( !character->activity ) {
+        if( !character->mind().activity ) {
             return make_game_error_result( state, {
                 "no_activity", "The character has no active activity"
             } );
         }
-        if( !character->activity.can_resume() ) {
+        if( !character->mind().activity.can_resume() ) {
             return make_game_error_result( state, {
                 "not_resumable",
                 "The active activity cannot be suspended"
             } );
         }
         const activity_id suspended_id =
-            character->activity.id();
+            character->mind().activity.id();
         character->cancel_activity();
         error.reset();
         character = resolve_exact_character(
@@ -586,19 +586,19 @@ void install_activity_api_extended(
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        if( character->activity ) {
+        if( character->mind().activity ) {
             return make_game_error_result( state, {
                 "activity_active",
                 "The current activity must finish or be suspended before resuming another"
             } );
         }
-        if( character->backlog.empty() ) {
+        if( character->mind().backlog.empty() ) {
             return make_game_error_result( state, {
                 "empty_backlog",
                 "The character has no suspended activity"
             } );
         }
-        character->backlog.front().auto_resume = true;
+        character->mind().backlog.front().auto_resume = true;
         character->resume_backlog_activity();
         error.reset();
         character = resolve_exact_character(
@@ -607,7 +607,7 @@ void install_activity_api_extended(
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        const bool resumed = static_cast<bool>( character->activity );
+        const bool resumed = static_cast<bool>( character->mind().activity );
         const character_activity_snapshot_data snapshot =
             capture_character_activity_snapshot( *character );
         sol::table value = state.create_table();
@@ -634,8 +634,8 @@ void install_activity_api_extended(
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        const std::size_t removed = character->backlog.size();
-        character->backlog.clear();
+        const std::size_t removed = character->mind().backlog.size();
+        character->mind().backlog.clear();
         const character_activity_snapshot_data snapshot =
             capture_character_activity_snapshot( *character );
         sol::table value = state.create_table();
@@ -670,11 +670,11 @@ void install_activity_api_extended(
                 "The activity target is not owned by the active game"
             } );
         }
-        const bool had_activity = static_cast<bool>( character->activity );
-        const std::size_t backlog_size_before = character->backlog.size();
+        const bool had_activity = static_cast<bool>( character->mind().activity );
+        const std::size_t backlog_size_before = character->mind().backlog.size();
         const bool backlog_auto_resume_before =
-            !character->backlog.empty() &&
-            character->backlog.front().auto_resume;
+            !character->mind().backlog.empty() &&
+            character->mind().backlog.front().auto_resume;
         character->cancel_activity();
         error.reset();
         character = resolve_exact_character(
@@ -684,10 +684,10 @@ void install_activity_api_extended(
             return make_game_error_result( state, *error );
         }
         const bool backlog_auto_resume_after =
-            !character->backlog.empty() &&
-            character->backlog.front().auto_resume;
+            !character->mind().backlog.empty() &&
+            character->mind().backlog.front().auto_resume;
         const bool changed = had_activity ||
-                             backlog_size_before != character->backlog.size() ||
+                             backlog_size_before != character->mind().backlog.size() ||
                              ( backlog_auto_resume_before &&
                                !backlog_auto_resume_after );
         const character_activity_snapshot_data snapshot =

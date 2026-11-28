@@ -52,7 +52,7 @@ static void reset_player( Character &you, const throw_test_pstats &pstats,
                           const tripoint_bub_ms &pos )
 {
     clear_character( you );
-    CHECK( !you.in_vehicle );
+    CHECK( !you.body_state().in_vehicle );
     you.setpos( get_map(), pos );
     you.set_str_base( pstats.str );
     you.set_dex_base( pstats.dex );

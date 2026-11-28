@@ -35,10 +35,10 @@ void activity_schedule::setup( avatar &guy ) const
 void activity_schedule::do_turn( avatar &guy ) const
 {
     // Do our activity
-    guy.activity.do_turn( guy );
+    guy.mind().activity.do_turn( guy );
     // Ensure we never actually finish an activity
-    if( guy.activity.moves_left < 1000 ) {
-        guy.activity.moves_left = 4000;
+    if( guy.mind().activity.moves_left < 1000 ) {
+        guy.mind().activity.moves_left = 4000;
     }
 }
 
@@ -59,8 +59,8 @@ bool meal_schedule::instantaneous() const
 
 void clear_guts::setup( avatar &guy ) const
 {
-    guy.guts.empty();
-    guy.stomach.empty();
+    guy.metabolism().guts.empty();
+    guy.metabolism().stomach.empty();
 }
 
 void clear_guts::do_turn( avatar & ) const
@@ -96,7 +96,7 @@ weariness_events do_activity( tasklist tasks, bool do_clear_avatar )
     // Ensure we have enough light to see
     item bag( itype_duffelbag );
     item light( itype_test_lamp );
-    guy.worn.wear_item( guy, bag, false, false );
+    guy.inventory_state().worn.wear_item( guy, bag, false, false );
     guy.i_add( light );
     // How long we've been doing activities for
     time_duration spent = 0_seconds;
@@ -130,8 +130,8 @@ weariness_events do_activity( tasklist tasks, bool do_clear_avatar )
         if( new_weariness != weariness_lvl ) {
             int new_weary = guy.weariness();
             int new_thresh = guy.weary_threshold();
-            int intake = guy.activity_history.intake;
-            int tracker = guy.activity_history.tracker;
+            int intake = guy.metabolism().activity_history.intake;
+            int tracker = guy.metabolism().activity_history.tracker;
             activity_log.log( weariness_lvl, new_weariness, spent,
                               new_weary, new_thresh, intake, tracker );
             weariness_lvl = new_weariness;

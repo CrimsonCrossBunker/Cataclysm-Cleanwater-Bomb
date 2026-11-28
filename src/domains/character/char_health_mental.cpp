@@ -116,7 +116,7 @@ void Character::prevent_death()
             }
         }
     }
-    cached_dead_state.reset();
+    body_state_.cached_dead_state.reset();
 }
 
 int Character::focus_equilibrium_sleepiness_cap( int equilibrium ) const
@@ -137,8 +137,8 @@ int Character::calc_focus_equilibrium( bool ignore_pain ) const
 {
     int focus_equilibrium = 100;
 
-    if( activity.id() == ACT_READ ) {
-        const item_location book = activity.targets[0];
+    if( mind_.activity.id() == ACT_READ ) {
+        const item_location book = mind_.activity.targets[0];
         if( book && book->is_book() ) {
             const cata::value_ptr<islot_book> &bt = book->type->book;
             // apply a penalty when we're actually learning something
@@ -233,14 +233,14 @@ void Character::update_mental_focus()
 
         focus_change = static_cast<int>( focus_change * multiplier * sens_mod );
     }
-    focus_pool += 10 * focus_change;
+    mind_.focus_pool += 10 * focus_change;
 }
 
 void Character::calc_discomfort()
 {
     // clear all instances of discomfort
     remove_effect( effect_chafing );
-    for( const bodypart_id &bp : worn.where_discomfort( *this ) ) {
+    for( const bodypart_id &bp : inventory_.worn.where_discomfort( *this ) ) {
         if( bp->feels_discomfort ) {
             add_effect( effect_chafing, 1_turns, bp, true, 1 );
         }
@@ -298,7 +298,7 @@ void Character::apply_murder_penalties( Creature *victim )
 
 void Character::update_sensitive()
 {
-    const int gap = get_sensitive_mod_total() - sensitive;
+    const int gap = get_sensitive_mod_total() - metabolism_.sensitive;
     if( gap == 0 ) {
         return;
     }
@@ -308,7 +308,7 @@ void Character::update_sensitive()
     if( gap > 0 ) {
         rate = enchantment_cache->modify_value( enchant_vals::mod::SENSITIVE_RATE_UP, rate );
         // Sensitivity rebounds faster during cannabis withdrawal (receptor upregulation).
-        for( const addiction &add : addictions ) {
+        for( const addiction &add : metabolism_.addictions ) {
             if( add.type == addiction_cannabis && add.sated < 0_turns &&
                 add.intensity >= MIN_ADDICTION_LEVEL ) {
                 rate *= 2;
@@ -361,57 +361,57 @@ void Character::update_sensitive_per_effects()
 
 int Character::get_stim() const
 {
-    return stim;
+    return metabolism_.stim;
 }
 
 void Character::set_stim( int new_stim )
 {
-    stim = new_stim;
+    metabolism_.stim = new_stim;
 }
 
 void Character::mod_stim( int mod )
 {
-    stim += mod;
+    metabolism_.stim += mod;
 }
 
 void Character::set_sensitive( int nsensitive )
 {
     nsensitive = clamp( nsensitive, 0, INT_MAX );
-    if( sensitive != nsensitive ) {
-        sensitive = nsensitive;
-        on_stat_change( "sensitive", sensitive );
+    if( metabolism_.sensitive != nsensitive ) {
+        metabolism_.sensitive = nsensitive;
+        on_stat_change( "sensitive", metabolism_.sensitive );
     }
 }
 
 void Character::mod_sensitive( int mod )
 {
-    const long long next = static_cast<long long>( sensitive ) + mod;
+    const long long next = static_cast<long long>( metabolism_.sensitive ) + mod;
     set_sensitive( static_cast<int>( clamp( next, 0LL, static_cast<long long>( INT_MAX ) ) ) );
 }
 
 int Character::get_sensitive() const
 {
-    return sensitive;
+    return metabolism_.sensitive;
 }
 
 void Character::set_sensitive_mod( int nsensitive_mod )
 {
     nsensitive_mod = clamp( nsensitive_mod, 0, 500 );
-    if( sensitive_mod != nsensitive_mod ) {
-        sensitive_mod = nsensitive_mod;
-        on_stat_change( "sensitive_mod", sensitive_mod );
+    if( metabolism_.sensitive_mod != nsensitive_mod ) {
+        metabolism_.sensitive_mod = nsensitive_mod;
+        on_stat_change( "sensitive_mod", metabolism_.sensitive_mod );
     }
 }
 
 void Character::mod_sensitive_mod( int mod )
 {
-    const long long next = static_cast<long long>( sensitive_mod ) + mod;
+    const long long next = static_cast<long long>( metabolism_.sensitive_mod ) + mod;
     set_sensitive_mod( static_cast<int>( clamp( next, 0LL, 500LL ) ) );
 }
 
 int Character::get_sensitive_mod() const
 {
-    return sensitive_mod;
+    return metabolism_.sensitive_mod;
 }
 
 int Character::get_sensitive_mod_total() const
@@ -419,8 +419,8 @@ int Character::get_sensitive_mod_total() const
     const double base = 100.0;
 
     // Stimulants raise equilibrium sensitivity, depressants lower it.
-    double stim_effect = 25.0 * std::copysign( std::log( 1.0 + std::abs( stim ) / 25.0 ),
-        stim );
+    double stim_effect = 25.0 * std::copysign( std::log( 1.0 + std::abs( metabolism_.stim ) / 25.0 ),
+        metabolism_.stim );
 
     // Painkillers dull sensitivity, saturating at -15 around 200 pkill.
     double pkill_effect = -std::min( 15.0, 18.0 * std::log( 1.0 + get_painkiller() / 150.0 ) );
@@ -437,7 +437,7 @@ int Character::get_sensitive_mod_total() const
     const double sleep_effect = -10.0 * std::min( 1.0, std::log( 1.0 + get_sleep_deprivation() /
         1000.0 ) / std::log( 21.0 ) );
 
-    double total = sensitive_mod + stim_effect + pkill_effect + sleep_effect;
+    double total = metabolism_.sensitive_mod + stim_effect + pkill_effect + sleep_effect;
 
     // Enchantment multipliers scale the deviation from baseline; additions apply after.
     total += ( total - base ) * enchantment_cache->get_value_multiply(

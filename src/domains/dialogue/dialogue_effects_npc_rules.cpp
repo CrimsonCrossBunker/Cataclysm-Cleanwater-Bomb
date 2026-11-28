@@ -136,12 +136,12 @@ talk_effect_fun_t::func f_npc_goal( const JsonObject &jo, std::string_view membe
         if( guy ) {
             tripoint_abs_omt destination = mission_util::get_om_terrain_pos( dest_params, d );
             guy->goal = destination;
-            guy->omt_path = overmap_buffer.get_travel_path( guy->pos_abs_omt(), guy->goal,
+            guy->mind().omt_path = overmap_buffer.get_travel_path( guy->pos_abs_omt(), guy->goal,
                 overmap_path_params::for_npc() ).points;
             if( destination == tripoint_abs_omt() || destination.is_invalid() ||
-                guy->omt_path.empty() ) {
+                guy->mind().omt_path.empty() ) {
                 guy->goal = npc::no_goal_point;
-                guy->omt_path.clear();
+                guy->mind().omt_path.clear();
                 run_eoc_vector( false_eocs, d );
                 return;
             }
@@ -415,7 +415,7 @@ talk_effect_fun_t::func f_make_radio_representative( const bool is_beta )
         talker *other = d.actor( !is_beta );
         Character *contact_owner = other ? other->get_character() : nullptr;
         if( contact_owner != nullptr && contact_owner != guy && guy->getID().is_valid() ) {
-            contact_owner->faction_representatives.insert( guy->getID() );
+            contact_owner->identity().faction_representatives.insert( guy->getID() );
         }
     };
 }

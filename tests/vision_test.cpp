@@ -551,8 +551,8 @@ TEST_CASE( "visibility_grid_refresh_uses_current_observer", "[vision][map][cache
     const time_point old_time = calendar::turn;
     on_out_of_scope restore_player( [&]() {
         you.remove_effect( efftype_id( "blind" ) );
-        you.last_target_pos.reset();
-        you.recoil = MAX_RECOIL;
+        you.mind().last_target_pos.reset();
+        you.body_state().recoil = MAX_RECOIL;
         you.aim_cache_dirty = true;
         you.setpos( here, old_pos );
         set_time( old_time );
@@ -570,8 +570,8 @@ TEST_CASE( "visibility_grid_refresh_uses_current_observer", "[vision][map][cache
         you.recalc_sight_limits();
     }
     if( aiming ) {
-        you.last_target_pos = here.get_abs( target );
-        you.recoil = 0;
+        you.mind().last_target_pos = here.get_abs( target );
+        you.body_state().recoil = 0;
     }
     // A clairvoyant field must override the wall, blindness and aiming alike.
     REQUIRE( here.add_field( target, field_type_str_id( "fd_clairvoyant" ) ) );
@@ -615,16 +615,16 @@ TEST_CASE( "unseen_light_sources_preserve_camera_clairvoyance_and_lazy_aiming",
     const bool clairvoyant = GENERATE( false, true );
     CAPTURE( seen, camera, aiming, clairvoyant );
     on_out_of_scope restore_aim( [&]() {
-        you.last_target_pos.reset();
-        you.recoil = MAX_RECOIL;
+        you.mind().last_target_pos.reset();
+        you.body_state().recoil = MAX_RECOIL;
         you.aim_cache_dirty = true;
     } );
     const field_type_id clairvoyant_field = field_type_str_id( "fd_clairvoyant" );
     if( clairvoyant ) {
         REQUIRE( here.add_field( target, clairvoyant_field ) );
     }
-    you.last_target_pos = here.get_abs( target );
-    you.recoil = aiming ? 0 : MAX_RECOIL;
+    you.mind().last_target_pos = here.get_abs( target );
+    you.body_state().recoil = aiming ? 0 : MAX_RECOIL;
     you.aim_cache_dirty = true;
     level_cache &cache = here.access_cache( 0 );
     // Even a bright emitter is invisible without a direct, camera or
@@ -674,12 +674,12 @@ TEST_CASE( "visibility_grid_preserves_ordered_point_queries_for_unseen_cells",
     restore_on_out_of_scope restore_distance( trigdist );
     trigdist = circular;
     on_out_of_scope restore_aim( [&]() {
-        you.last_target_pos.reset();
-        you.recoil = MAX_RECOIL;
+        you.mind().last_target_pos.reset();
+        you.body_state().recoil = MAX_RECOIL;
         you.aim_cache_dirty = true;
     } );
-    you.last_target_pos = here.get_abs( tripoint_bub_ms( 64, 60, 0 ) );
-    you.recoil = aiming ? 0 : MAX_RECOIL;
+    you.mind().last_target_pos = here.get_abs( tripoint_bub_ms( 64, 60, 0 ) );
+    you.body_state().recoil = aiming ? 0 : MAX_RECOIL;
     const field_type_id clairvoyant = field_type_str_id( "fd_clairvoyant" );
     REQUIRE( here.add_field( tripoint_bub_ms( 71, 59, 0 ), clairvoyant ) );
     REQUIRE( here.add_field( tripoint_bub_ms( 72, 60, 0 ), clairvoyant ) );
@@ -742,8 +742,8 @@ TEST_CASE( "visibility_grid_tracks_fields_across_submap_boundaries", "[vision][m
     const time_point old_time = calendar::turn;
     on_out_of_scope restore_player( [&]() {
         you.remove_effect( efftype_id( "blind" ) );
-        you.last_target_pos.reset();
-        you.recoil = MAX_RECOIL;
+        you.mind().last_target_pos.reset();
+        you.body_state().recoil = MAX_RECOIL;
         you.aim_cache_dirty = true;
         you.setpos( here, old_pos );
         set_time( old_time );
@@ -761,8 +761,8 @@ TEST_CASE( "visibility_grid_tracks_fields_across_submap_boundaries", "[vision][m
         you.recalc_sight_limits();
     }
     if( aiming ) {
-        you.last_target_pos = here.get_abs( tripoint_bub_ms( 72, 60, 0 ) );
-        you.recoil = 0;
+        you.mind().last_target_pos = here.get_abs( tripoint_bub_ms( 72, 60, 0 ) );
+        you.body_state().recoil = 0;
     }
     const field_type_id clairvoyant = field_type_str_id( "fd_clairvoyant" );
     const auto refresh = [&]() {

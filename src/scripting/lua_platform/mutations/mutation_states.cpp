@@ -429,9 +429,9 @@ sol::table set_purifiable(
     const bool before = character->purifiable( id );
     if( character->has_trait( id ) ) {
         if( purifiable ) {
-            character->my_intrinsic_mutations.erase( id );
+            character->body_state().my_intrinsic_mutations.erase( id );
         } else {
-            character->my_intrinsic_mutations.insert( id );
+            character->body_state().my_intrinsic_mutations.insert( id );
         }
     }
     const bool after = character->purifiable( id );

@@ -480,10 +480,10 @@ static void draw_stats_tab( ui_adaptor &ui, const catacurses::window &w_stats, c
 
     set_highlight_cursor( 8 );
     mvwprintz( w_stats, point( 1, 9 ), line_color( 8 ), _( "Blood type:" ) );
-    mvwprintz( w_stats, point( 25 - utf8_width( io::enum_to_string( you.my_blood_type ) +
-            ( you.blood_rh_factor ? "+" : "-" ) ), 9 ),
+    mvwprintz( w_stats, point( 25 - utf8_width( io::enum_to_string( you.body_state().my_blood_type ) +
+            ( you.body_state().blood_rh_factor ? "+" : "-" ) ), 9 ),
                c_light_gray,
-               io::enum_to_string( you.my_blood_type ) + ( you.blood_rh_factor ? "+" : "-" ) );
+               io::enum_to_string( you.body_state().my_blood_type ) + ( you.body_state().blood_rh_factor ? "+" : "-" ) );
 
     wnoutrefresh( w_stats );
 }
@@ -569,10 +569,10 @@ static void draw_stats_info( const catacurses::window &w_info, const Character &
         const int lines = fold_and_print( w_info, point( 1, 0 ), FULL_SCREEN_WIDTH - 2, c_magenta,
                                           _( "This is your blood type and Rh factor." ) );
         fold_and_print( w_info, point( 1, 1 + lines ), FULL_SCREEN_WIDTH - 2, c_light_gray,
-                        string_format( _( "Blood type: %s" ), io::enum_to_string( you.my_blood_type ) ) );
+                        string_format( _( "Blood type: %s" ), io::enum_to_string( you.body_state().my_blood_type ) ) );
         fold_and_print( w_info, point( 1, 2 + lines ), FULL_SCREEN_WIDTH - 2, c_light_gray,
                         string_format( _( "Rh factor: %s" ),
-                                       you.blood_rh_factor ? _( "positive (+)" ) : _( "negative (-)" ) ) );
+                                       you.body_state().blood_rh_factor ? _( "positive (+)" ) : _( "negative (-)" ) ) );
     }
     wnoutrefresh( w_info );
 }
@@ -1104,15 +1104,15 @@ static void draw_tip( const catacurses::window &w_tip, const Character &you,
     if( you.crossed_threshold() ) {
         //~ player info window: 1s - name, 2s - gender, 3s - Prof or Mutation name
         mvwprintz( w_tip, point::zero, c_white, _( " %1$s | %2$s | %3$s" ), you.get_name(),
-                   you.male ? _( "Male" ) : _( "Female" ), race );
+                   you.identity().male ? _( "Male" ) : _( "Female" ), race );
     } else {
         std::string profession = you.disp_profession();
         if( !profession.empty() ) {
             mvwprintz( w_tip, point::zero, c_white, _( " %1$s | %2$s | %3$s " ), you.get_name(),
-                       you.male ? _( "Male" ) : _( "Female" ), profession );
+                       you.identity().male ? _( "Male" ) : _( "Female" ), profession );
         } else {
             mvwprintz( w_tip, point::zero, c_white, _( " %1$s | %2$s " ), you.get_name(),
-                       you.male ? _( "Male" ) : _( "Female" ) );
+                       you.identity().male ? _( "Male" ) : _( "Female" ) );
         }
     }
 
@@ -1154,15 +1154,15 @@ static void on_customize_character( Character &you )
     if( cmenu.ret == 1 ) {
         if( ( get_option<bool>( "PLAYER_ARBITRARY_CHANGE_GENDER" ) ||
               you.has_flag( json_flag_GENDER_FLUIDITY ) ) && !you.has_flag( json_flag_GENDER_INVARIANCE ) ) {
-            you.male = !you.male;
-            popup( _( "Gender set to %s." ), you.male ? _( "Male" ) : _( "Female" ) );
+            you.identity().male = !you.identity().male;
+            popup( _( "Gender set to %s." ), you.identity().male ? _( "Male" ) : _( "Female" ) );
         } else {
             popup( _( "You can't reset your gender, because %s." ),
                    get_option<bool>( "PLAYER_ARBITRARY_CHANGE_GENDER" ) ? _( "you don't have that ability" ) :
                    _( "option is disabled" ) );
         }
     } else if( cmenu.ret == 2 ) {
-        std::string filterstring = you.play_name.value_or( std::string() );
+        std::string filterstring = you.identity().play_name.value_or( std::string() );
         string_input_popup popup;
         popup
         .title( _( "New name ( leave empty to reset ):" ) )
@@ -1171,9 +1171,9 @@ static void on_customize_character( Character &you )
         .edit( filterstring );
         if( popup.confirmed() ) {
             if( filterstring.empty() ) {
-                you.play_name.reset();
+                you.identity().play_name.reset();
             } else {
-                you.play_name = filterstring;
+                you.identity().play_name = filterstring;
             }
         }
     }
@@ -1438,7 +1438,7 @@ static bool handle_player_display_action( Character &you, unsigned int &line,
              .max_length( 25 )
              .query();
 
-        you.custom_profession = popup.text();
+        you.identity().custom_profession = popup.text();
         ui_tip.invalidate_ui();
     } else if( action == "VIEW_PROFICIENCIES" ) {
         show_proficiencies_window( you );
@@ -1625,7 +1625,7 @@ void Character::disp_info( bool customize_character )
                                          );
     }
 
-    for( addiction &elem : addictions ) {
+    for( addiction &elem : metabolism_.addictions ) {
         if( elem.sated < 0_turns && elem.intensity >= MIN_ADDICTION_LEVEL ) {
             effect_name_and_text.emplace_back( elem.type->get_name().translated(),
                                                elem.type->get_description().translated() );
@@ -1657,7 +1657,7 @@ void Character::disp_info( bool customize_character )
             return lhs.name.translated_lt( rhs.name );
         };
         std::map<const bionic_data, int, decltype( bio_comp )> bionics_map( bio_comp );
-        for( const bionic &bio : *my_bionics ) {
+        for( const bionic &bio : *body_state_.my_bionics ) {
             bionics_map[bio.info()]++;
         }
         for( const auto &pair : bionics_map ) {
@@ -1684,7 +1684,7 @@ void Character::disp_info( bool customize_character )
     // Post-humanity trumps your pre-Cataclysm life
     // Unless you have a custom profession.
     std::string race;
-    if( custom_profession.empty() && crossed_threshold() ) {
+    if( identity_.custom_profession.empty() && crossed_threshold() ) {
         for( const trait_and_var &mut : get_mutations_variants() ) {
             if( mut.trait->threshold ) {
                 race = mut.name();

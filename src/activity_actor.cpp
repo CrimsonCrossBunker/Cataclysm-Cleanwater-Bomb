@@ -31,9 +31,9 @@ void activity_actor::handle_host_operation(
     Character &who, map &/*here*/, const std::string &operation,
     const JsonObject &/*request*/, activity_host_op_context &/*ctx*/ )
 {
-    if( who.activity.execution() == activity_execution::authoritative &&
+    if( who.mind().activity.execution() == activity_execution::authoritative &&
         operation == "step" && who.get_moves() > 0 ) {
-        who.activity.do_turn( who );
+        who.mind().activity.do_turn( who );
     }
 }
 
@@ -90,7 +90,7 @@ void bash_activity_actor::handle_host_operation(
             who.cancel_activity();
         }
     } else if( operation == "step" && who.get_moves() > 0 && !needs_confirmation() ) {
-        who.activity.do_turn( who );
+        who.mind().activity.do_turn( who );
     }
 }
 
@@ -112,7 +112,7 @@ void spellcasting_activity_actor::handle_host_operation(
         request.read( "spell_choice", choice, true );
         apply_choice( who, std::move( choice ) );
     } else if( operation == "step" && who.get_moves() > 0 && !pending_choice() ) {
-        who.activity.do_turn( who );
+        who.mind().activity.do_turn( who );
     }
 }
 
@@ -161,7 +161,7 @@ void consume_activity_actor::handle_host_operation(
     if( !prepare_owned_turn( who ) ) {
         who.cancel_activity();
     } else if( who.get_moves() > 0 && operation == "step" ) {
-        who.activity.do_turn( who );
+        who.mind().activity.do_turn( who );
     }
 }
 
@@ -189,7 +189,7 @@ void unload_activity_actor::handle_host_operation(
         resolve_item_source( who, here, capture_item_source( who, resolved ) ) != resolved ) {
         who.cancel_activity();
     } else if( who.get_moves() > 0 && operation == "step" ) {
-        who.activity.do_turn( who );
+        who.mind().activity.do_turn( who );
     }
 }
 
@@ -217,7 +217,7 @@ void disassemble_activity_actor::handle_host_operation(
         apply_liquid_choice( who, choice, request.get_bool( "allow_consequences", false ) );
     } else if( operation == "step" && who.get_moves() > 0 &&
                !pending_preparation( who ) && !pending_liquid( who ) ) {
-        who.activity.do_turn( who );
+        who.mind().activity.do_turn( who );
     }
 }
 
@@ -245,7 +245,7 @@ void insert_item_activity_actor::handle_host_operation(
     if( !prepare_owned_turn( who ) ) {
         who.cancel_activity();
     } else if( who.get_moves() > 0 && operation == "step" ) {
-        who.activity.do_turn( who );
+        who.mind().activity.do_turn( who );
     }
 }
 
@@ -273,9 +273,9 @@ void vehicle_activity_actor::handle_host_operation(
         who.cancel_activity();
     } else if( operation == "step" && who.get_moves() > 0 ) {
         const int64_t changed_vehicle = changed_vehicle_snapshot();
-        const auto generation = who.activity.identity_generation();
-        who.activity.do_turn( who );
-        if( ctx.lifetime && who.activity.identity_generation() != generation ) {
+        const auto generation = who.mind().activity.identity_generation();
+        who.mind().activity.do_turn( who );
+        if( ctx.lifetime && who.mind().activity.identity_generation() != generation ) {
             ctx.refresh_vehicle_snapshots.push_back( changed_vehicle );
         }
     }
@@ -298,10 +298,10 @@ void chop_tree_activity_actor::handle_host_operation(
         tripoint_rel_ms choice;
         request.read( "tree_direction", choice, true );
         if( apply_direction( who, choice ) ) {
-            who.activity.do_turn( who );
+            who.mind().activity.do_turn( who );
         }
     } else if( operation == "step" && who.get_moves() > 0 && !pending_direction() ) {
-        who.activity.do_turn( who );
+        who.mind().activity.do_turn( who );
     }
 }
 
@@ -332,7 +332,7 @@ void firstaid_activity_actor::handle_host_operation(
     if( !prepare_owned_turn( who ) ) {
         who.cancel_activity();
     } else if( who.get_moves() > 0 && operation == "step" ) {
-        who.activity.do_turn( who );
+        who.mind().activity.do_turn( who );
     }
 }
 
@@ -346,9 +346,9 @@ void mend_item_activity_actor::handle_host_operation(
     }
     if( operation == "step" && who.get_moves() > 0 ) {
         const item_source target = owned_selection()->target.source;
-        const auto generation = who.activity.identity_generation();
-        who.activity.do_turn( who );
-        if( ctx.lifetime && who.activity.identity_generation() != generation ) {
+        const auto generation = who.mind().activity.identity_generation();
+        who.mind().activity.do_turn( who );
+        if( ctx.lifetime && who.mind().activity.identity_generation() != generation ) {
             ctx.mark_repaired_item( target );
         }
     }
@@ -370,7 +370,7 @@ void pulp_activity_actor::handle_host_operation(
     if( operation == "choose" && needs_confirmation() && request.has_bool( "confirm" ) ) {
         confirm_long_pulp( request.get_bool( "confirm" ) );
     } else if( operation == "step" && who.get_moves() > 0 && !needs_confirmation() ) {
-        who.activity.do_turn( who );
+        who.mind().activity.do_turn( who );
     }
 }
 
@@ -401,7 +401,7 @@ void butchery_activity_actor::handle_host_operation(
         ctx.refresh_observers = true;
         apply_liquid_choice( who, choice, request.get_bool( "allow_consequences", false ) );
     } else if( operation == "step" && who.get_moves() > 0 && !pending_liquid( who ) ) {
-        who.activity.do_turn( who );
+        who.mind().activity.do_turn( who );
     }
 }
 
@@ -435,12 +435,12 @@ void repair_activity_actor::handle_host_operation(
         }
     } else if( operation == "step" && who.get_moves() > 0 && !waiting ) {
         const auto target = choice ? std::make_optional( choice->target ) : std::nullopt;
-        const auto generation = who.activity.identity_generation();
-        const int remaining = who.activity.moves_left;
-        who.activity.do_turn( who );
+        const auto generation = who.mind().activity.identity_generation();
+        const int remaining = who.mind().activity.moves_left;
+        who.mind().activity.do_turn( who );
         if( target && ctx.lifetime &&
-            ( who.activity.identity_generation() != generation || waiting ||
-              who.activity.moves_left >= remaining ) ) {
+            ( who.mind().activity.identity_generation() != generation || waiting ||
+              who.mind().activity.moves_left >= remaining ) ) {
             ctx.mark_repaired_item( *target );
         }
     }

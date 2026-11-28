@@ -330,8 +330,8 @@ void learn_spell_actor::info( const item &, std::vector<iteminfo> &dump ) const
         if( pc.has_trait( trait_ILLITERATE ) ) {
             dump.emplace_back( "SPELL", spell_text );
         } else {
-            if( pc.magic->knows_spell( sp_id ) ) {
-                const spell sp = pc.magic->get_spell( sp_id );
+            if( pc.progression().magic->knows_spell( sp_id ) ) {
+                const spell sp = pc.progression().magic->get_spell( sp_id );
                 spell_text += ": " + string_format( _( "Level %u" ), sp.get_level() );
                 if( sp.is_max_level( pc ) ) {
                     spell_text = string_format( _( "<color_light_green>%1$s (Max)</color>" ), spell_text );
@@ -339,7 +339,7 @@ void learn_spell_actor::info( const item &, std::vector<iteminfo> &dump ) const
                     spell_text = string_format( "<color_yellow>%s</color>", spell_text );
                 }
             } else {
-                if( pc.magic->can_learn_spell( pc, sp_id ) ) {
+                if( pc.progression().magic->can_learn_spell( pc, sp_id ) ) {
                     spell_text = string_format( "<color_light_blue>%s</color>", spell_text );
                 }
             }
@@ -379,8 +379,8 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         opt.retval = static_cast<int>( i );
         opt.id = sp_id_str;
         opt.label = sp_id.obj().name.translated();
-        if( p->magic->knows_spell( sp_id ) ) {
-            const spell sp = p->magic->get_spell( sp_id );
+        if( p->progression().magic->knows_spell( sp_id ) ) {
+            const spell sp = p->progression().magic->get_spell( sp_id );
             opt.ctxt = string_format( _( "Level %u" ), sp.get_level() );
             if( sp.is_max_level( *p ) || ( sp.max_book_level().has_value() &&
                                            sp.get_level() >= sp.max_book_level() ) ) {
@@ -390,7 +390,7 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
                 know_it_all = false;
             }
         } else {
-            if( p->magic->can_learn_spell( *p, sp_id ) ) {
+            if( p->progression().magic->can_learn_spell( *p, sp_id ) ) {
                 opt.ctxt = _( "Study to Learn" );
                 know_it_all = false;
             } else {
@@ -414,7 +414,7 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
     }
     const spell_id selected_spell( spells[action] );
 
-    if( p->magic->knows_spell( selected_spell ) ) {
+    if( p->progression().magic->knows_spell( selected_spell ) ) {
         const std::array<time_duration, 5> ui_times =
         { 30_minutes, 1_hours, 2_hours, 4_hours, 8_hours };
         const std::vector<std::string> ui_entries = {
@@ -433,11 +433,11 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         }
         if( ui_index == 5 ) {
             p->assign_activity( study_spell_activity_actor( selected_spell,
-                    p->magic->get_spell( selected_spell ).get_level() + 1 ) );
+                    p->progression().magic->get_spell( selected_spell ).get_level() + 1 ) );
             return 0;
         }
         time_duration study_time = ui_times[ui_index];
-        spell &studying = p->magic->get_spell( selected_spell );
+        spell &studying = p->progression().magic->get_spell( selected_spell );
         if( studying.get_difficulty( *p ) < static_cast<int>( p->get_skill_level( studying.skill() ) ) ) {
             p->handle_skill_warning( studying.skill(),
                                      true ); // show the skill warning on start reading, since we don't show it during

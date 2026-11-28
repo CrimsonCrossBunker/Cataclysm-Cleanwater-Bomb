@@ -524,7 +524,7 @@ TEST_CASE( "lua_platform_relocation_rejects_coupled_npc_states_and_preserves_reg
     SECTION( "in_vehicle" ) {
         platform_npc_relocation_fixture fixture( 720, 19 );
         REQUIRE( fixture.test_npc );
-        fixture.test_npc->in_vehicle = true;
+        fixture.test_npc->body_state().in_vehicle = true;
 
         const sol::protected_function tile = fixture.map_api()["tile"];
         const sol::protected_function_result token_result = tile(
@@ -559,8 +559,8 @@ TEST_CASE( "lua_platform_relocation_rejects_coupled_npc_states_and_preserves_reg
     SECTION( "active activity" ) {
         platform_npc_relocation_fixture fixture( 721, 20 );
         REQUIRE( fixture.test_npc );
-        fixture.test_npc->activity = player_activity( meditate_activity_actor() );
-        REQUIRE( fixture.test_npc->activity );
+        fixture.test_npc->mind().activity = player_activity( meditate_activity_actor() );
+        REQUIRE( fixture.test_npc->mind().activity );
 
         const sol::protected_function tile = fixture.map_api()["tile"];
         const sol::protected_function_result token_result = tile(
@@ -1274,7 +1274,7 @@ TEST_CASE( "lua_platform_relocation_rejects_coupled_avatar_states",
 
     SECTION( "in_vehicle" ) {
         platform_avatar_relocation_fixture fixture( 714, 13 );
-        get_avatar().in_vehicle = true;
+        get_avatar().body_state().in_vehicle = true;
         check_rejected( fixture );
     }
 
@@ -1286,7 +1286,7 @@ TEST_CASE( "lua_platform_relocation_rejects_coupled_avatar_states",
 
     SECTION( "hauling" ) {
         platform_avatar_relocation_fixture fixture( 716, 15 );
-        get_avatar().hauling = true;
+        get_avatar().inventory_state().hauling = true;
         check_rejected( fixture );
     }
 }
@@ -1370,9 +1370,9 @@ TEST_CASE( "lua_platform_relocation_rejects_vehicle_coupled_states_without_mutat
         const tripoint_rel_ms grab_point = fixture.source_local - avatar_local;
         player.grab( object_type::VEHICLE, grab_point );
         REQUIRE( player.get_grab_type() == object_type::VEHICLE );
-        REQUIRE( player.grab_point == grab_point );
+        REQUIRE( player.body_state().grab_point == grab_point );
         const optional_vpart_position grabbed_vehicle = fixture.get_map().veh_at(
-                    player.pos_bub() + player.grab_point );
+                    player.pos_bub() + player.body_state().grab_point );
         REQUIRE( grabbed_vehicle );
         REQUIRE( &grabbed_vehicle->vehicle() == fixture.test_vehicle );
         check_rejected( fixture );
@@ -1397,7 +1397,7 @@ TEST_CASE( "lua_platform_relocation_rejects_vehicle_coupled_states_without_mutat
                      here, point_rel_ms::zero, vpart_seat ) >= 0 );
         here.add_vehicle_to_cache( fixture.test_vehicle );
         here.board_vehicle( fixture.source_local, &player );
-        REQUIRE( player.in_vehicle );
+        REQUIRE( player.body_state().in_vehicle );
         const std::vector<int> boarded_parts =
             fixture.test_vehicle->boarded_parts();
         REQUIRE( boarded_parts.size() == 1 );

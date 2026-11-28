@@ -345,14 +345,14 @@ nc_color item::color_in_inventory( const Character *const ch ) const
         for( const std::string &spell_id_str : actor_ptr->spells ) {
             const spell_id sp_id( spell_id_str );
             std::optional<int> max_book_level = sp_id->get_max_book_level();
-            if( player_character.magic->knows_spell( sp_id ) &&
-                !player_character.magic->get_spell( sp_id ).is_max_level( player_character ) &&
+            if( player_character.progression().magic->knows_spell( sp_id ) &&
+                !player_character.progression().magic->get_spell( sp_id ).is_max_level( player_character ) &&
                 !( max_book_level.has_value() &&
-                   player_character.magic->get_spell( sp_id ).get_level() >= max_book_level.value() ) ) {
+                   player_character.progression().magic->get_spell( sp_id ).get_level() >= max_book_level.value() ) ) {
                 ret = c_yellow;
             }
-            if( !player_character.magic->knows_spell( sp_id ) &&
-                player_character.magic->can_learn_spell( player_character, sp_id ) ) {
+            if( !player_character.progression().magic->knows_spell( sp_id ) &&
+                player_character.progression().magic->can_learn_spell( player_character, sp_id ) ) {
                 return c_light_blue;
             }
         }
@@ -499,7 +499,7 @@ nc_color item::color_in_inventory( const Character *const ch ) const
               ) { //NOLINT(bugprone-branch-clone)
                 ret = c_light_blue;
             } else if( type->can_use( "MA_MANUAL" ) &&
-                       !player_character.martial_arts_data->has_martialart( martial_art_learned_from( *type ) ) ) {
+                       !player_character.progression().martial_arts_data->has_martialart( martial_art_learned_from( *type ) ) ) {
                 ret = c_light_blue;
             } else if( tmp.skill && // Book can't improve skill right now, but maybe later: pink
                        player_character.get_skill_level_object( tmp.skill ).can_train() &&

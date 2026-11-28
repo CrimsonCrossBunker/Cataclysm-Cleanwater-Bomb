@@ -206,7 +206,7 @@ TEST_CASE( "lua_platform_character_vehicle_condition_uses_map_occupancy",
 
     avatar &player = get_avatar();
     player.setpos( fixture.get_map(), fixture.source_local );
-    player.in_vehicle = false;
+    player.body_state().in_vehicle = false;
     fixture.lua.open_libraries( sol::lib::base );
     fixture.lua["services"] = fixture.services;
 
@@ -217,13 +217,13 @@ TEST_CASE( "lua_platform_character_vehicle_condition_uses_map_occupancy",
     REQUIRE( on_vehicle.valid() );
     const sol::table on_vehicle_result = on_vehicle.get<sol::table>();
     REQUIRE( on_vehicle_result["ok"].get<bool>() );
-    CHECK_FALSE( player.in_vehicle );
+    CHECK_FALSE( player.body_state().in_vehicle );
     CHECK( get_map().veh_at( player.pos_bub() ).has_value() );
     CHECK( on_vehicle_result["value"].get<bool>() ==
            get_map().veh_at( player.pos_bub() ).has_value() );
 
     player.setpos( fixture.get_map(), fixture.target_local );
-    player.in_vehicle = true;
+    player.body_state().in_vehicle = true;
     const sol::protected_function_result off_vehicle = fixture.lua.safe_script(
                 "local player = services.characters.avatar(); "
                 "return services.characters.is_in_vehicle(player)",
@@ -231,7 +231,7 @@ TEST_CASE( "lua_platform_character_vehicle_condition_uses_map_occupancy",
     REQUIRE( off_vehicle.valid() );
     const sol::table off_vehicle_result = off_vehicle.get<sol::table>();
     REQUIRE( off_vehicle_result["ok"].get<bool>() );
-    CHECK( player.in_vehicle );
+    CHECK( player.body_state().in_vehicle );
     CHECK_FALSE( get_map().veh_at( player.pos_bub() ).has_value() );
     CHECK_FALSE( off_vehicle_result["value"].get<bool>() );
 

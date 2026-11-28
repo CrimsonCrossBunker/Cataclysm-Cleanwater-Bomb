@@ -52,7 +52,7 @@ sol::table snapshot_state(
     result["name"] = definition.name.translated();
     result["known"] = character.has_martialart( id );
     result["selected"] =
-        character.martial_arts_data->selected_style() == id;
+        character.progression().martial_arts_data->selected_style() == id;
     result["teachable"] = definition.teachable;
     result["strictly_unarmed"] =
         definition.strictly_unarmed;
@@ -63,7 +63,7 @@ sol::table snapshot_state(
     result["force_unarmed"] =
         definition.force_unarmed;
     result["keep_hands_free"] =
-        character.martial_arts_data->keep_hands_free;
+        character.progression().martial_arts_data->keep_hands_free;
     return result;
 }
 
@@ -183,7 +183,7 @@ sol::table get_current_state(
                state, sol::make_object(
                    state, snapshot_state(
                        state, *character,
-                       character->martial_arts_data->
+                       character->progression().martial_arts_data->
                        selected_style() ) ) );
 }
 
@@ -210,7 +210,7 @@ sol::table learn_state(
     sol::table before =
         snapshot_state( state, *character, id );
     if( !known_before ) {
-        character->martial_arts_data->learn_style(
+        character->progression().martial_arts_data->learn_style(
             id, character->is_avatar() );
     }
     sol::table value = state.create_table();
@@ -253,14 +253,14 @@ sol::table remove_state(
         snapshot_state( state, *character, id );
     if( known_before ) {
         const bool was_selected =
-            character->martial_arts_data->selected_style() == id;
+            character->progression().martial_arts_data->selected_style() == id;
         if( was_selected ) {
-            character->martial_arts_data->
+            character->progression().martial_arts_data->
             clear_all_effects( *character );
         }
-        character->martial_arts_data->clear_style( id );
+        character->progression().martial_arts_data->clear_style( id );
         if( was_selected ) {
-            character->martial_arts_data->
+            character->progression().martial_arts_data->
             ma_static_effects( *character );
         }
     }
@@ -273,7 +273,7 @@ sol::table remove_state(
     value["current"] =
         snapshot_state(
             state, *character,
-            character->martial_arts_data->selected_style() );
+            character->progression().martial_arts_data->selected_style() );
     return make_game_value_result(
                state, sol::make_object( state, std::move( value ) ) );
 }
@@ -302,16 +302,16 @@ sol::table select_state(
             "a known martial art" );
     }
     const matype_id before_id =
-        character->martial_arts_data->selected_style();
+        character->progression().martial_arts_data->selected_style();
     sol::table before =
         snapshot_state( state, *character, before_id );
     if( before_id != id ) {
-        character->martial_arts_data->
+        character->progression().martial_arts_data->
         clear_all_effects( *character );
-        character->martial_arts_data->set_style( id );
-        character->martial_arts_data->
+        character->progression().martial_arts_data->set_style( id );
+        character->progression().martial_arts_data->
         ma_static_effects( *character );
-        character->martial_arts_data->
+        character->progression().martial_arts_data->
         martialart_use_message( *character );
     }
     sol::table value = state.create_table();
@@ -339,8 +339,8 @@ sol::table set_hands_free_state(
     }
 
     const bool before =
-        character->martial_arts_data->keep_hands_free;
-    character->martial_arts_data->keep_hands_free =
+        character->progression().martial_arts_data->keep_hands_free;
+    character->progression().martial_arts_data->keep_hands_free =
         keep_hands_free;
     sol::table value = state.create_table();
     value["changed"] = before != keep_hands_free;
@@ -366,7 +366,7 @@ sol::table trigger_state(
     }
 
     character_martial_arts &arts =
-        *character->martial_arts_data;
+        *character->progression().martial_arts_data;
     if( trigger == "static" ) {
         arts.ma_static_effects( *character );
     } else if( trigger == "move" ) {
@@ -466,7 +466,7 @@ void install_martial_art_api(
         snapshot["reason"] = availability.str();
         snapshot["base_cooldown_seconds"] = to_seconds<double>( technique->cooldown );
         snapshot["remaining_seconds"] = to_seconds<double>(
-                                            character->martial_arts_data->technique_cooldown_remaining( technique ) );
+                                            character->progression().martial_arts_data->technique_cooldown_remaining( technique ) );
         return make_game_value_result( state, sol::make_object( state, std::move( snapshot ) ) );
     } );
     martial_arts.set_function( "technique_name", [require_read]( const std::string & id ) {

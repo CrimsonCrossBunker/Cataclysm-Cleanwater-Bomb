@@ -82,7 +82,7 @@ static void rod_fish( Character &who, const std::vector<monster *> &fishables )
         item_location loc = here.add_item_or_charges_ret_loc( who.pos_bub(), corpse );
         who.add_msg_if_player( m_good, _( "You caught a %s." ), corpse_type.nname() );
         if( loc ) {
-            who.may_activity_occupancy_after_end_items_loc.push_back( loc );
+            who.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( loc );
         }
     };
     //if the vector is empty (no fish around) the player is still given a small chance to get a (let us say it was hidden) fish
@@ -154,8 +154,8 @@ void fish_activity_actor::finish( player_activity &act, Character &who )
 {
     act.set_to_null();
     who.add_msg_if_player( m_info, _( "You finish fishing" ) );
-    if( !who.backlog.empty() && who.backlog.front().id() == ACT_MULTIPLE_FISH ) {
-        who.backlog.clear();
+    if( !who.mind().backlog.empty() && who.mind().backlog.front().id() == ACT_MULTIPLE_FISH ) {
+        who.mind().backlog.clear();
     }
 }
 
@@ -455,7 +455,7 @@ void target_practice_activity_actor::fire_shot( Character &who, player_activity 
     tripoint_bub_ms target_local = here.get_bub( target_position );
 
     // Simulate max aim
-    who.recoil = 0;
+    who.body_state().recoil = 0;
 
     int shots_fired = who.fire_gun( here, target_local, 1, *gun );
 

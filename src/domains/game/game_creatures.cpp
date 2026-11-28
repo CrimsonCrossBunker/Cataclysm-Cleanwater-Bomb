@@ -219,7 +219,7 @@ bool game::swap_critters( Creature &a, Creature &b )
 
     // Case: character swaps with monster.
     if( rhs->as_monster() ) {
-        if( lhs_as_char->in_vehicle ) { // unboard lhs always...
+        if( lhs_as_char->body_state().in_vehicle ) { // unboard lhs always...
             here.unboard_vehicle( lhs_cached_pos );
         }
         // Go ahead and move rhs, so the destination is clear
@@ -240,10 +240,10 @@ bool game::swap_critters( Creature &a, Creature &b )
     Character *rhs_as_char = static_cast< Character * >( rhs );
 
     // Make sure we're both unboarded.
-    if( lhs_as_char->in_vehicle ) {
+    if( lhs_as_char->body_state().in_vehicle ) {
         here.unboard_vehicle( lhs_cached_pos );
     }
-    if( rhs_as_char->in_vehicle ) {
+    if( rhs_as_char->body_state().in_vehicle ) {
         here.unboard_vehicle( rhs_cached_pos );
     }
 

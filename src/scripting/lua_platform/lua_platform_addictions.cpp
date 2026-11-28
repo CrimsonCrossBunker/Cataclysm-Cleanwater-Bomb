@@ -250,12 +250,12 @@ addiction *find_addiction(
     Character &character, const addiction_id &id )
 {
     const auto found = std::find_if(
-                           character.addictions.begin(),
-                           character.addictions.end(),
+                           character.metabolism().addictions.begin(),
+                           character.metabolism().addictions.end(),
     [&id]( const addiction & entry ) {
         return entry.type == id;
     } );
-    return found == character.addictions.end() ?
+    return found == character.metabolism().addictions.end() ?
            nullptr : &*found;
 }
 
@@ -291,8 +291,8 @@ std::vector<addiction_state_snapshot> sorted_addictions(
     const Character &character )
 {
     std::vector<addiction_state_snapshot> result;
-    result.reserve( character.addictions.size() );
-    for( const addiction &entry : character.addictions ) {
+    result.reserve( character.metabolism().addictions.size() );
+    for( const addiction &entry : character.metabolism().addictions ) {
         result.push_back( capture_state( entry.type, &entry ) );
     }
     std::sort(

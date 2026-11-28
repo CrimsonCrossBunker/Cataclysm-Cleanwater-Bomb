@@ -232,9 +232,9 @@ TEST_CASE( "gunmod_installation_consumes_only_the_selected_tool", "[gunmod][acti
     REQUIRE( second_kit );
     REQUIRE( you.has_charges( kit.typeId(), 100 ) );
     you.assign_activity( gunmod_add_activity_actor( 0, "small_repairkit" ) );
-    you.activity.targets = { gun, mod };
-    you.activity.values = { 0, 100, 0, 100 };
-    you.activity.actor->finish( you.activity, you );
+    you.mind().activity.targets = { gun, mod };
+    you.mind().activity.values = { 0, 100, 0, 100 };
+    you.mind().activity.actor->finish( you.mind().activity, you );
     CHECK( gun->gunmod_find( itype_shoulder_strap ) );
     CHECK( stored_kit->ammo_remaining() + second_kit->ammo_remaining() == 12 );
 }
@@ -262,13 +262,13 @@ TEST_CASE( "gunmod_installation_keeps_selected_item_instance", "[gunmod][activit
         selected = you.get_wielded_item();
     }
     you.gunmod_add( *gun, *selected, itype_id::NULL_ID() );
-    REQUIRE( you.activity.id() == ACT_GUNMOD_ADD );
-    REQUIRE( you.activity.targets.size() == 2 );
+    REQUIRE( you.mind().activity.id() == ACT_GUNMOD_ADD );
+    REQUIRE( you.mind().activity.targets.size() == 2 );
     if( !wielded_mod ) {
-        CHECK( you.activity.targets[1] == selected );
+        CHECK( you.mind().activity.targets[1] == selected );
     }
-    CHECK( you.activity.targets[1]->damage() == 2000 );
-    you.activity.actor->finish( you.activity, you );
+    CHECK( you.mind().activity.targets[1]->damage() == 2000 );
+    you.mind().activity.actor->finish( you.mind().activity, you );
     const item *installed = you.get_wielded_item()->gunmod_find( itype_shoulder_strap );
     REQUIRE( installed );
     CHECK( installed->damage() == 2000 );
@@ -296,11 +296,11 @@ TEST_CASE( "gunmod_installation_preserves_mod_inside_relocated_gun", "[gunmod][a
     REQUIRE_FALSE( you.get_wielded_item() );
     item &selected = *stored_gun->all_items_top( pocket_type::CONTAINER ).front();
     you.gunmod_add( *stored_gun, selected, itype_id::NULL_ID() );
-    REQUIRE( you.activity.id() == ACT_GUNMOD_ADD );
-    REQUIRE( you.activity.targets.size() == 2 );
-    CHECK( you.activity.targets[1]->damage() == 2000 );
+    REQUIRE( you.mind().activity.id() == ACT_GUNMOD_ADD );
+    REQUIRE( you.mind().activity.targets.size() == 2 );
+    CHECK( you.mind().activity.targets[1]->damage() == 2000 );
     CHECK( you.get_wielded_item()->all_items_top( pocket_type::CONTAINER ).empty() );
-    you.activity.actor->finish( you.activity, you );
+    you.mind().activity.actor->finish( you.mind().activity, you );
     const item *installed = you.get_wielded_item()->gunmod_find( itype_shoulder_strap );
     REQUIRE( installed );
     CHECK( installed->damage() == 2000 );
@@ -324,7 +324,7 @@ TEST_CASE( "gunmod_installation_stages_mod_outside_wielded_container", "[gunmod]
     item_location held_bag = you.get_wielded_item();
     item &selected = *held_bag->all_items_top( pocket_type::CONTAINER ).front();
     you.gunmod_add( gun, selected, itype_id::NULL_ID() );
-    CHECK_FALSE( you.activity );
+    CHECK_FALSE( you.mind().activity );
     REQUIRE( held_bag );
     CHECK( held_bag->all_items_top( pocket_type::CONTAINER ).empty() == storage_available );
     const std::vector<item *> mods = you.items_with( []( const item & candidate ) {
@@ -342,12 +342,12 @@ TEST_CASE( "gunmod_installation_rechecks_tool_charges_at_completion", "[gunmod][
     item_location gun = you.get_wielded_item();
     item_location mod = you.i_add( item( itype_shoulder_strap ) );
     you.assign_activity( gunmod_add_activity_actor( 0, "small_repairkit" ) );
-    you.activity.targets = { gun, mod };
-    you.activity.values = { 0, 100, 0, 100 };
-    you.activity.actor->finish( you.activity, you );
+    you.mind().activity.targets = { gun, mod };
+    you.mind().activity.values = { 0, 100, 0, 100 };
+    you.mind().activity.actor->finish( you.mind().activity, you );
     CHECK_FALSE( gun->gunmod_find( itype_shoulder_strap ) );
     CHECK( mod );
-    CHECK_FALSE( you.activity );
+    CHECK_FALSE( you.mind().activity );
 }
 
 TEST_CASE( "gunmod_menu_return_flag_round_trips_and_defaults_off", "[gunmod][activities][save]" )

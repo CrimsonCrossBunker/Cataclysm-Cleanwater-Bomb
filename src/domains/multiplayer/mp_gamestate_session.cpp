@@ -181,7 +181,7 @@ void mp_start_pending_host()
         WORLD &world = *world_generator->active_world;
         const tripoint_abs_omt location = get_avatar().pos_abs_omt();
         mp_session().host_info = {
-            world.world_name, get_avatar().name, g->get_seed(),
+            world.world_name, get_avatar().identity().name, g->get_seed(),
             std::array<int, 3>{ location.x(), location.y(), location.z() }, world.identity(),
                     g->north_america_world
         };

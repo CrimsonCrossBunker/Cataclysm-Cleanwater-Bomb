@@ -148,13 +148,13 @@ Character::evaluate_technique( const matec_id &tec_id, Creature const &t, const 
     }
 
     // skip non reach ok techniques if reach attacking
-    if( !( tec_id->reach_ok || tec_id->reach_tec ) && reach_attacking ) {
+    if( !( tec_id->reach_ok || tec_id->reach_tec ) && body_state_.reach_attacking ) {
         add_msg_debug( debugmode::DF_MELEE, "Not usable with reach attack, attack discarded" );
         return std::nullopt;
     }
 
     // skip reach techniques if not reach attacking
-    if( tec_id->reach_tec && !reach_attacking ) {
+    if( tec_id->reach_tec && !body_state_.reach_attacking ) {
         add_msg_debug( debugmode::DF_MELEE, "Only usable with reach attack, attack discarded" );
         return std::nullopt;
     }
@@ -236,7 +236,7 @@ Character::evaluate_technique( const matec_id &tec_id, Creature const &t, const 
 
     if( tec_id->is_valid_character( *this ) ) {
         // We made it this far, choose an actual vector if possible
-        vector = martial_arts_data->choose_attack_vector( *this, tec_id );
+        vector = progression_.martial_arts_data->choose_attack_vector( *this, tec_id );
         if( vector ) {
             return std::make_tuple( tec_id, vector->first, vector->second );
         } else {
@@ -523,7 +523,7 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
         }
 
         Character *passenger = t.as_character();
-        if( passenger && passenger->in_vehicle ) {
+        if( passenger && passenger->body_state().in_vehicle ) {
             here.unboard_vehicle( prev_pos );
         }
 

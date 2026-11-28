@@ -181,8 +181,8 @@ bool game::start_game()
     // Move items from the raw inventory to item_location s. See header TODO.
     u.migrate_items_to_storage( true );
 
-    const start_location &start_loc = u.random_start_location ? scen->random_start_location().obj() :
-                                      u.start_location.obj();
+    const start_location &start_loc = u.identity().random_start_location ? scen->random_start_location().obj() :
+                                      u.identity().start_location.obj();
 #ifdef MP_ENABLED
     tripoint_abs_omt omtstart = cata_mp::is_client_mode()
                                 ? cata_mp::mp_client_spawn_omt()
@@ -199,18 +199,18 @@ bool game::start_game()
         }
 #endif
         if( select_starting_city && !north_america::active() && !city::get_all().empty() ) {
-            if( !u.starting_city.has_value() ) {
-                u.starting_city = random_entry( city::get_all() );
-                u.world_origin = u.starting_city->pos_om;
+            if( !u.identity().starting_city.has_value() ) {
+                u.identity().starting_city = random_entry( city::get_all() );
+                u.identity().world_origin = u.identity().starting_city->pos_om;
             }
-            auto ret = u.start_outskirts ?
-                       start_loc.find_player_initial_location( u.starting_city->pos_om, true ) :
-                       start_loc.find_player_initial_location( *u.starting_city );
+            auto ret = u.identity().start_outskirts ?
+                       start_loc.find_player_initial_location( u.identity().starting_city->pos_om, true ) :
+                       start_loc.find_player_initial_location( *u.identity().starting_city );
             omtstart = ret.first;
             associated_parameters = ret.second;
         } else {
-            auto ret = start_loc.find_player_initial_location( u.world_origin.value_or( point_abs_om() ),
-                u.start_outskirts );
+            auto ret = start_loc.find_player_initial_location( u.identity().world_origin.value_or( point_abs_om() ),
+                u.identity().start_outskirts );
             omtstart = ret.first;
             associated_parameters = ret.second;
         }
@@ -288,8 +288,8 @@ bool game::start_game()
     u.set_stamina( u.get_stamina_max() );
     weather.temperature = SPRING_TEMPERATURE;
     weather.update_weather();
-    u.next_climate_control_check = calendar::before_time_starts; // Force recheck at startup
-    u.last_climate_control_ret = false;
+    u.body_state().next_climate_control_check = calendar::before_time_starts; // Force recheck at startup
+    u.body_state().last_climate_control_ret = false;
 
     //Reset character safe mode/pickup rules
     get_auto_pickup().clear_character_rules();
@@ -438,14 +438,14 @@ bool game::start_game()
     }
 
     // Same for profession missions
-    if( !!u.prof ) {
-        for( const mission_type_id &m : u.prof->missions() ) {
+    if( !!u.identity().prof ) {
+        for( const mission_type_id &m : u.identity().prof->missions() ) {
             mission *new_mission = mission::reserve_new( m, character_id() );
             new_mission->assign( u );
         }
     }
     // ... and for hobbies
-    for( const profession *hby : u.hobbies ) {
+    for( const profession *hby : u.identity().hobbies ) {
         if( !!hby ) {
             for( const mission_type_id &m : hby->missions() ) {
                 mission *new_mission = mission::reserve_new( m, character_id() );
@@ -460,7 +460,7 @@ bool game::start_game()
     }
     get_event_bus().send<event_type::game_start>( getVersionString() );
     get_event_bus().send<event_type::game_avatar_new>( /*is_new_game=*/true, /*is_debug=*/false,
-            u.getID(), u.name, u.custom_profession );
+            u.getID(), u.identity().name, u.identity().custom_profession );
     time_played_at_last_load = std::chrono::seconds( 0 );
     time_of_last_load = std::chrono::steady_clock::now();
     tripoint_abs_omt abs_omt = u.pos_abs_omt();

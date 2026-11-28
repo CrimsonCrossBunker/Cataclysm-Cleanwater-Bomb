@@ -194,7 +194,7 @@ std::optional<walk_move_choices> avatar_action::query_walk( avatar &you, map &m,
     };
     // Modal UI may pump network updates. Carry identities, never borrowed parts.
     const std::vector<tripoint_abs_ms> targets = { *choices.destination,
-                                                   m.get_abs( you.pos_bub( m ) + you.grab_point )
+                                                   m.get_abs( you.pos_bub( m ) + you.body_state().grab_point )
                                                  };
     for( const auto &target : targets ) {
         const optional_vpart_position vp = m.veh_at( m.get_bub( target ) );
@@ -307,7 +307,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
         you.add_msg_if_player( _( "The water puts out the flames!" ) );
         you.remove_effect( effect_onfire );
         if( you.is_mounted() ) {
-            monster *mon = you.mounted_creature.get();
+            monster *mon = you.body_state().mounted_creature.get();
             if( mon->has_effect( effect_onfire ) ) {
                 mon->remove_effect( effect_onfire );
             }
@@ -344,7 +344,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
             you.set_underwater( true );
         }
     }
-    if( you.oxygen <= 5 && you.is_underwater() ) {
+    if( you.metabolism().oxygen <= 5 && you.is_underwater() ) {
         if( movecost < 500 ) {
             you.add_msg_if_player( m_warning, _( "You need to breathe!  (%s to surface.)" ),
                                    press_x( ACTION_MOVE_UP ) );
@@ -355,7 +355,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     }
     const tripoint_bub_ms you_pos = you.pos_bub( m );
     bool diagonal = p.x() != you_pos.x() && p.y() != you_pos.y();
-    if( you.in_vehicle ) {
+    if( you.body_state().in_vehicle ) {
         m.unboard_vehicle( you.pos_bub() );
     }
     if( you.is_mounted() && m.veh_at( you.pos_bub() ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
@@ -392,7 +392,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
         m.board_vehicle( you.pos_bub(), &you );
     }
     you.mod_moves( -( ( movecost > 200 ? 200 : movecost ) * ( trigdist && diagonal ? M_SQRT2 : 1 ) ) );
-    you.inv->rust_iron_items();
+    you.inventory_state().inv->rust_iron_items();
 
     if( !you.is_mounted() ) {
         you.burn_move_stamina( movecost );
@@ -483,8 +483,8 @@ void avatar_action::autoattack( avatar &you, map &m )
 
 void avatar_action::active_technique( avatar &you, map &m )
 {
-    if( you.is_mounted() && you.mounted_creature &&
-        you.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+    if( you.is_mounted() && you.body_state().mounted_creature &&
+        you.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
         add_msg( m_info, _( "You cannot use an active technique while piloting a mech." ) );
         return;
     }
@@ -624,7 +624,7 @@ bool avatar_action::mounted_charge_available( const avatar &you )
     const item_location weapon = you.get_wielded_item();
     if( !weapon || !weapon->has_technique( tec_mounted_charge ) ||
         !weapon->type->mounted_charge || !weapon->type->mounted_charge->valid() ||
-        !you.mounted_creature ||
+        !you.body_state().mounted_creature ||
         !you.active_technique_availability( tec_mounted_charge ).success() ) {
         return false;
     }
@@ -651,7 +651,7 @@ void avatar_action::mounted_charge( avatar &you )
     }
 
     you.assign_activity( mounted_charge_activity_actor( here.get_abs( destination ),
-            you.mounted_creature->uid().get_value(), weapon->uid().get_value(), you.pos_abs(),
+            you.body_state().mounted_creature->uid().get_value(), weapon->uid().get_value(), you.pos_abs(),
             weapon->typeId() ) );
 }
 
@@ -785,7 +785,7 @@ void avatar_action::eat( avatar &you, item_location &loc )
     }
     if( !cata_mp::is_client_mode() ) {
         loc.overflow( here );
-        you.last_item = loc->typeId();
+        you.inventory_state().last_item = loc->typeId();
     }
     start_item_consumption( you, loc, true );
 }
@@ -819,7 +819,7 @@ void avatar_action::plthrow( avatar &you, item_location loc,
 
     bool in_mech = false;
     if( you.is_mounted() ) {
-        monster *mons = get_player_character().mounted_creature.get();
+        monster *mons = get_player_character().body_state().mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             if( !mons->check_mech_powered() ) {
                 add_msg( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
@@ -1161,7 +1161,7 @@ void avatar_action::use_item( avatar &you, item_location &loc, std::string const
         loc.on_contents_changed();
     }
 
-    you.recoil = MAX_RECOIL;
+    you.body_state().recoil = MAX_RECOIL;
 
     you.invalidate_crafting_inventory();
 }

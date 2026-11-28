@@ -224,8 +224,8 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
     } else {
         who.practice( skill_throw, 5, 2 );
     }
-    who.last_target_pos = std::nullopt;
-    who.recoil = MAX_RECOIL;
+    who.mind().last_target_pos = std::nullopt;
+    who.body_state().recoil = MAX_RECOIL;
     cata::lua_platform::dispatch_native_hook( "on_throw", {
         { "character", static_cast<const Character *>( &who ) },
         { "item", static_cast<const item *>( &round ) },

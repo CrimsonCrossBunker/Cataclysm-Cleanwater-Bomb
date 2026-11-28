@@ -221,7 +221,7 @@ bool npc::drink_from_water_source( const tripoint_bub_ms &water_pos )
     }
     const units::volume want = std::max( 0_ml,
                                          units::from_milliliter( get_thirst() * 5 ) );
-    const units::volume room = stomach.stomach_remaining( *this );
+    const units::volume room = metabolism_.stomach.stomach_remaining( *this );
     const units::volume intake = std::min( want, room );
     if( intake <= 0_ml ) {
         return false;
@@ -235,7 +235,7 @@ bool npc::drink_from_water_source( const tripoint_bub_ms &water_pos )
     }
     const item endless = here.liquid_from( water_pos );
     if( !endless.is_null() ) {
-        stomach.ingest( { intake, 0_ml, {} } );
+        metabolism_.stomach.ingest( { intake, 0_ml, {} } );
     } else {
         const int wanted_charges = std::max( 1, ( to_milliliter( intake ) + 249 ) / 250 );
         int withdrawn = 0;
@@ -255,7 +255,7 @@ bool npc::drink_from_water_source( const tripoint_bub_ms &water_pos )
             return false;
         }
         const units::volume actual = std::min( units::from_milliliter( withdrawn * 250 ), intake );
-        stomach.ingest( { actual, 0_ml, {} } );
+        metabolism_.stomach.ingest( { actual, 0_ml, {} } );
     }
     add_msg_debug( debugmode::DF_NPC_NEEDS,
                    "NPC %s: drank from terrain at %s", get_name(),
@@ -454,7 +454,7 @@ std::vector<npc::need_candidate> npc::find_food_candidates()
     // (hunger, stomach room, calorie balance). This is intentional: the
     // candidate exists for predicate reporting, not for sticky planning.
     const Character &pc = get_player_character();
-    for( const tripoint_abs_omt &camp_pos : pc.camps ) {
+    for( const tripoint_abs_omt &camp_pos : pc.identity().camps ) {
         if( rl_dist( camp_pos.xy(), pos_abs_omt().xy() ) < 3 ) {
             std::optional<basecamp *> bcp = overmap_buffer.find_camp( camp_pos.xy() );
             if( bcp && ( *bcp )->get_owner()->food_supply().kcal() > 0 &&
@@ -505,7 +505,7 @@ std::vector<npc::need_candidate> npc::find_water_candidates()
 
     // Camp water: same optimistic-availability pattern as camp food above.
     const Character &pc = get_player_character();
-    for( const tripoint_abs_omt &camp_pos : pc.camps ) {
+    for( const tripoint_abs_omt &camp_pos : pc.identity().camps ) {
         if( rl_dist( camp_pos.xy(), pos_abs_omt().xy() ) < 3 ) {
             std::optional<basecamp *> bcp = overmap_buffer.find_camp( camp_pos.xy() );
             if( bcp && ( *bcp )->has_water() &&

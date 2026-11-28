@@ -189,7 +189,7 @@ void Character::mount_creature( monster &z )
         z.remove_effect( effect_harnessed );
         add_msg_if_player( m_info, _( "You remove the %s's harness." ), z.get_name() );
     }
-    mounted_creature = mons;
+    body_state_.mounted_creature = mons;
     mons->mounted_player = this;
     avatar &player_avatar = get_avatar();
     if( is_avatar() && player_avatar.get_grab_type() != object_type::NONE ) {
@@ -235,7 +235,7 @@ bool Character::try_mount_creature( monster &z )
 {
     if( z.has_flag( mon_flag_RIDEABLE_MECH ) ) {
         mount_creature( z );
-        return mounted_creature.get() == &z;
+        return body_state_.mounted_creature.get() == &z;
     }
     if( !can_mount( z ) ) {
         return false;
@@ -274,12 +274,12 @@ bool Character::check_mount_will_move( const tripoint_bub_ms &dest_loc )
     if( get_steed_type() == steed_type::ANIMAL && one_in( config.move_practice_chance ) ) {
         practice( skill_swimming, config.move_practice );
     }
-    if( mounted_creature->has_flag( mon_flag_COMBAT_MOUNT ) ) {
+    if( body_state_.mounted_creature->has_flag( mon_flag_COMBAT_MOUNT ) ) {
         return true;
     }
     double refusal_chance = 0.0;
     const monster *refusal_source = nullptr;
-    if( mounted_creature && mounted_creature->type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) ) {
+    if( body_state_.mounted_creature && body_state_.mounted_creature->type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) ) {
         for( const monster &critter : g->all_monsters() ) {
             if( critter.is_hallucination() ) {
                 continue;
@@ -299,11 +299,11 @@ bool Character::check_mount_will_move( const tripoint_bub_ms &dest_loc )
         if( refusal_source != nullptr ) {
             add_msg_debug( debugmode::DF_CHARACTER,
                            "Mount %s refused approach toward %s at distance %d: %.2f%% chance, athletics %d",
-                           mounted_creature->get_name(), refusal_source->get_name(),
+                           body_state_.mounted_creature->get_name(), refusal_source->get_name(),
                            rl_dist( pos_abs(), refusal_source->pos_abs() ), refusal_chance,
                            get_skill_level( skill_swimming ) );
         }
-        add_msg_if_player( _( "You fail to budge your %s!" ), mounted_creature->get_name() );
+        add_msg_if_player( _( "You fail to budge your %s!" ), body_state_.mounted_creature->get_name() );
         return false;
     }
     return true;
@@ -330,9 +330,9 @@ static double mounted_fear_multiplier( const Character &rider, const monster &mo
 double Character::mount_move_refusal_chance( const monster &critter ) const
 {
     const map &here = get_map();
-    if( !is_mounted() || !mounted_creature || critter.is_hallucination() ||
-        !mounted_creature->type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) ||
-        mounted_creature->has_flag( mon_flag_COMBAT_MOUNT ) ||
+    if( !is_mounted() || !body_state_.mounted_creature || critter.is_hallucination() ||
+        !body_state_.mounted_creature->type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) ||
+        body_state_.mounted_creature->has_flag( mon_flag_COMBAT_MOUNT ) ||
         critter.attitude_to( *this ) != Attitude::HOSTILE || !sees( here, critter ) ) {
         return 0.0;
     }
@@ -346,20 +346,20 @@ double Character::mount_move_refusal_chance( const monster &critter ) const
     const double proximity = static_cast<double>( config.mount_refusal_distance + 1 - distance ) /
                              config.mount_refusal_distance;
     double chance = config.mount_refusal_base_chance * proximity;
-    if( critter.get_size() >= mounted_creature->get_size() ) {
+    if( critter.get_size() >= body_state_.mounted_creature->get_size() ) {
         chance *= 2.0;
     }
     chance -= 0.25 * get_dex();
     chance -= 0.1 * get_str();
-    chance *= mounted_fear_multiplier( *this, *mounted_creature );
+    chance *= mounted_fear_multiplier( *this, *body_state_.mounted_creature );
     return std::clamp( chance, 0.1, 100.0 );
 }
 
 double Character::mount_spook_chance( const monster &critter ) const
 {
     const map &here = get_map();
-    if( !is_mounted() || !mounted_creature || critter.is_hallucination() ||
-        !mounted_creature->type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) ||
+    if( !is_mounted() || !body_state_.mounted_creature || critter.is_hallucination() ||
+        !body_state_.mounted_creature->type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) ||
         critter.attitude_to( *this ) != Attitude::HOSTILE || !sees( here, critter ) ) {
         return 0.0;
     }
@@ -369,12 +369,12 @@ double Character::mount_spook_chance( const monster &critter ) const
     }
 
     double chance = 1.0 + 10 - distance;
-    if( critter.get_size() >= mounted_creature->get_size() ) {
+    if( critter.get_size() >= body_state_.mounted_creature->get_size() ) {
         chance *= 2;
     }
     chance -= 0.25 * get_dex();
     chance -= 0.1 * get_str();
-    chance *= mounted_fear_multiplier( *this, *mounted_creature );
+    chance *= mounted_fear_multiplier( *this, *body_state_.mounted_creature );
     return std::max( 0.1, chance );
 }
 
@@ -402,7 +402,7 @@ void Character::check_mounted_balance( int damage )
     const riding_config &config = get_riding_config();
     const double skill_factor = std::max( 0.2,
                                           1.0 - get_skill_level( skill_swimming ) * config.balance_skill_reduction );
-    const double equipment_factor = mounted_creature->pet_equipment_fear_multiplier();
+    const double equipment_factor = body_state_.mounted_creature->pet_equipment_fear_multiplier();
     const double fall_chance = std::clamp(
                                    ( config.melee_fall_base_chance + damage * config.melee_fall_damage_scale ) *
                                    skill_factor * equipment_factor, 0.0, 95.0 );
@@ -426,7 +426,7 @@ bool Character::cant_do_mounted( bool msg ) const
 
 bool Character::is_mounted() const
 {
-    return has_effect( effect_riding ) && mounted_creature;
+    return has_effect( effect_riding ) && body_state_.mounted_creature;
 }
 
 void Character::forced_dismount()
@@ -436,16 +436,16 @@ void Character::forced_dismount()
     remove_effect( effect_riding );
     remove_effect( effect_mech_recon_vision );
     bool mech = false;
-    if( mounted_creature ) {
-        auto *mon = mounted_creature.get();
+    if( body_state_.mounted_creature ) {
+        auto *mon = body_state_.mounted_creature.get();
         if( mon->has_flag( mon_flag_RIDEABLE_MECH ) && !mon->type->mech_weapon.is_empty() ) {
             mech = true;
-            remove_item( weapon );
+            remove_item( inventory_.weapon );
         }
         mon->mounted_player_id = character_id();
         mon->remove_effect( effect_ridden );
         mon->add_effect( effect_controlled, 5_turns );
-        mounted_creature = nullptr;
+        body_state_.mounted_creature = nullptr;
         mon->mounted_player = nullptr;
     }
     std::vector<tripoint_bub_ms> valid;
@@ -530,7 +530,7 @@ void Character::forced_dismount()
         }
         g->update_map( player_character );
     }
-    if( activity ) {
+    if( mind_.activity ) {
         cancel_activity();
     }
     mod_moves( -get_speed() * 1.5 );
@@ -552,11 +552,11 @@ void Character::dismount()
 
         remove_effect( effect_riding );
         remove_effect( effect_mech_recon_vision );
-        monster *critter = mounted_creature.get();
+        monster *critter = body_state_.mounted_creature.get();
         critter->mounted_player_id = character_id();
         if( critter->has_flag( mon_flag_RIDEABLE_MECH ) && !critter->type->mech_weapon.is_empty() &&
-            weapon.typeId() == critter->type->mech_weapon ) {
-            remove_item( weapon );
+            inventory_.weapon.typeId() == critter->type->mech_weapon ) {
+            remove_item( inventory_.weapon );
         }
         avatar &player_character = get_avatar();
         if( is_avatar() && player_character.get_grab_type() != object_type::NONE ) {
@@ -565,7 +565,7 @@ void Character::dismount()
         }
         critter->remove_effect( effect_ridden );
         critter->add_effect( effect_controlled, 5_turns );
-        mounted_creature = nullptr;
+        body_state_.mounted_creature = nullptr;
         critter->mounted_player = nullptr;
         setpos( here, *pnt );
         mod_moves( -100 );
@@ -589,7 +589,7 @@ steed_type Character::get_steed_type() const
 {
     steed_type steed;
     if( is_mounted() ) {
-        if( mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+        if( body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             steed = steed_type::MECH;
         } else {
             steed = steed_type::ANIMAL;
@@ -606,10 +606,10 @@ double Character::mount_speed() const
         return 0.0;
     }
     if( get_steed_type() == steed_type::MECH ) {
-        return mounted_creature->get_speed();
+        return body_state_.mounted_creature->get_speed();
     }
     const riding_config &config = get_riding_config();
-    return mounted_creature->get_speed() * ( is_running() ? config.animal_trot_speed_multiplier :
+    return body_state_.mounted_creature->get_speed() * ( is_running() ? config.animal_trot_speed_multiplier :
             config.animal_walk_speed_multiplier );
 }
 

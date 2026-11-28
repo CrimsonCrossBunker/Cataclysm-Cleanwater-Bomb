@@ -117,7 +117,7 @@ float Creature::get_crit_factor( const bodypart_id &bp ) const
     float crit_mod = 1.f;
     const Character *c = as_character();
     if( c != nullptr ) {
-        const int total_cover = clamp<int>( c->worn.get_coverage( bp, item::cover_type::COVER_VITALS ), 0,
+        const int total_cover = clamp<int>( c->inventory_state().worn.get_coverage( bp, item::cover_type::COVER_VITALS ), 0,
                                             100 );
         crit_mod = 1.f - total_cover / 100.f;
     }
@@ -479,7 +479,7 @@ bool Creature::dodge_check( monster *z, bodypart_id bp, const damage_instance &d
 
     float potential_damage = 0.0f;
     for( const damage_unit &dmg : dam_inst.damage_units ) {
-        potential_damage += dmg.amount - guy_target->worn.damage_resist( dmg.type, bp );
+        potential_damage += dmg.amount - guy_target->inventory_state().worn.damage_resist( dmg.type, bp );
     }
     int part_hp = guy_target->get_part_hp_cur( bp );
     float dmg_ratio = 0.0f; // if the part is already destroyed it can't take more damage

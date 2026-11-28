@@ -439,7 +439,7 @@ static void shoot_at_terrain( std::function<void()> &setup, npc &shooter,
 
         // Shoot it a bunch
         for( int i = 0; i < 9; ++i ) {
-            shooter.recoil = 0;
+            shooter.body_state().recoil = 0;
             shooter.set_moves( 100 );
             shooter.fire_gun( aim_pos );
         }
@@ -462,7 +462,7 @@ TEST_CASE( "shooting_at_terrain", "[rng][map][bash][ranged]" )
     // Make a shooter
     standard_npc shooter( "Shooter", { 30, 30, 0 } );
     shooter.set_body();
-    shooter.worn.wear_item( shooter, item( itype_backpack ), false, false );
+    shooter.inventory_state().worn.wear_item( shooter, item( itype_backpack ), false, false );
     SECTION( "birdshot vs brick wall near" ) {
         std::function<void()> setup = [&shooter]() {
             arm_shooter( shooter, itype_mossberg_590, {}, itype_shot_bird );

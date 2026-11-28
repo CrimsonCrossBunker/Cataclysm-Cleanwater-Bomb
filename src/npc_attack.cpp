@@ -104,7 +104,7 @@ static double damage_after_armor( const damage_instance &damage, const Creature 
 
 static bool can_move( const npc &source )
 {
-    return !source.in_vehicle && source.rules.engagement != combat_engagement::NO_MOVE;
+    return !source.body_state().in_vehicle && source.rules.engagement != combat_engagement::NO_MOVE;
 }
 
 static bool can_move_melee( const npc &source )
@@ -150,7 +150,7 @@ npc_attack_rating npc_attack_rating::operator-=( const int rhs )
 
 void npc_attack_spell::use( npc &source, const tripoint_bub_ms &location ) const
 {
-    spell &sp = source.magic->get_spell( attack_spell_id );
+    spell &sp = source.progression().magic->get_spell( attack_spell_id );
     if( source.has_weapon() && !source.get_wielded_item()->has_flag( flag_MAGIC_FOCUS ) &&
         !sp.has_flag( spell_flag::NO_HANDS ) && !source.has_flag( json_flag_SUBTLE_SPELL ) ) {
         source.unwield();
@@ -162,7 +162,7 @@ void npc_attack_spell::use( npc &source, const tripoint_bub_ms &location ) const
 npc_attack_rating npc_attack_spell::evaluate( const npc &source,
         const Creature *target ) const
 {
-    const spell &attack_spell = source.magic->get_spell( attack_spell_id );
+    const spell &attack_spell = source.progression().magic->get_spell( attack_spell_id );
     npc_attack_rating effectiveness;
     if( !can_use( source ) ) {
         return effectiveness;
@@ -182,7 +182,7 @@ npc_attack_rating npc_attack_spell::evaluate( const npc &source,
 std::vector<npc_attack_rating> npc_attack_spell::all_evaluations( const npc &source,
         const Creature *target ) const
 {
-    const spell &attack_spell = source.magic->get_spell( attack_spell_id );
+    const spell &attack_spell = source.progression().magic->get_spell( attack_spell_id );
     std::vector<npc_attack_rating> effectiveness;
     if( !can_use( source ) ) {
         return effectiveness;
@@ -199,7 +199,7 @@ std::vector<npc_attack_rating> npc_attack_spell::all_evaluations( const npc &sou
 
 bool npc_attack_spell::can_use( const npc &source ) const
 {
-    const spell &attack_spell = source.magic->get_spell( attack_spell_id );
+    const spell &attack_spell = source.progression().magic->get_spell( attack_spell_id );
     // missing components or energy or something
     return attack_spell.can_cast( source ) &&
            // use the same rules as silent guns
@@ -208,7 +208,7 @@ bool npc_attack_spell::can_use( const npc &source ) const
 
 int npc_attack_spell::base_time_penalty( const npc &source ) const
 {
-    const spell &attack_spell = source.magic->get_spell( attack_spell_id );
+    const spell &attack_spell = source.progression().magic->get_spell( attack_spell_id );
     int time_penalty = 0;
     if( source.has_weapon() && !source.get_wielded_item()->has_flag( flag_MAGIC_FOCUS ) &&
         !attack_spell.has_flag( spell_flag::NO_HANDS ) && !source.has_flag( json_flag_SUBTLE_SPELL ) ) {
@@ -224,7 +224,7 @@ npc_attack_rating npc_attack_spell::evaluate_tripoint(
 {
     const map &here = get_map();
 
-    const spell &attack_spell = source.magic->get_spell( attack_spell_id );
+    const spell &attack_spell = source.progression().magic->get_spell( attack_spell_id );
 
     double total_potential = 0;
 
@@ -325,12 +325,12 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
                 if( clear_path && source.mem_combat.formation_distance == -1 ) {
                     source.move_to_next();
                     add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                                   "<color_light_gray>%s has no nearby ranged allies.  Going for attack.</color>", source.name );
+                                   "<color_light_gray>%s has no nearby ranged allies.  Going for attack.</color>", source.identity().name );
                 } else if( clear_path && source.mem_combat.formation_distance > target_distance ) {
                     source.move_to_next();
                     add_msg_debug( debugmode::DF_NPC_MOVEAI,
                                    "<color_light_gray>%s is at least %i away from ranged allies, enemy within %i.  Going for attack.</color>",
-                                   source.name, source.mem_combat.formation_distance, target_distance );
+                                   source.identity().name, source.mem_combat.formation_distance, target_distance );
                 } else if( clear_path &&
                            source.mem_combat.formation_distance > source.closest_enemy_to_friendly_distance() ) {
                     source.move_to_next();
@@ -340,12 +340,12 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
                 } else if( source.mem_combat.formation_distance <= source.mem_combat.engagement_distance ) {
                     add_msg_debug( debugmode::DF_NPC_MOVEAI,
                                    "<color_light_gray>%s can't path to melee target, and is staying close to ranged allies.  Stay in place.</color>",
-                                   source.name );
+                                   source.identity().name );
                     source.move_pause();
                 } else {
                     add_msg_debug( debugmode::DF_NPC_MOVEAI,
                                    "<color_light_gray>%s can't path to melee target, and is not staying close to ranged allies.  Get close to player.</color>",
-                                   source.name );
+                                   source.identity().name );
                     source.look_for_player( get_player_character() );
                 }
             } else if( source.path.size() == 1 ) {
@@ -367,7 +367,7 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
                source.mem_combat.formation_distance <= target_distance &&
                rng( NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX ) > source.personality.aggression ) {
         add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                       "<color_light_gray>%s decided to fall back to formation with allies.</color>", source.name );
+                       "<color_light_gray>%s decided to fall back to formation with allies.</color>", source.identity().name );
         source.look_for_player( get_player_character() );
     } else {
         // may wish to add a break here to see if target is out of formation with allies, and consider running back.
@@ -575,11 +575,11 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
         }
         if( sweep || mode.fixed_burst() || burst_rounds > 0 ) {
             std::optional<tripoint_bub_ms> previous;
-            if( source.last_target_pos ) {
-                previous = here.get_bub( *source.last_target_pos );
+            if( source.mind().last_target_pos ) {
+                previous = here.get_bub( *source.mind().last_target_pos );
             }
-            source.recoil = aim_turning_recoil( source, source.pos_bub(), previous, aim_location );
-            source.last_target_pos = here.get_abs( aim_location );
+            source.body_state().recoil = aim_turning_recoil( source, source.pos_bub(), previous, aim_location );
+            source.mind().last_target_pos = here.get_abs( aim_location );
 
             const std::vector<aim_type> aims = source.get_aim_types( *mode );
             // Some sights have identical thresholds, so the shared list may omit a preset.
@@ -589,14 +589,14 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
                 return;
             }
         } else {
-            source.last_target_pos = here.get_abs( location );
+            source.mind().last_target_pos = here.get_abs( location );
         }
     } else {
         const Target_attributes target( source.pos_bub(), location );
         const aim_mods_cache aim_cache = source.gen_aim_mods_cache( gun );
         // Only aim if we aren't in risk of being hit.
-        if( target.range > 1 && source.aim_per_move( gun, source.recoil, target, aim_cache ) > 0 &&
-            source.confident_gun_mode_range( gunmode, source.recoil ) < target.range ) {
+        if( target.range > 1 && source.aim_per_move( gun, source.body_state().recoil, target, aim_cache ) > 0 &&
+            source.confident_gun_mode_range( gunmode, source.body_state().recoil ) < target.range ) {
             add_msg_debug( debugmode::debug_filter::DF_NPC, "%s is aiming", source.disp_name() );
             source.aim( target );
             return;
@@ -765,7 +765,7 @@ npc_attack_rating npc_attack_gun::evaluate_tripoint(
     // One native aim calculation, rather than simulating every aiming move per candidate.
     const Target_attributes attributes( source.pos_bub(), location );
     const aim_mods_cache cache = source.gen_aim_mods_cache( *weapon );
-    const int starting_recoil = source.is_wielding( gun ) ? source.recoil : MAX_RECOIL;
+    const int starting_recoil = source.is_wielding( gun ) ? source.body_state().recoil : MAX_RECOIL;
     const double gain = source.aim_per_move( *weapon, starting_recoil, attributes, cache );
     const bool needs_aim = distance > 1 &&
                            source.confident_gun_mode_range( gunmode, starting_recoil ) < distance;

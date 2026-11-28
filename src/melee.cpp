@@ -133,7 +133,7 @@ using ccb::internal::combat_split::learned_mounted_damage_fraction;
 
 item_location Character::used_weapon() const
 {
-    return martial_arts_data->selected_force_unarmed() ? item_location() : get_wielded_item();
+    return progression_.martial_arts_data->selected_force_unarmed() ? item_location() : get_wielded_item();
 }
 
 item_location Character::used_weapon()
@@ -143,7 +143,7 @@ item_location Character::used_weapon()
 
 bool Character::is_armed() const
 {
-    return !weapon.is_null();
+    return !inventory_.weapon.is_null();
 }
 
 bool Character::unarmed_attack() const
@@ -288,7 +288,7 @@ bool Character::handle_melee_wear( item_location shield, float wear_multiplier )
         if( std::optional<bionic *> bio_opt = find_bionic_by_uid( get_weapon_bionic_uid() ) ) {
             bionic &bio = **bio_opt;
             if( bio.get_weapon().typeId() == temp.typeId() ) {
-                weapon_bionic_uid = 0;
+                body_state_.weapon_bionic_uid = 0;
                 bio.set_weapon( item() );
                 force_bionic_deactivation( bio );
             }
@@ -366,7 +366,7 @@ float Character::hit_roll() const
         const double proficiency_bonus = learned_mounted_damage_fraction( *this, cur_weap ) *
                                          config.mounted_melee_proficiency_hit_bonus;
         hit = static_cast<float>( ( hit - penalty + proficiency_bonus ) *
-                                  mounted_creature->pet_equipment_melee_hit_multiplier() );
+                                  body_state_.mounted_creature->pet_equipment_melee_hit_multiplier() );
     }
 
     hit *= get_modifier( character_modifier_melee_attack_roll_mod );
@@ -381,13 +381,13 @@ bool Character::can_attack_high() const
 
 void Character::add_miss_reason( const std::string &reason, const unsigned int weight )
 {
-    melee_miss_reasons.add( reason, weight );
+    body_state_.melee_miss_reasons.add( reason, weight );
 
 }
 
 void Character::clear_miss_reasons()
 {
-    melee_miss_reasons.clear();
+    body_state_.melee_miss_reasons.clear();
 }
 
 std::string Character::get_miss_reason()
@@ -409,7 +409,7 @@ std::string Character::get_miss_reason()
         _( "You struggle to hit reliably while on the ground." ),
         3 * is_on_ground() );
 
-    const std::string *const reason = melee_miss_reasons.pick();
+    const std::string *const reason = body_state_.melee_miss_reasons.pick();
     if( reason == nullptr ) {
         return std::string();
     }

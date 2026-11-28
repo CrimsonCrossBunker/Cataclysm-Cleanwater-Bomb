@@ -26,7 +26,7 @@ std::string make_combat_result( const Character &actor, pickup_host_state &state
     out.set_need_separator();
     out.member( "stamina", actor.get_stamina() );
     out.member( "focus", actor.get_focus_pool() );
-    out.member( "recoil", actor.recoil );
+    out.member( "recoil", actor.body_state().recoil );
     out.member( "pain", actor.get_pain() );
     out.member( "power_mj", units::to_millijoule( actor.get_power_level() ) );
     out.member( "skills" );
@@ -74,7 +74,7 @@ bool apply_combat_result( Character &actor, const JsonObject &message, pickup_cl
     }
     actor.set_stamina( stamina );
     actor.set_focus_pool( focus );
-    actor.recoil = recoil;
+    actor.body_state().recoil = recoil;
     // The authority already resolved pain reactions and activity interruptions.
     actor.Creature::set_pain( pain );
     actor.set_power_level( power );

@@ -140,7 +140,7 @@ npc_action npc::address_needs( float danger )
     }
 
     if( one_in( 3 ) ) {
-        add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s decided to look into reloading items.", name );
+        add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s decided to look into reloading items.", identity_.name );
         item_location reloadable = find_reloadable();
         if( reloadable ) {
             do_reload( reloadable );
@@ -169,7 +169,7 @@ npc_action npc::address_needs( float danger )
 
     // Extreme thirst or hunger, bypass safety check.
     if( needs_food() && ( get_thirst() > 80 ||
-                          get_stored_kcal() + stomach.get_calories() < get_healthy_kcal() * 0.75 ) ) {
+                          get_stored_kcal() + metabolism_.stomach.get_calories() < get_healthy_kcal() * 0.75 ) ) {
         if( consume_food_from_camp() ) {
             return npc_noop;
         }
@@ -219,7 +219,7 @@ npc_action npc::address_needs( float danger )
     // resources. If extreme need persists and we passed the danger gate,
     // path to distant ground food or water deterministically.
     if( needs_food() && ( get_thirst() > 80 ||
-                          get_stored_kcal() + stomach.get_calories() < get_healthy_kcal() * 0.75 ) ) {
+                          get_stored_kcal() + metabolism_.stomach.get_calories() < get_healthy_kcal() * 0.75 ) ) {
         for( scored_item &c : find_nearby_food() ) {
             if( square_dist( pos_bub(), c.loc.pos_bub( here ) ) <= 1 ) {
                 if( consume_food_at( c.loc ) ) {
@@ -246,7 +246,7 @@ npc_action npc::address_needs( float danger )
         for( const scored_water_source &h : find_nearby_harvestable( true ) ) {
             if( square_dist( pos_bub(), h.pos ) <= 1 ) {
                 here.examine( *this, h.pos );
-                return activity ? self_activity() : npc_noop;
+                return mind_.activity ? self_activity() : npc_noop;
             } else if( move_to_and_verify( h.pos ) ) {
                 return npc_noop;
             }
@@ -289,7 +289,7 @@ npc_action npc::address_needs( float danger )
         for( const scored_water_source &h : find_nearby_harvestable( true ) ) {
             if( square_dist( pos_bub(), h.pos ) <= 1 ) {
                 here.examine( *this, h.pos );
-                return activity ? self_activity() : npc_noop;
+                return mind_.activity ? self_activity() : npc_noop;
             } else if( move_to_and_verify( h.pos ) ) {
                 return npc_noop;
             }
@@ -301,7 +301,7 @@ npc_action npc::address_needs( float danger )
     }
 
     if( can_do_pulp() ) {
-        if( !activity ) {
+        if( !mind_.activity ) {
             assign_activity( pulp_activity_actor( *pulp_location ) );
         }
         return self_activity();

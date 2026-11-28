@@ -194,14 +194,14 @@ void npc::assess_danger()
                 // still warn about enemies behind impassable glass walls, but not as often.
                 add_msg_debug( debugmode::DF_NPC_COMBATAI,
                                "%s ignored %s because there's an obstacle in between.  Might warn about it.",
-                               name, critter.type->nname() );
+                               identity_.name, critter.type->nname() );
                 if( critter_threat > 2 * ( 8.0f + personality.bravery + rng( 0, 5 ) ) ) {
                     warn_about( "monster", 10_minutes, critter.type->nname(), dist, critter.pos_bub() );
                 }
             } else {
                 add_msg_debug( debugmode::DF_NPC_COMBATAI,
                                "%s ignored %s because there's an obstacle in between, and it's not worth warning about.",
-                               name, critter.type->nname() );
+                               identity_.name, critter.type->nname() );
             }
             continue;
         }
@@ -219,7 +219,7 @@ void npc::assess_danger()
                 hostile_count += 1;
                 add_msg_debug( debugmode::DF_NPC_COMBATAI,
                                "<color_light_gray>%s added %s to midrange hostile count.  Threat %1.1f > %1.1f.  Total: %i</color>",
-                               name,
+                               identity_.name,
                                critter.type->nname(), critter_threat, mem_combat.my_defence_assess / 5.0f, hostile_count );
             }
             if( 1 < dist && dist <= preferred_close_range &&
@@ -228,14 +228,14 @@ void npc::assess_danger()
                 mem_combat.swarm_count += 1;
                 add_msg_debug( debugmode::DF_NPC_COMBATAI,
                                "<color_light_gray>%s added %s to swarm count.  Threat %1.1f > %1.1f.  Total: %i</color>",
-                               name, critter.type->nname(), critter_threat, mem_combat.my_defence_assess / 7.0f,
+                               identity_.name, critter.type->nname(), critter_threat, mem_combat.my_defence_assess / 7.0f,
                                mem_combat.swarm_count );
             } else if( dist <= 1 && critter_threat > mem_combat.my_defence_assess / 10.0f ) {
                 hostile_count += 1;
                 mem_combat.swarm_count += 1;
                 add_msg_debug( debugmode::DF_NPC_COMBATAI,
                                "<color_light_gray>%s added %s to urgent swarm count.  Threat %1.1f > %1.1f.  Total: %i</color>",
-                               name, critter.type->nname(), critter_threat, mem_combat.my_defence_assess / 10.0f,
+                               identity_.name, critter.type->nname(), critter_threat, mem_combat.my_defence_assess / 10.0f,
                                mem_combat.swarm_count );
             }
         }
@@ -245,7 +245,7 @@ void npc::assess_danger()
 
         add_msg_debug( debugmode::DF_NPC,
                        "%s assessed threat of critter %s as %1.2f.",
-                       name, critter.type->nname(), critter_threat );
+                       identity_.name, critter.type->nname(), critter_threat );
         ai_cache.total_danger += critter_threat;
         float scaled_distance = std::max( 1.0f, dist / critter.speed_rating() );
 
@@ -307,7 +307,7 @@ void npc::assess_danger()
             return 0.0f;
         } else {
             add_msg_debug( debugmode::DF_NPC_COMBATAI, "%s ignored %s because there's an obstacle in between.",
-                           name, bogey );
+                           identity_.name, bogey );
         }
         if( foe_threat > ( 8.0f + personality.bravery + rng( 0, 5 ) ) ) {
             warn_about( "monster", 10_minutes, bogey, dist, foe.pos_bub() );
@@ -346,7 +346,7 @@ void npc::assess_danger()
         }
         add_msg_debug( debugmode::DF_NPC_COMBATAI,
                        "<color_light_gray>%s assessed threat of enemy %s as %1.2f.  With distance vs speed ratio %i, final relative threat is </color><color_red>%1.2f</color>",
-                       name, bogey, foe_threat, scaled_distance, foe_threat / scaled_distance );
+                       identity_.name, bogey, foe_threat, scaled_distance, foe_threat / scaled_distance );
         return foe_threat;
     };
 
@@ -360,7 +360,7 @@ void npc::assess_danger()
         }
     }
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
-                   "Before checking allies+player, %s assesses danger level as <color_light_red>%1.2f</color>.", name,
+                   "Before checking allies+player, %s assesses danger level as <color_light_red>%1.2f</color>.", identity_.name,
                    mem_combat.assess_enemy );
     for( const weak_ptr_fast<Creature> &guy : ai_cache.friends ) {
         if( !( guy.lock() && guy.lock()->is_npc() ) ) {
@@ -371,11 +371,11 @@ void npc::assess_danger()
         mem_combat.assess_ally += guy_threat * 0.5f;
         add_msg_debug( debugmode::DF_NPC_COMBATAI,
                        "<color_light_gray>%s assessed friendly %s at threat level </color><color_light_blue>%1.2f.</color>",
-                       name, guy.lock()->disp_name(), guy_threat );
+                       identity_.name, guy.lock()->disp_name(), guy_threat );
     }
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "Total of <color_green>%s NPC ally threat</color>: <color_light_green>%1.2f</color>.",
-                   name, mem_combat.assess_ally );
+                   identity_.name, mem_combat.assess_ally );
 
     if( sees_player ) {
         // Mod for the player's danger level, weight it higher if player is very close
@@ -391,14 +391,14 @@ void npc::assess_danger()
         if( hostile_to_player ) {
             add_msg_debug( debugmode::DF_NPC_COMBATAI,
                            "<color_light_gray>%s identified player as an</color> <color_red>enemy</color> <color_light_gray>of threat level %1.2f</color>",
-                           name, player_diff );
+                           identity_.name, player_diff );
             mem_combat.assess_enemy += handle_hostile( player_character, player_diff,
                 translate_marker( "maniac" ),
                 "kill_player" );
         } else if( is_friendly( player_character ) ) {
             add_msg_debug( debugmode::DF_NPC_COMBATAI,
                            "<color_light_gray>%s identified player as a </color><color_green>friend</color><color_light_gray> of threat level %1.2f (ily babe)",
-                           name, player_diff );
+                           identity_.name, player_diff );
             if( dist <= 3 ) {
                 mem_combat.turns_next_to_leader += 1;
                 player_diff = ( player_diff + op_of_u.trust ) * ( 4 - dist ) / std::max(
@@ -409,7 +409,7 @@ void npc::assess_danger()
                 mem_combat.assess_ally += player_diff;
                 add_msg_debug( debugmode::DF_NPC_COMBATAI,
                                "<color_green>Player is %i tiles from %s for %i turns.</color><color_light_gray>  Adding </color><color_light_green>%1.2f to ally strength</color><color_light_gray> and bolstering morale.</color>",
-                               dist, name, mem_combat.turns_next_to_leader,
+                               dist, identity_.name, mem_combat.turns_next_to_leader,
                                player_diff );
                 // don't try to fall back with your ranged weapon if you're in formation with the player for a while.
                 if( mem_combat.turns_next_to_leader > mem_combat.panic && mem_combat.panic > 0 && one_in( dist ) ) {
@@ -419,7 +419,7 @@ void npc::assess_danger()
             } else {
                 add_msg_debug( debugmode::DF_NPC_COMBATAI,
                                "<color_light_gray>%s sees friendly player,</color> <color_light_green>adding %1.2f</color><color_light_gray> to ally strength.</color>",
-                               name, player_diff * 0.5f );
+                               identity_.name, player_diff * 0.5f );
                 mem_combat.assess_ally += player_diff * 0.5f;
                 mem_combat.turns_next_to_leader = 0;
             }
@@ -428,7 +428,7 @@ void npc::assess_danger()
     }
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_light_blue>After checking player</color><color_light_gray>, %s assesses enemy level as </color><color_yellow>%1.2f</color><color_light_gray>, ally level at </color><color_light_green>%1.2f</color>",
-                   name, mem_combat.assess_enemy, mem_combat.assess_ally );
+                   identity_.name, mem_combat.assess_enemy, mem_combat.assess_ally );
 
 
     // gotta rename cowardice modifier now.
@@ -446,18 +446,18 @@ void npc::assess_danger()
         mem_combat.assess_enemy *= std::max( hostile_count / static_cast<float>( friendly_count ), 1.0f );
         add_msg_debug( debugmode::DF_NPC_COMBATAI,
                        "Crowd adjustment: <color_light_gray>%s set danger level to </color>%1.2f<color_light_gray> after counting </color><color_yellow>%i major hostiles</color><color_light_gray> vs </color><color_light_green>%i friendlies.</color>",
-                       name, mem_combat.assess_enemy, hostile_count, friendly_count );
+                       identity_.name, mem_combat.assess_enemy, hostile_count, friendly_count );
     }
 
     if( !has_effect( effect_npc_fire_bad ) ) {
         // Repositioning does not remove our ability to fight from the team.
         float my_diff = evaluate_self( npc_ranged ) * 0.5f;
         add_msg_debug( debugmode::DF_NPC_COMBATAI,
-                       "%s assesses own final strength as %1.2f.", name, my_diff );
+                       "%s assesses own final strength as %1.2f.", identity_.name, my_diff );
         mem_combat.assess_ally += my_diff;
         add_msg_debug( debugmode::DF_NPC_COMBATAI,
                        "%s rates total <color_yellow>enemy strength %1.2f</color>, <color_light_green>ally strength %1.2f</color>.",
-                       name, mem_combat.assess_enemy, mem_combat.assess_ally );
+                       identity_.name, mem_combat.assess_enemy, mem_combat.assess_ally );
         add_msg_debug( debugmode::DF_NPC, "Enemy Danger: %1f, Ally Strength: %2f.", mem_combat.assess_enemy,
                        mem_combat.assess_ally );
     }
@@ -531,13 +531,13 @@ void npc::act_on_danger_assessment()
         if( melee_reposition_fail || range_reposition_fail ) {
             add_msg_debug( debugmode::DF_NPC_COMBATAI,
                            "<color_light_red>%s tried to reposition last turn, and the situation has not improved.</color>",
-                           name );
+                           identity_.name );
             failed_reposition = true;
             mem_combat.failing_to_reposition += 1;
         } else {
             add_msg_debug( debugmode::DF_NPC_COMBATAI,
                            "<color_light_green>%s tried to reposition last turn, and it worked out!</color>",
-                           name );
+                           identity_.name );
             mem_combat.failing_to_reposition = 0;
         }
     }
@@ -551,13 +551,13 @@ void npc::act_on_danger_assessment()
 
             if( mem_combat.reposition_countdown <= 0 ) {
                 add_msg_debug( debugmode::DF_NPC_COMBATAI,
-                               "%s decides to reposition.  Has not yet decided to flee.", name );
+                               "%s decides to reposition.  Has not yet decided to flee.", identity_.name );
                 mem_combat.repositioning = true;
                 add_effect( effect_npc_run_away, run_away_for );
                 path.clear();
             } else {
                 add_msg_debug( debugmode::DF_NPC_COMBATAI, "%s still wants to reposition, but they just tried.",
-                               name );
+                               identity_.name );
             }
             mem_combat.panic *= ( mem_combat.assess_enemy / ( mem_combat.assess_ally + 0.5f ) );
             mem_combat.panic += std::min(
@@ -565,7 +565,7 @@ void npc::act_on_danger_assessment()
 
             if( mem_combat.panic - personality.bravery >= mem_combat.failing_to_reposition ) {
                 // NPC hasn't yet failed to get away
-                add_msg_debug( debugmode::DF_NPC_COMBATAI, "%s upgrades reposition to flat out retreat.", name );
+                add_msg_debug( debugmode::DF_NPC_COMBATAI, "%s upgrades reposition to flat out retreat.", identity_.name );
                 mem_combat.repositioning = false; // we're not just moving, we're running.
                 const time_duration retreat_for = std::min( 2_turns +
                     1_turns * mem_combat.panic, 20_turns );
@@ -579,9 +579,9 @@ void npc::act_on_danger_assessment()
                     int panic_alert = rl_dist( pos_bub(), player_character.pos_bub() ) - player_character.get_per();
                     if( mem_combat.panic - personality.bravery > panic_alert ) {
                         if( one_in( 4 ) && mem_combat.panic < 10 + personality.bravery ) {
-                            add_msg( m_bad, _( "%s is starting to panic a bit." ), name );
+                            add_msg( m_bad, _( "%s is starting to panic a bit." ), identity_.name );
                         } else if( mem_combat.panic >= 10 + personality.bravery ) {
-                            add_msg( m_bad, _( "%s is panicking!" ), name );
+                            add_msg( m_bad, _( "%s is panicking!" ), identity_.name );
                         }
                     }
                 }
@@ -591,14 +591,14 @@ void npc::act_on_danger_assessment()
                      mem_combat.swarm_count ) ) {
             add_msg_debug( debugmode::DF_NPC_COMBATAI,
                            "<color_light_gray>%s considers </color>repositioning<color_light_gray> from swarming enemies.</color>",
-                           name );
+                           identity_.name );
             if( failed_reposition ) {
-                add_msg_debug( debugmode::DF_NPC_COMBATAI, "%s failed repositioning, trying again.", name );
+                add_msg_debug( debugmode::DF_NPC_COMBATAI, "%s failed repositioning, trying again.", identity_.name );
                 mem_combat.failing_to_reposition++;
             } else {
                 add_msg_debug( debugmode::DF_NPC_COMBATAI,
                                "%s decided to reposition/kite due to %i nearby enemies.",
-                               name, mem_combat.swarm_count );
+                               identity_.name, mem_combat.swarm_count );
             }
             mem_combat.repositioning = true;
             // you chose not to run, but there are enough of them coming in that you should probably back away a bit.
@@ -616,14 +616,14 @@ void npc::act_on_danger_assessment()
     }
     mem_combat.panic = std::max( 0, mem_combat.panic );
     add_msg_debug( debugmode::DF_NPC_COMBATAI, "%s <color_magenta>panic level</color> is up to %i.",
-                   name, mem_combat.panic );
+                   identity_.name, mem_combat.panic );
     if( mem_combat.failing_to_reposition > 2 && has_effect( effect_npc_run_away ) &&
         !has_effect( effect_npc_fire_bad ) ) {
         // NPC is fleeing, but hasn't been able to reposition safely.
         // Consider cancelling fleeing.
         // Note that panic will still increment prior to this, and a truly panicked NPC will not stand and fight for any reason.
         if( mem_combat.panic - personality.bravery < mem_combat.failing_to_reposition ) {
-            add_msg_debug( debugmode::DF_NPC_COMBATAI, "%s decided running away was futile.", name );
+            add_msg_debug( debugmode::DF_NPC_COMBATAI, "%s decided running away was futile.", identity_.name );
             mem_combat.reposition_countdown = 4;
             remove_effect( effect_npc_run_away );
             path.clear();

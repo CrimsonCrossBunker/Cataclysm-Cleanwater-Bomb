@@ -62,7 +62,7 @@ void npc::form_opinion( const Character &you )
         set_attitude( NPCATT_TALK );
     } else if( opinion.fear - 2 * personality.aggression - personality.bravery < -30 ) {
         set_attitude( NPCATT_KILL );
-    } else if( my_fac && my_fac->likes_u < -10 ) {
+    } else if( identity_.my_fac && identity_.my_fac->likes_u < -10 ) {
         if( is_player_ally() ) {
             mutiny();
         }
@@ -183,7 +183,7 @@ void npc::mutiny()
 {
     const map &here = get_map();
 
-    if( !my_fac || !is_player_ally() ) {
+    if( !identity_.my_fac || !is_player_ally() ) {
         return;
     }
     const bool seen = get_player_view().sees( here, pos_bub( here ) );
@@ -191,15 +191,15 @@ void npc::mutiny()
         add_msg( m_bad, _( "%s is tired of your incompetent leadership and abuse!" ), disp_name() );
     }
     // NPCs leaving your faction due to mistreatment further reduce their opinion of you
-    if( my_fac->likes_u < -10 ) {
-        op_of_u.trust += my_fac->respects_u / 10;
-        op_of_u.anger += my_fac->likes_u / 10;
+    if( identity_.my_fac->likes_u < -10 ) {
+        op_of_u.trust += identity_.my_fac->respects_u / 10;
+        op_of_u.anger += identity_.my_fac->likes_u / 10;
     }
     // NPCs leaving your faction for abuse reduce the hatred your (remaining) followers
     // feel for you, but also reduces their respect for you.
-    my_fac->likes_u = std::max( 0, my_fac->likes_u / 2 + 10 );
-    my_fac->respects_u -= 5;
-    my_fac->trusts_u -= 5;
+    identity_.my_fac->likes_u = std::max( 0, identity_.my_fac->likes_u / 2 + 10 );
+    identity_.my_fac->respects_u -= 5;
+    identity_.my_fac->trusts_u -= 5;
     g->remove_npc_follower( getID() );
     set_follower_leader( character_id() );
     set_fac( faction_amf );
@@ -212,7 +212,7 @@ void npc::mutiny()
     set_attitude( NPCATT_NULL );
     say( _( "<follower_mutiny>  Adios, motherfucker!" ), sounds::sound_t::order );
     if( seen ) {
-        my_fac->known_by_u = true;
+        identity_.my_fac->known_by_u = true;
     }
 }
 
@@ -273,10 +273,10 @@ void npc::make_angry()
     }
 
     // Make associated faction, if any, angry at the player too.
-    if( my_fac && !my_fac->lone_wolf_faction && my_fac->id != faction_amf ) {
-        my_fac->likes_u = std::min( -15, my_fac->likes_u - 5 );
-        my_fac->respects_u = std::min( -15, my_fac->respects_u - 5 );
-        my_fac->trusts_u = std::min( -15, my_fac->trusts_u - 5 );
+    if( identity_.my_fac && !identity_.my_fac->lone_wolf_faction && identity_.my_fac->id != faction_amf ) {
+        identity_.my_fac->likes_u = std::min( -15, identity_.my_fac->likes_u - 5 );
+        identity_.my_fac->respects_u = std::min( -15, identity_.my_fac->respects_u - 5 );
+        identity_.my_fac->trusts_u = std::min( -15, identity_.my_fac->trusts_u - 5 );
     }
     if( op_of_u.fear > 10 + personality.aggression + personality.bravery ) {
         set_attitude( NPCATT_FLEE_TEMP ); // We don't want to take u on!
@@ -559,5 +559,5 @@ int npc::get_thirst() const
     // The NPC planning estimate includes undigested water. A player-controlled
     // body uses the same physiological thirst value as a local avatar.
     return Character::get_thirst() - ( is_player_controlled() ? 0 :
-                                       units::to_milliliter<int>( stomach.get_water() ) / 5 );
+                                       units::to_milliliter<int>( metabolism_.stomach.get_water() ) / 5 );
 }

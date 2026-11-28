@@ -97,7 +97,7 @@ void map::crush( const tripoint_bub_ms &p )
 
     if( crushed_player != nullptr ) {
         bool player_inside = false;
-        if( crushed_player->in_vehicle ) {
+        if( crushed_player->body_state().in_vehicle ) {
             const optional_vpart_position vp = veh_at( p );
             player_inside = vp && vp->is_inside();
         }

@@ -464,8 +464,8 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
     you.set_mutation( trait_CANNOT_GAIN_PSIONICS );
 
     //Handle Thesholds changing/removal.
-    auto highest_id = std::max_element( you.mutation_category_level.begin(),
-                                        you.mutation_category_level.end(),
+    auto highest_id = std::max_element( you.body_state().mutation_category_level.begin(),
+                                        you.body_state().mutation_category_level.end(),
                                         []( const std::pair<mutation_category_id, int> &p1,
     const std::pair<mutation_category_id, int> &p2 ) {
         return p1.second < p2.second;

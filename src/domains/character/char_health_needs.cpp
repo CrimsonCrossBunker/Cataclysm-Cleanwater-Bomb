@@ -129,7 +129,7 @@ void Character::update_needs( int rate_multiplier )
     // No food/thirst, capped sleepiness clock (only up to tired)
     const bool asleep = !sleep.is_null();
     const bool lying = asleep || has_effect( effect_lying_down ) ||
-                       activity.id() == ACT_TRY_SLEEP;
+                       mind_.activity.id() == ACT_TRY_SLEEP;
 
     needs_rates rates = calc_needs_rates();
 
@@ -142,8 +142,8 @@ void Character::update_needs( int rate_multiplier )
             remove_effect( effect_sleep );
         }
         remove_effect( effect_lying_down );
-        if( activity.id() == ACT_TRY_SLEEP ) {
-            activity.set_to_null();
+        if( mind_.activity.id() == ACT_TRY_SLEEP ) {
+            mind_.activity.set_to_null();
         }
     } else if( get_sleepiness() < 1050 && !asleep && !debug_ls ) {
         if( rates.sleepiness > 0.0f ) {
@@ -257,7 +257,7 @@ void Character::update_needs( int rate_multiplier )
 
     if( is_avatar() && wasnt_sleepinessd && get_sleepiness() > sleepiness_levels::DEAD_TIRED &&
         !lying ) {
-        if( !activity ) {
+        if( !mind_.activity ) {
             add_msg_if_player( m_warning, _( "You're feeling tired.  %s to lie down for sleep." ),
                                press_x( ACTION_SLEEP ) );
         } else {
@@ -423,7 +423,7 @@ void Character::check_needs_extremes()
         } else {
             if( calendar::once_every( 12_hours ) ) {
                 std::string category;
-                if( stomach.contains() <= stomach.capacity( *this ) / 4 ) {
+                if( metabolism_.stomach.contains() <= metabolism_.stomach.capacity( *this ) / 4 ) {
                     if( get_kcal_percent() < 0.1f ) {
                         category = "starving";
                     } else if( get_kcal_percent() < 0.25f ) {
@@ -454,8 +454,8 @@ void Character::check_needs_extremes()
     }
 
     // Check if we're dying of thirst
-    if( needs_food() && get_thirst() >= 600 && ( stomach.get_water() == 0_ml ||
-            guts.get_water() == 0_ml ) ) {
+    if( needs_food() && get_thirst() >= 600 && ( metabolism_.stomach.get_water() == 0_ml ||
+            metabolism_.guts.get_water() == 0_ml ) ) {
         if( get_thirst() >= 1200 ) {
             add_msg_if_player( m_bad, _( "You have died of dehydration." ) );
             get_event_bus().send<event_type::dies_of_thirst>( getID() );

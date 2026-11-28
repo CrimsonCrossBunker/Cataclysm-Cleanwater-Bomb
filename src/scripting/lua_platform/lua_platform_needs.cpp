@@ -51,7 +51,7 @@ sol::table snapshot_needs(
         character.get_effective_focus();
     result["radiation"] = character.get_rad();
     result["painkiller"] = character.get_painkiller();
-    result["oxygen"] = character.oxygen;
+    result["oxygen"] = character.metabolism().oxygen;
     result["oxygen_max"] = character.get_oxygen_max();
     result["stimulant"] = character.get_stim();
     result["stored_kcal"] = character.get_stored_kcal();
@@ -221,7 +221,7 @@ sol::table set_needs(
         character->set_painkiller( *adjustments.painkiller );
     }
     if( adjustments.oxygen ) {
-        character->oxygen = std::clamp(
+        character->metabolism().oxygen = std::clamp(
                                 *adjustments.oxygen, 0,
                                 character->get_oxygen_max() );
     }
@@ -282,8 +282,8 @@ sol::table modify_needs(
         character->mod_painkiller( *deltas.painkiller );
     }
     if( deltas.oxygen ) {
-        character->oxygen = std::clamp(
-                                character->oxygen + *deltas.oxygen,
+        character->metabolism().oxygen = std::clamp(
+                                character->metabolism().oxygen + *deltas.oxygen,
                                 0, character->get_oxygen_max() );
     }
     if( deltas.stimulant ) {
@@ -377,22 +377,22 @@ void install_need_api(
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        const double volume = units::to_milliliter( character->stomach.capacity( *character ) ) *
+        const double volume = units::to_milliliter( character->metabolism().stomach.capacity( *character ) ) *
                               capacity_fraction;
         if( !std::isfinite( volume ) || volume < 0 ||
             volume > std::numeric_limits<int>::max() ) {
             throw std::invalid_argument( "services.needs.fill_stomach target volume is outside its native range" );
         }
         const int amount_ml = std::max( static_cast<int>( volume ) -
-                                        units::to_milliliter( character->stomach.contains() ), 0 );
+                                        units::to_milliliter( character->metabolism().stomach.contains() ), 0 );
         const double calories = amount_ml * calories_per_ml;
         if( !std::isfinite( calories ) || calories < 0 ||
             calories > std::numeric_limits<int>::max() ) {
             throw std::invalid_argument( "services.needs.fill_stomach calories are outside the native range" );
         }
         if( amount_ml > 0 ) {
-            character->stomach.mod_calories( static_cast<int>( calories ) );
-            character->stomach.mod_contents( units::from_milliliter( amount_ml ) );
+            character->metabolism().stomach.mod_calories( static_cast<int>( calories ) );
+            character->metabolism().stomach.mod_contents( units::from_milliliter( amount_ml ) );
         }
         return make_game_value_result( state, sol::make_object( state, amount_ml ) );
     } );

@@ -153,7 +153,7 @@ struct mp_replay_fixture {
         out.member( "request", ++activity_seq );
         out.member( "operation", operation );
         out.member( "activity",
-                    activity.value_or( std::to_string( remote.activity.identity_generation() ) ) );
+                    activity.value_or( std::to_string( remote.mind().activity.identity_generation() ) ) );
         out.member( "inventory_revision", peer().pickup.revision );
         out.member( "grant_seq", peer().turn.grant_seq );
         if( extra ) {
@@ -346,7 +346,7 @@ for( const item_location & loc : who.all_items_loc() )
         fx.remote.set_wielded_item( pistol );
         fx.remote.set_skill_level( skill_id( "gun" ), 5 );
         fx.remote.set_skill_level( skill_id( "pistol" ), 5 );
-        fx.remote.recoil = 0;
+        fx.remote.body_state().recoil = 0;
         fx.sync_client_inventory( client_mirror );
         const int64_t gun_uid = fx.remote.get_wielded_item()->uid().get_value();
 
@@ -446,14 +446,14 @@ for( const item_location & loc : who.all_items_loc() )
         } );
         fx.push_and_process( start_craft );
         REQUIRE( cata_mp::owns_inventory_activity( fx.remote ) );
-        REQUIRE( fx.remote.activity.targets.size() == 1 );
+        REQUIRE( fx.remote.mind().activity.targets.size() == 1 );
         CHECK_FALSE( material );
 
-        for( int step = 0; step < 50 && fx.remote.activity; ++step ) {
+        for( int step = 0; step < 50 && fx.remote.mind().activity; ++step ) {
             fx.advance_turn( 200 );
             fx.push_and_process( fx.build_inventory_activity( "step" ) );
         }
-        CHECK_FALSE( fx.remote.activity );
+        CHECK_FALSE( fx.remote.mind().activity );
         CHECK( fx.remote.items_with( []( const item & it ) {
             return it.typeId() == itype_id( "cudgel" );
         } ).size() >= 1 );

@@ -55,7 +55,7 @@ void automove_step::finish( Character &who, map &here, bool cancelled ) const
         return;
     }
     const tripoint_bub_ms target_pos = here.get_bub( target );
-    if( who.activity && who.has_destination() && who.get_auto_move_route().front() == target_pos ) {
+    if( who.mind().activity && who.has_destination() && who.get_auto_move_route().front() == target_pos ) {
         return; // Native auto-mining explicitly deferred movement until its activity finishes.
     }
     const bool changed = here.ter( target_pos ) != terrain || here.furn( target_pos ) != furniture ||

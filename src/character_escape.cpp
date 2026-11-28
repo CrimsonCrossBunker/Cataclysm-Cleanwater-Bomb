@@ -103,7 +103,7 @@ void Character::try_remove_bear_trap()
     */
     // If is riding, then despite the character having the effect, it is the mounted creature that escapes.
     if( is_avatar() && is_mounted() ) {
-        auto *mon = mounted_creature.get();
+        auto *mon = body_state_.mounted_creature.get();
         if( mon->type->melee_dice * mon->type->melee_sides >= 18 ) {
             if( x_in_y( mon->type->melee_dice * mon->type->melee_sides, 200 ) ) {
                 mon->remove_effect( effect_beartrap );
@@ -136,7 +136,7 @@ void Character::try_remove_bear_trap()
 void Character::try_remove_lightsnare()
 {
     if( is_mounted() ) {
-        auto *mon = mounted_creature.get();
+        auto *mon = body_state_.mounted_creature.get();
         if( x_in_y( mon->type->melee_dice * mon->type->melee_sides, 12 ) ) {
             mon->remove_effect( effect_lightsnare );
             remove_effect( effect_lightsnare );
@@ -158,7 +158,7 @@ void Character::try_remove_heavysnare()
 {
     map &here = get_map();
     if( is_mounted() ) {
-        auto *mon = mounted_creature.get();
+        auto *mon = body_state_.mounted_creature.get();
         if( mon->type->melee_dice * mon->type->melee_sides >= 7 ) {
             if( x_in_y( mon->type->melee_dice * mon->type->melee_sides, 32 ) ) {
                 mon->remove_effect( effect_heavysnare );
@@ -199,7 +199,7 @@ bool Character::try_remove_grab( bool attacking )
 {
     if( is_mounted() ) {
         // Use the same calc as monster::move_effect
-        auto *mon = mounted_creature.get();
+        auto *mon = body_state_.mounted_creature.get();
         if( mon->has_effect_with_flag( json_flag_GRAB ) ) {
             for( const effect &grab : mon->get_effects_with_flag( json_flag_GRAB ) ) {
                 const efftype_id effid = grab.get_effect_type()->id;
@@ -265,7 +265,7 @@ bool Character::try_remove_grab( bool attacking )
             }
 
             bool torn_pocket = false;
-            std::vector<item_pocket *> pd = worn.grab_drop_pockets( eff.get_bp() );
+            std::vector<item_pocket *> pd = inventory_.worn.grab_drop_pockets( eff.get_bp() );
             if( !pd.empty() ) {
                 // choose an item to be ripped off
                 int index = rng( 0, pd.size() - 1 );
@@ -296,7 +296,7 @@ bool Character::try_remove_grab( bool attacking )
             grabber_roll = std::max( grabber_roll, escape_chance ) + rng( 1, 10 );
             escape_chance += grab_break_factor;
             if( has_trait( trait_SLIMY ) || has_trait( trait_VISCOUS ) ) {
-                const float slime_factor = worn.clothing_wetness_mult( eff.get_bp() ) * 6;
+                const float slime_factor = inventory_.worn.clothing_wetness_mult( eff.get_bp() ) * 6;
                 // Slime offers a 6% bonus to escaping from a grab on a naked body part.
                 // Slime exudes from the skin and will only soak through clothes according to their combined breathability and coverage.
                 // Since the attacker is grabbing at the outermost layer, that 6% is multiplied by clothing_wetness_mult for that body part.
@@ -325,7 +325,7 @@ bool Character::try_remove_grab( bool attacking )
                                eff.get_bp()->name, grabber->name() );
 
                 if( grab_break_factor > 0 ) {
-                    add_msg_if_player( m_info, martial_arts_data->get_grab_break( *this ).avatar_message.translated(),
+                    add_msg_if_player( m_info, progression_.martial_arts_data->get_grab_break( *this ).avatar_message.translated(),
                                        grabber->disp_name() );
                 } else {
                     add_msg_player_or_npc( m_good, _( "You break %s grab on your %s!" ),
@@ -353,7 +353,7 @@ bool Character::try_remove_grab( bool attacking )
 void Character::try_remove_webs()
 {
     if( is_mounted() ) {
-        auto *mon = mounted_creature.get();
+        auto *mon = body_state_.mounted_creature.get();
         if( x_in_y( mon->type->melee_dice * mon->type->melee_sides,
                     6 * get_effect_int( effect_webbed ) ) ) {
             add_msg( _( "The %s breaks free of the webs!" ), mon->get_name() );
@@ -374,7 +374,7 @@ void Character::try_remove_impeding_effect()
     for( const effect &eff : get_effects_with_flag( flag_EFFECT_IMPEDING ) ) {
         const efftype_id &eff_id = eff.get_id();
         if( is_mounted() ) {
-            auto *mon = mounted_creature.get();
+            auto *mon = body_state_.mounted_creature.get();
             if( x_in_y( mon->type->melee_dice * mon->type->melee_sides,
                         6 * get_effect_int( eff_id ) ) ) {
                 add_msg( _( "The %s breaks free!" ), mon->get_name() );

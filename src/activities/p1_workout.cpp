@@ -159,7 +159,7 @@ void workout_activity_actor::start( player_activity &act, Character &who )
     }
     act.moves_total = to_moves<int>( duration );
     act.moves_left = act.moves_total;
-    if( who.male ) {
+    if( who.identity().male ) {
         sfx::play_activity_sound( "plmove", "sleepiness_m_med", sfx::get_heard_volume( location ) );
     } else {
         sfx::play_activity_sound( "plmove", "sleepiness_f_med", sfx::get_heard_volume( location ) );
@@ -358,15 +358,15 @@ void craft_activity_actor::handle_host_operation(
             return;
         }
         who.cancel_activity();
-        if( !ctx.lifetime || who.activity ) {
+        if( !ctx.lifetime || who.mind().activity ) {
             return;
         }
-        *who.last_craft = std::move( *command );
-        who.last_craft->execute_prepared();
+        *who.inventory_state().last_craft = std::move( *command );
+        who.inventory_state().last_craft->execute_prepared();
     } else if( !prepare_owned_turn( who ) ) {
         who.cancel_activity();
     } else if( who.get_moves() > 0 && operation == "step" && waiting_for().empty() ) {
-        who.activity.do_turn( who );
+        who.mind().activity.do_turn( who );
     } else if( operation == "choose" ) {
         apply_owned_choice( who, request );
     } else if( who.get_moves() > 0 && operation == "results" &&

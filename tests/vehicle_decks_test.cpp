@@ -133,18 +133,18 @@ TEST_CASE( "vehicle_deck_stairs_connect_only_the_same_vehicle", "[vehicle][decks
     const tripoint_abs_ms expected_landing = here.get_abs( upper );
     who.setpos( here, lower, false );
     here.board_vehicle( lower, &who );
-    REQUIRE( who.in_vehicle );
+    REQUIRE( who.body_state().in_vehicle );
     const vertical_move_prompt prompt = make_vertical_move_prompt( who, here, 1 );
     REQUIRE( prompt.options.size() == 1 );
     CHECK( prompt.options.front().selection.target == here.get_abs( upper ) );
     REQUIRE( execute_vertical_move( who, here, prompt.options.front().selection ) );
     CHECK( who.pos_abs() == expected_landing );
-    CHECK( who.in_vehicle );
+    CHECK( who.body_state().in_vehicle );
     const vertical_move_prompt return_prompt = make_vertical_move_prompt( who, here, -1 );
     REQUIRE( return_prompt.options.size() == 1 );
     REQUIRE( execute_vertical_move( who, here, return_prompt.options.front().selection ) );
     CHECK( who.pos_abs() == here.get_abs( lower ) );
-    CHECK( who.in_vehicle );
+    CHECK( who.body_state().in_vehicle );
     here.unboard_vehicle( who.pos_bub( here ) );
 
     veh.remove_part( veh.part( stairs ) );

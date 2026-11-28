@@ -926,7 +926,7 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
     Character *driver = get_driver( here );
 
     // If in a vehicle assume it's this one
-    if( ph != nullptr && ph->in_vehicle ) {
+    if( ph != nullptr && ph->body_state().in_vehicle ) {
         critter = nullptr;
         ph = nullptr;
     }

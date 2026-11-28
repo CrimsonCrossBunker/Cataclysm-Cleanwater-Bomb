@@ -173,7 +173,7 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
     }
 
     if( tunneldist != 0 ) {
-        if( who.in_vehicle ) {
+        if( who.body_state().in_vehicle ) {
             here.unboard_vehicle( pos );
         }
 
@@ -258,7 +258,7 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
     }
 
     if( tunneldist != 0 && tunneldist <= phase_distance ) {
-        if( who.in_vehicle ) {
+        if( who.body_state().in_vehicle ) {
             here.unboard_vehicle( pos );
         }
 
@@ -315,7 +315,7 @@ bool game::can_move_furniture( Character &who, tripoint_bub_ms fdest, const trip
 {
     map &here = get_map();
 
-    const bool pulling_furniture = dp.xy() == -who.grab_point.xy();
+    const bool pulling_furniture = dp.xy() == -who.body_state().grab_point.xy();
     const bool has_floor = here.has_floor_or_water( fdest );
     creature_tracker &creatures = get_creature_tracker();
     bool is_ramp_or_road = here.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, fdest ) ||
@@ -357,7 +357,7 @@ int game::grabbed_furn_move_time( Character &who, const tripoint_rel_ms &dp )
 
     // Furniture: pull, push, or standing still and nudging object around.
     // Can push furniture out of reach.
-    tripoint_bub_ms fpos = who.pos_bub() + who.grab_point;
+    tripoint_bub_ms fpos = who.pos_bub() + who.body_state().grab_point;
     // supposed position of grabbed furniture
     if( !here.has_furn( fpos ) ) {
         return 0;
@@ -430,7 +430,7 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
     }
     // Furniture: pull, push, or standing still and nudging object around.
     // Can push furniture out of reach.
-    tripoint_bub_ms fpos = ( who.pos_bub() + who.grab_point );
+    tripoint_bub_ms fpos = ( who.pos_bub() + who.body_state().grab_point );
     // supposed position of grabbed furniture
     if( !here.has_furn( fpos ) ) {
         // Where did it go? We're grabbing thin air so reset.
@@ -439,8 +439,8 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
         return false;
     }
 
-    const bool pushing_furniture = dp.xy() ==  who.grab_point.xy();
-    const bool pulling_furniture = dp.xy() == -who.grab_point.xy();
+    const bool pushing_furniture = dp.xy() ==  who.body_state().grab_point.xy();
+    const bool pulling_furniture = dp.xy() == -who.body_state().grab_point.xy();
     const bool shifting_furniture = !pushing_furniture && !pulling_furniture;
 
     // Intended destination of furniture.
@@ -603,9 +603,9 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
 
     if( shifting_furniture ) {
         // We didn't move
-        tripoint_rel_ms d_sum = who.grab_point + dp;
+        tripoint_rel_ms d_sum = who.body_state().grab_point + dp;
         if( std::abs( d_sum.x() ) < 2 && std::abs( d_sum.y() ) < 2 ) {
-            who.grab_point = d_sum; // furniture moved relative to us
+            who.body_state().grab_point = d_sum; // furniture moved relative to us
         } else { // we pushed furniture out of reach
             who.add_msg_if_player( _( "You let go of the %s." ), furntype.name() );
             who.grab( object_type::NONE );
@@ -643,18 +643,18 @@ bool game::grabbed_move( Character &who, const tripoint_rel_ms &dp, const bool v
 
     if( who.get_grab_type() == object_type::FURNITURE ||
         who.get_grab_type() == object_type::FURNITURE_ON_VEHICLE ) {
-        const activity_execution execution = who.activity.execution();
+        const activity_execution execution = who.mind().activity.execution();
         const character_action_guard lifetime( who );
         who.assign_activity( move_furniture_activity_actor( dp, via_ramp,
                 choices ? std::make_optional( *choices ) : std::nullopt ) );
         if( lifetime ) {
-            who.activity.set_execution( execution );
+            who.mind().activity.set_execution( execution );
         }
         return true;
     }
 
     who.add_msg_if_player( m_info, _( "Nothing at grabbed point %d,%d,%d or bad grabbed object type." ),
-                           who.grab_point.x(), who.grab_point.y(), who.grab_point.z() );
+                           who.body_state().grab_point.x(), who.body_state().grab_point.y(), who.body_state().grab_point.z() );
     who.grab( object_type::NONE );
     return false;
 }
@@ -698,17 +698,17 @@ bool dispatch_grabbed_move( Character &who, const tripoint_rel_ms &dp, const boo
     }
     if( who.get_grab_type() == object_type::FURNITURE ||
         who.get_grab_type() == object_type::FURNITURE_ON_VEHICLE ) {
-        const activity_execution execution = who.activity.execution();
+        const activity_execution execution = who.mind().activity.execution();
         const character_action_guard lifetime( who );
         who.assign_activity( move_furniture_activity_actor( dp, via_ramp,
                 choices ? std::make_optional( *choices ) : std::nullopt ) );
         if( lifetime ) {
-            who.activity.set_execution( execution );
+            who.mind().activity.set_execution( execution );
         }
         return true;
     }
     who.add_msg_if_player( m_info, _( "Nothing at grabbed point %d,%d,%d or bad grabbed object type." ),
-                           who.grab_point.x(), who.grab_point.y(), who.grab_point.z() );
+                           who.body_state().grab_point.x(), who.body_state().grab_point.y(), who.body_state().grab_point.z() );
     who.grab( object_type::NONE );
     return false;
 }

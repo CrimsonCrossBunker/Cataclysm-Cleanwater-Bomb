@@ -136,7 +136,7 @@ void add_fallback_zone( npc &guy )
         }
     }
     DebugLog( DebugLevel::D_WARNING, DebugClass::D_GAME )
-            << "Added fallack loot zones for NPC trader " << guy.name;
+            << "Added fallack loot zones for NPC trader " << guy.identity().name;
 }
 
 std::list<item> distribute_items_to_npc_zones( std::list<item> &items, npc &guy,

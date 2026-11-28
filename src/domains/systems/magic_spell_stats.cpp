@@ -547,7 +547,7 @@ bool spell::can_cast( const Character &guy ) const
         return false;
     }
 
-    return guy.magic->has_enough_energy( guy, *this );
+    return guy.progression().magic->has_enough_energy( guy, *this );
 }
 
 bool spell::can_cast( const Character &guy, std::map<magic_type_id, bool> &success_tracker )

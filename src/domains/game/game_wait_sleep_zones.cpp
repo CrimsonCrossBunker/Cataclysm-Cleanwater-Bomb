@@ -141,21 +141,21 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
             return false;
         }
     }
-    if( !u.activity || u.activity.is_distraction_ignored( type ) ) {
+    if( !u.mind().activity || u.mind().activity.is_distraction_ignored( type ) ) {
         return false;
     }
 
     const std::string action =
         ccb::legacy_frontends::menus::prompt_cancel_activity_or_ignore(
-            text, u.activity.get_stop_phrase() );
+            text, u.mind().activity.get_stop_phrase() );
 
     if( action == "YES" ) {
         u.cancel_activity();
         return true;
     }
     if( action == "IGNORE" ) {
-        u.activity.ignore_distraction( type );
-        for( player_activity &activity : u.backlog ) {
+        u.mind().activity.ignore_distraction( type );
+        for( player_activity &activity : u.mind().backlog ) {
             activity.ignore_distraction( type );
         }
     }
@@ -183,15 +183,15 @@ bool game::portal_storm_query( const distraction_type type, const std::string &t
             return false;
         }
     }
-    if( !u.activity || u.activity.is_distraction_ignored( type ) ) {
+    if( !u.mind().activity || u.mind().activity.is_distraction_ignored( type ) ) {
         return false;
     }
 
     ccb::legacy_frontends::menus::prompt_portal_storm_ack( text );
 
     // ensure it never happens again during this activity - shouldn't be an issue anyway
-    u.activity.ignore_distraction( type );
-    for( player_activity &activity : u.backlog ) {
+    u.mind().activity.ignore_distraction( type );
+    for( player_activity &activity : u.mind().backlog ) {
         activity.ignore_distraction( type );
     }
 
@@ -211,12 +211,12 @@ bool game::cancel_activity_query( const std::string &text )
             return false;
         }
     }
-    if( !u.activity ) {
+    if( !u.mind().activity ) {
         return false;
     }
     invalidate_main_ui_adaptor();
     if( ccb::internal::game_split::confirm_yn_or_headless( "game::cancel_activity_query",
-            string_format( "%s %s", text, u.activity.get_stop_phrase() ) ) ) {
+            string_format( "%s %s", text, u.mind().activity.get_stop_phrase() ) ) ) {
         u.cancel_activity();
         u.abort_automove();
         u.resume_backlog_activity();
@@ -253,8 +253,8 @@ void game::try_activate_zone_sort_viewport()
 
     const zone_sort_activity_actor *actor = nullptr;
 
-    if( u.activity && u.activity.id() == ACT_MOVE_LOOT ) {
-        actor = dynamic_cast<const zone_sort_activity_actor *>( u.activity.actor.get() );
+    if( u.mind().activity && u.mind().activity.id() == ACT_MOVE_LOOT ) {
+        actor = dynamic_cast<const zone_sort_activity_actor *>( u.mind().activity.actor.get() );
     }
     if( !actor ) {
         const player_activity &dest = u.peek_destination_activity();

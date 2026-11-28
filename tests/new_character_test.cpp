@@ -156,16 +156,16 @@ TEST_CASE( "starting_items", "[slow]" )
             INFO( "Scenario = " + pair.first->ident().str() );
             for( const string_id<profession> &prof : pair.second ) {
                 CAPTURE( prof );
-                player_character.prof = &prof.obj();
+                player_character.identity().prof = &prof.obj();
                 if( !try_set_traits( traits ) ) {
                     continue; // Trait conflict: this prof/scen/trait combo is impossible to attain
                 }
                 for( int i = 0; i < 2; i++ ) {
                     player_character.clear_worn();
                     player_character.remove_weapon();
-                    player_character.inv->clear();
+                    player_character.inventory_state().inv->clear();
                     player_character.calc_encumbrance();
-                    player_character.male = i == 0;
+                    player_character.identity().male = i == 0;
 
                     player_character.add_profession_items();
                     std::set<const item *> items_visited;
@@ -174,7 +174,7 @@ TEST_CASE( "starting_items", "[slow]" )
                         return VisitResponse::NEXT;
                     };
                     player_character.visit_items( visitable_counter );
-                    player_character.inv->visit_items( visitable_counter );
+                    player_character.inventory_state().inv->visit_items( visitable_counter );
                     const int num_items_pre_migration = get_item_count( items_visited );
                     items_visited.clear();
 
@@ -184,13 +184,13 @@ TEST_CASE( "starting_items", "[slow]" )
 
                     if( num_items_pre_migration != num_items_post_migration ) {
                         failure cur_fail;
-                        cur_fail.prof = player_character.prof->ident();
+                        cur_fail.prof = player_character.identity().prof->ident();
                         cur_fail.mut = player_character.get_mutations();
                         cur_fail.reason = string_format( "does not have enough space to store all items." );
 
                         failures.insert( cur_fail );
                     }
-                    CAPTURE( player_character.prof->ident().c_str() );
+                    CAPTURE( player_character.identity().prof->ident().c_str() );
                     CHECK( num_items_pre_migration == num_items_post_migration );
                 } // all genders
             } // all profs
@@ -212,19 +212,19 @@ TEST_CASE( "Generated_character_with_category_mutations", "[mutation]" )
     clear_avatar();
     REQUIRE( u.get_mutations().empty() );
     REQUIRE( u.get_base_traits().empty() );
-    REQUIRE( u.mutation_category_level.empty() );
+    REQUIRE( u.body_state().mutation_category_level.empty() );
 
     SECTION( "Mutations have category levels" ) {
         u.toggle_trait_deps( trait_TAIL_FLUFFY );
         CHECK( u.has_trait( trait_TAIL_FLUFFY ) );
         CHECK( !u.get_mutations().empty() );
         CHECK( u.get_base_traits().empty() );
-        CHECK( !u.mutation_category_level.empty() );
+        CHECK( !u.body_state().mutation_category_level.empty() );
         u.toggle_trait_deps( trait_TAIL_FLUFFY );
         CHECK( !u.has_trait( trait_TAIL_FLUFFY ) );
         CHECK( u.get_mutations().empty() );
         CHECK( u.get_base_traits().empty() );
-        CHECK( u.mutation_category_level.empty() );
+        CHECK( u.body_state().mutation_category_level.empty() );
     }
 
     SECTION( "Category mutations can be removed" ) {

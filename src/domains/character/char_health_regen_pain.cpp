@@ -345,14 +345,14 @@ float Character::healing_rate_medicine( float at_rest_quality, const bodypart_id
 
 int Character::get_rad() const
 {
-    return radiation;
+    return metabolism_.radiation;
 }
 
 void Character::set_rad( int new_rad )
 {
-    if( radiation != new_rad ) {
-        radiation = new_rad;
-        on_stat_change( "radiation", radiation );
+    if( metabolism_.radiation != new_rad ) {
+        metabolism_.radiation = new_rad;
+        on_stat_change( "radiation", metabolism_.radiation );
     }
 }
 
@@ -378,18 +378,18 @@ void Character::calculate_leak_level()
             }
         }
     }
-    leak_level_dirty = false;
-    leak_level = ret;
+    inventory_.leak_level_dirty = false;
+    inventory_.leak_level = ret;
 }
 
 float Character::get_leak_level() const
 {
-    return leak_level;
+    return inventory_.leak_level;
 }
 
 void Character::invalidate_leak_level_cache()
 {
-    leak_level_dirty = true;
+    inventory_.leak_level_dirty = true;
 }
 
 int Character::reduce_healing_effect( const efftype_id &eff_id, int remove_med,
@@ -454,16 +454,16 @@ void Character::healall( int dam )
 
 void Character::mod_painkiller( int npkill )
 {
-    set_painkiller( pkill + npkill );
+    set_painkiller( metabolism_.pkill + npkill );
 }
 
 void Character::set_painkiller( int npkill )
 {
     npkill = std::max( npkill, 0 );
-    if( pkill != npkill ) {
+    if( metabolism_.pkill != npkill ) {
         const int prev_pain = get_perceived_pain();
-        pkill = npkill;
-        on_stat_change( "pkill", pkill );
+        metabolism_.pkill = npkill;
+        on_stat_change( "pkill", metabolism_.pkill );
         const int cur_pain = get_perceived_pain();
 
         if( cur_pain != prev_pain ) {
@@ -475,7 +475,7 @@ void Character::set_painkiller( int npkill )
 
 int Character::get_painkiller() const
 {
-    return pkill;
+    return metabolism_.pkill;
 }
 
 stat_mod Character::get_pain_penalty() const
@@ -530,11 +530,11 @@ stat_mod Character::get_pain_penalty() const
 stat_mod Character::read_pain_penalty() const
 {
     stat_mod ret;
-    ret.strength = ppen_str;
-    ret.dexterity = ppen_dex;
-    ret.intelligence = ppen_int;
-    ret.perception = ppen_per;
-    ret.speed = ppen_spd;
+    ret.strength = body_state_.ppen_str;
+    ret.dexterity = body_state_.ppen_dex;
+    ret.intelligence = body_state_.ppen_int;
+    ret.perception = body_state_.ppen_per;
+    ret.speed = body_state_.ppen_spd;
     return ret;
 }
 

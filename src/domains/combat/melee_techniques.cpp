@@ -119,7 +119,7 @@ std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> Character::pick_tech
     Creature const &t, const item_location &weap, bool crit,
     bool dodge_counter, bool block_counter, const std::vector<matec_id> &blacklist ) const
 {
-    const std::vector<matec_id> all = martial_arts_data->get_all_techniques( weap, *this );
+    const std::vector<matec_id> all = progression_.martial_arts_data->get_all_techniques( weap, *this );
 
     std::vector<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>> possible;
 
@@ -156,7 +156,7 @@ std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> Character::pick_tech
 
 time_duration Character::technique_cooldown_remaining( const matec_id &technique ) const
 {
-    time_duration remaining = martial_arts_data->technique_cooldown_remaining( technique );
+    time_duration remaining = progression_.martial_arts_data->technique_cooldown_remaining( technique );
     if( technique.is_valid() && !technique->grapple_action.empty() &&
         has_effect( technique->grapple_cooldown_effect() ) ) {
         remaining = std::max( remaining,
@@ -167,7 +167,7 @@ time_duration Character::technique_cooldown_remaining( const matec_id &technique
 
 void Character::start_technique_cooldown( const matec_id &technique )
 {
-    martial_arts_data->start_technique_cooldown( technique, technique->activation_cooldown( *this ) );
+    progression_.martial_arts_data->start_technique_cooldown( technique, technique->activation_cooldown( *this ) );
 }
 
 std::vector<std::pair<matec_id, time_duration>> Character::active_technique_cooldowns() const
@@ -186,7 +186,7 @@ std::vector<matec_id> Character::active_techniques( const bool include_unavailab
 {
     std::vector<matec_id> available;
     std::set<matec_id> seen;
-    std::vector<matec_id> candidates = martial_arts_data->get_all_techniques( used_weapon(), *this );
+    std::vector<matec_id> candidates = progression_.martial_arts_data->get_all_techniques( used_weapon(), *this );
     const item_location wielded = get_wielded_item();
     if( wielded && wielded->has_technique( tec_mounted_charge ) ) {
         candidates.push_back( tec_mounted_charge );
@@ -196,13 +196,13 @@ std::vector<matec_id> Character::active_techniques( const bool include_unavailab
             continue;
         }
         if( !include_unavailable && ( !id->is_valid_character( *this ) ||
-                                      martial_arts_data->technique_cooldown_remaining( id ) > 0_turns ||
+                                      progression_.martial_arts_data->technique_cooldown_remaining( id ) > 0_turns ||
                                       !id->activation_allowed( *this, "menu" ) ) ) {
             continue;
         }
         if( id == tec_mounted_charge ) {
-            if( !include_unavailable && ( !is_mounted() || !mounted_creature ||
-                                          mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ) {
+            if( !include_unavailable && ( !is_mounted() || !body_state_.mounted_creature ||
+                                          body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ) {
                 continue;
             }
             // Mounted charge is an explicit weapon action; use the actual
@@ -224,14 +224,14 @@ ret_val<void> Character::active_technique_availability( const matec_id &techniqu
         return ret_val<void>::make_failure( _( "Technique not available with this style and weapon." ) );
     }
     if( has_flag( json_flag_CANNOT_ATTACK ) ||
-        ( is_mounted() && mounted_creature && mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ) {
+        ( is_mounted() && body_state_.mounted_creature && body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ) {
         return ret_val<void>::make_failure( _( "You cannot attack right now." ) );
     }
-    const time_duration remaining = martial_arts_data->technique_cooldown_remaining( technique );
+    const time_duration remaining = progression_.martial_arts_data->technique_cooldown_remaining( technique );
     if( remaining > 0_turns ) {
         return ret_val<void>::make_failure( _( "Cooldown: %s" ), to_string( remaining ) );
     }
-    if( technique == tec_mounted_charge && ( !is_mounted() || !mounted_creature ) ) {
+    if( technique == tec_mounted_charge && ( !is_mounted() || !body_state_.mounted_creature ) ) {
         return ret_val<void>::make_failure( _( "Requires an animal mount." ) );
     }
     if( !technique->is_valid_character( *this ) ) {
@@ -249,7 +249,7 @@ std::string Character::active_technique_cooldowns_text() const
     int shown = 0;
     int hidden = 0;
     for( const matec_id &technique : active_techniques( true ) ) {
-        const time_duration remaining = martial_arts_data->technique_cooldown_remaining( technique );
+        const time_duration remaining = progression_.martial_arts_data->technique_cooldown_remaining( technique );
         if( remaining <= 0_turns ) {
             continue;
         }
@@ -296,7 +296,7 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
         victim->has_flag( json_flag_CANNOT_MOVE ) || victim->has_flag( mon_flag_PLASTIC ) ||
         ( creature && ( creature->type->bodytype == "blob" || creature->type->bodytype == "snake" ||
                         creature->type->bodytype == "fish" ) ) ||
-        ( person && ( person->is_mounted() || person->in_vehicle ||
+        ( person && ( person->is_mounted() || person->body_state().in_vehicle ||
                       person->has_effect( effect_incorporeal ) ) ) ||
         victim->has_effect( effect_ridden ) ||
         victim->has_effect( effect_harnessed ) ||
@@ -473,7 +473,7 @@ static std::optional<cata::lua_platform::technique_position_plan> prepare_positi
     }
     const std::vector<matec_id> granted = actor.active_techniques();
     if( std::find( granted.begin(), granted.end(), technique ) == granted.end() ||
-        !actor.martial_arts_data->choose_attack_vector( actor, technique ) ) {
+        !actor.progression().martial_arts_data->choose_attack_vector( actor, technique ) ) {
         return std::nullopt;
     }
     const auto plan = cata::lua_platform::invoke_technique_position_handler(
@@ -517,7 +517,7 @@ bool Character::use_active_technique( Creature &target, const matec_id &techniqu
         &target == this || target.is_dead_state() ||
         !technique->activation_allowed( *this, "target", &target ) ||
         has_flag( json_flag_CANNOT_ATTACK ) ||
-        ( is_mounted() && mounted_creature && mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ||
+        ( is_mounted() && body_state_.mounted_creature && body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ||
         pos_bub().z() != target.pos_bub().z() ) {
         return false;
     }
@@ -546,8 +546,8 @@ bool Character::use_active_technique( Creature &target, const matec_id &techniqu
         }
     }
 
-    restore_on_out_of_scope restore_reach( reach_attacking );
-    reach_attacking = technique->reach_tec || distance > 1;
+    restore_on_out_of_scope restore_reach( body_state_.reach_attacking );
+    body_state_.reach_attacking = technique->reach_tec || distance > 1;
     const std::optional<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>> selected =
         evaluate_technique( technique, target, weapon, false, false, false, true );
     if( !selected || ( distance > 1 && !std::get<1>( *selected )->weapon ) ) {
@@ -558,7 +558,7 @@ bool Character::use_active_technique( Creature &target, const matec_id &techniqu
                           use_grapple_technique( *this, target, *technique ) :
                           melee_attack( target, false, technique, true, -1, selected );
     if( executed ) {
-        martial_arts_data->start_technique_cooldown( technique, cooldown );
+        progression_.martial_arts_data->start_technique_cooldown( technique, cooldown );
     }
     return executed;
 }

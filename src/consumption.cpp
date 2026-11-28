@@ -538,7 +538,7 @@ std::pair<int, int> Character::fun_for( const item &comest, bool ignore_already_
         const itype_id food_canonical = comest.get_comestible()->eats_like.is_empty()
                                         ? comest.typeId()
                                         : comest.get_comestible()->eats_like;
-        for( const consumption_event &event : consumption_history ) {
+        for( const consumption_event &event : metabolism_.consumption_history ) {
             if( event.time <= calendar::turn - 2_days ) {
                 continue;
             }
@@ -678,11 +678,11 @@ time_duration Character::vitamin_rate( const vitamin_id &vit ) const
 
 void Character::clear_vitamins()
 {
-    vitamin_levels.clear();
-    daily_vitamins.clear();
+    metabolism_.vitamin_levels.clear();
+    metabolism_.daily_vitamins.clear();
     for( const vitamin &vit : vitamin::all() ) {
-        vitamin_levels[vit.id] = 0;
-        daily_vitamins[vit.id] = { 0, 0 };
+        metabolism_.vitamin_levels[vit.id] = 0;
+        metabolism_.daily_vitamins[vit.id] = { 0, 0 };
     }
 }
 
@@ -724,7 +724,7 @@ int Character::vitamin_mod( const vitamin_id &vit, int qty )
     // What's going on here? Emplace returns either an iterator to the inserted
     // item or, if it already exists, an iterator to the (unchanged) extant item
     // (Okay, technically it returns a pair<iterator, bool>, the iterator is what we want)
-    auto it = vitamin_levels.emplace( vit, 0 ).first;
+    auto it = metabolism_.vitamin_levels.emplace( vit, 0 ).first;
     const vitamin &v = *it->first;
 
     if( qty > 0 ) {
@@ -734,10 +734,10 @@ int Character::vitamin_mod( const vitamin_id &vit, int qty )
         // update the daily trackers too while here
         // prevent overflow
         constexpr int daily_vitamins_max = std::numeric_limits<int>::max();
-        if( daily_vitamins_max - daily_vitamins[vit].second >= qty ) {
-            daily_vitamins[vit].second += qty;
+        if( daily_vitamins_max - metabolism_.daily_vitamins[vit].second >= qty ) {
+            metabolism_.daily_vitamins[vit].second += qty;
         } else {
-            daily_vitamins[vit].second = daily_vitamins_max;
+            metabolism_.daily_vitamins[vit].second = daily_vitamins_max;
         }
 
     } else if( qty < 0 ) {
@@ -773,8 +773,8 @@ int Character::vitamin_get( const vitamin_id &vit ) const
         return 0;
     }
 
-    const auto &v = vitamin_levels.find( vit );
-    return v != vitamin_levels.end() ? v->second : 0;
+    const auto &v = metabolism_.vitamin_levels.find( vit );
+    return v != metabolism_.vitamin_levels.end() ? v->second : 0;
 }
 
 int Character::get_daily_vitamin( const vitamin_id &vit, bool actual ) const
@@ -783,9 +783,9 @@ int Character::get_daily_vitamin( const vitamin_id &vit, bool actual ) const
         return 0;
     }
 
-    const auto &v = daily_vitamins.find( vit );
+    const auto &v = metabolism_.daily_vitamins.find( vit );
     // we didn't find it
-    if( v == daily_vitamins.end() ) {
+    if( v == metabolism_.daily_vitamins.end() ) {
         return 0;
     }
     // if we should get the guess or the real value
@@ -798,14 +798,14 @@ void Character::reset_daily_vitamin( const vitamin_id &vit )
         return;
     }
 
-    daily_vitamins[vit] = { 0, 0 };
+    metabolism_.daily_vitamins[vit] = { 0, 0 };
 }
 
 void Character::vitamin_set( const vitamin_id &vit, int qty )
 {
-    auto v = vitamin_levels.find( vit );
-    if( v == vitamin_levels.end() ) {
-        v = vitamin_levels.emplace( vit, 0 ).first;
+    auto v = metabolism_.vitamin_levels.find( vit );
+    if( v == metabolism_.vitamin_levels.end() ) {
+        v = metabolism_.vitamin_levels.emplace( vit, 0 ).first;
     }
     vitamin_mod( vit, qty - v->second );
 }
@@ -1120,7 +1120,7 @@ ret_val<edible_rating> Character::will_eat( const item &food, bool interactive )
     units::volume in_stomach_volume =
         food.volume( false, false, 1 ) * compute_effective_food_volume_ratio( food );
     if( food.is_food() &&
-        ( stomach.would_be_engorged_with( *this, in_stomach_volume, has_calorie_deficit() ) ||
+        ( metabolism_.stomach.would_be_engorged_with( *this, in_stomach_volume, has_calorie_deficit() ) ||
           has_effect( effect_hunger_full ) || has_effect( effect_hunger_engorged ) ) ) {
         if( edible ) {
             add_consequence( _( "You're full already and will be forcing yourself to eat." ), TOO_FULL );
@@ -1197,10 +1197,10 @@ static bool eat( item &food, Character &you, bool force )
             _( "You've begun stockpiling calories and liquid for hibernation.  You get the feeling that you should prepare for bed, just in case, but… you're hungry again, and you could eat a whole week's worth of food RIGHT NOW." ) );
     }
 
-    const bool will_vomit = you.stomach.stomach_remaining( you ) < food.volume() &&
-                            rng( units::to_milliliter( you.stomach.capacity( you ) ) / 2,
-                                 units::to_milliliter( you.stomach.contains() ) ) > units::to_milliliter(
-                                you.stomach.capacity( you ) );
+    const bool will_vomit = you.metabolism().stomach.stomach_remaining( you ) < food.volume() &&
+                            rng( units::to_milliliter( you.metabolism().stomach.capacity( you ) ) / 2,
+                                 units::to_milliliter( you.metabolism().stomach.contains() ) ) > units::to_milliliter(
+                                you.metabolism().stomach.capacity( you ) );
     const bool saprophage = you.has_trait( trait_SAPROPHAGE );
     if( spoiled && !saprophage ) {
         you.add_msg_if_player( m_bad, _( "Ick, this %s doesn't taste so good…" ), food.tname() );
@@ -1333,13 +1333,13 @@ static bool eat( item &food, Character &you, bool force )
         you.vomit();
     }
 
-    you.consumption_history.emplace_back( food );
+    you.metabolism().consumption_history.emplace_back( food );
     // Clean out consumption_history so it doesn't get bigger than needed.
-    while( you.consumption_history.front().time < calendar::turn - 2_days ) {
-        you.consumption_history.pop_front();
+    while( you.metabolism().consumption_history.front().time < calendar::turn - 2_days ) {
+        you.metabolism().consumption_history.pop_front();
     }
 
-    you.recoil = MAX_RECOIL;
+    you.body_state().recoil = MAX_RECOIL;
 
     return true;
 }
@@ -1606,8 +1606,8 @@ void Character::modify_morale( item &food, const int nutr )
     }
     if( food.has_flag( flag_URSINE_HONEY ) && ( !crossed_threshold() ||
             has_trait( trait_THRESH_URSINE ) ) &&
-        mutation_category_level[mutation_category_URSINE] > 20 ) {
-        int honey_fun = std::min( mutation_category_level[mutation_category_URSINE] / 5, 20 );
+        body_state_.mutation_category_level[mutation_category_URSINE] > 20 ) {
+        int honey_fun = std::min( body_state_.mutation_category_level[mutation_category_URSINE] / 5, 20 );
         if( honey_fun < 10 ) {
             add_msg_if_player( m_good, _( "You find the sweet taste of honey surprisingly palatable." ) );
         } else {
@@ -1678,7 +1678,7 @@ int Character::compute_calories_per_effective_volume( const item &food,
     units::volume dry_volume = masticated_volume( food ).second;
     // Water is digested more quickly than solid mass, see get_digest_rates().
     // stomach_ratio is 0.278 for a default character, will be higher for mutants.
-    const double stomach_ratio = stomach.capacity( *this ) / ( 36.000 * 250_ml );
+    const double stomach_ratio = metabolism_.stomach.capacity( *this ) / ( 36.000 * 250_ml );
     water_volume *= stomach_ratio;
     const double energy_density_ratio = compute_effective_food_volume_ratio( food );
     dry_volume *= energy_density_ratio;
@@ -1777,7 +1777,7 @@ bool Character::consume_effects( item &food )
     // Incredibly minor stuff like this shouldn't require complexity
     if( ( !is_npc() || is_player_controlled() ) && has_trait( trait_SLIMESPAWNER ) &&
         ( get_healthy_kcal() < get_stored_kcal() + 4000 &&
-          get_thirst() - stomach.get_water() / 5_ml < -20 ) && get_thirst() < 40 ) {
+          get_thirst() - metabolism_.stomach.get_water() / 5_ml < -20 ) && get_thirst() < 40 ) {
         add_msg_if_player( m_mixed,
                            _( "You feel as though you're going to split open!  In a good way?" ) );
         mod_pain( 5 );
@@ -1826,12 +1826,12 @@ bool Character::consume_effects( item &food )
         // the old gain for a typical drink.
         const int ethanol_units = food_nutrients.get_vitamin( vitamin_ethanol );
         if( ethanol_units > 0 ) {
-            stomach.mod_nutr( -ethanol_units );
+            metabolism_.stomach.mod_nutr( -ethanol_units );
         }
     }
 
     // GET IN MAH BELLY!
-    stomach.ingest( ingested );
+    metabolism_.stomach.ingest( ingested );
 
     if( ingested.water < 0_ml ) {
         mod_thirst( -units::to_milliliter( ingested.water ) / 5 );
@@ -1847,7 +1847,7 @@ bool Character::consume_effects( item &food )
     for( const auto &v : ingested.nutr.vitamins() ) {
         // update the estimated values for daily vitamins
         // actual vitamins happen during digestion
-        daily_vitamins[v.first].first += v.second;
+        metabolism_.daily_vitamins[v.first].first += v.second;
     }
 
     return true;
@@ -2012,7 +2012,7 @@ static bool consume_med( item &target, Character &you )
             // vehicle rather than in the character's inventory.  The consume flow
             // removes it from its actual location; the activity's item_location is
             // invalid by then, so it cannot be removed twice.
-            if( you.activity.id() != ACT_SPELLCASTING ) {
+            if( you.mind().activity.id() != ACT_SPELLCASTING ) {
                 return false;
             }
         }

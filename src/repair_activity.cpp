@@ -445,7 +445,7 @@ bool repair_activity_actor::apply_choice( Character &who, const repair_activity_
     }
     choice = selected;
     waiting = false;
-    who.activity.moves_total = who.activity.moves_left = tool->action->move_cost;
+    who.mind().activity.moves_total = who.mind().activity.moves_left = tool->action->move_cost;
     return true;
 }
 
@@ -505,7 +505,7 @@ void repair_activity_actor::finish( player_activity &act, Character &who )
             tool->portable.on_contents_changed();
         }
     }
-    if( who.activity.identity_generation() != generation ) {
+    if( who.mind().activity.identity_generation() != generation ) {
         return;
     }
     if( attempt == repair_item_actor::AS_DESTROYED || !prepare_tool( who, source ) ) {
@@ -596,9 +596,9 @@ std::optional<repair_activity_choice> repair_activity_actor::query_choice( Chara
 void repair_activity_actor::run_local( Character &who )
 {
     const character_action_guard lifetime( who );
-    const auto generation = who.activity.identity_generation();
+    const auto generation = who.mind().activity.identity_generation();
     const auto selected = query_choice( who );
-    if( !lifetime || who.activity.identity_generation() != generation ) {
+    if( !lifetime || who.mind().activity.identity_generation() != generation ) {
         return;
     }
     if( !selected || !apply_choice( who, *selected ) ) {
@@ -666,7 +666,7 @@ bool start_owned_repair( Character &who, item_location tool, const std::string &
     player_activity activity{ actor };
     activity.set_execution( activity_execution::authoritative );
     who.assign_activity( activity );
-    return lifetime && who.activity.id() == actor.get_type();
+    return lifetime && who.mind().activity.id() == actor.get_type();
 }
 
 bool valid_vehicle_repair( Character &who, map &, vehicle &target,
@@ -686,7 +686,7 @@ bool execute_vehicle_repair( Character &who, const repair_tool_source &source )
     const character_action_guard lifetime( who );
     who.assign_activity( actor );
     if( lifetime ) {
-        who.activity.set_execution( activity_execution::authoritative );
+        who.mind().activity.set_execution( activity_execution::authoritative );
     }
     return true;
 }

@@ -75,9 +75,9 @@ TEST_CASE( "craft_character_resources_follow_progress_and_batch_size",
 
     const recipe &rec = recipe_cudgel_character_resources_combined.obj();
 
-    const int initial_mana = you.magic->max_mana( you );
+    const int initial_mana = you.progression().magic->max_mana( you );
     const int initial_stamina = you.get_stamina_max();
-    you.magic->set_mana( initial_mana );
+    you.progression().magic->set_mana( initial_mana );
     you.set_stamina( initial_stamina );
     set_vitamin_level( you, vitamin_blood, 0 );
 
@@ -85,25 +85,25 @@ TEST_CASE( "craft_character_resources_follow_progress_and_batch_size",
 
     SECTION( "a dry run checks availability without changing state" ) {
         CHECK( you.craft_consume_character_resources( craft, 2500000, false ) );
-        CHECK( you.magic->available_mana() == initial_mana );
+        CHECK( you.progression().magic->available_mana() == initial_mana );
         CHECK( you.get_stamina() == initial_stamina );
         CHECK( you.vitamin_get( vitamin_blood ) == 0 );
     }
 
     SECTION( "only the newly reached fraction is consumed" ) {
         REQUIRE( you.craft_consume_character_resources( craft, 2500000 ) );
-        CHECK( you.magic->available_mana() == initial_mana - 500 );
+        CHECK( you.progression().magic->available_mana() == initial_mana - 500 );
         CHECK( you.get_stamina() == initial_stamina - 500 );
         CHECK( you.vitamin_get( vitamin_blood ) == -5000 );
 
         // Repeating the same target must not charge the craft twice.
         REQUIRE( you.craft_consume_character_resources( craft, 2500000 ) );
-        CHECK( you.magic->available_mana() == initial_mana - 500 );
+        CHECK( you.progression().magic->available_mana() == initial_mana - 500 );
         CHECK( you.get_stamina() == initial_stamina - 500 );
         CHECK( you.vitamin_get( vitamin_blood ) == -5000 );
 
         REQUIRE( you.craft_consume_character_resources( craft, 5000000 ) );
-        CHECK( you.magic->available_mana() == initial_mana - 1000 );
+        CHECK( you.progression().magic->available_mana() == initial_mana - 1000 );
         CHECK( you.get_stamina() == initial_stamina - 1000 );
         CHECK( you.vitamin_get( vitamin_blood ) == -10000 );
     }
@@ -117,14 +117,14 @@ TEST_CASE( "craft_character_resource_debits_are_atomic",
 
     const recipe &rec = recipe_cudgel_character_resources_combined.obj();
 
-    you.magic->set_mana( 1000 );
+    you.progression().magic->set_mana( 1000 );
     you.set_stamina( 999 );
     set_vitamin_level( you, vitamin_blood, 0 );
 
     item craft = make_test_craft( rec );
 
     CHECK_FALSE( you.craft_consume_character_resources( craft, 10000000 ) );
-    CHECK( you.magic->available_mana() == 1000 );
+    CHECK( you.progression().magic->available_mana() == 1000 );
     CHECK( you.get_stamina() == 999 );
     CHECK( you.vitamin_get( vitamin_blood ) == 0 );
 }

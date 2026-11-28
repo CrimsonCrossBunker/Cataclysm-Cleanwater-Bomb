@@ -44,7 +44,7 @@ static void check_reload_time( const itype_id &weapon, const itype_id &ammo,
     if( container.is_null() ) {
         get_map().add_item( test_origin, item( ammo ) );
     } else {
-        shooter.worn.wear_item( shooter, item( container ), false, false );
+        shooter.inventory_state().worn.wear_item( shooter, item( container ), false, false );
         shooter.i_add( item( ammo, calendar::turn_zero, 1 ) );
     }
 
@@ -52,7 +52,7 @@ static void check_reload_time( const itype_id &weapon, const itype_id &ammo,
     // Spooky action at a distance to tell load_RAS_weapon where to find the ammo.
     item::reload_option opt = shooter.select_ammo( shooter.used_weapon(), false );
     REQUIRE( opt.ammo );
-    shooter.ammo_location = opt.ammo;
+    shooter.inventory_state().ammo_location = opt.ammo;
 
     CAPTURE( opt.moves() );
     CAPTURE( opt.ammo.obtain_cost( shooter, 1 ) );
@@ -62,7 +62,7 @@ static void check_reload_time( const itype_id &weapon, const itype_id &ammo,
     CAPTURE( shooter.used_weapon()->get_reload_time() );
     aim_activity_actor act = aim_activity_actor::use_wielded();
     int moves_before = shooter.get_moves();
-    REQUIRE( shooter.fire_gun( here, spot, 1, *shooter.used_weapon(), shooter.ammo_location ) );
+    REQUIRE( shooter.fire_gun( here, spot, 1, *shooter.used_weapon(), shooter.inventory_state().ammo_location ) );
     int moves_after = shooter.get_moves();
     int spent_moves = moves_before - moves_after;
     int expected_upper = expected_moves * 1.05;

@@ -214,7 +214,7 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
         recipient.turn.remote_moves = remote->get_moves();
         recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
         recipient.observation.partner_activity = owns_inventory_activity( *remote ) ?
-            remote->activity.id().str() : "";
+            remote->mind().activity.id().str() : "";
         if( const auto server = get_active_server() ) {
             const int current_z = remote->pos_abs().z();
             if( current_z != original_z ) {
@@ -386,9 +386,9 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
                     g->swap_critters( *target, *remote );
                     if( other ) {
                         other->turn.pending_partner_swap = true;
-                        other->turn.swap_from = remote->name;
+                        other->turn.swap_from = remote->identity().name;
                     } else {
-                        add_msg( _( "%s swaps places with you." ), remote->name );
+                        add_msg( _( "%s swaps places with you." ), remote->identity().name );
                     }
                 } else if( action == "push_partner" && !target->is_mounted() ) {
                     const tripoint_bub_ms from = remote->pos_bub();
@@ -403,9 +403,9 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
                         target->setpos( here, destination );
                         if( other ) {
                             other->turn.pending_partner_push = true;
-                            other->turn.push_from = remote->name;
+                            other->turn.push_from = remote->identity().name;
                         } else {
-                            add_msg( _( "%s pushes you out of the way." ), remote->name );
+                            add_msg( _( "%s pushes you out of the way." ), remote->identity().name );
                         }
                     }
                 } else if( action == "tap_partner" ) {
@@ -439,12 +439,12 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
                         JsonOut out( encoded );
                         out.start_object();
                         out.member( "type", "high_five" );
-                        out.member( "name", remote->name );
+                        out.member( "name", remote->identity().name );
                         out.end_object();
                         server->post_send( other->admission, encoded.str() + "\n" );
                     }
                 } else {
-                    add_msg( m_good, _( "%s high-fives you!" ), remote->name );
+                    add_msg( m_good, _( "%s high-fives you!" ), remote->identity().name );
                 }
             }
         } catch( const std::exception & ) {
@@ -596,7 +596,7 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
     }
 
     if( action == "wait" ) {
-        mp_log( "[cdda-mp] wait recv: ctrl_veh=" + std::to_string( remote->controlling_vehicle ) +
+        mp_log( "[cdda-mp] wait recv: ctrl_veh=" + std::to_string( remote->body_state().controlling_vehicle ) +
                 " g_remote_moves=" + std::to_string( recipient.turn.remote_moves ) );
         finish_remote_grant( recipient, "wait" );
         // Wait updates the sender's observation and ends its grant. Other

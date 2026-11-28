@@ -373,9 +373,9 @@ void basecamp::combat_mission_return( const mission_id &miss_id )
             //     }
             //     break;
             // }
-            comp->death_drops = false;
+            comp->identity().death_drops = false;
             bool outcome = talk_function::companion_om_combat_check( patrol, pt, patrolling );
-            comp->death_drops = true;
+            comp->identity().death_drops = true;
             if( outcome ) {
                 overmap_buffer.reveal( pt, 2 );
             } else if( comp->is_dead() ) {

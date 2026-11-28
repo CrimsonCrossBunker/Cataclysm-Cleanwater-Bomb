@@ -447,7 +447,7 @@ std::optional<npc_trading::trade_terms> npc_trading::quote_trade(
     result.purchase_value = *purchase;
     result.owed_before = account.owed;
     result.sold_before = account.sold;
-    result.cash_before = player.cash;
+    result.cash_before = player.identity().cash;
     result.owed_after = account.owed;
     if( result.free_exchange ) {
         return result;
@@ -456,9 +456,9 @@ std::optional<npc_trading::trade_terms> npc_trading::quote_trade(
     int64_t balance = static_cast<int64_t>( account.owed ) - service_cost + *sale - *purchase;
     if( use_bank && get_option<bool>( "CAPITALISM" ) ) {
         const int64_t bank_change = std::min( -balance, static_cast<int64_t>( std::max( 0,
-                                              player.cash ) ) );
+                                              player.identity().cash ) ) );
         if( !fits_trade_account( bank_change ) ||
-            !fits_trade_account( static_cast<int64_t>( player.cash ) - bank_change ) ) {
+            !fits_trade_account( static_cast<int64_t>( player.identity().cash ) - bank_change ) ) {
             return std::nullopt;
         }
         result.bank_change = static_cast<int>( bank_change );
@@ -496,7 +496,7 @@ bool npc_trading::commit_trade( Character &player, npc &trader,
     }
     if( !current->free_exchange ) {
         npc_opinion &account = trader.opinion_of( player.getID() );
-        player.cash -= current->bank_change;
+        player.identity().cash -= current->bank_change;
         account.owed = current->owed_after;
         account.sold += current->sale_value;
     }
@@ -532,7 +532,7 @@ bool npc_trading::trade( npc &np, int cost, const std::string &deal )
     avatar &player = get_avatar();
     exchange_goods( player, np, trade_result.items_you, trade_result.items_trader );
     if( !np.will_exchange_items_freely() ) {
-        player.cash -= trade_result.delta_bank;
+        player.identity().cash -= trade_result.delta_bank;
         update_npc_owed( np, trade_result.balance, trade_result.value_you );
         player.practice( skill_speech, trade_result.value_you / 10000 );
     }
@@ -546,7 +546,7 @@ bool npc_trading::npc_will_accept_trade( npc const &np, int your_balance )
 }
 bool npc_trading::npc_can_fit_items( npc const &np, trade_selector::select_t const &to_trade )
 {
-    std::vector<item> avail_pockets = np.worn.available_pockets();
+    std::vector<item> avail_pockets = np.inventory_state().worn.available_pockets();
 
     if( !to_trade.empty() && avail_pockets.empty() ) {
         return false;

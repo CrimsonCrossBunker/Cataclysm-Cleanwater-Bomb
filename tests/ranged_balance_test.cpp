@@ -186,13 +186,13 @@ static dispersion_sources get_dispersion( npc &shooter, const int aim_time, int 
     dispersion_sources dispersion = shooter.get_weapon_dispersion( *gun );
 
     shooter.set_moves( aim_time );
-    shooter.recoil = MAX_RECOIL;
+    shooter.body_state().recoil = MAX_RECOIL;
     // Aim as well as possible within the provided time.
     shooter.aim( Target_attributes( range, 0.5, 0.0f, true ) );
     if( aim_time > 0 ) {
-        REQUIRE( shooter.recoil < MAX_RECOIL );
+        REQUIRE( shooter.body_state().recoil < MAX_RECOIL );
     }
-    dispersion.add_range( shooter.recoil );
+    dispersion.add_range( shooter.body_state().recoil );
 
     return dispersion;
 }
@@ -212,7 +212,7 @@ static void test_shooting_scenario( npc &shooter, const int min_quickdraw_range,
         INFO( "Range: " << min_quickdraw_range );
         INFO( "Max aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), MAX_RECOIL, target,
                 aim_cache ) );
-        INFO( "Min aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), shooter.recoil,
+        INFO( "Min aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), shooter.body_state().recoil,
                 target, aim_cache ) );
         CAPTURE( shooter.get_modifier( character_modifier_ranged_dispersion_manip_mod ) );
         CAPTURE( minimum_stats[0].n() );
@@ -234,7 +234,7 @@ static void test_shooting_scenario( npc &shooter, const int min_quickdraw_range,
         INFO( "Range: " << min_good_range );
         INFO( "Max aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), MAX_RECOIL, target,
                 aim_cache ) );
-        INFO( "Min aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), shooter.recoil,
+        INFO( "Min aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), shooter.body_state().recoil,
                 target, aim_cache ) );
         CAPTURE( shooter.get_modifier( character_modifier_ranged_dispersion_manip_mod ) );
         CAPTURE( good_stats.n() );
@@ -251,7 +251,7 @@ static void test_shooting_scenario( npc &shooter, const int min_quickdraw_range,
         INFO( "Range: " << max_good_range );
         INFO( "Max aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), MAX_RECOIL, target,
                 aim_cache ) );
-        INFO( "Min aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), shooter.recoil,
+        INFO( "Min aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), shooter.body_state().recoil,
                 target, aim_cache ) );
         CAPTURE( shooter.get_modifier( character_modifier_ranged_dispersion_manip_mod ) );
         CAPTURE( good_stats.n() );
@@ -276,7 +276,7 @@ static void test_fast_shooting( npc &shooter, const int moves, float hit_rate )
     INFO( "Range: " << fast_shooting_range );
     INFO( "Max aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), MAX_RECOIL, target,
             aim_cache ) );
-    INFO( "Min aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), shooter.recoil,
+    INFO( "Min aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), shooter.body_state().recoil,
             target, aim_cache ) );
     CAPTURE( shooter.get_modifier( character_modifier_ranged_dispersion_manip_mod ) );
     CAPTURE( shooter.get_wielded_item()->gun_skill().str() );
@@ -319,7 +319,7 @@ TEST_CASE( "unskilled_shooter_accuracy", "[ranged] [balance] [slow]" )
     clear_map_without_vision();
     standard_npc shooter( "Shooter", shooter_pos, {}, 0, 8, 8, 8, 7 );
     shooter.set_body();
-    shooter.worn.wear_item( shooter, item( itype_backpack ), false, false );
+    shooter.inventory_state().worn.wear_item( shooter, item( itype_backpack ), false, false );
     equip_shooter( shooter, { itype_bastsandals, itype_armguard_hard, itype_armguard_soft, itype_test_armor_chitin, itype_beekeeping_gloves, itype_mask_skull, itype_cowboy_hat } );
     assert_encumbrance( shooter, 10 );
 
@@ -534,7 +534,7 @@ static void shoot_monster( const itype_id &gun_type, const std::vector<itype_id>
     do {
         shooter->set_body();
         arm_shooter( *shooter, gun_type, mods, ammo_type );
-        shooter->recoil = 0;
+        shooter->body_state().recoil = 0;
         monster &mon = spawn_test_monster( monster_type, monster_pos, false );
         const int prev_HP = mon.get_hp();
         shooter->fire_gun( here, monster_pos, 1, *shooter->get_wielded_item() );

@@ -164,7 +164,7 @@ std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() co
     }
 
     // then get mutations
-    for( const auto &mut : cached_mutations ) {
+    for( const auto &mut : body_state_.cached_mutations ) {
         if( mut.second.corrupted > 0 || !mut.second.show_sprite ) {
             continue;
         }
@@ -177,7 +177,7 @@ std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() co
     }
 
     // then get bionics
-    for( const bionic &bio : *my_bionics ) {
+    for( const bionic &bio : *body_state_.my_bionics ) {
         if( !bio.show_sprite ) {
             continue;
         }
@@ -191,17 +191,17 @@ std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() co
     }
 
     // next clothing
-    worn.get_overlay_ids( rval );
+    inventory_.worn.get_overlay_ids( rval );
 
     // last weapon
     // TODO: might there be clothing that covers the weapon?
     if( is_armed() ) {
-        const std::string variant = weapon.has_itype_variant() ? weapon.itype_variant().id : "";
-        rval.emplace_back( "wielded_" + weapon.typeId().str(), variant );
+        const std::string variant = inventory_.weapon.has_itype_variant() ? inventory_.weapon.itype_variant().id : "";
+        rval.emplace_back( "wielded_" + inventory_.weapon.typeId().str(), variant );
     }
 
     if( !is_walking() && show_creature_overlay_icons ) {
-        rval.emplace_back( move_mode.str(), "" );
+        rval.emplace_back( body_state_.move_mode.str(), "" );
     }
 
     return rval;
@@ -220,7 +220,7 @@ const
     }
     // then move_move sign
     if( !is_walking() ) {
-        rval.emplace_back( move_mode.str(), "" );
+        rval.emplace_back( body_state_.move_mode.str(), "" );
     }
     return rval;
 }
@@ -229,12 +229,12 @@ const
 
 const profession *Character::get_profession() const
 {
-    return prof;
+    return identity_.prof;
 }
 
 std::set<const profession *> Character::get_hobbies() const
 {
-    return hobbies;
+    return identity_.hobbies;
 }
 
 
@@ -286,10 +286,10 @@ std::vector<std::string> Character::extended_description() const
 
     tmp.emplace_back( "--" );
     std::string wielding;
-    if( weapon.is_null() ) {
+    if( inventory_.weapon.is_null() ) {
         wielding = _( "Nothing" );
     } else {
-        wielding = weapon.tname();
+        wielding = inventory_.weapon.tname();
     }
 
     tmp.emplace_back( string_format( _( "Wielding: %s" ), colorize( wielding, c_red ) ) );
@@ -324,7 +324,7 @@ social_modifiers Character::get_mutation_bionic_social_mods() const
     for( const trait_id &mut : get_functioning_mutations() ) {
         mods += mut->social_mods;
     }
-    for( const bionic &bio : *my_bionics ) {
+    for( const bionic &bio : *body_state_.my_bionics ) {
         mods += bio.info().social_mods;
     }
     return mods;
@@ -340,7 +340,7 @@ faction_id Character::get_faction_id() const
 
 void Character::set_fac_id( const std::string &my_fac_id )
 {
-    fac_id = faction_id( my_fac_id );
+    identity_.fac_id = faction_id( my_fac_id );
 }
 
 
@@ -388,7 +388,7 @@ std::vector < Creature * > Character::get_targetable_creatures( const int range,
                 critter.pos_bub( here ) );
             for( const tripoint_bub_ms &point : path ) {
                 if( here.impassable( point ) &&
-                    !( weapon.has_flag( flag_SPEAR ) && // Fences etc. Spears can stab through those
+                    !( inventory_.weapon.has_flag( flag_SPEAR ) && // Fences etc. Spears can stab through those
                        here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE,
                                       point ) ) ) { //this mirrors melee.cpp function reach_attack
                     can_see = false;
@@ -450,7 +450,7 @@ std::vector < std::string > Character::short_description_parts() const
     std::vector < std::string > result;
 
     if( is_armed() ) {
-        result.push_back( _( "Wielding: " ) + weapon.tname() );
+        result.push_back( _( "Wielding: " ) + inventory_.weapon.tname() );
     }
     const std::list < item_location > visible_worn_items = get_visible_worn_items();
     const std::string worn_str = enumerate_as_string( visible_worn_items.begin(),
@@ -528,8 +528,8 @@ npc_attitude Character::get_attitude() const
 
 bool Character::add_faction_warning( const faction_id &id ) const
 {
-    const auto it = warning_record.find( id );
-    if( it != warning_record.end() ) {
+    const auto it = identity_.warning_record.find( id );
+    if( it != identity_.warning_record.end() ) {
         it->second.first += 1;
         if( it->second.second - calendar::turn > 5_minutes ) {
             it->second.first -= 1;
@@ -539,7 +539,7 @@ bool Character::add_faction_warning( const faction_id &id ) const
             return true;
         }
     } else {
-        warning_record[id] = std::make_pair( 1, calendar::turn );
+        identity_.warning_record[id] = std::make_pair( 1, calendar::turn );
     }
     faction *fac = g->faction_manager_ptr->get( id );
     if( fac != nullptr && is_avatar() && !fac->lone_wolf_faction ) {
@@ -552,8 +552,8 @@ bool Character::add_faction_warning( const faction_id &id ) const
 
 int Character::current_warnings_fac( const faction_id &id )
 {
-    const auto it = warning_record.find( id );
-    if( it != warning_record.end() ) {
+    const auto it = identity_.warning_record.find( id );
+    if( it != identity_.warning_record.end() ) {
         if( it->second.second - calendar::turn > 5_minutes ) {
             it->second.first = std::max( 0,
                                          it->second.first - 1 );
@@ -565,8 +565,8 @@ int Character::current_warnings_fac( const faction_id &id )
 
 bool Character::beyond_final_warning( const faction_id &id )
 {
-    const auto it = warning_record.find( id );
-    if( it != warning_record.end() ) {
+    const auto it = identity_.warning_record.find( id );
+    if( it != identity_.warning_record.end() ) {
         if( it->second.second - calendar::turn > 5_minutes ) {
             it->second.first = std::max( 0,
                                          it->second.first - 1 );

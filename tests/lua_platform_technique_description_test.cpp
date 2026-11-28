@@ -346,8 +346,8 @@ TEST_CASE( "lua_platform_grapple_execution_uses_plan_without_double_charging",
     attacker.set_all_skills( 5 );
     attacker.remove_weapon();
 
-    attacker.martial_arts_data->add_martialart( style_judo );
-    attacker.martial_arts_data->set_style( style_judo );
+    attacker.progression().martial_arts_data->add_martialart( style_judo );
+    attacker.progression().martial_arts_data->set_style( style_judo );
     attacker.set_moves( 1000 );
     attacker.set_stamina( attacker.get_stamina_max() );
     monster &target = spawn_test_monster( "mon_zombie", origin + tripoint::east );
@@ -500,8 +500,8 @@ TEST_CASE( "lua_platform_target_policy_rechecks_non_hostile_targets_before_costs
     attacker.set_wielded_item( item( itype_test_weapon1 ) );
     attacker.set_all_skills( 5 );
 
-    attacker.martial_arts_data->add_martialart( test_style_ma1 );
-    attacker.martial_arts_data->set_style( test_style_ma1 );
+    attacker.progression().martial_arts_data->add_martialart( test_style_ma1 );
+    attacker.progression().martial_arts_data->set_style( test_style_ma1 );
     attacker.set_moves( 1000 );
     attacker.set_stamina( attacker.get_stamina_max() );
     monster &target = spawn_test_monster( "mon_zombie", origin + tripoint::east );
@@ -695,8 +695,8 @@ TEST_CASE( "lua_core_position_techniques_execute_real_plans",
     attacker.setpos( here, origin );
     attacker.set_all_skills( 5 );
 
-    attacker.martial_arts_data->add_martialart( style_brawling );
-    attacker.martial_arts_data->set_style( style_brawling );
+    attacker.progression().martial_arts_data->add_martialart( style_brawling );
+    attacker.progression().martial_arts_data->set_style( style_brawling );
     attacker.set_moves( 1000 );
     attacker.set_stamina( attacker.get_stamina_max() );
 
@@ -834,8 +834,8 @@ TEST_CASE( "lua_core_combat_library_has_distinct_bonuses_and_target_rules",
     monster &large = spawn_test_monster( "mon_zombie_hulk", attacker.pos_bub() + tripoint::north );
     CHECK_FALSE( tec_lua_muay_push_kick->activation_allowed( attacker, "target", &large ) );
 
-    attacker.martial_arts_data->add_martialart( style_brawling );
-    attacker.martial_arts_data->set_style( style_brawling );
+    attacker.progression().martial_arts_data->add_martialart( style_brawling );
+    attacker.progression().martial_arts_data->set_style( style_brawling );
     CHECK_FALSE( tec_lua_staff_long_thrust->is_valid_character( attacker ) );
     attacker.set_wielded_item( item( itype_i_staff ) );
     CHECK( tec_lua_staff_long_thrust->is_valid_character( attacker ) );
@@ -895,8 +895,8 @@ TEST_CASE( "lua_position_plan_rejects_invalid_results_without_native_costs",
     attacker.set_wielded_item( item( itype_test_weapon1 ) );
     attacker.set_all_skills( 5 );
 
-    attacker.martial_arts_data->add_martialart( test_style_ma1 );
-    attacker.martial_arts_data->set_style( test_style_ma1 );
+    attacker.progression().martial_arts_data->add_martialart( test_style_ma1 );
+    attacker.progression().martial_arts_data->set_style( test_style_ma1 );
     attacker.set_moves( 1000 );
     attacker.set_stamina( mode == "insufficient" ? 1 : attacker.get_stamina_max() );
     const auto previous_runtimes = std::vector( platform::detail::active_runtime_values() );

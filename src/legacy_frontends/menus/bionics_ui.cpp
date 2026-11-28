@@ -223,7 +223,7 @@ static void draw_bionics_titlebar( const catacurses::window &window, Character *
     std::string fuel_string;
     bool found_fuel = false;
     fuel_string = _( "Available Fuel: " );
-    for( const bionic &bio : *p->my_bionics ) {
+    for( const bionic &bio : *p->body_state().my_bionics ) {
         for( const item *fuel_source : p->get_bionic_fuels( bio.id ) ) {
             const item *fuel;
             if( fuel_source->ammo_remaining( ) ) {
@@ -584,8 +584,8 @@ static void show_bionics_menu( Character &actor )
     // Required because available power includes electricity via cables.
     const map &here = get_map();
 
-    sorted_bionics passive = filtered_bionics( *actor.my_bionics, TAB_PASSIVE );
-    sorted_bionics active = filtered_bionics( *actor.my_bionics, TAB_ACTIVE );
+    sorted_bionics passive = filtered_bionics( *actor.body_state().my_bionics, TAB_PASSIVE );
+    sorted_bionics active = filtered_bionics( *actor.body_state().my_bionics, TAB_ACTIVE );
     std::optional<bionic_uid> bio_last;
     bionic_tab_mode tab_mode = TAB_ACTIVE;
 
@@ -621,7 +621,7 @@ static void show_bionics_menu( Character &actor )
         HEIGHT = std::min( TERMY,
                            std::max( FULL_SCREEN_HEIGHT,
                                      TITLE_HEIGHT + TITLE_TAB_HEIGHT +
-                                     static_cast<int>( actor.my_bionics->size() ) + 2 ) );
+                                     static_cast<int>( actor.body_state().my_bionics->size() ) + 2 ) );
         WIDTH = FULL_SCREEN_WIDTH + ( TERMX - FULL_SCREEN_WIDTH ) / 2;
         const point START( ( TERMX - WIDTH ) / 2, ( TERMY - HEIGHT ) / 2 );
         //wBio is the entire bionic window
@@ -763,8 +763,8 @@ static void show_bionics_menu( Character &actor )
 
     for( ;; ) {
         // Activation callbacks can add/remove implants or replace their storage.
-        active = filtered_bionics( *actor.my_bionics, TAB_ACTIVE );
-        passive = filtered_bionics( *actor.my_bionics, TAB_PASSIVE );
+        active = filtered_bionics( *actor.body_state().my_bionics, TAB_ACTIVE );
+        passive = filtered_bionics( *actor.body_state().my_bionics, TAB_PASSIVE );
 
         //track which list we are looking at
         ::sorted_bionics *current_bionic_list = tab_mode == TAB_ACTIVE ? &active : &passive;
@@ -891,8 +891,8 @@ static void show_bionics_menu( Character &actor )
         } else if( action == "SORT" ) {
             uistate.bionic_sort_mode = pick_sort_mode();
             // FIXME: is there a better way to resort?
-            active = filtered_bionics( *actor.my_bionics, TAB_ACTIVE );
-            passive = filtered_bionics( *actor.my_bionics, TAB_PASSIVE );
+            active = filtered_bionics( *actor.body_state().my_bionics, TAB_ACTIVE );
+            passive = filtered_bionics( *actor.body_state().my_bionics, TAB_PASSIVE );
         } else if( action == "CONFIRM" || action == "ANY_INPUT" ) {
             sorted_bionics &bio_list = tab_mode == TAB_ACTIVE ? active : passive;
             if( action == "CONFIRM" && !current_bionic_list->empty() ) {
@@ -929,14 +929,14 @@ static void show_bionics_menu( Character &actor )
             const bionic_data &bio_data = bio_id.obj();
             if( menu_mode == ACTIVATING ) {
                 if( bio_data.activated ) {
-                    int b = tmp - actor.my_bionics->data();
-                    bionic &bio = ( *actor.my_bionics )[b];
+                    int b = tmp - actor.body_state().my_bionics->data();
+                    bionic &bio = ( *actor.body_state().my_bionics )[b];
                     hide = true;
                     ui.mark_resize();
                     if( tmp->powered ) {
                         actor.deactivate_bionic( bio );
                         if( bio_data.deactivated_close_ui ||
-                            cata_mp::inventory_activity_view( actor.activity ) ) {
+                            cata_mp::inventory_activity_view( actor.mind().activity ) ) {
                             ui.reset();
                             break;
                         }

@@ -672,7 +672,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
         add_msg_debug( debugmode::DF_MATTACK, "Target weight %d g under weight limit  %.1f g, ",
                        to_gram( target->get_weight() ), to_gram( z.get_weight() ) * grab_data.pull_weight_ratio );
         const optional_vpart_position veh_part = here.veh_at( target_pos );
-        if( foe && foe->in_vehicle && veh_part ) {
+        if( foe && foe->body_state().in_vehicle && veh_part ) {
             const std::optional<vpart_reference> vp_seatbelt = veh_part.avail_part_with_feature( "SEATBELT" );
             if( vp_seatbelt ) {
                 if( grab_data.respect_seatbelts ) {
@@ -717,7 +717,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
                 break;
             }
 
-            if( foe != nullptr && foe->in_vehicle ) {
+            if( foe != nullptr && foe->body_state().in_vehicle ) {
                 here.unboard_vehicle( target_pos );
             }
 
@@ -734,7 +734,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
         }
         // If we're in a vehicle after being dragged, board us onto it
         // This prevents us from being run over by our own vehicle if we're dragged out of it
-        if( foe != nullptr && !foe->in_vehicle &&
+        if( foe != nullptr && !foe->body_state().in_vehicle &&
             here.veh_at( pt ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
             here.board_vehicle( pt, foe );
         }
@@ -818,12 +818,12 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
                     zpt = target_pos;
                 }
                 if( foe != nullptr ) {
-                    if( foe->in_vehicle ) {
+                    if( foe->body_state().in_vehicle ) {
                         here.unboard_vehicle( target_pos );
                     }
                     foe->setpos( here, zpt );
                     target_pos = zpt;
-                    if( !foe->in_vehicle && here.veh_at( zpt ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+                    if( !foe->body_state().in_vehicle && here.veh_at( zpt ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
                         here.board_vehicle( zpt, foe );
                     }
                 } else {
@@ -1173,7 +1173,7 @@ bool melee_actor::call( monster &z ) const
             // when you break out of a grab you have a chance to lose some things from your pockets
             // that are hanging off your character
             if( target->is_avatar() ) {
-                std::vector<item_pocket *> pd = target->as_character()->worn.grab_drop_pockets();
+                std::vector<item_pocket *> pd = target->as_character()->inventory_state().worn.grab_drop_pockets();
                 // if we have items that can be pulled off
                 if( !pd.empty() ) {
                     // choose an item to be ripped off
@@ -1571,11 +1571,11 @@ bool gun_actor::shoot( monster &z, const tripoint_bub_ms &target, const gun_mode
     z.mod_moves( -move_cost );
     standard_npc tmp( _( "The " ) + z.name(), z.pos_bub(), {}, 8,
                       fake_str, fake_dex, fake_int, fake_per );
-    tmp.worn.wear_item( tmp, item( itype_backpack ), false, false, true, true );
+    tmp.inventory_state().worn.wear_item( tmp, item( itype_backpack ), false, false, true, true );
     tmp.set_fake( true );
     tmp.set_attitude( z.friendly ? NPCATT_FOLLOW : NPCATT_KILL );
 
-    tmp.recoil = inital_recoil; // set initial recoil
+    tmp.body_state().recoil = inital_recoil; // set initial recoil
     for( const auto &pr : fake_skills ) {
         tmp.set_skill_level( pr.first, pr.second );
     }

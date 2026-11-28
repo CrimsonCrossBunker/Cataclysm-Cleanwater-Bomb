@@ -224,7 +224,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         test_npc.update_bodytemp();
         REQUIRE( oracle.needs_warmth_badly( "" ) == behavior::status_t::running );
         CHECK( npc_needs.tick( &oracle ) == "idle" );
-        test_npc.worn.wear_item( test_npc, item( itype_backpack ), false, false );
+        test_npc.inventory_state().worn.wear_item( test_npc, item( itype_backpack ), false, false );
         item_location sweater = test_npc.i_add( item( itype_sweater ) );
         // With warmth unified under seek_warmth, inventory clothing
         // triggers can_obtain_warmth (not legacy can_wear_warmer_clothes).
@@ -361,7 +361,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         REQUIRE( oracle.needs_water_badly( "" ) == behavior::status_t::running );
 
         // Warm clothes + water available
-        test_npc.worn.wear_item( test_npc, item( itype_backpack ), false, false );
+        test_npc.inventory_state().worn.wear_item( test_npc, item( itype_backpack ), false, false );
         test_npc.i_add( item( itype_sweater ) );
         const item_group::ItemList water_items = item_group::items_from(
                     Item_spawn_data_test_bottle_water );
@@ -386,7 +386,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         REQUIRE( oracle.needs_water_badly( "" ) == behavior::status_t::running );
 
         // Fire supplies + water, no warm clothes or shelter
-        test_npc.worn.wear_item( test_npc, item( itype_backpack ), false, false );
+        test_npc.inventory_state().worn.wear_item( test_npc, item( itype_backpack ), false, false );
         test_npc.i_add( tool_with_ammo( itype_lighter, 20 ) );
         test_npc.i_add( item( itype_2x4 ) );
         const item_group::ItemList water_items = item_group::items_from(
@@ -568,7 +568,7 @@ TEST_CASE( "tree_tick_full_returns_score", "[behavior]" )
     test_npc.set_thirst( 700 );
     test_npc.set_stored_kcal( 55000 );
     test_npc.set_hunger( 0 );
-    test_npc.worn.wear_item( test_npc, item( itype_backpack ), false, false );
+    test_npc.inventory_state().worn.wear_item( test_npc, item( itype_backpack ), false, false );
 
     // Give warmth source (inventory sweater) and water source (inventory).
     test_npc.i_add( item( itype_sweater ) );
@@ -1417,10 +1417,10 @@ TEST_CASE( "npc_is_following_predicate", "[npc][behavior]" )
     SECTION( "failure when player in vehicle and NPC not" ) {
         guy.set_attitude( NPCATT_FOLLOW );
         guy.rules.set_flag( ally_rule::follow_close );
-        get_player_character().in_vehicle = true;
-        guy.in_vehicle = false;
+        get_player_character().body_state().in_vehicle = true;
+        guy.body_state().in_vehicle = false;
         CHECK( oracle.npc_is_following( "" ) == behavior::status_t::failure );
-        get_player_character().in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
     }
     SECTION( "success when within follow_distance" ) {
         guy.set_attitude( NPCATT_FOLLOW );
@@ -1557,36 +1557,36 @@ TEST_CASE( "npc_should_embark_predicate", "[npc][behavior]" )
     behavior::character_oracle_t oracle( &guy );
 
     SECTION( "fires: walking_with + player in vehicle + NPC not in vehicle" ) {
-        get_player_character().in_vehicle = true;
-        guy.in_vehicle = false;
+        get_player_character().body_state().in_vehicle = true;
+        guy.body_state().in_vehicle = false;
         CHECK( oracle.npc_should_embark( "" ) == behavior::status_t::running );
         CHECK( oracle.npc_embark_urgency( "" ) > 0.0f );
-        get_player_character().in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
     }
     SECTION( "failure: not walking_with" ) {
         guy.set_attitude( NPCATT_NULL );
-        get_player_character().in_vehicle = true;
+        get_player_character().body_state().in_vehicle = true;
         CHECK( oracle.npc_should_embark( "" ) == behavior::status_t::failure );
         CHECK( oracle.npc_embark_urgency( "" ) == Approx( 0.0f ) );
-        get_player_character().in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
     }
     SECTION( "failure: player not in vehicle" ) {
-        get_player_character().in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
         CHECK( oracle.npc_should_embark( "" ) == behavior::status_t::failure );
     }
     SECTION( "fires while NPC is in vehicle: action handler routes to seat" ) {
-        get_player_character().in_vehicle = true;
-        guy.in_vehicle = true;
+        get_player_character().body_state().in_vehicle = true;
+        guy.body_state().in_vehicle = true;
         CHECK( oracle.npc_should_embark( "" ) == behavior::status_t::running );
-        get_player_character().in_vehicle = false;
-        guy.in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
+        guy.body_state().in_vehicle = false;
     }
     SECTION( "follow predicate suppressed under embark conditions: predicates mutex" ) {
-        get_player_character().in_vehicle = true;
-        guy.in_vehicle = false;
+        get_player_character().body_state().in_vehicle = true;
+        guy.body_state().in_vehicle = false;
         CHECK( oracle.npc_should_embark( "" ) == behavior::status_t::running );
         CHECK( oracle.npc_is_following( "" ) == behavior::status_t::failure );
-        get_player_character().in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
     }
 }
 
@@ -1819,19 +1819,19 @@ TEST_CASE( "bt_priority_matrix", "[npc][behavior]" )
         guy.set_attitude( NPCATT_FOLLOW );
         guy.rules.set_flag( ally_rule::follow_close );
         get_player_character().setpos( here, tripoint_bub_ms( 70, 50, 0 ) );
-        get_player_character().in_vehicle = true;
-        guy.in_vehicle = false;
+        get_player_character().body_state().in_vehicle = true;
+        guy.body_state().in_vehicle = false;
         CHECK( bt_goal( guy ) == "follow_embarked" );
-        get_player_character().in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
     }
     SECTION( "both in vehicle: BT keeps follow_embarked so handler can re-seat" ) {
         guy.set_attitude( NPCATT_FOLLOW );
         guy.rules.set_flag( ally_rule::follow_close );
-        get_player_character().in_vehicle = true;
-        guy.in_vehicle = true;
+        get_player_character().body_state().in_vehicle = true;
+        guy.body_state().in_vehicle = true;
         CHECK( bt_goal( guy ) == "follow_embarked" );
-        get_player_character().in_vehicle = false;
-        guy.in_vehicle = false;
+        get_player_character().body_state().in_vehicle = false;
+        guy.body_state().in_vehicle = false;
     }
     SECTION( "camp resident idle: free_time" ) {
         guy.set_mission( NPC_MISSION_CAMP_RESIDENT );

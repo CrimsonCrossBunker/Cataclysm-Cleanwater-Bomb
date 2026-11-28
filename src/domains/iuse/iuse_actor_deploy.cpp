@@ -505,7 +505,7 @@ void reveal_map_actor::reveal_targets( const tripoint_abs_omt &center,
     for( const tripoint_abs_omt &place : places ) {
         if( overmap_buffer.seen( place ) != om_vision_level::full ) {
             // Should be replaced with the character using the item passed as an argument if NPCs ever learn to use maps
-            get_avatar().map_revealed_omts.emplace( place );
+            get_avatar().progression().map_revealed_omts.emplace( place );
         }
         overmap_buffer.reveal( place, reveal_distance );
     }
@@ -552,14 +552,14 @@ std::optional<int> reveal_map_actor::use( Character *p, item &it, map *,
     const tripoint_abs_omt center( project_to<coords::omt>( closest_city.abs_sm_pos ) );
 
     // Clear highlight on previously revealed OMTs before revealing new ones
-    p->map_revealed_omts.clear();
+    p->progression().map_revealed_omts.clear();
     for( const auto &omt : omt_types ) {
         for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
             reveal_targets( tripoint_abs_omt( center.xy(), z ), omt, 0 );
         }
     }
 
-    if( p->map_revealed_omts.empty() ) {
+    if( p->progression().map_revealed_omts.empty() ) {
         p->add_msg_if_player( _( "You didn't learn anything new from the %s." ), it.tname() );
     } else if( !message.empty() ) {
         p->add_msg_if_player( m_good, "%s", message );

@@ -133,7 +133,7 @@ void npc::execute_action( npc_action action )
                 // first build a list of positions to search
                 std::vector<tripoint_bub_ms> search_positions;
 
-                if( is_walking_with() && player_character.in_vehicle ) {
+                if( is_walking_with() && player_character.body_state().in_vehicle ) {
                     const optional_vpart_position player_part_pos = here.veh_at( player_character.pos_bub() );
                     if( player_part_pos ) {
                         vehicle *player_vehicle = &player_part_pos->vehicle();
@@ -343,21 +343,21 @@ void npc::execute_action( npc_action action )
                 move_pause();
                 break;
             }
-            if( is_player_ally() && !in_vehicle && !sees( here, *leader ) ) {
+            if( is_player_ally() && !body_state_.in_vehicle && !sees( here, *leader ) ) {
                 look_for_player( *leader );
                 break;
             }
             if( autonomous_follow_maintenance() ) {
                 break;
             }
-            if( is_player_ally() && !in_vehicle && !leader->in_vehicle ) {
+            if( is_player_ally() && !body_state_.in_vehicle && !leader->body_state().in_vehicle ) {
                 // The selected follow position already has a validated path.
                 autonomous_follow_position();
             } else {
                 update_path( leader->pos_bub() );
             }
             if( path.empty() ||
-                ( ( !is_player_ally() || in_vehicle || leader->in_vehicle ) &&
+                ( ( !is_player_ally() || body_state_.in_vehicle || leader->body_state().in_vehicle ) &&
                   static_cast<int>( path.size() ) <= follow_distance() &&
                   leader->posz() == posz() ) ) {
                 // We're close enough to u.
@@ -372,11 +372,11 @@ void npc::execute_action( npc_action action )
         }
         case npc_follow_embarked: {
             const Character *leader = follower_leader();
-            if( !leader || !leader->in_vehicle ) {
+            if( !leader || !leader->body_state().in_vehicle ) {
                 move_pause();
                 break;
             }
-            if( !in_vehicle && !sees( here, *leader ) ) {
+            if( !body_state_.in_vehicle && !sees( here, *leader ) ) {
                 look_for_player( *leader );
                 break;
             }

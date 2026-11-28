@@ -59,7 +59,7 @@ static const json_character_flag json_flag_SILENT_SPELL( "SILENT_SPELL" );
 void study_spell_activity_actor::start( player_activity &act, Character &who )
 {
     if( learning ) {
-        initial_moves = who.magic->time_to_learn_spell( who, selected_spell );
+        initial_moves = who.progression().magic->time_to_learn_spell( who, selected_spell );
     }
     if( until_level_gained ) {
         initial_moves = calendar::INDEFINITELY_LONG_DURATION;
@@ -78,7 +78,7 @@ void study_spell_activity_actor::do_turn( player_activity &act, Character &who )
     }
     // "study" if we already know the spell, and want to study it more
     if( !learning ) {
-        spell &studying = who.magic->get_spell( selected_spell );
+        spell &studying = who.progression().magic->get_spell( selected_spell );
         // If we are studying to gain a level, keep studying until level changes
         if( until_level_gained ) {
             if( studying.get_level() < next_spell_level ) {
@@ -125,7 +125,7 @@ void study_spell_activity_actor::finish( player_activity &act, Character &who )
         who.add_msg_if_player( m_good, _( "You gained %i experience from your study session." ),
                                total_exp_gained );
     } else if( learning && !cancelled ) {
-        who.magic->learn_spell( selected_spell, who );
+        who.progression().magic->learn_spell( selected_spell, who );
     }
     if( cancelled ) {
         who.add_msg_if_player( m_bad, _( "It's too dark to read." ) );
@@ -166,7 +166,7 @@ void spellcasting_activity_actor::start( player_activity &act, Character &who )
     act.moves_total = to_moves<int>( initial_moves );
     act.moves_left = act.moves_total;
 
-    if( who.magic->casting_ignore ) {
+    if( who.progression().magic->casting_ignore ) {
         const std::vector<distraction_type> ignored_distractions = {
             distraction_type::noise,
             distraction_type::pain,
@@ -190,7 +190,7 @@ namespace
 spell casting_spell_snapshot( Character &who, const spell_id &id, const std::optional<int> &level )
 {
     if( !level ) {
-        return who.magic->get_spell( id );
+        return who.progression().magic->get_spell( id );
     }
     spell result( id );
     const int capped = std::max( 0, std::min( *level, result.get_max_level( who ) ) );
@@ -224,7 +224,7 @@ void spellcasting_activity_actor::do_turn( player_activity &act, Character &who 
         return;
     }
     if( !valid_casting_item( who ) || !spell_selected.is_valid() || ( !fake_spell_level &&
-            !who.magic->knows_spell( spell_selected ) ) ) {
+            !who.progression().magic->knows_spell( spell_selected ) ) ) {
         act.set_to_null();
         return;
     }
@@ -245,9 +245,9 @@ void spellcasting_activity_actor::do_turn( player_activity &act, Character &who 
 
 bool spellcasting_activity_actor::apply_choice( Character &who, spell_casting_choice choice )
 {
-    if( !prompt || who.activity.execution() != activity_execution::authoritative ||
-        who.activity.actor.get() != this || who.get_moves() <= 0 ||
-        ( !fake_spell_level && !who.magic->knows_spell( spell_selected ) ) ) {
+    if( !prompt || who.mind().activity.execution() != activity_execution::authoritative ||
+        who.mind().activity.actor.get() != this || who.get_moves() <= 0 ||
+        ( !fake_spell_level && !who.progression().magic->knows_spell( spell_selected ) ) ) {
         return false;
     }
     const character_action_guard lifetime( who );
@@ -269,7 +269,7 @@ bool spellcasting_activity_actor::apply_choice( Character &who, spell_casting_ch
     // player_activity owns actor lifetime while invoking finish and propagating
     // cancellation/replacement. Resume through that same native entry point.
     prompt.reset();
-    who.activity.do_turn( who );
+    who.mind().activity.do_turn( who );
     return true;
 }
 
@@ -277,7 +277,7 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
 {
     const character_action_guard lifetime( who );
     if( !lifetime || !valid_casting_item( who ) || !spell_selected.is_valid() ||
-        ( !fake_spell_level && !who.magic->knows_spell( spell_selected ) ) ) {
+        ( !fake_spell_level && !who.progression().magic->knows_spell( spell_selected ) ) ) {
         act.set_to_null();
         return;
     }
@@ -300,7 +300,7 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
         // Preserve native cast-time level callbacks. Preview construction above
         // deliberately does not emit them while waiting for player input.
         spell_being_cast.set_level( who, *fake_spell_level );
-        if( !lifetime || ( owned && who.activity ) ) {
+        if( !lifetime || ( owned && who.mind().activity ) ) {
             return;
         }
     }
@@ -321,12 +321,12 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
                 if( !spell_being_cast.is_max_level( who ) && !is_fake_spell ) {
                     // still get some experience for trying
                     exp_gained *= spell_being_cast.get_failure_exp_percent( who );
-                    who.magic->get_spell( sp ).gain_exp( who, exp_gained );
+                    who.progression().magic->get_spell( sp ).gain_exp( who, exp_gained );
                     if( !lifetime ) {
                         return;
                     }
-                    if( who.magic->knows_spell( sp ) ) {
-                        spell_being_cast = who.magic->get_spell( sp );
+                    if( who.progression().magic->knows_spell( sp ) ) {
+                        spell_being_cast = who.progression().magic->get_spell( sp );
                     }
                 }
                 if( !mana_override ) {
@@ -415,8 +415,8 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
                 return;
             }
 
-            if( !is_fake_spell && who.magic->knows_spell( sp ) ) {
-                spell &learned = who.magic->get_spell( sp );
+            if( !is_fake_spell && who.progression().magic->knows_spell( sp ) ) {
+                spell &learned = who.progression().magic->get_spell( sp );
                 if( !learned.is_max_level( who ) ) {
                     // reap the reward
                     int old_level = learned.get_level();
@@ -433,7 +433,7 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
                     if( !lifetime ) {
                         return;
                     }
-                    if( who.magic->knows_spell( sp ) && who.magic->get_spell( sp ).get_level() != old_level ) {
+                    if( who.progression().magic->knows_spell( sp ) && who.progression().magic->get_spell( sp ).get_level() != old_level ) {
                         // Level 0-1 message is printed above - notify player when leveling up further
                         if( old_level > 0 ) {
                             who.add_msg_if_player( m_good, _( "You gained a level in %s!" ), spell_being_cast.name() );
@@ -441,8 +441,8 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
                     }
                 }
             }
-            if( !is_fake_spell && who.magic->knows_spell( sp ) ) {
-                spell_being_cast = who.magic->get_spell( sp );
+            if( !is_fake_spell && who.progression().magic->knows_spell( sp ) ) {
+                spell_being_cast = who.progression().magic->get_spell( sp );
             }
             get_event_bus().send<event_type::spellcasting_finish>( who.getID(), true, sp,
                     spell_being_cast.spell_class(), spell_being_cast.get_difficulty( who ),
@@ -452,7 +452,7 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
         if( !lifetime ) {
             return;
         }
-        who.last_magic_target_pos = get_map().get_abs( *target );
+        who.mind().last_magic_target_pos = get_map().get_abs( *target );
         if( spell_being_cast.is_channeling_spell() ) {
             who.add_effect( effect_magic_channeling, calendar::INDEFINITELY_LONG_DURATION );
         }

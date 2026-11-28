@@ -133,7 +133,7 @@ std::optional<time_duration> vehicle_activity_actor::validate_owned_work( Charac
 bool vehicle_activity_actor::can_continue_owned_work( const Character &who, map &here )
 {
     if( !owned_work || who.getID() != operator_id || who.is_dead_state() ||
-        who.pos_abs() != owned_work->origin || who.controlling_vehicle ) {
+        who.pos_abs() != owned_work->origin || who.body_state().controlling_vehicle ) {
         return false;
     }
     vehicle *target = resolve_target( here );
@@ -146,7 +146,7 @@ bool vehicle_activity_actor::can_continue_owned_work( const Character &who, map 
 bool vehicle_activity_actor::start_owned_work( Character &who, map &here,
         vehicle_work_selection selection )
 {
-    if( who.activity || who.is_dead_state() || who.get_moves() <= 0 || selection.vehicle_uid <= 0 ||
+    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 || selection.vehicle_uid <= 0 ||
         ( selection.action != VEHICLE_INSTALL && selection.part_uid <= 0 ) ) {
         return false;
     }
@@ -177,7 +177,7 @@ bool vehicle_activity_actor::start_owned_work( Character &who, map &here,
     const auto vehicle_ref = target->get_safe_reference();
     if( !target->handle_potential_theft( who, false, false ) ||
         !lifetime || !context || !vehicle_ref || who.pos_abs() != actor.owned_work->origin ||
-        who.activity ) {
+        who.mind().activity ) {
         return false;
     }
     target = actor.resolve_target( here );
@@ -206,8 +206,8 @@ bool vehicle_activity_actor::start_owned_work( Character &who, map &here,
     activity.set_execution( activity_execution::authoritative );
     who.set_moves( 0 );
     who.assign_activity( activity );
-    return lifetime && who.activity.execution() == activity_execution::authoritative &&
-           who.activity.id() == actor.get_type();
+    return lifetime && who.mind().activity.execution() == activity_execution::authoritative &&
+           who.mind().activity.id() == actor.get_type();
 }
 
 void vehicle_activity_actor::start( player_activity &act, Character &who )
@@ -252,7 +252,7 @@ void vehicle_activity_actor::finish( player_activity &act, Character &you )
     if( !you.is_npc() ) {
         if( target_ref ) {
             here.invalidate_map_cache( here.get_abs_sub().z() );
-            if( you.backlog.empty() || !you.backlog.front().is_multi_type() ) {
+            if( you.mind().backlog.empty() || !you.mind().backlog.front().is_multi_type() ) {
                 if( target_ref->is_appliance() ) {
                     g->exam_appliance( *target_ref, mount_loc );
                 } else {
@@ -606,7 +606,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                 resulting_items );
             if( you.is_npc() && !you.is_player_controlled() ) {
                 for( const item_location &itl : locs ) {
-                    you.may_activity_occupancy_after_end_items_loc.push_back( itl );
+                    you.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( itl );
                 }
             }
             break;

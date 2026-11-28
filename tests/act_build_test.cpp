@@ -81,18 +81,18 @@ void run_activities( Character &u, int max_moves )
 
     u.assign_activity( multi_build_construction_activity_actor() );
     int turns = 0;
-    while( !u.activity.is_null() || u.is_auto_moving() ) {
+    while( !u.mind().activity.is_null() || u.is_auto_moving() ) {
         if( turns == max_moves ) {
             FAIL( "turn count exceeded, infinite loop possible" );
             return;
         }
         u.set_moves( u.get_speed() );
         if( u.is_auto_moving() ) {
-            u.setpos( here, here.get_bub( *u.destination_point ) );
+            u.setpos( here, here.get_bub( *u.mind().destination_point ) );
             here.build_map_cache( u.posz() );
             u.start_destination_activity();
         }
-        u.activity.do_turn( u );
+        u.mind().activity.do_turn( u );
         turns++;
     }
 }
@@ -121,7 +121,7 @@ construction get_construction( std::string const &name )
 construction setup_testcase( Character &u, std::string const &constr,
                              tripoint_bub_ms const &build_loc, tripoint_bub_ms const &loot_loc )
 {
-    u.backlog.clear();
+    u.mind().backlog.clear();
     u.cancel_activity();
     construction build = get_construction( constr );
 
@@ -281,7 +281,7 @@ void run_test_case( Character &u )
 
     SECTION( "visible but unreachable construction" ) {
         u.setpos( here, tripoint_bub_ms::zero );
-        u.path_settings->bash_strength = {};
+        u.mind().path_settings->bash_strength = {};
         here.build_map_cache( u.posz() );
         tripoint_bub_ms const tri_window = { 0, 5, 0 };
         for( tripoint_bub_ms const &it : here.points_in_radius( tri_window, 1 ) ) {

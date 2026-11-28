@@ -39,12 +39,13 @@
 #include "craft_command.h"
 #include "creature.h"
 #include "damage.h"
+#include "domains/character/character_components.h"
+#include "domains/character/character_types.h"
 #include "enums.h"
 #include "flat_set.h"
 #include "game_constants.h"
 #include "global_vars.h"
 #include "grab.h"
-#include "item.h"
 #include "item_location.h"
 #include "item_pocket.h"
 #include "kill_statistics.h"
@@ -140,380 +141,55 @@ struct vitamin_resource_cost;
 struct w_point;
 template <typename E> struct enum_traits;
 
-using bionic_uid = unsigned int;
-
-const int CHARACTER_STAT_MIN = 4;
-const int CHARACTER_STAT_MAX = 20;
-
-const int CHARACTER_AGE_MIN = 16;
-const int CHARACTER_AGE_MAX = 100;
-
-const int NAME_CHARACTER_LIMIT = 50;
-
-extern int character_max_str;
-extern int character_max_dex;
-extern int character_max_per;
-extern int character_max_int;
-
-constexpr int MAX_CLAIRVOYANCE = 40;
-// kcal in a kilogram of fat, used to convert stored kcal into body weight. 3500kcal/lb * 2.20462lb/kg = 7716.17
-constexpr float KCAL_PER_KG = 3500 * 2.20462;
-
-/// @brief type of conditions that affect vision
-/// @note vision modes do not necessarily match json ids or flags
-enum vision_modes {
-    DEBUG_NIGHTVISION,
-    NV_GOGGLES,
-    NIGHTVISION_1,
-    NIGHTVISION_2,
-    NIGHTVISION_3,
-    CEPH_VISION,
-    /// Bird mutation named "Avian Eyes": Perception +4
-    BIRD_EYE,
-    /// mutate w/ id "URSINE_EYE" & name "Ursine Vision" see better in dark, nearsight in light
-    URSINE_VISION,
-    BOOMERED,
-    DARKNESS,
-    IR_VISION,
-    VISION_CLAIRVOYANCE,
-    VISION_CLAIRVOYANCE_PLUS,
-    VISION_CLAIRVOYANCE_SUPER,
-    NUM_VISION_MODES
-};
-
-enum class sleepiness_levels : int {
-    TIRED = 191,
-    DEAD_TIRED = 383,
-    EXHAUSTED = 575,
-    MASSIVE_SLEEPINESS = 1000
-};
-const std::unordered_map<std::string, sleepiness_levels> sleepiness_level_strs = { {
-        { "TIRED", sleepiness_levels::TIRED },
-        { "DEAD_TIRED", sleepiness_levels::DEAD_TIRED },
-        { "EXHAUSTED", sleepiness_levels::EXHAUSTED },
-        { "MASSIVE_SLEEPINESS", sleepiness_levels::MASSIVE_SLEEPINESS }
-    }
-};
-
-constexpr inline bool operator>=( const sleepiness_levels &lhs, const sleepiness_levels &rhs )
-{
-    return static_cast<int>( lhs ) >= static_cast<int>( rhs );
-}
-
-constexpr inline bool operator<( const sleepiness_levels &lhs, const sleepiness_levels &rhs )
-{
-    return static_cast<int>( lhs ) < static_cast<int>( rhs );
-}
-
-template<typename T>
-constexpr inline bool operator>=( const T &lhs, const sleepiness_levels &rhs )
-{
-    return lhs >= static_cast<T>( rhs );
-}
-
-template<typename T>
-constexpr inline bool operator>( const T &lhs, const sleepiness_levels &rhs )
-{
-    return lhs > static_cast<T>( rhs );
-}
-
-template<typename T>
-constexpr inline bool operator<=( const T &lhs, const sleepiness_levels &rhs )
-{
-    return lhs <= static_cast<T>( rhs );
-}
-
-template<typename T>
-constexpr inline bool operator<( const T &lhs, const sleepiness_levels &rhs )
-{
-    return lhs < static_cast<T>( rhs );
-}
-
-template<typename T>
-constexpr inline int operator/( const sleepiness_levels &lhs, const T &rhs )
-{
-    return static_cast<T>( lhs ) / rhs;
-}
-
-template<typename T>
-constexpr inline int operator+( const sleepiness_levels &lhs, const T &rhs )
-{
-    return static_cast<T>( lhs ) + rhs;
-}
-
-template<typename T>
-constexpr inline int operator-( const sleepiness_levels &lhs, const T &rhs )
-{
-    return static_cast<T>( lhs ) - rhs;
-}
-
-template<typename T>
-constexpr inline int operator-( const T &lhs, const sleepiness_levels &rhs )
-{
-    return lhs - static_cast<T>( rhs );
-}
-
-/** @brief five levels of consequences for days without sleep
-    @details Sleep deprivation, distinct from sleepiness, is defined in minutes. Although most
-    calculations scale linearly, malus is bestowed only upon reaching the tiers defined below.
-    @note Sleep deprivation increases sleepiness. Sleepiness increase scales with the severity of sleep
-    deprivation.
-    @note Sleep deprivation kicks in if lack of sleep is avoided with stimulants or otherwise for
-    long periods of time
-    @see https://github.com/CleverRaven/Cataclysm-DDA/blob/master/src/character.cpp#L5566
-*/
-enum sleep_deprivation_levels {
-    /// 2 days
-    SLEEP_DEPRIVATION_HARMLESS = 2 * 24 * 60,
-    /// 4 days
-    SLEEP_DEPRIVATION_MINOR = 4 * 24 * 60,
-    /// 7 days
-    SLEEP_DEPRIVATION_SERIOUS = 7 * 24 * 60,
-    /// 10 days
-    SLEEP_DEPRIVATION_MAJOR = 10 * 24 * 60,
-    /// 14 days
-    SLEEP_DEPRIVATION_MASSIVE = 14 * 24 * 60
-};
-
-enum class blood_type {
-    blood_O,
-    blood_A,
-    blood_B,
-    blood_AB,
-    blood_acid,
-    num_bt
-};
-
-template<>
-struct enum_traits<blood_type> {
-    static constexpr blood_type last = blood_type::num_bt;
-};
-
-/// @brief how digestible or palatable an item is
-/// @details This tries to represent both rating and character's decision to respect said rating
-/// (ie "they can eat it, though they are disgusted by it")
-enum edible_rating {
-    /// Edible or we pretend it is
-    EDIBLE,
-    /// Not food at all
-    INEDIBLE,
-    /// Not food because character has mutated mouth/system
-    INEDIBLE_MUTATION,
-    /// You can eat it, but it will hurt morale because of negative trait such as Hates Fruit
-    ALLERGY,
-    /// Smaller allergy penalty
-    ALLERGY_WEAK,
-    /// Penalty for eating human flesh (unless psycho/cannibal)
-    CANNIBALISM,
-    /// Comestible has parasites
-    PARASITES,
-    /// Rotten (or, for saprophages, not rotten enough)
-    ROTTEN,
-    /// Can provoke vomiting if you already feel nauseous.
-    NAUSEA,
-    /// We can eat this, but we'll suffer from overeat
-    TOO_FULL,
-    /// Some weird stuff that requires a tool we don't have
-    NO_TOOL
-};
-
-enum crush_tool_type {
-    CRUSH_EMPTY_HANDS,
-    CRUSH_HAMMER,
-    CRUSH_DRILL_OR_HAMMER_AND_SCREW,
-    CRUSH_NO_TOOL
-};
-
-struct delayed_effect {
-    std::string effect;
-    time_point due;
-    time_duration duration;
-};
-
-struct lua_turn_task {
-    time_point due;
-    std::string mod;
-    std::string handler;
-    global_variables::impl_t data;
-};
-
-struct aim_type {
-    std::string name;
-    std::string action;
-    std::string help;
-    bool has_threshold;
-    int threshold;
-    bool operator==( const aim_type &other ) const {
-        return has_threshold == other.has_threshold &&
-               threshold == other.threshold &&
-               name == other.name &&
-               action == other.action &&
-               help == other.help;
-    }
-};
-
-struct parallax_cache {
-    int parallax_with_zoom;
-    int parallax_without_zoom;
-};
-
-struct aim_mods_cache {
-    float aim_speed_skill_mod;
-    float aim_speed_dex_mod;
-    float aim_speed_mod;
-    int limit;
-    double aim_factor_from_volume;
-    double aim_factor_from_length;
-    parallax_cache parallaxes;
-};
-
-struct special_attack {
-    std::string text;
-    damage_instance damage;
-};
-
-struct consumption_event {
-    time_point time;
-    itype_id type_id;
-    uint64_t component_hash;
-
-    consumption_event() = default;
-    explicit consumption_event( const item &food ) : time( calendar::turn ) {
-        type_id = food.typeId();
-        component_hash = food.make_component_hash();
-    }
-    void serialize( JsonOut &json ) const;
-    void deserialize( const JsonObject &jo );
-};
-
-//* Modifiers to stats and speed. Positive/negative values are contextual; expected penalties are stored as positive values */
-struct stat_mod {
-    int strength = 0;
-    int dexterity = 0;
-    int intelligence = 0;
-    int perception = 0;
-
-    int speed = 0;
-};
-
-inline social_modifiers operator+( social_modifiers lhs, const social_modifiers &rhs )
-{
-    lhs += rhs;
-    return lhs;
-}
-
-/// @brief Four ability stats available on character creation
-/// @details  Default is 8. Minimum value is 4 and 14 is considered to be max human value.
-enum class character_stat : char {
-    STRENGTH,
-    DEXTERITY,
-    INTELLIGENCE,
-    PERCEPTION,
-    DUMMY_STAT
-};
-
-enum class customize_appearance_choice : int {
-    EYES, // customize eye color
-    HAIR, // customize hair
-    HAIR_F, // customize facial hair
-    SKIN  // customize skin color
-};
-
-enum class book_mastery {
-    CANT_DETERMINE, // book not yet identified, so you don't know yet
-    CANT_UNDERSTAND, // does not have enough skill to read
-    LEARNING,
-    MASTERED // can no longer increase skill by reading
-};
-
-enum class read_condition_result {
-    SUCCESS = 0,
-    NOT_BOOK = 1 << 0,
-    CANT_UNDERSTAND = 1 << 1,
-    MASTERED = 1 << 2,
-    DRIVING = 1 << 3,
-    ILLITERATE = 1 << 4,
-    NEED_GLASSES = 1 << 5,
-    TOO_DARK = 1 << 6,
-    MORALE_LOW = 1 << 7,
-    BLIND = 1 << 8
-};
-
-template<>
-struct enum_traits<read_condition_result> {
-    static constexpr bool is_flag_enum = true;
-};
-
-/** @relates ret_val */
-template<>
-struct ret_val<edible_rating>::default_success : public
-    std::integral_constant<edible_rating, EDIBLE> {};
-
-/** @relates ret_val */
-template<>
-struct ret_val<edible_rating>::default_failure : public
-    std::integral_constant<edible_rating, INEDIBLE> {};
-
-/** @relates ret_val */
-template<>
-struct ret_val<crush_tool_type>::default_success : public
-    std::integral_constant<crush_tool_type, CRUSH_EMPTY_HANDS> {};
-
-/** @relates ret_val */
-template<>
-struct ret_val<crush_tool_type>::default_failure : public
-    std::integral_constant<crush_tool_type, CRUSH_NO_TOOL> {};
-
-struct needs_rates {
-    float thirst = 0.0f;
-    float hunger = 0.0f;
-    float sleepiness = 0.0f;
-    float recovery = 0.0f;
-    float kcal = 0.0f;
-};
-
-struct pocket_data_with_parent {
-    const item_pocket *pocket_ptr;
-    item_location parent;
-    int nested_level;
-};
-
-struct speed_bonus_effect {
-    std::string description;
-    int bonus = 0;
-};
-
-struct run_cost_effect {
-    std::string description;
-    float times = 1.0;
-    float plus = 0;
-};
-
-nutrients default_character_compute_effective_nutrients( const item &comest );
-
-// One innate provider of one quality.  Slots are structural, so toggling a bionic
-// changes how an occurrence is found and never which occurrence it is.
-struct intrinsic_quality_source {
-    enum class owner_kind : uint8_t { bionic, mutation, body_part, last };
-    // `trait_item` is the hard-coded digging pair, the only trait-derived item there is:
-    // the mutation type carries provided_qualities and no item field, so every other
-    // mutation occurrence is itemless.
-    enum class slot_kind : uint8_t { pseudo, bionic_weapon, trait_item, itemless, last };
-
-    owner_kind owner = owner_kind::last;
-    bionic_uid bio_uid = 0;
-    trait_id mut;
-    bodypart_str_id bp;
-
-    slot_kind slot = slot_kind::last;
-    int slot_index = -1;
-    int level = 0;
-};
 
 class Character : public Creature, public visitable
 {
         friend struct character_ui;
     public:
+        using trait_data = ccb::domains::character::CharacterTraitData;
+        using cached_moncam = ccb::domains::character::CharacterCachedMoncam;
+        using moncam_cache_t = ccb::domains::character::CharacterMoncamCache;
+        using trap_map = ccb::domains::character::CharacterTrapMap;
+        using crafting_cache_type = ccb::domains::character::CharacterCraftingCache;
+        using inv_search_cache = ccb::domains::character::CharacterInvSearchCache;
+
+        const ccb::domains::character::CharacterIdentity &identity() const {
+            return identity_;
+        }
+        ccb::domains::character::CharacterIdentity &identity() {
+            return identity_;
+        }
+        const ccb::domains::character::CharacterBody &body_state() const {
+            return body_state_;
+        }
+        ccb::domains::character::CharacterBody &body_state() {
+            return body_state_;
+        }
+        const ccb::domains::character::CharacterMetabolism &metabolism() const {
+            return metabolism_;
+        }
+        ccb::domains::character::CharacterMetabolism &metabolism() {
+            return metabolism_;
+        }
+        const ccb::domains::character::CharacterInventoryAndWorn &inventory_state() const {
+            return inventory_;
+        }
+        ccb::domains::character::CharacterInventoryAndWorn &inventory_state() {
+            return inventory_;
+        }
+        const ccb::domains::character::CharacterProgression &progression() const {
+            return progression_;
+        }
+        ccb::domains::character::CharacterProgression &progression() {
+            return progression_;
+        }
+        const ccb::domains::character::CharacterMind &mind() const {
+            return mind_;
+        }
+        ccb::domains::character::CharacterMind &mind() {
+            return mind_;
+        }
+
         Character( const Character & ) = delete;
         Character &operator=( const Character & ) = delete;
         ~Character() override;
@@ -545,51 +221,17 @@ class Character : public Creature, public visitable
         field_type_id gibType() const override;
         bool is_warm() const override;
         bool in_species( const species_id &spec ) const override;
-        /// Turned to false for simulating NPCs on distant missions so they don't drop all their gear in sight
-        bool death_drops;
-        /// Is currently in control of a vehicle
-        bool controlling_vehicle = false;
-
-    private:
-        /// @brief Character base stats
-        int str_max;
-        int dex_max;
-        int int_max;
-        int per_max;
-
-    public:
-        // Used to display pain penalties
-        int ppen_str;
-        int ppen_dex;
-        int ppen_int;
-        int ppen_per;
-        int ppen_spd;
-
-        // Legacy value, used by several mods via eoc.
-        int kill_xp = 0;
 
         const kill_statistics &get_kill_statistics() const {
-            return kill_statistics_;
+            return identity_.kill_statistics_;
         }
         kill_statistics &get_kill_statistics() {
-            return kill_statistics_;
+            return identity_.kill_statistics_;
         }
 
-    private:
-        kill_statistics kill_statistics_;
-
-    public:
-
-        float cached_organic_size;
-
-        const profession *prof;
-        std::set<const profession *> hobbies;
         void randomize_hobbies();
         void add_random_hobby( std::vector<profession_id> &choices );
 
-
-        // Relative direction of a grab, add to posx, posy to get the coordinates of the grabbed thing.
-        tripoint_rel_ms grab_point;
         virtual void grab( object_type type, const tripoint_rel_ms &point = tripoint_rel_ms::zero );
         object_type get_grab_type() const;
         bool grab_matches( const map &here ) const;
@@ -599,17 +241,9 @@ class Character : public Creature, public visitable
         void rebind_grab( map &here, const tripoint_bub_ms &target );
         void invalidate_grabbed_furniture( const tripoint_abs_ms &position );
         uint64_t grab_generation() const {
-            return grab_generation_;
+            return body_state_.grab_generation_;
         }
 
-        bool start_outskirts = true;
-        std::optional<city> starting_city;
-        std::optional<point_abs_om> world_origin;
-        bool random_start_location = true;
-        start_location_id start_location;
-
-        bool manual_examine = false;
-        int volume = 0;
         // The prevalence of getter, setter, and mutator functions here is partially
         // a result of the slow, piece-wise migration of the player class upwards into
         // the character class. As enough logic is moved upwards to fully separate
@@ -634,31 +268,12 @@ class Character : public Creature, public visitable
         // Returns the current value of one of the four primary character stats: str, dex, int, or per.
         int get_primary_stat_value( scaling_stat stat ) const;
 
-        /** Cache variables to store stamina use info
-        *   these will be updated when the player's limb makeup changes
-        *   _power_use is how many joules to spend per stamina instead of stamina (default 0)
-        *   _stam_mult is how much to multiply the incoming stamina cost's stamina drain (default of 1)
-        */
-        int arms_power_use;     // millijoules
-        int legs_power_use;     // millijoules
-        float arms_stam_mult;
-        float legs_stam_mult;
-        /** Getters for above stats */
+        /** Getters for arm/leg stamina and bionic power use */
         int get_arms_power_use() const;
         int get_legs_power_use() const;
         float get_arms_stam_mult() const;
         float get_legs_stam_mult() const;
 
-    private:
-        /** Modifiers to character speed, with descriptions */
-        std::vector<speed_bonus_effect> speed_bonus_effects;
-
-        // How many chances to dodge(this turn) does the character have left?
-        int dodges_left;
-        // How many dodges(this turn) will not consume stamina?
-        int free_dodges_left;
-
-    public:
         std::vector<speed_bonus_effect> get_speed_bonus_effects() const;
         int get_speed() const override;
         int get_enchantment_speed_bonus() const;
@@ -689,7 +304,7 @@ class Character : public Creature, public visitable
         void set_int_base( int nint );
 
         const ccb::sim::ModifierStack &get_stat_modifiers() const {
-            return stat_modifiers;
+            return body_state_.stat_modifiers;
         }
         void set_stat_modifier( ccb::sim::StatId stat, std::string_view source_id,
                                 std::string_view label, double value, int priority = 0 );
@@ -1206,10 +821,6 @@ class Character : public Creature, public visitable
         bool natural_attack_restricted_on( const bodypart_id &bp ) const;
         bool natural_attack_restricted_on( const sub_bodypart_id &bp ) const;
 
-        int blocks_left;
-
-        double recoil = MAX_RECOIL;
-
         /** Returns true if the player has quiet melee attacks */
         bool is_quiet() const;
 
@@ -1281,7 +892,6 @@ class Character : public Creature, public visitable
         std::string melee_special_effects( Creature &t, damage_instance &d, item &weap );
         /** Performs special attacks and their effects (poisonous, stinger, etc.) */
         void perform_special_attacks( Creature &t, dealt_damage_instance &dealt_dam );
-        bool reach_attacking = false;
 
         /** Returns a vector of valid mutation attacks */
         std::vector<special_attack> mutation_attacks( Creature &t ) const;
@@ -1338,7 +948,6 @@ class Character : public Creature, public visitable
     private:
         double evaluate_weapon_internal( const item &maybe_weapon, bool can_use_gun,
                                          bool use_silent, int pretend_ammo = 0 ) const;
-        mutable std::optional<bool> cached_dead_state;
     public:
         void set_part_hp_cur( const bodypart_id &id, int set ) override;
         void mod_part_hp_cur( const bodypart_id &id, int set ) override;
@@ -1568,11 +1177,6 @@ class Character : public Creature, public visitable
         /** Whether the character suffers schizophrenic symptoms, with odds 1 in chance */
         bool schizo_symptoms( int chance = 1 ) const;
 
-    private:
-        // Cache if character has a flag on their mutations. It is cleared whenever my_mutations is modified.
-        mutable std::map<const json_character_flag, bool> trait_flag_cache;
-
-    public:
         /** Returns the trait id with the given invlet, or an empty string if no trait has that invlet */
         trait_id trait_by_invlet( int ch ) const;
         /** Returns the vector of all traits in category, good/bad/any */
@@ -1911,10 +1515,6 @@ class Character : public Creature, public visitable
         /** Returns vehicles connected to cable charger bionic */
         std::vector<vehicle *> get_cable_vehicle() const;
 
-        // route for overmap-scale traveling
-        std::vector<tripoint_abs_omt> omt_path;
-        // Container of OMTs to highlight as having been revealed
-        std::unordered_set<tripoint_abs_omt> map_revealed_omts;
         bool is_using_bionic_weapon() const;
         bionic_uid get_weapon_bionic_uid() const;
 
@@ -2147,11 +1747,11 @@ class Character : public Creature, public visitable
 
         // checks to see if an item is worn
         bool is_worn( const item &thing ) const {
-            return worn.is_worn( thing );
+            return inventory_.worn.is_worn( thing );
         }
 
         bool is_worn_module( const item &thing ) const {
-            return worn.is_worn_module( thing );
+            return inventory_.worn.is_worn_module( thing );
         }
 
         bool has_worn_module_with_flag( const flag_id &f );
@@ -2559,8 +2159,6 @@ class Character : public Creature, public visitable
         /** Calculates the total fun bonus relative to this character's traits and chapter progress */
         bool fun_to_read( const item &book ) const;
         int book_fun_for( const item &book, const Character &p ) const;
-        /** The number of chapters remaining for each book itype */
-        std::map < itype_id, int > book_chapters;
 
         bool can_pickVolume( const item &it, bool safe = false, const item *avoid = nullptr,
                              bool ignore_pkt_settings = true ) const;
@@ -2790,16 +2388,14 @@ class Character : public Creature, public visitable
 
         /** return the calendar::turn the character expired */
         time_point get_time_died() const {
-            return time_died;
+            return identity_.time_died;
         }
         /** set the turn the turn the character died if not already done */
         void set_time_died( const time_point &time ) {
-            if( time_died != calendar::before_time_starts ) {
-                time_died = time;
+            if( identity_.time_died != calendar::before_time_starts ) {
+                identity_.time_died = time;
             }
         }
-        // magic mod
-        pimpl < known_magic > magic;
 
         // gets all the spells known by this character that have this spell class
         // spells returned are a copy, do not try to edit them from here, instead use known_magic::get_spell
@@ -2971,7 +2567,7 @@ class Character : public Creature, public visitable
         std::vector < trait_and_var > get_mutations_variants( bool include_hidden = true,
                 bool ignore_enchantment = false ) const;
         const std::bitset < NUM_VISION_MODES > &get_vision_modes() const {
-            return vision_mode_cache;
+            return body_state_.vision_mode_cache;
         }
         /** Empties the trait and mutations lists */
         void clear_mutations();
@@ -3009,58 +2605,9 @@ class Character : public Creature, public visitable
         /** Check player strong enough to lift an object unaided by equipment (jacks, levers etc) */
         bool can_lift( item &obj ) const;
         bool can_lift( vehicle &veh, map &here ) const;
-        // --------------- Values ---------------
-        std::string name; // Pre-cataclysm name, invariable
-        // In-game name which you give to npcs or whoever asks, variable
-        std::optional < std::string > play_name;
-        // In-game name suffix, either a profession or npc class, variable
-        std::optional < std::string > play_name_suffix;
-        // In-game customized suffix, set by player OR temp professison for NPC
-        std::string custom_profession;
-
-        bool male = false;
-
-        std::vector < effect_on_condition_id > death_eocs;
-        cata::lua_platform::character_script_state lua_character_state;
-        std::string lua_platform_death_mod;
-        std::string lua_platform_death_handler;
-        outfit worn;
-        bool nv_cached = false;
-        // Means player sit inside vehicle on the tile he is now
-        bool in_vehicle = false;
-
-        // Means player is hauling items along the ground
-        bool hauling = false;
-        // Means player is automatically including new items in the haul
-        bool autohaul = false;
-        // Skip autohaul on the stop the hauling selection is modified manually
-        bool suppress_autohaul = false;
-        std::string hauling_filter;
-        // Items currently being hauled
-        std::vector < item_location > haul_list;
-
-        mutable tripoint_rel_ms view_offset;
-
-        player_activity stashed_outbounds_activity;
-        player_activity stashed_outbounds_backlog;
-        player_activity activity;
-        std::list < player_activity > backlog;
-        std::optional < tripoint_abs_ms > destination_point;
-        pimpl < inventory > inv;
-        itype_id last_item;
-        // Last clatter check belongs to the moving character, not the local view.
-        time_point last_pocket_noise = time_point( 0 );
     private:
-        // Book discovery belongs to each character, including remote human players.
-        std::unordered_set < itype_id > items_identified;
-        object_type grab_type = object_type::NONE;
-        std::optional < grabbed_object > grab_target;
-        uint64_t grab_generation_ = 0;
         void load_grab_state( const JsonObject &data );
         void store_grab_state( JsonOut &out ) const;
-        item weapon;
-        float mounted_charge_stab_multiplier_ = 1.0f;
-        damage_type_id mounted_charge_damage_type_ = damage_type_id::NULL_ID();
     public:
         item_location get_wielded_item() const;
         item_location get_wielded_item();
@@ -3084,19 +2631,12 @@ class Character : public Creature, public visitable
 
     protected:
         friend class debug_menu::mission_debug;
-        std::vector < mission * > active_missions;
-        std::vector < mission * > completed_missions;
-        std::vector < mission * > failed_missions;
-        mission *active_mission = nullptr;
         void update_active_mission();
 
     public:
         // Shared mission persistence and replica state; does not execute mission effects.
         void load_mission_state( const JsonObject &data );
         void store_mission_state( JsonOut &out ) const;
-
-        // World contacts belong to this character, including a remote player.
-        std::set<character_id> faction_representatives;
 
         // Full carried-item persistence/replication, not a gameplay action.
         // Loading preserves item identities and does not replay pickup/wear
@@ -3121,67 +2661,40 @@ class Character : public Creature, public visitable
         void store_turn_state( JsonOut &out ) const;
         void load_turn_state( const JsonObject &snapshot );
 
-        int scent = 0;
-        pimpl < bionic_collection > my_bionics;
-        pimpl < character_martial_arts > martial_arts_data;
         std::vector < matype_id > known_styles( bool teachable_only ) const;
         bool has_martialart( const matype_id &m ) const;
 
-        stomach_contents stomach;
-        stomach_contents guts;
-        std::list < consumption_event > consumption_history;
         /** Clears nutrition tracking state. */
         virtual void clear_nutrition();
         ///\EFFECT_STR increases breath-holding capacity while sinking or suffocating
         int get_oxygen_max() const;
         // Whether the character can recover their oxygen level
         bool can_recover_oxygen() const;
-        int oxygen = 0;
-        int slow_rad = 0;
-        blood_type my_blood_type;
-        bool blood_rh_factor = false;
         // Randomizes characters' blood type and Rh
         void randomize_blood();
 
-        int avg_nat_bpm;
         void randomize_heartrate();
         void randomize( bool random_scenario, bool play_now = false );
         void randomize_cosmetics();
         int get_focus() const {
-            return std::max( 1, focus_pool / 1000 );
+            return std::max( 1, mind_.focus_pool / 1000 );
         }
         // Preserve fractional focus when restoring an authoritative character snapshot.
         int get_focus_pool() const {
-            return focus_pool;
+            return mind_.focus_pool;
         }
         void set_focus_pool( int amount ) {
-            focus_pool = std::max( 0, amount );
+            mind_.focus_pool = std::max( 0, amount );
         }
         int get_effective_focus() const;
         void mod_focus( int amount ) {
-            focus_pool += amount * 1000;
-            focus_pool = std::max( focus_pool, 0 );
+            mind_.focus_pool += amount * 1000;
+            mind_.focus_pool = std::max( mind_.focus_pool, 0 );
         }
         // Set the focus pool directly, only use for debugging.
         void set_focus( int amount ) {
-            focus_pool = amount * 1000;
+            mind_.focus_pool = amount * 1000;
         }
-    protected:
-        int focus_pool = 0;
-        std::set < mtype_id > known_monsters;
-    public:
-        int cash = 0;
-        weak_ptr_fast < Creature > last_target;
-        std::optional < tripoint_abs_ms > last_target_pos;
-        std::optional < tripoint_abs_ms > last_magic_target_pos;
-        // Save favorite ammo location
-        item_location ammo_location;
-        // FIXME: The presence of camps should be global objects, this should only be knowledge of camps (at best)
-        std::set < tripoint_abs_omt > camps;
-
-        std::vector < addiction > addictions;
-        std::vector < lua_turn_task > lua_turn_tasks;
-        std::vector < delayed_effect > queued_effects;
 
         /** Queue a delayed effect to be applied after a delay */
         void queue_effect( const std::string &name, const time_duration &delay,
@@ -3218,14 +2731,8 @@ class Character : public Creature, public visitable
         void set_knows_creature_type( const mtype_id &c );
         /** Returns a list of all monster types known by this character **/
         const std::set < mtype_id > &get_known_monsters() const {
-            return known_monsters;
+            return progression_.known_monsters;
         }
-
-        shared_ptr_fast < monster > mounted_creature;
-        // for loading NPC mounts
-        int mounted_creature_id = 0;
-        // for vehicle work
-        int activity_vehicle_part_index = -1;
 
         // Hauling items on the ground
         void toggle_hauling();
@@ -3630,8 +3137,6 @@ class Character : public Creature, public visitable
 
         void customize_appearance( customize_appearance_choice choice );
 
-        std::map < mutation_category_id, int > mutation_category_level;
-
         float adjust_for_focus( float amount ) const;
         void update_type_of_scent( bool init = false );
         void update_type_of_scent( const trait_id &mut, bool gain = true );
@@ -3653,9 +3158,6 @@ class Character : public Creature, public visitable
         void add_moncam( const std::pair < mtype_id, int > &moncam );
         void set_moncams( std::map < mtype_id, int > nmoncams );
         std::map < mtype_id, int > const &get_moncams() const;
-        using cached_moncam = std::pair < monster const *, tripoint_abs_ms >;
-        using moncam_cache_t = cata::flat_set < cached_moncam >;
-        moncam_cache_t moncam_cache;
         moncam_cache_t get_active_moncams() const;
 
         void spores();
@@ -3883,10 +3385,10 @@ class Character : public Creature, public visitable
         bool change_side( item_location &loc, bool interactive = true );
 
         bool get_check_encumbrance() const {
-            return check_encumbrance;
+            return body_state_.check_encumbrance;
         }
         void set_check_encumbrance( bool new_check ) {
-            check_encumbrance = new_check;
+            body_state_.check_encumbrance = new_check;
         }
         /** Ticks down morale counters and removes them */
         void update_morale();
@@ -3940,10 +3442,6 @@ class Character : public Creature, public visitable
         // ---- CRAFTING ----
         void make_craft_with_command( const recipe_id &id_to_make, int batch_size, bool is_long,
                                       const std::optional < tripoint_bub_ms > &loc );
-        pimpl < craft_command > last_craft;
-
-        recipe_id lastrecipe;
-        int last_batch;
 
         // Returns true if the character knows the recipe, is near a book or device
         // providing the recipe or a nearby allied Character knows it.
@@ -4218,14 +3716,6 @@ class Character : public Creature, public visitable
         /** Handles the chance for broken limbs to spontaneously heal to 1 HP */
         void mend( int rate_multiplier );
 
-    private:
-        // Amount of radiation (mSv) leaked from carried items.
-        float leak_level = 0.0f;
-        /** Signify that leak_level needs refreshing. Set to true on inventory change. */
-        bool leak_level_dirty = true;
-        // Cache if current bionic layout has certain json flag. Refreshed upon bionics add/remove, activation/deactivation.
-        mutable std::map < const json_character_flag, bool > bio_flag_cache;
-    public:
         float get_leak_level() const;
         /** Iterate through the character inventory to get its leak level */
         void calculate_leak_level();
@@ -4253,7 +3743,6 @@ class Character : public Creature, public visitable
         // Returns a multiplier indicating the keenness of a player's hearing.
         float hearing_ability() const;
 
-        using trap_map = std::map < tripoint_abs_ms, std::string >;
         // Use @ref trap::can_see to check whether a character knows about a
         // specific trap - it will consider visible and known traps.
         bool knows_trap( const tripoint_bub_ms &pos ) const;
@@ -4383,7 +3872,6 @@ class Character : public Creature, public visitable
          * Gaining or losing mutations does not currently invalidate cached comfort.
          */
         const comfort_data::response &get_comfort_at( const tripoint_bub_ms &p );
-        comfort_data::response comfort_cache;
 
     protected:
         Character();
@@ -4391,59 +3879,8 @@ class Character : public Creature, public visitable
         Character &operator=( Character && ) noexcept( list_is_noexcept );
         void swap_character( Character &other );
     public:
-        struct trait_data {
-            /**
-             * Updated in Character::update_cached_mutations(),
-             * corrupted > 0 means that the mutation is not functioning,
-             * because of other conflicting enchantment mutations.
-             */
-            int corrupted = 0;
-            /** Whether the mutation is activated. */
-            bool powered = false;
-            /** Key to select the mutation in the UI. */
-            char key = ' ';
-            /**
-             * Time (in turns) until the mutation increase hunger/thirst/sleepiness according
-             * to its cost (@ref mutation_branch::cost). When those costs have been paid, this
-             * is reset to @ref mutation_branch::cooldown.
-             */
-            time_duration charge = 0_turns;
-
-            bool show_sprite = true;
-
-            /** A trait variant if it has one, or nullptr */
-            const mutation_variant *variant = nullptr;
-
-            void serialize( JsonOut &json ) const;
-            void deserialize( const JsonObject &data );
-
-            trait_data() = default;
-            explicit trait_data( const mutation_variant *chosen ) : variant( chosen ) {}
-        };
-
-        /** Stat modifiers evaluated deterministically per StatId */
-        ccb::sim::ModifierStack stat_modifiers;
-        // cached so the display knows how much your bonus is
-        int enchantment_speed_bonus = 0;
-
-        /** How healthy the character is. */
-        int lifestyle = 0;
-        int daily_health = 0;
-        int health_tally = 0;
-
-        /** Sensitivity to external stimuli, and its equilibrium target. */
-        int sensitive = 100;
-        int sensitive_mod = 100;
-
         // Our bmr at no activity level
         int base_bmr() const;
-
-        /** age in years at character creation */
-        int init_age = 25;
-        /**height at character creation*/
-        int init_height = 175;
-        /** Size class of character. */
-        creature_size size_class = creature_size::medium;
 
         /**
         * Min, max and default heights for each size category of a character in centimeters.
@@ -4455,104 +3892,12 @@ class Character : public Creature, public visitable
         static int max_height( creature_size size_category = creature_size::medium );
         /**@}*/
 
-        // the player's activity level for metabolism calculations
-        activity_tracker activity_history;
-        std::vector < item_location > may_activity_occupancy_after_end_items_loc;
-        // Our weariness level last turn, so we know when we transition
-        int old_weary_level = 0;
-
-        trap_map known_traps;
-        mutable std::map < std::string, double > cached_info;
-        bool bio_soporific_powered_at_last_sleep_check = false;
-        /** last time we checked for sleep */
-        time_point last_sleep_check = calendar::turn_zero;
-        /** warnings from a faction about bad behavior */
-        mutable std::map < faction_id, std::pair < int, time_point>> warning_record;
-        /**
-         * Throttling for body temperature change messages ("You feel your X getting warm.", etc).
-         * Key is the body part; value is the temperature tier last announced for that part and the
-         * time of that announcement. Used by update_bodytemp() to suppress message spam when a
-         * body part's temperature hovers around a threshold. Runtime only, not serialized.
-         */
-        std::map < bodypart_id, std::pair < int, time_point>> temp_message_record;
-
-        int mental_metric_guilt_kills = 0;
-        int mental_metric_human_dissections = 0;
-        int mental_metric_cannibalism = 0;
-
-        /**
-         * Traits / mutations of the character. Key is the mutation id (it's also a valid
-         * key into @ref mutation_data), the value describes the status of the mutation.
-         * If there is not entry for a mutation, the character does not have it. If the map
-         * contains the entry, the character has the mutation.
-         */
-        std::unordered_map < trait_id, trait_data > my_mutations;
-        /**
-         * Contains mutation ids of the base traits.
-         */
-        std::unordered_set < trait_id > my_traits;
-        // Mutations that have been turned unpurifiable via EoC
-        std::unordered_set < trait_id > my_intrinsic_mutations;
-        /**
-         * Cache containing my_mutations and enchantment mutations.
-         */
-        std::unordered_map < trait_id, trait_data > cached_mutations;
-        /**
-         * Cache newly mutated mutations in my_mutations.
-         */
-        std::unordered_map < trait_id, trait_data > my_mutations_dirty;
-
-        // if the player puts on and takes off items these mutations
-        // are added or removed at the beginning of the next turn.
-        std::set < trait_id > mutations_to_remove;
-        std::set < trait_id > mutations_to_add;
-        /**
-         * The amount of weight the Character is carrying.
-         * If it is nullopt, needs to be recalculated
-         */
-        mutable std::optional < units::mass > cached_weight_carried = std::nullopt;
-
         void store( JsonOut &json ) const;
         void load( const JsonObject &data, const JsonObject *legacy_kills = nullptr );
 
-        // --------------- Values ---------------
-        pimpl < SkillLevelMap > _skills;
-
-        pimpl < proficiency_set > _proficiencies;
-
-        // Cached vision values.
-        std::bitset < NUM_VISION_MODES > vision_mode_cache;
-        int sight_max = 0;
-
-        /// turn the character expired, if calendar::before_time_starts it has not been set yet.
-        /// @todo change into an optional<time_point>
-        time_point time_died = calendar::before_time_starts;
-
-        /**
-         * Cache for pathfinding settings.
-         * Most of it isn't changed too often, hence mutable.
-         */
-        mutable pimpl < pathfinding_settings > path_settings;
-
-        // faction API versions
-        // 2 - allies are in your_followers faction; NPCATT_FOLLOW is follower but not an ally
-        // 0 - allies may be in your_followers faction; NPCATT_FOLLOW is an ally (legacy)
-        // faction API versioning
-        int faction_api_version = 2;
-        // A temp variable used to inform the game which faction to link
-        faction_id fac_id;
-        faction *my_fac = nullptr;
-
-        move_mode_id move_mode;
-        move_mode_id desired_move_mode;
-        /** Current deficiency/excess quantity for each vitamin */
-        std::map < vitamin_id, int > vitamin_levels;
-        /** Current quantity for each vitamin today first value is expected second value is actual (digested) in vitamin units*/
-        std::map < vitamin_id, std::pair < int, int>> daily_vitamins;
         /** Returns the % of your RDA that amount of vitamin represents */
         int vitamin_RDA( const vitamin_id &vitamin, int amount ) const;
 
-        pimpl < player_morale > morale;
         /** Processes human-specific effects of an effect. */
         void process_one_effect( effect &it, bool is_new ) override;
 
@@ -4588,141 +3933,25 @@ class Character : public Creature, public visitable
          */
         void burn_fuel( bionic &bio );
 
-        player_activity destination_activity;
         friend class player_control_registry;
-        // Observes authority without owning the controller, actor or world.
-        std::weak_ptr < player_control_state > player_control_; // NOLINT(cata-serialize)
-
-        /// A unique ID number, assigned by the game class. Values should never be reused.
-        character_id id;
-
-        units::energy power_level;
-        units::energy max_power_level_cached;
-        units::energy max_power_level_modifier;
-
-        // Additional vision sources, currently only used by avatars
-        std::map < mtype_id, int > moncams;
-
-        /// @brief Needs (hunger, starvation, thirst, sleepiness, etc.)
-        // Stored calories is a value in 'calories' - 1/1000s of kcals (or Calories)
-        int stored_calories;
-        int healthy_calories;
-
-        int hunger;
-        int thirst;
-        int stamina;
-
-        int cardio_acc;
-        int base_cardio_acc;
-
-        // All indices represent the percentage compared to normal.
-        // i.e. a value of 1.1 means 110% of normal.
-        float heart_rate_index = 1.0f;
-        float blood_vol_index = 1.0f;
-        float respiration_rate = 1.0f;
-
-        float circulation;
-        // Should remain fixed at 1.0 for now.
-        float circulation_resistance = 1.0f;
-
-        time_duration daily_sleep = 0_turns;
-        time_duration continuous_sleep = 0_turns;
-
-        int sleepiness;
-        int sleep_deprivation;
-        bool check_encumbrance = true;
-        bool cache_inventory_is_valid = false;
-        mutable bool using_lifting_assist = false;
-
-        int stim;
-        int pkill;
-
-        int bp_effect_mod = 0;
-        int heart_rate_effect_mod = 0;
-        int resp_rate_effect_mod = 0;
-
-        int radiation;
-
-        std::vector < tripoint_bub_ms > auto_move_route;
-        uint64_t destination_generation_ = 0;
-        // Used to make sure auto move is canceled if we stumble off course
-        std::optional < tripoint_bub_ms > next_expected_position;
-        scenttype_id type_of_scent;
-
-        struct weighted_int_list < std::string > melee_miss_reasons;
-
-        struct crafting_cache_type {
-            bool valid = false; // other fields are only valid if this flag is true
-            time_point time;
-            int moves;
-            tripoint_bub_ms position;
-            int radius;
-            // cache built earlier in the turn can't see a later acquire or release
-            uint64_t reservation_generation = 0;
-            pimpl < temp_crafting_inventory > crafting_inventory;
-        };
-        mutable crafting_cache_type crafting_cache;
-
-        time_point melee_warning_turn = calendar::turn_zero;
-
-        mutable bool pseudo_items_valid = false;
-        mutable std::vector < const item * > pseudo_items;
-
-        /** Cached results for functions that search through the inventory, like @ref cache_visit_items_with */
-        struct inv_search_cache {
-            itype_id type;
-            flag_id type_flag;
-            bool ( item::*filter_func )() const;
-            std::list < item_location > items;
-        };
-        mutable std::unordered_map < std::string, inv_search_cache > inv_search_caches;
     protected:
         bool wield_transferred_item( item_location &source, Character &donor );
         bool wear_transferred_item( item_location &source, Character &donor );
-
-        // Bionic IDs are unique only within a character. Used to unambiguously identify bionics in a character
-        bionic_uid weapon_bionic_uid = 0;
-        mutable bionic_uid next_bionic_uid = 0;  // NOLINT(cata-serialize)
-
-        /** Subset of learned recipes. Needs to be mutable for lazy initialization. */
-        mutable pimpl < recipe_subset > learned_recipes;
-
-        /** Stamp of skills. @ref learned_recipes are valid only with this set of skills. */
-        mutable decltype( _skills ) valid_autolearn_skills;
-
-        /** Amount of time the player has spent in each overmap tile. */
-        std::unordered_map < point_abs_omt, time_duration > overmap_time;
-
-    public:
-        mutable time_point next_climate_control_check;
-        mutable bool last_climate_control_ret;
-
-        /* cached enchantment mutations */
-        pimpl < enchant_cache > old_mutation_cache;
-        pimpl < enchant_cache > new_mutation_cache;
 
     private:
         item_location try_add_impl( item it, const item *avoid, const item *original_inventory_item,
                                     bool allow_wield, bool ignore_pkt_settings, item_location *source );
         bool wield_impl( item &it, std::optional < int > obtain_cost, bool combat,
                          item_location *source, item_location *result, int source_charges = 0 );
-        /* cached recipes, which are invalidated if the turn changes */
-        mutable time_point cached_recipe_turn;
-        pimpl < recipe_subset > cached_recipe_subset;
+
+    protected:
+        ccb::domains::character::CharacterIdentity identity_;
+        ccb::domains::character::CharacterBody body_state_;
+        ccb::domains::character::CharacterMetabolism metabolism_;
+        ccb::domains::character::CharacterInventoryAndWorn inventory_;
+        ccb::domains::character::CharacterProgression progression_;
+        ccb::domains::character::CharacterMind mind_;
 };
 
 Character &get_player_character();
-
-template < >
-struct enum_traits < character_stat > {
-    static constexpr character_stat last = character_stat::DUMMY_STAT;
-};
-
-namespace io
-{
-std::string enum_to_full_string( character_stat data );
-} // namespace io
-
-/// Get translated name of a stat
-std::string get_stat_name( character_stat Stat );
 #endif // CATA_SRC_CHARACTER_H

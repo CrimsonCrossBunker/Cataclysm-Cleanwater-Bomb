@@ -364,7 +364,7 @@ command capture( const Character &who, map &here, const tripoint_bub_ms &pos, op
 bool execute( Character &who, map &here, const command &request )
 {
     const tripoint_abs_ms position = request.target.position;
-    if( who.activity || who.get_moves() <= 0 || who.is_dead_state() ||
+    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() ||
         who.pos_abs() != request.origin || !within_reach( request.origin, position ) ||
         request.target.tool_source || !request.target.matches( here ) ||
         request.supplies.size() > max_supplies ) {
@@ -410,7 +410,7 @@ bool execute( Character &who, map &here, const command &request )
             }
             start_owned_liquid_transfer( who,
             { "fermentation_vessel", position, { request.batch } }, *request.destination );
-            return static_cast<bool>( who.activity );
+            return static_cast<bool>( who.mind().activity );
         }
     }
     return false;

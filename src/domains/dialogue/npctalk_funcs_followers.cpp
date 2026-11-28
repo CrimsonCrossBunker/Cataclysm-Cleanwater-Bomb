@@ -63,7 +63,7 @@ void talk_function::assign_camp( npc &p )
         add_msg( _( "%1$s is assigned to %2$s" ), p.disp_name(), temp_camp->camp_name() );
         p.chatbin.first_topic = "TALK_FRIEND_CAMP_RESIDENT";
         p.goal = npc::no_goal_point;
-        p.omt_path.clear();
+        p.mind().omt_path.clear();
         p.path.clear();
         p.chair_pos = std::nullopt;
         p.wander_pos = std::nullopt;
@@ -93,11 +93,11 @@ void talk_function::return_to_camp_duties( npc &p )
         p.goal = *p.assigned_camp;
         tripoint_abs_omt surface = p.pos_abs_omt();
         surface.z() = 0;
-        p.omt_path = overmap_buffer.get_travel_path( surface, *p.assigned_camp,
+        p.mind().omt_path = overmap_buffer.get_travel_path( surface, *p.assigned_camp,
             overmap_path_params::for_npc() ).points;
     } else {
         p.goal = npc::no_goal_point;
-        p.omt_path.clear();
+        p.mind().omt_path.clear();
     }
     p.path.clear();
     p.chair_pos = std::nullopt;
@@ -199,10 +199,10 @@ void talk_function::follow( npc &p, Character &u )
     p.guard_pos = std::nullopt;
     p.clear_ai_guard_pos();
     p.clear_committed_goal();
-    u.cash += p.cash;
-    p.cash = 0;
-    if( !p.custom_profession.empty() ) {
-        p.custom_profession.clear();
+    u.identity().cash += p.identity().cash;
+    p.identity().cash = 0;
+    if( !p.identity().custom_profession.empty() ) {
+        p.identity().custom_profession.clear();
     }
 }
 
@@ -253,7 +253,7 @@ void talk_function::hostile( npc &p )
         add_msg( _( "%s turns hostile!" ), p.get_name() );
     }
 
-    get_event_bus().send<event_type::npc_becomes_hostile>( p.getID(), p.name );
+    get_event_bus().send<event_type::npc_becomes_hostile>( p.getID(), p.identity().name );
     p.set_attitude( NPCATT_KILL );
 }
 
@@ -269,11 +269,11 @@ void talk_function::leave( npc &p )
     g->remove_npc_follower( p.getID() );
     p.set_follower_leader( character_id() );
     std::string new_fac_id = "solo_";
-    new_fac_id += p.name;
+    new_fac_id += p.identity().name;
     new_fac_id += std::to_string( p.getID().get_value() );
     p.job.clear_all_priorities();
     // create a new "lone wolf" faction for this one NPC
-    faction *new_solo_fac = g->faction_manager_ptr->add_new_faction( p.name,
+    faction *new_solo_fac = g->faction_manager_ptr->add_new_faction( p.identity().name,
         faction_id( new_fac_id ), faction_no_faction );
     p.set_fac( new_solo_fac ? new_solo_fac->id : faction_no_faction );
     if( new_solo_fac ) {
@@ -470,7 +470,7 @@ void talk_function::copy_npc_rules( npc &p )
 
 void talk_function::set_npc_pickup( npc &p )
 {
-    p.rules.pickup_whitelist->show( p.name );
+    p.rules.pickup_whitelist->show( p.identity().name );
 }
 
 void talk_function::npc_thankful( npc &p )
@@ -495,5 +495,5 @@ void talk_function::clear_overrides( npc &p )
 
 void talk_function::pick_style( npc &p )
 {
-    p.martial_arts_data->pick_style( p );
+    p.progression().martial_arts_data->pick_style( p );
 }

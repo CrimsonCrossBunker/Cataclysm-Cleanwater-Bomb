@@ -112,7 +112,7 @@ target_handler::trajectory target_handler::mode_select_only( avatar &you, int ra
     ui.mode = target_ui::TargetMode::SelectOnly;
     ui.range = range;
 
-    restore_on_out_of_scope view_offset_prev( you.view_offset );
+    restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     return ui.run();
 }
 
@@ -156,7 +156,7 @@ target_handler::trajectory target_handler::mode_throw( avatar &you, item &releva
     ui.relevant = &relevant;
     ui.range = you.throw_range( relevant );
 
-    restore_on_out_of_scope view_offset_prev( you.view_offset );
+    restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     return ui.run();
 }
 
@@ -169,7 +169,7 @@ target_handler::trajectory target_handler::mode_sling( avatar &you, item &ammo, 
     ui.relevant = &ammo;
     ui.range = you.throw_range( ammo );
     ui.sling_moves = moves;
-    restore_on_out_of_scope view_offset_prev( you.view_offset );
+    restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     return ui.run();
 }
 
@@ -181,7 +181,7 @@ target_handler::trajectory target_handler::mode_reach( avatar &you, item_locatio
     ui.relevant = weapon.get_item();
     ui.range = weapon ? weapon->current_reach_range( you ).first : 1;
 
-    restore_on_out_of_scope view_offset_prev( you.view_offset );
+    restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     return ui.run();
 }
 
@@ -193,7 +193,7 @@ target_handler::trajectory target_handler::mode_unarmed_reach( avatar &you )
     ui.range = std::max( 1, static_cast<int>( you.calculate_by_enchantment( 1,
         enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
 
-    restore_on_out_of_scope view_offset_prev( you.view_offset );
+    restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     return ui.run();
 }
 
@@ -211,7 +211,7 @@ target_handler::trajectory target_handler::mode_turret_manual( avatar &you, turr
     ui.range = turret.range();
     ui.ammo = turret.ammo_data();
 
-    restore_on_out_of_scope view_offset_prev( you.view_offset );
+    restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     target_handler::trajectory trajectory = ui.run();
     if( sweep ) {
         *sweep = ui.selected_sweep;
@@ -247,7 +247,7 @@ target_handler::trajectory target_handler::mode_turrets( avatar &you, vehicle &v
     ui.vturrets = &turrets;
     ui.range = range_total;
 
-    restore_on_out_of_scope view_offset_prev( you.view_offset );
+    restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     return ui.run();
 }
 
@@ -272,7 +272,7 @@ target_handler::trajectory target_handler::mode_spell( avatar &you, spell &casti
         ui.targeting_Mode = target_ui::LegalTargets::Vehicles;
     }
 
-    restore_on_out_of_scope view_offset_prev( you.view_offset );
+    restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     return ui.run();
 }
 
@@ -280,7 +280,7 @@ target_handler::trajectory target_handler::mode_spell( avatar &you, spell &casti
 void mark_ranged_target( Character &you, bool harmful )
 {
     // TODO: all of this should be moved into on-hit code
-    const auto lt_ptr = you.last_target.lock();
+    const auto lt_ptr = you.mind().last_target.lock();
     if( npc *const guy = dynamic_cast < npc * >( lt_ptr.get() ) ) {
         if( harmful ) {
             if( !guy->guaranteed_hostile() ) {
@@ -377,7 +377,7 @@ bool gunmode_checks_weapon( Character &you, const map &m, std::vector < std::str
         const units::energy energy_drain = gmode->get_gun_energy_drain();
         bool is_mech_weapon = false;
         if( you.is_mounted() ) {
-            monster *mons = get_player_character().mounted_creature.get();
+            monster *mons = get_player_character().body_state().mounted_creature.get();
             if( !mons->type->mech_weapon.is_empty() ) {
                 is_mech_weapon = true;
             }

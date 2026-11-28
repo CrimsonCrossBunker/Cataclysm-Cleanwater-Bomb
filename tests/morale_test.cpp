@@ -219,7 +219,7 @@ TEST_CASE( "player_morale_murdered_innocent", "[player_morale]" )
     map &here = get_map();
     clear_avatar();
     Character &player = get_player_character();
-    player_morale &m = *player.morale;
+    player_morale &m = *player.mind().morale;
     tripoint_bub_ms next_to = player.adjacent_tile();
     standard_npc innocent( "Lapin", next_to, {}, 0, 8, 8, 8, 7 );
     // Innocent as could be.
@@ -244,7 +244,7 @@ TEST_CASE( "player_morale_kills_hostile_bandit", "[player_morale]" )
     map &here = get_map();
     clear_avatar();
     Character &player = get_player_character();
-    player_morale &m = *player.morale;
+    player_morale &m = *player.mind().morale;
     tripoint_bub_ms next_to = player.adjacent_tile();
     standard_npc badguy( "Raider", next_to, {}, 0, 8, 8, 8, 7 );
     // Always-hostile
@@ -272,7 +272,7 @@ TEST_CASE( "player_morale_ranged_kill_of_unaware_hostile_bandit", "[player_moral
     set_time( calendar::turn_zero + 0_hours );
     // Give us a clairvoyance to clearly see the target in the night.
     player.set_mutation( trait_DEBUG_CLAIRVOYANCE );
-    player_morale &m = *player.morale;
+    player_morale &m = *player.mind().morale;
     const tripoint_bub_ms bandit_pos = player.pos_bub() + ( point::east * 2 );
     npc &badguy = spawn_npc( bandit_pos.xy(), "thug" );
     badguy.set_all_parts_hp_cur( 1 );
@@ -283,7 +283,7 @@ TEST_CASE( "player_morale_ranged_kill_of_unaware_hostile_bandit", "[player_moral
     for( size_t loop = 0; loop < 1000; loop++ ) {
         player.set_body();
         arm_shooter( player, itype_shotgun_s );
-        player.recoil = 0;
+        player.body_state().recoil = 0;
         player.fire_gun( here, bandit_pos, 1, *player.get_wielded_item() );
         if( badguy.is_dead_state() ) {
             break;
@@ -687,7 +687,7 @@ TEST_CASE( "check_and_recover_morale_preserves_temporary_morale", "[player_moral
 {
     clear_avatar();
     avatar &dummy = get_avatar();
-    player_morale &m = *dummy.morale;
+    player_morale &m = *dummy.mind().morale;
 
     SECTION( "temporary morale survives when permanent point is inconsistent" ) {
         // Add temporary morale
@@ -740,7 +740,7 @@ TEST_CASE( "morale_mutation_state_after_load_like_sequence", "[player_morale]" )
 {
     clear_avatar();
     avatar &dummy = get_avatar();
-    player_morale &m = *dummy.morale;
+    player_morale &m = *dummy.mind().morale;
 
     SECTION( "constrained penalty without mutation activation" ) {
         dummy.toggle_trait( trait_FLOWERS );

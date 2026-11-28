@@ -99,7 +99,7 @@ static const vitamin_id vitamin_human_flesh_vitamin( "human_flesh_vitamin" );
 TEST_CASE( "food_enjoyability", "[food][modify_morale][fun]" )
 {
     avatar dummy;
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
     std::pair<int, int> fun;
 
     GIVEN( "food with positive fun" ) {
@@ -133,7 +133,7 @@ TEST_CASE( "dining_with_table_and_chair", "[food][modify_morale][table][chair]" 
     dummy.set_body();
     const tripoint_bub_ms avatar_pos( 60, 60, 0 );
     dummy.setpos( here, avatar_pos );
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     // Morale bonus only applies to unspoiled food that is not junk
     item_location bread = dummy.i_add( item( itype_sourdough_bread ) );
@@ -246,7 +246,7 @@ TEST_CASE( "dining_with_table_and_chair", "[food][modify_morale][table][chair]" 
 TEST_CASE( "eating_hot_food", "[food][modify_morale][hot]" )
 {
     avatar dummy;
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     GIVEN( "some food that tastes better when hot" ) {
         item_location bread = dummy.i_add( item( itype_sourdough_bread ) );
@@ -320,7 +320,7 @@ TEST_CASE( "cannibalism", "[food][modify_morale][cannibal]" )
 {
     avatar dummy;
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
     // CCB: keep the original morale thresholds for cannibalism, psychopathy,
     // and spirituality.
     item_location human = dummy.i_add( item( itype_bone_human ) );
@@ -397,7 +397,7 @@ TEST_CASE( "sweet_junk_food", "[food][modify_morale][junk][sweet]" )
 {
     avatar dummy;
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     GIVEN( "some sweet junk food" ) {
         item_location necco = dummy.i_add( item( itype_neccowafers ) );
@@ -451,7 +451,7 @@ TEST_CASE( "junk_food_that_is_not_ingested", "[modify_morale][junk][no_ingest]" 
 {
     avatar dummy;
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     item_location caff_gum = dummy.i_add( item( itype_caff_gum ) );
 
@@ -517,7 +517,7 @@ TEST_CASE( "food_allergies_and_intolerances", "[food][modify_morale][allergy]" )
 {
     avatar dummy;
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
     int penalty = -75;
 
     GIVEN( "character is vegetarian" ) {
@@ -605,7 +605,7 @@ TEST_CASE( "saprophage_character", "[food][modify_morale][saprophage]" )
 {
     avatar dummy;
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     GIVEN( "character is a saprophage, preferring rotted food" ) {
         dummy.clear_morale();
@@ -642,7 +642,7 @@ TEST_CASE( "ursine_honey", "[food][modify_morale][ursine][honey]" )
 {
     avatar dummy;
     dummy.set_body();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     item_location honeycomb = dummy.i_add( item( itype_honeycomb ) );
     REQUIRE( honeycomb->has_flag( flag_URSINE_HONEY ) );
@@ -660,7 +660,7 @@ TEST_CASE( "ursine_honey", "[food][modify_morale][ursine][honey]" )
             dummy.mutate_towards( trait_URSINE_FUR );
             dummy.mutate_towards( trait_URSINE_EYE );
             dummy.mutate_towards( trait_PADDED_FEET );
-            REQUIRE( dummy.mutation_category_level[mutation_category_URSINE] > 20 );
+            REQUIRE( dummy.body_state().mutation_category_level[mutation_category_URSINE] > 20 );
 
             THEN( "they get an extra honey morale bonus for eating it" ) {
                 dummy.modify_morale( *honeycomb );

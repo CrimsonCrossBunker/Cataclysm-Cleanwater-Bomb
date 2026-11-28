@@ -113,7 +113,7 @@ void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &
         host_npc->normalize();
         host_npc->setID( g->assign_npc_id() );
         host_npc->set_value( "mp_proxy", std::string( "1" ) );
-        host_npc->name = name.empty() ? "host" : name;
+        host_npc->identity().name = name.empty() ? "host" : name;
         host_npc->spawn_at_precise( abs_pos );
         overmap_buffer.insert_npc( host_npc );
         g->load_npcs();
@@ -131,7 +131,7 @@ void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &
             hn->op_of_u.value = 10;
             g->add_npc_follower( hn->getID() );
         }
-        mp_log( "[cdda-mp] HOST-OVERLAY: spawned host NPC '" + host_npc->name +
+        mp_log( "[cdda-mp] HOST-OVERLAY: spawned host NPC '" + host_npc->identity().name +
                 "' at abs " + abs_pos.to_string() );
         return;
     }
@@ -149,8 +149,8 @@ void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &
         }
         return;
     }
-    if( !name.empty() && host_npc->name != name ) {
-        host_npc->name = name;
+    if( !name.empty() && host_npc->identity().name != name ) {
+        host_npc->identity().name = name;
     }
     // Re-apply ally status every position update — cheap and idempotent, ensures
     // settings survive save/load cycles where the NPC may reload with neutral defaults.
@@ -186,12 +186,12 @@ void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &
             // proxy renders walking next to the car while the host is driving.
             // Guard against stale in_vehicle (set by previous broadcast where the
             // host was in a vehicle that has since moved or unloaded).
-            if( host_npc->in_vehicle ) {
+            if( host_npc->body_state().in_vehicle ) {
                 if( m.veh_at( host_npc->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
                     m.unboard_vehicle( host_npc->pos_bub() );
                 } else {
-                    host_npc->in_vehicle = false;
-                    host_npc->controlling_vehicle = false;
+                    host_npc->body_state().in_vehicle = false;
+                    host_npc->body_state().controlling_vehicle = false;
                 }
             }
             host_npc->setpos( m, bub );
@@ -203,8 +203,8 @@ void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &
     }
     // Apply driving state every tick so the proxy's flags track the host even when
     // position didn't change (idling at the wheel, cruise mode).
-    host_npc->in_vehicle = host_in_vehicle;
-    host_npc->controlling_vehicle = host_ctrl_veh;
+    host_npc->body_state().in_vehicle = host_in_vehicle;
+    host_npc->body_state().controlling_vehicle = host_ctrl_veh;
 }
 
 void apply_player_roster( const JsonObject &message )

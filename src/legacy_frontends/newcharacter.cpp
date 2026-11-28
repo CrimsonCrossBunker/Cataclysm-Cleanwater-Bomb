@@ -273,13 +273,13 @@ static std::string get_character_stat_name( int selected_stat_index )
 static std::string get_skill_entry_text( const skill_id selected_skill, const avatar &u )
 {
     int prof_skill_level = 0;
-    for( auto &prof_skill : u.prof->skills() ) {
+    for( auto &prof_skill : u.identity().prof->skills() ) {
         if( prof_skill.first == selected_skill ) {
             prof_skill_level += prof_skill.second;
             break;
         }
     }
-    for( const profession *hobby : u.hobbies ) {
+    for( const profession *hobby : u.identity().hobbies ) {
         for( auto &hobby_skill : hobby->skills() ) {
             if( hobby_skill.first == selected_skill ) {
                 prof_skill_level = std::max( prof_skill_level, hobby_skill.second );
@@ -372,8 +372,8 @@ static int trait_points_used( const Character &u )
     int used = 0;
     for( trait_id cur_trait : u.get_mutations( true ) ) {
         bool locked = get_scenario()->is_locked_trait( cur_trait )
-                      || u.prof->is_locked_trait( cur_trait );
-        for( const profession *hobby : u.hobbies ) {
+                      || u.identity().prof->is_locked_trait( cur_trait );
+        for( const profession *hobby : u.identity().hobbies ) {
             locked = locked || hobby->is_locked_trait( cur_trait );
         }
         if( locked ) {
@@ -402,9 +402,9 @@ int character_creation_skill_cost( int level )
 static int skill_points_used( const Character &u )
 {
     int scenario = get_scenario()->point_cost();
-    int profession_points = u.prof->point_cost();
+    int profession_points = u.identity().prof->point_cost();
     int hobbies = 0;
-    for( const profession *hobby : u.hobbies ) {
+    for( const profession *hobby : u.identity().hobbies ) {
         hobbies += hobby->point_cost();
     }
     int skills = 0;
@@ -583,8 +583,8 @@ static std::pair<int, int> selected_trait_points( const Character &u )
     int positive = 0;
     int negative = 0;
     for( const trait_id &trait : u.get_mutations( true ) ) {
-        bool locked = get_scenario()->is_locked_trait( trait ) || u.prof->is_locked_trait( trait );
-        for( const profession *hobby : u.hobbies ) {
+        bool locked = get_scenario()->is_locked_trait( trait ) || u.identity().prof->is_locked_trait( trait );
+        for( const profession *hobby : u.identity().hobbies ) {
             locked = locked || hobby->is_locked_trait( trait );
         }
         if( locked ) {
@@ -647,9 +647,9 @@ class ma_style_callback : public uilist_callback
 void Character::pick_name( bool bUseDefault )
 {
     if( bUseDefault && !get_option<std::string>( "DEF_CHAR_NAME" ).empty() && is_avatar() ) {
-        name = get_option<std::string>( "DEF_CHAR_NAME" );
+        identity_.name = get_option<std::string>( "DEF_CHAR_NAME" );
     } else {
-        name = SNIPPET.expand( male ? "<male_full_name>" : "<female_full_name>" );
+        identity_.name = SNIPPET.expand( identity_.male ? "<male_full_name>" : "<female_full_name>" );
     }
 }
 
@@ -702,7 +702,7 @@ void Character::randomize( const bool random_scenario, bool play_now )
     }
 
     bool gender_selection = one_in( 2 );
-    male = gender_selection;
+    identity_.male = gender_selection;
     if( one_in( 10 ) ) {
         outfit = !gender_selection;
     } else {
@@ -711,7 +711,7 @@ void Character::randomize( const bool random_scenario, bool play_now )
     if( !MAP_SHARING::isSharing() ) {
         play_now ? pick_name() : pick_name( true );
     } else {
-        name = MAP_SHARING::getUsername();
+        identity_.name = MAP_SHARING::getUsername();
     }
     randomize_height();
     randomize_blood();
@@ -737,21 +737,21 @@ void Character::randomize( const bool random_scenario, bool play_now )
     }
 
     const scenario *scenario_from = is_avatar() ? get_scenario() : scenario::generic();
-    prof = scenario_from->weighted_random_profession( is_npc() );
-    play_name_suffix = prof->gender_appropriate_name( male );
+    identity_.prof = scenario_from->weighted_random_profession( is_npc() );
+    identity_.play_name_suffix = identity_.prof->gender_appropriate_name( identity_.male );
     zero_all_skills();
 
-    init_age = rng( this->prof->age_lower, this->prof->age_upper );
+    identity_.init_age = rng( this->identity().prof->age_lower, this->identity().prof->age_upper );
     // random NPCs have a special minimum age
-    if( init_age < NPC_RAND_AGE_MIN ) {
-        init_age = NPC_RAND_AGE_MIN ;
+    if( identity_.init_age < NPC_RAND_AGE_MIN ) {
+        identity_.init_age = NPC_RAND_AGE_MIN ;
     }
 
 
-    start_outskirts = true;
-    starting_city = std::nullopt;
-    world_origin = std::nullopt;
-    random_start_location = true;
+    identity_.start_outskirts = true;
+    identity_.starting_city = std::nullopt;
+    identity_.world_origin = std::nullopt;
+    identity_.random_start_location = true;
 
     set_str_base( rng( 6, HIGH_STAT - 2 ) );
     set_dex_base( rng( 6, HIGH_STAT - 2 ) );
@@ -761,7 +761,7 @@ void Character::randomize( const bool random_scenario, bool play_now )
     set_body();
     randomize_hobbies();
     if( is_npc() ) {
-        const trait_id background = prof->pick_background();
+        const trait_id background = identity_.prof->pick_background();
         if( !background.is_empty() ) {
             set_mutation( background );
         }
@@ -911,11 +911,11 @@ void Character::randomize( const bool random_scenario, bool play_now )
 void Character::add_profession_items( bool identify_books )
 {
     // Our profession should not be a hobby
-    if( prof->is_hobby() ) {
+    if( identity_.prof->is_hobby() ) {
         return;
     }
 
-    std::list<item> prof_items = prof->items( outfit, get_mutations() );
+    std::list<item> prof_items = identity_.prof->items( outfit, get_mutations() );
     std::list<item> try_adding_again;
 
     auto attempt_add_items = [this, identify_books]( std::list<item> &prof_items,
@@ -986,11 +986,11 @@ void Character::add_profession_items( bool identify_books )
 
 void Character::randomize_hobbies()
 {
-    hobbies.clear();
+    identity_.hobbies.clear();
     std::vector<profession_id> choices = get_scenario()->permitted_hobbies( is_npc() );
     choices.erase( std::remove_if( choices.begin(), choices.end(),
     [this]( const string_id<profession> &hobby ) {
-        return !prof->allows_hobby( hobby );
+        return !identity_.prof->allows_hobby( hobby );
     } ), choices.end() );
     if( choices.empty() ) {
         debugmsg( "Why would you blacklist all hobbies?" );
@@ -1017,7 +1017,7 @@ void Character::add_random_hobby( std::vector<profession_id> &choices )
     }
 
     const profession_id hobby = random_entry_removed( choices );
-    hobbies.insert( &*hobby );
+    identity_.hobbies.insert( &*hobby );
 
     // Add or remove traits from hobby
     for( const trait_and_var &cur : hobby->get_locked_traits() ) {
@@ -1030,7 +1030,7 @@ bool avatar::create( character_type type, const std::string &tempname )
     loading_ui::done();
     set_wielded_item( item() );
 
-    prof = profession::generic();
+    identity_.prof = profession::generic();
     set_scenario( scenario::generic() );
 
     const bool interactive = type != character_type::NOW &&
@@ -1045,7 +1045,7 @@ bool avatar::create( character_type type, const std::string &tempname )
     switch( type ) {
         case character_type::CUSTOM:
             if( !get_option<std::string>( "DEF_CHAR_NAME" ).empty() ) {
-                name = get_option<std::string>( "DEF_CHAR_NAME" );
+                identity_.name = get_option<std::string>( "DEF_CHAR_NAME" );
             }
             randomize_cosmetics();
             break;
@@ -1096,7 +1096,7 @@ bool avatar::create( character_type type, const std::string &tempname )
 
     if( !interactive ) {
         // no window is created because "Play now" does not require any configuration
-        if( nameExists( name ) ) {
+        if( nameExists( identity_.name ) ) {
             return false;
         }
     } else {
@@ -1121,7 +1121,7 @@ bool avatar::create( character_type type, const std::string &tempname )
 
 void Character::set_skills_from_hobbies( bool no_override )
 {
-    for( const profession *profession : hobbies ) {
+    for( const profession *profession : identity_.hobbies ) {
         for( const profession::StartingSkill &e : profession->skills() ) {
             if( no_override ) {
                 continue;
@@ -1135,7 +1135,7 @@ void Character::set_skills_from_hobbies( bool no_override )
 
 void Character::set_recipes_from_hobbies()
 {
-    for( const profession *profession : hobbies ) {
+    for( const profession *profession : identity_.hobbies ) {
         for( const recipe_id &recipeID : profession->recipes() ) {
             const recipe &r = recipe_dictionary::get_craft( recipeID->result() );
             learn_recipe( &r );
@@ -1145,10 +1145,10 @@ void Character::set_recipes_from_hobbies()
 
 void Character::set_proficiencies_from_hobbies()
 {
-    for( const profession *profession : hobbies ) {
+    for( const profession *profession : identity_.hobbies ) {
         for( const proficiency_id &proficiency : profession->proficiencies() ) {
             // Do not duplicate proficiencies
-            if( !_proficiencies->has_learned( proficiency ) ) {
+            if( !progression_._proficiencies->has_learned( proficiency ) ) {
                 add_proficiency( proficiency );
             }
         }
@@ -1157,7 +1157,7 @@ void Character::set_proficiencies_from_hobbies()
 
 void Character::set_bionics_from_hobbies()
 {
-    for( const profession *profession : hobbies ) {
+    for( const profession *profession : identity_.hobbies ) {
         for( const bionic_id &bio : profession->CBMs() ) {
             if( has_bionic( bio ) && !bio->dupes_allowed ) {
                 return;
@@ -1173,24 +1173,24 @@ void Character::initialize( bool learn_recipes )
     recalc_hp();
 
     if( has_trait( trait_SMELLY ) ) {
-        scent = 800;
+        body_state_.scent = 800;
     }
     if( has_trait( trait_WEAKSCENT ) ) {
-        scent = 300;
+        body_state_.scent = 300;
     }
 
     set_wielded_item( item() );
 
     // Grab skills from profession and increment level
     // We want to do this before the recipes
-    for( const profession::StartingSkill &e : prof->skills() ) {
+    for( const profession::StartingSkill &e : identity_.prof->skills() ) {
         mod_skill_level( e.first, e.second );
     }
 
     set_skills_from_hobbies();
 
     // setup staring bank money
-    cash = prof->starting_cash().value_or( rng( -200000, 200000 ) );
+    identity_.cash = identity_.prof->starting_cash().value_or( rng( -200000, 200000 ) );
 
     randomize_heartrate();
 
@@ -1213,19 +1213,19 @@ void Character::initialize( bool learn_recipes )
         }
     }
 
-    std::vector<addiction> prof_addictions = prof->addictions();
+    std::vector<addiction> prof_addictions = identity_.prof->addictions();
     for( const addiction &iter : prof_addictions ) {
-        addictions.push_back( iter );
+        metabolism_.addictions.push_back( iter );
     }
 
-    for( const profession *profession : hobbies ) {
+    for( const profession *profession : identity_.hobbies ) {
         std::vector<addiction> hobby_addictions = profession->addictions();
         for( const addiction &iter : hobby_addictions ) {
-            addictions.push_back( iter );
+            metabolism_.addictions.push_back( iter );
         }
     }
 
-    for( const bionic_id &bio : prof->CBMs() ) {
+    for( const bionic_id &bio : identity_.prof->CBMs() ) {
         add_bionic( bio );
     }
 
@@ -1234,20 +1234,20 @@ void Character::initialize( bool learn_recipes )
     set_power_level( get_max_power_level() );
 
     // Add profession proficiencies
-    for( const proficiency_id &pri : prof->proficiencies() ) {
+    for( const proficiency_id &pri : identity_.prof->proficiencies() ) {
         add_proficiency( pri );
     }
 
     // Add profession recipes
-    for( const recipe_id &id : prof->recipes() ) {
+    for( const recipe_id &id : identity_.prof->recipes() ) {
         const recipe &r = recipe_dictionary::get_craft( id->result() );
         learn_recipe( &r );
     }
 
-    prof->learn_spells( *this );
+    identity_.prof->learn_spells( *this );
 
     // Also learn spells from hobbies
-    for( const profession *profession : hobbies ) {
+    for( const profession *profession : identity_.hobbies ) {
         profession->learn_spells( *this );
     }
 
@@ -1261,10 +1261,10 @@ void Character::initialize( bool learn_recipes )
     for( const trait_id &mut : get_mutations() ) {
         const mutation_branch &branch = mut.obj();
         if( branch.starts_active ) {
-            cached_mutations[mut].powered = true;
+            body_state_.cached_mutations[mut].powered = true;
         }
     }
-    trait_flag_cache.clear();
+    body_state_.trait_flag_cache.clear();
 
     // Ensure that persistent morale effects (e.g. Optimist) are present at the start.
     apply_persistent_morale();
@@ -1279,23 +1279,23 @@ void avatar::initialize( character_type type )
 {
     this->as_character()->initialize();
 
-    for( const matype_id &ma : prof->ma_known() ) {
-        if( !martial_arts_data->has_martialart( ma ) ) {
-            martial_arts_data->add_martialart( ma );
+    for( const matype_id &ma : identity_.prof->ma_known() ) {
+        if( !progression_.martial_arts_data->has_martialart( ma ) ) {
+            progression_.martial_arts_data->add_martialart( ma );
         }
     }
 
-    if( !prof->ma_choices().empty() ) {
-        for( int i = 0; i < prof->ma_choice_amount; i++ ) {
+    if( !identity_.prof->ma_choices().empty() ) {
+        for( int i = 0; i < identity_.prof->ma_choice_amount; i++ ) {
             std::vector<matype_id> styles;
-            for( const matype_id &ma : prof->ma_choices() ) {
-                if( !martial_arts_data->has_martialart( ma ) ) {
+            for( const matype_id &ma : identity_.prof->ma_choices() ) {
+                if( !progression_.martial_arts_data->has_martialart( ma ) ) {
                     styles.push_back( ma );
                 }
             }
             if( !styles.empty() ) {
                 const matype_id ma_type = choose_ma_style( type, styles, *this );
-                martial_arts_data->add_martialart( ma_type );
+                progression_.martial_arts_data->add_martialart( ma_type );
             } else {
                 break;
             }
@@ -1305,18 +1305,18 @@ void avatar::initialize( character_type type )
     for( const trait_id &t : get_base_traits() ) {
         std::vector<matype_id> styles;
         for( const matype_id &s : t->initial_ma_styles ) {
-            if( !martial_arts_data->has_martialart( s ) ) {
+            if( !progression_.martial_arts_data->has_martialart( s ) ) {
                 styles.push_back( s );
             }
         }
         if( !styles.empty() ) {
             const matype_id ma_type = choose_ma_style( type, styles, *this );
-            martial_arts_data->add_martialart( ma_type );
+            progression_.martial_arts_data->add_martialart( ma_type );
         }
     }
 
     // Select a random known style
-    std::vector<matype_id> selectable_styles = martial_arts_data->get_known_styles( false );
+    std::vector<matype_id> selectable_styles = progression_.martial_arts_data->get_known_styles( false );
     if( !selectable_styles.empty() ) {
         std::vector<matype_id>::iterator it_max_priority = std::max_element( selectable_styles.begin(),
         selectable_styles.end(), []( const matype_id & a, const matype_id & b ) {
@@ -1328,9 +1328,9 @@ void avatar::initialize( character_type type )
             return style->priority != max_priority;
         } ), selectable_styles.end() );
     }
-    martial_arts_data->set_style( random_entry( selectable_styles, style_none ) );
+    progression_.martial_arts_data->set_style( random_entry( selectable_styles, style_none ) );
 
-    for( const mtype_id &elem : prof->pets() ) {
+    for( const mtype_id &elem : identity_.prof->pets() ) {
         starting_pets.push_back( elem );
     }
 
@@ -1338,12 +1338,12 @@ void avatar::initialize( character_type type )
     if( scen->vehicle() != vproto_id::NULL_ID() ) {
         starting_vehicle = scen->vehicle();
     } else {
-        starting_vehicle = prof->vehicle();
+        starting_vehicle = identity_.prof->vehicle();
     }
 
     const point_rel_om &offset = scen->get_origin_offset();
     if( offset != point_rel_om::zero ) {
-        world_origin = world_origin.value_or( point_abs_om() ) + offset;
+        identity_.world_origin = identity_.world_origin.value_or( point_abs_om() ) + offset;
     }
 
 }
@@ -1424,7 +1424,7 @@ void draw_character_skills( const Character &who )
 
             // Handle skills from professions
             //if (pool != pool_type::TRANSFER) {
-            for( auto &prof_skill : who.prof->skills() ) {
+            for( auto &prof_skill : who.identity().prof->skills() ) {
                 if( prof_skill.first == checked_skill ) {
                     skill_level += prof_skill.second;
                     break;
@@ -1433,7 +1433,7 @@ void draw_character_skills( const Character &who )
             //}
 
             // Handle skills from hobbies
-            for( const profession *hobby : who.hobbies ) {
+            for( const profession *hobby : who.identity().hobbies ) {
                 for( auto &hobby_skill : hobby->skills() ) {
                     if( hobby_skill.first == checked_skill ) {
                         skill_level = std::max( skill_level, hobby_skill.second );
@@ -1459,7 +1459,7 @@ void draw_character_skills( const Character &who )
 void draw_starting_vehicle( const Character &who )
 {
     const vproto_id scen_veh = get_scenario()->vehicle();
-    const vproto_id prof_veh = who.prof->vehicle();
+    const vproto_id prof_veh = who.identity().prof->vehicle();
 
     std::string vehicle_header = _( "Starting vehicle: " );
     std::string vehicle_details = _( "None!" );
@@ -1477,11 +1477,11 @@ void draw_starting_vehicle( const Character &who )
 void draw_character_proficiencies( const Character &who )
 {
     // Load in proficiencies from profession and hobbies
-    std::vector<proficiency_id> prof_proficiencies = who.prof->proficiencies();
-    const std::vector<proficiency_id> &known_proficiencies = who._proficiencies->known_profs();
+    std::vector<proficiency_id> prof_proficiencies = who.identity().prof->proficiencies();
+    const std::vector<proficiency_id> &known_proficiencies = who.progression()._proficiencies->known_profs();
     prof_proficiencies.insert( prof_proficiencies.end(), known_proficiencies.begin(),
                                known_proficiencies.end() );
-    for( const profession *profession : who.hobbies ) {
+    for( const profession *profession : who.identity().hobbies ) {
         for( const proficiency_id &proficiency : profession->proficiencies() ) {
             // Do not add duplicate proficiencies
             if( std::find( prof_proficiencies.begin(), prof_proficiencies.end(),
@@ -1790,7 +1790,7 @@ void draw_profession_header( const avatar &u )
     if( !selected_profession.can_pick().success() ) {
         draw_colored_text_wrap( selected_profession.can_pick().str(), c_red );
     }
-    draw_colored_text_wrap( selected_profession.description( u.male ), COL_NOTE_MINOR );
+    draw_colored_text_wrap( selected_profession.description( u.identity().male ), COL_NOTE_MINOR );
 }
 
 void draw_header( bool &drawn_anything, const std::string &title )
@@ -2049,7 +2049,7 @@ void draw_hobby_header( const avatar &u )
 {
     const profession &selected_hobby = *cc_uistate.get_selected_hobby();
     draw_colored_text_wrap( _( "Background story:" ), COL_HEADER );
-    draw_colored_text_wrap( selected_hobby.description( u.male ), COL_NOTE_MINOR );
+    draw_colored_text_wrap( selected_hobby.description( u.identity().male ), COL_NOTE_MINOR );
 }
 
 void draw_hobby_details()
@@ -2095,8 +2095,8 @@ void draw_hobby_details()
 void draw_hobby_selected( const avatar &u )
 {
     cataimgui::draw_colored_text( _( "Backgrounds Selected:" ), COL_HEADER );
-    for( const profession *hobby : u.hobbies ) {
-        cataimgui::draw_colored_text( hobby->gender_appropriate_name( u.male ), COL_NOTE_MINOR );
+    for( const profession *hobby : u.identity().hobbies ) {
+        cataimgui::draw_colored_text( hobby->gender_appropriate_name( u.identity().male ), COL_NOTE_MINOR );
     }
 }
 
@@ -2180,7 +2180,7 @@ void draw_scenario_details( const avatar &u )
     draw_spacer();
 
     draw_colored_text_wrap( _( "Scenario Story:" ), COL_HEADER );
-    draw_colored_text_wrap( current_scenario->description( u.male ), COL_NOTE_MINOR );
+    draw_colored_text_wrap( current_scenario->description( u.identity().male ), COL_NOTE_MINOR );
     draw_spacer();
     const std::optional<achievement_id> scenRequirement = current_scenario->get_requirement();
 
@@ -2212,7 +2212,7 @@ void draw_scenario_details( const avatar &u )
     const auto permitted = current_scenario->permitted_professions();
     const auto default_prof = *std::min_element( permitted.begin(), permitted.end(), psorter );
 
-    draw_colored_text_wrap( default_prof->gender_appropriate_name( u.male ), COL_NOTE_MINOR );
+    draw_colored_text_wrap( default_prof->gender_appropriate_name( u.identity().male ), COL_NOTE_MINOR );
 
     draw_spacer();
     draw_colored_text_wrap( _( "Scenario Location:" ), COL_HEADER );
@@ -2277,10 +2277,10 @@ void draw_name( const avatar &you, bool no_name_entered )
 
     if( no_name_entered ) {
         displayed_player_name = colorize( _( "--- NO NAME ENTERED ---" ), special_case_color );
-    } else if( you.name.empty() ) {
+    } else if( you.identity().name.empty() ) {
         displayed_player_name = colorize( _( "--- RANDOM NAME ---" ), special_case_color );
     } else {
-        displayed_player_name = you.name;
+        displayed_player_name = you.identity().name;
     }
     draw_action_button( _( "Name:" ), "CHANGE_NAME" );
     ImGui::SameLine();
@@ -2296,7 +2296,7 @@ void draw_gender( const avatar &you )
 {
     draw_action_button( _( "Gender:" ), "CHANGE_GENDER" );
     ImGui::SameLine();
-    cataimgui::draw_colored_text( get_gender_string( you.male ), c_white );
+    cataimgui::draw_colored_text( get_gender_string( you.identity().male ), c_white );
 }
 
 void draw_outfit()
@@ -2324,15 +2324,15 @@ void draw_blood( const Character &you )
 {
     draw_action_button( _( "Blood type:" ), "CHANGE_BLOOD_TYPE" );
     ImGui::SameLine();
-    cataimgui::draw_colored_text( io::enum_to_string( you.my_blood_type ) +
-                                  ( you.blood_rh_factor ? "+" : "-" ), c_light_gray );
+    cataimgui::draw_colored_text( io::enum_to_string( you.body_state().my_blood_type ) +
+                                  ( you.body_state().blood_rh_factor ? "+" : "-" ), c_light_gray );
 }
 
 void draw_scenario_profession( const avatar &you )
 {
     draw_colored_text_wrap( string_format( _( "Scenario: %s  Profession: %s" ),
-                                           colorize( get_scenario()->gender_appropriate_name( you.male ), c_light_gray ),
-                                           colorize( you.prof->gender_appropriate_name( you.male ), c_light_gray ) ), c_white );
+                                           colorize( get_scenario()->gender_appropriate_name( you.identity().male ), c_light_gray ),
+                                           colorize( you.identity().prof->gender_appropriate_name( you.identity().male ), c_light_gray ) ), c_white );
 }
 
 void draw_time_cataclysm_start()
@@ -2363,16 +2363,16 @@ static void draw_location( avatar &you )
 
     char_creation::draw_action_button( _( "Starting location:" ), "CHOOSE_LOCATION" );
     ImGui::SameLine();
-    ImGui::Checkbox( _( "Start on the far outskirts" ), &you.start_outskirts );
+    ImGui::Checkbox( _( "Start on the far outskirts" ), &you.identity().start_outskirts );
 
-    if( you.random_start_location ) {
+    if( you.identity().random_start_location ) {
         cataimgui::draw_colored_text( random_start_location_text, c_red );
     } else {
         // ::find will return empty location if id was not found. Debug msg will be printed too.
         cataimgui::draw_colored_text( string_format( n_gettext( "%s (%d variant)", "%s (%d variants)",
-                you.start_location.obj().targets_count() ),
-                you.start_location.obj().name(), you.start_location.obj().targets_count() ),
-                                      you.random_start_location ? c_red : c_white );
+                you.identity().start_location.obj().targets_count() ),
+                you.identity().start_location.obj().name(), you.identity().start_location.obj().targets_count() ),
+                                      you.identity().random_start_location ? c_red : c_white );
     }
 }
 
@@ -2405,8 +2405,8 @@ static void choose_north_american_city( avatar &you )
         return;
     }
     if( region_menu.ret == 0 ) {
-        you.starting_city.reset();
-        you.world_origin.reset();
+        you.identity().starting_city.reset();
+        you.identity().world_origin.reset();
         return;
     }
 
@@ -2426,16 +2426,16 @@ static void choose_north_american_city( avatar &you )
         city selected( place.name );
         std::tie( selected.pos_om, selected.pos ) = project_remain<coords::om>( place.position );
         selected.population = place.population;
-        you.world_origin = selected.pos_om;
-        you.starting_city = std::move( selected );
+        you.identity().world_origin = selected.pos_om;
+        you.identity().starting_city = std::move( selected );
     }
 }
 
 void draw_starting_city( const avatar &you )
 {
     char_creation::draw_action_button( _( "Starting city:" ), "CHOOSE_CITY" );
-    if( you.starting_city.has_value() ) {
-        cataimgui::draw_colored_text( you.starting_city->name, c_white );
+    if( you.identity().starting_city.has_value() ) {
+        cataimgui::draw_colored_text( you.identity().starting_city->name, c_white );
     } else if( north_america::offer_starting_city() ) {
         cataimgui::draw_colored_text( _( "Near Boston, Massachusetts" ), c_white );
     } else {
@@ -2447,15 +2447,15 @@ void draw_starting_city( const avatar &you )
 
 std::vector<trait_id> Character::get_base_traits() const
 {
-    return std::vector<trait_id>( my_traits.begin(), my_traits.end() );
+    return std::vector<trait_id>( body_state_.my_traits.begin(), body_state_.my_traits.end() );
 }
 
 std::vector<trait_id> Character::get_mutations( bool include_hidden,
         bool ignore_enchantments, const std::function<bool( const mutation_branch & )> &filter ) const
 {
     std::vector<trait_id> result;
-    result.reserve( my_mutations.size() + old_mutation_cache->get_mutations().size() );
-    for( const std::pair<const trait_id, trait_data> &t : my_mutations ) {
+    result.reserve( body_state_.my_mutations.size() + body_state_.old_mutation_cache->get_mutations().size() );
+    for( const std::pair<const trait_id, trait_data> &t : body_state_.my_mutations ) {
         const mutation_branch &mut = t.first.obj();
         if( include_hidden || mut.player_display ) {
             if( filter == nullptr || filter( mut ) ) {
@@ -2464,7 +2464,7 @@ std::vector<trait_id> Character::get_mutations( bool include_hidden,
         }
     }
     if( !ignore_enchantments ) {
-        for( const trait_id &ench_trait : old_mutation_cache->get_mutations() ) {
+        for( const trait_id &ench_trait : body_state_.old_mutation_cache->get_mutations() ) {
             if( include_hidden || ench_trait->player_display ) {
                 bool found = false;
                 for( const trait_id &exist : result ) {
@@ -2488,7 +2488,7 @@ std::vector<trait_id> Character::get_functioning_mutations( bool include_hidden,
         bool ignore_enchantments, const std::function<bool( const mutation_branch & )> &filter ) const
 {
     std::vector<trait_id> result;
-    const auto &test = ignore_enchantments ? my_mutations : cached_mutations;
+    const auto &test = ignore_enchantments ? body_state_.my_mutations : body_state_.cached_mutations;
     result.reserve( test.size() );
     for( const std::pair<const trait_id, trait_data> &t : test ) {
         if( t.second.corrupted == 0 ) {
@@ -2507,7 +2507,7 @@ std::vector<trait_and_var> Character::get_mutations_variants( bool include_hidde
         bool ignore_enchantments ) const
 {
     std::vector<trait_and_var> result;
-    const auto &test = ignore_enchantments ? my_mutations : cached_mutations;
+    const auto &test = ignore_enchantments ? body_state_.my_mutations : body_state_.cached_mutations;
     result.reserve( test.size() );
     for( const std::pair<const trait_id, trait_data> &t : test ) {
         if( t.second.corrupted == 0 ) {
@@ -2522,28 +2522,28 @@ std::vector<trait_and_var> Character::get_mutations_variants( bool include_hidde
 
 void Character::clear_mutations()
 {
-    while( !my_traits.empty() ) {
-        my_traits.erase( *my_traits.begin() );
+    while( !body_state_.my_traits.empty() ) {
+        body_state_.my_traits.erase( *body_state_.my_traits.begin() );
     }
-    while( !my_mutations.empty() ) {
-        my_mutations.erase( my_mutations.begin() );
+    while( !body_state_.my_mutations.empty() ) {
+        body_state_.my_mutations.erase( body_state_.my_mutations.begin() );
     }
-    while( !my_mutations_dirty.empty() ) {
-        my_mutations_dirty.erase( my_mutations_dirty.begin() );
+    while( !body_state_.my_mutations_dirty.empty() ) {
+        body_state_.my_mutations_dirty.erase( body_state_.my_mutations_dirty.begin() );
     }
-    while( !cached_mutations.empty() ) {
-        const trait_id trait = cached_mutations.begin()->first;
-        cached_mutations.erase( cached_mutations.begin() );
+    while( !body_state_.cached_mutations.empty() ) {
+        const trait_id trait = body_state_.cached_mutations.begin()->first;
+        body_state_.cached_mutations.erase( body_state_.cached_mutations.begin() );
         mutation_loss_effect( trait );
     }
-    old_mutation_cache->clear();
+    body_state_.old_mutation_cache->clear();
     recalc_sight_limits();
     calc_encumbrance();
 }
 
 void Character::empty_skills()
 {
-    for( auto &sk : *_skills ) {
+    for( auto &sk : *progression_._skills ) {
         sk.second = SkillLevel();
     }
 }
@@ -2551,7 +2551,7 @@ void Character::empty_skills()
 void Character::add_traits()
 {
     {
-        for( const trait_and_var &tr : prof->get_locked_traits() ) {
+        for( const trait_and_var &tr : identity_.prof->get_locked_traits() ) {
             if( !has_trait( tr.trait ) ) {
                 toggle_trait_deps( tr.trait );
             }
@@ -2647,7 +2647,7 @@ void Character::add_default_background()
     for( const profession_group &prof_grp : profession_group::get_all() ) {
         if( prof_grp.get_id() == profession_group_adult_basic_background ) {
             for( const profession_id &hobb : prof_grp.get_professions() ) {
-                hobbies.insert( &hobb.obj() );
+                identity_.hobbies.insert( &hobb.obj() );
             }
         }
     }
@@ -2662,10 +2662,10 @@ void avatar::save_template( const std::string &name, pool_type pool )
 
         jsout.start_object();
         jsout.member( "limit", pool );
-        jsout.member( "random_start_location", random_start_location );
-        jsout.member( "start_outskirts", start_outskirts );
-        if( !random_start_location ) {
-            jsout.member( "start_location", start_location );
+        jsout.member( "random_start_location", identity_.random_start_location );
+        jsout.member( "start_outskirts", identity_.start_outskirts );
+        if( !identity_.random_start_location ) {
+            jsout.member( "start_location", identity_.start_location );
         }
         jsout.member( "outfit_gender", outfit );
         jsout.end_object();
@@ -2680,7 +2680,7 @@ bool avatar::load_template( const std::string &template_name, pool_type &pool )
 {
     return read_from_file_json( PATH_INFO::templatedir_path() / ( template_name + ".template" ), [&](
     const JsonValue & jv ) {
-        start_outskirts = true;
+        identity_.start_outskirts = true;
         // Legacy templates are an object. Current templates are an array of 0, 1, or 2 objects.
         JsonObject legacy_template;
         if( jv.test_array() ) {
@@ -2698,8 +2698,8 @@ bool avatar::load_template( const std::string &template_name, pool_type &pool )
 
             pool = static_cast<pool_type>( jobj.get_int( "limit" ) );
 
-            random_start_location = jobj.get_bool( "random_start_location", true );
-            start_outskirts = jobj.get_bool( "start_outskirts", true );
+            identity_.random_start_location = jobj.get_bool( "random_start_location", true );
+            identity_.start_outskirts = jobj.get_bool( "start_outskirts", true );
             const std::string jobj_start_location = jobj.get_string( "start_location", "" );
 
             outfit = jobj.get_bool( "outfit_gender", true );
@@ -2707,8 +2707,8 @@ bool avatar::load_template( const std::string &template_name, pool_type &pool )
             // get_scenario()->allowed_start( loc.ident() ) is checked once scenario loads in avatar::load()
             for( const class start_location &loc : start_locations::get_all() ) {
                 if( loc.id.str() == jobj_start_location ) {
-                    random_start_location = false;
-                    this->start_location = loc.id;
+                    identity_.random_start_location = false;
+                    this->identity().start_location = loc.id;
                     break;
                 }
             }
@@ -2729,7 +2729,7 @@ bool avatar::load_template( const std::string &template_name, pool_type &pool )
 
         if( MAP_SHARING::isSharing() ) {
             // just to make sure we have the right name
-            name = MAP_SHARING::getUsername();
+            identity_.name = MAP_SHARING::getUsername();
         }
     } );
 }
@@ -2740,15 +2740,15 @@ void reset_scenario( avatar &u, const scenario *scen )
     const auto permitted = scen->permitted_professions();
     const auto default_prof = *std::min_element( permitted.begin(), permitted.end(), psorter );
 
-    u.random_start_location = true;
+    u.identity().random_start_location = true;
     u.set_str_base( 8 );
     u.set_dex_base( 8 );
     u.set_int_base( 8 );
     u.set_per_base( 8 );
     set_scenario( scen );
-    u.prof = &default_prof.obj();
+    u.identity().prof = &default_prof.obj();
 
-    u.hobbies.clear();
+    u.identity().hobbies.clear();
     if( !scen->has_flag( flag_SKIP_DEFAULT_BACKGROUND ) ) {
         u.add_default_background();
     };
@@ -2988,7 +2988,7 @@ void character_creator_ui::update_uilist_entries()
             cc_uistate.recalc_scenario_list( u );
 
             for( const scenario *scen : cc_uistate.sorted_scenarios ) {
-                uilist_entry entry = get_uilist_entry( scen->gender_appropriate_name( u.male ) );
+                uilist_entry entry = get_uilist_entry( scen->gender_appropriate_name( u.identity().male ) );
                 entry.text_color = scen == cc_uistate.get_selected_scenario() ? COL_SELECTED : COL_NOT_SELECTED;
                 entry.enabled = scen->can_pick().success();
                 menu->addentry( entry );
@@ -3000,7 +3000,7 @@ void character_creator_ui::update_uilist_entries()
             cc_uistate.recalc_profession_list( u );
 
             for( const profession_id prof_id : cc_uistate.sorted_professions ) {
-                uilist_entry entry = get_uilist_entry( prof_id->gender_appropriate_name( u.male ) );
+                uilist_entry entry = get_uilist_entry( prof_id->gender_appropriate_name( u.identity().male ) );
                 entry.text_color = prof_id == cc_uistate.get_selected_profession() ? COL_SELECTED :
                                    COL_NOT_SELECTED;
                 entry.enabled = prof_id->can_pick().success();
@@ -3013,8 +3013,8 @@ void character_creator_ui::update_uilist_entries()
             cc_uistate.recalc_hobby_list( u );
 
             for( const profession_id prof_id : cc_uistate.sorted_hobbies ) {
-                uilist_entry entry = get_uilist_entry( prof_id->gender_appropriate_name( u.male ) );
-                entry.text_color = u.hobbies.count( &*prof_id ) ? COL_SELECTED : COL_NOT_SELECTED;
+                uilist_entry entry = get_uilist_entry( prof_id->gender_appropriate_name( u.identity().male ) );
+                entry.text_color = u.identity().hobbies.count( &*prof_id ) ? COL_SELECTED : COL_NOT_SELECTED;
                 menu->addentry( entry );
             }
             break;
@@ -3042,7 +3042,7 @@ void character_creator_ui::update_uilist_entries()
                 trait_entry.text_color = u.has_trait( current_trait ) ? COL_SELECTED : COL_NOT_SELECTED;
                 trait_entry.enabled = !( u.has_conflicting_trait( current_trait ) ||
                                          get_scenario()->is_forbidden_trait( current_trait ) ||
-                                         u.prof->is_forbidden_trait( current_trait ) );
+                                         u.identity().prof->is_forbidden_trait( current_trait ) );
                 menu->addentry( trait_entry );
             }
             break;
@@ -3219,9 +3219,9 @@ static void build_preview_avatar( const avatar &src, avatar &dst )
         input >> rng_get_engine();
     } );
 
-    dst.male = src.male;
+    dst.identity().male = src.identity().male;
     dst.set_body();
-    dst.prof = src.prof;
+    dst.identity().prof = src.identity().prof;
 
     // Mirror the visible mutations (with variants) so trait-driven overlays match the live one.
     dst.clear_mutations();
@@ -3233,7 +3233,7 @@ static void build_preview_avatar( const avatar &src, avatar &dst )
     // Wear/wield the profession's starting items onto the temporary so its worn/wielded
     // overlays populate. Hobbies carry no starting outfit, so this is a no-op for them.
     // identify_books=false keeps the throwaway from spamming the global message log.
-    if( dst.prof && !dst.prof->is_hobby() ) {
+    if( dst.identity().prof && !dst.identity().prof->is_hobby() ) {
         dst.add_profession_items( false );
     }
 
@@ -3297,9 +3297,9 @@ static SDL_Texture *character_preview_texture( const avatar &u, int &out_w, int 
     last_scale = preview_scale;
     last_renderer_generation = renderer_generation;
 
-    std::string sig = std::string( u.male ? "m|" : "f|" ) + ( outfit ? "o1|" : "o0|" ) +
+    std::string sig = std::string( u.identity().male ? "m|" : "f|" ) + ( outfit ? "o1|" : "o0|" ) +
                       std::to_string( preview_scale ) + "|" +
-                      ( u.prof ? u.prof->ident().str() : "none" ) + "|";
+                      ( u.identity().prof ? u.identity().prof->ident().str() : "none" ) + "|";
     for( const std::pair<std::string, std::string> &ov : u.get_overlay_ids() ) {
         sig += ov.first;
         sig += ',';
@@ -3777,7 +3777,7 @@ void character_creator_ui_impl::draw_scenarios() const
 
     if( ImGui::BeginTable( "SCENARIO_MAIN", list_detail_columns(), CHARACTER_CREATOR_TABLE_FLAGS ) ) {
         if( current_scenario ) {
-            std::string scenario_name = current_scenario->gender_appropriate_name( !u.male );
+            std::string scenario_name = current_scenario->gender_appropriate_name( !u.identity().male );
             if( current_scenario == get_scenario() ) {
                 append_screen_reader_active( scenario_name );
             }
@@ -3800,12 +3800,12 @@ void character_creator_ui_impl::draw_professions() const
         const profession_id &selected_profession = cc_uistate.get_selected_profession();
 
         if( !selected_profession.is_null() ) {
-            std::string profession_name = selected_profession->gender_appropriate_name( u.male );
-            if( u.prof->ident() == selected_profession ) {
+            std::string profession_name = selected_profession->gender_appropriate_name( u.identity().male );
+            if( u.identity().prof->ident() == selected_profession ) {
                 append_screen_reader_active( profession_name );
             }
             setup_list_detail_ui( string_format( _( "Profession: %s" ), profession_name ) );
-            draw_point_change( selected_profession->point_cost() - u.prof->point_cost() );
+            draw_point_change( selected_profession->point_cost() - u.identity().prof->point_cost() );
             char_creation::draw_profession_header( u );
             draw_spacer();
             if( ImGui::BeginTable( "PROFESSION_COLUMNS", 2 ) ) {
@@ -3834,13 +3834,13 @@ void character_creator_ui_impl::draw_backgrounds()
 
         const profession_id selected_hobby = cc_uistate.get_selected_hobby();
         if( !selected_hobby.is_null() ) {
-            std::string hobby_name = selected_hobby->gender_appropriate_name( u.male );
-            if( u.hobbies.count( &*selected_hobby ) ) {
+            std::string hobby_name = selected_hobby->gender_appropriate_name( u.identity().male );
+            if( u.identity().hobbies.count( &*selected_hobby ) ) {
                 append_screen_reader_active( hobby_name );
             }
             setup_list_detail_ui( string_format( _( "Background: %s" ), hobby_name ) );
             ImGui::NewLine();
-            draw_point_change( u.hobbies.count( &*selected_hobby ) ? -selected_hobby->point_cost() :
+            draw_point_change( u.identity().hobbies.count( &*selected_hobby ) ? -selected_hobby->point_cost() :
                                selected_hobby->point_cost() );
             char_creation::draw_hobby_header( u );
             draw_spacer();
@@ -3916,7 +3916,7 @@ void character_creator_ui_impl::draw_skills()
             draw_spacer();
 
             std::map<skill_id, int> prof_skills;
-            const profession::StartingSkillList &pskills = u.prof->skills();
+            const profession::StartingSkillList &pskills = u.identity().prof->skills();
             std::copy( pskills.begin(), pskills.end(),
                        std::inserter( prof_skills, prof_skills.begin() ) );
 
@@ -3964,7 +3964,7 @@ void character_creator_ui_impl::draw_summary()
         char_creation::draw_starting_vehicle( who );
         draw_spacer();
         bool dummy = true;
-        char_creation::draw_profession_bionics( dummy, _( "Bionics" ), *who.prof );
+        char_creation::draw_profession_bionics( dummy, _( "Bionics" ), *who.identity().prof );
 
         set_detail_scroll();
 
@@ -4004,7 +4004,7 @@ void character_creator_uistate::recalc_scenario_list( const avatar &u )
             }
             new_scenarios.push_back( &scen );
         }
-        scenario_sorter scen_sorter{ true, u.male, cities_enabled() };
+        scenario_sorter scen_sorter{ true, u.identity().male, cities_enabled() };
         std::stable_sort( new_scenarios.begin(), new_scenarios.end(), scen_sorter );
         sorted_scenarios = new_scenarios;
         selected_scenario_index = find_index( sorted_scenarios, get_scenario() );
@@ -4016,10 +4016,10 @@ void character_creator_uistate::recalc_profession_list( const avatar &u )
 {
     if( recalc_professions ) {
         std::vector<profession_id> new_profs = get_scenario()->permitted_professions();
-        profession_sorter prof_sorter { true, u.male };
+        profession_sorter prof_sorter { true, u.identity().male };
         std::stable_sort( new_profs.begin(), new_profs.end(), prof_sorter );
         sorted_professions = new_profs;
-        selected_profession_index = find_index( sorted_professions, u.prof->ident() );
+        selected_profession_index = find_index( sorted_professions, u.identity().prof->ident() );
         recalc_professions = false;
     }
 }
@@ -4030,13 +4030,13 @@ void character_creator_uistate::recalc_hobby_list( const avatar &u )
         std::vector<profession_id> new_hobbies = get_scenario()->permitted_hobbies();
         new_hobbies.erase( std::remove_if( new_hobbies.begin(), new_hobbies.end(),
         [&u]( const string_id<profession> &hobby ) {
-            return !u.prof->allows_hobby( hobby );
+            return !u.identity().prof->allows_hobby( hobby );
         } ), new_hobbies.end() );
         if( new_hobbies.empty() ) {
             debugmsg( "Why would you blacklist all hobbies?" );
             new_hobbies = profession::get_all_hobbies();
         }
-        profession_sorter prof_sorter { true, u.male };
+        profession_sorter prof_sorter { true, u.identity().male };
         std::stable_sort( new_hobbies.begin(), new_hobbies.end(), prof_sorter );
         sorted_hobbies = new_hobbies;
         selected_hobby_index = 0;
@@ -4049,7 +4049,7 @@ void character_creator_uistate::recalc_hobbies_taken_list( const avatar &u )
     if( recalc_hobbies_taken ) {
         sorted_hobbies_taken.clear();
         for( const profession_id prof : sorted_hobbies ) {
-            sorted_hobbies_taken.emplace_back( u.hobbies.count( &*prof ) == 0 );
+            sorted_hobbies_taken.emplace_back( u.identity().hobbies.count( &*prof ) == 0 );
         }
         recalc_hobbies_taken = false;
     }
@@ -4064,19 +4064,19 @@ bool character_creator_uistate::hobby_conflict_check( const avatar &u )
     for( const trait_and_var &new_trait : selected_hobby->get_locked_traits() ) {
         if( u.has_conflicting_trait( new_trait.trait ) ) {
             conflict_found = true;
-            for( const trait_and_var &suspect : u.prof->get_locked_traits() ) {
+            for( const trait_and_var &suspect : u.identity().prof->get_locked_traits() ) {
                 if( are_conflicting_traits( new_trait.trait, suspect.trait ) ) {
                     conflict_reason_found = true;
                     popup( _( "The trait [%1$s] conflicts with profession [%2$s]'s trait [%3$s]." ), new_trait.name(),
-                           u.prof->gender_appropriate_name( u.male ), suspect.name() );
+                           u.identity().prof->gender_appropriate_name( u.identity().male ), suspect.name() );
                 }
             }
-            for( const profession *hobby : u.hobbies ) {
+            for( const profession *hobby : u.identity().hobbies ) {
                 for( const trait_and_var &suspect : hobby->get_locked_traits() ) {
                     if( are_conflicting_traits( new_trait.trait, suspect.trait ) ) {
                         conflict_reason_found = true;
                         popup( _( "The trait [%1$s] conflicts with background [%2$s]'s trait [%3$s]." ), new_trait.name(),
-                               hobby->gender_appropriate_name( u.male ), suspect.name() );
+                               hobby->gender_appropriate_name( u.identity().male ), suspect.name() );
                     }
                 }
             }
@@ -4085,7 +4085,7 @@ bool character_creator_uistate::hobby_conflict_check( const avatar &u )
     if( conflict_found ) {
         if( !conflict_reason_found ) {
             popup( _( "A conflicting trait is preventing you from taking %s" ),
-                   selected_hobby->gender_appropriate_name( u.male ) );
+                   selected_hobby->gender_appropriate_name( u.identity().male ) );
         }
         return false;
     }
@@ -4103,7 +4103,7 @@ void character_creator_uistate::recalc_trait_list( const avatar &u )
             }
 
             // Always show profession locked traits, regardless of if they are forbidden
-            const std::vector<trait_and_var> proftraits = u.prof->get_locked_traits();
+            const std::vector<trait_and_var> proftraits = u.identity().prof->get_locked_traits();
             auto pred = [&traits_iter]( const trait_and_var & query ) {
                 return query.trait == traits_iter.id;
             };
@@ -4111,7 +4111,7 @@ void character_creator_uistate::recalc_trait_list( const avatar &u )
                                                     pred ) != proftraits.end();
 
             bool is_hobby_locked_trait = false;
-            for( const profession *hobby : u.hobbies ) {
+            for( const profession *hobby : u.identity().hobbies ) {
                 is_hobby_locked_trait = is_hobby_locked_trait || hobby->is_locked_trait( traits_iter.id );
             }
 
@@ -4263,13 +4263,13 @@ static int choose_location( const avatar &you )
 
             select_location.entries.emplace_back( entry );
 
-            if( !you.random_start_location && loc.id.id() == you.start_location.id() ) {
+            if( !you.identity().random_start_location && loc.id.id() == you.identity().start_location.id() ) {
                 select_location.selected = offset;
             }
             offset++;
         }
     }
-    if( you.random_start_location ) {
+    if( you.identity().random_start_location ) {
         select_location.selected = 0;
     }
     select_location.setup();
@@ -4402,12 +4402,12 @@ bool character_creator_ui::handle_action( const std::string &action )
                                         io::enum_to_string( rating.first ),
                                         player_difficulty::format_text_for( rating.second ) );
             }
-            if( you.name.empty() ) {
+            if( you.identity().name.empty() ) {
                 query += "\n\n" + std::string( _( "Your name will be randomly generated." ) );
             }
             if( confirm_character_action( _( "Finish Character" ), query,
                                           _( "Finish" ), false ) ) {
-                if( you.name.empty() ) {
+                if( you.identity().name.empty() ) {
                     you.pick_name();
                 }
                 cc_uistate.finished_character_creator = true;
@@ -4435,7 +4435,7 @@ bool character_creator_ui::handle_action( const std::string &action )
         }
     } else if( action == "RANDOMIZE_CHAR_DESCRIPTION" ) {
         bool gender_selection = one_in( 2 );
-        you.male = gender_selection;
+        you.identity().male = gender_selection;
         if( one_in( 10 ) ) {
             outfit = !gender_selection;
         } else {
@@ -4457,7 +4457,7 @@ bool character_creator_ui::handle_action( const std::string &action )
         you.randomize( false );
         update_uilist_entries();
     } else if( action == "CHANGE_GENDER" ) {
-        you.male = !you.male;
+        you.identity().male = !you.identity().male;
     } else if( action == "CHANGE_OUTFIT" ) {
         outfit = !outfit;
     } else if( action == "CHANGE_START_OF_CATACLYSM" ) {
@@ -4514,8 +4514,8 @@ bool character_creator_ui::handle_action( const std::string &action )
             ui::omap::setup_cities_menu( cities_menu, cities );
             std::optional<city> c = ui::omap::select_city( cities_menu, cities, false );
             if( c.has_value() ) {
-                you.starting_city = c;
-                you.world_origin = c->pos_om;
+                you.identity().starting_city = c;
+                you.identity().world_origin = c->pos_om;
             }
         }
     } else if( action == "CHOOSE_LOCATION" ) {
@@ -4553,21 +4553,21 @@ bool character_creator_ui::handle_action( const std::string &action )
             selected_location_index = choose_location( you );
         }
         if( selected_location_index == RANDOM_START_LOC_ENTRY ) {
-            you.random_start_location = true;
+            you.identity().random_start_location = true;
         } else if( selected_location_index >= 0 ) {
             for( const start_location &loc : start_locations::get_all() ) {
                 if( loc.id.id().to_i() == selected_location_index ) {
-                    you.random_start_location = false;
-                    you.start_location = loc.id;
+                    you.identity().random_start_location = false;
+                    you.identity().start_location = loc.id;
                     break;
                 }
             }
         }
     } else if( action == "CHANGE_NAME" ) {
-        string_input_popup_imgui popup( 60, you.name );
+        string_input_popup_imgui popup( 60, you.identity().name );
         popup.set_description( _( "Enter name.  Cancel to delete all." ) );
         popup.set_max_input_length( NAME_CHARACTER_LIMIT );
-        you.name = popup.query();
+        you.identity().name = popup.query();
     } else if( action == "CHANGE_AGE" ) {
         const int age_current = you.base_age();
         number_input_popup<int> age_query( 0, age_current,
@@ -4591,16 +4591,16 @@ bool character_creator_ui::handle_action( const std::string &action )
             you.set_base_height( clamp( height_result, min_allowed_height, max_allowed_height ) );
         }
     } else if( action == "CHANGE_BLOOD_TYPE" ) {
-        if( !you.blood_rh_factor ) {
-            you.blood_rh_factor = true;
+        if( !you.body_state().blood_rh_factor ) {
+            you.body_state().blood_rh_factor = true;
         } else {
-            if( static_cast<blood_type>( static_cast<int>( you.my_blood_type ) + 1 ) <
+            if( static_cast<blood_type>( static_cast<int>( you.body_state().my_blood_type ) + 1 ) <
                 blood_type::blood_acid ) {
-                you.my_blood_type = static_cast<blood_type>( static_cast<int>( you.my_blood_type ) + 1 );
-                you.blood_rh_factor = false;
+                you.body_state().my_blood_type = static_cast<blood_type>( static_cast<int>( you.body_state().my_blood_type ) + 1 );
+                you.body_state().blood_rh_factor = false;
             } else {
-                you.my_blood_type = static_cast<blood_type>( 0 );
-                you.blood_rh_factor = false;
+                you.body_state().my_blood_type = static_cast<blood_type>( 0 );
+                you.body_state().blood_rh_factor = false;
             }
         }
     } else if( action == "INCREASE_VALUE" ) {
@@ -4658,7 +4658,7 @@ void character_creator_callback::confirm( uilist *menu )
             const scenario *selected_scenario = cc_uistate.get_selected_scenario();
             ret_val<void> can_pick = selected_scenario->can_pick();
 
-            scenario_sorter sorter{ true, u.male, cities_enabled() };
+            scenario_sorter sorter{ true, u.identity().male, cities_enabled() };
 
             if( !can_pick.success() ) {
                 popup( can_pick.str() );
@@ -4687,11 +4687,11 @@ void character_creator_callback::confirm( uilist *menu )
             }
 
             // Remove traits from the previous profession
-            for( const trait_and_var &old : u.prof->get_locked_traits() ) {
+            for( const trait_and_var &old : u.identity().prof->get_locked_traits() ) {
                 u.toggle_trait_deps( old.trait );
             }
 
-            u.prof = &*selected_profession;
+            u.identity().prof = &*selected_profession;
 
             // Remove pre-selected traits that conflict
             // with the new profession's traits
@@ -4700,7 +4700,7 @@ void character_creator_callback::confirm( uilist *menu )
                     for( const trait_id &suspect_trait : u.get_mutations() ) {
                         if( are_conflicting_traits( new_trait.trait, suspect_trait ) ) {
                             popup( _( "Your trait %1$s has been removed since it conflicts with the %2$s's %3$s trait." ),
-                                   u.mutation_name( suspect_trait ), u.prof->gender_appropriate_name( u.male ), new_trait.name() );
+                                   u.mutation_name( suspect_trait ), u.identity().prof->gender_appropriate_name( u.identity().male ), new_trait.name() );
                             u.toggle_trait_deps( suspect_trait );
                         }
                     }
@@ -4724,13 +4724,13 @@ void character_creator_callback::confirm( uilist *menu )
             const profession *selected_hobby = &*cc_uistate.get_selected_hobby();
             // Toggle hobby
             bool enabling = false;
-            if( u.hobbies.count( selected_hobby ) == 0 ) {
+            if( u.identity().hobbies.count( selected_hobby ) == 0 ) {
                 // Add hobby, and decrement point cost
-                u.hobbies.insert( selected_hobby );
+                u.identity().hobbies.insert( selected_hobby );
                 enabling = true;
             } else {
                 // Remove hobby and refund point cost
-                u.hobbies.erase( selected_hobby );
+                u.identity().hobbies.erase( selected_hobby );
             }
 
             // Add or remove traits from hobby
@@ -4742,8 +4742,8 @@ void character_creator_callback::confirm( uilist *menu )
                     }
                     continue;
                 }
-                int from_other_hobbies = u.prof->is_locked_trait( trait ) ? 1 : 0;
-                for( const profession *hby : u.hobbies ) {
+                int from_other_hobbies = u.identity().prof->is_locked_trait( trait ) ? 1 : 0;
+                for( const profession *hby : u.identity().hobbies ) {
                     if( hby->ident() != selected_hobby->ident() && hby->is_locked_trait( trait ) ) {
                         from_other_hobbies++;
                     }
@@ -4787,7 +4787,7 @@ void character_creator_callback::confirm( uilist *menu )
             std::string variant;
 
             // Look through the profession bionics, and see if any of them conflict with this trait
-            std::vector<bionic_id> cbms_blocking_trait = bionics_cancelling_trait( u.prof->CBMs(), cur_trait );
+            std::vector<bionic_id> cbms_blocking_trait = bionics_cancelling_trait( u.identity().prof->CBMs(), cur_trait );
             const std::unordered_set<trait_id> conflicting_traits = u.get_conflicting_traits( cur_trait );
 
             if( u.has_trait( cur_trait ) ) {
@@ -4804,17 +4804,17 @@ void character_creator_callback::confirm( uilist *menu )
                     if( get_scenario()->is_locked_trait( cur_trait ) ) {
                         inc_type = 0;
                         popup( _( "Your scenario of %s prevents you from removing this trait." ),
-                               get_scenario()->gender_appropriate_name( u.male ) );
-                    } else if( u.prof->is_locked_trait( cur_trait ) ) {
+                               get_scenario()->gender_appropriate_name( u.identity().male ) );
+                    } else if( u.identity().prof->is_locked_trait( cur_trait ) ) {
                         inc_type = 0;
                         popup( _( "Your profession of %s prevents you from removing this trait." ),
-                               u.prof->gender_appropriate_name( u.male ) );
+                               u.identity().prof->gender_appropriate_name( u.identity().male ) );
                     }
-                    for( const profession *hobbies : u.hobbies ) {
+                    for( const profession *hobbies : u.identity().hobbies ) {
                         if( hobbies->is_locked_trait( cur_trait ) ) {
                             inc_type = 0;
                             popup( _( "Your background of %s prevents you from removing this trait." ),
-                                   hobbies->gender_appropriate_name( u.male ) );
+                                   hobbies->gender_appropriate_name( u.identity().male ) );
                         }
                     }
                 }
@@ -4828,9 +4828,9 @@ void character_creator_callback::confirm( uilist *menu )
                        enumerate_as_string( conflict_names ) );
             } else if( get_scenario()->is_forbidden_trait( cur_trait ) ) {
                 popup( _( "The scenario you picked prevents you from taking this trait!" ) );
-            } else if( u.prof->is_forbidden_trait( cur_trait ) ) {
+            } else if( u.identity().prof->is_forbidden_trait( cur_trait ) ) {
                 popup( _( "Your profession of %s prevents you from taking this trait." ),
-                       u.prof->gender_appropriate_name( u.male ) );
+                       u.identity().prof->gender_appropriate_name( u.identity().male ) );
             } else if( !cbms_blocking_trait.empty() ) {
                 // Grab a list of the names of the bionics that block this trait
                 // So that the player know what is preventing them from taking it
@@ -5309,7 +5309,7 @@ std::optional<martial_style_choice> query_martial_style_choice( const Character 
         AUTO_STYLE,
         STYLE_OFFSET
     };
-    const auto &arts = *you.martial_arts_data;
+    const auto &arts = *you.progression().martial_arts_data;
     auto selectable_styles = available_martial_styles( you, activating_bionic );
 
     input_context ctxt( "MELEE_STYLE_PICKER", keyboard_mode::keycode );

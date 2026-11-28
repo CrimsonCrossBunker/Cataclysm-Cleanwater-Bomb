@@ -87,7 +87,7 @@ void zone_sort_activity_actor::return_items_to_source( Character &you,
         const tripoint_bub_ms &src_bub )
 {
     const character_action_guard lifetime( you );
-    const uint64_t activity_generation = you.activity.identity_generation();
+    const uint64_t activity_generation = you.mind().activity.identity_generation();
     const auto context = get_map().get_context_reference();
     prune_picked_items( you );
     // Purge stale item_locations (can expire if items merged during multi-turn pickup)
@@ -116,8 +116,8 @@ void zone_sort_activity_actor::return_items_to_source( Character &you,
             item_location source = item;
             const int count = source->count();
             const int returned = transfer_sorted_item( you, source, src_bub, false );
-            if( !lifetime || !context || you.activity.identity_generation() != activity_generation ||
-                you.activity.actor.get() != this ) {
+            if( !lifetime || !context || you.mind().activity.identity_generation() != activity_generation ||
+                you.mind().activity.actor.get() != this ) {
                 return;
             }
             if( returned < count ) {
@@ -146,7 +146,7 @@ void zone_sort_activity_actor::deliver_picked_items( Character &you,
 {
     map &here = get_map();
     const character_action_guard lifetime( you );
-    const uint64_t activity_generation = you.activity.identity_generation();
+    const uint64_t activity_generation = you.mind().activity.identity_generation();
     const auto context = here.get_context_reference();
     const zone_manager &mgr = zone_manager::get_manager();
     const zone_query_context query = query_for( you );
@@ -217,8 +217,8 @@ void zone_sort_activity_actor::deliver_picked_items( Character &you,
                                          distance_fee_charged.count( drop_dest ) == 0;
             const int placed = transfer_sorted_item( you, source, drop_bub, vehicle_only );
             placed_mass += mass * placed / count;
-            if( !lifetime || !context || you.activity.identity_generation() != activity_generation ||
-                you.activity.actor.get() != this ) {
+            if( !lifetime || !context || you.mind().activity.identity_generation() != activity_generation ||
+                you.mind().activity.actor.get() != this ) {
                 if( lifetime ) {
                     if( placed > 0 && distance_unpaid ) {
                         you.mod_moves( -std::min( 100 * rl_dist( src_bub, drop_bub ), 500 ) );
@@ -264,7 +264,7 @@ bool zone_sort_activity_actor::try_adjacent_delivery( Character &you, item &this
 
     item_location source = sorting_source_location( src_bub, *it );
     const character_action_guard lifetime( you );
-    const uint64_t activity_generation = you.activity.identity_generation();
+    const uint64_t activity_generation = you.mind().activity.identity_generation();
     const auto context = here.get_context_reference();
 
     for( const tripoint_abs_ms &dest : dest_set ) {
@@ -289,8 +289,8 @@ bool zone_sort_activity_actor::try_adjacent_delivery( Character &you, item &this
         if( lifetime && placed > 0 ) {
             you.mod_moves( -handling_cost );
         }
-        if( !lifetime || !context || you.activity.identity_generation() != activity_generation ||
-            you.activity.actor.get() != this ) {
+        if( !lifetime || !context || you.mind().activity.identity_generation() != activity_generation ||
+            you.mind().activity.actor.get() != this ) {
             return placed > 0;
         }
         if( placed == 0 ) {
@@ -319,7 +319,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
 {
     map &here = get_map();
     const character_action_guard lifetime( you );
-    const uint64_t activity_generation = you.activity.identity_generation();
+    const uint64_t activity_generation = you.mind().activity.identity_generation();
     const auto context = here.get_context_reference();
     item_location source = sorting_source_location( src_bub, *it );
     if( !source ) {
@@ -328,7 +328,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
     item_location thisitem_loc;
     bool cart_at_source = false;
     if( zone_sorting::grabbed_cart( you, here ) ) {
-        const tripoint_bub_ms cart_position = you.pos_bub() + you.grab_point;
+        const tripoint_bub_ms cart_position = you.pos_bub() + you.body_state().grab_point;
         cart_at_source = ( cart_position == src_bub );
     }
 
@@ -355,7 +355,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
     // Keep a pending sorting batch separate from ordinary cargo stacks.
     activity_helpers::mark_activity_item( copy_thisitem, you );
     if( zone_sorting::grabbed_cart( you, here ) ) {
-        const tripoint_bub_ms cart_position = you.pos_bub() + you.grab_point;
+        const tripoint_bub_ms cart_position = you.pos_bub() + you.body_state().grab_point;
         if( std::optional<vpart_reference> ovp = here.veh_at( cart_position ).cargo() ) {
             vehicle &veh = ovp->vehicle();
             bool drag_ok = true;
@@ -401,8 +401,8 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
         if( lifetime && !source ) {
             you.mod_moves( -handling_cost );
         }
-        if( !lifetime || !context || you.activity.identity_generation() != activity_generation ||
-            you.activity.actor.get() != this ) {
+        if( !lifetime || !context || you.mind().activity.identity_generation() != activity_generation ||
+            you.mind().activity.actor.get() != this ) {
             if( thisitem_loc ) {
                 activity_helpers::clear_activity_item( *thisitem_loc );
             }
@@ -430,11 +430,11 @@ void zone_sort_activity_actor::stage_do( player_activity &act, Character &you )
     ( void )act;
     map &here = get_map();
     const character_action_guard lifetime( you );
-    const uint64_t activity_generation = you.activity.identity_generation();
+    const uint64_t activity_generation = you.mind().activity.identity_generation();
     const auto context = here.get_context_reference();
     const auto still_sorting = [&]() {
-        return lifetime && context && you.activity.identity_generation() == activity_generation &&
-               you.activity.actor.get() == this;
+        return lifetime && context && you.mind().activity.identity_generation() == activity_generation &&
+               you.mind().activity.actor.get() == this;
     };
     const zone_manager &mgr = zone_manager::get_manager();
     const zone_query_context query = query_for( you );
@@ -506,7 +506,7 @@ void zone_sort_activity_actor::stage_do( player_activity &act, Character &you )
         &query );
     bool skip_cart_cargo = false;
     if( !src_has_vehicle_unsorted && zone_sorting::grabbed_cart( you, here ) ) {
-        const tripoint_bub_ms cart_pos = you.pos_bub() + you.grab_point;
+        const tripoint_bub_ms cart_pos = you.pos_bub() + you.body_state().grab_point;
         skip_cart_cargo = ( cart_pos == src_bub );
     }
 
@@ -688,7 +688,7 @@ void zone_sort_activity_actor::stage_do( player_activity &act, Character &you )
         }
         bool cart_at_source = false;
         if( zone_sorting::grabbed_cart( you, here ) ) {
-            const tripoint_bub_ms cart_pos = you.pos_bub() + you.grab_point;
+            const tripoint_bub_ms cart_pos = you.pos_bub() + you.body_state().grab_point;
             cart_at_source = ( cart_pos == src_bub );
         }
         if( cart_or_carry_blocked && cart_at_source ) {

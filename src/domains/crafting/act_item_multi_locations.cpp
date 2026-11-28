@@ -259,7 +259,7 @@ void prune_same_tile_locations( Character &you, std::unordered_set<tripoint_abs_
             if( &guy == &you ) {
                 continue;
             }
-            if( guy.has_player_activity() && guy.activity.placement == *src_set_iter ) {
+            if( guy.has_player_activity() && guy.mind().activity.placement == *src_set_iter ) {
                 src_set_iter = src_set.erase( src_set_iter );
                 skip = true;
                 break;
@@ -562,7 +562,7 @@ bool out_of_moves( Character &you )
 {
     if( you.get_moves() <= 0 ) {
         // Restart activity and break from cycle.
-        you.activity_vehicle_part_index = -1;
+        you.mind().activity_vehicle_part_index = -1;
         return true;
     }
     return false;
@@ -571,7 +571,7 @@ bool out_of_moves( Character &you )
 void revert_npc_post_activity( Character &you, activity_id, bool no_locations )
 {
     // if we got here, we need to revert otherwise NPC will be stuck in AI Limbo and have a head explosion.
-    if( you.is_npc() && ( you.backlog.empty() || no_locations ) ) {
+    if( you.is_npc() && ( you.mind().backlog.empty() || no_locations ) ) {
         /**
         * This should really be a debug message, but too many places rely on this broken behavior.
         * debugmsg( "Reverting %s activity for %s, probable infinite loop", activity_to_restore.c_str(),
@@ -579,7 +579,7 @@ void revert_npc_post_activity( Character &you, activity_id, bool no_locations )
         */
         check_npc_revert( you );
     }
-    you.activity_vehicle_part_index = -1;
+    you.mind().activity_vehicle_part_index = -1;
 }
 
 } //namespace multi_activity_actor

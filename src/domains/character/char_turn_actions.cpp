@@ -175,7 +175,7 @@ static const trait_id trait_SHOUT3( "SHOUT3" );
 
 void Character::action_taken()
 {
-    nv_cached = false;
+    body_state_.nv_cached = false;
 }
 
 void Character::process_turn()
@@ -185,7 +185,7 @@ void Character::process_turn()
     clear_miss_reasons();
     migrate_items_to_storage( false );
 
-    for( bionic &i : *my_bionics ) {
+    for( bionic &i : *body_state_.my_bionics ) {
         if( i.incapacitated_time > 0_turns ) {
             i.incapacitated_time -= 1_turns;
             if( i.incapacitated_time == 0_turns ) {
@@ -203,16 +203,16 @@ void Character::process_turn()
 
     // If we're actively handling something we can't just drop it on the ground
     // in the middle of handling it
-    if( activity.targets.empty() && activity.do_drop_invalid_inventory() ) {
+    if( mind_.activity.targets.empty() && mind_.activity.do_drop_invalid_inventory() ) {
         drop_invalid_inventory();
     }
-    if( leak_level_dirty ) {
+    if( inventory_.leak_level_dirty ) {
         calculate_leak_level();
     }
     process_items( &here );
     leak_items();
     // Didn't just pick something up
-    last_item = itype_id::NULL_ID();
+    inventory_.last_item = itype_id::NULL_ID();
 
     cache_visit_items_with( "is_relic", &item::is_relic, [this]( item_location & it ) {
         it->process_relic( this, pos_bub() );
@@ -254,13 +254,13 @@ void Character::process_turn()
         // Scent increases fast at first, and slows down as it approaches normal levels.
         // Estimate it will take about norm_scent * 2 turns to go from 0 - norm_scent / 2
         // Without smelly trait this is about 1.5 hrs. Slows down significantly after that.
-        if( scent < rng( 0, norm_scent ) ) {
-            scent++;
+        if( body_state_.scent < rng( 0, norm_scent ) ) {
+            body_state_.scent++;
         }
 
         // Unusually high scent decreases steadily until it reaches normal levels.
-        if( scent > norm_scent ) {
-            scent--;
+        if( body_state_.scent > norm_scent ) {
+            body_state_.scent--;
         }
     }
 
@@ -268,11 +268,11 @@ void Character::process_turn()
 
     // We can dodge again! Assuming we can actually move...
     if( in_sleep_state() ) {
-        blocks_left = 0;
+        body_state_.blocks_left = 0;
         set_dodges_left( 0 );
         set_free_dodges_left( 0 );
     } else if( moves > 0 ) {
-        blocks_left = get_num_blocks();
+        body_state_.blocks_left = get_num_blocks();
         set_dodges_left( get_num_dodges() );
         set_free_dodges_left( get_num_free_dodges() );
     }
@@ -284,8 +284,8 @@ void Character::process_turn()
     for( auto &style : autolearn_martialart_types() ) {
         const matype_id &ma( style );
 
-        if( !martial_arts_data->has_martialart( ma ) && can_autolearn( ma ) ) {
-            martial_arts_data->add_martialart( ma );
+        if( !progression_.martial_arts_data->has_martialart( ma ) && can_autolearn( ma ) ) {
+            progression_.martial_arts_data->add_martialart( ma );
             add_msg_if_player( m_info, _( "You have learned a new style: %s!" ), ma.obj().name );
         }
     }
@@ -296,10 +296,10 @@ void Character::process_turn()
         !has_effect( effect_sleep ) && !has_effect( effect_narcosis ) ) {
         const tripoint_abs_omt ompos = pos_abs_omt();
         const point_abs_omt pos = ompos.xy();
-        if( overmap_time.find( pos ) == overmap_time.end() ) {
-            overmap_time[pos] = 1_turns;
+        if( progression_.overmap_time.find( pos ) == progression_.overmap_time.end() ) {
+            progression_.overmap_time[pos] = 1_turns;
         } else {
-            overmap_time[pos] += 1_turns;
+            progression_.overmap_time[pos] += 1_turns;
         }
     }
     // Decay time spent in other overmap tiles.
@@ -314,8 +314,8 @@ void Character::process_turn()
         } else if( has_trait( trait_NOMAD3 ) ) {
             decay_time = 28_days;
         }
-        auto it = overmap_time.begin();
-        while( it != overmap_time.end() ) {
+        auto it = progression_.overmap_time.begin();
+        while( it != progression_.overmap_time.end() ) {
             if( it->first == ompos.xy() ) {
                 ++it;
                 continue;
@@ -332,7 +332,7 @@ void Character::process_turn()
                 const time_duration updated_value = it->second - decay_amount;
                 if( updated_value <= 0_turns ) {
                     // We can stop tracking this tile if there's no longer any time recorded there.
-                    it = overmap_time.erase( it );
+                    it = progression_.overmap_time.erase( it );
                     continue;
                 } else {
                     it->second = updated_value;
@@ -376,7 +376,7 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
 
     const auto highest_skill = [&]() {
         std::pair<skill_id, int> result( skill_id::NULL_ID(), -1 );
-        for( const auto &pair : *_skills ) {
+        for( const auto &pair : *progression_._skills ) {
             const SkillLevel &lobj = pair.second;
             if( lobj.level() > result.second ) {
                 result = std::make_pair( pair.first, lobj.level() );
@@ -443,7 +443,7 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
             // Base reduction on the larger of 1% of total, or practice amount.
             // The latter kicks in when long actions like crafting
             // apply many turns of gains at once.
-            double focus_drain = std::max( focus_pool / 100, amount );
+            double focus_drain = std::max( mind_.focus_pool / 100, amount );
 
             // Low sensitivity speeds focus burnout by up to +50%,
             // high sensitivity slows it down to -50%.
@@ -458,12 +458,12 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
             // as it approaches zero. As such, the square function would not be used if the drain is
             // larger or equal to 1000 to avoid the runaway, and the original drain gets applied instead.
             if( focus_drain >= 1000 ) {
-                focus_pool -= static_cast<int>( focus_drain );
+                mind_.focus_pool -= static_cast<int>( focus_drain );
             } else {
-                focus_pool -= static_cast<int>( ( focus_drain * focus_drain ) / 1000 );
+                mind_.focus_pool -= static_cast<int>( ( focus_drain * focus_drain ) / 1000 );
             }
         }
-        focus_pool = std::max( focus_pool, 0 );
+        mind_.focus_pool = std::max( mind_.focus_pool, 0 );
     }
 
     get_skill_level_object( id ).practice();
@@ -593,11 +593,11 @@ void Character::signal_nemesis()
 void Character::pause()
 {
     set_moves( 0 );
-    recoil = MAX_RECOIL;
+    body_state_.recoil = MAX_RECOIL;
     map &here = get_map();
 
     // effects of being partially/fully underwater
-    if( !in_vehicle && !here.has_flag_furn( "BRIDGE", pos_bub( ) ) ) {
+    if( !body_state_.in_vehicle && !here.has_flag_furn( "BRIDGE", pos_bub( ) ) ) {
         if( underwater ) {
             // TODO: gain "swimming" proficiency but not "athletics" skill
             drench( 100, get_drenching_body_parts(), false );
@@ -644,7 +644,7 @@ void Character::pause()
     }
 
     // put pressure on bleeding wound, prioritizing most severe bleeding that you can compress
-    if( !controlling_vehicle && !is_armed() && has_effect( effect_bleed ) ) {
+    if( !body_state_.controlling_vehicle && !is_armed() && has_effect( effect_bleed ) ) {
         int max = 0;
         bodypart_id bp_id = most_staunchable_bp( max );
 
@@ -677,8 +677,8 @@ void Character::pause()
         }
     }
     // on-pause effects for martial arts
-    martial_arts_data->ma_onpause_effects( *this );
-    magic->channel_magic( *this );
+    progression_.martial_arts_data->ma_onpause_effects( *this );
+    progression_.magic->channel_magic( *this );
 
     if( is_npc() ) {
         // The stuff below doesn't apply to NPCs
@@ -686,7 +686,7 @@ void Character::pause()
         return;
     }
 
-    if( in_vehicle && one_in( 8 ) ) {
+    if( body_state_.in_vehicle && one_in( 8 ) ) {
         VehicleList vehs = here.get_vehicles();
         vehicle *veh = nullptr;
         for( wrapped_vehicle &v : vehs ) {

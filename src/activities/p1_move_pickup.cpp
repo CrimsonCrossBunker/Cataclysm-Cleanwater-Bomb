@@ -144,7 +144,7 @@ void move_items_activity_actor::do_turn( player_activity &act, Character &who )
                 return;
             }
             if( hauling_mode ) {
-                who.haul_list.insert( who.haul_list.end(), dropped_items.begin(), dropped_items.end() );
+                who.inventory_state().haul_list.insert( who.inventory_state().haul_list.end(), dropped_items.begin(), dropped_items.end() );
             }
         }
         if( !activity_current() ) {

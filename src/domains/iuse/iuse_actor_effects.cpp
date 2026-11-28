@@ -266,7 +266,7 @@ std::optional<int> consume_drug_iuse::use( Character *p, item &it, map *here,
         const int high = v.first->RDA_to_default( v.second.second );
 
         // have to update the daily estimate with the vitamins from the drug as well
-        p->daily_vitamins[v.first].first += lo;
+        p->metabolism().daily_vitamins[v.first].first += lo;
 
         p->vitamin_mod( v.first, rng( lo, high ) );
     }

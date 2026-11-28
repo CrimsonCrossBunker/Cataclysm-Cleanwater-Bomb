@@ -276,7 +276,7 @@ int npc::autonomous_pickup_quantity( const item &it )
         const double score = autonomous_armor_score( it );
         double existing = 0;
         int worn_copies = 0;
-        for( const item_location &old_loc : worn.top_items_loc( *this ) ) {
+        for( const item_location &old_loc : inventory_.worn.top_items_loc( *this ) ) {
             const item &old = *old_loc;
             worn_copies += old.typeId() == it.typeId() ? 1 : 0;
             if( same_slot( *this, old, it ) ) {
@@ -423,7 +423,7 @@ bool npc::autonomous_patient_reserved( const Character &patient ) const
 bool npc::autonomous_patient_route( const Character &patient )
 {
     map &here = get_map();
-    if( patient.is_dead_state() || patient.in_vehicle || patient.posz() != posz() ||
+    if( patient.is_dead_state() || patient.body_state().in_vehicle || patient.posz() != posz() ||
         !sees( here, patient ) || sees_dangerous_field( patient.pos_bub() ) ||
         is_no_go_position( patient.pos_abs() ) ) {
         return false;
@@ -483,7 +483,7 @@ bool npc::autonomous_target_reserved( const item &it ) const
 
 bool npc::autonomous_equipment_step()
 {
-    if( !is_player_ally() || !is_safe() || in_vehicle || activity || in_sleep_state() ) {
+    if( !is_player_ally() || !is_safe() || body_state_.in_vehicle || mind_.activity || in_sleep_state() ) {
         return false;
     }
     int inventory_size = 0;
@@ -520,7 +520,7 @@ bool npc::autonomous_equipment_step()
         double old_score = 0;
         item_location old_location;
         int conflicts = 0;
-        for( const item_location &old_loc : worn.top_items_loc( *this ) ) {
+        for( const item_location &old_loc : inventory_.worn.top_items_loc( *this ) ) {
             const item &old = *old_loc;
             if( same_slot( *this, old, *node ) ) {
                 ++conflicts;
@@ -571,8 +571,8 @@ bool npc::autonomous_equipment_step()
 bool npc::autonomous_weapon_step()
 {
     const Character *leader = follower_leader();
-    if( !leader || !is_player_ally() || attitude != NPCATT_FOLLOW || in_vehicle || leader->in_vehicle ||
-        activity || in_sleep_state() || !rules.has_flag( ally_rule::allow_pick_up ) ||
+    if( !leader || !is_player_ally() || attitude != NPCATT_FOLLOW || body_state_.in_vehicle || leader->body_state().in_vehicle ||
+        mind_.activity || in_sleep_state() || !rules.has_flag( ally_rule::allow_pick_up ) ||
         !sees( get_map(), *leader ) || rl_dist( pos_bub(), leader->pos_bub() ) > 4 ) {
         return false;
     }
@@ -597,7 +597,7 @@ bool npc::autonomous_weapon_step()
         return false;
     }
     // Rule changes must not reuse an evaluation made with different weapon permissions.
-    cached_info.erase( "weapon_value" );
+    mind_.cached_info.erase( "weapon_value" );
     const double current = evaluate_weapon( held ? *held : null_item_reference() );
     const Creature *target = current_target();
     if( !target ) {
@@ -768,7 +768,7 @@ int npc::autonomous_care_priority( const Character &patient )
 
 Character *npc::autonomous_triage_patient()
 {
-    if( !is_player_ally() || attitude != NPCATT_FOLLOW || in_vehicle || activity ||
+    if( !is_player_ally() || attitude != NPCATT_FOLLOW || body_state_.in_vehicle || mind_.activity ||
         in_sleep_state() || !is_safe() ) {
         return nullptr;
     }
@@ -778,7 +778,7 @@ Character *npc::autonomous_triage_patient()
     best_options.clear_all();
     const auto consider = [&]( Character & patient ) {
         if( patient.is_dead_state() || ( &patient != this &&
-                                         ( patient.in_vehicle || patient.posz() != posz() ||
+                                         ( patient.body_state().in_vehicle || patient.posz() != posz() ||
                                            rl_dist( pos_bub(), patient.pos_bub() ) > 4 || !sees( get_map(), patient ) ||
                                            autonomous_patient_reserved( patient ) ) ) ) {
             return;
@@ -855,11 +855,11 @@ bool npc::autonomous_maintenance_allowed() const
 bool npc::autonomous_follow_maintenance()
 {
     const Character *leader = follower_leader();
-    if( !autonomous_maintenance_allowed() || in_vehicle ||
-        activity || in_sleep_state() || !is_safe() || sees_dangerous_field( pos_bub() ) ) {
+    if( !autonomous_maintenance_allowed() || body_state_.in_vehicle ||
+        mind_.activity || in_sleep_state() || !is_safe() || sees_dangerous_field( pos_bub() ) ) {
         return false;
     }
-    const bool together = leader && attitude == NPCATT_FOLLOW && !leader->in_vehicle &&
+    const bool together = leader && attitude == NPCATT_FOLLOW && !leader->body_state().in_vehicle &&
                           sees( get_map(), *leader ) &&
                           rl_dist( pos_bub(), leader->pos_bub() ) <= 4;
     if( autonomy.plan.task != npc_autonomy_task::none && autonomous_continue_plan() ) {

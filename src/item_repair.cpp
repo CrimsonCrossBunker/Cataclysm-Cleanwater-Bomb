@@ -163,7 +163,7 @@ item_location resolve_target( Character &who, map &here, const repair_target &se
     vehicle *veh = source.vehicle > 0 ? vehicle::find_vehicle_by_uid( here, source.vehicle ) : nullptr;
     if( !veh || source.path.size() != 1 || source.path.front() <= 0 ||
         !here.inbounds( source.position ) || source.position.z() != selection.origin.z() ||
-        veh->magic || std::abs( veh->velocity ) > 100 || who.controlling_vehicle ||
+        veh->magic || std::abs( veh->velocity ) > 100 || who.body_state().controlling_vehicle ||
         !who.has_morale_to_craft() || veh->get_owner() != selection.vehicle_owner ||
         ( veh->has_owner() && !veh->is_owned_by( who ) && !selection.allow_theft ) ||
         !vehicle_work_in_reach( who, here, *veh ) ) {
@@ -229,9 +229,9 @@ bool authorize_vehicle_work( Character &who, map &here, repair_target &selection
     const auto vehicle_ref = veh.get_safe_reference();
     const auto context = here.get_context_reference();
     const character_action_guard lifetime( who );
-    const auto generation = who.activity.identity_generation();
+    const auto generation = who.mind().activity.identity_generation();
     if( !veh.handle_potential_theft( who, false, false ) || !lifetime || !context ||
-        !vehicle_ref || who.activity.identity_generation() != generation ) {
+        !vehicle_ref || who.mind().activity.identity_generation() != generation ) {
         return false;
     }
     selection.vehicle_owner = vehicle_ref->get_owner();
@@ -241,7 +241,7 @@ bool authorize_vehicle_work( Character &who, map &here, repair_target &selection
 
 bool start_owned_mending( Character &who, map &here, mending_selection selection )
 {
-    if( who.activity || who.get_moves() <= 0 ) {
+    if( who.mind().activity || who.get_moves() <= 0 ) {
         return false;
     }
     who.invalidate_crafting_inventory();

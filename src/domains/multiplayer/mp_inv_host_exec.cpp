@@ -121,12 +121,12 @@ std::string execute_inventory_activity_request( Character &who, map &here,
             state.dialogue_session.reset();
         }
     }
-    const bool authoritative = who.activity &&
-                               who.activity.execution() == activity_execution::authoritative;
+    const bool authoritative = who.mind().activity &&
+                               who.mind().activity.execution() == activity_execution::authoritative;
     activity_host_tracking tracking;
     tracking.authoritative = authoritative;
-    if( who.activity && who.activity.actor ) {
-        who.activity.actor->collect_host_replication_hints( who, here, tracking );
+    if( who.mind().activity && who.mind().activity.actor ) {
+        who.mind().activity.actor->collect_host_replication_hints( who, here, tracking );
     }
     state.tracks_body = state.tracks_body || tracking.tracks_body;
     state.tracks_needs = state.tracks_needs || tracking.tracks_needs;
@@ -137,28 +137,28 @@ std::string execute_inventory_activity_request( Character &who, map &here,
     if( authoritative ) {
         state.tracks_item_use = state.tracks_body = state.tracks_needs = true;
         state.refresh_observers = state.refresh_observers ||
-                                  who.activity.id() == ACT_START_ENGINES ||
-                                  who.activity.id() == ACT_START_FIRE ||
-                                  who.activity.id() == ACT_CHOP_TREE ||
-                                  who.activity.id() == ACT_CHOP_LOGS ||
-                                  who.activity.id() == ACT_CHOP_PLANKS ||
-                                  who.activity.id() == ACT_CHURN ||
-                                  who.activity.id() == ACT_LONGSALVAGE ||
-                                  who.activity.id() == ACT_VEHICLE_FOLD ||
-                                  who.activity.id() == ACT_VEHICLE_UNFOLD ||
-                                  who.activity.id() == ACT_HOTWIRE_CAR ||
-                                  who.activity.id() == ACT_REMOTE_VEHICLE ||
-                                  who.activity.id() == ACT_FILL_LIQUID ||
-                                  who.activity.id() == ACT_SPELLCASTING ||
-                                  who.activity.id() == ACT_MOVE_LOOT ||
-                                  who.activity.id() == ACT_FURNITURE_MOVE ||
-                                  who.activity.id() == ACT_MOVE_ITEMS ||
-                                  who.activity.id() == ACT_WEAR ||
-                                  who.activity.id() == ACT_GLIDE ||
-                                  who.activity.id() == ACT_TRAIN ||
-                                  who.activity.id() == ACT_WAIT_NPC ||
-                                  who.activity.id() == ACT_SOCIALIZE;
-        if( who.activity.id() == ACT_START_FIRE || who.activity.id() == ACT_FILL_LIQUID ) {
+                                  who.mind().activity.id() == ACT_START_ENGINES ||
+                                  who.mind().activity.id() == ACT_START_FIRE ||
+                                  who.mind().activity.id() == ACT_CHOP_TREE ||
+                                  who.mind().activity.id() == ACT_CHOP_LOGS ||
+                                  who.mind().activity.id() == ACT_CHOP_PLANKS ||
+                                  who.mind().activity.id() == ACT_CHURN ||
+                                  who.mind().activity.id() == ACT_LONGSALVAGE ||
+                                  who.mind().activity.id() == ACT_VEHICLE_FOLD ||
+                                  who.mind().activity.id() == ACT_VEHICLE_UNFOLD ||
+                                  who.mind().activity.id() == ACT_HOTWIRE_CAR ||
+                                  who.mind().activity.id() == ACT_REMOTE_VEHICLE ||
+                                  who.mind().activity.id() == ACT_FILL_LIQUID ||
+                                  who.mind().activity.id() == ACT_SPELLCASTING ||
+                                  who.mind().activity.id() == ACT_MOVE_LOOT ||
+                                  who.mind().activity.id() == ACT_FURNITURE_MOVE ||
+                                  who.mind().activity.id() == ACT_MOVE_ITEMS ||
+                                  who.mind().activity.id() == ACT_WEAR ||
+                                  who.mind().activity.id() == ACT_GLIDE ||
+                                  who.mind().activity.id() == ACT_TRAIN ||
+                                  who.mind().activity.id() == ACT_WAIT_NPC ||
+                                  who.mind().activity.id() == ACT_SOCIALIZE;
+        if( who.mind().activity.id() == ACT_START_FIRE || who.mind().activity.id() == ACT_FILL_LIQUID ) {
             for( const tripoint_bub_ms &p : here.points_in_radius( who.pos_bub( here ), 1 ) ) {
                 state.changed_tiles.push_back( here.get_abs( p ) );
             }
@@ -173,8 +173,8 @@ std::string execute_inventory_activity_request( Character &who, map &here,
     if( authoritative && tracking.refresh_vehicles_at_tiles ) {
         refresh_vehicles_at_changed_tiles( here, state );
     }
-    if( authoritative && who.activity.id() == ACT_FILL_LIQUID ) {
-        append_owned_liquid_transfer_changes( who.activity, state.changed_tiles,
+    if( authoritative && who.mind().activity.id() == ACT_FILL_LIQUID ) {
+        append_owned_liquid_transfer_changes( who.mind().activity, state.changed_tiles,
                                               state.refresh_vehicle_snapshots );
         refresh_vehicles_at_changed_tiles( here, state );
     }
@@ -205,7 +205,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
                 }
             }
         } else if( owns_inventory_activity( who ) && request.get_string( "activity" ) ==
-                   std::to_string( who.activity.identity_generation() ) ) {
+                   std::to_string( who.mind().activity.identity_generation() ) ) {
             // Cancellation covers every actor; reload accessibility is checked only later.
             // NOLINTNEXTLINE(bugprone-branch-clone)
             if( operation == "cancel" ) {
@@ -223,11 +223,11 @@ std::string execute_inventory_activity_request( Character &who, map &here,
                     state.refresh_vehicle_snapshots,
                     &action_log
                 };
-                if( who.activity.actor ) {
-                    who.activity.actor->handle_host_operation( who, here, operation, request, op_ctx );
-                } else if( who.activity.execution() == activity_execution::authoritative &&
+                if( who.mind().activity.actor ) {
+                    who.mind().activity.actor->handle_host_operation( who, here, operation, request, op_ctx );
+                } else if( who.mind().activity.execution() == activity_execution::authoritative &&
                            operation == "step" && who.get_moves() > 0 ) {
-                    who.activity.do_turn( who );
+                    who.mind().activity.do_turn( who );
                 }
                 for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
                     state.changed_tiles.emplace_back( coord.x, coord.y, coord.z );
@@ -239,10 +239,10 @@ std::string execute_inventory_activity_request( Character &who, map &here,
     if( !lifetime ) {
         return {};
     }
-    if( !who.activity || !who.activity.actor || !who.activity.actor->uses_host_placement() ) {
+    if( !who.mind().activity || !who.mind().activity.actor || !who.mind().activity.actor->uses_host_placement() ) {
         state.needs_placement = false;
     }
-    if( who.activity && who.activity.execution() == activity_execution::authoritative ) {
+    if( who.mind().activity && who.mind().activity.execution() == activity_execution::authoritative ) {
         state.tracks_item_use = state.tracks_body = state.tracks_needs = true;
     }
     const std::string combat = make_combat_result( who, inventory );
@@ -277,30 +277,30 @@ std::string execute_inventory_activity_request( Character &who, map &here,
         state.automatic_mining_target.reset();
     }
     const std::optional<int> explicit_progress =
-        who.activity && who.activity.actor ?
-        who.activity.actor->explicit_progress_counter( here ) : std::nullopt;
+        who.mind().activity && who.mind().activity.actor ?
+        who.mind().activity.actor->explicit_progress_counter( here ) : std::nullopt;
     out.member( "activity", state.dialogue_session ? dialogue_session_activity_id(
                     *state.dialogue_session ) :
-                active ? std::to_string( who.activity.identity_generation() ) : "" );
-    out.member( "moves_total", explicit_progress ? 10000000 : active ? who.activity.moves_total : 0 );
+                active ? std::to_string( who.mind().activity.identity_generation() ) : "" );
+    out.member( "moves_total", explicit_progress ? 10000000 : active ? who.mind().activity.moves_total : 0 );
     out.member( "moves_left", explicit_progress ?
                 10000000 - std::clamp( *explicit_progress, 0, 10000000 ) :
-                active ? who.activity.moves_left : 0 );
+                active ? who.mind().activity.moves_left : 0 );
     if( state.dialogue_session ) {
         out.member( "dialogue_prompt", dialogue_session_prompt( *state.dialogue_session ) );
     }
-    if( who.activity && who.activity.actor ) {
-        who.activity.actor->write_host_status( who, who.activity, active, state.needs_placement, out );
+    if( who.mind().activity && who.mind().activity.actor ) {
+        who.mind().activity.actor->write_host_status( who, who.mind().activity, active, state.needs_placement, out );
     }
     if( active && state.tracks_item_use ) {
-        out.member( "item_use_progress", who.activity.get_verb().translated() );
+        out.member( "item_use_progress", who.mind().activity.get_verb().translated() );
     }
     out.member( "radio_car" );
     write_radio_car_binding( who, here, out );
     out.member( "remote_vehicle" );
     write_remote_vehicle_binding( who, here, out );
-    out.member( "controlling_vehicle", who.controlling_vehicle );
-    out.member( "in_vehicle", who.in_vehicle );
+    out.member( "controlling_vehicle", who.body_state().controlling_vehicle );
+    out.member( "in_vehicle", who.body_state().in_vehicle );
     out.member( "needs_placement", state.needs_placement );
     if( state.tracks_needs ) {
         out.member( "needs" );
@@ -310,8 +310,8 @@ std::string execute_inventory_activity_request( Character &who, map &here,
         out.member( "body" );
         who.store_turn_state( out );
         out.member( "practice" );
-        const bool suppress_practice = who.activity && who.activity.actor &&
-                                       who.activity.actor->suppresses_practice_sync();
+        const bool suppress_practice = who.mind().activity && who.mind().activity.actor &&
+                                       who.mind().activity.actor->suppresses_practice_sync();
         const bool learned = state.tracks_dialogue || state.tracks_item_use || state.tracks_walking ||
                              ( state.tracks_crafting && !suppress_practice );
         who.store_practice_state( out, learned );
@@ -319,7 +319,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
         write_mission_view( out, who );
     }
     if( state.tracks_dialogue || state.tracks_item_use || state.tracks_walking ) {
-        out.member( "lua_character_state", who.lua_character_state );
+        out.member( "lua_character_state", who.identity().lua_character_state );
     }
     if( state.tracks_dialogue ) {
         out.member( "radio_contacts" );
@@ -327,7 +327,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
     }
     if( state.tracks_dialogue || state.tracks_item_use ) {
         out.member( "casting_state" );
-        who.magic->store_casting_state( out );
+        who.progression().magic->store_casting_state( out );
     }
     out.member( "combat" );
     *out.get_stream() << combat;

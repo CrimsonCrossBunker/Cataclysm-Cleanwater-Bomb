@@ -221,9 +221,9 @@ static void test_reloading( item &target, item &ammo, bool expect_success = true
     INFO( "Tried to reload " << target.tname() << " with " << ammo.tname() );
 
     if( expect_success ) {
-        CHECK( dummy.activity );
+        CHECK( dummy.mind().activity );
     } else {
-        CHECK( !dummy.activity );
+        CHECK( !dummy.mind().activity );
     }
 
     process_activity( dummy );
@@ -996,7 +996,7 @@ TEST_CASE( "reload_gun_with_integral_magazine_using_speedloader", "[reload] [gun
     REQUIRE( opt );
 
     dummy.assign_activity( reload_activity_actor( std::move( opt ) ) );
-    if( !!dummy.activity ) {
+    if( !!dummy.mind().activity ) {
         process_activity( dummy );
     }
 
@@ -1074,7 +1074,7 @@ static void reload_a_revolver( Character &dummy, item &gun, item &ammo )
     }
     while( dummy.get_wielded_item()->remaining_ammo_capacity() > 0 ) {
         g->reload_weapon( false );
-        REQUIRE( dummy.activity );
+        REQUIRE( dummy.mind().activity );
         process_activity( dummy );
         CAPTURE( dummy.get_wielded_item()->typeId() );
         CAPTURE( ammo.typeId() );
@@ -1096,7 +1096,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
         WHEN( "the player triggers auto reload" ) {
             g->reload_weapon( false );
             THEN( "No activity is generated" ) {
-                CHECK( !dummy.activity );
+                CHECK( !dummy.mind().activity );
             }
         }
     }
@@ -1115,7 +1115,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
             WHEN( "the player triggers auto reload again" ) {
                 g->reload_weapon( false );
                 THEN( "no activity is generated" ) {
-                    CHECK( !dummy.activity );
+                    CHECK( !dummy.mind().activity );
                 }
             }
         }
@@ -1134,7 +1134,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
                     CHECK( dummy.find_reloadables().size() == 1 );
                 }
                 THEN( "no activity is generated" ) {
-                    CHECK( !dummy.activity );
+                    CHECK( !dummy.mind().activity );
                 }
                 WHEN( "the player triggers auto reload until the second revolver is full" ) {
                     reload_a_revolver( dummy, *gun2, *ammo );
@@ -1150,8 +1150,8 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
                         CHECK( dummy.find_reloadables().empty() );
                     }
                     THEN( "no activity is generated" ) {
-                        CAPTURE( dummy.activity.id() );
-                        CHECK( !dummy.activity );
+                        CAPTURE( dummy.mind().activity.id() );
+                        CHECK( !dummy.mind().activity );
                     }
                     WHEN( "the player triggers auto reload again with no reloadables" ) {
                         CAPTURE( dummy.get_wielded_item()->ammo_remaining( ) );
@@ -1159,8 +1159,8 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
 
                         g->reload_weapon( false );
                         THEN( "no activity is generated" ) {
-                            CAPTURE( dummy.activity.id() );
-                            CHECK( !dummy.activity );
+                            CAPTURE( dummy.mind().activity.id() );
+                            CHECK( !dummy.mind().activity );
                         }
                     }
                 }
@@ -1170,7 +1170,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
 
     GIVEN( "a player wielding an unloaded gun, carrying an unloaded magazine, and carrying ammo for the magazine" ) {
         dummy.clear_worn();
-        dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+        dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
         item_location ammo = dummy.i_add( item( itype_9mm, calendar::turn_zero, 50 ) );
         const cata::value_ptr<islot_ammo> &ammo_type = ammo->type->ammo;
         REQUIRE( ammo_type );
@@ -1186,7 +1186,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
 
         WHEN( "the player triggers auto reload" ) {
             g->reload_weapon( false );
-            REQUIRE( dummy.activity );
+            REQUIRE( dummy.mind().activity );
             process_activity( dummy );
 
             THEN( "the associated magazine is reloaded" ) {
@@ -1199,7 +1199,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
             }
             WHEN( "the player triggers auto reload again" ) {
                 g->reload_weapon( false );
-                REQUIRE( dummy.activity );
+                REQUIRE( dummy.mind().activity );
                 process_activity( dummy );
 
                 THEN( "The magazine is loaded into the gun" ) {
@@ -1208,7 +1208,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
                 WHEN( "the player triggers auto reload again" ) {
                     g->reload_weapon( false );
                     THEN( "No activity is generated" ) {
-                        CHECK( !dummy.activity );
+                        CHECK( !dummy.mind().activity );
                     }
                 }
             }
@@ -1222,7 +1222,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
 
             WHEN( "the player triggers auto reload" ) {
                 g->reload_weapon( false );
-                REQUIRE( dummy.activity );
+                REQUIRE( dummy.mind().activity );
                 process_activity( dummy );
 
                 THEN( "the associated magazine is reloaded" ) {
@@ -1235,7 +1235,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
                 }
                 WHEN( "the player triggers auto reload again" ) {
                     g->reload_weapon( false );
-                    REQUIRE( dummy.activity );
+                    REQUIRE( dummy.mind().activity );
                     process_activity( dummy );
 
                     THEN( "The magazine is loaded into the gun" ) {
@@ -1243,7 +1243,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
                     }
                     WHEN( "the player triggers auto reload again" ) {
                         g->reload_weapon( false );
-                        REQUIRE( dummy.activity );
+                        REQUIRE( dummy.mind().activity );
                         process_activity( dummy );
 
                         THEN( "the second associated magazine is reloaded" ) {
@@ -1257,7 +1257,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
                         WHEN( "the player triggers auto reload again" ) {
                             g->reload_weapon( false );
                             THEN( "No activity is generated" ) {
-                                CHECK( !dummy.activity );
+                                CHECK( !dummy.mind().activity );
                             }
                         }
                     }
@@ -1285,7 +1285,7 @@ TEST_CASE( "reload_liquid_container", "[reload] [liquid]" )
 
     SECTION( "reload liquid into empty container" ) {
         g->reload_wielded();
-        REQUIRE( dummy.activity );
+        REQUIRE( dummy.mind().activity );
         process_activity( dummy );
         CHECK( dummy.get_wielded_item()->get_contents_volume() == ammo_volume );
         CHECK( ammo_jug->get_contents_volume() == units::volume() );
@@ -1296,7 +1296,7 @@ TEST_CASE( "reload_liquid_container", "[reload] [liquid]" )
         units::volume initial_volume = water_one.volume();
         dummy.get_wielded_item()->put_in( water_one, pocket_type::CONTAINER );
         g->reload_wielded();
-        REQUIRE( dummy.activity );
+        REQUIRE( dummy.mind().activity );
         process_activity( dummy );
         CHECK( dummy.get_wielded_item()->get_contents_volume() == ammo_volume + initial_volume );
         CHECK( ammo_jug->get_contents_volume() == units::volume() );
@@ -1307,7 +1307,7 @@ TEST_CASE( "reload_liquid_container", "[reload] [liquid]" )
         units::volume initial_volume = milk_one.volume();
         dummy.get_wielded_item()->put_in( milk_one, pocket_type::CONTAINER );
         g->reload_wielded();
-        if( !!dummy.activity ) {
+        if( !!dummy.mind().activity ) {
             process_activity( dummy );
         }
         CHECK( dummy.get_wielded_item()->get_contents_volume() == initial_volume );
@@ -1319,7 +1319,7 @@ TEST_CASE( "reload_liquid_container", "[reload] [liquid]" )
         units::volume initial_volume = pebble.volume();
         dummy.get_wielded_item()->put_in( pebble, pocket_type::CONTAINER );
         g->reload_wielded();
-        if( !!dummy.activity ) {
+        if( !!dummy.mind().activity ) {
             process_activity( dummy );
         }
         CHECK( dummy.get_wielded_item()->get_contents_volume() == initial_volume );
@@ -1330,7 +1330,7 @@ TEST_CASE( "reload_liquid_container", "[reload] [liquid]" )
         ammo_jug->fill_with( item( itype_water_clean, calendar::turn_zero, 1 ) );
         ammo_volume = ammo_jug->get_contents_volume();
         g->reload_wielded();
-        REQUIRE( dummy.activity );
+        REQUIRE( dummy.mind().activity );
         process_activity( dummy );
         CHECK( dummy.get_wielded_item()->get_volume_capacity() ==
                dummy.get_wielded_item()->get_contents_volume() );
@@ -1351,7 +1351,7 @@ TEST_CASE( "reload_liquid_container", "[reload] [liquid]" )
             ammo_jug->fill_with( item( itype_water_clean ) );
             ammo_volume = ammo_jug->get_contents_volume();
             g->reload_wielded();
-            REQUIRE( dummy.activity );
+            REQUIRE( dummy.mind().activity );
             process_activity( dummy );
             CHECK( dummy.get_wielded_item()->get_contents_volume() == ammo_volume );
             CHECK( ammo_jug->get_contents_volume() == units::volume() );
@@ -1360,7 +1360,7 @@ TEST_CASE( "reload_liquid_container", "[reload] [liquid]" )
         SECTION( "liquid spill on floor" ) {
             REQUIRE( ammo_jug->spill_contents( near_point ) );
             g->reload_wielded();
-            if( !!dummy.activity ) {
+            if( !!dummy.mind().activity ) {
                 process_activity( dummy );
             }
             CHECK( ammo_jug->get_contents_volume() == units::volume() );

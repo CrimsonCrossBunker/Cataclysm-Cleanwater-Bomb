@@ -47,7 +47,7 @@ static void clear_game_and_set_ramp( const int transit_x, bool use_ramp, bool up
 
     Character &player_character = get_player_character();
     // Move player somewhere safe
-    REQUIRE_FALSE( player_character.in_vehicle );
+    REQUIRE_FALSE( player_character.body_state().in_vehicle );
 
     map &here = get_map();
     build_test_map( ter_id( "t_pavement" ) );
@@ -132,7 +132,7 @@ TEST_CASE( "vehicle_grab_releases_missing_vehicle_after_stairs", "[vehicle][stai
 
     CHECK( input_replay::replay_remaining() == 0 );
     CHECK( player_character.get_grab_type() == object_type::NONE );
-    CHECK( player_character.grab_point == tripoint_rel_ms::zero );
+    CHECK( player_character.body_state().grab_point == tripoint_rel_ms::zero );
 }
 
 // Algorithm goes as follows:

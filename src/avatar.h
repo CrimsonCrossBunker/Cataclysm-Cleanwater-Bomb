@@ -142,7 +142,7 @@ class avatar : public Character
         void witness_thievery( item * ) override {}
 
         std::string get_save_id() const {
-            return save_id.empty() ? name : save_id;
+            return save_id.empty() ? identity_.name : save_id;
         }
         void set_save_id( const std::string &id ) {
             save_id = id;

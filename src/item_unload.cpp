@@ -555,7 +555,7 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
     } else if( target->has_flag( flag_BRASS_CATCHER ) ) {
         // Container completion may relocate or invalidate the source. Do not
         // access its gunmod pointer after handling changed contents.
-        who.recoil = MAX_RECOIL;
+        who.body_state().recoil = MAX_RECOIL;
         unload_activity_actor::unload( who, targloc, choices );
         return true;
     }
@@ -571,7 +571,7 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
         loc.remove_item();
     }
 
-    who.recoil = MAX_RECOIL;
+    who.body_state().recoil = MAX_RECOIL;
 
     return true;
 }

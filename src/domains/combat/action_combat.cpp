@@ -210,7 +210,7 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 #endif
 
         case ACTION_PICK_STYLE:
-            player_character.martial_arts_data->pick_style( player_character );
+            player_character.progression().martial_arts_data->pick_style( player_character );
             break;
 
         case ACTION_ACTIVE_TECHNIQUE:
@@ -361,13 +361,13 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
                     item::reload_option opt = player_character.select_ammo( weapon, false );
                     if( !opt ) {
                         break;
-                    } else if( player_character.ammo_location && opt.ammo == player_character.ammo_location ) {
+                    } else if( player_character.inventory_state().ammo_location && opt.ammo == player_character.inventory_state().ammo_location ) {
                         player_character.add_msg_if_player( _( "Cleared ammo preferences for %s." ), weapon->tname() );
-                        player_character.ammo_location = item_location();
+                        player_character.inventory_state().ammo_location = item_location();
                     } else if( player_character.has_item( *opt.ammo ) ) {
                         player_character.add_msg_if_player( _( "Selected %s as default ammo for %s." ), opt.ammo->tname(),
                                                             weapon->tname() );
-                        player_character.ammo_location = opt.ammo;
+                        player_character.inventory_state().ammo_location = opt.ammo;
                     } else {
                         player_character.add_msg_if_player(
                             _( "You need to keep that ammo on you to select it as default ammo." ) );
@@ -394,7 +394,7 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
             break;
 
         case ACTION_SORT_ARMOR:
-            player_character.worn.sort_armor( player_character );
+            player_character.inventory_state().worn.sort_armor( player_character );
             break;
 
         case ACTION_WAIT:
@@ -414,7 +414,7 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
             break;
 
         case ACTION_DISASSEMBLE:
-            if( player_character.controlling_vehicle ) {
+            if( player_character.body_state().controlling_vehicle ) {
                 add_msg( m_info, _( "You can't disassemble items while driving." ) );
             } else {
                 player_character.disassemble();
@@ -422,7 +422,7 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
             break;
 
         case ACTION_CONSTRUCT:
-            if( player_character.in_vehicle ) {
+            if( player_character.body_state().in_vehicle ) {
                 add_msg( m_info, _( "You can't construct while in a vehicle." ) );
             } else {
                 construction_menu( false );

@@ -473,7 +473,7 @@ static consumption_result try_consume( npc &p, Character &giver, item &it,
 
             // The NPC remembers who offered the food.
             const int stored_need = p.get_healthy_kcal() - p.get_stored_kcal() +
-                                    p.stomach.get_calories();
+                                    p.metabolism().stomach.get_calories();
             const int kcal_need = std::max( 0, stored_need );
             const int thirst_need = std::max( 0, p.get_thirst() );
 
@@ -986,7 +986,7 @@ std::string talker_npc_const::view_personality_traits() const
     std::string assessment = "&";
     assessment += _( "<npc_name> seems to be:" );
     bool found_personality_trait = false;
-    for( const auto &trait_data_pairs : me_npc->cached_mutations ) {
+    for( const auto &trait_data_pairs : me_npc->body_state().cached_mutations ) {
         const mutation_branch &mdata = trait_data_pairs.first.obj();
         if( mdata.personality_score ) {
             found_personality_trait = true;
@@ -1091,7 +1091,7 @@ std::string talker_npc_const::evaluation_by( const_talker const &alpha ) const
 
 bool talker_npc_const::has_activity() const
 {
-    return !me_npc->activity.is_null();
+    return !me_npc->mind().activity.is_null();
 }
 
 bool talker_npc_const::is_myclass( const npc_class_id &class_to_check ) const

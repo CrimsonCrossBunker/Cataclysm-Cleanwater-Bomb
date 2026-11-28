@@ -348,7 +348,7 @@ void apply_observer_messages( const JsonObject &state )
             }
             if( ref.kind() == ccb::protocol::entity_kind::character ) {
                 if( self_actor_id > 0 && ref.raw_id() == static_cast<uint64_t>( self_actor_id ) ) {
-                    return local_player.name;
+                    return local_player.identity().name;
                 }
                 if( host_actor_id > 0 && ref.raw_id() == static_cast<uint64_t>( host_actor_id ) &&
                     !host_name.empty() ) {

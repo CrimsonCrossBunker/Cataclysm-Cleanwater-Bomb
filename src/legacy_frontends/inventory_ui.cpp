@@ -674,7 +674,7 @@ nc_color inventory_entry::get_invlet_color() const
 {
     if( !is_selectable() ) {
         return c_dark_gray;
-    } else if( get_player_character().inv->assigned_invlet.count( get_invlet() ) ) {
+    } else if( get_player_character().inventory_state().inv->assigned_invlet.count( get_invlet() ) ) {
         return c_yellow;
     } else {
         return c_white;
@@ -1445,9 +1445,9 @@ bool inventory_column::sort_compare( inventory_entry const &lhs, inventory_entry
     // Place favorite items and items with an assigned inventory letter first,
     // since the player cared enough to assign them
     const bool left_has_invlet =
-        player_character.inv->assigned_invlet.count( lhs.any_item()->invlet ) != 0;
+        player_character.inventory_state().inv->assigned_invlet.count( lhs.any_item()->invlet ) != 0;
     const bool right_has_invlet =
-        player_character.inv->assigned_invlet.count( rhs.any_item()->invlet ) != 0;
+        player_character.inventory_state().inv->assigned_invlet.count( rhs.any_item()->invlet ) != 0;
     if( left_has_invlet != right_has_invlet ) {
         return left_has_invlet;
     }
@@ -4024,7 +4024,7 @@ item_location inventory_pick_selector::execute()
                 on_input( input );
             }
         } else if( input.action == "ORGANIZE_MENU" ) {
-            u.worn.organize_items_menu( u );
+            u.inventory_state().worn.organize_items_menu( u );
             return item_location();
         } else if( input.action == "QUIT" ) {
             return item_location();

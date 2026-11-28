@@ -366,7 +366,7 @@ void game::validate_mounted_npcs()
                 m.remove_effect( effect_ridden );
                 continue;
             }
-            mounted_pl->mounted_creature = shared_from( m );
+            mounted_pl->body_state().mounted_creature = shared_from( m );
             mounted_pl->setpos( m.pos_abs() );
             mounted_pl->add_effect( effect_riding, 1_turns, true );
             m.mounted_player = mounted_pl;
@@ -621,10 +621,10 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
     }
 
     std::string new_fac_id = "solo_";
-    new_fac_id += tmp->name;
+    new_fac_id += tmp->identity().name;
     new_fac_id += std::to_string( tmp->getID().get_value() );
     // create a new "lone wolf" faction for this one NPC
-    faction *new_solo_fac = faction_manager_ptr->add_new_faction( tmp->name, faction_id( new_fac_id ),
+    faction *new_solo_fac = faction_manager_ptr->add_new_faction( tmp->identity().name, faction_id( new_fac_id ),
         faction_no_faction );
     tmp->set_fac( new_solo_fac ? new_solo_fac->id : faction_no_faction );
     // adds the npc to the correct overmap.

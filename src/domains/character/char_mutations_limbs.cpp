@@ -248,7 +248,7 @@ int Character::mutation_height( const trait_id &mut ) const
 
 void Character::calc_mutation_levels()
 {
-    mutation_category_level.clear();
+    body_state_.mutation_category_level.clear();
     // This intentionally counts multiple leads_to mutations
     // from the same root mutation as having full height
 
@@ -258,7 +258,7 @@ void Character::calc_mutation_levels()
         if( mdata.threshold ) {
             // Thresholds are worth 10, and technically support multiple categories
             for( const mutation_category_id &cat : mdata.category ) {
-                mutation_category_level[cat] += 10;
+                body_state_.mutation_category_level[cat] += 10;
             }
             continue;
         }
@@ -277,7 +277,7 @@ void Character::calc_mutation_levels()
             // ... and for each category it falls in...
             for( const mutation_category_id &cat : mdata.category ) {
                 // ... add the height and a constant value
-                mutation_category_level[cat] += mut_height + 2;
+                body_state_.mutation_category_level[cat] += mut_height + 2;
             }
         }
     }
@@ -356,7 +356,7 @@ void Character::recalculate_enchantment_cache( bool update_body )
     } );
 
 
-    for( const bionic &bio : *my_bionics ) {
+    for( const bionic &bio : *body_state_.my_bionics ) {
         const bionic_id &bid = bio.id;
 
         for( const enchantment_id &ench_id : bid->enchantments ) {
@@ -377,7 +377,7 @@ void Character::recalculate_enchantment_cache( bool update_body )
         }
     }
 
-    for( const std::pair < const trait_id, trait_data > &mut_map : my_mutations ) {
+    for( const std::pair < const trait_id, trait_data > &mut_map : body_state_.my_mutations ) {
         if( mut_map.second.corrupted == 0 ) {
             const mutation_branch &mut = mut_map.first.obj();
             for( const enchantment_id &ench_id : mut.enchantments ) {
@@ -389,10 +389,10 @@ void Character::recalculate_enchantment_cache( bool update_body )
         }
     }
     if( update_body ) {
-        new_mutation_cache->mutations = enchantment_cache->mutations;
+        body_state_.new_mutation_cache->mutations = enchantment_cache->mutations;
         update_cached_mutations();
     }
-    for( const std::pair < const trait_id, trait_data > &mut_map : cached_mutations ) {
+    for( const std::pair < const trait_id, trait_data > &mut_map : body_state_.cached_mutations ) {
         if( mut_map.second.corrupted == 0 ) {
             const mutation_branch &mut = mut_map.first.obj();
             for( const enchantment_id &ench_id : mut.enchantments ) {
@@ -420,12 +420,12 @@ void Character::recalculate_enchantment_cache( bool update_body )
 
 void Character::update_cached_mutations()
 {
-    const std::vector < trait_id > &new_muts = new_mutation_cache->get_mutations();
-    const std::vector < trait_id > &old_muts = old_mutation_cache->get_mutations();
-    if( my_mutations_dirty.empty() ) {
-        if( cached_mutations.empty() ) {
+    const std::vector < trait_id > &new_muts = body_state_.new_mutation_cache->get_mutations();
+    const std::vector < trait_id > &old_muts = body_state_.old_mutation_cache->get_mutations();
+    if( body_state_.my_mutations_dirty.empty() ) {
+        if( body_state_.cached_mutations.empty() ) {
             // migration from old save
-            cached_mutations = my_mutations;
+            body_state_.cached_mutations = body_state_.my_mutations;
         }
         if( new_muts.empty() && old_muts.empty() ) {
             // Quick bail out as no changes happened.
@@ -437,21 +437,21 @@ void Character::update_cached_mutations()
         for( const trait_id &it : old_muts ) {
             auto remains = find( new_muts.begin(), new_muts.end(), it );
             if( remains == new_muts.end() ) {
-                mutations_to_remove.insert( it );
+                body_state_.mutations_to_remove.insert( it );
             } else {
-                for( auto &iter : my_mutations_dirty ) {
+                for( auto &iter : body_state_.my_mutations_dirty ) {
                     if( are_opposite_traits( it, iter.first ) || b_is_lower_trait_of_a( it, iter.first )
                         || are_same_type_traits( it, iter.first ) ) {
                         ++iter.second.corrupted;
-                        if( my_mutations.count( it ) ) {
-                            ++my_mutations[it].corrupted;
+                        if( body_state_.my_mutations.count( it ) ) {
+                            ++body_state_.my_mutations[it].corrupted;
                         }
                     }
                 }
             }
         }
-        for( auto &iter : my_mutations_dirty ) {
-            cached_mutations.emplace( iter );
+        for( auto &iter : body_state_.my_mutations_dirty ) {
+            body_state_.cached_mutations.emplace( iter );
             if( iter.second.corrupted == 0 ) {
                 mutation_effect( iter.first, false );
                 do_mutation_updates();
@@ -459,42 +459,42 @@ void Character::update_cached_mutations()
         }
         for( const trait_id &it : new_muts ) {
             auto exists = find( old_muts.begin(), old_muts.end(), it );
-            if( exists == old_muts.end() && !cached_mutations.count( it ) ) {
-                mutations_to_add.insert( it );
+            if( exists == old_muts.end() && !body_state_.cached_mutations.count( it ) ) {
+                body_state_.mutations_to_add.insert( it );
             }
         }
     } else {
-        for( auto &it : my_mutations_dirty ) {
-            cached_mutations.emplace( it );
+        for( auto &it : body_state_.my_mutations_dirty ) {
+            body_state_.cached_mutations.emplace( it );
             mutation_effect( it.first, false );
             do_mutation_updates();
         }
         for( const trait_id &it : new_muts ) {
-            if( !cached_mutations.count( it ) ) {
-                mutations_to_add.insert( it );
+            if( !body_state_.cached_mutations.count( it ) ) {
+                body_state_.mutations_to_add.insert( it );
             }
         }
     }
-    my_mutations_dirty.clear();
-    old_mutation_cache = new_mutation_cache;
-    new_mutation_cache->clear();
-    if( mutations_to_add.empty() && mutations_to_remove.empty() ) {
+    body_state_.my_mutations_dirty.clear();
+    body_state_.old_mutation_cache = body_state_.new_mutation_cache;
+    body_state_.new_mutation_cache->clear();
+    if( body_state_.mutations_to_add.empty() && body_state_.mutations_to_remove.empty() ) {
         // Quick bail out as no changes happened.
         return;
     }
 
     const std::vector < trait_id > &current_traits = get_mutations();
-    for( const trait_id &mut : mutations_to_remove ) {
+    for( const trait_id &mut : body_state_.mutations_to_remove ) {
         // check if the player still has a mutation
         // since a trait from an item might be provided by another item as well
         auto it = std::find( current_traits.begin(), current_traits.end(), mut );
         if( it == current_traits.end() ) {
-            for( auto &iter : cached_mutations ) {
+            for( auto &iter : body_state_.cached_mutations ) {
                 if( ( are_opposite_traits( iter.first, mut ) || b_is_higher_trait_of_a( iter.first, mut )
                       || are_same_type_traits( iter.first, mut ) ) && iter.second.corrupted > 0 ) {
                     --iter.second.corrupted;
-                    if( my_mutations.count( iter.first ) ) {
-                        --my_mutations[iter.first].corrupted;
+                    if( body_state_.my_mutations.count( iter.first ) ) {
+                        --body_state_.my_mutations[iter.first].corrupted;
                     }
                     if( iter.second.corrupted == 0 ) {
                         mutation_effect( iter.first, false );
@@ -502,18 +502,18 @@ void Character::update_cached_mutations()
                     }
                 }
             }
-            cached_mutations.erase( mut );
+            body_state_.cached_mutations.erase( mut );
             mutation_loss_effect( mut );
             do_mutation_updates();
         }
     }
-    for( const trait_id &mut : mutations_to_add ) {
-        for( auto &iter : cached_mutations ) {
+    for( const trait_id &mut : body_state_.mutations_to_add ) {
+        for( auto &iter : body_state_.cached_mutations ) {
             if( are_opposite_traits( iter.first, mut ) || b_is_higher_trait_of_a( iter.first, mut )
                 || are_same_type_traits( iter.first, mut ) ) {
                 ++iter.second.corrupted;
-                if( my_mutations.count( iter.first ) ) {
-                    ++my_mutations[iter.first].corrupted;
+                if( body_state_.my_mutations.count( iter.first ) ) {
+                    ++body_state_.my_mutations[iter.first].corrupted;
                 }
                 if( iter.second.corrupted == 1 ) {
                     mutation_loss_effect( iter.first );
@@ -521,13 +521,13 @@ void Character::update_cached_mutations()
                 }
             }
         }
-        cached_mutations.emplace( mut, trait_data() );
+        body_state_.cached_mutations.emplace( mut, trait_data() );
         mutation_effect( mut, true );
         do_mutation_updates();
     }
-    mutations_to_add.clear();
-    mutations_to_remove.clear();
-    trait_flag_cache.clear();
+    body_state_.mutations_to_add.clear();
+    body_state_.mutations_to_remove.clear();
+    body_state_.trait_flag_cache.clear();
 }
 
 bool Character::crossed_threshold() const
@@ -586,12 +586,12 @@ void Character::update_type_of_scent( const trait_id &mut, bool gain )
 
 void Character::set_type_of_scent( const scenttype_id &id )
 {
-    type_of_scent = id;
+    body_state_.type_of_scent = id;
 }
 
 scenttype_id Character::get_type_of_scent() const
 {
-    return type_of_scent;
+    return body_state_.type_of_scent;
 }
 
 void Character::restore_scent()
@@ -608,8 +608,8 @@ void Character::restore_scent()
 
 void Character::on_mutation_gain( const trait_id &mid )
 {
-    morale->on_mutation_gain( mid );
-    magic->on_mutation_gain( mid, *this );
+    mind_.morale->on_mutation_gain( mid );
+    progression_.magic->on_mutation_gain( mid, *this );
     update_type_of_scent( mid );
     notify_conditions_changed();
     if( is_avatar() ) {
@@ -619,8 +619,8 @@ void Character::on_mutation_gain( const trait_id &mid )
 
 void Character::on_mutation_loss( const trait_id &mid )
 {
-    morale->on_mutation_loss( mid );
-    magic->on_mutation_loss( mid, *this );
+    mind_.morale->on_mutation_loss( mid );
+    progression_.magic->on_mutation_loss( mid, *this );
     update_type_of_scent( mid, false );
     notify_conditions_changed();
     if( is_avatar() ) {
@@ -630,7 +630,7 @@ void Character::on_mutation_loss( const trait_id &mid )
 
 void Character::on_stat_change( const std::string &stat, int value )
 {
-    morale->on_stat_change( stat, value );
+    mind_.morale->on_stat_change( stat, value );
 }
 
 bool Character::has_opposite_trait( const trait_id &flag ) const
@@ -646,7 +646,7 @@ std::unordered_set < trait_id > Character::get_opposite_traits( const trait_id &
             traits.insert( i );
         }
     }
-    for( const std::pair < const trait_id, trait_data > &mut : cached_mutations ) {
+    for( const std::pair < const trait_id, trait_data > &mut : body_state_.cached_mutations ) {
         for( const trait_id &canceled_trait : mut.first->cancels ) {
             if( canceled_trait == flag ) {
                 traits.insert( mut.first );

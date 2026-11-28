@@ -128,7 +128,7 @@ conditional_t::func f_npc_is_travelling( bool is_npc )
         if( !traveller ) {
             return false;
         }
-        return !traveller->omt_path.empty();
+        return !traveller->mind().omt_path.empty();
     };
 }
 
@@ -531,7 +531,7 @@ conditional_t::func f_math( const JsonObject &jo, std::string_view member )
 conditional_t::func f_u_has_camp()
 {
     return []( const_dialogue const & ) {
-        for( const tripoint_abs_omt &camp_tripoint : get_player_character().camps ) {
+        for( const tripoint_abs_omt &camp_tripoint : get_player_character().identity().camps ) {
             std::optional<basecamp *> camp = overmap_buffer.find_camp( camp_tripoint.xy() );
             if( !camp ) {
                 continue;

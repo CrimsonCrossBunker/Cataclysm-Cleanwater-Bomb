@@ -113,11 +113,11 @@ std::vector<item_location> outfit::all_items_loc( Character &guy )
 std::vector<item_location> Character::all_items_loc()
 {
     std::vector<item_location> ret;
-    item_location weap_loc( *this, &weapon );
+    item_location weap_loc( *this, &inventory_.weapon );
     std::vector<item_location> weapon_internal_items;
     recur_internal_locations( weap_loc, weapon_internal_items );
     ret.insert( ret.end(), weapon_internal_items.begin(), weapon_internal_items.end() );
-    std::vector<item_location> outfit_items = worn.all_items_loc( *this );
+    std::vector<item_location> outfit_items = inventory_.worn.all_items_loc( *this );
     ret.insert( ret.end(), outfit_items.begin(), outfit_items.end() );
     return ret;
 }
@@ -135,7 +135,7 @@ std::vector<item_location> outfit::top_items_loc( Character &guy )
 
 std::vector<item_location> Character::top_items_loc()
 {
-    return worn.top_items_loc( *this );
+    return inventory_.worn.top_items_loc( *this );
 }
 
 item *Character::invlet_to_item( const int linvlet ) const
@@ -165,16 +165,16 @@ item *Character::invlet_to_item( const int linvlet ) const
 
 int Character::get_item_position( const item *it ) const
 {
-    if( weapon.has_item( *it ) ) {
+    if( inventory_.weapon.has_item( *it ) ) {
         return -1;
     }
 
-    std::optional<int> pos = worn.get_item_position( *it );
+    std::optional<int> pos = inventory_.worn.get_item_position( *it );
     if( pos ) {
         return worn_position_to_index( *pos );
     }
 
-    return inv->position_by_item( it );
+    return inventory_.inv->position_by_item( it );
 }
 
 
@@ -198,22 +198,22 @@ item Character::reduce_charges( item *it, int quantity )
 std::vector<item *> Character::inv_dump()
 {
     std::vector<item *> ret;
-    if( is_armed() && can_drop( weapon ).success() ) {
-        ret.push_back( &weapon );
+    if( is_armed() && can_drop( inventory_.weapon ).success() ) {
+        ret.push_back( &inventory_.weapon );
     }
-    worn.inv_dump( ret );
-    inv->dump( ret );
+    inventory_.worn.inv_dump( ret );
+    inventory_.inv->dump( ret );
     return ret;
 }
 
 std::vector<const item *> Character::inv_dump() const
 {
     std::vector<const item *> ret;
-    if( is_armed() && can_drop( weapon ).success() ) {
-        ret.push_back( &weapon );
+    if( is_armed() && can_drop( inventory_.weapon ).success() ) {
+        ret.push_back( &inventory_.weapon );
     }
-    worn.inv_dump( ret );
-    inv->dump( ret );
+    inventory_.worn.inv_dump( ret );
+    inventory_.inv->dump( ret );
     return ret;
 }
 
@@ -242,29 +242,29 @@ void Character::cache_visit_items_with( const std::string &key, const itype_id &
                                         const std::function<void( item_location & )> &do_func )
 {
     // If the cache already exists, use it. Remove all invalid item references.
-    auto found_cache = inv_search_caches.find( key );
-    if( found_cache != inv_search_caches.end() ) {
-        inv_search_caches[key].items.erase( std::remove_if( inv_search_caches[key].items.begin(),
-        inv_search_caches[key].items.end(), [&do_func]( item_location & it ) {
+    auto found_cache = inventory_.inv_search_caches.find( key );
+    if( found_cache != inventory_.inv_search_caches.end() ) {
+        inventory_.inv_search_caches[key].items.erase( std::remove_if( inventory_.inv_search_caches[key].items.begin(),
+        inventory_.inv_search_caches[key].items.end(), [&do_func]( item_location & it ) {
             if( it ) {
                 do_func( it );
                 return false;
             }
             return true;
-        } ), inv_search_caches[key].items.end() );
+        } ), inventory_.inv_search_caches[key].items.end() );
         return;
     } else {
         // Otherwise, add a new cache and populate with all appropriate items in the inventory. Empty lists are still created.
-        inv_search_caches[key].type = type;
-        inv_search_caches[key].type_flag = type_flag;
-        inv_search_caches[key].filter_func = filter_func;
+        inventory_.inv_search_caches[key].type = type;
+        inventory_.inv_search_caches[key].type_flag = type_flag;
+        inventory_.inv_search_caches[key].filter_func = filter_func;
         visit_items( [&]( item * it, item * ) {
             if( ( !type.is_valid() || it->typeId() == type ) &&
                 ( !type_flag.is_valid() || it->type->has_flag( type_flag ) ) &&
                 ( filter_func == nullptr || ( it->*filter_func )() ) ) {
 
                 item_location cache_loc = form_loc_recursive( *this, *it );
-                inv_search_caches[key].items.push_back( cache_loc );
+                inventory_.inv_search_caches[key].items.push_back( cache_loc );
                 do_func( cache_loc );
             }
             return VisitResponse::NEXT;
@@ -295,29 +295,29 @@ void Character::cache_visit_items_with( const std::string &key, const itype_id &
                                         const std::function<void( const item_location & )> &do_func ) const
 {
     // If the cache already exists, use it. Remove all invalid item references.
-    auto found_cache = inv_search_caches.find( key );
-    if( found_cache != inv_search_caches.end() ) {
-        inv_search_caches[key].items.erase( std::remove_if( inv_search_caches[key].items.begin(),
-        inv_search_caches[key].items.end(), [&do_func]( const item_location & it ) {
+    auto found_cache = inventory_.inv_search_caches.find( key );
+    if( found_cache != inventory_.inv_search_caches.end() ) {
+        inventory_.inv_search_caches[key].items.erase( std::remove_if( inventory_.inv_search_caches[key].items.begin(),
+        inventory_.inv_search_caches[key].items.end(), [&do_func]( const item_location & it ) {
             if( it ) {
                 do_func( it );
                 return false;
             }
             return true;
-        } ), inv_search_caches[key].items.end() );
+        } ), inventory_.inv_search_caches[key].items.end() );
         return;
     } else {
         // Otherwise, add a new cache and populate with all appropriate items in the inventory. Empty lists are still created.
-        inv_search_caches[key].type = type;
-        inv_search_caches[key].type_flag = type_flag;
-        inv_search_caches[key].filter_func = filter_func;
+        inventory_.inv_search_caches[key].type = type;
+        inventory_.inv_search_caches[key].type_flag = type_flag;
+        inventory_.inv_search_caches[key].filter_func = filter_func;
         visit_items( [&]( item * it, item * ) {
             if( ( !type.is_valid() || it->typeId() == type ) &&
                 ( !type_flag.is_valid() || it->type->has_flag( type_flag ) ) &&
                 ( filter_func == nullptr || ( it->*filter_func )() ) ) {
 
                 item_location cache_loc = form_loc_recursive( *const_cast<Character *>( this ), *it );
-                inv_search_caches[key].items.push_back( cache_loc );
+                inventory_.inv_search_caches[key].items.push_back( cache_loc );
                 do_func( cache_loc );
             }
             return VisitResponse::NEXT;
@@ -350,8 +350,8 @@ bool Character::cache_has_item_with( const std::string &key, const itype_id &typ
     bool aborted = false;
 
     // If the cache already exists, use it. Stop iterating if the check_func ever returns true. Remove any invalid item references encountered.
-    auto found_cache = inv_search_caches.find( key );
-    if( found_cache != inv_search_caches.end() ) {
+    auto found_cache = inventory_.inv_search_caches.find( key );
+    if( found_cache != inventory_.inv_search_caches.end() ) {
         for( auto iter = found_cache->second.items.begin();
              iter != found_cache->second.items.end(); ) {
             if( *iter ) {
@@ -361,21 +361,21 @@ bool Character::cache_has_item_with( const std::string &key, const itype_id &typ
                 }
                 ++iter;
             } else {
-                iter = inv_search_caches[found_cache->first].items.erase( iter );
+                iter = inventory_.inv_search_caches[found_cache->first].items.erase( iter );
             }
         }
     } else {
         // Otherwise, add a new cache and populate with all appropriate items in the inventory. Empty lists are still created.
-        inv_search_caches[key].type = type;
-        inv_search_caches[key].type_flag = type_flag;
-        inv_search_caches[key].filter_func = filter_func;
+        inventory_.inv_search_caches[key].type = type;
+        inventory_.inv_search_caches[key].type_flag = type_flag;
+        inventory_.inv_search_caches[key].filter_func = filter_func;
         visit_items( [&]( item * it, item * ) {
             if( ( !type.is_valid() || it->typeId() == type ) &&
                 ( !type_flag.is_valid() || it->type->has_flag( type_flag ) ) &&
                 ( filter_func == nullptr || ( it->*filter_func )() ) ) {
 
                 item_location cache_loc = form_loc_recursive( *const_cast<Character *>( this ), *it );
-                inv_search_caches[key].items.push_back( cache_loc );
+                inventory_.inv_search_caches[key].items.push_back( cache_loc );
                 // If check_func returns true, stop running it but keep populating the cache.
                 if( !aborted && check_func( *it ) ) {
                     aborted = true;
@@ -474,7 +474,7 @@ std::vector<item_location> Character::cache_get_items_with( const std::string &k
 
 void Character::add_to_inv_search_caches( item &it ) const
 {
-    for( auto &cache : inv_search_caches ) {
+    for( auto &cache : inventory_.inv_search_caches ) {
         if( ( cache.second.type.is_valid() && it.typeId() != cache.second.type ) ||
             ( cache.second.type_flag.is_valid() && !it.type->has_flag( cache.second.type_flag ) ) ||
             ( cache.second.filter_func && !( it.*cache.second.filter_func )() ) ) {
@@ -484,7 +484,7 @@ void Character::add_to_inv_search_caches( item &it ) const
         // If item is already in the cache, remove it so it can be re-added in its current state.
         for( auto iter = cache.second.items.begin(); iter != cache.second.items.end(); ) {
             if( *iter && iter->get_item() == &it ) {
-                iter = inv_search_caches[cache.first].items.erase( iter );
+                iter = inventory_.inv_search_caches[cache.first].items.erase( iter );
             } else {
                 ++iter;
             }
@@ -497,7 +497,7 @@ void Character::add_to_inv_search_caches( item &it ) const
 
 void Character::clear_inventory_search_cache()
 {
-    inv_search_caches.clear();
+    inventory_.inv_search_caches.clear();
 }
 
 bool Character::has_charges( const itype_id &it, int quantity,
@@ -555,7 +555,7 @@ bool Character::has_fire( const int quantity ) const
 void Character::on_worn_item_washed( const item &it )
 {
     if( is_worn( it ) ) {
-        morale->on_worn_item_washed( it );
+        mind_.morale->on_worn_item_washed( it );
     }
 }
 
@@ -563,7 +563,7 @@ void Character::on_item_wear( const item &it )
 {
     invalidate_inventory_validity_cache();
     invalidate_leak_level_cache();
-    morale->on_item_wear( it );
+    mind_.morale->on_item_wear( it );
 }
 
 void Character::on_item_takeoff( const item &it )
@@ -571,7 +571,7 @@ void Character::on_item_takeoff( const item &it )
     invalidate_inventory_validity_cache();
     invalidate_weight_carried_cache();
     invalidate_leak_level_cache();
-    morale->on_item_takeoff( it );
+    mind_.morale->on_item_takeoff( it );
 }
 
 void Character::on_item_acquire( const item &it )
@@ -656,19 +656,19 @@ void Character::reassign_item( item &it, int invlet )
         item *prev = invlet_to_item( invlet );
         if( prev != nullptr ) {
             remove_old = it.typeId() != prev->typeId();
-            inv->reassign_item( *prev, it.invlet, remove_old );
+            inventory_.inv->reassign_item( *prev, it.invlet, remove_old );
         }
     }
 
     if( !invlet || inv_chars.valid( invlet ) ) {
-        const auto iter = inv->assigned_invlet.find( it.invlet );
-        bool found = iter != inv->assigned_invlet.end();
+        const auto iter = inventory_.inv->assigned_invlet.find( it.invlet );
+        bool found = iter != inventory_.inv->assigned_invlet.end();
         if( found ) {
-            inv->assigned_invlet.erase( iter );
+            inventory_.inv->assigned_invlet.erase( iter );
         }
         if( invlet && ( !found || it.invlet != invlet ) ) {
-            inv->assigned_invlet[invlet] = it.typeId();
+            inventory_.inv->assigned_invlet[invlet] = it.typeId();
         }
-        inv->reassign_item( it, invlet, remove_old );
+        inventory_.inv->reassign_item( it, invlet, remove_old );
     }
 }

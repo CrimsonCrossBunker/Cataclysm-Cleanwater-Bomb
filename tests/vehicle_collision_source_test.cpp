@@ -55,7 +55,7 @@ TEST_CASE( "vehicle_collision_bleeding_handles_missing_driver",
         }
         REQUIRE( controls_part >= 0 );
         here.board_vehicle( veh->bub_part_pos( here, controls_part ), &you );
-        you.controlling_vehicle = true;
+        you.body_state().controlling_vehicle = true;
     }
     REQUIRE( veh->get_driver( here ) == ( with_driver ? &you : nullptr ) );
 
@@ -106,14 +106,14 @@ TEST_CASE( "vehicle_collision_ejects_boarded_and_unboarded_characters",
     CAPTURE( boarding_state );
     if( boarded ) {
         here.board_vehicle( seat_position, &you );
-        you.controlling_vehicle = true;
+        you.body_state().controlling_vehicle = true;
         if( unresolved_passenger ) {
             veh->part( seat_index ).passenger_id = character_id();
         }
     } else {
         you.setpos( here, seat_position );
     }
-    REQUIRE( you.in_vehicle == boarded );
+    REQUIRE( you.body_state().in_vehicle == boarded );
     REQUIRE( veh->get_passenger( seat_index ) ==
              ( boarded && !unresolved_passenger ? &you : nullptr ) );
     REQUIRE( veh->get_riders().size() == 1 );
@@ -126,8 +126,8 @@ TEST_CASE( "vehicle_collision_ejects_boarded_and_unboarded_characters",
 
     INFO( diagnostics );
     CHECK( diagnostics.empty() );
-    CHECK_FALSE( you.in_vehicle );
-    CHECK_FALSE( you.controlling_vehicle );
+    CHECK_FALSE( you.body_state().in_vehicle );
+    CHECK_FALSE( you.body_state().controlling_vehicle );
     CHECK_FALSE( veh->part( seat_index ).has_flag( vp_flag::passenger_flag ) );
     CHECK( you.pos_bub( here ) != seat_position );
 }

@@ -117,13 +117,13 @@ bool mattack::photograph( monster *z )
     // TODO: Make the player known to the faction
     std::string msg;
     if( one_in( 6 ) ) {
-        if( player_character.male ) {
+        if( player_character.identity().male ) {
             msg = SNIPPET.expand( _( "a robotic voice boom, \"Citizen <male_full_name>!\"" ) );
         } else {
             msg = SNIPPET.expand( _( "a robotic voice boom, \"Citizen <female_full_name>!\"" ) );
         }
     } else if( one_in( 3 ) ) {
-        msg = string_format( _( "a robotic voice boom, \"Citizen %s!\"" ), player_character.name );
+        msg = string_format( _( "a robotic voice boom, \"Citizen %s!\"" ), player_character.identity().name );
     } else {
         msg = _( "a robotic voice boom, \"Citizen… database connection lost!\"" );
     }

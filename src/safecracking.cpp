@@ -79,7 +79,7 @@ bool can_hear_safe_lock( const Character &who )
 bool execute_safe_interaction( Character &who, map &here, const safe_interaction &choice,
                                activity_execution execution )
 {
-    if( who.activity || who.get_moves() <= 0 || !choice.matches( who, here ) ) {
+    if( who.mind().activity || who.get_moves() <= 0 || !choice.matches( who, here ) ) {
         return false;
     }
     if( choice.action == safe_action::crack &&
@@ -109,7 +109,7 @@ bool execute_safe_interaction( Character &who, map &here, const safe_interaction
         work.set_execution( execution );
         const character_action_guard lifetime( who );
         who.assign_activity( work );
-        return lifetime && who.activity.id() == work.id();
+        return lifetime && who.mind().activity.id() == work.id();
     }
 
     who.mod_moves( -to_moves<int>( 10_seconds ) );

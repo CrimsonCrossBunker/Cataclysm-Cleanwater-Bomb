@@ -136,7 +136,7 @@ struct mp_hud_t {
         // to the cached name from the wire when the proxy isn't resolvable
         // (first-frame race after connect, between npc despawn/respawn).
         // Truncated to 10 chars with a ".." continuation marker.
-        std::string pname = partner ? partner->name : mp_partner_observation().partner_name_cached;
+        std::string pname = partner ? partner->identity().name : mp_partner_observation().partner_name_cached;
         if( pname.empty() ) {
             pname = "Partner";
         }
@@ -156,7 +156,7 @@ struct mp_hud_t {
         // Requires the proxy NPC; show a placeholder when it isn't available.
         char mm = '?';
         if( partner ) {
-            const std::string mode_str = partner->move_mode.str();
+            const std::string mode_str = partner->body_state().move_mode.str();
             if( !mode_str.empty() ) {
                 mm = mode_str[0];
             }
@@ -249,7 +249,7 @@ struct mp_hud_t {
 // covers the ack-gap blip.
 static bool mp_turn_show_green()
 {
-    const player_activity &pact = get_avatar().activity;
+    const player_activity &pact = get_avatar().mind().activity;
     const bool in_wait_act = is_wait_activity( pact.id().str() );
     // On the CLIENT, local moves>0 is NOT sufficient to act: the client must
     // also not be waiting on the host's grant/ack for the turn it already sent.

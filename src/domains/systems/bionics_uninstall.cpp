@@ -389,7 +389,7 @@ bool Character::uninstall_bionic( const bionic &bio, Character &installer, bool 
 
     // Surgery is imminent, retract claws or blade if active
     std::vector<bionic_uid> weapon_bionics_to_deactivate;
-    for( const bionic &it : *installer.my_bionics ) {
+    for( const bionic &it : *installer.body_state().my_bionics ) {
         if( it.powered && it.info().has_flag( json_flag_BIONIC_WEAPON ) ) {
             weapon_bionics_to_deactivate.push_back( it.get_uid() );
         }
@@ -497,7 +497,7 @@ void Character::perform_uninstall( const bionic &bio, int difficulty, int succes
 
         // remove dependent bionics
         std::vector<bionic> dependent_bionics;
-        for( const bionic &installed : *live_character->my_bionics ) {
+        for( const bionic &installed : *live_character->body_state().my_bionics ) {
             if( installed.id == bio_id ) {
                 continue;
             }

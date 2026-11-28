@@ -167,7 +167,7 @@ TEST_CASE( "lua_platform_persistent_task_item_actor_payload_uses_live_handle_onl
     const std::size_t world_generation =
         cata::lua_platform::runtime_world_generation();
 
-    item &avatar_inventory_item = get_avatar().inv->add_item(
+    item &avatar_inventory_item = get_avatar().inventory_state().inv->add_item(
                                       item( itype_rock, calendar::turn_zero ),
                                       false, false, false );
     item_location avatar_item_location( get_avatar(), &avatar_inventory_item );

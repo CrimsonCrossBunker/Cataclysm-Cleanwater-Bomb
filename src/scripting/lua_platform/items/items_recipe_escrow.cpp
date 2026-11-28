@@ -287,7 +287,7 @@ std::optional<game_handle_error> stage_platform_recipe_items(
                 }
                 continue;
             }
-            item &restored_item = it->character->inv->add_item(
+            item &restored_item = it->character->inventory_state().inv->add_item(
                                       std::move( it->extracted ), false, false, false );
             restored = restored && !restored_item.is_null();
         }
@@ -350,7 +350,7 @@ std::optional<game_handle_error> stage_platform_recipe_items(
                 }
                 continue;
             }
-            item &restored_item = it->character->inv->add_item(
+            item &restored_item = it->character->inventory_state().inv->add_item(
                                       std::move( it->extracted ), false, false, false );
             restored = restored && !restored_item.is_null();
         }
@@ -393,7 +393,7 @@ std::optional<game_handle_error> restore_platform_recipe_item(
         };
     }
     const std::int64_t expected_uid = restored.uid().get_value();
-    item &inserted = character->inv->add_item(
+    item &inserted = character->inventory_state().inv->add_item(
                          std::move( restored ), false, false, false );
     item_location location( *character, &inserted );
     if( !location || location.get_item() == nullptr ||
@@ -504,7 +504,7 @@ std::optional<game_handle_error> insert_platform_recipe_outputs(
     locations.reserve( outputs.size() );
     for( item &output : outputs ) {
         const std::int64_t expected_uid = output.uid().get_value();
-        item &inserted = character->inv->add_item(
+        item &inserted = character->inventory_state().inv->add_item(
                              std::move( output ), false, false, false );
         item_location location( *character, &inserted );
         if( !location || location.get_item() == nullptr ||

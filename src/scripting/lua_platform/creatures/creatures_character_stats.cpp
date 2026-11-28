@@ -71,7 +71,7 @@ sol::table character_demographic_state(
     result["base_age"] = character.base_age();
     result["height_cm"] = character.height();
     result["base_height_cm"] = character.base_height();
-    result["male"] = character.male;
+    result["male"] = character.identity().male;
     result["bmi"] = character.get_bmi();
     result["fat_bmi"] = character.get_bmi_fat();
     result["lean_bmi"] = character.get_bmi_lean();
@@ -111,7 +111,7 @@ sol::table set_character_demographics(
         character->set_base_height( *updates.height_cm );
     }
     if( updates.male.has_value() ) {
-        character->male = *updates.male;
+        character->identity().male = *updates.male;
     }
     sol::table value = state.create_table();
     value["before"] = std::move( before );
@@ -355,7 +355,7 @@ sol::table change_character_kill_xp(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const int before = character->kill_xp;
+    const int before = character->identity().kill_xp;
     const std::int64_t assigned = relative ?
                                   static_cast<std::int64_t>( before ) + requested :
                                   requested;
@@ -366,11 +366,11 @@ sol::table change_character_kill_xp(
             api_name + " would overflow native kill experience"
         } );
     }
-    character->kill_xp = static_cast<int>( assigned );
+    character->identity().kill_xp = static_cast<int>( assigned );
     sol::table value = state.create_table();
     value["before"] = before;
     value["requested"] = requested;
-    value["after"] = character->kill_xp;
+    value["after"] = character->identity().kill_xp;
     value["relative"] = relative;
     return make_game_value_result(
                state, sol::make_object(

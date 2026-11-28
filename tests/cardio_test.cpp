@@ -290,14 +290,14 @@ TEST_CASE( "cardio_is_not_affected_by_character_height", "[cardio][height]" )
     Character &they = get_player_character();
     clear_avatar();
 
-    REQUIRE( they.size_class == creature_size::medium );
+    REQUIRE( they.body_state().size_class == creature_size::medium );
 
     SECTION( "No difference in cardio between heights" ) {
-        they.set_base_height( Character::default_height( they.size_class ) );
+        they.set_base_height( Character::default_height( they.body_state().size_class ) );
         CHECK( they.get_cardiofit() == base_cardio );
-        they.set_base_height( Character::max_height( they.size_class ) );
+        they.set_base_height( Character::max_height( they.body_state().size_class ) );
         CHECK( they.get_cardiofit() == base_cardio );
-        they.set_base_height( Character::min_height( they.size_class ) );
+        they.set_base_height( Character::min_height( they.body_state().size_class ) );
         CHECK( they.get_cardiofit() == base_cardio );
     }
 }

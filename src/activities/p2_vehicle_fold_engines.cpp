@@ -124,7 +124,7 @@ bool vehicle_folding_activity_actor::fold_vehicle( Character &p, bool check_only
 
     const auto context = here.get_context_reference();
     const auto target_ref = target->get_safe_reference();
-    const std::uint64_t activity_identity = p.activity.identity_generation();
+    const std::uint64_t activity_identity = p.mind().activity.identity_generation();
     const tripoint_bub_ms output = target->pos_bub( here );
     std::vector<item_location> cargo;
     for( const vpart_reference &part : target->get_any_parts( VPFLAG_CARGO ) ) {
@@ -140,7 +140,7 @@ bool vehicle_folding_activity_actor::fold_vehicle( Character &p, bool check_only
         const int range = std::max( 1, rl_dist( p.pos_abs(), source.pos_abs() ) );
         const int dropped = here.transfer_item_or_charges( output, source, *source, p, range );
         if( !lifetime || !context || !target_ref ||
-            p.activity.identity_generation() != activity_identity || resolve_target( p ) != target ||
+            p.mind().activity.identity_generation() != activity_identity || resolve_target( p ) != target ||
             dropped != count ) {
             return false;
         }
@@ -201,7 +201,7 @@ void vehicle_folding_activity_actor::start( player_activity &act, Character &p )
         return;
     }
     if( p.get_grab_type() == object_type::VEHICLE && p.validate_grab( get_map() ) ) {
-        const optional_vpart_position grabbed = get_map().veh_at( p.pos_bub() + p.grab_point );
+        const optional_vpart_position grabbed = get_map().veh_at( p.pos_bub() + p.body_state().grab_point );
         if( grabbed && grabbed->vehicle().uid().get_value() == vehicle_id ) {
             const std::string name = grabbed->vehicle().name;
             p.grab( object_type::NONE );
@@ -481,7 +481,7 @@ vehicle *start_engines_activity_actor::target_vehicle( Character &who ) const
                                             ( !take_control && part.has_feature( "CTRL_ELECTRONIC" ) ) ||
                                             part.has_feature( "CONTROL_ANIMAL" ) ) &&
             rl_dist( who.pos_abs(), part.pos_abs() ) <= 1 &&
-            ( !take_control || ( who.controlling_vehicle && who.pos_abs() == part.pos_abs() ) ) ) {
+            ( !take_control || ( who.body_state().controlling_vehicle && who.pos_abs() == part.pos_abs() ) ) ) {
             return target;
         }
     }
@@ -520,7 +520,7 @@ void start_engines_activity_actor::canceled( player_activity &, Character &who )
         // or vehicle disappeared. A newly selected remote vehicle is independent.
         vehicle *remote = resolve_remote_vehicle( who, get_map() );
         if( !remote || remote->uid().get_value() == vehicle_id ) {
-            who.controlling_vehicle = false;
+            who.body_state().controlling_vehicle = false;
         }
     }
 }
@@ -588,7 +588,7 @@ void start_engines_activity_actor::finish( player_activity &act, Character &who 
     }
 
     if( take_control && !veh->engine_on && !veh->velocity ) {
-        who.controlling_vehicle = false;
+        who.body_state().controlling_vehicle = false;
         who.add_msg_if_player( _( "You let go of the controls." ) );
     }
 }

@@ -195,19 +195,19 @@ void Character::react_to_felt_pain( int intensity )
 
 bool Character::is_dead_state() const
 {
-    if( cached_dead_state.has_value() ) {
-        return cached_dead_state.value();
+    if( body_state_.cached_dead_state.has_value() ) {
+        return body_state_.cached_dead_state.value();
     }
 
-    cached_dead_state = false;
+    body_state_.cached_dead_state = false;
     // we want to warn the player with a debug message if they are invincible. this should be unimportant once wounds exist and bleeding is how you die.
     bool has_vitals = false;
     for( const bodypart_id &bp : get_all_body_parts( get_body_part_flags::only_main ) ) {
         if( bp->is_vital ) {
             has_vitals = true;
             if( get_part_hp_cur( bp ) <= 0 ) {
-                cached_dead_state = true;
-                return cached_dead_state.value();
+                body_state_.cached_dead_state = true;
+                return body_state_.cached_dead_state.value();
             }
         }
     }
@@ -224,7 +224,7 @@ void Character::set_part_hp_cur( const bodypart_id &id, int set )
     bool is_broken_after = get_part_hp_cur( id ) <= 0;
     // detect unbroken->broken (possible death) as well as broken->unbroken (possible revival)
     if( is_broken_before != is_broken_after ) {
-        cached_dead_state.reset();
+        body_state_.cached_dead_state.reset();
     }
 }
 
@@ -235,7 +235,7 @@ void Character::mod_part_hp_cur( const bodypart_id &id, int set )
     bool is_broken_after = get_part_hp_cur( id ) <= 0;
     // detect unbroken->broken (possible death) as well as broken->unbroken (possible revival)
     if( is_broken_before != is_broken_after ) {
-        cached_dead_state.reset();
+        body_state_.cached_dead_state.reset();
     }
 }
 
@@ -267,7 +267,7 @@ void Character::recalc_hp()
     float hp_adjustment = enchantment_cache->get_value_add( enchant_vals::mod::MAX_HP );
     calc_all_parts_hp( hp_mod, hp_adjustment, get_str_base(), get_dex_base(), get_per_base(),
                        get_int_base(), get_lifestyle(), get_fat_to_hp() );
-    cached_dead_state.reset();
+    body_state_.cached_dead_state.reset();
 }
 
 void Character::calc_all_parts_hp( float hp_mod, float hp_adjustment, int str_max, int dex_max,
@@ -352,11 +352,11 @@ void Character::die( map *, Creature *nkiller )
     set_time_died( calendar::turn );
 
     if( has_effect( effect_heavysnare ) ) {
-        inv->add_item( item( itype_rope_6, calendar::turn_zero ) );
-        inv->add_item( item( itype_snare_trigger, calendar::turn_zero ) );
+        inventory_.inv->add_item( item( itype_rope_6, calendar::turn_zero ) );
+        inventory_.inv->add_item( item( itype_snare_trigger, calendar::turn_zero ) );
     }
     if( has_effect( effect_beartrap ) ) {
-        inv->add_item( item( itype_beartrap, calendar::turn_zero ) );
+        inventory_.inv->add_item( item( itype_beartrap, calendar::turn_zero ) );
     }
     const safe_reference<Creature> self_ref = get_safe_reference();
     const bool has_killer = nkiller != nullptr;
@@ -396,9 +396,9 @@ std::pair<int, int> Character::climate_control_strength() const
     }
 
     bool regulated_area = false;
-    if( calendar::turn >= next_climate_control_check ) {
+    if( calendar::turn >= body_state_.next_climate_control_check ) {
         // save CPU and simulate acclimation.
-        next_climate_control_check = calendar::turn + 20_turns;
+        body_state_.next_climate_control_check = calendar::turn + 20_turns;
         if( const optional_vpart_position vp = here.veh_at( pos_bub() ) ) {
             // TODO: (?) Force player to scrounge together an AC unit
             regulated_area = (
@@ -416,13 +416,13 @@ std::pair<int, int> Character::climate_control_strength() const
                              );
         }
         // TODO: AC check for when building power is implemented
-        last_climate_control_ret = regulated_area;
+        body_state_.last_climate_control_ret = regulated_area;
         if( !regulated_area ) {
             // Takes longer to cool down / warm up with AC, than it does to step outside and feel cruddy.
-            next_climate_control_check += 40_turns;
+            body_state_.next_climate_control_check += 40_turns;
         }
     } else {
-        regulated_area = last_climate_control_ret;
+        regulated_area = body_state_.last_climate_control_ret;
     }
 
     if( regulated_area ) {
@@ -435,7 +435,7 @@ std::pair<int, int> Character::climate_control_strength() const
 
 std::map<bodypart_id, int> Character::get_wind_resistance() const
 {
-    std::map<bodypart_id, int> ret = worn.wind_resistance( *this );
+    std::map<bodypart_id, int> ret = inventory_.worn.wind_resistance( *this );
     const bool in_shell = has_active_mutation( trait_SHELL2 ) ||
                           has_active_mutation( trait_SHELL3 );
     // Your shell provides complete wind protection if you're inside it

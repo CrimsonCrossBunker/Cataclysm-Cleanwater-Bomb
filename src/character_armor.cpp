@@ -50,7 +50,7 @@ static const json_character_flag json_flag_SEESLEEP( "SEESLEEP" );
 
 bool Character::can_interface_armor() const
 {
-    bool okay = std::any_of( my_bionics->begin(), my_bionics->end(),
+    bool okay = std::any_of( body_state_.my_bionics->begin(), body_state_.my_bionics->end(),
     []( const bionic & b ) {
         return b.powered && b.info().has_flag( json_flag_BIONIC_ARMOR_INTERFACE );
     } );
@@ -82,7 +82,7 @@ int Character::get_armor_type( const damage_type_id &dt, bodypart_id bp ) const
     if( dt->no_resist ) {
         return 0;
     }
-    int ret = worn.damage_resist( dt, bp );
+    int ret = inventory_.worn.damage_resist( dt, bp );
     auto bonus = armor_bonus.find( dt );
     if( bonus != armor_bonus.end() ) {
         ret += bonus->second;
@@ -107,7 +107,7 @@ std::map<bodypart_id, int> Character::get_all_armor_type( const damage_type_id &
 
 int Character::get_env_resist( bodypart_id bp ) const
 {
-    float ret = worn.get_env_resist( bp );
+    float ret = inventory_.worn.get_env_resist( bp );
 
     for( const bionic_id &bid : get_bionics() ) {
         const auto EP = bid->env_protec.find( bp.id() );
@@ -217,7 +217,7 @@ void Character::absorb_damage( const bodypart_id &bp, const std::optional<sub_bo
 
         adjust_taken_damage_by_enchantments( elem );
 
-        worn.absorb_damage( *this, elem, bp, worn_remains, armor_destroyed, sbp,
+        inventory_.worn.absorb_damage( *this, elem, bp, worn_remains, armor_destroyed, sbp,
                             damage_armor );
 
         passive_absorb_hit( bp, elem );

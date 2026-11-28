@@ -9,7 +9,7 @@ TEST_CASE( "lua_platform_recipe_item_staging_is_atomic_and_rejects_double_spend"
     source.setID( character_id( 99501 ), true );
     item charge_stack( itype_id( "tinder" ), calendar::turn_zero );
     charge_stack.charges = 8;
-    item &added_stack = source.inv->add_item(
+    item &added_stack = source.inventory_state().inv->add_item(
                             std::move( charge_stack ), false, false, false );
     item_location location( source, &added_stack );
     REQUIRE( static_cast<bool>( location ) );
@@ -65,7 +65,7 @@ TEST_CASE( "lua_platform_recipe_work_staging_keeps_nonconsumed_tools_whole",
     avatar source;
     source.normalize();
     source.setID( character_id( 99502 ), true );
-    item &added_tool = source.inv->add_item(
+    item &added_tool = source.inventory_state().inv->add_item(
                            item( itype_id( "rock" ), calendar::turn_zero ),
                            false, false, false );
     item_location location( source, &added_tool );
@@ -99,7 +99,7 @@ TEST_CASE( "lua_platform_recipe_work_staging_keeps_nonconsumed_tools_whole",
 
     bool restored = false;
     std::vector<std::int64_t> restored_uids;
-    source.inv->visit_items( [&restored, &restored_uids, tool_uid]( item *candidate, item * ) {
+    source.inventory_state().inv->visit_items( [&restored, &restored_uids, tool_uid]( item *candidate, item * ) {
         if( candidate != nullptr ) {
             restored_uids.push_back( candidate->uid().get_value() );
         }

@@ -89,7 +89,7 @@ TEST_CASE( "lua_platform_knowledge_semantics_match_both_dialogue_participants",
     player.setID( character_id( 4301 ), true );
     partner.setID( character_id( 4302 ), true );
     partner.assign_activity( wait_activity_actor( 100_turns ) );
-    partner.omt_path.emplace_back( 4, 5, 0 );
+    partner.mind().omt_path.emplace_back( 4, 5, 0 );
     cata::lua_platform::register_npc_handle_identity( partner );
     const on_out_of_scope retire( [&]() {
         cata::lua_platform::retire_npc_handle_identity( partner );
@@ -252,14 +252,14 @@ TEST_CASE( "lua_platform_knowledge_semantics_match_both_dialogue_participants",
                     }
                 }
             }
-            player.martial_arts_data->clear_styles();
-            partner.martial_arts_data->clear_styles();
+            player.progression().martial_arts_data->clear_styles();
+            partner.progression().martial_arts_data->clear_styles();
             const matype_id &training_style = is_npc ? style_judo :
                                               style_karate;
-            teacher.martial_arts_data->add_martialart( training_style );
+            teacher.progression().martial_arts_data->add_martialart( training_style );
             const spell_id &training_spell = is_npc ? spell_test_spell_lava :
                                              spell_test_spell_pew;
-            teacher.magic->learn_spell( training_spell, teacher, true );
+            teacher.progression().magic->learn_spell( training_spell, teacher, true );
             const conditional_t styles_condition( prefix + "train_styles" );
             const conditional_t spells_condition( prefix + "train_spells" );
             const auto compare_training_offers = [&]() {
@@ -293,10 +293,10 @@ TEST_CASE( "lua_platform_knowledge_semantics_match_both_dialogue_participants",
             CHECK( styles_condition( conversation ) );
             CHECK( spells_condition( conversation ) );
             for( const matype_id &offered : teacher.styles_offered_to( &student ) ) {
-                student.martial_arts_data->add_martialart( offered );
+                student.progression().martial_arts_data->add_martialart( offered );
             }
             for( const spell_id &offered : teacher.spells_offered_to( &student ) ) {
-                student.magic->learn_spell( offered, student, true );
+                student.progression().magic->learn_spell( offered, student, true );
             }
             compare_training_offers();
             CHECK_FALSE( styles_condition( conversation ) );
@@ -975,8 +975,8 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
             REQUIRE( sampler_loaded.valid() );
             const sol::protected_function sample_technique = sampler_loaded.get<sol::protected_function>();
             player.set_skill_level( skill_unarmed, 10 );
-            player.martial_arts_data->add_martialart( style_karate );
-            player.martial_arts_data->set_style( style_karate );
+            player.progression().martial_arts_data->add_martialart( style_karate );
+            player.progression().martial_arts_data->set_style( style_karate );
             const std::string nul_blacklist_id( "tec_karate_rapid\0missing",
                                                 sizeof( "tec_karate_rapid\0missing" ) - 1 );
             const std::vector<std::vector<std::string>> blacklists = {

@@ -68,13 +68,13 @@ static std::optional<int> choose_vehicle_part_direction( map &here, vehicle &veh
     }
 
     avatar &player_character = get_avatar();
-    const tripoint_rel_ms old_view_offset = player_character.view_offset;
+    const tripoint_rel_ms old_view_offset = player_character.mind().view_offset;
     const tripoint_bub_ms origin = veh.mount_to_tripoint( &here, mount );
-    player_character.view_offset = origin - player_character.pos_bub( here );
+    player_character.mind().view_offset = origin - player_character.pos_bub( here );
     notify_or_popup( "npctalk_funcs::choose_vehicle_part_direction", dir_msg );
     const std::optional<tripoint_bub_ms> chosen =
         ccb::legacy_frontends::menus::prompt_dialogue_look_around( true, origin, false );
-    player_character.view_offset = old_view_offset;
+    player_character.mind().view_offset = old_view_offset;
     if( !chosen || ( *chosen - origin ).xy() == point_rel_ms::zero ) {
         return std::nullopt;
     }
@@ -320,7 +320,7 @@ void talk_function::goto_location( npc &p )
     std::vector<basecamp *> camps;
     tripoint_abs_omt destination;
     Character &player_character = get_player_character();
-    for( auto elem : player_character.camps ) {
+    for( auto elem : player_character.identity().camps ) {
         if( elem == p.pos_abs_omt() ) {
             continue;
         }
@@ -351,7 +351,7 @@ void talk_function::goto_location( npc &p )
     );
     options.emplace_back(
         i++, "my_destination", _( "My destination" ),
-        !player_character.omt_path.empty()
+        !player_character.mind().omt_path.empty()
     );
     options.emplace_back( i, "cancel", _( "Cancel" ), true );
     ccb::legacy_frontends::menus::dialogue_menu_config cfg;
@@ -365,23 +365,23 @@ void talk_function::goto_location( npc &p )
         destination = player_character.pos_abs_omt();
     } else if( index == static_cast<int>( camps.size() ) + 1 ) {
         // This looks nuts, but omt_path is emplaced in reverse order. So the front of the vector is our destination
-        destination = player_character.omt_path.front();
+        destination = player_character.mind().omt_path.front();
     } else {
         const basecamp *selected_camp = camps[index];
         destination = selected_camp->camp_omt_pos();
     }
     p.goal = destination;
-    p.omt_path = overmap_buffer.get_travel_path( p.pos_abs_omt(), p.goal,
+    p.mind().omt_path = overmap_buffer.get_travel_path( p.pos_abs_omt(), p.goal,
         overmap_path_params::for_npc() ).points;
     if( destination == tripoint_abs_omt::zero || destination.is_invalid() ||
-        p.omt_path.empty() ) {
+        p.mind().omt_path.empty() ) {
         p.goal = npc::no_goal_point;
-        p.omt_path.clear();
+        p.mind().omt_path.clear();
         add_msg( m_info, _( "That is not a valid destination for %s." ), p.disp_name() );
         return;
     }
     ccb::legacy_frontends::menus::show_dialogue_npc_om_path( p );
-    int tiles_to_travel = p.omt_path.size();
+    int tiles_to_travel = p.mind().omt_path.size();
     time_duration ETA = time_between_npc_OM_moves * tiles_to_travel;
     ETA = ETA * rng_float( 0.8, 1.2 ); // Add +-20% variance in our estimate
     if( !confirm_yn_or_headless(
@@ -390,7 +390,7 @@ void talk_function::goto_location( npc &p )
                 _( "Estimated time to arrival: %1$s  \nTiles to travel: %2$d  \nIs this path and destination acceptable?" ),
                 to_string_approx( ETA ), tiles_to_travel ) ) ) {
         p.goal = npc::no_goal_point;
-        p.omt_path.clear();
+        p.mind().omt_path.clear();
         return;
     }
     p.set_mission( NPC_MISSION_TRAVELLING );
@@ -401,7 +401,7 @@ void talk_function::goto_location( npc &p )
 
 static void bionic_remove_common( npc &p, Character &patient )
 {
-    const bionic_collection all_bio = *patient.my_bionics;
+    const bionic_collection all_bio = *patient.body_state().my_bionics;
     if( all_bio.empty() ) {
         notify_or_popup( "npctalk_funcs::bionic_remove",
                          string_format( _( "%s doesn't have any bionics installed…" ), patient.get_name() ) );

@@ -223,7 +223,7 @@ void client_step_inventory_activity()
     const inventory_activity_client_state &view =
         g->multiplayer_session().client_inventory_activity;
     if( !is_client_mode() || !view.active ) {
-        get_avatar().activity.set_to_null();
+        get_avatar().mind().activity.set_to_null();
         return;
     }
     if( ccb::internal::mp_split::inventory_activity_needs_input( view ) ) {
@@ -352,10 +352,10 @@ void client_update_inventory_activity_view()
         }
         if( !answer && ( view.construction_decision == "deconstruct" ||
                          view.construction_decision == "exhume" ) &&
-            !get_avatar().backlog.empty() &&
-            get_avatar().backlog.front().id() == ACT_MULTIPLE_CONSTRUCTION ) {
+            !get_avatar().mind().backlog.empty() &&
+            get_avatar().mind().backlog.front().id() == ACT_MULTIPLE_CONSTRUCTION ) {
             // These choices cancel native work; do not immediately ask again.
-            get_avatar().backlog.front().auto_resume = false;
+            get_avatar().mind().backlog.front().auto_resume = false;
         }
         send_inventory_activity( "choose", [&]( JsonOut & out ) {
             out.member( "decision", view.construction_decision );

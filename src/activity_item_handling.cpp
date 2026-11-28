@@ -386,7 +386,7 @@ std::vector<item_location> drop_on_map( Character &you, item_drop_reason reason,
         item( it ).handle_pickup_ownership( you );
     }
 
-    you.recoil = MAX_RECOIL;
+    you.body_state().recoil = MAX_RECOIL;
     you.invalidate_weight_carried_cache();
 
     return items_dropped;
@@ -518,7 +518,7 @@ int activity_helpers::move_cost( const Character &who, const item &it,
                                  const tripoint_bub_ms &src, const tripoint_bub_ms &dest )
 {
     if( zone_sorting::grabbed_cart( who, get_map() ) ) {
-        const tripoint_bub_ms cart_position = who.pos_bub() + who.grab_point;
+        const tripoint_bub_ms cart_position = who.pos_bub() + who.body_state().grab_point;
         if( const std::optional<vpart_reference> ovp = get_map().veh_at( cart_position ).cargo() ) {
             return move_cost_cart( who, it, src, dest, ovp->items().free_volume() );
         }
@@ -532,7 +532,7 @@ bool activity_helpers::activity_item_owned_by( const item &it, const Character &
         return activity_item_owned_by( it, who.getID() );
     }
     // Old saves stored only a display name. New claims always record identity.
-    return it.has_var( "activity_var" ) && it.get_var( "activity_var" ) == who.name;
+    return it.has_var( "activity_var" ) && it.get_var( "activity_var" ) == who.identity().name;
 }
 
 bool activity_helpers::activity_item_owned_by( const item &it, character_id owner )
@@ -549,7 +549,7 @@ bool activity_helpers::activity_item_reserved_for_other( const item &it, const C
 
 void activity_helpers::mark_activity_item( item &it, const Character &who )
 {
-    it.set_var( "activity_var", who.name );
+    it.set_var( "activity_var", who.identity().name );
     it.set_var( "activity_owner_id", std::to_string( who.getID().get_value() ) );
 }
 
@@ -565,7 +565,7 @@ void activity_helpers::reserve_activity_item( Character &you, item_location loc 
         return;
     }
     mark_activity_item( *loc, you );
-    auto &reserved = you.may_activity_occupancy_after_end_items_loc;
+    auto &reserved = you.inventory_state().may_activity_occupancy_after_end_items_loc;
     if( std::find( reserved.begin(), reserved.end(), loc ) == reserved.end() ) {
         reserved.push_back( loc );
     }
@@ -574,18 +574,18 @@ void activity_helpers::reserve_activity_item( Character &you, item_location loc 
 void activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now(
     Character &you )
 {
-    if( you.is_player_controlled() && !you.activity && !you.get_destination_activity() &&
-        ( you.backlog.empty() || !you.backlog.front().auto_resume ) ) {
+    if( you.is_player_controlled() && !you.mind().activity && !you.get_destination_activity() &&
+        ( you.mind().backlog.empty() || !you.mind().backlog.front().auto_resume ) ) {
         clean_may_activity_occupancy_items_var( you );
     }
 }
 void activity_helpers::clean_may_activity_occupancy_items_var( Character &you )
 {
-    for( item_location &loc : you.may_activity_occupancy_after_end_items_loc ) {
+    for( item_location &loc : you.inventory_state().may_activity_occupancy_after_end_items_loc ) {
         if( loc && activity_item_owned_by( *loc, you ) ) {
             clear_activity_item( *loc );
         }
     }
-    you.may_activity_occupancy_after_end_items_loc.clear();
+    you.inventory_state().may_activity_occupancy_after_end_items_loc.clear();
 
 }

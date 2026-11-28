@@ -453,7 +453,7 @@ TEST_CASE( "ranged_pull_cannot_drag_targets_from_airborne_vehicle_ladders",
     here.vertical_shift( vehicle_pos.z() );
     you.setpos( here, vehicle_pos );
     here.board_vehicle( vehicle_pos, &you );
-    REQUIRE( you.in_vehicle );
+    REQUIRE( you.body_state().in_vehicle );
     REQUIRE( you.pos_bub() == vehicle_pos );
 
     const tripoint_bub_ms puller_pos = vehicle_pos + tripoint( -1, 0, -1 );
@@ -470,7 +470,7 @@ TEST_CASE( "ranged_pull_cannot_drag_targets_from_airborne_vehicle_ladders",
         *puller.type->special_attacks.at( "ranged_pull" );
     CHECK_FALSE( attack.call( puller ) );
     CHECK( you.pos_bub() == vehicle_pos );
-    CHECK( you.in_vehicle );
+    CHECK( you.body_state().in_vehicle );
 
     here.unboard_vehicle( you.pos_bub() );
     here.destroy_vehicle( veh );
@@ -623,7 +623,7 @@ TEST_CASE( "Unified_grab_break_test", "[mattack][grab]" )
     REQUIRE( you.get_str() == 8 );
     if( lategame ) {
         you.set_skill_level( skill_unarmed, 8 );
-        you.martial_arts_data->set_style( style_brawling, true );
+        you.progression().martial_arts_data->set_style( style_brawling, true );
         REQUIRE( you.get_skill_level( skill_unarmed ) == 8 );
         REQUIRE( you.has_grab_break_tec() );
     } else {

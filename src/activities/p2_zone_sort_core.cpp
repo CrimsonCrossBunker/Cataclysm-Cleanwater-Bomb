@@ -47,13 +47,13 @@ void zone_sort_activity_actor::update_other_activity_items()
 
     //store other activity items so they aren't sorted later
     for( const npc &guy : g->all_npcs() ) {
-        if( !guy.activity.targets.empty() ) {
-            for( const item_location &target : guy.activity.targets ) {
+        if( !guy.mind().activity.targets.empty() ) {
+            for( const item_location &target : guy.mind().activity.targets ) {
                 other_activity_items.push_back( target );
             }
         }
     }
-    for( const item_location &target : get_player_character().activity.targets ) {
+    for( const item_location &target : get_player_character().mind().activity.targets ) {
         other_activity_items.push_back( target );
     }
 }
@@ -240,7 +240,7 @@ bool zone_sort_activity_actor::stage_think( player_activity &act, Character &you
     // both affect which tiles are reachable. force_clear_unreachable handles
     // fresh construction and deserialization (default values could match state).
     const object_type cur_grab_type = you.get_grab_type();
-    const tripoint_rel_ms cur_grab_point = you.grab_point;
+    const tripoint_rel_ms cur_grab_point = you.body_state().grab_point;
     if( force_clear_unreachable ||
         you.pos_abs() != last_think_position ||
         cur_grab_type != last_think_grab_type ||
@@ -425,13 +425,13 @@ bool zone_sort_activity_actor::stage_think( player_activity &act, Character &you
 void zone_sort_activity_actor::on_no_progress( Character &you )
 {
     const character_action_guard lifetime( you );
-    const uint64_t activity_generation = you.activity.identity_generation();
+    const uint64_t activity_generation = you.mind().activity.identity_generation();
     // stage_think clears picked_up_stuff and dropoff_coords, so a staged batch
     // has to go back to its source tile or it rides along untracked
     if( !picked_up_stuff.empty() ) {
         return_items_to_source( you, get_map().get_bub( placement ) );
-        if( !lifetime || you.activity.identity_generation() != activity_generation ||
-            you.activity.actor.get() != this ) {
+        if( !lifetime || you.mind().activity.identity_generation() != activity_generation ||
+            you.mind().activity.actor.get() != this ) {
             return;
         }
     }

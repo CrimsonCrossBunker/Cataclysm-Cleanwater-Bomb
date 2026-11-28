@@ -479,7 +479,7 @@ int Character::throw_range( const item &it ) const
     /** @ARM_STR increases throwing range, vs item weight (high or low) */
     std::optional<int> throw_assist = std::nullopt;
     if( is_mounted() ) {
-        auto *mons = mounted_creature.get();
+        auto *mons = body_state_.mounted_creature.get();
         if( mons->mech_str_addition() != 0 ) {
             throw_assist = mons->mech_str_addition();
         }
@@ -611,7 +611,7 @@ bool Character::is_fcl_railgun_throw( const item &thrown ) const
         !thrown.made_of_any( ferric ) ) {
         return false;
     }
-    return !is_mounted() || mounted_creature->mech_str_addition() == 0;
+    return !is_mounted() || body_state_.mounted_creature->mech_str_addition() == 0;
 }
 
 float Character::throw_damage_multiplier( const item &thrown ) const
@@ -662,7 +662,7 @@ double Character::recoil_vehicle() const
 {
     // TODO: vary penalty dependent upon vehicle part on which player is boarded
 
-    if( in_vehicle ) {
+    if( body_state_.in_vehicle ) {
         if( const optional_vpart_position vp = get_map().veh_at( pos_bub() ) ) {
             return static_cast < double >( std::abs( vp->vehicle().velocity ) ) * 3 / 100;
         }
@@ -672,5 +672,5 @@ double Character::recoil_vehicle() const
 
 double Character::recoil_total() const
 {
-    return recoil + recoil_vehicle();
+    return body_state_.recoil + recoil_vehicle();
 }

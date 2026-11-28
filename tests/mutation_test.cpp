@@ -84,7 +84,7 @@ static mutation_category_id get_highest_category( const Character &you )
     int iLevel = 0;
     mutation_category_id sMaxCat;
 
-    for( const std::pair<const mutation_category_id, int> &elem : you.mutation_category_level ) {
+    for( const std::pair<const mutation_category_id, int> &elem : you.body_state().mutation_category_level ) {
         if( elem.second > iLevel ) {
             sMaxCat = elem.first;
             iLevel = elem.second;
@@ -134,44 +134,44 @@ TEST_CASE( "mutation_category_strength_based_on_current_mutations", "[mutations]
     // With no mutations, no category is the highest
     CHECK( get_highest_category( dummy ).str().empty() );
     // All categories are at level 0
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] == 0 );
-    CHECK( dummy.mutation_category_level[mutation_category_FELINE] == 0 );
-    CHECK( dummy.mutation_category_level[mutation_category_RAPTOR] == 0 );
-    CHECK( dummy.mutation_category_level[mutation_category_MOUSE] == 0 );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] == 0 );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_FELINE] == 0 );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_RAPTOR] == 0 );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_MOUSE] == 0 );
 
     // SMELLY mutation: Common to LUPINE, FELINE, and MOUSE
     REQUIRE( dummy.mutate_towards( trait_SMELLY ) );
     // No category should be highest
     CHECK( get_highest_category( dummy ).str().empty() );
     // All levels should be equal
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] ==
-           dummy.mutation_category_level[mutation_category_FELINE] );
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] ==
-           dummy.mutation_category_level[mutation_category_MOUSE] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] ==
+           dummy.body_state().mutation_category_level[mutation_category_FELINE] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] ==
+           dummy.body_state().mutation_category_level[mutation_category_MOUSE] );
 
     // UGLY mutation: Common to LUPINE, FELINE, and RAPTOR
     REQUIRE( dummy.mutate_towards( trait_UGLY ) );
     // Still no highest, since LUPINE and FELINE should be tied
     CHECK( get_highest_category( dummy ).str().empty() );
     // LUPINE and FELINE should be equal level, and both stronger than MOUSE or RAPTOR
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] ==
-           dummy.mutation_category_level[mutation_category_FELINE] );
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] >
-           dummy.mutation_category_level[mutation_category_MOUSE] );
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] >
-           dummy.mutation_category_level[mutation_category_RAPTOR] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] ==
+           dummy.body_state().mutation_category_level[mutation_category_FELINE] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] >
+           dummy.body_state().mutation_category_level[mutation_category_MOUSE] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] >
+           dummy.body_state().mutation_category_level[mutation_category_RAPTOR] );
 
     // GROWL mutation: Common to LUPINE and MOUSE
     REQUIRE( dummy.mutate_towards( trait_GOURMAND ) );
     // LUPINE has the most mutations now, and should now be the strongest category
     CHECK( get_highest_category( dummy ).str() == "LUPINE" );
     // LUPINE category level should be strictly higher than any other
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] >
-           dummy.mutation_category_level[mutation_category_FELINE] );
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] >
-           dummy.mutation_category_level[mutation_category_MOUSE] );
-    CHECK( dummy.mutation_category_level[mutation_category_LUPINE] >
-           dummy.mutation_category_level[mutation_category_RAPTOR] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] >
+           dummy.body_state().mutation_category_level[mutation_category_FELINE] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] >
+           dummy.body_state().mutation_category_level[mutation_category_MOUSE] );
+    CHECK( dummy.body_state().mutation_category_level[mutation_category_LUPINE] >
+           dummy.body_state().mutation_category_level[mutation_category_RAPTOR] );
 }
 
 // If character has all available mutations in a category (pre- or post-threshold), that should be
@@ -248,7 +248,7 @@ TEST_CASE( "Having_all_pre-threshold_mutations_gives_a_sensible_threshold_breach
             dummy.set_body();
             dummy.give_all_mutations( cur_cat, false );
 
-            const int breach_chance = dummy.mutation_category_level[cat_id];
+            const int breach_chance = dummy.body_state().mutation_category_level[cat_id];
             if( cat_id == mutation_category_CHIMERA ) {
                 THEN( "Chimera Threshold breach power is 100+" ) {
                     INFO( "MUTATIONS: " << get_mutations_as_string( dummy ) );
@@ -271,9 +271,9 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
 
     SECTION( "Removal via purifier" ) {
         // Set up for purifier test
-        dummy.my_traits.insert( trait_TEST_REMOVAL_0 );
+        dummy.body_state().my_traits.insert( trait_TEST_REMOVAL_0 );
         dummy.set_mutation( trait_TEST_REMOVAL_0 );
-        dummy.my_traits.insert( trait_TEST_REMOVAL_1 );
+        dummy.body_state().my_traits.insert( trait_TEST_REMOVAL_1 );
         dummy.set_mutation( trait_TEST_REMOVAL_1 );
         dummy.vitamin_set( vitamin_mutagen_human, 1500 );
         dummy.vitamin_set( vitamin_mutagen, 1500 );
@@ -301,7 +301,7 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
 
     SECTION( "Removal via mutation" ) {
         clear_avatar();
-        dummy.my_traits.insert( trait_TEST_REMOVAL_1 );
+        dummy.body_state().my_traits.insert( trait_TEST_REMOVAL_1 );
         dummy.set_mutation( trait_TEST_REMOVAL_1 );
         dummy.vitamin_set( vitamin_mutagen, 1500 );
         dummy.vitamin_set( vitamin_mutagen_test_removal, 1500 );
@@ -330,7 +330,7 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
 
     SECTION( "Non-purifiable traits are still protected" ) {
         clear_avatar();
-        dummy.my_traits.insert( trait_TEST_REMOVAL_0 );
+        dummy.body_state().my_traits.insert( trait_TEST_REMOVAL_0 );
         dummy.set_mutation( trait_TEST_REMOVAL_0 );
         dummy.vitamin_set( vitamin_mutagen, 1500 );
         dummy.vitamin_set( vitamin_mutagen_test_removal, 1500 );
@@ -401,8 +401,8 @@ TEST_CASE( "update_cached_mutations_does_not_reapply_cached_traits", "[mutations
     // Non-empty old cache triggers the add-path that diffs old vs new.
     // LUPINE_FUR appears in new but not old, so without the cached_mutations
     // guard it would call mutation_effect again and wear a duplicate.
-    dummy.old_mutation_cache->mutations = { trait_GOURMAND };
-    dummy.new_mutation_cache->mutations = { trait_LUPINE_FUR };
+    dummy.body_state().old_mutation_cache->mutations = { trait_GOURMAND };
+    dummy.body_state().new_mutation_cache->mutations = { trait_LUPINE_FUR };
 
     dummy.update_cached_mutations();
 

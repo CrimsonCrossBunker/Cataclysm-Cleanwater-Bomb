@@ -104,7 +104,7 @@ void apply_host_appearance_and_gear( const JsonObject &jo )
             npc *host_npc = mp_host_view_actor();
             if( host_npc ) {
                 if( jo.has_bool( "host_male" ) ) {
-                    host_npc->male = jo.get_bool( "host_male" );
+                    host_npc->identity().male = jo.get_bool( "host_male" );
                 }
                 host_npc->clear_worn();
                 std::string applied_log;
@@ -128,7 +128,7 @@ void apply_host_appearance_and_gear( const JsonObject &jo )
                     }
                     if( !worn_item.typeId().is_empty() && worn_item.typeId().is_valid() ) {
                         applied_log += worn_item.typeId().str() + ' ';
-                        host_npc->worn.wear_item( *host_npc, worn_item,
+                        host_npc->inventory_state().worn.wear_item( *host_npc, worn_item,
                                                   false, false, true, true );
                     }
                 }
@@ -207,11 +207,11 @@ void apply_host_appearance_and_gear( const JsonObject &jo )
                 // Rebuild the host NPC's main inventory from the serialized blob.
                 if( jo.has_array( "host_inv" ) ) {
                     try {
-                        host_npc->inv->clear();
+                        host_npc->inventory_state().inv->clear();
                         JsonArray inv_ja = jo.get_array( "host_inv" );
-                        host_npc->inv->json_load_items( inv_ja );
+                        host_npc->inventory_state().inv->json_load_items( inv_ja );
                         mp_log( "[cdda-mp] host_inv applied: items=" +
-                                std::to_string( host_npc->inv->size() ) );
+                                std::to_string( host_npc->inventory_state().inv->size() ) );
                     } catch( const JsonError &e ) {
                         mp_log( std::string( "[cdda-mp] host_inv rebuild error: " )
                                 + e.what() );
@@ -473,20 +473,20 @@ std::string client_enrich_action( const std::string &json )
         // packet still gets reconciled on the next normal action.  Refresh
         // from live av.activity when present so an activity assigned mid-turn
         // is reflected here too.
-        mp_session().client_turn.client_turn_activity = av.activity ? av.activity.id().str() : "";
+        mp_session().client_turn.client_turn_activity = av.mind().activity ? av.mind().activity.id().str() : "";
         enriched += ",\"grant_seq\":" + std::to_string( mp_session().client_turn.client_last_grant_seq );
         const std::string client_act_id = mp_session().client_turn.client_turn_activity;
         enriched += R"(,"client_activity":")" + client_act_id + "\"";
-        enriched += ",\"client_help_target\":" + wire_quote( activity_help_target( av.activity ) );
+        enriched += ",\"client_help_target\":" + wire_quote( activity_help_target( av.mind().activity ) );
         // Progress percentage of the live activity, for the host's Co-op panel.
         // mp_compute_activity_pct handles crafting (item_counter-based) as
         // well as standard moves_total-based activities.
         enriched += ",\"client_activity_pct\":" + std::to_string(
-                        mp_compute_activity_pct( av.activity ) );
+                        mp_compute_activity_pct( av.mind().activity ) );
         // Total moves of the live activity, so the host's bump menu can gate
         // the "Help with task" option on "long enough to warrant it".
         enriched += ",\"client_activity_moves_total\":" + std::to_string(
-                        av.activity ? av.activity.moves_total : 0 );
+                        av.mind().activity ? av.mind().activity.moves_total : 0 );
         // Local calendar turn so the host can show a sync-drift indicator.
         enriched += ",\"client_calendar_turn\":" + std::to_string(
                         to_turn<int>( calendar::turn ) );

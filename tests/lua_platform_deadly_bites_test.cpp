@@ -48,11 +48,11 @@ TEST_CASE( "deadly_bites_lua_medication_treats_once_and_consumes_one_dose",
         patient.add_effect( effect_antivirals, 16_hours );
     }
     // Solid medication is stored as individual items in CCB, not charge stacks.
-    item &first_dose = patient.inv->add_item( item( itype_antivirals, calendar::turn ),
+    item &first_dose = patient.inventory_state().inv->add_item( item( itype_antivirals, calendar::turn ),
                        false, false, false );
-    item &second_dose = patient.inv->add_item( item( itype_antivirals, calendar::turn ),
+    item &second_dose = patient.inventory_state().inv->add_item( item( itype_antivirals, calendar::turn ),
                         false, false, false );
-    item &third_dose = patient.inv->add_item( item( itype_antivirals, calendar::turn ),
+    item &third_dose = patient.inventory_state().inv->add_item( item( itype_antivirals, calendar::turn ),
                        false, false, false );
     const item_location first( patient, &first_dose );
     const item_location second( patient, &second_dose );
@@ -104,7 +104,7 @@ TEST_CASE( "deadly_bites_lua_infection_and_medicine_survive_character_save_load"
     avatar &patient = get_avatar();
     cata::lua_platform::runtime_world_ready( true );
     patient.add_effect( effect_zombie_virus, 1_turns, true, 3 );
-    patient.inv->add_item( item( itype_antivirals, calendar::turn ), false, false, false );
+    patient.inventory_state().inv->add_item( item( itype_antivirals, calendar::turn ), false, false, false );
     std::ostringstream stream;
     JsonOut json( stream );
     patient.serialize( json );
@@ -118,7 +118,7 @@ TEST_CASE( "deadly_bites_lua_infection_and_medicine_survive_character_save_load"
     REQUIRE( patient.get_effect( effect_zombie_virus ).is_permanent() );
     REQUIRE( patient.amount_of( itype_antivirals ) == 1 );
     // Legacy inventory entries are not included in all_items_loc().
-    item &stored = patient.inv->find_item( 0 );
+    item &stored = patient.inventory_state().inv->find_item( 0 );
     const item_location medication( patient, &stored );
     REQUIRE( medication->typeId() == itype_antivirals );
     REQUIRE( patient.consume( medication, true ) != trinary::NONE );

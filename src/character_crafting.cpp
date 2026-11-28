@@ -37,17 +37,17 @@ void Character::learn_recipe( const recipe *const rec, bool override_never_learn
     if( rec->never_learn && !override_never_learn ) {
         return;
     }
-    learned_recipes->include( rec );
+    progression_.learned_recipes->include( rec );
 }
 
 void Character::forget_recipe( const recipe *const rec )
 {
-    learned_recipes->remove( rec );
+    progression_.learned_recipes->remove( rec );
 }
 
 void Character::forget_all_recipes()
 {
-    learned_recipes->clear();
+    progression_.learned_recipes->clear();
 }
 
 int Character::exceeds_recipe_requirements( const recipe &rec ) const
@@ -81,17 +81,17 @@ bool Character::studied_all_recipes( const itype &book ) const
 const recipe_subset &Character::get_learned_recipes() const
 {
     // Cache validity check
-    if( !_skills->has_same_levels_as( *valid_autolearn_skills ) ) {
+    if( !progression_._skills->has_same_levels_as( *progression_.valid_autolearn_skills ) ) {
         for( const recipe * const &r : recipe_dict.all_autolearn() ) {
             // skip nested recipes they will be covered in get_available_nested
             if( meets_skill_requirements( r->autolearn_requirements ) && !r->is_nested() ) {
-                learned_recipes->include( r );
+                progression_.learned_recipes->include( r );
             }
         }
-        *valid_autolearn_skills = *_skills; // Reassign the validity stamp
+        *progression_.valid_autolearn_skills = *progression_._skills; // Reassign the validity stamp
     }
 
-    return *learned_recipes;
+    return *progression_.learned_recipes;
 }
 
 static bool check_nested_has_recipes( const recipe *r, const recipe_subset &res )
@@ -192,23 +192,23 @@ recipe_subset Character::get_available_recipes( const temp_crafting_inventory &c
 recipe_subset &Character::get_group_available_recipes( temp_crafting_inventory *inventory_override )
 const
 {
-    if( !test_mode && calendar::turn == cached_recipe_turn && cached_recipe_subset->size() > 0 ) {
-        return *cached_recipe_subset;
+    if( !test_mode && calendar::turn == inventory_.cached_recipe_turn && inventory_.cached_recipe_subset->size() > 0 ) {
+        return *inventory_.cached_recipe_subset;
     }
 
-    cached_recipe_turn = calendar::turn;
-    cached_recipe_subset->clear();
+    inventory_.cached_recipe_turn = calendar::turn;
+    inventory_.cached_recipe_subset->clear();
 
     if( inventory_override ) {
-        cached_recipe_subset->include( get_available_recipes( *inventory_override ) );
-        return *cached_recipe_subset;
+        inventory_.cached_recipe_subset->include( get_available_recipes( *inventory_override ) );
+        return *inventory_.cached_recipe_subset;
     }
 
     for( const Character *guy : get_crafting_group() ) {
-        cached_recipe_subset->include( guy->get_available_recipes( crafting_inventory() ) );
+        inventory_.cached_recipe_subset->include( guy->get_available_recipes( crafting_inventory() ) );
     }
 
-    return *cached_recipe_subset;
+    return *inventory_.cached_recipe_subset;
 }
 
 std::set<itype_id> Character::get_books_for_recipe( const temp_crafting_inventory &crafting_inv,

@@ -69,7 +69,7 @@ npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
             comp->as_character()->use_amount( i->typeId(), 1 );
         }
     }
-    if( comp->in_vehicle ) {
+    if( comp->body_state().in_vehicle ) {
         get_map().unboard_vehicle( comp->pos_bub() );
     }
     ccb::internal::mission_split::notify_popup_or_headless(

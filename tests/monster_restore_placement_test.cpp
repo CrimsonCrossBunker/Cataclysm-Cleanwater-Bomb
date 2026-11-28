@@ -122,7 +122,7 @@ TEST_CASE( "restored_mounts_share_only_their_riders_position",
         CHECK( restored->pos_abs() == absolute_target );
         CHECK( overmap_buffer.entity_at( absolute_target ) == nullptr );
         g->validate_mounted_npcs();
-        CHECK( rider.mounted_creature == restored );
+        CHECK( rider.body_state().mounted_creature == restored );
         CHECK( rider.pos_abs() == absolute_target );
     } else {
         CHECK_FALSE( restored );

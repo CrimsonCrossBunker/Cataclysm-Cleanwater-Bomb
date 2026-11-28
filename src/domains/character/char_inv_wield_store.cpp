@@ -98,31 +98,31 @@ item_location Character::get_wielded_item() const
 
 item_location Character::get_wielded_item()
 {
-    if( weapon.is_null() ) {
+    if( inventory_.weapon.is_null() ) {
         return item_location();
     }
-    return item_location( *this, &weapon );
+    return item_location( *this, &inventory_.weapon );
 }
 
 void Character::set_wielded_item( const item &to_wield )
 {
-    weapon = to_wield;
+    inventory_.weapon = to_wield;
     clear_inventory_search_cache();
     invalidate_crafting_inventory();
     invalidate_weight_carried_cache();
-    martial_arts_data->auto_select_style( *this );
+    progression_.martial_arts_data->auto_select_style( *this );
 }
 
 
 item Character::remove_weapon()
 {
-    item tmp = weapon;
-    weapon = item();
-    martial_arts_data->auto_select_style( *this );
-    cached_info.erase( "weapon_value" );
+    item tmp = inventory_.weapon;
+    inventory_.weapon = item();
+    progression_.martial_arts_data->auto_select_style( *this );
+    mind_.cached_info.erase( "weapon_value" );
     invalidate_weight_carried_cache();
     // Event handlers can retire this character. Finish owner bookkeeping first.
-    get_event_bus().send<event_type::character_wields_item>( getID(), weapon.typeId() );
+    get_event_bus().send<event_type::character_wields_item>( getID(), inventory_.weapon.typeId() );
     return tmp;
 }
 
@@ -144,11 +144,11 @@ ret_val<void> Character::can_unwield( const item &it ) const
 
 void Character::invalidate_inventory_validity_cache()
 {
-    cache_inventory_is_valid = false;
+    inventory_.cache_inventory_is_valid = false;
 }
 bool Character::is_wielding( const item &target ) const
 {
-    return &weapon == &target;
+    return &inventory_.weapon == &target;
 }
 
 
@@ -161,7 +161,7 @@ int Character::item_handling_cost( const item &it, bool penalties, int base_cost
         mv += std::min( 200, it.volume( false, false, charges_in_it ) / 20_ml );
     }
 
-    if( weapon.typeId() == itype_e_handcuffs ) {
+    if( inventory_.weapon.typeId() == itype_e_handcuffs ) {
         mv *= 4;
     } else if( penalties && has_flag( json_flag_GRAB ) ) {
         // Grabbed penalty scales for grabbed arms/hands
@@ -259,11 +259,11 @@ ret_val<void> Character::can_wield( const item &it ) const
                    _( "You can't wield this.  It looks like it has to be attached to a bionic." ) );
     }
 
-    if( is_armed() && !can_unwield( weapon ).success() ) {
+    if( is_armed() && !can_unwield( inventory_.weapon ).success() ) {
         return ret_val<void>::make_failure( _( "The %1$s prevents you from wielding the %2$s." ),
                                             weapname(), it.tname() );
     }
-    monster *mount = mounted_creature.get();
+    monster *mount = body_state_.mounted_creature.get();
     const itype_id mech_weapon = is_mounted() ? mount->type->mech_weapon : itype_id::NULL_ID();
     bool mounted_mech = is_mounted() && mount->has_flag( mon_flag_RIDEABLE_MECH ) &&
                         mech_weapon;
@@ -290,7 +290,7 @@ ret_val<void> Character::can_wield( const item &it ) const
     if( mounted_mech && it.typeId() != mech_weapon ) {
         return ret_val<void>::make_failure( _( "You cannot wield anything while piloting a mech." ) );
     }
-    if( controlling_vehicle ) {
+    if( body_state_.controlling_vehicle ) {
         if( two_handed ) {
             return ret_val<void>::make_failure( _( "You need both hands to wield the %s but are driving." ),
                                                 it.tname() );
@@ -310,30 +310,30 @@ ret_val<void> Character::can_wield( const item &it ) const
 
 bool Character::has_wield_conflicts( const item &it ) const
 {
-    return is_wielding( it ) || ( is_armed() && !it.can_combine( weapon ) );
+    return is_wielding( it ) || ( is_armed() && !it.can_combine( inventory_.weapon ) );
 }
 
 bool Character::unwield()
 {
-    if( weapon.is_null() ) {
+    if( inventory_.weapon.is_null() ) {
         return true;
     }
 
-    if( !can_unwield( weapon ).success() ) {
+    if( !can_unwield( inventory_.weapon ).success() ) {
         return false;
     }
     // currently the only way to unwield NO_UNWIELD weapon is if it's a bionic that can be deactivated
-    if( weapon.has_flag( flag_NO_UNWIELD ) ) {
+    if( inventory_.weapon.has_flag( flag_NO_UNWIELD ) ) {
         std::optional<bionic *> bio_opt = find_bionic_by_uid( get_weapon_bionic_uid() );
         if( !bio_opt || !deactivate_bionic( **bio_opt ) ) {
             return false;
         }
     } else {
-        const std::string query = string_format( _( "Stop wielding %s?" ), weapon.tname() );
-        if( !dispose_item( item_location( *this, &weapon ), query ) ) {
+        const std::string query = string_format( _( "Stop wielding %s?" ), inventory_.weapon.tname() );
+        if( !dispose_item( item_location( *this, &inventory_.weapon ), query ) ) {
             return false;
         }
-        inv->unsort();
+        inventory_.inv->unsort();
     }
 
     return true;
@@ -386,8 +386,8 @@ bool Character::wield_impl( item &it, std::optional<int> obtain_cost, bool comba
         }
 
         if( is_unwielding ) {
-            if( !martial_arts_data->selected_is_none() ) {
-                martial_arts_data->martialart_use_message( *this );
+            if( !progression_.martial_arts_data->selected_is_none() ) {
+                progression_.martial_arts_data->martialart_use_message( *this );
             }
             return true;
         }
@@ -397,7 +397,7 @@ bool Character::wield_impl( item &it, std::optional<int> obtain_cost, bool comba
         return false;
     }
     bool combine_stacks = wielded && it.can_combine( *wielded );
-    cached_info.erase( "weapon_value" );
+    mind_.cached_info.erase( "weapon_value" );
 
     // Wielding from inventory is relatively slow and does not improve with increasing weapon skill.
     // Worn items (including guns with shoulder straps) are faster but still slower
@@ -449,21 +449,21 @@ bool Character::wield_impl( item &it, std::optional<int> obtain_cost, bool comba
     if( wielded ) {
         craft_relocated( wielded );
     }
-    recoil = MAX_RECOIL;
+    body_state_.recoil = MAX_RECOIL;
 
     // if fists are wielded get_wielded_item returns item_location::nowhere, which is a nullptr
     if( wielded ) {
-        last_item = wielded->typeId();
+        inventory_.last_item = wielded->typeId();
         wielded->on_wield( *this, combat );
         if( !lifetime || !wielded ) {
             return true;
         }
-        inv->update_invlet( *wielded );
-        inv->update_cache_with_item( *wielded );
-        cata::event e = cata::event::make<event_type::character_wields_item>( getID(), last_item );
+        inventory_.inv->update_invlet( *wielded );
+        inventory_.inv->update_cache_with_item( *wielded );
+        cata::event e = cata::event::make<event_type::character_wields_item>( getID(), inventory_.last_item );
         get_event_bus().send_with_talker( this, &wielded, e );
     } else {
-        last_item = to_wield.typeId();
+        inventory_.last_item = to_wield.typeId();
         get_event_bus().send<event_type::character_wields_item>( getID(), item().typeId() );
     }
     return true;
@@ -550,7 +550,7 @@ bool Character::wield_contents( item &container, item *internal_item, bool penal
         if( !unwield() ) {
             return false;
         }
-        inv->unsort();
+        inventory_.inv->unsort();
     }
 
     // for holsters, we should not include the cost of wielding the holster itself
@@ -560,25 +560,25 @@ bool Character::wield_contents( item &container, item *internal_item, bool penal
     mv -= il.obtain_cost( *this );
     mv += item_retrieve_cost( *internal_item, container, penalties, base_cost );
 
-    if( internal_item->stacks_with( weapon, true ) ) {
-        weapon.combine( *internal_item );
+    if( internal_item->stacks_with( inventory_.weapon, true ) ) {
+        inventory_.weapon.combine( *internal_item );
     } else {
-        weapon = std::move( *internal_item );
+        inventory_.weapon = std::move( *internal_item );
     }
     container.remove_item( *internal_item );
     container.on_contents_changed();
 
-    inv->update_invlet( weapon );
-    inv->update_cache_with_item( weapon );
-    last_item = weapon.typeId();
+    inventory_.inv->update_invlet( inventory_.weapon );
+    inventory_.inv->update_cache_with_item( inventory_.weapon );
+    inventory_.last_item = inventory_.weapon.typeId();
 
     mod_moves( -mv );
 
-    martial_arts_data->auto_select_style( *this );
-    weapon.on_wield( *this );
+    progression_.martial_arts_data->auto_select_style( *this );
+    inventory_.weapon.on_wield( *this );
 
-    item_location loc( *this, &weapon );
-    cata::event e = cata::event::make<event_type::character_wields_item>( getID(), weapon.typeId() );
+    item_location loc( *this, &inventory_.weapon );
+    cata::event e = cata::event::make<event_type::character_wields_item>( getID(), inventory_.weapon.typeId() );
     get_event_bus().send_with_talker( this, &loc, e );
 
     return true;

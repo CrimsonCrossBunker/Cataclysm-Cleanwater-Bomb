@@ -125,7 +125,7 @@ TEST_CASE( "lua_platform_allowance_commit_transfers_whole_item_and_debits_even_a
     fixture.buyer->op_of_u.owed = 100000;
     item stock( itype_2x4, calendar::turn );
     stock.set_owner( *fixture.buyer );
-    item *offered = &fixture.buyer->inv->add_item( std::move( stock ), false, false, false );
+    item *offered = &fixture.buyer->inventory_state().inv->add_item( std::move( stock ), false, false, false );
     std::vector<item_pricing> native_offers = npc_trading::init_selling( *fixture.buyer );
     std::optional<double> native_price;
     for( item_pricing &offer : native_offers ) {
@@ -183,8 +183,8 @@ TEST_CASE( "lua_platform_allowance_commit_transfers_whole_item_and_debits_even_a
     sol::table settlement = fixture.lua.create_table();
     settlement["strategy"] = "npc_allowance";
     settlement["currency"] = "cash";
-    const int cash_before = recipient.cash;
-    const int npc_cash_before = fixture.buyer->cash;
+    const int cash_before = recipient.identity().cash;
+    const int npc_cash_before = fixture.buyer->identity().cash;
     const int sold_before = fixture.buyer->op_of_u.sold;
     sol::protected_function commit = fixture.services["trade"]["commit"];
     if( change_debt ) {
@@ -205,8 +205,8 @@ TEST_CASE( "lua_platform_allowance_commit_transfers_whole_item_and_debits_even_a
         CHECK( recipient.items_with( []( const item & entry ) {
             return entry.typeId() == itype_2x4;
         } ).empty() );
-        CHECK( recipient.cash == cash_before );
-        CHECK( fixture.buyer->cash == npc_cash_before );
+        CHECK( recipient.identity().cash == cash_before );
+        CHECK( fixture.buyer->identity().cash == npc_cash_before );
         CHECK( fixture.buyer->op_of_u.sold == sold_before );
         clear_avatar();
         return;
@@ -214,8 +214,8 @@ TEST_CASE( "lua_platform_allowance_commit_transfers_whole_item_and_debits_even_a
     REQUIRE( result["ok"].get<bool>() );
     CHECK( fixture.buyer->op_of_u.owed == expected_owed );
     CHECK( fixture.buyer->op_of_u.sold == sold_before );
-    CHECK( recipient.cash == cash_before );
-    CHECK( fixture.buyer->cash == npc_cash_before );
+    CHECK( recipient.identity().cash == cash_before );
+    CHECK( fixture.buyer->identity().cash == npc_cash_before );
     const auto received = recipient.items_with( []( const item & entry ) {
         return entry.typeId() == itype_2x4;
     } );
@@ -244,7 +244,7 @@ TEST_CASE( "lua_platform_allowance_item_rollback_restores_mixed_content_owners",
     const faction_id original_owner = bag.get_owner();
     const std::int64_t bag_uid = bag.uid().get_value();
     const std::int64_t child_uid = contents.front()->uid().get_value();
-    item &source = fixture.buyer->inv->add_item( std::move( bag ), false, false, false );
+    item &source = fixture.buyer->inventory_state().inv->add_item( std::move( bag ), false, false, false );
     cata::lua_platform::platform_trade_item_request request;
     request.item_handle = cata::lua_platform::game_handle::from_item(
                               source, { "npc_inventory", bag_uid, 0, 0, 0, {} }, fixture.runtime,
@@ -294,7 +294,7 @@ TEST_CASE( "lua_platform_contained_trade_preserves_exact_source_and_rollback_ord
         bag.force_insert_item( child, pocket_type::CONTAINER );
     }
     bag.set_owner( *fixture.buyer );
-    item &container = fixture.buyer->inv->add_item( std::move( bag ), false, false, false );
+    item &container = fixture.buyer->inventory_state().inv->add_item( std::move( bag ), false, false, false );
     const auto children = container.get_contents().all_items_top();
     REQUIRE( children.size() == 3 );
     std::vector<std::int64_t> original_uids;
@@ -376,7 +376,7 @@ TEST_CASE( "lua_platform_contained_trade_preserves_exact_source_and_rollback_ord
         CHECK( quoted_container.locator().stable_id == container.uid().get_value() );
         if( mode == 5 ) {
             item other_bag( itype_backpack, calendar::turn );
-            item &other = fixture.buyer->inv->add_item( std::move( other_bag ), false, false, false );
+            item &other = fixture.buyer->inventory_state().inv->add_item( std::move( other_bag ), false, false, false );
             const auto other_pockets = other.get_container_pockets();
             REQUIRE_FALSE( other_pockets.empty() );
             // Preserve the Item UID/address and Character owner, changing only its container.
@@ -596,10 +596,10 @@ TEST_CASE( "lua_platform_trade_quote_uses_authoritative_price_and_settlement_rul
 {
     platform_trade_quote_fixture fixture( 141, 402, 120011, 120012 );
     REQUIRE( fixture.ready() );
-    const int buyer_cash_before = fixture.buyer->cash;
+    const int buyer_cash_before = fixture.buyer->identity().cash;
     const int buyer_debt_before = fixture.buyer->op_of_u.owed;
     const int buyer_sold_before = fixture.buyer->op_of_u.sold;
-    const int seller_cash_before = fixture.seller.cash;
+    const int seller_cash_before = fixture.seller.identity().cash;
 
     const sol::protected_function_result result = fixture.quote( 3 );
     REQUIRE( result.valid() );
@@ -627,10 +627,10 @@ TEST_CASE( "lua_platform_trade_quote_uses_authoritative_price_and_settlement_rul
     CHECK( snapshot["seller_cash_before"].get<lua_Integer>() == seller_cash_before );
     CHECK( snapshot["debt_before"].get<lua_Integer>() == buyer_debt_before );
     CHECK( snapshot["sold_before"].get<lua_Integer>() == buyer_sold_before );
-    CHECK( fixture.buyer->cash == buyer_cash_before );
+    CHECK( fixture.buyer->identity().cash == buyer_cash_before );
     CHECK( fixture.buyer->op_of_u.owed == buyer_debt_before );
     CHECK( fixture.buyer->op_of_u.sold == buyer_sold_before );
-    CHECK( fixture.seller.cash == seller_cash_before );
+    CHECK( fixture.seller.identity().cash == seller_cash_before );
 }
 
 TEST_CASE( "lua_platform_trade_quote_rejects_duplicate_uid_and_partial_charge_mismatch",
@@ -807,7 +807,7 @@ TEST_CASE( "lua_platform_trade_quote_returns_a_detached_snapshot_without_mutatio
     platform_trade_quote_fixture fixture( 150, 411, 120101, 120102 );
     REQUIRE( fixture.ready() );
     const int item_charges_before = fixture.live_item->charges;
-    const int buyer_cash_before = fixture.buyer->cash;
+    const int buyer_cash_before = fixture.buyer->identity().cash;
     const sol::protected_function_result result = fixture.quote( 3 );
     REQUIRE( result.valid() );
     const sol::table envelope = result.get<sol::table>();
@@ -869,7 +869,7 @@ TEST_CASE( "lua_platform_trade_quote_returns_a_detached_snapshot_without_mutatio
     CHECK( reread_line["quantity"].get<lua_Integer>() == 3 );
     CHECK( reread_line["total"].get<lua_Integer>() == original_total );
     CHECK( fixture.live_item->charges == item_charges_before );
-    CHECK( fixture.buyer->cash == buyer_cash_before );
+    CHECK( fixture.buyer->identity().cash == buyer_cash_before );
 }
 
 TEST_CASE( "lua_platform_trade_commit_two_way_multi_line",
@@ -1299,7 +1299,7 @@ TEST_CASE( "lua_platform_inventory_transfer_by_type_matches_native_sale_search_a
     CHECK( fixture.buyer->op_of_u.owed == debt_before );
 
     REQUIRE_FALSE( item::count_by_charges( itype_bandages ) );
-    fixture.seller.inv->add_item(
+    fixture.seller.inventory_state().inv->add_item(
         item( itype_bandages, calendar::turn_zero ), false, false, false );
     const sol::protected_function_result item_result = transfer(
                 fixture.seller_handle, fixture.buyer_handle,

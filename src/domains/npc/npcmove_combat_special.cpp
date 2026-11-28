@@ -14,7 +14,7 @@ bool npc::find_corpse_to_pulp()
 
     if( is_player_ally() ) {
         if( !rules.has_flag( ally_rule::allow_pulp ) ||
-            get_player_character().in_vehicle ) {
+            get_player_character().body_state().in_vehicle ) {
             return false;
         }
         if( rl_dist( pos_bub(), get_player_character().pos_bub() ) >= mem_combat.engagement_distance ) {
@@ -112,12 +112,12 @@ bool npc::do_player_activity()
     if( !lifetime ) {
         return true;
     }
-    const bool mute_activity = activity.is_null() ? false :
-                               activity.id()->mute_npc_completion_message();
+    const bool mute_activity = mind_.activity.is_null() ? false :
+                               mind_.activity.id()->mute_npc_completion_message();
     int old_moves = moves;
     add_msg_debug( debugmode::DF_NPC, "do_player_activity: %s id=%s moves=%d multi=%s",
-                   get_name(), activity ? activity.id().c_str() : "null", moves,
-                   activity && activity.is_multi_type() ? "yes" : "no" );
+                   get_name(), mind_.activity ? mind_.activity.id().c_str() : "null", moves,
+                   mind_.activity && mind_.activity.is_multi_type() ? "yes" : "no" );
     // the multi-activity types can sometimes cancel the activity, and return without using up any moves.
     // ( when they are setting a destination etc. )
     // normally this isn't a problem, but in the main game loop, if the NPC has a huge backlog of moves;
@@ -125,10 +125,10 @@ bool npc::do_player_activity()
     // ( even if other move-using things occur inbetween )
     // so here - if no moves are used in a multi-type activity do_turn(), then subtract a nominal amount
     // to satisfy the infinite loop counter.
-    const bool multi_type = activity ? activity.is_multi_type() : false;
+    const bool multi_type = mind_.activity ? mind_.activity.is_multi_type() : false;
     const int moves_before = moves;
-    while( moves > 0 && activity && !has_destination() ) {
-        activity.do_turn( *this );
+    while( moves > 0 && mind_.activity && !has_destination() ) {
+        mind_.activity.do_turn( *this );
         if( !lifetime || !is_active() ) {
             return true;
         }
@@ -137,15 +137,15 @@ bool npc::do_player_activity()
         mod_moves( -1 );
     }
     /* if the activity is finished, grab any backlog or change the mission */
-    if( !has_destination() && !activity ) {
+    if( !has_destination() && !mind_.activity ) {
         // workaround: auto resuming craft activity may cause infinite loop
-        while( !backlog.empty() && backlog.front().id() == ACT_CRAFT ) {
-            backlog.pop_front();
+        while( !mind_.backlog.empty() && mind_.backlog.front().id() == ACT_CRAFT ) {
+            mind_.backlog.pop_front();
         }
-        if( !backlog.empty() ) {
-            activity = backlog.front();
-            backlog.pop_front();
-            current_activity_id = activity.id();
+        if( !mind_.backlog.empty() ) {
+            mind_.activity = mind_.backlog.front();
+            mind_.backlog.pop_front();
+            current_activity_id = mind_.activity.id();
         } else {
             if( is_player_ally() && attitude == NPCATT_ACTIVITY && !mute_activity ) {
                 add_msg( m_info, string_format( _( "%s completed the assigned task." ), disp_name() ) );
@@ -542,7 +542,7 @@ void npc::heal_self()
 void npc::use_painkiller()
 {
     // First, find the best painkiller for our pain level
-    item *it = inv->most_appropriate_painkiller( get_pain() );
+    item *it = inventory_.inv->most_appropriate_painkiller( get_pain() );
 
     if( it->is_null() ) {
         debugmsg( "NPC tried to use painkillers, but has none!" );

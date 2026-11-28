@@ -22,11 +22,11 @@ zone_query_context active_zone_query( const Character &who )
         }
         return std::nullopt;
     };
-    if( const auto current = query( who.activity ) ) {
+    if( const auto current = query( who.mind().activity ) ) {
         return *current;
     }
-    if( !who.backlog.empty() && who.backlog.front().auto_resume ) {
-        if( const auto parent = query( who.backlog.front() ) ) {
+    if( !who.mind().backlog.empty() && who.mind().backlog.front().auto_resume ) {
+        if( const auto parent = query( who.mind().backlog.front() ) ) {
             return *parent;
         }
     }
@@ -35,7 +35,7 @@ zone_query_context active_zone_query( const Character &who )
 
 bool start_owned_zone_work( Character &who, const std::string &action )
 {
-    if( cata_mp::is_client_mode() || who.is_dead_state() || who.activity || who.get_moves() <= 0 ) {
+    if( cata_mp::is_client_mode() || who.is_dead_state() || who.mind().activity || who.get_moves() <= 0 ) {
         return false;
     }
     if( action == "sort" || action == "sort_static" || action == "sort_personal" ) {
@@ -96,5 +96,5 @@ bool start_owned_zone_work( Character &who, const std::string &action )
     activity.auto_resume = activity.is_multi_type();
     activity.set_execution( activity_execution::authoritative );
     who.assign_activity( activity );
-    return lifetime && who.activity && who.activity.execution() == activity_execution::authoritative;
+    return lifetime && who.mind().activity && who.mind().activity.execution() == activity_execution::authoritative;
 }

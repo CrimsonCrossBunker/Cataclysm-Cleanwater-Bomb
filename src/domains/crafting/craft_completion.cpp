@@ -498,9 +498,9 @@ bool Character::advance_craft_completion( item &craft,
     }
     completion.stage = craft_completion_stage::done;
 
-    recoil = MAX_RECOIL;
+    body_state_.recoil = MAX_RECOIL;
 
-    inv->restack( *this );
+    inventory_.inv->restack( *this );
     // Positive morale bonuses only happen on completion, to avoid the player repeatedly re-crafting to spam morale
     making.apply_positive_morale_mods( *this );
 

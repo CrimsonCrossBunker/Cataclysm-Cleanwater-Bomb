@@ -389,7 +389,7 @@ void basecamp::remove_camp( bool remove_from_overmap )
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     cata::lua_platform::retire_camp_handle_identity( *this );
 #endif
-    std::set<tripoint_abs_omt> &known_camps = get_player_character().camps;
+    std::set<tripoint_abs_omt> &known_camps = get_player_character().identity().camps;
     known_camps.erase( omt_pos );
 
     if( remove_from_overmap ) {

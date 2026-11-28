@@ -331,7 +331,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         }
     }
     // Environmental effects belong to the body being placed.
-    if( here.has_flag( ter_furn_flag::TFLAG_ROUGH, dest_loc ) && ( !who.in_vehicle ) &&
+    if( here.has_flag( ter_furn_flag::TFLAG_ROUGH, dest_loc ) && ( !who.body_state().in_vehicle ) &&
         ( !who.is_mounted() ) && !who.has_flag( json_flag_ALL_TERRAIN_NAVIGATION ) ) {
         if( one_in( 5 ) && who.get_armor_type( damage_bash, bodypart_id( "foot_l" ) ) < rng( 2, 5 ) ) {
             who.add_msg_if_player( m_bad, _( "You hurt your left foot on the %s!" ),
@@ -361,15 +361,15 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
     if( here.has_flag( ter_furn_flag::TFLAG_SHARP, dest_loc ) && !one_in( 3 ) &&
         !who.has_flag( json_flag_ALL_TERRAIN_NAVIGATION ) &&
         !x_in_y( 1 + who.get_dex() / 2.0, 40 ) &&
-        ( !who.in_vehicle && !here.veh_at( dest_loc ) ) &&
+        ( !who.body_state().in_vehicle && !here.veh_at( dest_loc ) ) &&
         ( !who.has_proficiency( proficiency_prof_parkour ) ||
           one_in( 4 ) ) && ( who.has_trait( trait_THICKSKIN ) ? !one_in( 8 ) : true ) ) {
         const int sharp_damage = rng( 1, 10 );
         if( who.is_mounted() ) {
-            if( who.mounted_creature->get_armor_type( damage_cut, bodypart_id( "torso" ) ) < sharp_damage &&
-                who.mounted_creature->get_hp() > sharp_damage ) {
-                who.add_msg_if_player( _( "Your %s gets cut!" ), who.mounted_creature->get_name() );
-                who.mounted_creature->apply_damage( nullptr, bodypart_id( "torso" ), sharp_damage );
+            if( who.body_state().mounted_creature->get_armor_type( damage_cut, bodypart_id( "torso" ) ) < sharp_damage &&
+                who.body_state().mounted_creature->get_hp() > sharp_damage ) {
+                who.add_msg_if_player( _( "Your %s gets cut!" ), who.body_state().mounted_creature->get_name() );
+                who.body_state().mounted_creature->apply_damage( nullptr, bodypart_id( "torso" ), sharp_damage );
             }
         } else {
             if( who.get_hp() > sharp_damage ) {
@@ -421,7 +421,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         who.add_msg_if_player( _( "The water puts out the flames!" ) );
         who.remove_effect( effect_onfire );
         if( who.is_mounted() ) {
-            monster *mon = who.mounted_creature.get();
+            monster *mon = who.body_state().mounted_creature.get();
             if( mon->has_effect( effect_onfire ) ) {
                 mon->remove_effect( effect_onfire );
             }
@@ -482,15 +482,15 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
     }
     // If the player is in a vehicle, unboard them from the current part
     bool was_in_control_same_pos = false;
-    if( who.in_vehicle ) {
+    if( who.body_state().in_vehicle ) {
         if( who.pos_bub() == dest_loc ) {
             was_in_control_same_pos = true;
         } else {
             if( here.veh_at( who.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
                 here.unboard_vehicle( who.pos_bub() );
             } else {
-                who.in_vehicle = false;
-                who.controlling_vehicle = false;
+                who.body_state().in_vehicle = false;
+                who.body_state().controlling_vehicle = false;
             }
         }
     }
@@ -517,7 +517,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         return point_rel_sm::zero;
     }
     if( who.is_mounted() ) {
-        monster *mon = who.mounted_creature.get();
+        monster *mon = who.body_state().mounted_creature.get();
         mon->setpos( here, who.pos_bub() );
         mon->process_triggers();
         here.creature_in_field( *mon );
@@ -604,7 +604,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
     // Try to detect.
     who.search_surroundings();
     if( who.is_mounted() ) {
-        here.creature_on_trap( *who.mounted_creature );
+        here.creature_on_trap( *who.body_state().mounted_creature );
     } else {
         here.creature_on_trap( who );
     }
@@ -614,7 +614,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
     // Drench the player if swimmable
     if( here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, who.pos_bub() ) &&
         !here.has_flag_furn( "BRIDGE", who.pos_bub() ) &&
-        !( who.is_mounted() || ( who.in_vehicle && here.veh_at( who.pos_bub() ) &&
+        !( who.is_mounted() || ( who.body_state().in_vehicle && here.veh_at( who.pos_bub() ) &&
                                  here.veh_at( who.pos_bub() )->vehicle().can_float( here ) ) ) &&
         !who.has_flag( json_flag_WATERWALKING ) ) {
         who.drench( 80, who.get_drenching_body_parts( false, false ),
@@ -706,13 +706,13 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
 
     if( !was_in_control_same_pos &&
         ( here.veh_at( who.pos_bub() ).part_with_feature( "CONTROL_ANIMAL", true ) ||
-          here.veh_at( who.pos_bub() ).part_with_feature( "CONTROLS", true ) ) && who.in_vehicle &&
+          here.veh_at( who.pos_bub() ).part_with_feature( "CONTROLS", true ) ) && who.body_state().in_vehicle &&
         !who.is_mounted() ) {
         who.add_msg_if_player( _( "There are vehicle controls here." ) );
         if( !who.has_trait( trait_WAYFARER ) ) {
             who.add_msg_if_player( m_info, _( "%s to drive." ), press_x( ACTION_CONTROL_VEHICLE ) );
         }
-    } else if( here.veh_at( who.pos_bub() ).part_with_feature( "CONTROLS", true ) && who.in_vehicle &&
+    } else if( here.veh_at( who.pos_bub() ).part_with_feature( "CONTROLS", true ) && who.body_state().in_vehicle &&
                who.is_mounted() ) {
         who.add_msg_if_player(
             _( "There are vehicle controls here but you cannot reach them whilst mounted." ) );
@@ -727,8 +727,8 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
     // if player is teleporting around, they don't bring their horse with them
     if( u.is_mounted() ) {
         u.remove_effect( effect_riding );
-        u.mounted_creature->remove_effect( effect_ridden );
-        u.mounted_creature = nullptr;
+        u.body_state().mounted_creature->remove_effect( effect_ridden );
+        u.body_state().mounted_creature = nullptr;
     }
     const bool hosting = cata_mp::is_hosting() && &here == &reality_bubble();
     if( hosting ) {
@@ -740,7 +740,7 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
             despawn_monster( critter );
         }
     }
-    if( u.in_vehicle ) {
+    if( u.body_state().in_vehicle ) {
         here.unboard_vehicle( u.pos_bub() );
     }
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {

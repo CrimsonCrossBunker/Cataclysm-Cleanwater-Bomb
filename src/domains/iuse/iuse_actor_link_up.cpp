@@ -549,7 +549,7 @@ void link_up_actor::detach_link( Character &who, item_location cable, bool owned
         if( !lifetime || !cable ) {
             return;
         }
-        who.activity.auto_resume = true;
+        who.mind().activity.auto_resume = true;
     }
     if( cable->has_link_data() && cable->link().t_veh ) {
         // Cancel out the former power draw in the vehicle display.

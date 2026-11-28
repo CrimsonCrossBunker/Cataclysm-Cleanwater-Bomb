@@ -135,7 +135,7 @@ std::optional<radio_car_binding> read_radio_car_binding( const Character &who, m
     if( !controllers.empty() ) {
         result.controller = controllers.front()->uid().get_value();
     } else {
-        for( const bionic &bio : *who.my_bionics ) {
+        for( const bionic &bio : *who.body_state().my_bionics ) {
             if( bio.id == bionic_id( "bio_remote" ) && bio.powered ) {
                 result.bionic = bio.get_uid();
                 break;
@@ -172,7 +172,7 @@ bool connect_radio_car( Character &who, map &here, const item &controller )
     if( who.has_item( controller ) ) {
         binding.controller = controller.uid().get_value();
     } else if( controller.has_flag( flag_USES_BIONIC_POWER ) ) {
-        for( const bionic &bio : *who.my_bionics ) {
+        for( const bionic &bio : *who.body_state().my_bionics ) {
             if( bio.id == bionic_id( "bio_remote" ) && bio.powered ) {
                 binding.bionic = bio.get_uid();
                 break;
@@ -231,7 +231,7 @@ bool radio_car_uses_bionic( const Character &who, map &here, unsigned int uid )
 bool drive_radio_car( Character &who, map &here, const point_rel_ms &direction,
                       const radio_car_binding &expected )
 {
-    if( who.activity || who.get_moves() <= 0 || direction == point_rel_ms::zero ||
+    if( who.mind().activity || who.get_moves() <= 0 || direction == point_rel_ms::zero ||
         direction.x() < -1 || direction.x() > 1 || direction.y() < -1 || direction.y() > 1 ) {
         return false;
     }

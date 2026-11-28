@@ -318,14 +318,14 @@ TEST_CASE( "body_temperature_clothing_coverage_performance", "[.][performance][b
 
     bool all_worn = true;
     for( int i = 0; i < 20; ++i ) {
-        all_worn &= static_cast<bool>( dude.worn.wear_item( dude, item( itype_test_consolidate ), false,
+        all_worn &= static_cast<bool>( dude.inventory_state().worn.wear_item( dude, item( itype_test_consolidate ), false,
             false, false, true ) );
     }
     REQUIRE( all_worn );
 
     const std::vector<bodypart_id> body_parts = dude.get_all_body_parts();
     std::vector<const item *> worn_items;
-    dude.worn.inv_dump( worn_items );
+    dude.inventory_state().worn.inv_dump( worn_items );
 
     BENCHMARK( "clothing->covers(bp)" ) {
         long long covers_checksum = 0;
@@ -349,7 +349,7 @@ TEST_CASE( "body_temperature_clothing_coverage_performance", "[.][performance][b
 
     BENCHMARK( "outfit::warmth(dude)" ) {
         long long outfit_warmth_checksum = 0;
-        for( const auto &entry : dude.worn.warmth( dude ) ) {
+        for( const auto &entry : dude.inventory_state().worn.warmth( dude ) ) {
             outfit_warmth_checksum += entry.second;
         }
         return outfit_warmth_checksum;
@@ -357,7 +357,7 @@ TEST_CASE( "body_temperature_clothing_coverage_performance", "[.][performance][b
 
     BENCHMARK( "outfit::wind_resistance(dude)" ) {
         long long wind_checksum = 0;
-        for( const auto &entry : dude.worn.wind_resistance( dude ) ) {
+        for( const auto &entry : dude.inventory_state().worn.wind_resistance( dude ) ) {
             wind_checksum += entry.second;
         }
         return wind_checksum;

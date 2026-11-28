@@ -469,7 +469,7 @@ bool vehicle::merge_appliance_into_grid( map *here, vehicle &veh_target )
         if( who.get_grab_type() != object_type::VEHICLE ) {
             return;
         }
-        const auto grabbed = here->veh_at( who.pos_bub( *here ) + who.grab_point );
+        const auto grabbed = here->veh_at( who.pos_bub( *here ) + who.body_state().grab_point );
         if( grabbed && ( &grabbed->vehicle() == this || &grabbed->vehicle() == &veh_target ) ) {
             who.add_msg_if_player( _( "You release the %s." ), grabbed->vehicle().name );
             who.grab( object_type::NONE );

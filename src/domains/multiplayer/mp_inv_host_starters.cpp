@@ -76,7 +76,7 @@ using namespace cata_mp;
 bool start_construction( Character &who, map &here, const JsonObject &request,
                          const std::string &kind )
 {
-    if( who.activity || who.is_dead_state() || who.get_moves() <= 0 ) {
+    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ) {
         return false;
     }
     if( kind == "construction" ) {
@@ -118,7 +118,7 @@ bool start_construction( Character &who, map &here, const JsonObject &request,
 
 bool start_craft( Character &who, const JsonObject &request )
 {
-    if( who.activity || who.is_dead_state() || who.get_moves() <= 0 ) {
+    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ) {
         return false;
     }
     const JsonObject selection = request.get_object( "selection" );
@@ -126,14 +126,14 @@ bool start_craft( Character &who, const JsonObject &request )
     if( !command || !command->is_owned_start() ) {
         return false;
     }
-    *who.last_craft = std::move( *command );
-    who.last_craft->execute_prepared();
+    *who.inventory_state().last_craft = std::move( *command );
+    who.inventory_state().last_craft->execute_prepared();
     return true;
 }
 
 bool resume_craft( Character &who, map &here, const JsonObject &request )
 {
-    if( who.activity || who.is_dead_state() || who.get_moves() <= 0 || who.cant_do_mounted() ) {
+    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 || who.cant_do_mounted() ) {
         return false;
     }
     item_source identity;
@@ -173,7 +173,7 @@ bool resume_craft( Character &who, map &here, const JsonObject &request )
         }
         workpiece = who.get_wielded_item();
     }
-    if( !workpiece || !workpiece->is_craft() || who.activity ) {
+    if( !workpiece || !workpiece->is_craft() || who.mind().activity ) {
         return false;
     }
     workpiece->set_crafter_id( who.getID() );
@@ -188,7 +188,7 @@ bool resume_craft( Character &who, map &here, const JsonObject &request )
 
 bool start_read( Character &who, map &here, const JsonObject &request )
 {
-    if( who.activity || who.is_dead_state() || who.get_moves() <= 0 ) {
+    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ) {
         return false;
     }
     item_source identity;
@@ -285,7 +285,7 @@ bool start_firstaid( Character &who, map &here, const JsonObject &request )
 
 bool start_consume( Character &who, map &here, const JsonObject &request )
 {
-    if( who.activity || who.is_dead_state() || who.get_moves() <= 0 ) {
+    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ) {
         return false;
     }
     item_source identity;
@@ -296,7 +296,7 @@ bool start_consume( Character &who, map &here, const JsonObject &request )
     if( !owned_consumption_allowed( who, source, consequences, theft ) ) {
         return false;
     }
-    who.last_item = source->typeId();
+    who.inventory_state().last_item = source->typeId();
     who.assign_activity( consume_activity_actor( source, false, true, consequences, theft ) );
     return owns_inventory_activity( who );
 }
@@ -304,7 +304,7 @@ bool start_consume( Character &who, map &here, const JsonObject &request )
 void start_movement( Character &who, map &here, const JsonObject &request, bool vertical,
                      std::vector<tripoint_abs_ms> *changed_tiles )
 {
-    if( who.activity || who.get_moves() <= 0 ) {
+    if( who.mind().activity || who.get_moves() <= 0 ) {
         return;
     }
     tripoint_abs_ms origin;
@@ -344,11 +344,11 @@ void start_movement( Character &who, map &here, const JsonObject &request, bool 
     if( !lifetime || who.pos_abs() != origin ) {
         return;
     }
-    const activity_execution previous = who.activity.execution();
-    who.activity.set_execution( activity_execution::authoritative );
+    const activity_execution previous = who.mind().activity.execution();
+    who.mind().activity.set_execution( activity_execution::authoritative );
     const on_out_of_scope restore_execution( [&]() {
-        if( lifetime && !who.activity ) {
-            who.activity.set_execution( previous );
+        if( lifetime && !who.mind().activity ) {
+            who.mind().activity.set_execution( previous );
         }
     } );
     ccb::sim::WorldMutationLog action_log;
@@ -423,14 +423,14 @@ void apply_craft_notifications( const JsonObject &state )
 
 bool owns_inventory_activity( const Character &who )
 {
-    if( !who.activity ) {
+    if( !who.mind().activity ) {
         return false;
     }
-    if( who.activity.execution() == activity_execution::authoritative ) {
+    if( who.mind().activity.execution() == activity_execution::authoritative ) {
         return true;
     }
-    return who.activity.actor && who.activity.actor->is_server_owned() &&
-           !who.activity.actor->is_client_view();
+    return who.mind().activity.actor && who.mind().activity.actor->is_server_owned() &&
+           !who.mind().activity.actor->is_client_view();
 }
 
 bool inventory_activity_view( const player_activity &activity )

@@ -580,7 +580,7 @@ bool game::load( const save_t &name )
                         // player does not have a real id, so assign a new one,
                         u.setID( assign_npc_id() );
                         // The vehicle stores the IDs of the boarded players, so update it, too.
-                        if( u.in_vehicle ) {
+                        if( u.body_state().in_vehicle ) {
                             if( const std::optional<vpart_reference> vp = here.veh_at(
                                     u.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
                                 vp->part().passenger_id = u.getID();
@@ -901,7 +901,7 @@ bool game::save_achievements()
     constexpr size_t suffix_len = 24 + 1;
     constexpr size_t max_name_len = FILENAME_MAX - suffix_len;
 
-    const size_t name_len = u.name.size();
+    const size_t name_len = u.identity().name.size();
     // Here -1 leaves space for the ~
     const size_t truncated_name_len = ( name_len >= max_name_len ) ? ( max_name_len - 1 ) : name_len;
 
@@ -912,13 +912,13 @@ bool game::save_achievements()
     if( get_options().has_option( "ENCODING_CONV" ) && !get_option<bool>( "ENCODING_CONV" ) ) {
         // Use the default locale to replace non-printable characters with _ in the player name.
         std::locale locale{ "C" };
-        std::replace_copy_if( std::begin( u.name ), std::begin( u.name ) + truncated_name_len,
+        std::replace_copy_if( std::begin( u.identity().name ), std::begin( u.identity().name ) + truncated_name_len,
                               std::ostream_iterator<char>( achievement_file_path ),
         [&]( const char c ) {
             return !std::isgraph( c, locale ) || !is_char_allowed( c );
         }, '_' );
     } else {
-        std::replace_copy_if( std::begin( u.name ), std::end( u.name ),
+        std::replace_copy_if( std::begin( u.identity().name ), std::end( u.identity().name ),
                               std::ostream_iterator<char>( achievement_file_path ),
         [&]( const char c ) {
             return !is_char_allowed( c );
@@ -936,7 +936,7 @@ bool game::save_achievements()
             character_id ) + ".json";
 
     return write_to_file( json_path_string, [&]( std::ostream & fout ) {
-        get_achievements().write_json_achievements( fout, u.name );
+        get_achievements().write_json_achievements( fout, u.identity().name );
     }, _( "player achievements" ) );
 
 }
@@ -1048,7 +1048,7 @@ bool game::save()
                 }
             }
             world_generator->last_world_name = world_generator->active_world->world_name;
-            world_generator->last_character_name = u.name;
+            world_generator->last_character_name = u.identity().name;
             world_generator->save_last_world_info();
             world_generator->active_world->add_save( save_t::from_save_id( u.get_save_id() ) );
             write_to_file( PATH_INFO::world_base_save_path() / ( base64_encode(
@@ -1127,7 +1127,7 @@ void game::write_memorial_file( std::string sLastWords )
     constexpr size_t suffix_len   = 24 + 1;
     constexpr size_t max_name_len = FILENAME_MAX - suffix_len;
 
-    const size_t name_len = u.name.size();
+    const size_t name_len = u.identity().name.size();
     // Here -1 leaves space for the ~
     const size_t truncated_name_len = ( name_len >= max_name_len ) ? ( max_name_len - 1 ) : name_len;
 
@@ -1137,13 +1137,13 @@ void game::write_memorial_file( std::string sLastWords )
     if( get_options().has_option( "ENCODING_CONV" ) && !get_option<bool>( "ENCODING_CONV" ) ) {
         // Use the default locale to replace non-printable characters with _ in the player name.
         std::locale locale {"C"};
-        std::replace_copy_if( std::begin( u.name ), std::begin( u.name ) + truncated_name_len,
+        std::replace_copy_if( std::begin( u.identity().name ), std::begin( u.identity().name ) + truncated_name_len,
                               std::ostream_iterator<char>( memorial_file_path ),
         [&]( const char c ) {
             return !std::isgraph( c, locale ) || !is_char_allowed( c );
         }, '_' );
     } else {
-        std::replace_copy_if( std::begin( u.name ), std::end( u.name ),
+        std::replace_copy_if( std::begin( u.identity().name ), std::end( u.identity().name ),
                               std::ostream_iterator<char>( memorial_file_path ),
         [&]( const char c ) {
             return !is_char_allowed( c );

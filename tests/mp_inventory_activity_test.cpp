@@ -212,7 +212,7 @@ struct reload_fixture {
         out.start_object();
         out.member( "request", ++sequence );
         out.member( "operation", operation );
-        out.member( "activity", activity.value_or( std::to_string( who.activity.identity_generation() ) ) );
+        out.member( "activity", activity.value_or( std::to_string( who.mind().activity.identity_generation() ) ) );
         out.member( "inventory_revision", inventory.revision );
         if( extra ) {
             extra( out );
@@ -277,24 +277,24 @@ void assign_authoritative_activity( Character &who, const activity_actor &actor 
 
 void save_activity( Character &who )
 {
-    REQUIRE( who.activity );
-    const auto type = who.activity.id();
-    const auto execution = who.activity.execution();
+    REQUIRE( who.mind().activity );
+    const auto type = who.mind().activity.id();
+    const auto execution = who.mind().activity.execution();
     const bool owned = cata_mp::owns_inventory_activity( who );
-    const int moves_left = who.activity.moves_left;
-    const int moves_total = who.activity.moves_total;
+    const int moves_left = who.mind().activity.moves_left;
+    const int moves_total = who.mind().activity.moves_total;
     std::ostringstream encoded;
     JsonOut out( encoded );
-    who.activity.serialize( out );
+    who.mind().activity.serialize( out );
     JsonValue value = json_loader::from_string( encoded.str() );
     player_activity restored;
     restored.deserialize( value.get_object() );
-    who.activity = std::move( restored );
-    REQUIRE( who.activity.id() == type );
-    REQUIRE( who.activity.execution() == execution );
+    who.mind().activity = std::move( restored );
+    REQUIRE( who.mind().activity.id() == type );
+    REQUIRE( who.mind().activity.execution() == execution );
     REQUIRE( cata_mp::owns_inventory_activity( who ) == owned );
-    REQUIRE( who.activity.moves_left == moves_left );
-    REQUIRE( who.activity.moves_total == moves_total );
+    REQUIRE( who.mind().activity.moves_left == moves_left );
+    REQUIRE( who.mind().activity.moves_total == moves_total );
 }
 
 void save_reload_activity( Character &who )
@@ -338,26 +338,26 @@ TEST_CASE( "owned_sleep_validates_the_site_and_alarm_and_restores_the_attempt",
         } ) );
     };
     start();
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK_FALSE( who.has_effect( alarm ) );
     who.set_wielded_item( item( itype_id( "wristwatch" ) ) );
     REQUIRE( who.has_alarm_clock() );
     const auto origin = choice.origin;
     choice.origin += tripoint::east;
     start();
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.get_moves() == 100 );
     choice.origin = origin;
     const auto tile = who.pos_bub( here );
     const ter_id terrain = here.ter( tile );
     here.ter_set( tile, ter_id( "t_water_dp" ) );
     start();
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK_FALSE( who.has_effect( alarm ) );
     here.ter_set( tile, terrain );
 
     start();
-    REQUIRE( who.activity.id() == activity_id( "ACT_TRY_SLEEP" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_TRY_SLEEP" ) );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
     CHECK( who.get_moves() == 0 );
     CHECK( who.get_effect( alarm ).get_duration() == 3_hours );
@@ -366,16 +366,16 @@ TEST_CASE( "owned_sleep_validates_the_site_and_alarm_and_restores_the_attempt",
 
     SECTION( "the restored attempt falls asleep on the host" ) {
         who.set_sleepiness( 3000 );
-        who.last_sleep_check = calendar::turn - 1_hours;
+        who.metabolism().last_sleep_check = calendar::turn - 1_hours;
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
         CHECK( who.has_effect( sleep ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK_FALSE( host.has_effect( sleep ) );
     }
     SECTION( "cancelling keeps the alarm on the operator" ) {
         fixture.run( who, fixture.request( who, "cancel" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( who.current_movement_mode() == move_mode_id( "walk" ) );
         REQUIRE( who.has_effect( alarm ) );
         who.get_effect( alarm ).set_duration( 2_turns );
@@ -395,18 +395,18 @@ TEST_CASE( "owned_sleep_validates_the_site_and_alarm_and_restores_the_attempt",
         out.member( "rest_activity" );
         out.start_object();
         out.member( "kind", "ACT_TRY_SLEEP" );
-        out.member( "activity", std::to_string( who.activity.identity_generation() ) );
-        out.member( "moves_total", who.activity.moves_total );
-        out.member( "moves_left", who.activity.moves_left );
+        out.member( "activity", std::to_string( who.mind().activity.identity_generation() ) );
+        out.member( "moves_total", who.mind().activity.moves_total );
+        out.member( "moves_left", who.mind().activity.moves_left );
         out.end_object();
         out.end_object();
         const auto state = json_loader::from_string( message.str() );
         cata_mp::set_client_mode( true );
         const auto rng_before = rng_get_engine();
         cata_mp::client_sync_rest_activity( state.get_object() );
-        REQUIRE( host.activity.id() == activity_id( "ACT_TRY_SLEEP" ) );
-        CHECK( host.activity.execution() == activity_execution::presentation );
-        CHECK( host.activity.moves_left == who.activity.moves_left );
+        REQUIRE( host.mind().activity.id() == activity_id( "ACT_TRY_SLEEP" ) );
+        CHECK( host.mind().activity.execution() == activity_execution::presentation );
+        CHECK( host.mind().activity.moves_left == who.mind().activity.moves_left );
         CHECK_FALSE( host.has_effect( alarm ) );
         CHECK( rng_get_engine() == rng_before );
         host.set_moves( 100 );
@@ -437,18 +437,18 @@ TEST_CASE( "owned_wait_uses_the_operators_conditions_and_preserves_interruptions
     SECTION( "the host resolves the selected time of day and validates watch options" ) {
         REQUIRE_FALSE( who.has_watch() );
         start();
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         const restore_on_out_of_scope restore_turn( calendar::turn );
         calendar::turn = calendar::turn_zero + 10_hours;
         choice.target = "noon";
         choice.duration = 1_seconds; // Only the selected clock time matters.
         start();
-        REQUIRE( who.activity.id() == activity_id( "ACT_WAIT" ) );
-        CHECK( who.activity.moves_total == to_moves<int>( 2_hours ) );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( who.mind().activity.moves_total == to_moves<int>( 2_hours ) );
         save_reload_activity( who );
-        who.activity.moves_left = 1;
+        who.mind().activity.moves_left = 1;
         step();
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
     }
     SECTION( "the operator alone sets and cancels the alarm" ) {
         const efftype_id alarm( "alarm_clock" );
@@ -459,7 +459,7 @@ TEST_CASE( "owned_wait_uses_the_operators_conditions_and_preserves_interruptions
         start();
         CHECK( who.get_effect( alarm ).get_duration() == 1_hours );
         CHECK_FALSE( host.has_effect( alarm ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( who.get_moves() == 100 );
         choice.target = "cancel";
         start();
@@ -471,34 +471,34 @@ TEST_CASE( "owned_wait_uses_the_operators_conditions_and_preserves_interruptions
         who.set_stamina( 1 );
         choice.target = "stamina";
         start();
-        REQUIRE( who.activity.id() == activity_id( "ACT_WAIT_STAMINA" ) );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_WAIT_STAMINA" ) );
         step();
-        REQUIRE( who.activity );
+        REQUIRE( who.mind().activity );
         who.set_stamina( who.get_stamina_max() );
         step();
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
     }
     SECTION( "a nearby tap ends the native weather wait" ) {
         choice.target = "weather";
         const restore_on_out_of_scope weather_changed( get_weather().weather_changed );
         get_weather().weather_changed = false;
         start();
-        REQUIRE( who.activity.id() == activity_id( "ACT_WAIT_WEATHER" ) );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_WAIT_WEATHER" ) );
         step();
-        REQUIRE( who.activity );
+        REQUIRE( who.mind().activity );
         host.setpos( here, who.pos_bub( here ) + tripoint_rel_ms( 2, 0, 0 ) );
         CHECK_FALSE( cata_mp::tap_waiting_partner( host, who ) );
-        CHECK( who.activity );
+        CHECK( who.mind().activity );
         host.setpos( here, who.pos_bub( here ) + tripoint::east );
         CHECK( cata_mp::tap_waiting_partner( host, who ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK_FALSE( cata_mp::tap_waiting_partner( host, who ) );
         who.set_moves( 100 );
         start();
-        REQUIRE( who.activity );
+        REQUIRE( who.mind().activity );
         get_weather().weather_changed = true;
         step();
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
     }
     SECTION( "follower wait observes NPC arrival without counting another player" ) {
         npc &peer = spawn_npc( { 72, 60 }, "test_talker" );
@@ -506,14 +506,14 @@ TEST_CASE( "owned_wait_uses_the_operators_conditions_and_preserves_interruptions
         peer.set_attitude( NPCATT_FOLLOW );
         choice.target = "followers";
         start();
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         npc &follower = spawn_npc( { 70, 60 }, "test_talker" );
         follower.set_attitude( NPCATT_FOLLOW );
         start();
-        REQUIRE( who.activity.id() == activity_id( "ACT_WAIT_FOLLOWERS" ) );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_WAIT_FOLLOWERS" ) );
         follower.setpos( here, who.pos_bub( here ) + tripoint::east );
         step();
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
     }
 }
 
@@ -528,33 +528,33 @@ TEST_CASE( "owned_reload_preserves_native_progress_partial_ammo_and_cancel",
     reload_events events;
     const std::string start_result = fixture.start( who, target, ammo, 30 );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    REQUIRE( who.activity.moves_left > 100 );
+    REQUIRE( who.mind().activity.moves_left > 100 );
     CHECK( target->ammo_remaining() == 0 );
     CHECK( ammo->charges == 30 );
     CHECK( events.starts == 1 );
-    const int total = who.activity.moves_left;
+    const int total = who.mind().activity.moves_left;
     // Legacy proxy ticking must neither inject AP nor reload a round.
     cata_mp::mp_tick_proxy_activity( who );
-    CHECK( who.activity.moves_left == total );
+    CHECK( who.mind().activity.moves_left == total );
     CHECK( who.get_moves() == 100 );
     const std::string step = fixture.request( who, "step" );
     fixture.run( who, step );
     CHECK( who.get_moves() == 0 );
-    CHECK( who.activity.moves_left < total );
+    CHECK( who.mind().activity.moves_left < total );
     CHECK( target->ammo_remaining() == 1 );
     CHECK( ammo->charges == 29 );
-    const int remaining = who.activity.moves_left;
+    const int remaining = who.mind().activity.moves_left;
     save_reload_activity( who );
-    CHECK( who.activity.moves_left == remaining );
+    CHECK( who.mind().activity.moves_left == remaining );
     who.set_moves( 100 );
     fixture.run( who, step );
-    CHECK( who.activity.moves_left == remaining );
+    CHECK( who.mind().activity.moves_left == remaining );
     CHECK( target->ammo_remaining() == 1 );
     CHECK( who.get_moves() == 100 );
     who.set_moves( -80 );
     const std::string cancel = fixture.request( who, "cancel" );
     fixture.run( who, cancel );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.get_moves() == -80 );
     CHECK( target->ammo_remaining() + ammo->charges == 30 );
     CHECK( events.finishes == 1 );
@@ -572,13 +572,13 @@ TEST_CASE( "owned_reload_obtains_external_target_and_finishes_once", "[multiplay
     reload_events events;
     fixture.start( who, target, ammo, 3 );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    auto *actor = dynamic_cast<reload_activity_actor *>( who.activity.actor.get() );
+    auto *actor = dynamic_cast<reload_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     target = actor->target();
     CHECK( target.held_by( who ) );
     who.set_moves( 100000 );
     const std::string response = fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( target->ammo_remaining() == 3 );
     CHECK_FALSE( ammo );
     CHECK( events.starts == 1 );
@@ -595,11 +595,11 @@ TEST_CASE( "owned_reload_rejects_ungranted_step_and_stale_activity", "[multiplay
     const item_location ammo = loose_ammo( who, 10 );
     fixture.start( who, target, ammo, 10 );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    const int before = who.activity.moves_left;
+    const int before = who.mind().activity.moves_left;
     fixture.run( who, fixture.request( who, "step" ), false );
-    CHECK( who.activity.moves_left == before );
+    CHECK( who.mind().activity.moves_left == before );
     CHECK( ammo->charges == 10 );
-    const std::string old_activity = std::to_string( who.activity.identity_generation() );
+    const std::string old_activity = std::to_string( who.mind().activity.identity_generation() );
     who.cancel_activity();
     fixture.start( who, target, ammo, 10 );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
@@ -608,7 +608,7 @@ TEST_CASE( "owned_reload_rejects_ungranted_step_and_stale_activity", "[multiplay
     // Moving away from the map source cannot keep remotely loading it.
     who.setpos( get_map(), who.pos_bub() + tripoint_rel_ms( 5, 0, 0 ) );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( ammo->charges == 10 );
 }
 
@@ -669,23 +669,23 @@ TEST_CASE( "owned_reload_overflow_waits_before_ammo_and_supports_drop_or_cancel"
     REQUIRE( option.qty() == 500 );
     who.assign_activity( reload_activity_actor( std::move( option ), 0, true ) );
     REQUIRE_FALSE( reload_would_fit( target, ammo, 500 ) );
-    const int before = who.activity.moves_left;
+    const int before = who.mind().activity.moves_left;
     fixture.run( who, fixture.request( who, "step" ) );
     REQUIRE( fixture.reload.needs_placement );
-    CHECK( who.activity.moves_left == before );
+    CHECK( who.mind().activity.moves_left == before );
     CHECK( who.get_moves() == 100 );
     CHECK( target->ammo_remaining() == 0 );
     CHECK( ammo->charges == 500 );
     CHECK( target.check_parent_capacity_recursive() );
     save_reload_activity( who );
-    CHECK( who.activity.moves_left == before );
+    CHECK( who.mind().activity.moves_left == before );
     const int placement = GENERATE( 0, 1, 2 );
     if( placement != 0 ) {
         fixture.run( who, fixture.request( who, "place", [placement]( JsonOut & out ) {
             out.member( "placement", placement == 1 ? "drop" : "wield" );
         } ) );
         CHECK_FALSE( fixture.reload.needs_placement );
-        const auto *actor = dynamic_cast<const reload_activity_actor *>( who.activity.actor.get() );
+        const auto *actor = dynamic_cast<const reload_activity_actor *>( who.mind().activity.actor.get() );
         REQUIRE( actor );
         CHECK( actor->target().held_by( who ) == ( placement == 2 ) );
         if( placement == 2 ) {
@@ -695,7 +695,7 @@ TEST_CASE( "owned_reload_overflow_waits_before_ammo_and_supports_drop_or_cancel"
         CHECK( ammo->charges == 500 );
     }
     fixture.run( who, fixture.request( who, "cancel" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( ammo->charges == 500 );
 }
 
@@ -719,16 +719,16 @@ TEST_CASE( "client_inventory_activity_view_does_not_advance_native_or_emit_lifec
     SECTION( "consume" ) {
         who.assign_activity( consume_activity_actor::client_view() );
     }
-    who.activity.moves_left = 500;
+    who.mind().activity.moves_left = 500;
     auto &view = g->multiplayer_session().client_inventory_activity;
     view.active = true;
     view.pending_request = 1;
     const auto before = rng_get_engine();
-    who.activity.do_turn( who );
-    CHECK( who.activity.moves_left == 500 );
+    who.mind().activity.do_turn( who );
+    CHECK( who.mind().activity.moves_left == 500 );
     CHECK( who.get_moves() == 0 );
     CHECK( rng_get_engine() == before );
-    const activity_id view_id = who.activity.id();
+    const activity_id view_id = who.mind().activity.id();
     who.cancel_activity();
     g->multiplayer_session().client_turn.client_last_grant_seq = 1;
     REQUIRE_FALSE( cata_mp::is_client_waiting_for_ack() );
@@ -749,11 +749,11 @@ TEST_CASE( "reload_wire_updates_client_progress_inventory_and_completion_once",
     const item_location ammo = loose_ammo( remote, 3 );
     const std::string started = fixture.start( remote, target, ammo, 3 );
     const std::string progressed = fixture.run( remote, fixture.request( remote, "step" ) );
-    const int remaining = remote.activity.moves_left;
+    const int remaining = remote.mind().activity.moves_left;
     REQUIRE( remaining > 0 );
     remote.set_moves( 100000 );
     const std::string finished = fixture.run( remote, fixture.request( remote, "step" ) );
-    REQUIRE_FALSE( remote.activity );
+    REQUIRE_FALSE( remote.mind().activity );
 
     avatar &local = get_avatar();
     cata_mp::set_client_mode( true );
@@ -765,17 +765,17 @@ TEST_CASE( "reload_wire_updates_client_progress_inventory_and_completion_once",
     local.assign_activity( reload_activity_actor::client_view() );
     const auto before_rng = rng_get_engine();
     REQUIRE( cata_mp::client_apply_message( started ) );
-    CHECK( cata_mp::inventory_activity_view( local.activity ) );
+    CHECK( cata_mp::inventory_activity_view( local.mind().activity ) );
     CHECK( local.get_wielded_item()->ammo_remaining() == 0 );
     view.pending_request = 2;
     REQUIRE( cata_mp::client_apply_message( progressed ) );
-    CHECK( local.activity.moves_left == remaining );
+    CHECK( local.mind().activity.moves_left == remaining );
     CHECK( local.get_wielded_item()->ammo_remaining() == 1 );
     view.pending_request = 3;
     REQUIRE( cata_mp::client_apply_message( finished ) );
     CHECK( local.get_wielded_item()->ammo_remaining() == 3 );
     cata_mp::client_update_inventory_activity_view();
-    CHECK_FALSE( local.activity );
+    CHECK_FALSE( local.mind().activity );
     REQUIRE( cata_mp::client_apply_message( finished ) );
     CHECK( local.get_wielded_item()->ammo_remaining() == 3 );
     CHECK( events.starts == 0 );
@@ -797,14 +797,14 @@ TEST_CASE( "reload_save_after_source_exhaustion_retains_ammo_name_and_quantity",
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
     }
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     REQUIRE_FALSE( ammo );
     REQUIRE( target->ammo_remaining() == 3 );
     save_reload_activity( who );
     Messages::clear_messages();
     who.set_moves( 100000 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( target->ammo_remaining() == 3 );
     const auto messages = Messages::recent_messages( 1 );
     REQUIRE( messages.size() == 1 );
@@ -859,7 +859,7 @@ TEST_CASE( "owned_unload_selects_only_the_requested_integral_source",
     CHECK( root->magazines_current().front()->ammo_remaining() == 100 );
     CHECK( ( who.get_moves() < before ) == valid );
     CHECK( get_avatar().get_moves() == 517 );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
 }
 
 TEST_CASE( "owned_unload_uses_explicit_liquid_container_without_host_ui",
@@ -904,7 +904,7 @@ TEST_CASE( "owned_unload_uses_explicit_liquid_container_without_host_ui",
     CHECK( bottle.legacy_front().charges == capacity );
     CHECK( who.get_moves() == after );
     CHECK( get_avatar().get_moves() == 517 );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "owned_unload_activity_progress_cancel_and_source_loss",
@@ -919,22 +919,22 @@ TEST_CASE( "owned_unload_activity_progress_cancel_and_source_loss",
     reload_events events;
     start_unload( fixture, who, root, { root, {} } );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_UNLOAD" ) );
-    const int total = who.activity.moves_left;
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_UNLOAD" ) );
+    const int total = who.mind().activity.moves_left;
     REQUIRE( total > 100 );
     const std::string first_step = fixture.request( who, "step" );
     fixture.run( who, first_step );
-    REQUIRE( who.activity );
-    CHECK( who.activity.moves_left < total );
+    REQUIRE( who.mind().activity );
+    CHECK( who.mind().activity.moves_left < total );
     CHECK( root->ammo_remaining() == 30 );
-    const int progress = who.activity.moves_left;
+    const int progress = who.mind().activity.moves_left;
     fixture.run( who, first_step );
-    CHECK( who.activity.moves_left == progress );
+    CHECK( who.mind().activity.moves_left == progress );
     SECTION( "finish_once" ) {
         who.set_moves( 100000 );
         const std::string finish = fixture.request( who, "step" );
         fixture.run( who, finish );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( root->ammo_remaining() == 0 );
         const int moves = who.get_moves();
         fixture.run( who, finish );
@@ -943,7 +943,7 @@ TEST_CASE( "owned_unload_activity_progress_cancel_and_source_loss",
     SECTION( "cancel_without_ap" ) {
         who.set_moves( 0 );
         fixture.run( who, fixture.request( who, "cancel" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( root->ammo_remaining() == 30 );
         CHECK( who.get_moves() == 0 );
     }
@@ -951,7 +951,7 @@ TEST_CASE( "owned_unload_activity_progress_cancel_and_source_loss",
         who.remove_weapon();
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( who.get_moves() == 100 );
     }
     SECTION( "removed_source_after_save" ) {
@@ -959,7 +959,7 @@ TEST_CASE( "owned_unload_activity_progress_cancel_and_source_loss",
         who.remove_weapon();
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( who.get_moves() == 100 );
     }
     CHECK( events.starts == 1 );
@@ -982,14 +982,14 @@ TEST_CASE( "owned_unload_liquid_activity_revalidates_destination_after_save",
     choice.kind = LD_ITEM;
     choice.container = capture_item_source( who, destination );
     start_unload( fixture, who, root, { root, {} }, { choice } );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     std::ostringstream saved;
     JsonOut out( saved );
-    who.activity.serialize( out );
+    who.mind().activity.serialize( out );
     JsonValue input = json_loader::from_string( saved.str() );
     player_activity loaded;
     loaded.deserialize( input.get_object() );
-    who.activity = std::move( loaded );
+    who.mind().activity = std::move( loaded );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
     bool missing = false;
     SECTION( "destination_retained" ) {}
@@ -999,7 +999,7 @@ TEST_CASE( "owned_unload_liquid_activity_revalidates_destination_after_save",
     }
     who.set_moves( 100000 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     if( missing ) {
         CHECK( root->legacy_front().charges == 2 );
     } else {
@@ -1018,19 +1018,19 @@ TEST_CASE( "owned_unload_rejects_another_players_item_and_stale_cancel",
     get_avatar().set_wielded_item( mag );
     const item_location foreign = get_avatar().get_wielded_item();
     start_unload( fixture, who, foreign, { foreign, {} } );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( foreign->ammo_remaining() == 30 );
     CHECK( who.get_moves() == 100 );
     who.set_wielded_item( mag );
     const item_location own = who.get_wielded_item();
     start_unload( fixture, who, own, { own, {} } );
-    REQUIRE( who.activity );
-    const std::string old_identity = std::to_string( who.activity.identity_generation() );
+    REQUIRE( who.mind().activity );
+    const std::string old_identity = std::to_string( who.mind().activity.identity_generation() );
     fixture.run( who, fixture.request( who, "cancel" ) );
     start_unload( fixture, who, own, { own, {} } );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     fixture.run( who, fixture.request( who, "cancel", {}, old_identity ) );
-    CHECK( who.activity );
+    CHECK( who.mind().activity );
     CHECK( own->ammo_remaining() == 30 );
 }
 
@@ -1044,10 +1044,10 @@ TEST_CASE( "owned_unload_wire_applies_without_client_gameplay_hooks_or_rng",
     remote.set_wielded_item( mag );
     item_location root = remote.get_wielded_item();
     const std::string started = start_unload( fixture, remote, root, { root, {} } );
-    REQUIRE( remote.activity );
+    REQUIRE( remote.mind().activity );
     remote.set_moves( 100000 );
     const std::string finished = fixture.run( remote, fixture.request( remote, "step" ) );
-    REQUIRE_FALSE( remote.activity );
+    REQUIRE_FALSE( remote.mind().activity );
     avatar &local = get_avatar();
     cata_mp::set_client_mode( true );
     auto &view = g->multiplayer_session().client_inventory_activity;
@@ -1057,13 +1057,13 @@ TEST_CASE( "owned_unload_wire_applies_without_client_gameplay_hooks_or_rng",
     local.assign_activity( unload_activity_actor::client_view() );
     const auto rng = rng_get_engine();
     REQUIRE( cata_mp::client_apply_message( started ) );
-    REQUIRE( cata_mp::inventory_activity_view( local.activity ) );
+    REQUIRE( cata_mp::inventory_activity_view( local.mind().activity ) );
     CHECK( local.get_wielded_item()->ammo_remaining() == 3 );
     view.pending_request = 2;
     REQUIRE( cata_mp::client_apply_message( finished ) );
     CHECK( local.get_wielded_item()->ammo_remaining() == 0 );
     cata_mp::client_update_inventory_activity_view();
-    CHECK_FALSE( local.activity );
+    CHECK_FALSE( local.mind().activity );
     REQUIRE( cata_mp::client_apply_message( finished ) );
     CHECK( local.get_wielded_item()->ammo_remaining() == 0 );
     CHECK( events.starts == 0 );
@@ -1111,25 +1111,25 @@ TEST_CASE( "owned_insert_advances_native_list_and_saves_between_items",
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
     CHECK( events.starts == 1 );
     CHECK( container_quantity( destination, itype_id( "556" ) ) == 0 );
-    const int initial_moves = who.activity.moves_left;
+    const int initial_moves = who.mind().activity.moves_left;
     cata_mp::mp_tick_proxy_activity( who );
-    CHECK( who.activity.moves_left == initial_moves );
+    CHECK( who.mind().activity.moves_left == initial_moves );
     who.set_moves( 100000 );
     const std::string step = fixture.request( who, "step" );
     fixture.run( who, step );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     CHECK_FALSE( first );
     CHECK( container_quantity( destination, itype_id( "556" ) ) == 5 );
-    const int remaining = who.activity.moves_left;
+    const int remaining = who.mind().activity.moves_left;
     const int ap = who.get_moves();
     fixture.run( who, step );
-    CHECK( who.activity.moves_left == remaining );
+    CHECK( who.mind().activity.moves_left == remaining );
     CHECK( who.get_moves() == ap );
     save_reload_activity( who );
     SECTION( "finish remaining item after save" ) {
         who.set_moves( 100000 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK_FALSE( second );
         CHECK( container_quantity( destination, itype_id( "9mm" ) ) == 7 );
         CHECK( events.finishes == 2 );
@@ -1137,7 +1137,7 @@ TEST_CASE( "owned_insert_advances_native_list_and_saves_between_items",
     SECTION( "cancel keeps earlier insert and remaining source" ) {
         who.set_moves( -10 );
         fixture.run( who, fixture.request( who, "cancel" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( who.get_moves() == -10 );
         REQUIRE( second );
         CHECK( second->charges == 7 );
@@ -1160,13 +1160,13 @@ TEST_CASE( "owned_insert_caps_changed_stack_and_preserves_partial_remainder",
     item_location water( root, root->all_items_top().front() );
     const std::string start = insert_request( fixture, who, destination, {{water, 10}} );
     fixture.run( who, start );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     water->charges = 3;
     save_reload_activity( who );
     who.set_moves( 100000 );
     const std::string step = fixture.request( who, "step" );
     fixture.run( who, step );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( container_quantity( destination, itype_id( "water_clean" ) ) == 2 );
     CHECK( container_quantity( root, itype_id( "water_clean" ) ) == 1 );
     fixture.run( who, step );
@@ -1206,19 +1206,19 @@ TEST_CASE( "owned_insert_rejects_invalid_selection_and_lost_targets",
     }
     SECTION( "source removed after save" ) {
         fixture.run( who, insert_request( fixture, who, destination, {{source, 5}} ) );
-        REQUIRE( who.activity );
+        REQUIRE( who.mind().activity );
         save_reload_activity( who );
         source.remove_item();
         fixture.run( who, fixture.request( who, "step" ) );
     }
     SECTION( "destination removed after save" ) {
         fixture.run( who, insert_request( fixture, who, destination, {{source, 5}} ) );
-        REQUIRE( who.activity );
+        REQUIRE( who.mind().activity );
         save_reload_activity( who );
         destination.remove_item();
         fixture.run( who, fixture.request( who, "step" ) );
     }
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.get_moves() == 100 );
     if( source ) {
         CHECK( source->charges == 5 );
@@ -1246,10 +1246,10 @@ TEST_CASE( "owned_unload_to_selected_container_uses_insert_activity",
         out.member( "unload", intent );
     } ) );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    CHECK( who.activity.id() == activity_id( "ACT_INSERT_ITEM" ) );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_INSERT_ITEM" ) );
     who.set_moves( 100000 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( root->is_container_empty() );
     CHECK( container_quantity( destination, itype_id( "556" ) ) == 5 );
 }
@@ -1263,10 +1263,10 @@ TEST_CASE( "owned_insert_wire_applies_without_duplicate_client_execution",
     const item_location source = loose_ammo( remote, 5 );
     const std::string started = fixture.run( remote, insert_request( fixture, remote,
     remote.get_wielded_item(), {{source, 5}} ) );
-    REQUIRE( remote.activity );
+    REQUIRE( remote.mind().activity );
     remote.set_moves( 100000 );
     const std::string finished = fixture.run( remote, fixture.request( remote, "step" ) );
-    REQUIRE_FALSE( remote.activity );
+    REQUIRE_FALSE( remote.mind().activity );
     avatar &local = get_avatar();
     cata_mp::set_client_mode( true );
     auto &view = g->multiplayer_session().client_inventory_activity;
@@ -1280,7 +1280,7 @@ TEST_CASE( "owned_insert_wire_applies_without_duplicate_client_execution",
     view.pending_request = 2;
     REQUIRE( cata_mp::client_apply_message( finished ) );
     cata_mp::client_update_inventory_activity_view();
-    CHECK_FALSE( local.activity );
+    CHECK_FALSE( local.mind().activity );
     REQUIRE( cata_mp::client_apply_message( finished ) );
     CHECK( container_quantity( local.get_wielded_item(), itype_id( "556" ) ) == 5 );
     CHECK( events.starts == 0 );
@@ -1298,8 +1298,8 @@ struct consumption_fixture : reload_fixture {
         npc &who = reload_fixture::remote();
         control.emplace( controls.claim( cata_mp::player_id( std::string( 32, '6' ) ), who ) );
         REQUIRE( who.is_player_controlled() );
-        who.stomach.empty();
-        who.guts.empty();
+        who.metabolism().stomach.empty();
+        who.metabolism().guts.empty();
         who.set_hunger( 100 );
         who.set_thirst( 100 );
         return who;
@@ -1349,20 +1349,20 @@ struct consumption_completion {
 
 consumption_completion finish_consumption( Character &who, reload_fixture *fixture = nullptr )
 {
-    REQUIRE( who.activity.id() == activity_id( "ACT_CONSUME" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_CONSUME" ) );
     consumption_completion result;
     // Player-controlled bodies advance time-based activities once per world turn.
-    for( int turn = 0; who.activity && turn < 1000; ++turn ) {
+    for( int turn = 0; who.mind().activity && turn < 1000; ++turn ) {
         calendar::turn += 1_seconds;
         who.set_moves( 100 );
         if( fixture ) {
             result.request = fixture->request( who, "step" );
             result.response = fixture->run( who, result.request );
         } else {
-            who.activity.do_turn( who );
+            who.mind().activity.do_turn( who );
         }
     }
-    REQUIRE_FALSE( who.activity );
+    REQUIRE_FALSE( who.mind().activity );
     return result;
 }
 
@@ -1385,11 +1385,11 @@ TEST_CASE( "native_consumption_uses_the_activity_owner_not_the_global_avatar",
     const std::string local_before = needs_state( get_avatar() );
     consumption_events events;
     who.assign_activity( consume_activity_actor( source ) );
-    REQUIRE( who.activity.moves_left > 0 );
+    REQUIRE( who.mind().activity.moves_left > 0 );
     finish_consumption( who );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( source->charges == 1 );
-    CHECK( who.stomach.get_water() > 0_ml );
+    CHECK( who.metabolism().stomach.get_water() > 0_ml );
     CHECK( who.get_thirst() == who.Character::get_thirst() );
     REQUIRE( events.actors.size() == 1 );
     CHECK( events.actors.front() == who.getID() );
@@ -1405,16 +1405,16 @@ TEST_CASE( "owned_consumption_progress_cancel_and_saved_source",
     consumption_events events;
     fixture.run( who, consume_request( fixture, who, source ) );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    const int total = who.activity.moves_left;
+    const int total = who.mind().activity.moves_left;
     REQUIRE( total > 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK( who.activity.moves_left < total );
+    CHECK( who.mind().activity.moves_left < total );
     CHECK( who.get_moves() == 0 );
     CHECK( source->charges == 2 );
     save_reload_activity( who );
     SECTION( "finish once" ) {
         const auto finished = finish_consumption( who, &fixture );
-        REQUIRE_FALSE( who.activity );
+        REQUIRE_FALSE( who.mind().activity );
         CHECK( source->charges == 1 );
         const std::string after = needs_state( who );
         fixture.run( who, finished.request );
@@ -1424,7 +1424,7 @@ TEST_CASE( "owned_consumption_progress_cancel_and_saved_source",
     SECTION( "cancel without AP" ) {
         who.set_moves( -5 );
         fixture.run( who, fixture.request( who, "cancel" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( who.get_moves() == -5 );
         CHECK( source->charges == 2 );
         CHECK( events.actors.empty() );
@@ -1433,7 +1433,7 @@ TEST_CASE( "owned_consumption_progress_cancel_and_saved_source",
         source.remove_item();
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( who.get_moves() == 100 );
         CHECK( events.actors.empty() );
     }
@@ -1449,24 +1449,24 @@ TEST_CASE( "owned_consumption_validates_actor_food_and_confirmation",
     SECTION( "another player's food" ) {
         get_avatar().set_wielded_item( item( itype_id( "apple" ) ) );
         fixture.run( who, consume_request( fixture, who, get_avatar().get_wielded_item() ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
     }
     SECTION( "hard dietary restriction cannot be confirmed away" ) {
         source->set_flag( flag_DIRTY );
         fixture.run( who, consume_request( fixture, who, source, true ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
     }
     SECTION( "rotten food requires the owner's confirmation" ) {
         source->set_relative_rot( 2.0 );
         fixture.run( who, consume_request( fixture, who, source ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         fixture.run( who, consume_request( fixture, who, source, true ) );
         CHECK( cata_mp::owns_inventory_activity( who ) );
         fixture.run( who, fixture.request( who, "cancel" ) );
     }
     CHECK( source->charges == 2 );
     CHECK( who.get_moves() == 100 );
-    CHECK( who.stomach.contains() == 0_ml );
+    CHECK( who.metabolism().stomach.contains() == 0_ml );
 }
 
 TEST_CASE( "consumption_results_restore_needs_without_client_ingestion_or_stale_overwrite",
@@ -1480,9 +1480,9 @@ TEST_CASE( "consumption_results_restore_needs_without_client_ingestion_or_stale_
     remote.set_wielded_item( item( itype_id( "chocolate" ), calendar::turn, 2 ) );
     const std::string started = fixture.run( remote, consume_request( fixture, remote,
         remote.get_wielded_item() ) );
-    REQUIRE( remote.activity );
+    REQUIRE( remote.mind().activity );
     const std::string finished = finish_consumption( remote, &fixture ).response;
-    REQUIRE_FALSE( remote.activity );
+    REQUIRE_FALSE( remote.mind().activity );
     const std::string expected = needs_state( remote );
     const int expected_morale = remote.get_morale_level();
     avatar &local = get_avatar();
@@ -1606,7 +1606,7 @@ TEST_CASE( "rejoining_player_restores_saved_inventory_and_needs_without_stale_ro
     REQUIRE_FALSE( local.has_trait_flag( json_character_flag( "CARNIVORE_DIET" ) ) );
     const auto identity = local.getID();
     const auto position = local.pos_abs();
-    local.activity = player_activity( activity_id( "ACT_WAIT" ), 400 );
+    local.mind().activity = player_activity( activity_id( "ACT_WAIT" ), 400 );
     const auto rng = rng_get_engine();
     consumption_events events;
     REQUIRE( cata_mp::client_apply_message( resumed ) );
@@ -1623,7 +1623,7 @@ TEST_CASE( "rejoining_player_restores_saved_inventory_and_needs_without_stale_ro
     CHECK( local.has_trait_flag( json_character_flag( "CARNIVORE_DIET" ) ) );
     CHECK( local.getID() == identity );
     CHECK( local.pos_abs() == position );
-    CHECK( local.activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( local.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     // Bad packets must not leave a half-replaced body or lose carried items.
     std::ostringstream before;
     JsonOut saved( before );
@@ -1669,7 +1669,7 @@ TEST_CASE( "authoritative_character_turn_frames_preserve_replica_ownership",
     owner.set_part_wetness( bodypart_id( "arm_l" ), 12 );
     owner.set_stamina( 1234 );
     owner.set_thirst( 42 );
-    owner.magic->set_mana( 456 );
+    owner.progression().magic->set_mana( 456 );
     owner.add_effect( efftype_id( "bleed" ), 10_minutes, bodypart_id( "arm_l" ), 2 );
     owner.add_effect( efftype_id( "sleep" ), 3_hours );
     const auto snapshot = [&]() {
@@ -1698,7 +1698,7 @@ TEST_CASE( "authoritative_character_turn_frames_preserve_replica_ownership",
     const item *const address = held.get_item();
     const character_id identity = replica.getID();
     const tripoint_abs_ms position = replica.pos_abs();
-    replica.activity = player_activity( activity_id( "ACT_WAIT" ), 400 );
+    replica.mind().activity = player_activity( activity_id( "ACT_WAIT" ), 400 );
     replica.set_moves( 37 );
     replica.add_effect( efftype_id( "poison" ), 10_minutes );
     REQUIRE_FALSE( replica.has_trait_flag( json_character_flag( "CARNIVORE_DIET" ) ) );
@@ -1711,7 +1711,7 @@ TEST_CASE( "authoritative_character_turn_frames_preserve_replica_ownership",
     CHECK( replica.get_part_wetness( bodypart_id( "arm_l" ) ) == 12 );
     CHECK( replica.get_stamina() == 1234 );
     CHECK( replica.get_thirst() == 42 );
-    CHECK( replica.magic->available_mana() == 456 );
+    CHECK( replica.progression().magic->available_mana() == 456 );
     CHECK( replica.get_pain() == 80 );
     CHECK( replica.get_morale_level() == expected_morale );
     CHECK( replica.get_effect( efftype_id( "sleep" ) ).get_duration() == 3_hours );
@@ -1721,8 +1721,8 @@ TEST_CASE( "authoritative_character_turn_frames_preserve_replica_ownership",
     CHECK( replica.has_trait_flag( json_character_flag( "CARNIVORE_DIET" ) ) );
     CHECK( replica.getID() == identity );
     CHECK( replica.pos_abs() == position );
-    CHECK( replica.activity.id() == activity_id( "ACT_WAIT" ) );
-    CHECK( replica.activity.moves_left == 400 );
+    CHECK( replica.mind().activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( replica.mind().activity.moves_left == 400 );
     CHECK( replica.get_moves() == 37 );
     CHECK( held.get_item() == address );
     CHECK( replica.get_wielded_item().get_item() == address );
@@ -1749,7 +1749,7 @@ TEST_CASE( "authoritative_character_turn_frames_preserve_replica_ownership",
                      JsonError );
     CHECK( replica.get_stamina() == 900 );
     CHECK( replica.get_part_hp_cur( bodypart_id( "arm_l" ) ) == 17 );
-    CHECK( replica.activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( replica.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     CHECK( held.get_item() == address );
     CHECK( rng_get_engine() == before_rejected );
 }
@@ -1843,8 +1843,8 @@ TEST_CASE( "native_item_turns_replicate_changes_and_preserve_surviving_locations
     const item_location rounds( replica_bag, replica_ammo.front() );
     const item_location disappearing( replica_bag, replica_rocks.front() );
     const item *const rounds_address = rounds.get_item();
-    replica.activity = player_activity( activity_id( "ACT_WAIT" ), 400 );
-    replica.activity.targets.push_back( rounds );
+    replica.mind().activity = player_activity( activity_id( "ACT_WAIT" ), 400 );
+    replica.mind().activity.targets.push_back( rounds );
 
     const auto before = cata_mp::capture_inventory_turn( owner );
     CHECK_FALSE( cata_mp::make_inventory_turn_update( owner, before, fixture.inventory ) );
@@ -1865,7 +1865,7 @@ TEST_CASE( "native_item_turns_replicate_changes_and_preserve_surviving_locations
     REQUIRE( disappearing );
     CHECK( disappearing->get_var( "ethereal", 0 ) == 1 );
     CHECK( replica_bag.get_item() == bag_address );
-    CHECK( replica.activity.targets.front().get_item() == rounds_address );
+    CHECK( replica.mind().activity.targets.front().get_item() == rounds_address );
     CHECK( client.revision == fixture.inventory.revision );
     const auto old_upload = json_loader::from_string( R"({"inventory_revision":1})" ).get_object();
     CHECK_FALSE( cata_mp::pickup_inventory_revision_matches( old_upload, fixture.inventory ) );
@@ -1883,7 +1883,7 @@ TEST_CASE( "native_item_turns_replicate_changes_and_preserve_surviving_locations
     CHECK( replica_bag.get_item() == bag_address );
     REQUIRE( rounds.get_item() == rounds_address );
     CHECK( rounds->charges == 0 );
-    CHECK( replica.activity.targets.front().get_item() == rounds_address );
+    CHECK( replica.mind().activity.targets.front().get_item() == rounds_address );
     CHECK( replica.items_with( []( const item & it ) {
         return it.typeId() == itype_id( "rock" );
     } ).empty() );
@@ -1952,7 +1952,7 @@ TEST_CASE( "owned_medication_applies_one_dose_to_its_actor_and_restores_the_clie
             const auto completed = finish_consumption( owner, &fixture );
             const std::string &step = completed.request;
             const std::string &finished = completed.response;
-            REQUIRE_FALSE( owner.activity );
+            REQUIRE_FALSE( owner.mind().activity );
             REQUIRE( owner.has_effect( effect ) );
             CHECK( source->charges == 1 );
             CHECK( events.actors == std::vector<character_id> { owner.getID() } );
@@ -1979,7 +1979,7 @@ TEST_CASE( "owned_medication_applies_one_dose_to_its_actor_and_restores_the_clie
             REQUIRE( replica.has_effect( effect ) );
             CHECK( replica.get_effect_dur( effect ) == duration );
             CHECK( replica.get_pain() == owner.get_pain() );
-            CHECK( cata_mp::inventory_activity_view( replica.activity ) );
+            CHECK( cata_mp::inventory_activity_view( replica.mind().activity ) );
             CHECK( needs_state( replica ) == needs_state( owner ) );
             const auto remaining = replica.items_with( [&]( const item & it ) {
                 return it.typeId() == itype_id( medicine.first );
@@ -2008,7 +2008,7 @@ TEST_CASE( "owned_injection_requires_the_actors_tool_through_completion",
     item_location drug( bag, bag->all_items_top().front() );
     get_avatar().set_wielded_item( item( itype_id( "syringe" ) ) );
     fixture.run( owner, consume_request( fixture, owner, drug ) );
-    CHECK_FALSE( owner.activity );
+    CHECK_FALSE( owner.mind().activity );
     CHECK( drug->charges == 2 );
     CHECK_FALSE( owner.has_effect( efftype_id( "pkill3" ) ) );
     REQUIRE( bag->put_in( item( itype_id( "syringe" ) ), pocket_type::CONTAINER ).success() );
@@ -2025,7 +2025,7 @@ TEST_CASE( "owned_injection_requires_the_actors_tool_through_completion",
         removed = true;
     }
     finish_consumption( owner, &fixture );
-    CHECK_FALSE( owner.activity );
+    CHECK_FALSE( owner.mind().activity );
     CHECK( drug->charges == ( removed ? 2 : 1 ) );
     CHECK( owner.has_effect( efftype_id( "pkill3" ) ) == !removed );
     CHECK_FALSE( get_avatar().has_effect( efftype_id( "pkill3" ) ) );
@@ -2045,7 +2045,7 @@ TEST_CASE( "owned_consumption_does_not_invoke_targeted_or_scripted_medicine",
             const auto rng = rng_get_engine();
             const std::string before = needs_state( owner );
             fixture.run( owner, consume_request( fixture, owner, source, true ) );
-            CHECK_FALSE( owner.activity );
+            CHECK_FALSE( owner.mind().activity );
             CHECK( source->charges == 2 );
             CHECK( needs_state( owner ) == before );
             CHECK( rng_get_engine() == rng );
@@ -2058,7 +2058,7 @@ TEST_CASE( "client_medication_activation_submits_without_obtaining_or_consuming"
 {
     reload_fixture fixture;
     avatar &local = get_avatar();
-    local.stomach.empty();
+    local.metabolism().stomach.empty();
     local.set_moves( 100 );
     item_location source = get_map().add_item_or_charges_ret_loc( local.pos_bub(),
         item( itype_id( "aspirin" ), calendar::turn, 2 ) );
@@ -2070,7 +2070,7 @@ TEST_CASE( "client_medication_activation_submits_without_obtaining_or_consuming"
     const auto &view = g->multiplayer_session().client_inventory_activity;
     CHECK( view.active );
     CHECK( view.pending_request == 1 );
-    CHECK( cata_mp::inventory_activity_view( local.activity ) );
+    CHECK( cata_mp::inventory_activity_view( local.mind().activity ) );
     REQUIRE( source );
     CHECK( source.where() == item_location::type::map );
     CHECK( source->uid().get_value() == uid );
@@ -2139,14 +2139,14 @@ TEST_CASE( "owned_firstaid_treats_the_selected_patient_and_part_once",
                 const std::string untouched_practice = practice_state( host );
                 fixture.run( healer, firstaid_request( fixture, healer, patient, source ) );
                 REQUIRE( cata_mp::owns_inventory_activity( healer ) );
-                CHECK( cata_mp::is_passive_activity( healer.activity.id().str() ) );
+                CHECK( cata_mp::is_passive_activity( healer.mind().activity.id().str() ) );
                 CHECK( healer.get_moves() == 0 );
                 CHECK_FALSE( patient.has_effect( effect, arm ) );
                 save_reload_activity( healer );
                 healer.set_moves( 100000 );
                 const std::string step = fixture.request( healer, "step" );
                 fixture.run( healer, step );
-                REQUIRE_FALSE( healer.activity );
+                REQUIRE_FALSE( healer.mind().activity );
                 REQUIRE( patient.has_effect( effect, arm ) );
                 CHECK_FALSE( patient.has_effect( effect, torso ) );
                 CHECK( practice_state( host ) == untouched_practice );
@@ -2207,7 +2207,7 @@ TEST_CASE( "owned_firstaid_revalidates_tools_patients_and_cancellation",
     healer.set_moves( operation == "cancel" ? -5 : 100000 );
     const std::string request = fixture.request( healer, operation );
     fixture.run( healer, request );
-    CHECK_FALSE( healer.activity );
+    CHECK_FALSE( healer.mind().activity );
     CHECK_FALSE( patient.has_effect( efftype_id( "disinfected" ), arm ) );
     CHECK( healer.get_proficiency_practiced_time( proficiency_id( "prof_wound_care" ) ) == 0_turns );
     CHECK( events.finishes == 1 );
@@ -2242,7 +2242,7 @@ TEST_CASE( "owned_firstaid_rejects_invalid_or_untreatable_body_parts",
     }
     const auto rng = rng_get_engine();
     fixture.run( healer, firstaid_request( fixture, healer, healer, selected, part ) );
-    CHECK_FALSE( healer.activity );
+    CHECK_FALSE( healer.mind().activity );
     CHECK( source->charges == 2 );
     CHECK( rng_get_engine() == rng );
 }
@@ -2261,7 +2261,7 @@ TEST_CASE( "firstaid_results_restore_body_and_practice_without_replaying_treatme
     REQUIRE( cata_mp::owns_inventory_activity( healer ) );
     healer.set_moves( 100000 );
     const std::string finished = fixture.run( healer, fixture.request( healer, "step" ) );
-    REQUIRE_FALSE( healer.activity );
+    REQUIRE_FALSE( healer.mind().activity );
     REQUIRE( healer.has_effect( efftype_id( "disinfected" ), arm ) );
     avatar &replica = get_avatar();
     cata_mp::set_client_mode( true );
@@ -2281,7 +2281,7 @@ TEST_CASE( "firstaid_results_restore_body_and_practice_without_replaying_treatme
     REQUIRE( replica.get_wielded_item() );
     CHECK( replica.get_wielded_item()->charges == 1 );
     cata_mp::client_update_inventory_activity_view();
-    CHECK_FALSE( replica.activity );
+    CHECK_FALSE( replica.mind().activity );
     REQUIRE( cata_mp::client_apply_message( started ) );
     REQUIRE( cata_mp::client_apply_message( finished ) );
     CHECK( practice_state( replica ) == practice_state( healer ) );
@@ -2306,7 +2306,7 @@ TEST_CASE( "owned_craft_request_completes_for_its_player_once_after_activity_rel
     save_reload_activity( who );
     const std::string step = fixture.request( who, "step" );
     fixture.run( who, step );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK_FALSE( workpiece );
     REQUIRE( who.get_wielded_item() );
     CHECK( who.get_wielded_item()->typeId() == itype_id( "cudgel" ) );
@@ -2334,13 +2334,13 @@ TEST_CASE( "owned_craft_pending_outputs_survive_cancel_and_reject_an_old_activit
     completion.pending.emplace_back( itype_id( "gasoline" ), calendar::turn, 20 );
     const int64_t fuel_id = completion.pending.front().uid().get_value();
     who.assign_activity( craft_activity_actor( workpiece, false, &who ) );
-    const std::string old_activity = std::to_string( who.activity.identity_generation() );
+    const std::string old_activity = std::to_string( who.mind().activity.identity_generation() );
     fixture.run( who, fixture.request( who, "step" ) );
-    const auto *actor = dynamic_cast<const craft_activity_actor *>( who.activity.actor.get() );
+    const auto *actor = dynamic_cast<const craft_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     REQUIRE( actor->waiting_for() == "results" );
     fixture.run( who, fixture.request( who, "cancel" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     REQUIRE( workpiece );
     REQUIRE( workpiece->get_craft_results().pending.size() == 1 );
     CHECK( workpiece->get_craft_results().pending.front().uid().get_value() == fuel_id );
@@ -2359,7 +2359,7 @@ TEST_CASE( "owned_craft_pending_outputs_survive_cancel_and_reject_an_old_activit
         out.member( "liquids", std::vector<unload_liquid_choice> { choice } );
     } );
     fixture.run( who, collect );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK_FALSE( workpiece );
     REQUIRE_FALSE( bottle.empty() );
     CHECK( bottle.legacy_front().charges == 20 );
@@ -2384,7 +2384,7 @@ TEST_CASE( "owned_workpiece_cannot_be_claimed_by_two_active_players",
     who.assign_activity( craft_activity_actor( workpiece, false, &who ) );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
     other.assign_activity( craft_activity_actor( workpiece, false, &other ) );
-    CHECK_FALSE( other.activity );
+    CHECK_FALSE( other.mind().activity );
     CHECK( workpiece->get_crafter_id() == who.getID() );
     CHECK( cata_mp::owns_inventory_activity( who ) );
 }
@@ -2421,20 +2421,20 @@ TEST_CASE( "owned_craft_start_resume_and_repeat_consume_each_selection_once",
     } );
     fixture.run( who, start );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    REQUIRE( who.activity.targets.size() == 1 );
-    item_location workpiece = who.activity.targets.front();
+    REQUIRE( who.mind().activity.targets.size() == 1 );
+    item_location workpiece = who.mind().activity.targets.front();
     REQUIRE( workpiece );
     CHECK_FALSE( material );
     CHECK( tool->ammo_remaining() < initial_ammo );
     const int paid_ammo = tool->ammo_remaining();
     const int paid_buckets = workpiece->get_step_tool_allocs().front().front().consumed_buckets;
     fixture.run( who, start );
-    CHECK( who.activity.targets.front() == workpiece );
+    CHECK( who.mind().activity.targets.front() == workpiece );
     CHECK( tool->ammo_remaining() == paid_ammo );
 
     SECTION( "resume_requires_the_owner_plan_and_keeps_paid_tools" ) {
         fixture.run( who, fixture.request( who, "cancel" ) );
-        REQUIRE_FALSE( who.activity );
+        REQUIRE_FALSE( who.mind().activity );
         REQUIRE( workpiece );
         const int progress = workpiece->item_counter;
         who.set_moves( 1000 );
@@ -2446,7 +2446,7 @@ TEST_CASE( "owned_craft_start_resume_and_repeat_consume_each_selection_once",
         REQUIRE( cata_mp::owns_inventory_activity( who ) );
         workpiece = who.get_wielded_item();
         REQUIRE( workpiece );
-        auto *actor = dynamic_cast<craft_activity_actor *>( who.activity.actor.get() );
+        auto *actor = dynamic_cast<craft_activity_actor *>( who.mind().activity.actor.get() );
         REQUIRE( actor );
         REQUIRE( actor->waiting_for() == "resume" );
         save_reload_activity( who );
@@ -2463,7 +2463,7 @@ TEST_CASE( "owned_craft_start_resume_and_repeat_consume_each_selection_once",
             write_craft_plans( out, workpiece->get_step_plans() );
         } );
         fixture.run( who, choose );
-        actor = dynamic_cast<craft_activity_actor *>( who.activity.actor.get() );
+        actor = dynamic_cast<craft_activity_actor *>( who.mind().activity.actor.get() );
         REQUIRE( actor );
         CHECK( actor->waiting_for().empty() );
         CHECK( tool->ammo_remaining() == paid_ammo );
@@ -2479,7 +2479,7 @@ TEST_CASE( "owned_craft_start_resume_and_repeat_consume_each_selection_once",
         workpiece->item_counter = 10000000;
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
-        auto *actor = dynamic_cast<craft_activity_actor *>( who.activity.actor.get() );
+        auto *actor = dynamic_cast<craft_activity_actor *>( who.mind().activity.actor.get() );
         REQUIRE( actor );
         REQUIRE( actor->waiting_for() == "repeat" );
         CHECK_FALSE( workpiece );
@@ -2489,7 +2489,7 @@ TEST_CASE( "owned_craft_start_resume_and_repeat_consume_each_selection_once",
         craft_command next( &recipe.obj(), 1, true, &who, who.pos_bub() );
         REQUIRE( next.prepare() );
         REQUIRE( next.prepare_owned_start() );
-        const auto previous = who.activity.identity_generation();
+        const auto previous = who.mind().activity.identity_generation();
         const std::string restart = fixture.request( who, "restart", [&]( JsonOut & out ) {
             out.member( "selection" );
             next.serialize_selection( out );
@@ -2497,18 +2497,18 @@ TEST_CASE( "owned_craft_start_resume_and_repeat_consume_each_selection_once",
         who.set_moves( 100 );
         fixture.run( who, restart );
         REQUIRE( cata_mp::owns_inventory_activity( who ) );
-        CHECK( who.activity.identity_generation() != previous );
-        REQUIRE( who.activity.targets.size() == 1 );
-        workpiece = who.activity.targets.front();
+        CHECK( who.mind().activity.identity_generation() != previous );
+        REQUIRE( who.mind().activity.targets.size() == 1 );
+        workpiece = who.mind().activity.targets.front();
         REQUIRE( workpiece );
         CHECK( workpiece->item_counter == 0 );
         CHECK_FALSE( next_material );
         const int after_restart = tool->ammo_remaining();
         fixture.run( who, restart );
-        CHECK( who.activity.targets.front() == workpiece );
+        CHECK( who.mind().activity.targets.front() == workpiece );
         CHECK( tool->ammo_remaining() == after_restart );
     }
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "owned_craft_keeps_component_liquid_until_its_owner_selects_a_container",
@@ -2527,7 +2527,7 @@ TEST_CASE( "owned_craft_keeps_component_liquid_until_its_owner_selects_a_contain
     workpiece->get_craft_results().components_pending = true;
     who.assign_activity( craft_activity_actor( workpiece, false, &who ) );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    const auto *actor = dynamic_cast<const craft_activity_actor *>( who.activity.actor.get() );
+    const auto *actor = dynamic_cast<const craft_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     CHECK( actor->waiting_for() == "components" );
     save_reload_activity( who );
@@ -2619,7 +2619,7 @@ TEST_CASE( "owned_construction_start_and_completion_apply_once",
             out.member( "selection", *selected );
         } ) );
         CHECK_FALSE( here.partial_con_at( target ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         int boards = 0;
         for( const item &it : here.i_at( who.pos_bub() ) ) {
             if( it.typeId() == itype_id( "2x4" ) ) {
@@ -2663,23 +2663,23 @@ TEST_CASE( "owned_construction_start_and_completion_apply_once",
     SECTION( "zone_construction_preserves_its_parent_instead_of_an_id_only_duplicate" ) {
         const auto origin = who.pos_abs();
         who.assign_activity( multi_build_construction_activity_actor() );
-        who.activity.set_execution( activity_execution::authoritative );
-        auto *planner = dynamic_cast<multi_build_construction_activity_actor *>( who.activity.actor.get() );
+        who.mind().activity.set_execution( activity_execution::authoritative );
+        auto *planner = dynamic_cast<multi_build_construction_activity_actor *>( who.mind().activity.actor.get() );
         REQUIRE( planner );
         const auto reason = activity_reason_info::build( do_activity_reason::CAN_DO_CONSTRUCTION,
             true, id.id() );
         REQUIRE_FALSE( planner->multi_activity_do( who, reason, here.get_abs( target ), target ) );
         REQUIRE( here.partial_con_at( target ) );
-        REQUIRE( who.backlog.size() == 1 );
+        REQUIRE( who.mind().backlog.size() == 1 );
         const auto *parent = dynamic_cast<const multi_build_construction_activity_actor *>(
-                                 who.backlog.front().actor.get() );
+                                 who.mind().backlog.front().actor.get() );
         REQUIRE( parent );
         CHECK( parent->query_for( who ).origin == origin );
-        auto *building = dynamic_cast<build_construction_activity_actor *>( who.activity.actor.get() );
+        auto *building = dynamic_cast<build_construction_activity_actor *>( who.mind().activity.actor.get() );
         REQUIRE( building );
         CHECK( building->is_server_owned() );
         CHECK( active_zone_query( who ).origin == origin );
-        CHECK( who.activity.execution() == activity_execution::authoritative );
+        CHECK( who.mind().activity.execution() == activity_execution::authoritative );
         int boards = 0;
         for( const item &it : here.partial_con_at( target )->components ) {
             if( it.typeId() == itype_id( "2x4" ) ) {
@@ -2713,13 +2713,13 @@ TEST_CASE( "owned_construction_start_and_completion_apply_once",
         const std::string finish = fixture.request( who, "step" );
         fixture.run( who, finish );
         CHECK_FALSE( here.partial_con_at( target ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( here.ter( target ) == ter_str_id( "t_wall_half" ) );
         const auto rng = rng_get_engine();
         fixture.run( who, finish );
         CHECK( rng_get_engine() == rng );
         CHECK( here.ter( target ) == ter_str_id( "t_wall_half" ) );
-        CHECK_FALSE( get_avatar().activity );
+        CHECK_FALSE( get_avatar().mind().activity );
     }
 }
 
@@ -2756,7 +2756,7 @@ TEST_CASE( "owned_construction_rejects_replaced_sites_and_refunds_only_once",
     REQUIRE( replacement != old_uid );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( here.partial_con_at( target )->counter == 0 );
     fixture.run( who, change( "construction_cancel", old_uid ) );
     REQUIRE( here.partial_con_at( target ) );
@@ -2790,7 +2790,7 @@ TEST_CASE( "owned_vehicle_construction_waits_for_its_players_name",
     who.assign_activity( build_construction_activity_actor( here.get_abs( target ), &who ) );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
     const auto *actor = dynamic_cast<const build_construction_activity_actor *>
-                        ( who.activity.actor.get() );
+                        ( who.mind().activity.actor.get() );
     REQUIRE( actor );
     REQUIRE( actor->waiting_for() == "vehicle_name" );
     save_reload_activity( who );
@@ -2807,7 +2807,7 @@ TEST_CASE( "owned_vehicle_construction_waits_for_its_players_name",
     REQUIRE( here.veh_at( target ) );
     CHECK( here.veh_at( target )->vehicle().name == "Remote workshop" );
     CHECK_FALSE( here.partial_con_at( target ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     const auto rng = rng_get_engine();
     fixture.run( who, finish );
     CHECK( rng_get_engine() == rng );
@@ -2860,11 +2860,11 @@ TEST_CASE( "blueprint_client_only_requests_work_and_preserves_its_planner",
     const tripoint_abs_ms target = who.pos_abs() + tripoint::east;
     REQUIRE( cata_mp::client_start_blueprint_construction(
                  construction_str_id( "constr_wall_half" ), target ) );
-    CHECK( cata_mp::inventory_activity_view( who.activity ) );
+    CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
     CHECK_FALSE( here.partial_con_at( here.get_bub( target ) ) );
-    REQUIRE_FALSE( who.backlog.empty() );
-    CHECK( who.backlog.front().id() == activity_id( "ACT_MULTIPLE_CONSTRUCTION" ) );
-    CHECK( who.backlog.front().auto_resume );
+    REQUIRE_FALSE( who.mind().backlog.empty() );
+    CHECK( who.mind().backlog.front().id() == activity_id( "ACT_MULTIPLE_CONSTRUCTION" ) );
+    CHECK( who.mind().backlog.front().auto_resume );
     partial_con replica;
     replica.id = construction_str_id( "constr_wall_half" ).id();
     here.partial_con_set( here.get_bub( target ), replica );
@@ -2876,22 +2876,22 @@ TEST_CASE( "blueprint_client_only_requests_work_and_preserves_its_planner",
     SECTION( "accepted_work_resumes_the_blueprint_planner" ) {
         view.activity = "42";
         cata_mp::client_update_inventory_activity_view();
-        CHECK( who.activity.id() == activity_id( "ACT_MULTIPLE_CONSTRUCTION" ) );
-        CHECK( who.backlog.empty() );
+        CHECK( who.mind().activity.id() == activity_id( "ACT_MULTIPLE_CONSTRUCTION" ) );
+        CHECK( who.mind().backlog.empty() );
         CHECK_FALSE( view.active );
     }
     SECTION( "rejected_start_does_not_repeat_automatically" ) {
         cata_mp::client_update_inventory_activity_view();
-        CHECK_FALSE( who.activity );
-        REQUIRE_FALSE( who.backlog.empty() );
-        CHECK_FALSE( who.backlog.front().auto_resume );
+        CHECK_FALSE( who.mind().activity );
+        REQUIRE_FALSE( who.mind().backlog.empty() );
+        CHECK_FALSE( who.mind().backlog.front().auto_resume );
         CHECK_FALSE( view.active );
     }
     SECTION( "declined_work_does_not_restart_the_planner" ) {
         view.activity = "42";
-        who.backlog.front().auto_resume = false;
+        who.mind().backlog.front().auto_resume = false;
         cata_mp::client_update_inventory_activity_view();
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK_FALSE( view.active );
     }
 
@@ -2997,14 +2997,14 @@ ccb.content.add(tool)
     for( Character *actor : {
              static_cast<Character *>( &host ), static_cast<Character *>( &remote )
          } ) {
-        actor->lua_character_state = {};
+        actor->identity().lua_character_state = {};
         actor->set_wielded_item( item( tool ) );
-        actor->inv->add_item( item( apple ), false, false, false );
-        actor->inv->add_item( item( apple ), false, false, false );
+        actor->inventory_state().inv->add_item( item( apple ), false, false, false );
+        actor->inventory_state().inv->add_item( item( apple ), false, false, false );
         actor->set_moves( 1000 );
     }
     const auto value = [&]( Character & who, const std::string & key ) {
-        const auto &state = who.lua_character_state.for_mod( mod );
+        const auto &state = who.identity().lua_character_state.for_mod( mod );
         const auto found = state.find( key );
         return found == state.end() ? int64_t( 0 ) : std::get<int64_t>( found->second );
     };
@@ -3025,15 +3025,15 @@ ccb.content.add(tool)
     CHECK( remote.amount_of( apple ) == 2 );
     const std::string denied = use_request( capture_item_source( remote, remote.get_wielded_item() ) );
     fixture.run( remote, denied, false );
-    CHECK_FALSE( remote.activity );
+    CHECK_FALSE( remote.mind().activity );
     // Even a rejection returns a new inventory revision. Reusing that stale
     // request must still be rejected before a fresh authorized intent starts.
     fixture.run( remote, denied );
-    CHECK_FALSE( remote.activity );
+    CHECK_FALSE( remote.mind().activity );
     const std::string request = use_request( capture_item_source( remote, remote.get_wielded_item() ) );
     fixture.run( remote, request );
-    REQUIRE( remote.activity );
-    CHECK( remote.activity.execution() == activity_execution::authoritative );
+    REQUIRE( remote.mind().activity );
+    CHECK( remote.mind().activity.execution() == activity_execution::authoritative );
     CHECK( value( remote, "uses" ) == 1 );
     CHECK( value( remote, "starts" ) == 1 );
     CHECK( value( host, "uses" ) == 0 );
@@ -3059,7 +3059,7 @@ ccb.content.add(tool)
     npc loaded;
     loaded.deserialize( json_loader::from_string( saved_actor.str() ).get_object() );
     CHECK( value( loaded, "uses" ) == 1 );
-    CHECK( loaded.activity.execution() == activity_execution::authoritative );
+    CHECK( loaded.mind().activity.execution() == activity_execution::authoritative );
     REQUIRE( platform::runtime_save( error ) );
     runtime->tasks.clear();
     platform::runtime_world_ready( false );
@@ -3075,14 +3075,14 @@ ccb.content.add(tool)
         remote.set_moves( 1000 );
         host.set_moves( 1000 );
         fixture.run( remote, fixture.request( remote, "step" ) );
-        host.activity.do_turn( host );
-        CHECK( remote.activity.moves_left == host.activity.moves_left );
+        host.mind().activity.do_turn( host );
+        CHECK( remote.mind().activity.moves_left == host.mind().activity.moves_left );
         CHECK( remote.get_moves() == host.get_moves() );
         CHECK( value( remote, "finished" ) == turn );
         CHECK( value( host, "finished" ) == turn );
     }
-    CHECK_FALSE( remote.activity );
-    CHECK_FALSE( host.activity );
+    CHECK_FALSE( remote.mind().activity );
+    CHECK_FALSE( host.mind().activity );
     CHECK( value( host, "finished" ) == 1 );
     CHECK( value( remote, "finished" ) == 1 );
 
@@ -3092,7 +3092,7 @@ ccb.content.add(tool)
     player_activity view( activity_id( "ACT_TEST_OWNED_ITEM" ), 100 );
     view.set_execution( activity_execution::presentation );
     host.assign_activity( view );
-    host.activity.do_turn( host );
+    host.mind().activity.do_turn( host );
     CHECK( value( host, "starts" ) == host_starts );
     CHECK( value( host, "turns" ) == host_turns );
     CHECK( value( host, "finished" ) == 1 );
@@ -3102,8 +3102,8 @@ ccb.content.add(tool)
     CHECK( value( host, "starts" ) == host_starts );
 
     // Native state wins over stale sidecar values, including deliberate deletion.
-    host.lua_character_state.for_mod( mod ).clear();
-    host.lua_character_state.migrate_legacy( mod, { { "uses", int64_t( 99 ) } } );
+    host.identity().lua_character_state.for_mod( mod ).clear();
+    host.identity().lua_character_state.migrate_legacy( mod, { { "uses", int64_t( 99 ) } } );
     CHECK( value( host, "uses" ) == 0 );
     CHECK( value( remote, "uses" ) == 1 );
     sol::table ccb = ( *runtime->lua )["package"]["loaded"]["ccb"];
@@ -3146,7 +3146,7 @@ TEST_CASE( "mp_native_item_activation_transforms_once",
     fixture.run( remote, request );
     CHECK( remote.get_moves() == moves );
     CHECK( remote.get_wielded_item()->countdown_point == countdown );
-    CHECK_FALSE( remote.activity );
+    CHECK_FALSE( remote.mind().activity );
 }
 
 
@@ -3319,27 +3319,27 @@ TEST_CASE( "mp_adjacent_tools_complete_once_and_cancel_competing_work",
         out.member( "target", here.get_abs( target ) );
     } );
     fixture.run( remote, start );
-    REQUIRE( remote.activity );
-    CHECK( remote.activity.execution() == activity_execution::authoritative );
-    CHECK( remote.activity.moves_total > 0 );
-    const int work = remote.activity.moves_left;
+    REQUIRE( remote.mind().activity );
+    CHECK( remote.mind().activity.execution() == activity_execution::authoritative );
+    CHECK( remote.mind().activity.moves_total > 0 );
+    const int work = remote.mind().activity.moves_left;
     fixture.run( remote, start );
-    CHECK( remote.activity.moves_left == work );
+    CHECK( remote.mind().activity.moves_left == work );
     save_reload_activity( remote );
-    CHECK( remote.activity.execution() == activity_execution::authoritative );
+    CHECK( remote.mind().activity.execution() == activity_execution::authoritative );
 
     REQUIRE( execute_owned_item_activation( host, host.get_wielded_item(), method,
                                             here.get_abs( target ), false, false ) );
-    REQUIRE( host.activity );
+    REQUIRE( host.mind().activity );
     const auto host_ammo = host.get_wielded_item()->ammo_remaining();
-    remote.activity.moves_left = 1;
+    remote.mind().activity.moves_left = 1;
     remote.set_moves( 100 );
     const std::string finish = fixture.request( remote, "step" );
     if( method == "PICK_LOCK" ) {
         rng_set_engine_seed( 424242 );
     }
     fixture.run( remote, finish );
-    CHECK_FALSE( remote.activity );
+    CHECK_FALSE( remote.mind().activity );
     CHECK( here.ter( target ) != original );
     if( method == "PICK_LOCK" ) {
         CHECK( remote.get_skill_level_object( skill_id( "traps" ) ).exercise() > 0 );
@@ -3357,10 +3357,10 @@ TEST_CASE( "mp_adjacent_tools_complete_once_and_cancel_competing_work",
     CHECK( remote.get_wielded_item()->ammo_remaining() == remote_ammo );
 
     // The host's old activity must not harvest the replacement surface.
-    host.activity.moves_left = 1;
+    host.mind().activity.moves_left = 1;
     host.set_moves( 100 );
-    host.activity.do_turn( host );
-    CHECK_FALSE( host.activity );
+    host.mind().activity.do_turn( host );
+    CHECK_FALSE( host.mind().activity );
     CHECK( here.i_at( target ).size() == drops );
     CHECK( host.get_wielded_item()->ammo_remaining() == host_ammo );
     CHECK( rng_get_engine() == after_rng );
@@ -3382,7 +3382,7 @@ TEST_CASE( "mp_adjacent_tools_reject_bad_targets_and_lost_access",
         here.ter_set( target, ter_str_id( "test_t_prying1" ) );
         CHECK_FALSE( execute_owned_item_activation( remote, remote.get_wielded_item(), "CROWBAR",
                 here.get_abs( target ), false, false ) );
-        CHECK_FALSE( remote.activity );
+        CHECK_FALSE( remote.mind().activity );
         CHECK( remote.get_moves() == 1000 );
         CHECK( rng_get_engine() == before_rng );
     }
@@ -3400,10 +3400,10 @@ TEST_CASE( "mp_adjacent_tools_reject_bad_targets_and_lost_access",
         save_reload_activity( remote );
         here.ter_set( target, ter_str_id( "t_door_locked" ) );
     }
-    remote.activity.moves_left = 1;
+    remote.mind().activity.moves_left = 1;
     remote.set_moves( 100 );
-    remote.activity.do_turn( remote );
-    CHECK_FALSE( remote.activity );
+    remote.mind().activity.do_turn( remote );
+    CHECK_FALSE( remote.mind().activity );
     CHECK( here.i_at( target ).empty() );
 }
 
@@ -3497,7 +3497,7 @@ TEST_CASE( "automatic_mining_is_authoritative_and_only_completed_work_queues_mov
     const auto rng_after_start = rng_get_engine();
     fixture.run( remote, wire );
     const bool accepted = outcome != "empty" && outcome != "stunned";
-    CHECK( static_cast<bool>( remote.activity ) == accepted );
+    CHECK( static_cast<bool>( remote.mind().activity ) == accepted );
     CHECK( static_cast<bool>( fixture.reload.automatic_mining_target ) == accepted );
     CHECK( rng_get_engine() == rng_after_start );
     if( !accepted ) {
@@ -3511,9 +3511,9 @@ TEST_CASE( "automatic_mining_is_authoritative_and_only_completed_work_queues_mov
             remote.remove_weapon();
         }
         remote.set_moves( 100 );
-        remote.activity.moves_left = 0;
+        remote.mind().activity.moves_left = 0;
         result = fixture.run( remote, fixture.request( remote, outcome == "cancel" ? "cancel" : "step" ) );
-        CHECK_FALSE( remote.activity );
+        CHECK_FALSE( remote.mind().activity );
     }
     const bool finished = outcome == "finish";
     CHECK( here.passable( target ) == finished );
@@ -3550,7 +3550,7 @@ TEST_CASE( "automatic_mining_is_authoritative_and_only_completed_work_queues_mov
     turn.client_waiting_for_ack = false;
     cata_mp::client_update_inventory_activity_view();
     CHECK( local.has_destination() == finished );
-    CHECK_FALSE( local.activity );
+    CHECK_FALSE( local.mind().activity );
     CHECK( rng_get_engine() == rng_before_replica );
     if( finished ) {
         CHECK( local.get_next_auto_move_direction() == ACTION_MOVE_RIGHT );
@@ -3601,11 +3601,11 @@ TEST_CASE( "automatic_and_examine_tool_entries_only_create_client_views",
         REQUIRE( cata_mp::client_activate_item( who.get_wielded_item(), method, here.get_abs( target ) ) );
         CHECK( here.ter( target ) == ter_str_id( "t_door_locked" ).id() );
     }
-    CHECK( who.activity.execution() == activity_execution::presentation );
-    CHECK( cata_mp::inventory_activity_view( who.activity ) );
+    CHECK( who.mind().activity.execution() == activity_execution::presentation );
+    CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
     CHECK( rng_get_engine() == rng_before );
-    CHECK_FALSE( dynamic_cast<prying_activity_actor *>( who.activity.actor.get() ) );
-    CHECK_FALSE( dynamic_cast<lockpick_activity_actor *>( who.activity.actor.get() ) );
+    CHECK_FALSE( dynamic_cast<prying_activity_actor *>( who.mind().activity.actor.get() ) );
+    CHECK_FALSE( dynamic_cast<lockpick_activity_actor *>( who.mind().activity.actor.get() ) );
 }
 
 TEST_CASE( "examine_prying_preserves_tools_without_a_manual_use_action",
@@ -3626,9 +3626,9 @@ TEST_CASE( "examine_prying_preserves_tools_without_a_manual_use_action",
         out.member( "target", here.get_abs( target ) );
     } );
     fixture.run( who, start );
-    REQUIRE( who.activity.id() == activity_id( "ACT_PRYING" ) );
-    CHECK( who.activity.execution() == activity_execution::authoritative );
-    who.activity.moves_left = 1;
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_PRYING" ) );
+    CHECK( who.mind().activity.execution() == activity_execution::authoritative );
+    who.mind().activity.moves_left = 1;
     who.set_moves( 100 );
     const std::string finish = fixture.request( who, "step" );
     fixture.run( who, finish );
@@ -3700,12 +3700,12 @@ TEST_CASE( "targeted_bionics_execute_once_on_the_owning_player", "[mp_bionic]" )
     CHECK( rng_get_engine() == after_start );
     CHECK( remote.get_power_level() == before - id->power_activate );
     if( id == bionic_id( "bio_lockpick" ) ) {
-        REQUIRE( remote.activity.id() == activity_id( "ACT_LOCKPICK" ) );
+        REQUIRE( remote.mind().activity.id() == activity_id( "ACT_LOCKPICK" ) );
         save_reload_activity( remote );
         remote.set_moves( 100 );
-        remote.activity.moves_left = 1;
+        remote.mind().activity.moves_left = 1;
         fixture.run( remote, fixture.request( remote, "step" ) );
-        CHECK_FALSE( remote.activity );
+        CHECK_FALSE( remote.mind().activity );
         CHECK( here.ter( target ) == ter_str_id( "t_door_c" ).id() );
     } else if( id == bionic_id( "bio_lighter" ) ) {
         CHECK( here.get_field( target, fd_fire ) );
@@ -3740,20 +3740,20 @@ TEST_CASE( "targeted_bionics_reject_invalid_intents_and_cancel_removed_implants"
                                          failure == "wrong_type" ? bionic_id( "bio_lighter" ) : id,
                                          here.get_abs( failure == "far" ? target + tripoint::east : target ) ) );
     if( failure == "removed_after_load" ) {
-        REQUIRE( remote.activity );
+        REQUIRE( remote.mind().activity );
         save_reload_activity( remote );
         remote.remove_bionic( **remote.find_bionic_by_uid( uid ) );
         // Another instance of the same type must not inherit the old work.
         const unsigned int replacement = remote.add_bionic( id );
         REQUIRE( replacement != uid );
         remote.set_moves( 100 );
-        remote.activity.moves_left = 1;
+        remote.mind().activity.moves_left = 1;
         fixture.run( remote, fixture.request( remote, "step" ) );
     } else {
         CHECK( remote.get_power_level() == before_power );
         CHECK( rng_get_engine() == before_rng );
     }
-    CHECK_FALSE( remote.activity );
+    CHECK_FALSE( remote.mind().activity );
     CHECK( here.ter( target ) == ter_str_id( "t_door_locked" ).id() );
 }
 
@@ -3810,8 +3810,8 @@ TEST_CASE( "bionic_menu_and_examine_only_queue_client_requests", "[mp_bionic]" )
     SECTION( "examine_entry" ) {
         iexamine::locked_object_pickable( who, target );
     }
-    CHECK( cata_mp::inventory_activity_view( who.activity ) );
-    CHECK( who.activity.execution() == activity_execution::presentation );
+    CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
+    CHECK( who.mind().activity.execution() == activity_execution::presentation );
     CHECK( who.get_power_level() == before_power );
     CHECK( rng_get_engine() == before_rng );
     CHECK( here.ter( target ) == ter_str_id( "t_door_locked" ).id() );
@@ -3880,7 +3880,7 @@ ccb.runtime.hook("on_bionic_activated", "activated")
 )lua", sol::script_pass_on_error );
     REQUIRE( registered.valid() );
     const auto uses = [&]( Character & who ) {
-        const auto &values = who.lua_character_state.for_mod( mod );
+        const auto &values = who.identity().lua_character_state.for_mod( mod );
         const auto found = values.find( "uses" );
         return found == values.end() ? int64_t( 0 ) : std::get<int64_t>( found->second );
     };
@@ -3890,7 +3890,7 @@ ccb.runtime.hook("on_bionic_activated", "activated")
     fixture.run( remote, wire );
     CHECK( uses( remote ) == 1 );
     CHECK( uses( host ) == 0 );
-    CHECK( static_cast<bool>( remote.activity ) == !remove_during_hook );
+    CHECK( static_cast<bool>( remote.mind().activity ) == !remove_during_hook );
     fixture.run( remote, wire );
     CHECK( uses( remote ) == 1 );
     const tripoint_bub_ms host_target = host.pos_bub() + tripoint::east;
@@ -3963,7 +3963,7 @@ TEST_CASE( "bionic_switches_set_only_the_owning_players_native_state", "[mp_bion
     REQUIRE( cata_mp::client_apply_message( result ) );
     REQUIRE( cata_mp::client_apply_message( result ) );
     cata_mp::client_update_inventory_activity_view();
-    CHECK_FALSE( host.activity );
+    CHECK_FALSE( host.mind().activity );
     CHECK_FALSE( host.has_active_bionic( id ) );
     CHECK_FALSE( host.has_flag( json_character_flag( "NIGHT_VISION" ) ) );
     CHECK( host.get_power_level() == remote.get_power_level() );
@@ -4057,7 +4057,7 @@ TEST_CASE( "bionic_switch_client_entries_do_not_toggle_the_replica", "[mp_bionic
     CHECK( who.has_active_bionic( id ) == !enabled );
     CHECK( who.get_power_level() == before_power );
     CHECK( rng_get_engine() == before_rng );
-    CHECK( cata_mp::inventory_activity_view( who.activity ) );
+    CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
 }
 
 TEST_CASE( "bionic_switches_reject_missing_choices_and_invalid_stops", "[mp_bionic_switch]" )
@@ -4145,7 +4145,7 @@ ccb.runtime.hook("on_bionic_deactivated", "off")
 )lua", sol::script_pass_on_error );
     REQUIRE( registered.valid() );
     const auto value = [&]( Character & who, const std::string & key ) {
-        const auto &values = who.lua_character_state.for_mod( mod );
+        const auto &values = who.identity().lua_character_state.for_mod( mod );
         const auto found = values.find( key );
         return found == values.end() ? int64_t( 0 ) : std::get<int64_t>( found->second );
     };
@@ -4153,8 +4153,8 @@ ccb.runtime.hook("on_bionic_deactivated", "off")
     fixture.run( remote, bionic_switch_request( fixture, remote, uid, id, true ) );
     CHECK( remote.get_power_level() == before - id->power_activate );
     CHECK( remote.has_active_bionic( id ) );
-    REQUIRE( remote.activity.id() == activity_id( "ACT_WAIT" ) );
-    CHECK( remote.activity.execution() == activity_execution::authoritative );
+    REQUIRE( remote.mind().activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( remote.mind().activity.execution() == activity_execution::authoritative );
     CHECK( value( remote, "started" ) == 1 );
     CHECK( value( get_avatar(), "started" ) == 0 );
     remote.cancel_activity();
@@ -4334,10 +4334,10 @@ TEST_CASE( "observer_message_specs_render_locally_per_observer_without_rng_advan
 {
     reload_fixture fixture;
     npc &actor = fixture.remote();
-    actor.name = "Alen";
+    actor.identity().name = "Alen";
     auto &actor_peer = bind_feedback_player( actor, 'a', 701 );
     npc &observer = spawn_npc( { 61, 60 }, "test_talker" );
-    observer.name = "Bryn";
+    observer.identity().name = "Bryn";
     auto &observer_peer = bind_feedback_player( observer, 'b', 702 );
     Messages::clear_messages();
 
@@ -4430,37 +4430,37 @@ TEST_CASE( "martial_style_choices_apply_native_effects_only_to_the_owner", "[mp_
     const matype_id karate( "style_karate" );
     const matype_id none( "style_none" );
     const martial_style_choice choice{ martial_style_action::select, karate };
-    remote.martial_arts_data->add_martialart( karate );
+    remote.progression().martial_arts_data->add_martialart( karate );
     REQUIRE_FALSE( karate->static_buffs.empty() );
     const efftype_id stance = karate->static_buffs.front()->get_effect_id();
     const int moves = remote.get_moves();
     const std::string request = martial_choice_request( fixture, remote, choice );
     const std::string result = fixture.run( remote, request );
-    CHECK( remote.martial_arts_data->selected_style() == karate );
+    CHECK( remote.progression().martial_arts_data->selected_style() == karate );
     CHECK( remote.has_effect( stance ) );
     CHECK( remote.get_moves() == moves );
-    CHECK( host.martial_arts_data->selected_style() == none );
+    CHECK( host.progression().martial_arts_data->selected_style() == none );
     CHECK_FALSE( host.has_effect( stance ) );
     const auto rng = rng_get_engine();
     fixture.run( remote, request );
     CHECK( rng_get_engine() == rng );
 
-    host.martial_arts_data->add_martialart( karate );
+    host.progression().martial_arts_data->add_martialart( karate );
     host.set_moves( 100 );
     cata_mp::set_client_mode( true );
     REQUIRE( cata_mp::client_select_martial_style( choice ) );
-    CHECK( host.martial_arts_data->selected_style() == none );
+    CHECK( host.progression().martial_arts_data->selected_style() == none );
     CHECK_FALSE( host.has_effect( stance ) );
-    CHECK( host.activity.execution() == activity_execution::presentation );
+    CHECK( host.mind().activity.execution() == activity_execution::presentation );
     g->multiplayer_session().client_inventory_activity.pending_request = fixture.sequence;
     const auto before_apply = rng_get_engine();
     REQUIRE( cata_mp::client_apply_message( result ) );
     REQUIRE( cata_mp::client_apply_message( result ) );
     cata_mp::client_update_inventory_activity_view();
-    CHECK( host.martial_arts_data->selected_style() == karate );
+    CHECK( host.progression().martial_arts_data->selected_style() == karate );
     CHECK( host.has_effect( stance ) );
     CHECK( rng_get_engine() == before_apply );
-    CHECK_FALSE( host.activity );
+    CHECK_FALSE( host.mind().activity );
 }
 
 TEST_CASE( "martial_preferences_are_owned_replay_safe_and_survive_save", "[mp_martial]" )
@@ -4468,7 +4468,7 @@ TEST_CASE( "martial_preferences_are_owned_replay_safe_and_survive_save", "[mp_ma
     reload_fixture fixture;
     npc &remote = fixture.remote();
     auto controller = g->player_controls().claim( player_id( std::string( 32, 'a' ) ), remote );
-    auto &arts = *remote.martial_arts_data;
+    auto &arts = *remote.progression().martial_arts_data;
     const matype_id style( "test_style_ma1" );
     const matype_id none( "style_none" );
     arts.add_martialart( style );
@@ -4488,20 +4488,20 @@ TEST_CASE( "martial_preferences_are_owned_replay_safe_and_survive_save", "[mp_ma
     fixture.run( remote, hands );
     fixture.run( remote, hands );
     CHECK( arts.keep_hands_free );
-    CHECK_FALSE( get_avatar().martial_arts_data->auto_style );
-    CHECK_FALSE( get_avatar().martial_arts_data->keep_hands_free );
+    CHECK_FALSE( get_avatar().progression().martial_arts_data->auto_style );
+    CHECK_FALSE( get_avatar().progression().martial_arts_data->keep_hands_free );
 
     std::ostringstream saved;
     JsonOut out( saved );
     remote.serialize( out );
     npc restored;
     restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
-    REQUIRE( restored.martial_arts_data->auto_style );
-    REQUIRE( restored.martial_arts_data->keep_hands_free );
+    REQUIRE( restored.progression().martial_arts_data->auto_style );
+    REQUIRE( restored.progression().martial_arts_data->keep_hands_free );
     restored.set_wielded_item( item( itype_id( "test_weapon2" ) ) );
-    CHECK( restored.martial_arts_data->selected_style() == style );
+    CHECK( restored.progression().martial_arts_data->selected_style() == style );
     restored.set_wielded_item( item( itype_id( "test_weapon1" ) ) );
-    CHECK( restored.martial_arts_data->selected_style() == none );
+    CHECK( restored.progression().martial_arts_data->selected_style() == none );
 }
 
 TEST_CASE( "cqb_choice_uses_installed_styles_and_preserves_native_cancellation_cost",
@@ -4517,7 +4517,7 @@ TEST_CASE( "cqb_choice_uses_installed_styles_and_preserves_native_cancellation_c
     const auto styles = available_martial_styles( remote, uid );
     REQUIRE( std::find( styles.begin(), styles.end(), karate ) != styles.end() );
     CHECK_FALSE( remote.has_active_bionic( id ) );
-    CHECK_FALSE( remote.martial_arts_data->has_martialart( karate ) );
+    CHECK_FALSE( remote.progression().martial_arts_data->has_martialart( karate ) );
     CHECK( remote.get_power_level() == before );
     const martial_style_action action = GENERATE( martial_style_action::select,
         martial_style_action::cancel, martial_style_action::toggle_hands_free );
@@ -4526,12 +4526,12 @@ TEST_CASE( "cqb_choice_uses_installed_styles_and_preserves_native_cancellation_c
     const std::string result = fixture.run( remote, request );
     CHECK( remote.has_active_bionic( id ) == ( action != martial_style_action::cancel ) );
     CHECK( remote.get_power_level() == before - id->power_activate );
-    CHECK_FALSE( remote.martial_arts_data->has_martialart( karate ) );
+    CHECK_FALSE( remote.progression().martial_arts_data->has_martialart( karate ) );
     if( action == martial_style_action::select ) {
-        CHECK( remote.martial_arts_data->selected_style() == karate );
+        CHECK( remote.progression().martial_arts_data->selected_style() == karate );
         CHECK( remote.has_effect( karate->static_buffs.front()->get_effect_id() ) );
     } else if( action == martial_style_action::toggle_hands_free ) {
-        CHECK( remote.martial_arts_data->keep_hands_free );
+        CHECK( remote.progression().martial_arts_data->keep_hands_free );
     }
     const auto after = rng_get_engine();
     fixture.run( remote, request );
@@ -4547,14 +4547,14 @@ TEST_CASE( "cqb_choice_uses_installed_styles_and_preserves_native_cancellation_c
     REQUIRE( host.activate_bionic( **host.find_bionic_by_uid( local_uid ), false, nullptr, &input ) );
     CHECK_FALSE( host.has_active_bionic( id ) );
     CHECK( host.get_power_level() == local_power );
-    CHECK_FALSE( host.martial_arts_data->keep_hands_free );
+    CHECK_FALSE( host.progression().martial_arts_data->keep_hands_free );
     g->multiplayer_session().client_inventory_activity.pending_request = fixture.sequence;
     REQUIRE( cata_mp::client_apply_message( result ) );
     cata_mp::client_update_inventory_activity_view();
     CHECK( host.has_active_bionic( id ) == remote.has_active_bionic( id ) );
     CHECK( host.get_power_level() == remote.get_power_level() );
-    CHECK( host.martial_arts_data->selected_style() == remote.martial_arts_data->selected_style() );
-    CHECK( host.martial_arts_data->keep_hands_free == remote.martial_arts_data->keep_hands_free );
+    CHECK( host.progression().martial_arts_data->selected_style() == remote.progression().martial_arts_data->selected_style() );
+    CHECK( host.progression().martial_arts_data->keep_hands_free == remote.progression().martial_arts_data->keep_hands_free );
 }
 
 TEST_CASE( "martial_and_cqb_choices_reject_unavailable_or_wrong_action_data", "[mp_martial]" )
@@ -4565,13 +4565,13 @@ TEST_CASE( "martial_and_cqb_choices_reject_unavailable_or_wrong_action_data", "[
     const matype_id none( "style_none" );
     const martial_style_choice choose{ martial_style_action::select, karate };
     fixture.run( remote, martial_choice_request( fixture, remote, choose ) );
-    CHECK( remote.martial_arts_data->selected_style() == none );
-    remote.martial_arts_data->add_martialart( karate );
+    CHECK( remote.progression().martial_arts_data->selected_style() == none );
+    remote.progression().martial_arts_data->add_martialart( karate );
     fixture.run( remote, martial_choice_request( fixture, remote, choose ), false );
-    CHECK( remote.martial_arts_data->selected_style() == none );
+    CHECK( remote.progression().martial_arts_data->selected_style() == none );
     fixture.run( remote, martial_choice_request( fixture, remote,
     { martial_style_action::toggle_hands_free, karate } ) );
-    CHECK_FALSE( remote.martial_arts_data->keep_hands_free );
+    CHECK_FALSE( remote.progression().martial_arts_data->keep_hands_free );
     const bionic_id id( "bio_cqb" );
     const unsigned int uid = prepare_targeted_bionic( remote, id );
     const auto power = remote.get_power_level();
@@ -4592,7 +4592,7 @@ TEST_CASE( "martial_turn_projection_rejects_unknown_styles_without_partial_chang
 {
     reload_fixture fixture;
     npc &remote = fixture.remote();
-    remote.martial_arts_data->add_martialart( matype_id( "style_karate" ) );
+    remote.progression().martial_arts_data->add_martialart( matype_id( "style_karate" ) );
     std::ostringstream stream;
     JsonOut out( stream );
     remote.store_turn_state( out );
@@ -4602,13 +4602,13 @@ TEST_CASE( "martial_turn_projection_rejects_unknown_styles_without_partial_chang
     invalid.replace( position, std::string( "style_karate" ).size(), "nonexistent_martial_style" );
     avatar &host = get_avatar();
     const matype_id judo( "style_judo" );
-    host.martial_arts_data->add_martialart( judo );
-    host.martial_arts_data->set_style( judo );
+    host.progression().martial_arts_data->add_martialart( judo );
+    host.progression().martial_arts_data->set_style( judo );
     host.set_rad( 73 );
     const auto rng = rng_get_engine();
     const JsonValue value = json_loader::from_string( invalid );
     REQUIRE_THROWS_AS( host.load_turn_state( value.get_object() ), JsonError );
-    CHECK( host.martial_arts_data->selected_style() == judo );
+    CHECK( host.progression().martial_arts_data->selected_style() == judo );
     CHECK( host.get_rad() == 73 );
     CHECK( rng_get_engine() == rng );
 }
@@ -4703,7 +4703,7 @@ TEST_CASE( "client_world_bionics_do_not_execute_area_effects_locally", "[mp_worl
     cata_mp::set_client_mode( true );
     REQUIRE( host.activate_bionic( **host.find_bionic_by_uid( uid ) ) );
     CHECK( g->multiplayer_session().client_inventory_activity.active );
-    CHECK( host.activity.execution() == activity_execution::presentation );
+    CHECK( host.mind().activity.execution() == activity_execution::presentation );
     CHECK( host.get_power_level() == 500_kJ );
     CHECK( other.pos_abs() == position );
     CHECK_FALSE( other.has_effect( efftype_id( "deaf" ) ) );
@@ -5022,7 +5022,7 @@ TEST_CASE( "water_extraction_keeps_one_activation_across_containers_and_save", "
     const auto source = capture_item_source( who, corpse );
     const auto start = water_start_request( fixture, who, uid, source );
     fixture.run( who, start );
-    REQUIRE( who.activity.id() == activity_id( "ACT_BIONIC_WATER" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_BIONIC_WATER" ) );
     CHECK( who.get_power_level() == 180_kJ );
     fixture.run( who, start );
     CHECK( who.get_power_level() == 180_kJ );
@@ -5062,7 +5062,7 @@ TEST_CASE( "water_extraction_keeps_one_activation_across_containers_and_save", "
     choice.position = get_map().get_abs( landing );
     who.set_moves( 100 );
     fixture.run( who, water_choice_request( fixture, who, choice ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( corpse->get_var( "remaining_water", -1 ) == 0 );
     int spilled = 0;
     for( const item &entry : get_map().i_at( landing ) ) {
@@ -5074,7 +5074,7 @@ TEST_CASE( "water_extraction_keeps_one_activation_across_containers_and_save", "
     CHECK( who.get_power_level() == 180_kJ );
     CHECK( host.get_power_level() == 200_kJ );
     CHECK( host.get_moves() == 517 );
-    CHECK_FALSE( host.activity );
+    CHECK_FALSE( host.mind().activity );
 }
 
 TEST_CASE( "water_extraction_cancel_refunds_only_unused_activation", "[mp_bionic_water]" )
@@ -5094,12 +5094,12 @@ TEST_CASE( "water_extraction_cancel_refunds_only_unused_activation", "[mp_bionic
         fixture.run( who, water_choice_request( fixture, who, choice ) );
         REQUIRE( corpse->get_var( "remaining_water", -1 ) < 4 );
     }
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     save_reload_activity( who );
     const auto cancel = fixture.request( who, "cancel" );
     fixture.run( who, cancel );
     fixture.run( who, cancel );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.get_power_level() == ( extracted ? 180_kJ : 200_kJ ) );
     if( !extracted ) {
         CHECK( corpse->get_var( "remaining_water", -1 ) == 4 );
@@ -5143,10 +5143,10 @@ TEST_CASE( "water_extraction_revalidates_corpse_and_destination_identity", "[mp_
     if( corpse ) {
         CHECK( corpse->get_var( "remaining_water", -1 ) == 4 );
     }
-    if( who.activity ) {
+    if( who.mind().activity ) {
         fixture.run( who, fixture.request( who, "cancel" ) );
     }
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.get_power_level() == 200_kJ );
     for( const item &entry : get_map().i_at( get_map().get_bub( source.position ) ) ) {
         CHECK( entry.typeId() != itype_id( "water_clean" ) );
@@ -5182,8 +5182,8 @@ TEST_CASE( "water_extraction_drinks_as_owner_and_survives_callback_cancellation"
             }
     } observer( who, corpse );
     consumption_events consumption;
-    const auto stomach = who.stomach.contains();
-    const auto host_stomach = get_avatar().stomach.contains();
+    const auto stomach = who.metabolism().stomach.contains();
+    const auto host_stomach = get_avatar().metabolism().stomach.contains();
     unload_liquid_choice choice;
     choice.source = corpse->uid().get_value();
     choice.kind = LD_CONSUME;
@@ -5191,11 +5191,11 @@ TEST_CASE( "water_extraction_drinks_as_owner_and_survives_callback_cancellation"
     fixture.run( who, request );
     REQUIRE( observer.count == 1 );
     CHECK( consumption.actors == std::vector<character_id> { who.getID() } );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( corpse->get_var( "remaining_water", -1 ) == 3 );
     CHECK( who.get_power_level() == 180_kJ );
-    CHECK( who.stomach.contains() > stomach );
-    CHECK( get_avatar().stomach.contains() == host_stomach );
+    CHECK( who.metabolism().stomach.contains() > stomach );
+    CHECK( get_avatar().metabolism().stomach.contains() == host_stomach );
     CHECK( who.get_moves() < 100 );
     const auto rng = rng_get_engine();
     fixture.run( who, request );
@@ -5217,7 +5217,7 @@ TEST_CASE( "local_water_extraction_preserves_synchronous_pour_and_cancel", "[mp_
     test_mode_spilling_action = pour ? test_mode_spilling_action_t::spill_all :
                                 test_mode_spilling_action_t::cancel_spill;
     CHECK( who.activate_bionic( **who.find_bionic_by_uid( uid ), false, nullptr, &choices ) == pour );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.get_power_level() == ( pour ? 180_kJ : 200_kJ ) );
     CHECK( corpse->get_var( "remaining_water", -1 ) == ( pour ? 0 : 4 ) );
 }
@@ -5248,7 +5248,7 @@ TEST_CASE( "client_water_selection_is_presentation_only_and_receives_remaining_w
     auto &view = g->multiplayer_session().client_inventory_activity;
     view.pending_request = fixture.sequence;
     REQUIRE( cata_mp::client_apply_message( result ) );
-    CHECK( local.activity.execution() == activity_execution::presentation );
+    CHECK( local.mind().activity.execution() == activity_execution::presentation );
     CHECK( view.liquid_source_uid == corpse->uid().get_value() );
     REQUIRE( view.preview );
     CHECK( view.preview->typeId() == itype_id( "water_clean" ) );
@@ -5265,13 +5265,13 @@ TEST_CASE( "water_extraction_never_duplicates_frozen_water", "[mp_bionic_water]"
     auto corpse = extraction_corpse( who, 4 );
     corpse->set_item_temperature( units::from_celsius( -20 ) );
     fixture.run( who, water_start_request( fixture, who, uid, capture_item_source( who, corpse ) ) );
-    const auto *actor = dynamic_cast<bionic_water_activity_actor *>( who.activity.actor.get() );
+    const auto *actor = dynamic_cast<bionic_water_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     const auto preview = actor->preview( who );
     REQUIRE( preview );
     REQUIRE_FALSE( preview->made_of( phase_id::LIQUID ) );
     who.set_wielded_item( item( itype_id( "bottle_plastic" ) ) );
-    const auto stomach = who.stomach.contains();
+    const auto stomach = who.metabolism().stomach.contains();
     consumption_events events;
     unload_liquid_choice choice;
     choice.source = corpse->uid().get_value();
@@ -5279,13 +5279,13 @@ TEST_CASE( "water_extraction_never_duplicates_frozen_water", "[mp_bionic_water]"
     choice.container = capture_item_source( who, who.get_wielded_item() );
     choice.position = who.pos_abs();
     fixture.run( who, water_choice_request( fixture, who, choice ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.get_power_level() == 200_kJ );
     CHECK( who.get_moves() == 100 );
     CHECK( corpse->get_var( "remaining_water", -1 ) == 4 );
     CHECK( who.get_wielded_item()->is_container_empty() );
     CHECK( who.charges_of( itype_id( "water_clean" ) ) == 0 );
-    CHECK( who.stomach.contains() == stomach );
+    CHECK( who.metabolism().stomach.contains() == stomach );
     CHECK( events.actors.empty() );
     for( const item &entry : get_map().i_at( who.pos_bub() ) ) {
         CHECK( entry.typeId() != itype_id( "water_clean" ) );
@@ -5297,12 +5297,12 @@ namespace
 struct vehicle_control_fixture : reload_fixture {
     vehicle_control_fixture() {
         // clear_avatar() clears items/body but does not reset driving flags.
-        get_avatar().controlling_vehicle = false;
-        get_avatar().in_vehicle = false;
+        get_avatar().body_state().controlling_vehicle = false;
+        get_avatar().body_state().in_vehicle = false;
     }
     ~vehicle_control_fixture() {
-        get_avatar().controlling_vehicle = false;
-        get_avatar().in_vehicle = false;
+        get_avatar().body_state().controlling_vehicle = false;
+        get_avatar().body_state().in_vehicle = false;
     }
 };
 
@@ -5373,10 +5373,10 @@ TEST_CASE( "owned_vehicle_folding_retains_operator_vehicle_and_part_identity",
     choice.position = here.get_abs( position );
     const std::string request = control_request( fixture, who, choice );
     fixture.run( who, request );
-    REQUIRE( who.activity.id() == activity_id( "ACT_VEHICLE_FOLD" ) );
-    const int original_time = who.activity.moves_left;
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_VEHICLE_FOLD" ) );
+    const int original_time = who.mind().activity.moves_left;
     fixture.run( who, request ); // A replay must not restart the job.
-    CHECK( who.activity.moves_left == original_time );
+    CHECK( who.mind().activity.moves_left == original_time );
     save_reload_activity( who );
     bool fold = true;
     int64_t replacement_id = 0;
@@ -5406,9 +5406,9 @@ TEST_CASE( "owned_vehicle_folding_retains_operator_vehicle_and_part_identity",
     SECTION( "a copied activity cannot fold for another body" ) {
         npc &other = fixture.remote();
         other.setpos( here, who.pos_bub() + tripoint::south, false );
-        other.activity = who.activity;
-        other.activity.actor->finish( other.activity, other );
-        CHECK_FALSE( other.activity );
+        other.mind().activity = who.mind().activity;
+        other.mind().activity.actor->finish( other.mind().activity, other );
+        CHECK_FALSE( other.mind().activity );
         REQUIRE( vehicle::find_vehicle_by_uid( here, original_id ) );
         CHECK( here.i_at( position ).empty() );
     }
@@ -5422,11 +5422,11 @@ TEST_CASE( "owned_vehicle_folding_retains_operator_vehicle_and_part_identity",
         out.end_object();
         JsonValue value = json_loader::from_string( stream.str() );
         const auto legacy = vehicle_folding_activity_actor::deserialize( value );
-        who.activity = player_activity( *legacy );
+        who.mind().activity = player_activity( *legacy );
     }
-    REQUIRE( who.activity.actor );
-    who.activity.actor->finish( who.activity, who );
-    CHECK_FALSE( who.activity );
+    REQUIRE( who.mind().activity.actor );
+    who.mind().activity.actor->finish( who.mind().activity, who );
+    CHECK_FALSE( who.mind().activity );
     CHECK( here.i_at( position ).size() == ( fold ? 1 : 0 ) );
     if( fold ) {
         CHECK_FALSE( vehicle::find_vehicle_by_uid( here, original_id ) );
@@ -5455,7 +5455,7 @@ TEST_CASE( "folding_settles_cargo_and_vehicle_before_drop_callbacks_can_replace_
     auto choice = control_choice( who, target, "fold" );
     choice.position = here.get_abs( position );
     fixture.run( who, control_request( fixture, who, choice ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_VEHICLE_FOLD" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_VEHICLE_FOLD" ) );
     bool folded = true;
     bool destroyed_by_callback = false;
     SECTION( "cargo consumption interrupts folding without duplicating the cargo" ) {
@@ -5497,7 +5497,7 @@ TEST_CASE( "folding_settles_cargo_and_vehicle_before_drop_callbacks_can_replace_
         return std::nullopt;
     } );
     const int host_moves = host.get_moves();
-    who.activity.actor->finish( who.activity, who );
+    who.mind().activity.actor->finish( who.mind().activity, who );
     CHECK( who.get_value( "fold_cargo_seen" ).str() == "yes" );
     CHECK( host.get_moves() == host_moves );
     CHECK( here.i_at( position ).size() == ( folded ? 1 : 0 ) );
@@ -5509,7 +5509,7 @@ TEST_CASE( "folding_settles_cargo_and_vehicle_before_drop_callbacks_can_replace_
         CHECK( cargo.items().empty() );
     }
     if( !destroyed_by_callback ) {
-        CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     }
 }
 
@@ -5536,19 +5536,19 @@ TEST_CASE( "owned_unfolding_keeps_one_detached_item_and_checks_without_world_or_
         out.member( "target", who.pos_abs() );
     } );
     fixture.run( who, start );
-    REQUIRE( who.activity.id() == activity_id( "ACT_VEHICLE_UNFOLD" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_VEHICLE_UNFOLD" ) );
     CHECK_FALSE( who.get_wielded_item() );
     CHECK( here.get_vehicles().size() == vehicles );
     CHECK( here.pathfinding_cache_revision() == routing );
     // Native activity-start callbacks run gameplay effects. The detached
     // layout check itself must be pure, independently of those callbacks.
     const auto rng = rng_get_engine();
-    who.activity.actor->start( who.activity, who );
+    who.mind().activity.actor->start( who.mind().activity, who );
     CHECK( rng_get_engine() == rng );
     save_reload_activity( who );
     const restore_on_out_of_scope restore_turn( calendar::turn );
     calendar::turn = calendar::turn_zero + 60_seconds;
-    who.activity.actor->do_turn( who.activity, who );
+    who.mind().activity.actor->do_turn( who.mind().activity, who );
     CHECK( here.get_vehicles().size() == vehicles );
     CHECK( here.pathfinding_cache_revision() == routing );
     CHECK( rng_get_engine() == rng );
@@ -5565,17 +5565,17 @@ TEST_CASE( "owned_unfolding_keeps_one_detached_item_and_checks_without_world_or_
     SECTION( "another body cannot publish or cancel the owned item" ) {
         npc &other = fixture.remote();
         other.setpos( here, origin + tripoint( 5, 0, 0 ), false );
-        other.activity = who.activity;
-        other.activity.actor->do_turn( other.activity, other );
-        CHECK_FALSE( other.activity );
+        other.mind().activity = who.mind().activity;
+        other.mind().activity.actor->do_turn( other.mind().activity, other );
+        CHECK_FALSE( other.mind().activity );
         CHECK( here.i_at( other.pos_bub() ).empty() );
         CHECK( here.get_vehicles().size() == vehicles );
     }
-    who.activity.moves_left = 1;
+    who.mind().activity.moves_left = 1;
     who.set_moves( 1000 );
     const std::string step = fixture.request( who, "step" );
     fixture.run( who, step );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     fixture.run( who, step ); // The consumed escrow cannot be replayed.
     CHECK( here.get_vehicles().size() == vehicles + ( unfold ? 1 : 0 ) );
     if( unfold ) {
@@ -5610,7 +5610,7 @@ TEST_CASE( "unfold_start_events_cannot_leave_a_second_folded_source",
             void notify( const cata::event &event ) override {
                 if( fired || event.type() != event_type::character_starts_activity ||
                     event.get<character_id>( "character" ) != who.getID() ||
-                    who.activity.id() != activity_id( "ACT_VEHICLE_UNFOLD" ) ) {
+                    who.mind().activity.id() != activity_id( "ACT_VEHICLE_UNFOLD" ) ) {
                     return;
                 }
                 fired = true;
@@ -5621,7 +5621,7 @@ TEST_CASE( "unfold_start_events_cannot_leave_a_second_folded_source",
     } events( who );
     REQUIRE( iuse::unfold_generic( &who, who.get_wielded_item().get_item(), who.pos_bub() ) );
     REQUIRE( events.fired );
-    CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     CHECK_FALSE( who.get_wielded_item() );
     CHECK( here.get_vehicles().empty() );
     REQUIRE( here.i_at( who.pos_bub() ).size() == 1 );
@@ -5643,27 +5643,27 @@ TEST_CASE( "owned_vehicle_start_uses_native_time_survives_save_and_releases_with
     const std::string request = control_request( fixture, who, control_choice( who, target, "take" ) );
     fixture.run( who, request );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    CHECK( who.activity.id() == activity_id( "ACT_START_ENGINES" ) );
-    REQUIRE( who.activity.moves_left > 1 );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_START_ENGINES" ) );
+    REQUIRE( who.mind().activity.moves_left > 1 );
     CHECK_FALSE( target.engine_on );
     CHECK( target.fuel_left( here, itype_id( "battery" ) ) == battery );
-    CHECK( who.controlling_vehicle );
-    CHECK( who.in_vehicle );
-    CHECK_FALSE( host.controlling_vehicle );
-    CHECK_FALSE( host.activity );
+    CHECK( who.body_state().controlling_vehicle );
+    CHECK( who.body_state().in_vehicle );
+    CHECK_FALSE( host.body_state().controlling_vehicle );
+    CHECK_FALSE( host.mind().activity );
     // Engine starting is time-based. Save the pending native activity before
     // advancing a world turn, which may legitimately complete a warm engine.
-    const int total = who.activity.moves_left;
+    const int total = who.mind().activity.moves_left;
     save_reload_activity( who );
-    CHECK( who.activity.moves_left == total );
-    const int left = who.activity.moves_left;
+    CHECK( who.mind().activity.moves_left == total );
+    const int left = who.mind().activity.moves_left;
     fixture.run( who, request );
-    CHECK( who.activity.moves_left == left );
+    CHECK( who.mind().activity.moves_left == left );
     who.set_moves( 100000 );
     const std::string step = fixture.request( who, "step" );
     const size_t messages_before_start = recipient.feedback.pending.size();
     fixture.run( who, step );
-    REQUIRE_FALSE( who.activity );
+    REQUIRE_FALSE( who.mind().activity );
     REQUIRE( target.engine_on );
     CHECK( recipient.feedback.pending.size() == messages_before_start + 1 );
     const int after_start = target.fuel_left( here, itype_id( "battery" ) );
@@ -5671,8 +5671,8 @@ TEST_CASE( "owned_vehicle_start_uses_native_time_survives_save_and_releases_with
     CHECK( target.fuel_left( here, itype_id( "battery" ) ) == after_start );
     who.set_moves( 100 );
     fixture.run( who, control_request( fixture, who, control_choice( who, target, "release" ) ) );
-    CHECK_FALSE( who.controlling_vehicle );
-    CHECK( who.in_vehicle );
+    CHECK_FALSE( who.body_state().controlling_vehicle );
+    CHECK( who.body_state().in_vehicle );
     CHECK( target.engine_on );
     CHECK( target.get_passenger( here.veh_at( who.pos_bub() )->part_index() ) == &who );
     CHECK( host.get_moves() == host_moves );
@@ -5695,15 +5695,15 @@ TEST_CASE( "owned_vehicle_controls_reject_wrong_identity_and_competing_driver",
     SECTION( "another player already driving" ) {
         avatar &host = get_avatar();
         host.setpos( here, who.pos_bub() );
-        host.controlling_vehicle = true;
+        host.body_state().controlling_vehicle = true;
     }
     SECTION( "locked vehicle" ) {
         target.is_locked = true;
     }
     const auto before = rng_get_engine();
     fixture.run( who, control_request( fixture, who, choice ) );
-    CHECK_FALSE( who.activity );
-    CHECK_FALSE( who.controlling_vehicle );
+    CHECK_FALSE( who.mind().activity );
+    CHECK_FALSE( who.body_state().controlling_vehicle );
     CHECK_FALSE( target.engine_on );
     CHECK( rng_get_engine() == before );
 }
@@ -5751,11 +5751,11 @@ TEST_CASE( "owned_vehicle_start_cancels_when_controls_are_lost_or_vehicle_replac
     map &here = get_map();
     vehicle &target = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
     fixture.run( who, control_request( fixture, who, control_choice( who, target, "take" ) ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     SECTION( "player cancels startup" ) {
         fixture.run( who, fixture.request( who, "cancel" ) );
-        CHECK_FALSE( who.controlling_vehicle );
-        CHECK( who.in_vehicle );
+        CHECK_FALSE( who.body_state().controlling_vehicle );
+        CHECK( who.body_state().in_vehicle );
         CHECK_FALSE( target.engine_on );
     }
     SECTION( "controls disappear" ) {
@@ -5774,7 +5774,7 @@ TEST_CASE( "owned_vehicle_start_cancels_when_controls_are_lost_or_vehicle_replac
         fixture.run( who, fixture.request( who, "step" ) );
         CHECK_FALSE( replacement.engine_on );
     }
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
 }
 
 TEST_CASE( "native_engine_start_checks_actual_driver_limbs",
@@ -5813,14 +5813,14 @@ TEST_CASE( "vehicle_start_client_view_never_executes_native_start",
     const bool hotwire = action == "hotwire";
     target.is_locked = hotwire;
     CHECK( cata_mp::client_vehicle_control( control_choice( who, target, action ) ) );
-    REQUIRE( cata_mp::inventory_activity_view( who.activity ) );
-    who.activity.do_turn( who );
+    REQUIRE( cata_mp::inventory_activity_view( who.mind().activity ) );
+    who.mind().activity.do_turn( who );
     CHECK( target.is_locked == hotwire );
     CHECK_FALSE( target.engine_on );
     CHECK_FALSE( target.is_following );
     CHECK_FALSE( target.is_patrolling );
     CHECK( target.precollision_on );
-    CHECK_FALSE( who.controlling_vehicle );
+    CHECK_FALSE( who.body_state().controlling_vehicle );
     CHECK( rng_get_engine() == before );
 }
 
@@ -5919,8 +5919,8 @@ TEST_CASE( "vehicle_start_assignment_handles_removed_owner_or_vehicle",
     } else {
         who.set_moves( 100000 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
-        CHECK_FALSE( who.controlling_vehicle );
+        CHECK_FALSE( who.mind().activity );
+        CHECK_FALSE( who.body_state().controlling_vehicle );
     }
 }
 
@@ -5946,7 +5946,7 @@ TEST_CASE( "vehicle_muscle_power_and_training_belong_to_the_seated_driver",
     host.setpos( here, tripoint_bub_ms( 40, 40, 0 ) );
     who.setpos( here, controls );
     here.board_vehicle( controls, &who );
-    who.controlling_vehicle = true;
+    who.body_state().controlling_vehicle = true;
     target.engine_on = true;
     REQUIRE( target.get_driver( here ) == &who );
     REQUIRE( vehicle_operator( target, here ) == &who );
@@ -5959,7 +5959,7 @@ TEST_CASE( "vehicle_muscle_power_and_training_belong_to_the_seated_driver",
     CHECK( host.get_stamina() == host_stamina );
     CHECK( host.get_proficiency_practice( driving ) == host_training );
 
-    who.controlling_vehicle = false;
+    who.body_state().controlling_vehicle = false;
     const int released_stamina = who.get_stamina();
     const float released_training = who.get_proficiency_practice( driving );
     target.consume_fuel( here, 1000, false );
@@ -5989,7 +5989,7 @@ TEST_CASE( "vehicle_cruise_and_idle_recognize_seated_and_remote_players",
         REQUIRE( target.get_driver( here ) == nullptr );
     } else {
         here.board_vehicle( who.pos_bub(), &who );
-        who.controlling_vehicle = true;
+        who.body_state().controlling_vehicle = true;
     }
     REQUIRE( controlled_vehicle( who, here ) == &target );
     target.engine_on = true;
@@ -6056,7 +6056,7 @@ TEST_CASE( "vehicle_driving_intents_reject_unowned_controls_and_mutation_uploads
     CHECK( who.get_str_base() == strength );
 
     here.board_vehicle( who.pos_bub(), &who );
-    who.controlling_vehicle = true;
+    who.body_state().controlling_vehicle = true;
     target.engine_on = true;
     send( "cruise", 0, std::numeric_limits<int>::min() );
     send( "pldrive", 99, 0 );
@@ -6099,7 +6099,7 @@ TEST_CASE( "remote_driving_feedback_and_sinking_do_not_depend_on_the_host",
     auto &recipient = bind_feedback_player( who, 'a', 701 );
     vehicle &target = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
     here.board_vehicle( who.pos_bub(), &who );
-    who.controlling_vehicle = true;
+    who.body_state().controlling_vehicle = true;
     get_avatar().setpos( here, tripoint_bub_ms( 100, 100, 0 ) );
     SECTION( "thrust failure reaches its operator" ) {
         target.engine_on = false;
@@ -6110,8 +6110,8 @@ TEST_CASE( "remote_driving_feedback_and_sinking_do_not_depend_on_the_host",
     }
     SECTION( "standing at controls still permits driving without boarding" ) {
         here.unboard_vehicle( who.pos_bub() );
-        who.controlling_vehicle = true;
-        REQUIRE_FALSE( who.in_vehicle );
+        who.body_state().controlling_vehicle = true;
+        REQUIRE_FALSE( who.body_state().in_vehicle );
         CHECK( controlled_vehicle( who, here ) == &target );
         CHECK( drive_vehicle( who, here, tripoint_rel_ms( 0, -1, 0 ) ) );
         CHECK( target.cruise_velocity > 0 );
@@ -6124,10 +6124,10 @@ TEST_CASE( "remote_driving_feedback_and_sinking_do_not_depend_on_the_host",
         const auto before = rng_get_engine();
         CHECK_FALSE( drive_vehicle( who, here, tripoint_rel_ms( 1, 0, 0 ) ) );
         CHECK( rng_get_engine() == before );
-        CHECK_FALSE( who.controlling_vehicle );
+        CHECK_FALSE( who.body_state().controlling_vehicle );
     }
     SECTION( "sinking unboards remote passengers even after releasing controls" ) {
-        who.controlling_vehicle = false;
+        who.body_state().controlling_vehicle = false;
         const int64_t id = target.uid().get_value();
         for( const tripoint_abs_ms &position : target.get_points() ) {
             here.ter_set( here.get_bub( position ), ter_id( "t_water_dp" ) );
@@ -6135,8 +6135,8 @@ TEST_CASE( "remote_driving_feedback_and_sinking_do_not_depend_on_the_host",
         target.check_falling_or_floating();
         REQUIRE_FALSE( target.can_float( here ) );
         CHECK( target.act_on_map( here ) == nullptr );
-        CHECK_FALSE( who.in_vehicle );
-        CHECK_FALSE( who.controlling_vehicle );
+        CHECK_FALSE( who.body_state().in_vehicle );
+        CHECK_FALSE( who.body_state().controlling_vehicle );
         CHECK( vehicle::find_vehicle_by_uid( here, id ) == nullptr );
     }
 }
@@ -6159,20 +6159,20 @@ TEST_CASE( "owned_hotwire_uses_operator_skill_time_save_and_replay",
     const std::string request = control_request( fixture, who, control_choice( who, target,
         "hotwire" ) );
     fixture.run( who, request );
-    REQUIRE( who.activity.id() == activity_id( "ACT_HOTWIRE_CAR" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_HOTWIRE_CAR" ) );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    CHECK( who.activity.moves_total == to_moves<int>( 750_seconds ) );
+    CHECK( who.mind().activity.moves_total == to_moves<int>( 750_seconds ) );
     save_reload_activity( who );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK( who.activity.moves_left == to_moves<int>( 750_seconds ) - 100 );
+    CHECK( who.mind().activity.moves_left == to_moves<int>( 750_seconds ) - 100 );
     CHECK( target.is_locked );
     CHECK( host.get_moves() == host_moves );
-    CHECK_FALSE( host.activity );
-    who.set_moves( who.activity.moves_left );
+    CHECK_FALSE( host.mind().activity );
+    who.set_moves( who.mind().activity.moves_left );
     const std::string finish = fixture.request( who, "step" );
     fixture.run( who, finish );
-    REQUIRE_FALSE( who.activity );
+    REQUIRE_FALSE( who.mind().activity );
     CHECK_FALSE( target.is_locked );
     CHECK_FALSE( target.engine_on );
     const auto after = rng_get_engine();
@@ -6197,7 +6197,7 @@ TEST_CASE( "owned_hotwire_cancels_lost_tools_controls_and_replaced_vehicles",
     item_location tool = who.i_add( item( itype_id( "screwdriver" ) ) );
     who.set_moves( 100 );
     fixture.run( who, control_request( fixture, who, control_choice( who, target, "hotwire" ) ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_HOTWIRE_CAR" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_HOTWIRE_CAR" ) );
     SECTION( "tool removed" ) {
         tool.remove_item();
         who.invalidate_crafting_inventory();
@@ -6222,7 +6222,7 @@ TEST_CASE( "owned_hotwire_cancels_lost_tools_controls_and_replaced_vehicles",
     who.set_moves( 1000000 );
     const auto before = rng_get_engine();
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( rng_get_engine() == before );
     for( const wrapped_vehicle &entry : here.get_vehicles() ) {
         CHECK( entry.v->is_locked );
@@ -6259,7 +6259,7 @@ TEST_CASE( "owned_engine_configuration_validates_all_choices_before_applying",
     fixture.run( who, control_request( fixture, who, selection ) );
     CHECK( engine.enabled );
     CHECK( target.engine_on );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( rng_get_engine() == before );
 }
 
@@ -6283,7 +6283,7 @@ TEST_CASE( "owned_engine_configuration_stops_all_and_restarts_with_native_time",
     const std::string disable = control_request( fixture, who, selection );
     fixture.run( who, disable );
     CHECK_FALSE( target.engine_on );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     for( const int index : target.engines ) {
         CHECK_FALSE( target.part( index ).enabled );
     }
@@ -6293,15 +6293,15 @@ TEST_CASE( "owned_engine_configuration_stops_all_and_restarts_with_native_time",
     const int battery = target.fuel_left( here, itype_id( "battery" ) );
     who.set_moves( 100 );
     fixture.run( who, control_request( fixture, who, selection ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_START_ENGINES" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_START_ENGINES" ) );
     CHECK_FALSE( target.engine_on );
     CHECK( target.fuel_left( here, itype_id( "battery" ) ) == battery );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
     save_reload_activity( who );
     who.set_moves( 100000 );
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK( target.engine_on );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
 }
 
 TEST_CASE( "obsolete_vehicle_toggles_cannot_upload_state_or_change_engines",
@@ -6314,7 +6314,7 @@ TEST_CASE( "obsolete_vehicle_toggles_cannot_upload_state_or_change_engines",
     g->multiplayer_session().host_mode = true;
     vehicle &target = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
     here.board_vehicle( who.pos_bub(), &who );
-    who.controlling_vehicle = true;
+    who.body_state().controlling_vehicle = true;
     target.engine_on = true;
     const int strength = who.get_str_base();
     const auto before = rng_get_engine();
@@ -6328,10 +6328,10 @@ TEST_CASE( "obsolete_vehicle_toggles_cannot_upload_state_or_change_engines",
                 recipient.admission } ) );
         cata_mp::process_mp_events();
         CHECK( target.engine_on );
-        CHECK( who.in_vehicle );
-        CHECK( who.controlling_vehicle );
+        CHECK( who.body_state().in_vehicle );
+        CHECK( who.body_state().controlling_vehicle );
         CHECK( who.get_str_base() == strength );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
     }
     CHECK( rng_get_engine() == before );
 }
@@ -6456,14 +6456,14 @@ TEST_CASE( "owned_autopilot_follow_uses_operator_startup_and_persists_target",
     REQUIRE( target.is_following );
     CHECK( target.get_follow_target() == &who );
     CHECK( target.following_character == who.getID() );
-    REQUIRE( who.activity.id() == activity_id( "ACT_START_ENGINES" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_START_ENGINES" ) );
     CHECK( cata_mp::owns_inventory_activity( who ) );
-    CHECK_FALSE( host.activity );
+    CHECK_FALSE( host.mind().activity );
     CHECK( host.get_moves() == host_moves );
-    const int startup = who.activity.moves_left;
+    const int startup = who.mind().activity.moves_left;
     const auto rng = rng_get_engine();
     fixture.run( who, request );
-    CHECK( who.activity.moves_left == startup );
+    CHECK( who.mind().activity.moves_left == startup );
     CHECK( rng_get_engine() == rng );
 
     std::ostringstream encoded;
@@ -6476,7 +6476,7 @@ TEST_CASE( "owned_autopilot_follow_uses_operator_startup_and_persists_target",
     save_reload_activity( who );
     who.set_moves( startup );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( target.engine_on );
     CHECK( target.get_follow_target() == &who );
 }
@@ -6496,7 +6496,7 @@ TEST_CASE( "autopilot_tracks_remote_player_and_suspends_for_their_boarding",
     avatar &host = get_avatar();
     owned_test_vehicle( host, tripoint_bub_ms( 30, 30, 0 ) );
     here.board_vehicle( host.pos_bub(), &host );
-    REQUIRE( host.in_vehicle );
+    REQUIRE( host.body_state().in_vehicle );
     who.setpos( here, tripoint_bub_ms( 100, 60, 0 ) );
     // Actual movement dispatch must ignore the host's boarded state and target.
     here.vehmove();
@@ -6508,7 +6508,7 @@ TEST_CASE( "autopilot_tracks_remote_player_and_suspends_for_their_boarding",
     REQUIRE_FALSE( empty( seats ) );
     who.setpos( here, seats.begin()->pos_bub( here ) );
     here.board_vehicle( who.pos_bub(), &who );
-    REQUIRE( who.in_vehicle );
+    REQUIRE( who.body_state().in_vehicle );
     target.autopilot_follow( here );
     CHECK_FALSE( target.is_following );
     CHECK_FALSE( target.autopilot_on );
@@ -6778,7 +6778,7 @@ TEST_CASE( "remote_cbm_control_and_deactivation_belong_to_operator", "[mp_bionic
     const auto host_power = get_avatar().get_power_level();
     const auto request = bionic_radio_request( fixture, who, uid, "control", target.uid().get_value() );
     fixture.run( who, request );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.has_active_bionic( id ) );
     CHECK( resolve_remote_vehicle( who, get_map() ) == &target );
     CHECK( who.get_power_level() == power - 1_kJ );
@@ -6814,7 +6814,7 @@ TEST_CASE( "remote_cbm_security_saves_owner_roll_and_bills_only_success", "[mp_b
     const auto power = who.get_power_level();
     const auto request = bionic_radio_request( fixture, who, uid, "control", target.uid().get_value() );
     fixture.run( who, request );
-    auto *actor = dynamic_cast<remote_vehicle_activity_actor *>( who.activity.actor.get() );
+    auto *actor = dynamic_cast<remote_vehicle_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     REQUIRE( actor->uses_bionic() );
     REQUIRE( actor->waiting_for_security() );
@@ -6830,7 +6830,7 @@ TEST_CASE( "remote_cbm_security_saves_owner_roll_and_bills_only_success", "[mp_b
         out.member( "remote_security", consent );
     } );
     fixture.run( who, answer );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.has_active_bionic( id ) == consent );
     CHECK( who.get_power_level() == power - ( consent ? 1_kJ : 0_kJ ) );
     CHECK( target.is_locked == !consent );
@@ -6855,7 +6855,7 @@ TEST_CASE( "remote_cbm_one_action_keeps_installed_identity_through_engine_start"
     const auto power = who.get_power_level();
     const auto reply = fixture.run( who, bionic_radio_request( fixture, who, uid, "action",
         target.uid().get_value() ) );
-    auto *actor = dynamic_cast<remote_vehicle_activity_actor *>( who.activity.actor.get() );
+    auto *actor = dynamic_cast<remote_vehicle_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     REQUIRE( actor->waiting_for_action() );
     JsonObject response = json_loader::from_string( reply ).get_object();
@@ -6866,7 +6866,7 @@ TEST_CASE( "remote_cbm_one_action_keeps_installed_identity_through_engine_start"
     SECTION( "cancel after access costs once" ) {
         const auto cancel = fixture.request( who, "cancel" );
         fixture.run( who, cancel );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( who.get_power_level() == power - 1_kJ );
         fixture.run( who, cancel );
         CHECK( who.get_power_level() == power - 1_kJ );
@@ -6879,18 +6879,18 @@ TEST_CASE( "remote_cbm_one_action_keeps_installed_identity_through_engine_start"
         fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
             out.member( "vehicle_control", choice );
         } ) );
-        REQUIRE( who.activity.id() == activity_id( "ACT_START_ENGINES" ) );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_START_ENGINES" ) );
         CHECK( who.get_power_level() == power - 1_kJ );
-        CHECK_FALSE( who.controlling_vehicle );
+        CHECK_FALSE( who.body_state().controlling_vehicle );
         CHECK_FALSE( who.has_active_bionic( bionic_id( "bio_remote" ) ) );
         save_reload_activity( who );
         const bool shorted = GENERATE( false, true );
         if( shorted ) {
             ( *who.find_bionic_by_uid( uid ) )->incapacitated_time = 1_minutes;
         }
-        who.set_moves( who.activity.moves_left );
+        who.set_moves( who.mind().activity.moves_left );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( target.engine_on == !shorted );
         CHECK( who.get_power_level() == power - 1_kJ );
         CHECK_FALSE( resolve_remote_vehicle( who, get_map() ) );
@@ -7175,7 +7175,7 @@ TEST_CASE( "radio_car_client_movement_does_not_move_replica_items", "[mp_radio_c
     CHECK( car.pos_bub( here ) == origin );
     CHECK( read_radio_car_binding( who, here )->position == binding->position );
     CHECK( rng_get_engine() == rng );
-    CHECK( cata_mp::inventory_activity_view( who.activity ) );
+    CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
 }
 
 TEST_CASE( "remote_controller_take_and_stop_belong_to_operator_and_replay_once",
@@ -7195,7 +7195,7 @@ TEST_CASE( "remote_controller_take_and_stop_belong_to_operator_and_replay_once",
     CHECK( resolve_remote_vehicle( who, get_map() ) == &target );
     CHECK_FALSE( resolve_remote_vehicle( get_avatar(), get_map() ) );
     CHECK( get_avatar().get_moves() == host_moves );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
     CHECK( controller->ammo_remaining() == before - 1 );
     const auto rng = rng_get_engine();
     fixture.run( who, request );
@@ -7224,7 +7224,7 @@ TEST_CASE( "remote_security_scan_survives_save_and_owner_choice_without_reroll",
     arrange_security_prompt( who, *controller, target );
     const auto request = radio_request( fixture, who, "control", target.uid().get_value() );
     fixture.run( who, request );
-    auto *actor = dynamic_cast<remote_vehicle_activity_actor *>( who.activity.actor.get() );
+    auto *actor = dynamic_cast<remote_vehicle_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     REQUIRE( actor->waiting_for_security() );
     CHECK( who.get_moves() == 1000 );
@@ -7233,7 +7233,7 @@ TEST_CASE( "remote_security_scan_survives_save_and_owner_choice_without_reroll",
     CHECK( rng_get_engine() == scanned );
     save_reload_activity( who );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    actor = dynamic_cast<remote_vehicle_activity_actor *>( who.activity.actor.get() );
+    actor = dynamic_cast<remote_vehicle_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     REQUIRE( actor->waiting_for_security() );
     CHECK( rng_get_engine() == scanned );
@@ -7245,7 +7245,7 @@ TEST_CASE( "remote_security_scan_survives_save_and_owner_choice_without_reroll",
         out.member( "remote_security", consent );
     } );
     fixture.run( who, answer );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     if( consent ) {
         CHECK_FALSE( target.is_locked );
         CHECK( resolve_remote_vehicle( who, get_map() ) == &target );
@@ -7281,7 +7281,7 @@ TEST_CASE( "one_remote_vehicle_action_keeps_native_startup_without_granting_driv
     vehicle &target = radio_vehicle( who, false );
     const item_location controller = remote_controller( who );
     fixture.run( who, radio_request( fixture, who, "action", target.uid().get_value() ) );
-    auto *actor = dynamic_cast<remote_vehicle_activity_actor *>( who.activity.actor.get() );
+    auto *actor = dynamic_cast<remote_vehicle_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     REQUIRE( actor->waiting_for_action() );
     CHECK_FALSE( controller->active );
@@ -7294,15 +7294,15 @@ TEST_CASE( "one_remote_vehicle_action_keeps_native_startup_without_granting_driv
         out.member( "vehicle_control", choice );
     } );
     fixture.run( who, action );
-    REQUIRE( who.activity.id() == activity_id( "ACT_START_ENGINES" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_START_ENGINES" ) );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    CHECK_FALSE( who.controlling_vehicle );
+    CHECK_FALSE( who.body_state().controlling_vehicle );
     CHECK_FALSE( controller->active );
     save_reload_activity( who );
     SECTION( "startup completes with the same controller" ) {
-        who.set_moves( who.activity.moves_left );
+        who.set_moves( who.mind().activity.moves_left );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( target.engine_on );
         CHECK_FALSE( resolve_remote_vehicle( who, here ) );
     }
@@ -7310,7 +7310,7 @@ TEST_CASE( "one_remote_vehicle_action_keeps_native_startup_without_granting_driv
         who.remove_weapon();
         who.set_moves( 1000 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK_FALSE( target.engine_on );
     }
 }
@@ -7333,7 +7333,7 @@ TEST_CASE( "remote_access_rejects_unreachable_and_replaced_vehicles_before_rng",
     const auto rng = rng_get_engine();
     const int ammo = controller->ammo_remaining();
     fixture.run( who, radio_request( fixture, who, "control", uid ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK_FALSE( controller->active );
     CHECK( controller->ammo_remaining() == ammo );
     CHECK( who.get_moves() == 1000 );
@@ -7358,7 +7358,7 @@ TEST_CASE( "local_remote_controller_retains_native_invocation_result_and_charge"
     CHECK( controller->ammo_remaining() == before - 1 );
     CHECK( controller->active );
     CHECK( resolve_remote_vehicle( who, get_map() ) == &target );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
 }
 
 TEST_CASE( "local_vehicle_menu_requires_its_live_remote_controller_outside_reach",
@@ -7392,7 +7392,7 @@ TEST_CASE( "local_vehicle_menu_requires_its_live_remote_controller_outside_reach
     }
     stop->_on_submit();
     CHECK( target.engine_on == ( access != 1 ) );
-    CHECK_FALSE( who.controlling_vehicle );
+    CHECK_FALSE( who.body_state().controlling_vehicle );
     CHECK_FALSE( resolve_remote_vehicle( who, here ) );
 }
 
@@ -7406,7 +7406,7 @@ TEST_CASE( "saved_remote_security_scan_never_uses_a_replacement_controller",
     item_location controller = remote_controller( who );
     arrange_security_prompt( who, *controller, target );
     fixture.run( who, radio_request( fixture, who, "control", target.uid().get_value() ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_REMOTE_VEHICLE" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_REMOTE_VEHICLE" ) );
     save_reload_activity( who );
     who.remove_weapon();
     controller = remote_controller( who );
@@ -7414,7 +7414,7 @@ TEST_CASE( "saved_remote_security_scan_never_uses_a_replacement_controller",
     fixture.run( who, fixture.request( who, "choose", []( JsonOut & out ) {
         out.member( "remote_security", true );
     } ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( target.is_locked );
     CHECK_FALSE( controller->active );
     CHECK( controller->ammo_remaining() == ammo );
@@ -7494,8 +7494,8 @@ TEST_CASE( "owned_vehicle_device_choices_are_read_only_and_replay_once",
     fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "CONE_LIGHT",
             false ) ) );
     require_lights( target, false );
-    CHECK_FALSE( who.controlling_vehicle );
-    CHECK_FALSE( get_avatar().controlling_vehicle );
+    CHECK_FALSE( who.body_state().controlling_vehicle );
+    CHECK_FALSE( get_avatar().body_state().controlling_vehicle );
 }
 
 TEST_CASE( "owned_vehicle_electronics_rejects_forged_systems_and_lost_access",
@@ -7639,7 +7639,7 @@ TEST_CASE( "remote_one_shot_electronics_uses_the_authorized_controller_once",
         part.part().enabled = false;
     }
     fixture.run( who, radio_request( fixture, who, "action", target.uid().get_value() ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_REMOTE_VEHICLE" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_REMOTE_VEHICLE" ) );
     auto choice = electronic_choice( who, target, "CONE_LIGHT", true );
     choice.position = target.get_avail_parts( "REMOTE_CONTROLS" ).begin()->pos_abs();
     const int ammo = controller->ammo_remaining();
@@ -7647,7 +7647,7 @@ TEST_CASE( "remote_one_shot_electronics_uses_the_authorized_controller_once",
         out.member( "vehicle_control", choice );
     } );
     fixture.run( who, request );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     require_lights( target, true );
     CHECK( controller->ammo_remaining() == ammo - 1 );
     CHECK_FALSE( resolve_remote_vehicle( who, get_map() ) );
@@ -8068,7 +8068,7 @@ TEST_CASE( "owned_faucet_transfer_keeps_native_rate_save_and_exact_resource_coun
     const auto request = control_request( fixture, who, choice );
     fixture.run( who, request );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    CHECK( who.activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
     CHECK( target.part( tank ).ammo_remaining() == 4 );
     CHECK( bottle->empty() );
     fixture.run( who, request );
@@ -8089,10 +8089,10 @@ TEST_CASE( "owned_faucet_transfer_keeps_native_rate_save_and_exact_resource_coun
     CHECK( bottle->only_item().charges == 2 );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( target.part( tank ).ammo_remaining() == 2 );
     CHECK( bottle->only_item().charges == 2 );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "owned_faucet_transfer_revalidates_access_and_source_each_turn",
@@ -8107,7 +8107,7 @@ TEST_CASE( "owned_faucet_transfer_revalidates_access_and_source_each_turn",
     who.set_moves( 100 );
     fixture.run( who, control_request( fixture, who, fill_water_choice( who, target, tap, tank,
             bottle ) ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     SECTION( "faucet removed" ) {
         target.remove_part( target.part( tap ) );
     }
@@ -8127,7 +8127,7 @@ TEST_CASE( "owned_faucet_transfer_revalidates_access_and_source_each_turn",
         fixture.run( who, fixture.request( who, "cancel" ) );
     }
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( target.part( tank ).ammo_remaining() == 4 );
     if( bottle ) {
         CHECK( bottle->empty() );
@@ -8149,8 +8149,8 @@ TEST_CASE( "owned_faucet_drinking_uses_remote_tank_and_only_operator_needs",
     auto choice = water_choice( who, target, tap, tank, "drink" );
     fixture.run( who, control_request( fixture, who, choice ) );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    CHECK( who.activity.id() == activity_id( "ACT_CONSUME" ) );
-    REQUIRE( who.activity.moves_left > 0 );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_CONSUME" ) );
+    REQUIRE( who.mind().activity.moves_left > 0 );
     CHECK( target.part( tank ).ammo_remaining() == 4 );
     save_reload_activity( who );
     const bool removed = GENERATE( false, true );
@@ -8159,7 +8159,7 @@ TEST_CASE( "owned_faucet_drinking_uses_remote_tank_and_only_operator_needs",
     }
     const auto completed = finish_consumption( who, &fixture );
     const auto &step = completed.request;
-    REQUIRE_FALSE( who.activity );
+    REQUIRE_FALSE( who.mind().activity );
     CHECK( target.part( tank ).ammo_remaining() == ( removed ? 4 : 3 ) );
     CHECK( fixture.reload.refresh_observers );
     CHECK( needs_state( get_avatar() ) == host );
@@ -8240,7 +8240,7 @@ TEST_CASE( "owned_vehicle_water_rejects_forged_hardware_sources_and_destinations
         choice.water->destination->position = who.pos_abs() + tripoint_rel_ms( 10, 10, 0 );
     }
     fixture.run( who, control_request( fixture, who, choice ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( bottle->empty() );
     CHECK( target.part( tank ).ammo_remaining() == 4 );
 }
@@ -8266,7 +8266,7 @@ TEST_CASE( "native_faucet_menu_uses_readonly_queries_and_owned_drinking",
         target.remove_part( target.part( tap ) );
     }
     entries[1]._on_submit();
-    CHECK( static_cast<bool>( who.activity ) == !removed );
+    CHECK( static_cast<bool>( who.mind().activity ) == !removed );
     CHECK( target.part( tank ).ammo_remaining() == 4 );
 }
 
@@ -8286,18 +8286,18 @@ TEST_CASE( "legacy_actorless_liquid_save_still_executes_its_native_transfer",
     destination.item_loc = bottle;
     REQUIRE( liquid_handler::perform_liquid_transfer( base->only_item(), nullptr, &target,
             tank, nullptr, destination, true ) );
-    REQUIRE( who.activity.actor );
+    REQUIRE( who.mind().activity.actor );
     std::ostringstream encoded;
     JsonOut out( encoded );
-    who.activity.serialize( out );
+    who.mind().activity.serialize( out );
     JsonValue value = json_loader::from_string( encoded.str() );
     player_activity restored;
     restored.deserialize( value.get_object() );
-    who.activity = std::move( restored );
-    REQUIRE( who.activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
-    REQUIRE( who.activity.actor );
-    CHECK( who.activity.execution() == activity_execution::local );
-    who.activity.do_turn( who );
+    who.mind().activity = std::move( restored );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
+    REQUIRE( who.mind().activity.actor );
+    CHECK( who.mind().activity.execution() == activity_execution::local );
+    who.mind().activity.do_turn( who );
     REQUIRE_FALSE( bottle->empty() );
     CHECK( bottle->only_item().charges == 1 );
     CHECK( target.part( tank ).ammo_remaining() == 3 );
@@ -8332,18 +8332,18 @@ vehicle_control_selection heating_choice( Character &who, vehicle &target,
 std::pair<std::string, std::string> finish_vehicle_heating( reload_fixture &fixture,
         Character &who )
 {
-    REQUIRE( is_vehicle_heating( who.activity ) );
-    for( int turn = 0; who.activity.moves_left > 100 && turn < 2000; ++turn ) {
+    REQUIRE( is_vehicle_heating( who.mind().activity ) );
+    for( int turn = 0; who.mind().activity.moves_left > 100 && turn < 2000; ++turn ) {
         who.set_moves( 100 );
         calendar::turn += 1_seconds;
-        who.activity.do_turn( who );
-        REQUIRE( who.activity );
+        who.mind().activity.do_turn( who );
+        REQUIRE( who.mind().activity );
     }
-    REQUIRE( who.activity.moves_left <= 100 );
+    REQUIRE( who.mind().activity.moves_left <= 100 );
     who.set_moves( 100 );
     const std::string request = fixture.request( who, "step" );
     const std::string response = fixture.run( who, request );
-    REQUIRE( ( !who.activity || vehicle_heating_liquid( who.activity ) ) );
+    REQUIRE( ( !who.mind().activity || vehicle_heating_liquid( who.mind().activity ) ) );
     return {request, response};
 }
 } // namespace
@@ -8369,13 +8369,13 @@ TEST_CASE( "mounted_heating_owns_food_power_duration_and_saved_completion",
     CHECK( rng_get_engine() == rng );
     const std::string start = control_request( fixture, who, choice );
     fixture.run( who, start );
-    REQUIRE( is_vehicle_heating( who.activity ) );
-    CHECK( who.activity.moves_total == required.time );
+    REQUIRE( is_vehicle_heating( who.mind().activity ) );
+    CHECK( who.mind().activity.moves_total == required.time );
     CHECK( target.fuel_left( get_map(), itype_id( "battery" ) ) == battery );
     fixture.run( who, start );
     save_reload_activity( who );
     const auto completed = finish_vehicle_heating( fixture, who );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( target.fuel_left( get_map(), itype_id( "battery" ) ) ==
            battery - required.ammo * itype_id( "hotplate" )->charges_to_use() );
     const auto hot = who.items_with( []( const item & it ) {
@@ -8399,7 +8399,7 @@ TEST_CASE( "mounted_heating_cancels_without_loss_when_inputs_or_access_change",
     vehicle &target = electronic_vehicle( who );
     const auto choice = heating_choice( who, target, food );
     fixture.run( who, control_request( fixture, who, choice ) );
-    REQUIRE( is_vehicle_heating( who.activity ) );
+    REQUIRE( is_vehicle_heating( who.mind().activity ) );
     // Resolve by stable identity without retaining a part pointer across mutation.
     int index = -1;
     for( const vpart_reference &entry : target.get_all_parts() ) {
@@ -8430,11 +8430,11 @@ TEST_CASE( "mounted_heating_cancels_without_loss_when_inputs_or_access_change",
     }
     const int battery = target.fuel_left( get_map(), itype_id( "battery" ) );
     const int charges = food->charges;
-    if( who.activity ) {
+    if( who.mind().activity ) {
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
     }
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( target.fuel_left( get_map(), itype_id( "battery" ) ) == battery );
     CHECK( food->charges == charges );
     CHECK_FALSE( food->has_own_flag( flag_HOT ) );
@@ -8452,12 +8452,12 @@ TEST_CASE( "mounted_heating_preserves_liquid_until_owner_choice_and_replays_with
     fixture.run( who, control_request( fixture, who, choice ) );
     finish_vehicle_heating( fixture, who );
     REQUIRE( food->charges == 1 );
-    REQUIRE( vehicle_heating_liquid( who.activity ) );
-    CHECK( vehicle_heating_liquid( who.activity )->charges == 1 );
-    CHECK( vehicle_heating_liquid( who.activity )->has_own_flag( flag_HOT ) );
+    REQUIRE( vehicle_heating_liquid( who.mind().activity ) );
+    CHECK( vehicle_heating_liquid( who.mind().activity )->charges == 1 );
+    CHECK( vehicle_heating_liquid( who.mind().activity )->has_own_flag( flag_HOT ) );
     const int battery = target.fuel_left( get_map(), itype_id( "battery" ) );
     save_reload_activity( who );
-    const auto pending = vehicle_heating_liquid( who.activity );
+    const auto pending = vehicle_heating_liquid( who.mind().activity );
     REQUIRE( pending );
     item_location bottle = who.i_add( item( itype_id( "bottle_plastic" ) ) );
     unload_liquid_choice destination;
@@ -8469,7 +8469,7 @@ TEST_CASE( "mounted_heating_preserves_liquid_until_owner_choice_and_replays_with
         out.member( "liquid", destination );
     } );
     fixture.run( who, request );
-    REQUIRE_FALSE( who.activity );
+    REQUIRE_FALSE( who.mind().activity );
     REQUIRE_FALSE( bottle->empty() );
     CHECK( bottle->only_item().charges == 1 );
     CHECK( bottle->only_item().has_own_flag( flag_HOT ) );
@@ -8510,7 +8510,7 @@ TEST_CASE( "mounted_heating_rejects_forged_requests_before_consuming_resources",
     }
     const int battery = target.fuel_left( get_map(), itype_id( "battery" ) );
     fixture.run( who, control_request( fixture, who, choice ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( food->charges == 2 );
     CHECK( target.fuel_left( get_map(), itype_id( "battery" ) ) == battery );
 }
@@ -8526,8 +8526,8 @@ TEST_CASE( "canceling_saved_heated_liquid_keeps_the_result_and_does_not_refund_s
     const auto choice = heating_choice( who, target, food );
     fixture.run( who, control_request( fixture, who, choice ) );
     const auto completed = finish_vehicle_heating( fixture, who );
-    REQUIRE( vehicle_heating_liquid( who.activity ) );
-    const int64_t output_id = vehicle_heating_liquid( who.activity )->uid().get_value();
+    REQUIRE( vehicle_heating_liquid( who.mind().activity ) );
+    const int64_t output_id = vehicle_heating_liquid( who.mind().activity )->uid().get_value();
     const JsonValue view = json_loader::from_string( completed.second );
     const JsonObject state = view.get_object();
     state.allow_omitted_members();
@@ -8536,7 +8536,7 @@ TEST_CASE( "canceling_saved_heated_liquid_keeps_the_result_and_does_not_refund_s
     const int battery = target.fuel_left( get_map(), itype_id( "battery" ) );
     who.set_moves( 0 );
     fixture.run( who, fixture.request( who, "cancel" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     int spilled = 0;
     for( const item &it : get_map().i_at( who.pos_bub() ) ) {
         if( it.typeId() == itype_id( "water_clean" ) ) {
@@ -8563,16 +8563,16 @@ TEST_CASE( "legacy_portable_heating_actor_still_loads_and_finishes",
     who.assign_activity( heat_activity_actor( {{food, 1}}, required, source ) );
     std::ostringstream encoded;
     JsonOut out( encoded );
-    who.activity.serialize( out );
+    who.mind().activity.serialize( out );
     JsonValue value = json_loader::from_string( encoded.str() );
     player_activity restored;
     restored.deserialize( value.get_object() );
     REQUIRE( dynamic_cast<heat_activity_actor *>( restored.actor.get() ) );
     CHECK_FALSE( is_vehicle_heating( restored ) );
-    who.activity = std::move( restored );
+    who.mind().activity = std::move( restored );
     who.set_moves( 100 );
-    who.activity.do_turn( who );
-    CHECK_FALSE( who.activity );
+    who.mind().activity.do_turn( who );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.items_with( []( const item & it ) {
         return it.typeId() == itype_id( "apple" ) && it.has_own_flag( flag_HOT );
     } ).size() == 1 );
@@ -8618,7 +8618,7 @@ TEST_CASE( "mounted_hotplate_charges_startup_once_and_preserves_legacy_position_
         food->weight( false, false ) / food->charges, food->volume( false, true, 1 ) );
     const std::string start = control_request( fixture, who, choice );
     fixture.run( who, start );
-    REQUIRE( is_vehicle_heating( who.activity ) );
+    REQUIRE( is_vehicle_heating( who.mind().activity ) );
     CHECK( target.fuel_left( get_map(), itype_id( "propane" ) ) == before - initial );
     fixture.run( who, start );
     save_reload_activity( who );
@@ -8635,8 +8635,8 @@ TEST_CASE( "mounted_hotplate_charges_startup_once_and_preserves_legacy_position_
     local.assign_activity( heat_activity_actor( {}, legacy_cost, old_source ) );
     REQUIRE( vehicle::use_vehicle_tool( target, &get_map(), get_map().get_bub( choice.position ),
                                         tool, true ) );
-    REQUIRE( local.activity.coords.size() == 1 );
-    CHECK( local.activity.coords.front() == choice.position );
+    REQUIRE( local.mind().activity.coords.size() == 1 );
+    CHECK( local.mind().activity.coords.front() == choice.position );
 }
 
 namespace
@@ -8700,8 +8700,8 @@ std::string repair_choose_request( reload_fixture &fixture, Character &who,
 
 repair_activity_actor &repair_actor( Character &who )
 {
-    auto *actor = dynamic_cast<repair_activity_actor *>( who.activity.actor.get() );
-    REQUIRE( who.activity );
+    auto *actor = dynamic_cast<repair_activity_actor *>( who.mind().activity.actor.get() );
+    REQUIRE( who.mind().activity );
     REQUIRE( actor );
     return *actor;
 }
@@ -8751,7 +8751,7 @@ TEST_CASE( "owned_portable_repair_keeps_choices_resources_and_saved_progress_wit
     const std::string choose = repair_choose_request( fixture, who, repair_choice( who, target ) );
     fixture.run( who, choose );
     REQUIRE_FALSE( repair_actor( who ).waiting );
-    CHECK( who.activity.moves_total == 100 );
+    CHECK( who.mind().activity.moves_total == 100 );
     fixture.run( who, choose );
     save_reload_activity( who );
     who.set_moves( 100 );
@@ -8767,7 +8767,7 @@ TEST_CASE( "owned_portable_repair_keeps_choices_resources_and_saved_progress_wit
     CHECK( needs_state( get_avatar() ) == host_before );
     who.set_moves( 0 );
     fixture.run( who, fixture.request( who, "cancel" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
 }
 
 TEST_CASE( "repair_menu_keeps_the_selected_workpiece_across_remote_choices_and_save",
@@ -8835,7 +8835,7 @@ TEST_CASE( "repair_menu_keeps_the_selected_workpiece_across_remote_choices_and_s
     CHECK( other->damage() == ( changed_to_other ? 1 : 2 ) * itype::damage_scale );
     CHECK( tool->ammo_remaining() == 1000 - ( should_repair ? tool->ammo_required() : 0 ) );
     CHECK( who.charges_of( itype_id( "steel_chunk" ) ) == ( should_repair ? 9 : 10 ) );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "owned_repair_rejects_another_players_items_and_unavailable_material_choices",
@@ -8955,7 +8955,7 @@ TEST_CASE( "mounted_repair_rechecks_hardware_access_and_materials_before_attempt
     REQUIRE( events.finishes == 1 );
     REQUIRE( events.rng_at_finish );
     CHECK( rng_get_engine() == *events.rng_at_finish );
-    CHECK( ( !who.activity || repair_actor( who ).waiting ) );
+    CHECK( ( !who.mind().activity || repair_actor( who ).waiting ) );
 }
 
 TEST_CASE( "owned_repair_preserves_native_attempt_and_random_sequence",
@@ -8983,7 +8983,7 @@ TEST_CASE( "owned_repair_preserves_native_attempt_and_random_sequence",
     who.i_add( item( itype_id( "steel_chunk" ) ) );
     who.invalidate_crafting_inventory();
     rng_get_engine() = random_before;
-    repair_actor( who ).finish( who.activity, who );
+    repair_actor( who ).finish( who.mind().activity, who );
     CHECK( target->damage() == expected_damage );
     CHECK( tool->ammo_remaining() == expected_ammo );
     CHECK( who.charges_of( itype_id( "steel_chunk" ) ) == expected_components );
@@ -9011,9 +9011,9 @@ TEST_CASE( "actorless_legacy_repair_still_loads_and_completes",
     auto *repair = dynamic_cast<repair_item_activity_actor *>( restored.actor.get() );
     REQUIRE( repair != nullptr );
     repair->set_no_menu( true );
-    who.activity = std::move( restored );
-    who.activity.actor->finish( who.activity, who );
-    CHECK_FALSE( who.activity );
+    who.mind().activity = std::move( restored );
+    who.mind().activity.actor->finish( who.mind().activity, who );
+    CHECK_FALSE( who.mind().activity );
     CHECK( target->damage() == itype::damage_scale );
     CHECK( tool->ammo_remaining() == 1000 - tool->ammo_required() );
 }
@@ -9442,7 +9442,7 @@ TEST_CASE( "mounted_tools_reject_changed_hardware_access_and_forged_actions_befo
     CHECK_FALSE( execute_vehicle_control( who, get_map(), choice ) );
     CHECK( target.battery_left( get_map() ) == power );
     CHECK( who.get_moves() == 100 );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( rng_get_engine() == rng );
 }
 
@@ -9567,25 +9567,25 @@ TEST_CASE( "owned_sawing_preserves_progress_and_bills_the_selected_source_once",
     const auto request = mounted ? control_request( fixture, who, choice ) : saw_request( fixture, who,
         target );
     fixture.run( who, request );
-    REQUIRE( who.activity.id() == activity_id( "ACT_HACKSAW" ) );
-    CHECK( who.activity.execution() == activity_execution::authoritative );
-    CHECK( who.activity.moves_left == to_moves<int>( 5_minutes ) / 2 );
-    CHECK( who.activity.exertion_level() == LIGHT_EXERCISE );
-    const int progress = who.activity.moves_left;
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_HACKSAW" ) );
+    CHECK( who.mind().activity.execution() == activity_execution::authoritative );
+    CHECK( who.mind().activity.moves_left == to_moves<int>( 5_minutes ) / 2 );
+    CHECK( who.mind().activity.exertion_level() == LIGHT_EXERCISE );
+    const int progress = who.mind().activity.moves_left;
     fixture.run( who, request );
-    CHECK( who.activity.moves_left == progress );
+    CHECK( who.mind().activity.moves_left == progress );
     save_reload_activity( who );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK( who.activity.moves_left < progress );
+    CHECK( who.mind().activity.moves_left < progress );
     CHECK( car.battery_left( get_map() ) == power - ( mounted ? 1 : 0 ) );
     CHECK( carried->ammo_remaining() == personal - ( mounted ? 0 : 1 ) );
     save_reload_activity( who );
-    who.activity.moves_left = 1;
+    who.mind().activity.moves_left = 1;
     who.set_moves( 100 );
     const auto finish = fixture.request( who, "step" );
     fixture.run( who, finish );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( get_map().furn( get_map().get_bub( target ) ) == furn_str_id( "test_f_hacksaw1" ) );
     CHECK( car.battery_left( get_map() ) == power - ( mounted ? 2 : 0 ) );
     CHECK( carried->ammo_remaining() == personal - ( mounted ? 0 : 2 ) );
@@ -9603,7 +9603,7 @@ TEST_CASE( "owned_sawing_cancels_stale_hardware_and_changed_targets_without_char
     vehicle &car = electronic_vehicle( who );
     const auto choice = mounted_saw_choice( who, car );
     fixture.run( who, control_request( fixture, who, choice ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     save_reload_activity( who );
     const std::string failure = GENERATE( "installed_tool", "part", "target", "range", "locked" );
     CAPTURE( failure );
@@ -9630,10 +9630,10 @@ TEST_CASE( "owned_sawing_cancels_stale_hardware_and_changed_targets_without_char
     }
     const int power = car.battery_left( get_map() );
     const auto surface = get_map().furn( get_map().get_bub( *choice.tool_use->target ) );
-    who.activity.moves_left = 1;
+    who.mind().activity.moves_left = 1;
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( car.battery_left( get_map() ) == power );
     CHECK( get_map().furn( get_map().get_bub( *choice.tool_use->target ) ) == surface );
 }
@@ -9648,28 +9648,28 @@ TEST_CASE( "owned_sawing_rebinds_resumed_work_between_portable_and_mounted_tools
     who.set_wielded_item( item( itype_id( "test_hacksaw" ) ) );
     const auto target = *choice.tool_use->target;
     fixture.run( who, saw_request( fixture, who, target ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    const int remaining = who.activity.moves_left;
+    const int remaining = who.mind().activity.moves_left;
     fixture.run( who, fixture.request( who, "cancel" ) );
-    REQUIRE_FALSE( who.activity );
-    REQUIRE_FALSE( who.backlog.empty() );
+    REQUIRE_FALSE( who.mind().activity );
+    REQUIRE_FALSE( who.mind().backlog.empty() );
     who.set_moves( 100 );
     fixture.run( who, control_request( fixture, who, choice ) );
-    REQUIRE( who.activity );
-    CHECK( who.activity.moves_left == remaining / 2 );
+    REQUIRE( who.mind().activity );
+    CHECK( who.mind().activity.moves_left == remaining / 2 );
     save_reload_activity( who );
     const int power = car.battery_left( get_map() );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK( car.battery_left( get_map() ) == power - 1 );
-    const int mounted_remaining = who.activity.moves_left;
+    const int mounted_remaining = who.mind().activity.moves_left;
     fixture.run( who, fixture.request( who, "cancel" ) );
     who.set_moves( 100 );
     fixture.run( who, saw_request( fixture, who, target ) );
-    REQUIRE( who.activity );
-    CHECK( who.activity.moves_left == mounted_remaining * 2 );
+    REQUIRE( who.mind().activity );
+    CHECK( who.mind().activity.moves_left == mounted_remaining * 2 );
     const int after = car.battery_left( get_map() );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
@@ -9685,7 +9685,7 @@ TEST_CASE( "mounted_sawing_does_not_keep_unpaid_progress_and_bills_all_fuel_pock
     test_water_tank( car, itype_id( "gasoline" ), 1000 );
     const auto choice = mounted_saw_choice( who, car, "test_owned_multimag_saw" );
     fixture.run( who, control_request( fixture, who, choice ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     const int battery = car.battery_left( get_map() );
     const int fuel = car.fuel_left( get_map(), itype_id( "gasoline" ) );
     who.set_moves( 100 );
@@ -9693,21 +9693,21 @@ TEST_CASE( "mounted_sawing_does_not_keep_unpaid_progress_and_bills_all_fuel_pock
     fixture.run( who, step );
     CHECK( car.battery_left( get_map() ) == battery - 2 );
     CHECK( car.fuel_left( get_map(), itype_id( "gasoline" ) ) == fuel - 5 );
-    const int progress = who.activity.moves_left;
+    const int progress = who.mind().activity.moves_left;
     fixture.run( who, step );
-    CHECK( who.activity.moves_left == progress );
+    CHECK( who.mind().activity.moves_left == progress );
     car.discharge_battery( get_map(), car.battery_left( get_map() ) );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
-    REQUIRE_FALSE( who.backlog.empty() );
-    CHECK( who.backlog.front().moves_left == progress );
+    CHECK_FALSE( who.mind().activity );
+    REQUIRE_FALSE( who.mind().backlog.empty() );
+    CHECK( who.mind().backlog.front().moves_left == progress );
     CHECK( car.fuel_left( get_map(), itype_id( "gasoline" ) ) == fuel - 5 );
     car.charge_battery( get_map(), 100 );
     who.set_moves( 100 );
     fixture.run( who, control_request( fixture, who, choice ) );
-    REQUIRE( who.activity );
-    CHECK( who.activity.moves_left == progress );
+    REQUIRE( who.mind().activity );
+    CHECK( who.mind().activity.moves_left == progress );
 }
 
 TEST_CASE( "owned_portable_sawing_rechecks_saved_sources_and_competing_work",
@@ -9719,13 +9719,13 @@ TEST_CASE( "owned_portable_sawing_rechecks_saved_sources_and_competing_work",
     const auto pos = who.pos_bub() + tripoint_rel_ms( 0, 1, 0 );
     get_map().furn_set( pos, furn_str_id( "test_f_hacksaw2" ) );
     fixture.run( who, saw_request( fixture, who, get_map().get_abs( pos ) ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     save_reload_activity( who );
     SECTION( "lost tool after saving" ) {
         who.remove_weapon();
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( get_map().furn( pos ) == furn_str_id( "test_f_hacksaw2" ) );
     }
     SECTION( "another player completes the same surface" ) {
@@ -9733,15 +9733,15 @@ TEST_CASE( "owned_portable_sawing_rechecks_saved_sources_and_competing_work",
         host.setpos( get_map(), pos + tripoint_rel_ms( 0, 1, 0 ) );
         portable_saw( host );
         REQUIRE( start_hacksaw_work( host, host.get_wielded_item(), get_map().get_abs( pos ) ) );
-        host.activity.moves_left = 1;
+        host.mind().activity.moves_left = 1;
         host.set_moves( 100 );
-        host.activity.do_turn( host );
-        CHECK_FALSE( host.activity );
+        host.mind().activity.do_turn( host );
+        CHECK_FALSE( host.mind().activity );
         const int personal = tool->ammo_remaining();
-        who.activity.moves_left = 1;
+        who.mind().activity.moves_left = 1;
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( get_map().furn( pos ) == furn_str_id( "test_f_hacksaw1" ) );
         CHECK( tool->ammo_remaining() == personal );
     }
@@ -9771,18 +9771,18 @@ TEST_CASE( "legacy_saw_saves_acquire_owned_sources_and_resume_saved_progress",
     out.end_object();
     JsonValue value = json_loader::from_string( stream.str() );
     const auto actor = hacksaw_activity_actor::deserialize( value );
-    who.activity = player_activity( *actor );
-    who.activity.moves_total = 1000;
-    who.activity.moves_left = 500;
+    who.mind().activity = player_activity( *actor );
+    who.mind().activity.moves_total = 1000;
+    who.mind().activity.moves_left = 500;
     const int power = car.battery_left( get_map() );
     if( !already_paused ) {
         who.set_moves( 100 );
-        who.activity.do_turn( who );
-        REQUIRE( who.activity );
-        CHECK( who.activity.exertion_level() == LIGHT_EXERCISE );
+        who.mind().activity.do_turn( who );
+        REQUIRE( who.mind().activity );
+        CHECK( who.mind().activity.exertion_level() == LIGHT_EXERCISE );
     }
     CHECK( car.battery_left( get_map() ) == power - ( mounted && !already_paused ? 1 : 0 ) );
-    const int remaining = who.activity.moves_left;
+    const int remaining = who.mind().activity.moves_left;
     who.cancel_activity();
     who.set_moves( 100 );
     if( mounted ) {
@@ -9790,9 +9790,9 @@ TEST_CASE( "legacy_saw_saves_acquire_owned_sources_and_resume_saved_progress",
     } else {
         REQUIRE( start_hacksaw_work( who, portable, *choice.tool_use->target ) );
     }
-    CHECK( who.activity.moves_left == remaining );
+    CHECK( who.mind().activity.moves_left == remaining );
     save_reload_activity( who );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "owned_saw_target_validation_and_client_selection_do_not_apply_gameplay",
@@ -9812,7 +9812,7 @@ TEST_CASE( "owned_saw_target_validation_and_client_selection_do_not_apply_gamepl
                                            own_position + tripoint( 1, 0, 0 ) );
         const auto rng = rng_get_engine();
         fixture.run( who, saw_request( fixture, who, target ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( source->ammo_remaining() == ammo );
         CHECK( rng_get_engine() == rng );
     }
@@ -9824,7 +9824,7 @@ TEST_CASE( "owned_saw_target_validation_and_client_selection_do_not_apply_gamepl
         CHECK( source->ammo_remaining() == ammo );
         CHECK( get_map().furn( get_map().get_bub( pos ) ) == furn_str_id( "test_f_hacksaw2" ) );
         CHECK( rng_get_engine() == rng );
-        CHECK( who.activity.execution() == activity_execution::presentation );
+        CHECK( who.mind().activity.execution() == activity_execution::presentation );
     }
 }
 
@@ -9839,7 +9839,7 @@ TEST_CASE( "saw_resume_progress_is_set_before_callbacks_and_does_not_overwrite_r
     fixture.run( who, saw_request( fixture, who, *choice.tool_use->target ) );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    const int remaining = who.activity.moves_left;
+    const int remaining = who.mind().activity.moves_left;
     fixture.run( who, fixture.request( who, "cancel" ) );
     class replace_on_resume : public event_subscriber
     {
@@ -9856,16 +9856,16 @@ TEST_CASE( "saw_resume_progress_is_set_before_callbacks_and_does_not_overwrite_r
                 if( event.type() == event_type::character_starts_activity &&
                     event.get<bool>( "resume" ) && event.get<character_id>( "character" ) == who.getID() ) {
                     fired = true;
-                    CHECK( who.activity.moves_left == expected );
-                    who.activity = player_activity( activity_id( "ACT_WAIT" ), 777 );
+                    CHECK( who.mind().activity.moves_left == expected );
+                    who.mind().activity = player_activity( activity_id( "ACT_WAIT" ), 777 );
                 }
             }
     } replacement( who, remaining / 2 );
     who.set_moves( 100 );
     fixture.run( who, control_request( fixture, who, choice ) );
     CHECK( replacement.fired );
-    CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
-    CHECK( who.activity.moves_left == 777 );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( who.mind().activity.moves_left == 777 );
 }
 
 namespace
@@ -9932,7 +9932,7 @@ TEST_CASE( "owned_turret_configuration_is_explicit_and_does_not_take_another_dri
     REQUIRE( control >= 0 );
     avatar &driver = get_avatar();
     driver.setpos( get_map(), who.pos_bub() );
-    driver.controlling_vehicle = true;
+    driver.body_state().controlling_vehicle = true;
     who.setpos( get_map(), who.pos_bub() + tripoint_rel_ms( 1, 0, 0 ) );
     const int driver_moves = driver.get_moves();
     auto choice = fixture.choice( who, car, index, "targeting" );
@@ -9952,8 +9952,8 @@ TEST_CASE( "owned_turret_configuration_is_explicit_and_does_not_take_another_dri
     choice.turret->turrets.front().mode = gun_mode_id( "BURST" );
     fixture.run( who, control_request( fixture, who, choice ) );
     CHECK( car.part( index ).get_base().gun_get_mode_id() == gun_mode_id( "BURST" ) );
-    CHECK( driver.controlling_vehicle );
-    CHECK_FALSE( who.controlling_vehicle );
+    CHECK( driver.body_state().controlling_vehicle );
+    CHECK_FALSE( who.body_state().controlling_vehicle );
     CHECK( driver.get_moves() == driver_moves );
     CHECK( who.get_moves() == 100 );
     CHECK( rng_get_engine() == rng );
@@ -9975,7 +9975,7 @@ TEST_CASE( "owned_console_turrets_bill_the_operator_and_selected_vehicle_once",
     }
     get_avatar().set_mutation( trait_id( "GUNSHY" ) );
     get_avatar().set_moves( 321 );
-    const auto host_target = get_avatar().last_target_pos;
+    const auto host_target = get_avatar().mind().last_target_pos;
     const int battery = car.battery_left( get_map() );
     const auto wire = control_request( fixture, who, choice );
     fixture.run( who, wire );
@@ -9986,7 +9986,7 @@ TEST_CASE( "owned_console_turrets_bill_the_operator_and_selected_vehicle_once",
     CHECK( battery - car.battery_left( get_map() ) == consumed * 5 );
     CHECK( car.part( first ).target.first == car.part( first ).target.second );
     CHECK( get_avatar().get_moves() == 321 );
-    CHECK( get_avatar().last_target_pos == host_target );
+    CHECK( get_avatar().mind().last_target_pos == host_target );
     const auto rng = rng_get_engine();
     const int after = car.battery_left( get_map() );
     fixture.run( who, wire );
@@ -10006,7 +10006,7 @@ TEST_CASE( "owned_direct_turret_fire_uses_the_shooters_selected_mode_and_native_
     // Direct operation of the mounted gun does not acquire locked driving controls.
     car.is_locked = true;
     const int host_moves = get_avatar().get_moves();
-    const double host_recoil = get_avatar().recoil;
+    const double host_recoil = get_avatar().body_state().recoil;
     const int battery = car.battery_left( get_map() );
     const auto rng = rng_get_engine();
     REQUIRE( valid_vehicle_turret_control( who, get_map(), car, *choice.turret ) );
@@ -10019,7 +10019,7 @@ TEST_CASE( "owned_direct_turret_fire_uses_the_shooters_selected_mode_and_native_
     REQUIRE( consumed > 0 );
     CHECK( battery - car.battery_left( get_map() ) == consumed * 5 );
     CHECK( get_avatar().get_moves() == host_moves );
-    CHECK( get_avatar().recoil == host_recoil );
+    CHECK( get_avatar().body_state().recoil == host_recoil );
     CHECK_FALSE( who.has_effect( efftype_id( "on_roof" ) ) );
 }
 
@@ -10135,10 +10135,10 @@ TEST_CASE( "client_turret_choices_do_not_fire_or_change_live_modes_ammo_and_targ
     CHECK( who.get_moves() == 100 );
     cata_mp::set_client_mode( true );
     REQUIRE( cata_mp::client_vehicle_control( choice ) );
-    CHECK( who.activity.execution() == activity_execution::presentation );
+    CHECK( who.mind().activity.execution() == activity_execution::presentation );
     // The local input grant waits for the server; turret costs are not applied locally.
     CHECK( who.get_moves() == 0 );
-    who.activity.do_turn( who );
+    who.mind().activity.do_turn( who );
     CHECK( car.battery_left( get_map() ) == battery );
     CHECK( car.part( index ).get_base().ammo_remaining() == 15 );
     CHECK( car.part( index ).get_base().gun_get_mode_id() == gun_mode_id( "DEFAULT" ) );
@@ -10284,7 +10284,7 @@ TEST_CASE( "client_harness_selection_cannot_move_the_animal_or_take_its_rope",
     const auto origin = fixture.animal->pos_abs();
     cata_mp::set_client_mode( true );
     REQUIRE( cata_mp::client_vehicle_control( choice ) );
-    who.activity.do_turn( who );
+    who.mind().activity.do_turn( who );
     CHECK( fixture.animal->pos_abs() == origin );
     CHECK( fixture.animal->has_effect( efftype_id( "tied" ) ) );
     CHECK_FALSE( fixture.animal->has_effect( efftype_id( "harnessed" ) ) );
@@ -10425,26 +10425,26 @@ spell &prepare_owned_test_spell( Character &who, const spell_id &id )
     if( !who.is_avatar() && who.pos_abs() == get_avatar().pos_abs() ) {
         get_avatar().setpos( get_map(), who.pos_bub() + tripoint( 5, 0, 0 ) );
     }
-    who.magic->learn_spell( id, who, true );
-    spell &selected = who.magic->get_spell( id );
+    who.progression().magic->learn_spell( id, who, true );
+    spell &selected = who.progression().magic->get_spell( id );
     selected.set_level( who, 1 );
     if( selected.skill().is_valid() ) {
         who.set_skill_level( selected.skill(), MAX_SKILL );
     }
-    who.magic->set_mana( who.magic->max_mana( who ) );
+    who.progression().magic->set_mana( who.progression().magic->max_mana( who ) );
     who.set_moves( 100 );
     return selected;
 }
 
 void finish_owned_casting_time( reload_fixture &fixture, Character &who )
 {
-    REQUIRE( who.activity.id() == activity_id( "ACT_SPELLCASTING" ) );
-    who.set_moves( std::max( 100, who.activity.moves_left + 100 ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_SPELLCASTING" ) );
+    who.set_moves( std::max( 100, who.mind().activity.moves_left + 100 ) );
     fixture.run( who, fixture.request( who, "step" ) );
-    const auto *casting = dynamic_cast<const spellcasting_activity_actor *>( who.activity.actor.get() );
+    const auto *casting = dynamic_cast<const spellcasting_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( casting );
     REQUIRE( casting->pending_choice() );
-    CHECK( who.activity.moves_left == 0 );
+    CHECK( who.mind().activity.moves_left == 0 );
 }
 } // namespace
 
@@ -10461,11 +10461,11 @@ TEST_CASE( "owned_spell_waits_for_its_caster_and_finishes_once_after_save_restor
     who.set_int_base( character_max_int );
     selected.set_level( who, 12 );
     REQUIRE( selected.spell_fail( who ) == 0.0f );
-    const int mana = who.magic->available_mana();
+    const int mana = who.progression().magic->available_mana();
     const int cost = selected.energy_cost( who );
     const int health = who.get_hp();
     const int host_health = host.get_hp();
-    const int host_mana = host.magic->available_mana();
+    const int host_mana = host.progression().magic->available_mana();
     reload_events events;
     fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "spell" );
@@ -10473,7 +10473,7 @@ TEST_CASE( "owned_spell_waits_for_its_caster_and_finishes_once_after_save_restor
     } ) );
     finish_owned_casting_time( fixture, who );
     CHECK( events.finishes == 0 );
-    CHECK( who.magic->available_mana() == mana );
+    CHECK( who.progression().magic->available_mana() == mana );
     CHECK( who.get_hp() == health );
     save_reload_activity( who );
     const auto rng_before_choice = rng_get_engine();
@@ -10492,12 +10492,12 @@ TEST_CASE( "owned_spell_waits_for_its_caster_and_finishes_once_after_save_restor
     const std::string reply = fixture.run( who, request );
     REQUIRE( fixture.inventory.revision > host_casting_revision );
     REQUIRE_FALSE( reply.empty() );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( events.finishes == 1 );
-    CHECK( who.magic->available_mana() == mana - cost );
+    CHECK( who.progression().magic->available_mana() == mana - cost );
     CHECK( who.get_hp() < health );
     CHECK( host.get_hp() == host_health );
-    CHECK( host.magic->available_mana() == host_mana );
+    CHECK( host.progression().magic->available_mana() == host_mana );
     const int settled_health = who.get_hp();
     const auto settled_rng = rng_get_engine();
     fixture.run( who, request );
@@ -10506,7 +10506,7 @@ TEST_CASE( "owned_spell_waits_for_its_caster_and_finishes_once_after_save_restor
     CHECK( rng_get_engine() == settled_rng );
 
     // Apply the real reply to a frontend with a different learned spellbook.
-    host.magic->learn_spell( spell_id( "test_spell_pew" ), host, true );
+    host.progression().magic->learn_spell( spell_id( "test_spell_pew" ), host, true );
     cata_mp::set_client_mode( true );
     player_activity presentation{ invoke_item_activity_actor( item_location(), std::string() ) };
     presentation.set_execution( activity_execution::presentation );
@@ -10517,9 +10517,9 @@ TEST_CASE( "owned_spell_waits_for_its_caster_and_finishes_once_after_save_restor
     const auto rng_before_apply = rng_get_engine();
     REQUIRE( cata_mp::client_apply_message( reply ) );
     REQUIRE( cata_mp::is_client_mode() );
-    REQUIRE( host.magic->knows_spell( id ) );
-    CHECK_FALSE( host.magic->knows_spell( spell_id( "test_spell_pew" ) ) );
-    CHECK( host.magic->get_spell( id ).xp() == who.magic->get_spell( id ).xp() );
+    REQUIRE( host.progression().magic->knows_spell( id ) );
+    CHECK_FALSE( host.progression().magic->knows_spell( spell_id( "test_spell_pew" ) ) );
+    CHECK( host.progression().magic->get_spell( id ).xp() == who.progression().magic->get_spell( id ).xp() );
     CHECK( rng_get_engine() == rng_before_apply );
     cata_mp::set_client_mode( false );
 }
@@ -10530,7 +10530,7 @@ TEST_CASE( "owned_spell_rejects_unlearned_and_stale_targets_without_spending_res
     reload_fixture fixture;
     npc &who = fixture.remote();
     const spell_id id( "test_eoc_spell" );
-    const int initial_mana = who.magic->available_mana();
+    const int initial_mana = who.progression().magic->available_mana();
     const auto initial_rng = rng_get_engine();
     fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "spell" );
@@ -10538,8 +10538,8 @@ TEST_CASE( "owned_spell_rejects_unlearned_and_stale_targets_without_spending_res
         out.member( "always_succeeds", true );
         out.member( "fake_spell_level", 20 );
     } ) );
-    CHECK_FALSE( who.activity );
-    CHECK( who.magic->available_mana() == initial_mana );
+    CHECK_FALSE( who.mind().activity );
+    CHECK( who.progression().magic->available_mana() == initial_mana );
     CHECK( rng_get_engine() == initial_rng );
 
     prepare_owned_test_spell( who, id );
@@ -10548,7 +10548,7 @@ TEST_CASE( "owned_spell_rejects_unlearned_and_stale_targets_without_spending_res
         out.member( "spell", id );
     } ) );
     finish_owned_casting_time( fixture, who );
-    const int mana = who.magic->available_mana();
+    const int mana = who.progression().magic->available_mana();
     const auto rng = rng_get_engine();
     spell_casting_choice choice;
     choice.target = get_avatar().pos_abs();
@@ -10556,13 +10556,13 @@ TEST_CASE( "owned_spell_rejects_unlearned_and_stale_targets_without_spending_res
     fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "spell_choice", choice );
     } ) );
-    REQUIRE( who.activity );
-    CHECK( who.magic->available_mana() == mana );
+    REQUIRE( who.mind().activity );
+    CHECK( who.progression().magic->available_mana() == mana );
     CHECK( rng_get_engine() == rng );
     who.set_moves( 0 );
     fixture.run( who, fixture.request( who, "cancel" ) );
-    CHECK_FALSE( who.activity );
-    CHECK( who.magic->available_mana() == mana );
+    CHECK_FALSE( who.mind().activity );
+    CHECK( who.progression().magic->available_mana() == mana );
 }
 
 TEST_CASE( "spell_component_choices_keep_the_native_zero_radius_and_shared_quantity_budget",
@@ -10616,7 +10616,7 @@ TEST_CASE( "spellbook_callbacks_run_once_for_the_requesting_player_and_views_kee
                 if( event.type() == event_type::opens_spellbook &&
                     event.get<character_id>( "character" ) == owner.getID() ) {
                     ++count;
-                    owner.magic->caster_level_adjustment = 3;
+                    owner.progression().magic->caster_level_adjustment = 3;
                 }
             }
     } events( who );
@@ -10626,8 +10626,8 @@ TEST_CASE( "spellbook_callbacks_run_once_for_the_requesting_player_and_views_kee
     } );
     const std::string reply = fixture.run( who, request );
     CHECK( events.count == 1 );
-    CHECK( who.magic->get_spell( id ).get_temp_level_adjustment() == 3 );
-    CHECK( get_avatar().magic->get_spell( id ).get_temp_level_adjustment() == 0 );
+    CHECK( who.progression().magic->get_spell( id ).get_temp_level_adjustment() == 3 );
+    CHECK( get_avatar().progression().magic->get_spell( id ).get_temp_level_adjustment() == 0 );
     fixture.run( who, request );
     CHECK( events.count == 1 );
     cata_mp::set_client_mode( true );
@@ -10640,8 +10640,8 @@ TEST_CASE( "spellbook_callbacks_run_once_for_the_requesting_player_and_views_kee
     const auto rng = rng_get_engine();
     REQUIRE( cata_mp::client_apply_message( reply ) );
     CHECK( view.spellbook_ready );
-    CHECK( get_avatar().magic->get_spell( id ).get_temp_level_adjustment() == 3 );
-    CHECK( get_avatar().magic->get_spell( id ).message() == "Casting snapshot message" );
+    CHECK( get_avatar().progression().magic->get_spell( id ).get_temp_level_adjustment() == 3 );
+    CHECK( get_avatar().progression().magic->get_spell( id ).message() == "Casting snapshot message" );
     CHECK( events.count == 1 );
     CHECK( rng_get_engine() == rng );
     cata_mp::set_client_mode( false );
@@ -10654,15 +10654,15 @@ TEST_CASE( "client_spell_selection_does_not_cast_or_open_the_authoritative_spell
     avatar &who = get_avatar();
     const spell_id id( "test_eoc_spell" );
     spell &selected = prepare_owned_test_spell( who, id );
-    const int mana = who.magic->available_mana();
+    const int mana = who.progression().magic->available_mana();
     const int health = who.get_hp();
     const auto rng = rng_get_engine();
     reload_events events;
     cata_mp::set_client_mode( true );
     REQUIRE( who.cast_spell( selected, false, std::nullopt ) );
-    REQUIRE( cata_mp::inventory_activity_view( who.activity ) );
-    who.activity.do_turn( who );
-    CHECK( who.magic->available_mana() == mana );
+    REQUIRE( cata_mp::inventory_activity_view( who.mind().activity ) );
+    who.mind().activity.do_turn( who );
+    CHECK( who.progression().magic->available_mana() == mana );
     CHECK( who.get_hp() == health );
     CHECK( events.starts == 0 );
     CHECK( events.finishes == 0 );
@@ -10694,7 +10694,7 @@ TEST_CASE( "bionic_spells_wait_for_the_operators_target_instead_of_using_npc_ai"
     fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "spell_choice", choice );
     } ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.get_power_level() < power );
     CHECK( host.get_power_level() == host_power );
     CHECK( host.get_hp() < health );
@@ -10706,7 +10706,7 @@ TEST_CASE( "item_spell_completion_consumes_one_unit_and_rejects_a_lost_casting_i
     reload_fixture fixture;
     npc &who = fixture.remote();
     get_avatar().setpos( get_map(), who.pos_bub() + tripoint( 5, 0, 0 ) );
-    who.magic->set_mana( who.magic->max_mana( who ) );
+    who.progression().magic->set_mana( who.progression().magic->max_mana( who ) );
     item source_item( itype_id( "aspirin" ), calendar::turn, 2 );
     source_item.set_flag( flag_SINGLE_USE );
     item_location source = who.i_add( source_item );
@@ -10714,10 +10714,10 @@ TEST_CASE( "item_spell_completion_consumes_one_unit_and_rejects_a_lost_casting_i
     caster.item_spell = spell_id( "test_eoc_spell" );
     caster.spell_level = 1;
     caster.no_fail = true;
-    who.activity.set_execution( activity_execution::authoritative );
+    who.mind().activity.set_execution( activity_execution::authoritative );
     REQUIRE( caster.use( &who, *source, &get_map(), who.pos_bub() ) );
     finish_owned_casting_time( fixture, who );
-    const int mana = who.magic->available_mana();
+    const int mana = who.progression().magic->available_mana();
     const int health = who.get_hp();
     const bool remove_source = GENERATE( false, true );
     if( remove_source ) {
@@ -10729,9 +10729,9 @@ TEST_CASE( "item_spell_completion_consumes_one_unit_and_rejects_a_lost_casting_i
     fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "spell_choice", choice );
     } ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     if( remove_source ) {
-        CHECK( who.magic->available_mana() == mana );
+        CHECK( who.progression().magic->available_mana() == mana );
         CHECK( who.get_hp() == health );
     } else {
         REQUIRE( source );
@@ -10786,24 +10786,24 @@ TEST_CASE( "owned_metal_cutting_reloads_bills_only_operator_and_cancels_competin
     here.furn_set( target, furn_str_id( torch ? "test_f_oxytorch2" : "test_f_boltcut2" ) );
     const auto request = cutting_request( fixture, who, tool, torch, here.get_abs( target ) );
     fixture.run( who, request );
-    REQUIRE( who.activity );
-    CHECK( who.activity.execution() == activity_execution::authoritative );
-    const int initial_work = who.activity.moves_left;
+    REQUIRE( who.mind().activity );
+    CHECK( who.mind().activity.execution() == activity_execution::authoritative );
+    const int initial_work = who.mind().activity.moves_left;
     fixture.run( who, request );
-    CHECK( who.activity.moves_left == initial_work );
+    CHECK( who.mind().activity.moves_left == initial_work );
     save_reload_activity( who );
 
     REQUIRE( execute_owned_item_activation( host, host_tool, torch ? "OXYTORCH" : "BOLTCUTTERS",
                                             here.get_abs( target ), false, false ) );
-    REQUIRE( host.activity );
+    REQUIRE( host.mind().activity );
     const auto fuel = tool->ammo_remaining();
     const auto host_fuel = host_tool->ammo_remaining();
     const int host_moves = host.get_moves();
-    who.activity.moves_left = 1;
+    who.mind().activity.moves_left = 1;
     who.set_moves( 100 );
     const auto finish = fixture.request( who, "step" );
     fixture.run( who, finish );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     const auto result = furn_str_id( torch ? "test_f_oxytorch1" : "test_f_boltcut1" ).id();
     CHECK( here.furn( target ) == result );
     CHECK( tool->ammo_remaining() == fuel - tool->ammo_required() );
@@ -10813,10 +10813,10 @@ TEST_CASE( "owned_metal_cutting_reloads_bills_only_operator_and_cancels_competin
     fixture.run( who, finish );
     CHECK( here.furn( target ) == result );
     CHECK( rng_get_engine() == after_rng );
-    host.activity.moves_left = 1;
+    host.mind().activity.moves_left = 1;
     host.set_moves( 100 );
-    host.activity.do_turn( host );
-    CHECK_FALSE( host.activity );
+    host.mind().activity.do_turn( host );
+    CHECK_FALSE( host.mind().activity );
     CHECK( here.furn( target ) == result );
     CHECK( host_tool->ammo_remaining() == host_fuel );
 }
@@ -10835,7 +10835,7 @@ TEST_CASE( "owned_metal_cutting_revalidates_saved_source_surface_range_and_tool_
     const tripoint_bub_ms target( 61, 60, 0 );
     here.furn_set( target, furn_str_id( torch ? "test_f_oxytorch2" : "test_f_boltcut2" ) );
     fixture.run( who, cutting_request( fixture, who, tool, torch, here.get_abs( target ) ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     save_reload_activity( who );
     if( change == "source" ) {
         item replacement( tool->typeId() );
@@ -10853,10 +10853,10 @@ TEST_CASE( "owned_metal_cutting_revalidates_saved_source_surface_range_and_tool_
     }
     const auto fuel = tool->ammo_remaining();
     const auto surface = here.furn( target );
-    who.activity.moves_left = 1;
+    who.mind().activity.moves_left = 1;
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( here.furn( target ) == surface );
     CHECK( tool->ammo_remaining() == fuel );
 }
@@ -10878,20 +10878,20 @@ TEST_CASE( "owned_torch_uses_an_in_place_ground_source_and_requires_operator_gla
     here.furn_set( target, furn_str_id( "test_f_oxytorch2" ) );
     // The host's welding protection must never authorize the other player.
     fixture.run( who, cutting_request( fixture, who, source, true, here.get_abs( target ) ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     REQUIRE( who.wear_item( item( itype_id( "test_goggles_welding" ) ), false ) );
     who.set_moves( 1000 );
     fixture.run( who, cutting_request( fixture, who, source, true, here.get_abs( target ) ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     CHECK( locate_cutting_tool( who, placed ) == source );
     CHECK_FALSE( who.has_item( placed ) );
     save_reload_activity( who );
     const auto fuel = source->ammo_remaining();
     const auto host_fuel = host_tool->ammo_remaining();
-    who.activity.moves_left = 1;
+    who.mind().activity.moves_left = 1;
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( here.furn( target ) == furn_str_id( "test_f_oxytorch1" ).id() );
     CHECK( source->ammo_remaining() == fuel - source->ammo_required() );
     CHECK( host_tool->ammo_remaining() == host_fuel );
@@ -10973,21 +10973,21 @@ TEST_CASE( "owned_zone_sort_keeps_personal_anchor_and_scope_across_save_and_trav
         out.member( "scope", static_cast<int>( zone_scope::personal_only ) );
     } );
     fixture.run( who, request );
-    REQUIRE( who.activity.id() == activity_id( "ACT_MOVE_LOOT" ) );
-    auto *actor = dynamic_cast<zone_sort_activity_actor *>( who.activity.actor.get() );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_MOVE_LOOT" ) );
+    auto *actor = dynamic_cast<zone_sort_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
-    actor->stage_init( who.activity, who );
-    const auto identity = who.activity.identity_generation();
+    actor->stage_init( who.mind().activity, who );
+    const auto identity = who.mind().activity.identity_generation();
     fixture.run( who, request );
-    CHECK( who.activity.identity_generation() == identity );
+    CHECK( who.mind().activity.identity_generation() == identity );
     save_reload_activity( who );
     who.setpos( get_map(), tripoint_bub_ms( 63, 60, 0 ) );
-    actor = dynamic_cast<zone_sort_activity_actor *>( who.activity.actor.get() );
+    actor = dynamic_cast<zone_sort_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
-    actor->stage_init( who.activity, who );
+    actor->stage_init( who.mind().activity, who );
     CHECK( actor->get_coord_set() == std::unordered_set<tripoint_abs_ms> { origin + offset } );
-    CHECK( who.activity.execution() == activity_execution::authoritative );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK( who.mind().activity.execution() == activity_execution::authoritative );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "owned_zone_sort_moves_items_once_without_toggling_other_players_zones",
@@ -11021,17 +11021,17 @@ TEST_CASE( "owned_zone_sort_moves_items_once_without_toggling_other_players_zone
         out.member( "scope", static_cast<int>( zone_scope::static_only ) );
     } );
     fixture.run( who, start );
-    REQUIRE( who.activity );
-    for( int step = 0; step < 20 && who.activity; ++step ) {
+    REQUIRE( who.mind().activity );
+    for( int step = 0; step < 20 && who.mind().activity; ++step ) {
         who.set_moves( 1000 );
         fixture.run( who, fixture.request( who, "step" ) );
     }
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( here.i_at( here.get_bub( source ) ).empty() );
     REQUIRE( here.i_at( here.get_bub( destination ) ).size() == 1 );
     CHECK( here.i_at( here.get_bub( destination ) ).begin()->typeId() == itype_id( "rock" ) );
     fixture.run( who, start );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( here.i_at( here.get_bub( destination ) ).size() == 1 );
     CHECK( get_avatar().get_moves() == host_moves );
     for( const zone_data &zone : zones.get_zones( fac ) ) {
@@ -11074,11 +11074,11 @@ TEST_CASE( "remote_sorting_uses_its_held_cart_without_sorting_transport_cargo",
         out.member( "kind", "zone_sort" );
         out.member( "scope", static_cast<int>( zone_scope::static_only ) );
     } ) );
-    for( int step = 0; step < 20 && who.activity; ++step ) {
+    for( int step = 0; step < 20 && who.mind().activity; ++step ) {
         who.set_moves( 1000 );
         fixture.run( who, fixture.request( who, "step" ) );
     }
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( here.i_at( source ).empty() );
     CHECK( here.i_at( destination ).size() == 1 );
     CHECK( cargo->items().size() == 1 );
@@ -11122,12 +11122,12 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
         out.member( "kind", "zone_sort" );
         out.member( "scope", static_cast<int>( zone_scope::static_only ) );
     } ) );
-    auto *actor = dynamic_cast<zone_sort_activity_actor *>( who.activity.actor.get() );
+    auto *actor = dynamic_cast<zone_sort_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
-    actor->stage_init( who.activity, who );
-    REQUIRE( actor->stage_think( who.activity, who ) );
+    actor->stage_init( who.mind().activity, who );
+    REQUIRE( actor->stage_think( who.mind().activity, who ) );
     who.set_moves( 1 );
-    actor->stage_do( who.activity, who );
+    actor->stage_do( who.mind().activity, who );
     REQUIRE( who.get_moves() <= 0 );
     REQUIRE( cargo->items().size() == 1 );
     REQUIRE( activity_helpers::activity_item_owned_by( ( *cargo->items().begin() ), who ) );
@@ -11141,9 +11141,9 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
         npc other;
         other.setID( g->assign_npc_id() );
         REQUIRE( other.getID() != who.getID() );
-        other.activity = who.activity;
-        other.activity.actor->do_turn( other.activity, other );
-        REQUIRE_FALSE( other.activity );
+        other.mind().activity = who.mind().activity;
+        other.mind().activity.actor->do_turn( other.mind().activity, other );
+        REQUIRE_FALSE( other.mind().activity );
         CHECK( cargo->items().size() == 1 );
         CHECK( here.i_at( destination ).empty() );
         CHECK( activity_helpers::activity_item_owned_by( ( *cargo->items().begin() ), who ) );
@@ -11177,9 +11177,9 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
         REQUIRE( who.grab_matches( here ) );
         zones.cache_vzones();
     }
-    if( who.activity ) {
+    if( who.mind().activity ) {
         who.set_moves( 1000 );
-        who.activity.actor->do_turn( who.activity, who );
+        who.mind().activity.actor->do_turn( who.mind().activity, who );
     }
     CHECK( here.i_at( destination ).size() == ( deliver ? 1 : 0 ) );
     const auto live_cargo = here.veh_at( live_hold ).cargo();
@@ -11411,13 +11411,13 @@ TEST_CASE( "sorting_settles_a_drop_before_leaving_a_callback_replacement_activit
         out.member( "kind", "zone_sort" );
         out.member( "scope", static_cast<int>( zone_scope::static_only ) );
     } ) );
-    auto *actor = dynamic_cast<zone_sort_activity_actor *>( who.activity.actor.get() );
+    auto *actor = dynamic_cast<zone_sort_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
-    actor->stage_init( who.activity, who );
-    REQUIRE( actor->stage_think( who.activity, who ) );
+    actor->stage_init( who.mind().activity, who );
+    REQUIRE( actor->stage_think( who.mind().activity, who ) );
     if( cart ) {
         who.set_moves( 1 );
-        actor->stage_do( who.activity, who );
+        actor->stage_do( who.mind().activity, who );
         REQUIRE( original );
         REQUIRE( activity_helpers::activity_item_owned_by( *original, who ) );
         save_reload_activity( who );
@@ -11440,10 +11440,10 @@ TEST_CASE( "sorting_settles_a_drop_before_leaving_a_callback_replacement_activit
     } );
     const int host_moves = host.get_moves();
     who.set_moves( 1000 );
-    REQUIRE( who.activity.actor );
-    who.activity.actor->do_turn( who.activity, who );
+    REQUIRE( who.mind().activity.actor );
+    who.mind().activity.actor->do_turn( who.mind().activity, who );
     CHECK( who.get_value( "sorting_drop_seen" ).str() == "yes" );
-    CHECK( who.activity.id() == activity_id( restart_sorting ? "ACT_MOVE_LOOT" : "ACT_WAIT" ) );
+    CHECK( who.mind().activity.id() == activity_id( restart_sorting ? "ACT_MOVE_LOOT" : "ACT_WAIT" ) );
     CHECK( who.get_moves() < 1000 );
     CHECK( host.get_moves() == host_moves );
     CHECK_FALSE( original );
@@ -11513,10 +11513,10 @@ TEST_CASE( "sorting_auto_wield_commits_its_source_before_acquisition_events",
             }
     } events( who, source, replace_weapon );
     who.set_moves( 1000 );
-    REQUIRE( who.activity.actor );
-    who.activity.actor->do_turn( who.activity, who );
+    REQUIRE( who.mind().activity.actor );
+    who.mind().activity.actor->do_turn( who.mind().activity, who );
     REQUIRE( events.fired );
-    CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     CHECK( here.i_at( source ).empty() );
     CHECK( here.i_at( destination ).empty() );
     const item_location wielded = who.get_wielded_item();
@@ -11944,23 +11944,23 @@ TEST_CASE( "zone_work_scan_cache_belongs_to_one_job_and_observes_zone_edits",
     REQUIRE( manager.add( "Work", zone_type_id( "MOPPING" ), who.get_faction_id(), false, true,
                           position, position, nullptr, true, nullptr, false ) );
     const auto scan = [&]() {
-        auto *actor = dynamic_cast<counted_zone_scan *>( who.activity.actor.get() );
+        auto *actor = dynamic_cast<counted_zone_scan *>( who.mind().activity.actor.get() );
         REQUIRE( actor );
         who.set_moves( 100 );
-        actor->simulate_turn( who.activity, who, false );
+        actor->simulate_turn( who.mind().activity, who, false );
     };
     counted_zone_scan first;
-    who.activity = player_activity( first );
+    who.mind().activity = player_activity( first );
     scan();
     CHECK( *first.scans == 1 );
-    player_activity continuation = who.activity;
-    who.activity = continuation;
+    player_activity continuation = who.mind().activity;
+    who.mind().activity = continuation;
     scan();
     CHECK( *first.scans == 1 );
 
     // Same operator, activity type and position, but a separate work order.
     counted_zone_scan second;
-    who.activity = player_activity( second );
+    who.mind().activity = player_activity( second );
     scan();
     CHECK( *second.scans == 1 );
     auto zones = manager.get_zones( who.get_faction_id() );
@@ -11994,7 +11994,7 @@ TEST_CASE( "zone_fetch_preserves_parent_origin_and_runtime_requirements_across_s
                           false, true, offset, offset, nullptr, who.getID() ) );
     here.add_item_or_charges( here.get_bub( source ), item( itype_id( "rock" ) ) );
     who.assign_activity( multi_build_construction_activity_actor() );
-    who.activity.set_execution( activity_execution::authoritative );
+    who.mind().activity.set_execution( activity_execution::authoritative );
     save_reload_activity( who );
     who.setpos( here, here.get_bub( origin + tripoint( 0, 2, 0 ) ) );
     const requirement_data requirements( {}, {}, { { item_comp( itype_id( "rock" ), 1 ) } } );
@@ -12002,11 +12002,11 @@ TEST_CASE( "zone_fetch_preserves_parent_origin_and_runtime_requirements_across_s
                                            requirements );
     who.assign_activity( fetch_required_activity_actor( requirement, do_activity_reason::NO_COMPONENTS,
             destination, origin ) );
-    REQUIRE( who.backlog.size() == 1 );
-    REQUIRE( who.backlog.front().id() == activity_id( "ACT_MULTIPLE_CONSTRUCTION" ) );
+    REQUIRE( who.mind().backlog.size() == 1 );
+    REQUIRE( who.mind().backlog.front().id() == activity_id( "ACT_MULTIPLE_CONSTRUCTION" ) );
     CHECK( active_zone_query( who ).origin == origin );
     save_reload_activity( who );
-    auto *actor = dynamic_cast<fetch_required_activity_actor *>( who.activity.actor.get() );
+    auto *actor = dynamic_cast<fetch_required_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     CHECK( actor->query_for( who ).origin == origin );
     CHECK( actor->multi_activity_locations( who ) == std::unordered_set<tripoint_abs_ms> { source } );
@@ -12059,20 +12059,20 @@ TEST_CASE( "zone_action_query_and_dispatch_use_the_actual_owner_and_do_not_repla
     REQUIRE( menu );
     REQUIRE( menu->get_zones().size() == 1 );
     CHECK( menu->has_near( type, who.pos_abs(), MAX_VIEW_DISTANCE ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK_FALSE( start_owned_zone_work( who, "unknown action" ) );
     const auto request = fixture.request( who, "start", []( JsonOut & out ) {
         out.member( "kind", "zone_work" );
         out.member( "zone_action", "mop" );
     } );
     fixture.run( who, request );
-    REQUIRE( who.activity.id() == activity_id( "ACT_MULTIPLE_MOP" ) );
-    const auto identity = who.activity.identity_generation();
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_MULTIPLE_MOP" ) );
+    const auto identity = who.mind().activity.identity_generation();
     fixture.run( who, request );
-    CHECK( who.activity.identity_generation() == identity );
-    CHECK( who.activity.execution() == activity_execution::authoritative );
-    CHECK_FALSE( other.activity );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK( who.mind().activity.identity_generation() == identity );
+    CHECK( who.mind().activity.execution() == activity_execution::authoritative );
+    CHECK_FALSE( other.mind().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
     CHECK( get_avatar().get_moves() == host_moves );
 }
 
@@ -12110,17 +12110,17 @@ TEST_CASE( "zone_unload_rechecks_owner_and_zone_after_planning",
     REQUIRE( foreign );
     REQUIRE( start_owned_zone_work( who, "unload" ) );
     save_reload_activity( who );
-    auto *actor = dynamic_cast<unload_loot_activity_actor *>( who.activity.actor.get() );
+    auto *actor = dynamic_cast<unload_loot_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
-    actor->stage_init( who.activity, who );
-    REQUIRE( actor->stage_think( who.activity, who ) );
+    actor->stage_init( who.mind().activity, who );
+    REQUIRE( actor->stage_think( who.mind().activity, who ) );
     bool enabled = true;
     SECTION( "unloads only the operator personal zone" ) {}
     SECTION( "disabled between planning and execution" ) {
         manager.get_zones( who.get_faction_id() ).front().get().set_enabled( false );
         enabled = false;
     }
-    actor->stage_do( who.activity, who );
+    actor->stage_do( who.mind().activity, who );
     CHECK( owned->all_items_top( pocket_type::CONTAINER ).empty() == enabled );
     CHECK( foreign->all_items_top( pocket_type::CONTAINER ).size() == 1 );
 }
@@ -12141,19 +12141,19 @@ TEST_CASE( "local_zone_construction_completion_resumes_the_original_work_order",
     site.id = construction_str_id( "constr_wall_half" ).id();
     here.partial_con_set( target, site );
     who.assign_activity( build_construction_activity_actor( here.get_abs( target ) ) );
-    REQUIRE( who.backlog.size() == 1 );
-    auto *building = dynamic_cast<build_construction_activity_actor *>( who.activity.actor.get() );
+    REQUIRE( who.mind().backlog.size() == 1 );
+    auto *building = dynamic_cast<build_construction_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( building );
-    building->complete_construction( who.activity, who );
+    building->complete_construction( who.mind().activity, who );
     CHECK_FALSE( here.partial_con_at( target ) );
     CHECK( here.ter( target ) == ter_str_id( "t_wall_half" ) );
     // This is the same resume performed by player_activity after completion.
     who.resume_backlog_activity();
     const auto *parent = dynamic_cast<const multi_build_construction_activity_actor *>(
-                             who.activity.actor.get() );
+                             who.mind().activity.actor.get() );
     REQUIRE( parent );
     CHECK( parent->query_for( who ).origin == origin );
-    CHECK( who.backlog.empty() );
+    CHECK( who.mind().backlog.empty() );
 }
 
 TEST_CASE( "vehicle_work_keeps_exact_vehicle_and_part_identity_across_save_and_removal",
@@ -12188,7 +12188,7 @@ TEST_CASE( "vehicle_work_keeps_exact_vehicle_and_part_identity_across_save_and_r
     who.assign_activity( vehicle_activity_actor( VEHICLE_REFILL, 1_seconds, target,
             target->abs_part_pos( original_index ), tripoint_rel_ms::zero, original_index,
             tank_type, source ) );
-    who.activity.set_execution( activity_execution::authoritative );
+    who.mind().activity.set_execution( activity_execution::authoritative );
     save_reload_activity( who );
     bool should_refill = false;
     SECTION( "earlier_part_removed_and_indexes_compacted" ) {
@@ -12207,7 +12207,7 @@ TEST_CASE( "vehicle_work_keeps_exact_vehicle_and_part_identity_across_save_and_r
         here.destroy_vehicle( target );
         target = create_vehicle();
     }
-    auto *work = dynamic_cast<vehicle_activity_actor *>( who.activity.actor.get() );
+    auto *work = dynamic_cast<vehicle_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( work );
     const auto selected = work->target_part_index( *target );
     CHECK( selected.has_value() == should_refill );
@@ -12215,7 +12215,7 @@ TEST_CASE( "vehicle_work_keeps_exact_vehicle_and_part_identity_across_save_and_r
         CHECK( *selected != original_index );
         CHECK( target->part( *selected ).get_base().uid().get_value() == original_part );
     }
-    work->complete_vehicle( who.activity, who );
+    work->complete_vehicle( who.mind().activity, who );
     int stored_fuel = 0;
     for( const vpart_reference &part : target->get_all_parts() ) {
         if( part.part().info().id == tank_type ) {
@@ -12227,7 +12227,7 @@ TEST_CASE( "vehicle_work_keeps_exact_vehicle_and_part_identity_across_save_and_r
     if( should_refill ) {
         CHECK( source->empty() );
     } else {
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( source->only_item().charges == 100 );
     }
 }
@@ -12245,12 +12245,12 @@ TEST_CASE( "vehicle_work_saved_operator_cannot_be_reassigned_to_another_player",
     who.assign_activity( vehicle_activity_actor( VEHICLE_REPAIR, 1_seconds, &target,
             target.abs_part_pos( index ), tripoint_rel_ms::zero, index,
             target.part( index ).info().id ) );
-    who.activity.set_execution( activity_execution::authoritative );
+    who.mind().activity.set_execution( activity_execution::authoritative );
     save_reload_activity( who );
-    player_activity stolen = who.activity;
+    player_activity stolen = who.mind().activity;
     other.assign_activity( stolen );
-    CHECK_FALSE( other.activity );
-    CHECK( who.activity.id() == activity_id( "ACT_VEHICLE" ) );
+    CHECK_FALSE( other.mind().activity );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_VEHICLE" ) );
 }
 
 TEST_CASE( "batch_butchery_skips_a_disappeared_corpse_before_initializing_it",
@@ -12269,17 +12269,17 @@ TEST_CASE( "batch_butchery_skips_a_disappeared_corpse_before_initializing_it",
     continuing.time_to_butcher = 10_seconds;
     std::vector<butchery_data> corpses{ continuing, butchery_data( vanished, butcher_type::QUICK ) };
     who.assign_activity( butchery_activity_actor( corpses ) );
-    who.activity.set_execution( activity_execution::authoritative );
+    who.mind().activity.set_execution( activity_execution::authoritative );
     vanished.remove_item();
-    auto *actor = dynamic_cast<butchery_activity_actor *>( who.activity.actor.get() );
+    auto *actor = dynamic_cast<butchery_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
-    actor->do_turn( who.activity, who );
-    REQUIRE( who.activity );
-    CHECK( who.activity.moves_left == 1 );
-    actor->do_turn( who.activity, who );
-    CHECK( who.activity.moves_left == to_moves<int>( 8_seconds ) );
+    actor->do_turn( who.mind().activity, who );
+    REQUIRE( who.mind().activity );
+    CHECK( who.mind().activity.moves_left == 1 );
+    actor->do_turn( who.mind().activity, who );
+    CHECK( who.mind().activity.moves_left == to_moves<int>( 8_seconds ) );
     CHECK( remaining );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "zone_item_claims_distinguish_same_named_players_and_survive_renaming",
@@ -12290,7 +12290,7 @@ TEST_CASE( "zone_item_claims_distinguish_same_named_players_and_survive_renaming
     npc &second = fixture.remote();
     bind_feedback_player( first, 'a', 701 );
     bind_feedback_player( second, 'b', 702 );
-    first.name = second.name = "Damon";
+    first.identity().name = second.identity().name = "Damon";
     map &here = get_map();
     const auto at = first.pos_bub() + tripoint::east;
     item_location corpse = here.add_item_or_charges_ret_loc( at,
@@ -12306,9 +12306,9 @@ TEST_CASE( "zone_item_claims_distinguish_same_named_players_and_survive_renaming
     restored.deserialize( json_loader::from_string( stream.str() ).get_object() );
     CHECK( activity_helpers::activity_item_owned_by( restored, first ) );
     CHECK_FALSE( activity_helpers::activity_item_owned_by( restored, second ) );
-    first.name = "Renamed Damon";
+    first.identity().name = "Renamed Damon";
     // A stale handle in someone else's cleanup list must not release this claim.
-    second.may_activity_occupancy_after_end_items_loc.push_back( corpse );
+    second.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( corpse );
     activity_helpers::clean_may_activity_occupancy_items_var( second );
     CHECK( activity_helpers::activity_item_owned_by( *corpse, first ) );
     activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( first );
@@ -12316,7 +12316,7 @@ TEST_CASE( "zone_item_claims_distinguish_same_named_players_and_survive_renaming
     CHECK_FALSE( corpse->has_var( "activity_var" ) );
     CHECK( planner.multi_activity_can_do( second, at ).reason == do_activity_reason::NEEDS_BUTCHERING );
     // Compatibility with a legacy name-only save; re-reserving upgrades the mark.
-    corpse->set_var( "activity_var", second.name );
+    corpse->set_var( "activity_var", second.identity().name );
     activity_helpers::reserve_activity_item( second, corpse );
     CHECK( corpse->has_var( "activity_owner_id" ) );
     CHECK( activity_helpers::activity_item_owned_by( *corpse, second ) );
@@ -12328,7 +12328,7 @@ TEST_CASE( "different_players_reserved_materials_do_not_merge_into_one_stack",
     reload_fixture fixture;
     npc &first = fixture.remote();
     npc &second = fixture.remote();
-    first.name = second.name = "Damon";
+    first.identity().name = second.identity().name = "Damon";
     item first_material( itype_id( "nail" ), calendar::turn, 20 );
     item second_material = first_material;
     activity_helpers::mark_activity_item( first_material, first );
@@ -12404,20 +12404,20 @@ TEST_CASE( "owned_reading_skims_then_learns_for_the_remote_player_only",
             out.member( "kind", "read" );
             out.member( "book", cata_mp::capture_item_source( who, book ) );
         } ) );
-        REQUIRE( who.activity.id() == activity_id( "ACT_READ" ) );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_READ" ) );
         REQUIRE( cata_mp::owns_inventory_activity( who ) );
     };
     start();
-    who.activity.actor->finish( who.activity, who );
-    CHECK_FALSE( who.activity );
+    who.mind().activity.actor->finish( who.mind().activity, who );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.has_identified( book->typeId() ) );
     CHECK( who.get_knowledge_level( skill ) == 0 );
     CHECK_FALSE( get_avatar().has_identified( book->typeId() ) );
 
     const auto before = who.get_skill_level_object( skill ).knowledgeExperience();
     start();
-    who.activity.actor->finish( who.activity, who );
-    CHECK_FALSE( who.activity );
+    who.mind().activity.actor->finish( who.mind().activity, who );
+    CHECK_FALSE( who.mind().activity );
     CHECK( ( who.get_knowledge_level( skill ) > 0 ||
              who.get_skill_level_object( skill ).knowledgeExperience() > before ) );
     CHECK( get_avatar().get_knowledge_level( skill ) == host_level );
@@ -12428,7 +12428,7 @@ TEST_CASE( "owned_reading_skims_then_learns_for_the_remote_player_only",
     const auto rng = rng_get_engine();
     get_avatar().load_practice_state( json_loader::from_string( knowledge.str() ).get_object() );
     CHECK( get_avatar().has_identified( book->typeId() ) );
-    CHECK( get_avatar().book_chapters == who.book_chapters );
+    CHECK( get_avatar().progression().book_chapters == who.progression().book_chapters );
     CHECK( get_avatar().get_skill_level_object( skill ).knowledgeExperience() ==
            who.get_skill_level_object( skill ).knowledgeExperience() );
     CHECK( rng_get_engine() == rng );
@@ -12462,7 +12462,7 @@ TEST_CASE( "owned_reading_rejects_stale_sources_and_unrelated_learners",
         out.member( "continuous", continuous );
         out.member( "learner", -99 );
     } ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.get_moves() == moves );
     CHECK( rng_get_engine() == before );
 }
@@ -12477,7 +12477,7 @@ TEST_CASE( "read_completion_stops_when_a_read_event_removes_the_book",
     const itype_id id = book->typeId();
     item_location ereader;
     who.assign_activity( read_activity_actor( 1_minutes, book, ereader ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     class remove_book_on_read : public event_subscriber
     {
         public:
@@ -12495,8 +12495,8 @@ TEST_CASE( "read_completion_stops_when_a_read_event_removes_the_book",
                 }
             }
     } remove( book, who.getID() );
-    who.activity.actor->finish( who.activity, who );
-    CHECK_FALSE( who.activity );
+    who.mind().activity.actor->finish( who.mind().activity, who );
+    CHECK_FALSE( who.mind().activity );
     CHECK_FALSE( who.has_identified( id ) );
     CHECK_FALSE( get_avatar().has_identified( id ) );
 }
@@ -12509,7 +12509,7 @@ TEST_CASE( "study_preferences_keep_same_named_players_separate_after_rename_and_
     npc &other = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
     bind_feedback_player( other, 'b', 702 );
-    who.name = other.name = "Reader";
+    who.identity().name = other.identity().name = "Reader";
     study_zone_options options;
     options.deserialize( json_loader::from_string(
                              R"({"npc_skill_preferences":{"Reader":["cooking"]}})" ).get_object() );
@@ -12517,7 +12517,7 @@ TEST_CASE( "study_preferences_keep_same_named_players_separate_after_rename_and_
     CHECK( options.get_skill_preferences( who )->count( skill_id( "cooking" ) ) == 1 );
     options.set_skill_preferences( who, { skill_id( "fabrication" ) } );
     options.set_skill_preferences( other, {} );
-    who.name = "Renamed reader";
+    who.identity().name = "Renamed reader";
     std::ostringstream stream;
     JsonOut out( stream );
     out.start_object();
@@ -12553,7 +12553,7 @@ TEST_CASE( "owned_study_rechecks_preferences_and_zone_before_starting_a_child",
         item( itype_id( "test_textbook_fabrication" ) ) );
     who.set_moves( 100 );
     REQUIRE( start_owned_zone_work( who, "study" ) );
-    auto *planner = dynamic_cast<multi_study_activity_actor *>( who.activity.actor.get() );
+    auto *planner = dynamic_cast<multi_study_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( planner );
     const activity_reason_info reason = planner->multi_activity_can_do( who, who.pos_bub() );
     REQUIRE( reason.reason == do_activity_reason::NEEDS_BOOK_TO_LEARN );
@@ -12569,15 +12569,15 @@ TEST_CASE( "owned_study_rechecks_preferences_and_zone_before_starting_a_child",
     }
     CHECK( planner->multi_activity_do( who, reason, position, who.pos_bub() ) == !start_child );
     if( start_child ) {
-        REQUIRE( who.activity.id() == activity_id( "ACT_READ" ) );
-        CHECK( who.activity.execution() == activity_execution::authoritative );
-        REQUIRE_FALSE( who.backlog.empty() );
-        CHECK( who.backlog.front().id() == activity_id( "ACT_MULTIPLE_STUDY" ) );
-        who.activity.actor->finish( who.activity, who );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_READ" ) );
+        CHECK( who.mind().activity.execution() == activity_execution::authoritative );
+        REQUIRE_FALSE( who.mind().backlog.empty() );
+        CHECK( who.mind().backlog.front().id() == activity_id( "ACT_MULTIPLE_STUDY" ) );
+        who.mind().activity.actor->finish( who.mind().activity, who );
         CHECK( who.has_identified( book->typeId() ) );
         CHECK_FALSE( get_avatar().has_identified( book->typeId() ) );
     } else {
-        CHECK( who.activity.id() == activity_id( "ACT_MULTIPLE_STUDY" ) );
+        CHECK( who.mind().activity.id() == activity_id( "ACT_MULTIPLE_STUDY" ) );
         CHECK_FALSE( who.has_identified( book->typeId() ) );
     }
 }
@@ -12607,14 +12607,14 @@ TEST_CASE( "automatic_study_uses_the_selected_ebook_reader_battery",
     const item_location ereader = get_map().add_item_or_charges_ret_loc( who.pos_bub(), device );
     who.set_moves( 100 );
     REQUIRE( start_owned_zone_work( who, "study" ) );
-    auto *planner = dynamic_cast<multi_study_activity_actor *>( who.activity.actor.get() );
+    auto *planner = dynamic_cast<multi_study_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( planner );
     const activity_reason_info reason = planner->multi_activity_can_do( who, who.pos_bub() );
     REQUIRE( reason.reason == do_activity_reason::NEEDS_BOOK_TO_LEARN );
     REQUIRE_FALSE( planner->multi_activity_do( who, reason, position, who.pos_bub() ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_READ" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_READ" ) );
     CHECK( ereader->ammo_remaining() == 99 );
-    who.activity.actor->finish( who.activity, who );
+    who.mind().activity.actor->finish( who.mind().activity, who );
     CHECK( who.has_identified( itype_id( "test_textbook_fabrication" ) ) );
 }
 
@@ -12627,9 +12627,9 @@ TEST_CASE( "zone_item_movement_cost_uses_the_operator_capacity",
     const tripoint_bub_ms source = who.pos_bub();
     const tripoint_bub_ms destination = source + tripoint( 5, 0, 0 );
     const int empty_capacity = activity_helpers::move_cost( who, load, source, destination );
-    get_avatar().worn.wear_item( get_avatar(), item( itype_id( "backpack" ) ), false, false );
+    get_avatar().inventory_state().worn.wear_item( get_avatar(), item( itype_id( "backpack" ) ), false, false );
     CHECK( activity_helpers::move_cost( who, load, source, destination ) == empty_capacity );
-    who.worn.wear_item( who, item( itype_id( "backpack" ) ), false, false );
+    who.inventory_state().worn.wear_item( who, item( itype_id( "backpack" ) ), false, false );
     CHECK( activity_helpers::move_cost( who, load, source, destination ) < empty_capacity );
 }
 
@@ -12641,7 +12641,7 @@ TEST_CASE( "grab_state_belongs_to_the_character_and_survives_save_and_projection
     bind_feedback_player( who, 'a', 701 );
     who.grab( object_type::VEHICLE, tripoint_rel_ms::east );
     REQUIRE( who.get_grab_type() == object_type::VEHICLE );
-    CHECK( who.grab_point == tripoint_rel_ms::east );
+    CHECK( who.body_state().grab_point == tripoint_rel_ms::east );
     CHECK( get_avatar().get_grab_type() == object_type::NONE );
     const std::string mode = GENERATE( "save", "player_state", "turn_state" );
     std::ostringstream stream;
@@ -12651,7 +12651,7 @@ TEST_CASE( "grab_state_belongs_to_the_character_and_survives_save_and_projection
         npc restored;
         restored.deserialize( json_loader::from_string( stream.str() ).get_object() );
         CHECK( restored.get_grab_type() == object_type::VEHICLE );
-        CHECK( restored.grab_point == tripoint_rel_ms::east );
+        CHECK( restored.body_state().grab_point == tripoint_rel_ms::east );
     } else {
         if( mode == "player_state" ) {
             who.store_player_state( out );
@@ -12666,11 +12666,11 @@ TEST_CASE( "grab_state_belongs_to_the_character_and_survives_save_and_projection
             get_avatar().load_turn_state( state );
         }
         CHECK( get_avatar().get_grab_type() == object_type::VEHICLE );
-        CHECK( get_avatar().grab_point == tripoint_rel_ms::east );
+        CHECK( get_avatar().body_state().grab_point == tripoint_rel_ms::east );
         CHECK( rng_get_engine() == rng );
     }
     who.grab( object_type::NONE );
-    CHECK( who.grab_point == tripoint_rel_ms::zero );
+    CHECK( who.body_state().grab_point == tripoint_rel_ms::zero );
 }
 
 TEST_CASE( "native_hauling_setup_and_completion_use_the_operator",
@@ -12684,18 +12684,18 @@ TEST_CASE( "native_hauling_setup_and_completion_use_the_operator",
     item_location load = here.add_item_or_charges_ret_loc( source, item( itype_id( "test_rock" ) ) );
     who.start_hauling( { load } );
     who.setpos( here, source + tripoint::east );
-    who.activity.set_execution( activity_execution::authoritative );
+    who.mind().activity.set_execution( activity_execution::authoritative );
     g->start_hauling( who, source );
-    REQUIRE( who.activity.id() == activity_id( "ACT_MOVE_ITEMS" ) );
-    CHECK( who.activity.execution() == activity_execution::authoritative );
-    CHECK_FALSE( get_avatar().activity );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_MOVE_ITEMS" ) );
+    CHECK( who.mind().activity.execution() == activity_execution::authoritative );
+    CHECK_FALSE( get_avatar().mind().activity );
     CHECK_FALSE( get_avatar().is_hauling() );
     who.set_moves( 100000 );
-    who.activity.actor->do_turn( who.activity, who );
-    CHECK_FALSE( who.activity );
+    who.mind().activity.actor->do_turn( who.mind().activity, who );
+    CHECK_FALSE( who.mind().activity );
     CHECK( here.get_haulable_items( source ).empty() );
-    REQUIRE( who.haul_list.size() == 1 );
-    CHECK( who.haul_list.front().pos_bub( here ) == who.pos_bub() );
+    REQUIRE( who.inventory_state().haul_list.size() == 1 );
+    CHECK( who.inventory_state().haul_list.front().pos_bub( here ) == who.pos_bub() );
 }
 
 TEST_CASE( "hauling_rejects_foreign_sources_and_reassigned_jobs",
@@ -12720,12 +12720,12 @@ TEST_CASE( "hauling_rejects_foreign_sources_and_reassigned_jobs",
         assign_authoritative_activity( who, move_items_activity_actor( { load }, { 0 }, false,
                 tripoint_rel_ms::zero, true ) );
         who.set_moves( 0 );
-        who.activity.actor->do_turn( who.activity, who );
+        who.mind().activity.actor->do_turn( who.mind().activity, who );
         save_activity( who );
-        other.activity = who.activity;
+        other.mind().activity = who.mind().activity;
         other.set_moves( 100000 );
-        other.activity.actor->do_turn( other.activity, other );
-        CHECK_FALSE( other.activity );
+        other.mind().activity.actor->do_turn( other.mind().activity, other );
+        CHECK_FALSE( other.mind().activity );
         CHECK( load );
         CHECK( here.get_haulable_items( source ).size() == 1 );
         return;
@@ -12733,10 +12733,10 @@ TEST_CASE( "hauling_rejects_foreign_sources_and_reassigned_jobs",
     assign_authoritative_activity( who, move_items_activity_actor( { load }, { 0 }, false,
             tripoint_rel_ms::zero, true ) );
     who.set_moves( 100000 );
-    who.activity.actor->do_turn( who.activity, who );
-    CHECK_FALSE( who.activity );
+    who.mind().activity.actor->do_turn( who.mind().activity, who );
+    CHECK_FALSE( who.mind().activity );
     CHECK( load );
-    CHECK( who.haul_list.empty() );
+    CHECK( who.inventory_state().haul_list.empty() );
 }
 
 TEST_CASE( "grab_commands_resolve_the_selected_object_on_the_authority",
@@ -12846,7 +12846,7 @@ TEST_CASE( "native_furniture_drag_uses_operator_strength_and_moves_container_con
     CHECK( here.i_at( who.pos_bub() ).begin()->typeId() == itype_id( "test_rock" ) );
     CHECK( host.pos_bub() == tripoint_bub_ms( 30, 30, 0 ) );
     CHECK( host.get_moves() == host_moves );
-    CHECK( host.grab_point == tripoint_rel_ms::north );
+    CHECK( host.body_state().grab_point == tripoint_rel_ms::north );
     CHECK( host.get_grab_type() == object_type::VEHICLE );
 }
 
@@ -12905,15 +12905,15 @@ TEST_CASE( "hauling_selection_splits_only_on_authority_and_rejects_stale_or_dupl
     CHECK( who.is_hauling() == accepted );
     CHECK( load->charges == ( accepted ? 75 : 100 ) );
     if( accepted ) {
-        REQUIRE( who.haul_list.size() == 1 );
-        CHECK( who.haul_list.front()->charges == 25 );
-        CHECK( who.suppress_autohaul );
+        REQUIRE( who.inventory_state().haul_list.size() == 1 );
+        CHECK( who.inventory_state().haul_list.front()->charges == 25 );
+        CHECK( who.inventory_state().suppress_autohaul );
         CHECK( here.i_at( position ).size() == 2 );
         fixture.run( who, wire );
         CHECK( load->charges == 75 );
         CHECK( here.i_at( position ).size() == 2 );
     } else {
-        CHECK( who.haul_list.empty() );
+        CHECK( who.inventory_state().haul_list.empty() );
     }
 }
 
@@ -12946,11 +12946,11 @@ TEST_CASE( "hauling_preferences_and_turn_projection_do_not_toggle_native_gamepla
     CHECK( rng_get_engine() == rng );
     CHECK( get_avatar().is_hauling() );
     CHECK( get_avatar().is_autohauling() );
-    CHECK( get_avatar().hauling_filter == "rock" );
-    REQUIRE( get_avatar().haul_list.size() == 1 );
-    CHECK( get_avatar().haul_list.front() == load );
+    CHECK( get_avatar().inventory_state().hauling_filter == "rock" );
+    REQUIRE( get_avatar().inventory_state().haul_list.size() == 1 );
+    CHECK( get_avatar().inventory_state().haul_list.front() == load );
     CHECK( extra->charges == 100 );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "native_vehicle_drag_bills_and_moves_the_actual_operator_object",
@@ -13080,12 +13080,12 @@ TEST_CASE( "moving_shared_furniture_invalidates_other_players_old_hold",
             walk_move_choices{} ) );
     assign_authoritative_activity( second, move_furniture_activity_actor( tripoint_rel_ms::south, false,
             walk_move_choices{} ) );
-    REQUIRE( first.activity );
-    REQUIRE( second.activity );
-    second.activity.set_execution( GENERATE( activity_execution::local,
+    REQUIRE( first.mind().activity );
+    REQUIRE( second.mind().activity );
+    second.mind().activity.set_execution( GENERATE( activity_execution::local,
             activity_execution::authoritative ) );
     save_activity( second );
-    first.activity.actor->finish( first.activity, first );
+    first.mind().activity.actor->finish( first.mind().activity, first );
     REQUIRE( here.furn( target + tripoint::east ) == furn_str_id( "f_chair" ) );
     REQUIRE( first.pos_bub() == target );
     REQUIRE( first.validate_grab( here ) );
@@ -13093,8 +13093,8 @@ TEST_CASE( "moving_shared_furniture_invalidates_other_players_old_hold",
     here.furn_set( target, furn_str_id( "f_chair" ) );
     CHECK_FALSE( second.validate_grab( here ) );
     const auto rng = rng_get_engine();
-    second.activity.actor->finish( second.activity, second );
-    CHECK_FALSE( second.activity );
+    second.mind().activity.actor->finish( second.mind().activity, second );
+    CHECK_FALSE( second.mind().activity );
     CHECK( second.get_grab_type() == object_type::NONE );
     CHECK( second.pos_bub() == target + tripoint::north );
     CHECK( here.furn( target ) == furn_str_id( "f_chair" ) );
@@ -13115,17 +13115,17 @@ TEST_CASE( "saved_furniture_activity_does_not_take_over_a_new_grab",
     here.furn_set( target, furn_str_id( "f_chair" ) );
     who.grab( object_type::FURNITURE, tripoint_rel_ms::east );
     who.assign_activity( move_furniture_activity_actor( tripoint_rel_ms::east, false ) );
-    who.activity.set_execution( GENERATE( activity_execution::local,
+    who.mind().activity.set_execution( GENERATE( activity_execution::local,
                                           activity_execution::authoritative ) );
     save_activity( who );
-    player_activity stale = who.activity;
+    player_activity stale = who.mind().activity;
     who.cancel_activity();
     who.grab( object_type::FURNITURE, tripoint_rel_ms::east );
     const auto generation = who.grab_generation();
-    who.activity = std::move( stale );
+    who.mind().activity = std::move( stale );
     const auto rng = rng_get_engine();
-    who.activity.actor->finish( who.activity, who );
-    CHECK_FALSE( who.activity );
+    who.mind().activity.actor->finish( who.mind().activity, who );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.pos_bub() == origin );
     CHECK( who.grab_generation() == generation );
     CHECK( who.validate_grab( here ) );
@@ -13182,23 +13182,23 @@ TEST_CASE( "owned_furniture_finish_preserves_the_next_hauling_activity",
     const auto load = here.add_item_or_charges_ret_loc( origin, item( itype_id( "test_rock" ) ) );
     who.start_hauling( { load } );
     who.grab( object_type::FURNITURE, tripoint_rel_ms::east );
-    who.activity.set_execution( activity_execution::authoritative );
+    who.mind().activity.set_execution( activity_execution::authoritative );
     const walk_move_choices choices;
     REQUIRE( g->walk_move( who, destination, false, false, &choices ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_FURNITURE_MOVE" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_FURNITURE_MOVE" ) );
     CHECK( who.pos_bub() == origin );
     save_reload_activity( who );
-    who.activity.actor->finish( who.activity, who );
+    who.mind().activity.actor->finish( who.mind().activity, who );
     CHECK( who.pos_bub() == destination );
     CHECK( here.furn( destination + tripoint::east ) == furn_str_id( "f_chair" ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_MOVE_ITEMS" ) );
-    CHECK( who.activity.execution() == activity_execution::authoritative );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_MOVE_ITEMS" ) );
+    CHECK( who.mind().activity.execution() == activity_execution::authoritative );
     who.set_moves( 100000 );
-    who.activity.actor->do_turn( who.activity, who );
+    who.mind().activity.actor->do_turn( who.mind().activity, who );
     CHECK( here.i_at( origin ).empty() );
     REQUIRE( here.i_at( destination ).size() == 1 );
     CHECK( here.i_at( destination ).begin()->typeId() == itype_id( "test_rock" ) );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
     CHECK( get_avatar().pos_bub() == tripoint_bub_ms( 30, 30, 0 ) );
 }
 
@@ -13217,23 +13217,23 @@ TEST_CASE( "furniture_activity_rejects_reassignment_and_replaced_target_after_re
     here.furn_set( target, furn_str_id( "f_chair" ) );
     who.grab( object_type::FURNITURE, tripoint_rel_ms::east );
     who.assign_activity( move_furniture_activity_actor( tripoint_rel_ms::east, false ) );
-    who.activity.set_execution( GENERATE( activity_execution::local,
+    who.mind().activity.set_execution( GENERATE( activity_execution::local,
                                           activity_execution::authoritative ) );
     save_activity( who );
     SECTION( "another body receives the saved job" ) {
         npc &other = fixture.remote();
         bind_feedback_player( other, 'b', 702 );
         other.grab( object_type::FURNITURE, tripoint_rel_ms::east );
-        other.activity = who.activity;
-        other.activity.actor->finish( other.activity, other );
-        CHECK_FALSE( other.activity );
+        other.mind().activity = who.mind().activity;
+        other.mind().activity.actor->finish( other.mind().activity, other );
+        CHECK_FALSE( other.mind().activity );
         CHECK( other.pos_bub() == origin );
         CHECK( here.furn( target ) == furn_str_id( "f_chair" ) );
     }
     SECTION( "the furniture was replaced" ) {
         here.furn_set( target, furn_str_id( "f_crate_o" ) );
-        who.activity.actor->finish( who.activity, who );
-        CHECK_FALSE( who.activity );
+        who.mind().activity.actor->finish( who.mind().activity, who );
+        CHECK_FALSE( who.mind().activity );
         CHECK( who.pos_bub() == origin );
         CHECK( here.furn( target ) == furn_str_id( "f_crate_o" ) );
     }
@@ -13242,7 +13242,7 @@ TEST_CASE( "furniture_activity_rejects_reassignment_and_replaced_target_after_re
         CHECK( who.get_grab_type() == object_type::NONE );
     }
     CHECK( host.get_grab_type() == object_type::VEHICLE );
-    CHECK( host.grab_point == tripoint_rel_ms::north );
+    CHECK( host.body_state().grab_point == tripoint_rel_ms::north );
 }
 
 TEST_CASE( "vehicle_loaded_furniture_uses_the_same_saved_activity_and_operator",
@@ -13275,11 +13275,11 @@ TEST_CASE( "vehicle_loaded_furniture_uses_the_same_saved_activity_and_operator",
     who.grab( object_type::FURNITURE_ON_VEHICLE, tripoint_rel_ms::east );
     assign_authoritative_activity( who, move_furniture_activity_actor( tripoint_rel_ms::east, false,
             walk_move_choices{} ) );
-    REQUIRE( who.activity );
-    who.activity.set_execution( GENERATE( activity_execution::local,
+    REQUIRE( who.mind().activity );
+    who.mind().activity.set_execution( GENERATE( activity_execution::local,
                                           activity_execution::authoritative ) );
     save_activity( who );
-    who.activity.actor->finish( who.activity, who );
+    who.mind().activity.actor->finish( who.mind().activity, who );
     CHECK( who.pos_bub() == target );
     CHECK( here.furn( destination ) == furn_str_id( "f_chair" ) );
     CHECK_FALSE( veh->part( part ).get_base().has_var( "tied_down_furniture" ) );
@@ -13316,19 +13316,19 @@ TEST_CASE( "furniture_hold_follows_loading_and_unloading_across_consecutive_step
     who.grab( object_type::FURNITURE, tripoint_rel_ms::east );
     assign_authoritative_activity( who, move_furniture_activity_actor( tripoint_rel_ms::east, false,
             walk_move_choices{} ) );
-    REQUIRE( who.activity );
-    who.activity.actor->finish( who.activity, who );
+    REQUIRE( who.mind().activity );
+    who.mind().activity.actor->finish( who.mind().activity, who );
     REQUIRE( who.pos_bub() == target );
     REQUIRE( who.get_grab_type() == object_type::FURNITURE_ON_VEHICLE );
     REQUIRE( who.validate_grab( here ) );
     CHECK( veh->part( trunk ).get_base().get_var( "tied_down_furniture" ) == "f_chair" );
     assign_authoritative_activity( who, move_furniture_activity_actor( tripoint_rel_ms::east, false,
             walk_move_choices{} ) );
-    REQUIRE( who.activity );
-    who.activity.set_execution( GENERATE( activity_execution::local,
+    REQUIRE( who.mind().activity );
+    who.mind().activity.set_execution( GENERATE( activity_execution::local,
                                           activity_execution::authoritative ) );
     save_activity( who );
-    who.activity.actor->finish( who.activity, who );
+    who.mind().activity.actor->finish( who.mind().activity, who );
     CHECK( who.pos_bub() == deck );
     CHECK( who.get_grab_type() == object_type::FURNITURE );
     CHECK( who.validate_grab( here ) );
@@ -13419,12 +13419,12 @@ ccb.runtime.hook("on_character_try_move", "move_character")
     const bool moved = !replace_destination && !cancel_move;
     CHECK( g->walk_move( who, destination, false, false, &choices ) == moved );
     CHECK( who.pos_bub() == ( moved ? destination : origin ) );
-    const auto &values = who.lua_character_state.for_mod( mod );
+    const auto &values = who.identity().lua_character_state.for_mod( mod );
     REQUIRE( values.count( "player_moves" ) == 1 );
     REQUIRE( values.count( "character_moves" ) == 1 );
     CHECK( std::get<int64_t>( values.at( "player_moves" ) ) == 1 );
     CHECK( std::get<int64_t>( values.at( "character_moves" ) ) == 1 );
-    CHECK( host.lua_character_state.for_mod( mod ).empty() );
+    CHECK( host.identity().lua_character_state.for_mod( mod ).empty() );
     CHECK( host.pos_bub() == tripoint_bub_ms( 30, 30, 0 ) );
 }
 #endif
@@ -13560,14 +13560,14 @@ TEST_CASE( "walking_request_runs_native_furniture_activity_on_the_requesting_pla
         out.member( "mode", "walk" );
         out.member( "choices", choices );
     } ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_FURNITURE_MOVE" ) );
-    CHECK( who.activity.execution() == activity_execution::authoritative );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_FURNITURE_MOVE" ) );
+    CHECK( who.mind().activity.execution() == activity_execution::authoritative );
     save_reload_activity( who );
     who.set_moves( 100000 );
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK( who.pos_bub() == chair );
     CHECK( here.furn( destination ) == furn_str_id( "f_chair" ) );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
     CHECK( get_avatar().pos_bub() == tripoint_bub_ms( 30, 30, 0 ) );
 }
 
@@ -13936,7 +13936,7 @@ TEST_CASE( "vertical_client_request_does_not_simulate_movement_or_consume_random
     CHECK( who.pos_bub() == origin );
     CHECK( who.get_stamina() == stamina );
     CHECK( rng_get_engine() == state );
-    CHECK( cata_mp::inventory_activity_view( who.activity ) );
+    CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
 }
 
 TEST_CASE( "vehicle_ladder_requests_bind_the_part_and_recompute_the_descent",
@@ -14106,7 +14106,7 @@ TEST_CASE( "vertical_preview_uses_authoritative_geometry_without_spending_a_turn
     CHECK( who.pos_bub() == origin );
     CHECK( who.get_moves() == 1000 );
     CHECK( who.get_stamina() == stamina );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( rng_get_engine() == before );
     if( accepted ) {
         vertical_move_prompt prompt;
@@ -14328,7 +14328,7 @@ TEST_CASE( "saved_glide_belongs_to_its_operator_and_cancel_cleans_only_that_flig
         out.member( "mode", "walk" );
         out.member( "glide_distance", 100000 ); // Flight physics is derived on the server.
     } ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_GLIDE" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_GLIDE" ) );
     REQUIRE( who.has_effect( efftype_id( "gliding" ) ) );
     REQUIRE( who.pos_bub() == origin + tripoint::east );
     const auto map_origin = here.get_abs_sub();
@@ -14339,7 +14339,7 @@ TEST_CASE( "saved_glide_belongs_to_its_operator_and_cancel_cleans_only_that_flig
         REQUIRE( who.pos_bub() == origin + tripoint( 2, 0, 0 ) );
         const auto wire = fixture.request( who, "cancel" );
         fixture.run( who, wire );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK_FALSE( who.has_effect( efftype_id( "gliding" ) ) );
         CHECK( who.pos_bub() == origin + tripoint( 2, 0, -1 ) );
         const int settled_moves = who.get_moves();
@@ -14347,12 +14347,12 @@ TEST_CASE( "saved_glide_belongs_to_its_operator_and_cancel_cleans_only_that_flig
         CHECK( who.get_moves() == settled_moves );
     }
     SECTION( "a copied activity cannot operate another character" ) {
-        host.activity = who.activity;
+        host.mind().activity = who.mind().activity;
         host.add_effect( efftype_id( "gliding" ), 1_turns, true );
-        host.activity.actor->do_turn( host.activity, host );
-        CHECK_FALSE( host.activity );
+        host.mind().activity.actor->do_turn( host.mind().activity, host );
+        CHECK_FALSE( host.mind().activity );
         CHECK( host.has_effect( efftype_id( "gliding" ) ) );
-        CHECK( who.activity.id() == activity_id( "ACT_GLIDE" ) );
+        CHECK( who.mind().activity.id() == activity_id( "ACT_GLIDE" ) );
         CHECK( who.pos_bub() == origin + tripoint::east );
     }
     SECTION( "relocation does not continue the old flight" ) {
@@ -14360,7 +14360,7 @@ TEST_CASE( "saved_glide_belongs_to_its_operator_and_cancel_cleans_only_that_flig
         here.ter_set( relocated, ter_id( "t_floor" ) );
         who.setpos( here, relocated, false );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK_FALSE( who.has_effect( efftype_id( "gliding" ) ) );
         CHECK( who.pos_bub() == relocated );
     }
@@ -14415,7 +14415,7 @@ TEST_CASE( "glide_start_callback_preserves_its_replacement_activity_and_removes_
         out.member( "mode", "walk" );
     } ) );
     REQUIRE( events.replaced );
-    CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     CHECK_FALSE( who.has_effect( efftype_id( "gliding" ) ) );
     CHECK( who.pos_bub() == bottom );
 }
@@ -14445,7 +14445,7 @@ TEST_CASE( "owned_safe_cracking_keeps_the_operator_and_the_saved_safe",
         } );
     };
     fixture.run( who, request() );
-    REQUIRE_FALSE( who.activity );
+    REQUIRE_FALSE( who.mind().activity );
     REQUIRE( here.furn( safe ) == locked );
 
     SECTION( "manual guessing rolls and spends the initiating player's moves once" ) {
@@ -14469,8 +14469,8 @@ TEST_CASE( "owned_safe_cracking_keeps_the_operator_and_the_saved_safe",
         REQUIRE( has_safecracking_tool( who ) );
         who.set_moves( 100 );
         fixture.run( who, request() );
-        REQUIRE( who.activity.id() == activity_id( "ACT_CRACKING" ) );
-        REQUIRE( who.activity.execution() == activity_execution::authoritative );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_CRACKING" ) );
+        REQUIRE( who.mind().activity.execution() == activity_execution::authoritative );
         save_reload_activity( who );
 
         Character *operator_after_save = &who;
@@ -14484,13 +14484,13 @@ TEST_CASE( "owned_safe_cracking_keeps_the_operator_and_the_saved_safe",
             expected = locked;
             who.setpos( here, origin + tripoint::west, false );
             host.setpos( here, origin, false );
-            host.activity = std::move( who.activity );
+            host.mind().activity = std::move( who.mind().activity );
             operator_after_save = &host;
         }
-        operator_after_save->activity.moves_left = 1;
+        operator_after_save->mind().activity.moves_left = 1;
         operator_after_save->set_moves( 100 );
         fixture.run( *operator_after_save, fixture.request( *operator_after_save, "step" ) );
-        CHECK_FALSE( operator_after_save->activity );
+        CHECK_FALSE( operator_after_save->mind().activity );
         REQUIRE( here.furn( safe ) == expected );
         if( expected == unlocked ) {
             choice.action = safe_action::open;
@@ -14834,7 +14834,7 @@ TEST_CASE( "client_furniture_selection_does_not_mutate_the_replica_or_gameplay_r
     CHECK( here.furn( target ).id() == choice.furniture );
     CHECK( here.i_at( target ).empty() );
     CHECK( rng_get_engine() == rng );
-    CHECK( cata_mp::inventory_activity_view( who.activity ) );
+    CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
 }
 
 TEST_CASE( "peek_viewpoints_belong_to_the_map_and_never_restore_a_stale_character_position",
@@ -15333,7 +15333,7 @@ TEST_CASE( "authoritative_automove_result_retries_an_opened_door_but_not_a_block
     SECTION( "blocked_action_does_not_skip_a_tile_or_start_destination_work" ) {
         pending->finish( who, here, false );
         CHECK_FALSE( who.has_destination() );
-        CHECK_FALSE( who.destination_point );
+        CHECK_FALSE( who.mind().destination_point );
     }
     SECTION( "a_canceled_route_cannot_be_resurrected" ) {
         who.clear_destination();
@@ -15408,7 +15408,7 @@ TEST_CASE( "automove_arrival_requires_the_destination_tile_and_new_routes_reset_
 
     SECTION( "last_step_in_flight_is_not_arrival" ) {
         CHECK_FALSE( who.has_destination_activity() );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( who.is_auto_moving() );
     }
     SECTION( "displacement_is_not_arrival" ) {
@@ -15419,7 +15419,7 @@ TEST_CASE( "automove_arrival_requires_the_destination_tile_and_new_routes_reset_
         who.setpos( here, destination, false );
         REQUIRE( who.has_destination_activity() );
         who.start_destination_activity();
-        CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
         CHECK_FALSE( who.has_destination_activity() );
         CHECK_FALSE( who.is_auto_moving() );
     }
@@ -15480,8 +15480,8 @@ TEST_CASE( "destination_activity_start_callbacks_keep_their_new_route",
     REQUIRE( events.fired );
     REQUIRE( who.get_auto_move_route().size() == 1 );
     CHECK( who.get_auto_move_route().front() == next );
-    CHECK( who.destination_point == here.get_abs( next ) );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK( who.mind().destination_point == here.get_abs( next ) );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "native_automove_result_retries_doors_once_and_stops_at_collisions",
@@ -15522,7 +15522,7 @@ TEST_CASE( "native_automove_result_retries_doors_once_and_stops_at_collisions",
     if( blocked ) {
         CHECK_FALSE( handled );
         CHECK_FALSE( who.is_auto_moving() );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
     } else {
         REQUIRE( handled );
         REQUIRE( here.ter( target ) == ter_id( "t_door_o" ) );
@@ -15538,7 +15538,7 @@ TEST_CASE( "native_automove_result_retries_doors_once_and_stops_at_collisions",
         CHECK( who.pos_bub() == target );
         CHECK( who.has_destination_activity() );
     }
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "client_last_automove_step_waits_for_position_before_destination_work",
@@ -15576,7 +15576,7 @@ TEST_CASE( "client_last_automove_step_waits_for_position_before_destination_work
     CHECK_FALSE( view.active );
     CHECK( who.has_destination_activity() == arrived );
     CHECK( who.is_auto_moving() == arrived );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.get_moves() == 100 );
 }
 
@@ -15599,7 +15599,7 @@ TEST_CASE( "native_deferred_work_preserves_the_retry_without_reviving_a_replaced
         pending->finish( who, here, false );
         REQUIRE( who.get_auto_move_route().size() == 1 );
         CHECK( who.get_auto_move_route().front() == target );
-        CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     }
     SECTION( "a_replacement_route_survives_an_old_failed_movement" ) {
         const auto replacement = who.pos_bub() + tripoint::south;
@@ -15612,7 +15612,7 @@ TEST_CASE( "native_deferred_work_preserves_the_retry_without_reviving_a_replaced
         who.clear_destination();
         REQUIRE( who.defer_move( target ) );
         CHECK( who.is_auto_moving() );
-        CHECK( who.destination_point == here.get_abs( target ) );
+        CHECK( who.mind().destination_point == here.get_abs( target ) );
         CHECK_FALSE( who.has_destination_activity() );
     }
 }
@@ -15658,10 +15658,10 @@ TEST_CASE( "owned_fire_start_keeps_its_operator_source_and_surface_across_save_l
     tool->ammo_set( itype_id( "butane" ), 100 );
     const std::string start = fire_request( fixture, who, tool, target );
     fixture.run( who, start );
-    REQUIRE( who.activity.id() == activity_id( "ACT_START_FIRE" ) );
-    const auto generation = who.activity.identity_generation();
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_START_FIRE" ) );
+    const auto generation = who.mind().activity.identity_generation();
     fixture.run( who, start );
-    CHECK( who.activity.identity_generation() == generation );
+    CHECK( who.mind().activity.identity_generation() == generation );
     CHECK( tool->ammo_remaining() == 100 );
     save_reload_activity( who );
     bool success = false;
@@ -15688,24 +15688,24 @@ TEST_CASE( "owned_fire_start_keeps_its_operator_source_and_surface_across_save_l
         npc &other = spawn_npc( { 60, 61 }, "test_talker" );
         clear_character( other, true );
         other.setpos( here, who.pos_bub(), false );
-        other.activity = who.activity;
-        other.activity.actor->do_turn( other.activity, other );
-        CHECK_FALSE( other.activity );
-        CHECK( who.activity.id() == activity_id( "ACT_START_FIRE" ) );
+        other.mind().activity = who.mind().activity;
+        other.mind().activity.actor->do_turn( other.mind().activity, other );
+        CHECK_FALSE( other.mind().activity );
+        CHECK( who.mind().activity.id() == activity_id( "ACT_START_FIRE" ) );
         copy = true;
     }
     if( !copy ) {
-        who.activity.moves_left = 1;
+        who.mind().activity.moves_left = 1;
         who.set_moves( 100 );
         const std::string step = fixture.request( who, "step" );
         fixture.run( who, step );
         fixture.run( who, step );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
     }
     CHECK( static_cast<bool>( here.get_field( target, field_type_id( "fd_fire" ) ) ) == success );
     CHECK( tool->ammo_remaining() == ( success ? 99 : 100 ) );
     CHECK( host.get_moves() == host_moves );
-    CHECK_FALSE( host.activity );
+    CHECK_FALSE( host.mind().activity );
 }
 
 TEST_CASE( "owned_fireplace_actions_keep_fuel_tools_and_recovery_with_the_acting_player",
@@ -15743,14 +15743,14 @@ TEST_CASE( "owned_fireplace_actions_keep_fuel_tools_and_recovery_with_the_acting
         here.add_item( tile, item( itype_id( "paper" ), calendar::turn, 200 ) );
         REQUIRE( here.is_flammable( tile ) );
         submit();
-        REQUIRE( who.activity.id() == activity_id( "ACT_START_FIRE" ) );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_START_FIRE" ) );
         save_reload_activity( who );
-        who.activity.moves_left = 1;
+        who.mind().activity.moves_left = 1;
         who.set_moves( 100 );
         const std::string step = fixture.request( who, "step" );
         fixture.run( who, step );
         fixture.run( who, step );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( here.get_field( tile, fire ) );
         CHECK( tool.pos_bub( here ) == supply );
         CHECK( tool->ammo_remaining() == 99 );
@@ -15838,10 +15838,10 @@ TEST_CASE( "owned_fire_uses_the_selected_tinder_once_and_rejects_replaced_tinder
     const auto selected = outcome == "missing_choice" ? item_location() : tinder;
     fixture.run( who, fire_request( fixture, who, tool, target, selected ) );
     if( outcome == "missing_choice" ) {
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( tinder );
     } else {
-        REQUIRE( who.activity.id() == activity_id( "ACT_START_FIRE" ) );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_START_FIRE" ) );
         CHECK( tinder );
         save_reload_activity( who );
         if( outcome == "replace" ) {
@@ -15852,11 +15852,11 @@ TEST_CASE( "owned_fire_uses_the_selected_tinder_once_and_rejects_replaced_tinder
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, outcome == "cancel" ? "cancel" : "step" ) );
         if( outcome == "finish" ) {
-            REQUIRE( who.activity.id() == activity_id( "ACT_START_FIRE" ) );
+            REQUIRE( who.mind().activity.id() == activity_id( "ACT_START_FIRE" ) );
             CHECK_FALSE( tinder );
             CHECK( here.i_at( supply ).empty() );
             save_reload_activity( who );
-            who.activity.moves_left = 1;
+            who.mind().activity.moves_left = 1;
             who.set_moves( 100 );
             const std::string finish = fixture.request( who, "step" );
             fixture.run( who, finish );
@@ -15864,12 +15864,12 @@ TEST_CASE( "owned_fire_uses_the_selected_tinder_once_and_rejects_replaced_tinder
         } else {
             CHECK( tinder );
         }
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
     }
     CHECK( static_cast<bool>( here.get_field( target,
             field_type_id( "fd_fire" ) ) ) == ( outcome == "finish" ) );
     CHECK( tool->ammo_remaining() == ( outcome == "finish" ? 99 : 100 ) );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "client_fire_selection_does_not_clear_or_spend_from_a_smoking_rack",
@@ -15890,7 +15890,7 @@ TEST_CASE( "client_fire_selection_does_not_clear_or_spend_from_a_smoking_rack",
     const auto rng = rng_get_engine();
     std::string method = "firestarter";
     REQUIRE( cata_mp::client_activate_item( tool, method, here.get_abs( target ) ) );
-    CHECK( cata_mp::inventory_activity_view( who.activity ) );
+    CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
     CHECK( contents );
     CHECK( contents.pos_bub( here ) == target );
     CHECK( tool->ammo_remaining() == 100 );
@@ -15954,7 +15954,7 @@ TEST_CASE( "owned_item_moving_conserves_charges_and_uses_the_selected_cargo_afte
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
     CHECK( carried->count() == 60 );
     const auto drop_step = step();
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     REQUIRE( here.i_at( ground ).size() == 1 );
     item_location pile( map_cursor( ground ), &here.i_at( ground ).only_item() );
     REQUIRE( pile->count() == 40 );
@@ -15970,7 +15970,7 @@ TEST_CASE( "owned_item_moving_conserves_charges_and_uses_the_selected_cargo_afte
     auto forged = load;
     ++forged.cargo;
     start( forged );
-    REQUIRE_FALSE( who.activity );
+    REQUIRE_FALSE( who.mind().activity );
     CHECK( pile->count() == 40 );
     CHECK( veh->get_items( veh->part( trunk ) ).empty() );
 
@@ -15992,8 +15992,8 @@ TEST_CASE( "owned_item_moving_conserves_charges_and_uses_the_selected_cargo_afte
         CHECK( veh->get_items( veh->part( trunk ) ).empty() );
         CHECK( pile->count() == 40 );
     }
-    CHECK_FALSE( who.activity );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( who.mind().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "owned_appliance_conversion_uses_the_registered_device_and_client_direction",
@@ -16470,7 +16470,7 @@ TEST_CASE( "owned_keg_actions_conserve_liquid_across_refill_drinking_and_saved_d
         choice.destination->kind = LD_ITEM;
         choice.destination->container = capture_item_source( who, who.get_wielded_item() );
         submit();
-        REQUIRE( who.activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
         save_reload_activity( who );
         SECTION( "same bottle" ) {
             step();
@@ -16478,13 +16478,13 @@ TEST_CASE( "owned_keg_actions_conserve_liquid_across_refill_drinking_and_saved_d
             CHECK( who.get_wielded_item()->only_item().charges == 2 );
             CHECK( batch.charges == 3 );
             step();
-            CHECK_FALSE( who.activity );
+            CHECK_FALSE( who.mind().activity );
             CHECK( batch.charges == 3 );
         }
         SECTION( "different bottle of the same type" ) {
             who.set_wielded_item( item( bottle ) );
             step();
-            CHECK_FALSE( who.activity );
+            CHECK_FALSE( who.mind().activity );
             CHECK( who.get_wielded_item()->is_container_empty() );
             CHECK( batch.charges == 5 );
         }
@@ -16496,19 +16496,19 @@ TEST_CASE( "owned_keg_actions_conserve_liquid_across_refill_drinking_and_saved_d
         choice.action = keg::operation::drink;
         choice.allow_consequences = true;
         who.set_thirst( 100 );
-        const auto water_before = who.stomach.get_water();
+        const auto water_before = who.metabolism().stomach.get_water();
         submit();
-        REQUIRE( who.activity.id() == activity_id( "ACT_CONSUME" ) );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_CONSUME" ) );
         fixture.run( who, fixture.request( who, "cancel" ) );
-        REQUIRE_FALSE( who.activity );
+        REQUIRE_FALSE( who.mind().activity );
         CHECK( batch.charges == 3 );
-        CHECK( who.stomach.get_water() == water_before );
+        CHECK( who.metabolism().stomach.get_water() == water_before );
         submit();
-        REQUIRE( who.activity.id() == activity_id( "ACT_CONSUME" ) );
-        who.activity.moves_left = 1;
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_CONSUME" ) );
+        who.mind().activity.moves_left = 1;
         step();
         CHECK( batch.charges == 2 );
-        CHECK( who.stomach.get_water() > water_before );
+        CHECK( who.metabolism().stomach.get_water() > water_before );
     }
 }
 
@@ -16605,7 +16605,7 @@ TEST_CASE( "owned_fermentation_conserves_supplies_and_resumes_exact_bottling",
     drain.destination->container = capture_item_source( who, container );
     submit( drain );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
     CHECK( container->empty() );
     const std::string first = fixture.request( who, "step" );
     fixture.run( who, first );
@@ -16617,16 +16617,16 @@ TEST_CASE( "owned_fermentation_conserves_supplies_and_resumes_exact_bottling",
 
     save_reload_activity( who );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
-    for( int turn = 0; turn < batch_size && who.activity; ++turn ) {
+    for( int turn = 0; turn < batch_size && who.mind().activity; ++turn ) {
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
     }
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( here.furn( target ) == open );
     CHECK( here.i_at( target ).empty() );
     CHECK( container->only_item().typeId() == product );
     CHECK( container->only_item().charges == batch_size );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "owned_smoking_rack_moves_exact_supplies_and_rejects_a_stale_quench",
@@ -16845,7 +16845,7 @@ TEST_CASE( "client_kiln_ignition_waits_for_authoritative_state",
     cata_mp::set_client_mode( true );
     REQUIRE( cata_mp::client_kiln_command( charcoal_kiln::capture( who, here, target,
             charcoal_kiln::operation::fire_bionic ) ) );
-    CHECK( cata_mp::inventory_activity_view( who.activity ) );
+    CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
     CHECK( here.furn( target ) == idle );
     CHECK( wood );
     CHECK( who.get_power_level() == starting_power );
@@ -16951,7 +16951,7 @@ TEST_CASE( "owned_salvage_consumes_only_the_selected_item_and_publishes_yield_on
     }
     CHECK( who.has_item( *tool ) );
     CHECK( get_avatar().get_moves() == host_moves );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "owned_salvage_rejects_a_changed_source_or_unconfirmed_equipment",
@@ -16991,7 +16991,7 @@ TEST_CASE( "owned_salvage_rejects_a_changed_source_or_unconfirmed_equipment",
     who.set_moves( 10000 );
     fixture.run( who, salvage_request( fixture, who, tool, selection ) );
     CHECK( original );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.has_item( *tool ) );
 }
 
@@ -17048,9 +17048,9 @@ TEST_CASE( "salvage_yield_survives_a_wield_event_replacing_or_retiring_the_opera
     }
     if( !retire ) {
         CHECK_FALSE( who.has_weapon() );
-        CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     }
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "salvage_drop_callbacks_leave_the_complete_yield_after_replacing_work",
@@ -17093,12 +17093,12 @@ for( const item &it : get_map().i_at( where ) )
     fixture.run( who, request );
     CHECK_FALSE( original );
     CHECK( who.get_value( "salvage_drop_seen" ).str() == "yes" );
-    CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     fixture.run( who, request );
     for( const auto &[type, amount] : expected ) {
         CHECK( salvage_count( &who, here, position, type ) == amount );
     }
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 namespace
@@ -17159,7 +17159,7 @@ TEST_CASE( "bulk_salvage_saves_the_original_queue_and_pays_each_cut_once",
     const std::string start = salvage_batch_request( fixture, who, tool,
     { select_salvage( who, first ), select_salvage( who, second ) } );
     fixture.run( who, start );
-    REQUIRE( who.activity.id() == activity_id( "ACT_LONGSALVAGE" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_LONGSALVAGE" ) );
     CHECK( first );
     CHECK( second );
     CHECK( tool->ammo_remaining() == 100 );
@@ -17184,13 +17184,13 @@ TEST_CASE( "bulk_salvage_saves_the_original_queue_and_pays_each_cut_once",
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK_FALSE( second );
     CHECK( later );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( tool->ammo_remaining() == 98 );
     for( const auto &[type, count] : expected ) {
         CHECK( salvage_count( &who, here, position, type ) == count * 2 );
     }
     CHECK( get_avatar().get_moves() == host_moves );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "bulk_salvage_cancels_without_redirecting_the_tool_or_sources",
@@ -17211,7 +17211,7 @@ TEST_CASE( "bulk_salvage_cancels_without_redirecting_the_tool_or_sources",
             item( itype_id( "blanket" ) ) ) );
     fixture.run( who, salvage_batch_request( fixture, who, tool,
     { select_salvage( who, first ), select_salvage( who, second ) } ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_LONGSALVAGE" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_LONGSALVAGE" ) );
     save_reload_activity( who );
     bool copied = false;
     SECTION( "same_slot_tool_replacement" ) {
@@ -17233,23 +17233,23 @@ TEST_CASE( "bulk_salvage_cancels_without_redirecting_the_tool_or_sources",
     }
     SECTION( "legacy_inventory_index_is_not_a_tool_identity" ) {
         JsonValue old = json_loader::from_string( R"({"index":-1})" );
-        who.activity.actor = longsalvage_activity_actor::deserialize( old );
+        who.mind().activity.actor = longsalvage_activity_actor::deserialize( old );
     }
     SECTION( "copied_activity_cannot_use_another_body" ) {
         npc &other = spawn_npc( { 61, 60 }, "test_talker" );
         clear_character( other, true );
         other.setpos( here, position, false );
         other.set_moves( 100 );
-        other.activity = who.activity;
-        other.activity.actor->do_turn( other.activity, other );
-        CHECK_FALSE( other.activity );
-        CHECK( who.activity.id() == activity_id( "ACT_LONGSALVAGE" ) );
+        other.mind().activity = who.mind().activity;
+        other.mind().activity.actor->do_turn( other.mind().activity, other );
+        CHECK_FALSE( other.mind().activity );
+        CHECK( who.mind().activity.id() == activity_id( "ACT_LONGSALVAGE" ) );
         copied = true;
     }
     if( !copied ) {
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
     }
     CHECK( first );
     CHECK( second );
@@ -17301,13 +17301,13 @@ TEST_CASE( "bulk_salvage_keeps_remaining_items_when_a_drop_callback_replaces_wor
     } );
     fixture.run( who, salvage_batch_request( fixture, who, tool,
     { select_salvage( who, first ), select_salvage( who, second ) } ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_LONGSALVAGE" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_LONGSALVAGE" ) );
     const std::string step = fixture.request( who, "step" );
     fixture.run( who, step );
     fixture.run( who, step );
     CHECK_FALSE( first );
     CHECK( second );
-    CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     CHECK( who.get_wielded_item()->ammo_remaining() == ( replaced_tool ? 100 : 99 ) );
     for( const auto &[type, count] : expected ) {
         CHECK( salvage_count( &who, here, position, type ) == count );
@@ -17334,7 +17334,7 @@ TEST_CASE( "client_bulk_salvage_sends_choices_without_cutting_or_spending_charge
     const auto rng = rng_get_engine();
     std::string method = "salvage";
     REQUIRE( cata_mp::client_activate_item( tool, method, std::nullopt, &choices ) );
-    CHECK( cata_mp::inventory_activity_view( who.activity ) );
+    CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
     CHECK( target );
     CHECK( tool->ammo_remaining() == 100 );
     CHECK( rng_get_engine() == rng );
@@ -17377,11 +17377,11 @@ TEST_CASE( "owned_butchery_reserves_and_processes_only_its_operators_corpse",
     const auto selection = select_butchery( who, corpse );
     const std::string start = butchery_request( fixture, who, { selection } );
     fixture.run( who, start );
-    REQUIRE( who.activity.id() == activity_id( "ACT_DISMEMBER" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_DISMEMBER" ) );
     CHECK( activity_helpers::activity_item_owned_by( *corpse, who ) );
-    const auto generation = who.activity.identity_generation();
+    const auto generation = who.mind().activity.identity_generation();
     fixture.run( who, start );
-    CHECK( who.activity.identity_generation() == generation );
+    CHECK( who.mind().activity.identity_generation() == generation );
     save_reload_activity( who );
     npc &other = spawn_npc( { 61, 60 }, "test_talker" );
     clear_character( other, true );
@@ -17389,14 +17389,14 @@ TEST_CASE( "owned_butchery_reserves_and_processes_only_its_operators_corpse",
     other.set_moves( 100 );
     other.set_wielded_item( item( itype_id( "knife_huge" ) ) );
     CHECK_FALSE( start_owned_butchery( other, { select_butchery( other, corpse ) } ) );
-    CHECK_FALSE( other.activity );
+    CHECK_FALSE( other.mind().activity );
     std::string last;
-    for( int turn = 0; who.activity && turn < 500; ++turn ) {
+    for( int turn = 0; who.mind().activity && turn < 500; ++turn ) {
         who.set_moves( 100 );
         last = fixture.request( who, "step" );
         fixture.run( who, last );
     }
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK_FALSE( corpse );
     const auto rng = rng_get_engine();
     const int moves = who.get_moves();
@@ -17404,7 +17404,7 @@ TEST_CASE( "owned_butchery_reserves_and_processes_only_its_operators_corpse",
     CHECK( rng_get_engine() == rng );
     CHECK( who.get_moves() == moves );
     CHECK( get_avatar().get_moves() == host_moves );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "owned_butchery_rejects_stale_or_forged_selections_before_mutation",
@@ -17438,7 +17438,7 @@ TEST_CASE( "owned_butchery_rejects_stale_or_forged_selections_before_mutation",
     const auto rng = rng_get_engine();
     const int moves = who.get_moves();
     fixture.run( who, butchery_request( fixture, who, selected ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( corpse );
     CHECK_FALSE( activity_helpers::activity_item_owned_by( *corpse, who ) );
     CHECK( rng_get_engine() == rng );
@@ -17456,7 +17456,7 @@ TEST_CASE( "saved_butchery_stops_for_wrong_body_location_or_corpse_and_releases_
     item_location corpse = here.add_item_or_charges_ret_loc( who.pos_bub(),
         item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
     fixture.run( who, butchery_request( fixture, who, { select_butchery( who, corpse ) } ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     save_reload_activity( who );
     bool copied = false;
     SECTION( "operator_moved" ) {
@@ -17478,17 +17478,17 @@ TEST_CASE( "saved_butchery_stops_for_wrong_body_location_or_corpse_and_releases_
         npc &other = spawn_npc( { 61, 60 }, "test_talker" );
         clear_character( other, true );
         other.setpos( here, who.pos_bub(), false );
-        other.activity = who.activity;
-        other.activity.actor->do_turn( other.activity, other );
-        CHECK_FALSE( other.activity );
-        CHECK( who.activity );
+        other.mind().activity = who.mind().activity;
+        other.mind().activity.actor->do_turn( other.mind().activity, other );
+        CHECK_FALSE( other.mind().activity );
+        CHECK( who.mind().activity );
         CHECK( activity_helpers::activity_item_owned_by( *corpse, who ) );
         copied = true;
     }
     if( !copied ) {
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         if( corpse ) {
             CHECK_FALSE( activity_helpers::activity_item_owned_by( *corpse, who ) );
             CHECK( corpse->is_corpse() );
@@ -17511,7 +17511,7 @@ TEST_CASE( "client_butchery_choice_does_not_start_native_work_or_claim_a_corpse"
     std::vector<butchery_selection> choices;
     REQUIRE( query_butchery_selection( who, { corpse }, butcher_type::DISMEMBER, choices ) );
     REQUIRE( cata_mp::client_start_butchery( choices ) );
-    CHECK( cata_mp::inventory_activity_view( who.activity ) );
+    CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
     CHECK( corpse );
     CHECK_FALSE( activity_helpers::activity_item_owned_by( *corpse, who ) );
     CHECK( rng_get_engine() == rng );
@@ -17588,9 +17588,9 @@ for( const item &value : get_map().i_at( pos ) )
     }
     CHECK( actual == expected );
     if( !retired ) {
-        CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     }
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "bleeding_marks_the_original_and_returns_real_saved_blood_sources",
@@ -17679,11 +17679,11 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
     corpse->set_var( butcher_progress_var( butcher_type::BLEED ), 1.0 );
     fixture.run( who, butchery_request( fixture, who,
     { select_butchery( who, corpse, butcher_type::BLEED ) } ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     who.set_moves( 100 );
     const std::string response = fixture.run( who, fixture.request( who, "step" ) );
-    REQUIRE( who.activity );
-    auto *actor = dynamic_cast<butchery_activity_actor *>( who.activity.actor.get() );
+    REQUIRE( who.mind().activity );
+    auto *actor = dynamic_cast<butchery_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     const item *preview = actor->pending_liquid( who );
     REQUIRE( preview );
@@ -17696,7 +17696,7 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
     view.allow_omitted_members();
     CHECK( view.get_int64( "liquid_source_uid" ) == original_id );
     save_reload_activity( who );
-    actor = dynamic_cast<butchery_activity_actor *>( who.activity.actor.get() );
+    actor = dynamic_cast<butchery_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     REQUIRE( actor->pending_liquid( who ) );
     CHECK( actor->pending_liquid( who )->uid().get_value() == original_id );
@@ -17747,7 +17747,7 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
         CHECK( second_bottle->empty() );
         who.set_moves( 0 );
         fixture.run( who, fixture.request( who, "cancel" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( remaining_on_ground() + bottle->only_item().charges == initial );
     }
     SECTION( "wrong_identity_or_other_players_container_cannot_receive_blood" ) {
@@ -17769,8 +17769,8 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
         npc &other = spawn_npc( { 61, 60 }, "test_talker" );
         clear_character( other, true );
         other.setpos( here, position, false );
-        other.activity = who.activity;
-        auto *copy = dynamic_cast<butchery_activity_actor *>( other.activity.actor.get() );
+        other.mind().activity = who.mind().activity;
+        auto *copy = dynamic_cast<butchery_activity_actor *>( other.mind().activity.actor.get() );
         REQUIRE( copy );
         CHECK_FALSE( copy->apply_liquid_choice( other, choice, false ) );
         CHECK_FALSE( copy->pending_liquid( other ) );
@@ -17786,11 +17786,11 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
             out.member( "liquid", choice );
         } ) );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( remaining_on_ground() == initial );
         CHECK( bottle->empty() );
     }
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 
@@ -17829,10 +17829,10 @@ TEST_CASE( "owned_disassembly_saves_original_queue_and_preparation_without_host_
     const auto second_choice = capture_disassembly( who, second, 1 );
     const std::string start = disassembly_request( fixture, who, { first_choice, second_choice } );
     const std::string response = fixture.run( who, start );
-    REQUIRE( who.activity.id() == activity_id( "ACT_DISASSEMBLE" ) );
-    const auto generation = who.activity.identity_generation();
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_DISASSEMBLE" ) );
+    const auto generation = who.mind().activity.identity_generation();
     fixture.run( who, start );
-    CHECK( who.activity.identity_generation() == generation );
+    CHECK( who.mind().activity.identity_generation() == generation );
     CHECK( first );
     CHECK( second );
     CHECK( activity_helpers::activity_item_owned_by( *first, who ) );
@@ -17842,7 +17842,7 @@ TEST_CASE( "owned_disassembly_saves_original_queue_and_preparation_without_host_
     state.allow_omitted_members();
     CHECK( state.has_object( "disassembly_prompt" ) );
     save_reload_activity( who );
-    auto *actor = dynamic_cast<disassemble_activity_actor *>( who.activity.actor.get() );
+    auto *actor = dynamic_cast<disassemble_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     REQUIRE( actor->pending_preparation( who ) );
     CHECK( actor->pending_preparation( who )->source.path.back() == first_id );
@@ -17863,25 +17863,25 @@ TEST_CASE( "owned_disassembly_saves_original_queue_and_preparation_without_host_
     fixture.run( who, choose );
     CHECK( actor->target->uid().get_value() == work_id );
     save_reload_activity( who );
-    actor = dynamic_cast<disassemble_activity_actor *>( who.activity.actor.get() );
+    actor = dynamic_cast<disassemble_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     REQUIRE( actor->target );
     // Resume a saved completed counter through the real native settlement path.
     actor->target->item_counter = 10000000;
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    REQUIRE( who.activity );
-    actor = dynamic_cast<disassemble_activity_actor *>( who.activity.actor.get() );
+    REQUIRE( who.mind().activity );
+    actor = dynamic_cast<disassemble_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     REQUIRE( actor->pending_preparation( who ) );
     CHECK( actor->pending_preparation( who )->source.path.back() == second_id );
     CHECK( activity_helpers::activity_item_owned_by( *second, who ) );
     who.set_moves( 0 );
     fixture.run( who, fixture.request( who, "cancel" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( second );
     CHECK_FALSE( activity_helpers::activity_item_owned_by( *second, who ) );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "owned_disassembly_rejects_forged_originals_and_preparation_before_consuming_them",
@@ -17911,7 +17911,7 @@ TEST_CASE( "owned_disassembly_rejects_forged_originals_and_preparation_before_co
     fixture.run( who, disassembly_request( fixture, who, failure == "duplicate" ?
                                            std::vector<disassembly_selection> { selected, selected } : std::vector<disassembly_selection> { selected } ) );
     if( prepare ) {
-        REQUIRE( who.activity );
+        REQUIRE( who.mind().activity );
         disassembly_preparation choice;
         choice.source = original->uid().get_value();
         choice.placement = craft_placement::work_on_ground;
@@ -17928,15 +17928,15 @@ TEST_CASE( "owned_disassembly_rejects_forged_originals_and_preparation_before_co
         fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
             out.member( "disassembly_choice", choice );
         } ) );
-        const auto *actor = dynamic_cast<disassemble_activity_actor *>( who.activity.actor.get() );
+        const auto *actor = dynamic_cast<disassemble_activity_actor *>( who.mind().activity.actor.get() );
         REQUIRE( actor );
         CHECK_FALSE( actor->target );
     } else {
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
     }
     CHECK( original );
     CHECK( who.get_moves() == 100 );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "saved_disassembly_claims_belong_to_one_operator_and_release_after_displacement",
@@ -17948,28 +17948,28 @@ TEST_CASE( "saved_disassembly_claims_belong_to_one_operator_and_release_after_di
     bind_feedback_player( who, 'a', 701 );
     item_location original = disassembly_original( who );
     fixture.run( who, disassembly_request( fixture, who, { capture_disassembly( who, original, 1 ) } ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     save_reload_activity( who );
     SECTION( "another_body_cannot_prepare_or_cancel_the_owners_claim" ) {
         npc &other = spawn_npc( { 61, 60 }, "test_talker" );
         clear_character( other, true );
         other.setpos( get_map(), who.pos_bub(), false );
-        other.activity = who.activity;
-        auto *copy = dynamic_cast<disassemble_activity_actor *>( other.activity.actor.get() );
+        other.mind().activity = who.mind().activity;
+        auto *copy = dynamic_cast<disassemble_activity_actor *>( other.mind().activity.actor.get() );
         REQUIRE( copy );
         disassembly_preparation choice;
         choice.source = original->uid().get_value();
         choice.placement = craft_placement::work_on_ground;
         CHECK_FALSE( copy->apply_preparation( other, choice ) );
-        other.activity.actor->do_turn( other.activity, other );
-        CHECK_FALSE( other.activity );
+        other.mind().activity.actor->do_turn( other.mind().activity, other );
+        CHECK_FALSE( other.mind().activity );
         CHECK( activity_helpers::activity_item_owned_by( *original, who ) );
-        CHECK( who.activity );
+        CHECK( who.mind().activity );
     }
     SECTION( "moving_beyond_interaction_range_releases_the_original_claim" ) {
         who.setpos( get_map(), who.pos_bub() + tripoint( 4, 0, 0 ), false );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK_FALSE( activity_helpers::activity_item_owned_by( *original, who ) );
     }
     CHECK( original );
@@ -17987,7 +17987,7 @@ TEST_CASE( "client_disassembly_selects_without_wielding_consuming_or_claiming",
     const auto rng = rng_get_engine();
     REQUIRE( who.disassemble( original, false, true ) );
     CHECK( original );
-    CHECK( cata_mp::inventory_activity_view( who.activity ) );
+    CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
     CHECK_FALSE( activity_helpers::activity_item_owned_by( *original, who ) );
     CHECK_FALSE( who.has_weapon() );
     CHECK( who.get_moves() == 0 );
@@ -18002,7 +18002,7 @@ item_location prepare_disassembly_work( reload_fixture &fixture, Character &who,
                                         const item_location &original )
 {
     fixture.run( who, disassembly_request( fixture, who, { capture_disassembly( who, original, 1 ) } ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     disassembly_preparation choice;
     choice.source = original->uid().get_value();
     choice.placement = craft_placement::work_on_ground;
@@ -18011,7 +18011,7 @@ item_location prepare_disassembly_work( reload_fixture &fixture, Character &who,
     fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "disassembly_choice", choice );
     } ) );
-    auto *actor = dynamic_cast<disassemble_activity_actor *>( who.activity.actor.get() );
+    auto *actor = dynamic_cast<disassemble_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     REQUIRE( actor->target );
     return actor->target;
@@ -18032,7 +18032,7 @@ TEST_CASE( "disassembly_publishes_workpiece_and_removed_mod_before_unwield_callb
     original->set_flag( flag_id( "RADIO_MOD" ) );
     const auto selection = capture_disassembly( who, original, 1 );
     fixture.run( who, disassembly_request( fixture, who, { selection } ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     const bool retire = GENERATE( false, true );
     class on_unwield : public event_subscriber
     {
@@ -18076,9 +18076,9 @@ TEST_CASE( "disassembly_publishes_workpiece_and_removed_mod_before_unwield_callb
     }
     if( !retire ) {
         CHECK_FALSE( who.has_weapon() );
-        CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     }
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "disassembly_drop_interruption_keeps_complete_native_yield_after_source_debit",
@@ -18123,9 +18123,9 @@ TEST_CASE( "disassembly_drop_interruption_keeps_complete_native_yield_after_sour
     CHECK( salvage_count( nullptr, here, position, itype_id( "cotton_patchwork" ) ) == 100 );
     CHECK( salvage_count( nullptr, here, position, itype_id( "string_36" ) ) == 1 );
     if( !retire ) {
-        CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     }
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "disassembly_liquid_components_save_and_fill_once_with_remainder_on_cancel",
@@ -18151,8 +18151,8 @@ TEST_CASE( "disassembly_liquid_components_save_and_fill_once_with_remainder_on_c
     const std::string response = fixture.run( who, finish );
     REQUIRE_FALSE( work );
     fixture.run( who, finish );
-    REQUIRE( who.activity );
-    auto *actor = dynamic_cast<disassemble_activity_actor *>( who.activity.actor.get() );
+    REQUIRE( who.mind().activity );
+    auto *actor = dynamic_cast<disassemble_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
     REQUIRE( actor->pending_liquid( who ) );
     const int64_t source = actor->pending_liquid( who )->uid().get_value();
@@ -18184,9 +18184,9 @@ TEST_CASE( "disassembly_liquid_components_save_and_fill_once_with_remainder_on_c
     save_reload_activity( who );
     who.set_moves( 0 );
     fixture.run( who, fixture.request( who, "cancel" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( salvage_count( nullptr, here, position, itype_id( "water_clean" ) ) + filled == 8 );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 namespace
@@ -18223,14 +18223,14 @@ TEST_CASE( "remote_tree_chopping_waits_for_saved_owner_direction_then_finishes_o
     here.ter_set( position, ter_str_id( "t_tree" ) );
     const int host_moves = get_avatar().get_moves();
     fixture.run( who, chopping_request( fixture, who, tool, true, position ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_CHOP_TREE" ) );
-    CHECK( who.activity.moves_total == chopping_work_moves( who, *tool ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_CHOP_TREE" ) );
+    CHECK( who.mind().activity.moves_total == chopping_work_moves( who, *tool ) );
     save_reload_activity( who );
-    who.activity.moves_left = 1;
+    who.mind().activity.moves_left = 1;
     who.set_moves( 1000 );
     const std::string pending = fixture.run( who, fixture.request( who, "step" ) );
-    REQUIRE( who.activity );
-    const auto *tree = dynamic_cast<const chop_tree_activity_actor *>( who.activity.actor.get() );
+    REQUIRE( who.mind().activity );
+    const auto *tree = dynamic_cast<const chop_tree_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( tree );
     CHECK( tree->pending_direction() );
     CHECK_FALSE( tree->ready_to_finish() );
@@ -18247,7 +18247,7 @@ TEST_CASE( "remote_tree_chopping_waits_for_saved_owner_direction_then_finishes_o
         fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
             out.member( "tree_direction", direction );
         } ) );
-        CHECK( who.activity );
+        CHECK( who.mind().activity );
         CHECK( who.get_moves() == moves );
         CHECK( here.ter( position ) == ter_str_id( "t_tree" ) );
     }
@@ -18272,15 +18272,15 @@ TEST_CASE( "remote_tree_chopping_waits_for_saved_owner_direction_then_finishes_o
         out.member( "tree_direction", tripoint_rel_ms( 1, 0, 0 ) );
     } );
     fixture.run( who, choice );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( events.cuts == 1 );
     CHECK( here.ter( position ) == ter_str_id( "t_stump" ) );
     who.assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
     fixture.run( who, choice );
     CHECK( events.cuts == 1 );
-    CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     CHECK( get_avatar().get_moves() == host_moves );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "saved_chopping_cancels_on_changed_surface_tool_operator_or_origin",
@@ -18295,7 +18295,7 @@ TEST_CASE( "saved_chopping_cancels_on_changed_surface_tool_operator_or_origin",
     const tripoint_bub_ms position( 61, 60, 0 );
     here.ter_set( position, ter_str_id( tree ? "t_tree" : "t_trunk" ) );
     fixture.run( who, chopping_request( fixture, who, tool, tree, position ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     save_reload_activity( who );
     if( change == "surface" ) {
         here.ter_set( position, ter_str_id( "t_dirt" ) );
@@ -18304,19 +18304,19 @@ TEST_CASE( "saved_chopping_cancels_on_changed_surface_tool_operator_or_origin",
     } else if( change == "origin" ) {
         who.setpos( here, tripoint_bub_ms( 60, 61, 0 ) );
     }
-    who.activity.moves_left = 0;
+    who.mind().activity.moves_left = 0;
     who.set_moves( 100 );
     if( change == "operator" ) {
         avatar &other = get_avatar();
         other.setpos( here, who.pos_bub() );
-        other.activity = who.activity;
+        other.mind().activity = who.mind().activity;
         other.set_moves( 100 );
-        other.activity.do_turn( other );
-        CHECK_FALSE( other.activity );
-        CHECK( who.activity );
+        other.mind().activity.do_turn( other );
+        CHECK_FALSE( other.mind().activity );
+        CHECK( who.mind().activity );
     } else {
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
     }
     CHECK( here.ter( position ) == ter_str_id( change == "surface" ? "t_dirt" :
             tree ? "t_tree" : "t_trunk" ) );
@@ -18334,7 +18334,7 @@ TEST_CASE( "chopping_logs_publishes_native_yield_before_interrupted_drop_and_can
     const tripoint_bub_ms position( 61, 60, 0 );
     here.ter_set( position, ter_str_id( "t_trunk" ) );
     fixture.run( who, chopping_request( fixture, who, tool, false, position ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_CHOP_LOGS" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_CHOP_LOGS" ) );
     save_reload_activity( who );
     who.set_value( "retire_chopper", retire ? "yes" : "no" );
     itype &log = *const_cast<itype *>( item::find_type( itype_id( "log" ) ) );
@@ -18357,7 +18357,7 @@ TEST_CASE( "chopping_logs_publishes_native_yield_before_interrupted_drop_and_can
         }
         return std::nullopt;
     } );
-    who.activity.moves_left = 1;
+    who.mind().activity.moves_left = 1;
     who.set_moves( 1000 );
     const std::string step = fixture.request( who, "step" );
     fixture.run( who, step );
@@ -18369,7 +18369,7 @@ TEST_CASE( "chopping_logs_publishes_native_yield_before_interrupted_drop_and_can
     if( !retire ) {
         fixture.run( who, step );
         CHECK( salvage_count( nullptr, here, position, itype_id( "log" ) ) == logs );
-        CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     }
 }
 
@@ -18385,10 +18385,10 @@ TEST_CASE( "zone_chopping_keeps_automatic_direction_and_client_entry_only_sends_
         bind_feedback_player( who, 'a', 701 );
         auto tool = chopping_tool( who );
         REQUIRE( start_chopping_work( who, tool, here.get_abs( position ), true ) );
-        who.activity.moves_left = 1;
+        who.mind().activity.moves_left = 1;
         who.set_moves( 1000 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( here.ter( position ) == ter_str_id( "t_stump" ) );
     }
     SECTION( "frontend does not cut or consume time" ) {
@@ -18403,7 +18403,7 @@ TEST_CASE( "zone_chopping_keeps_automatic_direction_and_client_entry_only_sends_
         CHECK( who.get_moves() == 0 );
         CHECK( cata_mp::is_client_waiting_for_ack() );
         CHECK( rng_get_engine() == rng );
-        CHECK( who.activity.execution() == activity_execution::presentation );
+        CHECK( who.mind().activity.execution() == activity_execution::presentation );
         cata_mp::set_client_mode( false );
     }
 }
@@ -18442,8 +18442,8 @@ TEST_CASE( "plank_work_spends_only_the_selected_log_once_and_retains_native_canc
     const int host_moves = get_avatar().get_moves();
     const std::string start = plank_request( fixture, who, tool, choice );
     fixture.run( who, start );
-    REQUIRE( who.activity.id() == activity_id( "ACT_CHOP_PLANKS" ) );
-    CHECK( who.activity.moves_total == to_moves<int>( 20_minutes ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_CHOP_PLANKS" ) );
+    CHECK( who.mind().activity.moves_total == to_moves<int>( 20_minutes ) );
     CHECK( first );
     CHECK_FALSE( selected );
     fixture.run( who, start );
@@ -18453,7 +18453,7 @@ TEST_CASE( "plank_work_spends_only_the_selected_log_once_and_retains_native_canc
     const std::string cancel = fixture.request( who, "cancel" );
     fixture.run( who, cancel );
     fixture.run( who, cancel );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( salvage_count( nullptr, get_map(), who.pos_bub(), itype_id( "log" ) ) == 1 );
     CHECK( salvage_count( nullptr, get_map(), who.pos_bub(), itype_id( "2x4" ) ) == 0 );
     CHECK( get_avatar().get_moves() == host_moves );
@@ -18471,7 +18471,7 @@ TEST_CASE( "plank_choices_and_saved_work_do_not_adopt_another_source_or_operator
     SECTION( "a missing log is rejected without spending the nearby one" ) {
         choice.log.path.back() += 1000000;
         fixture.run( who, plank_request( fixture, who, tool, choice ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( log );
     }
     SECTION( "another character's log cannot be submitted as the operator's" ) {
@@ -18480,7 +18480,7 @@ TEST_CASE( "plank_choices_and_saved_work_do_not_adopt_another_source_or_operator
         const auto foreign = other.get_wielded_item();
         choice.log = capture_item_source( other, foreign );
         fixture.run( who, plank_request( fixture, who, tool, choice ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( foreign );
         CHECK( log );
     }
@@ -18494,19 +18494,19 @@ TEST_CASE( "plank_choices_and_saved_work_do_not_adopt_another_source_or_operator
     }
     SECTION( "saved work cancels on source or owner displacement" ) {
         fixture.run( who, plank_request( fixture, who, tool, choice ) );
-        REQUIRE( who.activity );
+        REQUIRE( who.mind().activity );
         save_reload_activity( who );
         const std::string changed = GENERATE( "tool", "origin", "operator" );
-        who.activity.moves_left = 0;
+        who.mind().activity.moves_left = 0;
         who.set_moves( 100 );
         if( changed == "operator" ) {
             avatar &other = get_avatar();
             other.setpos( here, who.pos_bub() );
-            other.activity = who.activity;
+            other.mind().activity = who.mind().activity;
             other.set_moves( 100 );
-            other.activity.do_turn( other );
-            CHECK_FALSE( other.activity );
-            CHECK( who.activity );
+            other.mind().activity.do_turn( other );
+            CHECK_FALSE( other.mind().activity );
+            CHECK( who.mind().activity );
         } else {
             if( changed == "tool" ) {
                 who.set_wielded_item( item( itype_id( "ax" ) ) );
@@ -18514,7 +18514,7 @@ TEST_CASE( "plank_choices_and_saved_work_do_not_adopt_another_source_or_operator
                 who.setpos( here, who.pos_bub() + point::east );
             }
             fixture.run( who, fixture.request( who, "step" ) );
-            CHECK_FALSE( who.activity );
+            CHECK_FALSE( who.mind().activity );
         }
         CHECK( salvage_count( nullptr, here, tripoint_bub_ms( 60, 60, 0 ), itype_id( "2x4" ) ) == 0 );
     }
@@ -18531,7 +18531,7 @@ TEST_CASE( "plank_completion_keeps_native_yields_when_drop_callbacks_replace_or_
     const auto log = plank_log( who );
     fixture.run( who, plank_request( fixture, who, tool,
     { capture_item_source( who, log ), false } ) );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     save_reload_activity( who );
     const auto position = who.pos_bub();
     const auto before_roll = rng_get_engine();
@@ -18569,12 +18569,12 @@ TEST_CASE( "plank_completion_keeps_native_yields_when_drop_callbacks_replace_or_
     splinter.drop_action = drop;
     // Invoke completion directly so the comparison uses the native yield rolls,
     // without unrelated turn processing consuming RNG before those two rolls.
-    who.activity.actor->finish( who.activity, who );
+    who.mind().activity.actor->finish( who.mind().activity, who );
     CHECK( get_avatar().get_value( "plank_drop_callback" ).str() == "yes" );
     CHECK( salvage_count( nullptr, here, position, itype_id( "2x4" ) ) == planks );
     CHECK( salvage_count( nullptr, here, position, itype_id( "splinter" ) ) == std::max( 0, scraps ) );
     if( !retire ) {
-        CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+        CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     }
 }
 
@@ -18587,12 +18587,12 @@ TEST_CASE( "plank_native_entry_and_client_selection_share_the_original_ground_lo
     const auto log = plank_log( who );
     SECTION( "native tool activation starts paid work without another material menu" ) {
         who.invoke_item( tool.get_item(), "LUMBER" );
-        REQUIRE( who.activity.id() == activity_id( "ACT_CHOP_PLANKS" ) );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_CHOP_PLANKS" ) );
         CHECK_FALSE( log );
-        who.activity.moves_left = 1;
+        who.mind().activity.moves_left = 1;
         who.set_moves( 1000 );
-        who.activity.do_turn( who );
-        CHECK_FALSE( who.activity );
+        who.mind().activity.do_turn( who );
+        CHECK_FALSE( who.mind().activity );
         CHECK( salvage_count( nullptr, get_map(), who.pos_bub(), itype_id( "log" ) ) == 0 );
     }
     SECTION( "client sends the material identity without spending it" ) {
@@ -18604,7 +18604,7 @@ TEST_CASE( "plank_native_entry_and_client_selection_share_the_original_ground_lo
         CHECK( who.get_moves() == 0 );
         CHECK( cata_mp::is_client_waiting_for_ack() );
         CHECK( rng_get_engine() == before );
-        CHECK( who.activity.execution() == activity_execution::presentation );
+        CHECK( who.mind().activity.execution() == activity_execution::presentation );
         cata_mp::set_client_mode( false );
     }
     SECTION( "already-paid old saves can finish without spending another log" ) {
@@ -18613,11 +18613,11 @@ TEST_CASE( "plank_native_entry_and_client_selection_share_the_original_ground_lo
         player_activity old( *actor );
         old.placement = who.pos_abs();
         who.assign_activity( old );
-        REQUIRE( who.activity );
-        who.activity.moves_left = 1;
+        REQUIRE( who.mind().activity );
+        who.mind().activity.moves_left = 1;
         who.set_moves( 1000 );
-        who.activity.do_turn( who );
-        CHECK_FALSE( who.activity );
+        who.mind().activity.do_turn( who );
+        CHECK_FALSE( who.mind().activity );
         CHECK( log );
     }
 }
@@ -18661,9 +18661,9 @@ TEST_CASE( "plank_start_does_not_overwrite_an_activity_created_by_consuming_the_
     CHECK( events.called );
     CHECK_FALSE( log );
     CHECK( tool );
-    CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     fixture.run( who, start );
-    CHECK( who.activity.id() == activity_id( "ACT_WAIT" ) );
+    CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     CHECK( salvage_count( nullptr, get_map(), who.pos_bub(), itype_id( "2x4" ) ) == 0 );
 }
 
@@ -18687,15 +18687,15 @@ TEST_CASE( "tilling_uses_the_requesting_operator_and_original_ground_after_save"
         out.member( "target", here.get_abs( position ) );
     } );
     fixture.run( who, request );
-    REQUIRE( who.activity.id() == activity_id( "ACT_CHURN" ) );
-    CHECK( who.activity.moves_total == 18000 );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_CHURN" ) );
+    CHECK( who.mind().activity.moves_total == 18000 );
     save_reload_activity( who );
     SECTION( "complete and replay" ) {
-        who.activity.moves_left = 1;
+        who.mind().activity.moves_left = 1;
         who.set_moves( 1000 );
         const auto step = fixture.request( who, "step" );
         fixture.run( who, step );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( here.ter( position ) == ter_str_id( greenhouse ? "t_greenhouse_tilled" : "t_dirtmound" ) );
         here.ter_set( position, ter_str_id( "t_pavement" ) );
         fixture.run( who, step );
@@ -18703,14 +18703,14 @@ TEST_CASE( "tilling_uses_the_requesting_operator_and_original_ground_after_save"
     }
     SECTION( "replaced ground is not overwritten by completed work" ) {
         here.ter_set( position, ter_str_id( "t_pavement" ) );
-        who.activity.moves_left = 0;
+        who.mind().activity.moves_left = 0;
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( here.ter( position ) == ter_str_id( "t_pavement" ) );
     }
     CHECK( get_avatar().get_moves() == host_moves );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "automatic_tilling_rechecks_native_capability_and_client_tilling_only_sends_a_target",
@@ -18729,10 +18729,10 @@ TEST_CASE( "automatic_tilling_rechecks_native_capability_and_client_tilling_only
         if( lose_quality ) {
             who.set_wielded_item( item( itype_id( "rock" ) ) );
         }
-        who.activity.moves_left = 1;
+        who.mind().activity.moves_left = 1;
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( here.ter( position ) == ter_str_id( lose_quality ? "t_dirt" : "t_dirtmound" ) );
     }
     SECTION( "frontend neither changes soil nor starts native work" ) {
@@ -18752,7 +18752,7 @@ TEST_CASE( "automatic_tilling_rechecks_native_capability_and_client_tilling_only
         REQUIRE( cata_mp::client_activate_item( tool, method, here.get_abs( position ) ) );
         CHECK( g->multiplayer_session().client_inventory_activity.pending_request == pending );
         CHECK( rng_get_engine() == rng );
-        CHECK( who.activity.execution() == activity_execution::presentation );
+        CHECK( who.mind().activity.execution() == activity_execution::presentation );
         cata_mp::set_client_mode( false );
     }
 }
@@ -18769,7 +18769,7 @@ TEST_CASE( "kill_statistics_projection_is_private_and_changes_only_when_needed",
     get_avatar().get_kill_statistics().reset( { { killed, 8 } }, {} );
     remote.get_kill_statistics().reset( { { killed, 2 } }, {} );
     other.get_kill_statistics().reset( { { killed, 5 } }, {} );
-    remote.kill_xp = 33;
+    remote.identity().kill_xp = 33;
     const auto read_count = []( const JsonObject & frame ) {
         return frame.get_object( "kill_tracker" ).get_object( "kills" ).get_int( "mon_zombie" );
     };
@@ -18780,7 +18780,7 @@ TEST_CASE( "kill_statistics_projection_is_private_and_changes_only_when_needed",
     const JsonObject second_frame = json_loader::from_string(
                                         cata_mp::serialize_remote_player_state( second ) ).get_object();
     CHECK( read_count( second_frame ) == 5 );
-    remote.kill_xp = 34; // Other native effects can award XP without a kill.
+    remote.identity().kill_xp = 34; // Other native effects can award XP without a kill.
     const JsonObject unchanged = json_loader::from_string(
                                      cata_mp::serialize_remote_player_state( first ) ).get_object();
     CHECK_FALSE( unchanged.has_member( "kill_tracker" ) );
@@ -18856,10 +18856,10 @@ TEST_CASE( "farming_requests_spend_the_operator_resources_and_reject_stale_or_re
         fertilize.material = fertilizer_type;
         remote.set_moves( 100 );
         fixture.run( remote, encode( fertilize ) );
-        REQUIRE( remote.activity.id() == activity_id( "ACT_FERTILIZE_PLANT" ) );
-        CHECK( remote.activity.execution() == activity_execution::authoritative );
-        CHECK_FALSE( host.activity );
-        remote.activity.actor->finish( remote.activity, remote );
+        REQUIRE( remote.mind().activity.id() == activity_id( "ACT_FERTILIZE_PLANT" ) );
+        CHECK( remote.mind().activity.execution() == activity_execution::authoritative );
+        CHECK_FALSE( host.mind().activity );
+        remote.mind().activity.actor->finish( remote.mind().activity, remote );
         CHECK( remote.charges_of( fertilizer_type ) == 1 );
         CHECK( iexamine::is_plant_fertilized( *iexamine::get_seed_at( here, plot ) ) );
     }
@@ -18882,30 +18882,30 @@ TEST_CASE( "wild_plant_requests_create_owned_work_and_reject_replayed_or_stale_t
     } );
     SECTION( "request_creates_only_the_remote_activity_and_duplicate_does_not_restart_it" ) {
         fixture.run( remote, request );
-        REQUIRE( remote.activity.id() == activity_id( "ACT_FORAGE" ) );
-        CHECK( remote.activity.execution() == activity_execution::authoritative );
-        CHECK_FALSE( host.activity );
-        const auto generation = remote.activity.identity_generation();
+        REQUIRE( remote.mind().activity.id() == activity_id( "ACT_FORAGE" ) );
+        CHECK( remote.mind().activity.execution() == activity_execution::authoritative );
+        CHECK_FALSE( host.mind().activity );
+        const auto generation = remote.mind().activity.identity_generation();
         const auto random_before = rng_get_engine();
         fixture.run( remote, request );
-        CHECK( remote.activity.identity_generation() == generation );
+        CHECK( remote.mind().activity.identity_generation() == generation );
         CHECK( rng_get_engine() == random_before );
-        remote.activity.actor->finish( remote.activity, remote );
+        remote.mind().activity.actor->finish( remote.mind().activity, remote );
         CHECK( here.ter( plot ) != ter_str_id( "t_underbrush" ) );
-        CHECK_FALSE( host.activity );
+        CHECK_FALSE( host.mind().activity );
     }
     SECTION( "changed_surface_is_rejected_before_any_work_or_random_draw" ) {
         here.ter_set( plot, ter_str_id( "t_dirt" ) );
         const auto random_before = rng_get_engine();
         fixture.run( remote, request );
-        CHECK_FALSE( remote.activity );
+        CHECK_FALSE( remote.mind().activity );
         CHECK( here.ter( plot ) == ter_str_id( "t_dirt" ) );
         CHECK( rng_get_engine() == random_before );
     }
     SECTION( "an_unauthorized_request_cannot_start_native_foraging" ) {
         fixture.run( remote, request, false );
-        CHECK_FALSE( remote.activity );
-        CHECK_FALSE( host.activity );
+        CHECK_FALSE( remote.mind().activity );
+        CHECK_FALSE( host.mind().activity );
         CHECK( here.ter( plot ) == ter_str_id( "t_underbrush" ) );
     }
 }
@@ -19352,7 +19352,7 @@ TEST_CASE( "server_owned_training_charges_once_after_accepting_payment",
     remote.set_skill_level( driving, 0 );
     teacher.op_of_u.owed = 9000;
     teacher.opinion_of( remote.getID() ).owed = 250;
-    remote.cash = 5000;
+    remote.identity().cash = 5000;
     const int cost = calc_skill_training_cost_char( teacher, remote, driving );
     REQUIRE( cost > 250 );
     remote.set_wielded_item( item( itype_id( "9mm" ), calendar::turn, 100 ) );
@@ -19404,9 +19404,9 @@ TEST_CASE( "server_owned_training_charges_once_after_accepting_payment",
     const auto payment = choose( training, "Sounds good." );
     REQUIRE( payment.trade );
     CHECK( payment.trade->service_cost == cost );
-    CHECK_FALSE( remote.activity );
-    CHECK_FALSE( teacher.activity );
-    CHECK( remote.cash == 5000 );
+    CHECK_FALSE( remote.mind().activity );
+    CHECK_FALSE( teacher.mind().activity );
+    CHECK( remote.identity().cash == 5000 );
     CHECK( teacher.chatbin.skill == legacy_course );
     CHECK( teacher.opinion_of( remote.getID() ).owed == 250 );
 
@@ -19430,22 +19430,22 @@ TEST_CASE( "server_owned_training_charges_once_after_accepting_payment",
     SECTION( "confirmed_payment_starts_both_native_activities" ) {
         send_trade( reviewed, "confirm" );
         CHECK( fixture.reload.dialogue_session == nullptr );
-        CHECK( remote.activity.id() == activity_id( "ACT_TRAIN" ) );
-        CHECK( remote.activity.execution() == activity_execution::authoritative );
-        CHECK( teacher.activity.id() == activity_id( "ACT_TRAIN" ) );
+        CHECK( remote.mind().activity.id() == activity_id( "ACT_TRAIN" ) );
+        CHECK( remote.mind().activity.execution() == activity_execution::authoritative );
+        CHECK( teacher.mind().activity.id() == activity_id( "ACT_TRAIN" ) );
         send_trade( reviewed, "confirm" );
         CHECK_FALSE( tender );
-        CHECK( remote.cash == 5000 );
+        CHECK( remote.identity().cash == 5000 );
         CHECK( teacher.opinion_of( remote.getID() ).owed == reviewed.trade->owed_after );
     }
     SECTION( "cancelled_payment_leaves_training_and_balances_unchanged" ) {
         send_trade( reviewed, "close" );
         CHECK( fixture.reload.dialogue_session == nullptr );
-        CHECK_FALSE( remote.activity );
-        CHECK_FALSE( teacher.activity );
+        CHECK_FALSE( remote.mind().activity );
+        CHECK_FALSE( teacher.mind().activity );
         REQUIRE( tender );
         CHECK( tender->count() == tender_quantity );
-        CHECK( remote.cash == 5000 );
+        CHECK( remote.identity().cash == 5000 );
         CHECK( teacher.opinion_of( remote.getID() ).owed == 250 );
     }
     SECTION( "course_changed_after_the_quote_leaves_training_and_balances_unchanged" ) {
@@ -19453,15 +19453,15 @@ TEST_CASE( "server_owned_training_charges_once_after_accepting_payment",
         const auto stale = read_prompt( send_trade( reviewed, "confirm" ) );
         REQUIRE( stale.trade );
         CHECK_FALSE( stale.trade->reviewing );
-        CHECK_FALSE( remote.activity );
-        CHECK_FALSE( teacher.activity );
+        CHECK_FALSE( remote.mind().activity );
+        CHECK_FALSE( teacher.mind().activity );
         REQUIRE( tender );
         CHECK( tender->count() == tender_quantity );
-        CHECK( remote.cash == 5000 );
+        CHECK( remote.identity().cash == 5000 );
         CHECK( teacher.opinion_of( remote.getID() ).owed == 250 );
     }
     CHECK( teacher.op_of_u.owed == 9000 );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "server_owned_seminar_enrolls_only_current_followers_and_charges_the_initiator",
@@ -19570,15 +19570,15 @@ TEST_CASE( "server_owned_seminar_enrolls_only_current_followers_and_charges_the_
     const auto rejected = read_prompt( enroll( enrollment, { peer.getID() } ) );
     REQUIRE( rejected.seminar );
     CHECK( rejected.seminar->id > enrollment.seminar->id );
-    CHECK_FALSE( teacher.activity );
-    CHECK_FALSE( peer.activity );
+    CHECK_FALSE( teacher.mind().activity );
+    CHECK_FALSE( peer.mind().activity );
 
     SECTION( "follower only is charged to the speaker" ) {
         enroll( rejected, { follower.getID() } );
         CHECK( fixture.reload.dialogue_session == nullptr );
-        CHECK( teacher.activity.id() == activity_id( "ACT_TRAIN" ) );
-        CHECK( follower.activity.id() == activity_id( "ACT_TRAIN" ) );
-        CHECK_FALSE( remote.activity );
+        CHECK( teacher.mind().activity.id() == activity_id( "ACT_TRAIN" ) );
+        CHECK( follower.mind().activity.id() == activity_id( "ACT_TRAIN" ) );
+        CHECK_FALSE( remote.mind().activity );
         enroll( rejected, { follower.getID() } );
         CHECK( teacher.opinion_of( remote.getID() ).owed == 9000 - cost );
     }
@@ -19603,12 +19603,12 @@ TEST_CASE( "server_owned_seminar_enrolls_only_current_followers_and_charges_the_
         const auto expired = read_prompt( trade_choice( review, "confirm" ) );
         REQUIRE( expired.trade );
         CHECK_FALSE( expired.trade->reviewing );
-        CHECK_FALSE( teacher.activity );
-        CHECK_FALSE( follower.activity );
+        CHECK_FALSE( teacher.mind().activity );
+        CHECK_FALSE( follower.mind().activity );
         CHECK( teacher.opinion_of( remote.getID() ).owed == 0 );
     }
-    CHECK_FALSE( peer.activity );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( peer.mind().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
     CHECK( teacher.op_of_u.owed == 17000 );
     CHECK( teacher.opinion_of( follower.getID() ).owed == 23000 );
 }
@@ -19858,7 +19858,7 @@ TEST_CASE( "radio_dialogue_requires_the_requesting_players_contact_and_radio",
     provider.chatbin.talk_radio = "TALK_TEST_SHOW_ALWAYS";
     provider.faction_representative = true;
     g->remove_npc_follower( provider.getID() );
-    get_avatar().faction_representatives.insert( provider.getID() );
+    get_avatar().identity().faction_representatives.insert( provider.getID() );
 
     const itype_id radio( "two_way_radio" );
     provider.i_add( item( radio ) );
@@ -19874,15 +19874,15 @@ TEST_CASE( "radio_dialogue_requires_the_requesting_players_contact_and_radio",
         } ) ) );
     };
 
-    remote.faction_representatives.insert( provider.getID() );
+    remote.identity().faction_representatives.insert( provider.getID() );
     CHECK_FALSE( call().get_object().has_object( "dialogue_prompt" ) );
-    remote.faction_representatives.clear();
+    remote.identity().faction_representatives.clear();
     remote.i_add( item( radio ) );
     const JsonValue denied = call();
     CHECK_FALSE( denied.get_object().has_object( "dialogue_prompt" ) );
     CHECK( denied.get_object().get_array( "radio_contacts" ).empty() );
 
-    remote.faction_representatives.insert( provider.getID() );
+    remote.identity().faction_representatives.insert( provider.getID() );
     const JsonValue accepted = call();
     const JsonObject reply = accepted.get_object();
     cata_mp::dialogue_view_prompt prompt;
@@ -19894,7 +19894,7 @@ TEST_CASE( "radio_dialogue_requires_the_requesting_players_contact_and_radio",
     REQUIRE( roster.size() == 1 );
     CHECK( roster.front().host_id == provider.getID() );
 
-    remote.faction_representatives.clear();
+    remote.identity().faction_representatives.clear();
     const JsonValue disconnected = json_loader::from_string( fixture.run( remote,
     fixture.request( remote, "choose", [&]( JsonOut & out ) {
         out.member( "dialogue_session", static_cast<int64_t>( prompt.session_id ) );
@@ -19928,14 +19928,14 @@ TEST_CASE( "owned_wear_queue_keeps_operator_and_item_identity_across_save",
         } ) );
     };
     start( { pants_intent, pants_intent } );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     start( { pants_intent, shirt_intent } );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
     who.set_moves( 1 );
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK( who.amount_worn( shirt_type ) == 1 );
     CHECK_FALSE( who.get_wielded_item() );
-    REQUIRE( who.activity );
+    REQUIRE( who.mind().activity );
     CHECK( who.amount_worn( pants_type ) == 0 );
 
     save_reload_activity( who );
@@ -19948,7 +19948,7 @@ TEST_CASE( "owned_wear_queue_keeps_operator_and_item_identity_across_save",
     who.set_moves( 1000 );
     const std::string step = fixture.request( who, "step" );
     fixture.run( who, step );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK_FALSE( pants );
     CHECK( static_cast<bool>( replacement ) == replace_pants );
     CHECK( who.amount_worn( pants_type ) == ( replace_pants ? 0 : 1 ) );
@@ -20005,7 +20005,7 @@ TEST_CASE( "owned_smash_uses_host_strength_and_keeps_confirmed_work_at_its_origi
         CHECK( who.get_stamina() < stamina );
         CHECK( here.get_map_damage( position ) == 0 );
         CHECK( here.ter( position ) == terrain );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         const int moves = who.get_moves();
         fixture.run( who, start );
         CHECK( who.get_moves() == moves );
@@ -20016,7 +20016,7 @@ TEST_CASE( "owned_smash_uses_host_strength_and_keeps_confirmed_work_at_its_origi
         who.reset_stats();
         who.set_wielded_item( item( itype_id( "bat" ) ) );
         fixture.run( who, smash_request( fixture, who, origin, target ) );
-        REQUIRE( who.activity.id() == activity_id( "ACT_BASH" ) );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_BASH" ) );
         REQUIRE( here.ter( position ) == terrain );
         const int initial_damage = here.get_map_damage( position );
         REQUIRE( initial_damage > 0 );
@@ -20040,7 +20040,7 @@ TEST_CASE( "owned_smash_uses_host_strength_and_keeps_confirmed_work_at_its_origi
         if( change != "none" ) {
             CHECK( here.ter( position ) == ( change == "move" ? terrain : floor ) );
             CHECK( here.get_map_damage( position ) == damage_before_step );
-            CHECK_FALSE( who.activity );
+            CHECK_FALSE( who.mind().activity );
         } else {
             CHECK( ( here.ter( position ) != terrain ||
                      here.get_map_damage( position ) > initial_damage ) );
@@ -20070,7 +20070,7 @@ TEST_CASE( "owned_smash_pulps_the_original_corpse_instead_of_bashing_the_ground"
     REQUIRE( corpse->can_revive() );
     const int damage = corpse->damage();
     fixture.run( who, smash_request( fixture, who, who.pos_abs(), here.get_abs( position ) ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_PULP" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_PULP" ) );
     CHECK( here.get_map_damage( position ) == 0 );
     CHECK( corpse->damage() == damage );
     save_reload_activity( who );
@@ -20087,13 +20087,13 @@ TEST_CASE( "owned_smash_pulps_the_original_corpse_instead_of_bashing_the_ground"
     if( replace ) {
         CHECK_FALSE( corpse );
         CHECK( replacement->damage() == damage );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
     } else {
         CHECK( corpse->damage() > damage );
     }
     CHECK( here.ter( position ) == terrain );
     CHECK( here.get_map_damage( position ) == 0 );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "ground_food_is_harvested_and_consumed_by_the_requesting_actor",
@@ -20117,14 +20117,14 @@ TEST_CASE( "ground_food_is_harvested_and_consumed_by_the_requesting_actor",
             out.member( "item_type", "meat_cooked" );
         } );
     };
-    const auto host_stomach = get_avatar().stomach.contains();
-    const auto empty = who.stomach.contains();
+    const auto host_stomach = get_avatar().metabolism().stomach.contains();
+    const auto empty = who.metabolism().stomach.contains();
     consumption_events consumed;
 
     fixture.run( who, start( selection ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( here.ter( position ) == long_grass );
-    CHECK( who.stomach.contains() == empty );
+    CHECK( who.metabolism().stomach.contains() == empty );
 
     const trait_id grazer( "GRAZER" );
     who.set_mutation( grazer );
@@ -20134,34 +20134,34 @@ TEST_CASE( "ground_food_is_harvested_and_consumed_by_the_requesting_actor",
     auto wrong_tile = selection;
     wrong_tile.position += tripoint_rel_ms::east;
     fixture.run( who, start( wrong_tile ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( here.ter( position ) == long_grass );
 
     here.ter_set( position, tall_grass );
     fixture.run( who, start( selection ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( here.ter( position ) == tall_grass );
     here.ter_set( position, long_grass );
     const std::string harvest = start( selection );
     fixture.run( who, harvest );
-    REQUIRE( who.activity.id() == activity_id( "ACT_CONSUME" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_CONSUME" ) );
     CHECK( here.ter( position ) == grass );
-    CHECK( who.stomach.contains() == empty );
+    CHECK( who.metabolism().stomach.contains() == empty );
     save_reload_activity( who );
 
     const bool replace = GENERATE( false, true );
     if( replace ) {
         here.ter_set( position, tall_grass );
     }
-    who.activity.moves_left = 1;
+    who.mind().activity.moves_left = 1;
     who.set_moves( 100 );
     const auto step = fixture.request( who, "step" );
     fixture.run( who, step );
-    CHECK( who.stomach.contains() > empty );
-    CHECK( get_avatar().stomach.contains() == host_stomach );
+    CHECK( who.metabolism().stomach.contains() > empty );
+    CHECK( get_avatar().metabolism().stomach.contains() == host_stomach );
     CHECK( consumed.actors == std::vector<character_id> { who.getID() } );
     CHECK( here.ter( position ) == ( replace ? tall_grass : grazed ) );
-    CHECK( static_cast<bool>( who.activity ) == !replace );
+    CHECK( static_cast<bool>( who.mind().activity ) == !replace );
     fixture.run( who, step );
     fixture.run( who, harvest );
     CHECK( consumed.actors == std::vector<character_id> { who.getID() } );
@@ -20221,13 +20221,13 @@ TEST_CASE( "owned_vehicle_refill_preserves_the_selected_tank_and_liquid_through_
     auto wrong_part = selection;
     ++wrong_part.part_uid;
     fixture.run( who, vehicle_work_request( fixture, who, wrong_part ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.get_moves() == 100 );
     CHECK( original->charges == 100 );
 
     const auto request = vehicle_work_request( fixture, who, selection );
     fixture.run( who, request );
-    REQUIRE( who.activity.id() == activity_id( "ACT_VEHICLE" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_VEHICLE" ) );
     CHECK( who.get_moves() == 0 );
     CHECK( target->part( tank_index ).ammo_remaining() == 0 );
     save_reload_activity( who );
@@ -20241,14 +20241,14 @@ TEST_CASE( "owned_vehicle_refill_preserves_the_selected_tank_and_liquid_through_
     who.set_moves( 100 );
     const auto step = fixture.request( who, "step" );
     fixture.run( who, step );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( target->part( tank_index ).ammo_remaining() == ( replace ? 0 : 100 ) );
     CHECK( container->empty() == !replace );
     fixture.run( who, step );
     fixture.run( who, request );
     CHECK( target->part( tank_index ).ammo_remaining() == ( replace ? 0 : 100 ) );
     CHECK( container->empty() == !replace );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "owned_vehicle_install_rechecks_native_requirements_and_times_work_on_host",
@@ -20290,7 +20290,7 @@ TEST_CASE( "owned_vehicle_install_rechecks_native_requirements_and_times_work_on
     REQUIRE( who.fine_detail_vision_mod() <= 4 );
 
     fixture.run( who, vehicle_work_request( fixture, who, selection ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.get_moves() == 100 );
     CHECK( target->part_count_real() == part_count );
 
@@ -20298,18 +20298,18 @@ TEST_CASE( "owned_vehicle_install_rechecks_native_requirements_and_times_work_on
     auto wrong_deck = selection;
     wrong_deck.mount.z() = 1 - deck;
     fixture.run( who, vehicle_work_request( fixture, who, wrong_deck ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( target->part_count_real() == part_count );
     REQUIRE( validate_vehicle_work( who, here, *target, selection, nullptr,
                                     item_location() ) );
     fixture.run( who, vehicle_work_request( fixture, who, selection ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_VEHICLE" ) );
-    CHECK( who.activity.moves_left == to_moves<int>( 1_seconds ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_VEHICLE" ) );
+    CHECK( who.mind().activity.moves_left == to_moves<int>( 1_seconds ) );
     CHECK( target->part_count_real() == part_count );
-    who.activity.moves_left = 1;
+    who.mind().activity.moves_left = 1;
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( target->part_count_real() == part_count + 1 );
     CHECK_FALSE( target->parts_at_relative( selection.mount, false ).empty() );
     CHECK( target->parts_at_relative( wrong_deck.mount, false ).empty() );
@@ -20324,12 +20324,12 @@ TEST_CASE( "owned_vehicle_install_rechecks_native_requirements_and_times_work_on
     selection.variant = "unknown_variant";
     who.set_moves( 100 );
     fixture.run( who, vehicle_work_request( fixture, who, selection ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( target->part( index ).variant == old_variant );
     selection.variant = old_variant == "horizontal" ? "vertical" : "horizontal";
     REQUIRE( board.obj().variants.count( selection.variant ) == 1 );
     fixture.run( who, vehicle_work_request( fixture, who, selection ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_VEHICLE" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_VEHICLE" ) );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK( target->part( index ).variant == selection.variant );
@@ -20621,21 +20621,21 @@ TEST_CASE( "owned_handheld_cable_keeps_the_first_port_and_spends_only_the_origin
         selection.destination.reset();
         spool->link().length = 9;
         fixture.run( who, request( selection, identity ) );
-        REQUIRE( who.activity.id() == activity_id( "ACT_REEL_CABLE" ) );
-        CHECK( who.activity.moves_left == 600 );
+        REQUIRE( who.mind().activity.id() == activity_id( "ACT_REEL_CABLE" ) );
+        CHECK( who.mind().activity.moves_left == 600 );
         CHECK( spool->link_has_state( link_state::needs_reeling ) );
         save_reload_activity( who );
-        who.activity.moves_left = 1;
+        who.mind().activity.moves_left = 1;
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( who.amount_of( cord ) == 1 );
         CHECK( spool->has_no_links() );
         CHECK( first.part_count_real() == 1 );
         CHECK( second.part_count_real() == 1 );
     }
     CHECK( get_avatar().amount_of( cord ) == 0 );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }
 
 TEST_CASE( "owned_tow_cable_uses_two_current_parts_and_the_selected_towing_direction",
@@ -20823,13 +20823,13 @@ TEST_CASE( "owned_vehicle_siphon_uses_the_original_liquid_and_a_live_hose_after_
     choice.water->destination->container = capture_item_source( who, bottle );
 
     fixture.run( who, control_request( fixture, who, choice ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     CHECK( target->part( tank ).ammo_remaining() == 300 );
     item_location hose = who.i_add( item( itype_id( "hose" ), calendar::turn ) );
     REQUIRE( hose );
     who.invalidate_crafting_inventory();
     fixture.run( who, control_request( fixture, who, choice ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
     CHECK( bottle->empty() );
     save_reload_activity( who );
 
@@ -20851,7 +20851,7 @@ TEST_CASE( "owned_vehicle_siphon_uses_the_original_liquid_and_a_live_hose_after_
         CHECK( bottle->only_item().charges == serving );
         CHECK( target->part( tank ).ammo_remaining() == 300 - serving );
     } else {
-        CHECK_FALSE( who.activity );
+        CHECK_FALSE( who.mind().activity );
         CHECK( bottle->empty() );
         CHECK( target->part( tank ).ammo_remaining() == 300 );
     }
@@ -20884,16 +20884,16 @@ TEST_CASE( "owned_vehicle_siphon_drinks_once_from_the_selected_tank_after_save",
     choice.water->tank = target->part( tank ).get_base().uid().get_value();
     choice.water->liquid = target->part( tank ).get_base().only_item().uid().get_value();
     fixture.run( who, control_request( fixture, who, choice ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
 
     item_location hose( map_cursor( origin ), &here.add_item( origin, item( itype_id( "hose" ) ) ) );
     auto wrong_liquid = choice;
     wrong_liquid.water->liquid = choice.water->tank;
     fixture.run( who, control_request( fixture, who, wrong_liquid ) );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
 
     fixture.run( who, control_request( fixture, who, choice ) );
-    REQUIRE( who.activity.id() == activity_id( "ACT_CONSUME" ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_CONSUME" ) );
     CHECK( target->part( tank ).ammo_remaining() == 4 );
     save_reload_activity( who );
 
@@ -21003,31 +21003,31 @@ TEST_CASE( "owned_vehicle_mending_requires_the_selected_fault_part_and_resources
     who.i_add( item( itype_id( "wrench" ) ) );
     who.set_skill_level( mechanics, 2 );
     start( selection );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     item_location spare = who.i_add( item( belt ) );
     REQUIRE( spare );
     who.set_skill_level( mechanics, 0 );
     who.set_knowledge_level( mechanics, 0 );
     start( selection );
-    REQUIRE_FALSE( who.activity );
+    REQUIRE_FALSE( who.mind().activity );
 
     who.set_skill_level( mechanics, 2 );
     item_repair::mending_selection forged = selection;
     forged.fix = fault_fix_id( "mend_fault_fail_to_feed_manual_feed" );
     start( forged );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     forged = selection;
     forged.debug_toggle = true;
     forged.expected_fault = true;
     start( forged );
-    CHECK_FALSE( who.activity );
+    CHECK_FALSE( who.mind().activity );
     REQUIRE( target->has_fault( fault ) );
     REQUIRE( who.has_amount( belt, 1 ) );
 
     start( selection );
-    REQUIRE( who.activity.id() == activity_id( "ACT_MEND_ITEM" ) );
-    CHECK( who.activity.execution() == activity_execution::authoritative );
-    CHECK( who.activity.moves_left == to_moves<int>( 5_minutes ) );
+    REQUIRE( who.mind().activity.id() == activity_id( "ACT_MEND_ITEM" ) );
+    CHECK( who.mind().activity.execution() == activity_execution::authoritative );
+    CHECK( who.mind().activity.moves_left == to_moves<int>( 5_minutes ) );
     save_reload_activity( who );
     bool success = false;
     bool has_belt = true;
@@ -21049,15 +21049,15 @@ TEST_CASE( "owned_vehicle_mending_requires_the_selected_fault_part_and_resources
         spare.remove_item();
         has_belt = false;
     }
-    who.activity.moves_left = 1;
+    who.mind().activity.moves_left = 1;
     who.set_moves( 100 );
     const std::string step = fixture.request( who, "step" );
     fixture.run( who, step );
-    REQUIRE_FALSE( who.activity );
+    REQUIRE_FALSE( who.mind().activity );
     CHECK( target->has_fault( fault ) == !success );
     CHECK( who.has_amount( belt, 1 ) == has_belt );
     fixture.run( who, step );
     CHECK( target->has_fault( fault ) == !success );
     CHECK( who.has_amount( belt, 1 ) == has_belt );
-    CHECK_FALSE( get_avatar().activity );
+    CHECK_FALSE( get_avatar().mind().activity );
 }

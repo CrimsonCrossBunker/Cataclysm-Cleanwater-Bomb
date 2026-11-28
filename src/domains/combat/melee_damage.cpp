@@ -131,7 +131,7 @@ void Character::roll_all_damage( bool crit, damage_instance &di, bool average,
     }
     if( is_mounted() && get_steed_type() == steed_type::ANIMAL ) {
         const riding_config &config = get_riding_config();
-        const double equipment_multiplier = mounted_creature->pet_equipment_melee_damage_multiplier();
+        const double equipment_multiplier = body_state_.mounted_creature->pet_equipment_melee_damage_multiplier();
         for( damage_unit &unit : di.damage_units ) {
             double multiplier = equipment_multiplier;
             for( const auto &[damage_type, proficiency] : mounted_damage_proficiencies() ) {
@@ -148,8 +148,8 @@ void Character::roll_all_damage( bool crit, damage_instance &di, bool average,
 void Character::set_mounted_charge_damage_multiplier( const damage_type_id &damage_type,
         const float multiplier )
 {
-    mounted_charge_damage_type_ = damage_type;
-    mounted_charge_stab_multiplier_ = std::clamp( multiplier, 1.0f, 2.0f );
+    body_state_.mounted_charge_damage_type_ = damage_type;
+    body_state_.mounted_charge_stab_multiplier_ = std::clamp( multiplier, 1.0f, 2.0f );
 }
 
 void Character::set_mounted_charge_stab_multiplier( const float multiplier )
@@ -159,8 +159,8 @@ void Character::set_mounted_charge_stab_multiplier( const float multiplier )
 
 void Character::clear_mounted_charge_stab_multiplier()
 {
-    mounted_charge_stab_multiplier_ = 1.0f;
-    mounted_charge_damage_type_ = damage_type_id::NULL_ID();
+    body_state_.mounted_charge_stab_multiplier_ = 1.0f;
+    body_state_.mounted_charge_damage_type_ = damage_type_id::NULL_ID();
 }
 
 
@@ -439,8 +439,8 @@ void Character::roll_damage( const damage_type_id &dt, bool crit, damage_instanc
     if( dt->melee_only || dt->physical ) {
         const float weapon_damage_multiplier = is_mounted() &&
                                                get_steed_type() == steed_type::ANIMAL &&
-                                               dt == mounted_charge_damage_type_ ?
-                                               mounted_charge_stab_multiplier_ : 1.0f;
+                                               dt == body_state_.mounted_charge_damage_type_ ?
+                                               body_state_.mounted_charge_stab_multiplier_ : 1.0f;
         roll_melee_damage_internal( *this, dt, crit, di, average, weap, attack_vector, contact, crit_mod,
                                     target_cut_armor, weapon_damage_multiplier );
         return;

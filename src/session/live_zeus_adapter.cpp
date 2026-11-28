@@ -309,7 +309,7 @@ bool live_zeus_adapter::inspect_target( const world_target &target,
     out_snapshot.type_id = rc.character->is_avatar() ? "avatar" : "npc";
     out_snapshot.display_name = rc.character->disp_name();
     out_snapshot.fields = {
-        { "name", "Name", "identity", rc.character->name, true },
+        { "name", "Name", "identity", rc.character->identity().name, true },
         { "pos", "Position", "transform", to_wc( rc.character->pos_abs() ), false },
         { "hp", "HP", "stats", static_cast<std::int64_t>( rc.character->get_hp() ), true },
         { "moves", "Moves", "stats", static_cast<std::int64_t>( rc.character->get_moves() ), false }

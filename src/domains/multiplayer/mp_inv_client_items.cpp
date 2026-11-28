@@ -242,7 +242,7 @@ std::optional<bool> client_bionic_action( const bionic &bio, bionic_action actio
     if( action == bionic_action::activate &&
         bio.info().has_flag( json_flag_BIONIC_GUN ) ) {
         const item *gun = bionic_firearm_source( who, bio.get_uid() );
-        if( who.activity || !gun || gun->get_gun_bionic_drain() > who.get_power_level() ||
+        if( who.mind().activity || !gun || gun->get_gun_bionic_drain() > who.get_power_level() ||
             ( choices && !valid_bionic_activation_choices( who, bio, *choices ) ) ) {
             return false;
         }

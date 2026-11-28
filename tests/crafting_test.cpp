@@ -376,7 +376,7 @@ TEST_CASE( "available_recipes", "[recipes]" )
     }
 
     GIVEN( "an appropriate book" ) {
-        dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+        dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
         item_location craftbook = dummy.i_add( item( itype_manual_electronics ) );
         REQUIRE( craftbook->is_book() );
         REQUIRE_FALSE( craftbook->type->book->recipes.empty() );
@@ -417,7 +417,7 @@ TEST_CASE( "available_recipes", "[recipes]" )
 
     GIVEN( "an eink pc with a sushi recipe" ) {
         const recipe *r2 = &recipe_id( recipe_sushi_rice ).obj();
-        dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+        dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
         item_location eink = dummy.i_add( item( itype_eink_tablet_pc ) );
         eink->set_var( "EIPC_RECIPES", ",sushi_rice," );
         REQUIRE_FALSE( dummy.knows_recipe( r2 ) );
@@ -464,7 +464,7 @@ TEST_CASE( "crafting_with_a_companion", "[.]" )
 
         g->load_npcs();
 
-        CHECK( !dummy.in_vehicle );
+        CHECK( !dummy.body_state().in_vehicle );
         dummy.setpos( who.pos_abs() );
         const auto helpers( dummy.get_crafting_helpers() );
 
@@ -504,10 +504,10 @@ static void give_tools( const std::vector<item> &tools, const bool plug_in )
     Character &player_character = get_player_character();
     player_character.clear_worn();
     player_character.calc_encumbrance();
-    player_character.inv->clear();
+    player_character.inventory_state().inv->clear();
     player_character.remove_weapon();
     const item backpack( itype_debug_backpack );
-    player_character.worn.wear_item( player_character, backpack, false, false );
+    player_character.inventory_state().worn.wear_item( player_character, backpack, false, false );
 
     std::vector<item> boil;
     for( const item &gear : tools ) {
@@ -603,7 +603,7 @@ static void setup_test_craft( const recipe_id &rid )
     const recipe &rec = rid.obj();
     REQUIRE( player_character.morale_crafting_speed_multiplier( rec ) == 1.0 );
     REQUIRE( player_character.lighting_craft_speed_multiplier( rec ) == 1.0 );
-    REQUIRE( !player_character.activity );
+    REQUIRE( !player_character.mind().activity );
 
     // This really shouldn't be needed, but for some reason the tests fail for mingw builds without it
     player_character.learn_recipe( &rec );
@@ -611,8 +611,8 @@ static void setup_test_craft( const recipe_id &rid )
     player_character.remove_weapon();
     REQUIRE( !player_character.is_armed() );
     player_character.make_craft( rid, 1 );
-    REQUIRE( player_character.activity );
-    REQUIRE( player_character.activity.id() == ACT_CRAFT );
+    REQUIRE( player_character.mind().activity );
+    REQUIRE( player_character.mind().activity.id() == ACT_CRAFT );
     // Extra safety
     item_location wielded = player_character.get_wielded_item();
     REQUIRE( wielded );
@@ -630,7 +630,7 @@ static int actually_test_craft( const recipe_id &rid, int interrupt_after_turns,
     }
 
     int turns = 0;
-    while( player_character.activity.id() == ACT_CRAFT ) {
+    while( player_character.mind().activity.id() == ACT_CRAFT ) {
         if( turns >= interrupt_after_turns ||
             ( skill_level >= 0 &&
               static_cast<int>( player_character.get_skill_level( rid->skill_used ) ) > skill_level ) ) {
@@ -638,7 +638,7 @@ static int actually_test_craft( const recipe_id &rid, int interrupt_after_turns,
         }
         ++turns;
         player_character.set_moves( 100 );
-        player_character.activity.do_turn( player_character );
+        player_character.mind().activity.do_turn( player_character );
         if( turns % 60 == 0 ) {
             player_character.update_mental_focus();
         }
@@ -654,14 +654,14 @@ static int craft_until_step( const recipe_id &rid, int target_step )
     avatar &player_character = get_avatar();
 
     int guard = 0;
-    while( player_character.activity.id() == ACT_CRAFT ) {
+    while( player_character.mind().activity.id() == ACT_CRAFT ) {
         item_location craft = player_character.get_wielded_item();
         if( craft && craft->is_craft() && craft->get_current_step() >= target_step ) {
             break;
         }
         REQUIRE( ++guard < 100000 );
         player_character.set_moves( 100 );
-        player_character.activity.do_turn( player_character );
+        player_character.mind().activity.do_turn( player_character );
     }
     item_location craft = player_character.get_wielded_item();
     return ( craft && craft->is_craft() ) ? craft->get_current_step() : -1;
@@ -674,14 +674,14 @@ static int test_craft_for_prof( const recipe_id &rid, const proficiency_id &prof
     avatar &player_character = get_avatar();
 
     int turns = 0;
-    while( player_character.activity.id() == ACT_CRAFT ) {
+    while( player_character.mind().activity.id() == ACT_CRAFT ) {
         if( player_character.get_proficiency_practice( prof ) >= target_progress ) {
             set_time( midnight );
         }
 
         player_character.set_moves( 100 );
         player_character.set_focus( 100 );
-        player_character.activity.do_turn( player_character );
+        player_character.mind().activity.do_turn( player_character );
         ++turns;
     }
 
@@ -911,7 +911,7 @@ TEST_CASE( "UPS_shows_as_a_crafting_component", "[crafting][ups]" )
 {
     avatar dummy;
     clear_character( dummy );
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
     item_location ups = dummy.i_add( item( itype_UPS_ON ) );
     item ups_mag( ups->magazine_default() );
     ups_mag.ammo_set( ups_mag.ammo_default(), 259 );
@@ -934,7 +934,7 @@ TEST_CASE( "UPS_modded_tools", "[crafting][ups]" )
     clear_map_without_vision();
     clear_character( dummy );
     tripoint_bub_ms const test_loc = dummy.pos_bub();
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     item ups = GENERATE( item( itype_UPS_ON ), item( itype_test_ups ) );
     CAPTURE( ups.typeId() );
@@ -979,7 +979,7 @@ TEST_CASE( "UPS_modded_tools_dedup_one_pool_across_two_tools", "[crafting][ups]"
     // not a reservation API, so the shared external pool counts once.
     avatar dummy;
     clear_character( dummy );
-    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+    dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     // One UPS with N charges, carried.
     constexpr int ups_charges = 259;
@@ -1400,16 +1400,16 @@ TEST_CASE( "craft_step_charge_shortfall_rewinds_turn_progress",
 
     // Drive into the charged Solder step.
     int guard = 0;
-    while( u.activity.id() == ACT_CRAFT ) {
+    while( u.mind().activity.id() == ACT_CRAFT ) {
         item_location craft = u.get_wielded_item();
         if( craft && craft->is_craft() && craft->get_current_step() >= 1 ) {
             break;
         }
         REQUIRE( ++guard < 100000 );
         u.set_moves( 100 );
-        u.activity.do_turn( u );
+        u.mind().activity.do_turn( u );
     }
-    REQUIRE( u.activity.id() == ACT_CRAFT );
+    REQUIRE( u.mind().activity.id() == ACT_CRAFT );
 
     // Empty the tool mid-step so the next turn cannot cover its charge debit.
     for( item *it : u.items_with( []( const item & i ) {
@@ -1421,14 +1421,14 @@ TEST_CASE( "craft_step_charge_shortfall_rewinds_turn_progress",
 
     // Drive on until a step bucket crossing tries to debit the now-empty tool.
     int counter_before_fail = -1;
-    while( u.activity.id() == ACT_CRAFT ) {
+    while( u.mind().activity.id() == ACT_CRAFT ) {
         item_location craft = u.get_wielded_item();
         REQUIRE( craft );
         REQUIRE( craft->is_craft() );
         counter_before_fail = craft->item_counter;
         REQUIRE( ++guard < 100000 );
         u.set_moves( 100 );
-        u.activity.do_turn( u );
+        u.mind().activity.do_turn( u );
     }
 
     // The shortfall cancels the craft but leaves it resumable: progress is
@@ -1457,7 +1457,7 @@ TEST_CASE( "craft_terminal_verifier_cancels_on_missing_noncharged_tool",
     // Drive into the final 5% drift window so every bucket has already been
     // credited with both tools present.
     int guard = 0;
-    while( u.activity.id() == ACT_CRAFT ) {
+    while( u.mind().activity.id() == ACT_CRAFT ) {
         item_location craft = u.get_wielded_item();
         REQUIRE( craft );
         REQUIRE( craft->is_craft() );
@@ -1466,9 +1466,9 @@ TEST_CASE( "craft_terminal_verifier_cancels_on_missing_noncharged_tool",
         }
         REQUIRE( ++guard < 100000 );
         u.set_moves( 100 );
-        u.activity.do_turn( u );
+        u.mind().activity.do_turn( u );
     }
-    REQUIRE( u.activity.id() == ACT_CRAFT );
+    REQUIRE( u.mind().activity.id() == ACT_CRAFT );
     {
         item_location craft = u.get_wielded_item();
         REQUIRE( craft );
@@ -1491,10 +1491,10 @@ TEST_CASE( "craft_terminal_verifier_cancels_on_missing_noncharged_tool",
     }
     u.invalidate_crafting_inventory();
 
-    while( u.activity.id() == ACT_CRAFT ) {
+    while( u.mind().activity.id() == ACT_CRAFT ) {
         REQUIRE( ++guard < 100000 );
         u.set_moves( 100 );
-        u.activity.do_turn( u );
+        u.mind().activity.do_turn( u );
     }
 
     item_location after = u.get_wielded_item();
@@ -1732,15 +1732,15 @@ static int resume_craft()
     set_time( midday ); // Ensure light for crafting
     REQUIRE( player_character.crafting_speed_multiplier( *craft,
              std::optional<tripoint_bub_ms>( std::nullopt ) ) == 1.0 );
-    REQUIRE( !player_character.activity );
+    REQUIRE( !player_character.mind().activity );
     player_character.use( player_character.get_item_position( craft ) );
-    REQUIRE( player_character.activity );
-    REQUIRE( player_character.activity.id() == ACT_CRAFT );
+    REQUIRE( player_character.mind().activity );
+    REQUIRE( player_character.mind().activity.id() == ACT_CRAFT );
     int turns = 0;
-    while( player_character.activity.id() == ACT_CRAFT ) {
+    while( player_character.mind().activity.id() == ACT_CRAFT ) {
         ++turns;
         player_character.set_moves( 100 );
-        player_character.activity.do_turn( player_character );
+        player_character.mind().activity.do_turn( player_character );
         if( turns % 60 == 0 ) {
             player_character.update_mental_focus();
         }
@@ -2169,7 +2169,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
-            c.worn.wear_item( c, backpack, false, false );
+            c.inventory_state().worn.wear_item( c, backpack, false, false );
             c.i_add( plastic_bottle );
             c.i_add( plastic_bottle );
             c.i_add( plastic_bottle );
@@ -2220,11 +2220,11 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
-            c.worn.wear_item( c, backpack, false, false );
+            c.inventory_state().worn.wear_item( c, backpack, false, false );
             c.i_add( plastic_bottle );
             c.i_add( plastic_bottle );
             c.i_add( plastic_bottle );
-            REQUIRE( !( *c.worn.front().all_items_top().begin() )->empty_container() );
+            REQUIRE( !( *c.inventory_state().worn.front().all_items_top().begin() )->empty_container() );
             THEN( "player is prompted" ) {
                 craft_command cmd( &*recipe_makeshift_funnel, 1, false, &c, c.pos_bub() );
                 cmd.execute( true );
@@ -2270,7 +2270,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
-            c.worn.wear_item( c, backpack, false, false );
+            c.inventory_state().worn.wear_item( c, backpack, false, false );
             c.i_add( empty_plastic_bottle );
             c.i_add( empty_plastic_bottle );
             c.i_add( empty_plastic_bottle );
@@ -2278,7 +2278,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
             c.i_add( full_plastic_bottle );
             c.i_add( full_plastic_bottle );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
-            REQUIRE( c.worn.front().all_items_top().size() == 6 );
+            REQUIRE( c.inventory_state().worn.front().all_items_top().size() == 6 );
             THEN( "no prompt" ) {
                 REQUIRE( c.crafting_inventory().count_item( empty_plastic_bottle.typeId() ) == 6 );
                 craft_command cmd( &*recipe_makeshift_funnel, 1, false, &c, c.pos_bub() );
@@ -2286,7 +2286,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
                 item_filter filter = recipe_makeshift_funnel->get_component_filter();
                 CHECK( cmd.continue_prompt_liquids( filter, true ) == true );
                 CHECK( m.i_at( c.pos_bub() ).empty() );
-                CHECK( c.worn.front().all_items_top().size() == 6 );
+                CHECK( c.inventory_state().worn.front().all_items_top().size() == 6 );
             }
         }
 
@@ -2325,14 +2325,14 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
-            c.worn.wear_item( c, backpack, false, false );
+            c.inventory_state().worn.wear_item( c, backpack, false, false );
             c.i_add( empty_plastic_bottle );
             c.i_add( empty_plastic_bottle );
             c.i_add( full_plastic_bottle );
             c.i_add( full_plastic_bottle );
             c.i_add( full_plastic_bottle );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
-            REQUIRE( c.worn.front().all_items_top().size() == 5 );
+            REQUIRE( c.inventory_state().worn.front().all_items_top().size() == 5 );
             THEN( "player is prompted" ) {
                 REQUIRE( c.crafting_inventory().count_item( empty_plastic_bottle.typeId() ) == 5 );
                 craft_command cmd( &*recipe_makeshift_funnel, 1, false, &c, c.pos_bub() );
@@ -2340,7 +2340,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
                 item_filter filter = recipe_makeshift_funnel->get_component_filter();
                 CHECK( cmd.continue_prompt_liquids( filter, true ) == false );
                 CHECK( m.i_at( c.pos_bub() ).empty() );
-                CHECK( c.worn.front().all_items_top().size() == 5 );
+                CHECK( c.inventory_state().worn.front().all_items_top().size() == 5 );
             }
         }
     }
@@ -2377,7 +2377,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
-            c.worn.wear_item( c, backpack, false, false );
+            c.inventory_state().worn.wear_item( c, backpack, false, false );
             c.i_add( plastic_bottle );
             c.i_add( plastic_bottle );
             c.i_add( plastic_bottle );
@@ -2428,7 +2428,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
-            c.worn.wear_item( c, backpack, false, false );
+            c.inventory_state().worn.wear_item( c, backpack, false, false );
             c.i_add( plastic_bottle );
             c.i_add( plastic_bottle );
             c.i_add( plastic_bottle );
@@ -2439,7 +2439,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
             c.i_add( plastic_bottle );
             c.i_add( plastic_bottle );
             c.i_add( plastic_bottle );
-            REQUIRE( !( *c.worn.front().all_items_top().begin() )->empty_container() );
+            REQUIRE( !( *c.inventory_state().worn.front().all_items_top().begin() )->empty_container() );
             THEN( "player is prompted" ) {
                 craft_command cmd( &*recipe_makeshift_funnel, 3, false, &c, c.pos_bub() );
                 cmd.execute( true );
@@ -2485,7 +2485,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
-            c.worn.wear_item( c, backpack, false, false );
+            c.inventory_state().worn.wear_item( c, backpack, false, false );
             c.i_add( empty_plastic_bottle );
             c.i_add( empty_plastic_bottle );
             c.i_add( empty_plastic_bottle );
@@ -2500,7 +2500,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
             c.i_add( full_plastic_bottle );
             c.i_add( full_plastic_bottle );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
-            REQUIRE( c.worn.front().all_items_top().size() == 13 );
+            REQUIRE( c.inventory_state().worn.front().all_items_top().size() == 13 );
             THEN( "no prompt" ) {
                 REQUIRE( c.crafting_inventory().count_item( empty_plastic_bottle.typeId() ) == 13 );
                 craft_command cmd( &*recipe_makeshift_funnel, 3, false, &c, c.pos_bub() );
@@ -2508,7 +2508,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
                 item_filter filter = recipe_makeshift_funnel->get_component_filter();
                 CHECK( cmd.continue_prompt_liquids( filter, true ) == true );
                 CHECK( m.i_at( c.pos_bub() ).empty() );
-                CHECK( c.worn.front().all_items_top().size() == 13 );
+                CHECK( c.inventory_state().worn.front().all_items_top().size() == 13 );
             }
         }
 
@@ -2547,7 +2547,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
-            c.worn.wear_item( c, backpack, false, false );
+            c.inventory_state().worn.wear_item( c, backpack, false, false );
             c.i_add( empty_plastic_bottle );
             c.i_add( empty_plastic_bottle );
             c.i_add( empty_plastic_bottle );
@@ -2559,7 +2559,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
             c.i_add( full_plastic_bottle );
             c.i_add( full_plastic_bottle );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
-            REQUIRE( c.worn.front().all_items_top().size() == 10 );
+            REQUIRE( c.inventory_state().worn.front().all_items_top().size() == 10 );
             THEN( "player is prompted" ) {
                 REQUIRE( c.crafting_inventory().count_item( empty_plastic_bottle.typeId() ) == 10 );
                 craft_command cmd( &*recipe_makeshift_funnel, 3, false, &c, c.pos_bub() );
@@ -2567,7 +2567,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
                 item_filter filter = recipe_makeshift_funnel->get_component_filter();
                 CHECK( cmd.continue_prompt_liquids( filter, true ) == false );
                 CHECK( m.i_at( c.pos_bub() ).empty() );
-                CHECK( c.worn.front().all_items_top().size() == 10 );
+                CHECK( c.inventory_state().worn.front().all_items_top().size() == 10 );
             }
         }
     }
@@ -3573,7 +3573,7 @@ TEST_CASE( "prepared_craft_choices_roundtrip_without_consuming_materials",
             // Old component-only callers must still collect step tools later.
             selected.execute( true );
             REQUIRE( selected.prepare() );
-            CHECK_FALSE( crafter.activity );
+            CHECK_FALSE( crafter.mind().activity );
             REQUIRE( material );
             CHECK( material->uid().get_value() == uid );
             CHECK( get_remaining_charges( itype_soldering_iron_portable ) == 50 );
@@ -3585,12 +3585,12 @@ TEST_CASE( "prepared_craft_choices_roundtrip_without_consuming_materials",
             data.allow_omitted_members();
             std::optional<craft_command> accepted = craft_command::from_selection( crafter, data );
             REQUIRE( accepted );
-            CHECK_FALSE( crafter.activity );
+            CHECK_FALSE( crafter.mind().activity );
             REQUIRE( material );
             CHECK( material->uid().get_value() == uid );
             CHECK( get_remaining_charges( itype_soldering_iron_portable ) == 50 );
             accepted->execute_prepared();
-            CHECK( crafter.activity.id() == ACT_CRAFT );
+            CHECK( crafter.mind().activity.id() == ACT_CRAFT );
             CHECK_FALSE( material );
             CHECK_FALSE( craft_command::from_selection( crafter, data ) );
         }
@@ -3673,7 +3673,7 @@ TEST_CASE( "craft_choices_reject_missing_extra_and_reduced_requirements",
     const JsonObject data = value.get_object();
     data.allow_omitted_members();
     CHECK_FALSE( craft_command::from_selection( crafter, data ) );
-    CHECK_FALSE( crafter.activity );
+    CHECK_FALSE( crafter.mind().activity );
     CHECK( crafter.amount_of( itype_2x4 ) == 1 );
     CHECK( get_remaining_charges( itype_soldering_iron_portable ) == 50 );
 }
@@ -3880,7 +3880,7 @@ TEST_CASE( "craft_activity_rejects_a_missing_workpiece_before_using_its_recipe",
     avatar &crafter = get_avatar();
     item_location missing;
     crafter.assign_activity( craft_activity_actor( missing, false ) );
-    CHECK_FALSE( crafter.activity );
+    CHECK_FALSE( crafter.mind().activity );
 }
 
 TEST_CASE( "owned_craft_completion_keeps_native_single_result_wielding",
@@ -3894,10 +3894,10 @@ TEST_CASE( "owned_craft_completion_keeps_native_single_result_wielding",
     crafter.cancel_activity();
     workpiece->item_counter = 10000000;
     crafter.assign_activity( craft_activity_actor( workpiece, false, &crafter ) );
-    REQUIRE( crafter.activity );
+    REQUIRE( crafter.mind().activity );
     crafter.set_moves( 100 );
-    crafter.activity.do_turn( crafter );
-    CHECK_FALSE( crafter.activity );
+    crafter.mind().activity.do_turn( crafter );
+    CHECK_FALSE( crafter.mind().activity );
     REQUIRE( crafter.get_wielded_item() );
     CHECK( crafter.get_wielded_item()->typeId() == itype_cudgel );
     CHECK_FALSE( workpiece );
@@ -3946,7 +3946,7 @@ TEST_CASE( "owned_craft_consumes_a_wielded_ingredient_before_freeing_the_hand",
     auto accepted = craft_command::from_selection( crafter, input );
     REQUIRE( accepted );
     accepted->execute_prepared();
-    REQUIRE( crafter.activity.id() == ACT_CRAFT );
+    REQUIRE( crafter.mind().activity.id() == ACT_CRAFT );
     REQUIRE( crafter.get_wielded_item() );
     CHECK( crafter.get_wielded_item()->is_craft() );
     CHECK( crafter.get_wielded_item()->components.size() == 1 );
@@ -3967,11 +3967,11 @@ TEST_CASE( "owned_craft_repairs_only_after_the_owners_choice",
     const int paid = workpiece->get_step_tool_allocs().front().front().consumed_buckets;
     const int charges = get_remaining_charges( itype_soldering_iron_portable );
     crafter.assign_activity( craft_activity_actor( workpiece, false, &crafter ) );
-    auto *actor = dynamic_cast<craft_activity_actor *>( crafter.activity.actor.get() );
+    auto *actor = dynamic_cast<craft_activity_actor *>( crafter.mind().activity.actor.get() );
     REQUIRE( actor );
     CHECK( actor->waiting_for() == "repair" );
     crafter.set_moves( 100 );
-    crafter.activity.do_turn( crafter );
+    crafter.mind().activity.do_turn( crafter );
     CHECK( crafter.get_moves() == 100 );
     CHECK_FALSE( workpiece->has_tools_to_continue() );
     const auto selection = craft_resume_selection::prepare( crafter, *workpiece );

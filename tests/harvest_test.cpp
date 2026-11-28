@@ -196,7 +196,7 @@ static void do_butchery_timing( int expected_turns, butcher_type butchery_type,
     clear_character( u, true );
     u.set_skill_level( skill_firstaid, skill );
     u.set_skill_level( skill_survival, skill );
-    u.worn.wear_item( u, item( itype_debug_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_debug_backpack ), false, false );
     u.i_add( item( itype_fake_lift_light ) );
     u.i_add( item( itype_hacksaw ) );
     u.i_add( item( itype_knife_combat ) );
@@ -244,7 +244,7 @@ TEST_CASE( "butchery_sub_gram_harvest_items", "[harvest]" )
     clear_character( u, true );
     u.set_skill_level( skill_firstaid, 10 );
     u.set_skill_level( skill_survival, 10 );
-    u.worn.wear_item( u, item( itype_debug_backpack ), false, false );
+    u.inventory_state().worn.wear_item( u, item( itype_debug_backpack ), false, false );
     u.i_add( item( itype_knife_combat ) );
 
     monster bird( mon_chicken, mon_pos );

@@ -225,7 +225,7 @@ std::function < bool( const tripoint_bub_ms & ) > Character::get_path_avoid() co
 
 const pathfinding_settings &Character::get_pathfinding_settings() const
 {
-    return *path_settings;
+    return *mind_.path_settings;
 }
 
 
@@ -241,7 +241,7 @@ void Character::gravity_check()
     }
 #endif
     map &here = get_map();
-    if( here.is_open_air( pos_bub() ) && !in_vehicle && !has_effect_with_flag( json_flag_GLIDING ) &&
+    if( here.is_open_air( pos_bub() ) && !body_state_.in_vehicle && !has_effect_with_flag( json_flag_GLIDING ) &&
         here.try_fall( pos_bub(), this ) ) {
         here.update_visibility_cache( pos_bub().z() );
     }
@@ -258,7 +258,7 @@ void Character::gravity_check( map *here )
     }
 #endif
     const tripoint_bub_ms pos = pos_bub( *here );
-    if( here->is_open_air( pos ) && !in_vehicle && !has_effect_with_flag( json_flag_GLIDING ) &&
+    if( here->is_open_air( pos ) && !body_state_.in_vehicle && !has_effect_with_flag( json_flag_GLIDING ) &&
         here->try_fall( pos, this ) ) {
         here->update_visibility_cache( pos.z() );
     }
@@ -315,11 +315,11 @@ void Character::stagger()
 
 void Character::shift_destination( const point_rel_ms &shift )
 {
-    if( next_expected_position ) {
-        *next_expected_position += {shift, 0};
+    if( mind_.next_expected_position ) {
+        *mind_.next_expected_position += {shift, 0};
     }
 
-    for( tripoint_bub_ms &elem : auto_move_route ) {
+    for( tripoint_bub_ms &elem : mind_.auto_move_route ) {
         elem += {shift, 0};
     }
 }
@@ -331,25 +331,25 @@ void Character::set_destination( const std::vector < tripoint_bub_ms > &route,
         clear_destination();
         return;
     }
-    ++destination_generation_;
-    auto_move_route = route;
-    next_expected_position = std::nullopt;
+    ++mind_.destination_generation_;
+    mind_.auto_move_route = route;
+    mind_.next_expected_position = std::nullopt;
     set_destination_activity( new_destination_activity );
-    destination_point.emplace( get_map().get_abs( route.back() ) );
+    mind_.destination_point.emplace( get_map().get_abs( route.back() ) );
 }
 
 void Character::clear_destination()
 {
-    ++destination_generation_;
-    auto_move_route.clear();
+    ++mind_.destination_generation_;
+    mind_.auto_move_route.clear();
     clear_destination_activity();
-    destination_point = std::nullopt;
-    next_expected_position = std::nullopt;
+    mind_.destination_point = std::nullopt;
+    mind_.next_expected_position = std::nullopt;
 }
 
 uint64_t Character::destination_generation() const
 {
-    return destination_generation_;
+    return mind_.destination_generation_;
 }
 
 void Character::abort_automove()
@@ -382,24 +382,24 @@ void Character::abort_automove()
 bool Character::has_distant_destination() const
 {
     return has_destination() && !get_destination_activity().is_null() &&
-           get_destination_activity().id() == ACT_TRAVELLING && !omt_path.empty();
+           get_destination_activity().id() == ACT_TRAVELLING && !mind_.omt_path.empty();
 }
 
 bool Character::is_auto_moving() const
 {
-    return destination_point.has_value();
+    return mind_.destination_point.has_value();
 }
 
 bool Character::has_destination() const
 {
-    return !auto_move_route.empty();
+    return !mind_.auto_move_route.empty();
 }
 
 bool Character::has_destination_activity() const
 {
     // The last step is removed before movement is dispatched. An empty route
     // alone therefore proves neither arrival nor a successful movement reply.
-    const bool has_reached_destination = destination_point && pos_abs() == *destination_point;
+    const bool has_reached_destination = mind_.destination_point && pos_abs() == *mind_.destination_point;
     return !get_destination_activity().is_null() && has_reached_destination;
 }
 
@@ -419,7 +419,7 @@ void Character::start_destination_activity()
 
 std::vector < tripoint_bub_ms > &Character::get_auto_move_route()
 {
-    return auto_move_route;
+    return mind_.auto_move_route;
 }
 
 action_id Character::get_next_auto_move_direction()
@@ -428,9 +428,9 @@ action_id Character::get_next_auto_move_direction()
         return ACTION_NULL;
     }
 
-    if( next_expected_position ) {
+    if( mind_.next_expected_position ) {
         // Difference between where the character is and where we expect them to be after last auto-move.
-        tripoint_rel_ms diff = ( pos_bub() - *next_expected_position ).abs();
+        tripoint_rel_ms diff = ( pos_bub() - *mind_.next_expected_position ).abs();
         // This might differ by 1 (in z-direction), since the character might have crossed a ramp,
         // which teleported them a tile up or down. If the error is in x or y direction, we might as well
         // give them a turn to recover, as the move still might be vaild.
@@ -442,26 +442,26 @@ action_id Character::get_next_auto_move_direction()
             add_msg_debug( debugmode::DF_ACTIVITY,
                            "auto_move: OFF COURSE pos=(%d,%d) expected=(%d,%d) diff=(%d,%d,%d) route_left=%zu",
                            pos_bub().x(), pos_bub().y(),
-                           next_expected_position->x(), next_expected_position->y(),
-                           diff.x(), diff.y(), diff.z(), auto_move_route.size() );
+                           mind_.next_expected_position->x(), mind_.next_expected_position->y(),
+                           diff.x(), diff.y(), diff.z(), mind_.auto_move_route.size() );
             return ACTION_NULL;
         }
     }
 
-    const tripoint_rel_ms dp = auto_move_route.front() - pos_bub();
+    const tripoint_rel_ms dp = mind_.auto_move_route.front() - pos_bub();
     // Keep invalid steps intact until the caller cancels the route. In
     // particular, a distant XY tile with dz=1 must not become a stair action.
     if( std::max( { std::abs( dp.x() ), std::abs( dp.y() ), std::abs( dp.z() ) } ) != 1 ) {
         return ACTION_NULL;
     }
-    next_expected_position.emplace( auto_move_route.front() );
-    auto_move_route.erase( auto_move_route.begin() );
+    mind_.next_expected_position.emplace( mind_.auto_move_route.front() );
+    mind_.auto_move_route.erase( mind_.auto_move_route.begin() );
 
     add_msg_debug( debugmode::DF_ACTIVITY,
                    "auto_move: step dp=(%d,%d) pos=(%d,%d) target=(%d,%d) route_left=%zu",
                    dp.x(), dp.y(), pos_bub().x(), pos_bub().y(),
-                   next_expected_position->x(), next_expected_position->y(),
-                   auto_move_route.size() );
+                   mind_.next_expected_position->x(), mind_.next_expected_position->y(),
+                   mind_.auto_move_route.size() );
 
     return get_movement_action_from_delta( dp, iso_rotate::yes );
 }
@@ -614,8 +614,8 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
     }
     //for wielded items
     if( !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) &&
-        weapon.affects_fall() ) {
-        effective_force = std::max( 0, effective_force - weapon.fall_damage_reduction() );
+        inventory_.weapon.affects_fall() ) {
+        effective_force = std::max( 0, effective_force - inventory_.weapon.fall_damage_reduction() );
 
     }
     // Rescale for huge force

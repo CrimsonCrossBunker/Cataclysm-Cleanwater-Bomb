@@ -111,7 +111,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
                             kind == "autoclave" || kind == "mill" ||
                             kind == "item_move" || kind == "wear" || kind == "smash" ||
                             kind == "vehicle_work" || kind == "mend_fault" || kind == "repair_selected";
-    if( !who.activity ) {
+    if( !who.mind().activity ) {
         state.automatic_mining_target.reset();
     }
     const bool construction_request = kind == "construction" || kind == "construction_auto" ||
@@ -133,7 +133,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
         request.read( "wait", choice, true );
         state.refresh_observers = start_wait( who, here, choice, activity_execution::authoritative );
     } else if( kind == "zone_query" ) {
-        zone_editor_requested = !who.activity;
+        zone_editor_requested = !who.mind().activity;
         zone_action_menu = request.get_bool( "zone_actions", false );
     } else if( kind == "farming" ) {
         farming_command command;
@@ -245,7 +245,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
         const bool theft = request.get_bool( "allow_vehicle_theft", false );
         bash_activity_actor continuation( who, target, terrain, furniture,
                                           request.get_int64( "vehicle" ), theft );
-        if( !who.activity && who.get_moves() > 0 && origin == who.pos_abs() &&
+        if( !who.mind().activity && who.get_moves() > 0 && origin == who.pos_abs() &&
             continuation.can_smash_at( who, here ) ) {
             tripoint_bub_ms position = here.get_bub( target );
             if( melee::has_revivable_corpse( here, position ) ||
@@ -254,7 +254,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
                 state.changed_tiles.push_back( target );
                 state.refresh_observers = true;
                 const auto context = here.get_context_reference();
-                const auto activity = who.activity.identity_generation();
+                const auto activity = who.mind().activity.identity_generation();
                 const std::string name = here.has_furn( position ) ? here.furnname( position ) :
                                          here.tername( position );
                 const auto result = who.smash( here, position, theft );
@@ -267,7 +267,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
                                                    _( "<npcname> can't damage the %s." ), name );
                     }
                 }
-                if( lifetime && context && who.activity.identity_generation() == activity &&
+                if( lifetime && context && who.mind().activity.identity_generation() == activity &&
                     result.did_smash && result.can_smash && !result.success &&
                     continuation.can_smash_at( who, here ) ) {
                     player_activity work{ continuation };
@@ -312,7 +312,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
         tripoint_abs_ms origin;
         request.read( "origin", origin, true );
         const int direction = request.get_int( "direction" );
-        if( !who.activity && who.get_moves() > 0 && origin == who.pos_abs() &&
+        if( !who.mind().activity && who.get_moves() > 0 && origin == who.pos_abs() &&
             ( direction == -1 || direction == 1 ) ) {
             if( request.get_bool( "peeking", false ) ) {
                 vertical_prompt = make_peek_prompt( who, here, direction );
@@ -334,7 +334,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
     } else if( kind == "take_down_furniture" ) {
         deployed_furniture_selection choice;
         request.read( "furniture", choice, true );
-        if( !who.activity && who.get_moves() > 0 ) {
+        if( !who.mind().activity && who.get_moves() > 0 ) {
             state.refresh_observers = take_down_deployed_furniture( who, here, choice,
                 &state.changed_tiles );
         }
@@ -430,12 +430,12 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
         vehicle_control_selection selection;
         request.read( "vehicle_control", selection, true );
         state.refresh_observers = true;
-        if( !who.activity ) {
-            const activity_execution previous = who.activity.execution();
-            who.activity.set_execution( activity_execution::authoritative );
+        if( !who.mind().activity ) {
+            const activity_execution previous = who.mind().activity.execution();
+            who.mind().activity.set_execution( activity_execution::authoritative );
             const on_out_of_scope restore_execution( [&]() {
                 if( lifetime ) {
-                    who.activity.set_execution( who.activity ? activity_execution::authoritative : previous );
+                    who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
                 }
             } );
             if( execute_vehicle_control( who, here, selection ) && selection.management ) {
@@ -447,18 +447,18 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
     } else if( kind == "martial_style" ) {
         martial_style_choice choice;
         request.read( "martial_style", choice, true );
-        if( !who.activity ) {
+        if( !who.mind().activity ) {
             execute_martial_style_choice( who, choice );
         }
     } else if( kind == "bionic_activation" || kind == "bionic_deactivation" ) {
         start_bionic_action( who, request, kind == "bionic_activation", state.refresh_observers );
     } else if( kind == "spellbook" ) {
-        if( !who.activity && who.get_moves() > 0 ) {
+        if( !who.mind().activity && who.get_moves() > 0 ) {
             state.refresh_observers = true;
-            who.magic->clear_opens_spellbook_data();
+            who.progression().magic->clear_opens_spellbook_data();
             get_event_bus().send<event_type::opens_spellbook>( who.getID() );
-            if( lifetime && !who.activity ) {
-                who.magic->evaluate_opens_spellbook_data( who );
+            if( lifetime && !who.mind().activity ) {
+                who.progression().magic->evaluate_opens_spellbook_data( who );
                 state.spellbook_ready = true;
                 state.spellbook_recast = request.get_bool( "recast", false );
             }
@@ -471,11 +471,11 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
         std::vector<butchery_selection> selected;
         request.read( "corpses", selected, true );
         state.refresh_observers = true;
-        const activity_execution previous = who.activity.execution();
-        who.activity.set_execution( activity_execution::authoritative );
+        const activity_execution previous = who.mind().activity.execution();
+        who.mind().activity.set_execution( activity_execution::authoritative );
         const on_out_of_scope restore_execution( [&]() {
             if( lifetime ) {
-                who.activity.set_execution( who.activity ? activity_execution::authoritative : previous );
+                who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
             }
         } );
         start_owned_butchery( who, selected );
@@ -483,11 +483,11 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
         std::vector<disassembly_selection> selected;
         request.read( "disassembly", selected, true );
         state.refresh_observers = true;
-        const activity_execution previous = who.activity.execution();
-        who.activity.set_execution( activity_execution::authoritative );
+        const activity_execution previous = who.mind().activity.execution();
+        who.mind().activity.set_execution( activity_execution::authoritative );
         const on_out_of_scope restore_execution( [&]() {
             if( lifetime ) {
-                who.activity.set_execution( who.activity ? activity_execution::authoritative : previous );
+                who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
             }
         } );
         start_owned_disassembly( who, selected, request.get_bool( "recursive", false ) );
@@ -498,7 +498,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
             refresh_repaired_item( state, selection.target.source );
         }
     } else if( kind == "repair_selected" ) {
-        if( !who.activity && who.get_moves() > 0 ) {
+        if( !who.mind().activity && who.get_moves() > 0 ) {
             item_source tool;
             item_repair::repair_target target;
             request.read( "tool", tool, true );
@@ -515,7 +515,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
     } else if( kind == "insert" ) {
         start_insert( who, here, request );
     } else if( kind == "consume_ground" ) {
-        if( !who.activity && !who.is_dead_state() && who.get_moves() > 0 ) {
+        if( !who.mind().activity && !who.is_dead_state() && who.get_moves() > 0 ) {
             ground_food_target target;
             request.read( "ground", target, true );
             if( start_ground_food( who, here, &target, request.get_bool( "allow_consequences", false ) ) ) {
@@ -533,9 +533,9 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
         resume_craft( who, here, request );
     } else if( kind == "firstaid" ) {
         start_firstaid( who, here, request );
-        if( who.activity && who.activity.actor ) {
+        if( who.mind().activity && who.mind().activity.actor ) {
             activity_host_tracking tracking;
-            who.activity.actor->collect_host_replication_hints( who, here, tracking );
+            who.mind().activity.actor->collect_host_replication_hints( who, here, tracking );
             if( tracking.healing_patient.is_valid() ) {
                 state.healing_patient = tracking.healing_patient;
             }
@@ -548,8 +548,8 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
         return;
     }
     activity_host_tracking tracking;
-    if( who.activity && who.activity.actor ) {
-        who.activity.actor->collect_host_replication_hints( who, here, tracking );
+    if( who.mind().activity && who.mind().activity.actor ) {
+        who.mind().activity.actor->collect_host_replication_hints( who, here, tracking );
     }
     state.tracks_needs = kind == "consume" || kind == "consume_ground" || kind == "sleep" ||
                          state.tracks_crafting || state.tracks_dialogue ||

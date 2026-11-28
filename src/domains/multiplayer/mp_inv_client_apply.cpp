@@ -307,12 +307,12 @@ bool apply_inventory_activity_result( const JsonObject &response )
         return true;
     }
     if( response.has_object( "casting_state" ) ) {
-        u.magic->load_casting_state( response.get_object( "casting_state" ) );
+        u.progression().magic->load_casting_state( response.get_object( "casting_state" ) );
     }
-    if( response.read( "controlling_vehicle", u.controlling_vehicle ) ) {
-        set_client_ctrl_veh( u.controlling_vehicle );
+    if( response.read( "controlling_vehicle", u.body_state().controlling_vehicle ) ) {
+        set_client_ctrl_veh( u.body_state().controlling_vehicle );
     }
-    response.read( "in_vehicle", u.in_vehicle );
+    response.read( "in_vehicle", u.body_state().in_vehicle );
     if( response.has_object( "radio_car" ) ) {
         apply_radio_car_binding( u, response.get_object( "radio_car" ) );
     }
@@ -320,7 +320,7 @@ bool apply_inventory_activity_result( const JsonObject &response )
         apply_remote_vehicle_binding( u, response.get_object( "remote_vehicle" ) );
     }
     if( response.has_member( "lua_character_state" ) ) {
-        response.read( "lua_character_state", u.lua_character_state, true );
+        response.read( "lua_character_state", u.identity().lua_character_state, true );
     }
     if( response.has_object( "needs" ) ) {
         u.load_needs_state( response.get_object( "needs" ) );
@@ -360,8 +360,8 @@ bool apply_inventory_activity_result( const JsonObject &response )
             response.read( "automatic_mining_destination", destination, true );
             view.automatic_mining_succeeded = destination == view.pending_automove->target;
         }
-        const bool retain_activity = u.activity && u.activity.actor &&
-                                     u.activity.actor->retain_client_activity_id_on_finish();
+        const bool retain_activity = u.mind().activity && u.mind().activity.actor &&
+                                     u.mind().activity.actor->retain_client_activity_id_on_finish();
         // Keep the accepted construction generation until the view is cleared:
         // an empty first reply rejects a start, while an empty later reply ends work.
         if( !view.finished || !retain_activity ) {
@@ -416,8 +416,8 @@ bool apply_inventory_activity_result( const JsonObject &response )
         view.construction_decision = response.get_string( "construction_decision", "" );
         view.construction_prompt = response.get_string( "construction_prompt", "" );
         view.construction_text = response.get_bool( "construction_text", false );
-        if( u.activity && u.activity.actor ) {
-            u.activity.actor->apply_client_view_progress( response );
+        if( u.mind().activity && u.mind().activity.actor ) {
+            u.mind().activity.actor->apply_client_view_progress( response );
         }
         if( response.has_object( "preview" ) ) {
             view.preview = std::make_shared<item>();
@@ -436,9 +436,9 @@ bool apply_inventory_activity_result( const JsonObject &response )
             response.read( "craft_batch", view.craft_batch, true );
             response.read( "craft_location", view.craft_location );
         }
-        if( inventory_activity_view( u.activity ) ) {
-            u.activity.moves_total = response.get_int( "moves_total" );
-            u.activity.moves_left = response.get_int( "moves_left" );
+        if( inventory_activity_view( u.mind().activity ) ) {
+            u.mind().activity.moves_total = response.get_int( "moves_total" );
+            u.mind().activity.moves_left = response.get_int( "moves_left" );
         }
     }
     return true;

@@ -461,7 +461,7 @@ static std::string draw_speed_summary( Character &you )
         desc += "\n";
     }
 
-    pen = you.ppen_spd;
+    pen = you.body_state().ppen_spd;
     if( pen >= 1 ) {
         pge_str = pgettext( "speed penalty", "Pain" );
         desc += colorize( string_format( _( "%s: -%2d%%" ), pge_str, pen ), c_red );
@@ -589,8 +589,8 @@ void medical_ui::summary_tab() const
         cataimgui::draw_colored_text( "Debug:", c_red );
         std::string txt;
         txt += string_format( "bodyweight: %.2f kg\n", units::to_kilogram( you->bodyweight() ) );
-        txt += string_format( "inventory: %.2f kg\n", units::to_kilogram( you->inv->weight() ) );
-        const units::mass wornWeight = you->worn.weight();
+        txt += string_format( "inventory: %.2f kg\n", units::to_kilogram( you->inventory_state().inv->weight() ) );
+        const units::mass wornWeight = you->inventory_state().worn.weight();
         txt += string_format( "worn: %.2f kg\n", units::to_kilogram( wornWeight ) );
 
         const item_location &wield = you->get_wielded_item();

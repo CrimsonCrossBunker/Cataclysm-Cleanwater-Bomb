@@ -61,7 +61,7 @@ TEST_CASE( "visitable_remove", "[visitable]" )
 
     clear_avatar();
     Character &p = get_player_character();
-    p.worn.wear_item( p, item( itype_backpack ), false, false );
+    p.inventory_state().worn.wear_item( p, item( itype_backpack ), false, false );
     p.wear_item( item( itype_backpack ) ); // so we don't drop anything
     clear_map_without_vision();
     map &here = get_map();
@@ -84,7 +84,7 @@ TEST_CASE( "visitable_remove", "[visitable]" )
     // move player randomly until we find a suitable position
     constexpr int num_trials = 100;
     for( int i = 0; i < num_trials && !suitable( p.pos_bub( here ), 1 ); ++i ) {
-        CHECK( !p.in_vehicle );
+        CHECK( !p.body_state().in_vehicle );
         p.setpos( here, random_entry( closest_points_first( p.pos_bub( here ), 1 ) ) );
     }
     REQUIRE( suitable( p.pos_bub( here ), 1 ) );
@@ -159,7 +159,7 @@ TEST_CASE( "visitable_remove", "[visitable]" )
         }
 
         WHEN( "one of the bottles is wielded" ) {
-            p.wield( p.worn.front().legacy_front() );
+            p.wield( p.inventory_state().worn.front().legacy_front() );
             REQUIRE( p.get_wielded_item()->typeId() == container_id );
             REQUIRE( count_items( p, container_id ) == count );
             REQUIRE( count_items( p, liquid_id ) == count );

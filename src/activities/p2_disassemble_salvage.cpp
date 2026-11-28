@@ -50,16 +50,16 @@ bool disassemble_activity_actor::owns_work( Character &who )
         origin = who.pos_abs();
         if( target && pending.empty() ) {
             // Old saves kept later originals on player_activity, outside the actor.
-            for( const item_location &location : who.activity.targets ) {
+            for( const item_location &location : who.mind().activity.targets ) {
                 if( accessible_disassembly( who, location ) && location->is_disassemblable() ) {
                     disassembly_selection selected = capture_disassembly( who, location,
-                        who.activity.get_value( 0 ) ? location->count() : 1 );
+                        who.mind().activity.get_value( 0 ) ? location->count() : 1 );
                     selected.allow_favorite = selected.allow_worn = selected.allow_theft = true;
                     pending.push_back( std::move( selected ) );
                 }
             }
-            recursive = who.activity.index;
-            who.activity.targets.clear();
+            recursive = who.mind().activity.index;
+            who.mind().activity.targets.clear();
         }
     }
     return operator_id == who.getID() && origin == who.pos_abs();
@@ -151,10 +151,10 @@ bool disassemble_activity_actor::apply_preparation( Character &who, disassembly_
     const character_action_guard lifetime( who );
     map &here = get_map();
     const auto context = here.get_context_reference();
-    const std::uint64_t generation = who.activity.identity_generation();
+    const std::uint64_t generation = who.mind().activity.identity_generation();
     const auto continuing = [&]() {
-        return lifetime && context && who.activity.identity_generation() == generation &&
-               who.activity.actor.get() == this && who.pos_abs() == origin;
+        return lifetime && context && who.mind().activity.identity_generation() == generation &&
+               who.mind().activity.actor.get() == this && who.pos_abs() == origin;
     };
     item_location original = resolve_disassembly( who, *selected );
     if( !original->is_owned_by( who, true ) && original->get_owner() ) {
@@ -180,7 +180,7 @@ bool disassemble_activity_actor::apply_preparation( Character &who, disassembly_
         return false;
     }
     const bool resume = static_cast<bool>( target );
-    who.activity.position = selected->quantity;
+    who.mind().activity.position = selected->quantity;
     const character_id owner = operator_id;
     item_location original_claim = original;
     const on_out_of_scope release_claim( [&]() {
@@ -206,8 +206,8 @@ bool disassemble_activity_actor::apply_preparation( Character &who, disassembly_
     expected_recipe = rec.ident();
     preparation = std::move( choice );
     moves_total = duration * selected->quantity;
-    who.activity.moves_total = moves_total;
-    who.activity.moves_left = std::max( 1, moves_total );
+    who.mind().activity.moves_total = moves_total;
+    who.mind().activity.moves_left = std::max( 1, moves_total );
     activity_helpers::reserve_activity_item( who, target );
     activity_override = rec.exertion_level();
     cached_workbench_multiplier = 0;

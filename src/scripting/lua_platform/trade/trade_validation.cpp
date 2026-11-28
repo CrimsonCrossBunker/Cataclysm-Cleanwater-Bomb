@@ -51,10 +51,10 @@ std::optional<game_handle_error> prepare_trade_settlement(
 {
     result = {};
     result.amount = net;
-    result.buyer_cash_before = buyer.cash;
-    result.seller_cash_before = seller.cash;
-    result.buyer_cash_after = buyer.cash;
-    result.seller_cash_after = seller.cash;
+    result.buyer_cash_before = buyer.identity().cash;
+    result.seller_cash_before = seller.identity().cash;
+    result.buyer_cash_after = buyer.identity().cash;
+    result.seller_cash_after = seller.identity().cash;
     if( seller_npc != nullptr && seller_npc->will_exchange_items_freely() ) {
         result.free_exchange = true;
     }

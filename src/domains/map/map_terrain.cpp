@@ -451,7 +451,7 @@ void map::kill_creature( const tripoint_bub_ms &p, bool remove_corpse )
                 mon->no_corpse_quiet = true;
 
             } else if( npc *npc = tmp_critter->as_npc(); npc != nullptr ) {
-                npc->death_drops = false;
+                npc->identity().death_drops = false;
                 npc->quiet_death = true;
             }
         }

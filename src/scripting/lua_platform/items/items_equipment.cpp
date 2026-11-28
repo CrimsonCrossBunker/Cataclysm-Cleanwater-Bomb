@@ -119,7 +119,7 @@ static std::optional<game_handle_error> prepare_equipment_transaction(
     state.requested.source_uid = resolved_item.value->uid().get_value();
     state.requested.source_slot = source_descriptor.slot;
     state.requested.value = *resolved_item.value;
-    state.displaced.reserve( actor->worn.size() + 1 );
+    state.displaced.reserve( actor->inventory_state().worn.size() + 1 );
 
     std::set<const item *> displaced_items;
     const auto stage_displaced = [&](
@@ -218,7 +218,7 @@ static std::optional<game_handle_error> prepare_equipment_transaction(
         const ret_val<void> direct_permitted = actor->can_wear(
                 *resolved_item.value );
         if( !direct_permitted.success() ) {
-            actor->worn.visit_items(
+            actor->inventory_state().worn.visit_items(
             [&]( item * candidate, item * ) {
                 if( candidate != nullptr &&
                     equipment_worn_item_conflicts(
@@ -452,8 +452,8 @@ sol::table perform_equipment_transaction(
         }
         state.equipped_item = equipped.get_item();
     } else if( state.operation == equipment_operation::wear ) {
-        state.actor->worn.check_rigid_sidedness( state.requested.value );
-        state.actor->worn.one_per_layer_sidedness( state.requested.value );
+        state.actor->inventory_state().worn.check_rigid_sidedness( state.requested.value );
+        state.actor->inventory_state().worn.one_per_layer_sidedness( state.requested.value );
         const std::optional<std::list<item>::iterator> worn =
             state.actor->wear_item(
                 state.requested.value, false, true, true, true );

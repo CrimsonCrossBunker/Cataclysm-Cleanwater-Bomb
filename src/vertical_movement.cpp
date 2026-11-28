@@ -340,7 +340,7 @@ std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map 
         append( *ladder );
         return result;
     }
-    if( who.in_vehicle || here.has_vehicle_ladder_at( origin ) ) {
+    if( who.body_state().in_vehicle || here.has_vehicle_ladder_at( origin ) ) {
         return result;
     }
     const auto stairs_flag = direction > 0 ? ter_furn_flag::TFLAG_GOES_UP :
@@ -414,7 +414,7 @@ vertical_move_prompt make_ledge_move_prompt( Character &who, map &here,
     const auto pos = who.pos_bub( here );
     if( !here.inbounds( ledge ) || ledge.z() != pos.z() ||
         square_dist( ledge.xy(), pos.xy() ) != 1 || !here.is_open_air( ledge ) ||
-        !here.valid_move( pos, ledge, false, true ) || who.in_vehicle || who.is_mounted() ) {
+        !here.valid_move( pos, ledge, false, true ) || who.body_state().in_vehicle || who.is_mounted() ) {
         prompt.options.clear();
         prompt.title = _( "You can't reach that ledge." );
         return prompt;
@@ -484,7 +484,7 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
     const auto ledge = here.get_bub( choice.target );
     if( choice.direction != -1 || !here.inbounds( choice.target ) || ledge.z() != pos.z() ||
         square_dist( ledge.xy(), pos.xy() ) != 1 || !here.is_open_air( ledge ) ||
-        !here.valid_move( pos, ledge, false, true ) || who.in_vehicle || who.is_mounted() ) {
+        !here.valid_move( pos, ledge, false, true ) || who.body_state().in_vehicle || who.is_mounted() ) {
         return false;
     }
     if( choice.action == "ledge_jump" ) {
@@ -587,7 +587,7 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
         distance = std::round( 0.7 * distance );
     }
     who.assign_activity( glide_activity_actor( who, choice.target, direction, distance ) );
-    if( lifetime && who.activity.id() != activity_id( "ACT_GLIDE" ) &&
+    if( lifetime && who.mind().activity.id() != activity_id( "ACT_GLIDE" ) &&
         who.has_effect( efftype_id( "gliding" ) ) ) {
         // The activity-start callback may replace the newly started flight.
         // Remove only its effect; never clear the callback's successor activity.
@@ -596,7 +596,7 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
             who.gravity_check();
         }
     }
-    if( lifetime && who.activity.id() == activity_id( "ACT_GLIDE" ) ) {
+    if( lifetime && who.mind().activity.id() == activity_id( "ACT_GLIDE" ) ) {
         who.add_msg_if_player( m_info, _( "You soar away from the ledge." ) );
         return true;
     }
@@ -613,7 +613,7 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
         return prompt;
     }
     const auto pos = who.pos_bub( here );
-    if( who.is_mounted() && !who.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+    if( who.is_mounted() && !who.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
         prompt.title = _( "You can't go up or down stairs while you're riding." );
         return prompt;
     }
@@ -623,7 +623,7 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
     selection.target = prompt.origin;
     selection.direction = direction;
     option.label = direction > 0 ? _( "Go up." ) : _( "Go down." );
-    option.drag = who.grab_point != tripoint_rel_ms::zero;
+    option.drag = who.body_state().grab_point != tripoint_rel_ms::zero;
     auto &choices = selection.choices;
     const auto append = [&]( vertical_move_option entry ) {
         if( entry.selection.choices.landing ) {
@@ -674,7 +674,7 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
             prompt.title = _( "You can't climb any farther from here." );
             return prompt;
         }
-        if( who.in_vehicle ) {
+        if( who.body_state().in_vehicle ) {
             prompt.title = _( "You can't climb from here." );
             return prompt;
         }
@@ -799,7 +799,7 @@ bool execute_vertical_move( Character &who, map &here, const vertical_move_selec
     if( !lifetime || who.pos_abs() != selection.origin ||
         ( selection.direction != -1 && selection.direction != 1 ) ||
         who.has_flag( json_character_flag( "CANNOT_MOVE" ) ) ||
-        ( who.is_mounted() && !who.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ) {
+        ( who.is_mounted() && !who.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ) {
         return false;
     }
     if( selection.action == "ledge_jump" || selection.action == "ledge_fall" ||
@@ -841,20 +841,20 @@ bool execute_vertical_move( Character &who, map &here, const vertical_move_selec
             ( here.dangerous_field_at( *destination ) && !selection.choices.allow_danger ) ) {
             return false;
         }
-        if( who.in_vehicle ) {
+        if( who.body_state().in_vehicle ) {
             here.unboard_vehicle( pos );
         }
         if( !lifetime || who.pos_abs() != selection.origin ) {
             return false;
         }
         g->vertical_move( who, destination->z() - pos.z(), true, false, &selection.choices );
-        if( lifetime && !who.in_vehicle &&
+        if( lifetime && !who.body_state().in_vehicle &&
             here.veh_at( who.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
             here.board_vehicle( who.pos_bub(), &who );
         }
         return true;
     }
-    if( selection.action != "stairs" || who.in_vehicle ) {
+    if( selection.action != "stairs" || who.body_state().in_vehicle ) {
         return false;
     }
     g->vertical_move( who, selection.direction, who.has_flag( json_character_flag( "PHASE_MOVEMENT" ) ),

@@ -306,7 +306,7 @@ construction_id construction_menu( const bool blueprint )
     g->invalidate_main_ui_adaptor();
 #endif
     std::unique_ptr<restore_on_out_of_scope<tripoint_rel_ms>> restore_view =
-        std::make_unique<restore_on_out_of_scope<tripoint_rel_ms>>( player_character.view_offset );
+        std::make_unique<restore_on_out_of_scope<tripoint_rel_ms>>( player_character.mind().view_offset );
 
     ui.on_screen_resize( [&]( ui_adaptor & ui ) {
         const int left_panel_width = panel_manager::get_manager().get_width_left();
@@ -376,9 +376,9 @@ construction_id construction_menu( const bool blueprint )
                                         visible_center,
                                         ter_dims.scaled_font_size, ter_dims.window_size_pixel,
                                         player_character.pos_bub().xy(), g->is_tileset_isometric() );
-        player_character.view_offset = tripoint_rel_ms( player_character.pos_bub().xy() - target, 0 );
+        player_character.mind().view_offset = tripoint_rel_ms( player_character.pos_bub().xy() - target, 0 );
 #else
-        player_character.view_offset = tripoint_rel_ms( 0, ( w_height + 1 ) / 2, 0 );
+        player_character.mind().view_offset = tripoint_rel_ms( 0, ( w_height + 1 ) / 2, 0 );
 #endif
         g->invalidate_main_ui_adaptor();
 

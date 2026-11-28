@@ -118,7 +118,7 @@ TEST_CASE( "npc_autonomy_partial_pickup_conserves_ground_charges", "[npc][autono
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
     guy.set_fac( followers );
-    guy.worn.wear_item( guy, item( itype_id( "debug_backpack" ) ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_id( "debug_backpack" ) ), false, false );
     guy.refresh_autonomous_inventory( true );
     item ammo( itype_id( "9mm" ) );
     ammo.charges = 1000;
@@ -170,7 +170,7 @@ npc &autonomy_test_follower( const point_bub_ms &where )
     g->load_npcs();
     npc *loaded = g->find_npc( model_id );
     REQUIRE( loaded != nullptr );
-    CHECK( !loaded->in_vehicle );
+    CHECK( !loaded->body_state().in_vehicle );
     npc &guy = *loaded;
     clear_character( guy, true );
     guy.setpos( get_map(), tripoint_bub_ms( where, 0 ) );
@@ -254,13 +254,13 @@ TEST_CASE( "npc_autonomy_loaded_backpack_change_preserves_belongings",
     CHECK( guy.autonomy.announced_actions.empty() );
 
     SECTION( "boarding suspends the plan without moving items" ) {
-        guy.in_vehicle = true;
+        guy.body_state().in_vehicle = true;
         guy.set_moves( 100 );
         CHECK_FALSE( guy.autonomous_continue_plan() );
         CHECK( guy.get_moves() == 100 );
         CHECK( guy.is_worn( *previous ) );
         CHECK( guy.amount_of( itype_id( "knife_large" ) ) == knives );
-        guy.in_vehicle = false;
+        guy.body_state().in_vehicle = false;
     }
     SECTION( "separation does not stop a carried equipment change" ) {
         get_avatar().setpos( get_map(), guy.pos_bub() + tripoint( 15, 0, 0 ) );
@@ -281,7 +281,7 @@ TEST_CASE( "npc_autonomy_loaded_backpack_change_preserves_belongings",
     CHECK( guy.amount_of( itype_id( "knife_large" ) ) == knives );
     CHECK( guy.amount_of( itype_id( "backpack" ) ) == packs );
     bool wearing_upgrade = false;
-    for( const item_location &loc : guy.worn.top_items_loc( guy ) ) {
+    for( const item_location &loc : guy.inventory_state().worn.top_items_loc( guy ) ) {
         wearing_upgrade |= loc->typeId() == itype_id( "debug_backpack" );
     }
     CHECK( wearing_upgrade );

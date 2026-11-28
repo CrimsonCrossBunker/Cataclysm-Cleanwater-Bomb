@@ -184,30 +184,30 @@ static const trait_id trait_INSOMNIA( "INSOMNIA" );
 
 void Character::cancel_stashed_activity()
 {
-    stashed_outbounds_activity = player_activity();
-    stashed_outbounds_backlog = player_activity();
+    mind_.stashed_outbounds_activity = player_activity();
+    mind_.stashed_outbounds_backlog = player_activity();
 }
 
 player_activity Character::get_stashed_activity() const
 {
-    return stashed_outbounds_activity;
+    return mind_.stashed_outbounds_activity;
 }
 
 void Character::set_stashed_activity( const player_activity &act, const player_activity &act_back )
 {
-    stashed_outbounds_activity = act;
-    stashed_outbounds_backlog = act_back;
+    mind_.stashed_outbounds_activity = act;
+    mind_.stashed_outbounds_backlog = act_back;
 }
 
 bool Character::has_stashed_activity() const
 {
-    return static_cast<bool>( stashed_outbounds_activity );
+    return static_cast<bool>( mind_.stashed_outbounds_activity );
 }
 
 void Character::assign_stashed_activity()
 {
-    activity = stashed_outbounds_activity;
-    backlog.push_front( stashed_outbounds_backlog );
+    mind_.activity = mind_.stashed_outbounds_activity;
+    mind_.backlog.push_front( mind_.stashed_outbounds_backlog );
     cancel_stashed_activity();
 }
 
@@ -219,11 +219,11 @@ bool Character::check_outbounds_activity( const player_activity &act, bool check
                   !here.inbounds( here.get_bub( act.coords.back() ) ) ) ) {
         if( is_npc() && !check_only ) {
             // stash activity for when reloaded.
-            stashed_outbounds_activity = act;
-            if( !backlog.empty() ) {
-                stashed_outbounds_backlog = backlog.front();
+            mind_.stashed_outbounds_activity = act;
+            if( !mind_.backlog.empty() ) {
+                mind_.stashed_outbounds_backlog = mind_.backlog.front();
             }
-            activity = player_activity();
+            mind_.activity = player_activity();
         }
         add_msg_debug( debugmode::DF_CHARACTER,
                        "npc %s at pos %s, activity target is not inbounds at %s therefore "
@@ -237,22 +237,22 @@ bool Character::check_outbounds_activity( const player_activity &act, bool check
 
 void Character::set_destination_activity( const player_activity &new_destination_activity )
 {
-    destination_activity = new_destination_activity;
+    mind_.destination_activity = new_destination_activity;
 }
 
 void Character::clear_destination_activity()
 {
-    destination_activity = player_activity();
+    mind_.destination_activity = player_activity();
 }
 
 player_activity Character::get_destination_activity() const
 {
-    return destination_activity;
+    return mind_.destination_activity;
 }
 
 const player_activity &Character::peek_destination_activity() const
 {
-    return destination_activity;
+    return mind_.destination_activity;
 }
 
 void Character::temp_equalizer( const bodypart_id &bp1, const bodypart_id &bp2 )
@@ -297,82 +297,82 @@ void Character::assign_activity( const player_activity &act )
     if( !lifetime ) {
         return;
     }
-    const bool authoritative = activity.execution() == activity_execution::authoritative ||
+    const bool authoritative = mind_.activity.execution() == activity_execution::authoritative ||
                                act.execution() == activity_execution::authoritative;
     bool resuming = false;
-    if( !backlog.empty() && backlog.front().can_resume_with( act, *this ) ) {
+    if( !mind_.backlog.empty() && mind_.backlog.front().can_resume_with( act, *this ) ) {
         resuming = true;
         add_msg_if_player( _( "You resume your task." ) );
-        activity = backlog.front();
-        backlog.pop_front();
-        const std::uint64_t identity = activity.identity_generation();
-        activity.set_resume_values( act, *this );
-        if( !lifetime || activity.identity_generation() != identity ) {
+        mind_.activity = mind_.backlog.front();
+        mind_.backlog.pop_front();
+        const std::uint64_t identity = mind_.activity.identity_generation();
+        mind_.activity.set_resume_values( act, *this );
+        if( !lifetime || mind_.activity.identity_generation() != identity ) {
             return;
         }
     } else {
-        if( activity ) {
-            backlog.push_front( activity );
-            if( backlog.size() > 100 ) {
+        if( mind_.activity ) {
+            mind_.backlog.push_front( mind_.activity );
+            if( mind_.backlog.size() > 100 ) {
                 debugmsg( "activity backlog exceeded 100, likely an infinite loop" );
             }
         }
 
-        activity = act;
+        mind_.activity = act;
     }
 
-    if( authoritative && activity.execution() != activity_execution::presentation ) {
-        activity.set_execution( activity_execution::authoritative );
+    if( authoritative && mind_.activity.execution() != activity_execution::presentation ) {
+        mind_.activity.set_execution( activity_execution::authoritative );
     }
-    const std::uint64_t identity = activity.identity_generation();
-    activity.start_or_resume( *this, resuming );
-    if( !lifetime || activity.identity_generation() != identity ) {
+    const std::uint64_t identity = mind_.activity.identity_generation();
+    mind_.activity.start_or_resume( *this, resuming );
+    if( !lifetime || mind_.activity.identity_generation() != identity ) {
         return;
     }
 
 #ifdef MP_ENABLED
-    if( is_avatar() && cata_mp::is_client_mode() && activity ) {
-        cata_mp::set_client_turn_activity( activity.id().str() );
-        cata_mp::client_send_activity_start( activity.id().str() );
+    if( is_avatar() && cata_mp::is_client_mode() && mind_.activity ) {
+        cata_mp::set_client_turn_activity( mind_.activity.id().str() );
+        cata_mp::client_send_activity_start( mind_.activity.id().str() );
     }
 #endif
 
-    if( is_npc() && activity ) {
+    if( is_npc() && mind_.activity ) {
         cancel_stashed_activity();
         npc *guy = dynamic_cast < npc * >( this );
         guy->set_attitude( NPCATT_ACTIVITY );
         guy->set_mission( NPC_MISSION_ACTIVITY );
-        guy->current_activity_id = activity.id();
+        guy->current_activity_id = mind_.activity.id();
     }
 }
 
 bool Character::has_activity( const activity_id &type ) const
 {
-    return activity.id() == type;
+    return mind_.activity.id() == type;
 }
 
 bool Character::has_activity( const std::vector < activity_id > &types ) const
 {
-    return std::find( types.begin(), types.end(), activity.id() ) != types.end();
+    return std::find( types.begin(), types.end(), mind_.activity.id() ) != types.end();
 }
 
 void Character::cancel_activity()
 {
     const character_action_guard lifetime( *this, true );
-    const std::uint64_t identity = activity.identity_generation();
-    activity.canceled( *this );
-    if( !lifetime || ( activity && activity.identity_generation() != identity ) ) {
+    const std::uint64_t identity = mind_.activity.identity_generation();
+    mind_.activity.canceled( *this );
+    if( !lifetime || ( mind_.activity && mind_.activity.identity_generation() != identity ) ) {
         return;
     }
     if( has_activity( ACT_MOVE_ITEMS ) && is_hauling() ) {
         stop_hauling();
     }
     // Clear any backlog items that aren't auto-resume.
-    for( auto backlog_item = backlog.begin(); backlog_item != backlog.end(); ) {
+    for( auto backlog_item = mind_.backlog.begin(); backlog_item != mind_.backlog.end(); ) {
         if( backlog_item->auto_resume ) {
             backlog_item++;
         } else {
-            backlog_item = backlog.erase( backlog_item );
+            backlog_item = mind_.backlog.erase( backlog_item );
         }
     }
 
@@ -380,45 +380,45 @@ void Character::cancel_activity()
     // and automatically puts auto_resume = true on it
     // we don't want that to persist if there is another interruption.
     // and player moves elsewhere.
-    if( has_activity( ACT_WAIT_STAMINA ) && !backlog.empty() &&
-        backlog.front().auto_resume ) {
-        backlog.front().auto_resume = false;
+    if( has_activity( ACT_WAIT_STAMINA ) && !mind_.backlog.empty() &&
+        mind_.backlog.front().auto_resume ) {
+        mind_.backlog.front().auto_resume = false;
     }
-    if( activity && activity.can_resume() ) {
-        activity.allow_distractions();
+    if( mind_.activity && mind_.activity.can_resume() ) {
+        mind_.activity.allow_distractions();
         // Don't auto-resume after explicit cancellation.  The stamina
         // "continue after a break" path uses assign_activity() (not
         // cancel_activity) to push to backlog, so this is safe.
-        activity.auto_resume = false;
-        backlog.push_front( activity );
-    } else if( !backlog.empty() && backlog.front().auto_resume ) {
+        mind_.activity.auto_resume = false;
+        mind_.backlog.push_front( mind_.activity );
+    } else if( !mind_.backlog.empty() && mind_.backlog.front().auto_resume ) {
         // Activity can't resume (can_resume=false) so no guard entry
         // was pushed.  Clear auto_resume on the front backlog item to
         // prevent resume_backlog_activity() from immediately restoring
         // a parent multi-zone activity.
-        backlog.front().auto_resume = false;
+        mind_.backlog.front().auto_resume = false;
     }
     sfx::end_activity_sounds(); // kill activity sounds when canceled
-    activity = player_activity();
+    mind_.activity = player_activity();
 }
 
 void Character::resume_backlog_activity()
 {
-    if( !backlog.empty() && backlog.front().auto_resume ) {
-        activity = backlog.front();
-        if( !activity.is_multi_type() ) {
-            activity.auto_resume = false;
+    if( !mind_.backlog.empty() && mind_.backlog.front().auto_resume ) {
+        mind_.activity = mind_.backlog.front();
+        if( !mind_.activity.is_multi_type() ) {
+            mind_.activity.auto_resume = false;
         }
-        activity.allow_distractions();
-        backlog.pop_front();
+        mind_.activity.allow_distractions();
+        mind_.backlog.pop_front();
     }
 }
 
 void Character::process_activity()
 {
     const character_action_guard lifetime( *this );
-    while( lifetime && get_moves() > 0 && activity ) {
-        activity.do_turn( *this );
+    while( lifetime && get_moves() > 0 && mind_.activity ) {
+        mind_.activity.do_turn( *this );
     }
 }
 
@@ -471,14 +471,14 @@ void Character::fall_asleep()
 void Character::fall_asleep( const time_duration &duration )
 {
     const character_action_guard lifetime( *this );
-    if( activity ) {
-        if( activity.id() == ACT_TRY_SLEEP ) {
-            activity.set_to_null();
+    if( mind_.activity ) {
+        if( mind_.activity.id() == ACT_TRY_SLEEP ) {
+            mind_.activity.set_to_null();
         } else {
             cancel_activity();
         }
     }
-    if( !lifetime || activity ) {
+    if( !lifetime || mind_.activity ) {
         return;
     }
     if( has_flag( json_flag_CANNOT_SLEEP ) ) {
@@ -509,9 +509,9 @@ void Character::fall_asleep( const time_duration &duration )
 
 std::map < bodypart_id, int > Character::bonus_item_warmth() const
 {
-    const int pocket_warmth = worn.pocket_warmth();
-    const int hood_warmth = worn.hood_warmth();
-    const int collar_warmth = worn.collar_warmth();
+    const int pocket_warmth = inventory_.worn.pocket_warmth();
+    const int hood_warmth = inventory_.worn.hood_warmth();
+    const int collar_warmth = inventory_.worn.collar_warmth();
 
     std::map < bodypart_id, int > ret;
     for( const bodypart_id &bp : get_all_body_parts() ) {
@@ -634,7 +634,7 @@ units::temperature_delta Character::bodytemp_modifier_traits( bool overheated ) 
 
 bool Character::in_sleep_state() const
 {
-    return Creature::in_sleep_state() || activity.id() == ACT_TRY_SLEEP;
+    return Creature::in_sleep_state() || mind_.activity.id() == ACT_TRY_SLEEP;
 }
 
 bool Character::can_sleep()
@@ -654,11 +654,11 @@ bool Character::can_sleep()
     // Also if player debug menu'd time backwards this breaks, just do the
     // check anyway, this will reset the timer if 'dur' is negative.
     const time_point now = calendar::turn;
-    const time_duration dur = now - last_sleep_check;
+    const time_duration dur = now - metabolism_.last_sleep_check;
     if( dur >= 0_turns && dur < 30_minutes ) {
         return false;
     }
-    last_sleep_check = now;
+    metabolism_.last_sleep_check = now;
 
     int sleepy = get_comfort_at( pos_bub() ).comfort;
     if( has_addiction( addiction_sleeping_pill ) ) {
@@ -691,12 +691,12 @@ bool Character::can_sleep()
     bool result = sleepy > 0;
 
     if( has_active_bionic( bio_soporific ) ) {
-        if( bio_soporific_powered_at_last_sleep_check && !has_power() ) {
+        if( metabolism_.bio_soporific_powered_at_last_sleep_check && !has_power() ) {
             add_msg_if_player( m_bad, _( "Your soporific inducer runs out of power!" ) );
-        } else if( !bio_soporific_powered_at_last_sleep_check && has_power() ) {
+        } else if( !metabolism_.bio_soporific_powered_at_last_sleep_check && has_power() ) {
             add_msg_if_player( m_good, _( "Your soporific inducer starts back up." ) );
         }
-        bio_soporific_powered_at_last_sleep_check = has_power();
+        metabolism_.bio_soporific_powered_at_last_sleep_check = has_power();
     }
 
     return result;
@@ -720,8 +720,8 @@ const comfort_data &Character::get_comfort_data_for( const tripoint_bub_ms &p ) 
 
 const comfort_data::response &Character::get_comfort_at( const tripoint_bub_ms &p )
 {
-    if( comfort_cache.last_time == calendar::turn && comfort_cache.last_position == p ) {
-        return comfort_cache;
+    if( metabolism_.comfort_cache.last_time == calendar::turn && metabolism_.comfort_cache.last_position == p ) {
+        return metabolism_.comfort_cache;
     }
-    return comfort_cache = get_comfort_data_for( p ).get_comfort_at( p );
+    return metabolism_.comfort_cache = get_comfort_data_for( p ).get_comfort_at( p );
 }

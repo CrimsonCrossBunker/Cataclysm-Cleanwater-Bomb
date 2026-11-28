@@ -131,13 +131,13 @@ bool start_spell( Character &who, const JsonObject &request )
 {
     const character_action_guard lifetime( who );
     const spell_id id( request.get_string( "spell" ) );
-    if( !lifetime || who.activity || who.get_moves() <= 0 || !id.is_valid() ||
-        !who.magic->knows_spell( id ) || who.has_flag( json_flag_CANNOT_ATTACK ) ) {
+    if( !lifetime || who.mind().activity || who.get_moves() <= 0 || !id.is_valid() ||
+        !who.progression().magic->knows_spell( id ) || who.has_flag( json_flag_CANNOT_ATTACK ) ) {
         return false;
     }
     std::optional<tripoint_abs_ms> target;
     request.read( "target", target );
-    spell selected = who.magic->get_spell( id );
+    spell selected = who.progression().magic->get_spell( id );
     if( target ) {
         spell_casting_choice choice;
         choice.target = target;
@@ -146,17 +146,17 @@ bool start_spell( Character &who, const JsonObject &request )
             return false;
         }
     }
-    const activity_execution previous = who.activity.execution();
-    who.activity.set_execution( activity_execution::authoritative );
+    const activity_execution previous = who.mind().activity.execution();
+    who.mind().activity.set_execution( activity_execution::authoritative );
     const on_out_of_scope restore_execution( [&]() {
         if( lifetime ) {
-            who.activity.set_execution( who.activity ? activity_execution::authoritative : previous );
+            who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
         }
     } );
     const bool started = who.cast_spell( selected, false,
                                          target ? std::make_optional( get_map().get_bub( *target ) ) : std::nullopt );
     if( lifetime && started ) {
-        who.magic->last_spell = id;
+        who.progression().magic->last_spell = id;
     }
     return started;
 }
@@ -233,9 +233,9 @@ bool start_item_use( Character &who, map &here, const JsonObject &request,
             }
         }
     }
-    if( lifetime && automatic && used && who.activity &&
-        ( who.activity.id() == ACT_PICKAXE ||
-          who.activity.id() == ACT_JACKHAMMER ) ) {
+    if( lifetime && automatic && used && who.mind().activity &&
+        ( who.mind().activity.id() == ACT_PICKAXE ||
+          who.mind().activity.id() == ACT_JACKHAMMER ) ) {
         state.automatic_mining_target = target;
         state.automatic_mining_terrain = here.ter( here.get_bub( target ) ).id();
         state.automatic_mining_furniture = here.furn( here.get_bub( target ) ).id();
@@ -245,7 +245,7 @@ bool start_item_use( Character &who, map &here, const JsonObject &request,
 
 bool start_insert( Character &who, map &here, const JsonObject &request )
 {
-    if( who.activity || who.is_dead_state() || who.get_moves() <= 0 ) {
+    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ) {
         return false;
     }
     insert_selection selection;
@@ -271,7 +271,7 @@ bool start_insert( Character &who, map &here, const JsonObject &request )
 
 bool start_reload( Character &who, map &here, const JsonObject &request )
 {
-    if( who.activity || who.is_dead_state() || who.get_moves() <= 0 ) {
+    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ) {
         return false;
     }
     item_source selection_id;

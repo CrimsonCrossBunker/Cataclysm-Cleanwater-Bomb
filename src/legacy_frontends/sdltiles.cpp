@@ -3893,7 +3893,7 @@ void cata_tiles::draw_om( const point &dest, const tripoint_abs_omt &center_abs_
                              100;
     const bool showhordes = uistate.overmap_show_hordes;
     const bool show_map_revealed = uistate.overmap_show_revealed_omts;
-    std::unordered_set<tripoint_abs_omt> &revealed_highlights = get_avatar().map_revealed_omts;
+    std::unordered_set<tripoint_abs_omt> &revealed_highlights = get_avatar().progression().map_revealed_omts;
     const bool viewing_weather = uistate.overmap_debug_weather || uistate.overmap_visible_weather;
     const bool draw_overlays = blink || overmap_only_auto_travel;
     o = origin.xy().raw();
@@ -4182,7 +4182,7 @@ void cata_tiles::draw_om( const point &dest, const tripoint_abs_omt &center_abs_
 
     if( draw_overlays ) {
         // Draw path for auto-travel
-        for( const tripoint_abs_omt &pos : you.omt_path ) {
+        for( const tripoint_abs_omt &pos : you.mind().omt_path ) {
             if( pos.z() == center_pos.z() ) {
                 draw_from_id_string( "highlight", global_omt_to_draw_position( pos ), 0, 0, lit_level::LIT,
                                      false );
@@ -4190,7 +4190,7 @@ void cata_tiles::draw_om( const point &dest, const tripoint_abs_omt &center_abs_
         }
 
         if( g->follower_path_to_show ) {
-            for( const tripoint_abs_omt &pos : g->follower_path_to_show->omt_path ) {
+            for( const tripoint_abs_omt &pos : g->follower_path_to_show->mind().omt_path ) {
                 if( pos.z() == center_pos.z() ) {
                     draw_from_id_string( "highlight", global_omt_to_draw_position( pos ), 0, 0, lit_level::LIT,
                                          false );

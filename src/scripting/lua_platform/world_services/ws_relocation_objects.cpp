@@ -135,7 +135,7 @@ sol::table relocate_vehicle_move(
     avatar &you = get_avatar();
     if( you.get_grab_type() == object_type::VEHICLE ) {
         const optional_vpart_position grabbed_vehicle = here.veh_at(
-                you.pos_bub() + you.grab_point );
+                you.pos_bub() + you.body_state().grab_point );
         if( grabbed_vehicle && &grabbed_vehicle->vehicle() == &entry ) {
             return make_game_error_result( state, {
                 "unsupported_state",

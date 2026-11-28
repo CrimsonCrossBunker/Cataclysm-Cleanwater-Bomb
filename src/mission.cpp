@@ -270,7 +270,7 @@ void mission::process_all()
     const std::unordered_set<itype_id> targets = find_item_mission_targets( player_character.getID() );
 
     // Activity blocks MGOAL_FIND_ITEM before it searches any items.
-    const bool use_item_filter = !targets.empty() && !player_character.activity;
+    const bool use_item_filter = !targets.empty() && !player_character.mind().activity;
     const std::unordered_set<itype_id> present = use_item_filter ? present_mission_items( targets ) :
             std::unordered_set<itype_id>();
     bool item_filter_valid = use_item_filter;
@@ -858,7 +858,7 @@ bool mission::is_complete( const character_id &_npc_id,
             if( npc_id.is_valid() && npc_id != _npc_id ) {
                 return false;
             }
-            if( player_character.activity ) {
+            if( player_character.mind().activity ) {
                 return false;
             }
             item item_sought( type->item_id );

@@ -307,7 +307,7 @@ void player_settings::show()
     Character &player_character = get_player_character();
     ui.title = _( "Auto pickup manager" );
     ui.tabs.emplace_back( _( "[<Global>]" ), global_rules );
-    if( !player_character.name.empty() ) {
+    if( !player_character.identity().name.empty() ) {
         ui.tabs.emplace_back( _( "[<Character>]" ), character_rules );
     }
 
@@ -318,7 +318,7 @@ void player_settings::show()
     }
 
     save_global();
-    if( !player_character.name.empty() ) {
+    if( !player_character.identity().name.empty() ) {
         save_character();
     }
     invalidate();

@@ -134,7 +134,7 @@ void grant_remote_turn( remote_player_session &recipient )
     if( recipient.turn.granted_this_turn ) {
         recipient.turn.grant_seq = ++mp_session().grant_sequence;
     }
-    const player_activity &ha = get_avatar().activity;
+    const player_activity &ha = get_avatar().mind().activity;
     // turn= is the shared game clock (the client logs calendar_turn in its state
     // packets) — use it to align the host and client logs by game turn, immune to
     // wall-clock skew.  Safe to read here: grant_client_turn runs on the game
@@ -310,7 +310,7 @@ void grant_client_turn()
     // Cache the host's character name for the join 'welcome' so the client's
     // join dialog can show whose game it is. Runs before the connected-check so
     // it's current the moment a client probes.
-    mp_set_host_player_name( get_avatar().name );
+    mp_set_host_player_name( get_avatar().identity().name );
     mp_session().hosting.update_welcome( mp_session().host_info );
     for( auto it = mp_session().remote_players.begin(); it != mp_session().remote_players.end(); ) {
         cata_mp::remote_player_session &recipient = *it++->second;
@@ -328,14 +328,14 @@ void wait_for_client_action()
     }
     mp_session().host_waiting_for_clients = true;
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-    std::string previous_activity = get_avatar().activity ? get_avatar().activity.id().str() : "";
+    std::string previous_activity = get_avatar().mind().activity ? get_avatar().mind().activity.id().str() : "";
     while( g->uquit == QUIT_NO && remote_turns_pending() ) {
         get_mp_queue().wait_for_event( std::chrono::milliseconds( 16 ) );
         process_mp_events();
         if( !remote_turns_pending() ) {
             break;
         }
-        const std::string activity = get_avatar().activity ? get_avatar().activity.id().str() : "";
+        const std::string activity = get_avatar().mind().activity ? get_avatar().mind().activity.id().str() : "";
         if( activity != previous_activity ) {
             host_broadcast_post_action();
             previous_activity = activity;
@@ -365,7 +365,7 @@ bool host_is_in_wait_activity()
     if( !is_hosting() ) {
         return false;
     }
-    return is_wait_activity( get_avatar().activity.id().str() );
+    return is_wait_activity( get_avatar().mind().activity.id().str() );
 }
 
 bool should_advance_calendar()
@@ -415,7 +415,7 @@ bool should_fast_forward()
     if( !is_hosting() && !is_client_mode() ) {
         return false;
     }
-    const player_activity &activity = get_avatar().activity;
+    const player_activity &activity = get_avatar().mind().activity;
     if( !get_avatar().has_effect( effect_sleep ) &&
         ( !activity || !is_passive_activity( activity.id().str() ) ) ) {
         return false;
@@ -438,7 +438,7 @@ bool should_fast_forward()
         if( actor->has_effect( effect_sleep ) ) {
             continue;
         }
-        const bool passive = actor->activity ? is_passive_activity( actor->activity.id().str() ) :
+        const bool passive = actor->mind().activity ? is_passive_activity( actor->mind().activity.id().str() ) :
                              recipient.observation.partner_activity == "ACT_HELP_PARTNER";
         if( !passive ) {
             return false;
@@ -485,7 +485,7 @@ void mp_log_safemode_check( int newseen, int mostseen, int safe_mode )
     mp_session().presentation.last_nearest = nearest;
     mp_session().presentation.last_safe = safe_mode;
     mp_log( "[cdda-mp] SAFEMODE-CHK side=" + std::string( is_client_mode() ? "client" : "host" ) +
-            " act=" + ( u.activity ? u.activity.id().str() : std::string( "none" ) ) +
+            " act=" + ( u.mind().activity ? u.mind().activity.id().str() : std::string( "none" ) ) +
             " newseen=" + std::to_string( newseen ) +
             " mostseen=" + std::to_string( mostseen ) +
             " safe_mode=" + std::to_string( safe_mode ) +
@@ -573,7 +573,7 @@ void mp_notify_session_ending()
 void mp_tick_proxy_activity( npc &guy )
 {
     // No activity → nothing to do.  Most turns this is the no-op path.
-    if( !guy.activity || owns_inventory_activity( guy ) ) {
+    if( !guy.mind().activity || owns_inventory_activity( guy ) ) {
         return;
     }
     // Give the activity a single step's worth of move budget so per-item
@@ -582,14 +582,14 @@ void mp_tick_proxy_activity( npc &guy )
     // move-handler logic isn't surprised by an unexpected proxy moves value.
     const int saved = guy.get_moves();
     guy.set_moves( 100 );
-    const std::string before = guy.activity ? guy.activity.id().str() : std::string( "none" );
-    guy.activity.do_turn( guy );
-    const std::string after = guy.activity ? guy.activity.id().str() : std::string( "none" );
+    const std::string before = guy.mind().activity ? guy.mind().activity.id().str() : std::string( "none" );
+    guy.mind().activity.do_turn( guy );
+    const std::string after = guy.mind().activity ? guy.mind().activity.id().str() : std::string( "none" );
     guy.set_moves( saved );
-    mp_log( "[cdda-mp] PROXY-ACT-TICK: proxy '" + guy.name +
+    mp_log( "[cdda-mp] PROXY-ACT-TICK: proxy '" + guy.identity().name +
             "' before=" + before + " after=" + after +
             " hauling=" + std::to_string( guy.is_hauling() ) +
-            " haul_list_size=" + std::to_string( guy.haul_list.size() ) );
+            " haul_list_size=" + std::to_string( guy.inventory_state().haul_list.size() ) );
 }
 } // namespace cata_mp
 

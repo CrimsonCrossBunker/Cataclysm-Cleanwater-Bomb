@@ -56,7 +56,7 @@ unload_intent make_unload_intent( const Character &who, const item_location &roo
 
 bool start_owned_unload( Character &who, map &here, const JsonObject &request )
 {
-    if( who.activity || who.is_dead_state() || who.get_moves() <= 0 ) {
+    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ) {
         return false;
     }
     unload_intent intent;

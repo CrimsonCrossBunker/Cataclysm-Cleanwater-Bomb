@@ -77,7 +77,7 @@ TEST_CASE( "monster_plan_can_select_a_cloaked_moving_vehicle_driver", "[monster]
     here.board_vehicle( at, &player );
     const tripoint_bub_ms driver_pos = player.pos_bub();
     REQUIRE( here.veh_at( driver_pos ) );
-    player.controlling_vehicle = true;
+    player.body_state().controlling_vehicle = true;
     veh->velocity = 1000;
     REQUIRE( veh->get_driver( here ) == &player );
     player.toggle_trait( trait_id( "DEBUG_CLOAK" ) );
@@ -116,8 +116,8 @@ TEST_CASE( "monster_plan_can_select_a_cloaked_moving_vehicle_driver", "[monster]
     REQUIRE_FALSE( source.get_pathfinding_settings().avoid_dangerous_fields );
     source.plan();
     CHECK( source.get_dest() == player.pos_abs() );
-    player.controlling_vehicle = false;
+    player.body_state().controlling_vehicle = false;
     here.unboard_vehicle( player.pos_bub() );
-    CHECK_FALSE( player.in_vehicle );
+    CHECK_FALSE( player.body_state().in_vehicle );
     here.destroy_vehicle( veh );
 }

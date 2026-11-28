@@ -1114,12 +1114,12 @@ void widget::set_default_var_range( const avatar &ava )
             break;
         case widget_var::mana:
             _var_min = 0;
-            _var_max = ava.magic->max_mana( ava );
+            _var_max = ava.progression().magic->max_mana( ava );
             break;
         case widget_var::max_mana:
             _var_min = 0;
             // What could "max max mana" mean? Use 2x current max because why not
-            _var_max = 2 * ava.magic->max_mana( ava );
+            _var_max = 2 * ava.progression().magic->max_mana( ava );
             break;
         case widget_var::power_percentage:
             _var_min = 0;
@@ -1266,13 +1266,13 @@ int widget::get_var_value( const avatar &ava ) const
             value = ava.get_stamina();
             break;
         case widget_var::mana:
-            value = ava.magic->available_mana();
+            value = ava.progression().magic->available_mana();
             break;
         case widget_var::max_mana:
-            value = ava.magic->max_mana( ava );
+            value = ava.progression().magic->max_mana( ava );
             break;
         case widget_var::oxygen:
-            value = ava.oxygen;
+            value = ava.metabolism().oxygen;
             break;
         case widget_var::power_percentage:
             value = ava.has_max_power() ? ( 100 * ava.get_power_level().value() ) /
@@ -1362,7 +1362,7 @@ int widget::get_var_value( const avatar &ava ) const
             value = ava.get_per();
             break;
         case widget_var::sound:
-            value = ava.volume;
+            value = ava.body_state().volume;
             break;
         case widget_var::bp_encumb:
             // Encumbrance for body part
@@ -1676,7 +1676,7 @@ std::string widget::color_text_function_string( const avatar &ava, unsigned int 
             apply_color = false; // Already colorized
             break;
         case widget_var::bp_armor_outer_text:
-            desc.first = ava.worn.get_armor_display( only_bp() );
+            desc.first = ava.inventory_state().worn.get_armor_display( only_bp() );
             apply_color = false; // Item name already colorized by tname
             break;
         case widget_var::carry_weight_text:
@@ -1727,7 +1727,7 @@ std::string widget::color_text_function_string( const avatar &ava, unsigned int 
             desc = display::safe_mode_text_color( true );
             break;
         case widget_var::style_text:
-            desc.first = ava.martial_arts_data->selected_style_name( ava );
+            desc.first = ava.progression().martial_arts_data->selected_style_name( ava );
             break;
         case widget_var::technique_cooldowns_text:
             desc.first = ava.active_technique_cooldowns_text();

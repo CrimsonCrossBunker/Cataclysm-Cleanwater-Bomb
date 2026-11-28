@@ -249,7 +249,7 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
         reloadable.set_var( "dirt", ( reloadable.get_var( "dirt", 0 ) - rng( 790, 2750 ) ) );
     }
 
-    who.recoil = MAX_RECOIL;
+    who.body_state().recoil = MAX_RECOIL;
 
     item_location loc = target_loc;
     // Reload may have caused the item to increase in size more than the pocket/location can contain.
@@ -404,7 +404,7 @@ void reload_activity_actor::canceled( player_activity &act, Character &who )
         cata_mp::client_cancel_inventory_activity();
         return;
     }
-    who.recoil = MAX_RECOIL;
+    who.body_state().recoil = MAX_RECOIL;
     act.moves_total = 0;
     act.moves_left = 0;
     reload_msg( who );
@@ -497,12 +497,12 @@ void reload_activity_actor::handle_host_operation(
         who.cancel_activity();
         ctx.needs_placement = false;
     } else if( who.get_moves() > 0 && operation == "step" ) {
-        const std::uint64_t identity = who.activity.identity_generation();
+        const std::uint64_t identity = who.mind().activity.identity_generation();
         const bool ready = prepare_owned_turn( who );
-        if( ctx.lifetime && who.activity.identity_generation() == identity ) {
+        if( ctx.lifetime && who.mind().activity.identity_generation() == identity ) {
             ctx.needs_placement = !ready;
             if( ready ) {
-                who.activity.do_turn( who );
+                who.mind().activity.do_turn( who );
             } else if( !preview_remaining() ) {
                 who.cancel_activity();
                 ctx.needs_placement = false;
@@ -510,7 +510,7 @@ void reload_activity_actor::handle_host_operation(
         }
     } else if( who.get_moves() > 0 && operation == "place" && ctx.needs_placement ) {
         const std::string placement = request.get_string( "placement" );
-        const std::uint64_t identity = who.activity.identity_generation();
+        const std::uint64_t identity = who.mind().activity.identity_generation();
         const auto preview = preview_remaining();
         bool ready = preview &&
                      ( placement != "wield" || reload_actor_wield_allowed( who, *this, *preview ) );
@@ -525,7 +525,7 @@ void reload_activity_actor::handle_host_operation(
                 ready = execute_item_disposition( who, weapon, choice );
             }
         }
-        if( ctx.lifetime && who.activity.identity_generation() == identity && ready &&
+        if( ctx.lifetime && who.mind().activity.identity_generation() == identity && ready &&
             ( placement == "wield" || placement == "drop" ) &&
             place_target( who, placement == "wield" ) ) {
             ctx.needs_placement = false;

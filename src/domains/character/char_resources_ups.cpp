@@ -165,8 +165,8 @@ units::energy Character::available_ups() const
 {
     units::energy available_charges = 0_kJ;
 
-    if( is_mounted() && mounted_creature.get()->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-        auto *mons = mounted_creature.get();
+    if( is_mounted() && body_state_.mounted_creature.get()->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+        auto *mons = body_state_.mounted_creature.get();
         available_charges += units::from_kilojoule( static_cast < std::int64_t >
             ( mons->battery_item->ammo_remaining( ) ) );
     }
@@ -198,9 +198,9 @@ units::energy Character::consume_ups( units::energy qty, const int radius )
     const units::energy wanted_qty = qty;
 
     // UPS from mounted mech
-    if( qty != 0_kJ && is_mounted() && mounted_creature.get()->has_flag( mon_flag_RIDEABLE_MECH ) &&
-        mounted_creature.get()->battery_item ) {
-        auto *mons = mounted_creature.get();
+    if( qty != 0_kJ && is_mounted() && body_state_.mounted_creature.get()->has_flag( mon_flag_RIDEABLE_MECH ) &&
+        body_state_.mounted_creature.get()->battery_item ) {
+        auto *mons = body_state_.mounted_creature.get();
         qty -= mons->use_mech_power( qty );
     }
 
@@ -312,27 +312,27 @@ std::list < item > Character::use_charges( const itype_id &what, int qty,
 
 void Character::clear_moncams()
 {
-    moncams.clear();
+    body_state_.moncams.clear();
 }
 
 void Character::remove_moncam( const mtype_id &moncam_id )
 {
-    moncams.erase( moncam_id );
+    body_state_.moncams.erase( moncam_id );
 }
 
 void Character::add_moncam( const std::pair < mtype_id, int > &moncam )
 {
-    moncams.insert( moncam );
+    body_state_.moncams.insert( moncam );
 }
 
 void Character::set_moncams( std::map < mtype_id, int > nmoncams )
 {
-    moncams = std::move( nmoncams );
+    body_state_.moncams = std::move( nmoncams );
 }
 
 std::map < mtype_id, int > const &Character::get_moncams() const
 {
-    return moncams;
+    return body_state_.moncams;
 }
 
 Character::moncam_cache_t Character::get_active_moncams() const
@@ -429,7 +429,7 @@ ret_val < crush_tool_type > Character::can_crush_frozen_liquid( item_location co
 void Character::place_corpse( map *here )
 {
     //If the character/NPC is on a distant mission, don't drop their their gear when they die since they still have a local pos
-    if( !death_drops ) {
+    if( !identity_.death_drops ) {
         return;
     }
     std::vector < item * > tmp = inv_dump();
@@ -441,7 +441,7 @@ void Character::place_corpse( map *here )
     // One sample, as you would get from dissecting any other human.
     body.put_in( item( itype_human_sample ), pocket_type::CORPSE );
 
-    for( const bionic &bio : *my_bionics ) {
+    for( const bionic &bio : *body_state_.my_bionics ) {
         if( item::type_is_defined( bio.info().itype() ) ) {
             item cbm( bio.info().itype(), calendar::turn );
             cbm.set_flag( flag_FILTHY );
@@ -485,7 +485,7 @@ void Character::place_corpse( const tripoint_abs_omt &om_target )
     // One sample, as you would get from dissecting any other human.
     body.put_in( item( itype_human_sample ), pocket_type::CORPSE );
 
-    for( const bionic &bio : *my_bionics ) {
+    for( const bionic &bio : *body_state_.my_bionics ) {
         const itype_id &bio_itype = bio.info().itype();
         if( item::type_is_defined( bio_itype ) ) {
             body.put_in( item( bio_itype, calendar::turn ), pocket_type::CORPSE );

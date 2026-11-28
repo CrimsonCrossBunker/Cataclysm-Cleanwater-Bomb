@@ -543,7 +543,7 @@ class item_location::impl::item_on_person : public item_location::impl
             if( obj.is_null() ) {
                 return item_location();
             }
-            item &split = who->inv->add_item( std::move( obj ), false, false, false );
+            item &split = who->inventory_state().inv->add_item( std::move( obj ), false, false, false );
             return item_location( *who, &split );
         }
 

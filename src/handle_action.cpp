@@ -158,7 +158,7 @@ input_context game::get_player_input( std::string &action )
         //x% of the Viewport, only shown on visible areas
         const weather_animation_t weather_info = weather.weather_id->weather_animation;
         const point terrain_dims = ccb::legacy_frontends::menus::gameplay_terrain_window_dims();
-        point offset( u.view_offset.xy().raw() + point( -terrain_dims.x / 2 + pos.x(),
+        point offset( u.mind().view_offset.xy().raw() + point( -terrain_dims.x / 2 + pos.x(),
                 -terrain_dims.y / 2 + pos.y() ) );
 
 #if defined(TILES)
@@ -353,7 +353,7 @@ input_context game::get_player_input( std::string &action )
             // exit the input poll on TIMEOUT regardless of TURN_DURATION so
             // the do_turn loop ticks the activity and dispatches a wait.
             if( cata_mp::is_client_mode() && action == "TIMEOUT" &&
-                u.activity ) {
+                u.mind().activity ) {
                 break;
             }
             // Host symmetric escape: when wait_for_client_action() called us
@@ -394,7 +394,7 @@ input_context game::get_player_input( std::string &action )
                         break;
                     }
                     invalidate_main_ui_adaptor();
-                    if( u.activity ) {
+                    if( u.mind().activity ) {
                         break;
                     }
                 }
@@ -675,7 +675,7 @@ bool game::handle_action()
         player_character.mod_moves( -current_turn.moves_elapsed() );
     }
     if( act != ACTION_PAUSE ) {
-        player_character.magic->break_channeling( player_character );
+        player_character.progression().magic->break_channeling( player_character );
     }
 
     gamemode->post_action( act );

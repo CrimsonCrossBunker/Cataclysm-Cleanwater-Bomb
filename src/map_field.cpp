@@ -1506,7 +1506,7 @@ void map::player_in_field( Character &you )
     bool inside = false;
     // If we are in a vehicle figure out if we are inside (reduces effects usually)
     // and what part of the vehicle we need to deal with.
-    if( you.in_vehicle ) {
+    if( you.body_state().in_vehicle ) {
         if( const optional_vpart_position vp = veh_at( you.pos_abs() ) ) {
             inside = vp->is_inside();
         }
@@ -1526,7 +1526,7 @@ void map::player_in_field( Character &you )
         if( ft == fd_acid ) {
             // Assume vehicles block acid damage entirely,
             // you're certainly not standing in it.
-            if( !you.in_vehicle && !you.has_trait( trait_ACIDPROOF ) ) {
+            if( !you.body_state().in_vehicle && !you.has_trait( trait_ACIDPROOF ) ) {
                 int total_damage = 0;
                 const bool on_ground = you.is_on_ground();
                 if( !on_ground ) {
@@ -1567,14 +1567,14 @@ void map::player_in_field( Character &you )
         }
         if( ft == fd_sap ) {
             // Sap does nothing to cars.
-            if( !you.in_vehicle ) {
+            if( !you.body_state().in_vehicle ) {
                 // Use up sap.
                 mod_field_intensity( you.pos_bub( *this ), ft, -1 );
             }
         }
         if( ft == fd_sludge ) {
             // Sludge is on the ground, but you are above the ground when boarded on a vehicle
-            if( !you.has_trait( trait_GASTROPOD_FOOT ) && ( !you.in_vehicle ) ) {
+            if( !you.has_trait( trait_GASTROPOD_FOOT ) && ( !you.body_state().in_vehicle ) ) {
                 you.add_msg_if_player( m_bad, _( "The sludge is thick and sticky.  You struggle to pull free." ) );
                 you.mod_moves( -cur.get_field_intensity() * 300 );
                 cur.set_field_intensity( 0 );
@@ -1587,7 +1587,7 @@ void map::player_in_field( Character &you )
                 // To modify power of a field based on... whatever is relevant for the effect.
                 int adjusted_intensity = cur.get_field_intensity();
                 // Burn the player. Less so if you are in a car or ON a car.
-                if( you.in_vehicle ) {
+                if( you.body_state().in_vehicle ) {
                     if( inside ) {
                         adjusted_intensity -= 2;
                     } else {
@@ -1726,7 +1726,7 @@ void map::player_in_field( Character &you )
         }
         if( ft == fd_electricity ) {
             // Small universal damage based on intensity, only if not electroproofed and not in vehicle.
-            if( cur.get_field_intensity() > 0 && !you.is_elec_immune() && !you.in_vehicle ) {
+            if( cur.get_field_intensity() > 0 && !you.is_elec_immune() && !you.body_state().in_vehicle ) {
                 const bodypart_id &main_part = bodypart_id( "torso" );
                 const int dmg = std::max( 1, rng( cur.get_field_intensity() / 2, cur.get_field_intensity() ) );
                 const int main_part_damage = you.deal_damage( nullptr, main_part,
@@ -1749,7 +1749,7 @@ void map::player_in_field( Character &you )
         }
         if( ft == fd_fatigue ) {
             // Assume the rift is on the ground for now to prevent issues with the player being unable access vehicle controls on the same tile due to teleportation.
-            if( !you.in_vehicle ) {
+            if( !you.body_state().in_vehicle ) {
                 // Teleports you... somewhere.
                 if( rng( 0, 2 ) < cur.get_field_intensity() && you.is_avatar() ) {
                     add_msg( m_bad, _( "You're violently teleported!" ) );

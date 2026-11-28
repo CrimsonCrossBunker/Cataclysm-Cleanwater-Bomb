@@ -80,7 +80,7 @@ namespace ccb::internal::dialogue_split
 std::vector<training_option_entry> build_training_options( const Character &c )
 {
     std::vector<training_option_entry> entries;
-    for( const std::pair<const skill_id, SkillLevel> &s : *c._skills ) {
+    for( const std::pair<const skill_id, SkillLevel> &s : *c.progression()._skills ) {
         const bool enabled = s.first->is_teachable() && s.second.level() > 0;
         entries.push_back( {
             s.first.c_str(),
@@ -102,7 +102,7 @@ std::vector<training_option_entry> build_training_options( const Character &c )
             m->teachable
         } );
     }
-    for( const spell_id &s : c.magic->spells() ) {
+    for( const spell_id &s : c.progression().magic->spells() ) {
         entries.push_back( {
             s.c_str(),
             string_format( "%s: %s", _( "Spell" ), s->name.translated() ),
@@ -416,8 +416,8 @@ void start_seminar_for_selection( Character &player_character, const std::vector
     const spell_id sp( t );
     if( sp.is_valid() ) {
         selected = npcs_select_menu( clist, query_str, [&]( const Character * n ) {
-            return !n || ( n->magic->knows_spell( sp ) &&
-                           n->magic->get_spell( sp ).get_level() >= player_character.magic->get_spell( sp ).get_level() );
+            return !n || ( n->progression().magic->knows_spell( sp ) &&
+                           n->progression().magic->get_spell( sp ).get_level() >= player_character.progression().magic->get_spell( sp ).get_level() );
         } );
         id_type = 3;
     }

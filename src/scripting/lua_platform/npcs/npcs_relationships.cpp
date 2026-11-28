@@ -104,14 +104,14 @@ sol::table join_npc_to_player(
             entry, owner, error ) ) {
         return make_game_error_result( state, *error );
     }
-    const int transferred_cash = entry->cash;
+    const int transferred_cash = entry->identity().cash;
     owner->follower_ids.insert( entry->getID() );
     entry->set_attitude( NPCATT_FOLLOW );
     entry->set_fac( faction_your_followers );
     reset_npc_follow_destination( *entry );
-    owner->cash += transferred_cash;
-    entry->cash = 0;
-    entry->custom_profession.clear();
+    owner->identity().cash += transferred_cash;
+    entry->identity().cash = 0;
+    entry->identity().custom_profession.clear();
     if( !resolve_exact_npc_with_avatar_owner(
             handle, avatar_handle, runtime_generation, world_generation,
             entry, owner, error ) ) {
@@ -164,11 +164,11 @@ sol::table leave_npc_player(
     add_msg( _( "%s leaves." ), entry->get_name() );
     owner->follower_ids.erase( entry->getID() );
     const faction_id solo_faction(
-        "solo_" + entry->name +
+        "solo_" + entry->identity().name +
         std::to_string( entry->getID().get_value() ) );
     entry->job.clear_all_priorities();
     faction *created = g->faction_manager_ptr->add_new_faction(
-                           entry->name, solo_faction,
+                           entry->identity().name, solo_faction,
                            faction_no_faction );
     entry->set_fac(
         created == nullptr ? faction_no_faction : created->id );

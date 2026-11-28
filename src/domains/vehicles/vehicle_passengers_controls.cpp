@@ -132,7 +132,7 @@ bool vehicle::player_in_control( const map &here, const Character &p ) const
 
     const optional_vpart_position vp = here.veh_at( p.pos_bub() );
     if( vp && &vp->vehicle() == this &&
-        p.controlling_vehicle &&
+        p.body_state().controlling_vehicle &&
         ( ( part_with_feature( vp->mount_pos3(), "CONTROL_ANIMAL", true ) >= 0 &&
             has_engine_type( fuel_type_animal, false ) && get_harnessed_animal( here ) ) ||
           ( avail_part_with_feature( vp->part_index(), VPFLAG_CONTROLS ) >= 0 ) )
@@ -191,7 +191,7 @@ std::vector<rider_data> vehicle::get_riders() const
 
 bool vehicle::is_passenger( Character &c ) const
 {
-    if( !c.in_vehicle ) {
+    if( !c.body_state().in_vehicle ) {
         return false;
     }
     std::vector<int> psg_parts = boarded_parts();
@@ -221,7 +221,7 @@ Character *vehicle::get_driver( map &here ) const
 {
     for( const int vp : boarded_parts() ) {
         Character *occupant = get_passenger( vp );
-        if( occupant && occupant->controlling_vehicle && !occupant->is_dead_state() &&
+        if( occupant && occupant->body_state().controlling_vehicle && !occupant->is_dead_state() &&
             player_in_control( here, *occupant ) ) {
             return occupant;
         }
@@ -234,7 +234,7 @@ Character *vehicle::get_driver( map &here ) const
          } ) {
         for( const vpart_reference &control : get_avail_parts( feature ) ) {
             Character *occupant = get_creature_tracker().creature_at<Character>( control.pos_bub( here ) );
-            if( occupant && occupant->controlling_vehicle && !occupant->is_dead_state() &&
+            if( occupant && occupant->body_state().controlling_vehicle && !occupant->is_dead_state() &&
                 player_in_control( here, *occupant ) ) {
                 return occupant;
             }

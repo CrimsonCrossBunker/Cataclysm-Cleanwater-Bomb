@@ -337,11 +337,11 @@ void atm_activity_actor::finish( player_activity &act, Character &who )
         item card( itype_cash_card, calendar::turn );
         card.ammo_set( card.ammo_default(), 0 );
         who.i_add( card );
-        who.cash -= 1000;
+        who.identity().cash -= 1000;
     } else if( option_selected == deposit_money ) {
         add_msg( m_info, _( "You deposit %s into your account." ), format_money( cash_amount ) );
         who.use_charges( itype_cash_card, cash_amount );
-        who.cash += cash_amount;
+        who.identity().cash += cash_amount;
     } else if( option_selected == withdraw_money ) {
         std::vector<item_location> cash_cards_on_hand = who.cache_get_items_with( "is_cash_card",
             &item::is_cash_card );
@@ -377,7 +377,7 @@ void atm_activity_actor::finish( player_activity &act, Character &who )
         if( remaining ) {
             add_msg( m_info, _( "All cash cards at maximum capacity." ) );
         }
-        who.cash -= cash_amount - remaining;
+        who.identity().cash -= cash_amount - remaining;
 
     } else if( option_selected == exchange_cash ) {
         add_msg( m_info, _( "You have exchanged all of your cash." ) );
@@ -387,10 +387,10 @@ void atm_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
 
-    if( who.cash < 0 ) {
-        add_msg( m_info, _( "Your debt is now %s." ), format_money( who.cash ) );
+    if( who.identity().cash < 0 ) {
+        add_msg( m_info, _( "Your debt is now %s." ), format_money( who.identity().cash ) );
     } else {
-        add_msg( m_info, _( "Your account now holds %s." ), format_money( who.cash ) );
+        add_msg( m_info, _( "Your account now holds %s." ), format_money( who.identity().cash ) );
     }
 
 }

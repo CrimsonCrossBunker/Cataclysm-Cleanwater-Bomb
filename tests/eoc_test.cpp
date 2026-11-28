@@ -78,12 +78,12 @@ TEST_CASE( "mycus_consumption_activity_finishes_before_sleep", "[marloss]" )
     you.set_mutation( trait_THRESH_MARLOSS );
     item fruit( itype_mycus_fruit );
     REQUIRE( you.can_eat( fruit ).success() );
-    you.activity = player_activity( consume_activity_actor( fruit ) );
+    you.mind().activity = player_activity( consume_activity_actor( fruit ) );
 
     // Exercise the real actor: synchronous sleep used to destroy it inside
     // consume(), before finish() could read reprompt_consume_menu.
-    you.activity.actor->finish( you.activity, you );
-    CHECK( you.activity.is_null() );
+    you.mind().activity.actor->finish( you.mind().activity, you );
+    CHECK( you.mind().activity.is_null() );
     CHECK( you.has_trait( trait_THRESH_MYCUS ) );
     CHECK_FALSE( you.has_effect( effect_sleep ) );
 
@@ -109,13 +109,13 @@ TEST_CASE( "marloss_refusal_prevents_consumption", "[marloss][can_eat]" )
     CHECK_FALSE( you.will_eat( food ).success() );
 
     const int charges = food.charges;
-    const int calories = you.stomach.get_calories();
+    const int calories = you.metabolism().stomach.get_calories();
     const int morale = you.get_morale_level();
     CHECK( you.consume( food, /*force=*/true ) == trinary::NONE );
     CHECK( food.charges == charges );
-    CHECK( you.stomach.get_calories() == calories );
+    CHECK( you.metabolism().stomach.get_calories() == calories );
     CHECK( you.get_morale_level() == morale );
-    CHECK( you.addictions.empty() );
+    CHECK( you.metabolism().addictions.empty() );
 
     // The restriction is on Marloss, not Mycus food.
     CHECK( you.can_eat( item( itype_mycus_fruit ) ).success() );
@@ -344,7 +344,7 @@ TEST_CASE( "lua_platform_character_and_avatar_turn_tasks_roundtrip",
     REQUIRE( ccb["tasks"]["after_avatar_turn"]( 10, "avatar_tick" ).valid() );
     REQUIRE( ccb["tasks"]["after_character_turn"]( you_handle, 10, "char_tick" ).valid() );
     you.clear_turn_tasks();
-    CHECK( you.lua_turn_tasks.empty() );
+    CHECK( you.identity().lua_turn_tasks.empty() );
     CHECK( g->lua_avatar_turn_tasks.empty() );
 }
 
@@ -417,7 +417,7 @@ TEST_CASE( "legacy_eoc_save_keys_are_safely_ignored_d1",
     set_scenario( scenario::generic() );
 
     // Character::deserialize ignores legacy EOC keys while preserving lua_turn_tasks.
-    you.lua_turn_tasks.push_back( { calendar::turn_zero + 42_turns, "legacy_test_mod", "kept_handler", {} } );
+    you.identity().lua_turn_tasks.push_back( { calendar::turn_zero + 42_turns, "legacy_test_mod", "kept_handler", {} } );
     std::ostringstream buf;
     JsonOut out( buf );
     you.serialize( out );
@@ -434,10 +434,10 @@ TEST_CASE( "legacy_eoc_save_keys_are_safely_ignored_d1",
     } );
     CAPTURE( char_diag );
     CHECK( char_diag.empty() );
-    REQUIRE( restored.lua_turn_tasks.size() == 1 );
-    CHECK( restored.lua_turn_tasks.front().mod == "legacy_test_mod" );
-    CHECK( restored.lua_turn_tasks.front().handler == "kept_handler" );
-    you.lua_turn_tasks.clear();
+    REQUIRE( restored.identity().lua_turn_tasks.size() == 1 );
+    CHECK( restored.identity().lua_turn_tasks.front().mod == "legacy_test_mod" );
+    CHECK( restored.identity().lua_turn_tasks.front().handler == "kept_handler" );
+    you.identity().lua_turn_tasks.clear();
 
     // Portable player state loads cleanly without legacy queued_effect_on_conditions.
     std::ostringstream state_buf;

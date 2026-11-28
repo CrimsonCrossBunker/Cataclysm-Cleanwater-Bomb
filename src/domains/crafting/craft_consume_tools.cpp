@@ -122,7 +122,7 @@ int Character::craft_character_resource_available( const magic_energy_type resou
     }
     switch( resource ) {
         case magic_energy_type::mana:
-            return magic->available_mana();
+            return progression_.magic->available_mana();
         case magic_energy_type::stamina:
             return get_stamina();
         default:
@@ -201,7 +201,7 @@ bool Character::craft_consume_character_resources( item &craft, int target_progr
     const auto process_resources = [&]( const bool apply ) {
         if( !process_energy_resource( resources.mana, magic_energy_type::mana, _( "mana" ), apply,
         [&]( const int debit ) {
-        magic->mod_mana( *this, -debit );
+        progression_.magic->mod_mana( *this, -debit );
         } ) ) {
             return false;
         }

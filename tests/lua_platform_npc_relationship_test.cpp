@@ -85,18 +85,18 @@ TEST_CASE( "lua_platform_npc_follow_preserves_native_state_transitions",
         subject->guard_pos = tripoint_abs_ms( 24, 25, 0 );
         subject->set_ai_guard_pos( tripoint_abs_ms( 26, 27, 0 ) );
         subject->set_committed_goal( "patrol" );
-        subject->cash = 47;
-        subject->custom_profession = "test profession";
+        subject->identity().cash = 47;
+        subject->identity().custom_profession = "test profession";
     }
     const bool temporary = GENERATE( false, true );
-    player.cash = 100;
+    player.identity().cash = 100;
     if( temporary ) {
         talk_function::follow_only( legacy );
     } else {
         talk_function::follow( legacy );
     }
-    const int expected_player_cash = player.cash;
-    player.cash = 100;
+    const int expected_player_cash = player.identity().cash;
+    player.identity().cash = 100;
 
     namespace platform = cata::lua_platform;
     sol::state lua;
@@ -138,9 +138,9 @@ TEST_CASE( "lua_platform_npc_follow_preserves_native_state_transitions",
     CHECK_FALSE( migrated.guard_pos );
     CHECK_FALSE( migrated.get_ai_guard_pos() );
     CHECK( migrated.get_committed_goal().empty() );
-    CHECK( migrated.cash == legacy.cash );
-    CHECK( player.cash == expected_player_cash );
-    CHECK( migrated.custom_profession == legacy.custom_profession );
+    CHECK( migrated.identity().cash == legacy.identity().cash );
+    CHECK( player.identity().cash == expected_player_cash );
+    CHECK( migrated.identity().custom_profession == legacy.identity().custom_profession );
     if( !temporary ) {
         CHECK( migrated.get_faction()->id == legacy.get_faction()->id );
         CHECK( player.follower_ids.count( migrated.getID() ) == 1 );
@@ -630,7 +630,7 @@ TEST_CASE( "lua_migrated_npc_nearby_and_service_conditions_match_native",
                                 "mon_zombie", player.pos_bub() + tripoint::north );
     beta.companion_mission_role_id = "scout";
     far_role.companion_mission_role_id = "out_of_range";
-    player.cash = 101;
+    player.identity().cash = 101;
     dialogue context( get_talker_for( player ), get_talker_for( beta ) );
     const conditional_t role_condition( json_loader::from_string(
                                             R"({"npc_role_nearby":"scout"})" ).get_object() );
@@ -729,7 +729,7 @@ TEST_CASE( "lua_migrated_npc_nearby_and_service_conditions_match_native",
     beta.remove_effect( effect_currently_busy, body_part_arm_l.id() );
     CHECK( service_condition( context ) == service_from_platform( beta_handle, 100.5 ) );
     CHECK( service_condition( context ) );
-    player.cash = 100;
+    player.identity().cash = 100;
     CHECK( service_condition( context ) == service_from_platform( beta_handle, 100.5 ) );
     CHECK_FALSE( service_condition( context ) );
 

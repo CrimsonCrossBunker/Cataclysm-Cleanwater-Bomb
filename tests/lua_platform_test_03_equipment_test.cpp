@@ -97,7 +97,7 @@ struct platform_equipment_fixture {
 
     item *add_item( const itype_id &id ) {
         item value( id, calendar::turn_zero );
-        return &actor.inv->add_item(
+        return &actor.inventory_state().inv->add_item(
                    std::move( value ), false, false, false );
     }
 
@@ -576,7 +576,7 @@ TEST_CASE( "lua_platform_equipment_wrong_owner",
     avatar owner;
     owner.normalize();
     owner.setID( character_id( 7208 ), true );
-    item *foreign_item = &owner.inv->add_item(
+    item *foreign_item = &owner.inventory_state().inv->add_item(
                              item( itype_rock, calendar::turn_zero ),
                              false, false, false );
     REQUIRE( foreign_item != nullptr );
@@ -611,7 +611,7 @@ TEST_CASE( "lua_platform_equipment_participant_death",
     dying.normalize();
     dying.setID( character_id( 7209 ), true );
     cata::lua_platform::register_npc_handle_identity( dying );
-    item *source_item = &dying.inv->add_item(
+    item *source_item = &dying.inventory_state().inv->add_item(
                             item( itype_rock, calendar::turn_zero ),
                             false, false, false );
     REQUIRE( source_item != nullptr );

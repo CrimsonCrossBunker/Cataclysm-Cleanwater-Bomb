@@ -225,7 +225,7 @@ static void reload_xedra_avatar( avatar &player )
     std::ostringstream buffer;
     JsonOut json( buffer );
     player.serialize( json );
-    player.lua_turn_tasks.clear();
+    player.identity().lua_turn_tasks.clear();
     player.setID( character_id(), true );
     player.deserialize( json_loader::from_string( buffer.str() ).get_object() );
     player.init_existing_character();
@@ -424,8 +424,8 @@ TEST_CASE( "xedra_vampire_ascension_uses_native_kill_and_dialogue", "[.][mods][x
         owner.set_mutation( dreamsmith );
         owner.set_mutation( werewolf );
         owner.learn_recipe( &research.obj() );
-        owner.magic->set_spell_level( forgotten, 1, &owner );
-        REQUIRE( owner.magic->knows_spell( forgotten ) );
+        owner.progression().magic->set_spell_level( forgotten, 1, &owner );
+        REQUIRE( owner.progression().magic->knows_spell( forgotten ) );
 
         const auto kill = [&]() {
             get_event_bus().send<event_type::character_kills_character>(
@@ -448,7 +448,7 @@ TEST_CASE( "xedra_vampire_ascension_uses_native_kill_and_dialogue", "[.][mods][x
         CHECK( owner.has_trait( trait_id( "DREAMLESS" ) ) );
         CHECK_FALSE( owner.has_trait( werewolf ) );
         CHECK_FALSE( owner.knows_recipe( &research.obj() ) );
-        CHECK_FALSE( owner.magic->knows_spell( forgotten ) );
+        CHECK_FALSE( owner.progression().magic->knows_spell( forgotten ) );
         CHECK( hunters->likes_u == -100 );
         CHECK( hunters->respects_u == -100 );
         CHECK( hunters->trusts_u == -100 );
@@ -778,7 +778,7 @@ TEST_CASE( "xedra_lua_interrupts_the_queued_combat_blood_reward", "[.][mods][xed
     REQUIRE( fangs.is_valid_target( player, donor.pos_bub() ) );
     fangs.cast_all_effects( player, donor.pos_bub() );
     CHECK_FALSE( player.has_activity( ACT_VAMPIRE_DRINKING_BLOOD ) );
-    CHECK( player.lua_turn_tasks.empty() );
+    CHECK( player.identity().lua_turn_tasks.empty() );
 
     const itype_id holy_symbol( "holy_symbol" );
     REQUIRE( donor.wear_item( item( holy_symbol ), false ) );
@@ -787,8 +787,8 @@ TEST_CASE( "xedra_lua_interrupts_the_queued_combat_blood_reward", "[.][mods][xed
     const npc_opinion opinion_before = donor.op_of_u;
     fangs.cast_all_effects( player, donor.pos_bub() );
     REQUIRE( player.has_activity( ACT_VAMPIRE_DRINKING_BLOOD ) );
-    REQUIRE_FALSE( player.lua_turn_tasks.empty() );
-    CHECK( player.lua_turn_tasks.back().due == calendar::turn + 2_turns );
+    REQUIRE_FALSE( player.identity().lua_turn_tasks.empty() );
+    CHECK( player.identity().lua_turn_tasks.back().due == calendar::turn + 2_turns );
     CHECK( donor.vitamin_get( vitamin_blood ) <= -750 );
     CHECK( donor.vitamin_get( vitamin_blood ) >= -1200 );
     CHECK( donor.vitamin_get( vitamin_redcells ) <= -750 );
@@ -802,7 +802,7 @@ TEST_CASE( "xedra_lua_interrupts_the_queued_combat_blood_reward", "[.][mods][xed
     if( interrupted ) {
         player.cancel_activity();
         CHECK_FALSE( player.has_activity( ACT_VAMPIRE_DRINKING_BLOOD ) );
-        CHECK( player.backlog.empty() );
+        CHECK( player.mind().backlog.empty() );
     }
     CHECK( player.has_effect( effect_vampire_blood_drinking ) == !interrupted );
 
@@ -826,7 +826,7 @@ TEST_CASE( "xedra_lua_restores_a_saved_combat_blood_reward", "[.][mods][xedra_ev
     player.vitamin_set( vitamin_human_blood_vitamin, 0 );
     player.add_effect( effect_vampire_blood_drinking, 4_turns );
     const time_point due = calendar::turn + 2_turns;
-    player.lua_turn_tasks.push_back( {
+    player.identity().lua_turn_tasks.push_back( {
         due, "xedra_evolved", "finish_combat_blood_feeding", {}
     } );
 
@@ -867,7 +867,7 @@ struct xedra_timer {
     }
 
     std::optional<time_point> due( const Character &character ) const {
-        return due( character.lua_turn_tasks );
+        return due( character.identity().lua_turn_tasks );
     }
 
     void isolate( std::vector<lua_turn_task> &tasks ) const {
@@ -881,7 +881,7 @@ struct xedra_timer {
     }
 
     void isolate( Character &character ) const {
-        isolate( character.lua_turn_tasks );
+        isolate( character.identity().lua_turn_tasks );
         if( character.is_avatar() ) {
             g->lua_avatar_turn_tasks.clear();
         }
@@ -985,7 +985,7 @@ TEST_CASE( "xedra_anathema_sunlight_preserves_burn_and_sunrise_deadlines",
         player.init_existing_character();
         CHECK( daily.due( global_tasks ) == at_sunrise );
         daily.isolate( global_tasks );
-        player.lua_turn_tasks.clear();
+        player.identity().lua_turn_tasks.clear();
 
         calendar::turn = at_sunrise;
         player.process_turn_tasks();
@@ -1002,7 +1002,7 @@ TEST_CASE( "xedra_anathema_sunlight_preserves_burn_and_sunrise_deadlines",
         const time_point saved_sunrise = calendar::turn + 2_hours;
         player.add_effect( burning, 1_turns, true );
         player.add_effect( limiter, 1_turns, true );
-        player.lua_turn_tasks.push_back( { next_burn, "xedra_evolved", burn_tick.handler, {} } );
+        player.identity().lua_turn_tasks.push_back( { next_burn, "xedra_evolved", burn_tick.handler, {} } );
         global_tasks.push_back( { saved_sunrise, "xedra_evolved", daily.handler, {} } );
 
         reload_xedra_avatar( player );
@@ -1011,7 +1011,7 @@ TEST_CASE( "xedra_anathema_sunlight_preserves_burn_and_sunrise_deadlines",
         reload_xedra_avatar( player );
         CHECK( burn_tick.due( player ) == next_burn );
         CHECK( daily.due( global_tasks ) == saved_sunrise );
-        burn_tick.isolate( player.lua_turn_tasks );
+        burn_tick.isolate( player.identity().lua_turn_tasks );
         daily.isolate( global_tasks );
 
         calendar::turn = next_burn;
@@ -1055,20 +1055,20 @@ TEST_CASE( "xedra_weakness_reshuffle_preserves_crafting_and_saved_attempts",
         player.vitamin_set( vitamin_human_blood_vitamin, blood );
         player.learn_recipe( &reshuffle_recipe.obj() );
         player.make_craft( reshuffle_recipe, 1 );
-        REQUIRE( player.activity.id() == activity_id( "ACT_CRAFT" ) );
-        for( int turn = 0; turn < 120 && player.activity.id() == activity_id( "ACT_CRAFT" ); ++turn ) {
+        REQUIRE( player.mind().activity.id() == activity_id( "ACT_CRAFT" ) );
+        for( int turn = 0; turn < 120 && player.mind().activity.id() == activity_id( "ACT_CRAFT" ); ++turn ) {
             player.set_moves( 100 );
-            player.activity.do_turn( player );
+            player.mind().activity.do_turn( player );
         }
-        REQUIRE( player.activity.id() != activity_id( "ACT_CRAFT" ) );
+        REQUIRE( player.mind().activity.id() != activity_id( "ACT_CRAFT" ) );
         if( blood == 2999 ) {
-            CHECK_FALSE( player.activity );
+            CHECK_FALSE( player.mind().activity );
             CHECK_FALSE( player.has_effect( reshuffling ) );
             CHECK_FALSE( attempt.due( player ).has_value() );
             CHECK( player.vitamin_get( vitamin_human_blood_vitamin ) == 2999 );
         } else {
-            REQUIRE( player.activity.id() == reshuffle_activity );
-            CHECK( player.activity.moves_left == to_moves<int>( 8_hours ) );
+            REQUIRE( player.mind().activity.id() == reshuffle_activity );
+            CHECK( player.mind().activity.moves_left == to_moves<int>( 8_hours ) );
             CHECK( player.get_effect_dur( reshuffling ) == 8_hours );
             CHECK( player.vitamin_get( vitamin_human_blood_vitamin ) == 0 );
             const std::optional<time_point> due = attempt.due( player );
@@ -1101,7 +1101,7 @@ TEST_CASE( "xedra_weakness_reshuffle_preserves_crafting_and_saved_attempts",
         }
         player.add_effect( reshuffling, 8_hours );
         const time_point deadline = calendar::turn + 5_turns;
-        player.lua_turn_tasks.push_back( { deadline, "xedra_evolved", attempt.handler, {} } );
+        player.identity().lua_turn_tasks.push_back( { deadline, "xedra_evolved", attempt.handler, {} } );
         reload_xedra_avatar( player );
         CHECK( attempt.due( player ) == deadline );
         attempt.isolate( player );
@@ -1208,7 +1208,7 @@ TEST_CASE( "xedra_anathema_catalyst_and_progression_preserve_native_outcomes",
         player.vitamin_set( blood, stored_blood );
         CHECK( player.vitamin_get( blood ) == stored_blood );
         const time_point due = calendar::turn + 5_turns;
-        player.lua_turn_tasks.push_back( { due, "xedra_evolved", progression.handler, {} } );
+        player.identity().lua_turn_tasks.push_back( { due, "xedra_evolved", progression.handler, {} } );
         reload_xedra_avatar( player );
         CHECK( progression.due( player ) == due );
         progression.isolate( player );
@@ -1263,7 +1263,7 @@ TEST_CASE( "xedra_vampire_infection_preserves_progression_and_saved_timers",
         if( treated ) {
             player.add_effect( efftype_id( "blood_treatment" ), 1_hours );
         }
-        player.lua_turn_tasks.push_back( { due, "xedra_evolved", infection.handler, {} } );
+        player.identity().lua_turn_tasks.push_back( { due, "xedra_evolved", infection.handler, {} } );
         reload_xedra_avatar( player );
         CHECK( infection.due( player ) == due );
         infection.isolate( player );
@@ -1293,7 +1293,7 @@ TEST_CASE( "xedra_vampire_infection_preserves_progression_and_saved_timers",
             player.set_mutation( trait_id( trait ) );
         }
         player.add_effect( sickness, 1_turns, true, 1 );
-        player.lua_turn_tasks.push_back( { due, "xedra_evolved", change_intensity.handler, {} } );
+        player.identity().lua_turn_tasks.push_back( { due, "xedra_evolved", change_intensity.handler, {} } );
         reload_xedra_avatar( player );
         CHECK( change_intensity.due( player ) == due );
         change_intensity.isolate( player );
@@ -1318,7 +1318,7 @@ TEST_CASE( "xedra_vampire_infection_preserves_progression_and_saved_timers",
         CHECK( rng( 0, 1000000 ) == expected );
         CHECK( avatar_infection.due( global ) == due );
         avatar_infection.isolate( global );
-        player.lua_turn_tasks.clear();
+        player.identity().lua_turn_tasks.clear();
 
         calendar::turn = due;
         rng_set_engine_seed( 70731 );
@@ -1334,7 +1334,7 @@ TEST_CASE( "xedra_vampire_infection_preserves_progression_and_saved_timers",
         player.set_mutation( trait_VAMPIRE );
         player.add_effect( sickness, 1_turns, true, 1 );
         player.vitamin_set( vitamin_human_blood_vitamin, blood );
-        player.lua_turn_tasks.push_back( { due, "xedra_evolved", hunger.handler, {} } );
+        player.identity().lua_turn_tasks.push_back( { due, "xedra_evolved", hunger.handler, {} } );
         reload_xedra_avatar( player );
         CHECK( hunger.due( player ) == due );
         hunger.isolate( player );
@@ -1387,7 +1387,7 @@ TEST_CASE( "xedra_recurring_timers_keep_saved_deadlines_and_reactivate",
         player.forget_recipe( &research.obj() );
         REQUIRE_FALSE( player.knows_recipe( &research.obj() ) );
         const time_point due = calendar::turn + 2_hours;
-        player.lua_turn_tasks.push_back( { due, "xedra_evolved", inventor.handler, {} } );
+        player.identity().lua_turn_tasks.push_back( { due, "xedra_evolved", inventor.handler, {} } );
         reload_xedra_avatar( player );
         CHECK( inventor.due( player ) == due );
         reload_xedra_avatar( player );
@@ -1408,7 +1408,7 @@ TEST_CASE( "xedra_recurring_timers_keep_saved_deadlines_and_reactivate",
     }
 
     SECTION( "dormant timers stay stopped until an inventor trait returns" ) {
-        player.lua_turn_tasks.push_back( { calendar::turn, "xedra_evolved", inventor.handler, {} } );
+        player.identity().lua_turn_tasks.push_back( { calendar::turn, "xedra_evolved", inventor.handler, {} } );
         inventor.isolate( player );
         player.process_turn_tasks();
         reload_xedra_avatar( player );
@@ -1446,7 +1446,7 @@ TEST_CASE( "xedra_recurring_timers_keep_saved_deadlines_and_reactivate",
         player.vitamin_set( vitamin_human_blood_vitamin, 14000 );
         const int capacity = storage == 2 ? 13500 : storage == 1 ? 7900 : 5600;
         const time_point due = calendar::turn + 1_turns;
-        player.lua_turn_tasks.push_back( { due, "xedra_evolved", blood.handler, {} } );
+        player.identity().lua_turn_tasks.push_back( { due, "xedra_evolved", blood.handler, {} } );
         reload_xedra_avatar( player );
         CHECK( blood.due( player ) == due );
         blood.isolate( player );

@@ -336,33 +336,33 @@ void training_activity_actor::train_proficiency( Character &who,
 void training_activity_actor::train_martial_art( Character &who, matype_id trained_martial_art )
 {
     get_event_bus().send<event_type::learns_martial_art>( who.getID(), trained_martial_art );
-    who.martial_arts_data->learn_style( trained_martial_art, who.is_avatar() );
+    who.progression().martial_arts_data->learn_style( trained_martial_art, who.is_avatar() );
 }
 
 void training_activity_actor::train_spell( Character &who, spell_id trained_spell )
 {
 
     const spell_id &sp_id = trained_spell;
-    const bool knows = who.magic->knows_spell( sp_id );
+    const bool knows = who.progression().magic->knows_spell( sp_id );
     if( knows ) {
-        spell &studying = who.magic->get_spell( sp_id );
+        spell &studying = who.progression().magic->get_spell( sp_id );
 
         Character *teacher_valid = g->critter_by_id<Character>( teacher );
         int expert_multiplier = 0;
         if( teacher_valid ) {
-            const spell &temp_spell = teacher_valid->magic->get_spell( sp_id );
+            const spell &temp_spell = teacher_valid->progression().magic->get_spell( sp_id );
             expert_multiplier = knows ? temp_spell.get_level() -
-                                who.magic->get_spell( sp_id ).get_level() : 1;
+                                who.progression().magic->get_spell( sp_id ).get_level() : 1;
         }
         const int xp = roll_remainder( studying.exp_modifier( who ) * expert_multiplier );
         studying.gain_exp( who, xp );
         who.add_msg_player_or_npc( m_good, _( "You learn a little about the spell: %s" ),
                                    _( "<npcname> learns a little about the spell: %s" ), sp_id->name );
     } else {
-        who.magic->learn_spell( trained_spell, who );
+        who.progression().magic->learn_spell( trained_spell, who );
         // the learned spell from the above line may be cancelled, as it may lock you out of other magic.
         // therefore, re-evaluate knows_spell
-        if( who.magic->knows_spell( sp_id ) ) {
+        if( who.progression().magic->knows_spell( sp_id ) ) {
             who.add_msg_player_or_npc( m_good, _( "You learn %s." ),
                                        _( "<npcname> learns %s." ), sp_id->name.translated() );
         }
@@ -374,7 +374,7 @@ void training_activity_actor::canceled( player_activity &act, Character & )
     if( teaching ) {
         for( const character_id trainee : trainees ) {
             Character *trainee_valid = g->critter_by_id<Character>( trainee );
-            if( trainee_valid && trainee_valid->activity.id() == ACT_TRAIN ) {
+            if( trainee_valid && trainee_valid->mind().activity.id() == ACT_TRAIN ) {
                 trainee_valid->cancel_activity();
             }
         }
@@ -393,7 +393,7 @@ void training_activity_actor::do_turn( player_activity &, Character &who )
             this activity check isn't useful for an avatar teaching.
             The NPC may still have ACT_TRAIN but could be e.g. running away from a monster.
             */
-            if( trainee_valid && trainee_valid->activity.id() == ACT_TRAIN ) {
+            if( trainee_valid && trainee_valid->mind().activity.id() == ACT_TRAIN ) {
                 all_students_done = false;
                 break;
             }

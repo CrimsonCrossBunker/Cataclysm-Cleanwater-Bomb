@@ -73,8 +73,8 @@ static avatar &prepare_grappler( const std::string &style = "style_judo" )
     dude.set_all_skills( 5 );
     dude.remove_weapon();
     const matype_id martial_art( style );
-    dude.martial_arts_data->add_martialart( martial_art );
-    dude.martial_arts_data->set_style( martial_art );
+    dude.progression().martial_arts_data->add_martialart( martial_art );
+    dude.progression().martial_arts_data->set_style( martial_art );
     dude.set_moves( 1000 );
     return dude;
 }
@@ -546,8 +546,8 @@ TEST_CASE( "active_grappling_throw_cooldown_cannot_be_bypassed_by_style_switch",
     REQUIRE( dude.use_active_technique( target, tec_grapple_hold ) );
 
     REQUIRE( dude.use_active_technique( target, tec_judo_hip_throw ) );
-    dude.martial_arts_data->add_martialart( style_aikido );
-    dude.martial_arts_data->set_style( style_aikido );
+    dude.progression().martial_arts_data->add_martialart( style_aikido );
+    dude.progression().martial_arts_data->set_style( style_aikido );
 
     CHECK( tec_judo_hip_throw->grapple_cooldown_effect() ==
            tec_aikido_projection->grapple_cooldown_effect() );

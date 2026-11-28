@@ -323,7 +323,7 @@ bool Character::pour_into( item_location &container, item &liquid, bool ignore_s
     }
 
     liquid.charges -= transferred;
-    inv->unsort();
+    inventory_.inv->unsort();
 
     if( liquid.charges > 0 && !silent ) {
         add_msg_if_player( _( "There's some left over!" ) );
@@ -397,7 +397,7 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
     }
     const character_action_guard lifetime( *this );
     if( !lifetime || !used ||
-        ( ( choices || activity.execution() == activity_execution::authoritative ) &&
+        ( ( choices || mind_.activity.execution() == activity_execution::authoritative ) &&
           !valid_item_activation_choices( *used, method,
                                           choices ? *choices : item_activation_choices{} ) ) ) {
         return false;
@@ -449,14 +449,14 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
     const auto used_reference = actually_used->get_safe_reference();
     const itype_id used_type = actually_used->typeId();
     const auto context = get_map().get_context_reference();
-    const std::uint64_t activity_generation = activity.identity_generation();
+    const std::uint64_t activity_generation = mind_.activity.identity_generation();
     std::optional < int > charges_used = actually_used->type->invoke( this, *actually_used,
         &get_map(), pt, method, choices );
     if( !lifetime || !context ) {
         return false;
     }
     if( !charges_used.has_value() ) {
-        if( activity.identity_generation() == activity_generation ) {
+        if( mind_.activity.identity_generation() == activity_generation ) {
             set_moves( pre_obtain_moves );
         }
         return false;
@@ -593,13 +593,13 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
     }
 
     item &used = *loc;
-    last_item = used.typeId();
+    inventory_.last_item = used.typeId();
 
     if( is_avatar() && used.is_gun() && !used.is_gunmod() && method.empty() &&
         !used.type->has_use() && !used.has_relic_activation() ) {
         const int menu_moves = get_moves();
         gunmod_ui::show( *this, loc );
-        if( !activity && get_moves() == menu_moves ) {
+        if( !mind_.activity && get_moves() == menu_moves ) {
             set_moves( pre_obtain_moves );
         }
         return;

@@ -220,7 +220,7 @@ static item_location inv_internal( Character &u, const inventory_selector_preset
 
     const consume_menu_uistate &cm_uistate = uistate.consume_uistate;
 
-    u.inv->restack( u );
+    u.inventory_state().inv->restack( u );
 
     inv_s.clear_items();
 
@@ -273,7 +273,7 @@ static item_location inv_internal( Character &u, const inventory_selector_preset
 
         inventory_entry const &e = inv_s.get_highlighted();
         bool const collated = e.is_collation_entry();
-        u.activity.values.clear();
+        u.mind().activity.values.clear();
         const std::pair<size_t, size_t> &init_pair = inv_s.get_highlighted_position();
         consume_menu_uistate new_state{
             { init_pair.first, init_pair.second },
@@ -300,7 +300,7 @@ static drop_locations inv_internal_multi( Character &u, const inventory_selector
     inv_s.set_hint( hint );
     inv_s.set_display_stats( false );
 
-    u.inv->restack( u );
+    u.inventory_state().inv->restack( u );
 
     inv_s.clear_items();
 
@@ -346,7 +346,7 @@ void game_menus::inv::common()
     item_location location;
     std::string filter;
     do {
-        you.inv->restack( you );
+        you.inventory_state().inv->restack( you );
         inv_s.drag_enabled = true;
         inv_s.clear_items();
         inv_s.add_character_items( you );
@@ -1164,7 +1164,7 @@ item_location game_menus::inv::consume( const std::string &comestible_type_filte
         } );
     }
 
-    std::string none_message = you.activity.str_values.size() == 2 ?
+    std::string none_message = you.mind().activity.str_values.size() == 2 ?
                                _( "You have nothing else to consume." ) : _( "You have nothing to consume." );
     item_location returned_location = inv_internal( you, preset,
         _( "Consume item" ), 1,
@@ -2547,7 +2547,7 @@ item_location game_menus::inv::veh_tool_attach( Character &you, const std::strin
 
 drop_locations game_menus::inv::multidrop( Character &you )
 {
-    you.inv->restack( you );
+    you.inventory_state().inv->restack( you );
 
     const inventory_filter_preset preset( [ &you ]( const item_location & location ) {
         return you.can_drop( *location ).success() &&
@@ -2822,7 +2822,7 @@ bool game_menus::inv::confirm_compare_items( const item &first, const item &seco
 void game_menus::inv::compare( const std::optional<tripoint_rel_ms> &offset )
 {
     avatar &you = get_avatar();
-    you.inv->restack( you );
+    you.inventory_state().inv->restack( you );
 
     inventory_compare_selector inv_s( you );
 
@@ -2882,7 +2882,7 @@ void game_menus::inv::reassign_letter( item &it )
 void game_menus::inv::swap_letters()
 {
     avatar &you = get_avatar();
-    you.inv->restack( you );
+    you.inventory_state().inv->restack( you );
 
     inventory_pick_selector inv_s( you );
 
@@ -2898,7 +2898,7 @@ void game_menus::inv::swap_letters()
     while( true ) {
         const std::string invlets = colorize_symbols( inv_chars.get_allowed_chars(),
         [ &you ]( const std::string::value_type & elem ) {
-            if( you.inv->assigned_invlet.count( elem ) ) {
+            if( you.inventory_state().inv->assigned_invlet.count( elem ) ) {
                 return c_yellow;
             } else if( you.invlet_to_item( elem ) != nullptr ) {
                 return c_white;
@@ -2959,7 +2959,7 @@ static item_location autodoc_internal( Character &you, Character &patient,
     inv_s.set_display_stats( false );
 
     do {
-        you.inv->restack( you );
+        you.inventory_state().inv->restack( you );
 
         inv_s.clear_items();
         inv_s.add_character_items( you );
@@ -3219,7 +3219,7 @@ std::pair<item_location, bool> game_menus::inv::unload( Character &you )
     inv_s.set_title( _( "Unload item" ) );
     inv_s.set_display_stats( false );
 
-    you.inv->restack( you );
+    you.inventory_state().inv->restack( you );
 
     inv_s.clear_items();
 
@@ -5038,8 +5038,8 @@ void game::item_action_menu( item_location loc )
     }
     u.invoke_item( it, method );
 
-    u.inv->restack( u );
-    u.inv->unsort();
+    u.inventory_state().inv->restack( u );
+    u.inventory_state().inv->unsort();
 }
 
 namespace
@@ -5304,7 +5304,7 @@ void game::disp_NPCs()
 
 std::optional<tripoint_bub_ms> game::look_around()
 {
-    tripoint_bub_ms center = u.pos_bub() + u.view_offset;
+    tripoint_bub_ms center = u.pos_bub() + u.mind().view_offset;
     look_around_result result = look_around( /*show_window=*/true, center, center, false, false,
         false );
     return result.position;
@@ -5484,7 +5484,7 @@ look_around_result game::look_around(
     add_draw_callback( zone_cb );
 
     is_looking = true;
-    const tripoint_rel_ms prev_offset = u.view_offset;
+    const tripoint_rel_ms prev_offset = u.mind().view_offset;
 #if defined(TILES)
     const int prev_tileset_zoom = uistate.tileset_zoom;
     while( is_moving_zone && square_dist( start_point, end_point ) > 256 / get_zoom() &&
@@ -5494,7 +5494,7 @@ look_around_result game::look_around(
     mark_main_ui_adaptor_resize();
 #endif
     do {
-        u.view_offset = center - u.pos_bub();
+        u.mind().view_offset = center - u.pos_bub();
         if( select_zone ) {
             if( has_first_point ) {
                 zone_start = start_point;
@@ -5561,7 +5561,7 @@ look_around_result game::look_around(
 
             add_msg_debug( debugmode::DF_GAME, "levx: %d, levy: %d, levz: %d",
                            here.get_abs_sub().x(), here.get_abs_sub().y(), center.z() );
-            u.view_offset.z() = center.z() - u.posz();
+            u.mind().view_offset.z() = center.z() - u.posz();
             here.invalidate_map_cache( center.z() );
             here.build_map_cache( here.observer_position( u ).z() );
             here.invalidate_visibility_cache();
@@ -5601,7 +5601,7 @@ look_around_result game::look_around(
         } else if( action == "CENTER" ) {
             center = peeking ? here.observer_position( u ) : u.pos_bub();
             lp = center;
-            u.view_offset.z() = center.z() - u.posz();
+            u.mind().view_offset.z() = center.z() - u.posz();
         } else if( action == "MOUSE_MOVE" || action == "TIMEOUT" ) {
             if( edge_scrolling ) {
                 center += action == "MOUSE_MOVE" ? edge_scroll * 2 : edge_scroll;
@@ -5646,11 +5646,11 @@ look_around_result game::look_around(
     if( center.z() != old_levz ) {
         here.invalidate_map_cache( old_levz );
         here.build_map_cache( old_levz );
-        u.view_offset.z() = 0;
+        u.mind().view_offset.z() = 0;
     }
 
     ctxt.reset_timeout();
-    u.view_offset = prev_offset;
+    u.mind().view_offset = prev_offset;
     zone_cb = nullptr;
     is_looking = false;
 
@@ -5752,7 +5752,7 @@ void game::draw_ter( const bool draw_sounds )
 {
     map &here = get_map();
 
-    draw_ter( u.pos_bub( here ) + u.view_offset, is_looking,
+    draw_ter( u.pos_bub( here ) + u.mind().view_offset, is_looking,
               draw_sounds );
 }
 
@@ -5775,17 +5775,17 @@ void game::draw_ter( const tripoint_bub_ms &center, const bool looking, const bo
         draw_critter( critter, center );
     }
 
-    if( !destination_preview.empty() && u.view_offset.z() == 0 ) {
+    if( !destination_preview.empty() && u.mind().view_offset.z() == 0 ) {
         const tripoint_bub_ms &final_destination = destination_preview.back();
-        tripoint_bub_ms line_center = pos + u.view_offset;
+        tripoint_bub_ms line_center = pos + u.mind().view_offset;
         draw_line( final_destination, line_center, destination_preview, true );
         mvwputch( game_windows( *this ).w_terrain,
-                  final_destination.xy().raw() - u.view_offset.xy().raw() +
+                  final_destination.xy().raw() - u.mind().view_offset.xy().raw() +
                   point( POSX - pos.x(), POSY - pos.y() ), c_white, 'X' );
     }
 
 #ifdef MP_ENABLED
-    if( ( u.controlling_vehicle || cata_mp::client_ctrl_veh() ) && !looking ) {
+    if( ( u.body_state().controlling_vehicle || cata_mp::client_ctrl_veh() ) && !looking ) {
 #else
     if( u.controlling_vehicle && !looking ) {
 #endif
@@ -6154,7 +6154,7 @@ class exosuit_interact
                     int nmoves = insert_replace_activate_mod(
                                      suit->get_container_pockets()[cur_pocket], suit );
                     moves = moves > nmoves ? moves : nmoves;
-                    if( !get_player_character().activity.is_null() ) {
+                    if( !get_player_character().mind().activity.is_null() ) {
                         done = true;
                     }
                 } else if( navigate_ui_list( action, cur_pocket, 5, pocket_count, true ) ) {
@@ -7005,7 +7005,7 @@ void user_interface::show()
                 std::swap( cur_rules[iLine], cur_rules[iLine - 1] );
                 iLine--;
             }
-        } else if( action == "TEST_RULE" && currentPageNonEmpty && !player_character.name.empty() ) {
+        } else if( action == "TEST_RULE" && currentPageNonEmpty && !player_character.identity().name.empty() ) {
             cur_rules[iLine].test_pattern();
         } else if( action == "SWITCH_AUTO_PICKUP_OPTION" ) {
             get_options().get_option( "AUTO_PICKUP" ).setNext();

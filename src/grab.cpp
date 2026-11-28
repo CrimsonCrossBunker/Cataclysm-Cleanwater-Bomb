@@ -100,7 +100,7 @@ std::optional<vpart_reference> selected_grab_part( map &here, const grab_selecti
 
 bool grabbed_object::matches( const Character &who, const map &here ) const
 {
-    const auto target = who.pos_bub( here ) + who.grab_point;
+    const auto target = who.pos_bub( here ) + who.body_state().grab_point;
     if( who.get_grab_type() == object_type::NONE || !here.inbounds( target ) ) {
         return false;
     }
@@ -146,11 +146,11 @@ void grabbed_object::deserialize( const JsonObject &data )
 
 void Character::grab( object_type type, const tripoint_rel_ms &point )
 {
-    ++grab_generation_;
-    grab_type = type;
-    grab_point = type == object_type::NONE ? tripoint_rel_ms::zero : point;
-    path_settings->avoid_rough_terrain = type != object_type::NONE;
-    grab_target.reset();
+    ++body_state_.grab_generation_;
+    body_state_.grab_type = type;
+    body_state_.grab_point = type == object_type::NONE ? tripoint_rel_ms::zero : point;
+    mind_.path_settings->avoid_rough_terrain = type != object_type::NONE;
+    body_state_.grab_target.reset();
     if( type != object_type::NONE ) {
         rebind_grab( get_map(), pos_bub() + point );
     }
@@ -158,34 +158,34 @@ void Character::grab( object_type type, const tripoint_rel_ms &point )
 
 void Character::rebind_grab( map &here, const tripoint_bub_ms &target )
 {
-    if( grab_type != object_type::NONE ) {
-        grab_target = capture_grab( *this, here, target );
+    if( body_state_.grab_type != object_type::NONE ) {
+        body_state_.grab_target = capture_grab( *this, here, target );
     }
 }
 
 bool Character::grab_matches( const map &here ) const
 {
-    return grab_target ? grab_target->matches( *this, here ) :
-           capture_grab( *this, here, pos_bub( here ) + grab_point ).matches( *this, here );
+    return body_state_.grab_target ? body_state_.grab_target->matches( *this, here ) :
+           capture_grab( *this, here, pos_bub( here ) + body_state_.grab_point ).matches( *this, here );
 }
 
 bool Character::validate_grab( map &here )
 {
     // Old saves did not record an identity. Bind once, when their map is ready.
-    if( !grab_target && grab_type != object_type::NONE ) {
-        rebind_grab( here, pos_bub( here ) + grab_point );
+    if( !body_state_.grab_target && body_state_.grab_type != object_type::NONE ) {
+        rebind_grab( here, pos_bub( here ) + body_state_.grab_point );
     }
     return grab_matches( here );
 }
 
 int Character::grabbed_vehicle_part( const map &here ) const
 {
-    if( !grab_target || !grab_target->matches( *this, here ) || grab_target->vehicle_id == 0 ) {
+    if( !body_state_.grab_target || !body_state_.grab_target->matches( *this, here ) || body_state_.grab_target->vehicle_id == 0 ) {
         return -1;
     }
-    const auto vp = here.veh_at( pos_bub( here ) + grab_point );
+    const auto vp = here.veh_at( pos_bub( here ) + body_state_.grab_point );
     for( const vpart_reference &part : vp->vehicle().get_all_parts() ) {
-        if( part.part().get_base().uid().get_value() == grab_target->part_id ) {
+        if( part.part().get_base().uid().get_value() == body_state_.grab_target->part_id ) {
             return part.part_index();
         }
     }
@@ -194,10 +194,10 @@ int Character::grabbed_vehicle_part( const map &here ) const
 
 void Character::invalidate_grabbed_furniture( const tripoint_abs_ms &position )
 {
-    if( grab_type == object_type::FURNITURE &&
-        ( grab_target ? grab_target->position == position : pos_abs() + grab_point == position ) ) {
-        grab_target.emplace();
-        grab_target->position = position;
+    if( body_state_.grab_type == object_type::FURNITURE &&
+        ( body_state_.grab_target ? body_state_.grab_target->position == position : pos_abs() + body_state_.grab_point == position ) ) {
+        body_state_.grab_target.emplace();
+        body_state_.grab_target->position = position;
     }
 }
 
@@ -310,11 +310,11 @@ std::optional<grab_selection> query_grab( Character &who, map &here,
 
 bool execute_grab( Character &who, map &here, const grab_selection &choice )
 {
-    if( who.activity ) {
+    if( who.mind().activity ) {
         return false;
     }
     if( choice.release ) {
-        const auto position = who.pos_bub() + who.grab_point;
+        const auto position = who.pos_bub() + who.body_state().grab_point;
         if( who.get_grab_type() == object_type::NONE ) {
             who.add_msg_if_player( _( "You get a hold of yourself." ) );
         } else if( const auto vp = here.veh_at( position ) ) {
@@ -356,7 +356,7 @@ bool execute_grab( Character &who, map &here, const grab_selection &choice )
             return false;
         }
         part = selected_grab_part( here, choice );
-        if( !part || who.activity || who.pos_abs() != operator_position ) {
+        if( !part || who.mind().activity || who.pos_abs() != operator_position ) {
             return false;
         }
         if( part->vehicle().is_powergrid() && part->vehicle().part_count() > 1 ) {
@@ -365,7 +365,7 @@ bool execute_grab( Character &who, map &here, const grab_selection &choice )
                 return false;
             }
             part = selected_grab_part( here, choice );
-            if( !part || who.activity || who.pos_abs() != operator_position ) {
+            if( !part || who.mind().activity || who.pos_abs() != operator_position ) {
                 return false;
             }
             part->vehicle().separate_from_grid( here, part->mount_pos(), who );
@@ -374,7 +374,7 @@ bool execute_grab( Character &who, map &here, const grab_selection &choice )
                 return false;
             }
         }
-        if( !lifetime || who.activity || who.pos_abs() != operator_position ||
+        if( !lifetime || who.mind().activity || who.pos_abs() != operator_position ||
             ( choice.loaded_furniture &&
               part->part().get_base().get_var( "tied_down_furniture" ) != choice.furniture.str() ) ) {
             return false;
@@ -451,7 +451,7 @@ bool grabbed_veh_move_stairs_impl( Character &who, const tripoint_rel_ms &dp )
     const character_action_guard lifetime( who );
     tripoint_rel_ms new_dp = dp; // FIXME. We should be passed a copy not a reference.
     const optional_vpart_position grabbed_vehicle_vp = here.veh_at( who.pos_bub(
-                here ) + who.grab_point );
+                here ) + who.body_state().grab_point );
     if( !grabbed_vehicle_vp ) {
         // The vehicle may have been unloaded while changing z-levels.  Clear
         // the grab state so the next movement does not use a stale grab point.
@@ -521,7 +521,7 @@ bool grabbed_veh_move_stairs_impl( Character &who, const tripoint_rel_ms &dp )
     // width will never touch us and never need us to move the center point.
     // In fact, we can just use the minimum value. The maximum values will stick out, but can't touch us (by definition)
     if( y_bounds.x < 0 ) {
-        point_rel_ms diff_from_player_pos = dp.xy() - who.grab_point.xy();
+        point_rel_ms diff_from_player_pos = dp.xy() - who.body_state().grab_point.xy();
         if( diff_from_player_pos.x() > 0 ) {
             diff_from_player_pos.x() = diff_from_player_pos.x() + std::abs( y_bounds.x );
         } else if( diff_from_player_pos.x() < 0 ) {
@@ -577,7 +577,7 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
     const auto generation = who.grab_generation();
 
     const optional_vpart_position grabbed_vehicle_vp = here.veh_at( who.pos_bub(
-                here ) + who.grab_point );
+                here ) + who.body_state().grab_point );
     if( !grabbed_vehicle_vp ) {
         who.add_msg_if_player( m_info, _( "No vehicle at grabbed point." ) );
         who.grab( object_type::NONE );
@@ -595,7 +595,7 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
         return true;
     }
     grabbed_vehicle = vehicle::find_vehicle_by_uid( here, vehicle_id );
-    const auto part_at_grab = here.veh_at( who.pos_bub() + who.grab_point );
+    const auto part_at_grab = here.veh_at( who.pos_bub() + who.body_state().grab_point );
     if( !grabbed_vehicle || !part_at_grab || &part_at_grab->vehicle() != grabbed_vehicle ||
         !who.grab_matches( here ) || who.grabbed_vehicle_part( here ) != grabbed_part ) {
         who.grab( object_type::NONE );
@@ -612,13 +612,13 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
         // Walking across the vehicle deliberately transfers the handhold to
         // the tile being left, rather than implicitly accepting a new part.
         who.rebind_grab( here, who.pos_bub( here ) );
-        who.grab_point = - dp;
+        who.body_state().grab_point = - dp;
         return false;
     }
 
-    tripoint_rel_ms dp_veh = - who.grab_point;
-    const tripoint_rel_ms prev_grab = who.grab_point;
-    tripoint_rel_ms next_grab = who.grab_point;
+    tripoint_rel_ms dp_veh = - who.body_state().grab_point;
+    const tripoint_rel_ms prev_grab = who.body_state().grab_point;
+    tripoint_rel_ms next_grab = who.body_state().grab_point;
     const tileray initial_veh_face = grabbed_vehicle->face;
 
     const bool veh_has_solid = !empty( grabbed_vehicle->get_avail_parts( VPFLAG_OBSTACLE ) );
@@ -637,7 +637,7 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
                        "grabbed_veh_move: SIDEWAYS dp=(%d,%d) grab=(%d,%d)->(%d,%d)",
                        dp.x(), dp.y(), prev_grab.x(), prev_grab.y(),
                        -( dp.x() + dp_veh.x() ), -( dp.y() + dp_veh.y() ) );
-        who.grab_point = - ( dp + dp_veh );
+        who.body_state().grab_point = - ( dp + dp_veh );
         return false;
     } else if( ( dp.x() == prev_grab.x() || dp.y() == prev_grab.y() ) &&
                next_grab.x() != 0 && next_grab.y() != 0 ) {
@@ -814,7 +814,7 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
 
         bool failed = false;
         bool actual_diff = false;
-        tripoint_rel_ms skip = pushing ? who.grab_point : dp;
+        tripoint_rel_ms skip = pushing ? who.body_state().grab_point : dp;
         if( veh_has_solid ) {
             //avoid player collision from vehicle turning
             bool no_player_collision = false;
@@ -828,7 +828,7 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
                     }
                 }
                 if( !no_player_collision ) {
-                    actual_dir += who.grab_point;
+                    actual_dir += who.body_state().grab_point;
                     no_player_collision = false;
                     actual_diff = true;
                 }
@@ -836,7 +836,7 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
             if( actual_diff ) {
                 who.add_msg_if_player( _( "You let go of the %s as it turns." ), grabbed_vehicle->disp_name() );
                 who.grab( object_type::NONE );
-                who.grab_point = tripoint_rel_ms::zero;
+                who.body_state().grab_point = tripoint_rel_ms::zero;
             }
         }
         // Set player location to illegal value so it can't collide with vehicle.
@@ -866,14 +866,14 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
         add_msg_debug( debugmode::DF_ACTIVITY,
                        "grabbed_veh_move: COLLISION with '%s' dp_veh=(%d,%d)",
                        blocker_name, dp_veh.x(), dp_veh.y() );
-        who.grab_point = prev_grab;
+        who.body_state().grab_point = prev_grab;
         grabbed_vehicle->face = initial_veh_face;
         return true;
     }
 
     //if grab was already released, do not set grab again
-    if( who.grab_point != tripoint_rel_ms::zero ) {
-        who.grab_point = next_grab;
+    if( who.body_state().grab_point != tripoint_rel_ms::zero ) {
+        who.body_state().grab_point = next_grab;
     }
 
     add_msg_debug( debugmode::DF_ACTIVITY,
@@ -897,7 +897,7 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
             who.add_msg_if_player( _( "You let go of the %1$s as it starts to fall." ),
                                    grabbed_vehicle->disp_name() );
             who.grab( object_type::NONE );
-            who.grab_point = tripoint_rel_ms::zero;
+            who.body_state().grab_point = tripoint_rel_ms::zero;
             here.set_seen_cache_dirty( grabbed_vehicle->pos_bub( here ) );
             return true;
         }

@@ -22,55 +22,55 @@
 
 bool Character::has_proficiency( const proficiency_id &prof ) const
 {
-    return _proficiencies->has_learned( prof );
+    return progression_._proficiencies->has_learned( prof );
 }
 
 float Character::get_proficiency_practice( const proficiency_id &prof ) const
 {
-    return _proficiencies->pct_practiced( prof );
+    return progression_._proficiencies->pct_practiced( prof );
 }
 
 time_duration Character::get_proficiency_practiced_time( const proficiency_id &prof ) const
 {
-    return _proficiencies->pct_practiced_time( prof );
+    return progression_._proficiencies->pct_practiced_time( prof );
 }
 
 void Character::set_proficiency_practiced_time( const proficiency_id &prof, int turns )
 {
     if( turns < 0 ) {
-        _proficiencies->remove( prof );
+        progression_._proficiencies->remove( prof );
         return;
     }
-    _proficiencies->set_time_practiced( prof, time_duration::from_turns( turns ) );
+    progression_._proficiencies->set_time_practiced( prof, time_duration::from_turns( turns ) );
 }
 
 bool Character::has_prof_prereqs( const proficiency_id &prof ) const
 {
-    return _proficiencies->has_prereqs( prof );
+    return progression_._proficiencies->has_prereqs( prof );
 }
 
 void Character::add_proficiency( const proficiency_id &prof, bool ignore_requirements,
                                  bool recursive )
 {
     if( ignore_requirements ) {
-        _proficiencies->direct_learn( prof );
+        progression_._proficiencies->direct_learn( prof );
         return;
     }
-    _proficiencies->learn( prof, recursive );
+    progression_._proficiencies->learn( prof, recursive );
 }
 
 void Character::lose_proficiency( const proficiency_id &prof, bool ignore_requirements )
 {
     if( ignore_requirements ) {
-        _proficiencies->direct_remove( prof );
+        progression_._proficiencies->direct_remove( prof );
         return;
     }
-    _proficiencies->remove( prof );
+    progression_._proficiencies->remove( prof );
 }
 
 std::vector<display_proficiency> Character::display_proficiencies() const
 {
-    return _proficiencies->display();
+    return progression_._proficiencies->display();
 }
 
 bool Character::practice_proficiency( const proficiency_id &prof, const time_duration &amount,
@@ -82,14 +82,14 @@ bool Character::practice_proficiency( const proficiency_id &prof, const time_dur
     const time_duration &focused_amount = ignore_focus ? amount : time_duration::from_seconds(
             focus_adjusted );
 
-    const float pct_before = _proficiencies->pct_practiced( prof );
-    const bool learned = _proficiencies->practice( prof, focused_amount,
+    const float pct_before = progression_._proficiencies->pct_practiced( prof );
+    const bool learned = progression_._proficiencies->practice( prof, focused_amount,
                          ignore_focus ? 0.f : std::fmod( focus_adjusted, 1.f ), max );
-    const float pct_after = _proficiencies->pct_practiced( prof );
+    const float pct_after = progression_._proficiencies->pct_practiced( prof );
 
     // Drain focus if necessary
     if( !ignore_focus && pct_after > pct_before ) {
-        focus_pool -= focus_pool / 100;
+        mind_.focus_pool -= mind_.focus_pool / 100;
     }
 
     if( learned ) {
@@ -105,23 +105,23 @@ bool Character::practice_proficiency( const proficiency_id &prof, const time_dur
 
 time_duration Character::proficiency_training_needed( const proficiency_id &prof ) const
 {
-    return _proficiencies->training_time_needed( prof );
+    return progression_._proficiencies->training_time_needed( prof );
 }
 
 std::vector<proficiency_id> Character::known_proficiencies() const
 {
-    return _proficiencies->known_profs();
+    return progression_._proficiencies->known_profs();
 }
 
 std::vector<proficiency_id> Character::learning_proficiencies() const
 {
-    return _proficiencies->learning_profs();
+    return progression_._proficiencies->learning_profs();
 }
 
 int Character::get_proficiency_bonus( const std::string &category,
                                       proficiency_bonus_type prof_bonus ) const
 {
-    return _proficiencies->get_proficiency_bonus( category, prof_bonus );
+    return progression_._proficiencies->get_proficiency_bonus( category, prof_bonus );
 }
 
 void Character::set_proficiency_practice( const proficiency_id &id, const time_duration &amount )
@@ -130,7 +130,7 @@ void Character::set_proficiency_practice( const proficiency_id &id, const time_d
         return;
     }
 
-    _proficiencies->set_time_practiced( id, amount );
+    progression_._proficiencies->set_time_practiced( id, amount );
 }
 
 std::vector<proficiency_id> Character::proficiencies_offered_to( const Character *guy ) const
@@ -153,11 +153,11 @@ void Character::store_practice_state( JsonOut &out, bool include_recipes ) const
         out.member( entry.first.str(), entry.second );
     }
     out.end_object();
-    out.member( "proficiencies", *_proficiencies );
+    out.member( "proficiencies", *progression_._proficiencies );
     if( include_recipes ) {
-        out.member( "recipes", *learned_recipes );
-        out.member( "items_identified", items_identified );
-        out.member( "book_chapters", book_chapters );
+        out.member( "recipes", *progression_.learned_recipes );
+        out.member( "items_identified", inventory_.items_identified );
+        out.member( "book_chapters", progression_.book_chapters );
     }
     out.end_object();
 }
@@ -174,9 +174,9 @@ void Character::load_practice_state( const JsonObject &data )
     }
     proficiency_set proficiencies;
     proficiencies.deserialize( data.get_object( "proficiencies" ) );
-    *_skills = std::move( skills );
-    *_proficiencies = std::move( proficiencies );
-    data.read( "recipes", *learned_recipes );
-    data.read( "items_identified", items_identified );
-    data.read( "book_chapters", book_chapters );
+    *progression_._skills = std::move( skills );
+    *progression_._proficiencies = std::move( proficiencies );
+    data.read( "recipes", *progression_.learned_recipes );
+    data.read( "items_identified", inventory_.items_identified );
+    data.read( "book_chapters", progression_.book_chapters );
 }

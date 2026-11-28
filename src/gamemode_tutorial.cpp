@@ -162,8 +162,8 @@ bool tutorial_game::init()
     player_character.set_thirst( 0 );
 
     //~ default name for the tutorial
-    player_character.name = _( "John Smith" );
-    player_character.prof = profession::generic();
+    player_character.identity().name = _( "John Smith" );
+    player_character.identity().prof = profession::generic();
     // overmap terrain coordinates
     const tripoint_om_omt lp( 50, 50, 0 );
     // Assume overmap zero
@@ -267,7 +267,7 @@ void tutorial_game::per_turn()
     const trap &tr = here.tr_at( pos );
     if( tr == tr_tutorial_11 ) {
         player_character.set_hunger( 100 );
-        player_character.stomach.empty();
+        player_character.metabolism().stomach.empty();
     } else if( tr == tr_tutorial_13 ) {
         player_character.set_pain( 20 );
     }
@@ -312,22 +312,22 @@ void tutorial_game::post_action( action_id act )
                 add_message( tut_lesson::LESSON_ACT_GRENADE );
             }
 
-            if( player_character.last_item == itype_codeine ) {
+            if( player_character.inventory_state().last_item == itype_codeine ) {
                 add_message( tut_lesson::LESSON_TOOK_PAINKILLER );
             }
         }
         break;
 
         case ACTION_EAT:
-            if( player_character.last_item == itype_cig ) {
+            if( player_character.inventory_state().last_item == itype_cig ) {
                 add_message( tut_lesson::LESSON_TOOK_CIG );
-            } else if( player_character.last_item == itype_water_clean ) {
+            } else if( player_character.inventory_state().last_item == itype_water_clean ) {
                 add_message( tut_lesson::LESSON_DRANK_WATER );
             }
             break;
 
         case ACTION_WEAR: {
-            item it( player_character.last_item, calendar::turn_zero );
+            item it( player_character.inventory_state().last_item, calendar::turn_zero );
             if( it.is_holster() ) {
                 add_message( tut_lesson::LESSON_HOLSTERS_ACTIVATE );
             } else if( it.has_pocket_type( pocket_type::CONTAINER ) ) {
@@ -344,7 +344,7 @@ void tutorial_game::post_action( action_id act )
         break;
 
         case ACTION_PICKUP: {
-            item it( player_character.last_item, calendar::turn_zero );
+            item it( player_character.inventory_state().last_item, calendar::turn_zero );
             if( it.is_armor() ) {
                 add_message( tut_lesson::LESSON_GOT_ARMOR );
             } else if( it.is_gun() ) {

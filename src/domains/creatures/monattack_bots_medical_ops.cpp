@@ -96,7 +96,7 @@ bool mattack::nurse_assist( monster *z )
         if( target->is_wearing( itype_badge_doctor ) ||
             z->attitude_to( *target ) == Creature::Attitude::FRIENDLY ) {
             sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
-                           SNIPPET.expand( target->male
+                           SNIPPET.expand( target->identity().male
                                            ? _( "a soft robotic voice say, \"Welcome doctor <male_full_name>.  I'll be your assistant today.\"" )
                                            : _( "a soft robotic voice say, \"Welcome doctor <female_full_name>.  I'll be your assistant today.\"" ) ) );
             target->add_effect( effect_assisted, 20_turns, false, 12 );
@@ -370,7 +370,7 @@ bool mattack::bio_op_takedown( monster *z )
         ///\EFFECT_DEX increases chance to avoid being grabbed
         int defender_check = rng( 0, std::max( pl->get_dex(), pl->get_str() ) );
         int attacker_check = rng( 0, z->type->melee_sides + z->type->melee_dice );
-        const ma_technique grab_break = pl->martial_arts_data->get_grab_break( *pl );
+        const ma_technique grab_break = pl->progression().martial_arts_data->get_grab_break( *pl );
 
         if( pl->get_effect_int( effect_stunned ) ) {
             defender_check = defender_check - 2;
@@ -401,7 +401,7 @@ bool mattack::bio_op_takedown( monster *z )
         }
         foe->add_effect( effect_downed, 3_turns );
     } else if( !foe->is_armed() ||
-               foe->martial_arts_data->selected_has_weapon( foe->get_wielded_item()->typeId() ) ) {
+               foe->progression().martial_arts_data->selected_has_weapon( foe->get_wielded_item()->typeId() ) ) {
         // Saved by the tentacle-bracing! :)
         hit = bodypart_id( "torso" );
         dam = rng( 3, 9 );

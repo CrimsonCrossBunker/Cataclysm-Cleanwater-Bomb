@@ -163,15 +163,15 @@ void install_activity_api(
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        if( !character->activity ||
-            character->activity.id() != native_id ) {
+        if( !character->mind().activity ||
+            character->mind().activity.id() != native_id ) {
             return make_game_error_result( state, {
                 "assignment_rejected",
                 "Native character rules rejected the requested activity"
             } );
         }
         const activity_snapshot_data activity =
-            capture_activity_snapshot( character->activity );
+            capture_activity_snapshot( character->mind().activity );
         sol::table value = state.create_table();
         value["changed"] = true;
         value["activity"] = activity_snapshot( state, activity );
@@ -210,7 +210,7 @@ void install_activity_api(
             } );
         }
         const activity_snapshot_data before =
-            capture_activity_snapshot( worker->activity );
+            capture_activity_snapshot( worker->mind().activity );
         if( job == "sort_loot" ) {
             worker->assign_activity( zone_sort_activity_actor() );
         } else if( job == "construction" ) {
@@ -298,14 +298,14 @@ void install_activity_api(
         if( worker == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        if( !worker->activity ) {
+        if( !worker->mind().activity ) {
             return make_game_error_result( state, {
                 "assignment_rejected",
                 "Native NPC rules rejected the requested job"
             } );
         }
         const activity_snapshot_data after =
-            capture_activity_snapshot( worker->activity );
+            capture_activity_snapshot( worker->mind().activity );
         const std::string mission = io::enum_to_string( worker->mission );
         const std::string attitude = npc_attitude_id( worker->get_attitude() );
         sol::table value = state.create_table();
@@ -402,7 +402,7 @@ void install_activity_api(
             return make_game_error_result( state, *error );
         }
         const activity_snapshot_data activity =
-            capture_activity_snapshot( worker->activity );
+            capture_activity_snapshot( worker->mind().activity );
         sol::table value = state.create_table();
         value["accepted"] = selected != 0;
         value["selected"] = selected;
@@ -428,8 +428,8 @@ void install_activity_api(
             return make_game_error_result( state, *error );
         }
         const activity_snapshot_data before =
-            capture_activity_snapshot( worker->activity );
-        const bool changed = static_cast<bool>( worker->activity ) ||
+            capture_activity_snapshot( worker->mind().activity );
+        const bool changed = static_cast<bool>( worker->mind().activity ) ||
                              worker->has_player_activity();
         // Native restoration also resets mission, attitude, destination and
         // backlog when there is no active job.
@@ -442,7 +442,7 @@ void install_activity_api(
             return make_game_error_result( state, *error );
         }
         const activity_snapshot_data after =
-            capture_activity_snapshot( worker->activity );
+            capture_activity_snapshot( worker->mind().activity );
         const std::string mission = io::enum_to_string( worker->mission );
         const std::string attitude = npc_attitude_id( worker->get_attitude() );
         sol::table value = state.create_table();
@@ -511,7 +511,7 @@ void install_activity_api(
             return make_game_error_result( state, *error );
         }
         const activity_snapshot_data activity =
-            capture_activity_snapshot( character->activity );
+            capture_activity_snapshot( character->mind().activity );
         sol::table value = state.create_table();
         value["partner_id"] = partner_id.get_value();
         value["activity"] = activity_snapshot( state, activity );
@@ -601,7 +601,7 @@ void install_activity_api(
             return make_game_error_result( state, *error );
         }
         const activity_snapshot_data activity =
-            capture_activity_snapshot( character->activity );
+            capture_activity_snapshot( character->mind().activity );
         sol::table value = state.create_table();
         value["book_uid"] = book_uid;
         value["continuous"] = continuous.value_or( false );
@@ -691,7 +691,7 @@ void install_activity_api(
             return make_game_error_result( state, *error );
         }
         const activity_snapshot_data activity =
-            capture_activity_snapshot( character->activity );
+            capture_activity_snapshot( character->mind().activity );
         sol::table value = state.create_table();
         value["quantity"] = quantity;
         value["item_uid"] = item_uid;

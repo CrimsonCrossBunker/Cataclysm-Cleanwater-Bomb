@@ -117,8 +117,8 @@ static npc_action choose_combat_self_care( npc &who, npc_short_term_cache &cache
         const Creature &target )
 {
     if( who.get_attitude() != NPCATT_FOLLOW || !who.is_player_ally() ||
-        who.has_native_player_control() || who.is_hallucination() || who.activity ||
-        who.in_vehicle || who.is_mounted() || who.is_underwater() ||
+        who.has_native_player_control() || who.is_hallucination() || who.mind().activity ||
+        who.body_state().in_vehicle || who.is_mounted() || who.is_underwater() ||
         who.has_effect( effect_npc_fire_bad ) || !cache.dangerous_explosives.empty() ||
         get_map().dangerous_field_at( who.pos_bub() ) || rl_dist( who.pos_abs(), target.pos_abs() ) <= 2 ) {
         return npc_undecided;
@@ -164,7 +164,7 @@ static npc_action choose_combat_self_care( npc &who, npc_short_term_cache &cache
 
 npc_action npc::method_of_fleeing()
 {
-    if( in_vehicle ) {
+    if( body_state_.in_vehicle ) {
         return npc_undecided;
     }
     return npc_flee;
@@ -172,8 +172,8 @@ npc_action npc::method_of_fleeing()
 
 npc_action npc::autonomous_needs_action()
 {
-    if( !is_player_ally() || attitude != NPCATT_FOLLOW || activity || in_sleep_state() ||
-        in_vehicle || !is_safe() || is_hallucination() ||
+    if( !is_player_ally() || attitude != NPCATT_FOLLOW || mind_.activity || in_sleep_state() ||
+        body_state_.in_vehicle || !is_safe() || is_hallucination() ||
         sees_dangerous_field( pos_bub() ) || !ai_cache.dangerous_explosives.empty() ) {
         return npc_undecided;
     }
@@ -226,7 +226,7 @@ npc_action npc::autonomous_needs_action()
             if( !sees( get_map(), *leader ) ) {
                 return npc_look_for_player;
             }
-            return leader->in_vehicle ? npc_follow_embarked : npc_follow_player;
+            return leader->body_state().in_vehicle ? npc_follow_embarked : npc_follow_player;
         }
         return npc_undecided;
     }
@@ -286,7 +286,7 @@ npc_action npc::autonomous_needs_action()
         attitude = saved_attitude;
         mission = saved_mission;
         const bool acted = get_moves() < before_moves || pos_bub() != before_position ||
-                           activity || in_sleep_state();
+                           mind_.activity || in_sleep_state();
         if( result == need_result::progressed || result == need_result::satisfied || acted ) {
             autonomous_decision_result( goal, true );
             if( result == need_result::satisfied ) {
@@ -304,7 +304,7 @@ npc_action npc::autonomous_needs_action()
             } else {
                 autonomy.reason = _( "Resting in a suitable nearby place." );
             }
-            if( activity ) {
+            if( mind_.activity ) {
                 return npc_player_activity;
             }
             return get_moves() < before_moves || pos_bub() != before_position ? npc_noop : npc_pause;
@@ -324,7 +324,7 @@ npc_action npc::autonomous_needs_action()
 npc_action npc::autonomous_combat_action()
 {
     if( !is_player_ally() || has_native_player_control() || is_hallucination() ||
-        in_vehicle || is_mounted() || is_underwater() || activity ||
+        body_state_.in_vehicle || is_mounted() || is_underwater() || mind_.activity ||
         has_effect( effect_npc_fire_bad ) || !ai_cache.dangerous_explosives.empty() ||
         sees_dangerous_field( pos_bub() ) || ( !current_target() && ai_cache.hostile_guys.empty() ) ) {
         return npc_undecided;
@@ -369,7 +369,7 @@ npc_action npc::autonomous_combat_action()
         const auto friend_ptr = friend_ref.lock();
         Character *patient = friend_ptr ? dynamic_cast<Character *>( friend_ptr.get() ) : nullptr;
         if( !patient || patient == this || !is_autonomy_teammate( *patient ) || patient->is_dead_state() ||
-            patient->in_vehicle || patient->posz() != posz() || !sees( get_map(), *patient ) ||
+            patient->body_state().in_vehicle || patient->posz() != posz() || !sees( get_map(), *patient ) ||
             rl_dist( pos_bub(), patient->pos_bub() ) > 3 ||
             is_no_go_position( patient->pos_abs() ) || sees_dangerous_field( patient->pos_bub() ) ) {
             continue;
@@ -509,12 +509,12 @@ void npc::evaluate_best_attack( const Creature *target )
         }
         return VisitResponse::NEXT;
     } );
-    if( magic->spells().empty() ) {
-        magic->clear_opens_spellbook_data();
+    if( progression_.magic->spells().empty() ) {
+        progression_.magic->clear_opens_spellbook_data();
         get_event_bus().send<event_type::opens_spellbook>( getID() );
-        magic->evaluate_opens_spellbook_data( *this );
+        progression_.magic->evaluate_opens_spellbook_data( *this );
     }
-    for( const spell_id &sp : magic->spells() ) {
+    for( const spell_id &sp : progression_.magic->spells() ) {
         compare( std::make_shared<npc_attack_spell>( sp ), sp.c_str(), nullptr );
     }
 

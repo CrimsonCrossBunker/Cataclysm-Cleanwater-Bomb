@@ -31,7 +31,7 @@ npc::need_result npc::execute_go_to_sleep()
         if( t != pos_bub() ) {
             const Character &leader = get_player_character();
             const bool outside_team = is_player_ally() && attitude == NPCATT_FOLLOW &&
-                                      !leader.in_vehicle &&
+                                      !leader.body_state().in_vehicle &&
                                       ( t.z() != leader.posz() || rl_dist( t, leader.pos_bub() ) > 6 );
             if( outside_team || !is_valid_sleep_candidate( t ) || !g->is_empty( t ) ) {
                 plan.clear();
@@ -224,7 +224,7 @@ npc::need_result npc::execute_eat_food()
     } else if( plan.source_kind == need_source::harvestable ) {
         if( square_dist( pos_bub(), target_bub ) <= 1 ) {
             here.examine( *this, target_bub );
-            if( activity ) {
+            if( mind_.activity ) {
                 plan.last_result = need_result::progressed;
                 plan.no_progress_turns = 0;
                 return need_result::progressed;
@@ -379,7 +379,7 @@ npc::need_result npc::execute_drink_water()
     } else if( plan.source_kind == need_source::harvestable ) {
         if( square_dist( pos_bub(), target_bub ) <= 1 ) {
             here.examine( *this, target_bub );
-            if( activity ) {
+            if( mind_.activity ) {
                 plan.last_result = need_result::progressed;
                 plan.no_progress_turns = 0;
                 return need_result::progressed;

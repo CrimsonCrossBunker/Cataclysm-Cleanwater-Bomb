@@ -251,7 +251,7 @@ static sol::table relocate_local(
             "Lua player relocation is unavailable in multiplayer"
         } );
     }
-    if( player.in_vehicle || player.is_mounted() ||
+    if( player.body_state().in_vehicle || player.is_mounted() ||
         player.is_hauling() ) {
         return make_game_error_result(
         state, {

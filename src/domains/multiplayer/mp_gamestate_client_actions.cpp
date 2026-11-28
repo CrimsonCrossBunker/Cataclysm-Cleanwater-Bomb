@@ -73,7 +73,7 @@ item_location client_firearm_weapon()
 {
     avatar &who = get_avatar();
     item_location weapon;
-    if( who.activity && who.activity.actor && who.activity.actor->resolve_aim_weapon( who, weapon ) ) {
+    if( who.mind().activity && who.mind().activity.actor && who.mind().activity.actor->resolve_aim_weapon( who, weapon ) ) {
         return weapon;
     }
     return who.get_wielded_item();
@@ -168,8 +168,8 @@ void client_finish_ready_firearm_activity()
     }
     const firearm_view_phase firearm_phase = client_firearm_phase();
     firearm_view_state &view = mp_session().client_firearm;
-    if( view.bionic_preview && u.activity && u.activity.actor &&
-        u.activity.actor->apply_bionic_weapon_preview( view.bionic, *view.bionic_preview ) ) {
+    if( view.bionic_preview && u.mind().activity && u.mind().activity.actor &&
+        u.mind().activity.actor->apply_bionic_weapon_preview( view.bionic, *view.bionic_preview ) ) {
         view.bionic_preview.reset();
     }
     const item_location weapon = client_firearm_weapon();
@@ -187,14 +187,14 @@ void client_finish_ready_firearm_activity()
         }
         return;
     }
-    if( u.activity.id() == activity_id( "ACT_AIM" ) && u.activity.actor &&
+    if( u.mind().activity.id() == activity_id( "ACT_AIM" ) && u.mind().activity.actor &&
         ( firearm_phase == firearm_view_phase::finished ||
           firearm_phase == firearm_view_phase::rejected ) ) {
         // Finalize only the local aiming view, outside packet parsing and
         // even with no AP. The server has already paid for the shot; this
         // must not turn into another compatibility wait on the next grant.
-        u.activity.actor->finish( u.activity, u );
-        set_client_turn_activity( u.activity ? u.activity.id().str() : "" );
+        u.mind().activity.actor->finish( u.mind().activity, u );
+        set_client_turn_activity( u.mind().activity ? u.mind().activity.id().str() : "" );
     }
 }
 
@@ -474,7 +474,7 @@ int ms_since_last_grant()
 
 bool client_render_can_throttle()
 {
-    return is_client_mode() && static_cast<bool>( get_avatar().activity );
+    return is_client_mode() && static_cast<bool>( get_avatar().mind().activity );
 }
 
 bool client_ctrl_veh()
@@ -508,7 +508,7 @@ void client_dispatch_wait_for_activity( const activity_id &pre_id, bool force_id
         mp_log( "[cdda-mp] dispatch_wait: ack pending, skip" );
         return;
     }
-    const player_activity &pact = get_avatar().activity;
+    const player_activity &pact = get_avatar().mind().activity;
     const activity_id &id = pact ? pact.id() : pre_id;
     if( !id && !force_idle ) {
         mp_log( "[cdda-mp] dispatch_wait: no activity, skip" );
@@ -539,7 +539,7 @@ void client_send_activity_start( const std::string &activity_id_str )
     }
     const std::string json = "{\"type\":\"action\",\"action\":\"activity_start\","
                              "\"activity_id\":\"" + activity_id_str + "\"}";
-    const player_activity &cur = get_avatar().activity;
+    const player_activity &cur = get_avatar().mind().activity;
     mp_log( "[cdda-mp] ACT-START SEND: id=" + activity_id_str
             + " g_client_turn_activity=" + mp_session().client_turn.client_turn_activity
             + " av.activity=" + ( cur ? cur.id().str() : "none" )
@@ -563,7 +563,7 @@ void client_send_activity_end( const std::string &activity_id_str )
     }
     const std::string json = "{\"type\":\"action\",\"action\":\"activity_end\","
                              "\"activity_id\":\"" + activity_id_str + "\"}";
-    const player_activity &cur = get_avatar().activity;
+    const player_activity &cur = get_avatar().mind().activity;
     mp_log( "[cdda-mp] ACT-END SEND: id=" + activity_id_str
             + " g_client_turn_activity=" + mp_session().client_turn.client_turn_activity
             + " av.activity=" + ( cur ? cur.id().str() : "none" )

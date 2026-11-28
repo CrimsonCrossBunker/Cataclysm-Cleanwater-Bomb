@@ -107,7 +107,7 @@ bool start_wait( Character &who, map &here, const wait_selection &choice,
                  activity_execution execution )
 {
     const character_action_guard lifetime( who );
-    if( !lifetime || who.is_dead_state() || who.in_sleep_state() || who.activity ||
+    if( !lifetime || who.is_dead_state() || who.in_sleep_state() || who.mind().activity ||
         who.get_moves() <= 0 || who.pos_abs() != choice.origin || !here.inbounds( choice.origin ) ||
         !can_wait_here( who, here ) || ( choice.alarm && !who.has_alarm_clock() ) ) {
         return false;
@@ -151,7 +151,7 @@ bool start_wait( Character &who, map &here, const wait_selection &choice,
     }
     activity.set_execution( execution );
     who.assign_activity( activity );
-    return lifetime && who.activity.id() == activity.id();
+    return lifetime && who.mind().activity.id() == activity.id();
 }
 
 void sleep_selection::serialize( JsonOut &out ) const
@@ -174,7 +174,7 @@ void sleep_selection::deserialize( const JsonObject &data )
 
 ret_val<void> can_start_sleep( Character &who, map &here )
 {
-    if( who.is_dead_state() || who.has_effect( effect_sleep ) || who.activity ||
+    if( who.is_dead_state() || who.has_effect( effect_sleep ) || who.mind().activity ||
         who.get_moves() <= 0 ) {
         return ret_val<void>::make_failure();
     }
@@ -261,7 +261,7 @@ bool start_sleep( Character &who, map &here, const sleep_selection &choice,
     if( choice.alarm_hours > 0 ) {
         const time_duration alarm = 1_hours * choice.alarm_hours;
         who.add_effect( effect_alarm_clock, alarm );
-        if( !lifetime || !context || who.activity || who.pos_abs() != choice.origin ) {
+        if( !lifetime || !context || who.mind().activity || who.pos_abs() != choice.origin ) {
             return false;
         }
         duration = alarm + 1_turns;
@@ -276,8 +276,8 @@ bool start_sleep( Character &who, map &here, const sleep_selection &choice,
     who.get_comfort_at( who.pos_bub( here ) ).add_try_msgs( who );
     who.add_msg_if_player( _( "You start trying to fall asleep." ) );
     if( who.has_active_bionic( bio_soporific ) ) {
-        who.bio_soporific_powered_at_last_sleep_check = who.has_power();
-        if( who.bio_soporific_powered_at_last_sleep_check ) {
+        who.metabolism().bio_soporific_powered_at_last_sleep_check = who.has_power();
+        if( who.metabolism().bio_soporific_powered_at_last_sleep_check ) {
             who.add_msg_if_player( m_good, _( "Your soporific inducer starts working its magic." ) );
         } else {
             who.add_msg_if_player( m_bad, _( "Your soporific inducer doesn't have enough power to operate." ) );
@@ -287,7 +287,7 @@ bool start_sleep( Character &who, map &here, const sleep_selection &choice,
     player_activity activity{ try_sleep_activity_actor( duration ) };
     activity.set_execution( execution );
     who.assign_activity( activity );
-    return lifetime && who.activity.id() == activity.id();
+    return lifetime && who.mind().activity.id() == activity.id();
 }
 
 namespace io

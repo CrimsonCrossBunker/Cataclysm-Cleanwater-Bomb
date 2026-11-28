@@ -209,11 +209,11 @@ void action_haul()
 
     bool hauling = player_character.is_hauling();
     bool autohaul = player_character.is_autohauling();
-    std::vector<item_location> &haul_list = player_character.haul_list;
+    std::vector<item_location> &haul_list = player_character.inventory_state().haul_list;
     std::vector<item_location> haulable_items = get_map().get_haulable_items(
             player_character.pos_bub() );
     int haul_qty = haul_list.size();
-    std::string &haul_filter = player_character.hauling_filter;
+    std::string &haul_filter = player_character.inventory_state().hauling_filter;
 
 
     std::string help_header =
@@ -284,7 +284,7 @@ void action_haul()
         case 2: {
             const drop_locations result = ccb::legacy_frontends::menus::prompt_haul_items(
                                               player_character, player_character.pos_bub(),
-                                              player_character.haul_list,
+                                              player_character.inventory_state().haul_list,
                                               _( "Select items to haul" ),
                                               _( "To select items, type a number before selecting." ) );
             choice.action = "select";
@@ -300,7 +300,7 @@ void action_haul()
         case 4: {
             choice.action = "filter";
             choice.filter = ccb::legacy_frontends::menus::prompt_combat_filter_imgui(
-                                "handle_action", 50, player_character.hauling_filter,
+                                "handle_action", 50, player_character.inventory_state().hauling_filter,
                                 _( "Filter:" ), "item_filter" );
             break;
         }
@@ -388,7 +388,7 @@ void game::execute_contextual_action( const action_id action, const tripoint_bub
             break;
         case ACTION_CLOSE:
             if( player_character.is_mounted() &&
-                !player_character.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+                !player_character.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
                 add_msg( m_info, _( "You can't close things while you're riding." ) );
             } else {
                 ccb::internal::combat_split::action_close( target );

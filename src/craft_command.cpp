@@ -406,8 +406,8 @@ void craft_command::execute_prepared()
 
 void craft_command::record_selection()
 {
-    crafter->last_batch = batch_size;
-    crafter->lastrecipe = rec->ident();
+    crafter->inventory_state().last_batch = batch_size;
+    crafter->inventory_state().lastrecipe = rec->ident();
 
     if( !crafter->is_avatar() ) {
         return;

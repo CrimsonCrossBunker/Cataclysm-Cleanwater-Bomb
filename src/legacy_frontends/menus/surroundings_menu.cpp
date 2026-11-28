@@ -125,10 +125,10 @@ static void center_selection( const tripoint_rel_ms &active_item_position, int u
     const auto selected_from_actor = active_item_position +
                                      ( get_map().observer_position( u ) - u.pos_bub() );
     if( get_option<std::string>( "SHIFT_LIST_ITEM_VIEW" ) != "false" ) {
-        u.view_offset.z() = selected_from_actor.z();
+        u.mind().view_offset.z() = selected_from_actor.z();
         if( get_option<std::string>( "SHIFT_LIST_ITEM_VIEW" ) == "centered" ) {
-            u.view_offset.x() = selected_from_actor.x();
-            u.view_offset.y() = selected_from_actor.y();
+            u.mind().view_offset.x() = selected_from_actor.x();
+            u.mind().view_offset.y() = selected_from_actor.y();
         } else {
             point_rel_ms pos( selected_from_actor.xy() + point( POSX, POSY ) );
 
@@ -145,19 +145,19 @@ static void center_selection( const tripoint_rel_ms &active_item_position, int u
             int terrain_width = TERRAIN_WINDOW_WIDTH - right_offset;
 
             if( pos.x() < 0 ) {
-                u.view_offset.x() = pos.x();
+                u.mind().view_offset.x() = pos.x();
             } else if( pos.x() >= terrain_width ) {
-                u.view_offset.x() = pos.x() - ( terrain_width - 1 );
+                u.mind().view_offset.x() = pos.x() - ( terrain_width - 1 );
             } else {
-                u.view_offset.x() = 0;
+                u.mind().view_offset.x() = 0;
             }
 
             if( pos.y() < 0 ) {
-                u.view_offset.y() = pos.y();
+                u.mind().view_offset.y() = pos.y();
             } else if( pos.y() >= TERRAIN_WINDOW_HEIGHT ) {
-                u.view_offset.y() = pos.y() - ( TERRAIN_WINDOW_HEIGHT - 1 );
+                u.mind().view_offset.y() = pos.y() - ( TERRAIN_WINDOW_HEIGHT - 1 );
             } else {
-                u.view_offset.y() = 0;
+                u.mind().view_offset.y() = 0;
             }
         }
     }
@@ -582,9 +582,9 @@ bool monster_tab_data::fire_at_selected( avatar &you, int max_gun_range,
         return false;
     }
 
-    you.last_target = g->shared_from( *selected_entry->get_selected_entity() );
-    you.recoil = MAX_RECOIL;
-    you.view_offset = stored_view_offset;
+    you.mind().last_target = g->shared_from( *selected_entry->get_selected_entity() );
+    you.body_state().recoil = MAX_RECOIL;
+    you.mind().view_offset = stored_view_offset;
     avatar_action::fire_wielded_weapon( you );
 
     return true;
@@ -760,7 +760,7 @@ surroundings_menu::surroundings_menu( avatar &you, map &m, std::optional<tripoin
                        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoNavInputs ),
     you( you ),
     path_end( path_end ),
-    stored_view_offset( you.view_offset ),
+    stored_view_offset( you.mind().view_offset ),
     observation_origin( m.observer_position( you ) ),
     real_origin( you.pos_abs() ),
     map_context( m.get_context_reference() ),
@@ -1288,10 +1288,10 @@ std::optional<view_action> surroundings_menu::execute( bool defer_action )
                 break;
             }
         } else if( action == "QUIT" ) {
-            you.view_offset = stored_view_offset;
+            you.mind().view_offset = stored_view_offset;
             break;
         } else if( action == "TRAVEL_TO" && path_end ) {
-            you.view_offset = stored_view_offset;
+            you.mind().view_offset = stored_view_offset;
             if( !you.sees( get_map(), *path_end ) ) {
                 add_msg( _( "You can't see that destination." ) );
                 continue;
@@ -1350,7 +1350,7 @@ std::optional<view_action> surroundings_menu::execute( bool defer_action )
     }
 
     uistate.vmenu_tab = selected_tab;
-    you.view_offset = stored_view_offset;
+    you.mind().view_offset = stored_view_offset;
     return selection;
 }
 
@@ -1871,7 +1871,7 @@ action_id handle_action_menu( map &here )
 
     Character &player_character = get_player_character();
     if( !player_character.get_hostile_creatures( MAX_VIEW_DISTANCE ).empty() ) {
-        if( !player_character.controlling_vehicle ) {
+        if( !player_character.body_state().controlling_vehicle ) {
             action_weightings[ACTION_CYCLE_MOVE] = 400;
             action_weightings[ACTION_CYCLE_MOVE_REVERSE] = 400;
         }
@@ -1920,7 +1920,7 @@ action_id handle_action_menu( map &here )
         }
     }
 
-    if( player_character.hauling ) {
+    if( player_character.inventory_state().hauling ) {
         action_weightings[ACTION_HAUL_TOGGLE] = 300;
     }
 

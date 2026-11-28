@@ -459,7 +459,7 @@ vehicle *resolve_zone_vehicle( const zone_edit_definition &definition, const fac
 
 bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone_edit_batch &batch )
 {
-    if( cata_mp::is_client_mode() || who.is_dead_state() || who.activity ||
+    if( cata_mp::is_client_mode() || who.is_dead_state() || who.mind().activity ||
         batch.changes.size() > maximum_zone_edits || batch.order.size() > maximum_zone_edits ||
         batch.expected_order.size() > maximum_zone_edits ) {
         return false;

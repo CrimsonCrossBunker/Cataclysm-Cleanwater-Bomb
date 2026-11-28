@@ -139,10 +139,10 @@ std::vector < item_location > Character::complete_disassemble( item_location &ta
     }
     const character_action_guard lifetime( *this );
     const auto context = here.get_context_reference();
-    const auto generation = activity.identity_generation();
+    const auto generation = mind_.activity.identity_generation();
     const auto origin = pos_abs();
     const auto continuing = [&]() {
-        return lifetime && context && activity.identity_generation() == generation && pos_abs() == origin;
+        return lifetime && context && mind_.activity.identity_generation() == generation && pos_abs() == origin;
     };
     // Workpieces never stack, even with an unchanged copy. Compare their saved
     // state instead, including the recipe, progress and original components.

@@ -8,7 +8,7 @@ namespace cata::lua_platform::creatures_service_detail
 bool character_has_profession(
     const Character &character, const profession_id &requested )
 {
-    const profession *current = character.prof;
+    const profession *current = character.identity().prof;
     if( current != nullptr && current->get_profession_id() == requested ) {
         return true;
     }
@@ -141,7 +141,7 @@ sol::table character_armor(
                                  "services.characters.armor" );
     const damage_type_id damage_type(
         requested_damage_type.value() );
-    const double value = character->worn.damage_resist(
+    const double value = character->inventory_state().worn.damage_resist(
                              damage_type, part );
     return make_game_value_result(
                state, sol::make_object( state, value ) );
@@ -166,7 +166,7 @@ sol::table character_coverage(
                                  "services.characters.coverage" );
     return make_game_value_result(
                state, sol::make_object(
-                   state, character->worn.get_coverage( part ) ) );
+                   state, character->inventory_state().worn.get_coverage( part ) ) );
 }
 
 sol::table character_limb_score(
@@ -243,7 +243,7 @@ sol::table character_consumption_count(
     }
     int count = 0;
     for( const consumption_event &event :
-         character->consumption_history ) {
+         character->metabolism().consumption_history ) {
         if( event.time > calendar::turn - window &&
             ( !item_type ||
               canonical_consumption_id( event.type_id ) == *item_type ) ) {

@@ -40,7 +40,7 @@ namespace
 {
 void prepare_pickup_actor( Character &who )
 {
-    who.inv->clear();
+    who.inventory_state().inv->clear();
     who.clear_worn();
     who.remove_weapon();
     REQUIRE( who.wear_item( item( itype_id( "backpack" ) ), false ).has_value() );
@@ -272,7 +272,7 @@ TEST_CASE( "pickup_changes_only_the_selected_actor_and_source_stack",
     Character &who = npc_actor ? static_cast<Character &>( remote ) : local;
     Character &other = npc_actor ? static_cast<Character &>( local ) : remote;
     other.set_moves( 321 );
-    other.recoil = 42;
+    other.body_state().recoil = 42;
     map &here = get_map();
     const tripoint_bub_ms pos = who.pos_bub( here );
     item &untouched = add_pickup_nails( here, pos, 12, "first" );
@@ -291,7 +291,7 @@ TEST_CASE( "pickup_changes_only_the_selected_actor_and_source_stack",
     CHECK( who.get_moves() < 1000 );
     CHECK( other.charges_of( itype_id( "nail" ) ) == 0 );
     CHECK( other.get_moves() == 321 );
-    CHECK( other.recoil == 42 );
+    CHECK( other.body_state().recoil == 42 );
     CHECK( untouched.charges == 12 );
     CHECK( source.charges == 13 );
     CHECK( source.uid().get_value() == source_uid );
@@ -350,8 +350,8 @@ TEST_CASE( "pickup_activity_restores_its_targets_and_executes_on_its_owner",
     const auto restored = pickup_activity_actor::deserialize( value );
     REQUIRE( restored );
     who.assign_activity( *restored );
-    who.activity.do_turn( who );
-    CHECK_FALSE( who.activity );
+    who.mind().activity.do_turn( who );
+    CHECK_FALSE( who.mind().activity );
     CHECK( who.charges_of( itype_id( "nail" ) ) == 7 );
     CHECK( get_avatar().charges_of( itype_id( "nail" ) ) == 0 );
     CHECK( source.charges == 13 );
@@ -475,7 +475,7 @@ TEST_CASE( "mp_pickup_partial_stack_is_authoritative_and_duplicate_delivery_is_i
     REQUIRE( cata_mp::apply_pickup_result( local, response, client ) );
     CHECK( rng_get_engine() == client_rng );
     CHECK( carried_snapshot( local ) == after );
-    CHECK( local.last_item == remote.last_item );
+    CHECK( local.inventory_state().last_item == remote.inventory_state().last_item );
     CHECK( client.pending_request == 0 );
     CHECK_FALSE( cata_mp::apply_pickup_result( local, response, client ) );
     CHECK( carried_snapshot( local ) == after );
@@ -615,7 +615,7 @@ TEST_CASE( "mp_give_revalidates_owner_capacity_reach_and_inventory_version",
     }
     SECTION( "recipient cannot carry or wield it" ) {
         receiver.clear_worn();
-        receiver.inv->clear();
+        receiver.inventory_state().inv->clear();
         receiver.set_wielded_item( item( itype_id( "hammer" ) ) );
     }
     SECTION( "selected item was replaced" ) {
@@ -718,7 +718,7 @@ TEST_CASE( "mp_pickup_ingress_ignores_client_mutations_and_old_inventory_echoes"
                                std::to_string( abs.x() ) + R"(,"y":)" + std::to_string( abs.y() ) +
                                R"(,"z":)" + std::to_string( abs.z() ) +
                                R"(,"ter":"t_wall","items":[]}]})";
-    const auto name = remote.name;
+    const auto name = remote.identity().name;
     const auto dispatch = [&]( const std::string & packet ) {
         REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action, "player",
                                                test_granted_action( packet, only_test_remote( session ).turn.grant_seq ),
@@ -728,7 +728,7 @@ TEST_CASE( "mp_pickup_ingress_ignores_client_mutations_and_old_inventory_echoes"
     dispatch( attack );
     REQUIRE( remote.charges_of( itype_id( "nail" ) ) == 7 );
     CHECK( source.charges == 13 );
-    CHECK( remote.name == name );
+    CHECK( remote.identity().name == name );
     CHECK( here.ter( pos ) == terrain );
     CHECK( only_test_remote( session ).turn.client_acted_this_turn );
     CHECK( only_test_remote( session ).turn.remote_moves == 0 );
@@ -739,7 +739,7 @@ TEST_CASE( "mp_pickup_ingress_ignores_client_mutations_and_old_inventory_echoes"
     CHECK( source.charges == 13 );
     dispatch( R"({"action":"worn_sync","inventory_revision":0,"char_stats":{"name":"old"},"worn":[],"wielded":"","client_inv":[]})" );
     CHECK( carried_snapshot( remote ) == after );
-    CHECK( remote.name == name );
+    CHECK( remote.identity().name == name );
     // Matching revisions without the full carried snapshot are invalid too.
     dispatch( R"({"action":"worn_sync","inventory_revision":1,"worn":[],"client_inv":[]})" );
     CHECK( carried_snapshot( remote ) == after );

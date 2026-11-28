@@ -100,9 +100,9 @@ void multi_zone_activity_actor::start( player_activity &, Character &who )
     progress->owner = who.getID();
     if( !progress->personal_origin ) {
         // Fetching is a child of the same work order, not a new personal-zone origin.
-        if( get_type() == ACT_FETCH_REQUIRED && !who.backlog.empty() ) {
+        if( get_type() == ACT_FETCH_REQUIRED && !who.mind().backlog.empty() ) {
             if( const auto *parent = dynamic_cast<const multi_zone_activity_actor *>(
-                                         who.backlog.front().actor.get() ) ) {
+                                         who.mind().backlog.front().actor.get() ) ) {
                 progress->personal_origin = parent->query_for( who ).origin;
             }
         }
@@ -148,10 +148,10 @@ void multi_zone_activity_actor::do_turn( player_activity &act, Character &you )
     }
     // If this activity still exists and was not successful or resulted in a new travel route, end it
     if( ( you.has_destination() || !activity_continues ) &&
-        !act.is_null() && ( prior_act == you.activity.id() ) ) {
+        !act.is_null() && ( prior_act == you.mind().activity.id() ) ) {
         // Nuke the current activity, leaving the backlog alone
         // No multi_zone_activity_actor functions will be called from this point, so `this` can be nullptr
-        you.activity = player_activity();
+        you.mind().activity = player_activity();
     }
 }
 
@@ -248,7 +248,7 @@ bool multi_zone_activity_actor::simulate_turn( player_activity &act, Character &
         const requirement_check_result req_res = check_requirements( you, act_info, src, src_bub, src_set,
             check_only );
         if( !lifetime || req_res == requirement_check_result::RETURN_EARLY ||
-            ( !check_only && act.actor.get() != this ) || !you.activity ) {
+            ( !check_only && act.actor.get() != this ) || !you.mind().activity ) {
             // Fetch dispatched -- prune so we don't re-trigger it.
             if( use_cache ) {
                 cache->sources.erase( src );
@@ -440,7 +440,7 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
             //TODO: this is hacky, move it
             if( reason == do_activity_reason::NEEDS_VEH_DECONST ||
                 reason == do_activity_reason::NEEDS_VEH_REPAIR ) {
-                you.activity_vehicle_part_index = -1;
+                you.mind().activity_vehicle_part_index = -1;
             }
             return requirement_check_result::SKIP_LOCATION;
         } else {
@@ -470,8 +470,8 @@ requirement_check_result multi_zone_activity_actor::fetch_requirements( Characte
         you.as_npc()->job.fetch_history.count( what_we_need.str() ) != 0 &&
         you.as_npc()->job.fetch_history[what_we_need.str()] == calendar::turn ) {
         // this may be a failed fetch already. Quit task to avoid infinite loop.
-        you.activity = player_activity();
-        you.backlog.clear();
+        you.mind().activity = player_activity();
+        you.mind().backlog.clear();
         multi_activity_actor::check_npc_revert( you );
         return requirement_check_result::SKIP_LOCATION;
     }
@@ -494,8 +494,8 @@ requirement_check_result multi_zone_activity_actor::fetch_requirements( Characte
     if( candidates.empty() ) {
         add_msg_if_player_sees( you,
                                 _( "Failed to find a non-zoned suitably empty tile to drop fetched items within range of work activity." ) );
-        you.activity = player_activity();
-        you.backlog.clear();
+        you.mind().activity = player_activity();
+        you.mind().backlog.clear();
         multi_activity_actor::check_npc_revert( you );
         return requirement_check_result::SKIP_LOCATION_NO_LOCATION;
     }
@@ -521,7 +521,7 @@ void fetch_required_activity_actor::set_npc_fetch_history( Character &you )
 
 bool fetch_required_activity_actor::fetch_activity_valid( const Character &you ) const
 {
-    if( you.backlog.empty() || !you.backlog.front().is_multi_type() ) {
+    if( you.mind().backlog.empty() || !you.mind().backlog.front().is_multi_type() ) {
         debugmsg( "fetch activity assigned without a corresponding multi-activity" );
         return false;
     }
@@ -624,7 +624,7 @@ void migration_cancel_activity_actor::do_turn( player_activity &act, Character &
     } else {
         avatar &avatar_who = dynamic_cast<avatar &>( who );
         avatar_who.clear_destination();
-        avatar_who.backlog.clear();
+        avatar_who.mind().backlog.clear();
     }
 }
 

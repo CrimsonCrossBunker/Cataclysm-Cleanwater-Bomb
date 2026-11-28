@@ -117,7 +117,7 @@ bool valid_vehicle_management( Character &who, map &here, vehicle &target,
     if( choice.operation == "unload_fuel" ) {
         static const itype_id battery( "battery" );
         static const itype_id plutonium( "plut_cell" );
-        return choice.part_id == 0 && !who.controlling_vehicle && std::abs( target.velocity ) <= 100 &&
+        return choice.part_id == 0 && !who.body_state().controlling_vehicle && std::abs( target.velocity ) <= 100 &&
                choice.fuel.is_valid() && choice.fuel != battery && choice.fuel->phase == phase_id::SOLID &&
                target.fuel_left( here, choice.fuel ) >= ( choice.fuel == plutonium ? PLUTONIUM_CHARGES : 1 );
     }
@@ -167,7 +167,7 @@ bool execute_vehicle_management( Character &who, map &here, vehicle &target,
     const auto vehicle_ref = target.get_safe_reference();
     if( check_theft &&
         ( !target.handle_potential_theft( who, false, false ) || !actor || !context ||
-          !vehicle_ref || who.pos_abs() != choice.origin || who.activity ) ) {
+          !vehicle_ref || who.pos_abs() != choice.origin || who.mind().activity ) ) {
         return false;
     }
 
@@ -365,7 +365,7 @@ bool drive_vehicle( Character &who, map &here, const tripoint_rel_ms &input )
     }
     vehicle *target = controlled_vehicle( who, here );
     if( !target ) {
-        who.controlling_vehicle = false;
+        who.body_state().controlling_vehicle = false;
         who.add_msg_if_player( m_info, _( "You cannot operate these vehicle controls right now." ) );
         return false;
     }
@@ -1019,7 +1019,7 @@ void smash_vehicle_alarm( Character &player_character, map &here, vehicle &targe
         target.damage_direct( here, vp_controls, vp_controls.info().durability / 4 );
 
         if( vp_controls.removed || vp_controls.is_broken() ) {
-            player_character.controlling_vehicle = false;
+            player_character.body_state().controlling_vehicle = false;
             target.is_alarm_on = false;
             player_character.add_msg_if_player( _( "You destroy the controls…" ) );
         } else {
@@ -1042,7 +1042,7 @@ bool execute_vehicle_control( Character &who, map &here,
                               const vehicle_control_selection &selection, const item_location *remote_source )
 {
     vehicle *target = vehicle::find_vehicle_by_uid( here, selection.vehicle_id );
-    if( !target || who.activity || who.get_moves() <= 0 ||
+    if( !target || who.mind().activity || who.get_moves() <= 0 ||
         !vehicle_control_accessible( who, here, *target, selection.position, selection.action,
                                      remote_source ) ) {
         return false;
@@ -1120,7 +1120,7 @@ bool execute_vehicle_control( Character &who, map &here,
     const character_action_guard lifetime( who );
     const on_out_of_scope retain_remote_start( [&]() {
         if( lifetime && remote_source ) {
-            auto *startup = dynamic_cast<start_engines_activity_actor *>( who.activity.actor.get() );
+            auto *startup = dynamic_cast<start_engines_activity_actor *>( who.mind().activity.actor.get() );
             if( startup ) {
                 startup->allow_remote_start( who, *remote_source, selection.vehicle_id );
             }
@@ -1136,7 +1136,7 @@ bool execute_vehicle_control( Character &who, map &here,
                 !execute_item_disposition( who, weapon, *selection.unwield ) ) {
                 return false;
             }
-            if( !lifetime || who.activity || who.get_wielded_item() ) {
+            if( !lifetime || who.mind().activity || who.get_wielded_item() ) {
                 return false;
             }
             target = vehicle::find_vehicle_by_uid( here, selection.vehicle_id );
@@ -1153,7 +1153,7 @@ bool execute_vehicle_control( Character &who, map &here,
             return false;
         }
         target = vehicle::find_vehicle_by_uid( here, selection.vehicle_id );
-        if( !target || who.activity ||
+        if( !target || who.mind().activity ||
             !vehicle_control_accessible( who, here, *target, selection.position, selection.action,
                                          remote_source ) ) {
             return false;
@@ -1190,7 +1190,7 @@ bool execute_vehicle_control( Character &who, map &here,
     }
     if( selection.action == "fold" ) {
         who.assign_activity( vehicle_folding_activity_actor( *target ) );
-        return lifetime && who.activity.id() == activity_id( "ACT_VEHICLE_FOLD" );
+        return lifetime && who.mind().activity.id() == activity_id( "ACT_VEHICLE_FOLD" );
     }
     if( selection.action == "horn" ) {
         target->honk_horn( here, who );
@@ -1302,7 +1302,7 @@ bool execute_vehicle_control( Character &who, map &here,
             target->disable_smart_controller_if_needed();
             target->stop_engines( here );
         }
-        who.controlling_vehicle = false;
+        who.body_state().controlling_vehicle = false;
         if( resolve_remote_vehicle( who, here ) == target ) {
             set_remote_vehicle( who, here, nullptr );
         }
@@ -1324,7 +1324,7 @@ bool execute_vehicle_control( Character &who, map &here,
             }
         }
         if( target->engine_on ) {
-            who.controlling_vehicle = true;
+            who.body_state().controlling_vehicle = true;
             who.add_msg_if_player( _( "You take control of the %s." ), target->name );
         }
         target->is_following = false;

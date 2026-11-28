@@ -581,8 +581,8 @@ std::optional<int> iuse::bell( Character *p, item *it, const tripoint_bub_ms & )
                        "cow_bell" );
         if( !p->is_deaf() ) {
             auto cattle_level =
-                p->mutation_category_level.find( mutation_category_CATTLE );
-            const int cow_factor = 1 + ( cattle_level == p->mutation_category_level.end() ?
+                p->body_state().mutation_category_level.find( mutation_category_CATTLE );
+            const int cow_factor = 1 + ( cattle_level == p->body_state().mutation_category_level.end() ?
                                          0 : cattle_level->second );
             if( x_in_y( cow_factor, 1 + cow_factor ) ) {
                 p->add_morale( morale_music, 1, std::min( cow_factor, 100 ) );

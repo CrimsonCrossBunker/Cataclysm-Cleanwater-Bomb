@@ -170,25 +170,25 @@ void update_avatar_facing_and_exertion( Character &you, const tripoint_bub_ms &y
         if( new_d.x() > 0 ) {
             you.facing = FacingDirection::RIGHT;
             if( is_riding ) {
-                you.mounted_creature->facing = FacingDirection::RIGHT;
+                you.body_state().mounted_creature->facing = FacingDirection::RIGHT;
             }
         } else if( new_d.x() < 0 ) {
             you.facing = FacingDirection::LEFT;
             if( is_riding ) {
-                you.mounted_creature->facing = FacingDirection::LEFT;
+                you.body_state().mounted_creature->facing = FacingDirection::LEFT;
             }
         }
     } else {
         if( new_d.x() >= 0 && new_d.y() >= 0 ) {
             you.facing = FacingDirection::RIGHT;
             if( is_riding ) {
-                you.mounted_creature->facing = FacingDirection::RIGHT;
+                you.body_state().mounted_creature->facing = FacingDirection::RIGHT;
             }
         }
         if( new_d.y() <= 0 && new_d.x() <= 0 ) {
             you.facing = FacingDirection::LEFT;
             if( is_riding ) {
-                you.mounted_creature->facing = FacingDirection::LEFT;
+                you.body_state().mounted_creature->facing = FacingDirection::LEFT;
             }
         }
     }
@@ -347,7 +347,7 @@ bool try_avatar_vehicle_or_water_step( Character &you, map &m, map &here,
     if( to_swimmable && to_deep_water && veh1 == nullptr && !you.has_flag( json_flag_WATERWALKING ) ) {
         out_handled = true;
         if( you.is_mounted() ) {
-            auto *mon = you.mounted_creature.get();
+            auto *mon = you.body_state().mounted_creature.get();
             if( !mon->swims() || mon->get_size() < you.get_size() + 2 ) {
                 you.add_msg_if_player( m_warning, _( "The %s cannot swim while it is carrying you!" ),
                                        mon->get_name() );
@@ -543,10 +543,10 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
     const tripoint_abs_ms origin = you.pos_abs();
     const uint64_t route_generation = you.destination_generation();
     const auto movement_context = m.get_context_reference();
-    const auto mount = you.mounted_creature;
+    const auto mount = you.body_state().mounted_creature;
     const auto at_origin = [&]() {
         return lifetime && movement_context && you.pos_abs() == origin &&
-               you.mounted_creature == mount && you.destination_generation() == route_generation;
+               you.body_state().mounted_creature == mount && you.destination_generation() == route_generation;
     };
     creature_tracker &creatures = get_creature_tracker();
 
@@ -567,7 +567,7 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
                 return true;
             }
             you.invoke_item( &*you.get_wielded_item(), method, dest_loc );
-            if( at_origin() && you.activity ) {
+            if( at_origin() && you.mind().activity ) {
                 you.defer_move( dest_loc );
             }
             return true;

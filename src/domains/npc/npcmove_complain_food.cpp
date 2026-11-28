@@ -13,7 +13,7 @@ bool npc::consume_food_from_camp( consume_filter filter )
 {
     Character &player_character = get_player_character();
     std::optional<basecamp *> potential_bc;
-    for( const tripoint_abs_omt &camp_pos : player_character.camps ) {
+    for( const tripoint_abs_omt &camp_pos : player_character.identity().camps ) {
         if( rl_dist( camp_pos.xy(), pos_abs_omt().xy() ) < 3 ) {
             potential_bc = overmap_buffer.find_camp( camp_pos.xy() );
             if( potential_bc ) {
@@ -32,10 +32,10 @@ bool npc::consume_food_from_camp( consume_filter filter )
         get_thirst() > 40 && bcp->has_water() && bcp->allowed_access_by( *this, true ) ) {
         const units::volume want = std::max( 0_ml,
                                              units::from_milliliter( get_thirst() * 5 ) );
-        const units::volume room = stomach.stomach_remaining( *this );
+        const units::volume room = metabolism_.stomach.stomach_remaining( *this );
         const units::volume intake = std::min( want, room );
         if( intake > 0_ml ) {
-            stomach.ingest( { intake, 0_ml, {} } );
+            metabolism_.stomach.ingest( { intake, 0_ml, {} } );
             complain_about( "camp_water_thanks", 1_hours,
                             chat_snippets().snip_camp_water_thanks.translated(), false );
             return true;
@@ -46,7 +46,7 @@ bool npc::consume_food_from_camp( consume_filter filter )
     if( filter == consume_filter::drink_only ) {
         return false;
     }
-    int current_kcals = get_stored_kcal() + stomach.get_calories() + guts.get_calories();
+    int current_kcals = get_stored_kcal() + metabolism_.stomach.get_calories() + metabolism_.guts.get_calories();
     int kcal_threshold = get_healthy_kcal() * 19 / 20;
     if( ( get_hunger() > 0 || has_calorie_deficit() ) &&
         current_kcals < kcal_threshold && bcp->allowed_access_by( *this ) ) {
@@ -444,7 +444,7 @@ bool npc::adjust_worn()
         return false;
     }
 
-    return worn.adjust_worn( *this );
+    return inventory_.worn.adjust_worn( *this );
 }
 
 bool outfit::adjust_worn( npc &guy )

@@ -986,9 +986,9 @@ void vehicle::autodrive_controller::compute_goal_zone()
 void vehicle::autodrive_controller::precompute_data( map &here )
 {
     const tripoint_abs_omt current_omt = driven_veh.pos_abs_omt();
-    const tripoint_abs_omt next_omt = driver.omt_path.back();
-    const tripoint_abs_omt next_next_omt = driver.omt_path.size() >= 2 ?
-                                           driver.omt_path[driver.omt_path.size() - 2] : next_omt;
+    const tripoint_abs_omt next_omt = driver.mind().omt_path.back();
+    const tripoint_abs_omt next_next_omt = driver.mind().omt_path.size() >= 2 ?
+                                           driver.mind().omt_path[driver.mind().omt_path.size() - 2] : next_omt;
     if( current_omt != data.current_omt || next_omt != data.next_omt ||
         next_next_omt != data.next_next_omt ) {
         data.current_omt = current_omt;
@@ -1305,7 +1305,7 @@ bool vehicle::autodrive_controller::check_greedy_mode()
     }
     // If vehicle is close to the destination slow down to avoid missing the
     // finish point
-    if( driver.omt_path.size() <= 2 ) {
+    if( driver.mind().omt_path.size() <= 2 ) {
         return false;
     }
     // If vehicle is slow enough, A* is already traveling at max speed,
@@ -1491,7 +1491,7 @@ autodrive_result vehicle::do_autodrive( map &here, Character &driver )
     }
     const tripoint_abs_ms veh_pos = pos_abs();
     const tripoint_abs_omt veh_omt = project_to<coords::omt>( veh_pos );
-    std::vector<tripoint_abs_omt> &omt_path = driver.omt_path;
+    std::vector<tripoint_abs_omt> &omt_path = driver.mind().omt_path;
     // following code finds the last overmap path tile matched to the vehicle coordinates
     // usually it's just the last in the path vector, but we may skip it is we drive fast and cross the tile in a corner
     const auto veh_on_path = std::find_if( omt_path.rbegin(),

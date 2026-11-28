@@ -250,12 +250,12 @@ TEST_CASE( "active_technique_cooldown_widget_reads_native_remaining_time",
     restore_on_out_of_scope restore_time( calendar::turn );
     clear_avatar();
     avatar &player = get_avatar();
-    player.martial_arts_data->add_martialart( test_style_cooldown );
-    player.martial_arts_data->set_style( test_style_cooldown );
+    player.progression().martial_arts_data->add_martialart( test_style_cooldown );
+    player.progression().martial_arts_data->set_style( test_style_cooldown );
     player.set_wielded_item( item( itype_test_weapon1 ) );
     widget cooldowns = widget_technique_cooldowns.obj();
     CHECK( player.active_technique_cooldowns_text().empty() );
-    player.martial_arts_data->start_technique_cooldown( test_active_cooldown_strike, 8_seconds );
+    player.progression().martial_arts_data->start_technique_cooldown( test_active_cooldown_strike, 8_seconds );
     CHECK( cooldowns.layout( player ).find( test_active_cooldown_strike->name.translated() ) !=
            std::string::npos );
     CHECK( cooldowns.layout( player ).find( to_string( 8_seconds ) ) != std::string::npos );
@@ -268,8 +268,8 @@ TEST_CASE( "row_layout_skips_disabled_empty_cooldown_widgets", "[widget][layout]
     restore_on_out_of_scope restore_time( calendar::turn );
     clear_avatar();
     avatar &player = get_avatar();
-    player.martial_arts_data->add_martialart( test_style_cooldown );
-    player.martial_arts_data->set_style( test_style_cooldown );
+    player.progression().martial_arts_data->add_martialart( test_style_cooldown );
+    player.progression().martial_arts_data->set_style( test_style_cooldown );
     player.set_wielded_item( item( itype_test_weapon1 ) );
     const int cooldown_position = GENERATE( 0, 1, 2 );
     CAPTURE( cooldown_position );
@@ -283,7 +283,7 @@ TEST_CASE( "row_layout_skips_disabled_empty_cooldown_widgets", "[widget][layout]
     CHECK( empty.back() != '\n' );
     CHECK( string_split( empty, '\n' ).size() == 2 );
 
-    player.martial_arts_data->start_technique_cooldown( test_active_cooldown_strike, 8_seconds );
+    player.progression().martial_arts_data->start_technique_cooldown( test_active_cooldown_strike, 8_seconds );
     const std::string active = rows.layout( player, 80 );
     CHECK( string_split( active, '\n' ).size() == 3 );
     CHECK( active.find( test_active_cooldown_strike->name.translated() ) != std::string::npos );
@@ -815,9 +815,9 @@ TEST_CASE( "widgets_showing_avatar_attributes", "[widget][avatar]" )
     SECTION( "mana pool" ) {
         widget mana_w = widget_test_mana_num.obj();
 
-        ava.magic->set_mana( 150 );
+        ava.progression().magic->set_mana( 150 );
         CHECK( mana_w.layout( ava ) == "MANA: 150" );
-        ava.magic->set_mana( 450 );
+        ava.progression().magic->set_mana( 450 );
         CHECK( mana_w.layout( ava ) == "MANA: 450" );
     }
 
@@ -883,7 +883,7 @@ TEST_CASE( "widgets_showing_activity_level", "[widget][activity]" )
     widget activity_w = widget_test_activity_clauses.obj();
 
     ava.reset_activity_level();
-    activity_tracker &tracker = ava.activity_history;
+    activity_tracker &tracker = ava.metabolism().activity_history;
 
     tracker.new_turn();
     tracker.log_activity( NO_EXERCISE );
@@ -1515,17 +1515,17 @@ TEST_CASE( "outer_armor_widget", "[widget][armor]" )
     CHECK( torso_armor_w.layout( ava ) == "Torso Armor: -" );
 
     // Wearing something covering torso
-    ava.worn.wear_item( ava, item( itype_test_zentai ), false, false );
+    ava.inventory_state().worn.wear_item( ava, item( itype_test_zentai ), false, false );
     CHECK( torso_armor_w.layout( ava ) ==
            "Torso Armor: <color_c_green>++</color>\u00A0test zentai (poor fit)" );
 
     // Wearing socks doesn't affect the torso
-    ava.worn.wear_item( ava, item( itype_test_socks ), false, false );
+    ava.inventory_state().worn.wear_item( ava, item( itype_test_socks ), false, false );
     CHECK( torso_armor_w.layout( ava ) ==
            "Torso Armor: <color_c_green>++</color>\u00A0test zentai (poor fit)" );
 
     // Wearing something else on the torso
-    ava.worn.wear_item( ava, item( itype_test_hazmat_suit ), false, false );
+    ava.inventory_state().worn.wear_item( ava, item( itype_test_hazmat_suit ), false, false );
     CHECK( torso_armor_w.layout( ava ) ==
            "Torso Armor: <color_c_green>++</color>\u00A0TEST hazmat suit (poor fit)" );
 }
@@ -1542,7 +1542,7 @@ TEST_CASE( "radiation_badge_widget", "[widget][radiation]" )
 
     // Acquire and wear a radiation badge
     item rad_badge( itype_rad_badge );
-    auto rad_badge_iter = *ava.worn.wear_item( ava, rad_badge, false, false );
+    auto rad_badge_iter = *ava.inventory_state().worn.wear_item( ava, rad_badge, false, false );
     item *rad_badge_worn = & *rad_badge_iter;
 
     // Color indicator is shown when character has radiation badge
@@ -1772,7 +1772,7 @@ TEST_CASE( "layout_widgets_in_columns", "[widget][layout][columns]" )
     ava.movecounter = 50;
     ava.set_focus( 120 );
     ava.set_speed_base( 100 );
-    ava.magic->set_mana( 1000 );
+    ava.progression().magic->set_mana( 1000 );
 
     // Two columns
     // string ruler:                   123456789012345678901234567890123456
@@ -2672,7 +2672,7 @@ TEST_CASE( "explicit_widget_label_width_reaches_nested_rows",
     ava.movecounter = 0;
     ava.set_focus( 100 );
     ava.set_speed_base( 100 );
-    ava.magic->set_mana( 1000 );
+    ava.progression().magic->set_mana( 1000 );
 
     widget rows = widget_test_layout_rows1.obj();
     const std::vector<std::string> lines = string_split(
@@ -3161,7 +3161,7 @@ TEST_CASE( "sound_widget_reports_deafness_and_recovers", "[widget][sound]" )
     clear_avatar();
     avatar &ava = get_avatar();
     widget sound = widget_sound_num.obj();
-    ava.volume = 6;
+    ava.body_state().volume = 6;
     REQUIRE_FALSE( ava.is_deaf() );
     const std::string hearing = sound.show( ava, 20 );
     CHECK( remove_color_tags( hearing ) == "6" );
@@ -3179,7 +3179,7 @@ TEST_CASE( "sound_widget_reports_deafness_and_recovers", "[widget][sound]" )
     CHECK( sound.get_var_value( ava ) == 6 );
 
     clear_avatar();
-    ava.volume = 6;
+    ava.body_state().volume = 6;
     REQUIRE_FALSE( ava.is_deaf() );
     CHECK( sound.show( ava, 20 ) == hearing );
 }

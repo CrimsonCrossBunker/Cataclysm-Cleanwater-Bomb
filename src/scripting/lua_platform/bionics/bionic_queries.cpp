@@ -489,7 +489,7 @@ sol::table list_instances(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const bionic_collection &installed = *character->my_bionics;
+    const bionic_collection &installed = *character->body_state().my_bionics;
     const std::size_t total = installed.size();
     const std::size_t returned = std::min(
                                      total,

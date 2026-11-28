@@ -354,7 +354,7 @@ static void eff_fun_bleed( Character &u, effect &it )
     prof_bonus = u.has_proficiency( proficiency_prof_wound_care ) ? prof_bonus + 1 : prof_bonus;
     prof_bonus = u.has_proficiency( proficiency_prof_wound_care_expert ) ? prof_bonus + 1 : prof_bonus;
 
-    if( ( !tourniquet || one_in( prof_bonus ) ) && u.activity.id() != ACT_FIRSTAID ) {
+    if( ( !tourniquet || one_in( prof_bonus ) ) && u.mind().activity.id() != ACT_FIRSTAID ) {
         // Prolonged hemorrhage is a significant risk for developing anemia
         // The BLEEDING_RATE enchant only reduces the amount of actual blood you lose, not the pain or severity of the wound
         int bleeding_mod = u.calculate_by_enchantment( intense, enchant_vals::mod::BLEEDING_RATE );
@@ -398,7 +398,7 @@ static void eff_fun_bleed( Character &u, effect &it )
             if( u.is_avatar() && one_in( 10 ) && it.get_duration() > 1_turns ) {
                 bodypart_id bp_id = u.most_staunchable_bp();
                 if( bp_id == bp ) {
-                    if( u.controlling_vehicle || u.is_armed() ) {
+                    if( u.body_state().controlling_vehicle || u.is_armed() ) {
                         u.add_msg_if_player( m_warning,
                                              _( "You could reduce the bleeding by emptying your hands and pausing to apply pressure." ) );
                     } else {
@@ -436,7 +436,7 @@ static void eff_fun_hallu( Character &u, effect &it )
             u.add_msg_if_player( m_warning, _( "Something feels very, very wrong." ) );
         }
     } else if( dur > peakTime && dur < comeupTime ) {
-        if( u.stomach.contains() > 0_ml && ( one_in( 1200 ) || x_in_y( u.vomit_mod(), 300 ) ) ) {
+        if( u.metabolism().stomach.contains() > 0_ml && ( one_in( 1200 ) || x_in_y( u.vomit_mod(), 300 ) ) ) {
             u.add_msg_if_player( m_bad, _( "You feel sick to your stomach." ) );
             u.mod_hunger( -2 );
             if( one_in( 6 ) ) {
@@ -460,7 +460,7 @@ static void eff_fun_hallu( Character &u, effect &it )
             loudness = ( loudness < 30 ? loudness : 30 );
             sounds::sound( u.pos_bub(), loudness, sounds::sound_t::speech, _( random_entry_ref( npc_hallu ) ),
                            false, "speech",
-                           loudness < 15 ? ( u.male ? "NPC_m" : "NPC_f" ) : ( u.male ? "NPC_m_loud" : "NPC_f_loud" ) );
+                           loudness < 15 ? ( u.identity().male ? "NPC_m" : "NPC_f" ) : ( u.identity().male ? "NPC_m_loud" : "NPC_f_loud" ) );
         }
     } else if( dur == peakTime ) {
         // Visuals start
@@ -1151,7 +1151,7 @@ static void eff_fun_sleep( Character &u, effect &it )
     if( cat.is_null() && cat_list.get_weight() > 0 ) {
         cat = *cat_list.pick();
     }
-    int cat_strength = u.mutation_category_level[cat];
+    int cat_strength = u.body_state().mutation_category_level[cat];
 
     // Determine the strength of effects or dreams based upon category strength
     int strength = 0; // Category too weak for any effect or dream
@@ -1661,7 +1661,7 @@ void Character::hardcoded_effects( effect &it )
                     const int volume = 20;
                     if( !asleep ) {
                         add_msg_if_player( _( "Your internal chronometer went off and you haven't slept a wink." ) );
-                        activity.set_to_null();
+                        mind_.activity.set_to_null();
                     } else if( ( !( has_trait( trait_HEAVYSLEEPER ) ||
                                     has_trait( trait_HEAVYSLEEPER2 ) ||
                                     has_bionic( bio_sleep_shutdown ) ) &&
@@ -1762,7 +1762,7 @@ void Character::hardcoded_effects( effect &it )
                     if( limb == "arm" ) {
                         add_stat_modifier( ccb::sim::StatId::dex,
                                            "hardcoded_effect:teleglow_seizure", "Seizure", -8 );
-                        recoil = MAX_RECOIL;
+                        body_state_.recoil = MAX_RECOIL;
                     } else if( limb == "hand" ) {
                         if( is_armed() && can_drop( *get_wielded_item() ).success() ) {
                             if( dice( 4, 4 ) > get_dex() ) {

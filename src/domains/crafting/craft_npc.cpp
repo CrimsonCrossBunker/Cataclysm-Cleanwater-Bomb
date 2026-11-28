@@ -158,9 +158,9 @@ static bool is_anyone_crafting( const item_location &itm, const Character *you =
 {
     for( const npc &guy : g->all_npcs() ) {
         if( !( you && you->getID() == guy.getID() ) &&
-            ( guy.activity.id() == ACT_CRAFT || guy.activity.id() == ACT_CRAFT_WAIT ) &&
-            !guy.activity.targets.empty() ) {
-            item_location target = guy.activity.targets.back();
+            ( guy.mind().activity.id() == ACT_CRAFT || guy.mind().activity.id() == ACT_CRAFT_WAIT ) &&
+            !guy.mind().activity.targets.empty() ) {
+            item_location target = guy.mind().activity.targets.back();
             if( target == itm ) {
                 return true;
             }
@@ -174,7 +174,7 @@ item_location npc::get_item_to_craft()
     // check inventory
     item_location to_craft;
     visit_items( [ this, &to_craft ]( item * itm, item * ) {
-        if( itm->get_var( "crafter", "" ) == name ) {
+        if( itm->get_var( "crafter", "" ) == identity_.name ) {
             to_craft = item_location( *this, itm );
             if( !is_anyone_crafting( to_craft, this ) ) {
                 return VisitResponse::ABORT;
@@ -193,7 +193,7 @@ item_location npc::get_item_to_craft()
             continue;
         }
         for( item &itm : here.i_at( adj ) ) {
-            if( itm.get_var( "crafter", "" ) == name ) {
+            if( itm.get_var( "crafter", "" ) == identity_.name ) {
                 to_craft = item_location( map_cursor( adj ), &itm );
                 if( !is_anyone_crafting( to_craft, this ) ) {
                     return to_craft;
@@ -202,7 +202,7 @@ item_location npc::get_item_to_craft()
         }
         if( const std::optional < vpart_reference > vp = here.veh_at( adj ).cargo() ) {
             for( item &itm : vp->items() ) {
-                if( itm.get_var( "crafter", "" ) == name ) {
+                if( itm.get_var( "crafter", "" ) == identity_.name ) {
                     to_craft = item_location( vehicle_cursor( vp->vehicle(), vp->part_index() ), &itm );
                     if( !is_anyone_crafting( to_craft, this ) ) {
                         return to_craft;
@@ -279,16 +279,16 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
 
                 for( item_location &itm : craft_item_list ) {
                     // set flag to craft
-                    bool enable = itm->get_var( "crafter", "" ) == name;
+                    bool enable = itm->get_var( "crafter", "" ) == identity_.name;
                     if( prev_selected == 1 ) {
-                        itm->set_var( "crafter", name );
+                        itm->set_var( "crafter", identity_.name );
                         enable = true;
                     } else if( prev_selected == index ) {
                         if( enable ) {
                             itm->erase_var( "crafter" );
                             enable = false;
                         } else {
-                            itm->set_var( "crafter", name );
+                            itm->set_var( "crafter", identity_.name );
                             enable = true;
                         }
                     }

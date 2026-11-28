@@ -429,8 +429,8 @@ void turret_data::prepare_fire( Character &you, int sweep_rounds )
     you.add_effect( effect_on_roof, 1_turns );
 
     // turrets are subject only to recoil_vehicle()
-    cached_recoil = you.recoil;
-    you.recoil = 0;
+    cached_recoil = you.body_state().recoil;
+    you.body_state().recoil = 0;
 
     item &gun = part->base;
     if( gun.uses_firing_requirements() ) {
@@ -455,7 +455,7 @@ void turret_data::post_fire( map *here, Character &you, int shots )
 {
     // remove any temporary recoil adjustments
     you.remove_effect( effect_on_roof );
-    you.recoil = cached_recoil;
+    you.body_state().recoil = cached_recoil;
 
     gun_mode mode = base()->gun_current_mode();
 
@@ -577,7 +577,7 @@ npc &vehicle_part::get_targeting_npc( vehicle &veh )
         brain.set_body();
         brain.set_fake( true );
         // turrets are subject only to recoil_vehicle()
-        brain.recoil = 0;
+        brain.body_state().recoil = 0;
         // These might all be affected by vehicle part damage, weather effects, etc.
         brain.set_str_base( 16 );
         brain.set_dex_base( 8 );
@@ -586,7 +586,7 @@ npc &vehicle_part::get_targeting_npc( vehicle &veh )
         brain.set_attitude( NPCATT_FOLLOW );
         brain.set_fac( veh.get_owner() );
         brain.set_skill_level( skill_gun, 4 );
-        brain.name = string_format( _( "The %s turret" ), get_base().tname( 1 ) );
+        brain.identity().name = string_format( _( "The %s turret" ), get_base().tname( 1 ) );
         brain.set_skill_level( get_base().gun_skill(), 8 );
     }
     cpu.brain->setpos( here, veh.bub_part_pos( here, *this ) );

@@ -229,8 +229,8 @@ void npc::load( const JsonObject &data )
 
     if( data.read( "current_activity_id", act_id ) ) {
         current_activity_id = activity_id( act_id );
-    } else if( activity ) {
-        current_activity_id = activity.id();
+    } else if( mind_.activity ) {
+        current_activity_id = mind_.activity.id();
     }
 
     data.read( "assigned_camp", assigned_camp );
@@ -254,16 +254,16 @@ void npc::load( const JsonObject &data )
 
     if( data.read( "my_fac", facID ) ) {
         if( facID.is_valid() ) {
-            fac_id = facID;
+            identity_.fac_id = facID;
         } else {
-            fac_id = faction_id::NULL_ID();
+            identity_.fac_id = faction_id::NULL_ID();
         }
     }
     int temp_fac_api_ver = 0;
     if( data.read( "faction_api_ver", temp_fac_api_ver ) ) {
-        faction_api_version = temp_fac_api_ver;
+        identity_.faction_api_version = temp_fac_api_ver;
     } else {
-        faction_api_version = 0;
+        identity_.faction_api_version = 0;
     }
 
     follower_leader_ = character_id();
@@ -380,7 +380,7 @@ void npc::load( const JsonObject &data )
     // fields or cast passive spells. Defer it to on_load(), after placement
     // in the fully loaded reality bubble; overmap deserialization is too early.
     data.read( "may_activity_occupancy_after_end_items_loc",
-               may_activity_occupancy_after_end_items_loc );
+               inventory_.may_activity_occupancy_after_end_items_loc );
 }
 
 /*
@@ -423,9 +423,9 @@ void npc::store( JsonOut &json ) const
     // TODO: stringid
     json.member( "mission", mission );
     json.member( "previous_mission", previous_mission );
-    json.member( "faction_api_ver", faction_api_version );
-    if( !fac_id.str().empty() ) { // set in constructor
-        json.member( "my_fac", fac_id.c_str() );
+    json.member( "faction_api_ver", identity_.faction_api_version );
+    if( !identity_.fac_id.str().empty() ) { // set in constructor
+        json.member( "my_fac", identity_.fac_id.c_str() );
     }
     json.member( "attitude", static_cast<int>( attitude ) );
     if( follower_leader_.is_valid() ) {
@@ -468,5 +468,5 @@ void npc::store( JsonOut &json ) const
     json.member( "unique_id", unique_id );
     json.member( "platform_identity_generation", platform_identity_generation_ );
     json.member( "may_activity_occupancy_after_end_items_loc",
-                 may_activity_occupancy_after_end_items_loc );
+                 inventory_.may_activity_occupancy_after_end_items_loc );
 }

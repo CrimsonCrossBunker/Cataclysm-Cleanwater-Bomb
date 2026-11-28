@@ -229,7 +229,7 @@ bool execute_equipment_intent( Character &who, map &here, const equipment_intent
 
 bool start_owned_wear( Character &who, map &here, std::vector<equipment_intent> selection )
 {
-    if( who.activity || who.is_dead_state() || who.get_moves() <= 0 ||
+    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ||
         selection.empty() || selection.size() > max_wear_selection ) {
         return false;
     }
@@ -262,7 +262,7 @@ bool start_owned_wear( Character &who, map &here, std::vector<equipment_intent> 
     player_activity activity{ wear_activity_actor( std::move( selection ) ) };
     activity.set_execution( activity_execution::authoritative );
     who.assign_activity( activity );
-    return static_cast<bool>( who.activity );
+    return static_cast<bool>( who.mind().activity );
 }
 
 void do_owned_wear( player_activity &activity, Character &who,
@@ -273,7 +273,7 @@ void do_owned_wear( player_activity &activity, Character &who,
     const auto context = here.get_context_reference();
     const auto generation = activity.identity_generation();
     const auto current = [&]() {
-        return actor && context && who.activity.identity_generation() == generation;
+        return actor && context && who.mind().activity.identity_generation() == generation;
     };
     while( current() && who.get_moves() > 0 && !pending.empty() ) {
         equipment_intent intent = std::move( pending.back() );

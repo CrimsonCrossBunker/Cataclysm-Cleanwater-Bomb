@@ -43,7 +43,7 @@ TEST_CASE( "charges_of_in_tools_counts_ammo_loaded_in_a_tool", "[visitable]" )
 {
     clear_avatar();
     Character &guy = get_avatar();
-    guy.worn.wear_item( guy, item( itype_debug_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_debug_backpack ), false, false );
     guy.i_add( tool_with_ammo( itype_lighter, 10 ) );
     REQUIRE( guy.has_amount( itype_lighter, 1 ) );
 
@@ -84,7 +84,7 @@ TEST_CASE( "charge_filters_skip_unrelated_item_types", "[visitable][crafting]" )
 {
     clear_avatar();
     Character &guy = get_avatar();
-    guy.worn.wear_item( guy, item( itype_debug_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_debug_backpack ), false, false );
     guy.i_add( tool_with_ammo( itype_lighter, 10 ) );
     int calls = 0;
     const auto filter = [&]( const item & it ) {

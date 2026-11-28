@@ -573,9 +573,9 @@ time_duration stomach_contents::time_since_ate() const
 // sets default stomach contents when starting the game
 void Character::initialize_stomach_contents()
 {
-    stomach = stomach_contents( 2500_ml, true );
-    guts = stomach_contents( 24_liter, false );
-    guts.mod_calories( 300 );
-    stomach.mod_calories( 800 );
-    stomach.mod_contents( 475_ml );
+    metabolism_.stomach = stomach_contents( 2500_ml, true );
+    metabolism_.guts = stomach_contents( 24_liter, false );
+    metabolism_.guts.mod_calories( 300 );
+    metabolism_.stomach.mod_calories( 800 );
+    metabolism_.stomach.mod_contents( 475_ml );
 }

@@ -312,7 +312,7 @@ static std::optional<int> character_throw_assist( const Character &guy )
 {
     std::optional<int> throw_assist = std::nullopt;
     if( guy.is_mounted() ) {
-        auto *mons = guy.mounted_creature.get();
+        auto *mons = guy.body_state().mounted_creature.get();
         if( mons->mech_str_addition() != 0 ) {
             throw_assist = mons->mech_str_addition();
             mons->use_mech_power( 3_kJ );
@@ -619,8 +619,8 @@ dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, co
         practice( skill_throw, 5, 2 );
     }
     // Reset last target pos
-    last_target_pos = std::nullopt;
-    recoil = MAX_RECOIL;
+    mind_.last_target_pos = std::nullopt;
+    body_state_.recoil = MAX_RECOIL;
 
     cata::lua_platform::dispatch_native_hook(
     "on_throw", {
@@ -709,11 +709,11 @@ void do_aim( Character &you, const item &relevant, const Target_attributes &targ
              const double min_recoil )
 {
     const aim_mods_cache aim_cache = you.gen_aim_mods_cache( relevant );
-    const double aim_amount = you.aim_per_move( relevant, you.recoil, target, aim_cache );
-    if( aim_amount > 0 && you.recoil > min_recoil ) {
+    const double aim_amount = you.aim_per_move( relevant, you.body_state().recoil, target, aim_cache );
+    if( aim_amount > 0 && you.body_state().recoil > min_recoil ) {
         // Increase aim at the cost of moves
         you.mod_moves( -1 );
-        you.recoil = std::max( min_recoil, you.recoil - aim_amount );
+        you.body_state().recoil = std::max( min_recoil, you.body_state().recoil - aim_amount );
 
         // Train archery proficiencies if we are doing archery
         if( relevant.gun_skill() == skill_archery ) {

@@ -126,15 +126,15 @@ void avatar::control_npc( npc &np, const bool debug )
     // Their ownership survives disconnect; local takeover must not exchange
     // their identities, inventories or missions with the local avatar.
     if( cata_mp::is_player_proxy( np ) ) {
-        debugmsg( "control_npc() called on multiplayer actor %s", np.name );
+        debugmsg( "control_npc() called on multiplayer actor %s", np.identity().name );
         return;
     }
     if( !np.is_player_ally() ) {
-        debugmsg( "control_npc() called on non-allied npc %s", np.name );
+        debugmsg( "control_npc() called on non-allied npc %s", np.identity().name );
         return;
     }
     if( g->player_controls().is_claimed( np ) ) {
-        debugmsg( "control_npc() called on a controlled actor %s", np.name );
+        debugmsg( "control_npc() called on a controlled actor %s", np.identity().name );
         return;
     }
     // move avatar character data into shadow npc
@@ -165,8 +165,8 @@ void avatar::control_npc( npc &np, const bool debug )
     g->update_map( *this, z_level_changed );
     character_mood_face( true );
 
-    get_event_bus().send<event_type::game_avatar_new>( /*is_new_game=*/false, debug, getID(), name,
-            custom_profession );
+    get_event_bus().send<event_type::game_avatar_new>( /*is_new_game=*/false, debug, getID(), identity_.name,
+            identity_.custom_profession );
 
     cata::lua_platform::dispatch_native_hook(
     "on_control_npc", {
@@ -321,8 +321,8 @@ point_of_interest avatar::get_active_point_of_interest() const
 
 tripoint_abs_omt avatar::get_active_mission_target() const
 {
-    if( active_mission != nullptr ) {
-        return active_mission->get_target();
+    if( identity_.active_mission != nullptr ) {
+        return identity_.active_mission->get_target();
     } else {
         // It's tripoint_abs_invalid if not active.
         return active_point_of_interest.pos;
@@ -344,7 +344,7 @@ void avatar::set_active_point_of_interest( const point_of_interest &active_point
         if( iter.pos == active_point_of_interest.pos &&
             iter.text == active_point_of_interest.text ) {
             this->active_point_of_interest = active_point_of_interest;
-            active_mission = nullptr;
+            identity_.active_mission = nullptr;
             return;
         }
 
@@ -364,14 +364,14 @@ void avatar::add_point_of_interest( const point_of_interest &new_point_of_intere
     for( point_of_interest &existing_point_of_interest : points_of_interest ) {
         if( new_point_of_interest.pos == existing_point_of_interest.pos ) {
             existing_point_of_interest.text = new_point_of_interest.text;
-            active_mission = nullptr;
+            identity_.active_mission = nullptr;
             active_point_of_interest = new_point_of_interest;
             return;
         }
     }
 
     points_of_interest.push_back( new_point_of_interest );
-    active_mission = nullptr;
+    identity_.active_mission = nullptr;
     active_point_of_interest = new_point_of_interest;
 }
 
@@ -384,8 +384,8 @@ void avatar::delete_point_of_interest( tripoint_abs_omt pos )
             if( active_point_of_interest.pos == pos ) {
                 active_point_of_interest.pos = tripoint_abs_omt::invalid;
 
-                if( !active_missions.empty() ) {
-                    active_mission = active_missions.front();
+                if( !identity_.active_missions.empty() ) {
+                    identity_.active_mission = identity_.active_missions.front();
                 }
             }
 
@@ -435,7 +435,7 @@ void avatar::refresh_grab_memory( bool erase )
     };
     // Clear the map memory for the area covered by the vehicle/furniture/etc to
     // eliminate ghost vehicles/furnitures/etc.
-    update_memory( get_grab_type(), grab_point, erase );
+    update_memory( get_grab_type(), body_state_.grab_point, erase );
 
 }
 
@@ -491,7 +491,7 @@ nc_color avatar::basic_symbol_color() const
         is_wearing_active_optcloak() || has_trait( trait_DEBUG_CLOAK ) ) {
         return c_dark_gray;
     }
-    return move_mode->symbol_color();
+    return body_state_.move_mode->symbol_color();
 }
 
 std::string avatar::display_name( bool possessive, bool capitalize_first ) const
@@ -535,7 +535,7 @@ bool avatar::cant_see( const tripoint_bub_ms &p ) const
 {
 
     // calc based on recoil
-    if( !last_target_pos.has_value() ) {
+    if( !mind_.last_target_pos.has_value() ) {
         return false;
     }
 
@@ -562,7 +562,7 @@ void avatar::rebuild_aim_cache() const
     double pi = 2 * acos( 0.0 );
 
     const tripoint_bub_ms local_last_target = here.get_bub(
-            last_target_pos.value() );
+            mind_.last_target_pos.value() );
     const tripoint_bub_ms pos = pos_bub( here );
     float base_angle = atan2f( local_last_target.y() - pos.y(),
                                local_last_target.x() - pos.x() );
@@ -575,7 +575,7 @@ void avatar::rebuild_aim_cache() const
     // todo: this is not the correct weapon when aiming with fake items
     item *weapon = get_wielded_item() ? &*get_wielded_item() : &null_item_reference();
     // calc steadiness with player recoil (like they are taking a regular shot not careful etc.
-    float range = 3.0f - 2.8f * calc_steadiness( *this, *weapon, local_last_target, recoil );
+    float range = 3.0f - 2.8f * calc_steadiness( *this, *weapon, local_last_target, body_state_.recoil );
 
     // pin between pi and negative pi
     float upper_bound = base_angle + range;
@@ -1000,7 +1000,7 @@ std::set<character_id> avatar::get_followers() const
 
 std::set<character_id> avatar::get_known_faction_representatives() const
 {
-    return faction_representatives;
+    return identity_.faction_representatives;
 }
 
 std::unique_ptr<talker> get_talker_for( avatar &me )

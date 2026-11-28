@@ -284,7 +284,7 @@ void Character::wake_up()
 
 void Character::vomit()
 {
-    const units::volume stomach_contents_before_vomit = stomach.contains();
+    const units::volume stomach_contents_before_vomit = metabolism_.stomach.contains();
     if( stomach_contents_before_vomit != 0_ml ) {
         // Remove all joy from previously eaten food and apply the penalty
         rem_morale( morale_food_good );
@@ -304,14 +304,14 @@ void Character::vomit()
         add_msg_player_or_npc( m_bad, _( "You throw up heavily!" ), _( "<npcname> throws up heavily!" ) );
     }
     // needed to ensure digesting vitamin_type::DRUGs are also emptied, even on an empty stomach.
-    stomach.empty();
+    metabolism_.stomach.empty();
 
 
     if( !has_effect( effect_nausea ) ) {  // Prevents never-ending nausea
         const effect dummy_nausea( effect_source( this ), &effect_nausea.obj(), 0_turns,
                                    bodypart_str_id::NULL_ID(), false, 1, calendar::turn );
         add_effect( effect_nausea, std::max( dummy_nausea.get_max_duration() * units::to_milliliter(
-                stomach.contains() ) / 21, dummy_nausea.get_int_dur_factor() ) );
+                metabolism_.stomach.contains() ) / 21, dummy_nausea.get_int_dur_factor() ) );
     }
 
     mod_moves( -100 );
@@ -338,7 +338,7 @@ void Character::vomit()
 
 void Character::clear_nutrition()
 {
-    consumption_history.clear();
+    metabolism_.consumption_history.clear();
 }
 
 /// Returns a weighted list of all mutation categories with current blood vitamin levels
@@ -485,7 +485,7 @@ double Character::vomit_mod()
 
     // If you're already nauseous, any food in your stomach greatly
     // increases chance of vomiting. Liquids don't provoke vomiting, though.
-    if( stomach.contains() != 0_ml && has_effect( effect_nausea ) ) {
+    if( metabolism_.stomach.contains() != 0_ml && has_effect( effect_nausea ) ) {
         mod *= get_effect_int( effect_nausea );
     }
     return mod;
@@ -493,8 +493,8 @@ double Character::vomit_mod()
 
 void Character::environmental_revert_effect()
 {
-    addictions.clear();
-    morale->clear();
+    metabolism_.addictions.clear();
+    mind_.morale->clear();
 
     set_all_parts_hp_to_max();
     set_hunger( 0 );

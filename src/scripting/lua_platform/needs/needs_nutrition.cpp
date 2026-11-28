@@ -46,7 +46,7 @@ sol::table snapshot_gut_vitamin(
 {
     sol::table result = lua.create_table();
     result["id"] = script_game_id( "vitamin", id.str() );
-    result["amount"] = character.guts.get_vitamin( id );
+    result["amount"] = character.metabolism().guts.get_vitamin( id );
     return result;
 }
 
@@ -136,7 +136,7 @@ sol::table get_gut_calories(
     }
     return make_game_value_result(
                state, sol::make_object(
-                   state, character->guts.get_calories() ) );
+                   state, character->metabolism().guts.get_calories() ) );
 }
 
 sol::table set_gut_calories(
@@ -157,12 +157,12 @@ sol::table set_gut_calories(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const int before = character->guts.get_calories();
-    character->guts.mod_calories( requested_kcal - before );
+    const int before = character->metabolism().guts.get_calories();
+    character->metabolism().guts.mod_calories( requested_kcal - before );
     sol::table value = state.create_table();
     value["requested"] = requested_kcal;
     value["before"] = before;
-    value["after"] = character->guts.get_calories();
+    value["after"] = character->metabolism().guts.get_calories();
     return make_game_value_result(
                state, sol::make_object( state, std::move( value ) ) );
 }
@@ -181,9 +181,9 @@ sol::table modify_gut_calories(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const int before = character->guts.get_calories();
-    character->guts.mod_calories( requested_delta );
-    const int after = character->guts.get_calories();
+    const int before = character->metabolism().guts.get_calories();
+    character->metabolism().guts.mod_calories( requested_delta );
+    const int after = character->metabolism().guts.get_calories();
     sol::table value = state.create_table();
     value["requested_delta"] = requested_delta;
     value["applied_delta"] = after - before;
@@ -235,7 +235,7 @@ sol::table set_gut_vitamin(
     }
     const vitamin_id vitamin( id.value() );
     sol::table before = snapshot_gut_vitamin( state, *character, vitamin );
-    character->guts.set_vitamin( vitamin, requested_amount );
+    character->metabolism().guts.set_vitamin( vitamin, requested_amount );
     sol::table value = state.create_table();
     value["requested"] = requested_amount;
     value["before"] = std::move( before );
@@ -260,10 +260,10 @@ sol::table modify_gut_vitamin(
         return make_game_error_result( state, *error );
     }
     const vitamin_id vitamin( id.value() );
-    const int before_amount = character->guts.get_vitamin( vitamin );
+    const int before_amount = character->metabolism().guts.get_vitamin( vitamin );
     sol::table before = snapshot_gut_vitamin( state, *character, vitamin );
-    character->guts.mod_vitamin( vitamin, requested_delta );
-    const int after_amount = character->guts.get_vitamin( vitamin );
+    character->metabolism().guts.mod_vitamin( vitamin, requested_delta );
+    const int after_amount = character->metabolism().guts.get_vitamin( vitamin );
     sol::table value = state.create_table();
     value["requested_delta"] = requested_delta;
     value["applied_delta"] = after_amount - before_amount;

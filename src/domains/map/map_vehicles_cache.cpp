@@ -478,7 +478,7 @@ void map::board_vehicle( const tripoint_bub_ms &pos, Character *p )
     if( !vp ) {
         avatar *player_character = p->as_avatar();
         if( player_character != nullptr &&
-            player_character->grab_point.x() == 0 && player_character->grab_point.y() == 0 ) {
+            player_character->body_state().grab_point.x() == 0 && player_character->body_state().grab_point.y() == 0 ) {
             debugmsg( "map::board_vehicle: vehicle with unbroken and BOARDABLE part not found" );
         }
         return;
@@ -486,7 +486,7 @@ void map::board_vehicle( const tripoint_bub_ms &pos, Character *p )
     if( vp->part().has_flag( vp_flag::passenger_flag ) ) {
         Character *psg = vp->vehicle().get_passenger( vp->part_index() );
         if( psg == p && p->pos_abs() == get_abs( pos ) ) {
-            p->in_vehicle = true;
+            p->body_state().in_vehicle = true;
             return;
         }
         debugmsg( "map::board_vehicle: %s failed to board passenger (%s) is already there",
@@ -498,7 +498,7 @@ void map::board_vehicle( const tripoint_bub_ms &pos, Character *p )
     vp->part().passenger_id = p->getID();
     vp->vehicle().invalidate_mass();
 
-    p->in_vehicle = true;
+    p->body_state().in_vehicle = true;
     p->setpos( *this, pos );
     if( p->is_avatar() ) {
         g->update_map( *p->as_avatar() );
@@ -519,14 +519,14 @@ void map::unboard_vehicle( const vpart_reference &vp, Character *passenger, bool
         }
         return;
     }
-    passenger->in_vehicle = false;
-    if( passenger->controlling_vehicle ) {
+    passenger->body_state().in_vehicle = false;
+    if( passenger->body_state().controlling_vehicle ) {
         // If the driver left, stop autodriving.
         vp.vehicle().stop_autodriving( false );
         // Only make vehicle go out of control if the driver is the one unboarding.
         vp.vehicle().skidding = true;
     }
-    passenger->controlling_vehicle = false;
+    passenger->body_state().controlling_vehicle = false;
 }
 
 
@@ -535,17 +535,17 @@ void map::unboard_vehicle( const tripoint_bub_ms &p, bool dead_passenger )
     const std::optional<vpart_reference> vp = veh_at( p ).part_with_feature( VPFLAG_BOARDABLE, false );
     Character *occupant = get_creature_tracker().creature_at<Character>( p );
     if( !vp ) {
-        if( occupant && occupant->in_vehicle ) {
+        if( occupant && occupant->body_state().in_vehicle ) {
             DebugLog( D_WARNING, D_MAP ) << "Clearing stale passenger state without a vehicle at " << p;
-            occupant->in_vehicle = false;
-            occupant->controlling_vehicle = false;
+            occupant->body_state().in_vehicle = false;
+            occupant->body_state().controlling_vehicle = false;
         } else {
             debugmsg( "map::unboard_vehicle: vehicle not found" );
         }
         return;
     }
     Character *passenger = vp->get_passenger();
-    if( !passenger && occupant && occupant->in_vehicle ) {
+    if( !passenger && occupant && occupant->body_state().in_vehicle ) {
         passenger = occupant;
     }
     unboard_vehicle( *vp, passenger, dead_passenger );

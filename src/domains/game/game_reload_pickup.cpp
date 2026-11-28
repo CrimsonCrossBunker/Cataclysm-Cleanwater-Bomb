@@ -206,11 +206,11 @@ static item::reload_option favorite_ammo_or_select( avatar &u, item_location &lo
     // TODO(multimag): favorite-ammo fast path uses list_ammo() with the
     // legacy first-compatible-well fallback. A second well that accepts the
     // same ammo type is not offered without an explicit menu step.
-    if( u.ammo_location ) {
+    if( u.inventory_state().ammo_location ) {
         std::vector<item::reload_option> ammo_list;
         if( u.list_ammo( loc, ammo_list, false ) ) {
             const auto is_favorite_and_compatible = [&loc, &u]( const item::reload_option & opt ) {
-                return opt.ammo == u.ammo_location && loc.can_reload_with( u.ammo_location, false );
+                return opt.ammo == u.inventory_state().ammo_location && loc.can_reload_with( u.inventory_state().ammo_location, false );
             };
             auto it = std::find_if( ammo_list.begin(), ammo_list.end(), is_favorite_and_compatible );
             if( it != ammo_list.end() ) {
@@ -218,7 +218,7 @@ static item::reload_option favorite_ammo_or_select( avatar &u, item_location &lo
             }
         }
     } else {
-        const_cast<item_location &>( u.ammo_location ) = item_location();
+        const_cast<item_location &>( u.inventory_state().ammo_location ) = item_location();
     }
     return u.select_ammo( loc, prompt, empty );
 }
@@ -230,12 +230,12 @@ void game::reload( item_location &loc, bool prompt, bool empty )
         item::reload_option opt = u.select_ammo( loc, prompt );
         if( !opt ) {
             return;
-        } else if( u.ammo_location && opt.ammo == u.ammo_location ) {
+        } else if( u.inventory_state().ammo_location && opt.ammo == u.inventory_state().ammo_location ) {
             u.add_msg_if_player( _( "Cleared ammo preferences for %s." ), loc->tname() );
-            u.ammo_location = item_location();
+            u.inventory_state().ammo_location = item_location();
         } else if( u.has_item( *opt.ammo ) ) {
             u.add_msg_if_player( _( "Selected %s as default ammo for %s." ), opt.ammo->tname(), loc->tname() );
-            u.ammo_location = opt.ammo;
+            u.inventory_state().ammo_location = opt.ammo;
         } else {
             u.add_msg_if_player( _( "You need to keep that ammo on you to select it as default ammo." ) );
         }

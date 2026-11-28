@@ -234,7 +234,7 @@ bool execute( Character &who, map &here, const command &request )
     const tripoint_abs_ms origin = who.pos_abs();
     const int64_t dx = static_cast<int64_t>( position.x() ) - origin.x();
     const int64_t dy = static_cast<int64_t>( position.y() ) - origin.y();
-    if( who.activity || who.get_moves() <= 0 || who.is_dead_state() || origin != request.origin ||
+    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || origin != request.origin ||
         origin.z() != position.z() || dx < -1 || dx > 1 || dy < -1 || dy > 1 ||
         ( dx == 0 && dy == 0 ) || request.target.tool_source || !request.target.matches( here ) ) {
         return false;

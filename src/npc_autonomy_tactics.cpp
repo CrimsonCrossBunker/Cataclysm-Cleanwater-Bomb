@@ -31,8 +31,8 @@ bool npc::autonomous_tactical_step()
 {
     const Creature *target = current_target();
     const Character *leader_character = follower_leader();
-    if( !leader_character || !is_player_ally() || attitude != NPCATT_FOLLOW || !target || in_vehicle ||
-        activity || in_sleep_state() ||
+    if( !leader_character || !is_player_ally() || attitude != NPCATT_FOLLOW || !target || body_state_.in_vehicle ||
+        mind_.activity || in_sleep_state() ||
         is_hallucination() || has_flag( json_flag_CANNOT_MOVE ) ||
         rules.engagement == combat_engagement::NO_MOVE ||
         rules.engagement == combat_engagement::FREE_FIRE ||

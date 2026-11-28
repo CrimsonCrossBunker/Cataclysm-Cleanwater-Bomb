@@ -301,7 +301,7 @@ void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_
             return;
         }
 #endif
-        const tripoint_bub_ms view_center = u.pos_bub() + u.view_offset;
+        const tripoint_bub_ms view_center = u.pos_bub() + u.mind().view_offset;
         visibility_type visibility = visibility_type::HIDDEN;
         const bool inbounds = here.inbounds( lp );
         if( inbounds ) {
@@ -374,7 +374,7 @@ void game::display_scent()
         div = *chosen_div;
         shared_ptr_fast<game::draw_callback_t> scent_cb = make_shared_fast<game::draw_callback_t>( [&]() {
             ccb::legacy_frontends::menus::draw_scent_map_on_terrain(
-                *this, scent, div * 2, u.pos_bub() + u.view_offset );
+                *this, scent, div * 2, u.pos_bub() + u.mind().view_offset );
         } );
         add_draw_callback( scent_cb );
 

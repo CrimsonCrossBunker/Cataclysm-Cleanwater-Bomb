@@ -182,7 +182,7 @@ npc::need_result npc::execute_seek_warmth()
     }
 
     // 1b. Active fire-starting activity: let it continue.
-    if( activity && activity.id() == ACT_START_FIRE ) {
+    if( mind_.activity && mind_.activity.id() == ACT_START_FIRE ) {
         plan.last_result = need_result::progressed;
         plan.no_progress_turns = 0;
         return need_result::progressed;
@@ -453,8 +453,8 @@ void npc::clear_committed_goal()
     }
     // Cancel self-care activities that bypass BT re-evaluation
     // (forage/harvest early return in move(), fire-starting activity).
-    if( activity ) {
-        const activity_id &act = activity.id();
+    if( mind_.activity ) {
+        const activity_id &act = mind_.activity.id();
         if( act == ACT_FORAGE || act == ACT_HARVEST || act == ACT_START_FIRE ) {
             cancel_activity();
         }
@@ -520,7 +520,7 @@ std::vector<npc::need_candidate> npc::find_sleep_candidates()
     }
 
     std::vector<tripoint_bub_ms> search_positions;
-    if( leader && leader->in_vehicle ) {
+    if( leader && leader->body_state().in_vehicle ) {
         const optional_vpart_position player_part_pos =
             here.veh_at( leader->pos_bub() );
         if( player_part_pos ) {
@@ -546,7 +546,7 @@ std::vector<npc::need_candidate> npc::find_sleep_candidates()
             continue;
         }
         if( is_player_ally() && attitude == NPCATT_FOLLOW &&
-            ( !leader || ( !leader->in_vehicle &&
+            ( !leader || ( !leader->body_state().in_vehicle &&
                            ( p.z() != leader->posz() || rl_dist( p, leader->pos_bub() ) > 6 ) ) ) ) {
             continue;
         }

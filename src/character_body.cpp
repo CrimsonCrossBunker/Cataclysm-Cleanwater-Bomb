@@ -177,7 +177,7 @@ void Character::update_body_wetness( const w_point &weather )
             }
 
             // Make clothing slow down drying
-            const float clothing_mult = worn.clothing_wetness_mult( bp );
+            const float clothing_mult = inventory_.worn.clothing_wetness_mult( bp );
             const float drying_rate = bp->drying_rate;
             const time_duration drying = average_drying * trait_mult * weather_mult *
                                          temp_mult / clothing_mult;
@@ -245,22 +245,22 @@ void Character::update_body( const time_point &from, const time_point &to )
     if( !is_npc() || has_native_player_control() ) {
         update_stamina( to_turns<int>( to - from ) );
     }
-    if( can_recover_oxygen() && oxygen < get_oxygen_max() ) {
-        oxygen += std::max( static_cast<int>( to_turns<int>( to - from ) * get_stamina() * 5 * get_modifier(
+    if( can_recover_oxygen() && metabolism_.oxygen < get_oxygen_max() ) {
+        metabolism_.oxygen += std::max( static_cast<int>( to_turns<int>( to - from ) * get_stamina() * 5 * get_modifier(
                 character_modifier_stamina_recovery_breathing_mod )  / get_stamina_max() ), 1 );
-        oxygen = std::min( oxygen, get_oxygen_max() );
+        metabolism_.oxygen = std::min( metabolism_.oxygen, get_oxygen_max() );
     }
     update_stomach( from, to );
     recalculate_enchantment_cache();
     if( ticks_between( from, to, 3_minutes ) > 0 ) {
-        magic->update_mana( *this, to_turns<float>( 3_minutes ) );
+        progression_.magic->update_mana( *this, to_turns<float>( 3_minutes ) );
     }
     const int five_mins = ticks_between( from, to, 5_minutes );
     if( five_mins > 0 ) {
         float sleepiness_mod = enchantment_cache->modify_value( enchant_vals::mod::SLEEPINESS, 1 );
         float sleepiness_regen_mod = enchantment_cache->modify_value( enchant_vals::mod::SLEEPINESS_REGEN,
             1 );
-        activity_history.try_reduce_weariness( base_bmr(), sleepiness_mod, sleepiness_regen_mod );
+        metabolism_.activity_history.try_reduce_weariness( base_bmr(), sleepiness_mod, sleepiness_regen_mod );
 
         check_needs_extremes();
         update_needs( five_mins );
@@ -268,7 +268,7 @@ void Character::update_body( const time_point &from, const time_point &to )
         // Note: mend ticks once per 5 minutes, but wants rate in TURNS, not 5 minute intervals
         // TODO: change @ref mend to take time_duration
         mend( five_mins * to_turns<int>( 5_minutes ) );
-        activity_history.reset_activity_level();
+        metabolism_.activity_history.reset_activity_level();
     }
     const int one_min = ticks_between( from, to, 1_minutes );
     if( one_min > 0 ) {
@@ -301,7 +301,7 @@ void Character::update_body( const time_point &from, const time_point &to )
     }
     set_value( "was_sleeping", in_sleep_state() ? "true" : "false" );
 
-    activity_history.new_turn( in_sleep_state() );
+    metabolism_.activity_history.new_turn( in_sleep_state() );
 
     // Cardio related health stuff
     if( calendar::once_every( 1_days ) ) {
@@ -517,7 +517,7 @@ void Character::update_bodytemp()
     // effects start to kick in halfway through overweightness
     const units::temperature_delta bmi_heat_bonus = 0.1_C_delta * std::sqrt( std::max( 0.0f,
         ( get_bmi_fat() - 8.0f ) ) );
-    std::map<bodypart_id, int> warmth_per_bp = worn.warmth( *this );
+    std::map<bodypart_id, int> warmth_per_bp = inventory_.worn.warmth( *this );
     std::map<bodypart_id, int> bonus_warmth_per_bp = bonus_item_warmth();
     std::map<bodypart_id, int> wind_res_per_bp = get_wind_resistance();
     // We might not use this at all, so leave it empty
@@ -797,10 +797,10 @@ void Character::update_bodytemp()
                                ( tier_after < 0 && tier_after < tier_before );
         if( worsening ) {
             constexpr time_duration temp_message_cooldown = 5_minutes;
-            const auto rec = temp_message_record.find( bp );
+            const auto rec = body_state_.temp_message_record.find( bp );
             const bool is_danger = tier_after <= -3 || tier_after >= 3;
-            const bool new_tier = rec == temp_message_record.end() || rec->second.first != tier_after;
-            const bool cooled_down = rec == temp_message_record.end() ||
+            const bool new_tier = rec == body_state_.temp_message_record.end() || rec->second.first != tier_after;
+            const bool cooled_down = rec == body_state_.temp_message_record.end() ||
                                      calendar::turn - rec->second.second >= temp_message_cooldown;
             if( is_danger || new_tier || cooled_down ) {
                 switch( tier_after ) {
@@ -837,7 +837,7 @@ void Character::update_bodytemp()
                     default:
                         break;
                 }
-                temp_message_record[bp] = std::make_pair( tier_after, calendar::turn );
+                body_state_.temp_message_record[bp] = std::make_pair( tier_after, calendar::turn );
             }
         }
 
@@ -1010,13 +1010,13 @@ void Character::update_stomach( const time_point &from, const time_point &to )
     const float kcal_per_time = get_bmr() / ( 12.0f * 24.0f );
     const int five_mins = ticks_between( from, to, 5_minutes );
     const int half_hours = ticks_between( from, to, 30_minutes );
-    const units::volume stomach_capacity = stomach.capacity( *this );
+    const units::volume stomach_capacity = metabolism_.stomach.capacity( *this );
 
     if( five_mins > 0 ) {
         // Digest nutrients in stomach, they are destined for the guts (except water)
-        food_summary digested_to_guts = stomach.digest( *this, rates, five_mins, half_hours );
+        food_summary digested_to_guts = metabolism_.stomach.digest( *this, rates, five_mins, half_hours );
         // Digest nutrients in guts, they will be distributed to needs levels
-        food_summary digested_to_body = guts.digest( *this, rates, five_mins, half_hours );
+        food_summary digested_to_body = metabolism_.guts.digest( *this, rates, five_mins, half_hours );
         // Water from stomach skips guts and gets absorbed by body
         mod_thirst( -units::to_milliliter<int>( digested_to_guts.water ) / 5 );
         // For vitamins, normal vitamins go through guts.
@@ -1031,11 +1031,11 @@ void Character::update_stomach( const time_point &from, const time_point &to )
             vitamins_mod( effect_vitamin_mod( drug_vitamins ) );
         }
 
-        guts.ingest( digested_to_guts );
+        metabolism_.guts.ingest( digested_to_guts );
 
         mod_stored_kcal( digested_to_body.nutr.kcal() );
         vitamins_mod( effect_vitamin_mod( digested_to_body.nutr.vitamins() ) );
-        log_activity_level( activity_history.average_activity() );
+        log_activity_level( metabolism_.activity_history.average_activity() );
 
         if( !foodless && rates.hunger > 0.0f ) {
             mod_hunger( roll_remainder( rates.hunger * five_mins ) );
@@ -1048,21 +1048,21 @@ void Character::update_stomach( const time_point &from, const time_point &to )
     if( foodless ) {
         return;
     }
-    if( stomach.time_since_ate() > 10_minutes ) {
-        if( stomach.contains() >= stomach_capacity && get_hunger() > -61 ) {
+    if( metabolism_.stomach.time_since_ate() > 10_minutes ) {
+        if( metabolism_.stomach.contains() >= stomach_capacity && get_hunger() > -61 ) {
             // you're engorged! your stomach is full to bursting!
             set_hunger( -61 );
-        } else if( stomach.contains() >= stomach_capacity / 2 && get_hunger() > -21 ) {
+        } else if( metabolism_.stomach.contains() >= stomach_capacity / 2 && get_hunger() > -21 ) {
             // full
             set_hunger( -21 );
-        } else if( stomach.contains() >= stomach_capacity / 8 && get_hunger() > -1 ) {
+        } else if( metabolism_.stomach.contains() >= stomach_capacity / 8 && get_hunger() > -1 ) {
             // that's really all the food you need to feel full
             set_hunger( -1 );
-        } else if( stomach.contains() == 0_ml ) {
-            if( guts.get_calories() == 0 && get_stored_kcal() < get_healthy_kcal() && get_hunger() < 300 ) {
+        } else if( metabolism_.stomach.contains() == 0_ml ) {
+            if( metabolism_.guts.get_calories() == 0 && get_stored_kcal() < get_healthy_kcal() && get_hunger() < 300 ) {
                 // there's no food except what you have stored in fat
                 set_hunger( 300 );
-            } else if( get_hunger() < 100 && ( ( guts.get_calories() == 0 &&
+            } else if( get_hunger() < 100 && ( ( metabolism_.guts.get_calories() == 0 &&
                                                  get_stored_kcal() >= get_healthy_kcal() ) || get_stored_kcal() < get_healthy_kcal() ) ) {
                 set_hunger( 100 );
             } else if( get_hunger() < 0 ) {
@@ -1074,16 +1074,16 @@ void Character::update_stomach( const time_point &from, const time_point &to )
         // if you just ate but your stomach is still empty it will still
         // delay your filling up (drugs?)
     {
-        if( stomach.contains() >= stomach_capacity && get_hunger() > -61 ) {
+        if( metabolism_.stomach.contains() >= stomach_capacity && get_hunger() > -61 ) {
             // you're engorged! your stomach is full to bursting!
             set_hunger( -61 );
-        } else if( stomach.contains() >= stomach_capacity * 3 / 4 && get_hunger() > -21 ) {
+        } else if( metabolism_.stomach.contains() >= stomach_capacity * 3 / 4 && get_hunger() > -21 ) {
             // full
             set_hunger( -21 );
-        } else if( stomach.contains() >= stomach_capacity / 2 && get_hunger() > -1 ) {
+        } else if( metabolism_.stomach.contains() >= stomach_capacity / 2 && get_hunger() > -1 ) {
             // that's really all the food you need to feel full
             set_hunger( -1 );
-        } else if( stomach.contains() > 0_ml && get_kcal_percent() > 0.95 ) {
+        } else if( metabolism_.stomach.contains() > 0_ml && get_kcal_percent() > 0.95 ) {
             // usually eating something cools your hunger
             set_hunger( 0 );
         }
@@ -1099,14 +1099,14 @@ void Character::update_stomach( const time_point &from, const time_point &to )
     }
 
     const bool calorie_deficit = has_calorie_deficit();
-    const units::volume contains = stomach.contains();
-    const units::volume cap = stomach.capacity( *this );
+    const units::volume contains = metabolism_.stomach.contains();
+    const units::volume cap = metabolism_.stomach.capacity( *this );
 
     efftype_id hunger_effect;
     // i ate just now!
-    const bool just_ate = stomach.time_since_ate() < 15_minutes;
+    const bool just_ate = metabolism_.stomach.time_since_ate() < 15_minutes;
     // i ate a meal recently enough that i shouldn't need another meal
-    const bool recently_ate = stomach.time_since_ate() < 3_hours;
+    const bool recently_ate = metabolism_.stomach.time_since_ate() < 3_hours;
     // Hunger effect should intensify whenever stomach contents decreases, last eaten time increases, or calorie deficit intensifies.
     if( calorie_deficit ) {
         //              just_ate    recently_ate
@@ -1115,9 +1115,9 @@ void Character::update_stomach( const time_point &from, const time_point &to )
         // > 3/4 cap    full        full        full
         // > 1/2 cap    satisfied   v. hungry   famished/(near)starving
         // <= 1/2 cap   hungry      v. hungry   famished/(near)starving
-        if( stomach.would_be_engorged_with( *this, 0_ml, calorie_deficit ) ) {
+        if( metabolism_.stomach.would_be_engorged_with( *this, 0_ml, calorie_deficit ) ) {
             hunger_effect = effect_hunger_engorged;
-        } else if( stomach.would_be_full_with( *this, 0_ml, calorie_deficit ) ) {
+        } else if( metabolism_.stomach.would_be_full_with( *this, 0_ml, calorie_deficit ) ) {
             hunger_effect = effect_hunger_full;
         } else if( just_ate && contains > cap / 2 ) {
             hunger_effect = effect_hunger_satisfied;
@@ -1140,9 +1140,9 @@ void Character::update_stomach( const time_point &from, const time_point &to )
         // >= 3/8 cap   satisfied   satisfied   blank
         // > 0          blank       blank       blank
         // 0            blank       blank       (v.) hungry
-        if( stomach.would_be_engorged_with( *this, 0_ml, calorie_deficit ) ) {
+        if( metabolism_.stomach.would_be_engorged_with( *this, 0_ml, calorie_deficit ) ) {
             hunger_effect = effect_hunger_engorged;
-        } else if( stomach.would_be_full_with( *this, 0_ml, calorie_deficit ) ) {
+        } else if( metabolism_.stomach.would_be_full_with( *this, 0_ml, calorie_deficit ) ) {
             hunger_effect = effect_hunger_full;
         } else if( recently_ate && contains >= cap * 3 / 8 ) {
             hunger_effect = effect_hunger_satisfied;
@@ -1421,22 +1421,22 @@ bodypart_id Character::body_window( const std::string &menu_header,
 
 float Character::get_heartrate_index() const
 {
-    return heart_rate_index;
+    return body_state_.heart_rate_index;
 }
 
 void Character::set_heartrate_effect_mod( int mod )
 {
-    heart_rate_effect_mod = mod;
+    body_state_.heart_rate_effect_mod = mod;
 }
 
 void Character::modify_heartrate_effect_mod( int mod )
 {
-    heart_rate_effect_mod += mod;
+    body_state_.heart_rate_effect_mod += mod;
 }
 
 int Character::get_heartrate_effect_mod() const
 {
-    return heart_rate_effect_mod;
+    return body_state_.heart_rate_effect_mod;
 }
 
 void Character::update_heartrate_index()
@@ -1565,41 +1565,41 @@ void Character::update_heartrate_index()
     constexpr float HR_EFFECT_INT_TO_FLOAT_MULT = 0.0001f;
     const float hr_effect_mod = effect_mod * HR_EFFECT_INT_TO_FLOAT_MULT;
 
-    heart_rate_index = 1.0f + hr_temp_mod + hr_activity_mods + hr_stim_mod + hr_nicotine_mod
+    body_state_.heart_rate_index = 1.0f + hr_temp_mod + hr_activity_mods + hr_stim_mod + hr_nicotine_mod
                        + hr_caffeine_mod + hr_bp_loss_mod + hr_effect_mod;
 }
 
 float Character::get_bloodvol_index() const
 {
-    return blood_vol_index;
+    return body_state_.blood_vol_index;
 }
 
 
 void Character::update_bloodvol_index()
 {
     // vitamin_blood ranges from -50k(death) to 0(no hypovolemia).
-    blood_vol_index = 1.0f - ( static_cast<float>( vitamin_get( vitamin_blood ) ) / static_cast<float>
+    body_state_.blood_vol_index = 1.0f - ( static_cast<float>( vitamin_get( vitamin_blood ) ) / static_cast<float>
                                ( vitamin_blood->min() ) );
 }
 
 float Character::get_circulation_resistance() const
 {
-    return circulation_resistance;
+    return body_state_.circulation_resistance;
 }
 
 void Character::set_bp_effect_mod( int mod )
 {
-    bp_effect_mod = mod;
+    body_state_.bp_effect_mod = mod;
 }
 
 void Character::modify_bp_effect_mod( int mod )
 {
-    bp_effect_mod += mod;
+    body_state_.bp_effect_mod += mod;
 }
 
 int Character::get_bp_effect_mod() const
 {
-    return bp_effect_mod;
+    return body_state_.bp_effect_mod;
 }
 
 void Character::update_circulation_resistance()
@@ -1616,13 +1616,13 @@ void Character::update_circulation_resistance()
         bp_stance_mod = 0.08f;
     }
 
-    circulation_resistance = 1.0f + bp_item_effect_mod + bp_stance_mod;
+    body_state_.circulation_resistance = 1.0f + bp_item_effect_mod + bp_stance_mod;
 }
 
 void Character::update_circulation()
 {
     update_circulation_resistance();
-    circulation = get_bloodvol_index() * get_heartrate_index() * get_circulation_resistance();
+    body_state_.circulation = get_bloodvol_index() * get_heartrate_index() * get_circulation_resistance();
     //Incredibly annoying debug function - don't forget to comment out before merge!
     //if( circulation < 0.8 ) {
     //    debugmsg( "Low blood pressure: " + std::to_string(circulation_resistance) + " " + std::to_string(
@@ -1638,29 +1638,29 @@ void Character::update_circulation()
 
 float Character::get_respiration_rate() const
 {
-    return respiration_rate;
+    return body_state_.respiration_rate;
 }
 
 int Character::get_respiration_effect_mod() const
 {
-    return resp_rate_effect_mod;
+    return body_state_.resp_rate_effect_mod;
 }
 
 void Character::modify_respiration_effect_mod( int mod )
 {
-    resp_rate_effect_mod += mod;
+    body_state_.resp_rate_effect_mod += mod;
 }
 
 void Character::set_respiration_effect_mod( int mod )
 {
-    resp_rate_effect_mod = mod;
+    body_state_.resp_rate_effect_mod = mod;
 }
 
 void Character::update_respiration_rate()
 {
     const int effect_mod = get_respiration_effect_mod();
     constexpr float RESP_EFFECT_INT_TO_FLOAT_MULT = 0.0001f;
-    respiration_rate = 1.0f + effect_mod * RESP_EFFECT_INT_TO_FLOAT_MULT;
+    body_state_.respiration_rate = 1.0f + effect_mod * RESP_EFFECT_INT_TO_FLOAT_MULT;
 }
 
 bool Character::has_sub_bodypart( const sub_bodypart_id &sbp ) const

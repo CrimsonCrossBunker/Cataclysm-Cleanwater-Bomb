@@ -131,7 +131,7 @@ std::string dialogue::make_dynamic_line( const talk_topic &the_topic, bool &nati
     if( topic == "TALK_NONE" || topic == "TALK_DONE" ) {
         return bye_message( actor( true )->get_npc() );
     } else if( topic == "TALK_TRAIN" ) {
-        if( speaker && !speaker->backlog.empty() && speaker->backlog.front().id() == ACT_TRAIN ) {
+        if( speaker && !speaker->mind().backlog.empty() && speaker->mind().backlog.front().id() == ACT_TRAIN ) {
             return _( "Shall we resume?" );
         } else if( !actor( false )->can_see() ) {
             return _( "Sorry, I'm not sure how to teach the blind." );
@@ -464,10 +464,10 @@ void dialogue::gen_responses( const talk_topic &the_topic )
         }
         add_response_none( _( "Eh, never mind." ) );
     } else if( the_topic.id == "TALK_TRAIN" ) {
-        if( player_character && !player_character->backlog.empty() &&
-            player_character->backlog.front().id() == ACT_TRAIN &&
-            player_character->backlog.front().index == actor( true )->getID().get_value() ) {
-            player_activity &backlog = player_character->backlog.front();
+        if( player_character && !player_character->mind().backlog.empty() &&
+            player_character->mind().backlog.front().id() == ACT_TRAIN &&
+            player_character->mind().backlog.front().index == actor( true )->getID().get_value() ) {
+            player_activity &backlog = player_character->mind().backlog.front();
             const skill_id skillt( backlog.name );
             // TODO: This is potentially dangerous. A skill and a martial art
             // could have the same ident!

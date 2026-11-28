@@ -236,7 +236,7 @@ static std::optional<int> use_chopping_tool( Character *who, item *tool,
         return std::nullopt;
     }
     map &here = get_map();
-    const bool authority = who->activity.execution() == activity_execution::authoritative;
+    const bool authority = who->mind().activity.execution() == activity_execution::authoritative;
     if( !authority && !who->is_avatar() ) {
         return std::nullopt;
     }
@@ -271,7 +271,7 @@ std::optional<int> iuse::oxytorch( Character *p, item *it, const tripoint_bub_ms
         return std::nullopt;
     }
     map &here = get_map();
-    const bool authority = p->activity.execution() == activity_execution::authoritative;
+    const bool authority = p->mind().activity.execution() == activity_execution::authoritative;
     if( !authority && !p->is_avatar() ) {
         return std::nullopt;
     }
@@ -294,7 +294,7 @@ std::optional<int> iuse::hacksaw( Character *p, item *it, const tripoint_bub_ms 
         return std::nullopt;
     }
     map &here = get_map();
-    const bool authority = p->activity.execution() == activity_execution::authoritative;
+    const bool authority = p->mind().activity.execution() == activity_execution::authoritative;
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
                         query_adjacent_tool_target( adjacent_tool_action::saw, *p, here, *it );
     if( target && ( authority || query_hacksaw_work( *p, *it, *target ) ) ) {
@@ -309,7 +309,7 @@ std::optional<int> iuse::boltcutters( Character *p, item *it, const tripoint_bub
         return std::nullopt;
     }
     map &here = get_map();
-    const bool authority = p->activity.execution() == activity_execution::authoritative;
+    const bool authority = p->mind().activity.execution() == activity_execution::authoritative;
     if( !authority && !p->is_avatar() ) {
         return std::nullopt;
     }

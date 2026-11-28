@@ -153,7 +153,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         // Target selection may pump input/network updates; re-resolve the CBM.
         return selected && current && activate_bionic( **current, eff_only, close_bionics_ui, &*selected );
     }
-    const auto initial_activity = activity.identity_generation();
+    const auto initial_activity = mind_.activity.identity_generation();
     const safe_reference<Creature> character_reference = get_safe_reference();
     const bionic_uid activation_uid = initial_bio.get_uid();
     const bool mounted = is_mounted();
@@ -186,7 +186,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             return false;
         }
 
-        bio_flag_cache.clear();
+        body_state_.bio_flag_cache.clear();
         calc_encumbrance();
 
         return true;
@@ -292,7 +292,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         const bool refresh_items = current.has_weapon() ||
                                    !current.info().passive_pseudo_items.empty() ||
                                    !current.info().toggled_pseudo_items.empty();
-        current_character->bio_flag_cache.clear();
+        current_character->body_state().bio_flag_cache.clear();
         current_character->calc_encumbrance();
         if( refresh_items ) {
             current_character->invalidate_pseudo_items();
@@ -301,7 +301,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         return true;
     };
 
-    if( choices && ( activity.identity_generation() != initial_activity || activity ||
+    if( choices && ( mind_.activity.identity_generation() != initial_activity || mind_.activity ||
                      !valid_bionic_activation_choices( *this, bio, *choices ) ) ) {
         refund_power();
         return false;
@@ -327,7 +327,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         if( close_bionics_ui ) {
             *close_bionics_ui = true;
         }
-        if( activity.execution() == activity_execution::authoritative ) {
+        if( mind_.activity.execution() == activity_execution::authoritative ) {
             // The owned firearm session supplies targeting and retains the fake gun.
             return finish_activation();
         }
@@ -344,7 +344,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             return false;
         }
 
-        if( weapon.has_flag( flag_NO_UNWIELD ) ) {
+        if( inventory_.weapon.has_flag( flag_NO_UNWIELD ) ) {
             if( get_weapon_bionic_uid() ) {
                 if( std::optional<bionic *> bio_opt = find_bionic_by_uid( get_weapon_bionic_uid() ) ) {
                     const bool deactivated = deactivate_bionic( **bio_opt, eff_only );
@@ -371,13 +371,13 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
                     }
 
                     add_msg_if_player( m_info, _( "Deactivate your %s first!" ),
-                                       live_character->weapon.tname() );
+                                       live_character->inventory_state().weapon.tname() );
                     refund_power();
                     ( **current_activation ).powered = false;
                     return false;
                 } else {
                     debugmsg( "Can't find currently activated weapon bionic with UID %d", get_weapon_bionic_uid() );
-                    weapon_bionic_uid = 0;
+                    body_state_.weapon_bionic_uid = 0;
                     set_wielded_item( item() );
                     refund_power();
                     bio.powered = false;
@@ -385,17 +385,17 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
                 }
             }
 
-            add_msg_if_player( m_info, _( "Deactivate your %s first!" ), weapon.tname() );
+            add_msg_if_player( m_info, _( "Deactivate your %s first!" ), inventory_.weapon.tname() );
             refund_power();
             bio.powered = false;
             return false;
         }
 
-        if( !weapon.is_null() ) {
-            const std::string query = string_format( _( "Stop wielding %s?" ), weapon.tname() );
+        if( !inventory_.weapon.is_null() ) {
+            const std::string query = string_format( _( "Stop wielding %s?" ), inventory_.weapon.tname() );
             const bool disposed = choices ? execute_item_disposition( *this,
-                item_location( *this, &weapon ), *choices->unwield ) :
-                                  dispose_item( item_location( *this, &weapon ), query );
+                item_location( *this, &inventory_.weapon ), *choices->unwield ) :
+                                  dispose_item( item_location( *this, &inventory_.weapon ), query );
             Creature *live_creature = character_reference.get();
             Character *live_character = live_creature == nullptr ? nullptr :
                                         live_creature->as_character();
@@ -422,7 +422,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
 
             live_character->set_wielded_item( post_dispose_bio.get_weapon() );
             live_character->get_wielded_item()->invlet = '#';
-            live_character->weapon_bionic_uid = post_dispose_bio.get_uid();
+            live_character->body_state().weapon_bionic_uid = post_dispose_bio.get_uid();
             return finish_activation();
         }
 
@@ -430,7 +430,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
 
         set_wielded_item( bio.get_weapon() );
         get_wielded_item()->invlet = '#';
-        weapon_bionic_uid = bio.get_uid();
+        body_state_.weapon_bionic_uid = bio.get_uid();
     } else if( bio.id == bio_evap ) {
         if( is_underwater() ) {
             add_msg_if_player( m_info,
@@ -458,7 +458,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
     } else if( bio.id == bio_cqb ) {
         add_msg_activate();
         const bool selected = choices ? execute_martial_style_choice( *this, *choices->martial_style ) :
-                              !is_avatar() || martial_arts_data->pick_style( *this );
+                              !is_avatar() || progression_.martial_arts_data->pick_style( *this );
         if( !lifetime ) {
             return false;
         }
@@ -548,7 +548,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             return false;
         }
     } else if( bio.id == bio_water_extractor ) {
-        const bool owned = activity.execution() == activity_execution::authoritative;
+        const bool owned = mind_.activity.execution() == activity_execution::authoritative;
         assign_activity( bionic_water_activity_actor( *choices->water_corpse, activation_uid,
                 eff_only ? 0_kJ : activation_cost ) );
         if( !lifetime ) {
@@ -717,7 +717,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
 
         const std::vector<bionic_id> &deactivated_bionics = bio.info().autodeactivated_bionics;
         if( !deactivated_bionics.empty() ) {
-            for( bionic &it : *my_bionics ) {
+            for( bionic &it : *body_state_.my_bionics ) {
                 if( std::find( deactivated_bionics.begin(), deactivated_bionics.end(),
                                it.id ) != deactivated_bionics.end() ) {
                     if( it.powered ) {

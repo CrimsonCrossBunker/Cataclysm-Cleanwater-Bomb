@@ -71,18 +71,18 @@ bool player_control_registry::observes_assignment( const Character &actor,
 {
     // A native move leaves the source object alive. Its safe reference alone
     // cannot prove it still holds this role after its fields have moved away.
-    return actor.player_control_.lock().get() == state;
+    return actor.identity().player_control_.lock().get() == state;
 }
 
 bool Character::is_player_controlled() const
 {
-    const auto state = player_control_.lock();
+    const auto state = identity_.player_control_.lock();
     return state && state->get() == this;
 }
 
 bool Character::has_native_player_control() const
 {
-    const auto state = player_control_.lock();
+    const auto state = identity_.player_control_.lock();
     return state && state->kind == player_control_kind::native && state->get() == this;
 }
 
@@ -163,7 +163,7 @@ player_control player_control_registry::claim( const player_id &player, Characte
     state->kind = kind;
     state->turns.bind( actor, character_turn_policy::native_step );
     impl_->players.emplace( player, state );
-    actor.player_control_ = state;
+    actor.identity().player_control_ = state;
     player_control result;
     result.state_ = std::move( state );
     return result;

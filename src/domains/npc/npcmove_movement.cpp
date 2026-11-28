@@ -93,7 +93,7 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
         cata::lua_platform::has_native_hook( "on_character_try_move" );
     if( has_npc_try_move || has_character_try_move ) {
         const monster *const mount =
-            is_mounted() ? mounted_creature.get() : nullptr;
+            is_mounted() ? body_state_.mounted_creature.get() : nullptr;
         cata::lua_platform::native_callback_arguments payload = {
             { "npc", static_cast<const Character *>( this ) },
             {
@@ -145,7 +145,7 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
         }
     }
 
-    recoil = MAX_RECOIL;
+    body_state_.recoil = MAX_RECOIL;
 
     if( has_effect( effect_stunned ) || has_effect( effect_psi_stunned ) ) {
         p.x() = rng( pos.x() - 1, pos.x() + 1 );
@@ -225,8 +225,8 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
                 std::vector<tripoint_bub_ms> activity_route = np->get_auto_move_route();
                 if( !activity_route.empty() && !np->has_destination_activity() ) {
                     tripoint_bub_ms final_destination;
-                    if( destination_point ) {
-                        final_destination = here.get_bub( *destination_point );
+                    if( mind_.destination_point ) {
+                        final_destination = here.get_bub( *mind_.destination_point );
                     } else {
                         final_destination = activity_route.back();
                     }

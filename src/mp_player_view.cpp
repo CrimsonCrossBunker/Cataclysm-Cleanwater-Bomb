@@ -38,7 +38,7 @@ void write_player_view( JsonOut &out, const player_id &id, const npc &actor,
     std::ostringstream appearance_text;
     JsonOut appearance( appearance_text );
     appearance.start_object();
-    appearance.member( "male", actor.male );
+    appearance.member( "male", actor.identity().male );
     appearance.member( "carried" );
     actor.store_carried_items( appearance );
     appearance.member( "mutations" );
@@ -54,10 +54,10 @@ void write_player_view( JsonOut &out, const player_id &id, const npc &actor,
 
     out.start_object();
     out.member( "player", id.str() );
-    out.member( "name", actor.name );
+    out.member( "name", actor.identity().name );
     out.member( "position", actor.pos_abs() );
-    out.member( "in_vehicle", actor.in_vehicle );
-    out.member( "controlling_vehicle", actor.controlling_vehicle );
+    out.member( "in_vehicle", actor.body_state().in_vehicle );
+    out.member( "controlling_vehicle", actor.body_state().controlling_vehicle );
     out.member( "facing_left", actor.facing == FacingDirection::LEFT );
     out.member( "move_mode", actor.current_movement_mode().str() );
     out.member( "activity", observation.partner_activity );
@@ -131,13 +131,13 @@ void apply_player_view( const JsonObject &message, player_view &view )
         g->load_npcs();
         actor = fresh.get();
     }
-    actor->name = message.get_string( "name" );
+    actor->identity().name = message.get_string( "name" );
     if( here.inbounds( position ) && !g->shared_from( *actor ) ) {
         actor->spawn_at_precise( position );
         g->load_npcs();
     }
     if( g->shared_from( *actor ) && here.inbounds( position ) ) {
-        if( actor->in_vehicle && here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+        if( actor->body_state().in_vehicle && here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
             here.unboard_vehicle( actor->pos_bub() );
         }
         actor->setpos( here, here.get_bub( position ) );
@@ -148,7 +148,7 @@ void apply_player_view( const JsonObject &message, player_view &view )
     } else {
         actor->spawn_at_precise( position );
     }
-    actor->controlling_vehicle = message.get_bool( "controlling_vehicle" );
+    actor->body_state().controlling_vehicle = message.get_bool( "controlling_vehicle" );
     actor->facing = message.get_bool( "facing_left" ) ? FacingDirection::LEFT : FacingDirection::RIGHT;
     const move_mode_id mode( message.get_string( "move_mode" ) );
     if( mode.is_valid() ) {
@@ -164,7 +164,7 @@ void apply_player_view( const JsonObject &message, player_view &view )
     if( message.has_object( "appearance" ) ) {
         const JsonObject appearance = message.get_object( "appearance" );
         appearance.allow_omitted_members();
-        actor->male = appearance.get_bool( "male" );
+        actor->identity().male = appearance.get_bool( "male" );
         const std::vector<trait_id> previous = actor->get_mutations();
         for( const trait_id &trait : previous ) {
             actor->unset_mutation( trait );
@@ -180,7 +180,7 @@ void apply_player_view( const JsonObject &message, player_view &view )
         actor->load_carried_items( appearance.get_object( "carried" ) );
     }
     auto &observation = view.observation;
-    observation.partner_name_cached = actor->name;
+    observation.partner_name_cached = actor->identity().name;
     observation.partner_activity = message.get_string( "activity" );
     observation.partner_help_target = message.get_string( "help_target", "" );
     observation.partner_activity_pct = message.get_int( "activity_pct" );
@@ -220,7 +220,7 @@ void write_npc_view( JsonOut &out, const npc &actor, const Character &viewer,
     std::ostringstream appearance_text;
     JsonOut appearance( appearance_text );
     appearance.start_object();
-    appearance.member( "male", actor.male );
+    appearance.member( "male", actor.identity().male );
     appearance.member( "carried" );
     actor.store_carried_items( appearance );
     appearance.member( "mutations" );
@@ -242,10 +242,10 @@ void write_npc_view( JsonOut &out, const npc &actor, const Character &viewer,
 
     out.start_object();
     out.member( "npc_id", actor.getID().get_value() );
-    out.member( "name", actor.name );
+    out.member( "name", actor.identity().name );
     out.member( "position", actor.pos_abs() );
-    out.member( "in_vehicle", actor.in_vehicle );
-    out.member( "controlling_vehicle", actor.controlling_vehicle );
+    out.member( "in_vehicle", actor.body_state().in_vehicle );
+    out.member( "controlling_vehicle", actor.body_state().controlling_vehicle );
     out.member( "facing_left", actor.facing == FacingDirection::LEFT );
     out.member( "move_mode", actor.current_movement_mode().str() );
     out.member( "activity", actor.current_activity_id.str() );
@@ -338,13 +338,13 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
     actor->set_value( "mp_npc_replica", std::string( "1" ) );
     actor->set_value( "mp_host_npc_id", std::to_string( host_id.get_value() ) );
     view.host_id = host_id;
-    actor->name = message.get_string( "name" );
+    actor->identity().name = message.get_string( "name" );
     if( here.inbounds( position ) && !g->shared_from( *actor ) ) {
         actor->spawn_at_precise( position );
         g->load_npcs();
     }
     if( g->shared_from( *actor ) && here.inbounds( position ) ) {
-        if( actor->in_vehicle && here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+        if( actor->body_state().in_vehicle && here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
             here.unboard_vehicle( actor->pos_bub() );
         }
         actor->setpos( here, here.get_bub( position ) );
@@ -355,7 +355,7 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
     } else {
         actor->spawn_at_precise( position );
     }
-    actor->controlling_vehicle = message.get_bool( "controlling_vehicle" );
+    actor->body_state().controlling_vehicle = message.get_bool( "controlling_vehicle" );
     actor->facing = message.get_bool( "facing_left" ) ? FacingDirection::LEFT : FacingDirection::RIGHT;
     const move_mode_id mode( message.get_string( "move_mode" ) );
     if( mode.is_valid() ) {
@@ -384,7 +384,7 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
     if( message.has_object( "appearance" ) ) {
         const JsonObject appearance = message.get_object( "appearance" );
         appearance.allow_omitted_members();
-        actor->male = appearance.get_bool( "male" );
+        actor->identity().male = appearance.get_bool( "male" );
         const std::vector<trait_id> previous = actor->get_mutations();
         for( const trait_id &trait : previous ) {
             actor->unset_mutation( trait );
@@ -483,7 +483,7 @@ void apply_mission_view( const JsonObject &message, Character &who )
 void write_radio_contacts( JsonOut &out, const Character &who )
 {
     out.start_array();
-    for( const character_id &id : who.faction_representatives ) {
+    for( const character_id &id : who.identity().faction_representatives ) {
         const npc *contact = g->find_npc( id );
         if( contact == nullptr || contact->is_dead() || contact->is_hallucination() ||
             is_player_proxy( *contact ) || !npc_radio::knows_representative( who, *contact ) ) {

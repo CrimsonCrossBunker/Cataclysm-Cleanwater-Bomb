@@ -926,7 +926,7 @@ TEST_CASE( "mech_mounting_does_not_require_animal_riding", "[monster][mount][rid
 
     REQUIRE( player.try_mount_creature( mech ) );
     CHECK( player.is_mounted() );
-    CHECK( player.mounted_creature.get() == &mech );
+    CHECK( player.body_state().mounted_creature.get() == &mech );
     CHECK( player.get_skill_level( skill_swimming ) == 0 );
     player.forced_dismount();
 }

@@ -179,7 +179,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                 drop_pos = *pnt;
             }
             drop_in_direction( drop_pos );
-            if( player_character.activity ) {
+            if( player_character.mind().activity ) {
                 add_msg( m_info, _( "Now dropping items, %s to interrupt." ),
                          press_x( ACTION_PAUSE ) );
             }
@@ -237,14 +237,14 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
     if( player_character.is_waiting_to_change_mode_mode() && !is_actions_move_mode ) {
         move_mode_id desired_move = player_character.get_desired_move_mode();
         if( player_character.can_switch_to( desired_move ) ) {
-            desired_move_mode_cost = player_character.move_mode_switch_cost( player_character.move_mode,
+            desired_move_mode_cost = player_character.move_mode_switch_cost( player_character.body_state().move_mode,
                 desired_move );
             player_character.set_movement_mode( desired_move );
-            if( player_character.move_mode == desired_move ) {
+            if( player_character.body_state().move_mode == desired_move ) {
                 player_character.mod_moves( -desired_move_mode_cost );
             } else {
                 debugmsg( "Player unable to change from move_mode(%s) to desired_move_mode(%s)",
-                          player_character.move_mode.c_str(), desired_move.c_str() );
+                          player_character.body_state().move_mode.c_str(), desired_move.c_str() );
             }
         }
     }
@@ -259,7 +259,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
 
         case ACTION_TIMEOUT:
 #ifdef MP_ENABLED
-            if( cata_mp::is_client_mode() && player_character.activity ) {
+            if( cata_mp::is_client_mode() && player_character.mind().activity ) {
                 break;
             }
 #endif
@@ -363,7 +363,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
 
         case ACTION_CLOSE:
             if( player_character.is_mounted() ) {
-                auto *mon = player_character.mounted_creature.get();
+                auto *mon = player_character.body_state().mounted_creature.get();
                 if( !mon->has_flag( mon_flag_RIDEABLE_MECH ) ) {
                     add_msg( m_info, _( "You can't close things while you're riding." ) );
                 }

@@ -77,7 +77,7 @@ static const efftype_id effect_nausea( "nausea" );
 
 static bool client_firearm_view( const Character &who, const activity_id &type )
 {
-    return cata_mp::inventory_activity_view( who.activity ) ||
+    return cata_mp::inventory_activity_view( who.mind().activity ) ||
            ( who.is_avatar() && type == ACT_AIM && cata_mp::is_client_mode() &&
              cata_mp::client_firearm_phase() != cata_mp::firearm_view_phase::inactive );
 }
@@ -273,7 +273,7 @@ void player_activity::do_turn( Character &you )
         // Legacy actors sometimes replace the activity directly instead of
         // calling Character::assign_activity. Keep their continuation owned.
         if( authoritative && character_reference ) {
-            you.activity.set_execution( you.activity ? activity_execution::authoritative :
+            you.mind().activity.set_execution( you.mind().activity ? activity_execution::authoritative :
                                         activity_execution::local );
         }
     } );
@@ -301,7 +301,7 @@ void player_activity::do_turn( Character &you )
     // the exact amount of time is added correctly below, here we just want to prevent eating something every second
     if( calendar::once_every( 2_minutes ) && *this && !you.is_npc() ) {
         if( type->valid_auto_needs() && !you.has_effect( effect_nausea ) ) {
-            if( you.stomach.contains() <= you.stomach.capacity( you ) / 4 && you.get_kcal_percent() < 0.95f &&
+            if( you.metabolism().stomach.contains() <= you.metabolism().stomach.capacity( you ) / 4 && you.get_kcal_percent() < 0.95f &&
                 !no_food_nearby_for_auto_consume ) {
                 int consume_moves = get_auto_consume_moves( you, true );
                 moves_left += consume_moves;
@@ -474,7 +474,7 @@ void player_activity::do_turn( Character &you )
         if( *this && moves_left <= 0 ) {
             add_msg_debug( debugmode::DF_ACTIVITY,
                            "Setting activity %s to null for %s, no moves left.",
-                           type.c_str(), you.name );
+                           type.c_str(), you.identity().name );
             const std::uint64_t finished_identity = identity_generation();
             if( !client_firearm_view( you, type ) ) {
                 get_event_bus().send<event_type::character_finished_activity>( you.getID(), type, false );
@@ -497,7 +497,7 @@ void player_activity::do_turn( Character &you )
     }
     if( !*this ) {
         // Make sure data of previous activity is cleared
-        you.activity = player_activity();
+        you.mind().activity = player_activity();
         // Don't resume backlog while auto-moving to a destination --
         // the destination_activity will restore the right activity on
         // arrival. Resuming now would re-trigger the same fetch/route
@@ -692,8 +692,8 @@ namespace activity_helpers
 
 bool resume_for_multi_activities( Character &you )
 {
-    if( !you.backlog.empty() ) {
-        player_activity &back_act = you.backlog.front();
+    if( !you.mind().backlog.empty() ) {
+        player_activity &back_act = you.mind().backlog.front();
         if( back_act.is_multi_type() ) {
             you.assign_activity( back_act );
             return true;

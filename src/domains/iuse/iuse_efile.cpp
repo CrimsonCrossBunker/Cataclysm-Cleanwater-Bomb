@@ -448,9 +448,9 @@ static bool show_photo_selection( Character &p, item &it, const std::string &var
     for( const item::extended_photo_def &extended_photo : extended_photos ) {
         std::string menu_str = extended_photo.name;
 
-        size_t index = menu_str.find( p.name );
+        size_t index = menu_str.find( p.identity().name );
         if( index != std::string::npos ) {
-            menu_str.replace( index, p.name.length(), _( "You" ) );
+            menu_str.replace( index, p.identity().name.length(), _( "You" ) );
         }
 
         descriptions.push_back( extended_photo.description );

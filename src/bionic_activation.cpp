@@ -183,7 +183,7 @@ bool execute_owned_bionic_action( Character &who, unsigned int uid,
 {
     const character_action_guard lifetime( who );
     const auto bio = who.find_bionic_by_uid( uid );
-    if( !lifetime || who.activity || who.get_moves() <= 0 || !bio ||
+    if( !lifetime || who.mind().activity || who.get_moves() <= 0 || !bio ||
         ( *bio )->id != expected_type || !supports_owned_bionic_action( **bio, action ) ||
         ( action == bionic_action::activate ? !valid_bionic_activation_choices( who, **bio, choices ) :
           ( choices.target.has_value() || choices.martial_style.has_value() ||
@@ -191,11 +191,11 @@ bool execute_owned_bionic_action( Character &who, unsigned int uid,
             choices.remote_vehicle.has_value() || choices.radio.has_value() ) ) ) {
         return false;
     }
-    const activity_execution previous = who.activity.execution();
-    who.activity.set_execution( activity_execution::authoritative );
+    const activity_execution previous = who.mind().activity.execution();
+    who.mind().activity.set_execution( activity_execution::authoritative );
     const on_out_of_scope restore_role( [&]() {
         if( lifetime ) {
-            who.activity.set_execution( who.activity ? activity_execution::authoritative : previous );
+            who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
         }
     } );
     return action == bionic_action::activate ? who.activate_bionic( **bio, false, nullptr,

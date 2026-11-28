@@ -102,10 +102,10 @@ bool authorize_vehicle_cable_endpoint( Character &who, map &here, vehicle_cable_
     const auto retained = veh.get_safe_reference();
     const character_action_guard actor( who );
     const auto context = here.get_context_reference();
-    const auto generation = who.activity.identity_generation();
+    const auto generation = who.mind().activity.identity_generation();
     const tripoint_abs_ms origin = who.pos_abs();
     if( !veh.handle_potential_theft( who, false, false ) || !actor || !context || !retained ||
-        who.activity.identity_generation() != generation || who.pos_abs() != origin ) {
+        who.mind().activity.identity_generation() != generation || who.pos_abs() != origin ) {
         return false;
     }
     endpoint.owner = retained->get_owner();
@@ -285,7 +285,7 @@ bool execute_appliance_connection( Character &who, map &here,
                                    const appliance_connection_selection &selection )
 {
     const character_action_guard actor( who );
-    if( !actor || who.activity || who.get_moves() <= 0 || who.pos_abs() != selection.origin ||
+    if( !actor || who.mind().activity || who.get_moves() <= 0 || who.pos_abs() != selection.origin ||
         selection.source.vehicle_id == selection.destination.vehicle_id ||
         !reachable_vehicle_cable_endpoint( who, selection.source.position ) ||
         !reachable_vehicle_cable_endpoint( who, selection.destination.position ) ) {
@@ -474,7 +474,7 @@ std::optional<cable_link_selection> query_cable_link( Character &who, map &here,
 bool valid_cable_link( Character &who, map &here, const item &cable, const link_up_actor &link,
                        const cable_link_selection &selection )
 {
-    if( who.is_dead_state() || who.activity || who.pos_abs() != selection.origin ) {
+    if( who.is_dead_state() || who.mind().activity || who.pos_abs() != selection.origin ) {
         return false;
     }
     const link_state source = cable.has_link_data() ? cable.link().source : link_state::no_link;

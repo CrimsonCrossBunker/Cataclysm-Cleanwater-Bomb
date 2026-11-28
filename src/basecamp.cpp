@@ -344,7 +344,7 @@ void basecamp::handle_takeover_by( faction_id new_owner, bool violent_takeover )
         int num_of_owned_camps = 0;
         // Go over all camps in existence and count the ones belonging to current owner
         // TODO: Remove this when camps stop being stored on the player
-        for( tripoint_abs_omt camp_loc : get_player_character().camps ) {
+        for( tripoint_abs_omt camp_loc : get_player_character().identity().camps ) {
             std::optional<basecamp *> bcp = overmap_buffer.find_camp( camp_loc.xy() );
             if( !bcp ) {
                 continue;

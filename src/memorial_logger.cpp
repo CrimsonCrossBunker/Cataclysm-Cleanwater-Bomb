@@ -129,7 +129,7 @@ void memorial_logger::add( std::string_view male_msg,
                            std::string_view female_msg )
 {
     Character &player_character = get_player_character();
-    const std::string_view msg = player_character.male ? male_msg : female_msg;
+    const std::string_view msg = player_character.identity().male ? male_msg : female_msg;
 
     if( msg.empty() ) {
         return;
@@ -213,18 +213,18 @@ void memorial_logger::write_text_memorial( std::ostream &file,
     //Size of indents in the memorial file
     const std::string indent = "  ";
 
-    const std::string pronoun = u.male ? _( "He" ) : _( "She" );
+    const std::string pronoun = u.identity().male ? _( "He" ) : _( "She" );
 
     //Avoid saying "a male unemployed" or similar
     std::string profession_name;
-    if( u.prof == profession::generic() ) {
-        if( u.male ) {
+    if( u.identity().prof == profession::generic() ) {
+        if( u.identity().male ) {
             profession_name = _( "an unemployed male" );
         } else {
             profession_name = _( "an unemployed female" );
         }
     } else {
-        profession_name = string_format( _( "a %s" ), u.prof->gender_appropriate_name( u.male ) );
+        profession_name = string_format( _( "a %s" ), u.identity().prof->gender_appropriate_name( u.identity().male ) );
     }
 
     const std::string locdesc =
@@ -252,7 +252,7 @@ void memorial_logger::write_text_memorial( std::ostream &file,
     file << eol;
 
     //Misc
-    file << string_format( _( "Cash on hand: %s" ), format_money( u.cash ) ) << eol;
+    file << string_format( _( "Cash on hand: %s" ), format_money( u.identity().cash ) ) << eol;
     file << eol;
 
     //HP
@@ -377,13 +377,13 @@ void memorial_logger::write_text_memorial( std::ostream &file,
     file << eol;
 
     file << _( "Equipment:" ) << eol;
-    u.worn.write_text_memorial( file, indent, eol );
+    u.inventory_state().worn.write_text_memorial( file, indent, eol );
     file << eol;
 
     //Inventory
     file << _( "Inventory:" ) << eol;
-    u.inv->restack( u );
-    invslice slice = u.inv->slice();
+    u.inventory_state().inv->restack( u );
+    invslice slice = u.inventory_state().inv->slice();
     for( const std::list<item> *elem : slice ) {
         const item &next_item = elem->front();
         file << indent << next_item.invlet << " - " <<
@@ -437,7 +437,7 @@ void memorial_logger::notify( const cata::event &e )
 {
     Character &player_character = get_player_character();
     character_id avatar_id = player_character.getID();
-    std::string &avatar_name = player_character.name;
+    std::string &avatar_name = player_character.identity().name;
     switch( e.type() ) {
         case event_type::activates_artifact: {
             character_id ch = e.get<character_id>( "character" );

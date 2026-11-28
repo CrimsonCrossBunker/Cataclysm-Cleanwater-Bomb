@@ -126,9 +126,9 @@ void game::serialize_json( std::ostream &fout )
     json.member( "om_x", pos_om.x() );
     json.member( "om_y", pos_om.y() );
     // view offset
-    json.member( "view_offset_x", u.view_offset.x() );
-    json.member( "view_offset_y", u.view_offset.y() );
-    json.member( "view_offset_z", u.view_offset.z() );
+    json.member( "view_offset_x", u.mind().view_offset.x() );
+    json.member( "view_offset_y", u.mind().view_offset.y() );
+    json.member( "view_offset_z", u.mind().view_offset.z() );
 
     json.member( "grscent", scent.serialize() );
     json.member( "typescent", scent.serialize( true ) );
@@ -272,9 +272,9 @@ void game::unserialize_impl( const JsonObject &data )
     data.read( "om_x", com.x() );
     data.read( "om_y", com.y() );
 
-    data.read( "view_offset_x", u.view_offset.x() );
-    data.read( "view_offset_y", u.view_offset.y() );
-    data.read( "view_offset_z", u.view_offset.z() );
+    data.read( "view_offset_x", u.mind().view_offset.x() );
+    data.read( "view_offset_y", u.mind().view_offset.y() );
+    data.read( "view_offset_z", u.mind().view_offset.z() );
 
     calendar::turn = time_point( tmpturn );
     calendar::start_of_cataclysm = time_point( tmpcalstart );
@@ -2268,16 +2268,16 @@ void npc::import_and_clean( const JsonObject &data )
     last_updated = defaults.last_updated;
     lifespan_end = defaults.lifespan_end;
     effects->clear();
-    consumption_history = defaults.consumption_history;
-    last_sleep_check = defaults.last_sleep_check;
-    lua_turn_tasks = defaults.lua_turn_tasks;
-    queued_effects = defaults.queued_effects;
+    metabolism_.consumption_history = defaults.metabolism().consumption_history;
+    metabolism_.last_sleep_check = defaults.metabolism().last_sleep_check;
+    identity_.lua_turn_tasks = defaults.identity().lua_turn_tasks;
+    metabolism_.queued_effects = defaults.metabolism().queued_effects;
 
     // space coordinates are irrelevant if importing into a different world
     set_pos_abs_only( defaults.pos_abs() );
-    omt_path = defaults.omt_path;
-    known_traps.clear();
-    camps = defaults.camps;
+    mind_.omt_path = defaults.mind().omt_path;
+    progression_.known_traps.clear();
+    identity_.camps = defaults.identity().camps;
     last_player_seen_pos = defaults.last_player_seen_pos;
     guard_pos = defaults.guard_pos;
     pulp_location = defaults.pulp_location;
@@ -2303,17 +2303,17 @@ void npc::import_and_clean( const JsonObject &data )
     chatbin.mission_selected = nullptr;
 
     // activity related
-    activity = defaults.activity;
-    backlog = defaults.backlog;
+    mind_.activity = defaults.mind().activity;
+    mind_.backlog = defaults.mind().backlog;
     clear_destination();
-    stashed_outbounds_activity = defaults.stashed_outbounds_activity;
-    stashed_outbounds_backlog = defaults.stashed_outbounds_backlog;
-    activity_vehicle_part_index = defaults.activity_vehicle_part_index;
+    mind_.stashed_outbounds_activity = defaults.mind().stashed_outbounds_activity;
+    mind_.stashed_outbounds_backlog = defaults.mind().stashed_outbounds_backlog;
+    mind_.activity_vehicle_part_index = defaults.mind().activity_vehicle_part_index;
     current_activity_id = defaults.current_activity_id;
 
     // miscellaneous
-    in_vehicle = defaults.in_vehicle;
-    warning_record = defaults.warning_record;
+    body_state_.in_vehicle = defaults.body_state().in_vehicle;
+    identity_.warning_record = defaults.identity().warning_record;
     complaints = defaults.complaints;
     unique_id = defaults.unique_id;
 }

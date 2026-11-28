@@ -254,7 +254,7 @@ bool vehicle_cursor::has_quality( const quality_id &qual, int level, int qty ) c
 /** @relates visitable */
 bool Character::has_quality( const quality_id &qual, int level, int qty ) const
 {
-    for( const bionic &bio : *this->my_bionics ) {
+    for( const bionic &bio : *this->body_state().my_bionics ) {
         if( bio.get_quality( qual ) >= level ) {
             if( qty <= 1 ) {
                 return true;
@@ -288,7 +288,7 @@ bool Character::has_unreserved_quality( const quality_id &qual, int level, int q
     // intrinsic branches are not filtered: a bionic or mutation is shared, so no craft can
     // take one.  only the item walk is, and per item rather than by ancestry, since the
     // selector returns one item and the action is node-local.
-    for( const bionic &bio : *this->my_bionics ) {
+    for( const bionic &bio : *this->body_state().my_bionics ) {
         // Crafter-aware, or a charged bionic quality resolves through the avatar.
         if( provider_quality_level( bio.get_weapon(), qual, this,
                                     false ) >= level ) {
@@ -398,7 +398,7 @@ int Character::max_quality( const quality_id &qual ) const
 {
     int res = INT_MIN;
 
-    for( const bionic &bio : *my_bionics ) {
+    for( const bionic &bio : *body_state_.my_bionics ) {
         res = std::max( res, bio.get_quality( qual ) );
     }
 
@@ -603,12 +603,12 @@ const
 VisitResponse Character::visit_items( const std::function<VisitResponse( item *, item * )> &func )
 const
 {
-    if( !weapon.is_null() &&
-        visit_internal( func, &weapon ) == VisitResponse::ABORT ) {
+    if( !inventory_.weapon.is_null() &&
+        visit_internal( func, &inventory_.weapon ) == VisitResponse::ABORT ) {
         return VisitResponse::ABORT;
     }
 
-    if( worn.visit_items( func ) == VisitResponse::ABORT ) {
+    if( inventory_.worn.visit_items( func ) == VisitResponse::ABORT ) {
         return VisitResponse::ABORT;
     }
 
@@ -618,7 +618,7 @@ const
         }
     }
 
-    return inv->visit_items( func );
+    return inventory_.inv->visit_items( func );
 }
 
 static VisitResponse visit_items_internal( map *here,
@@ -904,23 +904,23 @@ std::list<item> Character::remove_items_with( const
     invalidate_weight_carried_cache();
 
     // first try and remove items from the inventory
-    res = inv->remove_items_with( filter, count );
+    res = inventory_.inv->remove_items_with( filter, count );
     count -= res.size();
     if( count == 0 ) {
         return res;
     }
 
     // then try any worn items
-    std::list<item> worn_res = worn.remove_items_with( *this, filter, count );
+    std::list<item> worn_res = inventory_.worn.remove_items_with( *this, filter, count );
     res.insert( res.end(), worn_res.begin(), worn_res.end() );
 
     if( count > 0 ) {
         // finally try the currently wielded item (if any)
-        if( filter( weapon ) ) {
+        if( filter( inventory_.weapon ) ) {
             res.push_back( remove_weapon() );
             count--;
         } else {
-            weapon.remove_internal( filter, count, res );
+            inventory_.weapon.remove_internal( filter, count, res );
         }
     }
 

@@ -45,7 +45,7 @@ bool reachable_vehicle( Character &who, map &here, const vehicle &target, bool o
 bool settle_security( Character &who, item &controller, vehicle &target, int roll, bool advanced )
 {
     const character_action_guard lifetime( who );
-    const auto generation = who.activity.identity_generation();
+    const auto generation = who.mind().activity.identity_generation();
     const int64_t target_id = target.uid().get_value();
     const bool carried = who.has_item( controller );
     const item_location source = carried ? item_location( who, &controller ) : item_location();
@@ -61,7 +61,7 @@ bool settle_security( Character &who, item &controller, vehicle &target, int rol
         success = true;
     }
     who.practice( skill_id( "computer" ), advanced ? 10 : 3 );
-    if( !lifetime || who.activity.identity_generation() != generation ||
+    if( !lifetime || who.mind().activity.identity_generation() != generation ||
         vehicle::find_vehicle_by_uid( get_map(), target_id ) != &target ||
         ( carried && ( !source || source.get_item() != &controller ) ) ) {
         return false;
@@ -141,7 +141,7 @@ void local_vehicle_action( Character &who, item &controller, vehicle &target )
         return;
     }
     avatar &view = get_avatar();
-    const restore_on_out_of_scope restore_view( view.view_offset );
+    const restore_on_out_of_scope restore_view( view.mind().view_offset );
     const tripoint_bub_ms position = empty( controls ) ? electronics.begin()->pos_bub( here ) :
                                      controls.begin()->pos_bub( here );
     if( !who.has_item( controller ) ) {
@@ -195,7 +195,7 @@ bool query_remote_vehicle_choices( Character &who, const item &controller,
         return true;
     }
     avatar &view = get_avatar();
-    const restore_on_out_of_scope restore_view( view.view_offset );
+    const restore_on_out_of_scope restore_view( view.mind().view_offset );
     std::vector<int64_t> targets;
     std::vector<std::string> labels;
     std::vector<tripoint_bub_ms> locations;
@@ -303,7 +303,7 @@ void remote_vehicle_activity_actor::start( player_activity &act, Character &who 
     std::optional<item> facade = bionic_controller;
     const security_scan scanned = scan_security( who, facade ? *facade : *source( who ),
         *target( who ) );
-    if( !lifetime || who.activity.identity_generation() != generation ) {
+    if( !lifetime || who.mind().activity.identity_generation() != generation ) {
         return;
     }
     if( facade ) {
@@ -370,11 +370,11 @@ void remote_vehicle_activity_actor::answer_security( Character &who, bool consen
     const int roll = *security_roll;
     security_roll.reset();
     const character_action_guard lifetime( who );
-    const auto generation = who.activity.identity_generation();
+    const auto generation = who.mind().activity.identity_generation();
     std::optional<item> facade = bionic_controller;
     const bool granted = settle_security( who, facade ? *facade : *source( who ), *target( who ),
                                           roll, advanced_security );
-    if( !lifetime || who.activity.identity_generation() != generation ) {
+    if( !lifetime || who.mind().activity.identity_generation() != generation ) {
         return;
     }
     if( facade ) {
@@ -407,12 +407,12 @@ void remote_vehicle_activity_actor::complete_control( Character &who )
     vehicle *candidate = target( who );
     const int64_t target_id = vehicle_id;
     const character_action_guard lifetime( who );
-    const activity_execution execution = who.activity.execution();
-    who.activity.set_to_null();
-    who.activity.set_execution( execution );
+    const activity_execution execution = who.mind().activity.execution();
+    who.mind().activity.set_to_null();
+    who.mind().activity.set_execution( execution );
     const on_out_of_scope clear_execution( [&]() {
-        if( lifetime && !who.activity ) {
-            who.activity.set_execution( activity_execution::local );
+        if( lifetime && !who.mind().activity ) {
+            who.mind().activity.set_execution( activity_execution::local );
         }
     } );
     if( !source || !candidate ) {
@@ -456,18 +456,18 @@ bool remote_vehicle_activity_actor::apply_action( Character &who,
         source = item_location( who, &*facade );
     }
     const character_action_guard lifetime( who );
-    const activity_execution execution = who.activity.execution();
+    const activity_execution execution = who.mind().activity.execution();
     authorized = false;
-    who.activity.set_to_null();
-    who.activity.set_execution( execution );
+    who.mind().activity.set_to_null();
+    who.mind().activity.set_execution( execution );
     const on_out_of_scope clear_execution( [&]() {
-        if( lifetime && !who.activity ) {
-            who.activity.set_execution( activity_execution::local );
+        if( lifetime && !who.mind().activity ) {
+            who.mind().activity.set_execution( activity_execution::local );
         }
     } );
     const bool result = execute_vehicle_control( who, get_map(), selection, &source );
     if( lifetime && uid ) {
-        if( auto *startup = dynamic_cast<start_engines_activity_actor *>( who.activity.actor.get() ) ) {
+        if( auto *startup = dynamic_cast<start_engines_activity_actor *>( who.mind().activity.actor.get() ) ) {
             startup->allow_bionic_remote_start( uid, selection.vehicle_id );
         }
         settle_bionic_controller( who, uid, true, false );
@@ -484,12 +484,12 @@ void remote_vehicle_activity_actor::run_local( Character &who )
     }
     if( security_roll ) {
         const character_action_guard lifetime( who );
-        const auto generation = who.activity.identity_generation();
+        const auto generation = who.mind().activity.identity_generation();
         const bool consent = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
                                  who, "remote_vehicle_activity::security_async",
                                  _( "Try to hack this car's security system?" ) );
-        if( lifetime && who.activity.identity_generation() == generation ) {
-            auto *current = dynamic_cast<remote_vehicle_activity_actor *>( who.activity.actor.get() );
+        if( lifetime && who.mind().activity.identity_generation() == generation ) {
+            auto *current = dynamic_cast<remote_vehicle_activity_actor *>( who.mind().activity.actor.get() );
             if( current ) {
                 current->answer_security( who, consent );
             }
@@ -500,7 +500,7 @@ void remote_vehicle_activity_actor::run_local( Character &who )
         vehicle *candidate = target( who );
         item_location source = this->source( who );
         const character_action_guard lifetime( who );
-        who.activity.set_to_null();
+        who.mind().activity.set_to_null();
         local_vehicle_action( who, *source, *candidate );
         if( lifetime && source ) {
             source->activation_consume( 1, who.pos_bub(), &who );
@@ -583,7 +583,7 @@ std::optional<int> begin_remote_vehicle_access( Character &who, item &controller
         const item_activation_choices &choices )
 {
     const character_action_guard lifetime( who );
-    if( who.activity || !valid_remote_vehicle_choices( choices ) ) {
+    if( who.mind().activity || !valid_remote_vehicle_choices( choices ) ) {
         return std::nullopt;
     }
     map &here = get_map();
@@ -606,7 +606,7 @@ std::optional<int> begin_remote_vehicle_access( Character &who, item &controller
         set_remote_vehicle( who, here, nullptr );
         return 0;
     }
-    if( who.activity.execution() != activity_execution::authoritative ) {
+    if( who.mind().activity.execution() != activity_execution::authoritative ) {
         // Local invocation stays synchronous and returns its native use count.
         // This also covers a CBM's stack-local controller without saving it.
         const security_scan scanned = scan_security( who, controller, *candidate );
@@ -663,7 +663,7 @@ bool valid_bionic_remote_vehicle_access( Character &who, unsigned int uid,
         const item_activation_choices &choices )
 {
     const auto bio = who.find_bionic_by_uid( uid );
-    if( who.activity || !bio || ( *bio )->id != bionic_id( "bio_remote" ) ||
+    if( who.mind().activity || !bio || ( *bio )->id != bionic_id( "bio_remote" ) ||
         who.get_power_level() < 1_kJ || !valid_remote_vehicle_choices( choices ) ) {
         return false;
     }

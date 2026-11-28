@@ -125,7 +125,7 @@ std::optional<game_handle_error> insert_owned_trade_item(
     // add_item(..., should_stack=false) preserves the exact transferred UID even
     // when compatible stacks already exist. They are not capacity failures.
     const std::int64_t expected_uid = value.uid().get_value();
-    item &result = character.inv->add_item(
+    item &result = character.inventory_state().inv->add_item(
                        std::move( value ), false, false, false );
     item_location location( character, &result );
     if( !location || result.is_null() ||

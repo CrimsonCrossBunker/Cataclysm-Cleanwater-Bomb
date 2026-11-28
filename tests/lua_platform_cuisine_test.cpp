@@ -395,7 +395,7 @@ ccb.content.add(enchantment)
         CHECK( cache.get_value_add( enchant_vals::mod::PERCEPTION ) == spell_level );
     };
     check_load_values( -1 );
-    restoring_npc.magic->set_spell_level( spell_id( "test_spell_pew" ), 4, &restoring_npc );
+    restoring_npc.progression().magic->set_spell_level( spell_id( "test_spell_pew" ), 4, &restoring_npc );
     check_load_values( 4 );
     bool finished_native_load = false;
     cata::lua_platform::on_world_ready( false, [&]() {
@@ -497,7 +497,7 @@ ccb.content.add(ccb.content.Enchantment {
     CHECK( strength_bonus() == 11 );
     CHECK( bonus( enchant_vals::mod::PERCEPTION ) == -2 );
     restoring_npc.set_proficiency_practiced_time( proficiency_id( "prof_test" ), 43200 );
-    restoring_npc.magic->set_spell_level( spell_id( "test_eoc_spell" ), 4, &restoring_npc );
+    restoring_npc.progression().magic->set_spell_level( spell_id( "test_eoc_spell" ), 4, &restoring_npc );
     // The native maximum requires membership in the school. The sum and
     // individual spell level still count a spell learned without that trait.
     CHECK( bonus( enchant_vals::mod::PERCEPTION ) == 57 );
@@ -517,7 +517,7 @@ ccb.content.add(ccb.content.Enchantment {
 
     item backpack( itype_id( "backpack" ) );
     backpack.set_flag( flag_id( "WATERPROOF" ) );
-    restoring_npc.worn.wear_item( restoring_npc, backpack, false, false );
+    restoring_npc.inventory_state().worn.wear_item( restoring_npc, backpack, false, false );
     CHECK_FALSE( id->is_active( restoring_npc, false ) );
     restoring_npc.set_mutation( trait_id( "PAWS" ) );
     CHECK_FALSE( id->is_active( restoring_npc, false ) );
@@ -525,14 +525,14 @@ ccb.content.add(ccb.content.Enchantment {
     CHECK( id->is_active( restoring_npc, false ) );
     item rock( itype_rock );
     REQUIRE( restoring_npc.wield( rock ) );
-    restoring_npc.martial_arts_data->set_style( matype_id( "style_none" ), true );
+    restoring_npc.progression().martial_arts_data->set_style( matype_id( "style_none" ), true );
     REQUIRE_FALSE( restoring_npc.unarmed_attack() );
     CHECK( strength_bonus() == 29.5 + restoring_npc.get_effect_int( efftype_id( "sleep" ) ) );
 
     restoring_npc.remove_effect( efftype_id( "sleep" ) );
     CHECK_FALSE( id->is_active( restoring_npc, false ) );
     CHECK( strength_bonus() == 28.5 );
-    restoring_npc.martial_arts_data->set_style( matype_id( "style_kicks" ), true );
+    restoring_npc.progression().martial_arts_data->set_style( matype_id( "style_kicks" ), true );
     REQUIRE( restoring_npc.unarmed_attack() );
     CHECK( strength_bonus() == 18.5 );
 }
@@ -663,7 +663,7 @@ ccb.content.add(ccb.content.Enchantment {
     enchant_cache unknown;
     unknown.force_add( id.obj(), observer );
     CHECK_FALSE( unknown.get_vision_can_see( unknown.get_vision( dialogue ) ) );
-    observer.magic->set_spell_level( spell_id( "test_eoc_spell" ), 1, &observer );
+    observer.progression().magic->set_spell_level( spell_id( "test_eoc_spell" ), 1, &observer );
     enchant_cache learned;
     learned.force_add( id.obj(), observer );
     const enchant_cache::special_vision vision = learned.get_vision( dialogue );

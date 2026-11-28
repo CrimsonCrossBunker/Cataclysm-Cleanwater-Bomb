@@ -25,7 +25,7 @@ creature_teleport_outcome perform_creature_teleport(
     const auto reference = creature.get_safe_reference();
     const Character *character = creature.as_character();
     const tripoint_abs_ms before = creature.pos_abs();
-    const bool was_in_vehicle = character && character->in_vehicle;
+    const bool was_in_vehicle = character && character->body_state().in_vehicle;
     const bool accepted = teleport::teleport_to_point( creature, *target_local, true, false, false,
         options.force, options.force_safe );
     Creature *moved = reference.get();
@@ -39,7 +39,7 @@ creature_teleport_outcome perform_creature_teleport(
         translate_relocated_linked_items( *moved_character, after - before );
     }
     const bool changed = accepted || before != after ||
-                         ( was_in_vehicle && moved_character && !moved_character->in_vehicle );
+                         ( was_in_vehicle && moved_character && !moved_character->body_state().in_vehicle );
     if( changed ) {
         bump_map_mutation_epoch();
     }
@@ -275,20 +275,20 @@ sol::table relocate_npc(
         } );
     }
 
-    if( value->is_mounted() || value->mounted_creature != nullptr ||
+    if( value->is_mounted() || value->body_state().mounted_creature != nullptr ||
         value->has_effect( effect_riding ) ) {
         return make_game_error_result( state, {
             "unsupported_state",
             "services.relocation.move does not support a mounted or riding NPC"
         } );
     }
-    if( value->in_vehicle ) {
+    if( value->body_state().in_vehicle ) {
         return make_game_error_result( state, {
             "unsupported_state",
             "services.relocation.move does not support an NPC in a vehicle"
         } );
     }
-    if( !value->activity.is_null() ) {
+    if( !value->mind().activity.is_null() ) {
         return make_game_error_result( state, {
             "unsupported_state",
             "services.relocation.move does not support an NPC with an active activity"

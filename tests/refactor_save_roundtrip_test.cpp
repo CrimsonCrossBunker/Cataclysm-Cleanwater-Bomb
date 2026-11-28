@@ -182,7 +182,7 @@ TEST_CASE( "new_character_save_roundtrip_preserves_key_fields",
 
     const std::string save_id = "refactor_roundtrip_char";
     you.set_save_id( save_id );
-    you.name = "Safety Net Survivor";
+    you.identity().name = "Safety Net Survivor";
     you.set_str_base( 12 );
     you.set_dex_base( 10 );
     you.set_int_base( 11 );
@@ -211,7 +211,7 @@ TEST_CASE( "new_character_save_roundtrip_preserves_key_fields",
 
     avatar &reloaded = get_avatar();
     CHECK( reloaded.get_save_id() == save_id );
-    CHECK( reloaded.name == "Safety Net Survivor" );
+    CHECK( reloaded.identity().name == "Safety Net Survivor" );
     CHECK( reloaded.pos_abs() == expected_pos );
     CHECK( calendar::turn == expected_turn );
     CHECK( reloaded.get_str_base() == 12 );
@@ -234,7 +234,7 @@ TEST_CASE( "character_with_vehicle_save_roundtrip_preserves_boarding_and_cargo",
 
     const std::string save_id = "refactor_roundtrip_veh";
     you.set_save_id( save_id );
-    you.name = "Vehicle Driver";
+    you.identity().name = "Vehicle Driver";
 
     const tripoint_bub_ms park( 60, 60, 0 );
     for( int dx = -3; dx <= 3; ++dx ) {
@@ -271,14 +271,14 @@ TEST_CASE( "character_with_vehicle_save_roundtrip_preserves_boarding_and_cargo",
     const tripoint_bub_ms seat_bub = seat->pos_bub( here );
     you.setpos( here, seat_bub );
     here.board_vehicle( seat_bub, &you );
-    REQUIRE( you.in_vehicle );
+    REQUIRE( you.body_state().in_vehicle );
     const tripoint_abs_ms expected_pos = you.pos_abs();
 
     env.save_and_reload( save_id );
 
     avatar &reloaded_you = get_avatar();
     map &reloaded_map = get_map();
-    CHECK( reloaded_you.in_vehicle );
+    CHECK( reloaded_you.body_state().in_vehicle );
     CHECK( reloaded_you.pos_abs() == expected_pos );
 
     vehicle *reloaded_bike = vehicle::find_vehicle_by_uid( reloaded_map, veh_uid );
@@ -412,7 +412,7 @@ TEST_CASE( "multiplayer_touched_world_state_save_roundtrip_preserves_actor_and_m
     npc *remote = peer->actor.retained( g->npc_lifetimes() );
     REQUIRE( remote != nullptr );
     const character_id remote_id = remote->getID();
-    remote->name = "Remote Survivor";
+    remote->identity().name = "Remote Survivor";
     remote->set_value( "refactor_mp_marker", std::string( "persisted_v1" ) );
     remote->set_wielded_item( item( itype_id( "chocolate" ), calendar::turn, 5 ) );
 
@@ -451,7 +451,7 @@ TEST_CASE( "multiplayer_touched_world_state_save_roundtrip_preserves_actor_and_m
     CHECK( rejoined->actor.id() == remote_id );
     npc *reloaded_remote = g->critter_by_id<npc>( remote_id );
     REQUIRE( reloaded_remote != nullptr );
-    CHECK( reloaded_remote->name == "Remote Survivor" );
+    CHECK( reloaded_remote->identity().name == "Remote Survivor" );
     CHECK( reloaded_remote->get_value( "refactor_mp_marker" ).str() == "persisted_v1" );
     REQUIRE( reloaded_remote->get_wielded_item() );
     CHECK( reloaded_remote->get_wielded_item()->typeId() == itype_id( "chocolate" ) );
@@ -470,8 +470,8 @@ TEST_CASE( "lua_mod_persistent_state_save_roundtrip_preserves_world_and_characte
         platform::clear_active_runtimes();
     } );
     platform::set_active_runtimes( {} );
-    const restore_on_out_of_scope restore_char_lua( get_avatar().lua_character_state );
-    get_avatar().lua_character_state = {};
+    const restore_on_out_of_scope restore_char_lua( get_avatar().identity().lua_character_state );
+    get_avatar().identity().lua_character_state = {};
 
     const std::string save_id = "refactor_roundtrip_lua";
     get_avatar().set_save_id( save_id );
@@ -488,7 +488,7 @@ TEST_CASE( "lua_mod_persistent_state_save_roundtrip_preserves_world_and_characte
     platform::assign_persistent_value( rt_before->world_state, "counter", std::int64_t( 42 ) );
     platform::assign_persistent_value( rt_before->world_state, "label", std::string( "world_ok" ) );
     platform::assign_persistent_value(
-        get_avatar().lua_character_state.for_mod( "refactor-safety-mod" ), "score", 3.5 );
+        get_avatar().identity().lua_character_state.for_mod( "refactor-safety-mod" ), "score", 3.5 );
     const sol::protected_function_result scheduled =
         ccb_before["tasks"]["after"]( 50, "tick_handler", lua_before.create_table(), 1, "world" );
     REQUIRE( scheduled.valid() );
@@ -498,7 +498,7 @@ TEST_CASE( "lua_mod_persistent_state_save_roundtrip_preserves_world_and_characte
     } ).empty() );
 
     platform::clear_active_runtimes();
-    get_avatar().lua_character_state = {};
+    get_avatar().identity().lua_character_state = {};
 
     sol::table ccb_after = lua_after.create_table();
     const std::shared_ptr<platform::runtime> rt_after =
@@ -518,7 +518,7 @@ TEST_CASE( "lua_mod_persistent_state_save_roundtrip_preserves_world_and_characte
     CHECK( std::get<std::string>( rt_after->world_state.at( "label" ) ) == "world_ok" );
 
     const auto &reloaded_char_state =
-        get_avatar().lua_character_state.for_mod( "refactor-safety-mod" );
+        get_avatar().identity().lua_character_state.for_mod( "refactor-safety-mod" );
     REQUIRE( reloaded_char_state.count( "score" ) == 1 );
     CHECK( std::get<double>( reloaded_char_state.at( "score" ) ) == 3.5 );
 
@@ -551,17 +551,17 @@ TEST_CASE( "converted_activity_actors_save_roundtrip_and_legacy_deserialization"
         dest.item_loc = bottle;
         REQUIRE( liquid_handler::perform_liquid_transfer( ground_water, &pos, nullptr, -1, nullptr,
                 dest, true ) );
-        REQUIRE( you.activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
-        REQUIRE( dynamic_cast<const fill_liquid_activity_actor *>( you.activity.actor.get() ) != nullptr );
+        REQUIRE( you.mind().activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
+        REQUIRE( dynamic_cast<const fill_liquid_activity_actor *>( you.mind().activity.actor.get() ) != nullptr );
 
         env.save_and_reload( save_id );
 
         avatar &reloaded = get_avatar();
-        REQUIRE( reloaded.activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
-        REQUIRE( dynamic_cast<const fill_liquid_activity_actor *>( reloaded.activity.actor.get() ) !=
+        REQUIRE( reloaded.mind().activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
+        REQUIRE( dynamic_cast<const fill_liquid_activity_actor *>( reloaded.mind().activity.actor.get() ) !=
                  nullptr );
         reloaded.set_moves( 100 );
-        reloaded.activity.do_turn( reloaded );
+        reloaded.mind().activity.do_turn( reloaded );
         CHECK( get_map().i_at( reloaded.pos_bub() ).empty() );
         REQUIRE( reloaded.get_wielded_item() );
         REQUIRE_FALSE( reloaded.get_wielded_item()->empty() );
@@ -599,26 +599,26 @@ TEST_CASE( "converted_activity_actors_save_roundtrip_and_legacy_deserialization"
         repair_item_activity_actor actor( "repair_fabric", repair_repeat::FULL, tailor_loc, fix_loc,
                                           true );
         you.assign_activity( actor );
-        REQUIRE( you.activity.id() == activity_id( "ACT_REPAIR_ITEM" ) );
-        REQUIRE( dynamic_cast<const repair_item_activity_actor *>( you.activity.actor.get() ) != nullptr );
+        REQUIRE( you.mind().activity.id() == activity_id( "ACT_REPAIR_ITEM" ) );
+        REQUIRE( dynamic_cast<const repair_item_activity_actor *>( you.mind().activity.actor.get() ) != nullptr );
 
         env.save_and_reload( save_id );
 
         avatar &reloaded = get_avatar();
         set_time_to_day();
         calendar::turn += 1_turns;
-        REQUIRE( reloaded.activity.id() == activity_id( "ACT_REPAIR_ITEM" ) );
-        auto *reloaded_actor = dynamic_cast<repair_item_activity_actor *>( reloaded.activity.actor.get() );
+        REQUIRE( reloaded.mind().activity.id() == activity_id( "ACT_REPAIR_ITEM" ) );
+        auto *reloaded_actor = dynamic_cast<repair_item_activity_actor *>( reloaded.mind().activity.actor.get() );
         REQUIRE( reloaded_actor != nullptr );
         reloaded_actor->set_no_menu( true );
-        for( int iter = 0; iter < 200 && reloaded.activity &&
-             reloaded.activity.id() == activity_id( "ACT_REPAIR_ITEM" ); ++iter ) {
+        for( int iter = 0; iter < 200 && reloaded.mind().activity &&
+             reloaded.mind().activity.id() == activity_id( "ACT_REPAIR_ITEM" ); ++iter ) {
             reloaded.set_moves( 100 );
-            reloaded.activity.moves_left = 0;
-            reloaded.activity.do_turn( reloaded );
+            reloaded.mind().activity.moves_left = 0;
+            reloaded.mind().activity.do_turn( reloaded );
             calendar::turn += 1_turns;
         }
-        CHECK_FALSE( reloaded.activity );
+        CHECK_FALSE( reloaded.mind().activity );
         REQUIRE( reloaded.get_wielded_item() );
         CHECK( reloaded.get_wielded_item()->damage() < 1000 );
     }
@@ -639,24 +639,24 @@ TEST_CASE( "converted_activity_actors_save_roundtrip_and_legacy_deserialization"
         you.setpos( here, pos );
         const tripoint_abs_omt start_omt = you.pos_abs_omt();
         const tripoint_abs_omt next_omt = start_omt + tripoint_rel_omt::east;
-        you.omt_path = { next_omt, start_omt };
+        you.mind().omt_path = { next_omt, start_omt };
         you.assign_activity( travel_activity_actor() );
-        REQUIRE( you.activity.id() == activity_id( "ACT_TRAVELLING" ) );
-        REQUIRE( dynamic_cast<const travel_activity_actor *>( you.activity.actor.get() ) != nullptr );
+        REQUIRE( you.mind().activity.id() == activity_id( "ACT_TRAVELLING" ) );
+        REQUIRE( dynamic_cast<const travel_activity_actor *>( you.mind().activity.actor.get() ) != nullptr );
 
         env.save_and_reload( save_id );
 
         avatar &reloaded = get_avatar();
-        REQUIRE( reloaded.activity.id() == activity_id( "ACT_TRAVELLING" ) );
-        REQUIRE( dynamic_cast<const travel_activity_actor *>( reloaded.activity.actor.get() ) != nullptr );
-        reloaded.activity.do_turn( reloaded );
-        CHECK_FALSE( reloaded.activity );
+        REQUIRE( reloaded.mind().activity.id() == activity_id( "ACT_TRAVELLING" ) );
+        REQUIRE( dynamic_cast<const travel_activity_actor *>( reloaded.mind().activity.actor.get() ) != nullptr );
+        reloaded.mind().activity.do_turn( reloaded );
+        CHECK_FALSE( reloaded.mind().activity );
         CHECK( reloaded.has_destination() );
         CHECK( reloaded.get_destination_activity().id() == activity_id( "ACT_TRAVELLING" ) );
         CHECK( dynamic_cast<const travel_activity_actor *>
                ( reloaded.peek_destination_activity().actor.get() ) != nullptr );
         reloaded.clear_destination();
-        reloaded.omt_path.clear();
+        reloaded.mind().omt_path.clear();
     }
 
     SECTION( "actorless_legacy_travel_deserializes_to_travel_activity_actor" ) {
@@ -705,9 +705,9 @@ TEST_CASE( "converted_activity_actors_save_roundtrip_and_legacy_deserialization"
         restored.deserialize( legacy_json.get_object() );
         REQUIRE( restored.id() == activity_id( "ACT_FILL_LIQUID" ) );
         REQUIRE( dynamic_cast<const fill_liquid_activity_actor *>( restored.actor.get() ) != nullptr );
-        you.activity = std::move( restored );
+        you.mind().activity = std::move( restored );
         you.set_moves( 100 );
-        you.activity.do_turn( you );
+        you.mind().activity.do_turn( you );
         REQUIRE_FALSE( bottle->empty() );
         CHECK( bottle->only_item().charges == 2 );
     }

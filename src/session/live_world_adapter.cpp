@@ -107,7 +107,7 @@ std::vector<sim::actor_summary> live_world_adapter::list_actors_near(
         if( chebyshev_dist( origin, avatar_pos ) <= clamped_radius ) {
             out.push_back( sim::actor_summary{
                 protocol::actor_handle{ avatar_id.get_value() },
-                you.name,
+                you.identity().name,
                 avatar_pos,
                 true,
                 !you.is_dead_state()
@@ -128,7 +128,7 @@ std::vector<sim::actor_summary> live_world_adapter::list_actors_near(
         }
         out.push_back( sim::actor_summary{
             protocol::actor_handle{ guy->getID().get_value() },
-            guy->name,
+            guy->identity().name,
             npc_pos,
             false,
             true

@@ -178,7 +178,7 @@ field_entry *game::is_in_dangerous_field()
             continue;
         }
         if( u.is_dangerous_field( field.second ) ) {
-            if( u.in_vehicle ) {
+            if( u.body_state().in_vehicle ) {
                 bool not_safe = false;
                 for( const field_effect &fe : field.second.field_effects() ) {
                     not_safe |= !fe.immune_inside_vehicle;
@@ -296,7 +296,7 @@ void game::mon_info_update( )
     }
     std::fill( dangerous.begin(), dangerous.end(), false );
 
-    const tripoint_bub_ms view = pos + u.view_offset;
+    const tripoint_bub_ms view = pos + u.mind().view_offset;
     new_seen_mon.clear();
 
     static time_point previous_turn = calendar::turn_zero;
@@ -379,7 +379,7 @@ void game::mon_info_update( )
                                       critter.name(),
                                       critter.attitude_to( u ),
                                       mon_dist,
-                                      u.controlling_vehicle ) == rule_state::BLACKLISTED;
+                                      u.body_state().controlling_vehicle ) == rule_state::BLACKLISTED;
             } else {
                 need_processing =  MATT_ATTACK == matt || ( MATT_FOLLOW == matt &&
                     critter.get_dest() == u.pos_abs() );
@@ -430,7 +430,7 @@ void game::mon_info_update( )
                                       get_safemode().npc_type_name(),
                                       p->attitude_to( u ),
                                       npc_dist,
-                                      u.controlling_vehicle ) == rule_state::BLACKLISTED ;
+                                      u.body_state().controlling_vehicle ) == rule_state::BLACKLISTED ;
             }
             if( !need_processing ) {
                 need_processing = npc_dist <= iProxyDist &&

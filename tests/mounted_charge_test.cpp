@@ -138,22 +138,22 @@ TEST_CASE( "mounted_charge_cooldown_commits_once_and_does_not_cancel_its_activit
     avatar &player = get_avatar();
     monster &horse = setup_mounted_lance( player );
     start_mounted_charge( player, horse );
-    CHECK( player.martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) == 0_turns );
-    player.activity.do_turn( player );
-    const time_duration cooldown = player.martial_arts_data->technique_cooldown_remaining(
+    CHECK( player.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) == 0_turns );
+    player.mind().activity.do_turn( player );
+    const time_duration cooldown = player.progression().martial_arts_data->technique_cooldown_remaining(
                                        tec_mounted_charge );
     REQUIRE( cooldown == tec_mounted_charge->cooldown );
     REQUIRE( cooldown > 0_turns );
-    REQUIRE_FALSE( player.activity.is_null() );
+    REQUIRE_FALSE( player.mind().activity.is_null() );
     calendar::turn += 1_seconds;
     player.set_moves( 10000 );
-    player.activity.do_turn( player );
-    CHECK_FALSE( player.activity.is_null() );
-    CHECK( player.martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) ==
+    player.mind().activity.do_turn( player );
+    CHECK_FALSE( player.mind().activity.is_null() );
+    CHECK( player.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) ==
            cooldown - 1_seconds );
     std::ostringstream output;
     JsonOut writer( output );
-    player.activity.serialize( writer );
+    player.mind().activity.serialize( writer );
     JsonObject activity = json_loader::from_string( output.str() ).get_object();
     activity.allow_omitted_members();
     JsonObject actor = activity.get_object( "actor" );
@@ -161,20 +161,20 @@ TEST_CASE( "mounted_charge_cooldown_commits_once_and_does_not_cancel_its_activit
     JsonObject actor_data = actor.get_object( "actor_data" );
     actor_data.allow_omitted_members();
     CHECK( actor_data.get_bool( "cooldown_started" ) );
-    player.activity.deserialize( json_loader::from_string( output.str() ).get_object() );
+    player.mind().activity.deserialize( json_loader::from_string( output.str() ).get_object() );
     player.set_moves( 10000 );
-    player.activity.do_turn( player );
-    CHECK_FALSE( player.activity.is_null() );
-    CHECK( player.martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) ==
+    player.mind().activity.do_turn( player );
+    CHECK_FALSE( player.mind().activity.is_null() );
+    CHECK( player.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) ==
            cooldown - 1_seconds );
     player.cancel_activity();
     start_mounted_charge( player, horse );
-    CHECK( player.activity.is_null() );
+    CHECK( player.mind().activity.is_null() );
     calendar::turn += cooldown;
     start_mounted_charge( player, horse );
-    CHECK_FALSE( player.activity.is_null() );
+    CHECK_FALSE( player.mind().activity.is_null() );
     player.cancel_activity();
-    CHECK( player.martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) == 0_turns );
+    CHECK( player.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) == 0_turns );
     player.forced_dismount();
 }
 
@@ -402,8 +402,8 @@ TEST_CASE( "mounted_charge_activity_resumes_with_a_migrated_weapon_type",
                 actor_data );
     REQUIRE( restored );
     player.assign_activity( *restored );
-    REQUIRE( player.activity );
-    player.activity.do_turn( player );
+    REQUIRE( player.mind().activity );
+    player.mind().activity.do_turn( player );
     CHECK( player.pos_abs() == origin + tripoint::east );
     CHECK( horse.pos_abs() == player.pos_abs() );
     CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 10_seconds );
@@ -569,13 +569,13 @@ TEST_CASE( "mounted_charge_stops_at_heavy_monster", "[mounted][charge][activity]
     melee::clear_stats();
 
     start_mounted_charge( player, horse );
-    REQUIRE( player.activity );
-    player.activity.do_turn( player );
+    REQUIRE( player.mind().activity );
+    player.mind().activity.do_turn( player );
     REQUIRE( player.pos_bub() == start + tripoint::east );
-    REQUIRE( player.activity );
-    player.activity.do_turn( player );
+    REQUIRE( player.mind().activity );
+    player.mind().activity.do_turn( player );
 
-    CHECK_FALSE( player.activity );
+    CHECK_FALSE( player.mind().activity );
     CHECK( player.pos_bub() == start + tripoint::east );
     CHECK( melee::get_stats().attack_count == 1 );
     CHECK( target.has_effect( effect_hit_by_player ) );
@@ -590,8 +590,8 @@ TEST_CASE( "mounted_charge_uses_the_weapon_with_a_force_unarmed_style",
     player.set_dex_base( 30 );
     player.set_skill_level( skill_melee, 10 );
     player.set_skill_level( skill_stabbing, 10 );
-    player.martial_arts_data->add_martialart( style_taekwondo );
-    player.martial_arts_data->set_style( style_taekwondo );
+    player.progression().martial_arts_data->add_martialart( style_taekwondo );
+    player.progression().martial_arts_data->set_style( style_taekwondo );
     REQUIRE_FALSE( player.used_weapon() );
     REQUIRE( player.get_wielded_item()->typeId() == itype_spear_steel );
     map &here = get_map();
@@ -604,10 +604,10 @@ TEST_CASE( "mounted_charge_uses_the_weapon_with_a_force_unarmed_style",
     melee::clear_stats();
 
     start_mounted_charge( player, horse );
-    REQUIRE( player.activity );
-    player.activity.do_turn( player );
-    REQUIRE( player.activity );
-    player.activity.do_turn( player );
+    REQUIRE( player.mind().activity );
+    player.mind().activity.do_turn( player );
+    REQUIRE( player.mind().activity );
+    player.mind().activity.do_turn( player );
 
     CHECK( melee::get_stats().attack_count == 1 );
     CHECK( melee::get_stats().damage_amount > 20 );
@@ -636,17 +636,17 @@ TEST_CASE( "mounted_charge_knocks_light_survivor_aside_and_continues",
     target.set_hp( 500 );
 
     start_mounted_charge( player, horse );
-    player.activity.do_turn( player );
-    REQUIRE( player.activity );
-    player.activity.do_turn( player );
+    player.mind().activity.do_turn( player );
+    REQUIRE( player.mind().activity );
+    player.mind().activity.do_turn( player );
 
     CHECK( target.get_hp() < 500 );
     CHECK_FALSE( target.is_dead() );
     CHECK( ( target.pos_bub( here ) == start + tripoint( 2, 1, 0 ) ||
              target.pos_bub( here ) == start + tripoint( 2, -1, 0 ) ) );
     CHECK( player.pos_bub() == start + tripoint( 2, 0, 0 ) );
-    REQUIRE( player.activity );
-    player.activity.do_turn( player );
+    REQUIRE( player.mind().activity );
+    player.mind().activity.do_turn( player );
     CHECK( player.pos_bub() == start + tripoint( 3, 0, 0 ) );
     player.cancel_activity();
     player.forced_dismount();
@@ -665,12 +665,12 @@ TEST_CASE( "mounted_charge_does_not_fling_heavy_corpse", "[mounted][charge][acti
     target.set_hp( 1 );
 
     start_mounted_charge( player, horse );
-    REQUIRE( player.activity );
-    player.activity.do_turn( player );
+    REQUIRE( player.mind().activity );
+    player.mind().activity.do_turn( player );
 
     CHECK( target.is_dead() );
     CHECK( player.pos_bub() == start );
-    CHECK_FALSE( player.activity );
+    CHECK_FALSE( player.mind().activity );
     bool corpse_at_impact = false;
     for( const item &ground_item : here.i_at( start + tripoint::east ) ) {
         corpse_at_impact |= ground_item.is_corpse() && ground_item.get_corpse_mon() == target.type;
@@ -700,9 +700,9 @@ TEST_CASE( "mounted_charge_fling_light_corpse_and_hits_next_monster",
     const int second_hp = second.get_hp();
 
     start_mounted_charge( player, horse );
-    player.activity.do_turn( player );
-    REQUIRE( player.activity );
-    player.activity.do_turn( player );
+    player.mind().activity.do_turn( player );
+    REQUIRE( player.mind().activity );
+    player.mind().activity.do_turn( player );
     REQUIRE( first.is_dead() );
     CHECK( player.pos_bub() == start + tripoint( 2, 0, 0 ) );
     bool corpse_aside = false;
@@ -714,10 +714,10 @@ TEST_CASE( "mounted_charge_fling_light_corpse_and_hits_next_monster",
         }
     }
     CHECK( corpse_aside );
-    REQUIRE( player.activity );
-    player.activity.do_turn( player );
+    REQUIRE( player.mind().activity );
+    player.mind().activity.do_turn( player );
     CHECK( second.get_hp() < second_hp );
-    CHECK_FALSE( player.activity );
+    CHECK_FALSE( player.mind().activity );
     player.forced_dismount();
 }
 
@@ -731,15 +731,15 @@ TEST_CASE( "mounted_charge_moves_one_tile_and_stops_at_wall", "[mounted][charge]
     here.ter_set( start + tripoint( 2, 0, 0 ), ter_id( "t_wall" ) );
 
     start_mounted_charge( player, horse );
-    REQUIRE( player.activity );
-    player.activity.do_turn( player );
+    REQUIRE( player.mind().activity );
+    player.mind().activity.do_turn( player );
     CHECK( player.pos_bub() == start + tripoint::east );
     CHECK( horse.pos_bub( here ) == player.pos_bub() );
-    REQUIRE( player.activity );
+    REQUIRE( player.mind().activity );
 
-    player.activity.do_turn( player );
+    player.mind().activity.do_turn( player );
     CHECK( player.pos_bub() == start + tripoint::east );
-    CHECK_FALSE( player.activity );
+    CHECK_FALSE( player.mind().activity );
     player.forced_dismount();
 }
 
@@ -761,13 +761,13 @@ TEST_CASE( "mounted_charge_reaches_selected_endpoint", "[mounted][charge][activi
     player.assign_activity( mounted_charge_activity_actor(
                                 here.get_abs( endpoint ), horse.uid().get_value(), lance->uid().get_value(),
                                 player.pos_abs(), lance->typeId() ) );
-    REQUIRE( player.activity );
+    REQUIRE( player.mind().activity );
 
-    for( int step = 0; step < 15 && player.activity; ++step ) {
-        player.activity.do_turn( player );
+    for( int step = 0; step < 15 && player.mind().activity; ++step ) {
+        player.mind().activity.do_turn( player );
     }
 
-    CHECK_FALSE( player.activity );
+    CHECK_FALSE( player.mind().activity );
     CHECK( player.pos_abs() == endpoint_abs );
     player.forced_dismount();
 }
@@ -786,13 +786,13 @@ TEST_CASE( "mounted_charge_attacks_friendly_creature", "[mounted][charge][activi
     melee::clear_stats();
 
     start_mounted_charge( player, horse );
-    REQUIRE( player.activity );
-    player.activity.do_turn( player );
+    REQUIRE( player.mind().activity );
+    player.mind().activity.do_turn( player );
 
     CHECK( player.pos_bub() == start + tripoint::east );
     CHECK( melee::get_stats().attack_count == 1 );
     CHECK( pet.has_effect( effect_hit_by_player ) );
-    CHECK( player.activity );
+    CHECK( player.mind().activity );
     player.cancel_activity();
     player.forced_dismount();
 }
@@ -809,13 +809,13 @@ TEST_CASE( "mounted_charge_attacks_non_hostile_npc", "[mounted][charge][activity
     melee::clear_stats();
 
     start_mounted_charge( player, horse );
-    REQUIRE( player.activity );
-    player.activity.do_turn( player );
+    REQUIRE( player.mind().activity );
+    player.mind().activity.do_turn( player );
 
     CHECK( player.pos_bub() == start );
     CHECK( melee::get_stats().attack_count == 1 );
     CHECK( target.is_enemy() );
-    CHECK_FALSE( player.activity );
+    CHECK_FALSE( player.mind().activity );
     player.forced_dismount();
 }
 
@@ -831,7 +831,7 @@ TEST_CASE( "mounted_charge_cooldown_starts_only_after_execution", "[mounted][cha
     }
     REQUIRE( tec_mounted_charge->cooldown == 10_seconds );
     start_mounted_charge( player, horse );
-    REQUIRE( player.activity );
+    REQUIRE( player.mind().activity );
     CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 0_turns );
 
     SECTION( "canceling before movement does not start cooldown" ) {
@@ -840,13 +840,13 @@ TEST_CASE( "mounted_charge_cooldown_starts_only_after_execution", "[mounted][cha
     }
     SECTION( "blocked first step does not start cooldown" ) {
         here.ter_set( origin + tripoint::east, ter_id( "t_wall" ) );
-        player.activity.do_turn( player );
-        CHECK_FALSE( player.activity );
+        player.mind().activity.do_turn( player );
+        CHECK_FALSE( player.mind().activity );
         CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 0_turns );
     }
     SECTION( "movement starts one cooldown without interrupting the charge" ) {
-        player.activity.do_turn( player );
-        REQUIRE( player.activity );
+        player.mind().activity.do_turn( player );
+        REQUIRE( player.mind().activity );
         CHECK( player.pos_bub() == origin + tripoint::east );
         CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 10_seconds );
         CHECK_FALSE( avatar_action::mounted_charge_available( player ) );
@@ -854,18 +854,18 @@ TEST_CASE( "mounted_charge_cooldown_starts_only_after_execution", "[mounted][cha
 
         std::ostringstream serialized;
         JsonOut output( serialized );
-        player.activity.serialize( output );
-        player.activity.deserialize( json_loader::from_string( serialized.str() ).get_object() );
-        REQUIRE( player.activity );
-        player.activity.actor->start( player.activity, player );
-        REQUIRE( player.activity );
-        player.activity.do_turn( player );
+        player.mind().activity.serialize( output );
+        player.mind().activity.deserialize( json_loader::from_string( serialized.str() ).get_object() );
+        REQUIRE( player.mind().activity );
+        player.mind().activity.actor->start( player.mind().activity, player );
+        REQUIRE( player.mind().activity );
+        player.mind().activity.do_turn( player );
         CHECK( player.pos_bub() == origin + tripoint( 2, 0, 0 ) );
         CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 8_seconds );
         player.cancel_activity();
         CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 8_seconds );
         start_mounted_charge( player, horse );
-        CHECK_FALSE( player.activity );
+        CHECK_FALSE( player.mind().activity );
         calendar::turn += 8_seconds;
         CHECK( avatar_action::mounted_charge_available( player ) );
     }
@@ -881,9 +881,9 @@ TEST_CASE( "mounted_charge_attack_starts_cooldown_without_a_movement_step",
     get_map().ter_set( origin + tripoint::east, ter_id( "t_floor" ) );
     spawn_test_monster( "mon_zombie_hulk", origin + tripoint::east );
     start_mounted_charge( player, horse );
-    REQUIRE( player.activity );
-    player.activity.do_turn( player );
-    CHECK_FALSE( player.activity );
+    REQUIRE( player.mind().activity );
+    player.mind().activity.do_turn( player );
+    CHECK_FALSE( player.mind().activity );
     CHECK( player.pos_bub() == origin );
     CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 10_seconds );
     player.forced_dismount();
@@ -894,11 +894,11 @@ TEST_CASE( "mounted_charge_activity_serializes_route_identity", "[mounted][charg
     avatar &player = get_avatar();
     monster &horse = setup_mounted_lance( player );
     start_mounted_charge( player, horse );
-    REQUIRE( player.activity );
+    REQUIRE( player.mind().activity );
 
     std::ostringstream serialized;
     JsonOut output( serialized );
-    player.activity.serialize( output );
+    player.mind().activity.serialize( output );
     JsonObject activity = json_loader::from_string( serialized.str() ).get_object();
     activity.allow_omitted_members();
     CHECK( activity.get_string( "type" ) == "ACT_MOUNTED_CHARGE" );

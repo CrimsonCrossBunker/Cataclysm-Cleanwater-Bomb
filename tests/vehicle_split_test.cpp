@@ -24,7 +24,7 @@ TEST_CASE( "vehicle_split_section", "[vehicle]" )
     map &here = get_map();
     Character &player_character = get_player_character();
     for( units::angle dir = 0_degrees; dir < 360_degrees; dir += vehicles::steer_increment ) {
-        CHECK( !player_character.in_vehicle );
+        CHECK( !player_character.body_state().in_vehicle );
         const tripoint_bub_ms test_origin( 15, 15, 0 );
         player_character.setpos( here, test_origin );
         tripoint_bub_ms vehicle_origin{ 10, 10, 0 };

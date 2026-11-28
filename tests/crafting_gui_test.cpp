@@ -84,7 +84,7 @@ static Character &setup_character()
     clear_avatar();
     clear_map_without_vision();
     Character &guy = get_avatar();
-    guy.worn.wear_item( guy, item( itype_debug_backpack ), false, false );
+    guy.inventory_state().worn.wear_item( guy, item( itype_debug_backpack ), false, false );
     guy.invalidate_crafting_inventory();
     return guy;
 }

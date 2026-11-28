@@ -99,16 +99,16 @@ void avatar::store( JsonOut &json ) const
     }
 
     // player-specific specifics
-    if( prof != nullptr ) {
-        json.member( "profession", prof->ident() );
+    if( identity_.prof != nullptr ) {
+        json.member( "profession", identity_.prof->ident() );
     }
     if( get_scenario() != nullptr ) {
         json.member( "scenario", get_scenario()->ident() );
     }
-    if( !hobbies.empty() ) {
+    if( !identity_.hobbies.empty() ) {
         json.member( "hobbies" );
         json.start_array();
-        for( const profession *hobby : hobbies ) {
+        for( const profession *hobby : identity_.hobbies ) {
             json.write( hobby->ident() );
         }
         json.end_array();
@@ -119,7 +119,7 @@ void avatar::store( JsonOut &json ) const
         json.member( "shadow_npc", *shadow_npc );
     }
     // someday, npcs may drive
-    json.member( "controlling_vehicle", controlling_vehicle );
+    json.member( "controlling_vehicle", body_state_.controlling_vehicle );
 
     // npc: unimplemented, potentially useful
 
@@ -147,7 +147,7 @@ void avatar::store( JsonOut &json ) const
 
     json.member( "assigned_invlet" );
     json.start_array();
-    for( const auto &iter : inv->assigned_invlet ) {
+    for( const auto &iter : inventory_.inv->assigned_invlet ) {
         json.start_array();
         json.write( iter.first );
         json.write( iter.second );
@@ -156,7 +156,7 @@ void avatar::store( JsonOut &json ) const
     json.end_array();
 
     json.member( "invcache" );
-    inv->json_save_invcache( json );
+    inventory_.inv->json_save_invcache( json );
 
     json.member( "calorie_diary", calorie_diary );
 
@@ -164,7 +164,7 @@ void avatar::store( JsonOut &json ) const
 
     json.member( "power_prev_turn", power_prev_turn );
     json.member( "may_activity_occupancy_after_end_items_loc",
-                 may_activity_occupancy_after_end_items_loc );
+                 inventory_.may_activity_occupancy_after_end_items_loc );
 }
 
 void avatar::deserialize( const JsonObject &data )
@@ -190,16 +190,16 @@ void avatar::load( const JsonObject &data, const JsonObject *legacy_kills )
 
     std::string prof_ident = "(null)";
     if( data.read( "profession", prof_ident ) && string_id<profession>( prof_ident ).is_valid() ) {
-        prof = &string_id<profession>( prof_ident ).obj();
+        identity_.prof = &string_id<profession>( prof_ident ).obj();
     } else {
         //We are likely an older profession which has since been removed so just set to default.  This is only cosmetic after game start.
-        prof = profession::generic();
+        identity_.prof = profession::generic();
     }
 
     std::vector<string_id<profession>> hobby_ids;
     data.read( "hobbies", hobby_ids );
     for( const profession_id &hobby : hobby_ids ) {
-        hobbies.insert( hobbies.end(), &hobby.obj() );
+        identity_.hobbies.insert( identity_.hobbies.end(), &hobby.obj() );
     }
 
     data.read( "followers", follower_ids );
@@ -207,7 +207,7 @@ void avatar::load( const JsonObject &data, const JsonObject *legacy_kills )
         shadow_npc = std::make_unique<npc>();
         data.read( "shadow_npc", *shadow_npc );
     }
-    data.read( "controlling_vehicle", controlling_vehicle );
+    data.read( "controlling_vehicle", body_state_.controlling_vehicle );
 
     // Preserve the shared loader's identity. Re-grabbing here could bind a
     // different object before the saved map is loaded.
@@ -219,8 +219,8 @@ void avatar::load( const JsonObject &data, const JsonObject *legacy_kills )
     if( data.read( "scenario", scen_ident ) && string_id<scenario>( scen_ident ).is_valid() ) {
         set_scenario( &string_id<scenario>( scen_ident ).obj() );
 
-        if( !get_scenario()->allowed_start( start_location ) ) {
-            start_location = get_scenario()->random_start_location();
+        if( !get_scenario()->allowed_start( identity_.start_location ) ) {
+            identity_.start_location = get_scenario()->random_start_location();
         }
     } else {
         const scenario *generic_scenario = scenario::generic();
@@ -231,7 +231,7 @@ void avatar::load( const JsonObject &data, const JsonObject *legacy_kills )
     }
 
 
-    valid_autolearn_skills->clear(); // Invalidates the cache
+    progression_.valid_autolearn_skills->clear(); // Invalidates the cache
 
     data.read( "translocators", translocators );
 
@@ -250,12 +250,12 @@ void avatar::load( const JsonObject &data, const JsonObject *legacy_kills )
     }
 
     for( JsonArray pair : data.get_array( "assigned_invlet" ) ) {
-        inv->assigned_invlet[static_cast<char>( pair.get_int( 0 ) )] =
+        inventory_.inv->assigned_invlet[static_cast<char>( pair.get_int( 0 ) )] =
             itype_id( pair.get_string( 1 ) );
     }
 
     if( data.has_member( "invcache" ) ) {
-        inv->json_load_invcache( data.get_member( "invcache" ) );
+        inventory_.inv->json_load_invcache( data.get_member( "invcache" ) );
     }
 
     data.read( "calorie_diary", calorie_diary );
@@ -268,7 +268,7 @@ void avatar::load( const JsonObject &data, const JsonObject *legacy_kills )
 
     data.read( "snippets_read", snippets_read );
     data.read( "may_activity_occupancy_after_end_items_loc",
-               may_activity_occupancy_after_end_items_loc );
+               inventory_.may_activity_occupancy_after_end_items_loc );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////

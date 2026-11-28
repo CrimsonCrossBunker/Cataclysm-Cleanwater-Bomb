@@ -789,7 +789,7 @@ bool profession::has_flag( const std::string &flag ) const
 
 ret_val<void> profession::can_afford( const Character &you, const int points ) const
 {
-    if( point_cost() - you.prof->point_cost() <= points ) {
+    if( point_cost() - you.identity().prof->point_cost() <= points ) {
         return ret_val<void>::make_success();
     }
 
@@ -856,8 +856,8 @@ std::map<spell_id, int> profession::spells() const
 void profession::learn_spells( Character &you ) const
 {
     for( const auto &[spell_id, level] : spells() ) {
-        you.magic->learn_spell( spell_id, you, true );
-        spell &sp = you.magic->get_spell( spell_id );
+        you.progression().magic->learn_spell( spell_id, you, true );
+        spell &sp = you.progression().magic->get_spell( spell_id );
         while( sp.get_level() < level && !sp.is_max_level( you ) ) {
             sp.gain_level( you );
         }

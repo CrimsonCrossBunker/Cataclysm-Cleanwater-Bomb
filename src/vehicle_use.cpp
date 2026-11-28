@@ -568,8 +568,8 @@ void vehicle::start_engines( map &here, Character *driver, const bool take_contr
         return;
     }
 
-    if( take_control && driver && !driver->controlling_vehicle ) {
-        driver->controlling_vehicle = true;
+    if( take_control && driver && !driver->body_state().controlling_vehicle ) {
+        driver->body_state().controlling_vehicle = true;
         driver->add_msg_if_player( _( "You take control of the %s." ), name );
     }
     // Assignment invokes gameplay callbacks. Finish touching this vehicle first.
@@ -1950,7 +1950,7 @@ bool invoke_vehicle_tool( Character &who, vehicle &veh, map &terrain,
         return true;
     }
 
-    player_activity &act = who.activity;
+    player_activity &act = who.mind().activity;
     // Older heater actors still receive the mounted position here. The owned
     // heater already retains the vehicle, hardware and tool identities.
     if( dynamic_cast<heat_activity_actor *>( act.actor.get() ) ) {

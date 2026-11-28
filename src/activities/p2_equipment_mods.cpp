@@ -375,15 +375,15 @@ void invoke_item_activity_actor::do_turn( player_activity &, Character &who )
     item_location source;
     source = item;
     const std::string selected_method = method;
-    const activity_execution execution = who.activity.execution();
+    const activity_execution execution = who.mind().activity.execution();
     who.cancel_activity();
-    if( !lifetime || who.activity || !source ) {
+    if( !lifetime || who.mind().activity || !source ) {
         return;
     }
-    who.activity.set_execution( execution );
+    who.mind().activity.set_execution( execution );
     const on_out_of_scope clear_finished_execution( [&]() {
-        if( lifetime && !who.activity ) {
-            who.activity.set_execution( activity_execution::local );
+        if( lifetime && !who.mind().activity ) {
+            who.mind().activity.set_execution( activity_execution::local );
         }
     } );
     if( selected_method.empty() ) {

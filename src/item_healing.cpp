@@ -86,7 +86,7 @@ bool healing_allowed( Character &healer, Character &patient, const item_location
 bool start_owned_healing( Character &healer, Character &patient, const item_location &source,
                           const bodypart_id &part, bool allow_theft )
 {
-    if( healer.activity || healer.get_moves() <= 0 ||
+    if( healer.mind().activity || healer.get_moves() <= 0 ||
         !healing_allowed( healer, patient, source, part, allow_theft ) ) {
         return false;
     }
@@ -97,7 +97,7 @@ bool start_owned_healing( Character &healer, Character &patient, const item_loca
     firstaid_activity_actor activity( use->healing_cost( healer ), source->tname(), patient.getID() );
     activity.set_owned_target( capture_item_source( healer, source ), source->typeId(), part.id(),
                                allow_theft );
-    healer.last_item = source->typeId();
+    healer.inventory_state().last_item = source->typeId();
     healer.assign_activity( activity );
     healer.set_moves( 0 );
     return cata_mp::owns_inventory_activity( healer );

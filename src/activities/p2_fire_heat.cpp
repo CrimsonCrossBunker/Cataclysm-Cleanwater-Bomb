@@ -284,8 +284,8 @@ void fire_start_activity_actor::do_turn( player_activity &act, Character &who )
     const auto context = here.get_context_reference();
     const uint64_t generation = act.identity_generation();
     const auto still_working = [&]() {
-        return lifetime && context && who.activity.identity_generation() == generation &&
-               who.activity.actor.get() == this;
+        return lifetime && context && who.mind().activity.identity_generation() == generation &&
+               who.mind().activity.actor.get() == this;
     };
     const tripoint_bub_ms where = here.get_bub( fire_placement );
     const furn_id furniture = here.furn( where );
@@ -397,11 +397,11 @@ void fire_start_activity_actor::finish( player_activity &act, Character &who )
     act.set_to_null();
     const uint64_t generation = act.identity_generation();
     tool->activation_consume( 1, tool.pos_bub( here ), &who );
-    if( !lifetime || !context || who.activity.identity_generation() != generation ) {
+    if( !lifetime || !context || who.mind().activity.identity_generation() != generation ) {
         return;
     }
     who.practice( skill_survival, skill_gain, 5 );
-    if( lifetime && context && who.activity.identity_generation() == generation &&
+    if( lifetime && context && who.mind().activity.identity_generation() == generation &&
         target.matches( here ) &&
         who.pos_abs().z() == target.position.z() && rl_dist( who.pos_abs(), target.position ) == 1 ) {
         firestarter_actor::resolve_firestarter_use( &who, &here, position, kind );

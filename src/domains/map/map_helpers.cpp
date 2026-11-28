@@ -88,7 +88,7 @@ void memorize_furniture_at( map &here, avatar &you, const tripoint_bub_ms &p,
         map::get_tile_values_with_ter( p, f.to_i(), neighborhood, subtile, rotation, rotate_group );
     }
     const std::string &fname = f.id().str();
-    if( !( you.get_grab_type() == object_type::FURNITURE && p == you.pos_bub() + you.grab_point )
+    if( !( you.get_grab_type() == object_type::FURNITURE && p == you.pos_bub() + you.body_state().grab_point )
         && here.memory_cache_dec_is_dirty( p ) ) {
         you.memorize_decoration( here.get_abs( p ), fname, subtile, rotation );
     }
@@ -141,7 +141,7 @@ void memorize_vpart_at( map &here, avatar &you, const tripoint_bub_ms &p,
     const int rotation = angle_to_dir4( veh.face.dir() - 270_degrees );
     if( !veh.forward_velocity() && !veh.player_in_control( here, you )
         && !( you.get_grab_type() == object_type::VEHICLE
-              && veh.get_points().count( ( you.pos_abs() + you.grab_point ) ) )
+              && veh.get_points().count( ( you.pos_abs() + you.body_state().grab_point ) ) )
         && here.memory_cache_dec_is_dirty( p ) ) {
         you.memorize_decoration( here.get_abs( p ), vd.get_tileset_id(), subtile, rotation );
     }

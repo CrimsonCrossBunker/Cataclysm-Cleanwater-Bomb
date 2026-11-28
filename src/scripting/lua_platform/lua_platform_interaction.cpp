@@ -94,7 +94,7 @@ sol::object choose_map_square(
                     "services.targeting.choose_map_square" );
     avatar &player = get_avatar();
     tripoint_bub_ms center =
-        player.pos_bub( here ) + player.view_offset;
+        player.pos_bub( here ) + player.mind().view_offset;
     if( requested_center ) {
         center = require_loaded_position(
                      here, *requested_center,
@@ -211,7 +211,7 @@ sol::object choose_area(
                     "services.targeting.choose_area" );
     avatar &player = get_avatar();
     tripoint_bub_ms center =
-        player.pos_bub( here ) + player.view_offset;
+        player.pos_bub( here ) + player.mind().view_offset;
     if( requested_start ) {
         center = require_loaded_position(
                      here, *requested_start,

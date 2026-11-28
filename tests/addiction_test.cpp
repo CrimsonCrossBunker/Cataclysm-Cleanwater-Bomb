@@ -72,7 +72,7 @@ struct addict_effect_totals {
 
 static void clear_addictions( Character &u )
 {
-    u.addictions.clear();
+    u.metabolism().addictions.clear();
     u.clear_effects();
     u.set_moves( u.get_speed() );
     u.set_daily_health( 0 );
@@ -104,13 +104,13 @@ static int suffer_addiction( const addiction_id &aid, const int intens, Characte
     int ret = 0;
     while( iters-- > 0 ) {
         clear_addictions( u );
-        REQUIRE( u.addictions.empty() );
-        u.addictions.emplace_back( aid, intens );
+        REQUIRE( u.metabolism().addictions.empty() );
+        u.metabolism().addictions.emplace_back( aid, intens );
         REQUIRE( u.addiction_level( aid ) == intens );
-        auto add = std::find_if( u.addictions.begin(), u.addictions.end(), [&aid]( const addiction & a ) {
+        auto add = std::find_if( u.metabolism().addictions.begin(), u.metabolism().addictions.end(), [&aid]( const addiction & a ) {
             return a.type == aid;
         } );
-        REQUIRE( add != u.addictions.end() );
+        REQUIRE( add != u.metabolism().addictions.end() );
         if( add->run_effect( u ) ) {
             ret++;
         }

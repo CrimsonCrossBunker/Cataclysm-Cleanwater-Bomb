@@ -110,7 +110,7 @@ int Character::weariness() const
     if( has_flag( json_flag_CANNOT_GAIN_WEARINESS ) ) {
         return 0;
     } else {
-        return activity_history.weariness();
+        return metabolism_.activity_history.weariness();
     }
 }
 
@@ -119,7 +119,7 @@ int Character::weary_threshold() const
     const int bmr = base_bmr();
     int threshold = bmr * get_option<float>( "WEARY_BMR_MULT" );
     // reduce by 1% per 14 points of sleepiness after 150 points
-    threshold *= 1.0f - ( ( std::max( sleepiness, -20 ) - 150 ) / 1400.0f );
+    threshold *= 1.0f - ( ( std::max( metabolism_.sleepiness, -20 ) - 150 ) / 1400.0f );
     // Each 2 points of morale increase or decrease by 1%
     threshold *= 1.0f + ( get_morale_level() / 200.0f );
     // TODO: Hunger effects this
@@ -218,7 +218,7 @@ float Character::exertion_adjusted_move_multiplier( float level ) const
     // And any values we get that are negative or 0
     // will cause incorrect behavior
     if( level <= 0 ) {
-        level = activity_history.activity( in_sleep_state() );
+        level = metabolism_.activity_history.activity( in_sleep_state() );
     }
     const float max = maximum_exertion_level();
     if( level < max ) {
@@ -234,7 +234,7 @@ int Character::get_stamina() const
         // No point in doing a bunch of checks on NPCs for now since they can't use stamina.
         return get_stamina_max();
     }
-    return stamina;
+    return metabolism_.stamina;
 }
 
 int Character::get_stamina_max() const
@@ -260,7 +260,7 @@ int Character::get_stamina_max() const
 
 void Character::set_stamina( int new_stamina )
 {
-    stamina = new_stamina;
+    metabolism_.stamina = new_stamina;
 }
 
 void Character::mod_stamina( int mod )
@@ -275,25 +275,25 @@ void Character::mod_stamina( int mod )
 
     int quarter_stam_counter = get_value( "quarter_stam_counter" ).dbl();
 
-    if( stamina > half_thresh && stamina + mod < half_thresh ) {
+    if( metabolism_.stamina > half_thresh && metabolism_.stamina + mod < half_thresh ) {
         set_value( "got_to_half_stam", "true" );
     }
 
-    if( stamina > quarter_thresh && stamina + mod < quarter_thresh && quarter_stam_counter < 5 ) {
+    if( metabolism_.stamina > quarter_thresh && metabolism_.stamina + mod < quarter_thresh && quarter_stam_counter < 5 ) {
         quarter_stam_counter++;
         set_value( "quarter_stam_counter", quarter_stam_counter );
         mod_daily_health( 1, 5 );
     }
 
-    stamina += mod;
-    if( stamina < 0 ) {
+    metabolism_.stamina += mod;
+    if( metabolism_.stamina < 0 ) {
         for( const bodypart_id &bp : get_all_body_parts() ) {
             if( !bp->windage_effect.is_null() ) {
                 add_effect( bp->windage_effect, 10_turns, bp );
             }
         }
     }
-    stamina = clamp( stamina, 0, get_stamina_max() );
+    metabolism_.stamina = clamp( metabolism_.stamina, 0, get_stamina_max() );
 }
 
 void Character::burn_move_stamina( int moves )
@@ -325,11 +325,11 @@ void Character::burn_move_stamina( int moves )
         ( !has_flag( json_flag_WALK_UNDERWATER ) ||
           here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, pos_bub( here ) ) ) &&
         !here.has_flag_furn( "BRIDGE", pos_bub( here ) ) &&
-        !( in_vehicle && here.veh_at( pos_bub( here ) )->vehicle().can_float( here ) ) ) {
+        !( body_state_.in_vehicle && here.veh_at( pos_bub( here ) )->vehicle().can_float( here ) ) ) {
         burn_ratio += 100 / std::pow( 1.1, get_skill_level( skill_swimming ) );
     }
 
-    burn_ratio *= move_mode->stamina_mult();
+    burn_ratio *= body_state_.move_mode->stamina_mult();
     burn_energy_legs( -( ( moves * burn_ratio ) / 100.0 ) * get_modifier(
                           character_modifier_stamina_move_cost_mod ) * get_modifier(
                           character_modifier_move_mode_move_cost_mod ) );
@@ -456,12 +456,12 @@ int Character::get_cardiofit() const
 
 int Character::get_cardio_acc() const
 {
-    return cardio_acc;
+    return metabolism_.cardio_acc;
 }
 
 void Character::set_cardio_acc( int ncardio_acc )
 {
-    cardio_acc = ncardio_acc;
+    metabolism_.cardio_acc = ncardio_acc;
 }
 
 void Character::reset_cardio_acc()
@@ -471,7 +471,7 @@ void Character::reset_cardio_acc()
 
 int Character::get_cardio_acc_base() const
 {
-    return base_cardio_acc;
+    return metabolism_.base_cardio_acc;
 }
 
 
@@ -483,7 +483,7 @@ int Character::heartrate_bpm() const
         return 0;
     }
 
-    int average_heartbeat = avg_nat_bpm * get_heartrate_index();
+    int average_heartbeat = body_state_.avg_nat_bpm * get_heartrate_index();
 
     // minor moment-to-moment variation
     average_heartbeat += rng( -5, 5 );

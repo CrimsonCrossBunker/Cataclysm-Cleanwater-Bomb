@@ -195,8 +195,8 @@ bool query_oxytorch_work( Character &who, const item &tool, const tripoint_abs_m
     owned.tool_source = capture_item_source( who, source );
     player_activity proposed( oxytorch_activity_actor( position, source, owned ) );
     proposed.set_execution( activity_execution::authoritative );
-    const bool resume = !who.backlog.empty() && who.backlog.front().can_resume_with( proposed, who );
-    const int moves = resume ? who.backlog.front().moves_left : to_moves<int>( duration );
+    const bool resume = !who.mind().backlog.empty() && who.mind().backlog.front().can_resume_with( proposed, who );
+    const int moves = resume ? who.mind().backlog.front().moves_left : to_moves<int>( duration );
     return tool.ammo_sufficient( &who, moves / 100 ) ||
            ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
                who, "tool_activity_target::insufficient_charges",
@@ -209,7 +209,7 @@ bool start_metal_cutting_work( Character &who, const item_location &tool,
 {
     map &here = get_map();
     if( ( action != adjacent_tool_action::torch && action != adjacent_tool_action::boltcut ) ||
-        who.is_dead_state() || who.activity || !tool || tool->is_broken() ||
+        who.is_dead_state() || who.mind().activity || !tool || tool->is_broken() ||
         who.has_effect( efftype_id( "incorporeal" ) ) ||
         resolve_item_source( who, here, capture_item_source( who, tool ) ) != tool ||
         !valid_adjacent_tool_target( action, who, here, *tool, target ) ||
@@ -233,7 +233,7 @@ bool start_metal_cutting_work( Character &who, const item_location &tool,
     const activity_id id = proposed.id();
     const character_action_guard lifetime( who );
     who.assign_activity( proposed );
-    return lifetime && who.activity.id() == id;
+    return lifetime && who.mind().activity.id() == id;
 }
 
 bool continue_metal_cutting_work( player_activity &activity, Character &who,
@@ -403,7 +403,7 @@ bool start_tilling_work( Character &who, const item_location &tool,
                          const tripoint_abs_ms &position, bool automatic )
 {
     map &here = get_map();
-    if( ( who.activity && !automatic ) || !here.inbounds( position ) ) {
+    if( ( who.mind().activity && !automatic ) || !here.inbounds( position ) ) {
         return false;
     }
     const auto source = owned_tool_activity_source::capture( who, tool, position );
@@ -430,6 +430,6 @@ bool start_tilling_work( Character &who, const item_location &tool,
     const auto context = here.get_context_reference();
     who.add_msg_if_player( _( "You start churning up the earth here." ) );
     who.assign_activity( proposed );
-    return lifetime && context && who.activity.id() == activity_id( "ACT_CHURN" ) &&
-           who.activity.placement == position;
+    return lifetime && context && who.mind().activity.id() == activity_id( "ACT_CHURN" ) &&
+           who.mind().activity.placement == position;
 }

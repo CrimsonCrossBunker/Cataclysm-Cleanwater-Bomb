@@ -135,7 +135,7 @@ static bool vehicle_activity( Character &you, const tripoint_bub_ms &src_loc, in
     // so , NPCs can remove the last part on a position, then there is no vehicle there anymore,
     // for someone else who stored that position at the start of their activity.
     // so we may need to go looking a bit further afield to find it , at activities end.
-    you.activity_vehicle_part_index = -1;
+    you.mind().activity_vehicle_part_index = -1;
     return true;
 }
 
@@ -162,7 +162,7 @@ static bool construction_activity( Character &you, const zone_data * /*zone*/,
     }
     const auto selected = construction_selection::prepare( you, built_chosen, site, true );
     return selected && selected->start( you,
-                                        !you.is_avatar() && you.activity.execution() == activity_execution::authoritative );
+                                        !you.is_avatar() && you.mind().activity.execution() == activity_execution::authoritative );
 }
 
 static bool butcher_corpse_activity( Character &you, const tripoint_bub_ms &src_loc,
@@ -269,7 +269,7 @@ static bool mop_activity( Character &you, const tripoint_bub_ms &src_loc )
 {
     // iuse::mop costs 15 moves per use
     you.assign_activity( mop_activity_actor( 15 ) );
-    you.activity.placement = get_map().get_abs( src_loc );
+    you.mind().activity.placement = get_map().get_abs( src_loc );
     return true;
 }
 
@@ -434,7 +434,7 @@ bool multi_build_construction_activity_actor::multi_activity_do( Character &you,
             }
             you.assign_activity( build_construction_activity_actor( src,
                     !you.is_avatar() &&
-                    you.activity.execution() == activity_execution::authoritative ? &you : nullptr ) );
+                    you.mind().activity.execution() == activity_execution::authoritative ? &you : nullptr ) );
             return false;
         }
         if( construction_activity( you, zone, src_loc, act_info ) ) {
@@ -468,7 +468,7 @@ bool multi_fish_activity_actor::multi_activity_do( Character &you,
     if( reason == do_activity_reason::NEEDS_FISHING &&
         you.has_unreserved_quality( qual_FISHING_ROD, 1 ) ) {
         // we don't want to keep repeating the fishing activity, just piggybacking on this functions structure to find requirements.
-        you.activity = player_activity();
+        you.mind().activity = player_activity();
         item_location best_rod_loc( you, &you.best_unreserved_item_with_quality( qual_FISHING_ROD ) );
         you.assign_activity( fish_activity_actor( best_rod_loc,
                 g->get_fishable_locations_abs( MAX_VIEW_DISTANCE, src_loc ), 5_hours ) );
@@ -513,10 +513,10 @@ bool multi_vehicle_deconstruct_activity_actor::multi_activity_do( Character &you
     const do_activity_reason &reason = act_info.reason;
 
     if( reason == do_activity_reason::NEEDS_VEH_DECONST ) {
-        if( vehicle_activity( you, src_loc, you.activity_vehicle_part_index, VEHICLE_REMOVE ) ) {
+        if( vehicle_activity( you, src_loc, you.mind().activity_vehicle_part_index, VEHICLE_REMOVE ) ) {
             return false;
         }
-        you.activity_vehicle_part_index = -1;
+        you.mind().activity_vehicle_part_index = -1;
     }
     return true;
 }
@@ -528,11 +528,11 @@ bool multi_vehicle_repair_activity_actor::multi_activity_do( Character &you,
     const do_activity_reason &reason = act_info.reason;
 
     if( reason == do_activity_reason::NEEDS_VEH_REPAIR ) {
-        if( vehicle_activity( you, src_loc, you.activity_vehicle_part_index, VEHICLE_REPAIR ) ) {
+        if( vehicle_activity( you, src_loc, you.mind().activity_vehicle_part_index, VEHICLE_REPAIR ) ) {
             return false;
         }
 
-        you.activity_vehicle_part_index = -1;
+        you.mind().activity_vehicle_part_index = -1;
     }
     return true;
 }

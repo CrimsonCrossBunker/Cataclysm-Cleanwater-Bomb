@@ -101,7 +101,7 @@ void end_screen_data::draw_end_screen_ui( bool actually_dead )
     if( actually_dead ) {
         avatar &u = get_avatar();
         const bool is_suicide = g->uquit == QUIT_SUICIDE;
-        get_event_bus().send<event_type::game_avatar_death>( u.getID(), u.name, is_suicide, p_impl.text );
+        get_event_bus().send<event_type::game_avatar_death>( u.getID(), u.identity().name, is_suicide, p_impl.text );
     }
 }
 

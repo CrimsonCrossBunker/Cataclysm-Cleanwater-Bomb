@@ -63,13 +63,13 @@ sol::table spell_level_adjustment(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    double value = character->magic->caster_level_adjustment;
+    double value = character->progression().magic->caster_level_adjustment;
     if( requested_id ) {
         const spell_id id( requested_id->value() );
         const auto found =
-            character->magic->caster_level_adjustment_by_spell.find( id );
+            character->progression().magic->caster_level_adjustment_by_spell.find( id );
         value = found ==
-                character->magic->caster_level_adjustment_by_spell.end() ?
+                character->progression().magic->caster_level_adjustment_by_spell.end() ?
                 0.0 : found->second;
     }
     return make_game_value_result(
@@ -97,16 +97,16 @@ sol::table set_spell_level_adjustment(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    double before = character->magic->caster_level_adjustment;
+    double before = character->progression().magic->caster_level_adjustment;
     if( requested_id ) {
         const spell_id id( requested_id->value() );
         auto &adjustments =
-            character->magic->caster_level_adjustment_by_spell;
+            character->progression().magic->caster_level_adjustment_by_spell;
         const auto found = adjustments.find( id );
         before = found == adjustments.end() ? 0.0 : found->second;
         adjustments[id] = amount;
     } else {
-        character->magic->caster_level_adjustment = amount;
+        character->progression().magic->caster_level_adjustment = amount;
     }
     sol::table value = state.create_table();
     value["before"] = before;
@@ -140,7 +140,7 @@ sol::table school_level_adjustment(
     }
     const trait_id school( requested_school.value() );
     const auto &adjustments =
-        character->magic->caster_level_adjustment_by_school;
+        character->progression().magic->caster_level_adjustment_by_school;
     const auto found = adjustments.find( school );
     const double value = found == adjustments.end() ?
                          0.0 : found->second;
@@ -169,7 +169,7 @@ sol::table set_school_level_adjustment(
     }
     const trait_id school( requested_school.value() );
     auto &adjustments =
-        character->magic->caster_level_adjustment_by_school;
+        character->progression().magic->caster_level_adjustment_by_school;
     const auto found = adjustments.find( school );
     const double before = found == adjustments.end() ?
                           0.0 : found->second;
@@ -279,7 +279,7 @@ sol::table adjust_spellcasting(
         return make_game_error_result( state, *error );
     }
     int matched = 0;
-    for( spell *known : character->magic->get_spells() ) {
+    for( spell *known : character->progression().magic->get_spells() ) {
         bool selected = false;
         switch( options.scope ) {
             case spell_filter_scope::all:
@@ -322,7 +322,7 @@ sol::table adjust_spellcasting(
 sol::table mana_snapshot(
     sol::state_view state, Character &character )
 {
-    known_magic &magic = *character.magic;
+    known_magic &magic = *character.progression().magic;
     const int maximum = magic.max_mana( character );
     const double regenerated_pool =
         std::max(
@@ -393,7 +393,7 @@ sol::table change_mana(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    known_magic &magic = *character->magic;
+    known_magic &magic = *character->progression().magic;
     sol::table before = mana_snapshot(
                             state, *character );
     const int native_amount = static_cast<int>( amount );
@@ -434,12 +434,12 @@ sol::table set_casting_ignore(
         return make_game_error_result( state, *error );
     }
     const bool before =
-        character->magic->casting_ignore;
-    character->magic->casting_ignore = enabled;
+        character->progression().magic->casting_ignore;
+    character->progression().magic->casting_ignore = enabled;
     sol::table value = state.create_table();
     value["before"] = before;
     value["after"] =
-        character->magic->casting_ignore;
+        character->progression().magic->casting_ignore;
     return make_game_value_result(
                state,
                sol::make_object( state, std::move( value ) ) );
@@ -462,7 +462,7 @@ sol::table set_favorite(
         return make_game_error_result( state, *error );
     }
     const spell_id id( requested_id.value() );
-    known_magic &magic = *character->magic;
+    known_magic &magic = *character->progression().magic;
     if( !magic.knows_spell( id ) ) {
         return make_game_error_result(
         state, game_handle_error{
@@ -515,7 +515,7 @@ sol::table queue_cast(
         return make_game_error_result( state, *error );
     }
     const spell_id id( requested_id.value() );
-    known_magic &magic = *character->magic;
+    known_magic &magic = *character->progression().magic;
     if( !magic.knows_spell( id ) ) {
         return make_game_error_result(
         state, game_handle_error{
@@ -524,7 +524,7 @@ sol::table queue_cast(
             id.str() + "'"
         } );
     }
-    if( !character->activity.is_null() ) {
+    if( !character->mind().activity.is_null() ) {
         return make_game_error_result(
         state, game_handle_error{
             "busy",
@@ -580,7 +580,7 @@ sol::table queue_cast(
     if( accepted ) {
         value["activity"] = script_game_id(
                                 "activity",
-                                character->activity.id().str() );
+                                character->mind().activity.id().str() );
     } else {
         value["activity"] = sol::nil;
     }

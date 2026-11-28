@@ -157,41 +157,41 @@ bool Character::can_stash_partial( const item &it, bool ignore_pkt_settings )
 
 void Character::flag_encumbrance()
 {
-    check_encumbrance = true;
+    body_state_.check_encumbrance = true;
 }
 
 void Character::check_item_encumbrance_flag()
 {
-    if( worn.check_item_encumbrance_flag( check_encumbrance ) ) {
+    if( inventory_.worn.check_item_encumbrance_flag( body_state_.check_encumbrance ) ) {
         calc_encumbrance();
     }
 }
 
 bool Character::natural_attack_restricted_on( const bodypart_id &bp ) const
 {
-    return worn.natural_attack_restricted_on( bp );
+    return inventory_.worn.natural_attack_restricted_on( bp );
 }
 
 bool Character::natural_attack_restricted_on( const sub_bodypart_id &bp ) const
 {
-    return worn.natural_attack_restricted_on( bp );
+    return inventory_.worn.natural_attack_restricted_on( bp );
 }
 
 std::vector<const item *> Character::get_pseudo_items() const
 {
-    if( !pseudo_items_valid ) {
-        pseudo_items.clear();
+    if( !inventory_.pseudo_items_valid ) {
+        inventory_.pseudo_items.clear();
 
-        for( const bionic &bio : *my_bionics ) {
+        for( const bionic &bio : *body_state_.my_bionics ) {
             std::vector<const item *> pseudos = bio.get_available_pseudo_items();
             for( const item *pseudo : pseudos ) {
-                pseudo_items.push_back( pseudo );
+                inventory_.pseudo_items.push_back( pseudo );
             }
         }
 
-        pseudo_items_valid = true;
+        inventory_.pseudo_items_valid = true;
     }
-    return pseudo_items;
+    return inventory_.pseudo_items;
 }
 
 std::vector<item> Character::crafting_pseudo_items() const
@@ -214,7 +214,7 @@ std::vector<intrinsic_quality_source> Character::intrinsic_quality_sources(
 {
     std::vector<intrinsic_quality_source> ret;
 
-    for( const bionic &bio : *my_bionics ) {
+    for( const bionic &bio : *body_state_.my_bionics ) {
         int index = 0;
         // What the bionic actually exposes, which is what a crafting inventory would hold.
         // The weapon has its own arm below, where the direct route reaches it whether or
@@ -306,13 +306,13 @@ std::list<item> Character::remove_worn_items_with( const std::function<bool( ite
 {
     invalidate_inventory_validity_cache();
     invalidate_leak_level_cache();
-    return worn.remove_worn_items_with( filter, *this );
+    return inventory_.worn.remove_worn_items_with( filter, *this );
 }
 
 void Character::clear_worn()
 {
-    worn.worn.clear();
-    inv_search_caches.clear();
+    inventory_.worn.worn.clear();
+    inventory_.inv_search_caches.clear();
 }
 
 std::list<item *> Character::get_dependent_worn_items( const item &it )
@@ -320,7 +320,7 @@ std::list<item *> Character::get_dependent_worn_items( const item &it )
     std::list<item *> dependent;
 
     if( is_worn( it ) ) {
-        worn.add_dependent_item( dependent, it );
+        inventory_.worn.add_dependent_item( dependent, it );
     }
 
     return dependent;
@@ -336,16 +336,16 @@ void Character::remove_mission_items( int mission_id )
 
 units::mass Character::weight_carried() const
 {
-    if( cached_weight_carried ) {
-        return *cached_weight_carried;
+    if( inventory_.cached_weight_carried ) {
+        return *inventory_.cached_weight_carried;
     }
-    cached_weight_carried = weight_carried_with_tweaks( item_tweaks() );
-    return *cached_weight_carried;
+    inventory_.cached_weight_carried = weight_carried_with_tweaks( item_tweaks() );
+    return *inventory_.cached_weight_carried;
 }
 
 void Character::invalidate_weight_carried_cache()
 {
-    cached_weight_carried = std::nullopt;
+    inventory_.cached_weight_carried = std::nullopt;
 }
 
 units::mass Character::weight_carried_with_tweaks( const std::vector<std::pair<item_location, int>>
@@ -365,30 +365,30 @@ units::mass Character::weight_carried_with_tweaks( const item_tweaks &tweaks ) c
         empty;
 
     // Worn items
-    units::mass ret = worn.weight_carried_with_tweaks( without );
+    units::mass ret = inventory_.worn.weight_carried_with_tweaks( without );
 
     // Wielded item
     units::mass weaponweight = 0_gram;
-    if( !without.count( &weapon ) ) {
-        weaponweight += weapon.weight();
-        for( const item *i : weapon.all_items_ptr( pocket_type::CONTAINER ) ) {
+    if( !without.count( &inventory_.weapon ) ) {
+        weaponweight += inventory_.weapon.weight();
+        for( const item *i : inventory_.weapon.all_items_ptr( pocket_type::CONTAINER ) ) {
             if( i->count_by_charges() ) {
                 weaponweight -= get_selected_stack_weight( i, without );
             } else if( without.count( i ) ) {
                 weaponweight -= i->weight();
             }
         }
-    } else if( weapon.count_by_charges() ) {
-        weaponweight += weapon.weight() - get_selected_stack_weight( &weapon, without );
+    } else if( inventory_.weapon.count_by_charges() ) {
+        weaponweight += inventory_.weapon.weight() - get_selected_stack_weight( &inventory_.weapon, without );
     }
 
     // Exclude wielded item if using lifting tool
     if( ( weaponweight + ret <= weight_capacity() ) || ( g->new_game ||
             best_nearby_lifting_assist() < weaponweight ) ) {
         ret += weaponweight;
-        using_lifting_assist = false;
+        inventory_.using_lifting_assist = false;
     } else {
-        using_lifting_assist = true;
+        inventory_.using_lifting_assist = true;
     }
 
     return ret;
@@ -397,11 +397,11 @@ units::mass Character::weight_carried_with_tweaks( const item_tweaks &tweaks ) c
 bool Character::can_pickVolume( const item &it, bool, const item *avoid,
                                 const bool ignore_pkt_settings ) const
 {
-    if( ( avoid == nullptr || &weapon != avoid ) &&
-        weapon.can_contain( it, false, false, ignore_pkt_settings ).success() ) {
+    if( ( avoid == nullptr || &inventory_.weapon != avoid ) &&
+        inventory_.weapon.can_contain( it, false, false, ignore_pkt_settings ).success() ) {
         return true;
     }
-    if( worn.can_pickVolume( it, ignore_pkt_settings ) ) {
+    if( inventory_.worn.can_pickVolume( it, ignore_pkt_settings ) ) {
         return true;
     }
     return false;
@@ -415,13 +415,13 @@ bool Character::can_pickVolume_partial( const item &it, bool, const item *avoid,
         copy.charges = 1;
     }
 
-    if( ( avoid == nullptr || &weapon != avoid ) &&
-        weapon.can_contain( copy, false, false, ignore_pkt_settings, ignore_non_container_pocket
+    if( ( avoid == nullptr || &inventory_.weapon != avoid ) &&
+        inventory_.weapon.can_contain( copy, false, false, ignore_pkt_settings, ignore_non_container_pocket
                           ).success() ) {
         return true;
     }
 
-    return worn.can_pickVolume( copy, ignore_pkt_settings, ignore_non_container_pocket );
+    return inventory_.worn.can_pickVolume( copy, ignore_pkt_settings, ignore_non_container_pocket );
 }
 
 bool Character::can_pickWeight( const item &it, bool safe ) const
@@ -461,7 +461,7 @@ void Character::calc_encumbrance()
 void Character::calc_encumbrance( const item &new_item )
 {
     std::map<bodypart_id, encumbrance_data> enc;
-    worn.item_encumb( enc, new_item, *this );
+    inventory_.worn.item_encumb( enc, new_item, *this );
     mut_cbm_encumb( enc );
     calc_bmi_encumb( enc );
 
@@ -512,7 +512,7 @@ body_part_set Character::exclusive_flag_coverage( const flag_id &flag ) const
 {
     body_part_set ret;
     ret.fill( get_all_body_parts() );
-    return worn.exclusive_flag_coverage( ret, flag );
+    return inventory_.worn.exclusive_flag_coverage( ret, flag );
 }
 
 bool Character::has_mission_item( int mission_id ) const
@@ -526,7 +526,7 @@ bool Character::covered_with_flag( const flag_id &f, const body_part_set &parts 
         return true;
     }
 
-    return worn.covered_with_flag( f, parts );
+    return inventory_.worn.covered_with_flag( f, parts );
 }
 
 bool Character::is_waterproof( const body_part_set &parts ) const
@@ -540,15 +540,15 @@ units::volume Character::free_space( const std::function<bool( const item_pocket
 {
     units::volume expansion =
         0_ml; // discarded, currently don't care if the character's held item would need to get bigger
-    return weapon.get_remaining_volume_recursive( include_pocket, check_pocket_tree, expansion )
-           + worn.remaining_volume_recursive( include_pocket, check_pocket_tree );
+    return inventory_.weapon.get_remaining_volume_recursive( include_pocket, check_pocket_tree, expansion )
+           + inventory_.worn.remaining_volume_recursive( include_pocket, check_pocket_tree );
 }
 
 units::mass Character::free_weight_capacity() const
 {
     units::mass weight_capacity = 0_gram;
-    weight_capacity += weapon.get_remaining_weight_capacity();
-    weight_capacity += worn.free_weight_capacity();
+    weight_capacity += inventory_.weapon.get_remaining_weight_capacity();
+    weight_capacity += inventory_.worn.free_weight_capacity();
     return weight_capacity;
 }
 
@@ -556,8 +556,8 @@ units::volume Character::volume_capacity( const std::function<bool( const item_p
         &include_pocket ) const
 {
     units::volume volume_capacity = 0_ml;
-    volume_capacity += weapon.get_volume_capacity( include_pocket );
-    volume_capacity += worn.volume_capacity( include_pocket );
+    volume_capacity += inventory_.weapon.get_volume_capacity( include_pocket );
+    volume_capacity += inventory_.worn.volume_capacity( include_pocket );
     return volume_capacity;
 }
 
@@ -568,11 +568,11 @@ units::volume Character::volume_capacity_recursive(
     units::volume volume_capacity = 0_ml;
     // discard, currently don't care if inventory has to grow in overall volume
     units::volume expansion = 0_ml;
-    volume_capacity += weapon.get_volume_capacity_recursive( include_pocket,
+    volume_capacity += inventory_.weapon.get_volume_capacity_recursive( include_pocket,
         check_pocket_tree,
         expansion
                                                            );
-    for( const item &it : worn.worn ) {
+    for( const item &it : inventory_.worn.worn ) {
         volume_capacity += it.get_volume_capacity_recursive( include_pocket,
             check_pocket_tree,
             expansion
@@ -584,8 +584,8 @@ units::volume Character::volume_capacity_recursive(
 units::volume Character::volume_carried() const
 {
     units::volume volume = 0_ml;
-    volume += weapon.volume();
-    for( const item &it : worn.worn ) {
+    volume += inventory_.weapon.volume();
+    for( const item &it : inventory_.worn.worn ) {
         volume += it.volume();
     }
     return volume;

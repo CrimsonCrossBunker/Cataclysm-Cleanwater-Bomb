@@ -180,7 +180,7 @@ TEST_CASE( "battery-powered_tool_qualities", "[tool][battery][quality]" )
         // Need avatar as "carrier" for the UPS
         Character &they = get_player_character();
         clear_character( they );
-        they.worn.wear_item( they, item( itype_debug_backpack ), false, false );
+        they.inventory_state().worn.wear_item( they, item( itype_debug_backpack ), false, false );
 
         // Use i_add to place everything in the avatar's inventory (backpack)
         // so the UPS power will be available to the cordless drill after modding

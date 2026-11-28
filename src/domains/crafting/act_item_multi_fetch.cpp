@@ -105,7 +105,7 @@ fetch_required_activity_actor::requirements_map( Character &you,
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
     requirement_id things_to_fetch_id = fetch_requirements;
     const requirement_data things_to_fetch = *fetch_requirements;
-    const activity_id activity_to_restore = you.backlog.front().id();
+    const activity_id activity_to_restore = you.mind().backlog.front().id();
     std::vector<std::vector<item_comp>> req_comps = things_to_fetch.get_components();
     std::vector<std::vector<tool_comp>> tool_comps = things_to_fetch.get_tools();
     std::vector<std::vector<quality_requirement>> quality_comps = things_to_fetch.get_qualities();
@@ -386,7 +386,7 @@ bool fetch_required_activity_actor::fetch_activity(
     if( !fetch_activity_valid( you ) ) {
         return false;
     }
-    const activity_id fetch_for_activity = you.backlog.front().id();
+    const activity_id fetch_for_activity = you.mind().backlog.front().id();
     map &here = get_map();
     if( !here.can_put_items_ter_furn( here.get_bub( fetched_item_destination ) ) ) {
         return false;
@@ -441,7 +441,7 @@ bool fetch_required_activity_actor::fetch_activity(
                     // TODO: most of this `else` block should be handled by exactly one function call
 
                     if( it.volume() > volume_allowed || it.weight() > weight_allowed ) {
-                        add_msg_if_player_sees( you, _( "%1s failed to fetch tools." ), you.name );
+                        add_msg_if_player_sees( you, _( "%1s failed to fetch tools." ), you.identity().name );
                         continue;
                     }
                     item leftovers = it;
@@ -478,7 +478,7 @@ bool fetch_required_activity_actor::fetch_activity(
     // nothing was moved or picked up, and nothing can be moved or picked up
     // so call the whole thing off to stop it looping back to this point ad nauseum.
     you.set_moves( 0 );
-    you.activity = player_activity();
-    you.backlog.clear();
+    you.mind().activity = player_activity();
+    you.mind().backlog.clear();
     return false;
 }

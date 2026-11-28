@@ -97,7 +97,7 @@ int water_tank( const vehicle &target, int64_t tank, int64_t liquid, bool for_pu
 
 bool can_siphon( Character &who, map &here, const vehicle &target )
 {
-    if( who.controlling_vehicle || std::abs( target.velocity ) > 100 ) {
+    if( who.body_state().controlling_vehicle || std::abs( target.velocity ) > 100 ) {
         return false;
     }
     if( target.is_appliance() ) {
@@ -263,7 +263,7 @@ void vehicle_liquid_transfer_turn( player_activity &act, Character &who, const i
     const int moved = settle_tank_portion( who, here, liquid, portion, [&]( item & load ) {
         liquid_handler::transfer_liquid( who, load, to, destination_tank, true, false );
     } );
-    if( !lifetime || !context || who.activity.identity_generation() != generation ) {
+    if( !lifetime || !context || who.mind().activity.identity_generation() != generation ) {
         return;
     }
     if( moved > 0 ) {
@@ -375,12 +375,12 @@ bool execute_vehicle_water( Character &who, map &here, vehicle &target,
         }
         who.assign_activity( consume_activity_actor( std::move( source ), target.get_owner(),
                              choice.allow_consequences, allow_theft ) );
-        return static_cast<bool>( who.activity );
+        return static_cast<bool>( who.mind().activity );
     }
     if( choice.operation == "siphon" ) {
         start_owned_liquid_transfer( who, siphon_source( target, position, choice ),
                                      *choice.destination );
-        return static_cast<bool>( who.activity );
+        return static_cast<bool>( who.mind().activity );
     }
     const int tank = water_tank( target, choice.tank, choice.liquid, choice.operation == "purify" );
     if( choice.operation == "purify" ) {
@@ -394,7 +394,7 @@ bool execute_vehicle_water( Character &who, map &here, vehicle &target,
     }
     start_owned_liquid_transfer( who, faucet_source( target, position, choice ),
                                  *choice.destination );
-    return static_cast<bool>( who.activity );
+    return static_cast<bool>( who.mind().activity );
 }
 
 bool is_vehicle_liquid_source( const item_source &source )

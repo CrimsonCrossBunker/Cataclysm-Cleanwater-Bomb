@@ -126,7 +126,7 @@ item &npc::get_healing_item( healing_options try_to_fix, bool first_best )
 
 bool npc::has_painkiller()
 {
-    return inv->has_enough_painkiller( get_pain() );
+    return inventory_.inv->has_enough_painkiller( get_pain() );
 }
 
 bool npc::took_painkiller() const
@@ -138,23 +138,23 @@ bool npc::took_painkiller() const
 
 int npc::get_faction_ver() const
 {
-    return faction_api_version;
+    return identity_.faction_api_version;
 }
 
 void npc::set_faction_ver( int new_version )
 {
-    faction_api_version = new_version;
+    identity_.faction_api_version = new_version;
 }
 
 bool npc::has_faction_relationship( const Character &you,
                                     const npc_factions::relationship flag ) const
 {
     faction *p_fac = you.get_faction();
-    if( !my_fac || !p_fac ) {
+    if( !identity_.my_fac || !p_fac ) {
         return false;
     }
 
-    return my_fac->has_relationship( p_fac->id, flag );
+    return identity_.my_fac->has_relationship( p_fac->id, flag );
 }
 
 bool npc::is_ally( const Character &p ) const
@@ -163,10 +163,10 @@ bool npc::is_ally( const Character &p ) const
         return true;
     }
     if( p.is_avatar() ) {
-        if( my_fac && my_fac->id == faction_your_followers ) {
+        if( identity_.my_fac && identity_.my_fac->id == faction_your_followers ) {
             return true;
         }
-        if( faction_api_version < 2 ) {
+        if( identity_.faction_api_version < 2 ) {
             // legacy attitude support so let's be specific here
             if( attitude == NPCATT_FOLLOW || attitude == NPCATT_LEAD ||
                 attitude == NPCATT_WAIT || mission == NPC_MISSION_ACTIVITY ||
@@ -177,10 +177,10 @@ bool npc::is_ally( const Character &p ) const
         }
     } else {
         const npc &guy = dynamic_cast<const npc &>( p );
-        if( my_fac && guy.get_faction() && my_fac->id == guy.get_faction()->id ) {
+        if( identity_.my_fac && guy.get_faction() && identity_.my_fac->id == guy.get_faction()->id ) {
             return true;
         }
-        if( faction_api_version < 2 ) {
+        if( identity_.faction_api_version < 2 ) {
             Character &player_character = get_player_character();
             if( is_ally( player_character ) && guy.is_ally( player_character ) ) {
                 return true;
@@ -213,7 +213,7 @@ bool npc::guaranteed_hostile() const
 {
     return ( attitude_to( get_player_character() ) == Attitude::HOSTILE ) ||
            is_enemy() ||
-           ( my_fac && my_fac->likes_u < -10 );
+           ( identity_.my_fac && identity_.my_fac->likes_u < -10 );
 }
 
 bool npc::is_walking_with() const
@@ -230,10 +230,10 @@ bool npc::can_follow_player_now() const
         return false;
     }
     const Character &player = get_player_character();
-    if( player.in_vehicle && !in_vehicle ) {
+    if( player.body_state().in_vehicle && !body_state_.in_vehicle ) {
         return false;
     }
-    if( player.in_vehicle && in_vehicle ) {
+    if( player.body_state().in_vehicle && body_state_.in_vehicle ) {
         return false;
     }
     return true;
@@ -285,7 +285,7 @@ bool npc::is_patrolling() const
 
 bool npc::has_player_activity() const
 {
-    return activity && mission == NPC_MISSION_ACTIVITY && attitude == NPCATT_ACTIVITY;
+    return mind_.activity && mission == NPC_MISSION_ACTIVITY && attitude == NPCATT_ACTIVITY;
 }
 
 bool npc::is_travelling() const
@@ -371,7 +371,7 @@ void npc::npc_dismount()
 {
     map &here = get_map();
 
-    if( !mounted_creature || !has_effect( effect_riding ) ) {
+    if( !body_state_.mounted_creature || !has_effect( effect_riding ) ) {
         add_msg_debug( debugmode::DF_NPC,
                        "NPC %s tried to dismount, but they have no mount, or they are not riding",
                        disp_name() );
@@ -389,13 +389,13 @@ void npc::npc_dismount()
         return;
     }
     remove_effect( effect_riding );
-    if( mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) &&
-        !mounted_creature->type->mech_weapon.is_empty() ) {
+    if( body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) &&
+        !body_state_.mounted_creature->type->mech_weapon.is_empty() ) {
         get_wielded_item().remove_item();
     }
-    mounted_creature->remove_effect( effect_ridden );
-    mounted_creature->add_effect( effect_controlled, 5_turns );
-    mounted_creature = nullptr;
+    body_state_.mounted_creature->remove_effect( effect_ridden );
+    body_state_.mounted_creature->add_effect( effect_controlled, 5_turns );
+    body_state_.mounted_creature = nullptr;
     setpos( here, *pnt );
     mod_moves( -get_speed() );
 }
@@ -607,7 +607,7 @@ void npc::set_mission( npc_mission new_mission )
         mission = new_mission;
     }
     if( mission == NPC_MISSION_ACTIVITY ) {
-        current_activity_id = activity.id();
+        current_activity_id = mind_.activity.id();
     }
 }
 

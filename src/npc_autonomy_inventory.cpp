@@ -260,7 +260,7 @@ void remove_quantity( item_location source, int quantity )
 double npc::autonomous_outfit_penalty( const item &candidate, const item *previous )
 {
     std::list<item> projected;
-    for( const item_location &loc : worn.top_items_loc( *this ) ) {
+    for( const item_location &loc : inventory_.worn.top_items_loc( *this ) ) {
         if( &*loc != previous ) {
             projected.push_back( *loc );
         }
@@ -268,7 +268,7 @@ double npc::autonomous_outfit_penalty( const item &candidate, const item *previo
     outfit next( projected );
     std::map<bodypart_id, encumbrance_data> before;
     std::map<bodypart_id, encumbrance_data> after;
-    worn.item_encumb( before, null_item_reference(), *this );
+    inventory_.worn.item_encumb( before, null_item_reference(), *this );
     next.item_encumb( after, candidate, *this );
     double penalty = 0;
     for( const auto &bp : after ) {
@@ -314,7 +314,7 @@ bool npc::autonomous_continue_plan()
         return false;
     }
     const Character *leader = follower_leader();
-    if( !is_safe() || activity || in_vehicle || in_sleep_state() ||
+    if( !is_safe() || mind_.activity || body_state_.in_vehicle || in_sleep_state() ||
         sees_dangerous_field( pos_bub() ) ) {
         return false;
     }
@@ -325,7 +325,7 @@ bool npc::autonomous_continue_plan()
         return false;
     }
     map &here = get_map();
-    if( external && ( !leader || leader->in_vehicle || !sees( here, *leader ) ||
+    if( external && ( !leader || leader->body_state().in_vehicle || !sees( here, *leader ) ||
                       rl_dist( pos_bub(), leader->pos_bub() ) > 4 ) ) {
         return false;
     }
@@ -337,7 +337,7 @@ bool npc::autonomous_continue_plan()
         npc *recipient = nullptr;
         for( npc &other : g->all_npcs() ) {
             if( other.getID() == *plan.recipient && is_autonomy_teammate( other ) && !other.is_dead_state() &&
-                !other.in_vehicle && other.is_safe() && sees( here, other ) &&
+                !other.body_state().in_vehicle && other.is_safe() && sees( here, other ) &&
                 other.rules.has_flag( ally_rule::share_supplies ) &&
                 rl_dist( pos_bub(), other.pos_bub() ) <= 3 ) {
                 recipient = &other;
@@ -475,7 +475,7 @@ bool npc::autonomous_continue_plan()
             if( plan.task == npc_autonomy_task::share && plan.recipient ) {
                 for( npc &other : g->all_npcs() ) {
                     if( other.getID() != *plan.recipient || !is_autonomy_teammate( other ) || other.is_dead() ||
-                        other.in_vehicle || !other.is_safe() ||
+                        other.body_state().in_vehicle || !other.is_safe() ||
                         !other.rules.has_flag( ally_rule::share_supplies ) ||
                         rl_dist( pos_bub(), other.pos_bub() ) > 1 || !sees( here, other ) ) {
                         continue;
@@ -492,9 +492,9 @@ bool npc::autonomous_continue_plan()
             } else if( plan.task == npc_autonomy_task::deposit ) {
                 const tripoint_bub_ms p = here.get_bub( plan.destination );
                 zone_manager &zones = zone_manager::get_manager();
-                const zone_type_id type = zones.get_near_zone_type_for_item( part, pos_abs(), 1, fac_id );
+                const zone_type_id type = zones.get_near_zone_type_for_item( part, pos_abs(), 1, identity_.fac_id );
                 const auto destinations = type.is_null() ? std::unordered_set<tripoint_abs_ms>() :
-                                          zones.get_near( type, pos_abs(), 1, &part, fac_id );
+                                          zones.get_near( type, pos_abs(), 1, &part, identity_.fac_id );
                 if( destinations.count( plan.destination ) != 0 &&
                     !here.veh_at( p ) && rl_dist( pos_bub(), p ) <= 1 && here.can_put_items( p ) &&
                     !sees_dangerous_field( p ) && sees( here, p ) &&
@@ -564,7 +564,7 @@ bool npc::autonomous_gun_readiness( const item_location &gun, item &prepared,
 
 bool npc::autonomous_carried_weapon_step()
 {
-    if( !is_player_ally() || attitude != NPCATT_FOLLOW || activity || in_vehicle ||
+    if( !is_player_ally() || attitude != NPCATT_FOLLOW || mind_.activity || body_state_.in_vehicle ||
         in_sleep_state() || sees_dangerous_field( pos_bub() ) ||
         rules.has_flag( ally_rule::forbid_engage ) ||
         rules.engagement == combat_engagement::NONE ) {
@@ -596,7 +596,7 @@ bool npc::autonomous_carried_weapon_step()
                    most_accurate_aiming_method_limit( weapon ) ) ) :
                std::max( 1, weapon.reach_range( *this ).first );
     };
-    cached_info.erase( "weapon_value" );
+    mind_.cached_info.erase( "weapon_value" );
     const double current = npc_autonomy::combat_weapon_value(
                                evaluate_weapon( held ? *held : null_item_reference() ), distance,
                                held ? range( *held ) : 1, 0 );
@@ -641,7 +641,7 @@ bool npc::autonomous_carried_weapon_step()
 bool npc::autonomous_reload_step()
 {
     if( !autonomous_maintenance_allowed() || !rules.has_flag( ally_rule::use_guns ) ||
-        activity || in_sleep_state() || in_vehicle ||
+        mind_.activity || in_sleep_state() || body_state_.in_vehicle ||
         sees_dangerous_field( pos_bub() ) ) {
         return false;
     }
@@ -731,11 +731,11 @@ bool npc::autonomous_reload_step()
         autonomous_announce( "reload", _( "我先准备弹药，再掩护你。" ) );
         if( opt.target->reload( *this, opt.ammo, opt.qty(), opt.pocket_index ) ) {
             mod_moves( -cost );
-            recoil = MAX_RECOIL;
+            body_state_.recoil = MAX_RECOIL;
             invalidate_range_cache();
             has_new_items = true;
-            cached_info.erase( "weapon_value" );
-            cached_info.erase( "reloadables" );
+            mind_.cached_info.erase( "weapon_value" );
+            mind_.cached_info.erase( "reloadables" );
             refresh_autonomous_inventory( true );
             autonomy.reason = _( "正在利用敌人接近前的空隙准备弹药。" );
             return true;
@@ -796,8 +796,8 @@ bool npc::autonomous_organize_step()
 
 bool npc::autonomous_supply_step()
 {
-    if( !is_player_ally() || attitude != NPCATT_FOLLOW || !is_safe() || in_vehicle ||
-        activity || in_sleep_state() || sees_dangerous_field( pos_bub() ) ||
+    if( !is_player_ally() || attitude != NPCATT_FOLLOW || !is_safe() || body_state_.in_vehicle ||
+        mind_.activity || in_sleep_state() || sees_dangerous_field( pos_bub() ) ||
         calendar::turn - autonomy.supplies_checked <
         npc_autonomy::cadence( 10_seconds, getID().get_value() ) ) {
         return false;
@@ -806,7 +806,7 @@ bool npc::autonomous_supply_step()
     std::vector<npc *> recipients;
     for( npc &other : g->all_npcs() ) {
         if( rules.has_flag( ally_rule::share_supplies ) &&
-            &other != this && is_autonomy_teammate( other ) && !other.is_dead() && !other.in_vehicle &&
+            &other != this && is_autonomy_teammate( other ) && !other.is_dead() && !other.body_state().in_vehicle &&
             other.is_safe() && other.rules.has_flag( ally_rule::share_supplies ) &&
             rl_dist( pos_bub(), other.pos_bub() ) <= 3 && sees( get_map(), other ) ) {
             other.refresh_autonomous_inventory();
@@ -885,11 +885,11 @@ bool npc::autonomous_supply_step()
             part.charges = deposit_quantity;
         }
         zone_manager &zones = zone_manager::get_manager();
-        const zone_type_id type = zones.get_near_zone_type_for_item( part, pos_abs(), 1, fac_id );
+        const zone_type_id type = zones.get_near_zone_type_for_item( part, pos_abs(), 1, identity_.fac_id );
         if( type.is_null() ) {
             return VisitResponse::NEXT;
         }
-        const auto destinations = zones.get_near( type, pos_abs(), 1, &part, fac_id );
+        const auto destinations = zones.get_near( type, pos_abs(), 1, &part, identity_.fac_id );
         map &here = get_map();
         for( const tripoint_bub_ms &p : here.points_in_radius( pos_bub(), 1 ) ) {
             if( destinations.count( here.get_abs( p ) ) == 0 || here.veh_at( p ) ||

@@ -134,8 +134,8 @@ static avatar &prepare_grappler( const std::string &style = "style_judo" )
     dude.set_all_skills( 5 );
     dude.remove_weapon();
     const matype_id martial_art( style );
-    dude.martial_arts_data->add_martialart( martial_art );
-    dude.martial_arts_data->set_style( martial_art );
+    dude.progression().martial_arts_data->add_martialart( martial_art );
+    dude.progression().martial_arts_data->set_style( martial_art );
     dude.set_moves( 1000 );
     return dude;
 }
@@ -284,7 +284,7 @@ TEST_CASE( "critical_only_techniques_are_automatic_not_manually_forced",
            "[martial_arts][active_technique]" )
 {
     avatar &dude = prepare_grappler();
-    dude.martial_arts_data->reset_style();
+    dude.progression().martial_arts_data->reset_style();
     dude.set_wielded_item( item( itype_sword_metal_fencing ) );
 
     monster &target = spawn_test_monster( "mon_feral_human_pipe", dude_pos + tripoint::east );
@@ -307,14 +307,14 @@ TEST_CASE( "active_techniques_include_current_style_and_weapon_attacks",
     standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     clear_character( dude, true );
     dude.set_wielded_item( item( itype_test_weapon1 ) );
-    dude.martial_arts_data->add_martialart( test_style_ma1 );
-    dude.martial_arts_data->set_style( test_style_ma1 );
+    dude.progression().martial_arts_data->add_martialart( test_style_ma1 );
+    dude.progression().martial_arts_data->set_style( test_style_ma1 );
 
     const std::vector<matec_id> available = dude.active_techniques();
     CHECK( std::find( available.begin(), available.end(), test_active_strike ) != available.end() );
     CHECK( std::find( available.begin(), available.end(), test_technique ) == available.end() );
 
-    dude.martial_arts_data->reset_style();
+    dude.progression().martial_arts_data->reset_style();
     const std::vector<matec_id> without_style = dude.active_techniques();
     CHECK( std::find( without_style.begin(), without_style.end(), test_active_strike ) ==
            without_style.end() );
@@ -336,20 +336,20 @@ TEST_CASE( "active_techniques_include_current_style_and_weapon_attacks",
     CHECK( std::find( critical_techniques.begin(), critical_techniques.end(), precise ) ==
            critical_techniques.end() );
     const std::vector<matec_id> automatic_techniques =
-        dude.martial_arts_data->get_all_techniques( dude.used_weapon(), dude );
+        dude.progression().martial_arts_data->get_all_techniques( dude.used_weapon(), dude );
     CHECK( std::find( automatic_techniques.begin(), automatic_techniques.end(), precise ) !=
            automatic_techniques.end() );
 
     dude.remove_weapon();
     const matype_id boxing( style_boxing );
     const matec_id cross( tec_boxing_cross );
-    dude.martial_arts_data->add_martialart( boxing );
-    dude.martial_arts_data->set_style( boxing );
+    dude.progression().martial_arts_data->add_martialart( boxing );
+    dude.progression().martial_arts_data->set_style( boxing );
     REQUIRE_FALSE( cross->manual_activation );
     const std::vector<matec_id> boxing_techniques = dude.active_techniques();
     CHECK( std::find( boxing_techniques.begin(), boxing_techniques.end(), cross ) !=
            boxing_techniques.end() );
-    dude.martial_arts_data->reset_style();
+    dude.progression().martial_arts_data->reset_style();
     const std::vector<matec_id> reset_techniques = dude.active_techniques();
     CHECK( std::find( reset_techniques.begin(), reset_techniques.end(), cross ) ==
            reset_techniques.end() );
@@ -484,7 +484,7 @@ TEST_CASE( "active_reach_techniques_validate_range_and_obstructions",
         CHECK( melee::get_stats().attack_count == 1 );
         CHECK( dude.get_moves() < 1000 );
     }
-    CHECK_FALSE( dude.reach_attacking );
+    CHECK_FALSE( dude.body_state().reach_attacking );
 }
 
 TEST_CASE( "active_technique_definitions_allow_conditional_reach_but_not_critical_only_attacks",
@@ -518,8 +518,8 @@ TEST_CASE( "active_technique_rechecks_target_and_spends_one_melee_attack",
     avatar &dude = get_avatar();
     dude.setpos( get_map(), dude_pos );
     dude.set_wielded_item( item( itype_test_weapon1 ) );
-    dude.martial_arts_data->add_martialart( test_style_ma1 );
-    dude.martial_arts_data->set_style( test_style_ma1 );
+    dude.progression().martial_arts_data->add_martialart( test_style_ma1 );
+    dude.progression().martial_arts_data->set_style( test_style_ma1 );
     monster &adjacent = spawn_test_monster( "mon_zombie", dude_pos + tripoint_rel_ms( 1, 0, 0 ) );
     monster &distant = spawn_test_monster( "mon_zombie", dude_pos + tripoint_rel_ms( 3, 0, 0 ) );
     dude.set_moves( 1000 );
@@ -532,9 +532,9 @@ TEST_CASE( "active_technique_rechecks_target_and_spends_one_melee_attack",
 
     CHECK_FALSE( dude.use_active_technique( adjacent, test_technique ) );
     CHECK_FALSE( dude.use_active_technique( distant, test_active_strike ) );
-    dude.martial_arts_data->reset_style();
+    dude.progression().martial_arts_data->reset_style();
     CHECK_FALSE( dude.use_active_technique( adjacent, test_active_strike ) );
-    dude.martial_arts_data->set_style( test_style_ma1 );
+    dude.progression().martial_arts_data->set_style( test_style_ma1 );
     CHECK( dude.get_moves() == moves_before );
     CHECK( dude.get_stamina() == stamina_before );
 
@@ -591,8 +591,8 @@ TEST_CASE( "active_technique_accuracy_bonus_modifies_the_attack_roll",
     avatar &dude = get_avatar();
     dude.setpos( get_map(), dude_pos );
     dude.set_wielded_item( item( itype_test_weapon1 ) );
-    dude.martial_arts_data->add_martialart( test_style_ma1 );
-    dude.martial_arts_data->set_style( test_style_ma1 );
+    dude.progression().martial_arts_data->add_martialart( test_style_ma1 );
+    dude.progression().martial_arts_data->set_style( test_style_ma1 );
     dude.set_moves( 1000 );
 
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
@@ -612,8 +612,8 @@ TEST_CASE( "active_technique_notifies_allied_npc_once_on_hit_or_miss",
     avatar &dude = get_avatar();
     dude.setpos( get_map(), dude_pos );
     dude.set_wielded_item( item( itype_test_weapon1 ) );
-    dude.martial_arts_data->add_martialart( test_style_ma1 );
-    dude.martial_arts_data->set_style( test_style_ma1 );
+    dude.progression().martial_arts_data->add_martialart( test_style_ma1 );
+    dude.progression().martial_arts_data->set_style( test_style_ma1 );
     dude.set_moves( 1000 );
 
     npc &target = spawn_npc( ( dude_pos + tripoint::east ).xy(), "test_talker" );
@@ -647,8 +647,8 @@ TEST_CASE( "active_technique_cooldown_tracks_execution_and_game_time",
     avatar &dude = get_avatar();
     dude.setpos( get_map(), dude_pos );
     dude.set_wielded_item( item( itype_test_weapon1 ) );
-    dude.martial_arts_data->add_martialart( test_style_ma1 );
-    dude.martial_arts_data->set_style( test_style_ma1 );
+    dude.progression().martial_arts_data->add_martialart( test_style_ma1 );
+    dude.progression().martial_arts_data->set_style( test_style_ma1 );
 
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
     target.set_dodge_bonus( 10000 );
@@ -658,9 +658,9 @@ TEST_CASE( "active_technique_cooldown_tracks_execution_and_game_time",
     target.setpos( get_map(), dude_pos + tripoint( 3, 0, 0 ) );
     CHECK_FALSE( dude.use_active_technique( target, test_manual_cooldown_strike ) );
     target.setpos( get_map(), dude_pos + tripoint::east );
-    dude.martial_arts_data->reset_style();
+    dude.progression().martial_arts_data->reset_style();
     CHECK_FALSE( dude.use_active_technique( target, test_manual_cooldown_strike ) );
-    dude.martial_arts_data->set_style( test_style_ma1 );
+    dude.progression().martial_arts_data->set_style( test_style_ma1 );
     CHECK( dude.technique_cooldown_remaining( test_manual_cooldown_strike ) == 0_turns );
     CHECK( dude.get_moves() == moves_before );
     dude.start_technique_cooldown( RAPID );
@@ -684,11 +684,11 @@ TEST_CASE( "active_technique_cooldown_tracks_execution_and_game_time",
 
     calendar::turn += 4_seconds;
     CHECK( dude.technique_cooldown_remaining( test_manual_cooldown_strike ) == 6_seconds );
-    dude.martial_arts_data->reset_style();
+    dude.progression().martial_arts_data->reset_style();
     dude.remove_weapon();
     CHECK( dude.technique_cooldown_remaining( test_manual_cooldown_strike ) == 6_seconds );
     dude.set_wielded_item( item( itype_test_weapon1 ) );
-    dude.martial_arts_data->set_style( test_style_ma1 );
+    dude.progression().martial_arts_data->set_style( test_style_ma1 );
     calendar::turn += 6_seconds;
     CHECK( dude.technique_cooldown_remaining( test_manual_cooldown_strike ) == 0_turns );
     CHECK( dude.active_technique_cooldowns().empty() );
@@ -820,8 +820,8 @@ TEST_CASE( "Martial_art_required_weapon_categories", "[martial_arts]" )
         CHECK( !buff1->is_valid_character( dude ) );
         CHECK( !buff2->is_valid_character( dude ) );
         dude.wield( weap2 );
-        dude.martial_arts_data->add_martialart( test_style_ma1 );
-        dude.martial_arts_data->set_style( test_style_ma1, false );
+        dude.progression().martial_arts_data->add_martialart( test_style_ma1 );
+        dude.progression().martial_arts_data->set_style( test_style_ma1, false );
         CHECK( buff1->is_valid_character( dude ) );
         CHECK( !buff2->is_valid_character( dude ) );
     }
@@ -836,8 +836,8 @@ TEST_CASE( "Martial_art_required_weapon_categories", "[martial_arts]" )
         clear_character( dude, true );
         CHECK( !tec->is_valid_character( dude ) );
         dude.wield( weap2 );
-        dude.martial_arts_data->add_martialart( test_style_ma1 );
-        dude.martial_arts_data->set_style( test_style_ma1, false );
+        dude.progression().martial_arts_data->add_martialart( test_style_ma1 );
+        dude.progression().martial_arts_data->set_style( test_style_ma1, false );
         CHECK( tec->is_valid_character( dude ) );
     }
 }
@@ -847,8 +847,8 @@ TEST_CASE( "Attack_vector_test", "[martial_arts][limb]" )
     clear_map_without_vision();
     standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     clear_character( dude );
-    dude.martial_arts_data->add_martialart( test_style_ma1 );
-    dude.martial_arts_data->set_style( test_style_ma1, false );
+    dude.progression().martial_arts_data->add_martialart( test_style_ma1 );
+    dude.progression().martial_arts_data->set_style( test_style_ma1, false );
     monster &target_1 = spawn_test_monster( "mon_zombie_fat", dude_pos + tripoint::east );
     const matec_id &tec = *test_style_ma1->techniques.find( test_vector_tech_1 );
     const matec_id &tec2 = *test_style_ma1->techniques.find( test_vector_tech_2 );
@@ -912,8 +912,8 @@ TEST_CASE( "Martial_art_technique_conditionals", "[martial_arts]" )
     const tripoint_bub_ms target_2_pos = dude_pos + tripoint::north;
     const tripoint_bub_ms target_3_pos = dude_pos + tripoint::west;
     clear_character( dude, true );
-    dude.martial_arts_data->add_martialart( test_style_ma1 );
-    dude.martial_arts_data->set_style( test_style_ma1, false );
+    dude.progression().martial_arts_data->add_martialart( test_style_ma1 );
+    dude.progression().martial_arts_data->set_style( test_style_ma1, false );
     REQUIRE( dude.get_size() == 3 );
     SECTION( "Test sweep" ) {
         const matec_id &tec = *test_style_ma1->techniques.find( test_tech_condition_sweep );
@@ -1002,7 +1002,7 @@ TEST_CASE( "automatic_martial_style_weapon_preferences", "[martial_arts]" )
 {
     standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     clear_character( dude, true );
-    character_martial_arts &arts = *dude.martial_arts_data;
+    character_martial_arts &arts = *dude.progression().martial_arts_data;
     const matype_id none( style_none );
     arts.add_martialart( test_style_ma1 );
     dude.set_wielded_item( item( itype_test_weapon1 ) );
@@ -1088,13 +1088,13 @@ TEST_CASE( "active_technique_cooldowns_commit_on_misses_but_not_rejected_attacks
     dude.set_wielded_item( item( itype_test_weapon1 ) );
     const matype_id &style = test_style_cooldown;
     const matec_id &technique = test_active_cooldown_strike;
-    dude.martial_arts_data->add_martialart( style );
-    dude.martial_arts_data->set_style( style );
+    dude.progression().martial_arts_data->add_martialart( style );
+    dude.progression().martial_arts_data->set_style( style );
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
     dude.set_moves( 1000 );
     CHECK_FALSE( dude.use_active_technique( dude, technique ) );
     CHECK( dude.get_moves() == 1000 );
-    CHECK( dude.martial_arts_data->technique_cooldown_remaining( technique ) == 0_turns );
+    CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique ) == 0_turns );
 
     target.set_dodge_bonus( 1000 );
     REQUIRE( dude.active_technique_availability( technique ).success() );
@@ -1107,7 +1107,7 @@ TEST_CASE( "active_technique_cooldowns_commit_on_misses_but_not_rejected_attacks
     CHECK( melee::get_stats().hit_count == 0 );
     CHECK( target.get_hp() == hp_before );
     CHECK( dude.get_moves() < 1000 );
-    CHECK( dude.martial_arts_data->technique_cooldown_remaining( technique ) == 8_seconds );
+    CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique ) == 8_seconds );
     CHECK_FALSE( dude.active_technique_availability( technique ).success() );
     const std::vector<matec_id> visible = dude.active_techniques( true );
     CHECK( std::find( visible.begin(), visible.end(), technique ) != visible.end() );
@@ -1118,11 +1118,11 @@ TEST_CASE( "active_technique_cooldowns_commit_on_misses_but_not_rejected_attacks
     CHECK( dude.get_moves() == moves_after );
     dude.remove_weapon();
     dude.set_wielded_item( item( itype_test_weapon1 ) );
-    CHECK( dude.martial_arts_data->technique_cooldown_remaining( technique ) == 8_seconds );
+    CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique ) == 8_seconds );
     calendar::turn += 8_seconds;
     CHECK( dude.active_technique_availability( technique ).success() );
     REQUIRE( dude.use_active_technique( target, technique ) );
-    CHECK( dude.martial_arts_data->technique_cooldown_remaining( technique ) == 8_seconds );
+    CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique ) == 8_seconds );
 }
 
 TEST_CASE( "active_technique_cooldown_definitions_validate_durations",
@@ -1152,7 +1152,7 @@ TEST_CASE( "active_technique_cooldowns_do_not_disable_automatic_techniques",
     dude.set_wielded_item( item( itype_sword_metal_fencing ) );
     const matec_id technique( RAPID );
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
-    dude.martial_arts_data->start_technique_cooldown( technique, 8_seconds );
+    dude.progression().martial_arts_data->start_technique_cooldown( technique, 8_seconds );
     CHECK_FALSE( dude.active_technique_availability( technique ).success() );
     CHECK( dude.evaluate_technique( technique, target, dude.used_weapon(), false, false, false ) );
 }

@@ -301,7 +301,7 @@ TEST_CASE( "synchronous_door_close_uses_the_actual_actor", "[gates][network]" )
     remote.setpos( here, you.pos_bub() );
     remote.set_moves( 1000 );
     you.set_moves( 2000 );
-    remote.activity = player_activity( ACT_WAIT, 500 );
+    remote.mind().activity = player_activity( ACT_WAIT, 500 );
     const tripoint_bub_ms target = you.pos_bub() + point::east;
 
     SECTION( "close completes without replacing a remote activity" ) {
@@ -323,8 +323,8 @@ TEST_CASE( "synchronous_door_close_uses_the_actual_actor", "[gates][network]" )
         CHECK( remote.get_moves() == 1000 );
     }
     CHECK( you.get_moves() == 2000 );
-    CHECK( remote.activity.id() == ACT_WAIT );
-    CHECK( remote.activity.moves_left == 500 );
+    CHECK( remote.mind().activity.id() == ACT_WAIT );
+    CHECK( remote.mind().activity.moves_left == 500 );
 }
 
 TEST_CASE( "shared_open_uses_actual_actor_and_charges_only_success",
@@ -342,7 +342,7 @@ TEST_CASE( "shared_open_uses_actual_actor_and_charges_only_success",
     you.set_moves( 2000 );
     remote.set_moves( 1000 );
     const int moves = actor.get_moves();
-    actor.activity = player_activity( ACT_WAIT, 500 );
+    actor.mind().activity = player_activity( ACT_WAIT, 500 );
     sounds::reset_sounds();
 
     SECTION( "a closed door opens once" ) {
@@ -388,8 +388,8 @@ TEST_CASE( "shared_open_uses_actual_actor_and_charges_only_success",
     } else {
         CHECK( remote.get_moves() == 1000 );
     }
-    CHECK( actor.activity.id() == ACT_WAIT );
-    CHECK( actor.activity.moves_left == 500 );
+    CHECK( actor.mind().activity.id() == ACT_WAIT );
+    CHECK( actor.mind().activity.moves_left == 500 );
     sounds::reset_sounds();
 }
 
@@ -405,41 +405,41 @@ TEST_CASE( "open_activity_keeps_delayed_settlement_and_rechecks_target",
     here.ter_set( target, ter_t_door_c );
     you.set_moves( 100 );
     you.assign_activity( open_tile_activity_actor( target ) );
-    REQUIRE_FALSE( you.activity.is_null() );
-    REQUIRE( you.activity.moves_total == 100 );
+    REQUIRE_FALSE( you.mind().activity.is_null() );
+    REQUIRE( you.mind().activity.moves_total == 100 );
     REQUIRE( here.ter( target ) == ter_t_door_c );
     REQUIRE( you.get_moves() == 100 );
 
     if( GENERATE( false, true ) ) {
         std::ostringstream saved;
         JsonOut output( saved );
-        you.activity.serialize( output );
-        you.activity.set_to_null();
-        you.activity.deserialize( json_loader::from_string( saved.str() ).get_object() );
-        REQUIRE( you.activity.id() == ACT_OPEN_TILE );
-        REQUIRE( you.activity.moves_total == 100 );
-        REQUIRE( you.activity.moves_left == 100 );
+        you.mind().activity.serialize( output );
+        you.mind().activity.set_to_null();
+        you.mind().activity.deserialize( json_loader::from_string( saved.str() ).get_object() );
+        REQUIRE( you.mind().activity.id() == ACT_OPEN_TILE );
+        REQUIRE( you.mind().activity.moves_total == 100 );
+        REQUIRE( you.mind().activity.moves_left == 100 );
         REQUIRE( here.ter( target ) == ter_t_door_c );
         REQUIRE( you.get_moves() == 100 );
     }
 
     SECTION( "normal activity completes through the production activity driver" ) {
-        you.activity.do_turn( you );
+        you.mind().activity.do_turn( you );
         CHECK( here.ter( target ) == ter_t_door_o );
         CHECK( you.get_moves() == 0 );
-        CHECK( you.activity.is_null() );
+        CHECK( you.mind().activity.is_null() );
     }
     SECTION( "another actor locks the door before completion" ) {
         here.ter_set( target, ter_t_door_locked );
-        you.activity.do_turn( you );
+        you.mind().activity.do_turn( you );
         CHECK( here.ter( target ) == ter_t_door_locked );
-        CHECK( you.activity.is_null() );
+        CHECK( you.mind().activity.is_null() );
     }
     SECTION( "the actor moved away before completion" ) {
         you.setpos( here, tripoint_bub_ms( 65, 60, 0 ) );
-        you.activity.do_turn( you );
+        you.mind().activity.do_turn( you );
         CHECK( here.ter( target ) == ter_t_door_c );
-        CHECK( you.activity.is_null() );
+        CHECK( you.mind().activity.is_null() );
     }
 }
 
@@ -530,20 +530,20 @@ TEST_CASE( "close_activity_revalidates_vehicle_identity_and_parts",
     veh->refresh();
     here.add_vehicle_to_cache( veh );
     actor.assign_activity( close_tile_activity_actor( target ) );
-    REQUIRE_FALSE( actor.activity.is_null() );
+    REQUIRE_FALSE( actor.mind().activity.is_null() );
     REQUIRE( veh->part( door ).open );
 
     if( GENERATE( false, true ) ) {
         std::ostringstream saved;
         JsonOut output( saved );
-        actor.activity.serialize( output );
-        actor.activity.set_to_null();
-        actor.activity.deserialize( json_loader::from_string( saved.str() ).get_object() );
-        REQUIRE( actor.activity.id() == ACT_CLOSE_TILE );
+        actor.mind().activity.serialize( output );
+        actor.mind().activity.set_to_null();
+        actor.mind().activity.deserialize( json_loader::from_string( saved.str() ).get_object() );
+        REQUIRE( actor.mind().activity.id() == ACT_CLOSE_TILE );
     }
 
     SECTION( "unchanged target closes" ) {
-        actor.activity.actor->finish( actor.activity, actor );
+        actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK_FALSE( veh->part( door ).open );
     }
     SECTION( "removing an earlier part preserves the intended door" ) {
@@ -553,13 +553,13 @@ TEST_CASE( "close_activity_revalidates_vehicle_identity_and_parts",
         door = veh->next_part_to_close( 0 );
         REQUIRE( door >= 0 );
         REQUIRE( veh->part( door ).get_base().uid().get_value() == door_uid );
-        actor.activity.actor->finish( actor.activity, actor );
+        actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK_FALSE( veh->part( door ).open );
     }
     SECTION( "removing the door cancels safely" ) {
         veh->remove_part( veh->part( door ) );
         veh->part_removal_cleanup( here );
-        actor.activity.actor->finish( actor.activity, actor );
+        actor.mind().activity.actor->finish( actor.mind().activity, actor );
     }
     SECTION( "a replacement door is not the original target" ) {
         veh->remove_part( veh->part( door ) );
@@ -567,17 +567,17 @@ TEST_CASE( "close_activity_revalidates_vehicle_identity_and_parts",
         door = veh->install_part( here, point_rel_ms::zero, vpart_door );
         REQUIRE( door >= 0 );
         veh->open( here, door );
-        actor.activity.actor->finish( actor.activity, actor );
+        actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK( veh->part( door ).open );
     }
     SECTION( "a missing vehicle cancels safely" ) {
         here.destroy_vehicle( veh );
-        actor.activity.actor->finish( actor.activity, actor );
+        actor.mind().activity.actor->finish( actor.mind().activity, actor );
     }
     SECTION( "a vehicle that moved away is not closed" ) {
         here.displace_vehicle( *veh, tripoint_rel_ms::east );
         REQUIRE_FALSE( here.veh_at( target ) );
-        actor.activity.actor->finish( actor.activity, actor );
+        actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK( veh->part( door ).open );
     }
     SECTION( "a different vehicle at the same tile is not closed" ) {
@@ -592,23 +592,23 @@ TEST_CASE( "close_activity_revalidates_vehicle_identity_and_parts",
         REQUIRE( door >= 0 );
         veh->open( here, door );
         here.add_vehicle_to_cache( veh );
-        actor.activity.actor->finish( actor.activity, actor );
+        actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK( veh->part( door ).open );
     }
     SECTION( "an actor who moved away cannot close the door" ) {
         actor.setpos( here, tripoint_bub_ms( 65, 65, 0 ) );
-        actor.activity.actor->finish( actor.activity, actor );
+        actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK( veh->part( door ).open );
     }
     SECTION( "a new obstacle prevents completion" ) {
         monster &obstacle = spawn_test_monster( "mon_zombie", target );
         REQUIRE( obstacle.pos_bub() == target );
-        actor.activity.actor->finish( actor.activity, actor );
+        actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK( veh->part( door ).open );
     }
     SECTION( "another actor already closed the door" ) {
         veh->close( here, door );
-        actor.activity.actor->finish( actor.activity, actor );
+        actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK_FALSE( veh->part( door ).open );
     }
     SECTION( "legacy activities without a target identity cancel safely" ) {
@@ -622,8 +622,8 @@ TEST_CASE( "close_activity_revalidates_vehicle_identity_and_parts",
         output.end_object();
         JsonValue data = json_loader::from_string( saved.str() );
         const auto legacy = close_tile_activity_actor::deserialize( data );
-        actor.activity = player_activity( *legacy );
-        actor.activity.actor->finish( actor.activity, actor );
+        actor.mind().activity = player_activity( *legacy );
+        actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK( veh->part( door ).open );
     }
     SECTION( "modern activities ignore stale bubble coordinates and indices" ) {
@@ -639,11 +639,11 @@ TEST_CASE( "close_activity_revalidates_vehicle_identity_and_parts",
         output.end_object();
         JsonValue data = json_loader::from_string( saved.str() );
         const auto restored = close_tile_activity_actor::deserialize( data );
-        actor.activity = player_activity( *restored );
-        actor.activity.actor->finish( actor.activity, actor );
+        actor.mind().activity = player_activity( *restored );
+        actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK_FALSE( veh->part( door ).open );
     }
-    CHECK( actor.activity.is_null() );
+    CHECK( actor.mind().activity.is_null() );
 }
 
 TEST_CASE( "close_activity_resolves_fake_vehicle_doors", "[gates][close][vehicle][regression]" )
@@ -681,9 +681,9 @@ TEST_CASE( "close_activity_resolves_fake_vehicle_doors", "[gates][close][vehicle
         }
         REQUIRE( reachable );
         you.assign_activity( close_tile_activity_actor( target ) );
-        REQUIRE_FALSE( you.activity.is_null() );
-        you.activity.actor->finish( you.activity, you );
-        CHECK( you.activity.is_null() );
+        REQUIRE_FALSE( you.mind().activity.is_null() );
+        you.mind().activity.actor->finish( you.mind().activity, you );
+        CHECK( you.mind().activity.is_null() );
         CHECK_FALSE( veh->part( real_part ).open );
         CHECK_FALSE( veh->part( index ).open );
         ++tested;
@@ -719,7 +719,7 @@ TEST_CASE( "door_intents_ignore_attached_client_mutations", "[gates][multiplayer
     const tripoint_abs_ms absolute = here.get_abs( target );
     const ter_str_id before = opening ? ter_t_door_c : ter_t_door_o;
     here.ter_set( target, before );
-    const std::string name = remote.name;
+    const std::string name = remote.identity().name;
     const tripoint_abs_ms position = remote.pos_abs();
     std::ostringstream text;
     JsonOut out( text );
@@ -753,7 +753,7 @@ TEST_CASE( "door_intents_ignore_attached_client_mutations", "[gates][multiplayer
     cata_mp::process_mp_events();
     const ter_str_id expected = reachable ? ( opening ? ter_t_door_o : ter_t_door_c ) : before;
     CHECK( here.ter( target ) == expected );
-    CHECK( remote.name == name );
+    CHECK( remote.identity().name == name );
     CHECK( remote.pos_abs() == position );
     CHECK( only_test_remote( session ).turn.client_acted_this_turn );
     CHECK( only_test_remote( session ).turn.remote_moves == 0 );

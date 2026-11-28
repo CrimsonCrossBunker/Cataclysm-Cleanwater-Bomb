@@ -289,16 +289,16 @@ TEST_CASE( "railroad_powered_driving", "[.][railroads][vehicle]" )
     REQUIRE( veh );
     driver.setpos( here, start );
     here.board_vehicle( start, &driver );
-    REQUIRE( driver.in_vehicle );
+    REQUIRE( driver.body_state().in_vehicle );
     on_out_of_scope unboard( [&here, &driver]() {
-        driver.controlling_vehicle = false;
+        driver.body_state().controlling_vehicle = false;
         here.unboard_vehicle( driver.pos_bub( here ) );
     } );
     const int64_t starting_fuel = veh->fuel_left( here, itype_gasoline );
     REQUIRE( starting_fuel > 0 );
     REQUIRE( veh->safe_velocity( here ) > 0 );
     veh->start_engines( here, &driver, true );
-    REQUIRE( driver.controlling_vehicle );
+    REQUIRE( driver.body_state().controlling_vehicle );
     process_activity( driver );
     REQUIRE( veh->engine_on );
     veh->cruise_velocity = 1000;

@@ -44,7 +44,7 @@ player_difficulty::player_difficulty()
     // set up an average NPC
     average = npc();
     reset_npc( average );
-    average.prof = &profession_unemployed.obj();
+    average.identity().prof = &profession_unemployed.obj();
     ratings = {
         {rating_category::Defense, OP_level::Underpowered},
         {rating_category::Combat, OP_level::Underpowered},
@@ -69,8 +69,8 @@ void player_difficulty::npc_from_avatar( const avatar &u, npc &dummy )
     }
 
     // set profession and hobbies
-    dummy.prof = u.prof;
-    dummy.hobbies = u.hobbies;
+    dummy.identity().prof = u.identity().prof;
+    dummy.identity().hobbies = u.identity().hobbies;
 
     // set mutations
     for( const trait_id &t : u.get_functioning_mutations( true ) ) {
@@ -89,14 +89,14 @@ void player_difficulty::reset_npc( Character &dummy )
     // delete all worn items.
     dummy.clear_worn();
     dummy.calc_encumbrance();
-    dummy.inv->clear();
+    dummy.inventory_state().inv->clear();
     dummy.remove_weapon();
     dummy.clear_mutations();
 
     // Clear stomach and then eat a nutritious meal to normalize stomach
     // contents (needs to happen before clear_morale).
-    dummy.stomach.empty();
-    dummy.guts.empty();
+    dummy.metabolism().stomach.empty();
+    dummy.metabolism().guts.empty();
     dummy.clear_vitamins();
 
     // This sets HP to max, clears addictions and morale,
@@ -106,10 +106,10 @@ void player_difficulty::reset_npc( Character &dummy )
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
 
     dummy.empty_skills();
-    dummy.martial_arts_data->clear_styles();
+    dummy.progression().martial_arts_data->clear_styles();
     dummy.clear_morale();
     dummy.clear_bionics();
-    dummy.activity.set_to_null();
+    dummy.mind().activity.set_to_null();
     dummy.reset_chargen_attributes();
     dummy.set_pain( 0 );
     dummy.reset_bonuses();
@@ -259,8 +259,8 @@ double player_difficulty::calc_armor_value( const Character &u )
     float armor_val = 0.01f;
 
     // check any other items the character has on them
-    if( u.prof ) {
-        for( const item &i : u.prof->items( true, std::vector<trait_id>() ) ) {
+    if( u.identity().prof ) {
+        for( const item &i : u.identity().prof->items( true, std::vector<trait_id>() ) ) {
             armor_val += head_protection * i.resist( damage_bash, false, bodypart_id( "head" ) );
             armor_val += torso_protection * i.resist( damage_bash, false, bodypart_id( "torso" ) );
             armor_val += arms_protection * i.resist( damage_bash, false, bodypart_id( "arm_r" ) );
@@ -334,8 +334,8 @@ double player_difficulty::calc_dps_value( const Character &u )
     }
 
     // check any other items the character has on them
-    if( u.prof ) {
-        for( const item &i : u.prof->items( true, std::vector<trait_id>() ) ) {
+    if( u.identity().prof ) {
+        for( const item &i : u.identity().prof->items( true, std::vector<trait_id>() ) ) {
             baseline = std::max( baseline, u.evaluate_weapon( i, true ) );
         }
     }
@@ -433,8 +433,8 @@ std::pair<OP_level, std::string> player_difficulty::get_expertise_difficulty( co
     int average_skill_ranks = get_character_skill_value( average );
 
     // every proficiency is worth about the value of 2 skill points
-    player_skills += proficiency_value * u._proficiencies->known_profs().size();
-    average_skill_ranks += proficiency_value * average._proficiencies->known_profs().size();
+    player_skills += proficiency_value * u.progression()._proficiencies->known_profs().size();
+    average_skill_ranks += proficiency_value * average.progression()._proficiencies->known_profs().size();
 
     // skills and professions
     float per = skill_weighting * static_cast<float>( player_skills - average_skill_ranks ) /

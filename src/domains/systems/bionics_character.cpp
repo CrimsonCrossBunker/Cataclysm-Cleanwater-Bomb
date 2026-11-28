@@ -177,7 +177,7 @@ std::string list_occupied_bps( const bionic_id &bio_id, const std::string &intro
 std::vector<bionic_id> Character::get_bionics() const
 {
     std::vector<bionic_id> result;
-    for( const bionic &b : *my_bionics ) {
+    for( const bionic &b : *body_state_.my_bionics ) {
         result.push_back( b.id );
     }
     return result;
@@ -195,7 +195,7 @@ bool Character::has_bionic( const bionic_id &b ) const
 
 bool Character::has_active_bionic( const bionic_id &b ) const
 {
-    for( const bionic &i : *my_bionics ) {
+    for( const bionic &i : *body_state_.my_bionics ) {
         if( i.id == b ) {
             if( i.is_safe_fuel_on() &&
                 get_power_level() + 1_kJ > get_max_power_level() * std::min( 1.0f, i.get_safe_fuel_thresh() ) ) {
@@ -286,8 +286,8 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
     };
 
     const char invlet = bionic_type->activated ? get_free_invlet( *this ) : ' ';
-    my_bionics->emplace_back( bionic_type, invlet, bio_uid, parent_uid, source_item );
-    bionic &bio = my_bionics->back();
+    body_state_.my_bionics->emplace_back( bionic_type, invlet, bio_uid, parent_uid, source_item );
+    bionic &bio = body_state_.my_bionics->back();
     if( bio.id->activated_on_install ) {
         activate_bionic( bio );
         if( !still_installed() ) {
@@ -320,13 +320,13 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
                 add_msg_if_player( mutation_desc( spell_class ) );
             }
         }
-        if( !magic->knows_spell( learned_spell ) ) {
-            magic->learn_spell( learned_spell, *this, true );
+        if( !progression_.magic->knows_spell( learned_spell ) ) {
+            progression_.magic->learn_spell( learned_spell, *this, true );
             if( !still_installed() ) {
                 return 0;
             }
         }
-        spell &known_spell = magic->get_spell( learned_spell );
+        spell &known_spell = progression_.magic->get_spell( learned_spell );
         // spells you learn from installing a bionic upgrade spells you know if they are the same
         if( known_spell.get_level() < spell_pair.second ) {
             known_spell.set_level( *this, spell_pair.second );
@@ -352,7 +352,7 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
             }
         }
     }
-    bio_flag_cache.clear();
+    body_state_.bio_flag_cache.clear();
     invalidate_pseudo_items();
     update_bionic_power_capacity();
 
@@ -375,7 +375,7 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
 
 std::optional<bionic *> Character::find_bionic_by_type( const bionic_id &b ) const
 {
-    for( bionic &bio : *my_bionics ) {
+    for( bionic &bio : *body_state_.my_bionics ) {
         if( bio.id == b ) {
             return &bio;
         }
@@ -389,7 +389,7 @@ std::optional<bionic *> Character::find_bionic_by_uid( bionic_uid bio_uid ) cons
         return std::nullopt;
     }
 
-    for( bionic &bio : *my_bionics ) {
+    for( bionic &bio : *body_state_.my_bionics ) {
         if( bio.get_uid() == bio_uid ) {
             return &bio;
         }
@@ -411,7 +411,7 @@ void Character::remove_bionic( const bionic &bio )
     bionic_collection remaining_bionics;
     // any spells you should not forget due to still having a bionic installed that has it.
     std::set<spell_id> cbm_spells;
-    for( const bionic &i : *my_bionics ) {
+    for( const bionic &i : *body_state_.my_bionics ) {
         // Linked bionics: if either is removed, the other is removed as well.
         if( i.get_uid() == bio_uid || i.get_parent_uid() == bio_uid ) {
             continue;
@@ -423,12 +423,12 @@ void Character::remove_bionic( const bionic &bio )
 
         remaining_bionics.push_back( i );
     }
-    *my_bionics = std::move( remaining_bionics );
+    *body_state_.my_bionics = std::move( remaining_bionics );
 
     // any spells you learn from installing a bionic you forget.
     for( const std::pair<const spell_id, int> &spell_pair : removed_bionic.id->learned_spells ) {
         if( cbm_spells.count( spell_pair.first ) == 0 ) {
-            magic->forget_spell( spell_pair.first );
+            progression_.magic->forget_spell( spell_pair.first );
             if( !character_reference ) {
                 return;
             }
@@ -452,7 +452,7 @@ void Character::remove_bionic( const bionic &bio )
     }
 
     const bool has_enchantments = !removed_bionic.id->enchantments.empty();
-    bio_flag_cache.clear();
+    body_state_.bio_flag_cache.clear();
     update_last_bionic_uid();
     invalidate_pseudo_items();
     update_bionic_power_capacity();
@@ -471,19 +471,19 @@ void Character::remove_bionic( const bionic &bio )
 
 int Character::num_bionics() const
 {
-    return my_bionics->size();
+    return body_state_.my_bionics->size();
 }
 
 bionic &Character::bionic_at_index( int i )
 {
-    return ( *my_bionics )[i];
+    return ( *body_state_.my_bionics )[i];
 }
 
 void Character::clear_bionics()
 {
     set_max_power_level_modifier( 0_kJ );
-    while( !my_bionics->empty() ) {
-        remove_bionic( my_bionics->front() );
+    while( !body_state_.my_bionics->empty() ) {
+        remove_bionic( body_state_.my_bionics->front() );
     }
 }
 
@@ -681,19 +681,19 @@ void bionic::set_parent_uid( bionic_uid new_uid )
 
 bionic_uid Character::generate_bionic_uid() const
 {
-    if( !next_bionic_uid ) {
+    if( !body_state_.next_bionic_uid ) {
         update_last_bionic_uid();
     }
-    return next_bionic_uid++;
+    return body_state_.next_bionic_uid++;
 }
 
 void Character::update_last_bionic_uid() const
 {
     // Activities and callbacks retain installed-instance identities. Removing
     // an implant must not let a later installation reuse its identity.
-    next_bionic_uid = std::max( next_bionic_uid, bionic_uid( 1 ) );
-    for( const bionic &bio : *my_bionics ) {
-        next_bionic_uid = std::max( next_bionic_uid, bio.get_uid() + 1 );
+    body_state_.next_bionic_uid = std::max( body_state_.next_bionic_uid, bionic_uid( 1 ) );
+    for( const bionic &bio : *body_state_.my_bionics ) {
+        body_state_.next_bionic_uid = std::max( body_state_.next_bionic_uid, bio.get_uid() + 1 );
     }
 }
 

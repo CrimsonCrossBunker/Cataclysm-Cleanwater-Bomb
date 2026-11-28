@@ -32,7 +32,7 @@ std::pair<skill_id, int> npc::best_combat_skill( combat_skills subset, bool rand
     std::pair<skill_id, int> default_skill( skill_stabbing, 0 );
     int highest_level;
 
-    for( const std::pair<const skill_id, SkillLevel> &p : *_skills ) {
+    for( const std::pair<const skill_id, SkillLevel> &p : *progression_._skills ) {
         if( p.first.obj().is_combat_skill() ) {
             switch( subset ) {
                 case combat_skills::ALL:
@@ -290,7 +290,7 @@ bool npc::wear_if_wanted( const item &it, std::string &reason, item_location *of
     std::set<int64_t> replaceable;
     if( offered ) {
         std::vector<item *> garments;
-        worn.inv_dump( garments );
+        inventory_.worn.inv_dump( garments );
         for( const item *garment : garments ) {
             if( !craft_reservation::contains_reserved_or_live_craft( *garment ) ) {
                 replaceable.insert( garment->uid().get_value() );
@@ -316,8 +316,8 @@ bool npc::wear_if_wanted( const item &it, std::string &reason, item_location *of
         }
     }
 
-    while( !worn.empty() ) {
-        size_t size_before = worn.size();
+    while( !inventory_.worn.empty() ) {
+        size_t size_before = inventory_.worn.size();
         // Strip until we can put the new item on
         // This is one of the reasons this command is not used by the AI
         if( can_wear( it ).success() ) {
@@ -338,7 +338,7 @@ bool npc::wear_if_wanted( const item &it, std::string &reason, item_location *of
                 continue;
             }
             // Find an item that covers the same body part as the new item
-            item_location armor_covering = worn.first_item_covering_bp( *this, bp );
+            item_location armor_covering = inventory_.worn.first_item_covering_bp( *this, bp );
             if( armor_covering && !( is_limb_broken( bp ) && armor_covering->has_flag( flag_SPLINT ) ) ) {
                 if( offered && ( !giver || !*giver || !*offered ||
                                  replaceable.count( armor_covering->uid().get_value() ) == 0 ||
@@ -351,14 +351,14 @@ bool npc::wear_if_wanted( const item &it, std::string &reason, item_location *of
             }
         }
 
-        if( !wearer || !took_off || worn.size() >= size_before ) {
+        if( !wearer || !took_off || inventory_.worn.size() >= size_before ) {
             // Shouldn't happen, but does
             reason = _( "I tried but couldn't wear it." );
             return false;
         }
     }
     reason = chat_snippets().snip_wear.translated();
-    return worn.empty() && put_on();
+    return inventory_.worn.empty() && put_on();
 }
 
 void npc::stow_item( item &it )
@@ -404,7 +404,7 @@ static void choose_best_MA_style( npc *you )
     double best_wpn_value = you->evaluate_weapon( weapon );
 
     // And then see if switching style will improve our evaluation
-    const pimpl<character_martial_arts> &MA_data = you->martial_arts_data;
+    const pimpl<character_martial_arts> &MA_data = you->progression().martial_arts_data;
     const matype_id starting_style = MA_data->selected_style();
     matype_id best_style = starting_style;
     for( const matype_id &style : MA_data->get_known_styles( false ) ) {
@@ -412,7 +412,7 @@ static void choose_best_MA_style( npc *you )
         MA_data->set_style( style );
         MA_data->ma_static_effects( *you );
         // We need to reset weapon_value before each comparison or else it will return the same stale value
-        you->cached_info.erase( "weapon_value" );
+        you->mind().cached_info.erase( "weapon_value" );
         const double compared_wpn_value = you->evaluate_weapon( weapon );
         if( compared_wpn_value > best_wpn_value ) {
             best_wpn_value = compared_wpn_value;
@@ -559,7 +559,7 @@ void npc::drop( const drop_locations &what, const tripoint_bub_ms &target,
     }
     // TODO: Remove the hack. Its here because npcs didn't process activities, but they do now
     // so is this necessary?
-    activity.do_turn( *this );
+    mind_.activity.do_turn( *this );
 }
 
 void npc::invalidate_range_cache()

@@ -206,13 +206,13 @@ item_location Character::create_in_progress_disassembly( item_location target,
     const character_action_guard lifetime( *this );
     map &here = get_map();
     const auto context = here.get_context_reference();
-    const auto generation = activity.identity_generation();
+    const auto generation = mind_.activity.identity_generation();
     const tripoint_abs_ms origin = pos_abs();
     const auto continuing = [&]() {
-        return lifetime && context && activity.identity_generation() == generation && pos_abs() == origin;
+        return lifetime && context && mind_.activity.identity_generation() == generation && pos_abs() == origin;
     };
     const bool resume = target->typeId() == itype_disassembly;
-    const int quantity = resume ? target->get_making_batch_size() : std::max( 1, activity.position );
+    const int quantity = resume ? target->get_making_batch_size() : std::max( 1, mind_.activity.position );
     if( quantity <= 0 || ( !resume && quantity > target->count() ) ) {
         return {};
     }

@@ -231,13 +231,13 @@ bool Character::melee_attack( Creature &t, bool allow_special, const matec_id &f
     }
     if( !is_adjacent( &t, false ) &&
         !get_map().on_matching_stairs( pos_bub(), t.pos_bub() ) &&
-        !( reach_attacking && validated_technique ) ) {
+        !( body_state_.reach_attacking && validated_technique ) ) {
         return false;
     }
 
     // Max out recoil & reset aim point
-    recoil = MAX_RECOIL;
-    last_target_pos = std::nullopt;
+    body_state_.recoil = MAX_RECOIL;
+    mind_.last_target_pos = std::nullopt;
 
     return melee_attack_abstract( t, allow_special, force_technique, allow_unarmed, forced_movecost,
                                   validated_technique );
@@ -308,7 +308,7 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
         t.add_effect( effect_hit_by_player, 10_minutes ); // Flag as attacked by us for AI
     }
     if( is_mounted() ) {
-        auto *mons = mounted_creature.get();
+        auto *mons = body_state_.mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             if( !mons->check_mech_powered() ) {
                 add_msg( m_bad, _( "The %s has dead batteries and will not move its arms." ),
@@ -340,7 +340,7 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
         return false;
     }
 
-    if( is_avatar() && move_cost > 300 && calendar::turn > melee_warning_turn ) {
+    if( is_avatar() && move_cost > 300 && calendar::turn > mind_.melee_warning_turn ) {
         const std::string prompt = string_format(
                                        _( "<color_light_red>Attacking with your %1$s will take a long time.  "
                                           "Are you sure you want to continue?</color>" ),
@@ -352,8 +352,8 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
             return false;
         }
         if( action == "IGNORE" ) {
-            if( melee_warning_turn == calendar::turn_zero || melee_warning_turn <= calendar::turn ) {
-                melee_warning_turn = calendar::turn + 50_turns;
+            if( mind_.melee_warning_turn == calendar::turn_zero || mind_.melee_warning_turn <= calendar::turn ) {
+                mind_.melee_warning_turn = calendar::turn + 50_turns;
             }
         }
     }
@@ -384,7 +384,7 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
         int stumble_pen = stumble( *this, cur_weapon );
         sfx::generate_melee_sound( cur_weap, pos_bub(), t.pos_bub(), false, false );
 
-        const ma_technique miss_recovery = martial_arts_data->get_miss_recovery( *this );
+        const ma_technique miss_recovery = progression_.martial_arts_data->get_miss_recovery( *this );
 
         if( is_avatar() ) { // Only display messages if this is the player
 
@@ -429,7 +429,7 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
         }
 
         // trigger martial arts on-miss effects
-        martial_arts_data->ma_onmiss_effects( *this );
+        progression_.martial_arts_data->ma_onmiss_effects( *this );
         if( validated_technique ) {
             if( npc *const person = t.as_npc() ) {
                 person->on_attacked( *this );
@@ -479,7 +479,7 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
             // so only cur_weapon = worn.current_unarmed_weapon remains
             // Check if our vector allows armor-derived damage
             if( vector_id->armor_bonus ) {
-                item *worn_weap = worn.current_unarmed_weapon( contact_area );
+                item *worn_weap = inventory_.worn.current_unarmed_weapon( contact_area );
                 cur_weapon = worn_weap ? item_location( *this, worn_weap ) : item_location();
                 cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
                 add_msg_debug( debugmode::DF_MELEE, "Vector allows armor damage calculation, chosen weapon %s",
@@ -496,7 +496,7 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
         // lacks the room to build up momentum on a slash.
         // In the case of a pike, the mass of the pole behind the wielder
         // should they choose to employ it up close will unbalance them.
-        if( cur_weap.reach_range( *this ).first > 1 && !reach_attacking &&
+        if( cur_weap.reach_range( *this ).first > 1 && !body_state_.reach_attacking &&
             cur_weap.has_flag( flag_POLEARM ) ) {
             d.mult_damage( 0.7 );
         }
@@ -520,12 +520,12 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
         }
 
         //player has a very small chance, based on their intelligence, to learn a style whilst using the CQB bionic
-        if( has_active_bionic( bio_cqb ) && !martial_arts_data->knows_selected_style() ) {
+        if( has_active_bionic( bio_cqb ) && !progression_.martial_arts_data->knows_selected_style() ) {
             /** @EFFECT_INT slightly increases chance to learn techniques when using CQB bionic */
             // Enhanced Memory Banks bionic doubles chance to learn martial art
             const int learn_boost = has_flag( json_flag_CBQ_LEARN_BONUS ) ? 2 : 1;
             if( one_in( ( 1400 - ( get_int() * 50 ) ) / learn_boost ) ) {
-                martial_arts_data->learn_current_style_CQB( is_avatar() );
+                progression_.martial_arts_data->learn_current_style_CQB( is_avatar() );
             }
         }
 
@@ -626,7 +626,7 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
 
             if( critical_hit ) {
                 // trigger martial arts on-crit effects
-                martial_arts_data->ma_oncrit_effects( *this );
+                progression_.martial_arts_data->ma_oncrit_effects( *this );
             }
 
         }
@@ -635,7 +635,7 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
 
         if( t.is_dead_state() ) {
             // trigger martial arts on-kill effects
-            martial_arts_data->ma_onkill_effects( *this );
+            progression_.martial_arts_data->ma_onkill_effects( *this );
         }
 
         if( !t.is_hallucination() ) {
@@ -662,7 +662,7 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
     reduce_moves_from_attack( forced_movecost, validated_technique ? std::max( 1,
             move_cost ) : move_cost );
     // trigger martial arts on-attack effects
-    martial_arts_data->ma_onattack_effects( *this );
+    progression_.martial_arts_data->ma_onattack_effects( *this );
     // some things (shattering weapons) can harm the attacking creature.
     check_dead_state( &here );
     did_hit( t );

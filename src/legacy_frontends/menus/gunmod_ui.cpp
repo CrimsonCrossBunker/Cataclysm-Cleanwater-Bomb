@@ -733,7 +733,7 @@ void show( Character &who, item_location gun, bool resume )
                     continue;
                 }
                 if( who.gunmod_remove( gun, *selected ) ) {
-                    auto *actor = dynamic_cast<gunmod_remove_activity_actor *>( who.activity.actor.get() );
+                    auto *actor = dynamic_cast<gunmod_remove_activity_actor *>( who.mind().activity.actor.get() );
                     actor->reopen_menu = true;
                     saved_gun = gun;
                     return;
@@ -756,8 +756,8 @@ void show( Character &who, item_location gun, bool resume )
                     }
                 }
                 who.gunmod_add( *gun, *selected, option.tool );
-                if( auto *actor = dynamic_cast<gunmod_add_activity_actor *>( who.activity.actor.get() );
-                    who.activity && actor ) {
+                if( auto *actor = dynamic_cast<gunmod_add_activity_actor *>( who.mind().activity.actor.get() );
+                    who.mind().activity && actor ) {
                     actor->reopen_menu = true;
                     saved_gun = who.get_wielded_item();
                     return;

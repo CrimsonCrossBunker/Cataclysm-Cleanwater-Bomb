@@ -202,12 +202,12 @@ int Character::sight_range( float light_level ) const
             pos_bub() ) ) / light_level ) / LIGHT_TRANSPARENCY_OPEN_AIR );
 
     // Clamp to [1, sight_max].
-    return clamp( range, 1, sight_max );
+    return clamp( range, 1, body_state_.sight_max );
 }
 
 int Character::unimpaired_range() const
 {
-    return std::min( sight_max, MAX_VIEW_DISTANCE );
+    return std::min( body_state_.sight_max, MAX_VIEW_DISTANCE );
 }
 
 bool Character::overmap_los( const tripoint_abs_omt &omt, int sight_points ) const
@@ -277,7 +277,7 @@ int Character::overmap_modified_sight_range( float light_level ) const
     // When adding checks here, also call game::update_overmap_seen at the place they first become true
     const bool has_optic = cache_has_item_with( flag_ZOOM ) ||
                            has_flag( json_flag_ENHANCED_VISION ) ||
-                           ( is_mounted() && mounted_creature->has_flag( mon_flag_MECH_RECON_VISION ) ) ||
+                           ( is_mounted() && body_state_.mounted_creature->has_flag( mon_flag_MECH_RECON_VISION ) ) ||
                            get_map().veh_at( pos_bub() ).avail_part_with_feature( "ENHANCED_VISION" ).has_value();
 
     const bool has_scoped_gun = cache_has_item_with( "is_gun", &item::is_gun, [&]( const item & gun ) {
@@ -302,15 +302,15 @@ int Character::overmap_modified_sight_range( float light_level ) const
 
 int Character::clairvoyance() const
 {
-    if( vision_mode_cache[VISION_CLAIRVOYANCE_SUPER] ) {
+    if( body_state_.vision_mode_cache[VISION_CLAIRVOYANCE_SUPER] ) {
         return MAX_CLAIRVOYANCE;
     }
 
-    if( vision_mode_cache[VISION_CLAIRVOYANCE_PLUS] ) {
+    if( body_state_.vision_mode_cache[VISION_CLAIRVOYANCE_PLUS] ) {
         return 8;
     }
 
-    if( vision_mode_cache[VISION_CLAIRVOYANCE] ) {
+    if( body_state_.vision_mode_cache[VISION_CLAIRVOYANCE] ) {
         return 3;
     }
 
@@ -349,8 +349,8 @@ bool Character::sight_impaired() const
 // 'wears' vector is still allowed due to refactor exhaustion.
 void Character::recalc_sight_limits()
 {
-    sight_max = 9999;
-    vision_mode_cache.reset();
+    body_state_.sight_max = 9999;
+    body_state_.vision_mode_cache.reset();
     const bool in_light = get_map().ambient_light_at( pos_bub() ) > LIGHT_AMBIENT_LIT;
     bool in_shell = has_active_mutation( trait_SHELL2 ) ||
                     has_active_mutation( trait_SHELL3 );
@@ -358,18 +358,18 @@ void Character::recalc_sight_limits()
     // Set sight_max.
     if( is_blind() || ( in_sleep_state() && !has_flag( json_flag_SEESLEEP ) && is_avatar() ) ||
         has_effect( effect_narcosis ) ) {
-        sight_max = 0;
+        body_state_.sight_max = 0;
     } else if( has_effect( effect_boomered ) && ( !has_trait( trait_PER_SLIME_OK ) ) ) {
-        sight_max = 1;
-        vision_mode_cache.set( BOOMERED );
+        body_state_.sight_max = 1;
+        body_state_.vision_mode_cache.set( BOOMERED );
     } else if( has_effect( effect_in_pit ) || has_effect( effect_no_sight ) ||
                ( underwater && !has_flag( json_flag_EYE_MEMBRANE ) && !worn_with_flag( flag_SWIM_GOGGLES ) ) ) {
-        sight_max = 1;
+        body_state_.sight_max = 1;
     } else if( in_shell ) { // NOLINT(bugprone-branch-clone)
         // You can kinda see out a bit.
-        sight_max = 2;
+        body_state_.sight_max = 2;
     } else if( has_trait( trait_PER_SLIME ) ) {
-        sight_max = 8;
+        body_state_.sight_max = 8;
     } else if( ( ( has_flag( json_flag_MYOPIC ) || ( in_light &&
             has_flag( json_flag_MYOPIC_IN_LIGHT ) ) ) &&
                  !worn_with_flag( flag_FIX_NEARSIGHT ) && !has_effect( effect_contacts ) &&
@@ -377,39 +377,39 @@ void Character::recalc_sight_limits()
                ( in_light && has_flag( json_flag_MYOPIC_IN_LIGHT_SUPERNATURAL ) ) ||
                has_flag( json_flag_MYOPIC_SUPERNATURAL )
              ) {
-        sight_max = 12;
+        body_state_.sight_max = 12;
     } else if( has_effect( effect_darkness ) ) {
-        vision_mode_cache.set( DARKNESS );
-        sight_max = 10;
+        body_state_.vision_mode_cache.set( DARKNESS );
+        body_state_.sight_max = 10;
     }
 
     // Debug-only NV, by vache's request
     if( has_trait( trait_DEBUG_NIGHTVISION ) ) {
-        vision_mode_cache.set( DEBUG_NIGHTVISION );
+        body_state_.vision_mode_cache.set( DEBUG_NIGHTVISION );
     }
     if( has_nv_goggles() ) {
-        vision_mode_cache.set( NV_GOGGLES );
+        body_state_.vision_mode_cache.set( NV_GOGGLES );
     }
     if( has_active_mutation( trait_NIGHTVISION3 ) ||
-        ( is_mounted() && mounted_creature->has_flag( mon_flag_MECH_RECON_VISION ) ) ) {
-        vision_mode_cache.set( NIGHTVISION_3 );
+        ( is_mounted() && body_state_.mounted_creature->has_flag( mon_flag_MECH_RECON_VISION ) ) ) {
+        body_state_.vision_mode_cache.set( NIGHTVISION_3 );
     }
     if( has_active_mutation( trait_NIGHTVISION2 ) ) {
-        vision_mode_cache.set( NIGHTVISION_2 );
+        body_state_.vision_mode_cache.set( NIGHTVISION_2 );
     }
     if( has_active_mutation( trait_NIGHTVISION ) ) {
-        vision_mode_cache.set( NIGHTVISION_1 );
+        body_state_.vision_mode_cache.set( NIGHTVISION_1 );
     }
     if( has_trait( trait_BIRD_EYE ) ) {
-        vision_mode_cache.set( BIRD_EYE );
+        body_state_.vision_mode_cache.set( BIRD_EYE );
     }
 
     if( has_flag( json_flag_SUPER_CLAIRVOYANCE ) ) {
-        vision_mode_cache.set( VISION_CLAIRVOYANCE_SUPER );
+        body_state_.vision_mode_cache.set( VISION_CLAIRVOYANCE_SUPER );
     } else if( has_flag( json_flag_CLAIRVOYANCE_PLUS ) ) {
-        vision_mode_cache.set( VISION_CLAIRVOYANCE_PLUS );
+        body_state_.vision_mode_cache.set( VISION_CLAIRVOYANCE_PLUS );
     } else if( has_flag( json_flag_CLAIRVOYANCE ) ) {
-        vision_mode_cache.set( VISION_CLAIRVOYANCE );
+        body_state_.vision_mode_cache.set( VISION_CLAIRVOYANCE );
     }
 }
 
@@ -421,7 +421,7 @@ static float threshold_for_range( float range )
 
 float Character::get_vision_threshold( float light_level ) const
 {
-    if( vision_mode_cache[DEBUG_NIGHTVISION] ) {
+    if( body_state_.vision_mode_cache[DEBUG_NIGHTVISION] ) {
         // Debug vision always works with absurdly little light.
         return 0.01;
     }
@@ -432,15 +432,15 @@ float Character::get_vision_threshold( float light_level ) const
         ( LIGHT_AMBIENT_LIT - LIGHT_AMBIENT_MINIMAL ) );
 
     float range = get_per() / 3.0f;
-    if( vision_mode_cache[NIGHTVISION_3] ) {
+    if( body_state_.vision_mode_cache[NIGHTVISION_3] ) {
         range += 10;
-    } else if( vision_mode_cache[NIGHTVISION_2] ) {
+    } else if( body_state_.vision_mode_cache[NIGHTVISION_2] ) {
         range += 4.5;
-    } else if( vision_mode_cache[NIGHTVISION_1] ) {
+    } else if( body_state_.vision_mode_cache[NIGHTVISION_1] ) {
         range += 2;
     }
 
-    if( vision_mode_cache[BIRD_EYE] ) {
+    if( body_state_.vision_mode_cache[BIRD_EYE] ) {
         range++;
     }
 
@@ -507,8 +507,8 @@ bool Character::has_nv_goggles()
 {
     static bool nv = false;
 
-    if( !nv_cached ) {
-        nv_cached = true;
+    if( !body_state_.nv_cached ) {
+        body_state_.nv_cached = true;
         nv = worn_with_flag( flag_GNV_EFFECT ) || has_flag( json_flag_NIGHT_VISION ) ||
              worn_with_flag( json_flag_NVG_GREEN ) || has_worn_module_with_flag( json_flag_NVG_GREEN );
     }
@@ -560,7 +560,7 @@ float Character::active_light() const
     for( const trait_id &mut : get_functioning_mutations() ) {
         float curr_lum = 0.0f;
         for( const std::pair<const bodypart_str_id, float> &elem : mut->lumination ) {
-            const float lum_coverage = worn.coverage_with_flags_exclude( elem.first.id(),
+            const float lum_coverage = inventory_.worn.coverage_with_flags_exclude( elem.first.id(),
             { flag_ALLOWS_NATURAL_ATTACKS, flag_SEMITANGIBLE, flag_PERSONAL } ) / 100.0f;
             curr_lum += elem.second * ( 1 - lum_coverage );
         }
@@ -594,7 +594,7 @@ bool Character::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
                       int range_mod ) const
 {
     const int wanted_range = rl_dist( here.observer_position( *this ), t );
-    bool can_see = this->is_avatar() ? here.pl_sees( t, std::min( sight_max, wanted_range ) ) :
+    bool can_see = this->is_avatar() ? here.pl_sees( t, std::min( body_state_.sight_max, wanted_range ) ) :
                    Creature::sees( here, t, is_avatar, range_mod );
     // Clairvoyance is now pretty cheap, so we can check it early
     if( wanted_range < MAX_CLAIRVOYANCE && wanted_range < clairvoyance() ) {

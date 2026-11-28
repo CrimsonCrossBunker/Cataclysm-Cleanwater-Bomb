@@ -151,11 +151,11 @@ TEST_CASE( "temporary_liquid_drinks_apply_each_serving", "[liquid][handler]" )
     for( int remaining = 2; remaining >= 0; --remaining ) {
         liquid_dest_opt target;
         target.dest_opt = LD_CONSUME;
-        const units::volume before = you.stomach.get_water();
+        const units::volume before = you.metabolism().stomach.get_water();
         const int moves = you.get_moves();
         REQUIRE( liquid_handler::handle_liquid( water, target, nullptr, 0 ) );
         CHECK( water.charges == remaining );
-        CHECK( you.stomach.get_water() > before );
+        CHECK( you.metabolism().stomach.get_water() > before );
         CHECK( you.get_moves() < moves );
     }
 }

@@ -290,7 +290,7 @@ void game::knockback( std::vector<tripoint_bub_ms> &traj, int stun, int dam_mult
                     add_msg( _( "%s collided with something else and sent it flying!" ),
                              targ->name() );
                 } else if( npc *const guy = creatures.creature_at<npc>( traj.front() ) ) {
-                    if( guy->male ) {
+                    if( guy->identity().male ) {
                         add_msg( _( "%s collided with someone else and sent him flying!" ),
                                  targ->name() );
                     } else {
@@ -365,7 +365,7 @@ void game::knockback( std::vector<tripoint_bub_ms> &traj, int stun, int dam_mult
                     add_msg( _( "%s collided with something else and sent it flying!" ),
                              targ->get_name() );
                 } else if( npc *const guy = creatures.creature_at<npc>( traj_front ) ) {
-                    if( guy->male ) {
+                    if( guy->identity().male ) {
                         add_msg( _( "%s collided with someone else and sent him flying!" ),
                                  targ->get_name() );
                     } else {
@@ -446,7 +446,7 @@ void game::knockback( std::vector<tripoint_bub_ms> &traj, int stun, int dam_mult
                 if( creatures.creature_at<monster>( traj.front() ) ) {
                     add_msg( _( "You collided with something and sent it flying!" ) );
                 } else if( npc *const guy = creatures.creature_at<npc>( traj.front() ) ) {
-                    if( guy->male ) {
+                    if( guy->identity().male ) {
                         add_msg( _( "You collided with someone and sent him flying!" ) );
                     } else {
                         add_msg( _( "You collided with someone and sent her flying!" ) );
@@ -582,7 +582,7 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
         flvel -= force;
         if( thru ) {
             if( you != nullptr ) {
-                if( you->in_vehicle ) {
+                if( you->body_state().in_vehicle ) {
                     here.unboard_vehicle( you->pos_bub( here ) );
                 }
                 // If we're flinging the player around, make sure the map stays centered on them.
@@ -674,7 +674,7 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
     const tripoint_abs_ms new_abs_pos = m.get_abs( new_pos );
     mtype_id mount_type;
     if( who.is_mounted() ) {
-        mount_type = who.mounted_creature->type->id;
+        mount_type = who.body_state().mounted_creature->type->id;
     }
     if( who.is_avatar() ) {
         get_event_bus().send<event_type::avatar_moves>( mount_type, m.ter( new_pos ).id(),

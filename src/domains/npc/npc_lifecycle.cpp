@@ -129,7 +129,7 @@ npc::npc()
     has_new_items = true;
     worst_item_value = 0;
     marked_for_death = false;
-    death_drops = true;
+    identity_.death_drops = true;
     dead = false;
     hit_by_player = false;
     hallucination = false;
@@ -137,11 +137,11 @@ npc::npc()
     mission = NPC_MISSION_NULL;
     myclass = npc_class_id::NULL_ID();
     idz = string_id<npc_template>::NULL_ID();
-    fac_id = faction_id::NULL_ID();
+    identity_.fac_id = faction_id::NULL_ID();
     patience = 0;
     attitude = NPCATT_NULL;
 
-    *path_settings = pathfinding_settings( {}, 1000, 1000, 10, true, true, true, true, false, true,
+    *mind_.path_settings = pathfinding_settings( {}, 1000, 1000, 10, true, true, true, true, false, true,
                                            get_size() );
     for( direction threat_dir : npc_threat_dir ) {
         ai_cache.threat_map[ threat_dir ] = 0.0f;
@@ -154,7 +154,7 @@ standard_npc::standard_npc( const std::string &name, const tripoint_bub_ms &pos,
 {
     map &here = get_map();
 
-    this->name = name;
+    this->identity().name = name;
     set_pos_bub_only( here, pos );
     if( !getID().is_valid() ) {
         setID( g->assign_npc_id() );
@@ -176,7 +176,7 @@ standard_npc::standard_npc( const std::string &name, const tripoint_bub_ms &pos,
         wear_item( item( e ), false );
     }
 
-    worn.set_fitted();
+    inventory_.worn.set_fitted();
 }
 
 npc::npc( npc && ) noexcept( map_is_noexcept ) = default;
@@ -189,10 +189,10 @@ void npc::revert_after_activity()
 {
     mission = previous_mission;
     attitude = previous_attitude;
-    activity = player_activity();
+    mind_.activity = player_activity();
     current_activity_id = activity_id::NULL_ID();
     clear_destination();
-    backlog.clear();
+    mind_.backlog.clear();
     activity_helpers::clean_may_activity_occupancy_items_var( *this );
 }
 
@@ -214,8 +214,8 @@ bool npc::get_known_to_u() const
 void npc::set_known_to_u( bool known )
 {
     known_to_u = known;
-    if( my_fac ) {
-        my_fac->add_to_membership( getID(), disp_name(), known_to_u );
+    if( identity_.my_fac ) {
+        identity_.my_fac->add_to_membership( getID(), disp_name(), known_to_u );
     }
 }
 
@@ -358,7 +358,7 @@ void npc::reboot()
     ai_cache.dangerous_explosives.clear();
     ai_cache.threat_map.clear();
     ai_cache.searched_tiles.clear();
-    activity = player_activity();
+    mind_.activity = player_activity();
     clear_destination();
     activity_helpers::clean_may_activity_occupancy_items_var( *this );
     add_effect( effect_npc_suspend, 24_hours, true, 1 );
@@ -377,7 +377,7 @@ void npc::die( map *here, Creature *nkiller )
     }
     const std::optional<bool> continue_death =
         cata::lua_platform::invoke_npc_death_handler(
-            idz.str(), lua_platform_death_mod, lua_platform_death_handler,
+            idz.str(), identity_.lua_platform_death_mod, identity_.lua_platform_death_handler,
             *this, nkiller, pos_abs() );
     if( continue_death && !*continue_death ) {
         return;
@@ -400,26 +400,26 @@ void npc::die( map *here, Creature *nkiller )
     assigned_camp = std::nullopt;
     // Need to unboard from vehicle before dying, otherwise
     // the vehicle code cannot find us
-    if( in_vehicle ) {
+    if( body_state_.in_vehicle ) {
         here->unboard_vehicle( pos_bub( *here ), true );
     }
     if( is_mounted() ) {
-        monster *critter = mounted_creature.get();
+        monster *critter = body_state_.mounted_creature.get();
         critter->remove_effect( effect_ridden );
         critter->mounted_player = nullptr;
         critter->mounted_player_id = character_id();
     }
     // if this NPC was the only member of a micro-faction, clean it up.
-    if( my_fac ) {
+    if( identity_.my_fac ) {
         if( !is_fake() && !is_hallucination() ) {
-            if( my_fac->members.size() == 1 ) {
+            if( identity_.my_fac->members.size() == 1 ) {
                 for( const item *elem : inv_dump() ) {
                     elem->remove_owner();
                     elem->remove_old_owner();
                 }
             }
-            my_fac->remove_member( getID() );
-            my_fac = nullptr;
+            identity_.my_fac->remove_member( getID() );
+            identity_.my_fac = nullptr;
         }
     }
     dead = true;
@@ -525,7 +525,7 @@ void npc::on_load( map *here )
         const double focus_ratio = std::pow( 0.99, minutes );
         // Approximate new focus pool, every minute focus_pool contributes 99%, the remainder comes from equilibrium
         // This is pretty accurate as long as the equilibrium doesn't change too much during the period
-        focus_pool = static_cast<int>( focus_ratio * focus_pool + ( 1 - focus_ratio ) * equilibrium );
+        mind_.focus_pool = static_cast<int>( focus_ratio * mind_.focus_pool + ( 1 - focus_ratio ) * equilibrium );
     };
 
     // Cap at some reasonable number, say 2 days
@@ -534,7 +534,7 @@ void npc::on_load( map *here )
     last_updated = calendar::turn;
     time_point cur = calendar::turn - dt;
     add_msg_debug( debugmode::DF_NPC, "on_load() by %s, dt=%d turns, activity=%s, has_dest=%s",
-                   get_name(), to_turns<int>( dt ), activity ? "yes" : "no",
+                   get_name(), to_turns<int>( dt ), mind_.activity ? "yes" : "no",
                    has_destination() ? "yes" : "no" );
     // First update with 30 minute granularity, then 5 minutes, then turns
     for( ; cur < calendar::turn - 30_minutes; cur += 30_minutes + 1_turns ) {
@@ -565,7 +565,7 @@ void npc::on_load( map *here )
         // Otherwise NPCs try to eat rotten food and fail
         process_items( here );
         // give NPCs that are doing activities a pile of moves
-        if( has_destination() || activity ) {
+        if( has_destination() || mind_.activity ) {
             add_msg_debug( debugmode::DF_NPC, "on_load: adding %d moves to %s (cur=%d)",
                            to_moves<int>( dt ), get_name(), get_moves() );
             mod_moves( to_moves<int>( dt ) );
@@ -587,12 +587,12 @@ void npc::on_load( map *here )
     } else if( has_effect( effect_bouldering ) ) {
         remove_effect( effect_bouldering );
     }
-    if( here->veh_at( pos_abs() ).part_with_feature( VPFLAG_BOARDABLE, true ) && !in_vehicle ) {
+    if( here->veh_at( pos_abs() ).part_with_feature( VPFLAG_BOARDABLE, true ) && !body_state_.in_vehicle ) {
         here->board_vehicle( pos_bub( *here ), this );
     }
-    if( has_effect( effect_riding ) && !mounted_creature ) {
+    if( has_effect( effect_riding ) && !body_state_.mounted_creature ) {
         if( const monster *const mon = get_creature_tracker().creature_at<monster>( pos_abs() ) ) {
-            mounted_creature = g->shared_from( *mon );
+            body_state_.mounted_creature = g->shared_from( *mon );
         } else {
             add_msg_debug( debugmode::DF_NPC,
                            "NPC is meant to be riding, though the mount is not found when %s is loaded",
@@ -620,7 +620,7 @@ void npc::on_load( map *here )
         clear_ai_guard_pos();
         if( mission != NPC_MISSION_ACTIVITY ) {
             goal = no_goal_point;
-            omt_path.clear();
+            mind_.omt_path.clear();
             path.clear();
             chair_pos = std::nullopt;
             wander_pos = std::nullopt;

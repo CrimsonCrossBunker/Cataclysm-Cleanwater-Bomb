@@ -70,8 +70,8 @@ TEST_CASE( "completed_butchery_delivers_products_and_consumes_the_corpse",
     work.time_to_butcher = 1_seconds;
     work.progress = work.time_to_butcher;
     you.assign_activity( butchery_activity_actor( work ) );
-    REQUIRE( you.activity );
-    you.activity.do_turn( you );
+    REQUIRE( you.mind().activity );
+    you.mind().activity.do_turn( you );
     CHECK_FALSE( corpse );
     bool produced_material = false;
     for( const item &value : here.i_at( position ) ) {

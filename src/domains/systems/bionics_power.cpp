@@ -401,7 +401,7 @@ float Character::get_effective_efficiency( const bionic &bio, float fuel_efficie
         int coverage = 0;
         const std::map< bodypart_str_id, size_t > &occupied_bodyparts = bio.info().occupied_bodyparts;
         for( const std::pair< const bodypart_str_id, size_t > &elem : occupied_bodyparts ) {
-            coverage += worn.coverage_with_flags_exclude( elem.first.id(),
+            coverage += inventory_.worn.coverage_with_flags_exclude( elem.first.id(),
             { flag_ALLOWS_NATURAL_ATTACKS, flag_SEMITANGIBLE, flag_PERSONAL, flag_AURA } );
         }
         effective_efficiency = fuel_efficiency * ( 1.0 - ( coverage / ( 100.0 *
@@ -426,7 +426,7 @@ static bool attempt_recharge( Character &p, bionic &bio, units::energy &amount )
     if( power_cost > 0_kJ ) {
         if( info.has_flag( json_flag_BIONIC_ARMOR_INTERFACE ) ) {
             // Don't spend any power on armor interfacing unless we're wearing active powered armor.
-            if( !p.worn.is_wearing_active_power_armor() ) {
+            if( !p.inventory_state().worn.is_wearing_active_power_armor() ) {
                 const units::energy armor_power_cost = 1_kJ;
                 power_cost -= armor_power_cost;
             }
@@ -454,17 +454,17 @@ void Character::process_bionic( bionic &initial_bio )
     }
 
     if( initial_bio.get_uid() == get_weapon_bionic_uid() ) {
-        const bool wrong_weapon_wielded = weapon.typeId() != initial_bio.get_weapon().typeId() ||
-                                          !weapon.has_flag( flag_NO_UNWIELD );
+        const bool wrong_weapon_wielded = inventory_.weapon.typeId() != initial_bio.get_weapon().typeId() ||
+                                          !inventory_.weapon.has_flag( flag_NO_UNWIELD );
 
         if( wrong_weapon_wielded ) {
             // Wielded weapon replaced in an unexpected way
             debugmsg( "Wielded weapon doesn't match the expected weapon equipped from %s",
                       initial_bio.id->name );
-            weapon_bionic_uid = 0;
+            body_state_.weapon_bionic_uid = 0;
         }
 
-        if( weapon.is_null() || wrong_weapon_wielded ) {
+        if( inventory_.weapon.is_null() || wrong_weapon_wielded ) {
             // Force deactivation because the weapon is gone
             force_bionic_deactivation( initial_bio );
             return;

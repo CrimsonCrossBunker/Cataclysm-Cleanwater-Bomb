@@ -221,19 +221,19 @@ class atm_menu
             menu_selected = uistate.iexamine_atm_selected;
             menu_text = string_format( _( "Welcome to the C.C.B.o.t.T. ATM.  What would you like to do?\n"
                                           "Your current balance is: %s" ),
-                                       format_money( you.cash ) );
+                                       format_money( you.identity().cash ) );
 
-            if( you.cash >= 1000 ) {
+            if( you.identity().cash >= 1000 ) {
                 add_choice( purchase_card, _( "Purchase cash card?" ) );
             } else {
                 add_info( purchase_card, _( "You need $10.00 in your account to purchase a card." ) );
             }
 
-            if( card_count && you.cash > 0 ) {
+            if( card_count && you.identity().cash > 0 ) {
                 add_choice( withdraw_money, _( "Withdraw Money" ) );
-            } else if( you.cash > 0 ) {
+            } else if( you.identity().cash > 0 ) {
                 add_info( withdraw_money, _( "You need a cash card before you can withdraw money!" ) );
-            } else if( you.cash < 0 ) {
+            } else if( you.identity().cash < 0 ) {
                 add_info( withdraw_money,
                           _( "You need to pay down your debt first!" ) );
             } else {
@@ -309,7 +309,7 @@ class atm_menu
         bool do_withdraw_money() {
             const int amount = prompt_for_amount( n_gettext(
                     "Withdraw how much?  Max: %d cent.  (0 to cancel) ",
-                    "Withdraw how much?  Max: %d cents.  (0 to cancel) ", you.cash ), you.cash );
+                    "Withdraw how much?  Max: %d cents.  (0 to cancel) ", you.identity().cash ), you.identity().cash );
 
             if( !amount ) {
                 return false;

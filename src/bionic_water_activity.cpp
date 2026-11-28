@@ -145,7 +145,7 @@ bool bionic_water_activity_actor::apply_choice( Character &who,
                                        ( !allow_consequences && !who.will_eat( water, false ).success() ) ) ) {
         return false;
     }
-    const auto generation = who.activity.identity_generation();
+    const auto generation = who.mind().activity.identity_generation();
     const units::energy refund = refundable_power;
     // A transfer may invoke callbacks that cancel/replace this activity. Reserve
     // the water and defer the refund until the actual transferred amount is known.
@@ -170,8 +170,8 @@ bool bionic_water_activity_actor::apply_choice( Character &who,
     if( !lifetime ) {
         return transferred;
     }
-    auto *current = who.activity.identity_generation() == generation ?
-                    dynamic_cast<bionic_water_activity_actor *>( who.activity.actor.get() ) : nullptr;
+    auto *current = who.mind().activity.identity_generation() == generation ?
+                    dynamic_cast<bionic_water_activity_actor *>( who.mind().activity.actor.get() ) : nullptr;
     if( !transferred ) {
         if( current ) {
             current->refundable_power = refund;
@@ -193,7 +193,7 @@ bool run_local_bionic_water( Character &who )
     const character_action_guard lifetime( who );
     bool transferred = false;
     while( lifetime ) {
-        auto *actor = dynamic_cast<bionic_water_activity_actor *>( who.activity.actor.get() );
+        auto *actor = dynamic_cast<bionic_water_activity_actor *>( who.mind().activity.actor.get() );
         if( !actor || !actor->prepare( who ) ) {
             break;
         }
@@ -202,16 +202,16 @@ bool run_local_bionic_water( Character &who )
             who.cancel_activity();
             break;
         }
-        const auto generation = who.activity.identity_generation();
+        const auto generation = who.mind().activity.identity_generation();
         const auto choice = query_liquid_destination( *water, nullptr, actor->source_uid(), true );
-        if( !lifetime || who.activity.identity_generation() != generation ) {
+        if( !lifetime || who.mind().activity.identity_generation() != generation ) {
             break;
         }
         const bool consume = choice.kind != LD_CONSUME || who.will_eat( *water, true ).success();
-        if( !lifetime || who.activity.identity_generation() != generation ) {
+        if( !lifetime || who.mind().activity.identity_generation() != generation ) {
             break;
         }
-        actor = dynamic_cast<bionic_water_activity_actor *>( who.activity.actor.get() );
+        actor = dynamic_cast<bionic_water_activity_actor *>( who.mind().activity.actor.get() );
         if( actor && consume ) {
             transferred = actor->apply_choice( who, choice, true ) || transferred;
         }

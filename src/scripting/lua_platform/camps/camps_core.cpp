@@ -116,7 +116,7 @@ static bool player_has_owned_camp()
     if( player_faction == nullptr ) {
         return false;
     }
-    for( const tripoint_abs_omt &camp_position : player.camps ) {
+    for( const tripoint_abs_omt &camp_position : player.identity().camps ) {
         const std::optional<basecamp *> camp =
             overmap_buffer.find_camp( camp_position.xy() );
         if( camp && ( *camp )->get_owner() == player_faction->id ) {

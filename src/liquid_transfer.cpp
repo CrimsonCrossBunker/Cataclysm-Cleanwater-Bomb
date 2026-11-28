@@ -213,7 +213,7 @@ bool start_furniture_liquid_transfer( Character &who, map &here, const item_loca
     const character_action_guard lifetime( who );
     liquid_dest_opt destination;
     std::optional<int> tank;
-    if( !lifetime || who.activity || who.get_moves() <= 0 || !source ||
+    if( !lifetime || who.mind().activity || who.get_moves() <= 0 || !source ||
         source.pos_abs() != station.position ||
         !reachable_furniture( who, here, station ) ||
         !available_furniture_liquid( who, source, source->typeId() ) ||
@@ -232,7 +232,7 @@ bool start_furniture_liquid_transfer( Character &who, map &here, const item_loca
         actor.keg_destination = tool_activity_target::capture( here, choice.position );
     }
     actor.assign_to( who );
-    return lifetime && who.activity.id() == actor.get_type();
+    return lifetime && who.mind().activity.id() == actor.get_type();
 }
 
 std::unique_ptr<activity_actor> deserialize_owned_liquid_transfer( JsonValue &data )

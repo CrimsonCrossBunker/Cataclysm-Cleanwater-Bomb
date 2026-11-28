@@ -131,7 +131,7 @@ std::optional<game_handle_error> insert_equipment_item_into_inventory(
             "The equipment destination cannot accept the complete Item"
         };
     }
-    item &result = destination.inv->add_item(
+    item &result = destination.inventory_state().inv->add_item(
                        std::move( value ), false, false, false );
     result.on_pickup( destination );
     inserted = &result;

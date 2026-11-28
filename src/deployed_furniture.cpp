@@ -80,7 +80,7 @@ bool take_down_deployed_furniture( Character &who, map &here,
                                    const deployed_furniture_selection &choice,
                                    std::vector<tripoint_abs_ms> *changed_tiles )
 {
-    if( who.activity || !can_take_down_deployed_furniture( who, here, choice ) ) {
+    if( who.mind().activity || !can_take_down_deployed_furniture( who, here, choice ) ) {
         return false;
     }
     const character_action_guard lifetime( who );

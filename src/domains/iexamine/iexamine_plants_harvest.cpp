@@ -211,7 +211,7 @@ void iexamine_helper::handle_harvest( Character &you, item_location source, bool
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const tripoint_abs_ms origin = you.pos_abs();
-    const auto generation = you.activity.identity_generation();
+    const auto generation = you.mind().activity.identity_generation();
     if( !source || source.where() != item_location::type::map || source.has_parent() ||
         source.pos_abs() != origin ) {
         return;
@@ -245,7 +245,7 @@ void iexamine_helper::handle_harvest( Character &you, item_location source, bool
         }
     }
     if( !lifetime || !context || !source || you.pos_abs() != origin ||
-        you.activity.identity_generation() != generation ) {
+        you.mind().activity.identity_generation() != generation ) {
         return;
     }
     const std::string name = source->tname();
@@ -255,7 +255,7 @@ void iexamine_helper::handle_harvest( Character &you, item_location source, bool
         you.transfer_item_to_inventory( source, item( *source ) );
     }
     if( !lifetime || !context || you.pos_abs() != origin ||
-        you.activity.identity_generation() != generation ) {
+        you.mind().activity.identity_generation() != generation ) {
         return;
     }
     if( source ) {
@@ -399,9 +399,9 @@ void iexamine::fertilize_terrain( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     if( !cata_mp::is_client_mode() ) {
-        const auto generation = you.activity.identity_generation();
+        const auto generation = you.mind().activity.identity_generation();
         const ret_val<void> eligible = multi_farm_activity_actor::can_fertilize( you, examp );
-        if( !lifetime || !context || you.activity.identity_generation() != generation ) {
+        if( !lifetime || !context || you.mind().activity.identity_generation() != generation ) {
             return;
         }
         if( !eligible.success() ) {
