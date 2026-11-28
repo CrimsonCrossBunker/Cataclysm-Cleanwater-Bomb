@@ -77,6 +77,7 @@
 #include "units.h"
 #include "units_utility.h"
 #include "vitamin.h"
+#include "domains/character/char_mutations_ops.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ///// avatar.h
@@ -213,8 +214,8 @@ void avatar::load( const JsonObject &data, const JsonObject *legacy_kills )
     // different object before the saved map is loaded.
     refresh_grab_memory();
 
-    calc_mutation_levels();
-    drench_mut_calc();
+    ccb::domains::character::calc_mutation_levels( *this );
+    ccb::domains::character::drench_mut_calc( *this );
     std::string scen_ident = "(null)";
     if( data.read( "scenario", scen_ident ) && string_id<scenario>( scen_ident ).is_valid() ) {
         set_scenario( &string_id<scenario>( scen_ident ).obj() );

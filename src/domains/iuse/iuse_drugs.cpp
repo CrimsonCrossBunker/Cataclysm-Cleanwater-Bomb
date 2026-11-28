@@ -142,6 +142,11 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_datura( "datura" );
 static const efftype_id effect_dermatik( "dermatik" );
@@ -191,7 +196,7 @@ static const vitamin_id vitamin_nicotine( "nicotine" );
 // Checks that the player can smoke
 std::optional<std::string> iuse::can_smoke( const Character &you )
 {
-    auto cigs = you.cache_get_items_with( flag_LITCIG, []( const item_location & it ) {
+    auto cigs = ccb::domains::character::cache_get_items_with( you,  flag_LITCIG, []( const item_location & it ) {
         return it->active;
     } );
 
@@ -301,7 +306,7 @@ std::optional<int> iuse::smoking( Character *p, item *it, const tripoint_bub_ms 
         return std::nullopt;
     }
     // If we're here, we better have a cig to light.
-    p->use_charges_if_avail( itype_fire, 1 );
+    ccb::domains::character::use_charges_if_avail( *(p),  itype_fire, 1 );
     cig.active = true;
     p->wear_item( cig, false );
     p->add_msg_if_player( m_neutral, _( "You light a %s." ), it->tname() );
@@ -332,7 +337,7 @@ std::optional<int> iuse::ecig( Character *p, item *it, const tripoint_bub_ms & )
                                   _( "You inhale some vapor from your advanced electronic cigarette." ) );
             p->use_charges( itype_nicotine_liquid, 1 );
             item dummy_ecig = item( itype_ecig, calendar::turn );
-            p->consume_effects( dummy_ecig );
+            ccb::domains::character::consume_effects( *(p),  dummy_ecig );
         } else {
             p->add_msg_if_player( m_info, _( "You don't have any nicotine liquid!" ) );
             return std::nullopt;
@@ -363,7 +368,7 @@ std::optional<int> iuse::meth( Character *p, item *, const tripoint_bub_ms & )
 {
     /** @EFFECT_STR reduces duration of meth */
     time_duration duration = 1_minutes * ( 60 - p->get_str() );
-    if( p->has_amount( itype_apparatus, 1 ) && p->use_charges_if_avail( itype_fire, 1 ) ) {
+    if( p->has_amount( itype_apparatus, 1 ) && ccb::domains::character::use_charges_if_avail( *(p),  itype_fire, 1 ) ) {
         p->add_msg_if_player( m_neutral, _( "You smoke your meth." ) );
         p->add_msg_if_player( m_good, _( "The world seems to sharpen." ) );
         p->mod_sleepiness( -375 );
@@ -404,7 +409,7 @@ std::optional<int> iuse::meditate( Character *p, item *it, const tripoint_bub_ms
                   it->typeId().str() );
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( p->has_trait( trait_SPIRITUAL ) ) {
@@ -492,7 +497,7 @@ std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & 
         p->add_msg_if_player( m_bad, _( "Blech, that tastes gross!" ) );
         //reverse the harmful values of drinking this acid.
         double multiplier = -1;
-        p->metabolism().stomach.mod_nutr( -p->nutrition_for( *it ) * multiplier );
+        p->metabolism().stomach.mod_nutr( -ccb::domains::character::nutrition_for( *(p),  *it ) * multiplier );
         p->mod_thirst( -it->get_comestible()->quench * multiplier );
         p->metabolism().stomach.mod_quench( 20 ); //acidproof people can drink acids like diluted water.
         p->mod_daily_health( it->get_comestible()->healthy * multiplier,
@@ -549,7 +554,7 @@ std::optional<int> iuse::plantblech( Character *p, item *it, const tripoint_bub_
         }
 
         //reverses the harmful values of drinking fertilizer
-        p->metabolism().stomach.mod_nutr( p->nutrition_for( *it ) * multiplier );
+        p->metabolism().stomach.mod_nutr( ccb::domains::character::nutrition_for( *(p),  *it ) * multiplier );
         p->mod_thirst( -it->get_comestible()->quench * multiplier );
         p->mod_daily_health( it->get_comestible()->healthy * multiplier,
                              it->get_comestible()->healthy * multiplier );
@@ -601,22 +606,22 @@ std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bu
     p->add_msg_if_player(
         _( "You inject the purifier.  The liquid thrashes inside the tube and goes down reluctantly." ) );
 
-    p->remove_mutation( valid[mutation_index] );
+    ccb::domains::character::remove_mutation( *(p),  valid[mutation_index] );
     valid.erase( valid.begin() + mutation_index );
 
     // and one or two more untargeted purifications.
     if( !valid.empty() ) {
-        p->remove_mutation( random_entry_removed( valid ) );
+        ccb::domains::character::remove_mutation( *(p),  random_entry_removed( valid ) );
     }
     if( !valid.empty() && one_in( 2 ) ) {
-        p->remove_mutation( random_entry_removed( valid ) );
+        ccb::domains::character::remove_mutation( *(p),  random_entry_removed( valid ) );
     }
 
     p->mod_pain( 3 );
 
     item syringe( itype_syringe, it->birthday() );
     p->i_add( syringe );
-    p->vitamins_mod( default_character_compute_effective_nutrients( *it ).vitamins() );
+    ccb::domains::character::vitamins_mod( *(p),  default_character_compute_effective_nutrients( *it ).vitamins() );
     get_event_bus().send<event_type::administers_mutagen>( p->getID(),
             mutagen_technique::injected_smart_purifier );
     return 1;

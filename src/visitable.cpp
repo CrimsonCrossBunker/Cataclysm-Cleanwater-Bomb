@@ -43,6 +43,10 @@
 #include "veh_type.h"
 #include "vehicle.h"
 #include "vehicle_selector.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_ups( "bio_ups" );
 
@@ -264,7 +268,7 @@ bool Character::has_quality( const quality_id &qual, int level, int qty ) const
         }
     }
 
-    for( const trait_id &mut : get_functioning_mutations() ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
         const auto &q = mut->provided_qualities.find( qual );
         if( q != mut->provided_qualities.end() ) {
             return true;
@@ -283,14 +287,14 @@ bool Character::has_quality( const quality_id &qual, int level, int qty ) const
     return qty <= 0 ? true : has_quality_internal( *this, qual, level, qty ) == qty;
 }
 
-bool Character::has_unreserved_quality( const quality_id &qual, int level, int qty ) const
+bool ccb::domains::character::has_unreserved_quality( const Character &char_self,  const quality_id &qual, int level, int qty )
 {
     // intrinsic branches are not filtered: a bionic or mutation is shared, so no craft can
     // take one.  only the item walk is, and per item rather than by ancestry, since the
     // selector returns one item and the action is node-local.
-    for( const bionic &bio : *this->body_state().my_bionics ) {
+    for( const bionic &bio : *char_self.body_state().my_bionics ) {
         // Crafter-aware, or a charged bionic quality resolves through the avatar.
-        if( provider_quality_level( bio.get_weapon(), qual, this,
+        if( provider_quality_level( bio.get_weapon(), qual, (&char_self),
                                     false ) >= level ) {
             if( qty <= 1 ) {
                 return true;
@@ -303,17 +307,17 @@ bool Character::has_unreserved_quality( const quality_id &qual, int level, int q
     // automation caller must answer as that function does when no reservation is involved,
     // or converting a call site silently changes what an NPC will do. the crafting gate
     // counts occurrences instead, through has_intrinsic_quality
-    for( const trait_id &mut : get_functioning_mutations() ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         const auto &q = mut->provided_qualities.find( qual );
         if( q != mut->provided_qualities.end() ) {
             return true;
         }
     }
 
-    for( const bodypart_id &bp : get_all_body_parts() ) {
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
         for( const bp_qualities_provided &bp_q : bp->qualities ) {
             if( bp_q.quality == qual && bp_q.level >= level &&
-                float( get_part_hp_cur( bp ) ) / float( get_part_hp_max( bp ) ) >= bp_q.disable_percent ) {
+                float( char_self.get_part_hp_cur( bp ) ) / float( char_self.get_part_hp_max( bp ) ) >= bp_q.disable_percent ) {
                 return true;
             }
         }
@@ -324,17 +328,17 @@ bool Character::has_unreserved_quality( const quality_id &qual, int level, int q
     }
     // Nonrecursive, so a container is not credited for a tool inside it that the
     // selector would then decline to return.
-    const auto measure = [&qual, this]( const item & it ) {
+    const auto measure = [&qual, &char_self]( const item & it ) {
         return craft_reservation::usable_by_automation( it )
-               ? provider_quality_level( it, qual, this, false )
+               ? provider_quality_level( it, qual, (&char_self), false )
                : INT_MIN;
     };
-    return has_quality_internal( *this, qual, level, qty, measure ) == qty;
+    return has_quality_internal( char_self, qual, level, qty, measure ) == qty;
 }
 
-bool Character::has_intrinsic_quality( const quality_id &qual, int level, int qty ) const
+bool ccb::domains::character::has_intrinsic_quality( const Character &char_self,  const quality_id &qual, int level, int qty )
 {
-    return static_cast<int>( intrinsic_quality_sources( qual, level ).size() ) >= qty;
+    return static_cast<int>( ccb::domains::character::intrinsic_quality_sources( char_self,  qual, level ).size() ) >= qty;
 }
 
 bool read_only_visitable::has_tools( const itype_id &it, int quantity,
@@ -402,7 +406,7 @@ int Character::max_quality( const quality_id &qual ) const
         res = std::max( res, bio.get_quality( qual ) );
     }
 
-    for( const trait_id &mut : get_functioning_mutations() ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
         const auto &q = mut->provided_qualities.find( qual );
         if( q != mut->provided_qualities.end() ) {
             res = std::max( res, q->second );
@@ -612,7 +616,7 @@ const
         return VisitResponse::ABORT;
     }
 
-    for( const item *e : get_pseudo_items() ) {
+    for( const item *e : ccb::domains::character::get_pseudo_items( *this ) ) {
         if( visit_internal( func, e ) == VisitResponse::ABORT ) {
             return VisitResponse::ABORT;
         }
@@ -1142,7 +1146,7 @@ static int apply_external_pools_legacy( const M &main,
         any_bionic = any_bionic || e.uses_bionic;
     }
     // bio_ups: USE_UPS tools also drain active bio_ups bionic energy.
-    if( any_ups && qty < limit && get_player_character().has_active_bionic( bio_ups ) ) {
+    if( any_ups && qty < limit && ccb::domains::character::has_active_bionic( get_player_character(), bio_ups ) ) {
         qty = sum_no_wrap( qty, static_cast<int>( units::to_kilojoule(
                                get_player_character().get_power_level() ) ) );
     }
@@ -1178,7 +1182,7 @@ static int apply_external_pools_multimag( const M &main,
                                     get_player_character().get_power_level() ) ) );
     }
     if( any_ups ) {
-        if( get_player_character().has_active_bionic( bio_ups ) ) {
+        if( ccb::domains::character::has_active_bionic( get_player_character(), bio_ups ) ) {
             external = sum_no_wrap( external, static_cast<int>( units::to_kilojoule(
                                         get_player_character().get_power_level() ) ) );
         }
@@ -1265,7 +1269,7 @@ static std::pair<int, int> kcal_range_of_internal( const T &self, const itype_id
     std::pair<int, int> result( INT_MAX, INT_MIN );
     self.visit_items( [&result, &id, &filter, &player_character]( const item * e, item * ) {
         if( e->typeId() == id && filter( *e ) ) {
-            int kcal = player_character.compute_effective_nutrients( *e ).kcal();
+            int kcal = ccb::domains::character::compute_effective_nutrients( player_character,  *e ).kcal();
             if( kcal < result.first ) {
                 result.first = kcal;
             }
@@ -1290,10 +1294,10 @@ std::pair<int, int> inventory::kcal_range( const itype_id &id,
     return kcal_range_of_internal( *this, id, filter, player_character );
 }
 
-std::pair<int, int> Character::kcal_range( const itype_id &id,
-        const std::function<bool( const item & )> &filter, Character &player_character ) const
+std::pair<int, int> ccb::domains::character::kcal_range( const Character &char_self,  const itype_id &id,
+        const std::function<bool( const item & )> &filter, Character &player_character )
 {
-    return kcal_range_of_internal( *this, id, filter, player_character );
+    return kcal_range_of_internal( char_self, id, filter, player_character );
 }
 
 /** @relates visitable */
@@ -1364,8 +1368,8 @@ int Character::charges_of( const itype_id &what, int limit,
                            const std::function<void( int )> &visitor, bool in_tools ) const
 {
     if( what == itype_UPS ) {
-        int ups_power = units::to_kilojoule( available_ups() );
-        if( has_active_bionic( bio_ups ) ) {
+        int ups_power = units::to_kilojoule( ccb::domains::character::available_ups( *this ) );
+        if( ccb::domains::character::has_active_bionic( *this,  bio_ups ) ) {
             // Subtract bionic UPS as that is not handled here
             ups_power -= units::to_kilojoule( get_power_level() );
         }
@@ -1440,7 +1444,7 @@ int Character::amount_of( const itype_id &what, bool pseudo, int limit,
                           const std::function<bool( const item & )> &filter ) const
 {
     if( pseudo ) {
-        for( const item *pseudos : get_pseudo_items() ) {
+        for( const item *pseudos : ccb::domains::character::get_pseudo_items( *this ) ) {
             if( pseudos->typeId() == what ) {
                 return 1;
             }

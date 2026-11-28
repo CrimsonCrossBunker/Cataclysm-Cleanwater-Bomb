@@ -116,6 +116,8 @@
 #include "weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const proficiency_id proficiency_prof_traps( "prof_traps" );
 static const proficiency_id proficiency_prof_trapsetting( "prof_trapsetting" );
@@ -222,7 +224,7 @@ static void place_and_add_as_known( Character &p, const tripoint_bub_ms &pos,
     here.trap_set( pos, id );
     const trap &tr = here.tr_at( pos );
     if( !tr.can_see( pos, p ) ) {
-        p.add_known_trap( pos, tr );
+        ccb::domains::character::add_known_trap( p,  pos, tr );
     }
 }
 
@@ -242,7 +244,7 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
     if( !allow_underwater && p->cant_do_underwater() ) {
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     const std::optional<tripoint_bub_ms> pos_ = choose_adjacent( string_format(
@@ -347,7 +349,7 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
     }
 
     int diam = 2 * radius + 1;
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     const std::optional<tripoint_rel_ms> dir = choose_direction( string_format(

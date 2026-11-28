@@ -26,6 +26,7 @@
 #include "units.h"
 #include "vehicle.h"
 #include "vehicle_selector.h"
+#include "domains/character/char_inventory_ops.h"
 
 class item_category;
 
@@ -455,7 +456,7 @@ units::volume advanced_inventory_pane::free_volume( const advanced_inv_area &squ
         }
         return container->get_remaining_volume();
     } else if( area == AIM_INVENTORY || area == AIM_WORN ) {
-        return get_player_character().free_space();
+        return ccb::domains::character::free_space( get_player_character() );
     } else if( in_vehicle() ) {
         return square.get_vehicle_stack().free_volume();
     } else {

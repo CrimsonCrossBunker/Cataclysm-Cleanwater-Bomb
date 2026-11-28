@@ -48,6 +48,7 @@
 #include "line.h"
 #include "sleep.h"
 #include "mp_log.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -402,7 +403,7 @@ bool is_partner_npc( character_id id )
         return false;
     }
     const auto *recipient = mp_session().find_remote( id );
-    return recipient && actor->is_player_controlled() &&
+    return recipient && ccb::domains::character::is_player_controlled( *(actor) ) &&
            recipient->actor.owns_instance( actor, g->npc_lifetimes() );
 }
 

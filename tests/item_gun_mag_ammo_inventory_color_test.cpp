@@ -9,6 +9,7 @@
 #include "item_location.h"
 #include "player_helpers.h"
 #include "type_id.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const ammotype ammo_38( "38" );
 static const ammotype ammo_9mm( "9mm" );
@@ -28,7 +29,7 @@ static const itype_id itype_sw_619( "sw_619" );
 static void prepare_avatar( avatar &u )
 {
     clear_avatar();
-    u.clear_worn();
+    ccb::domains::character::clear_worn( u );
     u.inventory_state().inv->clear();
     u.remove_weapon();
     u.wear_item( item( itype_backpack ) );

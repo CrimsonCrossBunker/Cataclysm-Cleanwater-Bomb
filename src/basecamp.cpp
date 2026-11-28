@@ -42,6 +42,7 @@
 #include "stomach.h"
 #include "string_formatter.h"
 #include "translations.h"
+#include "domains/character/char_crafting_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "lua_platform_handle.h"
@@ -488,7 +489,7 @@ bool basecamp_action_components::choose_components()
     }
     for( const auto &it : req->get_components() ) {
         comp_selection<item_comp> is =
-            player_character.select_item_component( it, batch_size_, base_._inv, true, filter,
+            ccb::domains::character::select_item_component( player_character,  it, batch_size_, base_._inv, true, filter,
                 !base_.by_radio );
         if( is.use_from == usage_from::cancel ) {
             return false;
@@ -498,7 +499,7 @@ bool basecamp_action_components::choose_components()
     // this may consume pseudo-resources from fake items
     for( const auto &it : req->get_tools() ) {
         comp_selection<tool_comp> ts =
-            player_character.select_tool_component( it, batch_size_, base_._inv, true,
+            ccb::domains::character::select_tool_component( player_character,  it, batch_size_, base_._inv, true,
                 !base_.by_radio );
         if( ts.use_from == usage_from::cancel ) {
             return false;
@@ -526,7 +527,7 @@ void basecamp_action_components::consume_components()
     }
     // this may consume pseudo-resources from fake items
     for( const comp_selection<tool_comp> &sel : tool_selections_ ) {
-        player_character.consume_tools( target_map, sel, batch_size_, src, &base_ );
+        ccb::domains::character::consume_tools( player_character,  target_map, sel, batch_size_, src, &base_ );
     }
     // go back and consume the actual resources
     for( basecamp_resource &bcp_r : base_.resources ) {

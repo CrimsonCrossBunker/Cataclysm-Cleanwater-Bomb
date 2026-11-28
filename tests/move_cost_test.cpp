@@ -12,6 +12,9 @@
 #include "map_helpers.h"
 #include "player_helpers.h"
 #include "type_id.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // Test cases related to movement cost
 //
@@ -64,13 +67,13 @@ TEST_CASE( "being_knocked_down_triples_movement_cost", "[move_cost][downed]" )
 
     // Put on sneakers to normalize run cost to 100
     ava.wear_item( item( itype_sneakers ) );
-    REQUIRE( ava.run_cost( 100 ) == 100 );
+    REQUIRE( ccb::domains::character::run_cost( ava,  100 ) == 100 );
 
     ava.add_effect( effect_downed, 1_turns );
-    CHECK( ava.run_cost( 100 ) == 300 );
-    CHECK( ava.run_cost( 200 ) == 600 );
-    CHECK( ava.run_cost( 300 ) == 900 );
-    CHECK( ava.run_cost( 400 ) == 1200 );
+    CHECK( ccb::domains::character::run_cost( ava,  100 ) == 300 );
+    CHECK( ccb::domains::character::run_cost( ava,  200 ) == 600 );
+    CHECK( ccb::domains::character::run_cost( ava,  300 ) == 900 );
+    CHECK( ccb::domains::character::run_cost( ava,  400 ) == 1200 );
 }
 
 TEST_CASE( "footwear_may_affect_movement_cost", "[move_cost][shoes]" )
@@ -81,91 +84,91 @@ TEST_CASE( "footwear_may_affect_movement_cost", "[move_cost][shoes]" )
     clear_map_without_vision();
 
     // Ensure expected base modifiers
-    REQUIRE( ava.get_modifier( character_modifier_limb_run_cost_mod ) == 1 );
-    REQUIRE( ava.get_modifier( character_modifier_limb_speed_movecost_mod ) == 1 );
-    REQUIRE( ava.get_modifier( character_modifier_limb_footing_movecost_mod ) == 1 );
+    REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_run_cost_mod ) == 1 );
+    REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_speed_movecost_mod ) == 1 );
+    REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_footing_movecost_mod ) == 1 );
 
     SECTION( "without shoes" ) {
-        ava.clear_worn();
-        REQUIRE_FALSE( ava.is_wearing_shoes() );
+        ccb::domains::character::clear_worn( ava );
+        REQUIRE_FALSE( ccb::domains::character::is_wearing_shoes( ava ) );
         // Having no shoes adds +8 per foot to base run cost
-        CHECK( ava.run_cost( 100 ) == 116 );
+        CHECK( ccb::domains::character::run_cost( ava,  100 ) == 116 );
     }
 
     SECTION( "wearing sneakers" ) {
-        ava.clear_worn();
+        ccb::domains::character::clear_worn( ava );
         ava.wear_item( item( itype_sneakers ) );
-        REQUIRE( ava.is_wearing_shoes() );
-        REQUIRE( ava.get_modifier( character_modifier_limb_run_cost_mod ) == Approx( 1.0 ) );
+        REQUIRE( ccb::domains::character::is_wearing_shoes( ava ) );
+        REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_run_cost_mod ) == Approx( 1.0 ) );
         // Sneakers eliminate the no-shoes penalty
-        CHECK( ava.run_cost( 100 ) == 100 );
+        CHECK( ccb::domains::character::run_cost( ava,  100 ) == 100 );
     }
 
     SECTION( "wearing swim fins" ) {
-        ava.clear_worn();
+        ccb::domains::character::clear_worn( ava );
         ava.wear_item( item( itype_swim_fins ) );
-        REQUIRE( ava.is_wearing_shoes() );
-        REQUIRE( ava.get_modifier( character_modifier_limb_run_cost_mod ) == Approx( 1.11696 ) );
+        REQUIRE( ccb::domains::character::is_wearing_shoes( ava ) );
+        REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_run_cost_mod ) == Approx( 1.11696 ) );
         // Swim fins multiply cost by 1.5
-        CHECK( ava.run_cost( 100 ) == 167 );
+        CHECK( ccb::domains::character::run_cost( ava,  100 ) == 167 );
     }
 
     GIVEN( "wearing rollerblades (ROLLER_INLINE)" ) {
-        ava.clear_worn();
+        ccb::domains::character::clear_worn( ava );
         ava.wear_item( item( itype_roller_blades ) );
         REQUIRE( ava.worn_with_flag( flag_ROLLER_INLINE ) );
-        REQUIRE( ava.get_modifier( character_modifier_limb_run_cost_mod ) == Approx( 1.11696 ) );
+        REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_run_cost_mod ) == Approx( 1.11696 ) );
         WHEN( "on pavement and running" ) {
             ava.set_movement_mode( move_mode_run );
             here.ter_set( ava.pos_bub(), ter_t_pavement );
             THEN( "much faster than sneakers" ) {
-                CHECK( ava.run_cost( 100 ) == 27 );
+                CHECK( ccb::domains::character::run_cost( ava,  100 ) == 27 );
             }
         }
         WHEN( "on grass" ) {
             here.ter_set( ava.pos_bub(), ter_t_grass );
             THEN( "much slower than sneakers" ) {
-                CHECK( ava.run_cost( 100 ) == 167 );
+                CHECK( ccb::domains::character::run_cost( ava,  100 ) == 167 );
             }
         }
     }
 
     GIVEN( "wearing roller skates (ROLLER_QUAD)" ) {
-        ava.clear_worn();
+        ccb::domains::character::clear_worn( ava );
         ava.wear_item( item( itype_rollerskates ) );
         REQUIRE( ava.worn_with_flag( flag_ROLLER_QUAD ) );
-        REQUIRE( ava.get_modifier( character_modifier_limb_run_cost_mod ) == Approx( 1.11696 ) );
+        REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_run_cost_mod ) == Approx( 1.11696 ) );
         WHEN( "on pavement and running" ) {
             ava.set_movement_mode( move_mode_run );
             here.ter_set( ava.pos_bub(), ter_t_pavement );
             THEN( "faster than sneakers" ) {
-                CHECK( ava.run_cost( 100 ) == 39 );
+                CHECK( ccb::domains::character::run_cost( ava,  100 ) == 39 );
             }
         }
         WHEN( "on grass" ) {
             here.ter_set( ava.pos_bub(), ter_t_grass );
             THEN( "slower than sneakers" ) {
-                CHECK( ava.run_cost( 100 ) == 145 );
+                CHECK( ccb::domains::character::run_cost( ava,  100 ) == 145 );
             }
         }
     }
 
     GIVEN( "wearing heelys (ROLLER_ONE)" ) {
-        ava.clear_worn();
+        ccb::domains::character::clear_worn( ava );
         ava.wear_item( item( itype_roller_shoes_on ) );
         REQUIRE( ava.worn_with_flag( flag_ROLLER_ONE ) );
-        REQUIRE( ava.get_modifier( character_modifier_limb_run_cost_mod ) == Approx( 1.0 ) );
+        REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_run_cost_mod ) == Approx( 1.0 ) );
         WHEN( "on pavement and running" ) {
             ava.set_movement_mode( move_mode_run );
             here.ter_set( ava.pos_bub(), ter_t_pavement );
             THEN( "slightly faster than sneakers" ) {
-                CHECK( ava.run_cost( 100 ) == 42 );
+                CHECK( ccb::domains::character::run_cost( ava,  100 ) == 42 );
             }
         }
         WHEN( "on grass" ) {
             here.ter_set( ava.pos_bub(), ter_t_grass );
             THEN( "slightly slower than sneakers" ) {
-                CHECK( ava.run_cost( 100 ) == 110 );
+                CHECK( ccb::domains::character::run_cost( ava,  100 ) == 110 );
             }
         }
     }
@@ -182,45 +185,45 @@ TEST_CASE( "mutations_may_affect_movement_cost", "[move_cost][mutation]" )
 
     GIVEN( "no mutations" ) {
         THEN( "wearing sneakers gives baseline 100 movement speed" ) {
-            ava.clear_worn();
+            ccb::domains::character::clear_worn( ava );
             ava.wear_item( item( itype_sneakers ) );
-            CHECK( ava.run_cost( 100 ) == Approx( base_cost ) );
+            CHECK( ccb::domains::character::run_cost( ava,  100 ) == Approx( base_cost ) );
         }
         THEN( "being barefoot gives a +16 movement cost penalty" ) {
-            ava.clear_worn();
-            CHECK( ava.run_cost( 100 ) == Approx( base_cost + 16 ) );
+            ccb::domains::character::clear_worn( ava );
+            CHECK( ccb::domains::character::run_cost( ava,  100 ) == Approx( base_cost + 16 ) );
         }
     }
 
     GIVEN( "infinite movecost reduction from enchantments" ) {
         ava.toggle_trait( trait_200_MOVE_COST_REDUCTION );
         THEN( "there is still a minimum cost" ) {
-            ava.clear_worn();
-            CHECK( ava.run_cost( 100 ) > 0 );
+            ccb::domains::character::clear_worn( ava );
+            CHECK( ccb::domains::character::run_cost( ava,  100 ) > 0 );
         }
     }
 
     GIVEN( "LEG_TENTACLES" ) {
         ava.toggle_trait( trait_LEG_TENTACLES );
         THEN( "barefoot penalty does not apply, but movement is slower" ) {
-            ava.clear_worn();
-            CHECK( ava.run_cost( 100 ) == Approx( 1.21 * base_cost ) );
+            ccb::domains::character::clear_worn( ava );
+            CHECK( ccb::domains::character::run_cost( ava,  100 ) == Approx( 1.21 * base_cost ) );
         }
     }
 
     GIVEN( "HOOVES" ) {
         ava.toggle_trait( trait_HOOVES );
         THEN( "barefoot penalty does not apply" ) {
-            ava.clear_worn();
-            CHECK( ava.run_cost( 100 ) == Approx( base_cost ) );
+            ccb::domains::character::clear_worn( ava );
+            CHECK( ccb::domains::character::run_cost( ava,  100 ) == Approx( base_cost ) );
         }
     }
 
     GIVEN( "TOUGH_FEET" ) {
         ava.toggle_trait( trait_TOUGH_FEET );
         THEN( "barefoot penalty does not apply" ) {
-            ava.clear_worn();
-            CHECK( ava.run_cost( 100 ) == Approx( base_cost ) );
+            ccb::domains::character::clear_worn( ava );
+            CHECK( ccb::domains::character::run_cost( ava,  100 ) == Approx( base_cost ) );
         }
     }
 }
@@ -239,7 +242,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_walk );
             REQUIRE( u.get_moves() == 0 );
             THEN( "no crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 100 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 100 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -100 );
             }
@@ -248,7 +251,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_crouch );
             REQUIRE( u.get_moves() == 0 );
             THEN( "no crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 200 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 200 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -200 );
             }
@@ -257,7 +260,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_prone );
             REQUIRE( u.get_moves() == 0 );
             THEN( "apply crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 600 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 600 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -600 );
             }
@@ -274,7 +277,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_walk );
             REQUIRE( u.get_moves() == 0 );
             THEN( "no crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 100 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 100 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -100 );
             }
@@ -283,7 +286,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_crouch );
             REQUIRE( u.get_moves() == 0 );
             THEN( "no crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 200 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 200 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -200 );
             }
@@ -292,7 +295,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_prone );
             REQUIRE( u.get_moves() == 0 );
             THEN( "apply crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 660 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 660 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -660 );
             }
@@ -308,7 +311,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_walk );
             REQUIRE( u.get_moves() == 0 );
             THEN( "no crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 154 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 154 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -154 );
             }
@@ -317,7 +320,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_crouch );
             REQUIRE( u.get_moves() == 0 );
             THEN( "no crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 309 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 309 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -309 );
             }
@@ -326,7 +329,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_prone );
             REQUIRE( u.get_moves() == 0 );
             THEN( "apply crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 932 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 932 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -932 );
             }
@@ -344,7 +347,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_walk );
             REQUIRE( u.get_moves() == 0 );
             THEN( "no crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 100 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 100 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -100 );
             }
@@ -353,7 +356,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_crouch );
             REQUIRE( u.get_moves() == 0 );
             THEN( "no crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 200 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 200 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -200 );
             }
@@ -362,7 +365,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_prone );
             REQUIRE( u.get_moves() == 0 );
             THEN( "apply crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 803 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 803 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -803 );
             }
@@ -380,7 +383,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_walk );
             REQUIRE( u.get_moves() == 0 );
             THEN( "no crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 100 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 100 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -100 );
             }
@@ -389,7 +392,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_crouch );
             REQUIRE( u.get_moves() == 0 );
             THEN( "no crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 200 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 200 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -200 );
             }
@@ -398,7 +401,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_prone );
             REQUIRE( u.get_moves() == 0 );
             THEN( "apply crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 818 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 818 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -818 );
             }
@@ -415,7 +418,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_walk );
             REQUIRE( u.get_moves() == 0 );
             THEN( "no crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 154 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 154 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -154 );
             }
@@ -424,7 +427,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_crouch );
             REQUIRE( u.get_moves() == 0 );
             THEN( "no crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 309 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 309 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -309 );
             }
@@ -433,7 +436,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_prone );
             REQUIRE( u.get_moves() == 0 );
             THEN( "apply crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 1246 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 1246 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -1246 );
             }
@@ -453,7 +456,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_prone );
             REQUIRE( u.get_moves() == 0 );
             THEN( "apply crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 1000 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 1000 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -1000 );
             }
@@ -473,7 +476,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_prone );
             REQUIRE( u.get_moves() == 0 );
             THEN( "apply crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 1179 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 1179 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -1179 );
             }
@@ -492,7 +495,7 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             u.set_movement_mode( move_mode_prone );
             REQUIRE( u.get_moves() == 0 );
             THEN( "apply crawling modifier" ) {
-                CHECK( u.run_cost( 100 ) == 1561 );
+                CHECK( ccb::domains::character::run_cost( u,  100 ) == 1561 );
                 avatar_action::move( u, get_map(), tripoint_rel_ms::south );
                 CHECK( u.get_moves() == -1561 );
             }

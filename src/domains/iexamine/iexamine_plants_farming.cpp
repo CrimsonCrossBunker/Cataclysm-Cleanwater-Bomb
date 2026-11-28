@@ -134,6 +134,7 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const activity_id ACT_HARVEST( "ACT_HARVEST" );
 static const furn_str_id furn_f_flower_fungal( "f_flower_fungal" );
@@ -220,7 +221,7 @@ void iexamine::dirtmound( Character &you, const tripoint_bub_ms &examp )
     const auto context = here.get_context_reference();
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
         farming_action::plant );
-    std::vector<item_location> seed_inv = you.cache_get_items_with( "is_seed", &item::is_seed );
+    std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( you,  "is_seed", &item::is_seed );
     seed_inv.erase( std::remove_if( seed_inv.begin(), seed_inv.end(),
     []( const item_location & value ) {
         return !value || !craft_reservation::usable_by_automation( *value );
@@ -545,7 +546,7 @@ itype_id iexamine::choose_fertilizer( Character &you, const std::string &pname,
 {
     std::optional<itype_id> fertilizer_selected = multi_farm_activity_actor::query_fertilizer( you );
 
-    std::vector<item_location> f_inv = you.cache_get_items_with( flag_FERTILIZER );
+    std::vector<item_location> f_inv = ccb::domains::character::cache_get_items_with( you,  flag_FERTILIZER );
     if( !fertilizer_selected ) {
         return itype_id();
     }

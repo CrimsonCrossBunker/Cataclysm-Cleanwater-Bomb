@@ -62,6 +62,7 @@
 #include "mp_log.h"
 #include "type_id.h"
 #include "world_identity.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -245,7 +246,7 @@ bool client_apply_message( const std::string &msg )
         out.start_object();
         out.member( "action", "player_create" );
         out.member( "player_state" );
-        you.store_player_state( out );
+        ccb::domains::character::store_player_state( you,  out );
         out.end_object();
         client_send( text.str() );
         return true;
@@ -571,7 +572,7 @@ bool client_apply_message( const std::string &msg )
             you.load_turn_state( jo.get_object( "character_turn" ) );
             client_sync_rest_activity( jo );
             if( updated_kills ) {
-                you.get_kill_statistics().reset( updated_kills->monster_kills(),
+                ccb::domains::character::get_kill_statistics( you ).reset( updated_kills->monster_kills(),
                                                  updated_kills->character_kills() );
             }
             mp_session().client_turn.last_character_revision = jo.get_int64( "character_revision" );

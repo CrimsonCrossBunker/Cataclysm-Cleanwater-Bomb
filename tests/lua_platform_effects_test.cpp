@@ -1,3 +1,6 @@
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <clone_ptr.h>
@@ -108,7 +111,7 @@ struct active_activity_npc {
 
     explicit active_activity_npc( const int id ) {
         target->normalize();
-        target->setID( character_id( id ), true );
+        ccb::domains::character::setID( *(target),  character_id( id ), true );
         cata::lua_platform::register_npc_handle_identity( *target );
         target->spawn_at_precise( get_avatar().pos_abs() + tripoint_rel_ms( 1, 0, 0 ) );
         overmap_buffer.insert_npc( target );
@@ -125,9 +128,9 @@ struct active_activity_npc {
 struct effect_fixture {
     explicit effect_fixture( const int first_id = 3100 ) {
         player.normalize();
-        player.setID( character_id( first_id + 1 ), true );
+        ccb::domains::character::setID( player,  character_id( first_id + 1 ), true );
         other.normalize();
-        other.setID( character_id( first_id + 2 ), true );
+        ccb::domains::character::setID( other,  character_id( first_id + 2 ), true );
         cata::lua_platform::register_npc_handle_identity( other );
         cata::lua_platform::install_value_type_api( lua, services, []() {} );
         cata::lua_platform::install_game_handle_api(
@@ -211,7 +214,7 @@ TEST_CASE( "lua_platform_first_topic_matches_native_beta_alpha_fallback",
     effect_fixture fixture;
     npc native;
     native.normalize();
-    native.setID( character_id( 3199 ), true );
+    ccb::domains::character::setID( native,  character_id( 3199 ), true );
     native.chatbin.first_topic = "TALK_BEFORE";
     fixture.other.chatbin.first_topic = "TALK_BEFORE";
 
@@ -257,7 +260,7 @@ TEST_CASE( "lua_platform_faction_numeric_writes_match_native_fallback",
     effect_fixture fixture;
     npc native;
     native.normalize();
-    native.setID( character_id( 3199 ), true );
+    ccb::domains::character::setID( native,  character_id( 3199 ), true );
     faction *const shared_faction = native.get_faction();
     REQUIRE( shared_faction != nullptr );
     REQUIRE( fixture.other.get_faction() == shared_faction );
@@ -378,7 +381,7 @@ TEST_CASE( "native_open_dialogue_skips_ui_for_non_avatar_alpha",
 {
     npc interlocutor;
     interlocutor.normalize();
-    interlocutor.setID( character_id( 3200 ), true );
+    ccb::domains::character::setID( interlocutor,  character_id( 3200 ), true );
     interlocutor.chatbin.first_topic = "TALK_BEFORE";
     const JsonValue native_json = json_loader::from_string(
                                       R"({"open_dialogue":{"topic":"TALK_TEST"}})" );
@@ -531,9 +534,9 @@ TEST_CASE( "lua_platform_add_wet_matches_native_dialogue_actor_selection",
     Character &modern_target = mode == 0 ?
                                static_cast<Character &>( modern.player ) :
                                static_cast<Character &>( modern.other );
-    legacy_target.clear_worn();
+    ccb::domains::character::clear_worn( legacy_target );
     legacy_target.set_wielded_item( item() );
-    modern_target.clear_worn();
+    ccb::domains::character::clear_worn( modern_target );
     modern_target.set_wielded_item( item() );
 
     Character &legacy_alpha = alpha_npc_fallback ?
@@ -1701,7 +1704,7 @@ TEST_CASE( "lua_platform_npc_drop_weapon_matches_native_talk_effect",
     fixture.other.spawn_at_precise( get_map().get_abs( npc_position ) );
     npc native;
     native.normalize();
-    native.setID( character_id( 9100 ), true );
+    ccb::domains::character::setID( native,  character_id( 9100 ), true );
     native.spawn_at_precise( get_map().get_abs( tripoint_bub_ms( 62, 60, 0 ) ) );
 
     const auto count_rocks_at = []( const tripoint_bub_ms & position ) {
@@ -2353,12 +2356,12 @@ TEST_CASE( "lua_platform_visible_allies_matches_scene_visibility_and_order",
             get_avatar().remove_effect( effect_blind );
             clear_npcs();
             calendar::turn = turn;
-            get_avatar().recalc_sight_limits();
+            ccb::domains::character::recalc_sight_limits( get_avatar() );
         }
     } cleanup{ previous_turn };
     calendar::turn = calendar::turn_zero + 12_hours;
     avatar &player = get_avatar();
-    player.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( player );
     npc &first = spawn_npc( player.pos_bub().xy() + point( 2, 0 ), "test_talker" );
     npc &second = spawn_npc( player.pos_bub().xy() + point( 0, 2 ), "test_talker" );
     npc &stranger = spawn_npc( player.pos_bub().xy() + point( -2, 0 ), "test_talker" );
@@ -2404,7 +2407,7 @@ TEST_CASE( "lua_platform_visible_allies_matches_scene_visibility_and_order",
     }
     player.add_effect( effect_blind, 1_hours );
     // Direct fixture mutations must refresh the cache normally updated by a turn.
-    player.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( player );
     REQUIRE_FALSE( get_player_view().sees( get_map(), first ) );
     REQUIRE_FALSE( get_player_view().sees( get_map(), second ) );
     sol::protected_function_result blind_call = query();

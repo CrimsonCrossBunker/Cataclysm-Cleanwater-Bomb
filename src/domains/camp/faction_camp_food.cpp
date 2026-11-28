@@ -34,6 +34,9 @@
 #include "visitable.h"
 #include "vpart_position.h"
 #include "cata_utility.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
 static const item_group_id Item_spawn_data_forest( "forest" );
@@ -107,7 +110,7 @@ int basecamp::recruit_evaluation( int &sbase, int &sexpansions, int &sfaction, i
     }
     //More machine than man
     //Bionics count > 10, respect > 75
-    if( get_player_character().get_bionics().size() > 10 && camp_discipline() > 75 ) {
+    if( ccb::domains::character::get_bionics( get_player_character() ).size() > 10 && camp_discipline() > 75 ) {
         sbonus += 10;
     }
     //Survival of the fittest
@@ -257,13 +260,13 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
         item food_item = make_fake_food( food );
         // Handle allergies and other stuff
         bool query_player = !worker.is_npc();
-        const ret_val<edible_rating> rating = worker.will_eat( food_item, query_player );
+        const ret_val<edible_rating> rating = ccb::domains::character::will_eat( worker,  food_item, query_player );
         switch( rating.value() ) {
             case EDIBLE:
                 // I'd like to use consume_activity_actor here, but our little trick with make_fake_food() requires that the
                 // item be consumed immediately.
-                worker.consume( food_item );
-                worker.update_stomach( calendar::turn, calendar::turn ); //Handles setting hunger appropriately
+                ccb::domains::character::consume( worker,  food_item );
+                ccb::domains::character::update_stomach( worker,  calendar::turn, calendar::turn ); //Handles setting hunger appropriately
                 break;
             case TOO_FULL:
                 worker.add_msg_player_or_npc( m_neutral,

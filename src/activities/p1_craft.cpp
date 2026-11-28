@@ -23,6 +23,8 @@
 #include "recipe.h"
 #include "translations.h"
 #include "units.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
 
 craft_activity_actor::craft_activity_actor( item_location &it, const bool is_long,
         Character *owner, bool resuming ) : craft_item( it ), is_long( is_long ),
@@ -228,7 +230,7 @@ bool craft_activity_actor::check_if_craft_okay( item_location &craft_item, Chara
     if( !cached_continuation_requirements ) {
         cached_continuation_requirements = craft->get_continue_reqs();
     }
-    return crafter.can_continue_craft( *craft, *cached_continuation_requirements );
+    return ccb::domains::character::can_continue_craft( crafter,  *craft, *cached_continuation_requirements );
 }
 
 void craft_activity_actor::start( player_activity &act, Character &crafter )
@@ -292,7 +294,7 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
     if( rec.has_steps() && craft.get_current_step() == 0 &&
         craft.get_step_progress() == 0.0 && craft.item_counter > 0 ) {
         // Need base_total_moves for conversion; compute it fresh here.
-        const crafting_cost_context migration_ctx{ crafter.book_bonuses_nearby(),
+        const crafting_cost_context migration_ctx{ ccb::domains::character::book_bonuses_nearby( crafter ),
                 compute_tool_speeds( rec, crafter ) };
         const double migration_base = std::max( 1.0,
                                                 static_cast<double>( rec.batch_time( crafter, craft.get_making_batch_size(), 1.0f, 0,
@@ -363,7 +365,7 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
             if( craft.get_passive_started_at() == calendar::before_time_starts ) {
                 // Unattended steps cannot draw resources from the crafter over time, so consume
                 // the remaining character resource cost before the passive work begins.
-                if( !crafter.craft_consume_character_resources( craft, 10000000 ) ) {
+                if( !ccb::domains::character::craft_consume_character_resources( crafter,  craft, 10000000 ) ) {
                     craft.erase_var( "crafter" );
                     crafter.cancel_activity();
                     return;
@@ -411,13 +413,13 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
     }
 
     if( !use_cached_workbench_multiplier ) {
-        cached_workbench_multiplier = crafter.workbench_crafting_speed_multiplier( craft, location );
+        cached_workbench_multiplier = ccb::domains::character::workbench_crafting_speed_multiplier( crafter,  craft, location );
         use_cached_workbench_multiplier = true;
     }
-    const float crafting_speed = crafter.crafting_speed_multiplier( craft, location,
+    const float crafting_speed = ccb::domains::character::crafting_speed_multiplier( crafter,  craft, location,
         use_cached_workbench_multiplier,
         cached_workbench_multiplier );
-    const int assistants = crafter.available_assistant_count( craft.get_making() );
+    const int assistants = ccb::domains::character::available_assistant_count( crafter,  craft.get_making() );
 
     if( crafting_speed <= 0.0f ) {
         craft.erase_var( "crafter" );
@@ -430,7 +432,7 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
     // batch_time still applies the live proficiency malus on top of this context,
     // so the move totals stay current without rebuilding it each step.
     if( !cost_ctx_ready ) {
-        cached_cost_ctx = { crafter.book_bonuses_nearby(), compute_tool_speeds( rec, crafter ) };
+        cached_cost_ctx = { ccb::domains::character::book_bonuses_nearby( crafter ), compute_tool_speeds( rec, crafter ) };
         cost_ctx_ready = true;
     }
 
@@ -457,7 +459,7 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
 
     // Delta progress in moves adjusted for current crafting speed /
     //crafter.exertion_adjusted_move_multiplier( exertion_level() )
-    int spent_moves = crafter.get_moves() * crafter.exertion_adjusted_move_multiplier(
+    int spent_moves = crafter.get_moves() * ccb::domains::character::exertion_adjusted_move_multiplier( crafter, 
                           exertion_level() );
     const double delta_progress = spent_moves * base_total_moves / cur_total_moves;
     // Current progress in moves
@@ -497,7 +499,7 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
             if( craft.get_step_progress() < budget ) {
                 break;
             }
-            if( !crafter.verify_step_tools( craft, craft.get_current_step(),
+            if( !ccb::domains::character::verify_step_tools( crafter,  craft, craft.get_current_step(),
                                             crafter.pos_bub(), pickup_range, /*pin_to_map=*/false ) ) {
                 rewind_turn();
                 return;
@@ -510,7 +512,7 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
     if( craft.item_counter >= 10000000 ) {
         const int closing_step = rec.has_steps()
                                  ? static_cast<int>( rec.steps().size() ) - 1 : 0;
-        if( !crafter.verify_step_tools( craft, closing_step,
+        if( !ccb::domains::character::verify_step_tools( crafter,  craft, closing_step,
                                         crafter.pos_bub(), pickup_range, /*pin_to_map=*/false ) ) {
             rewind_turn();
             return;
@@ -518,18 +520,18 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
     }
 
     // Check `character_resources` before charging tools, then apply the validated debit.
-    if( !crafter.craft_consume_character_resources( craft, craft.item_counter, false ) ) {
+    if( !ccb::domains::character::craft_consume_character_resources( crafter,  craft, craft.item_counter, false ) ) {
         rewind_turn();
         return;
     }
 
     // Charge shortfall rewinds the turn before any skill gain.
-    if( !crafter.craft_consume_step_tools( craft, &cached_cost_ctx ) ) {
+    if( !ccb::domains::character::craft_consume_step_tools( crafter,  craft, &cached_cost_ctx ) ) {
         rewind_turn();
         return;
     }
 
-    if( !crafter.craft_consume_character_resources( craft, craft.item_counter ) ) {
+    if( !ccb::domains::character::craft_consume_character_resources( crafter,  craft, craft.item_counter ) ) {
         rewind_turn();
         return;
     }
@@ -544,14 +546,14 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
                              old_counter / ticks_per_practice;
     bool level_up = false;
     if( num_practice_ticks > 0 ) {
-        level_up |= crafter.craft_skill_gain( craft, num_practice_ticks );
+        level_up |= ccb::domains::character::craft_skill_gain( crafter,  craft, num_practice_ticks );
     }
     // Proficiencies and tools are gained/consumed after every 5% progress
     int five_percent_steps = craft.item_counter / 500000 - old_counter / 500000;
     if( five_percent_steps > 0 ) {
         // Divide by 100 for seconds, 20 for 5%
         const time_duration pct_time = time_duration::from_seconds( base_total_moves / 2000 );
-        level_up |= crafter.craft_proficiency_gain( craft, pct_time * five_percent_steps );
+        level_up |= ccb::domains::character::craft_proficiency_gain( crafter,  craft, pct_time * five_percent_steps );
         // Invalidate the crafting time cache because proficiencies may have changed
         cached_crafting_speed = 0;
         // Also reset the multiplier
@@ -580,9 +582,9 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
         // We need to cache this before we cancel the activity else we risk Use After Free
         const bool will_continue = is_long;
         crafter.cancel_activity();
-        crafter.complete_craft( craft_copy, location );
+        ccb::domains::character::complete_craft( crafter,  craft_copy, location );
         if( will_continue ) {
-            if( crafter.making_would_work( crafter.inventory_state().lastrecipe, craft_copy.get_making_batch_size() ) ) {
+            if( ccb::domains::character::making_would_work( crafter,  crafter.inventory_state().lastrecipe, craft_copy.get_making_batch_size() ) ) {
                 crafter.inventory_state().last_craft->execute( location );
             }
         }

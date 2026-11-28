@@ -91,6 +91,8 @@
 #include "weather.h"
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const flag_id json_flag_MOP( "MOP" );
 static const quality_id qual_AXE( "AXE" );
@@ -201,9 +203,9 @@ activity_reason_info multi_vehicle_deconstruct_activity_actor::multi_activity_ca
             continue;
         }
         item base( vpinfo.base_item );
-        const units::mass max_lift = you.best_nearby_lifting_assist( src_loc );
+        const units::mass max_lift = ccb::domains::character::best_nearby_lifting_assist( you,  src_loc );
         const bool use_aid = max_lift >= base.weight();
-        const bool use_str = you.can_lift( base );
+        const bool use_str = ccb::domains::character::can_lift( you,  base );
         if( !( use_aid || use_str ) ) {
             failed_work = do_activity_reason::NO_COMPONENTS;
             continue;
@@ -356,7 +358,7 @@ activity_reason_info multi_chop_trees_activity_actor::multi_activity_can_do( Cha
 
     const ter_id &t = here.ter( src_loc );
     if( t == ter_t_trunk || t == ter_t_stump || here.has_flag( ter_furn_flag::TFLAG_TREE, src_loc ) ) {
-        if( you.has_unreserved_quality( qual_AXE ) ) {
+        if( ccb::domains::character::has_unreserved_quality( you,  qual_AXE ) ) {
             return activity_reason_info::ok( do_activity_reason::NEEDS_TREE_CHOPPING );
         } else {
             return activity_reason_info::fail( do_activity_reason::NEEDS_TREE_CHOPPING );
@@ -407,9 +409,9 @@ activity_reason_info multi_butchery_activity_actor::multi_activity_can_do( Chara
             if( !b_rack_present ) {
                 return activity_reason_info::fail( do_activity_reason::NO_ZONE );
             }
-            if( you.has_unreserved_quality( quality_id( qual_BUTCHER ), 1 ) &&
-                ( you.has_unreserved_quality( qual_SAW_W ) ||
-                  you.has_unreserved_quality( qual_SAW_M ) ) ) {
+            if( ccb::domains::character::has_unreserved_quality( you,  quality_id( qual_BUTCHER ), 1 ) &&
+                ( ccb::domains::character::has_unreserved_quality( you,  qual_SAW_W ) ||
+                  ccb::domains::character::has_unreserved_quality( you,  qual_SAW_M ) ) ) {
                 return activity_reason_info::ok( do_activity_reason::NEEDS_BIG_BUTCHERING );
             } else {
                 return activity_reason_info::fail( do_activity_reason::NEEDS_BIG_BUTCHERING );
@@ -417,7 +419,7 @@ activity_reason_info multi_butchery_activity_actor::multi_activity_can_do( Chara
         }
         if( ( big_count > 0 && small_count > 0 ) || ( big_count == 0 ) ) {
             // there are small corpses here, so we can ignore any big corpses here for the moment.
-            if( you.has_unreserved_quality( qual_BUTCHER, 1 ) ) {
+            if( ccb::domains::character::has_unreserved_quality( you,  qual_BUTCHER, 1 ) ) {
                 return activity_reason_info::ok( do_activity_reason::NEEDS_BUTCHERING );
             } else {
                 return activity_reason_info::fail( do_activity_reason::NEEDS_BUTCHERING );

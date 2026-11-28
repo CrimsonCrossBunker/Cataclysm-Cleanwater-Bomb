@@ -81,6 +81,7 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "item_core_internal.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const std::string GUN_MODE_VAR_NAME( "item::mode" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
@@ -230,7 +231,7 @@ int item::available_ups_charges( const Character *carrier ) const
     if( !carrier || !has_flag( flag_USE_UPS ) ) {
         return 0;
     }
-    return units::to_kilojoule( carrier->available_ups() );
+    return units::to_kilojoule( ccb::domains::character::available_ups( *(carrier) ) );
 }
 
 int item::available_bionic_charges( const Character *carrier ) const

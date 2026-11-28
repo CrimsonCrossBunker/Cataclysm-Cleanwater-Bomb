@@ -25,6 +25,8 @@
 #include "safe_reference.h"
 #include "value_ptr.h"
 #include "vpart_position.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // Materialised the way form_from_map materialises it, ammo included.
 item furniture_pseudo_item( map &m, const tripoint_bub_ms &p, const furn_id &f )
@@ -51,7 +53,7 @@ item furniture_pseudo_item( map &m, const tripoint_bub_ms &p, const furn_id &f )
 int intrinsic_exposure( const Character &who, const itype_id &type )
 {
     int exposed = 0;
-    for( const item &pseudo : who.crafting_pseudo_items() ) {
+    for( const item &pseudo : ccb::domains::character::crafting_pseudo_items( who ) ) {
         if( pseudo.typeId() == type ) {
             ++exposed;
         }
@@ -209,7 +211,7 @@ static std::optional<int> score_reservation_candidate(
                 // Capacity, not presence: one mutation must not cover several
                 // occurrences.  Not has_quality, which also walks the crafter's items,
                 // so a carried tool would bind as an innate capability and hide nothing.
-                if( !who->has_intrinsic_quality( req.qual, req.level, req.group_count ) ) {
+                if( !ccb::domains::character::has_intrinsic_quality( *(who),  req.qual, req.level, req.group_count ) ) {
                     return std::nullopt;
                 }
                 return std::optional<int>( 100 );
@@ -330,7 +332,7 @@ static bool abstract_capacity_allows( const provider_candidate &cand,
         if( req.req == craft_reservation::requirement_kind::presence_tool ) {
             return intrinsic_exposure( *src.present_char, req.tool_type ) >= wanted;
         }
-        return src.present_char->has_intrinsic_quality( req.qual, req.level, wanted );
+        return ccb::domains::character::has_intrinsic_quality( *(src.present_char),  req.qual, req.level, wanted );
     }
     if( cand.kind == craft_reservation::provider_kind::environment ) {
         const int sources = std::count_if( pool.begin(), pool.end(),

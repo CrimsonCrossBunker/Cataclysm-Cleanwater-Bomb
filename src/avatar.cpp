@@ -78,6 +78,10 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "vpart_position.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_cloak( "bio_cloak" );
 
@@ -145,10 +149,10 @@ void avatar::control_npc( npc &np, const bool debug )
     swap_character( get_shadow_npc() );
     // Missions travel with the Character during the swaps. This explicit local
     // takeover keeps the player's quests with the newly controlled body.
-    np.transfer_missions_to( *this );
+    ccb::domains::character::transfer_missions_to( np,  *this );
     // Preserve the local playthrough's collective count without adding the
     // follower's personal kills a second time.
-    get_kill_statistics().take_over( np.get_kill_statistics() );
+    ccb::domains::character::get_kill_statistics( *this ).take_over( ccb::domains::character::get_kill_statistics( np ) );
     g->bind_local_player_control();
     // the avatar character is no longer a follower NPC
     follower_ids.erase( getID() );
@@ -487,8 +491,8 @@ nc_color avatar::basic_symbol_color() const
     if( underwater ) {
         return c_blue;
     }
-    if( has_active_bionic( bio_cloak ) ||
-        is_wearing_active_optcloak() || has_trait( trait_DEBUG_CLOAK ) ) {
+    if( ccb::domains::character::has_active_bionic( *this,  bio_cloak ) ||
+        ccb::domains::character::is_wearing_active_optcloak( *this ) || has_trait( trait_DEBUG_CLOAK ) ) {
         return c_dark_gray;
     }
     return body_state_.move_mode->symbol_color();
@@ -730,18 +734,18 @@ void avatar::update_cardio_acc()
 
     // Cardio goal is 1000 times the ratio of kcals spent versus bmr,
     // giving a default of 1000 for no extra activity.
-    const int bmr = get_bmr();
+    const int bmr = ccb::domains::character::get_bmr( *this );
     if( bmr == 0 ) {
-        set_cardio_acc( clamp( get_cardio_acc(), get_cardio_acc_base(), get_cardio_acc_base() * 3 ) );
+        ccb::domains::character::set_cardio_acc( *this,  clamp( ccb::domains::character::get_cardio_acc( *this ), ccb::domains::character::get_cardio_acc_base( *this ), ccb::domains::character::get_cardio_acc_base( *this ) * 3 ) );
         return;
     }
     const int last_24h_kcal = calorie_diary.front().spent;
 
-    const int cardio_goal = ( last_24h_kcal * get_cardio_acc_base() ) / bmr;
+    const int cardio_goal = ( last_24h_kcal * ccb::domains::character::get_cardio_acc_base( *this ) ) / bmr;
 
     // If cardio accumulator is below cardio goal, gain some cardio.
     // Or, if cardio accumulator is above cardio goal, lose some cardio.
-    const int cardio_accum = get_cardio_acc();
+    const int cardio_accum = ccb::domains::character::get_cardio_acc( *this );
     int adjustment = 0;
     if( cardio_accum > cardio_goal ) {
         adjustment = -std::sqrt( cardio_accum - cardio_goal );
@@ -752,8 +756,8 @@ void avatar::update_cardio_acc()
     // Set a large sane upper limit to cardio fitness. This could be done
     // asymptotically instead of as a sharp cutoff, but the gradual growth
     // rate of cardio_acc should accomplish that naturally.
-    set_cardio_acc( clamp( cardio_accum + adjustment, get_cardio_acc_base(),
-                           get_cardio_acc_base() * 3 ) );
+    ccb::domains::character::set_cardio_acc( *this,  clamp( cardio_accum + adjustment, ccb::domains::character::get_cardio_acc_base( *this ),
+                           ccb::domains::character::get_cardio_acc_base( *this ) * 3 ) );
 }
 
 void avatar::advance_daily_calories()

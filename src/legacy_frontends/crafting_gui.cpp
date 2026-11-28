@@ -71,6 +71,9 @@
 #include "uistate.h"
 #include "visitable.h"
 #include "vitamin.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const json_character_flag json_flag_HYPEROPIC( "HYPEROPIC" );
@@ -553,7 +556,7 @@ class crafting_ui_impl : public cataimgui::window
             auto found = expected_time_cache.find( key );
             if( found == expected_time_cache.end() ) {
                 found = expected_time_cache.emplace( key,
-                                                     crafter->expected_time_to_craft( rec, batch_size ) ).first;
+                                                     ccb::domains::character::expected_time_to_craft( *(crafter),  rec, batch_size ) ).first;
             }
             return found->second;
         }
@@ -618,11 +621,11 @@ crafting_ui_impl::crafting_ui_impl( Character *crafter, const recipe_id &goto_re
       recalc_unread( highlight_unread )
 {
     reset_quality_cache();
-    crafting_group = crafter->get_crafting_group();
+    crafting_group = ccb::domains::character::get_crafting_group( *(crafter) );
     crafter_i = std::find( crafting_group.begin(), crafting_group.end(),
                            crafter ) - crafting_group.begin();
 
-    available_recipes = &crafter->get_group_available_recipes( inventory_override );
+    available_recipes = &ccb::domains::character::get_group_available_recipes( *(crafter),  inventory_override );
     availability_cache = &guy_availability_cache[crafter->getID()];
 
     result_info = std::make_unique<recipe_result_info_cache>( *crafter );
@@ -1092,7 +1095,7 @@ void crafting_ui_impl::draw_recipe_info_panel()
                 if( !crafter->knows_recipe( &recp ) ) {
                     const temp_crafting_inventory &src_inv = avail.inv_override
                         ? *avail.inv_override : crafter->crafting_inventory();
-                    const std::set<itype_id> books = crafter->get_books_for_recipe( src_inv, &recp );
+                    const std::set<itype_id> books = ccb::domains::character::get_books_for_recipe( *(crafter),  src_inv, &recp );
                     if( !books.empty() ) {
                         auto it = books.begin();
                         source_text = string_format( _( "as written in %s" ), item::nname( *it ) );
@@ -1104,7 +1107,7 @@ void crafting_ui_impl::draw_recipe_info_panel()
                 }
                 if( source_text.empty() && !recp.is_nested() ) {
                     const float success = recp.is_nested() ? 1.f :
-                                          crafter->recipe_success_chance( recp );
+                                          ccb::domains::character::recipe_success_chance( *(crafter),  recp );
                     // Confident phrases for >=60% success, uncertain for <60%
                     size_t idx = std::hash<std::string> {}( recp.ident().str() );
                     if( success >= 0.6f ) {
@@ -1176,7 +1179,7 @@ void crafting_ui_impl::draw_recipe_info_panel()
             if( !recp.is_nested() ) {
                 const int expected_turns = expected_time( recp, batch_size )
                                            / to_moves<int>( 1_turns );
-                const float success = 100.f * crafter->recipe_success_chance( recp );
+                const float success = 100.f * ccb::domains::character::recipe_success_chance( *(crafter),  recp );
                 const nc_color success_col = success < 25.f ? c_red :
                                              success < 50.f ? c_yellow :
                                              success < 75.f ? c_light_gray : c_green;
@@ -1223,7 +1226,7 @@ void crafting_ui_impl::draw_recipe_info_panel()
         }
 
         // Line 4: lighting warning, if applicable
-        if( !recp.is_nested() && crafter->lighting_craft_speed_multiplier( recp ) <= 0.0f ) {
+        if( !recp.is_nested() && ccb::domains::character::lighting_craft_speed_multiplier( *(crafter),  recp ) <= 0.0f ) {
             const std::string lighting_str = _( "Lighting conditions are too poor to craft this." );
             float line_w = ImGui::CalcTextSize( lighting_str.c_str() ).x;
             if( line_w < region_w ) {
@@ -1392,7 +1395,7 @@ void crafting_ui_impl::draw_recipe_info_panel()
                         continue;
                     }
                     const int requirement = found->second;
-                    const int value = crafter->get_primary_stat_value( stat );
+                    const int value = ccb::domains::character::get_primary_stat_value( *(crafter),  stat );
                     const bool is_met = value >= requirement;
                     const nc_color color = is_met ? c_green : c_red;
                     const std::string text = character_requirement_text( stat, requirement, value );
@@ -1443,7 +1446,7 @@ void crafting_ui_impl::draw_recipe_info_panel()
                     float step_indent = ImGui::CalcTextSize( "    " ).x;
                     float sub_indent = ImGui::CalcTextSize( "  " ).x;
                     const crafting_cost_context step_ctx{
-                        crafter->book_bonuses_nearby(),
+                        ccb::domains::character::book_bonuses_nearby( *(crafter) ),
                         compute_tool_speeds( recp, *crafter )
                     };
                     for( size_t si = 0; si < recp.steps().size(); ++si ) {
@@ -1706,7 +1709,7 @@ void crafting_ui_impl::draw_modifier_table( const recipe &recp,
                 if( avail.crafter.has_proficiency( prof ) ) {
                     return true;
                 }
-                std::vector<Character *> helpers = avail.crafter.get_crafting_group();
+                std::vector<Character *> helpers = ccb::domains::character::get_crafting_group( avail.crafter );
                 return std::any_of( helpers.begin(), helpers.end(), [&prof]( const Character * helper ) {
                     return helper->has_proficiency( prof );
                 } );
@@ -1749,13 +1752,13 @@ void crafting_ui_impl::draw_modifier_table( const recipe &recp,
 
         // --- Conditions ---
         {
-            float morale_mult = crafter->morale_crafting_speed_multiplier( recp );
-            float light_mult = crafter->lighting_craft_speed_multiplier( recp );
-            float pain_mult = crafter->pain_crafting_speed_multiplier( recp );
-            float limb_mult = crafter->limb_score_crafting_speed_multiplier( recp );
-            float mut_mult = crafter->mut_crafting_speed_multiplier( recp );
+            float morale_mult = ccb::domains::character::morale_crafting_speed_multiplier( *(crafter),  recp );
+            float light_mult = ccb::domains::character::lighting_craft_speed_multiplier( *(crafter),  recp );
+            float pain_mult = ccb::domains::character::pain_crafting_speed_multiplier( *(crafter),  recp );
+            float limb_mult = ccb::domains::character::limb_score_crafting_speed_multiplier( *(crafter),  recp );
+            float mut_mult = ccb::domains::character::mut_crafting_speed_multiplier( *(crafter),  recp );
             float mut_skill_bonus = 0.0f;
-            for( const trait_id &mut : crafter->get_functioning_mutations() ) {
+            for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *(crafter) ) ) {
                 for( const std::pair<const skill_id, int> &bonus : mut->craft_skill_bonus ) {
                     if( recp.skill_used == bonus.first ) {
                         mut_skill_bonus += bonus.second;
@@ -1901,7 +1904,7 @@ void crafting_ui_impl::draw_modifier_table( const recipe &recp,
 
         // Total success + catastrophic failure stacked in Eff. skill cell
         {
-            float success = 100.f * crafter->recipe_success_chance( recp );
+            float success = 100.f * ccb::domains::character::recipe_success_chance( *(crafter),  recp );
             nc_color success_col = success < 25.f ? c_red :
                                    success < 50.f ? c_yellow :
                                    success < 75.f ? c_light_gray : c_green;
@@ -1909,7 +1912,7 @@ void crafting_ui_impl::draw_modifier_table( const recipe &recp,
             ImGui::TextColored( cataimgui::imvec4_from_color( success_col ), "%.1f%% %s",
                                 success, _( "success" ) );
 
-            float cata_fail = 100.f * crafter->item_destruction_chance( recp );
+            float cata_fail = 100.f * ccb::domains::character::item_destruction_chance( *(crafter),  recp );
             if( cata_fail > 0.01f ) {
                 nc_color cata_col = cata_fail > 50.f ? i_red :
                                     cata_fail > 20.f ? c_red :
@@ -2071,12 +2074,12 @@ void crafting_ui_impl::draw_character_resources( const recipe &recp, const int b
     };
 
     draw_resource( resources.mana,
-                   crafter->craft_character_resource_available( magic_energy_type::mana ), _( "mana" ) );
+                   ccb::domains::character::craft_character_resource_available( *(crafter),  magic_energy_type::mana ), _( "mana" ) );
     draw_resource( resources.stamina,
-                   crafter->craft_character_resource_available( magic_energy_type::stamina ), _( "stamina" ) );
+                   ccb::domains::character::craft_character_resource_available( *(crafter),  magic_energy_type::stamina ), _( "stamina" ) );
 
     for( const vitamin_resource_cost &resource : resources.vitamins ) {
-        draw_resource( resource.value, crafter->craft_vitamin_available( resource ),
+        draw_resource( resource.value, ccb::domains::character::craft_vitamin_available( *(crafter),  resource ),
                        resource.vitamin.obj().name() );
     }
 }
@@ -2733,7 +2736,7 @@ void crafting_ui_impl::process_action( const std::string &action_in,
                     break;
                 case craft_confirm_result::ok:
                     if( available[line].inv_override == nullptr &&
-                        !crafter->check_eligible_containers_for_crafting( *current[line], bs ) ) {
+                        !ccb::domains::character::check_eligible_containers_for_crafting( *(crafter),  *current[line], bs ) ) {
                         break;
                     }
                     chosen = current[line];
@@ -2794,7 +2797,7 @@ void crafting_ui_impl::process_action( const std::string &action_in,
             crafter_i = new_crafter_i;
             crafter = crafting_group[crafter_i];
             reset_quality_cache();
-            available_recipes = &crafter->get_group_available_recipes( inventory_override );
+            available_recipes = &ccb::domains::character::get_group_available_recipes( *(crafter),  inventory_override );
             availability_cache = &guy_availability_cache[crafter->getID()];
             result_info = std::make_unique<recipe_result_info_cache>( *crafter );
             component_cache.clear();
@@ -3068,7 +3071,7 @@ int choose_crafter( const std::vector<Character *> &crafting_group, int crafter_
             if( !avail.has_proficiencies ) {  // this is required proficiency
                 reasons.emplace_back( _( "proficiency" ) );
             }
-            if( chara->lighting_craft_speed_multiplier( *rec ) <= 0.0f ) {
+            if( ccb::domains::character::lighting_craft_speed_multiplier( *(chara),  *rec ) <= 0.0f ) {
                 reasons.emplace_back( _( "light" ) );
             }
             std::string dummy;

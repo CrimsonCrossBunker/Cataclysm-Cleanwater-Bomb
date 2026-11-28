@@ -1,6 +1,8 @@
 #include "domains/creatures/mon_internal.h"
 
 #include "legacy_frontends/menus/gameplay_prompts.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const bionic_id bio_uncanny_dodge( "bio_uncanny_dodge" );
 static const damage_type_id damage_cut( "cut" );
@@ -185,7 +187,7 @@ bool mattack::riotbot( monster *z )
     if( foe != nullptr ) {
         item_location foe_weapon = foe->get_wielded_item();
 
-        if( foe_weapon && ( foe_weapon->typeId() == itype_e_handcuffs || !foe->has_two_arms_lifting() ) ) {
+        if( foe_weapon && ( foe_weapon->typeId() == itype_e_handcuffs || !ccb::domains::character::has_two_arms_lifting( *(foe) ) ) ) {
             z->anger = 0;
 
             if( calendar::once_every( 25_turns ) ) {
@@ -253,7 +255,7 @@ bool mattack::riotbot( monster *z )
             handcuffs.set_var( "HANDCUFFS_X", foe_pos.x() );
             handcuffs.set_var( "HANDCUFFS_Y", foe_pos.y() );
 
-            const bool is_uncanny = foe->has_active_bionic( bio_uncanny_dodge ) &&
+            const bool is_uncanny = ccb::domains::character::has_active_bionic( *(foe),  bio_uncanny_dodge ) &&
                                     foe->get_power_level() > bio_uncanny_dodge.obj().power_trigger &&
                                     !one_in( 3 );
             ///\EFFECT_DEX >13 allows and increases chance to slip out of handcuffs
@@ -262,7 +264,7 @@ bool mattack::riotbot( monster *z )
             if( is_uncanny || is_dex ) {
 
                 if( is_uncanny ) {
-                    foe->mod_power_level( -bio_uncanny_dodge->power_trigger );
+                    ccb::domains::character::mod_power_level( *(foe),  -bio_uncanny_dodge->power_trigger );
                 }
 
                 add_msg( m_good,

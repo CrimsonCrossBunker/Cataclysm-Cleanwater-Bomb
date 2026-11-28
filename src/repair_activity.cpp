@@ -38,6 +38,7 @@
 #include "veh_type.h"
 #include "vpart_range.h"
 #include "vpart_position.h"
+#include "domains/character/char_crafting_ops.h"
 
 namespace
 {
@@ -583,7 +584,7 @@ std::optional<repair_activity_choice> repair_activity_actor::query_choice( Chara
         const auto filter = [filthy]( const item & candidate ) {
             return filthy ? candidate.allow_crafting_component() : is_crafting_component( candidate );
         };
-        const auto material = who.select_item_component( alternatives, 1, nearby, true, filter );
+        const auto material = ccb::domains::character::select_item_component( who,  alternatives, 1, nearby, true, filter );
         if( material.use_from == usage_from::cancel ) {
             return std::nullopt;
         }

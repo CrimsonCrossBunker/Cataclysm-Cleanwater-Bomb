@@ -118,6 +118,10 @@
 #include "walking.h"
 #include "weakpoint.h"
 #include "weather.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const bionic_id bio_jointservo( "bio_jointservo" );
 static const damage_type_id damage_bash( "bash" );
@@ -465,7 +469,7 @@ std::vector<std::string> game::get_dangerous_tile( const Character &who,
     };
 
     const auto sharp_bp_check = [&who]( bodypart_id bp ) {
-        return who.immune_to( bp, { damage_cut, 10 } );
+        return ccb::domains::character::immune_to( who,  bp, { damage_cut, 10 } );
     };
 
     // For future reference... It turns out that 78 is exactly the dex required to avoid all damage at the function call used elsewhere.
@@ -509,21 +513,21 @@ void game::on_move_effects( Character &who )
         // FIXME: stop initializing new items every time this runs.
         // Can't make it static, itype can change if we quit to menu and load a different set of mods...
         const item muscle( fuel_type_muscle );
-        for( const bionic_id &bid : who.get_bionic_fueled_with_muscle() ) {
-            if( who.has_active_bionic( bid ) ) {// active power gen
-                who.mod_power_level( muscle.fuel_energy() * bid->fuel_efficiency );
+        for( const bionic_id &bid : ccb::domains::character::get_bionic_fueled_with_muscle( who ) ) {
+            if( ccb::domains::character::has_active_bionic( who,  bid ) ) {// active power gen
+                ccb::domains::character::mod_power_level( who,  muscle.fuel_energy() * bid->fuel_efficiency );
             } else {// passive power gen
-                who.mod_power_level( muscle.fuel_energy() * bid->passive_fuel_efficiency );
+                ccb::domains::character::mod_power_level( who,  muscle.fuel_energy() * bid->passive_fuel_efficiency );
             }
         }
         if( !lifetime ) {
             return;
         }
-        if( who.has_active_bionic( bio_jointservo ) ) {
+        if( ccb::domains::character::has_active_bionic( who,  bio_jointservo ) ) {
             if( who.is_running() ) {
-                who.mod_power_level( -bio_jointservo->power_trigger * 1.55 );
+                ccb::domains::character::mod_power_level( who,  -bio_jointservo->power_trigger * 1.55 );
             } else {
-                who.mod_power_level( -bio_jointservo->power_trigger );
+                ccb::domains::character::mod_power_level( who,  -bio_jointservo->power_trigger );
             }
 
             if( !lifetime ) {
@@ -532,7 +536,7 @@ void game::on_move_effects( Character &who )
             // If there's not enough power to run Joint Servo, forcefully turn it off
             if( who.get_power_level() <= 0_mJ ) {
                 if( const auto servo = who.find_bionic_by_type( bio_jointservo ) ) {
-                    who.force_bionic_deactivation( **servo );
+                    ccb::domains::character::force_bionic_deactivation( who,  **servo );
                 }
                 if( !lifetime ) {
                     return;
@@ -544,7 +548,7 @@ void game::on_move_effects( Character &who )
 
     if( who.is_running() ) {
         // If mounted, don't break trot
-        if( !who.is_mounted() && !who.can_run() ) {
+        if( !who.is_mounted() && !ccb::domains::character::can_run( who ) ) {
             who.set_movement_mode( move_mode_walk );
         }
         if( !lifetime ) {
@@ -617,10 +621,10 @@ void game::start_hauling( Character &who, const tripoint_bub_ms &pos )
         return activity_helpers::activity_item_reserved_for_other( *candidate, who );
     } ), candidate_items.end() );
     // Find target items and quantities thereof for the new activity
-    who.trim_haul_list( candidate_items );
+    ccb::domains::character::trim_haul_list( who,  candidate_items );
     std::vector<item_location> target_items = who.inventory_state().haul_list;
 
-    if( who.is_autohauling() && !who.inventory_state().suppress_autohaul ) {
+    if( ccb::domains::character::is_autohauling( who ) && !who.inventory_state().suppress_autohaul ) {
         for( const item_location &item : who.inventory_state().haul_list ) {
             candidate_items.erase( std::remove( candidate_items.begin(), candidate_items.end(), item ),
                                    candidate_items.end() );
@@ -644,8 +648,8 @@ void game::start_hauling( Character &who, const tripoint_bub_ms &pos )
 
     if( target_items.empty() ) {
         // Nothing to haul
-        if( !who.is_autohauling() ) {
-            who.stop_hauling();
+        if( !ccb::domains::character::is_autohauling( who ) ) {
+            ccb::domains::character::stop_hauling( who );
         }
         return;
     }

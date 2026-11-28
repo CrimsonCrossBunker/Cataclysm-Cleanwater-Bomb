@@ -71,6 +71,9 @@
 #include "vfx_emit.h"
 #include "vpart_position.h"
 #include "weakpoint.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const ammo_effect_str_id ammo_effect_NULL_SOURCE( "NULL_SOURCE" );
 
@@ -771,8 +774,8 @@ void shockwave( const tripoint_bub_ms &p, int radius, int force, int stun, int d
     // TODO: combine the two loops and the case for avatar using all_creatures()
     for( npc &guy : g->all_npcs() ) {
         if( &guy == immune || guy.posz() != p.z() ||
-            ( guy.is_player_controlled() && guy.has_trait( trait_LEG_TENT_BRACE ) &&
-              guy.is_barefoot() ) ) {
+            ( ccb::domains::character::is_player_controlled( guy ) && guy.has_trait( trait_LEG_TENT_BRACE ) &&
+              ccb::domains::character::is_barefoot( guy ) ) ) {
             continue;
         }
         if( rl_dist( guy.pos_bub(), p ) <= radius ) {
@@ -783,7 +786,7 @@ void shockwave( const tripoint_bub_ms &p, int radius, int force, int stun, int d
     Character &player_character = get_player_character();
     if( rl_dist( player_character.pos_bub(), p ) <= radius && &player_character != immune &&
         ( !player_character.has_trait( trait_LEG_TENT_BRACE ) ||
-          !player_character.is_barefoot() ) ) {
+          !ccb::domains::character::is_barefoot( player_character ) ) ) {
         add_msg( m_bad, _( "You're caught in the shockwave!" ) );
         g->knockback( p, player_character.pos_bub(), force, stun, dam_mult );
     }
@@ -910,7 +913,7 @@ void emp_blast( const tripoint_bub_ms &p )
                                              _( "The EMP blast drains <npcname>'s power." ) );
             int max_drain = ( affected->get_power_level() > 1000_kJ ? 1000 : units::to_kilojoule(
                                   affected->get_power_level() ) );
-            affected->mod_power_level( units::from_kilojoule( static_cast<std::int64_t>( -rng(
+            ccb::domains::character::mod_power_level( *(affected),  units::from_kilojoule( static_cast<std::int64_t>( -rng(
                                            1 + max_drain / 3, max_drain ) ) ) );
         }
         // TODO: More effects?

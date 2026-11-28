@@ -26,6 +26,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "vehicle.h"
+#include "domains/character/char_combat_ops.h"
 
 namespace
 {
@@ -62,8 +63,8 @@ action_state run_action( int scenario, bool new_boundary )
     player.set_all_parts_hp_to_max();
     // clear_character does not reset per-turn dodge resources. An earlier
     // comparison attack must not change the next run's input or RNG path.
-    player.set_dodges_left( 1 );
-    player.set_free_dodges_left( 0 );
+    ccb::domains::character::set_dodges_left( player,  1 );
+    ccb::domains::character::set_free_dodges_left( player,  0 );
     player.setpos( here, scenario == 3 ? step : tripoint_bub_ms( 70, 70, 0 ) );
     monster &source = spawn_test_monster( "mon_feral_human_pipe", start );
     source.set_moves( 100 );

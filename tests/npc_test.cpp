@@ -84,6 +84,11 @@
 #include "json.h"
 #include "json_loader.h"
 #include "shop_cons_rate.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 class Creature;
 enum npc_action : int;
@@ -619,7 +624,7 @@ TEST_CASE( "npc-movement" )
                 shared_ptr_fast<npc> guy = make_shared_fast<npc>();
                 guy->normalize();
                 guy->randomize();
-                guy->remove_worn_items_with( [&]( item & armor ) {
+                ccb::domains::character::remove_worn_items_with( *(guy),  [&]( item & armor ) {
                     return armor.covers( bodypart_id( "foot_r" ) ) || armor.covers( bodypart_id( "foot_l" ) );
                 } );
                 REQUIRE( !guy->is_immune_field( fd_acid ) );
@@ -726,14 +731,14 @@ TEST_CASE( "npc_uses_guns", "[npc_ai]" )
     Character &player_character = get_player_character();
     point five_tiles_south = {0, 5};
     npc &hostile = spawn_npc( player_character.pos_bub().xy() + five_tiles_south, "thug" );
-    hostile.clear_worn();
+    ccb::domains::character::clear_worn( hostile );
     hostile.invalidate_crafting_inventory();
     hostile.inventory_state().inv->clear();
     hostile.remove_weapon();
-    hostile.clear_mutations();
+    ccb::domains::character::clear_mutations( hostile );
     hostile.set_body();
     hostile.body_state().mutation_category_level.clear();
-    hostile.clear_bionics();
+    ccb::domains::character::clear_bionics( hostile );
     REQUIRE( rl_dist( player_character.pos_bub(), hostile.pos_bub() ) >= 4 );
     hostile.set_attitude( NPCATT_KILL );
     hostile.identity().name = "Enemy NPC";
@@ -767,14 +772,14 @@ TEST_CASE( "npc_prefers_guns", "[npc_ai]" )
     Character &player_character = get_player_character();
     point five_tiles_south = {0, 5};
     npc &hostile = spawn_npc( player_character.pos_bub().xy() + five_tiles_south, "thug" );
-    hostile.clear_worn();
+    ccb::domains::character::clear_worn( hostile );
     hostile.invalidate_crafting_inventory();
     hostile.inventory_state().inv->clear();
     hostile.remove_weapon();
-    hostile.clear_mutations();
+    ccb::domains::character::clear_mutations( hostile );
     hostile.set_body();
     hostile.body_state().mutation_category_level.clear();
-    hostile.clear_bionics();
+    ccb::domains::character::clear_bionics( hostile );
     REQUIRE( rl_dist( player_character.pos_bub(), hostile.pos_bub() ) >= 4 );
     hostile.set_attitude( NPCATT_KILL );
     hostile.identity().name = "Enemy NPC";
@@ -788,8 +793,8 @@ TEST_CASE( "npc_prefers_guns", "[npc_ai]" )
     hostile.regen_ai_cache();
     float danger_around = hostile.danger_assessment();
     CHECK( danger_around > 1.0f );
-    CAPTURE( hostile.evaluate_weapon( null_item_reference() ) );
-    CAPTURE( hostile.evaluate_weapon( item( itype_bat ) ) );
+    CAPTURE( ccb::domains::character::evaluate_weapon( hostile,  null_item_reference() ) );
+    CAPTURE( ccb::domains::character::evaluate_weapon( hostile,  item( itype_bat ) ) );
     hostile.wield_better_weapon();
     REQUIRE( hostile.get_wielded_item() );
     CAPTURE( hostile.get_wielded_item().get_item()->tname() );
@@ -821,14 +826,14 @@ TEST_CASE( "npc_extracts_weapon_from_wielded_container", "[npc_ai]" )
     Character &player_character = get_player_character();
     point five_tiles_south = {0, 5};
     npc &hostile = spawn_npc( player_character.pos_bub().xy() + five_tiles_south, "thug" );
-    hostile.clear_worn();
+    ccb::domains::character::clear_worn( hostile );
     hostile.invalidate_crafting_inventory();
     hostile.inventory_state().inv->clear();
     hostile.remove_weapon();
-    hostile.clear_mutations();
+    ccb::domains::character::clear_mutations( hostile );
     hostile.set_body();
     hostile.body_state().mutation_category_level.clear();
-    hostile.clear_bionics();
+    ccb::domains::character::clear_bionics( hostile );
     REQUIRE( rl_dist( player_character.pos_bub(), hostile.pos_bub() ) >= 4 );
     hostile.set_attitude( NPCATT_KILL );
     hostile.identity().name = "Enemy NPC";
@@ -1006,13 +1011,13 @@ TEST_CASE( "npc_no_food_mod_suppresses_complaints", "[npc][needs]" )
 
     SECTION( "with NO_NPC_FOOD, no hunger/thirst complaints" ) {
         override_option no_food( "NO_NPC_FOOD", "true" );
-        REQUIRE_FALSE( guy.needs_food() );
+        REQUIRE_FALSE( ccb::domains::character::needs_food( guy ) );
         CHECK_FALSE( guy.complain() );
     }
 
     SECTION( "without NO_NPC_FOOD, hunger complaint fires" ) {
         override_option food_on( "NO_NPC_FOOD", "false" );
-        REQUIRE( guy.needs_food() );
+        REQUIRE( ccb::domains::character::needs_food( guy ) );
         CHECK( guy.complain() );
     }
 }
@@ -1323,7 +1328,7 @@ TEST_CASE( "npc_camp_water_through_stomach", "[npc][needs][camp]" )
         // NPC has severe calorie deficit but no short-term hunger.
         guy.set_stored_kcal( 1000 );
         guy.set_hunger( 0 );
-        REQUIRE( guy.has_calorie_deficit() );
+        REQUIRE( ccb::domains::character::has_calorie_deficit( guy ) );
         REQUIRE( guy.get_hunger() <= 0 );
 
         CHECK( guy.consume_food_from_camp( npc::consume_filter::food_only ) );
@@ -3108,8 +3113,8 @@ TEST_CASE( "npc_shopkeeper_sleep_wake_return", "[npc][needs]" )
         npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
         clear_character( guy, true );
         guy.set_sleepiness( sleepiness_levels::EXHAUSTED );
-        REQUIRE_FALSE( guy.needs_food() );
-        guy.update_needs( 1 );
+        REQUIRE_FALSE( ccb::domains::character::needs_food( guy ) );
+        ccb::domains::character::update_needs( guy,  1 );
         CHECK( guy.get_sleepiness() == 0 );
     }
 
@@ -3122,9 +3127,9 @@ TEST_CASE( "npc_shopkeeper_sleep_wake_return", "[npc][needs]" )
         guy.add_effect( effect_npc_suspend, 1_hours );
         REQUIRE( guy.in_sleep_state() );
         REQUIRE( guy.has_effect( effect_npc_suspend ) );
-        REQUIRE_FALSE( guy.needs_food() );
+        REQUIRE_FALSE( ccb::domains::character::needs_food( guy ) );
 
-        guy.update_needs( 1 );
+        ccb::domains::character::update_needs( guy,  1 );
 
         CHECK( guy.get_sleepiness() == 0 );
         CHECK_FALSE( guy.has_effect( effect_sleep ) );
@@ -3324,7 +3329,7 @@ TEST_CASE( "schedule_reconciliation_no_npc_food", "[npc][schedule]" )
         guy.set_sleepiness( 100 );
         guy.add_effect( effect_sleep, 1_hours );
         REQUIRE( guy.in_sleep_state() );
-        REQUIRE_FALSE( guy.needs_food() );
+        REQUIRE_FALSE( ccb::domains::character::needs_food( guy ) );
 
         guy.reconcile_schedule();
 
@@ -3336,7 +3341,7 @@ TEST_CASE( "schedule_reconciliation_no_npc_food", "[npc][schedule]" )
         calendar::turn = calendar::turn_zero + 20_hours;
         npc &guy = spawn_scheduled_npc( { 50, 50 }, NC_ROBOFAC_INTERCOM_DAY );
         guy.set_sleepiness( 100 );
-        REQUIRE_FALSE( guy.needs_food() );
+        REQUIRE_FALSE( ccb::domains::character::needs_food( guy ) );
 
         guy.reconcile_schedule();
 
@@ -3347,7 +3352,7 @@ TEST_CASE( "schedule_reconciliation_no_npc_food", "[npc][schedule]" )
         calendar::turn = calendar::turn_zero + 12_hours;
         npc &guy = spawn_scheduled_npc( { 50, 50 }, NC_ROBOFAC_INTERCOM_DAY );
         guy.set_sleepiness( 0 );
-        REQUIRE_FALSE( guy.needs_food() );
+        REQUIRE_FALSE( ccb::domains::character::needs_food( guy ) );
 
         guy.reconcile_schedule_on_load();
 
@@ -3411,7 +3416,7 @@ TEST_CASE( "schedule_reconciliation_normal_needs", "[npc][schedule]" )
         guy.set_sleepiness( 100 );
         guy.add_effect( effect_sleep, 1_hours );
         REQUIRE( guy.in_sleep_state() );
-        REQUIRE( guy.needs_food() );
+        REQUIRE( ccb::domains::character::needs_food( guy ) );
 
         guy.reconcile_schedule();
 
@@ -3423,7 +3428,7 @@ TEST_CASE( "schedule_reconciliation_normal_needs", "[npc][schedule]" )
         calendar::turn = calendar::turn_zero + 20_hours;
         npc &guy = spawn_scheduled_npc( { 50, 50 }, NC_ROBOFAC_INTERCOM_DAY );
         guy.set_sleepiness( 50 );
-        REQUIRE( guy.needs_food() );
+        REQUIRE( ccb::domains::character::needs_food( guy ) );
 
         guy.reconcile_schedule();
 
@@ -3434,7 +3439,7 @@ TEST_CASE( "schedule_reconciliation_normal_needs", "[npc][schedule]" )
         calendar::turn = calendar::turn_zero + 12_hours;
         npc &guy = spawn_scheduled_npc( { 50, 50 }, NC_ROBOFAC_INTERCOM_DAY );
         guy.set_sleepiness( 300 );
-        REQUIRE( guy.needs_food() );
+        REQUIRE( ccb::domains::character::needs_food( guy ) );
 
         guy.reconcile_schedule_on_load();
 
@@ -3611,7 +3616,7 @@ TEST_CASE( "shift_start_clears_stale_sleep_commitment", "[npc][schedule]" )
         const tripoint_abs_ms post = guy.pos_abs();
 
         REQUIRE( guy.in_sleep_state() );
-        REQUIRE( guy.needs_food() );
+        REQUIRE( ccb::domains::character::needs_food( guy ) );
         REQUIRE( guy.guard_pos == post );
 
         guy.reconcile_schedule();
@@ -3638,7 +3643,7 @@ TEST_CASE( "shift_start_clears_stale_sleep_commitment", "[npc][schedule]" )
         guy.set_committed_goal( "go_to_sleep" );
 
         REQUIRE_FALSE( guy.in_sleep_state() );
-        REQUIRE( guy.needs_food() );
+        REQUIRE( ccb::domains::character::needs_food( guy ) );
 
         // Advance to on-shift.
         calendar::turn = calendar::turn_zero + 6_hours + 10_minutes;
@@ -3693,7 +3698,7 @@ TEST_CASE( "hold_position_commitment_completes_off_shift", "[npc][schedule]" )
     guy.update_body( calendar::turn, calendar::turn );
     guy.regen_ai_cache();
     REQUIRE( guy.guard_pos == guy.pos_abs() );
-    REQUIRE( guy.needs_food() );
+    REQUIRE( ccb::domains::character::needs_food( guy ) );
 
     guy.set_committed_goal( "hold_position" );
 
@@ -3739,7 +3744,7 @@ TEST_CASE( "off_shift_displaced_npc_does_not_return_to_post", "[npc][schedule]" 
 
     const tripoint_abs_ms post = guy.pos_abs();
     REQUIRE( guy.guard_pos == post );
-    REQUIRE( guy.needs_food() );
+    REQUIRE( ccb::domains::character::needs_food( guy ) );
 
     // Displace the NPC 5 tiles from their guard post.
     guy.setpos( here, tripoint_bub_ms( 55, 50, 0 ) );
@@ -4731,7 +4736,7 @@ TEST_CASE( "npc_no_infinite_loop_foraging", "[npc][needs][forage]" )
 
     SECTION( "NO_NPC_FOOD NPC with stale hunger does not loop" ) {
         override_option no_food( "NO_NPC_FOOD", "true" );
-        REQUIRE_FALSE( guy.needs_food() );
+        REQUIRE_FALSE( ccb::domains::character::needs_food( guy ) );
 
         // Stale hunger/thirst values that would trigger food-seeking
         // if the needs_food() guards were missing.
@@ -5212,7 +5217,7 @@ TEST_CASE( "npc_eats_foraged_food_immediately", "[npc][needs][forage]" )
     guy.set_stored_kcal( 1000 );
     guy.set_hunger( -1 );
     guy.set_thirst( 0 );
-    REQUIRE( guy.has_calorie_deficit() );
+    REQUIRE( ccb::domains::character::has_calorie_deficit( guy ) );
 
     // Apple tree in autumn: always drops 2-5 apples, no RNG gating.
     calendar::turn = calendar::turn_zero + 2 * calendar::season_length() + 12_hours;
@@ -5251,7 +5256,7 @@ TEST_CASE( "npc_harvest_consume_charges_moves", "[npc][needs][forage]" )
     guy.set_stored_kcal( 1000 );
     guy.set_hunger( 300 );
     guy.set_thirst( 0 );
-    REQUIRE( guy.has_calorie_deficit() );
+    REQUIRE( ccb::domains::character::has_calorie_deficit( guy ) );
 
     // Auto-eating only happens during self-care need execution.
     guy.set_committed_goal( "eat_food" );
@@ -5385,7 +5390,7 @@ TEST_CASE( "npc_can_obtain_food_camp_fallback", "[npc][needs][forage][camp]" )
         get_player_character().setpos( get_map(), mid );
         guy.set_attitude( NPCATT_FOLLOW );
         // stored_kcal=1000 triggers needs_food_badly in the BT.
-        REQUIRE( guy.has_calorie_deficit() );
+        REQUIRE( ccb::domains::character::has_calorie_deficit( guy ) );
 
         // Let the BT pick a goal naturally.
         guy.set_moves( 100 );
@@ -7025,7 +7030,7 @@ TEST_CASE( "npc_harvest_auto_eat_restricted_to_self_care", "[npc][needs][forage]
     guy.set_hunger( 300 );
     guy.set_thirst( 0 );
     guy.inventory_state().worn.wear_item( guy, item( itype_backpack ), false, false );
-    REQUIRE( guy.has_calorie_deficit() );
+    REQUIRE( ccb::domains::character::has_calorie_deficit( guy ) );
 
     SECTION( "NPC on eat_food goal: auto-eats harvested food" ) {
         guy.set_committed_goal( "eat_food" );
@@ -7438,10 +7443,10 @@ TEST_CASE( "npc_lifetimes_belong_to_one_world_incarnation", "[npc_lifetime]" )
 {
     npc first;
     first.normalize();
-    first.setID( character_id( 12001 ), true );
+    ccb::domains::character::setID( first,  character_id( 12001 ), true );
     npc second;
     second.normalize();
-    second.setID( first.getID(), true );
+    ccb::domains::character::setID( second,  first.getID(), true );
     npc_lifetime_registry first_world;
     npc_lifetime_registry second_world;
     const auto first_ref = first_world.acquire( first );
@@ -7473,7 +7478,7 @@ TEST_CASE( "npc_lifetimes_reject_reload_replacement_and_late_unload", "[npc_life
     npc_lifetime_registry world;
     npc original;
     original.normalize();
-    original.setID( character_id( 12002 ), true );
+    ccb::domains::character::setID( original,  character_id( 12002 ), true );
     const auto before_unload = world.acquire( original );
     world.retire( original );
     CHECK_FALSE( before_unload.resolve( world ) );
@@ -7485,20 +7490,20 @@ TEST_CASE( "npc_lifetimes_reject_reload_replacement_and_late_unload", "[npc_life
 
     npc replacement;
     replacement.normalize();
-    replacement.setID( original.getID(), true );
+    ccb::domains::character::setID( replacement,  original.getID(), true );
     const auto replacement_ref = world.acquire( replacement );
     CHECK_FALSE( after_reload.resolve( world ) );
     CHECK_FALSE( before_unload.resolve( world ) );
     world.retire( original );
     CHECK( replacement_ref.resolve( world ) == &replacement );
-    replacement.setID( character_id( 12003 ), true );
+    ccb::domains::character::setID( replacement,  character_id( 12003 ), true );
     CHECK_FALSE( replacement_ref.resolve( world ) );
 
     npc_lifetime destroyed;
     {
         npc temporary;
         temporary.normalize();
-        temporary.setID( character_id( 12004 ), true );
+        ccb::domains::character::setID( temporary,  character_id( 12004 ), true );
         destroyed = world.acquire( temporary );
         REQUIRE( destroyed.resolve( world ) == &temporary );
     }
@@ -7509,7 +7514,7 @@ TEST_CASE( "native_npc_unload_retires_the_world_reference", "[npc_lifetime]" )
 {
     npc value;
     value.normalize();
-    value.setID( character_id( 12005 ), true );
+    ccb::domains::character::setID( value,  character_id( 12005 ), true );
     auto &world = g->npc_lifetimes();
     const auto before_unload = world.acquire( value );
     REQUIRE( before_unload.resolve( world ) == &value );

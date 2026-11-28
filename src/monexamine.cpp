@@ -50,6 +50,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_controlled( "controlled" );
@@ -195,7 +197,7 @@ void remove_saddle_from( monster &z )
 
 void mount_pet( monster &z )
 {
-    get_player_character().try_mount_creature( z );
+    ccb::domains::character::try_mount_creature( get_player_character(),  z );
 }
 
 void dump_items( monster &z );
@@ -291,7 +293,7 @@ void attach_bag_to( monster &z )
     add_msg( _( "You mount the %1$s on your %2$s." ), it.display_name(), pet_name );
     player_character.i_rem( &it );
     // Update encumbrance in case we were wearing it
-    player_character.flag_encumbrance();
+    ccb::domains::character::flag_encumbrance( player_character );
     player_character.mod_moves( -to_moves<int>( 2_seconds ) );
 }
 
@@ -475,7 +477,7 @@ void add_leash( monster &z )
         return;
     }
     Character &player_character = get_player_character();
-    std::vector<item_location> rope_inv = player_character.cache_get_items_with( json_flag_TIE_UP );
+    std::vector<item_location> rope_inv = ccb::domains::character::cache_get_items_with( player_character,  json_flag_TIE_UP );
     if( rope_inv.empty() ) {
         return;
     }
@@ -668,7 +670,7 @@ void insert_battery( monster &z )
         return;
     }
     Character &player_character = get_player_character();
-    std::vector<item_location> bat_inv = player_character.cache_get_items_with( json_flag_MECH_BAT );
+    std::vector<item_location> bat_inv = ccb::domains::character::cache_get_items_with( player_character,  json_flag_MECH_BAT );
     if( bat_inv.empty() ) {
         return;
     }

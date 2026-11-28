@@ -15,6 +15,8 @@
 #include "type_id.h"
 #include "uistate.h"
 #include "value_ptr.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 // Character "edible rating" tests, covering the `can_eat` and `will_eat` functions
 static const efftype_id effect_nausea( "nausea" );
@@ -65,14 +67,14 @@ TEST_CASE( "toxic_food_warning_can_be_disabled", "[will_eat][edible_rating]" )
         uistate.distraction_toxin_food = old_warning;
     } );
     uistate.distraction_toxin_food = true;
-    CHECK_FALSE( you.will_eat( food, false ).success() );
+    CHECK_FALSE( ccb::domains::character::will_eat( you,  food, false ).success() );
     uistate.distraction_toxin_food = false;
-    CHECK( you.will_eat( food, false ).success() );
+    CHECK( ccb::domains::character::will_eat( you,  food, false ).success() );
 }
 
 static void expect_can_eat( avatar &dummy, item &food )
 {
-    auto rate_can = dummy.can_eat( food );
+    auto rate_can = ccb::domains::character::can_eat( dummy,  food );
     CHECK( rate_can.success() );
     CHECK( rate_can.str().empty() );
     CHECK( rate_can.value() == EDIBLE );
@@ -81,7 +83,7 @@ static void expect_can_eat( avatar &dummy, item &food )
 static void expect_cannot_eat( avatar &dummy, item &food, const std::string &expect_reason,
                                int expect_rating = INEDIBLE )
 {
-    auto rate_can = dummy.can_eat( food );
+    auto rate_can = ccb::domains::character::can_eat( dummy,  food );
     CHECK_FALSE( rate_can.success() );
     CHECK( rate_can.str() == expect_reason );
     CHECK( rate_can.value() == expect_rating );
@@ -92,7 +94,7 @@ static void expect_will_eat( avatar &dummy, item &food, const std::string &expec
 {
     // will_eat returns the first element in a vector of ret_val<edible_rating>
     // this function only looks at the first (since each is tested separately)
-    auto rate_will = dummy.will_eat( food );
+    auto rate_will = ccb::domains::character::will_eat( dummy,  food );
     CHECK( rate_will.str() == expect_consequence );
     CHECK( rate_will.value() == expect_rating );
 }
@@ -132,7 +134,7 @@ TEST_CASE( "who_can_eat_while_underwater", "[can_eat][edible_rating][underwater]
     item water( itype_water_clean );
 
     GIVEN( "character is underwater" ) {
-        dummy.set_underwater( true );
+        ccb::domains::character::set_underwater( dummy,  true );
         REQUIRE( dummy.is_underwater() );
 
         WHEN( "they have no special mutation" ) {
@@ -505,7 +507,7 @@ TEST_CASE( "who_will_eat_rotten_food", "[will_eat][edible_rating][rotten]" )
             THEN( "they can eat it, though they are disgusted by it" ) {
                 expect_can_eat( dummy, toastem_rotten );
 
-                auto conseq = dummy.will_eat( toastem_rotten, false );
+                auto conseq = ccb::domains::character::will_eat( dummy,  toastem_rotten, false );
                 CHECK( conseq.value() == ROTTEN );
                 CHECK( conseq.str() == "This is rotten and smells awful!" );
             }
@@ -518,7 +520,7 @@ TEST_CASE( "who_will_eat_rotten_food", "[will_eat][edible_rating][rotten]" )
             THEN( "they can eat it, and don't mind that it is rotten" ) {
                 expect_can_eat( dummy, toastem_rotten );
 
-                auto conseq = dummy.will_eat( toastem_rotten, false );
+                auto conseq = ccb::domains::character::will_eat( dummy,  toastem_rotten, false );
                 CHECK( conseq.value() == EDIBLE );
                 CHECK( conseq.str().empty() );
             }
@@ -531,7 +533,7 @@ TEST_CASE( "who_will_eat_rotten_food", "[will_eat][edible_rating][rotten]" )
             THEN( "they can eat it, and like that it is rotten" ) {
                 expect_can_eat( dummy, toastem_rotten );
 
-                auto conseq = dummy.will_eat( toastem_rotten, false );
+                auto conseq = ccb::domains::character::will_eat( dummy,  toastem_rotten, false );
                 CHECK( conseq.value() == EDIBLE );
                 CHECK( conseq.str().empty() );
             }

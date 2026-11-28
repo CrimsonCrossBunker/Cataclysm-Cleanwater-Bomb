@@ -25,6 +25,10 @@
 #include "translations.h"
 #include "units.h"
 #include "visitable.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 namespace
 {
@@ -149,7 +153,7 @@ void npc::refresh_autonomous_inventory( bool force )
     autonomy.healing_units = 0;
     const bool expedition = is_travelling() || ( assigned_camp &&
                             rl_dist( pos_abs_omt(), *assigned_camp ) > 6 );
-    autonomy.food_target = npc_autonomy::expedition_stock( std::clamp( get_bmr(), 1200, 6000 ),
+    autonomy.food_target = npc_autonomy::expedition_stock( std::clamp( ccb::domains::character::get_bmr( *this ), 1200, 6000 ),
                            expedition );
     autonomy.water_target = npc_autonomy::expedition_stock( 240, expedition );
     autonomy.healing_target = hp_percentage() < 60 ? 8 : expedition ? 8 : 6;
@@ -178,9 +182,9 @@ void npc::refresh_autonomous_inventory( bool force )
         }
         if( node->get_use( "heal" ) ) {
             autonomy.healing_units += std::min( count, 100 );
-        } else if( node->is_food() && will_eat( *node ).success() ) {
+        } else if( node->is_food() && ccb::domains::character::will_eat( *this,  *node ).success() ) {
             autonomy.food_kcal += std::min( count, 10000 ) *
-                                  std::max( 0, compute_effective_nutrients( *node ).kcal() );
+                                  std::max( 0, ccb::domains::character::compute_effective_nutrients( *this,  *node ).kcal() );
             autonomy.water_quench += std::min( count, 10000 ) *
                                      std::max( 0, node->get_comestible()->quench );
         }
@@ -231,11 +235,11 @@ int npc::autonomous_pickup_quantity( const item &it )
                          autonomy.healing_target ) );
     }
     if( it.is_food() ) {
-        if( !will_eat( it ).success() ) {
+        if( !ccb::domains::character::will_eat( *this,  it ).success() ) {
             return 0;
         }
         const int food = npc_autonomy::missing_units( autonomy.food_kcal, autonomy.food_target,
-                         compute_effective_nutrients( it ).kcal() );
+                         ccb::domains::character::compute_effective_nutrients( *this,  it ).kcal() );
         const int water = npc_autonomy::missing_units( autonomy.water_quench, autonomy.water_target,
                           it.get_comestible()->quench );
         return std::min( units_of( it ), std::max( food, water ) );
@@ -292,9 +296,9 @@ int npc::autonomous_pickup_quantity( const item &it )
     }
     if( it.is_melee() || it.is_gun() ) {
         const item_location weapon = get_wielded_item();
-        const double current = weapon ? evaluate_weapon( *weapon ) :
-                               evaluate_weapon( null_item_reference() );
-        return npc_autonomy::worthwhile_upgrade( current, evaluate_weapon( it ) ) &&
+        const double current = weapon ? ccb::domains::character::evaluate_weapon( *this,  *weapon ) :
+                               ccb::domains::character::evaluate_weapon( *this,  null_item_reference() );
+        return npc_autonomy::worthwhile_upgrade( current, ccb::domains::character::evaluate_weapon( *this,  it ) ) &&
                can_wield( it ).success() ? 1 : 0;
     }
     if( it.is_tool() && !it.type->qualities.empty() ) {
@@ -598,7 +602,7 @@ bool npc::autonomous_weapon_step()
     }
     // Rule changes must not reuse an evaluation made with different weapon permissions.
     mind_.cached_info.erase( "weapon_value" );
-    const double current = evaluate_weapon( held ? *held : null_item_reference() );
+    const double current = ccb::domains::character::evaluate_weapon( *this,  held ? *held : null_item_reference() );
     const Creature *target = current_target();
     if( !target ) {
         for( const auto &weak : ai_cache.hostile_guys ) {
@@ -617,7 +621,7 @@ bool npc::autonomous_weapon_step()
             ( !rules.has_flag( ally_rule::use_silent ) || weapon.is_silent() ) ) {
             return std::max( 1, std::min( weapon.gun_range( this ),
                                           confident_shoot_range( weapon,
-                                                  most_accurate_aiming_method_limit( weapon ) ) ) );
+                                                  ccb::domains::character::most_accurate_aiming_method_limit( *this,  weapon ) ) ) );
         }
         return std::max( 1, weapon.reach_range( *this ).first );
     };
@@ -663,10 +667,10 @@ bool npc::autonomous_weapon_step()
             const bool ready_gun = candidate.is_gun() &&
                                    autonomous_gun_readiness( location, prepared, reload_cost, target != nullptr );
             const item &evaluated = ready_gun ? prepared : candidate;
-            const double value = evaluate_weapon( evaluated );
+            const double value = ccb::domains::character::evaluate_weapon( *this,  evaluated );
             const int approach = std::max( 0, rl_dist( pos_bub(), p ) - 1 );
             const int cost = location.obtain_cost( *this ) + approach * 200 + reload_cost +
-                             ( held ? item_handling_cost( *held ) : 0 );
+                             ( held ? ccb::domains::character::item_handling_cost( *this,  *held ) : 0 );
             if( target && !autonomous_action_window( cost, approach ) ) {
                 continue;
             }
@@ -725,7 +729,7 @@ bool npc::autonomous_weapon_step()
         autonomous_gun_readiness( best, prepared, reload_cost, target != nullptr );
         if( target && !autonomous_action_window( best.obtain_cost( *this ) + reload_cost +
                 static_cast<int>( path.size() ) * 200 +
-                ( held ? item_handling_cost( *held ) : 0 ), static_cast<int>( path.size() ) ) ) {
+                ( held ? ccb::domains::character::item_handling_cost( *this,  *held ) : 0 ), static_cast<int>( path.size() ) ) ) {
             path = previous_path;
             return failed();
         }
@@ -825,7 +829,7 @@ bool npc::autonomous_announce( const std::string &action, const std::string &lin
     const Character *leader = follower_leader();
     // Use native speech only when the leader is nearby; never break an explicit silence order.
     if( !leader || !is_player_ally() || is_dead_state() || is_hallucination() || in_sleep_state() ||
-        is_mute() || ( !urgent && leader->in_sleep_state() ) ||
+        ccb::domains::character::is_mute( *this ) || ( !urgent && leader->in_sleep_state() ) ||
         rules.has_flag( ally_rule::use_silent ) ||
         ( !urgent && !rules.has_flag( ally_rule::allow_complain ) ) ||
         posz() != leader->posz() || rl_dist( pos_bub(), leader->pos_bub() ) > 12 ) {
@@ -975,7 +979,7 @@ tripoint_bub_ms npc::autonomous_follow_position()
     const tripoint_bub_ms leader = companion->pos_bub();
     const int distance = std::clamp( follow_distance(), 1, 3 );
     std::vector<std::pair<int, tripoint_bub_ms>> candidates;
-    const auto &leader_route = companion->get_auto_move_route();
+    const auto &leader_route = ccb::domains::character::get_auto_move_route( *(companion) );
     std::vector<tripoint_bub_ms> reserved_positions;
     for( const npc &other : g->all_npcs() ) {
         if( &other != this && is_autonomy_teammate( other ) && !other.path.empty() &&

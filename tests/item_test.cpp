@@ -64,6 +64,8 @@
 #include "json_loader.h"
 #include "rng.h"
 #include "map.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const flag_id json_flag_COLD( "COLD" );
 static const flag_id json_flag_FILTHY( "FILTHY" );
@@ -608,8 +610,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         REQUIRE( item( itype_aspirin ).has_flag( flag_WATER_DISSOLVE ) );
 
         WHEN( "item in hand" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item aspirin( itype_aspirin );
 
@@ -622,8 +624,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "item in backpack" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item aspirin( itype_aspirin );
             item backpack( itype_backpack );
@@ -639,8 +641,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "item in small plastic bottle" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item aspirin( itype_aspirin );
             item bottle_small( itype_bottle_plastic_small );
@@ -656,8 +658,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "item in backpack inside duffel bag" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item aspirin( itype_aspirin );
             item backpack( itype_backpack );
@@ -675,8 +677,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "item in backpack inside body bag" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item aspirin( itype_aspirin );
             item backpack( itype_backpack );
@@ -699,8 +701,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         REQUIRE( itype_test_smart_phone->has_flag( flag_WATER_BREAK ) );
 
         WHEN( "item in hand" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item smart_phone( itype_test_smart_phone );
 
@@ -716,8 +718,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "item in backpack" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item smart_phone( itype_test_smart_phone );
             item backpack( itype_test_backpack );
@@ -735,8 +737,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "item in body bag" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item smart_phone( itype_test_smart_phone );
             item body_bag( itype_test_waterproof_bag );
@@ -754,8 +756,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "item in backpack inside duffel bag" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item smart_phone( itype_test_smart_phone );
             item backpack( itype_test_backpack );
@@ -775,8 +777,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "item in backpack inside body bag" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item smart_phone( itype_test_smart_phone );
             item backpack( itype_test_backpack );
@@ -801,8 +803,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         REQUIRE( itype_test_mp3->has_flag( flag_WATER_BREAK_ACTIVE ) );
 
         WHEN( "item in hand" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item mp3( itype_test_mp3 );
 
@@ -815,8 +817,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "item in backpack" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item mp3( itype_test_mp3 );
             item backpack( itype_test_backpack );
@@ -834,8 +836,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "item in body bag" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item mp3( itype_test_mp3 );
             item body_bag( itype_test_waterproof_bag );
@@ -853,8 +855,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "item in backpack inside duffel bag" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item mp3( itype_test_mp3 );
             item backpack( itype_test_backpack );
@@ -874,8 +876,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "item in backpack inside body bag" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item mp3( itype_test_mp3 );
             item backpack( itype_test_backpack );
@@ -895,8 +897,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "item in hand" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item mp3( itype_test_mp3 );
 
@@ -909,8 +911,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "item in hand" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item mp3( itype_test_mp3 );
 
@@ -932,8 +934,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
     GIVEN( "a towel" ) {
 
         WHEN( "item in hand" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item towel( itype_towel );
 
@@ -946,8 +948,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "wearing item" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item towel( itype_towel );
 
@@ -960,8 +962,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "inside a backpack" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item towel( itype_towel );
             item backpack( itype_backpack );
@@ -977,8 +979,8 @@ TEST_CASE( "water_affect_items_while_swimming_check", "[item][water][swimming]" 
         }
 
         WHEN( "inside a body bag" ) {
-            guy.unwield();
-            guy.clear_worn();
+            ccb::domains::character::unwield( guy );
+            ccb::domains::character::clear_worn( guy );
 
             item towel( itype_towel );
             item body_bag( itype_test_waterproof_bag );
@@ -1104,8 +1106,8 @@ TEST_CASE( "module_inheritance", "[item][armor]" )
     avatar &guy = get_avatar();
     clear_avatar();
     guy.set_body();
-    guy.clear_mutations();
-    guy.clear_worn();
+    ccb::domains::character::clear_mutations( guy );
+    ccb::domains::character::clear_worn( guy );
 
     item test_exo( itype_test_modular_exosuit );
     item test_module( itype_test_exo_lense_module );
@@ -1170,7 +1172,7 @@ TEST_CASE( "rigid_armor_compliance", "[item][armor]" )
 
     CHECK( guy.inventory_state().worn.top_items_loc( guy ).front().get_item()->get_side() == side::LEFT );
 
-    guy.change_side( *guy.inventory_state().worn.top_items_loc( guy ).front().get_item() );
+    ccb::domains::character::change_side( guy,  *guy.inventory_state().worn.top_items_loc( guy ).front().get_item() );
 
     CHECK( guy.inventory_state().worn.top_items_loc( guy ).front().get_item()->get_side() == side::RIGHT );
 
@@ -1202,9 +1204,9 @@ TEST_CASE( "one_per_layer_sided_armor_compliance", "[item][armor]" )
     CHECK_FALSE( guy.inventory_state().worn.is_wearing_on_bp( first_ring.typeId(), bodypart_id( "hand_r" ) ) );
 
     item &worn_first_ring = *guy.inventory_state().worn.top_items_loc( guy ).front();
-    REQUIRE( guy.change_side( worn_first_ring, false ) );
+    REQUIRE( ccb::domains::character::change_side( guy,  worn_first_ring, false ) );
     CHECK( worn_first_ring.get_side() == side::RIGHT );
-    REQUIRE( guy.change_side( worn_first_ring, false ) );
+    REQUIRE( ccb::domains::character::change_side( guy,  worn_first_ring, false ) );
     CHECK( worn_first_ring.get_side() == side::LEFT );
 
     item second_ring( itype_test_one_per_layer_ring_b );
@@ -1245,7 +1247,7 @@ TEST_CASE( "rigid_splint_compliance", "[item][armor]" )
 
     CHECK( guy.inventory_state().worn.top_items_loc( guy ).front().get_item()->get_side() == side::LEFT );
     // swap side to the broken arm side
-    guy.change_side( *guy.inventory_state().worn.top_items_loc( guy ).front().get_item() );
+    ccb::domains::character::change_side( guy,  *guy.inventory_state().worn.top_items_loc( guy ).front().get_item() );
     // should fail to wear
     REQUIRE( guy.wield( second_splint ) );
     REQUIRE( !guy.wear( guy.used_weapon(), false ) );

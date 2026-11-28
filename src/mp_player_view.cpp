@@ -29,6 +29,9 @@
 #include "pimpl.h"
 #include "rng.h"
 #include "vpart_position.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata_mp
 {
@@ -40,7 +43,7 @@ void write_player_view( JsonOut &out, const player_id &id, const npc &actor,
     appearance.start_object();
     appearance.member( "male", actor.identity().male );
     appearance.member( "carried" );
-    actor.store_carried_items( appearance );
+    ccb::domains::character::store_carried_items( actor,  appearance );
     appearance.member( "mutations" );
     appearance.start_array();
     for( const trait_and_var &mutation : actor.get_mutations_variants() ) {
@@ -64,7 +67,7 @@ void write_player_view( JsonOut &out, const player_id &id, const npc &actor,
     out.member( "help_target", observation.partner_help_target );
     out.member( "activity_pct", observation.partner_activity_pct );
     out.member( "activity_moves", observation.partner_activity_moves_total );
-    out.member( "luminance", actor.active_light() );
+    out.member( "luminance", ccb::domains::character::active_light( actor ) );
     out.member( "hp" );
     out.start_array();
     for( const bodypart_id &part : actor.get_all_body_parts() ) {
@@ -121,7 +124,7 @@ void apply_player_view( const JsonObject &message, player_view &view )
     if( !actor ) {
         auto fresh = make_shared_fast<npc>();
         fresh->normalize();
-        fresh->setID( g->assign_npc_id() );
+        ccb::domains::character::setID( *(fresh),  g->assign_npc_id() );
         fresh->set_value( "mp_proxy", std::string( "1" ) );
         fresh->set_value( "mp_player_id", message.get_string( "player" ) );
         fresh->spawn_at_precise( position );
@@ -177,7 +180,7 @@ void apply_player_view( const JsonObject &message, player_view &view )
                 actor->set_mutation( id, variant.empty() ? nullptr : id.obj().variant( variant ) );
             }
         }
-        actor->load_carried_items( appearance.get_object( "carried" ) );
+        ccb::domains::character::load_carried_items( *(actor),  appearance.get_object( "carried" ) );
     }
     auto &observation = view.observation;
     observation.partner_name_cached = actor->identity().name;
@@ -222,7 +225,7 @@ void write_npc_view( JsonOut &out, const npc &actor, const Character &viewer,
     appearance.start_object();
     appearance.member( "male", actor.identity().male );
     appearance.member( "carried" );
-    actor.store_carried_items( appearance );
+    ccb::domains::character::store_carried_items( actor,  appearance );
     appearance.member( "mutations" );
     appearance.start_array();
     for( const trait_and_var &mutation : actor.get_mutations_variants() ) {
@@ -324,7 +327,7 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
         } else {
             g->observe_npc_id( local_id );
         }
-        fresh->setID( local_id );
+        ccb::domains::character::setID( *(fresh),  local_id );
         fresh->set_value( "mp_npc_replica", std::string( "1" ) );
         fresh->set_value( "mp_host_npc_id", std::to_string( host_id.get_value() ) );
         fresh->spawn_at_precise( position );
@@ -397,7 +400,7 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
                 actor->set_mutation( id, variant.empty() ? nullptr : id.obj().variant( variant ) );
             }
         }
-        actor->load_carried_items( appearance.get_object( "carried" ) );
+        ccb::domains::character::load_carried_items( *(actor),  appearance.get_object( "carried" ) );
         if( appearance.has_object( "personality" ) ) {
             actor->personality.deserialize( appearance.get_object( "personality" ) );
         }
@@ -460,7 +463,7 @@ void write_mission_view( JsonOut &out, const Character &who )
         entry.second->serialize( out );
     }
     out.end_array();
-    who.store_mission_state( out );
+    ccb::domains::character::store_mission_state( who,  out );
     out.end_object();
 }
 
@@ -477,7 +480,7 @@ void apply_mission_view( const JsonObject &message, Character &who )
             }
         }
     }
-    who.load_mission_state( message );
+    ccb::domains::character::load_mission_state( who,  message );
 }
 
 void write_radio_contacts( JsonOut &out, const Character &who )

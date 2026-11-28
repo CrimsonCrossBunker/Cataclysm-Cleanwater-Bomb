@@ -90,6 +90,8 @@
 #include "weather.h"
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 static const zone_type_id zone_type_FARM_PLOT( "FARM_PLOT" );
@@ -113,7 +115,7 @@ static bool is_valid_study_book( const item_location &book, const Character &you
     }
     // Automatic study stops once the operator can no longer learn from this book.
     if( you.has_identified( book->typeId() ) &&
-        you.get_book_mastery( *book ) != book_mastery::LEARNING ) {
+        ccb::domains::character::get_book_mastery( you,  *book ) != book_mastery::LEARNING ) {
         return false;
     }
     if( skill_prefs && skill_prefs->count( book->type->book->skill ) == 0 ) {
@@ -126,11 +128,11 @@ static bool is_valid_study_book( const item_location &book, const Character &you
             return false;
         }
     }
-    if( ignore_darkness && you.check_read_condition( *book ) == read_condition_result::TOO_DARK ) {
+    if( ignore_darkness && ccb::domains::character::check_read_condition( you,  *book ) == read_condition_result::TOO_DARK ) {
         return true;
     }
     std::vector<std::string> reasons;
-    return you.get_book_reader( *book, reasons ) != nullptr;
+    return ccb::domains::character::get_book_reader( you,  *book, reasons ) != nullptr;
 }
 
 static item_location find_study_book_in( item_location location, const Character &you,
@@ -161,7 +163,7 @@ item_location carried_study_book( Character &you, bool ignore_darkness )
         ignore_darkness ) ) {
         return book;
     }
-    for( const item_location &root : you.top_items_loc() ) {
+    for( const item_location &root : ccb::domains::character::top_items_loc( you ) ) {
         if( item_location book = find_study_book_in( root, you, nullptr, ignore_darkness ) ) {
             return book;
         }
@@ -196,7 +198,7 @@ bool start_automatic_reading( Character &you, item_location book )
         return false;
     }
     std::vector<std::string> reasons;
-    const Character *reader = you.get_book_reader( *book, reasons );
+    const Character *reader = ccb::domains::character::get_book_reader( you,  *book, reasons );
     if( !reader ) {
         return false;
     }
@@ -223,7 +225,7 @@ itype_id get_first_fertilizer_itype( Character &you, const tripoint_abs_ms &src 
         const itype_id fertilizer =
             dynamic_cast<const plot_options &>( zone.get_options() ).get_fertilizer();
         if( fertilizer.is_valid() ) {
-            std::vector<item_location> fertilizer_inv = you.cache_get_items_with( fertilizer );
+            std::vector<item_location> fertilizer_inv = ccb::domains::character::cache_get_items_with( you,  fertilizer );
             fertilizer_inv.erase( std::remove_if( fertilizer_inv.begin(), fertilizer_inv.end(),
             []( const item_location & loc ) {
                 return !loc || !craft_reservation::usable_by_automation( *loc );
@@ -235,7 +237,7 @@ itype_id get_first_fertilizer_itype( Character &you, const tripoint_abs_ms &src 
         } else {
             // If the farm plot has no specific fertilizer configured,
             // fall back to any item with the FERTILIZER flag.
-            std::vector<item_location> fertilizer_inv = you.cache_get_items_with( flag_FERTILIZER );
+            std::vector<item_location> fertilizer_inv = ccb::domains::character::cache_get_items_with( you,  flag_FERTILIZER );
             if( fertilizer_inv.empty() ) {
                 continue;
             }

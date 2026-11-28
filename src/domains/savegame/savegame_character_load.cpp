@@ -78,6 +78,11 @@
 #include "units.h"
 #include "units_utility.h"
 #include "vitamin.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 struct mutation_branch;
 
@@ -135,7 +140,7 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     data.read( "base_height", identity_.init_height );
     if( !data.read( "blood_type", body_state_.my_blood_type ) ||
         !data.read( "blood_rh_factor", body_state_.blood_rh_factor ) ) {
-        randomize_blood();
+        ccb::domains::character::randomize_blood( *this );
     }
     data.read( "avg_nat_bpm", body_state_.avg_nat_bpm );
 
@@ -330,13 +335,13 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     }
     for( const std::pair<const trait_id, trait_data> &add : caches_to_add ) {
         body_state_.cached_mutations.emplace( add.first, add.second );
-        on_mutation_gain( add.first );
+        ccb::domains::character::on_mutation_gain( *this,  add.first );
     }
 
     data.read( "my_bionics", *body_state_.my_bionics );
     body_state_.next_bionic_uid = 0;
     data.read( "next_bionic_uid", body_state_.next_bionic_uid );
-    update_last_bionic_uid();
+    ccb::domains::character::update_last_bionic_uid( *this );
     body_state_.my_bionics->erase( std::remove_if( body_state_.my_bionics->begin(), body_state_.my_bionics->end(),
     []( const bionic & it ) {
         return it.id.is_null(); // remove obsoleted bionics
@@ -345,19 +350,19 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     // As every time we add a mutation, we rebuild the enchantment cache, causing errors if
     // we have invalid mutations.
     recalculate_enchantment_cache();
-    recalculate_size();
+    ccb::domains::character::recalculate_size( *this );
 
     data.read( "known_monsters", progression_.known_monsters );
 
-    invalidate_pseudo_items();
-    update_bionic_power_capacity();
+    ccb::domains::character::invalidate_pseudo_items( *this );
+    ccb::domains::character::update_bionic_power_capacity( *this );
     data.read( "death_eocs", identity_.death_eocs );
     identity_.lua_character_state = {};
     data.read( "lua_character_state", identity_.lua_character_state );
     data.read( "lua_platform_death_mod", identity_.lua_platform_death_mod );
     data.read( "lua_platform_death_handler", identity_.lua_platform_death_handler );
     inventory_.worn.on_takeoff( *this );
-    clear_worn();
+    ccb::domains::character::clear_worn( *this );
     // deprecate after 0.G
     if( data.has_array( "worn" ) ) {
         std::list<item> items;
@@ -398,7 +403,7 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     // morale->load() only restores morale points, not mutation active flags.
     // Activate mutations so update_masochist_bonus / update_constrained_penalty
     // compute correct values when stat changes or item equips fire below.
-    for( const trait_id &mut : get_functioning_mutations() ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
         mind_.morale->on_mutation_gain( mut );
     }
 
@@ -430,7 +435,7 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     on_stat_change( "pkill", metabolism_.pkill );
     on_stat_change( "perceived_pain", get_perceived_pain() );
     on_stat_change( "radiation", get_rad() );
-    recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( *this );
     calc_encumbrance();
 
     // migration code, added in early 0.J
@@ -482,7 +487,7 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     data.read( "cash", identity_.cash );
     data.read( "recoil", body_state_.recoil );
     data.read( "book_chapters", progression_.book_chapters );
-    load_grab_state( data );
+    ccb::domains::character::load_grab_state( *this,  data );
     inventory_.items_identified.clear();
     data.read( "items_identified", inventory_.items_identified );
     data.read( "in_vehicle", body_state_.in_vehicle );
@@ -491,9 +496,9 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
         // Templates have invalid ids, so we only assign here when valid.
         // When the game starts, a new valid id will be assigned if not already
         // present.
-        setID( tmpid );
+        ccb::domains::character::setID( *this,  tmpid );
     }
-    load_mission_state( data );
+    ccb::domains::character::load_mission_state( *this,  data );
     identity_.faction_representatives.clear();
     data.read( "faction_representatives", identity_.faction_representatives );
 
@@ -515,7 +520,7 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     for( bionic &bio : *body_state_.my_bionics ) {
         // Assign UID if missing before applying other migrations
         if( !bio.get_uid() ) {
-            bio.set_uid( generate_bionic_uid() );
+            bio.set_uid( ccb::domains::character::generate_bionic_uid( *this ) );
             // Migrated bionics might not have their initial weapon yet
             if( !bio.has_weapon() && bio.id->fake_weapon.is_valid() ) {
                 const item new_weapon = item( bio.id->fake_weapon );
@@ -525,7 +530,7 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     }
 
     item_location weapon = get_wielded_item();
-    bool has_old_bionic_weapon = !is_using_bionic_weapon() && weapon &&
+    bool has_old_bionic_weapon = !ccb::domains::character::is_using_bionic_weapon( *this ) && weapon &&
                                  ( weapon->has_flag( flag_BIONIC_WEAPON ) || weapon->has_flag( flag_BIONIC_GUN ) ) &&
                                  weapon->has_flag( flag_NO_UNWIELD ) && !weapon->ethereal;
 
@@ -580,7 +585,7 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     }
 
     // Add missing pseudoitems
-    std::vector<item_location> items = top_items_loc();
+    std::vector<item_location> items = ccb::domains::character::top_items_loc( *this );
     for( const bionic &bio : *body_state_.my_bionics ) {
         for( const itype_id &b_it : bio.id->passive_pseudo_items ) {
             bool pseudo_found = false;
@@ -628,10 +633,10 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     }
 
     // Fixes bugged characters for CBM's preventing mutations.
-    for( const bionic_id &bid : get_bionics() ) {
+    for( const bionic_id &bid : ccb::domains::character::get_bionics( *this ) ) {
         for( const trait_id &mid : bid->canceled_mutations ) {
             if( has_trait( mid ) ) {
-                remove_mutation( mid );
+                ccb::domains::character::remove_mutation( *this,  mid );
             }
         }
     }

@@ -133,6 +133,7 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const furn_str_id furn_f_diesel_tank( "f_diesel_tank" );
 static const furn_str_id furn_f_gas_tank( "f_gas_tank" );
@@ -219,7 +220,7 @@ static int findBestGasDiscount( Character &you )
 {
     int discount = 0;
 
-    you.cache_visit_items_with( flag_GAS_DISCOUNT, [&discount]( const item_location & it ) {
+    ccb::domains::character::cache_visit_items_with( you,  flag_GAS_DISCOUNT, [&discount]( const item_location & it ) {
         discount = std::max( discount, getGasDiscountCardQuality( *it ) );
     } );
 
@@ -546,7 +547,7 @@ void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
     }
 
     if( refund == choice ) {
-        std::vector<item_location> cash_cards = you.cache_get_items_with( "is_cash_card",
+        std::vector<item_location> cash_cards = ccb::domains::character::cache_get_items_with( you,  "is_cash_card",
             &item::is_cash_card );
         if( cash_cards.empty() ) {
             const std::string msg = _( "You do not have a cash card to refund money!" );

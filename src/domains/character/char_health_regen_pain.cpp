@@ -83,6 +83,8 @@
 #include "weather_type.h"
 #include "weighted_list.h"
 #include "wound.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
 
 
 static const efftype_id effect_adrenaline( "adrenaline" );
@@ -99,9 +101,9 @@ static const json_character_flag json_flag_PARTIAL_BIONIC_LIMB( "PARTIAL_BIONIC_
 static const morale_type morale_cold( "morale_cold" );
 static const morale_type morale_hot( "morale_hot" );
 
-int Character::get_max_healthy() const
+int ccb::domains::character::get_max_healthy( const Character &char_self )
 {
-    const float bmi = get_bmi_fat();
+    const float bmi = char_self.get_bmi_fat();
     int over_factor = std::round( std::max( 0.0f,
                                             25 * ( bmi - character_weight_category::overweight ) ) );
     int under_factor = std::round( std::max( 0.0f,
@@ -109,28 +111,28 @@ int Character::get_max_healthy() const
     return std::max( 200 - over_factor - under_factor, -200 );
 }
 
-void Character::regen( int rate_multiplier )
+void ccb::domains::character::regen( Character &char_self,  int rate_multiplier )
 {
-    int pain_ticks = std::max( 1, roll_remainder( enchantment_cache->modify_value(
+    int pain_ticks = std::max( 1, roll_remainder( char_self.enchantment_cache->modify_value(
             enchant_vals::mod::PAIN_REMOVE, rate_multiplier ) ) );
-    while( get_pain() > 0 && pain_ticks-- > 0 ) {
-        mod_pain( -roll_remainder( 0.2f + get_pain() / 50.0f ) );
+    while( char_self.get_pain() > 0 && pain_ticks-- > 0 ) {
+        char_self.mod_pain( -roll_remainder( 0.2f + char_self.get_pain() / 50.0f ) );
     }
 
-    float rest = rest_quality();
-    float heal_rate = healing_rate( rest ) * to_turns<int>( 5_minutes );
+    float rest = ccb::domains::character::rest_quality( char_self );
+    float heal_rate = ccb::domains::character::healing_rate( char_self,  rest ) * to_turns<int>( 5_minutes );
     if( heal_rate > 0.0f ) {
         int healing_apply = roll_remainder( rate_multiplier * heal_rate );
         if( healing_apply > 0 ) {
-            for( const bodypart_id &healed_part : get_all_body_parts() ) {
+            for( const bodypart_id &healed_part : char_self.get_all_body_parts() ) {
                 int part_healing = std::min( healing_apply,
-                                             get_part_hp_max( healed_part ) - get_part_hp_cur( healed_part ) );
+                                             char_self.get_part_hp_max( healed_part ) - char_self.get_part_hp_cur( healed_part ) );
                 if( part_healing > 0 ) {
-                    mod_part_healed_total( healed_part, part_healing );
-                    heal( healed_part, part_healing );
+                    char_self.mod_part_healed_total( healed_part, part_healing );
+                    char_self.heal( healed_part, part_healing );
                     // Consume 1 "health" for every Hit Point healed via non-medicine healing.
                     // Using medicine reduces the ratio of health consumed to damage healed.
-                    mod_daily_health( -part_healing, -200 );
+                    char_self.mod_daily_health( -part_healing, -200 );
                 }
             }
         }
@@ -138,48 +140,48 @@ void Character::regen( int rate_multiplier )
         int rot_rate = roll_remainder( rate_multiplier * -heal_rate );
         // Has to be in loop because some effects depend on rounding
         while( rot_rate-- > 0 ) {
-            hurtall( 1, nullptr, false );
+            char_self.hurtall( 1, nullptr, false );
         }
     }
 
     // include healing effects
-    for( const bodypart_id &bp : get_all_body_parts( get_body_part_flags::only_main ) ) {
-        float healing = healing_rate_medicine( rest, bp ) * to_turns<int>( 5_minutes );
+    for( const bodypart_id &bp : char_self.get_all_body_parts( get_body_part_flags::only_main ) ) {
+        float healing = char_self.healing_rate_medicine( rest, bp ) * to_turns<int>( 5_minutes );
         int healing_apply = roll_remainder( healing );
-        mod_part_healed_total( bp, healing_apply );
-        heal( bp, healing_apply );
-        if( get_part_damage_bandaged( bp ) > 0 ) {
-            mod_part_damage_bandaged( bp, -healing_apply );
-            if( get_part_damage_bandaged( bp ) <= 0 ) {
-                set_part_damage_bandaged( bp, 0 );
-                remove_effect( effect_bandaged, bp );
-                add_msg_if_player( _( "Bandaged wounds on your %s healed." ), body_part_name( bp ) );
+        char_self.mod_part_healed_total( bp, healing_apply );
+        char_self.heal( bp, healing_apply );
+        if( char_self.get_part_damage_bandaged( bp ) > 0 ) {
+            char_self.mod_part_damage_bandaged( bp, -healing_apply );
+            if( char_self.get_part_damage_bandaged( bp ) <= 0 ) {
+                char_self.set_part_damage_bandaged( bp, 0 );
+                char_self.remove_effect( effect_bandaged, bp );
+                char_self.add_msg_if_player( _( "Bandaged wounds on your %s healed." ), body_part_name( bp ) );
             }
         }
-        if( get_part_damage_disinfected( bp ) > 0 ) {
-            mod_part_damage_disinfected( bp, -healing_apply );
-            if( get_part_damage_disinfected( bp ) <= 0 ) {
-                set_part_damage_disinfected( bp, 0 );
-                remove_effect( effect_disinfected, bp );
-                add_msg_if_player( _( "Disinfected wounds on your %s healed." ), body_part_name( bp ) );
+        if( char_self.get_part_damage_disinfected( bp ) > 0 ) {
+            char_self.mod_part_damage_disinfected( bp, -healing_apply );
+            if( char_self.get_part_damage_disinfected( bp ) <= 0 ) {
+                char_self.set_part_damage_disinfected( bp, 0 );
+                char_self.remove_effect( effect_disinfected, bp );
+                char_self.add_msg_if_player( _( "Disinfected wounds on your %s healed." ), body_part_name( bp ) );
             }
         }
 
         // remove effects if the limb was healed by other way
-        if( has_effect( effect_bandaged, bp.id() ) && is_part_at_max_hp( bp ) ) {
-            set_part_damage_bandaged( bp, 0 );
-            remove_effect( effect_bandaged, bp );
-            add_msg_if_player( _( "Bandaged wounds on your %s healed." ), body_part_name( bp ) );
+        if( char_self.has_effect( effect_bandaged, bp.id() ) && char_self.is_part_at_max_hp( bp ) ) {
+            char_self.set_part_damage_bandaged( bp, 0 );
+            char_self.remove_effect( effect_bandaged, bp );
+            char_self.add_msg_if_player( _( "Bandaged wounds on your %s healed." ), body_part_name( bp ) );
         }
-        if( has_effect( effect_disinfected, bp.id() ) && is_part_at_max_hp( bp ) ) {
-            set_part_damage_disinfected( bp, 0 );
-            remove_effect( effect_disinfected, bp );
-            add_msg_if_player( _( "Disinfected wounds on your %s healed." ), body_part_name( bp ) );
+        if( char_self.has_effect( effect_disinfected, bp.id() ) && char_self.is_part_at_max_hp( bp ) ) {
+            char_self.set_part_damage_disinfected( bp, 0 );
+            char_self.remove_effect( effect_disinfected, bp );
+            char_self.add_msg_if_player( _( "Disinfected wounds on your %s healed." ), body_part_name( bp ) );
         }
     }
 
-    if( get_rad() > 0 ) {
-        mod_rad( -roll_remainder( rate_multiplier / 50.0f ) );
+    if( char_self.get_rad() > 0 ) {
+        char_self.mod_rad( -roll_remainder( rate_multiplier / 50.0f ) );
     }
 }
 
@@ -212,25 +214,25 @@ void Character::update_health()
 }
 
 
-float Character::rest_quality() const
+float ccb::domains::character::rest_quality( const Character &char_self )
 {
     map &here = get_map();
-    const tripoint_bub_ms your_pos = pos_bub();
+    const tripoint_bub_ms your_pos = char_self.pos_bub();
     float rest = 0.0f;
-    const float ur_act_level = instantaneous_activity_level();
+    const float ur_act_level = ccb::domains::character::instantaneous_activity_level( char_self );
     // Negative morales are penalties
-    int cold_penalty = -has_morale( morale_cold );
-    int heat_penalty = -has_morale( morale_hot );
+    int cold_penalty = -char_self.has_morale( morale_cold );
+    int heat_penalty = -char_self.has_morale( morale_hot );
     if( cold_penalty > 0 || heat_penalty > 0 ) {
         // Extreme temperatures have the body working harder to fight them, with less energy dedicated to healing, even just laying around will have you shivering or sweating.
         rest -= cold_penalty / 10.0f;
         rest -= heat_penalty / 10.0f;
     }
 
-    if( has_effect( effect_sleep ) ) {
+    if( char_self.has_effect( effect_sleep ) ) {
         // Beds should normally have a maximum of 2C warmth, rest == 1.0 on a pristine bed. Less comfortable beds provide less rest quality.
         // Cannot be lower than 0, even though some beds(like *the bare ground*) have negative floor_bedding_warmth. Maybe this should change?
-        rest += ( std::max( units::to_kelvin_delta( floor_bedding_warmth( your_pos ) ),
+        rest += ( std::max( units::to_kelvin_delta( Character::floor_bedding_warmth( your_pos ) ),
                             0.0f ) / 2.0f ) ;
         return std::max( rest, 0.0f );
     }
@@ -241,9 +243,9 @@ float Character::rest_quality() const
         if( here.has_flag_ter_or_furn( "CAN_SIT", your_pos.xy() ) || has_vehicle_seat ) {
             // If not performing any real exercise (not even moving around), chairs allow you to rest a little bit.
             rest += 0.2f;
-        } else if( floor_bedding_warmth( your_pos ) > 0_C_delta ) {
+        } else if( Character::floor_bedding_warmth( your_pos ) > 0_C_delta ) {
             // Any comfortable bed can substitute for a chair, but only if you don't have one.
-            rest += 0.2f * ( units::to_celsius_delta( floor_bedding_warmth( your_pos ) ) / 2.0f );
+            rest += 0.2f * ( units::to_celsius_delta( Character::floor_bedding_warmth( your_pos ) ) / 2.0f );
         }
         if( ur_act_level <= NO_EXERCISE ) {
             rest += 0.2f;
@@ -259,7 +261,7 @@ float Character::rest_quality() const
     if( ur_act_level >= EXTRA_EXERCISE ) {
         rest -= 0.3f;
     }
-    add_msg_debug( debugmode::DF_CHAR_HEALTH, "%s resting quality: %.6f", get_name(), rest );
+    add_msg_debug( debugmode::DF_CHAR_HEALTH, "%s resting quality: %.6f", char_self.get_name(), rest );
     return rest;
 }
 
@@ -277,23 +279,23 @@ float _hp_modified_rate( Character const &who, float rate )
 }
 } // namespace
 
-float Character::healing_rate( float at_rest_quality ) const
+float ccb::domains::character::healing_rate( const Character &char_self,  float at_rest_quality )
 {
     float const rest = clamp( at_rest_quality, 0.0f, 1.0f );
     // TODO: Cache
-    float const base_heal_rate = is_avatar() ? get_option<float>( "PLAYER_HEALING_RATE" )
+    float const base_heal_rate = char_self.is_avatar() ? get_option<float>( "PLAYER_HEALING_RATE" )
                                  : get_option<float>( "NPC_HEALING_RATE" );
-    float const heal_rate = enchantment_cache->modify_value( enchant_vals::mod::REGEN_HP,
+    float const heal_rate = char_self.enchantment_cache->modify_value( enchant_vals::mod::REGEN_HP,
         base_heal_rate );
     float awake_rate = ( 1.0f - rest ) * heal_rate;
-    awake_rate *= enchantment_cache->modify_value( enchant_vals::mod::REGEN_HP_AWAKE,
+    awake_rate *= char_self.enchantment_cache->modify_value( enchant_vals::mod::REGEN_HP_AWAKE,
         1 ) - 1;
-    float const asleep_rate = rest * heal_rate * ( 1.0f + get_lifestyle() / 200.0f );
+    float const asleep_rate = rest * heal_rate * ( 1.0f + char_self.get_lifestyle() / 200.0f );
     float final_rate = awake_rate + asleep_rate;
     // Most common case: awake player with no regenerative abilities
     // ~7e-5 is 1 hp per day, anything less than that is totally negligible
     static constexpr float eps = 0.000007f;
-    add_msg_debug( debugmode::DF_CHAR_HEALTH, "%s healing: %.6f", get_name(), final_rate );
+    add_msg_debug( debugmode::DF_CHAR_HEALTH, "%s healing: %.6f", char_self.get_name(), final_rate );
     if( std::abs( final_rate ) < eps ) {
         return 0.0f;
     }
@@ -364,11 +366,11 @@ void Character::mod_rad( int mod )
     set_rad( std::max( 0, get_rad() + mod ) );
 }
 
-void Character::calculate_leak_level()
+void ccb::domains::character::calculate_leak_level( Character &char_self )
 {
     float ret = 0.0f;
     // This is bad way to calculate radiation and should be rewritten some day.
-    for( const item_location &item_loc : const_cast<Character *>( this )->all_items_loc() ) {
+    for( const item_location &item_loc : const_cast<Character *>( (&char_self) )->all_items_loc() ) {
         const item *it = item_loc.get_item();
         if( it->has_flag( flag_RADIOACTIVE ) ) {
             if( it->has_flag( flag_LEAK_ALWAYS ) ) {
@@ -378,38 +380,38 @@ void Character::calculate_leak_level()
             }
         }
     }
-    inventory_.leak_level_dirty = false;
-    inventory_.leak_level = ret;
+    char_self.inventory_state().leak_level_dirty = false;
+    char_self.inventory_state().leak_level = ret;
 }
 
-float Character::get_leak_level() const
+float ccb::domains::character::get_leak_level( const Character &char_self )
 {
-    return inventory_.leak_level;
+    return char_self.inventory_state().leak_level;
 }
 
-void Character::invalidate_leak_level_cache()
+void ccb::domains::character::invalidate_leak_level_cache( Character &char_self )
 {
-    inventory_.leak_level_dirty = true;
+    char_self.inventory_state().leak_level_dirty = true;
 }
 
-int Character::reduce_healing_effect( const efftype_id &eff_id, int remove_med,
+int ccb::domains::character::reduce_healing_effect( Character &char_self,  const efftype_id &eff_id, int remove_med,
                                       const bodypart_id &hurt )
 {
-    effect &e = get_effect( eff_id, hurt );
+    effect &e = char_self.get_effect( eff_id, hurt );
     int intensity = e.get_intensity();
     if( remove_med < intensity ) {
         if( eff_id == effect_bandaged ) {
-            add_msg_if_player( m_bad, _( "Bandages on your %s were damaged!" ), body_part_name( hurt ) );
+            char_self.add_msg_if_player( m_bad, _( "Bandages on your %s were damaged!" ), body_part_name( hurt ) );
         } else if( eff_id == effect_disinfected ) {
-            add_msg_if_player( m_bad, _( "You got some filth on your disinfected %s!" ),
+            char_self.add_msg_if_player( m_bad, _( "You got some filth on your disinfected %s!" ),
                                body_part_name( hurt ) );
         }
     } else {
         if( eff_id == effect_bandaged ) {
-            add_msg_if_player( m_bad, _( "Bandages on your %s were destroyed!" ),
+            char_self.add_msg_if_player( m_bad, _( "Bandages on your %s were destroyed!" ),
                                body_part_name( hurt ) );
         } else if( eff_id == effect_disinfected ) {
-            add_msg_if_player( m_bad, _( "Your %s is no longer disinfected!" ), body_part_name( hurt ) );
+            char_self.add_msg_if_player( m_bad, _( "Your %s is no longer disinfected!" ), body_part_name( hurt ) );
         }
     }
     e.mod_duration( -6_hours * remove_med );
@@ -467,7 +469,7 @@ void Character::set_painkiller( int npkill )
         const int cur_pain = get_perceived_pain();
 
         if( cur_pain != prev_pain ) {
-            react_to_felt_pain( cur_pain - prev_pain );
+            ccb::domains::character::react_to_felt_pain( *this,  cur_pain - prev_pain );
             on_stat_change( "perceived_pain", cur_pain );
         }
     }
@@ -478,10 +480,10 @@ int Character::get_painkiller() const
     return metabolism_.pkill;
 }
 
-stat_mod Character::get_pain_penalty() const
+stat_mod ccb::domains::character::get_pain_penalty( const Character &char_self )
 {
     stat_mod ret;
-    int pain = get_perceived_pain();
+    int pain = char_self.get_perceived_pain();
     // if less than 10 pain, do not apply any penalties
     if( pain <= 10 ) {
         return ret;
@@ -493,83 +495,83 @@ stat_mod Character::get_pain_penalty() const
     float penalty_per = pain * get_option<float>( "PAIN_PENALTY_MOD_PER" );
 
 
-    ret.strength = enchantment_cache->modify_value( enchant_vals::mod::PAIN_PENALTY_MOD_STR,
-        get_str() * penalty_str );
+    ret.strength = char_self.enchantment_cache->modify_value( enchant_vals::mod::PAIN_PENALTY_MOD_STR,
+        char_self.get_str() * penalty_str );
 
-    ret.dexterity = enchantment_cache->modify_value( enchant_vals::mod::PAIN_PENALTY_MOD_DEX,
-        get_dex() * penalty_dex );
+    ret.dexterity = char_self.enchantment_cache->modify_value( enchant_vals::mod::PAIN_PENALTY_MOD_DEX,
+        char_self.get_dex() * penalty_dex );
 
-    ret.intelligence = enchantment_cache->modify_value( enchant_vals::mod::PAIN_PENALTY_MOD_INT,
-        get_int() * penalty_int );
+    ret.intelligence = char_self.enchantment_cache->modify_value( enchant_vals::mod::PAIN_PENALTY_MOD_INT,
+        char_self.get_int() * penalty_int );
 
-    ret.perception = enchantment_cache->modify_value( enchant_vals::mod::PAIN_PENALTY_MOD_PER,
-        get_per() * penalty_per );
+    ret.perception = char_self.enchantment_cache->modify_value( enchant_vals::mod::PAIN_PENALTY_MOD_PER,
+        char_self.get_per() * penalty_per );
 
 
     // Prevent negative penalties, there is better ways to give bonuses for pain
     // Also not make character has 0 stats
-    ret.strength = get_str() > 2 ? std::clamp( ret.strength, 1, get_str() - 1 ) :
-                   std::max( 0, get_str() - 1 );
-    ret.dexterity = get_dex() > 2 ? std::clamp( ret.dexterity, 1, get_dex() - 1 ) :
-                    std::max( 0, get_dex() - 1 );
-    ret.intelligence = get_int() > 2 ? std::clamp( ret.intelligence, 1, get_int() - 1 ) :
-                       std::max( 0, get_int() - 1 );
-    ret.perception = get_per() > 2 ? std::clamp( ret.perception, 1, get_per() - 1 ) :
-                     std::max( 0, get_per() - 1 );
+    ret.strength = char_self.get_str() > 2 ? std::clamp( ret.strength, 1, char_self.get_str() - 1 ) :
+                   std::max( 0, char_self.get_str() - 1 );
+    ret.dexterity = char_self.get_dex() > 2 ? std::clamp( ret.dexterity, 1, char_self.get_dex() - 1 ) :
+                    std::max( 0, char_self.get_dex() - 1 );
+    ret.intelligence = char_self.get_int() > 2 ? std::clamp( ret.intelligence, 1, char_self.get_int() - 1 ) :
+                       std::max( 0, char_self.get_int() - 1 );
+    ret.perception = char_self.get_per() > 2 ? std::clamp( ret.perception, 1, char_self.get_per() - 1 ) :
+                     std::max( 0, char_self.get_per() - 1 );
 
 
     int speed_penalty = std::pow( pain, 0.7f );
 
-    ret.speed = std::max( enchantment_cache->modify_value( enchant_vals::mod::PAIN_PENALTY_MOD_SPEED,
+    ret.speed = std::max( char_self.enchantment_cache->modify_value( enchant_vals::mod::PAIN_PENALTY_MOD_SPEED,
         speed_penalty ), 0.0 );
 
     ret.speed = std::min( ret.speed, 50 );
     return ret;
 }
 
-stat_mod Character::read_pain_penalty() const
+stat_mod ccb::domains::character::read_pain_penalty( const Character &char_self )
 {
     stat_mod ret;
-    ret.strength = body_state_.ppen_str;
-    ret.dexterity = body_state_.ppen_dex;
-    ret.intelligence = body_state_.ppen_int;
-    ret.perception = body_state_.ppen_per;
-    ret.speed = body_state_.ppen_spd;
+    ret.strength = char_self.body_state().ppen_str;
+    ret.dexterity = char_self.body_state().ppen_dex;
+    ret.intelligence = char_self.body_state().ppen_int;
+    ret.perception = char_self.body_state().ppen_per;
+    ret.speed = char_self.body_state().ppen_spd;
     return ret;
 }
 
-void Character::add_pain_msg( int val, const bodypart_id &bp ) const
+void ccb::domains::character::add_pain_msg( const Character &char_self,  int val, const bodypart_id &bp )
 {
-    if( has_flag( json_flag_PAIN_IMMUNE ) ) {
+    if( char_self.has_flag( json_flag_PAIN_IMMUNE ) ) {
         return;
     }
     if( bp == bodypart_str_id::NULL_ID() ) {
         if( val > 20 ) {
-            add_msg_if_player( _( "Your body is wracked with excruciating pain!" ) );
+            char_self.add_msg_if_player( _( "Your body is wracked with excruciating pain!" ) );
         } else if( val > 10 ) {
-            add_msg_if_player( _( "Your body is wracked with terrible pain!" ) );
+            char_self.add_msg_if_player( _( "Your body is wracked with terrible pain!" ) );
         } else if( val > 5 ) {
-            add_msg_if_player( _( "Your body is wracked with pain!" ) );
+            char_self.add_msg_if_player( _( "Your body is wracked with pain!" ) );
         } else if( val > 1 ) {
-            add_msg_if_player( _( "Your body pains you!" ) );
+            char_self.add_msg_if_player( _( "Your body pains you!" ) );
         } else {
-            add_msg_if_player( _( "Your body aches." ) );
+            char_self.add_msg_if_player( _( "Your body aches." ) );
         }
     } else {
         if( val > 20 ) {
-            add_msg_if_player( _( "Your %s is wracked with excruciating pain!" ),
+            char_self.add_msg_if_player( _( "Your %s is wracked with excruciating pain!" ),
                                body_part_name_accusative( bp ) );
         } else if( val > 10 ) {
-            add_msg_if_player( _( "Your %s is wracked with terrible pain!" ),
+            char_self.add_msg_if_player( _( "Your %s is wracked with terrible pain!" ),
                                body_part_name_accusative( bp ) );
         } else if( val > 5 ) {
-            add_msg_if_player( _( "Your %s is wracked with pain!" ),
+            char_self.add_msg_if_player( _( "Your %s is wracked with pain!" ),
                                body_part_name_accusative( bp ) );
         } else if( val > 1 ) {
-            add_msg_if_player( _( "Your %s pains you!" ),
+            char_self.add_msg_if_player( _( "Your %s pains you!" ),
                                body_part_name_accusative( bp ) );
         } else {
-            add_msg_if_player( _( "Your %s aches." ),
+            char_self.add_msg_if_player( _( "Your %s aches." ),
                                body_part_name_accusative( bp ) );
         }
     }
@@ -606,7 +608,7 @@ int Character::mod_pain( int npain, const bodypart_id bp )
         npain *= bp->pain_mod;
 
         // Sensitivity scales the pain actually gained.
-        npain = roll_remainder( npain * sensitive_pain_multiplier() );
+        npain = roll_remainder( npain * ccb::domains::character::sensitive_pain_multiplier( *this ) );
 
         // no matter how powerful the enchantment if we are gaining pain we don't lose any
         npain = std::max( 0, npain );
@@ -615,9 +617,9 @@ int Character::mod_pain( int npain, const bodypart_id bp )
     return npain;
 }
 
-double Character::sensitive_pain_multiplier() const
+double ccb::domains::character::sensitive_pain_multiplier( const Character &char_self )
 {
-    const int s = get_sensitive();
+    const int s = ccb::domains::character::get_sensitive( char_self );
 
     // Numbness: linear between -75% at 0, -25% at 50, -5% at 80, neutral at 95.
     if( s < 50 ) {
@@ -649,7 +651,7 @@ void Character::set_pain( int npain )
     const int cur_pain = get_perceived_pain();
 
     if( cur_pain != prev_pain ) {
-        react_to_felt_pain( cur_pain - prev_pain );
+        ccb::domains::character::react_to_felt_pain( *this,  cur_pain - prev_pain );
         on_stat_change( "perceived_pain", cur_pain );
     }
 }

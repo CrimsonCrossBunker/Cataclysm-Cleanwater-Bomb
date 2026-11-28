@@ -37,6 +37,7 @@
 #include "rng.h"
 #include "type_id.h"
 #include "visitable.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_backpack( "backpack" );
 static const itype_id itype_jeans( "jeans" );
@@ -114,7 +115,7 @@ TEST_CASE( "item_in_container", "[item][item_location]" )
 
     REQUIRE( backpack_loc.where() == item_location::type::character );
     REQUIRE( jeans_loc.where() == item_location::type::container );
-    const int obtain_cost_calculation = dummy.item_handling_cost( *jeans_loc, true,
+    const int obtain_cost_calculation = ccb::domains::character::item_handling_cost( dummy,  *jeans_loc, true,
                                         backpack_loc->obtain_cost( *jeans_loc ) );
     CHECK( obtain_cost_calculation == jeans_loc.obtain_cost( dummy ) );
 

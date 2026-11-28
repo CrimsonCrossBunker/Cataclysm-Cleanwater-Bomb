@@ -142,6 +142,8 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const bionic_id bio_shock( "bio_shock" );
 static const furn_str_id furn_f_translocator_buoy( "f_translocator_buoy" );
@@ -150,7 +152,7 @@ static const furn_str_id furn_f_translocator_buoy( "f_translocator_buoy" );
 std::optional<int> iuse::change_eyes( Character *p, item *, const tripoint_bub_ms & )
 {
     if( p->is_avatar() ) {
-        p->customize_appearance( customize_appearance_choice::EYES );
+        ccb::domains::character::customize_appearance( *(p),  customize_appearance_choice::EYES );
     }
     return std::nullopt;
 }
@@ -158,7 +160,7 @@ std::optional<int> iuse::change_eyes( Character *p, item *, const tripoint_bub_m
 std::optional<int> iuse::change_skin( Character *p, item *, const tripoint_bub_ms & )
 {
     if( p->is_avatar() ) {
-        p->customize_appearance( customize_appearance_choice::SKIN );
+        ccb::domains::character::customize_appearance( *(p),  customize_appearance_choice::SKIN );
     }
     return std::nullopt;
 }
@@ -410,9 +412,9 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
         return 0;
     }
 
-    if( p->has_active_bionic( bio_shock ) && p->get_power_level() >= bio_shock->power_trigger &&
+    if( ccb::domains::character::has_active_bionic( *(p),  bio_shock ) && p->get_power_level() >= bio_shock->power_trigger &&
         one_in( 5 ) ) {
-        p->mod_power_level( -bio_shock->power_trigger );
+        ccb::domains::character::mod_power_level( *(p),  -bio_shock->power_trigger );
 
         it->unset_flag( flag_NO_UNWIELD );
         it->charges = 0;

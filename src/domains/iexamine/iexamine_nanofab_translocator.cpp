@@ -134,6 +134,7 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const itype_id itype_nanomaterial( "nanomaterial" );
 static const requirement_id requirement_data_superalloy_forge( "superalloy_forge" );
@@ -256,7 +257,7 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
         you.consume_items( e, 1, is_crafting_component );
     }
     for( const auto &e : reqs.get_tools() ) {
-        you.consume_tools( e );
+        ccb::domains::character::consume_tools( you,  e );
     }
     you.invalidate_crafting_inventory();
 
@@ -328,7 +329,7 @@ void iexamine::nanoforge( Character &you, const tripoint_bub_ms &examp )
         you.consume_items( e, 1, is_crafting_component );
     }
     for( const auto &e : reqs.get_tools() ) {
-        you.consume_tools( e );
+        ccb::domains::character::consume_tools( you,  e );
     }
     you.invalidate_crafting_inventory();
 

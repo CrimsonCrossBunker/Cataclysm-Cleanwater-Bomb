@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <algorithm>
 #include <calendar.h>
@@ -257,7 +258,7 @@ TEST_CASE( "lua_platform_gameplay_math_requires_ordinary_lua",
 
     avatar alpha;
     alpha.normalize();
-    alpha.setID( character_id( 6511 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 6511 ), true );
     alpha.set_value( "lua_math_composition_source", 5.25 );
 
     sol::state lua;
@@ -732,7 +733,7 @@ TEST_CASE( "lua_platform_character_recurrence_rejects_unrepresentable_saved_turn
     cata::lua_platform::runtime_world_ready( true );
     npc actor;
     actor.normalize();
-    actor.setID( character_id( 1903 ), true );
+    ccb::domains::character::setID( actor,  character_id( 1903 ), true );
 
     const double upper_bound =
         -static_cast<double>( std::numeric_limits<std::int64_t>::min() );
@@ -1038,7 +1039,7 @@ TEST_CASE( "lua_platform_technique_cooldown_validates_results_and_preserves_nati
     } );
     avatar character;
     character.normalize();
-    character.setID( character_id( 9012 ), true );
+    ccb::domains::character::setID( character,  character_id( 9012 ), true );
     ma_technique technique;
     technique.id = test_active_cooldown_strike;
     technique.cooldown = 8_seconds;
@@ -1087,7 +1088,7 @@ TEST_CASE( "lua_platform_technique_state_is_a_detached_read_only_cooldown_snapsh
     } );
     avatar character;
     character.normalize();
-    character.setID( character_id( 9014 ), true );
+    ccb::domains::character::setID( character,  character_id( 9014 ), true );
     const matec_id &technique = test_active_cooldown_strike;
     character.progression().martial_arts_data->start_technique_cooldown( technique, 8_seconds );
     const platform::game_handle handle = platform::game_handle::from_creature(

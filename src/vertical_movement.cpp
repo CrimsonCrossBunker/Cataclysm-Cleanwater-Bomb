@@ -34,6 +34,10 @@
 #include "vehicle.h"
 #include "vehicle_uid.h"
 #include "vpart_position.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 void vertical_move_choices::serialize( JsonOut &out ) const
 {
@@ -288,7 +292,7 @@ static bool can_glide_from_ledge( const Character &who )
 {
     return who.has_flag( json_character_flag( "GLIDE" ) ) ||
            who.has_flag( json_character_flag( "WING_GLIDE" ) ) ||
-           who.has_bodypart_with_flag( json_character_flag( "WING_ARMS" ) );
+           ccb::domains::character::has_bodypart_with_flag( who,  json_character_flag( "WING_ARMS" ) );
 }
 
 std::optional<tripoint_abs_ms> ledge_peek_position( const Character &who, const map &here,
@@ -351,7 +355,7 @@ std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map 
             const npc *person = blocker ? blocker->as_npc() : nullptr;
             const monster *mon = blocker ? blocker->as_monster() : nullptr;
             if( !blocker || blocker == &who ||
-                ( person && !person->is_player_controlled() && !person->is_enemy() ) ||
+                ( person && !ccb::domains::character::is_player_controlled( *(person) ) && !person->is_enemy() ) ||
                 ( mon && mon->friendly == -1 ) ) {
                 append( *stairs );
             }
@@ -378,7 +382,7 @@ std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map 
     for( const auto &p : here.points_in_radius( origin, 2 ) ) {
         adjacent_climb |= here.has_flag( ter_furn_flag::TFLAG_CLIMB_ADJACENT, p );
     }
-    if( flying || adjacent_climb || who.climbing_cost( origin, vertical ) > 0 ||
+    if( flying || adjacent_climb || ccb::domains::character::climbing_cost( who,  origin, vertical ) > 0 ||
         who.has_flag( json_character_flag( "CLIMB_NO_LADDER" ) ) ||
         who.has_flag( json_character_flag( "WALL_CLING" ) ) ) {
         for( const auto &p : climb_up_destinations( who, here, vertical ) ) {
@@ -463,7 +467,7 @@ vertical_move_prompt make_ledge_move_prompt( Character &who, map &here,
     prompt.options.push_back( entry );
     if( can_glide_from_ledge( who ) ) {
         entry.selection.action = "ledge_glide";
-        entry.enabled = who.can_glide();
+        entry.enabled = ccb::domains::character::can_glide( who );
         entry.label = entry.enabled ? _( "Glide away." ) : _( "You can't glide in your current state" );
         entry.one_way = false;
         entry.confirmation.clear();
@@ -517,7 +521,7 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
                                    _( "You are not going to jump over an obstacle only to fall down." ) );
         } else {
             who.add_msg_if_player( m_info, _( "You jump over an obstacle." ) );
-            who.set_activity_level( BRISK_EXERCISE );
+            ccb::domains::character::set_activity_level( who,  BRISK_EXERCISE );
             g->place_character( who, landing );
             return true;
         }
@@ -551,7 +555,7 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
         get_creature_tracker().creature_at( ledge ) ) {
         return false;
     }
-    if( !who.can_fly() ) {
+    if( !ccb::domains::character::can_fly( who ) ) {
         if( lifetime ) {
             who.mod_moves( -to_moves<int>( 1_seconds ) );
         }
@@ -733,7 +737,7 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
                 const Character *person = blocker->as_character();
                 const npc *guy = blocker->as_npc();
                 const monster *mon = blocker->as_monster();
-                if( person && person != &who && person->is_player_controlled() ) {
+                if( person && person != &who && ccb::domains::character::is_player_controlled( *(person) ) ) {
                     prompt.title = _( "Another player is blocking the stairs." );
                     return prompt;
                 }

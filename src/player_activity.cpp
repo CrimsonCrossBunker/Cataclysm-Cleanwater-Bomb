@@ -52,6 +52,11 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "weather.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
 static const activity_id ACT_CHOP_LOGS( "ACT_CHOP_LOGS" );
@@ -244,7 +249,7 @@ void player_activity::start_or_resume( Character &who, bool resuming )
         }
     }
     if( !type.is_null() && rooted() ) {
-        who.rooted_message();
+        ccb::domains::character::rooted_message( who );
     }
     // last, as start function may have changed the type
     synchronize_type_with_actor();
@@ -320,13 +325,13 @@ void player_activity::do_turn( Character &you )
             }
         }
     }
-    const float activity_mult = you.exertion_adjusted_move_multiplier( exertion_level() );
+    const float activity_mult = ccb::domains::character::exertion_adjusted_move_multiplier( you,  exertion_level() );
     if( type->based_on() == based_on_type::TIME ) {
         // NPCs that re-enter the reality bubble may have a large backlog of moves.
         // Allow them to fast-forward time-based activities proportionally.
         const int base_progress = 100;
         // A remote player's NPC body follows the same clock as the avatar.
-        const bool npc_catchup = you.is_npc() && !you.is_player_controlled();
+        const bool npc_catchup = you.is_npc() && !ccb::domains::character::is_player_controlled( you );
         const int npc_bonus = npc_catchup ? std::max( 0, you.get_moves() - base_progress ) : 0;
         const int progress = base_progress + npc_bonus;
         if( moves_left >= progress ) {
@@ -350,16 +355,16 @@ void player_activity::do_turn( Character &you )
         }
     }
     int previous_stamina = you.get_stamina();
-    if( you.is_npc() && you.check_outbounds_activity( *this ) ) {
+    if( you.is_npc() && ccb::domains::character::check_outbounds_activity( you,  *this ) ) {
         // npc might be operating at the edge of the reality bubble.
         // or just now reloaded back into it, and their activity target might
         // be still unloaded, can cause infinite loops.
         set_to_null();
-        you.drop_invalid_inventory();
+        ccb::domains::character::drop_invalid_inventory( you );
         return;
     }
     const bool travel_activity = id() == ACT_TRAVELLING;
-    you.set_activity_level( exertion_level() );
+    ccb::domains::character::set_activity_level( you,  exertion_level() );
 
     const std::uint64_t dispatched_identity = identity_generation();
     if( type->has_lua_turn_handler() ) {
@@ -427,7 +432,7 @@ void player_activity::do_turn( Character &you )
                 case 2:
                     auto_resume = false;
                     if( travel_activity ) {
-                        you.abort_automove();
+                        ccb::domains::character::abort_automove( you );
                     }
                     you.cancel_activity();
                     break;
@@ -452,8 +457,8 @@ void player_activity::do_turn( Character &you )
         return;
     }
     if( *this && type->rooted() ) {
-        you.rooted();
-        you.pause();
+        ccb::domains::character::rooted( you );
+        ccb::domains::character::pause( you );
     }
 
     if( *this && moves_left <= 0 && ( !actor || actor->ready_to_finish() ) ) {
@@ -507,7 +512,7 @@ void player_activity::do_turn( Character &you )
         }
         // If whatever activity we were doing forced us to pick something up to
         // handle it, drop any overflow that may have caused
-        you.drop_invalid_inventory();
+        ccb::domains::character::drop_invalid_inventory( you );
     }
     // According to the existing code, if 'you' is an NPC, the outer layer may try to resume activity from the
     // backlog  (in npc::do_player_activity()), which results is (!you.activity) && (!you.get_destination_activity())

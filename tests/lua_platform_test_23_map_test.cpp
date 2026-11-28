@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <avatar.h>
 #include <calendar.h>
@@ -302,7 +303,7 @@ TEST_CASE( "lua_platform_character_snapshot_matches_npc_movement_conditions",
 
     npc beta;
     beta.normalize();
-    beta.setID( character_id( 7334 ), true );
+    ccb::domains::character::setID( beta,  character_id( 7334 ), true );
     beta.spawn_at_precise( fixture.get_map().get_abs( fixture.source_local ) );
     beta.set_attitude( NPCATT_FOLLOW );
     const talker_npc_const native_beta( &beta );

@@ -108,6 +108,7 @@
 #endif
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const itype_id itype_water_faucet( "water_faucet" );
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
@@ -271,7 +272,7 @@ void add_vehicle_preview_source( const tripoint_bub_ms &point, const itype_id &t
 
 } // namespace
 
-std::optional < item_components > Character::preview_crafting_components(
+std::optional < item_components > ccb::domains::character::preview_crafting_components( Character &char_self, 
     const std::vector < comp_selection < item_comp>> &selections, int batch,
     const std::function < bool( const item & ) > &filter, int radius )
 {
@@ -285,7 +286,7 @@ std::optional < item_components > Character::preview_crafting_components(
         int remaining = selection.comp.count > 0 ? selection.comp.count * batch :
                         std::abs( selection.comp.count );
         if( by_charges && ( selection.use_from & usage_from::map ) ) {
-            std::optional < item > infinite_source = preview_infinite_map_charge_source( *this,
+            std::optional < item > infinite_source = preview_infinite_map_charge_source( char_self,
                 selection.comp.type, radius );
             if( infinite_source ) {
                 infinite_source->charges = remaining;
@@ -328,10 +329,10 @@ std::optional < item_components > Character::preview_crafting_components(
                 comp_selection < item_comp > map_selection = selection;
                 map_selection.use_from = usage_from::map;
                 std::vector < item_location > map_candidates = preview_source_locations(
-                        *this, map_selection, filter, preferred, radius );
+                        char_self, map_selection, filter, preferred, radius );
                 map &here = get_map();
                 const std::vector < tripoint_bub_ms > reachable = here.reachable_item_points(
-                        pos_bub(), radius, 1, 100 );
+                        char_self.pos_bub(), radius, 1, 100 );
                 // map::use_charges takes finite terrain liquids before stored items.
                 if( by_charges && selection.comp.type->phase == phase_id::LIQUID ) {
                     for( const tripoint_bub_ms &point : reachable ) {
@@ -340,8 +341,8 @@ std::optional < item_components > Character::preview_crafting_components(
                         }
                         item &water = finite_sources.source_at( here.get_abs( point ) );
                         if( water.typeId() != selection.comp.type || water.charges <= 0 ||
-                            !filter( water ) || !water.is_owned_by( *this, true ) ||
-                            ( preferred && !is_preferred_component( water, *this ) ) ) {
+                            !filter( water ) || !water.is_owned_by( char_self, true ) ||
+                            ( preferred && !is_preferred_component( water, char_self ) ) ) {
                             continue;
                         }
                         const int quantity = std::min( remaining, water.charges );
@@ -381,7 +382,7 @@ std::optional < item_components > Character::preview_crafting_components(
                 comp_selection < item_comp > player_selection = selection;
                 player_selection.use_from = usage_from::player;
                 std::vector < item_location > player_candidates = preview_source_locations(
-                        *this, player_selection, filter, preferred, radius );
+                        char_self, player_selection, filter, preferred, radius );
                 for( item_location &location : player_candidates ) {
                     add_candidate( location );
                 }
@@ -543,14 +544,14 @@ std::list < item > Character::consume_items( const std::vector < item_comp > &co
 {
     temp_crafting_inventory map_inv;
     map_inv.form_from_map( pos_bub(), pickup_range, this );
-    comp_selection < item_comp > sel = select_item_component( components, batch, map_inv, can_cancel,
+    comp_selection < item_comp > sel = ccb::domains::character::select_item_component( *this,  components, batch, map_inv, can_cancel,
         filter );
     return consume_items( sel, batch, filter, select_ind( sel.comp.type ), disable_preference );
 }
 
-bool Character::consume_software_container( const itype_id &software_id )
+bool ccb::domains::character::consume_software_container( Character &char_self,  const itype_id &software_id )
 {
-    for( item_location it : all_items_loc() ) {
+    for( item_location it : char_self.all_items_loc() ) {
         if( !it.get_item() ) {
             continue;
         }

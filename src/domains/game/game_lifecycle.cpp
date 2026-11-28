@@ -127,6 +127,9 @@
 #include "weather.h"
 #include "weather_type.h"
 #include "worldfactory.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #if defined(__ANDROID__)
     #include "android_hud.h"
 #endif
@@ -267,11 +270,11 @@ void game::reset_game_state()
 
     stats().clear();
     // reset kill counts
-    u.get_kill_statistics().clear();
+    ccb::domains::character::get_kill_statistics( u ).clear();
     achievements_tracker_ptr->clear();
     // reset follower list
     scent.reset();
-    u.clear_turn_tasks();
+    ccb::domains::character::clear_turn_tasks( u );
     u.character_mood_face( true );
     global_variables &globvars = get_globals();
     globvars.clear_global_values();
@@ -386,14 +389,14 @@ bool game::is_game_over()
         // prevent pain from updating
         u.set_pain( 0 );
         // prevent dodging
-        u.set_dodges_left( 0 );
+        ccb::domains::character::set_dodges_left( u,  0 );
         return false;
     }
     if( uquit == QUIT_DIED ) {
         if( u.body_state().in_vehicle ) {
             here.unboard_vehicle( u.pos_bub() );
         }
-        u.place_corpse( &here );
+        ccb::domains::character::place_corpse( u,  &here );
         return true;
     }
     if( uquit == QUIT_SUICIDE ) {

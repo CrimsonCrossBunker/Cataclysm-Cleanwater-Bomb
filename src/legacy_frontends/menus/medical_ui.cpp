@@ -51,6 +51,11 @@
 #include "units_utility.h"
 #include "weighted_list.h"
 #include "wound.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_bite( "bite" );
 static const efftype_id effect_bleed( "bleed" );
@@ -134,9 +139,9 @@ class medical_ui : public cataimgui::window
 };
 } // namespace
 
-bool Character::disp_medical()
+bool ccb::domains::character::disp_medical( Character &char_self )
 {
-    medical_ui medic( this );
+    medical_ui medic( (&char_self) );
     return medic.execute();
 }
 
@@ -170,7 +175,7 @@ bool medical_ui::execute()
         // creating a new window within main loop of draw_controls() causes destructor to destroy wrong window
         // so moved here, outside of draw_controls()
         if( last_action == "CONFIRM" ) {
-            if( you->pick_wound_fix( bp ) ) {
+            if( ccb::domains::character::pick_wound_fix( *(you),  bp ) ) {
                 return true;
             }
         }
@@ -431,7 +436,7 @@ static std::string draw_speed_summary( Character &you )
 {
     std::string desc;
 
-    const int runcost = you.run_cost( 100 );
+    const int runcost = ccb::domains::character::run_cost( you,  100 );
     const int newmoves = you.get_speed();
 
     const std::string runcost_colored = colorize( string_format( _( "%d" ), runcost ),
@@ -444,7 +449,7 @@ static std::string draw_speed_summary( Character &you )
     desc += string_format( _( "Current Speed: %s" ), speed_colored );
     desc += "\n";
 
-    const int speed_modifier = you.get_enchantment_speed_bonus();
+    const int speed_modifier = ccb::domains::character::get_enchantment_speed_bonus( you );
 
     std::string pge_str;
     if( speed_modifier != 0 ) {
@@ -588,7 +593,7 @@ void medical_ui::summary_tab() const
         ImGui::Separator();
         cataimgui::draw_colored_text( "Debug:", c_red );
         std::string txt;
-        txt += string_format( "bodyweight: %.2f kg\n", units::to_kilogram( you->bodyweight() ) );
+        txt += string_format( "bodyweight: %.2f kg\n", units::to_kilogram( ccb::domains::character::bodyweight( *(you) ) ) );
         txt += string_format( "inventory: %.2f kg\n", units::to_kilogram( you->inventory_state().inv->weight() ) );
         const units::mass wornWeight = you->inventory_state().worn.weight();
         txt += string_format( "worn: %.2f kg\n", units::to_kilogram( wornWeight ) );
@@ -597,7 +602,7 @@ void medical_ui::summary_tab() const
         if( wield ) {
             txt += string_format( "wielded: %.2f kg\n", units::to_kilogram( wield->weight() ) );
         }
-        txt += string_format( "bionic: %.2f kg\n", units::to_kilogram( you->bionics_weight() ) );
+        txt += string_format( "bionic: %.2f kg\n", units::to_kilogram( ccb::domains::character::bionics_weight( *(you) ) ) );
 
         cataimgui::draw_colored_text( txt, col_width );
     }
@@ -726,15 +731,15 @@ struct healing_option {
 };
 } // namespace
 
-bool Character::pick_wound_fix( const bodypart_id &bp_id )
+bool ccb::domains::character::pick_wound_fix( Character &char_self,  const bodypart_id &bp_id )
 {
     std::vector<healing_option> healing_options;
-    const temp_crafting_inventory &inv = crafting_inventory();
+    const temp_crafting_inventory &inv = char_self.crafting_inventory();
 
-    bodypart *bp = get_part( bp_id );
+    bodypart *bp = char_self.get_part( bp_id );
     const std::vector<wound> wounds = bp->get_wounds();
 
-    if( debug_mode || has_trait( trait_DEBUG_HS ) ) {
+    if( debug_mode || char_self.has_trait( trait_DEBUG_HS ) ) {
         if( query_yn( "Open debug insertion and removing wounds?" ) ) {
             uilist menu;
             do {
@@ -768,7 +773,7 @@ bool Character::pick_wound_fix( const bodypart_id &bp_id )
             healing_option opt{wd.type, fix_id, true, fix_id->time};
 
             for( const auto &[skill_id, level] : fix_id->skills ) {
-                if( get_greater_skill_or_knowledge_level( skill_id ) < level ) {
+                if( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  skill_id ) < level ) {
                     opt.doable = false;
                     break;
                 }
@@ -776,7 +781,7 @@ bool Character::pick_wound_fix( const bodypart_id &bp_id )
 
             for( const wound_proficiency &w_prof : fix_id->proficiencies ) {
 
-                const bool has_prof = has_proficiency( w_prof.prof );
+                const bool has_prof = char_self.has_proficiency( w_prof.prof );
 
                 if( w_prof.is_mandatory && !has_prof ) {
                     opt.doable = false;
@@ -787,7 +792,7 @@ bool Character::pick_wound_fix( const bodypart_id &bp_id )
                 }
             }
 
-            opt.doable &= fix_id->get_requirements().can_make_with_inventory( this, inv,
+            opt.doable &= fix_id->get_requirements().can_make_with_inventory( (&char_self), inv,
                 is_crafting_component );
 
             healing_options.emplace_back( opt );
@@ -827,8 +832,8 @@ bool Character::pick_wound_fix( const bodypart_id &bp_id )
         const requirement_data &reqs = fix.get_requirements();
         const nc_color col = opt.doable ? c_white : c_light_gray;
 
-        const std::vector<std::string> tools = reqs.get_folded_tools_list( this, fold_width, col, inv );
-        const std::vector<std::string> comps = reqs.get_folded_components_list( this, fold_width, col, inv,
+        const std::vector<std::string> tools = reqs.get_folded_tools_list( (&char_self), fold_width, col, inv );
+        const std::vector<std::string> comps = reqs.get_folded_components_list( (&char_self), fold_width, col, inv,
             is_crafting_component );
 
         std::string descr = word_rewrap( fix.get_description(), 80 ) + "\n\n";
@@ -839,16 +844,16 @@ bool Character::pick_wound_fix( const bodypart_id &bp_id )
         if( !fix.skills.empty() ) {
             descr += string_format( _( "Skills: %s\n" ), enumerate_as_string(
             fix.skills.begin(), fix.skills.end(), [&]( const std::pair<skill_id, int> &sk ) {
-                if( get_greater_skill_or_knowledge_level( sk.first ) >= sk.second ) {
+                if( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  sk.first ) >= sk.second ) {
                     return string_format( pgettext( "skill requirement",
                                                     //~ %1$s: skill name, %2$s: current skill level, %3$s: required skill level
                                                     "<color_cyan>%1$s</color> <color_green>(%2$d/%3$d)</color>" ),
-                                          sk.first->name(), static_cast<int>( get_greater_skill_or_knowledge_level( sk.first ) ), sk.second );
+                                          sk.first->name(), static_cast<int>( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  sk.first ) ), sk.second );
                 } else {
                     return string_format( pgettext( "skill requirement",
                                                     //~ %1$s: skill name, %2$s: current skill level, %3$s: required skill level
                                                     "<color_cyan>%1$s</color> <color_red>(%2$d/%3$d)</color>" ),
-                                          sk.first->name(), static_cast<int>( get_greater_skill_or_knowledge_level( sk.first ) ), sk.second );
+                                          sk.first->name(), static_cast<int>( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  sk.first ) ), sk.second );
                 }
             } ) );
         }
@@ -858,7 +863,7 @@ bool Character::pick_wound_fix( const bodypart_id &bp_id )
             descr += string_format( _( "Proficiencies: %s\n" ), enumerate_as_string(
             fix.proficiencies.begin(), fix.proficiencies.end(), [&]( const wound_proficiency & w_prof ) {
                 nc_color col;
-                if( has_proficiency( w_prof.prof ) ) {
+                if( char_self.has_proficiency( w_prof.prof ) ) {
                     col = c_green;
                 } else if( w_prof.is_mandatory ) {
                     col = c_red;
@@ -892,7 +897,7 @@ bool Character::pick_wound_fix( const bodypart_id &bp_id )
         return false;
     }
 
-    assign_activity( fix_wound_activity_actor( opt.time_to_apply, bp_id, opt.wd, opt.fix ) );
+    char_self.assign_activity( fix_wound_activity_actor( opt.time_to_apply, bp_id, opt.wd, opt.fix ) );
 
     return true;
 }

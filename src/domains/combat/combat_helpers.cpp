@@ -35,6 +35,8 @@
 #include "units.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -131,7 +133,7 @@ int stumble( Character &u, const item_location &weap )
         return 0;
     }
     item cur_weap = weap ? *weap : null_item_reference();
-    units::mass str_mod = u.get_arm_str() * 10_gram;
+    units::mass str_mod = ccb::domains::character::get_arm_str( u ) * 10_gram;
     // Ceph and Slime mutants still need good posture to prevent stumbling
     if( u.is_on_ground() ) {
         str_mod /= 4;
@@ -360,7 +362,7 @@ bool pl_sees( const Creature &cr )
     const map &here = get_map();
 
     Character &u = get_player_character();
-    return u.sees( here, cr ) || u.sees_with_specials( cr );
+    return u.sees( here, cr ) || ccb::domains::character::sees_with_specials( u,  cr );
 }
 
 // Whether player character knows vehicle's position and can roughly track it with the aim cursor

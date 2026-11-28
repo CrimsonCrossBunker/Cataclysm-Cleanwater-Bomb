@@ -1,4 +1,5 @@
 #include "npc_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const efftype_id effect_npc_fire_bad( "npc_fire_bad" );
@@ -140,7 +141,7 @@ void npc::assess_danger()
     }
 
     // find our Character friends and enemies
-    const bool clairvoyant = clairvoyance();
+    const bool clairvoyant = ccb::domains::character::clairvoyance( *this );
     for( const npc &guy : g->all_npcs() ) {
         if( &guy == this || &guy == leader ) {
             continue;

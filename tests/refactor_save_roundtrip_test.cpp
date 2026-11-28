@@ -60,6 +60,8 @@
 #include "vehicle_uid.h"
 #include "vpart_position.h"
 #include "worldfactory.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "lua_platform_runtime.h"
@@ -138,7 +140,7 @@ struct isolated_save_world {
     ~isolated_save_world() {
         cata_mp::mp_on_world_exit();
         cata_mp::get_mp_queue().clear();
-        get_avatar().clear_turn_tasks();
+        ccb::domains::character::clear_turn_tasks( get_avatar() );
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
         cata::lua_platform::set_active_runtimes( old_runtimes );
 #endif
@@ -398,7 +400,7 @@ TEST_CASE( "multiplayer_touched_world_state_save_roundtrip_preserves_actor_and_m
         out.start_object();
         out.member( "action", "player_create" );
         out.member( "player_state" );
-        host.store_player_state( out );
+        ccb::domains::character::store_player_state( host,  out );
         out.end_object();
         init_packet = oss.str();
     }
@@ -652,10 +654,10 @@ TEST_CASE( "converted_activity_actors_save_roundtrip_and_legacy_deserialization"
         reloaded.mind().activity.do_turn( reloaded );
         CHECK_FALSE( reloaded.mind().activity );
         CHECK( reloaded.has_destination() );
-        CHECK( reloaded.get_destination_activity().id() == activity_id( "ACT_TRAVELLING" ) );
+        CHECK( ccb::domains::character::get_destination_activity( reloaded ).id() == activity_id( "ACT_TRAVELLING" ) );
         CHECK( dynamic_cast<const travel_activity_actor *>
-               ( reloaded.peek_destination_activity().actor.get() ) != nullptr );
-        reloaded.clear_destination();
+               ( ccb::domains::character::peek_destination_activity( reloaded ).actor.get() ) != nullptr );
+        ccb::domains::character::clear_destination( reloaded );
         reloaded.mind().omt_path.clear();
     }
 

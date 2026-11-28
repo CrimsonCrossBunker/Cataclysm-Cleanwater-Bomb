@@ -118,6 +118,8 @@
 #include "mp_equipment.h"
 #include "mp_gamestate.h"
 #include "mp_melee.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 enum class direction : unsigned int;
 
@@ -148,7 +150,7 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 #ifdef MP_ENABLED
             const int pre_use_moves = player_character.get_moves();
 #endif
-            player_character.use_wielded();
+            ccb::domains::character::use_wielded( player_character );
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action( pre_use_moves );
 #endif
@@ -402,22 +404,22 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
             break;
 
         case ACTION_CRAFT:
-            player_character.craft();
+            ccb::domains::character::craft( player_character );
             break;
 
         case ACTION_RECRAFT:
-            player_character.recraft();
+            ccb::domains::character::recraft( player_character );
             break;
 
         case ACTION_LONGCRAFT:
-            player_character.long_craft();
+            ccb::domains::character::long_craft( player_character );
             break;
 
         case ACTION_DISASSEMBLE:
             if( player_character.body_state().controlling_vehicle ) {
                 add_msg( m_info, _( "You can't disassemble items while driving." ) );
             } else {
-                player_character.disassemble();
+                ccb::domains::character::disassemble( player_character );
             }
             break;
 

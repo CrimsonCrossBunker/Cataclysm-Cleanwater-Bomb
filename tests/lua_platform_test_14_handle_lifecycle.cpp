@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
 
@@ -27,7 +28,7 @@ TEST_CASE( "lua_platform_avatar_handle_rejects_in_place_identity_change", "[lua]
 {
     avatar player;
     player.normalize();
-    player.setID( character_id( 4301 ), true );
+    ccb::domains::character::setID( player,  character_id( 4301 ), true );
     const auto owner = cata::lua_platform::make_game_handle_runtime_owner();
     const cata::lua_platform::game_handle_runtime runtime( owner, 9 );
     const auto old = cata::lua_platform::game_handle::from_creature(
@@ -35,7 +36,7 @@ TEST_CASE( "lua_platform_avatar_handle_rejects_in_place_identity_change", "[lua]
     REQUIRE( old.resolve_creature( runtime, 4 ) );
     CHECK( old.locator().stable_id == 4301 );
     // Control transfer changes identity in the same avatar storage before hooks run.
-    player.setID( character_id( 4302 ), true );
+    ccb::domains::character::setID( player,  character_id( 4302 ), true );
     const auto stale = old.resolve_creature( runtime, 4 );
     REQUIRE_FALSE( stale );
     REQUIRE( stale.error );

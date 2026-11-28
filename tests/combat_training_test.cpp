@@ -11,6 +11,7 @@
 #include "point.h"
 #include "skill.h"
 #include "type_id.h"
+#include "domains/character/char_movement_ops.h"
 
 static const skill_id skill_bashing( "bashing" );
 static const skill_id skill_cutting( "cutting" );
@@ -43,7 +44,7 @@ TEST_CASE( "combat_practice_stops_above_opponent_training_level", "[skill][comba
     const int focus_before = you.get_focus();
 
     for( int i = 0; i < 100; ++i ) {
-        CHECK_FALSE( you.practice_combat( id, 90, cap ) );
+        CHECK_FALSE( ccb::domains::character::practice_combat( you,  id, 90, cap ) );
     }
 
     CHECK( level.exercise( true ) == practical_before );
@@ -58,7 +59,7 @@ TEST_CASE( "combat_practice_preserves_training_at_and_below_cap", "[skill][comba
     const int skill = GENERATE( 1, 2 );
     you.set_skill_level( skill_melee, skill );
     you.set_knowledge_level( skill_melee, skill );
-    you.practice_combat( skill_melee, 90, 2 );
+    ccb::domains::character::practice_combat( you,  skill_melee, 90, 2 );
     CHECK( you.get_skill_level_object( skill_melee ).exercise( true ) > 0 );
 
     you.set_skill_level( skill_melee, 10 );

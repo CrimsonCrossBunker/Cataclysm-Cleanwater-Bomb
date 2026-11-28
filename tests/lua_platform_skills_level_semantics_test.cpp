@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <type_id.h>
@@ -33,8 +34,8 @@ TEST_CASE( "lua_platform_skills_level_matches_raw_character_and_talker_skill_val
     npc beta;
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 7111 ), true );
-    beta.setID( character_id( 7112 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 7111 ), true );
+    ccb::domains::character::setID( beta,  character_id( 7112 ), true );
     platform::register_npc_handle_identity( beta );
     const on_out_of_scope retire_beta( [&]() {
         platform::retire_npc_handle_identity( beta );

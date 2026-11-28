@@ -113,6 +113,7 @@
 #include "legacy_frontends/menus/item_prompts.h"
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/character/char_progression_social_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -189,7 +190,7 @@ bool vehicle::handle_potential_theft( Character const &you, bool check_only, boo
     const map &here = get_map();
 
     const bool is_owned_by_player =
-        is_owned_by( you ) || ( you.is_npc() && !you.is_player_controlled() &&
+        is_owned_by( you ) || ( you.is_npc() && !ccb::domains::character::is_player_controlled( you ) &&
                                 is_owned_by( get_avatar() ) &&
                                 you.as_npc()->is_friendly( get_avatar() ) );
     // the vehicle is yours, that's fine.
@@ -204,7 +205,7 @@ bool vehicle::handle_potential_theft( Character const &you, bool check_only, boo
                elem->sees( here, you );
     } );
     if( !has_owner() || ( witnesses.empty() && ( has_old_owner() || ( you.is_npc() &&
-            !you.is_player_controlled() ) ) ) ) {
+            !ccb::domains::character::is_player_controlled( you ) ) ) ) ) {
         if( !has_owner() ||
             // if there is a marker for having been stolen, but 15 minutes have passed, then
             // officially transfer ownership
@@ -235,7 +236,7 @@ bool vehicle::handle_potential_theft( Character const &you, bool check_only, boo
     }
     // set old owner so that we can restore ownership if there are witnesses.
     set_old_owner( get_owner() );
-    bool const make_angry = !witnesses.empty() && you.add_faction_warning( get_owner() );
+    bool const make_angry = !witnesses.empty() && ccb::domains::character::add_faction_warning( you,  get_owner() );
     for( Creature *elem : witnesses ) {
         if( elem->is_npc() ) {
             npc &n = *elem->as_npc();

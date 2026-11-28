@@ -143,6 +143,9 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static const bionic_id bio_targeting( "bio_targeting" );
@@ -161,27 +164,27 @@ static const quality_id qual_DRILL( "DRILL" );
 static const quality_id qual_HAMMER( "HAMMER" );
 static const quality_id qual_SCREW( "SCREW" );
 
-units::energy Character::available_ups() const
+units::energy ccb::domains::character::available_ups( const Character &char_self )
 {
     units::energy available_charges = 0_kJ;
 
-    if( is_mounted() && body_state_.mounted_creature.get()->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-        auto *mons = body_state_.mounted_creature.get();
+    if( char_self.is_mounted() && char_self.body_state().mounted_creature.get()->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+        auto *mons = char_self.body_state().mounted_creature.get();
         available_charges += units::from_kilojoule( static_cast < std::int64_t >
             ( mons->battery_item->ammo_remaining( ) ) );
     }
 
     bool has_bio_powered_ups = false;
-    cache_visit_items_with( flag_IS_UPS, [&has_bio_powered_ups]( const item_location & it ) {
+    ccb::domains::character::cache_visit_items_with( char_self,  flag_IS_UPS, [&has_bio_powered_ups]( const item_location & it ) {
         if( it->has_flag( flag_USES_BIONIC_POWER ) && !has_bio_powered_ups ) {
             has_bio_powered_ups = true;
         }
     } );
-    if( has_active_bionic( bio_ups ) || has_bio_powered_ups ) {
-        available_charges += get_power_level();
+    if( ccb::domains::character::has_active_bionic( char_self,  bio_ups ) || has_bio_powered_ups ) {
+        available_charges += char_self.get_power_level();
     }
 
-    cache_visit_items_with( flag_IS_UPS, [&available_charges]( const item_location & it ) {
+    ccb::domains::character::cache_visit_items_with( char_self,  flag_IS_UPS, [&available_charges]( const item_location & it ) {
         if( it->uses_energy() ) {
             available_charges += it->energy_remaining( nullptr );
             return;
@@ -193,40 +196,40 @@ units::energy Character::available_ups() const
     return available_charges;
 }
 
-units::energy Character::consume_ups( units::energy qty, const int radius )
+units::energy ccb::domains::character::consume_ups( Character &char_self,  units::energy qty, const int radius )
 {
     const units::energy wanted_qty = qty;
 
     // UPS from mounted mech
-    if( qty != 0_kJ && is_mounted() && body_state_.mounted_creature.get()->has_flag( mon_flag_RIDEABLE_MECH ) &&
-        body_state_.mounted_creature.get()->battery_item ) {
-        auto *mons = body_state_.mounted_creature.get();
+    if( qty != 0_kJ && char_self.is_mounted() && char_self.body_state().mounted_creature.get()->has_flag( mon_flag_RIDEABLE_MECH ) &&
+        char_self.body_state().mounted_creature.get()->battery_item ) {
+        auto *mons = char_self.body_state().mounted_creature.get();
         qty -= mons->use_mech_power( qty );
     }
 
     // UPS from bionic
     bool has_bio_powered_ups = false;
-    cache_visit_items_with( flag_IS_UPS, [&has_bio_powered_ups]( const item_location & it ) {
+    ccb::domains::character::cache_visit_items_with( char_self,  flag_IS_UPS, [&has_bio_powered_ups]( const item_location & it ) {
         if( it->has_flag( flag_USES_BIONIC_POWER ) && !has_bio_powered_ups ) {
             has_bio_powered_ups = true;
         }
     } );
-    if( qty != 0_kJ && has_power() && ( has_active_bionic( bio_ups ) || has_bio_powered_ups ) ) {
-        units::energy bio = std::min( get_power_level(), qty );
-        mod_power_level( -bio );
+    if( qty != 0_kJ && ccb::domains::character::has_power( char_self ) && ( ccb::domains::character::has_active_bionic( char_self,  bio_ups ) || has_bio_powered_ups ) ) {
+        units::energy bio = std::min( char_self.get_power_level(), qty );
+        ccb::domains::character::mod_power_level( char_self,  -bio );
         qty -= std::min( qty, bio );
     }
 
     // UPS from inventory
     if( qty != 0_kJ ) {
-        cache_visit_items_with( flag_IS_UPS, [this, &qty]( item_location & it ) {
+        ccb::domains::character::cache_visit_items_with( char_self,  flag_IS_UPS, [&char_self, &qty]( item_location & it ) {
             if( it->is_tool() && it->type->tool->fuel_efficiency >= 0 ) {
                 qty -= it->energy_consume( qty, tripoint_bub_ms::zero, nullptr,
                                            it->type->tool->fuel_efficiency );
             } else if( !it->uses_energy() ) {
                 const int charges = divide_round_up( units::to_millijoule( qty ),
                                                      units::to_millijoule( 1_kJ ) );
-                qty -= std::min( qty, it->ammo_consume( charges, pos_bub(), nullptr ) * 1_kJ );
+                qty -= std::min( qty, it->ammo_consume( charges, char_self.pos_bub(), nullptr ) * 1_kJ );
             } else {
                 qty -= it->energy_consume( qty, tripoint_bub_ms::zero, nullptr );
             }
@@ -235,7 +238,7 @@ units::energy Character::consume_ups( units::energy qty, const int radius )
 
     // UPS from nearby map
     if( qty != 0_kJ && radius > 0 ) {
-        qty -= get_map().consume_ups( pos_bub(), radius, qty );
+        qty -= get_map().consume_ups( char_self.pos_bub(), radius, qty );
     }
 
     return wanted_qty - qty;
@@ -252,13 +255,13 @@ std::list < item > Character::use_charges( const itype_id &what, int qty, const 
     }
 
     if( what == itype_fire ) {
-        use_fire( qty );
+        ccb::domains::character::use_fire( *this,  qty );
         return res;
 
     } else if( what == itype_UPS ) {
         // Fairly sure that nothing comes here. But handle it anyways.
         debugmsg( _( "This UPS use needs updating.  Create issue on github." ) );
-        consume_ups( units::from_kilojoule( static_cast < std::int64_t >( qty ) ), radius );
+        ccb::domains::character::consume_ups( *this,  units::from_kilojoule( static_cast < std::int64_t >( qty ) ), radius );
         return res;
     }
 
@@ -297,7 +300,7 @@ std::list < item > Character::use_charges( const itype_id &what, int qty, const 
     }
 
     if( has_tool_with_UPS ) {
-        consume_ups( units::from_kilojoule( static_cast < std::int64_t >( qty ) ), radius );
+        ccb::domains::character::consume_ups( *this,  units::from_kilojoule( static_cast < std::int64_t >( qty ) ), radius );
     }
     invalidate_inventory_validity_cache();
 
@@ -310,36 +313,36 @@ std::list < item > Character::use_charges( const itype_id &what, int qty,
     return use_charges( what, qty, -1, filter );
 }
 
-void Character::clear_moncams()
+void ccb::domains::character::clear_moncams( Character &char_self )
 {
-    body_state_.moncams.clear();
+    char_self.body_state().moncams.clear();
 }
 
-void Character::remove_moncam( const mtype_id &moncam_id )
+void ccb::domains::character::remove_moncam( Character &char_self,  const mtype_id &moncam_id )
 {
-    body_state_.moncams.erase( moncam_id );
+    char_self.body_state().moncams.erase( moncam_id );
 }
 
-void Character::add_moncam( const std::pair < mtype_id, int > &moncam )
+void ccb::domains::character::add_moncam( Character &char_self,  const std::pair < mtype_id, int > &moncam )
 {
-    body_state_.moncams.insert( moncam );
+    char_self.body_state().moncams.insert( moncam );
 }
 
-void Character::set_moncams( std::map < mtype_id, int > nmoncams )
+void ccb::domains::character::set_moncams( Character &char_self,  std::map < mtype_id, int > nmoncams )
 {
-    body_state_.moncams = std::move( nmoncams );
+    char_self.body_state().moncams = std::move( nmoncams );
 }
 
-std::map < mtype_id, int > const &Character::get_moncams() const
+std::map < mtype_id, int > const &ccb::domains::character::get_moncams( const Character &char_self )
 {
-    return body_state_.moncams;
+    return char_self.body_state().moncams;
 }
 
-Character::moncam_cache_t Character::get_active_moncams() const
+Character::moncam_cache_t ccb::domains::character::get_active_moncams( const Character &char_self )
 {
-    moncam_cache_t ret;
+    Character::moncam_cache_t ret;
     for( monster const &mon : g->all_monsters() ) {
-        for( const std::pair < const mtype_id, int > &moncam : get_moncams() ) {
+        for( const std::pair < const mtype_id, int > &moncam : ccb::domains::character::get_moncams( char_self ) ) {
             if( mon.type->id == moncam.first && mon.friendly != 0 &&
                 rl_dist( get_avatar().pos_abs(), mon.pos_abs() ) < moncam.second ) {
                 ret.insert( { &mon, mon.pos_abs() } );
@@ -349,7 +352,7 @@ Character::moncam_cache_t Character::get_active_moncams() const
     return ret;
 }
 
-void Character::use_fire( const int quantity )
+void ccb::domains::character::use_fire( Character &char_self,  const int quantity )
 {
     //Okay, so checks for nearby fires first,
     //then held lit torch or candle, bionic tool/lighter/laser
@@ -358,44 +361,44 @@ void Character::use_fire( const int quantity )
     // (home made, military), hotplate, welder in that order.
     // bio_lighter, bio_laser, bio_tools, has_active_bionic("bio_tools"
 
-    if( get_map().has_nearby_fire( pos_bub() ) ) {
+    if( get_map().has_nearby_fire( char_self.pos_bub() ) ) {
         return;
     }
-    if( cache_has_item_with( flag_FIRE ) ) {
+    if( char_self.cache_has_item_with( flag_FIRE ) ) {
         return;
     }
 
-    const item firestarter = find_firestarter_with_charges( quantity );
+    const item firestarter = ccb::domains::character::find_firestarter_with_charges( char_self,  quantity );
     if( firestarter.is_null() ) {
         return;
     }
     if( firestarter.type->has_flag( flag_USES_BIONIC_POWER ) ) {
-        mod_power_level( -quantity * 5_kJ );
+        ccb::domains::character::mod_power_level( char_self,  -quantity * 5_kJ );
         return;
     }
-    if( firestarter.ammo_sufficient( this, quantity ) ) {
-        use_charges( firestarter.typeId(), quantity );
+    if( firestarter.ammo_sufficient( (&char_self), quantity ) ) {
+        char_self.use_charges( firestarter.typeId(), quantity );
         return;
     }
 }
 
-ret_val < crush_tool_type > Character::can_crush_frozen_liquid( item_location const &loc ) const
+ret_val < crush_tool_type > ccb::domains::character::can_crush_frozen_liquid( const Character &char_self,  item_location const &loc )
 {
     crush_tool_type tool_type = CRUSH_NO_TOOL;
     bool success = false;
     if( !loc.has_parent() || !loc.parent_pocket()->get_pocket_data()->rigid ) {
         tool_type = CRUSH_HAMMER;
-        success = has_quality( qual_HAMMER );
+        success = char_self.has_quality( qual_HAMMER );
     } else {
         bool enough_quality = false;
         tool_type = CRUSH_DRILL_OR_HAMMER_AND_SCREW;
-        if( has_quality( qual_DRILL ) ) {
+        if( char_self.has_quality( qual_DRILL ) ) {
             enough_quality = true;
-        } else if( has_quality( qual_HAMMER ) && has_quality( qual_SCREW ) ) {
+        } else if( char_self.has_quality( qual_HAMMER ) && char_self.has_quality( qual_SCREW ) ) {
             int num_hammer_tools = 0;
             int num_screw_tools = 0;
             int num_both_tools = 0;
-            for( item_location &tool : const_cast < Character * >( this )->all_items_loc() ) {
+            for( item_location &tool : const_cast < Character * >( (&char_self) )->all_items_loc() ) {
                 bool can_hammer = false;
                 bool can_screw = false;
                 if( tool->has_quality_nonrecursive( qual_HAMMER ) ) {
@@ -426,14 +429,14 @@ ret_val < crush_tool_type > Character::can_crush_frozen_liquid( item_location co
     }
 }
 
-void Character::place_corpse( map *here )
+void ccb::domains::character::place_corpse( Character &char_self,  map *here )
 {
     //If the character/NPC is on a distant mission, don't drop their their gear when they die since they still have a local pos
-    if( !identity_.death_drops ) {
+    if( !char_self.identity().death_drops ) {
         return;
     }
-    std::vector < item * > tmp = inv_dump();
-    item body = item::make_corpse( mtype_id::NULL_ID(), calendar::turn, get_name() );
+    std::vector < item * > tmp = char_self.inv_dump();
+    item body = item::make_corpse( mtype_id::NULL_ID(), calendar::turn, char_self.get_name() );
     body.set_item_temperature( units::from_celsius( 37 ) );
     for( item *itm : tmp ) {
         body.force_insert_item( *itm, pocket_type::CONTAINER );
@@ -441,7 +444,7 @@ void Character::place_corpse( map *here )
     // One sample, as you would get from dissecting any other human.
     body.put_in( item( itype_human_sample ), pocket_type::CORPSE );
 
-    for( const bionic &bio : *body_state_.my_bionics ) {
+    for( const bionic &bio : *char_self.body_state().my_bionics ) {
         if( item::type_is_defined( bio.info().itype() ) ) {
             item cbm( bio.info().itype(), calendar::turn );
             cbm.set_flag( flag_FILTHY );
@@ -452,10 +455,10 @@ void Character::place_corpse( map *here )
         }
     }
 
-    here->add_item_or_charges( pos_bub( *here ), body );
+    here->add_item_or_charges( char_self.pos_bub( *here ), body );
 }
 
-void Character::place_corpse( const tripoint_abs_omt &om_target )
+void ccb::domains::character::place_corpse( Character &char_self,  const tripoint_abs_omt &om_target )
 {
     tinymap bay;
     bay.load( om_target, false );
@@ -477,15 +480,15 @@ void Character::place_corpse( const tripoint_abs_omt &om_target )
         }
     }
 
-    std::vector < item * > tmp = inv_dump();
-    item body = item::make_corpse( mtype_id::NULL_ID(), calendar::turn, get_name() );
+    std::vector < item * > tmp = char_self.inv_dump();
+    item body = item::make_corpse( mtype_id::NULL_ID(), calendar::turn, char_self.get_name() );
     for( item *itm : tmp ) {
         body.force_insert_item( *itm, pocket_type::CONTAINER );
     }
     // One sample, as you would get from dissecting any other human.
     body.put_in( item( itype_human_sample ), pocket_type::CORPSE );
 
-    for( const bionic &bio : *body_state_.my_bionics ) {
+    for( const bionic &bio : *char_self.body_state().my_bionics ) {
         const itype_id &bio_itype = bio.info().itype();
         if( item::type_is_defined( bio_itype ) ) {
             body.put_in( item( bio_itype, calendar::turn ), pocket_type::CORPSE );
@@ -495,42 +498,42 @@ void Character::place_corpse( const tripoint_abs_omt &om_target )
     bay.add_item_or_charges( fin, body );
 }
 
-void Character::echo_pulse()
+void ccb::domains::character::echo_pulse( Character &char_self )
 {
     map &here = get_map();
     int echo_volume = 0;
     int pulse_range = 10;
     // Sound travels farther underwater
-    if( has_effect( effect_subaquatic_sonar ) && is_underwater() ) {
+    if( char_self.has_effect( effect_subaquatic_sonar ) && char_self.is_underwater() ) {
         pulse_range = 16;
-        sounds::sound( this->pos_bub(), 5, sounds::sound_t::movement, _( "boop." ), true,
+        sounds::sound( char_self.pos_bub(), 5, sounds::sound_t::movement, _( "boop." ), true,
                        "none", "none" );
-    } else if( !has_effect( effect_subaquatic_sonar ) && is_underwater() ) {
-        add_msg_if_player( m_warning, _( "You can't echolocate underwater!" ) );
+    } else if( !char_self.has_effect( effect_subaquatic_sonar ) && char_self.is_underwater() ) {
+        char_self.add_msg_if_player( m_warning, _( "You can't echolocate underwater!" ) );
         return;
     } else {
-        sounds::sound( this->pos_bub(), 5, sounds::sound_t::movement, _( "chirp." ), true,
+        sounds::sound( char_self.pos_bub(), 5, sounds::sound_t::movement, _( "chirp." ), true,
                        "none", "none" );
     }
-    for( tripoint_bub_ms origin : points_in_radius( pos_bub(), pulse_range ) ) {
-        if( here.move_cost( origin ) == 0 && here.sees( pos_bub(), origin, pulse_range, false ) ) {
+    for( tripoint_bub_ms origin : points_in_radius( char_self.pos_bub(), pulse_range ) ) {
+        if( here.move_cost( origin ) == 0 && here.sees( char_self.pos_bub(), origin, pulse_range, false ) ) {
             sounds::sound( origin, 5, sounds::sound_t::sensory, _( "clack." ), true,
                            "none", "none" );
             // This only counts obstacles which can be moved through, so the echo is pretty quiet.
         } else if( ccb::internal::character_split::is_obstacle( origin ) &&
-                   here.sees( pos_bub(), origin, pulse_range, false ) ) {
+                   here.sees( char_self.pos_bub(), origin, pulse_range, false ) ) {
             sounds::sound( origin, 1, sounds::sound_t::sensory, _( "click." ), true,
                            "none", "none" );
         }
         const trap &tr = here.tr_at( origin );
-        if( !knows_trap( origin ) && tr.detected_by_echolocation() ) {
-            const std::string direction = direction_name( direction_from( pos_bub(), origin ) );
-            add_msg_if_player( m_warning, _( "You detect a %1$s to the %2$s!" ),
+        if( !ccb::domains::character::knows_trap( char_self,  origin ) && tr.detected_by_echolocation() ) {
+            const std::string direction = direction_name( direction_from( char_self.pos_bub(), origin ) );
+            char_self.add_msg_if_player( m_warning, _( "You detect a %1$s to the %2$s!" ),
                                tr.name(), direction );
-            add_known_trap( origin, tr );
+            ccb::domains::character::add_known_trap( char_self,  origin, tr );
         }
         Creature *critter = get_creature_tracker().creature_at( origin, true );
-        if( critter && here.sees( pos_bub(), origin, pulse_range, false ) ) {
+        if( critter && here.sees( char_self.pos_bub(), origin, pulse_range, false ) ) {
             switch( critter->get_size() ) {
                 case creature_size::tiny:
                     echo_volume = 1;
@@ -561,7 +564,7 @@ void Character::echo_pulse()
             const char *echo_string = nullptr;
             // bio_targeting has a visual HUD and automatically interprets the raw audio data,
             // but only for electronic SONAR. Its designers didn't anticipate bat mutations
-            if( has_bionic( bio_targeting ) && has_effect( effect_subaquatic_sonar ) ) {
+            if( char_self.has_bionic( bio_targeting ) && char_self.has_effect( effect_subaquatic_sonar ) ) {
                 switch( echo_volume ) {
                     case 1:
                         echo_string = _( "Target [Tiny]." );
@@ -582,7 +585,7 @@ void Character::echo_pulse()
                         debugmsg( "ERROR: Invalid echo string." );
                         break;
                 }
-            } else if( !has_bionic( bio_targeting ) && has_effect( effect_subaquatic_sonar ) ) {
+            } else if( !char_self.has_bionic( bio_targeting ) && char_self.has_effect( effect_subaquatic_sonar ) ) {
                 switch( echo_volume ) {
                     case 1:
                         echo_string = _( "tick." );
@@ -636,29 +639,29 @@ void Character::echo_pulse()
     }
 }
 
-bodypart_id Character::most_staunchable_bp()
+bodypart_id ccb::domains::character::most_staunchable_bp( Character &char_self )
 {
     int max;
-    return most_staunchable_bp( max );
+    return ccb::domains::character::most_staunchable_bp( char_self,  max );
 }
 
-bodypart_id Character::most_staunchable_bp( int &max_staunch )
+bodypart_id ccb::domains::character::most_staunchable_bp( Character &char_self,  int &max_staunch )
 {
     // Calculate max staunchable bleed level
     // Top out at 10 intensity for base, unencumbered survivors
     max_staunch = 10;
-    max_staunch *= get_modifier( character_modifier_bleed_staunch_mod );
+    max_staunch *= ccb::domains::character::get_modifier( char_self,  character_modifier_bleed_staunch_mod );
     add_msg_debug( debugmode::DF_CHARACTER, "Staunch limit after limb score modifier %d", max_staunch );
 
     // +5 bonus if you know your first aid
-    if( has_proficiency( proficiency_prof_wound_care ) ||
-        has_proficiency( proficiency_prof_wound_care_expert ) ) {
+    if( char_self.has_proficiency( proficiency_prof_wound_care ) ||
+        char_self.has_proficiency( proficiency_prof_wound_care_expert ) ) {
         max_staunch += 5;
         add_msg_debug( debugmode::DF_CHARACTER, "Wound care proficiency found, new limit %d", max_staunch );
     }
 
-    int num_broken_arms = get_num_broken_body_parts_of_type( bp_type::arm );
-    int num_arms = get_num_body_parts_of_type( bp_type::arm );
+    int num_broken_arms = char_self.get_num_broken_body_parts_of_type( bp_type::arm );
+    int num_arms = char_self.get_num_body_parts_of_type( bp_type::arm );
 
     // Don't warn about encumbrance if your arms are broken
     if( num_broken_arms ) {
@@ -671,19 +674,19 @@ bodypart_id Character::most_staunchable_bp( int &max_staunch )
     int most = 0;
     int intensity = 0;
     bodypart_id bp_id = bodypart_str_id::NULL_ID();
-    for( const bodypart_id &bp : get_all_body_parts() ) {
-        intensity = get_effect_int( effect_bleed, bp );
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
+        intensity = char_self.get_effect_int( effect_bleed, bp );
         // Staunching a bleeding on one of your arms is hard (handle multiple arms)
         if( bp->has_type( bp_type::arm ) ) {
             intensity /= ( 1.0f - 1.0f / num_arms );
         }
         // Tourniquets make staunching easier, letting you treat arterial bleeds on your legs
-        if( worn_with_flag( flag_TOURNIQUET, bp ) ) {
+        if( char_self.worn_with_flag( flag_TOURNIQUET, bp ) ) {
             intensity /= 2;
         }
-        if( most < get_effect_int( effect_bleed, bp ) && intensity <= max_staunch ) {
+        if( most < char_self.get_effect_int( effect_bleed, bp ) && intensity <= max_staunch ) {
             // Don't use intensity here, we might have increased it for the arm penalty
-            most = get_effect_int( effect_bleed, bp );
+            most = char_self.get_effect_int( effect_bleed, bp );
             bp_id = bp;
         }
     }

@@ -32,6 +32,10 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const character_modifier_id
 character_modifier_grab_break_limb_mod( "grab_break_limb_mod" );
@@ -63,36 +67,36 @@ static const skill_id skill_unarmed( "unarmed" );
 static const trait_id trait_SLIMY( "SLIMY" );
 static const trait_id trait_VISCOUS( "VISCOUS" );
 
-bool Character::can_escape_trap( int difficulty, bool manip = false ) const
+bool ccb::domains::character::can_escape_trap( const Character &char_self,  int difficulty, bool manip = false )
 {
-    int chance = get_arm_str();
-    chance *= manip ? get_limb_score( limb_score_manip ) : get_limb_score( limb_score_grip );
+    int chance = ccb::domains::character::get_arm_str( char_self );
+    chance *= manip ? char_self.get_limb_score( limb_score_manip ) : char_self.get_limb_score( limb_score_grip );
     return x_in_y( chance, difficulty );
 }
 
-void Character::try_remove_downed()
+void ccb::domains::character::try_remove_downed( Character &char_self )
 {
 
     /** @EFFECT_DEX increases chance to stand up when knocked down */
     /** @EFFECT_ARM_STR increases chance to stand up when knocked down, slightly */
     // Downed reduces balance score to 10% unless resisted, multiply to compensate
-    int chance = ( get_dex() + get_arm_str() / 2.0 ) * get_limb_score( limb_score_balance ) * 10.0;
+    int chance = ( char_self.get_dex() + ccb::domains::character::get_arm_str( char_self ) / 2.0 ) * char_self.get_limb_score( limb_score_balance ) * 10.0;
     // Always 2,5% chance to stand up
-    chance += has_flag( json_flag_DOWNED_RECOVERY ) ? 20 : 1;
-    if( !has_flag( json_flag_CANNOT_MOVE ) ) {
+    chance += char_self.has_flag( json_flag_DOWNED_RECOVERY ) ? 20 : 1;
+    if( !char_self.has_flag( json_flag_CANNOT_MOVE ) ) {
         if( !x_in_y( chance, 40 ) ) {
-            add_msg_if_player( _( "You struggle to stand." ) );
+            char_self.add_msg_if_player( _( "You struggle to stand." ) );
         } else {
-            add_msg_player_or_npc( m_good,
-                                   has_flag( json_flag_DOWNED_RECOVERY ) ? _( "You deftly roll to your feet." ) : _( "You stand up." ),
-                                   has_flag( json_flag_DOWNED_RECOVERY ) ? _( "<npcname> deftly rolls to their feet." ) :
+            char_self.add_msg_player_or_npc( m_good,
+                                   char_self.has_flag( json_flag_DOWNED_RECOVERY ) ? _( "You deftly roll to your feet." ) : _( "You stand up." ),
+                                   char_self.has_flag( json_flag_DOWNED_RECOVERY ) ? _( "<npcname> deftly rolls to their feet." ) :
                                    _( "<npcname> stands up." ) );
-            remove_effect( effect_downed );
+            char_self.remove_effect( effect_downed );
         }
     }
 }
 
-void Character::try_remove_bear_trap()
+void ccb::domains::character::try_remove_bear_trap( Character &char_self )
 {
     map &here = get_map();
 
@@ -102,30 +106,30 @@ void Character::try_remove_bear_trap()
        As such we are currently making it a bit easier for players and NPCs to get out of bear traps.
     */
     // If is riding, then despite the character having the effect, it is the mounted creature that escapes.
-    if( is_avatar() && is_mounted() ) {
-        auto *mon = body_state_.mounted_creature.get();
+    if( char_self.is_avatar() && char_self.is_mounted() ) {
+        auto *mon = char_self.body_state().mounted_creature.get();
         if( mon->type->melee_dice * mon->type->melee_sides >= 18 ) {
             if( x_in_y( mon->type->melee_dice * mon->type->melee_sides, 200 ) ) {
                 mon->remove_effect( effect_beartrap );
-                remove_effect( effect_beartrap );
-                here.spawn_item( pos_bub(), itype_beartrap );
+                char_self.remove_effect( effect_beartrap );
+                here.spawn_item( char_self.pos_bub(), itype_beartrap );
                 add_msg( _( "The %s escapes the bear trap!" ), mon->get_name() );
             } else {
-                add_msg_if_player( m_bad,
+                char_self.add_msg_if_player( m_bad,
                                    _( "Your %s tries to free itself from the bear trap, but can't get loose!" ), mon->get_name() );
             }
         }
     } else {
         // If we were caught in several bear traps at once, conduct a separate attempt to free for each one
-        for( const bodypart_id &bp : get_all_body_parts() ) {
-            if( has_effect( effect_beartrap, bp ) ) {
-                if( can_escape_trap( 100 ) ) {
-                    remove_effect( effect_beartrap, bp );
-                    here.spawn_item( pos_bub(), itype_beartrap );
-                    add_msg_player_or_npc( m_good, _( "You free yourself from the bear trap!" ),
+        for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
+            if( char_self.has_effect( effect_beartrap, bp ) ) {
+                if( ccb::domains::character::can_escape_trap( char_self,  100 ) ) {
+                    char_self.remove_effect( effect_beartrap, bp );
+                    here.spawn_item( char_self.pos_bub(), itype_beartrap );
+                    char_self.add_msg_player_or_npc( m_good, _( "You free yourself from the bear trap!" ),
                                            _( "<npcname> frees themselves from the bear trap!" ) );
                 } else {
-                    add_msg_if_player( m_bad,
+                    char_self.add_msg_if_player( m_bad,
                                        _( "You try to free yourself from the bear trap, but can't get loose!" ) );
                 }
             }
@@ -133,73 +137,73 @@ void Character::try_remove_bear_trap()
     }
 }
 
-void Character::try_remove_lightsnare()
+void ccb::domains::character::try_remove_lightsnare( Character &char_self )
 {
-    if( is_mounted() ) {
-        auto *mon = body_state_.mounted_creature.get();
+    if( char_self.is_mounted() ) {
+        auto *mon = char_self.body_state().mounted_creature.get();
         if( x_in_y( mon->type->melee_dice * mon->type->melee_sides, 12 ) ) {
             mon->remove_effect( effect_lightsnare );
-            remove_effect( effect_lightsnare );
+            char_self.remove_effect( effect_lightsnare );
             add_msg( _( "The %s escapes the light snare!" ), mon->get_name() );
         }
     } else {
-        if( can_escape_trap( 12 ) ) {
-            remove_effect( effect_lightsnare );
-            add_msg_player_or_npc( m_good, _( "You free yourself from the light snare!" ),
+        if( ccb::domains::character::can_escape_trap( char_self,  12 ) ) {
+            char_self.remove_effect( effect_lightsnare );
+            char_self.add_msg_player_or_npc( m_good, _( "You free yourself from the light snare!" ),
                                    _( "<npcname> frees themselves from the light snare!" ) );
         } else {
-            add_msg_if_player( m_bad,
+            char_self.add_msg_if_player( m_bad,
                                _( "You try to free yourself from the light snare, but can't get loose!" ) );
         }
     }
 }
 
-void Character::try_remove_heavysnare()
+void ccb::domains::character::try_remove_heavysnare( Character &char_self )
 {
     map &here = get_map();
-    if( is_mounted() ) {
-        auto *mon = body_state_.mounted_creature.get();
+    if( char_self.is_mounted() ) {
+        auto *mon = char_self.body_state().mounted_creature.get();
         if( mon->type->melee_dice * mon->type->melee_sides >= 7 ) {
             if( x_in_y( mon->type->melee_dice * mon->type->melee_sides, 32 ) ) {
                 mon->remove_effect( effect_heavysnare );
-                remove_effect( effect_heavysnare );
-                here.spawn_item( pos_bub(), itype_rope_6 );
-                here.spawn_item( pos_bub(), itype_snare_trigger );
+                char_self.remove_effect( effect_heavysnare );
+                here.spawn_item( char_self.pos_bub(), itype_rope_6 );
+                here.spawn_item( char_self.pos_bub(), itype_snare_trigger );
                 add_msg( _( "The %s escapes the heavy snare!" ), mon->get_name() );
             }
         }
     } else {
-        if( can_escape_trap( 32 - get_dex(), true ) ) {
-            remove_effect( effect_heavysnare );
-            add_msg_player_or_npc( m_good, _( "You free yourself from the heavy snare!" ),
+        if( ccb::domains::character::can_escape_trap( char_self,  32 - char_self.get_dex(), true ) ) {
+            char_self.remove_effect( effect_heavysnare );
+            char_self.add_msg_player_or_npc( m_good, _( "You free yourself from the heavy snare!" ),
                                    _( "<npcname> frees themselves from the heavy snare!" ) );
             item rope( itype_rope_6, calendar::turn );
             item snare( itype_snare_trigger, calendar::turn );
-            here.add_item_or_charges( pos_bub(), rope );
-            here.add_item_or_charges( pos_bub(), snare );
+            here.add_item_or_charges( char_self.pos_bub(), rope );
+            here.add_item_or_charges( char_self.pos_bub(), snare );
         } else {
-            add_msg_if_player( m_bad,
+            char_self.add_msg_if_player( m_bad,
                                _( "You try to free yourself from the heavy snare, but can't get loose!" ) );
         }
     }
 }
 
-void Character::try_remove_crushed()
+void ccb::domains::character::try_remove_crushed( Character &char_self )
 {
-    if( can_escape_trap( 100 ) ) {
-        remove_effect( effect_crushed );
-        add_msg_player_or_npc( m_good, _( "You free yourself from the rubble!" ),
+    if( ccb::domains::character::can_escape_trap( char_self,  100 ) ) {
+        char_self.remove_effect( effect_crushed );
+        char_self.add_msg_player_or_npc( m_good, _( "You free yourself from the rubble!" ),
                                _( "<npcname> frees themselves from the rubble!" ) );
     } else {
-        add_msg_if_player( m_bad, _( "You try to free yourself from the rubble, but can't get loose!" ) );
+        char_self.add_msg_if_player( m_bad, _( "You try to free yourself from the rubble, but can't get loose!" ) );
     }
 }
 
-bool Character::try_remove_grab( bool attacking )
+bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attacking )
 {
-    if( is_mounted() ) {
+    if( char_self.is_mounted() ) {
         // Use the same calc as monster::move_effect
-        auto *mon = body_state_.mounted_creature.get();
+        auto *mon = char_self.body_state().mounted_creature.get();
         if( mon->has_effect_with_flag( json_flag_GRAB ) ) {
             for( const effect &grab : mon->get_effects_with_flag( json_flag_GRAB ) ) {
                 const efftype_id effid = grab.get_effect_type()->id;
@@ -216,10 +220,10 @@ bool Character::try_remove_grab( bool attacking )
             // No chivalrous zombies letting you go after pulling you off your horse
             if( one_in( 4 ) ) {
                 add_msg( m_bad, _( "You are pulled from your %s!" ), mon->get_name() );
-                forced_dismount();
+                ccb::domains::character::forced_dismount( char_self );
             }
         }
-    } else if( has_effect_with_flag( json_flag_GRAB ) ) {
+    } else if( char_self.has_effect_with_flag( json_flag_GRAB ) ) {
         // Need to know who's around for targeted removal
         map &here = get_map();
         creature_tracker &creatures = get_creature_tracker();
@@ -227,15 +231,15 @@ bool Character::try_remove_grab( bool attacking )
         // No need to recalculate it in-loop, breaking previous grabs doesn't change skills
         float skill_factor = std::min( 0.8f,
         std::max( {
-            static_cast<float>( get_skill_level( skill_melee ) ) / 10,
+            static_cast<float>( char_self.get_skill_level( skill_melee ) ) / 10,
             0.1f,
-            static_cast<float>( get_skill_level( skill_unarmed ) ) / 8
+            static_cast<float>( char_self.get_skill_level( skill_unarmed ) ) / 8
         } ) );
-        int grab_break_factor = has_grab_break_tec() ? 10 : 0;
-        const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( pos_bub(), 1, 0 );
+        int grab_break_factor = char_self.has_grab_break_tec() ? 10 : 0;
+        const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( char_self.pos_bub(), 1, 0 );
 
         // Iterate through all our grabs and attempt to break them one by one
-        for( const effect &eff : get_effects_with_flag( json_flag_GRAB ) ) {
+        for( const effect &eff : char_self.get_effects_with_flag( json_flag_GRAB ) ) {
             float escape_chance = 1.0f;
             float grabber_roll = static_cast<float>( eff.get_intensity() );
             // We need to figure out which monster is responsible for this grab early for good messaging
@@ -252,7 +256,7 @@ bool Character::try_remove_grab( bool attacking )
 
             // Something went wrong, remove grab to be sure and throw an error
             if( grabber == nullptr ) {
-                remove_effect( eff.get_id(), eff.get_bp() );
+                char_self.remove_effect( eff.get_id(), eff.get_bp() );
                 add_msg_debug( debugmode::DF_MATTACK, "Orphan grab found and removed" );
                 continue;
             }
@@ -265,21 +269,21 @@ bool Character::try_remove_grab( bool attacking )
             }
 
             bool torn_pocket = false;
-            std::vector<item_pocket *> pd = inventory_.worn.grab_drop_pockets( eff.get_bp() );
+            std::vector<item_pocket *> pd = char_self.inventory_state().worn.grab_drop_pockets( eff.get_bp() );
             if( !pd.empty() ) {
                 // choose an item to be ripped off
                 int index = rng( 0, pd.size() - 1 );
-                int chance = rng( 0, get_effect_int( eff.get_id(), eff.get_bp() ) );
+                int chance = rng( 0, char_self.get_effect_int( eff.get_id(), eff.get_bp() ) );
                 int sturdiness = rng( 0, pd[index]->get_pocket_data()->ripoff * 10 );
                 add_msg_debug( debugmode::DF_MATTACK, "Tearoff pocket %s chosen, sturdiness %d, tearing chance %d",
                                pd[index]->get_name(), sturdiness, chance );
                 // the item is ripped off your character
                 if( sturdiness < chance ) {
-                    pd[index]->spill_contents( adjacent_tile() );
-                    add_msg_player_or_npc( m_bad,
+                    pd[index]->spill_contents( ccb::domains::character::adjacent_tile( char_self ) );
+                    char_self.add_msg_player_or_npc( m_bad,
                                            _( "As you struggle to escape the grab something comes loose and falls to the ground!" ),
                                            _( "As <npcname> struggles to escape the grab something comes loose and falls to the ground!" ) );
-                    if( is_avatar() ) {
+                    if( char_self.is_avatar() ) {
                         ccb::legacy_frontends::menus::notify_gameplay_popup(
                             "character_escape::torn_pocket",
                             _( "As you struggle to escape the grab something comes loose and falls to the ground!" ) );
@@ -290,13 +294,13 @@ bool Character::try_remove_grab( bool attacking )
 
             // Limb factor we check directly
             // Stats might get modified by certain grabby effects, check them to be safe
-            float stat_factor = std::max( get_str() / 2, get_dex() / 3 );
-            float limb_factor = get_modifier( character_modifier_grab_break_limb_mod );
+            float stat_factor = std::max( char_self.get_str() / 2, char_self.get_dex() / 3 );
+            float limb_factor = ccb::domains::character::get_modifier( char_self,  character_modifier_grab_break_limb_mod );
             escape_chance = ( skill_factor * limb_factor ) * 100 + stat_factor;
             grabber_roll = std::max( grabber_roll, escape_chance ) + rng( 1, 10 );
             escape_chance += grab_break_factor;
-            if( has_trait( trait_SLIMY ) || has_trait( trait_VISCOUS ) ) {
-                const float slime_factor = inventory_.worn.clothing_wetness_mult( eff.get_bp() ) * 6;
+            if( char_self.has_trait( trait_SLIMY ) || char_self.has_trait( trait_VISCOUS ) ) {
+                const float slime_factor = char_self.inventory_state().worn.clothing_wetness_mult( eff.get_bp() ) * 6;
                 // Slime offers a 6% bonus to escaping from a grab on a naked body part.
                 // Slime exudes from the skin and will only soak through clothes according to their combined breathability and coverage.
                 // Since the attacker is grabbing at the outermost layer, that 6% is multiplied by clothing_wetness_mult for that body part.
@@ -318,24 +322,24 @@ bool Character::try_remove_grab( bool attacking )
             }
 
             // Every attempt burns some stamina - maybe some moves?
-            burn_energy_arms( -5 * eff.get_intensity() );
+            ccb::domains::character::burn_energy_arms( char_self,  -5 * eff.get_intensity() );
             if( x_in_y( escape_chance, grabber_roll ) ) {
                 grabber->remove_grab( eff.get_bp().id() );
                 add_msg_debug( debugmode::DF_MATTACK, "Removed grab effect %s from monster %s",
                                eff.get_bp()->name, grabber->name() );
 
                 if( grab_break_factor > 0 ) {
-                    add_msg_if_player( m_info, progression_.martial_arts_data->get_grab_break( *this ).avatar_message.translated(),
+                    char_self.add_msg_if_player( m_info, char_self.progression().martial_arts_data->get_grab_break( char_self ).avatar_message.translated(),
                                        grabber->disp_name() );
                 } else {
-                    add_msg_player_or_npc( m_good, _( "You break %s grab on your %s!" ),
+                    char_self.add_msg_player_or_npc( m_good, _( "You break %s grab on your %s!" ),
                                            _( "<npcname> breaks %s grab on their %s!" ), grabber->disp_name( true ),
                                            eff.get_bp()->name );
                 }
                 // Remove only this one grab
-                remove_effect( eff.get_id(), eff.get_bp() );
+                char_self.remove_effect( eff.get_id(), eff.get_bp() );
             } else {
-                add_msg_player_or_npc( m_bad, _( "You try to break %s grab on your %s, but fail!" ),
+                char_self.add_msg_player_or_npc( m_bad, _( "You try to break %s grab on your %s, but fail!" ),
                                        _( "<npcname> tries to break out of the grab, but fails!" ), grabber->disp_name( true ),
                                        eff.get_bp()->name );
             }
@@ -343,51 +347,51 @@ bool Character::try_remove_grab( bool attacking )
 
         // We have attempted to break every grab but have failed to break at least one
         // Attacks only get the abbreviated grab check, grabs don't prevent attacking
-        if( has_effect_with_flag( json_flag_GRAB ) && !attacking ) {
+        if( char_self.has_effect_with_flag( json_flag_GRAB ) && !attacking ) {
             return false;
         }
     }
     return true;
 }
 
-void Character::try_remove_webs()
+void ccb::domains::character::try_remove_webs( Character &char_self )
 {
-    if( is_mounted() ) {
-        auto *mon = body_state_.mounted_creature.get();
+    if( char_self.is_mounted() ) {
+        auto *mon = char_self.body_state().mounted_creature.get();
         if( x_in_y( mon->type->melee_dice * mon->type->melee_sides,
-                    6 * get_effect_int( effect_webbed ) ) ) {
+                    6 * char_self.get_effect_int( effect_webbed ) ) ) {
             add_msg( _( "The %s breaks free of the webs!" ), mon->get_name() );
             mon->remove_effect( effect_webbed );
-            remove_effect( effect_webbed );
+            char_self.remove_effect( effect_webbed );
         }
-    } else if( can_escape_trap( 6 * get_effect_int( effect_webbed ) ) ) {
-        add_msg_player_or_npc( m_good, _( "You free yourself from the webs!" ),
+    } else if( ccb::domains::character::can_escape_trap( char_self,  6 * char_self.get_effect_int( effect_webbed ) ) ) {
+        char_self.add_msg_player_or_npc( m_good, _( "You free yourself from the webs!" ),
                                _( "<npcname> frees themselves from the webs!" ) );
-        remove_effect( effect_webbed );
+        char_self.remove_effect( effect_webbed );
     } else {
-        add_msg_if_player( _( "You try to free yourself from the webs, but can't get loose!" ) );
+        char_self.add_msg_if_player( _( "You try to free yourself from the webs, but can't get loose!" ) );
     }
 }
 
-void Character::try_remove_impeding_effect()
+void ccb::domains::character::try_remove_impeding_effect( Character &char_self )
 {
-    for( const effect &eff : get_effects_with_flag( flag_EFFECT_IMPEDING ) ) {
+    for( const effect &eff : char_self.get_effects_with_flag( flag_EFFECT_IMPEDING ) ) {
         const efftype_id &eff_id = eff.get_id();
-        if( is_mounted() ) {
-            auto *mon = body_state_.mounted_creature.get();
+        if( char_self.is_mounted() ) {
+            auto *mon = char_self.body_state().mounted_creature.get();
             if( x_in_y( mon->type->melee_dice * mon->type->melee_sides,
-                        6 * get_effect_int( eff_id ) ) ) {
+                        6 * char_self.get_effect_int( eff_id ) ) ) {
                 add_msg( _( "The %s breaks free!" ), mon->get_name() );
                 mon->remove_effect( eff_id );
-                remove_effect( eff_id );
+                char_self.remove_effect( eff_id );
             }
             /** @EFFECT_STR increases chance to escape webs */
-        } else if( can_escape_trap( 6 * get_effect_int( eff_id ) ) ) {
-            add_msg_player_or_npc( m_good, _( "You free yourself!" ),
+        } else if( ccb::domains::character::can_escape_trap( char_self,  6 * char_self.get_effect_int( eff_id ) ) ) {
+            char_self.add_msg_player_or_npc( m_good, _( "You free yourself!" ),
                                    _( "<npcname> frees themselves!" ) );
-            remove_effect( eff_id );
+            char_self.remove_effect( eff_id );
         } else {
-            add_msg_if_player( _( "You try to free yourself, but can't!" ) );
+            char_self.add_msg_if_player( _( "You try to free yourself, but can't!" ) );
         }
     }
 }
@@ -398,32 +402,32 @@ bool Character::move_effects( bool attacking )
         return false;
     }
     if( has_effect( effect_downed ) ) {
-        try_remove_downed();
+        ccb::domains::character::try_remove_downed( *this );
         return false;
     }
     if( has_effect( effect_webbed ) ) {
-        try_remove_webs();
+        ccb::domains::character::try_remove_webs( *this );
         return false;
     }
     if( has_effect( effect_lightsnare ) ) {
-        try_remove_lightsnare();
+        ccb::domains::character::try_remove_lightsnare( *this );
         return false;
 
     }
     if( has_effect( effect_heavysnare ) ) {
-        try_remove_heavysnare();
+        ccb::domains::character::try_remove_heavysnare( *this );
         return false;
     }
     if( has_effect( effect_beartrap ) ) {
-        try_remove_bear_trap();
+        ccb::domains::character::try_remove_bear_trap( *this );
         return false;
     }
     if( has_effect( effect_crushed ) ) {
-        try_remove_crushed();
+        ccb::domains::character::try_remove_crushed( *this );
         return false;
     }
     if( has_effect_with_flag( flag_EFFECT_IMPEDING ) ) {
-        try_remove_impeding_effect();
+        ccb::domains::character::try_remove_impeding_effect( *this );
         return false;
     }
 
@@ -433,7 +437,7 @@ bool Character::move_effects( bool attacking )
     // than this will need to be reworked to only have success effects if /all/ checks succeed
     if( has_effect( effect_in_pit ) ) {
         /** @EFFECT_DEX increases chance to escape pit, slightly */
-        if( !can_escape_trap( 40 - get_dex() / 2 ) ) {
+        if( !ccb::domains::character::can_escape_trap( *this,  40 - get_dex() / 2 ) ) {
             add_msg_if_player( m_bad, _( "You try to escape the pit, but slip back in." ) );
             return false;
         } else {
@@ -444,38 +448,38 @@ bool Character::move_effects( bool attacking )
     }
     // Attempt to break grabs, only check for orphan grabs on attack
     if( has_flag( json_flag_GRAB ) ) {
-        return try_remove_grab( attacking );
+        return ccb::domains::character::try_remove_grab( *this,  attacking );
     }
     return true;
 }
 
-void Character::wait_effects( bool attacking )
+void ccb::domains::character::wait_effects( Character &char_self,  bool attacking )
 {
-    if( has_effect( effect_downed ) ) {
-        try_remove_downed();
+    if( char_self.has_effect( effect_downed ) ) {
+        ccb::domains::character::try_remove_downed( char_self );
         return;
     }
-    if( has_effect( effect_beartrap ) ) {
-        try_remove_bear_trap();
+    if( char_self.has_effect( effect_beartrap ) ) {
+        ccb::domains::character::try_remove_bear_trap( char_self );
         return;
     }
-    if( has_effect( effect_lightsnare ) ) {
-        try_remove_lightsnare();
+    if( char_self.has_effect( effect_lightsnare ) ) {
+        ccb::domains::character::try_remove_lightsnare( char_self );
         return;
     }
-    if( has_effect( effect_heavysnare ) ) {
-        try_remove_heavysnare();
+    if( char_self.has_effect( effect_heavysnare ) ) {
+        ccb::domains::character::try_remove_heavysnare( char_self );
         return;
     }
-    if( has_effect( effect_webbed ) ) {
-        try_remove_webs();
+    if( char_self.has_effect( effect_webbed ) ) {
+        ccb::domains::character::try_remove_webs( char_self );
         return;
     }
-    if( has_effect_with_flag( flag_EFFECT_IMPEDING ) ) {
-        try_remove_impeding_effect();
+    if( char_self.has_effect_with_flag( flag_EFFECT_IMPEDING ) ) {
+        ccb::domains::character::try_remove_impeding_effect( char_self );
         return;
     }
-    if( has_flag( json_flag_GRAB ) && !attacking && !try_remove_grab( false ) ) {
+    if( char_self.has_flag( json_flag_GRAB ) && !attacking && !ccb::domains::character::try_remove_grab( char_self,  false ) ) {
         return;
     }
 }

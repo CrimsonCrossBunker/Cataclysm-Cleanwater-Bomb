@@ -116,6 +116,9 @@
 #include "weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_asthma( "asthma" );
 static const efftype_id effect_playing_instrument( "playing_instrument" );
@@ -392,7 +395,7 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
 
     // Check for worn or wielded - no "floating"/bionic instruments for now
     // TODO: Distinguish instruments played with hands and with mouth, consider encumbrance
-    const int inv_pos = p->get_item_position( &it );
+    const int inv_pos = ccb::domains::character::get_item_position( *(p),  &it );
     if( inv_pos >= 0 || inv_pos == INT_MIN ) {
         p->add_msg_player_or_npc( m_bad,
                                   _( "You need to hold or wear %s to play it." ),
@@ -452,7 +455,7 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
                        it.typeId().str() );
     }
 
-    if( desc != "music" && p->can_hear( p->pos_bub( *here ), volume ) ) {
+    if( desc != "music" && ccb::domains::character::can_hear( *(p),  p->pos_bub( *here ), volume ) ) {
         p->add_msg_if_player( m_info, desc );
     }
 
@@ -644,9 +647,9 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
         }
         // worn holsters ignore penalty effects (e.g. GRABBED) when determining number of moves to consume
         if( you->is_worn( it ) ) {
-            you->wield_contents( it, internal_item, false, it.obtain_cost( *internal_item ) );
+            ccb::domains::character::wield_contents( *(you),  it, internal_item, false, it.obtain_cost( *internal_item ) );
         } else {
-            you->wield_contents( it, internal_item );
+            ccb::domains::character::wield_contents( *(you),  it, internal_item );
         }
 
     } else {
@@ -689,7 +692,7 @@ std::optional<int> ammobelt_actor::use( Character *p, item &, map *, const tripo
     item mag( belt );
     mag.ammo_unset();
 
-    if( p->rate_action_reload( mag ) != hint_rating::good ) {
+    if( ccb::domains::character::rate_action_reload( *(p),  mag ) != hint_rating::good ) {
         p->add_msg_if_player( _( "Insufficient ammunition to assemble %s" ), mag.tname() );
         return std::nullopt;
     }

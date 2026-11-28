@@ -78,6 +78,10 @@
 #include "value_ptr.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 class translation;
 
@@ -589,8 +593,8 @@ static void damage_targets( const spell &sp, Creature &caster,
             here.add_field( target, fd_fire, 1, 10_minutes );
 
             Character &player_character = get_player_character();
-            if( player_character.has_unfulfilled_pyromania() ) {
-                player_character.fulfill_pyromania_sees( here, target );
+            if( ccb::domains::character::has_unfulfilled_pyromania( player_character ) ) {
+                ccb::domains::character::fulfill_pyromania_sees( player_character,  here, target );
             }
         }
 
@@ -1268,7 +1272,7 @@ void spell_effect::spawn_ethereal_item( const spell &sp, Creature &caster,
 
             if( it.ethereal && character_at_target->is_wearing( it.typeId() ) ) {
                 // Ethereal equipment already exists so just update its duration
-                item *existing_item = character_at_target->item_worn_with_id( it.typeId() );
+                item *existing_item = ccb::domains::character::item_worn_with_id( *(character_at_target),  it.typeId() );
                 existing_item->set_var( "ethereal", to_turns<int>( sp.duration_turns( caster ) ) );
             } else if( character_at_target->can_wear( it ).success() ) {
                 it.set_flag( json_flag_FIT );
@@ -1316,7 +1320,7 @@ void spell_effect::recover_energy( const spell &sp, Creature &caster,
         you->mod_sleepiness( -healing );
     } else if( energy_source == "BIONIC" ) {
         if( healing > 0 ) {
-            you->mod_power_level( units::from_kilojoule( static_cast<std::int64_t>( healing ) ) );
+            ccb::domains::character::mod_power_level( *(you),  units::from_kilojoule( static_cast<std::int64_t>( healing ) ) );
         } else {
             you->mod_stamina( healing );
         }
@@ -1779,7 +1783,7 @@ void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_
         }
         // there used to be a MAX_GUILT_DISTANCE here, but the spell's range will do this instead.
         monster &z = *caster.as_monster();
-        const int kill_count = guilt_target->get_kill_statistics().guilt_kill_count( z.type->id );
+        const int kill_count = ccb::domains::character::get_kill_statistics( *(guilt_target) ).guilt_kill_count( z.type->id );
         // this is when the player stops caring altogether.
         const int max_kills = sp.damage( caster );
         // this determines how strong the morale penalty will be
@@ -1795,7 +1799,7 @@ void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_
         guilt_thresholds[max_kills] = _( "You feel uneasy about killing %s." );
 
         Character &guy = *guilt_target;
-        guy.record_mental_metric_guilt_kill();
+        ccb::domains::character::record_mental_metric_guilt_kill( guy );
         if( guy.has_flag( json_flag_NUMB ) || guy.has_flag( json_flag_PSYCHOPATH ) ||
             guy.has_flag( json_flag_PRED3 ) || guy.has_flag( json_flag_PRED4 ) ||
             guy.has_flag( json_flag_INSENSITIVITY ) ) {

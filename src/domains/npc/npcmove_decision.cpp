@@ -1,4 +1,7 @@
 #include "npc_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_npc_fire_bad( "npc_fire_bad" );
@@ -149,7 +152,7 @@ static npc_action choose_combat_self_care( npc &who, npc_short_term_cache &cache
     if( !weapon || !weapon->is_gun() || weapon->ammo_remaining() != 0 ||
         weapon->ammo_sufficient( &who ) ||
         ( who.rules.has_flag( ally_rule::use_silent ) && !weapon->is_silent() ) ||
-        !craft_reservation::usable_by_automation( *weapon ) || !who.can_reload( *weapon ) ) {
+        !craft_reservation::usable_by_automation( *weapon ) || !ccb::domains::character::can_reload( who,  *weapon ) ) {
         return npc_undecided;
     }
 
@@ -158,7 +161,7 @@ static npc_action choose_combat_self_care( npc &who, npc_short_term_cache &cache
         return npc_undecided;
     }
     const int move_cost = std::max( reload.moves(),
-                                    who.item_reload_cost( *weapon, *reload.ammo, reload.qty() ) );
+                                    ccb::domains::character::item_reload_cost( who,  *weapon, *reload.ammo, reload.qty() ) );
     return has_combat_action_window( who, cache, target, move_cost ) ? npc_reload : npc_undecided;
 }
 
@@ -184,10 +187,10 @@ npc_action npc::autonomous_needs_action()
     if( !together ) {
         std::vector<std::pair<float, std::string>> choices;
         behavior::character_oracle_t oracle( this );
-        if( needs_food() && get_thirst() > ccb::internal::npc_split::NPC_THIRST_CONSUME ) {
+        if( ccb::domains::character::needs_food( *this ) && get_thirst() > ccb::internal::npc_split::NPC_THIRST_CONSUME ) {
             choices.emplace_back( current_need_urgency( need_goal_id::drink_water ), "drink" );
         }
-        if( needs_food() && ( get_hunger() > ccb::internal::npc_split::NPC_HUNGER_CONSUME ||
+        if( ccb::domains::character::needs_food( *this ) && ( get_hunger() > ccb::internal::npc_split::NPC_HUNGER_CONSUME ||
                               oracle.needs_food_badly( "" ) == behavior::status_t::running ) ) {
             choices.emplace_back( current_need_urgency( need_goal_id::eat_food ), "eat" );
         }
@@ -238,8 +241,8 @@ npc_action npc::autonomous_needs_action()
         }
     };
     add_need( "drink_water", need_goal_id::drink_water,
-              needs_food() && get_thirst() > ccb::internal::npc_split::NPC_THIRST_CONSUME );
-    add_need( "eat_food", need_goal_id::eat_food, needs_food() &&
+              ccb::domains::character::needs_food( *this ) && get_thirst() > ccb::internal::npc_split::NPC_THIRST_CONSUME );
+    add_need( "eat_food", need_goal_id::eat_food, ccb::domains::character::needs_food( *this ) &&
               ( get_hunger() > ccb::internal::npc_split::NPC_HUNGER_CONSUME ||
                 oracle.needs_food_badly( "" ) == behavior::status_t::running ) );
     add_need( "seek_warmth", need_goal_id::seek_warmth,
@@ -538,7 +541,7 @@ npc_action npc::address_needs()
 int npc::evaluate_sleep_spot( tripoint_bub_ms p )
 {
     // Base evaluation is based on ability to actually fall sleep there
-    int sleep_eval = get_comfort_at( p ).comfort;
+    int sleep_eval = ccb::domains::character::get_comfort_at( *this,  p ).comfort;
     // Only evaluate further if the possible bed isn't already considered very comfortable.
     // This opt-out is necessary to allow mutant NPCs to find desired non-bed sleeping spaces
     if( sleep_eval < comfort_data::COMFORT_VERY_COMFORTABLE - 1 ) {

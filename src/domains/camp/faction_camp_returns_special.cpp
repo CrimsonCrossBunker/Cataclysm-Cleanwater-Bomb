@@ -27,6 +27,7 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "mission_companion.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const oter_str_id oter_field( "field" );
 static const skill_id skill_combat( "combat" );
@@ -382,7 +383,7 @@ void basecamp::combat_mission_return( const mission_id &miss_id )
                 notify_popup_or_headless(
                     "basecamp::combat_mission_return",
                     string_format( _( "%s didn't return from patrol…" ), comp->get_name() ) );
-                comp->place_corpse( pt );
+                ccb::domains::character::place_corpse( *(comp),  pt );
                 overmap_buffer.add_note( pt, "DEAD NPC" );
                 overmap_buffer.remove_npc( comp->getID() );
                 return;

@@ -90,6 +90,9 @@
 #include "weather.h"
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_MULTIPLE_CONSTRUCTION( "ACT_MULTIPLE_CONSTRUCTION" );
 static const itype_id itype_disassembly( "disassembly" );
@@ -191,7 +194,7 @@ static bool butcher_corpse_activity( Character &you, const tripoint_bub_ms &src_
 
 static bool chop_plank_activity( Character &you, const tripoint_bub_ms &src_loc )
 {
-    item &best = you.best_unreserved_item_with_quality( qual_AXE );
+    item &best = ccb::domains::character::best_unreserved_item_with_quality( you,  qual_AXE );
     if( best.is_null() ) {
         return false;
     }
@@ -275,7 +278,7 @@ static bool mop_activity( Character &you, const tripoint_bub_ms &src_loc )
 
 static bool chop_tree_activity( Character &you, const tripoint_bub_ms &src_loc )
 {
-    item &best = you.best_unreserved_item_with_quality( qual_AXE );
+    item &best = ccb::domains::character::best_unreserved_item_with_quality( you,  qual_AXE );
     if( best.is_null() ) {
         return false;
     }
@@ -315,7 +318,7 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
         return false;
     } else if( reason == do_activity_reason::NEEDS_TILLING &&
                here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, src_loc ) &&
-               you.has_unreserved_quality( qual_DIG, 1 ) && !here.has_furn( src_loc ) ) {
+               ccb::domains::character::has_unreserved_quality( you,  qual_DIG, 1 ) && !here.has_furn( src_loc ) ) {
         start_tilling_work( you, item_location(), src, true );
         return false;
     } else if( reason == do_activity_reason::NEEDS_PLANTING ) {
@@ -324,7 +327,7 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
         for( const zone_data &zone : zones ) {
             const itype_id seed =
                 dynamic_cast<const plot_options &>( zone.get_options() ).get_seed();
-            std::vector<item_location> seed_inv = you.cache_get_items_with( "is_seed", itype_id( seed ), {},
+            std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( you,  "is_seed", itype_id( seed ), {},
                 &item::is_seed );
             seed_inv.erase( std::remove_if( seed_inv.begin(), seed_inv.end(),
             []( const item_location & loc ) {
@@ -361,7 +364,7 @@ bool multi_chop_planks_activity_actor::multi_activity_do( Character &you,
 
     const do_activity_reason &reason = act_info.reason;
 
-    if( reason == do_activity_reason::NEEDS_CHOPPING && you.has_unreserved_quality( qual_AXE, 1 ) ) {
+    if( reason == do_activity_reason::NEEDS_CHOPPING && ccb::domains::character::has_unreserved_quality( you,  qual_AXE, 1 ) ) {
         if( chop_plank_activity( you, src_loc ) ) {
             return false;
         }
@@ -451,7 +454,7 @@ bool multi_chop_trees_activity_actor::multi_activity_do( Character &you,
     const do_activity_reason &reason = act_info.reason;
 
     if( reason == do_activity_reason::NEEDS_TREE_CHOPPING &&
-        you.has_unreserved_quality( qual_AXE, 1 ) ) {
+        ccb::domains::character::has_unreserved_quality( you,  qual_AXE, 1 ) ) {
         if( chop_tree_activity( you, src_loc ) ) {
             return false;
         }
@@ -466,10 +469,10 @@ bool multi_fish_activity_actor::multi_activity_do( Character &you,
     const do_activity_reason &reason = act_info.reason;
 
     if( reason == do_activity_reason::NEEDS_FISHING &&
-        you.has_unreserved_quality( qual_FISHING_ROD, 1 ) ) {
+        ccb::domains::character::has_unreserved_quality( you,  qual_FISHING_ROD, 1 ) ) {
         // we don't want to keep repeating the fishing activity, just piggybacking on this functions structure to find requirements.
         you.mind().activity = player_activity();
-        item_location best_rod_loc( you, &you.best_unreserved_item_with_quality( qual_FISHING_ROD ) );
+        item_location best_rod_loc( you, &ccb::domains::character::best_unreserved_item_with_quality( you,  qual_FISHING_ROD ) );
         you.assign_activity( fish_activity_actor( best_rod_loc,
                 g->get_fishable_locations_abs( MAX_VIEW_DISTANCE, src_loc ), 5_hours ) );
         return false;
@@ -549,7 +552,7 @@ bool multi_craft_activity_actor::multi_activity_do( Character &you,
         if( p ) {
             item_location to_craft = p->get_item_to_craft();
             if( to_craft && to_craft->is_craft() &&
-                you.lighting_craft_speed_multiplier( to_craft->get_making() ) > 0 ) {
+                ccb::domains::character::lighting_craft_speed_multiplier( you,  to_craft->get_making() ) > 0 ) {
                 player_activity act = player_activity( craft_activity_actor( to_craft, false ) );
                 you.assign_activity( act );
                 return false;

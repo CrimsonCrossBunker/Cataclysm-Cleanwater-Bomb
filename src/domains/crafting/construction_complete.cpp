@@ -77,6 +77,7 @@
 
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 static const flag_id json_flag_FILTHY( "FILTHY" );
 static const furn_str_id furn_f_coffin_c( "f_coffin_c" );
@@ -145,7 +146,7 @@ void construct::done_trunk_plank( const tripoint_bub_ms &/*p*/, Character &playe
     const character_action_guard lifetime( player_character );
     int num_logs = rng( 2, 3 );
     for( int i = 0; i < num_logs; ++i ) {
-        if( !lifetime || player_character.cant_do_mounted() ) {
+        if( !lifetime || ccb::domains::character::cant_do_mounted( player_character ) ) {
             return;
         }
         player_character.add_msg_if_player( _( "You cut the log into planks." ) );

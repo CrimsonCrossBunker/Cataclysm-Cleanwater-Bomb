@@ -46,6 +46,7 @@
 #include "uistate.h"
 #include "units.h"
 #include "vehicle.h"
+#include "domains/character/char_bionics_ops.h"
 
 static const itype_id itype_battery( "battery" );
 
@@ -205,7 +206,7 @@ char get_free_invlet( Character &p )
         if( action_bound_to_key( ctxt, inv_char ) != "ERROR" ) {
             continue;
         }
-        if( p.bionic_by_invlet( inv_char ) == nullptr ) {
+        if( ccb::domains::character::bionic_by_invlet( p,  inv_char ) == nullptr ) {
             return inv_char;
         }
     }
@@ -224,7 +225,7 @@ static void draw_bionics_titlebar( const catacurses::window &window, Character *
     bool found_fuel = false;
     fuel_string = _( "Available Fuel: " );
     for( const bionic &bio : *p->body_state().my_bionics ) {
-        for( const item *fuel_source : p->get_bionic_fuels( bio.id ) ) {
+        for( const item *fuel_source : ccb::domains::character::get_bionic_fuels( *(p),  bio.id ) ) {
             const item *fuel;
             if( fuel_source->ammo_remaining( ) ) {
                 fuel = &fuel_source->first_ammo();
@@ -235,12 +236,12 @@ static void draw_bionics_titlebar( const catacurses::window &window, Character *
             fuel_string += fuel->tname() + ": " + colorize( std::to_string( fuel->charges ), c_green ) + " ";
         }
     }
-    for( const item *ups : p->get_cable_ups() ) {
+    for( const item *ups : ccb::domains::character::get_cable_ups( *(p) ) ) {
         found_fuel = true;
         const item *fuel = &ups->first_ammo();
         fuel_string += fuel->tname() + ": " + colorize( std::to_string( fuel->charges ), c_green ) + " ";
     }
-    for( vehicle *veh : p->get_cable_vehicle() ) {
+    for( vehicle *veh : ccb::domains::character::get_cable_vehicle( *(p) ) ) {
         int64_t charges = veh->connected_battery_power_level( here ).first;
         if( charges > 0 ) {
             found_fuel = true;
@@ -693,10 +694,10 @@ static void show_bionics_menu( Character &actor )
         std::vector<std::string> bps;
         std::map<bodypart_str_id, size_t> bp_to_pos;
         for( const bodypart_id &bp : actor.get_all_body_parts() ) {
-            const int total = actor.get_total_bionics_slots( bp );
+            const int total = ccb::domains::character::get_total_bionics_slots( actor,  bp );
             const std::string s = string_format( "%s: %d/%d",
                                                  body_part_name_as_heading( bp, 1 ),
-                                                 total - actor.get_free_bionics_slots( bp ), total );
+                                                 total - ccb::domains::character::get_free_bionics_slots( actor,  bp ), total );
             bps.push_back( s );
             bp_to_pos.emplace( bp.id(), bps.size() - 1 );
             max_width = std::max( max_width, utf8_width( s ) );
@@ -820,7 +821,7 @@ static void show_bionics_menu( Character &actor )
                 sorted_bionics &bio_list = tab_mode == TAB_ACTIVE ? active : passive;
                 tmp = bio_list[cursor];
             } else {
-                tmp = actor.bionic_by_invlet( ch );
+                tmp = ccb::domains::character::bionic_by_invlet( actor,  ch );
             }
 
             if( tmp == nullptr ) {
@@ -898,7 +899,7 @@ static void show_bionics_menu( Character &actor )
             if( action == "CONFIRM" && !current_bionic_list->empty() ) {
                 tmp = bio_list[cursor];
             } else {
-                tmp = actor.bionic_by_invlet( ch );
+                tmp = ccb::domains::character::bionic_by_invlet( actor,  ch );
                 if( tmp && ( !bio_last || tmp->get_uid() != *bio_last ) ) {
                     // new bionic selected, update cursor and scroll position
                     int temp_cursor = 0;

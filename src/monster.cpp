@@ -1,4 +1,5 @@
 #include "domains/creatures/mon_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_downed( "downed" );
@@ -167,7 +168,7 @@ std::string monster::speed_description( float mon_speed_rating,
     }
 
     const avatar &ply = get_avatar();
-    double player_runcost = ply.run_cost( 100 );
+    double player_runcost = ccb::domains::character::run_cost( ply,  100 );
     if( player_runcost <= 0.00 ) {
         player_runcost = 0.01f;
     }

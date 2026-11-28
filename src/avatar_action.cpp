@@ -97,6 +97,11 @@
 #include "vehicle_uid.h"
 #include "vpart_position.h"
 #include "walking.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_amigara( "amigara" );
 static const efftype_id effect_berserk( "berserk" );
@@ -330,7 +335,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
         return;
     }
 
-    int movecost = you.swim_speed();
+    int movecost = ccb::domains::character::swim_speed( you );
     you.practice( skill_swimming, you.is_underwater() ? 2 : 1 );
     if( !at_origin() ) {
         return;
@@ -338,10 +343,10 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     if( ( movecost >= 500 || you.has_effect( effect_winded ) ) &&
         !you.has_flag( json_flag_WATERWALKING ) && !you.worn_with_flag( json_flag_FLOTATION ) ) {
         if( !you.is_underwater() &&
-            !( you.shoe_type_count( itype_swim_fins ) == 2 ||
-               ( you.shoe_type_count( itype_swim_fins ) == 1 && one_in( 2 ) ) ) ) {
+            !( ccb::domains::character::shoe_type_count( you,  itype_swim_fins ) == 2 ||
+               ( ccb::domains::character::shoe_type_count( you,  itype_swim_fins ) == 1 && one_in( 2 ) ) ) ) {
             you.add_msg_if_player( m_bad, _( "You sink like a rock!" ) );
-            you.set_underwater( true );
+            ccb::domains::character::set_underwater( you,  true );
         }
     }
     if( you.metabolism().oxygen <= 5 && you.is_underwater() ) {
@@ -395,7 +400,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     you.inventory_state().inv->rust_iron_items();
 
     if( !you.is_mounted() ) {
-        you.burn_move_stamina( movecost );
+        ccb::domains::character::burn_move_stamina( you,  movecost );
     }
 
     body_part_set flags;
@@ -405,7 +410,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
         flags = you.get_drenching_body_parts();
     }
 
-    you.drench( 100, flags, false );
+    ccb::domains::character::drench( you,  100, flags, false );
 }
 
 static float rate_critter( const Creature &c )
@@ -414,9 +419,9 @@ static float rate_critter( const Creature &c )
     if( np != nullptr ) {
         item_location wielded = np->get_wielded_item();
         if( wielded ) {
-            return np->evaluate_weapon( *wielded );
+            return ccb::domains::character::evaluate_weapon( *(np),  *wielded );
         } else {
-            return np->unarmed_value();
+            return ccb::domains::character::unarmed_value( *(np) );
         }
     }
 
@@ -433,13 +438,13 @@ void avatar_action::autoattack( avatar &you, map &m )
     const item_location weapon = you.get_wielded_item();
     int reach = weapon ? weapon->reach_range( you ).first : std::max( 1,
         static_cast<int>( you.calculate_by_enchantment( 1, enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
-    std::vector<Creature *> critters = you.get_targetable_creatures( reach, true );
+    std::vector<Creature *> critters = ccb::domains::character::get_targetable_creatures( you,  reach, true );
     critters.erase( std::remove_if( critters.begin(), critters.end(), [&you,
     reach]( const Creature * c ) {
         if( reach == 1 && !you.is_adjacent( c, true ) ) {
             return true;
         }
-        if( !you.can_reach_attack( *c ) ) { // target on different z-level
+        if( !ccb::domains::character::can_reach_attack( you,  *c ) ) { // target on different z-level
             return true;
         }
         if( !c->is_npc() ) {
@@ -450,7 +455,7 @@ void avatar_action::autoattack( avatar &you, map &m )
     if( critters.empty() ) {
         add_msg( m_info, _( "No hostile creature in reach.  Waiting a turn." ) );
         if( g->check_safe_mode_allowed() ) {
-            you.pause();
+            ccb::domains::character::pause( you );
         }
         return;
     }
@@ -477,7 +482,7 @@ void avatar_action::autoattack( avatar &you, map &m )
         add_msg( m_info, _( "You can't use reach attacks while forcing yourself to fight unarmed." ) );
         return;
     } else {
-        you.reach_attack( best.pos_bub() );
+        ccb::domains::character::reach_attack( you,  best.pos_bub() );
     }
 }
 
@@ -488,7 +493,7 @@ void avatar_action::active_technique( avatar &you, map &m )
         add_msg( m_info, _( "You cannot use an active technique while piloting a mech." ) );
         return;
     }
-    const std::vector<matec_id> available = you.active_techniques( true );
+    const std::vector<matec_id> available = ccb::domains::character::active_techniques( you,  true );
     if( available.empty() ) {
         add_msg( m_info,
                  _( "You have no active techniques available with your current style and weapon." ) );
@@ -541,15 +546,15 @@ void avatar_action::active_technique( avatar &you, map &m )
             return;
         }
         const auto eligible_position = [&you, &technique]( const tripoint_bub_ms & position ) {
-            return you.can_use_active_technique_at( position, technique );
+            return ccb::domains::character::can_use_active_technique_at( you,  position, technique );
         };
         const std::optional<tripoint_bub_ms> position = choose_adjacent_highlight(
                 m, _( "Use the technique where?" ), _( "No eligible position is adjacent." ),
                 eligible_position, false, false );
         if( position && eligible_position( *position ) &&
-            you.try_break_relax_gas( _( "Your willpower asserts itself, and so do you!" ),
+            ccb::domains::character::try_break_relax_gas( you,  _( "Your willpower asserts itself, and so do you!" ),
                                      _( "You're too pacified to strike anything." ) ) &&
-            !you.use_active_technique( *position, technique ) ) {
+            !ccb::domains::character::use_active_technique( you,  *position, technique ) ) {
             add_msg( m_info, _( "You cannot use that technique at this position right now." ) );
         }
         return;
@@ -569,14 +574,14 @@ void avatar_action::active_technique( avatar &you, map &m )
             break;
         }
     }
-    if( !has_target && you.active_technique_range( technique ) <= 1 ) {
+    if( !has_target && ccb::domains::character::active_technique_range( you,  technique ) <= 1 ) {
         add_msg( m_info, _( "No eligible creature is adjacent." ) );
         return;
     }
     std::optional<tripoint_bub_ms> target_pos;
-    if( you.active_technique_range( technique ) > 1 ) {
+    if( ccb::domains::character::active_technique_range( you,  technique ) > 1 ) {
         const target_handler::trajectory trajectory = target_handler::mode_select_only(
-                you, you.active_technique_range( technique ) );
+                you, ccb::domains::character::active_technique_range( you,  technique ) );
         if( !trajectory.empty() ) {
             target_pos = trajectory.back();
         }
@@ -609,11 +614,11 @@ void avatar_action::active_technique( avatar &you, map &m )
         cata_mp::client_request_melee( *target_pos, cata_mp::melee_action::technique, technique );
         return;
     }
-    if( !you.try_break_relax_gas( _( "Your willpower asserts itself, and so do you!" ),
+    if( !ccb::domains::character::try_break_relax_gas( you,  _( "Your willpower asserts itself, and so do you!" ),
                                   _( "You're too pacified to strike anything." ) ) ) {
         return;
     }
-    if( !you.use_active_technique( *target, technique ) ) {
+    if( !ccb::domains::character::use_active_technique( you,  *target, technique ) ) {
         add_msg( m_info, _( "You cannot use that technique on this target right now." ) );
         return;
     }
@@ -664,7 +669,7 @@ bool avatar_action::can_fire_weapon( avatar &you, const map &m, const item &weap
     }
 
     if( !cata_mp::client_uses_firearm_intents( weapon ) &&
-        !you.try_break_relax_gas( _( "Your eyes steel, and you raise your weapon!" ),
+        !ccb::domains::character::try_break_relax_gas( you,  _( "Your eyes steel, and you raise your weapon!" ),
                                   _( "You can't fire your weapon, it's too heavy…" ) ) ) {
         return false;
     }
@@ -763,7 +768,7 @@ void avatar_action::mend( avatar &you, item_location loc )
     }
 
     if( you.has_item( *loc ) ) {
-        you.mend_item( item_location( loc ) );
+        ccb::domains::character::mend_item( you,  item_location( loc ) );
     }
 }
 
@@ -908,7 +913,7 @@ void avatar_action::plthrow( avatar &you, item_location loc,
         }
     }
 
-    int range = you.throw_range( thrown );
+    int range = ccb::domains::character::throw_range( you,  thrown );
     if( range < 0 ) {
         add_msg( m_info, _( "You don't have that item." ) );
         return;
@@ -923,7 +928,7 @@ void avatar_action::plthrow( avatar &you, item_location loc,
         return;
     }
 
-    if( !you.try_break_relax_gas( _( "You concentrate mightily, and your body obeys!" ),
+    if( !ccb::domains::character::try_break_relax_gas( you,  _( "You concentrate mightily, and your body obeys!" ),
                                   _( "You can't muster up the effort to throw anything…" ) ) ) {
         return;
     }
@@ -1179,12 +1184,12 @@ void avatar_action::unload( avatar &you )
         if( cata_mp::is_client_mode() ) {
             cata_mp::client_select_unload( ret.first );
         } else {
-            you.unload( ret.first );
+            ccb::domains::character::unload( you,  ret.first );
         }
     } else {
         // Manual contain
         item_location new_container = g->inv_map_splice( [&you]( const item_location & it ) {
-            return it->is_container() && !it->is_corpse() && you.rate_action_insert( it ) == hint_rating::good;
+            return it->is_container() && !it->is_corpse() && ccb::domains::character::rate_action_insert( you,  it ) == hint_rating::good;
         }, _( "Insert item" ), 1, _( "You have no container to insert items." ) );
 
         if( !new_container ) {
@@ -1194,7 +1199,7 @@ void avatar_action::unload( avatar &you )
         if( cata_mp::is_client_mode() ) {
             cata_mp::client_select_unload( ret.first, new_container );
         } else {
-            you.unload( ret.first, false, new_container );
+            ccb::domains::character::unload( you,  ret.first, false, new_container );
         }
     }
 }

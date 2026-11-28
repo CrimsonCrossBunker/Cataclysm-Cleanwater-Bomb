@@ -53,6 +53,8 @@
 #include "type_id.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_lockpick( "bio_lockpick" );
 static const furn_str_id furn_f_gunsafe_mj( "f_gunsafe_mj" );
@@ -526,7 +528,7 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
         who.add_msg_if_player( m_bad, _( "The lock stumps your efforts to pick it." ) );
     }
 
-    if( who.is_avatar() || who.is_player_controlled() ) {
+    if( who.is_avatar() || ccb::domains::character::is_player_controlled( who ) ) {
         // Gives another boost to XP, reduced by your skill level.
         // Higher skill levels require more difficult locks to gain a meaningful amount of xp.
         // Again, we're using randomized lock_roll until a defined lock difficulty is implemented.
@@ -558,7 +560,7 @@ std::optional<tripoint_bub_ms> lockpick_activity_actor::select_location( avatar 
 {
     map &here = get_map();
 
-    if( you.cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( you ) ) {
         return std::nullopt;
     }
 

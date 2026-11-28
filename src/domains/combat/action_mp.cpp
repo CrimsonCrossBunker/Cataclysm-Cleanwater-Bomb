@@ -118,6 +118,8 @@
 #include "mp_equipment.h"
 #include "mp_gamestate.h"
 #include "mp_melee.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 enum class direction : unsigned int;
 
@@ -267,7 +269,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
             return std::nullopt;
         }
         if( act == ACTION_MORALE ) {
-            player_character.disp_morale();
+            ccb::domains::character::disp_morale( player_character );
             return false;
         }
 
@@ -381,7 +383,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
             if( Creature *target = get_creature_tracker().creature_at( target_pos, true ) ) {
                 if( target->as_npc() && player_character.is_auto_moving() ) {
                     player_character.add_msg_if_player( _( "NPC in the way, Auto move canceled." ) );
-                    player_character.abort_automove();
+                    ccb::domains::character::abort_automove( player_character );
                     return true;
                 }
                 if( npc *person = target->as_npc(); person && !person->is_enemy() ) {
@@ -394,7 +396,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
                 if( !submerged && ( !mon || ( mon->friendly == 0 && !mon->has_effect( effect_pet ) ) ) ) {
                     if( player_character.is_auto_moving() ) {
                         player_character.add_msg_if_player( m_warning, _( "Monster in the way.  Auto move canceled." ) );
-                        player_character.abort_automove();
+                        ccb::domains::character::abort_automove( player_character );
                         return true;
                     }
                     if( !mon || avatar_action::confirm_non_hostile_melee_attack( player_character, *mon ) ) {
@@ -412,7 +414,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
             if( choices ) {
                 cata_mp::client_walk( direction, *choices );
             } else if( player_character.is_auto_moving() ) {
-                player_character.abort_automove();
+                ccb::domains::character::abort_automove( player_character );
             }
             return true;
         }
@@ -536,17 +538,17 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
             if( !destination_preview.empty() ) {
                 destination_preview.erase(
                     destination_preview.begin() + 1, destination_preview.end() );
-                player_character.set_destination( destination_preview );
+                ccb::domains::character::set_destination( player_character,  destination_preview );
                 break;
             }
         }
-        act = player_character.get_next_auto_move_direction();
+        act = ccb::domains::character::get_next_auto_move_direction( player_character );
         const point_rel_ms dest_next = get_delta_from_movement_action( act, iso_rotate::yes );
         if( dest_next == point_rel_ms::zero ) {
             add_msg_debug( debugmode::DF_ACTIVITY,
                            "auto_move: get_next returned zero, aborting.  pos=(%d,%d)",
                            player_character.pos_bub().x(), player_character.pos_bub().y() );
-            player_character.abort_automove();
+            ccb::domains::character::abort_automove( player_character );
         }
         dest_delta = dest_next;
     }
@@ -607,7 +609,7 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
         // add 10% to the easy movement threshold to allow for some minor encumbrance
         // add 20% if going prone because it has an extra 20% crawling mod
         const int easy_moves = 110 /
-                               player_character.get_modifier( character_modifier_move_mode_move_cost_mod ) *
+                               ccb::domains::character::get_modifier( player_character,  character_modifier_move_mode_move_cost_mod ) *
                                ( player_character.is_prone() ? 1.2 : 1 );
 
         if( moves_delta > 0 && moves_delta <= easy_moves ) {

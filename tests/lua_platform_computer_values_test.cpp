@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <cstddef>
@@ -212,10 +213,10 @@ TEST_CASE( "lua_platform_computer_character_handles_preserve_native_subtype_and_
            "[lua][platform][semantic][computer][handles]" )
 {
     computer_value_fixture fixture;
-    fixture.player.setID( character_id( 4901 ), true );
+    ccb::domains::character::setID( fixture.player,  character_id( 4901 ), true );
     npc partner;
     partner.normalize();
-    partner.setID( character_id( 4902 ), true );
+    ccb::domains::character::setID( partner,  character_id( 4902 ), true );
     fixture.register_handler( R"(
         saved_context = context
         saved_character = context.character

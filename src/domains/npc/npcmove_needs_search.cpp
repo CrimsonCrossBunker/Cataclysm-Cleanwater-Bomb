@@ -1,4 +1,5 @@
 #include "npc_internal.h"
+#include "domains/character/char_health_ops.h"
 
 static const item_category_id item_category_food( "food" );
 static const itype_id itype_water( "water" );
@@ -44,7 +45,7 @@ std::vector<npc::scored_item> npc::find_nearby_food( consume_filter filter )
     // consume food in place (via consume_food_at), not pick up for storage.
     // The NO_NPC_PICKUP zone check and ownership filters below still apply.
     int want_hunger = std::max( 0, get_hunger() );
-    if( want_hunger == 0 && has_calorie_deficit() ) {
+    if( want_hunger == 0 && ccb::domains::character::has_calorie_deficit( *this ) ) {
         want_hunger = 100;
     }
     // food_only: ignore thirst. drink_only: ignore hunger.
@@ -87,7 +88,7 @@ std::vector<npc::scored_item> npc::find_nearby_food( consume_filter filter )
         return false;
     }
     float w = ccb::internal::npc_split::rate_food( *this, it, want_hunger, want_quench );
-    return w > 0.0f && will_eat( it ).success();
+    return w > 0.0f && ccb::domains::character::will_eat( *this,  it ).success();
 };
 
 for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), 6 ) ) {
@@ -268,12 +269,12 @@ bool npc::consume_food_at( item_location loc )
     if( !loc.get_item() ) {
         return false;
     }
-    const time_duration &t = get_consume_time( *loc );
+    const time_duration &t = ccb::domains::character::get_consume_time( *this,  *loc );
     const bool drink = loc->get_comestible() && loc->get_comestible()->quench > 0;
     autonomous_announce( drink ? "drink" : "eat", drink ?
                          _( "I need a drink before we continue." ) :
                          _( "I'll eat something before we continue." ) );
-    if( consume( loc ) != trinary::NONE ) {
+    if( ccb::domains::character::consume( *this,  loc ) != trinary::NONE ) {
         mod_moves( -to_moves<int>( t ) );
         return true;
     }

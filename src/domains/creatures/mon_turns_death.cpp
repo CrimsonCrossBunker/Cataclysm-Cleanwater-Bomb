@@ -1,4 +1,5 @@
 #include "mon_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_blind( "blind" );
@@ -206,7 +207,7 @@ void monster::die( map *here, Creature *nkiller )
     }
     // We were carrying a creature, deposit the rider
     if( has_effect( effect_ridden ) && mounted_player ) {
-        mounted_player->forced_dismount();
+        ccb::domains::character::forced_dismount( *(mounted_player) );
     }
     g->set_critter_died();
     dead = true;

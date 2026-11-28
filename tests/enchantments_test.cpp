@@ -27,6 +27,8 @@
 #include "talker.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
 
 static const bionic_id test_bio_ench( "test_bio_ench" );
 
@@ -153,7 +155,7 @@ TEST_CASE( "bionic_enchantments", "[enchantments][bionics]" )
 
     enchant_test enc_test = set_enc_test( p );
 
-    p.set_max_power_level( 100_kJ );
+    ccb::domains::character::set_max_power_level( p,  100_kJ );
     p.set_power_level( 100_kJ );
 
     give_and_activate_bionic( p, test_bio_ench );
@@ -263,7 +265,7 @@ static int test_melee_attack_attack_speed( Character &guy, Creature &mon )
 
     while( i != 10 ) {
         prev_attack = guy.get_moves();
-        guy.melee_attack_abstract( mon, false, matec_id( "" ) );
+        ccb::domains::character::melee_attack_abstract( guy,  mon, false, matec_id( "" ) );
         add_msg( "attack %i: attack cost: %i, total amount of moves: %i", i, prev_attack - guy.get_moves(),
                  guy.get_moves() );
         guy.set_stamina( guy.get_stamina_max() ); //Reset reset!
@@ -321,7 +323,7 @@ static int test_melee_attack_attack_stamina( Character &guy, Creature &mon )
 
     while( i != 10 ) {
         stamina_prev = guy.get_stamina();
-        guy.melee_attack_abstract( mon, false, matec_id( "" ) );
+        ccb::domains::character::melee_attack_abstract( guy,  mon, false, matec_id( "" ) );
         add_msg( "attack %i: stamina cost: %i, current amount of stamina: %i", i,
                  stamina_prev - guy.get_stamina(),
                  guy.get_stamina() );
@@ -390,7 +392,7 @@ static double test_melee_attack_hit_rate( Character &guy, Creature &mon )
     advance_turn( guy );
 
     while( attempted_hits != 10 ) {
-        guy.melee_attack_abstract( mon, false, matec_id( "" ) );
+        ccb::domains::character::melee_attack_abstract( guy,  mon, false, matec_id( "" ) );
         if( mon.get_hp() != last_hp ) {
             last_hp = mon.get_hp();
             successful_hits++;

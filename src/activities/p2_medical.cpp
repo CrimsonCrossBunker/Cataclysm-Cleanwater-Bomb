@@ -27,6 +27,7 @@
 #include "translations.h"
 #include "trap.h"
 #include "wound.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const efftype_id effect_bite( "bite" );
 static const efftype_id effect_bleed( "bleed" );
@@ -347,7 +348,7 @@ void fix_wound_activity_actor::finish( player_activity &act, Character &who )
         who.consume_items( e );
     }
     for( const auto &e : reqs.get_tools() ) {
-        who.consume_tools( e );
+        ccb::domains::character::consume_tools( who,  e );
     }
     who.invalidate_crafting_inventory();
 

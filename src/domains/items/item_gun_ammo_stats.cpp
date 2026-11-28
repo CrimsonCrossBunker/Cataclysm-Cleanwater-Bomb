@@ -80,6 +80,7 @@
 #include "veh_type.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_combat_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 static const ammotype ammo_bolt( "bolt" );
@@ -513,7 +514,7 @@ std::pair<int, int> item::sight_dispersion( const Character &character ) const
         return std::make_pair( 0, 0 );
     }
     int act_disp = has_flag( flag_DISABLE_SIGHTS ) ? 300 : type->gun->sight_dispersion;
-    int eff_disp = character.effective_dispersion( act_disp );
+    int eff_disp = ccb::domains::character::effective_dispersion( character,  act_disp );
 
     for( const item *e : gunmods() ) {
         const islot_gunmod &mod = *e->type->gunmod;
@@ -521,7 +522,7 @@ std::pair<int, int> item::sight_dispersion( const Character &character ) const
         if( mod.sight_dispersion < 0 || mod.field_of_view <= 0 ) {
             continue;
         }
-        int e_eff_disp = character.effective_dispersion( e_act_disp, e->has_flag( flag_ZOOM ) );
+        int e_eff_disp = ccb::domains::character::effective_dispersion( character,  e_act_disp, e->has_flag( flag_ZOOM ) );
         if( eff_disp > e_eff_disp ) {
             eff_disp = e_eff_disp;
             act_disp = e_act_disp;
@@ -613,7 +614,7 @@ int item::gun_recoil( const Character &p, bool bipod, bool ideal_strength ) cons
     // we consider only base weight to avoid exploits
     // now we need to add weight of receiver
     double wt = ideal_strength ? gun_base_weight() / 333.0_gram : std::min( gun_base_weight(),
-        p.get_arm_str() * 333_gram ) / 333.0_gram;
+        ccb::domains::character::get_arm_str( p ) * 333_gram ) / 333.0_gram;
 
     double handling = type->gun->handling;
     for( const item *mod : gunmods() ) {

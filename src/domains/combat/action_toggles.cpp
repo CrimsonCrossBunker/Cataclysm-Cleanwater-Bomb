@@ -121,6 +121,8 @@
 #include "mp_equipment.h"
 #include "mp_gamestate.h"
 #include "mp_melee.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 enum class direction : unsigned int;
 
@@ -142,7 +144,7 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
                 if( ccb::legacy_frontends::menus::confirm_combat_yn(
                         "handle_action", _( "This will kill your character.  Continue?" ) ) ) {
                     player_character.set_moves( 0 );
-                    player_character.place_corpse( &here );
+                    ccb::domains::character::place_corpse( player_character,  &here );
                     g_inst.uquit = QUIT_SUICIDE;
                 }
             }
@@ -244,11 +246,11 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             break;
 
         case ACTION_MORALE:
-            player_character.disp_morale();
+            ccb::domains::character::disp_morale( player_character );
             break;
 
         case ACTION_MEDICAL:
-            if( player_character.disp_medical() ) {
+            if( ccb::domains::character::disp_medical( player_character ) ) {
                 return false;
             }
             break;

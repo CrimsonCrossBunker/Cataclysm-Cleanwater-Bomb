@@ -1,4 +1,8 @@
 #include "npc_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const npc_class_id NC_EVAC_SHOPKEEP( "NC_EVAC_SHOPKEEP" );
@@ -185,7 +189,7 @@ void npc::execute_action( npc_action action )
                     // "you try to sleep but can't" feedback. Without direct
                     // fall_asleep(), NPC sleepiness keeps incrementing while
                     // they lie awake (recovery only runs while asleep).
-                    if( !is_avatar() && can_sleep() ) {
+                    if( !is_avatar() && ccb::domains::character::can_sleep( *this ) ) {
                         fall_asleep();
                     } else {
                         add_effect( effect_lying_down, 30_minutes, false, 1 );
@@ -211,7 +215,7 @@ void npc::execute_action( npc_action action )
 
         case npc_drop_items:
             /* NPCs can't choose this action anymore, but at least it works */
-            drop_invalid_inventory();
+            ccb::domains::character::drop_invalid_inventory( *this );
             /* drop_items is still broken
              * drop_items( weight_carried() - weight_capacity(),
              *             volume_carried() - volume_capacity() );
@@ -232,7 +236,7 @@ void npc::execute_action( npc_action action )
             if( can_use_offensive_cbm() ) {
                 activate_bionic_by_id( bio_hydraulics );
             }
-            reach_attack( tar );
+            ccb::domains::character::reach_attack( *this,  tar );
             break;
         case npc_melee:
             update_path( tar );
@@ -269,7 +273,7 @@ void npc::execute_action( npc_action action )
             } else {
                 fire_gun( here, tar, mode );
                 // "discard" the fake bio weapon after shooting it
-                if( is_using_bionic_weapon() ) {
+                if( ccb::domains::character::is_using_bionic_weapon( *this ) ) {
                     discharge_cbm_weapon();
                 }
             }

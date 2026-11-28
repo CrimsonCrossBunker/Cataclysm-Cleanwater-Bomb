@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <avatar.h>
 #include <basecamp.h>
@@ -108,7 +109,7 @@ TEST_CASE( "lua_platform_camp_assignment_preflight_is_exact_and_atomic",
 
     const shared_ptr_fast<npc> dead_worker = make_shared_fast<npc>();
     dead_worker->normalize();
-    dead_worker->setID( character_id( 6201 ), true );
+    ccb::domains::character::setID( *(dead_worker),  character_id( 6201 ), true );
     dead_worker->set_all_parts_hp_cur( 0 );
     CHECK( dead_worker->is_dead_state() );
     CHECK_FALSE( camp.assign_exact_worker( dead_worker ) );
@@ -116,7 +117,7 @@ TEST_CASE( "lua_platform_camp_assignment_preflight_is_exact_and_atomic",
 
     const shared_ptr_fast<npc> worker = make_shared_fast<npc>();
     worker->normalize();
-    worker->setID( character_id( 6202 ), true );
+    ccb::domains::character::setID( *(worker),  character_id( 6202 ), true );
     worker->set_all_parts_hp_cur( 100 );
     CHECK_FALSE( worker->is_dead_state() );
     CHECK( camp.assign_exact_worker( worker ) );

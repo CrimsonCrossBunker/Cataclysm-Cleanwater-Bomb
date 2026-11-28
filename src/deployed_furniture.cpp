@@ -18,6 +18,7 @@
 #include "smoking_rack.h"
 #include "translations.h"
 #include "vpart_position.h"
+#include "domains/character/char_movement_ops.h"
 
 void deployed_furniture_selection::serialize( JsonOut &out ) const
 {
@@ -61,7 +62,7 @@ bool can_take_down_deployed_furniture( const Character &who, const map &here,
         return false;
     }
     if( fireplace ) {
-        return target.z() == origin.z() && !here.veh_at( target ) && !who.cant_do_mounted( false ) &&
+        return target.z() == origin.z() && !here.veh_at( target ) && !ccb::domains::character::cant_do_mounted( who,  false ) &&
                ( choice.allow_burning || !here.get_field( target, field_type_str_id( "fd_fire" ) ) );
     }
     if( target.z() == origin.z() ) {

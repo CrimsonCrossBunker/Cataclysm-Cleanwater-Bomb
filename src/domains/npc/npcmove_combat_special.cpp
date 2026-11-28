@@ -1,4 +1,8 @@
 #include "npc_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
@@ -167,14 +171,14 @@ item *npc::evaluate_best_weapon() const
 
     // Check if there's something better to wield
     item *best = &weap;
-    double best_value = evaluate_weapon( weap );
+    double best_value = ccb::domains::character::evaluate_weapon( *this,  weap );
 
     // To prevent changing to barely better stuff, including quiet inventory maintenance.
     best_value *= std::max<float>( is_player_ally() ? 1.15f : 1.0f,
                                    std::min<float>( 2.0, ai_cache.danger_assessment / 10.0f ) );
 
     // Fists aren't checked below
-    double fist_value = evaluate_weapon( null_item_reference() );
+    double fist_value = ccb::domains::character::evaluate_weapon( *this,  null_item_reference() );
 
     if( fist_value > best_value ) {
         best = &null_item_reference();
@@ -199,11 +203,11 @@ item *npc::evaluate_best_weapon() const
             return VisitResponse::NEXT;
         }
         if( can_wield( *node ).success() ) {
-            bool using_same_type_bionic_weapon = is_using_bionic_weapon()
+            bool using_same_type_bionic_weapon = ccb::domains::character::is_using_bionic_weapon( *this )
                                                  && node != &weap
                                                  && node->type->get_id() == weap.type->get_id();
 
-            const double weapon_value = evaluate_weapon( *node );
+            const double weapon_value = ccb::domains::character::evaluate_weapon( *this,  *node );
             if( weapon_value > best_value && !using_same_type_bionic_weapon ) {
                 best = const_cast<item *>( node );
                 best_value = weapon_value;
@@ -227,12 +231,12 @@ bool npc::wield_better_weapon()
     if( best == better_weapon ) {
         add_msg_debug( debugmode::DF_NPC, "Wielded %s is best at %.1f, not switching",
                        best->type->get_id().str(),
-                       evaluate_weapon( *better_weapon ) );
+                       ccb::domains::character::evaluate_weapon( *this,  *better_weapon ) );
         return false;
     }
 
     add_msg_debug( debugmode::DF_NPC, "Wielding %s at value %.1f", better_weapon->type->get_id().str(),
-                   evaluate_weapon( *better_weapon ) );
+                   ccb::domains::character::evaluate_weapon( *this,  *better_weapon ) );
 
     // Always returns true, but future proof
     bool wield_success = wield( *better_weapon );
@@ -314,7 +318,7 @@ bool npc::alt_attack()
         }
 
         // TODO: Non-thrown alt items
-        if( !dangerous && throw_range( *it ) < dist ) {
+        if( !dangerous && ccb::domains::character::throw_range( *this,  *it ) < dist ) {
             return;
         }
 
@@ -460,7 +464,7 @@ void npc::heal_player( Character &patient )
     }
     if( !is_hallucination() ) {
         int charges_used = used.type->invoke( this, used, patient.pos_bub(), "heal" ).value_or( 0 );
-        consume_charges( used, charges_used );
+        ccb::domains::character::consume_charges( *this,  used, charges_used );
     } else {
         pretend_heal( patient, used );
     }
@@ -472,7 +476,7 @@ void npc::pretend_heal( Character &patient, item used )
     // you can tell that it's not real by looking at your HP though
     add_msg_if_player_sees( *this, _( "%1$s heals %2$s." ), disp_name(),
                             patient.disp_name() );
-    consume_charges( used, 1 ); // empty hallucination's inventory to avoid spammming
+    ccb::domains::character::consume_charges( *this,  used, 1 ); // empty hallucination's inventory to avoid spammming
     mod_moves( -get_speed() ); // consumes moves to avoid infinite loop
 }
 
@@ -535,7 +539,7 @@ void npc::heal_self()
 
     int charges_used = used.type->invoke( this, used, pos_bub(), "heal" ).value_or( 0 );
     if( used.is_medication() && charges_used > 0 ) {
-        consume_charges( used, charges_used );
+        ccb::domains::character::consume_charges( *this,  used, charges_used );
     }
 }
 
@@ -550,8 +554,8 @@ void npc::use_painkiller()
     } else {
         add_msg_if_player_sees( *this, _( "%1$s takes some %2$s." ), disp_name(), it->tname() );
         item_location loc = item_location( *this, it );
-        const time_duration &consume_time = get_consume_time( *loc );
+        const time_duration &consume_time = ccb::domains::character::get_consume_time( *this,  *loc );
         mod_moves( -to_moves<int>( consume_time ) );
-        consume( loc );
+        ccb::domains::character::consume( *this,  loc );
     }
 }

@@ -141,6 +141,11 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static const character_modifier_id
@@ -172,9 +177,9 @@ static const trait_id trait_DEFT( "DEFT" );
 static const trait_id trait_M_IMMUNE( "M_IMMUNE" );
 static const trait_id trait_ROOTS3( "ROOTS3" );
 
-bool Character::can_run() const
+bool ccb::domains::character::can_run( const Character &char_self )
 {
-    return get_stamina() > 0 && !has_effect( effect_winded ) && enough_working_legs();
+    return char_self.get_stamina() > 0 && !char_self.has_effect( effect_winded ) && ccb::domains::character::enough_working_legs( char_self );
 }
 
 move_mode_id Character::current_movement_mode() const
@@ -182,9 +187,9 @@ move_mode_id Character::current_movement_mode() const
     return body_state_.move_mode;
 }
 
-bool Character::movement_mode_is( const move_mode_id &mode ) const
+bool ccb::domains::character::movement_mode_is( const Character &char_self,  const move_mode_id &mode )
 {
-    return body_state_.move_mode == mode;
+    return char_self.body_state().move_mode == mode;
 }
 
 bool Character::is_running() const
@@ -192,9 +197,9 @@ bool Character::is_running() const
     return body_state_.move_mode->type() == move_mode_type::RUNNING;
 }
 
-bool Character::is_walking() const
+bool ccb::domains::character::is_walking( const Character &char_self )
 {
-    return body_state_.move_mode->type() == move_mode_type::WALKING;
+    return char_self.body_state().move_mode->type() == move_mode_type::WALKING;
 }
 
 bool Character::is_crouching() const
@@ -207,17 +212,17 @@ bool Character::is_prone() const
     return body_state_.move_mode->type() == move_mode_type::PRONE;
 }
 
-int Character::footstep_sound() const
+int ccb::domains::character::footstep_sound( const Character &char_self )
 {
-    if( has_trait( trait_DEBUG_SILENT ) ) {
+    if( char_self.has_trait( trait_DEBUG_SILENT ) ) {
         return 0;
     }
 
-    double volume = is_stealthy() ? 3 : 6;
+    double volume = char_self.is_stealthy() ? 3 : 6;
     if( volume > 0 ) {
-        volume *= current_movement_mode()->sound_mult();
-        if( is_mounted() ) {
-            monster *mons = body_state_.mounted_creature.get();
+        volume *= char_self.current_movement_mode()->sound_mult();
+        if( char_self.is_mounted() ) {
+            monster *mons = char_self.body_state().mounted_creature.get();
             switch( mons->get_size() ) {
                 case creature_size::tiny:
                     volume = 0; // No sound for the tinies
@@ -242,105 +247,105 @@ int Character::footstep_sound() const
                 volume /= 2;
             }
         } else {
-            volume = calculate_by_enchantment( volume, enchant_vals::mod::FOOTSTEP_NOISE );
+            volume = char_self.calculate_by_enchantment( volume, enchant_vals::mod::FOOTSTEP_NOISE );
         }
     }
     return std::round( volume );
 }
 
-int Character::clatter_sound() const
+int ccb::domains::character::clatter_sound( const Character &char_self )
 {
-    return inventory_.worn.clatter_sound();
+    return char_self.inventory_state().worn.clatter_sound();
 }
 
-void Character::make_footstep_noise() const
+void ccb::domains::character::make_footstep_noise( const Character &char_self )
 {
-    if( is_hallucination() ) {
+    if( char_self.is_hallucination() ) {
         return;
     }
 
-    const int volume = footstep_sound();
+    const int volume = ccb::domains::character::footstep_sound( char_self );
     if( volume <= 0 ) {
         return;
     }
-    if( is_mounted() ) {
-        sounds::sound( pos_bub(), volume, sounds::sound_t::movement,
-                       body_state_.mounted_creature.get()->type->get_footsteps(),
+    if( char_self.is_mounted() ) {
+        sounds::sound( char_self.pos_bub(), volume, sounds::sound_t::movement,
+                       char_self.body_state().mounted_creature.get()->type->get_footsteps(),
                        false, "none", "none" );
     } else {
-        sounds::sound( pos_bub(), volume, sounds::sound_t::movement, _( "footsteps" ), true,
+        sounds::sound( char_self.pos_bub(), volume, sounds::sound_t::movement, _( "footsteps" ), true,
                        "none", "none" );    // Sound of footsteps may awaken nearby monsters
     }
-    sfx::do_footstep( *this );
+    sfx::do_footstep( char_self );
 }
 
-void Character::make_clatter_sound() const
+void ccb::domains::character::make_clatter_sound( const Character &char_self )
 {
 
-    const int volume = clatter_sound();
+    const int volume = ccb::domains::character::clatter_sound( char_self );
     if( volume <= 0 ) {
         return;
     }
-    sounds::sound( pos_bub(), volume, sounds::sound_t::movement, _( "clattering equipment" ), true,
+    sounds::sound( char_self.pos_bub(), volume, sounds::sound_t::movement, _( "clattering equipment" ), true,
                    "none", "none" );   // Sound of footsteps may awaken nearby monsters
 }
 
-void Character::set_player_movement_mode( const move_mode_id &new_mode )
+void ccb::domains::character::set_player_movement_mode( Character &char_self,  const move_mode_id &new_mode )
 {
     if( !new_mode.is_valid() ) {
         return;
     }
     map &here = get_map();
 
-    if( can_switch_to( new_mode ) ) {
-        if( is_hauling() && new_mode->stop_hauling() ) {
-            stop_hauling();
+    if( char_self.can_switch_to( new_mode ) ) {
+        if( char_self.is_hauling() && new_mode->stop_hauling() ) {
+            ccb::domains::character::stop_hauling( char_self );
         }
-        add_msg_if_player( new_mode->change_message( true, get_steed_type() ) );
-        body_state_.move_mode = new_mode;
+        char_self.add_msg_if_player( new_mode->change_message( true, char_self.get_steed_type() ) );
+        char_self.body_state().move_mode = new_mode;
         // Enchantments based on move modes can stack inappropriately without a recalc here
-        recalculate_enchantment_cache();
+        char_self.recalculate_enchantment_cache();
         // crouching affects visibility
         //TODO: Replace with dirtying vision_transparency_cache
-        here.set_transparency_cache_dirty( pos_bub() );
-        here.set_seen_cache_dirty( posz() );
-        body_state_.recoil = MAX_RECOIL;
+        here.set_transparency_cache_dirty( char_self.pos_bub() );
+        here.set_seen_cache_dirty( char_self.posz() );
+        char_self.body_state().recoil = MAX_RECOIL;
     } else {
-        add_msg_if_player( new_mode->change_message( false, get_steed_type() ) );
+        char_self.add_msg_if_player( new_mode->change_message( false, char_self.get_steed_type() ) );
     }
 }
 
 void Character::set_movement_mode( const move_mode_id &new_mode )
 {
-    set_player_movement_mode( new_mode );
+    ccb::domains::character::set_player_movement_mode( *this,  new_mode );
 }
 
-void Character::reset_move_mode()
+void ccb::domains::character::reset_move_mode( Character &char_self )
 {
-    if( !is_walking() ) {
-        set_movement_mode( move_mode_walk );
+    if( !ccb::domains::character::is_walking( char_self ) ) {
+        char_self.set_movement_mode( move_mode_walk );
     }
 }
 
-void Character::activate_crouch_mode()
+void ccb::domains::character::activate_crouch_mode( Character &char_self )
 {
-    if( !is_crouching() ) {
-        set_movement_mode( move_mode_crouch );
+    if( !char_self.is_crouching() ) {
+        char_self.set_movement_mode( move_mode_crouch );
     }
 }
 
-bool Character::is_waiting_to_change_mode_mode() const
+bool ccb::domains::character::is_waiting_to_change_mode_mode( const Character &char_self )
 {
-    return body_state_.move_mode != body_state_.desired_move_mode;
+    return char_self.body_state().move_mode != char_self.body_state().desired_move_mode;
 }
 
-void Character::set_desired_movement_mode( const move_mode_id &new_mode )
+void ccb::domains::character::set_desired_movement_mode( Character &char_self,  const move_mode_id &new_mode )
 {
-    if( can_switch_to( new_mode ) ) {
-        add_msg_if_player( new_mode->prepare_message( get_steed_type() ) );
-        body_state_.desired_move_mode = new_mode;
+    if( char_self.can_switch_to( new_mode ) ) {
+        char_self.add_msg_if_player( new_mode->prepare_message( char_self.get_steed_type() ) );
+        char_self.body_state().desired_move_mode = new_mode;
     } else {
-        add_msg_if_player( new_mode->change_message( false, get_steed_type() ) );
+        char_self.add_msg_if_player( new_mode->change_message( false, char_self.get_steed_type() ) );
     }
 }
 
@@ -356,7 +361,7 @@ bool Character::can_switch_to( const move_mode_id &mode ) const
         return false;
     }
     // Only running modes are restricted at the moment and only when its your legs doing the running
-    return get_steed_type() != steed_type::NONE || mode->type() != move_mode_type::RUNNING || can_run();
+    return get_steed_type() != steed_type::NONE || mode->type() != move_mode_type::RUNNING || ccb::domains::character::can_run( *this );
 }
 
 int Character::move_mode_switch_cost( const move_mode_id &old_mode,
@@ -426,22 +431,22 @@ void Character::on_move( const tripoint_abs_ms &old_pos )
 }
 
 
-int Character::run_cost( int base_cost, bool diag,
-                         const std::optional<tripoint_bub_ms> &destination ) const
+int ccb::domains::character::run_cost( const Character &char_self,  int base_cost, bool diag,
+                         const std::optional<tripoint_bub_ms> &destination )
 {
     float movecost = static_cast < float >( base_cost );
     if( diag ) {
         movecost /= M_SQRT2; // because effect logic assumes 100 base cost
     }
-    run_cost_effects( movecost, destination );
+    ccb::domains::character::run_cost_effects( char_self,  movecost, destination );
     if( diag ) {
         movecost *= M_SQRT2;
     }
     return static_cast < int >( movecost );
 }
 
-std::vector < run_cost_effect > Character::run_cost_effects( float &movecost,
-        const std::optional<tripoint_bub_ms> &destination ) const
+std::vector < run_cost_effect > ccb::domains::character::run_cost_effects( const Character &char_self,  float &movecost,
+        const std::optional<tripoint_bub_ms> &destination )
 {
     std::vector < run_cost_effect > effects;
 
@@ -464,28 +469,28 @@ std::vector < run_cost_effect > Character::run_cost_effects( float &movecost,
     const bool flatground = movecost < 105;
     map &here = get_map();
     // The "FLAT" tag includes soft surfaces, so not a good fit.
-    const bool on_road = flatground && here.has_flag( ter_furn_flag::TFLAG_ROAD, pos_bub() );
-    const bool on_fungus = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, pos_bub() );
-    const bool water_walking = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIMMABLE, pos_bub() ) &&
-                               has_flag( json_flag_WATERWALKING );
+    const bool on_road = flatground && here.has_flag( ter_furn_flag::TFLAG_ROAD, char_self.pos_bub() );
+    const bool on_fungus = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, char_self.pos_bub() );
+    const bool water_walking = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIMMABLE, char_self.pos_bub() ) &&
+                               char_self.has_flag( json_flag_WATERWALKING );
 
 
-    if( is_mounted() ) {
+    if( char_self.is_mounted() ) {
         // Ignore mech movemodes
         // TODO: Figure what to do with mech movemodes
-        if( get_steed_type() != steed_type::MECH ) {
-            run_cost_effect_mul( 1.0 / get_modifier( character_modifier_move_mode_move_cost_mod ),
+        if( char_self.get_steed_type() != steed_type::MECH ) {
+            run_cost_effect_mul( 1.0 / ccb::domains::character::get_modifier( char_self,  character_modifier_move_mode_move_cost_mod ),
                                  //TODO get these strings from elsewhere
-                                 is_running() ? _( "Running" ) :
-                                 is_crouching() ? _( "Crouching" ) :
-                                 is_prone() ? _( "Prone" ) : _( "Walking" )
+                                 char_self.is_running() ? _( "Running" ) :
+                                 char_self.is_crouching() ? _( "Crouching" ) :
+                                 char_self.is_prone() ? _( "Prone" ) : _( "Walking" )
                                );
             const riding_config &config = get_riding_config();
             const double riding_multiplier = std::max(
                                                  config.minimum_move_cost_multiplier,
                                                  ( 1.0 + config.mounted_move_cost_penalty -
-                                                   get_skill_level( skill_swimming ) * config.move_cost_skill_reduction ) *
-                                                 body_state_.mounted_creature->pet_equipment_mounted_move_cost_multiplier() );
+                                                   char_self.get_skill_level( skill_swimming ) * config.move_cost_skill_reduction ) *
+                                                 char_self.body_state().mounted_creature->pet_equipment_mounted_move_cost_multiplier() );
             run_cost_effect_mul( riding_multiplier, _( "Mounted movement" ) );
         }
         return effects;
@@ -496,11 +501,11 @@ std::vector < run_cost_effect > Character::run_cost_effects( float &movecost,
     }
 
     if( movecost > 105 ) {
-        float obstacle_mult = enchantment_cache->modify_value( enchant_vals::mod::MOVECOST_OBSTACLE_MOD,
+        float obstacle_mult = char_self.enchantment_cache->modify_value( enchant_vals::mod::MOVECOST_OBSTACLE_MOD,
             1 );
         run_cost_effect_mul( obstacle_mult, _( "Obstacle Muts." ) );
 
-        if( has_proficiency( proficiency_prof_parkour ) && !is_prone() ) {
+        if( char_self.has_proficiency( proficiency_prof_parkour ) && !char_self.is_prone() ) {
             run_cost_effect_mul( 0.5, _( "Parkour" ) );
         }
 
@@ -511,36 +516,36 @@ std::vector < run_cost_effect > Character::run_cost_effects( float &movecost,
             movecost = 100;
         }
     }
-    if( has_trait( trait_M_IMMUNE ) && on_fungus ) {
+    if( char_self.has_trait( trait_M_IMMUNE ) && on_fungus ) {
         if( movecost > 75 ) {
             // Mycal characters are faster on their home territory, even through things like shrubs
             run_cost_effect_add( 75 - movecost, _( "Mycus on Fungus" ) );
         }
     }
 
-    if( is_prone() ) {
-        run_cost_effect_mul( get_modifier( character_modifier_crawl_speed_movecost_mod ),
+    if( char_self.is_prone() ) {
+        run_cost_effect_mul( ccb::domains::character::get_modifier( char_self,  character_modifier_crawl_speed_movecost_mod ),
                              _( "Crawling" ) );
     } else {
-        run_cost_effect_mul( get_modifier( character_modifier_limb_run_cost_mod ),
+        run_cost_effect_mul( ccb::domains::character::get_modifier( char_self,  character_modifier_limb_run_cost_mod ),
                              _( "Encum./Wounds" ) );
     }
 
     if( flatground ) {
-        float flatground_mult = enchantment_cache->modify_value( enchant_vals::mod::MOVECOST_FLATGROUND_MOD,
+        float flatground_mult = char_self.enchantment_cache->modify_value( enchant_vals::mod::MOVECOST_FLATGROUND_MOD,
             1 );
         run_cost_effect_mul( flatground_mult, _( "Flat Ground Mut." ) );
     }
 
-    if( worn_with_flag( flag_FIN ) ) {
+    if( char_self.worn_with_flag( flag_FIN ) ) {
         run_cost_effect_mul( 1.5f, _( "Swim Fins" ) );
     }
 
-    if( worn_with_flag( flag_ROLLER_INLINE ) ) {
+    if( char_self.worn_with_flag( flag_ROLLER_INLINE ) ) {
         if( on_road ) {
-            if( is_running() ) {
+            if( char_self.is_running() ) {
                 run_cost_effect_mul( 0.5f, _( "Inline Skates" ) );
-            } else if( is_walking() ) {
+            } else if( ccb::domains::character::is_walking( char_self ) ) {
                 run_cost_effect_mul( 0.85f, _( "Inline Skates" ) );
             }
         } else {
@@ -550,11 +555,11 @@ std::vector < run_cost_effect > Character::run_cost_effects( float &movecost,
 
     // Quad skates might be more stable than inlines,
     // but that also translates into a slower speed when on good surfaces.
-    if( worn_with_flag( flag_ROLLER_QUAD ) ) {
+    if( char_self.worn_with_flag( flag_ROLLER_QUAD ) ) {
         if( on_road ) {
-            if( is_running() ) {
+            if( char_self.is_running() ) {
                 run_cost_effect_mul( 0.7f, _( "Roller Skates" ) );
-            } else if( is_walking() ) {
+            } else if( ccb::domains::character::is_walking( char_self ) ) {
                 run_cost_effect_mul( 0.85f, _( "Roller Skates" ) );
             }
         } else {
@@ -564,11 +569,11 @@ std::vector < run_cost_effect > Character::run_cost_effects( float &movecost,
 
     // Skates with only one wheel (roller shoes) are fairly less stable
     // and fairly slower as well
-    if( worn_with_flag( flag_ROLLER_ONE ) ) {
+    if( char_self.worn_with_flag( flag_ROLLER_ONE ) ) {
         if( on_road ) {
-            if( is_running() ) {
+            if( char_self.is_running() ) {
                 run_cost_effect_mul( 0.85f, _( "Heelys" ) );
-            } else if( is_walking() ) {
+            } else if( ccb::domains::character::is_walking( char_self ) ) {
                 run_cost_effect_mul( 0.9f, _( "Heelys" ) );
             }
         } else {
@@ -577,17 +582,17 @@ std::vector < run_cost_effect > Character::run_cost_effects( float &movecost,
     }
 
     // Additional move cost for moving barefoot only if we're not swimming
-    if( !here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, pos_bub() ) ) {
+    if( !here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, char_self.pos_bub() ) ) {
         // ROOTS3 does slow you down as your roots are probing around for nutrients,
         // whether you want them to or not.  ROOTS1 is just too squiggly without shoes
         // to give you some stability.  Plants are a bit of a slow-mover.  Deal.
-        const bool mutfeet = has_flag( json_flag_TOUGH_FEET ) || worn_with_flag( flag_TOUGH_FEET );
+        const bool mutfeet = char_self.has_flag( json_flag_TOUGH_FEET ) || char_self.worn_with_flag( flag_TOUGH_FEET );
         bool no_left_shoe = false;
         bool no_right_shoe = false;
-        if( !is_wearing_shoes( side::LEFT ) && !mutfeet ) {
+        if( !ccb::domains::character::is_wearing_shoes( char_self,  side::LEFT ) && !mutfeet ) {
             no_left_shoe = true;
         }
-        if( !is_wearing_shoes( side::RIGHT ) && !mutfeet ) {
+        if( !ccb::domains::character::is_wearing_shoes( char_self,  side::RIGHT ) && !mutfeet ) {
             no_right_shoe = true;
         }
         if( no_left_shoe && no_right_shoe ) {
@@ -599,37 +604,37 @@ std::vector < run_cost_effect > Character::run_cost_effects( float &movecost,
         }
     }
 
-    if( ( has_trait( trait_ROOTS3 ) || has_trait( trait_CHLOROMORPH ) ) &&
-        here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, pos_bub() ) && is_barefoot() ) {
+    if( ( char_self.has_trait( trait_ROOTS3 ) || char_self.has_trait( trait_CHLOROMORPH ) ) &&
+        here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, char_self.pos_bub() ) && ccb::domains::character::is_barefoot( char_self ) ) {
         run_cost_effect_add( 10, _( "Roots" ) );
     }
 
-    if( !has_flag( json_flag_LEVITATION ) && !has_flag( json_flag_SNOWWALKING ) &&
-        !( is_mounted() && body_state_.mounted_creature && body_state_.mounted_creature->flies() ) ) {
+    if( !char_self.has_flag( json_flag_LEVITATION ) && !char_self.has_flag( json_flag_SNOWWALKING ) &&
+        !( char_self.is_mounted() && char_self.body_state().mounted_creature && char_self.body_state().mounted_creature->flies() ) ) {
         const int penalty = snow_move_penalty(
-                                get_weather().get_snow_cover( here, destination.value_or( pos_bub() ) ) );
+                                get_weather().get_snow_cover( here, destination.value_or( char_self.pos_bub() ) ) );
         if( penalty > 0 ) {
             run_cost_effect_add( penalty, _( "Snow" ) );
         }
     }
 
-    run_cost_effect_add( enchantment_cache->get_value_add( enchant_vals::mod::MOVE_COST ),
+    run_cost_effect_add( char_self.enchantment_cache->get_value_add( enchant_vals::mod::MOVE_COST ),
                          _( "Enchantments" ) );
     run_cost_effect_mul( std::max( 0.01,
-                                   1.0 + enchantment_cache->get_value_multiply( enchant_vals::mod::MOVE_COST ) ),
+                                   1.0 + char_self.enchantment_cache->get_value_multiply( enchant_vals::mod::MOVE_COST ) ),
                          _( "Enchantments" ) );
 
-    run_cost_effect_mul( 1.0 / get_modifier( character_modifier_stamina_move_cost_mod ),
+    run_cost_effect_mul( 1.0 / ccb::domains::character::get_modifier( char_self,  character_modifier_stamina_move_cost_mod ),
                          _( "Stamina" ) );
-    run_cost_effect_mul( 1.0 / get_modifier( character_modifier_move_mode_move_cost_mod ),
+    run_cost_effect_mul( 1.0 / ccb::domains::character::get_modifier( char_self,  character_modifier_move_mode_move_cost_mod ),
                          //TODO get these strings from elsewhere
-                         is_running() ? _( "Running" ) :
-                         is_crouching() ? _( "Crouching" ) :
-                         is_prone() ? _( "Prone" ) : _( "Walking" )
+                         char_self.is_running() ? _( "Running" ) :
+                         char_self.is_crouching() ? _( "Crouching" ) :
+                         char_self.is_prone() ? _( "Prone" ) : _( "Walking" )
                        );
 
-    if( !is_mounted() && !is_prone() && has_effect( effect_downed ) ) {
-        run_cost_effect_mul( get_modifier( character_modifier_crawl_speed_movecost_mod ) * 2.5,
+    if( !char_self.is_mounted() && !char_self.is_prone() && char_self.has_effect( effect_downed ) ) {
+        run_cost_effect_mul( ccb::domains::character::get_modifier( char_self,  character_modifier_crawl_speed_movecost_mod ) * 2.5,
                              _( "Downed" ) );
     }
 
@@ -640,63 +645,63 @@ std::vector < run_cost_effect > Character::run_cost_effects( float &movecost,
 }
 
 
-bool Character::defer_move( const tripoint_bub_ms &next )
+bool ccb::domains::character::defer_move( Character &char_self,  const tripoint_bub_ms &next )
 {
     // next must be adjacent to current pos
-    if( square_dist( next, pos_bub() ) != 1 ) {
+    if( square_dist( next, char_self.pos_bub() ) != 1 ) {
         return false;
     }
-    if( !is_auto_moving() && !has_destination() ) {
+    if( !char_self.is_auto_moving() && !char_self.has_destination() ) {
         // A manually initiated automatic mining action also needs a real
         // one-step route, including ordinary collision and arrival handling.
-        set_destination( { next } );
+        ccb::domains::character::set_destination( char_self,  { next } );
         return true;
     }
     // Native opening/mining can already have queued this step before its
     // movement result is processed. Retrying the same step is idempotent.
-    if( has_destination() && mind_.auto_move_route.front() == next ) {
-        mind_.next_expected_position = pos_bub();
+    if( char_self.has_destination() && char_self.mind().auto_move_route.front() == next ) {
+        char_self.mind().next_expected_position = char_self.pos_bub();
         return true;
     }
     // next must be adjacent to subsequent move in any preexisting automove route
-    if( has_destination() && square_dist( mind_.auto_move_route.front(), next ) != 1 ) {
+    if( char_self.has_destination() && square_dist( char_self.mind().auto_move_route.front(), next ) != 1 ) {
         return false;
     }
-    mind_.auto_move_route.insert( mind_.auto_move_route.begin(), next );
-    mind_.next_expected_position = pos_bub();
+    char_self.mind().auto_move_route.insert( char_self.mind().auto_move_route.begin(), next );
+    char_self.mind().next_expected_position = char_self.pos_bub();
     return true;
 }
 
 
-void Character::set_underwater( bool u )
+void ccb::domains::character::set_underwater( Character &char_self,  bool u )
 {
-    if( underwater != u ) {
-        underwater = u;
-        recalc_sight_limits();
+    if( char_self.underwater != u ) {
+        char_self.underwater = u;
+        ccb::domains::character::recalc_sight_limits( char_self );
     }
 }
 
 
 
-bool Character::can_fly()
+bool ccb::domains::character::can_fly( Character &char_self )
 {
-    const character_action_guard lifetime( *this );
-    return move_effects( false ) && lifetime && can_glide();
+    const character_action_guard lifetime( char_self );
+    return char_self.move_effects( false ) && lifetime && ccb::domains::character::can_glide( char_self );
 }
 
-bool Character::can_glide() const
+bool ccb::domains::character::can_glide( const Character &char_self )
 {
-    if( has_effect( effect_stunned ) ) {
+    if( char_self.has_effect( effect_stunned ) ) {
         return false;
     }
     // GLIDE is for artifacts or things like jetpacks that don't care if you're tired or hurt.
-    if( has_flag( json_flag_GLIDE ) ) {
+    if( char_self.has_flag( json_flag_GLIDE ) ) {
         return true;
     }
-    if( ( count_flag( json_flag_WINGS_2 ) >= 2 || count_flag( json_flag_WING_ARMS ) >= 2 ) &&
-        !worn_with_flag( json_flag_NO_WING_GLIDING ) ) {
+    if( ( ccb::domains::character::count_flag( char_self,  json_flag_WINGS_2 ) >= 2 || ccb::domains::character::count_flag( char_self,  json_flag_WING_ARMS ) >= 2 ) &&
+        !char_self.worn_with_flag( json_flag_NO_WING_GLIDING ) ) {
 
-        if( 100 * weight_carried() / weight_capacity() > 50 ) {
+        if( 100 * char_self.weight_carried() / char_self.weight_capacity() > 50 ) {
             return false;
         }
         return true;
@@ -707,7 +712,7 @@ bool Character::can_glide() const
 // FIXME: Relies on hardcoded bash damage type
 
 
-int Character::climbing_cost( const tripoint_bub_ms &from, const tripoint_bub_ms &to ) const
+int ccb::domains::character::climbing_cost( const Character & /*char_self*/, const tripoint_bub_ms &from, const tripoint_bub_ms &to )
 {
     map &here = get_map();
     if( !here.valid_move( from, to, false, true ) ) {

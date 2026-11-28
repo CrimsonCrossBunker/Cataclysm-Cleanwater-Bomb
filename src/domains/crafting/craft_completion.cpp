@@ -108,6 +108,7 @@
 #endif
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 using ccb::internal::crafting_split::craft_loc_for_complete;
 using ccb::internal::crafting_split::set_item_inventory;
@@ -286,7 +287,7 @@ bool deliver_owned_craft( Character &who, item_location &workpiece,
     item completed = *workpiece;
     completed.get_craft_results() = std::move( workpiece->get_craft_results() );
     const unload_liquid_choices choices = liquids;
-    const bool done = who.advance_craft_completion( completed,
+    const bool done = ccb::domains::character::advance_craft_completion( who,  completed,
     [&]( std::vector < item > &results, bool allow_wield ) {
         while( !results.empty() ) {
             item &result = results.front();
@@ -343,12 +344,12 @@ bool deliver_owned_craft( Character &who, item_location &workpiece,
     return done;
 }
 
-void Character::complete_craft( item &craft, const std::optional < tripoint_bub_ms > &loc )
+void ccb::domains::character::complete_craft( Character &char_self,  item &craft, const std::optional < tripoint_bub_ms > &loc )
 {
-    const safe_reference < Creature > actor_lifetime = get_safe_reference();
+    const safe_reference < Creature > actor_lifetime = char_self.get_safe_reference();
     const safe_reference < item > craft_lifetime = craft.get_safe_reference();
-    advance_craft_completion( craft, [&]( std::vector < item > &results, bool allow_wield ) {
-        place_craft_results( *this, results, loc, allow_wield );
+    ccb::domains::character::advance_craft_completion( char_self,  craft, [&]( std::vector < item > &results, bool allow_wield ) {
+        place_craft_results( char_self, results, loc, allow_wield );
         if( !actor_lifetime || !craft_lifetime ) {
             return false;
         }
@@ -357,7 +358,7 @@ void Character::complete_craft( item &craft, const std::optional < tripoint_bub_
     } );
 }
 
-bool Character::advance_craft_completion( item &craft,
+bool ccb::domains::character::advance_craft_completion( Character &char_self,  item &craft,
         const std::function < bool( std::vector < item> &, bool ) > &deliver )
 {
     if( !craft.is_craft() ) {
@@ -381,7 +382,7 @@ bool Character::advance_craft_completion( item &craft,
     if( completion.stage == craft_completion_stage::done ) {
         return true;
     }
-    const safe_reference < Creature > actor_lifetime = get_safe_reference();
+    const safe_reference < Creature > actor_lifetime = char_self.get_safe_reference();
     const safe_reference < item > craft_lifetime = craft.get_safe_reference();
     if( completion.stage == craft_completion_stage::not_started ) {
         std::vector < item > &newits = completion.pending;
@@ -403,7 +404,7 @@ bool Character::advance_craft_completion( item &craft,
                     "on_craft_result", {
                         {
                             "character",
-                            static_cast < const Character * >( this )
+                            static_cast < const Character * >( (&char_self) )
                         },
                         {
                             "recipe",
@@ -429,7 +430,7 @@ bool Character::advance_craft_completion( item &craft,
             completion.allow_wield = newits.size() == 1;
         }
         completion.primary_had_results = !newits.empty();
-        prepare_craft_results( *this, newits, relative_rot, should_heat, rot_mitigation );
+        prepare_craft_results( char_self, newits, relative_rot, should_heat, rot_mitigation );
         completion.stage = craft_completion_stage::primary_results;
     }
 
@@ -444,17 +445,17 @@ bool Character::advance_craft_completion( item &craft,
         if( !making.is_practice() && ( completion.primary_had_results || !making.result_eocs.empty() ||
                                        making.lua_platform_scripted_output ) ) {
             // TODO: reconsider recipe memorization
-            if( knows_recipe( &making ) ) {
-                if( is_avatar() ) {
+            if( char_self.knows_recipe( &making ) ) {
+                if( char_self.is_avatar() ) {
                     add_msg( _( "You craft %s from memory." ), making.result_name() );
                 } else {
-                    add_msg( _( "%1s crafts %2s from memory." ), get_name(), making.result_name() );
+                    add_msg( _( "%1s crafts %2s from memory." ), char_self.get_name(), making.result_name() );
                 }
             } else {
-                if( is_avatar() ) {
+                if( char_self.is_avatar() ) {
                     add_msg( _( "You craft %s using a reference." ), making.result_name() );
                 } else {
-                    add_msg( _( "%1s crafts %2s using a reference." ), get_name(), making.result_name() );
+                    add_msg( _( "%1s crafts %2s using a reference." ), char_self.get_name(), making.result_name() );
                 }
                 // If we made it, but we don't know it, we're using a book, device or NPC
                 // as a reference and have a chance to learn it.
@@ -466,18 +467,18 @@ bool Character::advance_craft_completion( item &craft,
                 int difficulty = making.difficulty;
                 ///\EFFECT_INT increases chance to learn recipe when crafting from a book
                 const double learning_speed =
-                    std::max( get_skill_level( making.skill_used ), 1.0f ) *
-                    std::max( get_int(), 1 );
+                    std::max( char_self.get_skill_level( making.skill_used ), 1.0f ) *
+                    std::max( char_self.get_int(), 1 );
                 const double time_to_learn = 1000 * 8 * std::pow( difficulty, 4 ) / learning_speed;
-                const crafting_cost_context ctx{ book_bonuses_nearby(), {} };
-                if( x_in_y( making.time_to_craft_moves( *this, ctx ), time_to_learn ) ) {
-                    learn_recipe( &making );
-                    if( is_avatar() ) {
+                const crafting_cost_context ctx{ ccb::domains::character::book_bonuses_nearby( char_self ), {} };
+                if( x_in_y( making.time_to_craft_moves( char_self, ctx ), time_to_learn ) ) {
+                    char_self.learn_recipe( &making );
+                    if( char_self.is_avatar() ) {
                         add_msg( m_good, _( "You memorized the recipe for %s!" ),
                                  making.result_name() );
                     } else {
-                        add_msg_if_player_sees( pos_bub(), m_good, _( "%1s memorized the recipe for %2s!" ),
-                                                get_name(), making.result_name() );
+                        add_msg_if_player_sees( char_self.pos_bub(), m_good, _( "%1s memorized the recipe for %2s!" ),
+                                                char_self.get_name(), making.result_name() );
                     }
                 }
             }
@@ -485,7 +486,7 @@ bool Character::advance_craft_completion( item &craft,
 
         if( making.has_byproducts() ) {
             completion.pending = making.create_byproducts( batch_size );
-            prepare_craft_results( *this, completion.pending, relative_rot, should_heat, rot_mitigation );
+            prepare_craft_results( char_self, completion.pending, relative_rot, should_heat, rot_mitigation );
         }
         completion.allow_wield = false;
         completion.stage = craft_completion_stage::byproducts;
@@ -498,14 +499,14 @@ bool Character::advance_craft_completion( item &craft,
     }
     completion.stage = craft_completion_stage::done;
 
-    body_state_.recoil = MAX_RECOIL;
+    char_self.body_state().recoil = MAX_RECOIL;
 
-    inventory_.inv->restack( *this );
+    char_self.inventory_state().inv->restack( char_self );
     // Positive morale bonuses only happen on completion, to avoid the player repeatedly re-crafting to spam morale
-    making.apply_positive_morale_mods( *this );
+    making.apply_positive_morale_mods( char_self );
 
     cata::lua_platform::invoke_recipe_completion_handler(
         making.ident().str(), making.lua_platform_mod,
-        making.lua_platform_result_handler, *this, batch_size );
+        making.lua_platform_result_handler, char_self, batch_size );
     return true;
 }

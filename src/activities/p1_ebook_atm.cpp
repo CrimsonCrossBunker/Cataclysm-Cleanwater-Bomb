@@ -35,6 +35,7 @@
 #include "veh_type.h"
 #include "visitable.h"
 #include "vpart_range.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const ammotype ammo_money( "money" );
 static const itype_id itype_cash_card( "cash_card" );
@@ -235,7 +236,7 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
         act.moves_left = calendar::INDEFINITELY_LONG;
         // get cash card
         item_location destination_cash_card;
-        const std::vector<item_location> cash_cards = who.cache_get_items_with( "is_cash_card",
+        const std::vector<item_location> cash_cards = ccb::domains::character::cache_get_items_with( who,  "is_cash_card",
             &item::is_cash_card );
         if( cash_cards.empty() ) {
             const std::string msg = _( "You do not have a cash card." );
@@ -291,7 +292,7 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
         act.moves_left = calendar::INDEFINITELY_LONG;
         // get first available cash card
         item_location destination_cash_card;
-        std::vector<item_location> cash_cards_on_hand = who.cache_get_items_with( "is_cash_card",
+        std::vector<item_location> cash_cards_on_hand = ccb::domains::character::cache_get_items_with( who,  "is_cash_card",
             &item::is_cash_card );
         // if there aren't any, then we're done
         if( cash_cards_on_hand.empty() ) {
@@ -343,7 +344,7 @@ void atm_activity_actor::finish( player_activity &act, Character &who )
         who.use_charges( itype_cash_card, cash_amount );
         who.identity().cash += cash_amount;
     } else if( option_selected == withdraw_money ) {
-        std::vector<item_location> cash_cards_on_hand = who.cache_get_items_with( "is_cash_card",
+        std::vector<item_location> cash_cards_on_hand = ccb::domains::character::cache_get_items_with( who,  "is_cash_card",
             &item::is_cash_card );
         if( cash_cards_on_hand.empty() ) {
             //Just in case we run into an edge case

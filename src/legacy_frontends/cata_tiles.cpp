@@ -1,3 +1,5 @@
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #if defined(TILES)
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "sprite_submission.h"
@@ -787,7 +789,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
     }
 
     //retrieve night vision goggle status once per draw
-    auto vision_cache = you.get_vision_modes();
+    auto vision_cache = ccb::domains::character::get_vision_modes( you );
     nv_goggles_activated = vision_cache[NV_GOGGLES];
 
     // check that the creature for which we'll draw the visibility map is still alive at that point
@@ -1091,7 +1093,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             if( has_draw_override( pos ) || you.has_memory_at( pos_global ) ||
                                 ( critter &&
                                   ( critter->has_flag( mon_flag_ALWAYS_VISIBLE )
-                                    || you.sees_with_specials( *critter ) ) ) ) {
+                                    || ccb::domains::character::sees_with_specials( you,  *critter ) ) ) ) {
                                 invisible[0] = true;
                             } else {
                                 draw_points_cache_.tiles[zlevel][row].emplace_back( tile_render_info::tile_view_data{ pos },

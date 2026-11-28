@@ -21,6 +21,10 @@
 #include "ret_val.h"
 #include "translations.h"
 #include "visitable.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -120,8 +124,8 @@ bool pack_retired( npc &who, item &prepared, item &retired, const item *avoid,
         if( it->is_dangerous() || it->has_link_data() || !store_directly( prepared, *it ) ) {
             return false;
         }
-        cost += who.item_handling_cost( *it, true, retired.obtain_cost( *it ) ) +
-                who.item_handling_cost( *it, true, insertion_cost );
+        cost += ccb::domains::character::item_handling_cost( who,  *it, true, retired.obtain_cost( *it ) ) +
+                ccb::domains::character::item_handling_cost( who,  *it, true, insertion_cost );
     }
     retired.get_contents().clear_pockets_if( []( const item_pocket & p ) {
         return p.is_type( pocket_type::CONTAINER );
@@ -129,8 +133,8 @@ bool pack_retired( npc &who, item &prepared, item &retired, const item *avoid,
     retired.on_contents_changed();
     const int storage_cost = prepared.insert_cost( retired );
     retired_inside = store_directly( prepared, retired );
-    cost += who.item_handling_cost( retired, true, retired_inside ? storage_cost : 100 );
-    return retired_inside || who.best_pocket( retired, avoid ).second;
+    cost += ccb::domains::character::item_handling_cost( who,  retired, true, retired_inside ? storage_cost : 100 );
+    return retired_inside || ccb::domains::character::best_pocket( who,  retired, avoid ).second;
 }
 
 bool bounded_contents( const item &root )
@@ -157,7 +161,7 @@ bool prepare_outfit( npc &who, const item_location &candidate, const item_locati
         return false;
     }
     prepared = *candidate;
-    cost = candidate.obtain_cost( who ) + who.item_wear_cost( prepared );
+    cost = candidate.obtain_cost( who ) + ccb::domains::character::item_wear_cost( who,  prepared );
     retired_inside = false;
     if( !previous ) {
         return true;
@@ -176,7 +180,7 @@ bool prepare_outfit( npc &who, const item_location &candidate, const item_locati
             return &it == excluded;
         } );
     }
-    cost += who.item_wear_cost( *previous );
+    cost += ccb::domains::character::item_wear_cost( who,  *previous );
     if( !pack_retired( who, prepared, retired, &*previous, retired_inside, cost ) ) {
         return false;
     }
@@ -199,8 +203,8 @@ int spare_quantity( npc &who, const item &it, bool sharing = false )
     } else if( it.is_ammo() ) {
         const int target = who.autonomy.ammo_targets[it.ammo_type()];
         spare = who.autonomy.ammunition[it.ammo_type()] - ( sharing ? ( target + 1 ) / 2 : target );
-    } else if( it.is_food() && who.will_eat( it ).success() ) {
-        const int kcal = who.compute_effective_nutrients( it ).kcal();
+    } else if( it.is_food() && ccb::domains::character::will_eat( who,  it ).success() ) {
+        const int kcal = ccb::domains::character::compute_effective_nutrients( who,  it ).kcal();
         const int water = it.get_comestible()->quench;
         spare = it.count_by_charges() ? it.charges : 1;
         if( kcal > 0 ) {
@@ -232,7 +236,7 @@ int team_transfer_quantity( npc &donor, npc &recipient, const item &it )
                              npc_autonomy::balanced_units( donor.autonomy.ammunition[it.ammo_type()],
                                  recipient.autonomy.ammunition[it.ammo_type()] ) );
     } else if( it.is_food() ) {
-        const int kcal = donor.compute_effective_nutrients( it ).kcal();
+        const int kcal = ccb::domains::character::compute_effective_nutrients( donor,  it ).kcal();
         const int water = it.get_comestible()->quench;
         if( kcal > 0 ) {
             quantity = std::min( quantity, npc_autonomy::balanced_units( donor.autonomy.food_kcal,
@@ -593,12 +597,12 @@ bool npc::autonomous_carried_weapon_step()
     const auto range = [this]( const item & weapon ) {
         return weapon.is_gun() && weapon.ammo_sufficient( this ) ?
                std::max( 1, confident_shoot_range( weapon,
-                   most_accurate_aiming_method_limit( weapon ) ) ) :
+                   ccb::domains::character::most_accurate_aiming_method_limit( *this,  weapon ) ) ) :
                std::max( 1, weapon.reach_range( *this ).first );
     };
     mind_.cached_info.erase( "weapon_value" );
     const double current = npc_autonomy::combat_weapon_value(
-                               evaluate_weapon( held ? *held : null_item_reference() ), distance,
+                               ccb::domains::character::evaluate_weapon( *this,  held ? *held : null_item_reference() ), distance,
                                held ? range( *held ) : 1, 0 );
     const auto locations = bounded_locations( *this );
     item_location best;
@@ -613,11 +617,11 @@ bool npc::autonomous_carried_weapon_step()
             ( rules.has_flag( ally_rule::use_silent ) && !loc->is_silent() ) ) {
             continue;
         }
-        const int cost = loc.obtain_cost( *this ) + ( held ? item_handling_cost( *held ) : 0 );
+        const int cost = loc.obtain_cost( *this ) + ( held ? ccb::domains::character::item_handling_cost( *this,  *held ) : 0 );
         if( !autonomous_action_window( cost ) ) {
             continue;
         }
-        const double score = npc_autonomy::combat_weapon_value( evaluate_weapon( *loc ),
+        const double score = npc_autonomy::combat_weapon_value( ccb::domains::character::evaluate_weapon( *this,  *loc ),
             distance, range( *loc ), cost );
         if( score > best_score ) {
             best = loc;
@@ -706,7 +710,7 @@ bool npc::autonomous_reload_step()
             }
         }
         const int cost = std::max( 1, opt.moves() );
-        int followup_cost = 100 + ( held ? item_handling_cost( *held ) : 0 );
+        int followup_cost = 100 + ( held ? ccb::domains::character::item_handling_cost( *this,  *held ) : 0 );
         if( base->is_gun() && base != held ) {
             followup_cost += base.obtain_cost( *this );
         }
@@ -715,7 +719,7 @@ bool npc::autonomous_reload_step()
             int insertion = -1;
             for( const item_location &gun : guns ) {
                 if( gun->can_reload_with( *base, false ) ) {
-                    const int moves = item_reload_cost( *gun, *base, 1 ) +
+                    const int moves = ccb::domains::character::item_reload_cost( *this,  *gun, *base, 1 ) +
                                       ( gun == held ? 0 : gun.obtain_cost( *this ) );
                     insertion = insertion < 0 ? moves : std::min( insertion, moves );
                 }
@@ -772,13 +776,13 @@ bool npc::autonomous_organize_step()
             source.parent_pocket()->settings.was_edited() ) {
             return VisitResponse::NEXT;
         }
-        const auto target = best_pocket( *node, node );
+        const auto target = ccb::domains::character::best_pocket( *this,  *node, node );
         if( !target.second || !is_worn( *target.first ) || target.second == source.parent_pocket() ||
             source.eventually_contains( target.first ) ) {
             return VisitResponse::NEXT;
         }
         const int old_cost = source.obtain_cost( *this );
-        const int new_cost = item_handling_cost( *node, true, target.second->moves() );
+        const int new_cost = ccb::domains::character::item_handling_cost( *this,  *node, true, target.second->moves() );
         if( old_cost < new_cost + 50 ) {
             return VisitResponse::NEXT;
         }
@@ -846,7 +850,7 @@ bool npc::autonomous_supply_step()
             }
             if( part.is_food() ) {
                 const int thirst = part.get_comestible()->quench > 0 ? other.get_thirst() : 0;
-                const int hunger = other.compute_effective_nutrients( part ).kcal() > 0 ?
+                const int hunger = ccb::domains::character::compute_effective_nutrients( other,  part ).kcal() > 0 ?
                                    other.get_hunger() : 0;
                 return std::max( thirst, hunger );
             }
@@ -873,7 +877,7 @@ bool npc::autonomous_supply_step()
             autonomy.plan.recipient = other->getID();
             autonomy.plan.quantity = need;
             autonomy.plan.work_required = std::max( 1, source.obtain_cost( *this, need ) +
-                                                    other->item_handling_cost( transfer ) );
+                                                    ccb::domains::character::item_handling_cost( *(other),  transfer ) );
             autonomy.plan.expires = calendar::turn + 1_minutes;
             return VisitResponse::ABORT;
         }
@@ -902,7 +906,7 @@ bool npc::autonomous_supply_step()
             autonomy.plan.destination = here.get_abs( p );
             autonomy.plan.quantity = deposit_quantity;
             autonomy.plan.work_required = std::max( 1, source.obtain_cost( *this, deposit_quantity ) +
-                                                    item_handling_cost( part ) );
+                                                    ccb::domains::character::item_handling_cost( *this,  part ) );
             autonomy.plan.expires = calendar::turn + 1_minutes;
             return VisitResponse::ABORT;
         }

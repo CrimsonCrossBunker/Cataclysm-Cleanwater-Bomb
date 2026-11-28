@@ -1,4 +1,6 @@
 #include "mon_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_stab( "stab" );
@@ -140,7 +142,7 @@ bool mattack::nurse_operate( monster *z )
         // No need to scan players we can't reach
         if( tmp_player != nullptr && z->sees( here, *tmp_player ) &&
             here.clear_path( z->pos_bub(), tmp_player->pos_bub(), 10, 0, 100 ) ) {
-            if( tmp_player->has_any_bionic() ) {
+            if( ccb::domains::character::has_any_bionic( *(tmp_player) ) ) {
                 if( rl_dist( z->pos_abs(), tmp_player->pos_abs() ) < rl_dist( z->pos_bub(), tmp_pos ) ) {
                     tmp_pos = tmp_player->pos_bub();
                     target = tmp_player;
@@ -539,7 +541,7 @@ bool mattack::bio_op_disarm( monster *z )
     /** @EFFECT_DEX increases chance to avoid disarm, secondary stat */
     /** Grip and reaction scores increase the  chance to avoid/ resist disarm */
     /** @EFFECT_MELEE increases chance to avoid disarm */
-    int their_roll = dice( 3, foe->get_limb_score( limb_score_grip ) * ( foe->get_arm_str() +
+    int their_roll = dice( 3, foe->get_limb_score( limb_score_grip ) * ( ccb::domains::character::get_arm_str( *(foe) ) +
         foe->get_dex() ) );
     their_roll += dice( 3, round( foe->get_skill_level( skill_melee ) ) );
     their_roll *= foe->get_limb_score( limb_score_reaction );

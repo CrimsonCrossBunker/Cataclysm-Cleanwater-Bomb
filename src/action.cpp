@@ -45,6 +45,8 @@
 #include "type_id.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const itype_id itype_swim_fins( "swim_fins" );
 
@@ -613,7 +615,7 @@ bool can_butcher_at( map &here, const tripoint_bub_ms &p )
             if( factor != INT_MIN  || factorD != INT_MIN ) {
                 has_corpse = true;
             }
-        } else if( player_character.can_disassemble( items_it, crafting_inv ).success() ||
+        } else if( ccb::domains::character::can_disassemble( player_character,  items_it, crafting_inv ).success() ||
                    ( salvage_iuse && salvage_iuse->valid_to_cut_up( nullptr, items_it ) ) ) {
             has_item = true;
         }
@@ -637,7 +639,7 @@ bool can_move_vertical_at( const map &here, const tripoint_bub_ms &p, int movez 
         if( movez == -1 ) {
             return !player_character.is_underwater() && !player_character.worn_with_flag( flag_FLOTATION );
         } else {
-            return player_character.swim_speed() < 500 ||
+            return ccb::domains::character::swim_speed( player_character ) < 500 ||
                    player_character.is_wearing( itype_swim_fins );
         }
     }

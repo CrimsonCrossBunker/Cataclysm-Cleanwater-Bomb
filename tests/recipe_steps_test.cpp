@@ -39,6 +39,10 @@
 #include "temp_crafting_inventory.h"
 #include "translation.h"
 #include "type_id.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 
@@ -406,7 +410,7 @@ TEST_CASE( "step_recipe_display_malus_is_step_derived", "[recipe][steps]" )
 
     const recipe &r = recipe_cudgel_test_steps_basic.obj();
 
-    const float display_malus = r.proficiency_time_maluses( guy, guy.book_bonuses_nearby() );
+    const float display_malus = r.proficiency_time_maluses( guy, ccb::domains::character::book_bonuses_nearby( guy ) );
     const int64_t raw_time = to_moves<int64_t>( 20_minutes );
     const int64_t actual_time = r.time_to_craft_moves( guy, {} );
 
@@ -794,7 +798,7 @@ static int run_craft_to_completion( avatar &guy )
         guy.set_moves( 100 );
         guy.mind().activity.do_turn( guy );
         if( turns % 60 == 0 ) {
-            guy.update_mental_focus();
+            ccb::domains::character::update_mental_focus( guy );
         }
         if( turns > 100000 ) {
             FAIL( "craft did not complete within 100000 turns" );
@@ -865,7 +869,7 @@ TEST_CASE( "step_recipe_interrupt_and_resume", "[recipe][steps][crafting]" )
 
     set_time( calendar::turn_zero + 12_hours );
     REQUIRE( !guy.mind().activity );
-    guy.use( guy.get_item_position( craft ) );
+    guy.use( ccb::domains::character::get_item_position( guy,  craft ) );
     REQUIRE( guy.mind().activity );
     REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 
@@ -902,7 +906,7 @@ static void setup_step_craft_no_profs( const recipe_id &rid )
         }
     }
     guy.invalidate_crafting_inventory();
-    guy.set_focus( 100 );
+    ccb::domains::character::set_focus( guy,  100 );
     guy.make_craft( rid, 1 );
     REQUIRE( guy.mind().activity );
     REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
@@ -915,7 +919,7 @@ static void advance_turns( avatar &guy, int n )
         guy.set_moves( 100 );
         guy.mind().activity.do_turn( guy );
         if( i % 60 == 0 ) {
-            guy.update_mental_focus();
+            ccb::domains::character::update_mental_focus( guy );
         }
     }
 }
@@ -946,7 +950,7 @@ static void advance_until_step( avatar &guy, int target_step )
         guy.mind().activity.do_turn( guy );
         ++safety;
         if( safety % 60 == 0 ) {
-            guy.update_mental_focus();
+            ccb::domains::character::update_mental_focus( guy );
         }
     }
     REQUIRE( safety < 100000 );
@@ -1111,7 +1115,7 @@ TEST_CASE( "step_exertion_correct_on_resume", "[recipe][steps][crafting]" )
     REQUIRE( craft->get_current_step() == 1 );
 
     set_time( calendar::turn_zero + 12_hours );
-    guy.use( guy.get_item_position( craft ) );
+    guy.use( ccb::domains::character::get_item_position( guy,  craft ) );
     REQUIRE( guy.mind().activity );
     REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 
@@ -1297,7 +1301,7 @@ TEST_CASE( "step_interrupt_resume_completes", "[recipe][steps][crafting]" )
     craft = find_craft_item( guy );
     REQUIRE( craft );
     set_time( calendar::turn_zero + 12_hours );
-    guy.use( guy.get_item_position( craft ) );
+    guy.use( ccb::domains::character::get_item_position( guy,  craft ) );
     REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 
     const int resume_turns = run_craft_to_completion( guy );
@@ -1389,7 +1393,7 @@ TEST_CASE( "step_legacy_migration", "[recipe][steps][crafting]" )
     set_time( calendar::turn_zero + 12_hours );
     item *legacy_craft = find_craft_item( guy );
     REQUIRE( legacy_craft );
-    guy.use( guy.get_item_position( legacy_craft ) );
+    guy.use( ccb::domains::character::get_item_position( guy,  legacy_craft ) );
     REQUIRE( guy.mind().activity );
     REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 
@@ -1839,7 +1843,7 @@ TEST_CASE( "step_recipe_required_prof_no_crash_in_learning", "[recipe][steps][cr
 
     set_time( calendar::turn_zero + 12_hours );
     guy.remove_weapon();
-    guy.set_focus( 100 );
+    ccb::domains::character::set_focus( guy,  100 );
     guy.make_craft( recipe_cudgel_test_steps_required_prof, 1 );
     REQUIRE( guy.mind().activity );
     REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
@@ -2194,7 +2198,7 @@ static void setup_step_craft_with_tool( const recipe_id &rid, const itype_id &cu
 
     set_time( calendar::turn_zero + 12_hours );
     guy.remove_weapon();
-    guy.set_focus( 100 );
+    ccb::domains::character::set_focus( guy,  100 );
     guy.make_craft( rid, 1 );
     REQUIRE( guy.mind().activity );
     REQUIRE( guy.mind().activity.id() == ACT_CRAFT );

@@ -1,4 +1,6 @@
 #include "item_sub_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -38,7 +40,7 @@ static std::string get_freshness_description( const item &food_item )
     Character &player_character = get_player_character();
     if( food_item.is_fresh() ) {
         // Fresh food is assumed to be obviously so regardless of skill.
-        if( player_character.can_estimate_rot() ) {
+        if( ccb::domains::character::can_estimate_rot( player_character ) ) {
             return string_format( _( "* This food looks as <good>fresh</good> as it can be.  "
                                      "It still has <info>%s</info> until it spoils." ),
                                   to_string_approx( time_left ) );
@@ -47,7 +49,7 @@ static std::string get_freshness_description( const item &food_item )
         }
     } else if( food_item.is_going_bad() ) {
         // Old food likewise is assumed to be fairly obvious.
-        if( player_character.can_estimate_rot() ) {
+        if( ccb::domains::character::can_estimate_rot( player_character ) ) {
             return string_format( _( "* This food looks <bad>old</bad>.  "
                                      "It's just <info>%s</info> from becoming inedible." ),
                                   to_string_approx( time_left ) );
@@ -57,7 +59,7 @@ static std::string get_freshness_description( const item &food_item )
         }
     }
 
-    if( !player_character.can_estimate_rot() ) {
+    if( !ccb::domains::character::can_estimate_rot( player_character ) ) {
         // Unskilled characters only get a hint that more information exists...
         return _( "* This food looks <info>fine</info>.  If you were more skilled in "
                   "cooking or survival, you might be able to make a better estimation." );
@@ -98,7 +100,7 @@ void item::med_info( const item *med_item, std::vector<iteminfo> &info, const it
     Character &player_character = get_player_character();
     if( med_item->get_comestible_fun() != 0 && parts->test( iteminfo_parts::MED_JOY ) ) {
         info.emplace_back( "MED", _( "Enjoyability: " ),
-                           player_character.fun_for( *med_item ).first );
+                           ccb::domains::character::fun_for( player_character,  *med_item ).first );
     }
 
     if( parts->test( iteminfo_parts::FOOD_HEALTH ) && med_com->healthy != 0 ) {
@@ -123,7 +125,7 @@ void item::med_info( const item *med_item, std::vector<iteminfo> &info, const it
 
     if( parts->test( iteminfo_parts::MED_CONSUME_TIME ) ) {
         info.emplace_back( "MED", _( "Consume time: " ),
-                           to_string( player_character.get_consume_time( *med_item ) ) );
+                           to_string( ccb::domains::character::get_consume_time( player_character,  *med_item ) ) );
     }
 
     bool addictive = false;
@@ -149,11 +151,11 @@ void item::food_info( const item *food_item, std::vector<iteminfo> &info,
     Character &player_character = get_player_character();
     std::string recipe_exemplar = get_var( "recipe_exemplar", std::string{} );
     if( recipe_exemplar.empty() ) {
-        min_nutr = max_nutr = player_character.compute_effective_nutrients( *food_item );
+        min_nutr = max_nutr = ccb::domains::character::compute_effective_nutrients( player_character,  *food_item );
     } else {
         std::map<recipe_id, std::pair<nutrients, nutrients>> rec_cache;
         std::tie( min_nutr, max_nutr ) =
-            player_character.compute_nutrient_range( *food_item, recipe_id( recipe_exemplar ), rec_cache );
+            ccb::domains::character::compute_nutrient_range( player_character,  *food_item, recipe_id( recipe_exemplar ), rec_cache );
     }
 
     bool show_nutr = parts->test( iteminfo_parts::FOOD_NUTRITION ) ||
@@ -186,19 +188,19 @@ void item::food_info( const item *food_item, std::vector<iteminfo> &info,
 
             if( max_nutr.kcal() == min_nutr.kcal() ) {
                 info.emplace_back( "FOOD", _( "<bold>Satiety: </bold>" ),
-                                   satiety_bar( player_character.compute_calories_per_effective_volume( *food_item ) ) );
+                                   satiety_bar( ccb::domains::character::compute_calories_per_effective_volume( player_character,  *food_item ) ) );
             } else {
                 info.emplace_back( "FOOD", _( "<bold>Satiety: </bold>" ),
-                                   satiety_bar( player_character.compute_calories_per_effective_volume( *food_item, &min_nutr ) ),
+                                   satiety_bar( ccb::domains::character::compute_calories_per_effective_volume( player_character,  *food_item, &min_nutr ) ),
                                    iteminfo::no_newline
                                  );
                 info.emplace_back( "FOOD", _( " - " ),
-                                   satiety_bar( player_character.compute_calories_per_effective_volume( *food_item, &max_nutr ) ) );
+                                   satiety_bar( ccb::domains::character::compute_calories_per_effective_volume( player_character,  *food_item, &max_nutr ) ) );
             }
         }
     }
 
-    const std::pair<int, int> fun_for_food_item = player_character.fun_for( *food_item );
+    const std::pair<int, int> fun_for_food_item = ccb::domains::character::fun_for( player_character,  *food_item );
     if( fun_for_food_item.first != 0 && parts->test( iteminfo_parts::FOOD_JOY ) ) {
         info.emplace_back( "FOOD", _( "Enjoyability: " ), fun_for_food_item.first );
     }
@@ -226,7 +228,7 @@ void item::food_info( const item *food_item, std::vector<iteminfo> &info,
 
     if( parts->test( iteminfo_parts::FOOD_CONSUME_TIME ) ) {
         info.emplace_back( "FOOD", _( "Consume time: " ),
-                           to_string( player_character.get_consume_time( *food_item ) ) );
+                           to_string( ccb::domains::character::get_consume_time( player_character,  *food_item ) ) );
     }
 
     auto format_vitamin = [&]( const std::pair<vitamin_id, int> &v, bool display_vitamins ) {
@@ -238,8 +240,8 @@ void item::food_info( const item *food_item, std::vector<iteminfo> &info,
         }
         const int min_value = min_nutr.get_vitamin( v.first );
         const int max_value = v.second;
-        const int min_rda = player_character.vitamin_RDA( v.first, min_value );
-        const int max_rda = player_character.vitamin_RDA( v.first, max_value );
+        const int min_rda = ccb::domains::character::vitamin_RDA( player_character,  v.first, min_value );
+        const int max_rda = ccb::domains::character::vitamin_RDA( player_character,  v.first, max_value );
         std::pair<std::string, std::string> weight_and_units = v.first->mass_str_from_units( v.second );
         std::string weight_str;
         if( !weight_and_units.first.empty() ) {
@@ -287,7 +289,7 @@ void item::food_info( const item *food_item, std::vector<iteminfo> &info,
     insert_separation_line( info );
 
     if( parts->test( iteminfo_parts::FOOD_ALLERGEN )
-        && player_character.allergy_type( *food_item ) != morale_type::NULL_ID() ) {
+        && ccb::domains::character::allergy_type( player_character,  *food_item ) != morale_type::NULL_ID() ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* This food will cause an <bad>allergic reaction</bad>." ) );
     }
@@ -312,7 +314,7 @@ void item::food_info( const item *food_item, std::vector<iteminfo> &info,
 
     ///\EFFECT_SURVIVAL >=3 allows detection of poisonous food
     if( food_item->has_flag( flag_HIDDEN_POISON ) &&
-        player_character.get_greater_skill_or_knowledge_level( skill_survival ) >= 3 &&
+        ccb::domains::character::get_greater_skill_or_knowledge_level( player_character,  skill_survival ) >= 3 &&
         parts->test( iteminfo_parts::FOOD_POISON ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* On closer inspection, this appears to be "
@@ -321,7 +323,7 @@ void item::food_info( const item *food_item, std::vector<iteminfo> &info,
 
     ///\EFFECT_SURVIVAL >=5 allows detection of hallucinogenic food
     if( food_item->has_flag( flag_HIDDEN_HALLU ) &&
-        player_character.get_greater_skill_or_knowledge_level( skill_survival ) >= 5 &&
+        ccb::domains::character::get_greater_skill_or_knowledge_level( player_character,  skill_survival ) >= 5 &&
         parts->test( iteminfo_parts::FOOD_HALLUCINOGENIC ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* On closer inspection, this appears to be "
@@ -359,7 +361,7 @@ void item::rot_info( const item *const food_item, std::vector<iteminfo> &info,
                                   "tasteless</bad>.  It will rot quickly if thawed again." ) );
         }
         if( food_item->has_flag( flag_NO_PARASITES ) &&
-            player_character.get_greater_skill_or_knowledge_level( skill_cooking ) >= 3 ) {
+            ccb::domains::character::get_greater_skill_or_knowledge_level( player_character,  skill_cooking ) >= 3 ) {
             info.emplace_back( "DESCRIPTION",
                                _( "* It seems that deep freezing <good>killed all "
                                   "parasites</good>." ) );

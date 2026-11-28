@@ -94,6 +94,8 @@
 #include "vpart_position.h"
 #include "weakpoint.h"
 #include "weighted_list.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_amigara( "amigara" );
@@ -106,9 +108,9 @@ static const json_character_flag json_flag_NULL( "NULL" );
 static const matec_id WBLOCK_1( "WBLOCK_1" );
 
 std::optional<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>>
-Character::evaluate_technique( const matec_id &tec_id, Creature const &t, const item_location &weap,
+ccb::domains::character::evaluate_technique( const Character &char_self,  const matec_id &tec_id, Creature const &t, const item_location &weap,
                                bool crit, bool dodge_counter, bool block_counter,
-                               bool manual_activation ) const
+                               bool manual_activation )
 {
     // this could be more robust but for now it should work fine
     bool is_loaded = weap && weap->is_magazine_full();
@@ -116,7 +118,7 @@ Character::evaluate_technique( const matec_id &tec_id, Creature const &t, const 
     if( tec_id->targets_position() ) {
         return std::nullopt;
     }
-    if( !manual_activation && !tec_id->activation_allowed( *this, "target", &t ) ) {
+    if( !manual_activation && !tec_id->activation_allowed( char_self, "target", &t ) ) {
         return std::nullopt;
     }
 
@@ -134,7 +136,7 @@ Character::evaluate_technique( const matec_id &tec_id, Creature const &t, const 
 
     // Ignore this technique if we fail the dialog conditions
     if( tec_id->has_condition ) {
-        const_dialogue d( get_const_talker_for( *this ), get_const_talker_for( t ) );
+        const_dialogue d( get_const_talker_for( char_self ), get_const_talker_for( t ) );
         if( !tec_id->condition( d ) ) {
             add_msg_debug( debugmode::DF_MELEE, "Conditionals failed, attack discarded" );
             return std::nullopt;
@@ -142,19 +144,19 @@ Character::evaluate_technique( const matec_id &tec_id, Creature const &t, const 
     }
 
     // skip wall adjacent techniques if not next to a wall
-    if( tec_id->wall_adjacent && !get_map().is_wall_adjacent( pos_bub() ) ) {
+    if( tec_id->wall_adjacent && !get_map().is_wall_adjacent( char_self.pos_bub() ) ) {
         add_msg_debug( debugmode::DF_MELEE, "No adjacent walls found, attack discarded" );
         return std::nullopt;
     }
 
     // skip non reach ok techniques if reach attacking
-    if( !( tec_id->reach_ok || tec_id->reach_tec ) && body_state_.reach_attacking ) {
+    if( !( tec_id->reach_ok || tec_id->reach_tec ) && char_self.body_state().reach_attacking ) {
         add_msg_debug( debugmode::DF_MELEE, "Not usable with reach attack, attack discarded" );
         return std::nullopt;
     }
 
     // skip reach techniques if not reach attacking
-    if( tec_id->reach_tec && !body_state_.reach_attacking ) {
+    if( tec_id->reach_tec && !char_self.body_state().reach_attacking ) {
         add_msg_debug( debugmode::DF_MELEE, "Only usable with reach attack, attack discarded" );
         return std::nullopt;
     }
@@ -175,13 +177,13 @@ Character::evaluate_technique( const matec_id &tec_id, Creature const &t, const 
 
     // Don't counter if it would exhaust moves.
     if( tec_id->block_counter || tec_id->dodge_counter ) {
-        item &used_weap = used_weapon() ? *used_weapon() : null_item_reference();
-        float move_cost = attack_speed( used_weap );
-        move_cost *= tec_id->move_cost_multiplier( *this );
-        move_cost += tec_id->move_cost_penalty( *this );
-        float move_mult = exertion_adjusted_move_multiplier( EXTRA_EXERCISE );
+        item &used_weap = char_self.used_weapon() ? *char_self.used_weapon() : null_item_reference();
+        float move_cost = char_self.attack_speed( used_weap );
+        move_cost *= tec_id->move_cost_multiplier( char_self );
+        move_cost += tec_id->move_cost_penalty( char_self );
+        float move_mult = ccb::domains::character::exertion_adjusted_move_multiplier( char_self,  EXTRA_EXERCISE );
         move_cost *= ( 1.0f / move_mult );
-        if( get_moves() + get_speed() - move_cost < 0 ) {
+        if( char_self.get_moves() + char_self.get_speed() - move_cost < 0 ) {
             add_msg_debug( debugmode::DF_MELEE,
                            "Counter technique would exhaust remaining moves, attack discarded" );
             return std::nullopt;
@@ -212,14 +214,14 @@ Character::evaluate_technique( const matec_id &tec_id, Creature const &t, const 
         return std::nullopt;
     }
 
-    if( tec_id->take_weapon && ( has_weapon() || !t.has_weapon() ) ) {
+    if( tec_id->take_weapon && ( char_self.has_weapon() || !t.has_weapon() ) ) {
         add_msg_debug( debugmode::DF_MELEE, "Weapon-taking technique %s, attack discarded",
-                       has_weapon() ? "while armed" : "against an unarmed opponent" );
+                       char_self.has_weapon() ? "while armed" : "against an unarmed opponent" );
         return std::nullopt;
     }
 
     // if aoe, check if there are valid targets
-    if( !tec_id->aoe.empty() && !valid_aoe_technique( t, tec_id.obj() ) ) {
+    if( !tec_id->aoe.empty() && !ccb::domains::character::valid_aoe_technique( char_self,  t, tec_id.obj() ) ) {
         add_msg_debug( debugmode::DF_MELEE, "AoE technique witout valid AoE targets, attack discarded" );
         return std::nullopt;
     }
@@ -234,9 +236,9 @@ Character::evaluate_technique( const matec_id &tec_id, Creature const &t, const 
 
     std::optional<std::pair<attack_vector_id, sub_bodypart_str_id>> vector;
 
-    if( tec_id->is_valid_character( *this ) ) {
+    if( tec_id->is_valid_character( char_self ) ) {
         // We made it this far, choose an actual vector if possible
-        vector = progression_.martial_arts_data->choose_attack_vector( *this, tec_id );
+        vector = char_self.progression().martial_arts_data->choose_attack_vector( char_self, tec_id );
         if( vector ) {
             return std::make_tuple( tec_id, vector->first, vector->second );
         } else {
@@ -248,18 +250,18 @@ Character::evaluate_technique( const matec_id &tec_id, Creature const &t, const 
     return std::nullopt;
 }
 
-bool Character::valid_aoe_technique( Creature const &t, const ma_technique &technique ) const
+bool ccb::domains::character::valid_aoe_technique( const Character &char_self,  Creature const &t, const ma_technique &technique )
 {
     std::vector<Creature *> dummy_targets;
-    return valid_aoe_technique( t, technique, dummy_targets );
+    return ccb::domains::character::valid_aoe_technique( char_self,  t, technique, dummy_targets );
 }
 
-bool Character::valid_aoe_technique( Creature const &t, const ma_technique &technique,
-                                     std::vector<Creature *> &targets ) const
+bool ccb::domains::character::valid_aoe_technique( const Character &char_self,  Creature const &t, const ma_technique &technique,
+                                     std::vector<Creature *> &targets )
 {
     map &here = get_map();
 
-    const tripoint_bub_ms pos = pos_bub( here );
+    const tripoint_bub_ms pos = char_self.pos_bub( here );
     const tripoint_bub_ms t_pos = t.pos_bub( here );
 
     if( technique.aoe.empty() ) {
@@ -310,7 +312,7 @@ bool Character::valid_aoe_technique( Creature const &t, const ma_technique &tech
         // Check if the square cardinally behind our target, or to the left / right,
         // contains a possible target.
         tripoint_bub_ms left = t_pos + tripoint_rel_ms( offset_a[lookup], offset_b[lookup], 0 );
-        tripoint_bub_ms target_pos = t_pos + ( t.pos_bub() - pos_bub() );
+        tripoint_bub_ms target_pos = t_pos + ( t.pos_bub() - char_self.pos_bub() );
         tripoint_bub_ms right = t_pos + tripoint_rel_ms( offset_b[lookup], -offset_b[lookup], 0 );
 
         monster *const mon_l = creatures.creature_at<monster>( left );
@@ -602,7 +604,7 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
 
         std::vector<Creature *> targets;
 
-        valid_aoe_technique( t, technique, targets );
+        ccb::domains::character::valid_aoe_technique( *this,  t, technique, targets );
 
         //hit only one valid target (pierce through doesn't spread out)
         if( technique.aoe == "impale" ) {

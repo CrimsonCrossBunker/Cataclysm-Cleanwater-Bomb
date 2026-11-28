@@ -54,6 +54,11 @@
 #include "translations.h"
 #include "units.h"
 #include "vpart_position.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 const static flag_id json_flag_W_DISABLED_BY_DEFAULT( "W_DISABLED_BY_DEFAULT" );
 const static flag_id json_flag_W_DISABLED_WHEN_EMPTY( "W_DISABLED_WHEN_EMPTY" );
@@ -1085,7 +1090,7 @@ void widget::set_default_var_range( const avatar &ava )
         case widget_var::cardio_fit:
             _var_min = 0;
             // Same maximum used by get_cardiofit - 3 x BMR, adjusted for mutations
-            _var_max = 3 * ava.base_bmr() * ava.enchantment_cache->modify_value(
+            _var_max = 3 * ccb::domains::character::base_bmr( ava ) * ava.enchantment_cache->modify_value(
                            enchant_vals::mod::CARDIO_MULTIPLIER, 1 );
             break;
         case widget_var::carry_weight:
@@ -1187,7 +1192,7 @@ void widget::set_default_var_range( const avatar &ava )
             break;
         case widget_var::weary_transition_level:
             _var_min = 0;
-            _var_max = ava.weary_threshold();
+            _var_max = ccb::domains::character::weary_threshold( ava );
             break;
         case widget_var::custom:
             if( platform_custom_range ) {
@@ -1329,7 +1334,7 @@ int widget::get_var_value( const avatar &ava ) const
             value = ava.get_moves();
             break;
         case widget_var::move_cost:
-            value = ava.run_cost( 100 );
+            value = ccb::domains::character::run_cost( ava,  100 );
             break;
         case widget_var::pain:
             value = ava.get_perceived_pain();
@@ -1344,10 +1349,10 @@ int widget::get_var_value( const avatar &ava ) const
             value = ava.get_daily_health();
             break;
         case widget_var::weariness_level:
-            value = ava.weariness_level();
+            value = ccb::domains::character::weariness_level( ava );
             break;
         case widget_var::weary_transition_level:
-            value = ava.weariness_transition_level();
+            value = ccb::domains::character::weariness_transition_level( ava );
             break;
         case widget_var::stat_str:
             value = ava.get_str();
@@ -1369,10 +1374,10 @@ int widget::get_var_value( const avatar &ava ) const
             value = ava.get_part_encumbrance( only_bp() );
             break;
         case widget_var::cardio_fit:
-            value = ava.get_cardiofit();
+            value = ccb::domains::character::get_cardiofit( ava );
             break;
         case widget_var::cardio_acc:
-            value = ava.get_cardio_acc();
+            value = ccb::domains::character::get_cardio_acc( ava );
             break;
         case widget_var::carry_weight:
             value = ( 100 * ava.weight_carried() ) / ava.weight_capacity();
@@ -1730,7 +1735,7 @@ std::string widget::color_text_function_string( const avatar &ava, unsigned int 
             desc.first = ava.progression().martial_arts_data->selected_style_name( ava );
             break;
         case widget_var::technique_cooldowns_text:
-            desc.first = ava.active_technique_cooldowns_text();
+            desc.first = ccb::domains::character::active_technique_cooldowns_text( ava );
             desc.second = c_yellow;
             break;
         case widget_var::sundial_text:
@@ -1769,16 +1774,16 @@ std::string widget::color_text_function_string( const avatar &ava, unsigned int 
             desc = display::weather_text_color( ava );
             break;
         case widget_var::wielding_text:
-            desc.first = ava.weapname( true );
+            desc.first = ccb::domains::character::weapname( ava,  true );
             break;
         case widget_var::wielding_simple_text:
-            desc.first = ava.weapname_simple( true );
+            desc.first = ccb::domains::character::weapname_simple( ava,  true );
             break;
         case widget_var::wielding_mode_text:
-            desc.first = ava.weapname_mode();
+            desc.first = ccb::domains::character::weapname_mode( ava );
             break;
         case widget_var::wielding_ammo_text:
-            desc.first = ava.weapname_ammo();
+            desc.first = ccb::domains::character::weapname_ammo( ava );
             break;
         case widget_var::wind_text:
             desc = display::wind_text_color( ava );

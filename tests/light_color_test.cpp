@@ -25,6 +25,7 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "weather_type.h"
+#include "domains/character/char_movement_ops.h"
 
 static const dimension_id dimension_world_default( "default" );
 static const dimension_id dimension_world_nether( "nether" );
@@ -64,7 +65,7 @@ static void setup_dark_map()
     clear_map_without_vision( -2, OVERMAP_HEIGHT );
     g->reset_light_level();
     calendar::turn = midnight;
-    get_player_character().recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( get_player_character() );
 }
 
 // Helper: get light color at a map position
@@ -791,7 +792,7 @@ static void set_time_and_rebuild( const time_point &when, int zlev = 0 )
 {
     calendar::turn = when;
     g->reset_light_level();
-    get_player_character().recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( get_player_character() );
     rebuild_lightmap( zlev );
 }
 

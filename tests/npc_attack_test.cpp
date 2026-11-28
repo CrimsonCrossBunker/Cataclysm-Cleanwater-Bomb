@@ -45,6 +45,8 @@
 #include "ranged.h"
 #include "ret_val.h"
 #include "type_id.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 class Creature;
 
@@ -160,7 +162,7 @@ TEST_CASE( "armed_grenade_chooses_a_throwable_tile_past_an_obstructed_corner",
     item &grenade = *model.get_wielded_item();
     const bool best_weapon = GENERATE( false, true );
     CAPTURE( best_weapon );
-    const int range = model.throw_range( grenade );
+    const int range = ccb::domains::character::throw_range( model,  grenade );
     REQUIRE( range > 2 );
     for( const tripoint_bub_ms &point : here.points_in_radius( model.pos_bub(), range ) ) {
         if( point.x() == model.pos_bub().x() - 1 ) {
@@ -194,7 +196,7 @@ TEST_CASE( "armed_grenade_throw_avoids_a_nearby_friend_in_the_first_direction",
     calendar::turn = calendar::turn_zero + 12_hours;
     map &here = get_map();
     item &grenade = *model.get_wielded_item();
-    const int range = model.throw_range( grenade );
+    const int range = ccb::domains::character::throw_range( model,  grenade );
     REQUIRE( range > 1 );
     const tripoint_bub_ms corner = *here.points_in_radius( model.pos_bub(), range ).begin();
     const auto ray = here.find_clear_path( model.pos_bub(), corner );
@@ -364,7 +366,7 @@ TEST_CASE( "NPC_automatic_bursts_use_remaining_moves_and_resume_aim",
     }
 
     SECTION( "A second burst spends moves on aim and firing in the same second" ) {
-        const int regular_aim = shooter.get_aim_types( rifle )[1].threshold;
+        const int regular_aim = ccb::domains::character::get_aim_types( shooter,  rifle )[1].threshold;
         shooter.body_state().recoil = regular_aim;
         shooter.set_moves( shooter.get_speed() );
         burst.use( shooter, target );
@@ -622,7 +624,7 @@ TEST_CASE( "NPC_faces_zombies", "[npc_attack]" )
             }
         }
         WHEN( "NPC has an exoskeleton" ) {
-            main_npc.clear_worn();
+            ccb::domains::character::clear_worn( main_npc );
             item armor( itype_combat_exoskeleton_medium );
             std::optional<std::list<item>::iterator> wear_success = main_npc.wear_item( armor );
             item &worn_armor = **wear_success;
@@ -660,7 +662,7 @@ TEST_CASE( "NPC_faces_zombies", "[npc_attack]" )
             }
         }
         WHEN( "NPC has a headlamp" ) {
-            main_npc.clear_worn();
+            ccb::domains::character::clear_worn( main_npc );
 
             item headlamp( itype_wearable_light );
             std::optional<std::list<item>::iterator> wear_success = main_npc.wear_item( headlamp );
@@ -818,7 +820,7 @@ TEST_CASE( "NPC_sniper_acquires_a_visible_distant_enemy_without_advancing",
     const item_location gun = shooter.get_wielded_item();
     REQUIRE( gun );
     REQUIRE( shooter.confident_shoot_range( *gun,
-                                            shooter.most_accurate_aiming_method_limit( *gun ) ) >= 24 );
+                                            ccb::domains::character::most_accurate_aiming_method_limit( shooter,  *gun ) ) >= 24 );
     shooter.invalidate_range_cache();
     shooter.regen_ai_cache();
     CHECK( shooter.current_target() == enemy );

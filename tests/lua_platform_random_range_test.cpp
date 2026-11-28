@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <calendar.h>
@@ -684,8 +685,8 @@ TEST_CASE( "lua_platform_variable_numeric_ranges_match_native_presence_types_and
     avatar beta;
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 4914 ), true );
-    beta.setID( character_id( 4915 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4914 ), true );
+    ccb::domains::character::setID( beta,  character_id( 4915 ), true );
     struct bound_case {
         const char *scope_name;
         var_type scope;
@@ -1044,7 +1045,7 @@ TEST_CASE( "lua_platform_sample_range_matches_native_draw_order_and_state",
     };
     avatar native_actor;
     native_actor.normalize();
-    native_actor.setID( character_id( 4910 ), true );
+    ccb::domains::character::setID( native_actor,  character_id( 4910 ), true );
     talk_effect_t native_effect;
     const std::string replace_json = replace ? "true" : "false";
     native_effect.parse_sub_effect( json_loader::from_string(
@@ -1070,7 +1071,7 @@ TEST_CASE( "lua_platform_sample_range_matches_native_draw_order_and_state",
     clear_active_runtimes();
     avatar platform_actor;
     platform_actor.normalize();
-    platform_actor.setID( character_id( 4911 ), true );
+    ccb::domains::character::setID( platform_actor,  character_id( 4911 ), true );
     sol::state lua;
     lua.open_libraries( sol::lib::base, sol::lib::math, sol::lib::table );
     sol::table ccb = lua.create_table();

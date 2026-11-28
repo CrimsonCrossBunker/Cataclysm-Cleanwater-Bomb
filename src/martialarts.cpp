@@ -54,6 +54,11 @@
 #include "translations.h"
 #include "value_ptr.h"
 #include "weighted_list.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const bionic_id bio_armor_arms( "bio_armor_arms" );
 static const bionic_id bio_armor_legs( "bio_armor_legs" );
@@ -851,7 +856,7 @@ bool ma_requirements::is_valid_character( const Character &u ) const
     //to all weapons (such as Ninjutsu sneak attacks or innate weapon techniques like RAPID)
     //or if the weapon is flagged as being compatible with the style. Some techniques have
     //further restrictions on required weapon properties (is_valid_weapon).
-    bool cqb = u.has_active_bionic( bio_cqb );
+    bool cqb = ccb::domains::character::has_active_bionic( u,  bio_cqb );
     // There are 4 different cases of "armedness":
     // Truly unarmed, unarmed weapon, style-allowed weapon, generic weapon
     const item_location weapon = u.get_wielded_item();
@@ -972,7 +977,7 @@ std::string ma_requirements::get_description( bool buff ) const
         min_skill.end(), []( const std::pair<skill_id, int>  &pr ) {
             Character &u = get_player_character();
             int player_skill = u.get_skill_level( skill_id( pr.first ) );
-            if( u.has_active_bionic( bio_cqb ) ) {
+            if( ccb::domains::character::has_active_bionic( u,  bio_cqb ) ) {
                 player_skill = BIO_CQB_LEVEL;
             }
             return required_skill_as_string( pr.first, pr.second, player_skill );
@@ -1115,13 +1120,13 @@ bool ma_technique::targets_position() const
 bool ma_technique::activation_allowed( const Character &character,
                                        const std::string_view phase, const Creature *target ) const
 {
-    if( phase == "start" && character.technique_cooldown_remaining( id ) > 0_turns ) {
+    if( phase == "start" && ccb::domains::character::technique_cooldown_remaining( character,  id ) > 0_turns ) {
         return false;
     }
     if( phase != "menu" && !grapple_action.empty() &&
         ( character.has_effect( grapple_cooldown_effect() ) || character.is_mounted() ||
           character.get_wielded_item() || character.get_working_arm_count() < 2 ||
-          !character.has_two_arms_lifting() ||
+          !ccb::domains::character::has_two_arms_lifting( character ) ||
           character.worn_with_flag( flag_RESTRICT_HANDS ) ||
           character.has_effect( effect_incorporeal ) ||
           character.has_effect( effect_downed ) || character.in_sleep_state() ||
@@ -1152,7 +1157,7 @@ time_duration ma_technique::activation_cooldown( const Character &character ) co
 float ma_technique::charge_damage_multiplier( const Character &character,
         const mounted_charge_profile &profile, const int completed_steps ) const
 {
-    const double speed = character.mount_speed();
+    const double speed = ccb::domains::character::mount_speed( character );
     const float fallback = mounted_charge_multiplier( profile, completed_steps, speed );
     if( lua_platform_charge_damage_handler.empty() || completed_steps <= 0 || speed <= 0.0 ) {
         return fallback;
@@ -1172,7 +1177,7 @@ bool martial_grapple_blocks_movement( Creature &target )
     Character *const holder = source ? source->as_character() : nullptr;
     if( holder && !holder->is_dead_state() && target.is_adjacent( holder, false ) &&
         !holder->is_mounted() && !holder->get_wielded_item() && holder->get_working_arm_count() >= 2 &&
-        holder->has_two_arms_lifting() && !holder->worn_with_flag( flag_RESTRICT_HANDS ) &&
+        ccb::domains::character::has_two_arms_lifting( *(holder) ) && !holder->worn_with_flag( flag_RESTRICT_HANDS ) &&
         !holder->has_effect( effect_incorporeal ) &&
         !holder->has_effect( effect_downed ) && !holder->in_sleep_state() &&
         holder->get_stamina() >= 100 ) {
@@ -1667,7 +1672,7 @@ std::vector<matec_id> character_martial_arts::get_all_techniques( const item_loc
         tecs.insert( tecs.end(), weapon_techs.begin(), weapon_techs.end() );
     }
     // If we have any items that also provide techniques
-    const std::vector<item_location> tech_providing_items = u.cache_get_items_with(
+    const std::vector<item_location> tech_providing_items = ccb::domains::character::cache_get_items_with( u, 
             json_flag_PROVIDES_TECHNIQUES );
     for( const item_location &it : tech_providing_items ) {
         const std::set<matec_id> &item_techs = it->get_techniques();
@@ -1676,7 +1681,7 @@ std::vector<matec_id> character_martial_arts::get_all_techniques( const item_loc
     // and martial art techniques
     tecs.insert( tecs.end(), style.techniques.begin(), style.techniques.end() );
     // And limb techniques
-    const auto &limb_techs = u.get_limb_techs();
+    const auto &limb_techs = ccb::domains::character::get_limb_techs( u );
     tecs.insert( tecs.end(), limb_techs.begin(), limb_techs.end() );
 
     return tecs;
@@ -1860,13 +1865,13 @@ damage_instance character_martial_arts::calculate_vector_damage( const Character
     damage_instance ret;
     // If we got this far the limb is not overencumbered
     // But do filter on the flag to bring it in line with the actual damage calc
-    if( !user.natural_attack_restricted_on( contact_area->parent ) ) {
+    if( !ccb::domains::character::natural_attack_restricted_on( user,  contact_area->parent ) ) {
         ret.add( contact_area->parent->unarmed_damage_instance() );
         add_msg_debug( debugmode::DF_MELEE,
                        "Unarmed damage of bodypart %s %.1f", contact_area->parent->name,
                        ret.total_damage() );
     }
-    if( !user.natural_attack_restricted_on( contact_area ) ) {
+    if( !ccb::domains::character::natural_attack_restricted_on( user,  contact_area ) ) {
         ret.add( contact_area->unarmed_damage );
         add_msg_debug( debugmode::DF_MELEE,
                        "Unarmed damage of subpart %s %.1f, total damage %.1f", contact_area->parent->name,
@@ -1892,7 +1897,7 @@ bool character_martial_arts::can_leg_block( const Character &owner ) const
 {
     const martialart &ma = style_selected.obj();
     ///\EFFECT_UNARMED increases ability to perform leg block
-    const int unarmed_skill = owner.has_active_bionic( bio_cqb ) ? 5 : owner.get_skill_level(
+    const int unarmed_skill = ccb::domains::character::has_active_bionic( owner,  bio_cqb ) ? 5 : owner.get_skill_level(
                                   skill_unarmed );
 
     // Before we check our legs, can you block at all?
@@ -1927,7 +1932,7 @@ bool character_martial_arts::can_arm_block( const Character &owner ) const
 {
     const martialart &ma = style_selected.obj();
     ///\EFFECT_UNARMED increases ability to perform arm block
-    const int unarmed_skill = owner.has_active_bionic( bio_cqb ) ? 5 : owner.get_skill_level(
+    const int unarmed_skill = ccb::domains::character::has_active_bionic( owner,  bio_cqb ) ? 5 : owner.get_skill_level(
                                   skill_unarmed );
 
     // before we check our arms, can you block at all?
@@ -2262,7 +2267,7 @@ void character_martial_arts::add_martialart( const matype_id &ma_id )
     ma_styles.emplace_back( ma_id );
 }
 
-bool Character::can_autolearn( const matype_id &ma_id ) const
+bool ccb::domains::character::can_autolearn( const Character &char_self,  const matype_id &ma_id )
 {
     if( ma_id.obj().autolearn_skills.empty() ) {
         return false;
@@ -2272,7 +2277,7 @@ bool Character::can_autolearn( const matype_id &ma_id ) const
         const skill_id skill_req( elem.first );
         const int required_level = elem.second;
 
-        if( required_level > static_cast<int>( get_skill_level( skill_req ) ) ) {
+        if( required_level > static_cast<int>( char_self.get_skill_level( skill_req ) ) ) {
             return false;
         }
     }

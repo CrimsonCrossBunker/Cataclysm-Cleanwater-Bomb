@@ -5,6 +5,7 @@
 
 #include "mp_actor_binding.h"
 #include "npc.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -13,7 +14,7 @@ const cata_mp::player_id owner( std::string( 32, '4' ) );
 void prepare_actor( npc &actor, int id )
 {
     actor.normalize();
-    actor.setID( character_id( id ), true );
+    ccb::domains::character::setID( actor,  character_id( id ), true );
     actor.set_value( "mp_proxy", std::string( "1" ) );
     actor.set_value( "mp_player_id", owner.str() );
 }
@@ -75,9 +76,9 @@ TEST_CASE( "mp_actor_control_rejects_tampered_or_destroyed_identity",
     actor->set_value( "mp_proxy", std::string( "0" ) );
     CHECK_FALSE( binding.resolve_loaded( actor.get(), world ) );
     actor->set_value( "mp_proxy", std::string( "1" ) );
-    actor->setID( character_id( 12012 ), true );
+    ccb::domains::character::setID( *(actor),  character_id( 12012 ), true );
     CHECK_FALSE( binding.retained( world ) );
-    actor->setID( character_id( 12011 ), true );
+    ccb::domains::character::setID( *(actor),  character_id( 12011 ), true );
     REQUIRE( binding.retained( world ) == actor.get() );
     actor.reset();
     CHECK_FALSE( binding.retained( world ) );

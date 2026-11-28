@@ -57,6 +57,8 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "vitamin.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 template <typename T> struct enum_traits;
 
@@ -548,7 +550,7 @@ void faction_ui::your_follower_display()
 
     // Wield
     const std::string wielding_text = string_format( _( "Wielding: %s" ),
-        picked_follower->weapname_simple() );
+        ccb::domains::character::weapname_simple( *(picked_follower) ) );
     cataimgui::draw_colored_text( wielding_text, col_width );
 
     const auto skillslist = Skill::get_skills_sorted_by( [&]( const Skill & a, const Skill & b ) {
@@ -731,7 +733,7 @@ void faction_ui::draw_creature_list()
 {
     Character &player_character = get_player_character();
     std::vector<const mtype_id *> creatures;
-    const std::set<mtype_id> &known_monsters = player_character.get_known_monsters();
+    const std::set<mtype_id> &known_monsters = ccb::domains::character::get_known_monsters( player_character );
     creatures.reserve( known_monsters.size() );
     for( const mtype_id &m : known_monsters ) {
         creatures.emplace_back( &m );

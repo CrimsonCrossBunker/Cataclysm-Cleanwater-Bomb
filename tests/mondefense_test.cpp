@@ -9,6 +9,7 @@
 #include "projectile.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_bionics_ops.h"
 
 static const bionic_id bio_faraday( "bio_faraday" );
 static const bionic_id bio_power_storage( "bio_power_storage" );
@@ -112,7 +113,7 @@ TEST_CASE( "zapback_npc_electricity_immune", "[mondefense]" )
     // Don't forget to turn it on...
     test_zapback( attacker, true );
     // Wow this is a raw index?
-    attacker.activate_bionic( attacker.bionic_at_index( attacker.num_bionics() - 1 ) );
+    attacker.activate_bionic( ccb::domains::character::bionic_at_index( attacker,  attacker.num_bionics() - 1 ) );
     test_zapback( attacker, false );
 }
 

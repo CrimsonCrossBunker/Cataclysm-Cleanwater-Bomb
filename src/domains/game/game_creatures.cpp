@@ -107,6 +107,7 @@
 #include "weakpoint.h"
 #include "weather.h"
 #include "zzip.h"
+#include "domains/character/char_bionics_ops.h"
 
 static const efftype_id effect_downed( "downed" );
 static const string_id<npc_template> npc_template_cyborg_rescued( "cyborg_rescued" );
@@ -400,7 +401,7 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
 
     } else {
         const int failure_level = static_cast<int>( std::sqrt( std::abs( success ) * 4.0 * difficulty /
-            installer.bionics_adjusted_skill( true, 12 ) ) );
+            ccb::domains::character::bionics_adjusted_skill( installer,  true, 12 ) ) );
         const int fail_type = std::min( 5, failure_level );
         switch( fail_type ) {
             case 1:

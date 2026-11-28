@@ -26,6 +26,8 @@
 #include "vehicle.h"
 #include "vehicle_control.h"
 #include "vpart_position.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 namespace
 {
@@ -188,7 +190,7 @@ ret_val<void> can_start_sleep( Character &who, map &here )
     if( !here.inbounds( p ) ) {
         return ret_val<void>::make_failure();
     }
-    if( !here.veh_at( p ) && who.get_comfort_data_for( p ).human_or_impossible() ) {
+    if( !here.veh_at( p ) && ccb::domains::character::get_comfort_data_for( who,  p ).human_or_impossible() ) {
         if( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, p ) ) {
             return ret_val<void>::make_failure( _( "You cannot sleep while swimming." ) );
         }
@@ -273,10 +275,10 @@ bool start_sleep( Character &who, map &here, const sleep_selection &choice,
             entry->active = false;
         }
     }
-    who.get_comfort_at( who.pos_bub( here ) ).add_try_msgs( who );
+    ccb::domains::character::get_comfort_at( who,  who.pos_bub( here ) ).add_try_msgs( who );
     who.add_msg_if_player( _( "You start trying to fall asleep." ) );
-    if( who.has_active_bionic( bio_soporific ) ) {
-        who.metabolism().bio_soporific_powered_at_last_sleep_check = who.has_power();
+    if( ccb::domains::character::has_active_bionic( who,  bio_soporific ) ) {
+        who.metabolism().bio_soporific_powered_at_last_sleep_check = ccb::domains::character::has_power( who );
         if( who.metabolism().bio_soporific_powered_at_last_sleep_check ) {
             who.add_msg_if_player( m_good, _( "Your soporific inducer starts working its magic." ) );
         } else {

@@ -101,6 +101,11 @@
 #include "walking.h"
 #include "weakpoint.h"
 #include "weather.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_probability_travel( "bio_probability_travel" );
 static const trait_id trait_CENOBITE( "CENOBITE" );
@@ -126,7 +131,7 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
 
     const units::energy trigger_cost = bio_probability_travel->power_trigger;
 
-    if( !who.has_active_bionic( bio_probability_travel ) ||
+    if( !ccb::domains::character::has_active_bionic( who,  bio_probability_travel ) ||
         who.get_power_level() < trigger_cost ) {
         return false;
     }
@@ -150,19 +155,19 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
         if( who.worn_with_flag( flag_DIMENSIONAL_ANCHOR ) ||
             who.has_flag( flag_DIMENSIONAL_ANCHOR ) ) {
             who.add_msg_if_player( m_info, _( "You are repelled by the barrier!" ) );
-            who.mod_power_level( -trigger_cost ); //cost of tunneling one tile.
+            ccb::domains::character::mod_power_level( who,  -trigger_cost ); //cost of tunneling one tile.
             return false;
         }
         if( tunneldist * trigger_cost >
             who.get_power_level() ) { //oops, not enough energy! Tunneling costs 250 bionic power per impassable tile
             who.add_msg_if_player(
                 _( "You try to quantum tunnel through the barrier but are reflected!  Try again with more energy!" ) );
-            who.mod_power_level( -trigger_cost );
+            ccb::domains::character::mod_power_level( who,  -trigger_cost );
             return false;
         }
         if( tunneldist > 24 ) {
             who.add_msg_if_player( m_info, _( "It's too dangerous to tunnel that far!" ) );
-            who.mod_power_level( -trigger_cost );
+            ccb::domains::character::mod_power_level( who,  -trigger_cost );
             return false;
         }
         dest.raw() += d.raw(); // TODO: Make += etc. work with relative coordinates.
@@ -179,7 +184,7 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
 
         who.add_msg_if_player( _( "You quantum tunnel through the %d-tile wide barrier!" ), tunneldist );
         //tunneling costs 250 bionic power per impassable tile
-        who.mod_power_level( -( tunneldist * trigger_cost ) );
+        ccb::domains::character::mod_power_level( who,  -( tunneldist * trigger_cost ) );
         who.mod_moves( -to_moves<int>( 1_seconds ) ); //tunneling takes exactly one second
         who.setpos( here, dest );
         if( !lifetime ) {
@@ -268,9 +273,9 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
         }
 
         const bool is_diagonal = d.x() != 0 && d.y() != 0;
-        const int phase_move_cost = who.run_cost( 100, is_diagonal );
+        const int phase_move_cost = ccb::domains::character::run_cost( who,  100, is_diagonal );
         who.mod_moves( -phase_move_cost );
-        who.burn_move_stamina( phase_move_cost );
+        ccb::domains::character::burn_move_stamina( who,  phase_move_cost );
         who.setpos( here, dest );
         if( !lifetime ) {
             return true;
@@ -351,7 +356,7 @@ bool game::can_move_furniture( Character &who, tripoint_bub_ms fdest, const trip
 int game::grabbed_furn_move_time( Character &who, const tripoint_rel_ms &dp )
 {
     map &here = get_map();
-    if( !who.validate_grab( here ) ) {
+    if( !ccb::domains::character::validate_grab( who,  here ) ) {
         return 0;
     }
 
@@ -392,9 +397,9 @@ int game::grabbed_furn_move_time( Character &who, const tripoint_rel_ms &dp )
     }
     str_req += furniture_contents_weight / 4_kilogram;
     //ARM_STR affects dragging furniture
-    int str = who.get_arm_str();
+    int str = ccb::domains::character::get_arm_str( who );
 
-    const float weary_mult = 1.0f / who.exertion_adjusted_move_multiplier();
+    const float weary_mult = 1.0f / ccb::domains::character::exertion_adjusted_move_multiplier( who );
     if( !canmove ) { // NOLINT(bugprone-branch-clone)
         return 50 * weary_mult;
     } else if( str_req > str &&
@@ -424,7 +429,7 @@ int game::grabbed_furn_move_time( Character &who, const tripoint_rel_ms &dp )
 bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
 {
     map &here = get_map();
-    if( !who.validate_grab( here ) ) {
+    if( !ccb::domains::character::validate_grab( who,  here ) ) {
         who.grab( object_type::NONE );
         return false;
     }
@@ -483,7 +488,7 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
         furniture_contents_weight += contained_item.weight();
     }
     str_req += furniture_contents_weight / 4_kilogram;
-    int str = who.get_arm_str();
+    int str = ccb::domains::character::get_arm_str( who );
 
     if( !canmove ) {
         // TODO: What is something?
@@ -554,7 +559,7 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
                                                ( shifting_furniture ? tripoint_rel_ms::zero : dp ) ) );
         if( std::abs( new_grab_pt.x() ) < 2 && std::abs( new_grab_pt.y() ) < 2 ) {
             who.grab( object_type::FURNITURE_ON_VEHICLE, new_grab_pt );
-            who.rebind_grab( here, fdest );
+            ccb::domains::character::rebind_grab( who,  here, fdest );
         }
         return shifting_furniture;
     } else {
@@ -563,7 +568,7 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
         here.furn_set( fpos, furn_str_id::NULL_ID(), true );
     }
 
-    who.rebind_grab( here, fdest );
+    ccb::domains::character::rebind_grab( who,  here, fdest );
 
     if( fire_intensity == 1 && !pulling_furniture ) {
         here.remove_field( fpos, fd_fire );

@@ -1,3 +1,4 @@
+#include "domains/character/char_inventory_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <activity_actor_definitions.h>
 #include <avatar.h>
@@ -1352,7 +1353,7 @@ TEST_CASE( "lua_platform_relocation_rejects_vehicle_coupled_states_without_mutat
                                                    calendar::turn_zero ) );
         REQUIRE( remote_control != item_location::nowhere );
         remote_control->active = true;
-        REQUIRE( get_avatar().has_active_item(
+        REQUIRE( ccb::domains::character::has_active_item( get_avatar(), 
                      itype_remotevehcontrol ) );
         g->setremoteveh( fixture.test_vehicle );
         REQUIRE( g->remoteveh() == fixture.test_vehicle );

@@ -1,4 +1,7 @@
 #include "dialogue_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_asked_to_train( "asked_to_train" );
 static const efftype_id effect_riding( "riding" );
@@ -88,7 +91,7 @@ std::vector<training_option_entry> build_training_options( const Character &c )
             enabled
         } );
     }
-    for( const proficiency_id &p : c.known_proficiencies() ) {
+    for( const proficiency_id &p : ccb::domains::character::known_proficiencies( c ) ) {
         entries.push_back( {
             p.c_str(),
             string_format( "%s: %s", _( "Proficiency" ), p->name() ),
@@ -236,7 +239,7 @@ bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat
 {
     map &here = get_map();
     Character &player_character = get_player_character();
-    ctx.volume = player_character.get_shout_volume();
+    ctx.volume = ccb::domains::character::get_shout_volume( player_character );
 
     ctx.available = g->get_creatures_if( [&]( const Creature & guy ) {
         if( guy.is_npc() && cata_mp::is_player_proxy( *guy.as_npc() ) ) {
@@ -270,16 +273,16 @@ bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat
 
     ctx.followers = g->get_npcs_if( [&]( const npc & guy ) {
         return !cata_mp::is_player_proxy( guy ) && guy.is_player_ally() && guy.is_following() &&
-               guy.can_hear( player_character.pos_bub(), ctx.volume );
+               ccb::domains::character::can_hear( guy,  player_character.pos_bub(), ctx.volume );
     } );
     ctx.guards = g->get_npcs_if( [&]( const npc & guy ) {
         return !cata_mp::is_player_proxy( guy ) && guy.mission == NPC_MISSION_GUARD_ALLY &&
                guy.companion_mission_role_id != "FACTION_CAMP" &&
-               guy.can_hear( player_character.pos_bub(), ctx.volume );
+               ccb::domains::character::can_hear( guy,  player_character.pos_bub(), ctx.volume );
     } );
     ctx.available_for_activities = g->get_npcs_if( [&]( const npc & guy ) {
         return !cata_mp::is_player_proxy( guy ) && guy.is_player_ally() &&
-               guy.can_hear( player_character.pos_bub(), ctx.volume ) &&
+               ccb::domains::character::can_hear( guy,  player_character.pos_bub(), ctx.volume ) &&
                guy.companion_mission_role_id != "FACTION_CAMP";
     } );
 
@@ -625,7 +628,7 @@ void finalize_game_chat( const std::string &message, const std::string &yell_msg
     }
     if( !final_msg.empty() ) {
         add_msg( _( "You yell %s" ), final_msg );
-        u.shout( string_format( _( "%s yelling %s" ), u.disp_name(), final_msg ), is_order );
+        ccb::domains::character::shout( u,  string_format( _( "%s yelling %s" ), u.disp_name(), final_msg ), is_order );
         if( cata_mp::is_client_mode() ) {
             cata_mp::mp_relay_shout( volume, is_order );
         }

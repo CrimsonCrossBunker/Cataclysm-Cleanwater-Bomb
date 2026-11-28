@@ -6,6 +6,7 @@
 #include "flexbuffer_json.h"
 #include "item_pocket.h"
 #include "json.h"
+#include "domains/character/char_inventory_ops.h"
 
 void contents_change_handler::add_unsealed( const item_location &loc )
 {
@@ -39,7 +40,7 @@ void contents_change_handler::handle_by( Character &guy )
         return !loc;
     } );
     unsealed.erase( it, unsealed.end() );
-    guy.handle_contents_changed( unsealed );
+    ccb::domains::character::handle_contents_changed( guy,  unsealed );
     unsealed.clear();
 }
 

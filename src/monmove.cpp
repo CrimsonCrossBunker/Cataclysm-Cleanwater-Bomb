@@ -73,6 +73,7 @@
 #include "viewer.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "domains/character/char_bionics_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -1518,7 +1519,7 @@ void monster::nursebot_operate( Character *dragged_foe )
                                          static_cast<float>( 77 ) - static_cast<float>( 77 ) / static_cast<float>( 10.0 ) );
 
             dragged_foe->cancel_activity();
-            get_player_character().uninstall_bionic( real_target, *this, *dragged_foe, adjusted_skill );
+            ccb::domains::character::uninstall_bionic( get_player_character(),  real_target, *this, *dragged_foe, adjusted_skill );
 
             // Remove target grab
             for( const effect &eff : dragged_foe->get_effects_with_flag( json_flag_GRAB ) ) {

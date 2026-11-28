@@ -22,6 +22,8 @@
 #include "player_activity.h"
 #include "ret_val.h"
 #include "translations.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace fermentation_vessel
 {
@@ -163,7 +165,7 @@ bool deposit( Character &who, map &here, const tripoint_bub_ms &pos, const vesse
 
 void award_gas( Character &who, item &product, int amount, int charges )
 {
-    if( amount <= 0 || !who.can_pickVolume_partial( product ) ) {
+    if( amount <= 0 || !ccb::domains::character::can_pickVolume_partial( who,  product ) ) {
         who.add_msg_if_player( _( "You released some biogas from the tank." ) );
         return;
     }
@@ -274,7 +276,7 @@ bool resolve_drain( Character &who, const item &batch, const unload_liquid_choic
         return false;
     }
     if( choice.kind == LD_CONSUME ) {
-        return who.can_eat( batch ).success();
+        return ccb::domains::character::can_eat( who,  batch ).success();
     }
     if( ( choice.kind == LD_GROUND || choice.kind == LD_KEG ) &&
         ( choice.position == position || !within_reach( who.pos_abs(), choice.position ) ) ) {
@@ -449,8 +451,8 @@ void drain_turn( player_activity &act, Character &who, const item_source &source
     // Debit first so a destination callback cannot draw the same charges.
     batch->charges -= amount;
     if( drink ) {
-        const int moves = to_moves<int>( who.get_consume_time( portion ) );
-        if( who.consume( portion, true, true ) != trinary::NONE && lifetime ) {
+        const int moves = to_moves<int>( ccb::domains::character::get_consume_time( who,  portion ) );
+        if( ccb::domains::character::consume( who,  portion, true, true ) != trinary::NONE && lifetime ) {
             who.mod_moves( -moves );
         }
     } else {

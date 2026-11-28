@@ -24,6 +24,7 @@
 #include "point.h"
 #include "type_id.h"
 #include "walking.h"
+#include "domains/character/char_movement_ops.h"
 
 static const activity_id ACT_WAIT( "ACT_WAIT" );
 
@@ -36,7 +37,7 @@ TEST_CASE( "overmap_travel_near_blocked_waypoint", "[pathfinding][overmap][activ
     map &here = get_map();
     clear_avatar();
     clear_map_without_vision();
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     dummy.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
     const tripoint_rel_ms step = GENERATE( tripoint_rel_ms::north, tripoint_rel_ms::east,
@@ -78,7 +79,7 @@ TEST_CASE( "overmap_travel_near_blocked_waypoint", "[pathfinding][overmap][activ
     dummy.assign_activity( travel_activity_actor() );
     dummy.mind().activity.do_turn( dummy );
     CHECK( dummy.has_destination() );
-    const std::vector<tripoint_bub_ms> &route = dummy.get_auto_move_route();
+    const std::vector<tripoint_bub_ms> &route = ccb::domains::character::get_auto_move_route( dummy );
     if( !route.empty() ) {
         CHECK( project_to<coords::omt>( here.get_abs( route.back() ) ) == next_omt );
         if( final_waypoint ) {
@@ -86,7 +87,7 @@ TEST_CASE( "overmap_travel_near_blocked_waypoint", "[pathfinding][overmap][activ
         }
     }
 
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
     dummy.mind().omt_path.clear();
 }
 
@@ -112,13 +113,13 @@ TEST_CASE( "automove_continues_and_arrives_across_map_shifts", "[automove][overm
     for( int step = 1; step <= distance; ++step ) {
         route.push_back( traveler.pos_bub() + direction * step );
     }
-    traveler.set_destination( route, player_activity( ACT_WAIT, 100 ) );
+    ccb::domains::character::set_destination( traveler,  route, player_activity( ACT_WAIT, 100 ) );
     int shifts = 0;
     for( int step = 0; step < distance; ++step ) {
         CAPTURE( step );
         REQUIRE( traveler.has_destination() );
-        const tripoint_abs_ms target = here.get_abs( traveler.get_auto_move_route().front() );
-        REQUIRE( traveler.get_next_auto_move_direction() != ACTION_NULL );
+        const tripoint_abs_ms target = here.get_abs( ccb::domains::character::get_auto_move_route( traveler ).front() );
+        REQUIRE( ccb::domains::character::get_next_auto_move_direction( traveler ) != ACTION_NULL );
         const std::optional<automove_step> pending = capture_automove_step( traveler, here, target );
         REQUIRE( pending );
         const tripoint_abs_sm before_map = here.get_abs_sub();
@@ -131,7 +132,7 @@ TEST_CASE( "automove_continues_and_arrives_across_map_shifts", "[automove][overm
             CHECK_FALSE( pending->context );
         }
         pending->finish( traveler, here, !moved );
-        CHECK( traveler.get_auto_move_route().size() == static_cast<size_t>( distance - step - 1 ) );
+        CHECK( ccb::domains::character::get_auto_move_route( traveler ).size() == static_cast<size_t>( distance - step - 1 ) );
     }
     CHECK( traveler.pos_abs() == destination );
     CHECK_FALSE( traveler.has_destination() );
@@ -139,7 +140,7 @@ TEST_CASE( "automove_continues_and_arrives_across_map_shifts", "[automove][overm
     if( distance == 30 ) {
         CHECK( shifts >= 2 );
     }
-    traveler.clear_destination();
+    ccb::domains::character::clear_destination( traveler );
 }
 
 TEST_CASE( "automove_map_context_checks_preserve_cancellation_and_replacement",
@@ -154,9 +155,9 @@ TEST_CASE( "automove_map_context_checks_preserve_cancellation_and_replacement",
     traveler.setpos( here, tripoint_bub_ms( 71, 66, 0 ) );
     const tripoint_abs_ms origin = traveler.pos_abs();
     const tripoint_abs_ms target = origin + tripoint_rel_ms::east;
-    traveler.set_destination( { here.get_bub( target ),
+    ccb::domains::character::set_destination( traveler,  { here.get_bub( target ),
                                 here.get_bub( target + tripoint_rel_ms::east ) } );
-    REQUIRE( traveler.get_next_auto_move_direction() != ACTION_NULL );
+    REQUIRE( ccb::domains::character::get_next_auto_move_direction( traveler ) != ACTION_NULL );
     const std::optional<automove_step> pending = capture_automove_step( traveler, here, target );
     REQUIRE( pending );
 
@@ -183,19 +184,19 @@ TEST_CASE( "automove_map_context_checks_preserve_cancellation_and_replacement",
             traveler.pos_bub() + tripoint_rel_ms::north,
             traveler.pos_bub() + tripoint_rel_ms::north * 2
         };
-        traveler.set_destination( replacement );
-        const uint64_t generation = traveler.destination_generation();
+        ccb::domains::character::set_destination( traveler,  replacement );
+        const uint64_t generation = ccb::domains::character::destination_generation( traveler );
         pending->finish( traveler, here, false );
-        CHECK( traveler.get_auto_move_route() == replacement );
-        CHECK( traveler.destination_generation() == generation );
+        CHECK( ccb::domains::character::get_auto_move_route( traveler ) == replacement );
+        CHECK( ccb::domains::character::destination_generation( traveler ) == generation );
     }
     SECTION( "completed_movement_does_not_restore_a_cancelled_route" ) {
         traveler.set_moves( 100 );
         REQUIRE( avatar_action::move( traveler, here, tripoint_rel_ms::east ) );
         REQUIRE_FALSE( pending->context );
-        traveler.clear_destination();
+        ccb::domains::character::clear_destination( traveler );
         pending->finish( traveler, here, false );
         CHECK_FALSE( traveler.is_auto_moving() );
     }
-    traveler.clear_destination();
+    ccb::domains::character::clear_destination( traveler );
 }

@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_crushed( "crushed" );
 static const furn_str_id furn_f_clear( "f_clear" );
@@ -96,7 +97,7 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
             if( who.get_grab_type() != object_type::FURNITURE ) {
                 return;
             }
-            who.invalidate_grabbed_furniture( get_abs( p ) );
+            ccb::domains::character::invalidate_grabbed_furniture( who,  get_abs( p ) );
             if( !furn_reset && who.pos_bub() + who.body_state().grab_point == p && !new_f.is_movable() ) {
                 who.add_msg_if_player( _( "The %s you were grabbing is destroyed!" ), old_f.name() );
                 who.grab( object_type::NONE );

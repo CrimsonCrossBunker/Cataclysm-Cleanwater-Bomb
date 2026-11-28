@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
 
@@ -37,7 +38,7 @@ TEST_CASE( "lua_platform_camp_task_save_load_defers_actor_reconciliation",
 
     const npc_ptr worker = make_shared_fast<npc>();
     worker->normalize();
-    worker->setID( character_id( 9302 ), true );
+    ccb::domains::character::setID( *(worker),  character_id( 9302 ), true );
     worker->set_fac( owner_id );
 
     const auto runtime_owner = cata::lua_platform::make_game_handle_runtime_owner();
@@ -116,7 +117,7 @@ TEST_CASE( "lua_platform_camp_task_save_load_defers_actor_reconciliation",
 
     const npc_ptr reloaded_worker = make_shared_fast<npc>();
     reloaded_worker->normalize();
-    reloaded_worker->setID( worker->getID(), true );
+    ccb::domains::character::setID( *(reloaded_worker),  worker->getID(), true );
     reloaded_worker->set_fac( owner_id );
     cata::lua_platform::register_npc_handle_identity( *reloaded_worker );
     const std::uint64_t reloaded_generation =
@@ -232,16 +233,16 @@ TEST_CASE( "lua_platform_camp_task_token_binds_runtime_context_and_generation",
     basecamp other_camp( "Other Task Token Camp", tripoint_abs_omt{ 27, 27, 0 } );
     npc manager;
     manager.normalize();
-    manager.setID( character_id( 9701 ), true );
+    ccb::domains::character::setID( manager,  character_id( 9701 ), true );
     npc worker;
     worker.normalize();
-    worker.setID( character_id( 9702 ), true );
+    ccb::domains::character::setID( worker,  character_id( 9702 ), true );
     npc other_manager;
     other_manager.normalize();
-    other_manager.setID( character_id( 9703 ), true );
+    ccb::domains::character::setID( other_manager,  character_id( 9703 ), true );
     npc other_worker;
     other_worker.normalize();
-    other_worker.setID( character_id( 9704 ), true );
+    ccb::domains::character::setID( other_worker,  character_id( 9704 ), true );
     const cata::lua_platform::game_handle camp_handle =
         cata::lua_platform::game_handle::from_camp( camp, {}, runtime, 19 );
     const cata::lua_platform::game_handle other_camp_handle =
@@ -318,7 +319,7 @@ TEST_CASE( "lua_platform_camp_task_unload_releases_reservation_without_cancellin
     camp.set_owner( owner_id );
     npc_ptr worker = make_shared_fast<npc>();
     worker->normalize();
-    worker->setID( character_id( 9502 ), true );
+    ccb::domains::character::setID( *(worker),  character_id( 9502 ), true );
 
     basecamp_platform_task task;
     task.camp_id = camp.platform_id();

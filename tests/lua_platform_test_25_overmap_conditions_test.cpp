@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <avatar.h>
 #include <coordinates.h>
@@ -193,7 +194,7 @@ TEST_CASE( "lua_platform_npc_overmap_conditions_match_native_beta_positions",
     avatar &player = get_avatar();
     npc partner;
     partner.normalize();
-    partner.setID( character_id( 8231 ), true );
+    ccb::domains::character::setID( partner,  character_id( 8231 ), true );
 
     const tripoint_abs_omt beta_position_omt{
         fixture.source_omt.x(), fixture.source_omt.y(),
@@ -582,7 +583,7 @@ TEST_CASE( "lua_platform_overmap_target_search_retries_with_generation_and_retur
 
     npc native_origin;
     native_origin.normalize();
-    native_origin.setID( character_id( 8271 ), true );
+    ccb::domains::character::setID( native_origin,  character_id( 8271 ), true );
     native_origin.spawn_at_precise( project_to<coords::ms>( remote_origin ) );
     avatar &player = get_avatar();
     dialogue conversation( get_talker_for( player ), get_talker_for( player ) );

@@ -85,6 +85,10 @@
 #include "visitable.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 
 static const efftype_id effect_incorporeal( "incorporeal" );
@@ -107,7 +111,7 @@ item_location Character::get_wielded_item()
 void Character::set_wielded_item( const item &to_wield )
 {
     inventory_.weapon = to_wield;
-    clear_inventory_search_cache();
+    ccb::domains::character::clear_inventory_search_cache( *this );
     invalidate_crafting_inventory();
     invalidate_weight_carried_cache();
     progression_.martial_arts_data->auto_select_style( *this );
@@ -152,8 +156,8 @@ bool Character::is_wielding( const item &target ) const
 }
 
 
-int Character::item_handling_cost( const item &it, bool penalties, int base_cost,
-                                   int charges_in_it, bool bulk_cost ) const
+int ccb::domains::character::item_handling_cost( const Character &char_self,  const item &it, bool penalties, int base_cost,
+                                   int charges_in_it, bool bulk_cost )
 {
     int mv = base_cost;
     if( penalties ) {
@@ -161,12 +165,12 @@ int Character::item_handling_cost( const item &it, bool penalties, int base_cost
         mv += std::min( 200, it.volume( false, false, charges_in_it ) / 20_ml );
     }
 
-    if( inventory_.weapon.typeId() == itype_e_handcuffs ) {
+    if( char_self.inventory_state().weapon.typeId() == itype_e_handcuffs ) {
         mv *= 4;
-    } else if( penalties && has_flag( json_flag_GRAB ) ) {
+    } else if( penalties && char_self.has_flag( json_flag_GRAB ) ) {
         // Grabbed penalty scales for grabbed arms/hands
         int pen = 2;
-        for( const effect &eff : get_effects_with_flag( json_flag_GRAB ) ) {
+        for( const effect &eff : char_self.get_effects_with_flag( json_flag_GRAB ) ) {
             if( eff.get_bp()->primary_limb_type() == bp_type::arm ||
                 eff.get_bp()->primary_limb_type() == bp_type::hand ) {
                 pen++;
@@ -178,14 +182,14 @@ int Character::item_handling_cost( const item &it, bool penalties, int base_cost
     // The following is considered as overhead and is not included in the cost when handling multiple items at once.
     if( !bulk_cost ) {
         // For single handed items use the least encumbered hand
-        if( it.is_two_handed( *this ) ) {
-            for( const bodypart_id &part : get_all_body_parts_of_type( bp_type::hand ) ) {
-                mv += encumb( part );
+        if( it.is_two_handed( char_self ) ) {
+            for( const bodypart_id &part : char_self.get_all_body_parts_of_type( bp_type::hand ) ) {
+                mv += ccb::domains::character::encumb( char_self,  part );
             }
         } else {
             int min_encumb = INT_MAX;
-            for( const bodypart_id &part : get_all_body_parts_of_type( bp_type::hand ) ) {
-                min_encumb = std::min( min_encumb, encumb( part ) );
+            for( const bodypart_id &part : char_self.get_all_body_parts_of_type( bp_type::hand ) ) {
+                min_encumb = std::min( min_encumb, ccb::domains::character::encumb( char_self,  part ) );
             }
             mv += min_encumb;
         }
@@ -194,8 +198,8 @@ int Character::item_handling_cost( const item &it, bool penalties, int base_cost
     return std::max( mv, 0 );
 }
 
-int Character::item_store_cost( const item &it, const item & /* container */, bool penalties,
-                                int base_cost ) const
+int ccb::domains::character::item_store_cost( const Character &char_self,  const item &it, const item & /* container */, bool penalties,
+                                int base_cost )
 {
     /** @EFFECT_PISTOL decreases time taken to store a pistol */
     /** @EFFECT_SMG decreases time taken to store an SMG */
@@ -205,12 +209,12 @@ int Character::item_store_cost( const item &it, const item & /* container */, bo
     /** @EFFECT_STABBING decreases time taken to store a stabbing weapon */
     /** @EFFECT_CUTTING decreases time taken to store a cutting weapon */
     /** @EFFECT_BASHING decreases time taken to store a bashing weapon */
-    float lvl = get_skill_level( it.is_gun() ? it.gun_skill() : it.melee_skill() );
-    return item_handling_cost( it, penalties, base_cost ) / ( ( lvl + 10.0f ) / 10.0f );
+    float lvl = char_self.get_skill_level( it.is_gun() ? it.gun_skill() : it.melee_skill() );
+    return ccb::domains::character::item_handling_cost( char_self,  it, penalties, base_cost ) / ( ( lvl + 10.0f ) / 10.0f );
 }
 
-int Character::item_retrieve_cost( const item &it, const item &container, bool penalties,
-                                   int base_cost ) const
+int ccb::domains::character::item_retrieve_cost( const Character &char_self,  const item &it, const item &container, bool penalties,
+                                   int base_cost )
 {
     // Drawing from a holster use the same formula as storing an item for now
     /**
@@ -223,7 +227,7 @@ int Character::item_retrieve_cost( const item &it, const item &container, bool p
          * @EFFECT_CUTTING decreases time taken to draw cutting weapons from scabbards
          * @EFFECT_BASHING decreases time taken to draw bashing weapons from holsters
          */
-    return item_store_cost( it, container, penalties, base_cost );
+    return ccb::domains::character::item_store_cost( char_self,  it, container, penalties, base_cost );
 }
 
 ret_val<void> Character::can_wield( const item &it ) const
@@ -234,7 +238,7 @@ ret_val<void> Character::can_wield( const item &it ) const
     if( has_effect( effect_incorporeal ) ) {
         return ret_val<void>::make_failure( _( "You can't wield anything while incorporeal." ) );
     }
-    if( !has_min_manipulators() ) {
+    if( !ccb::domains::character::has_min_manipulators( *this ) ) {
         return ret_val<void>::make_failure(
                    _( "You need at least one arm available to even consider wielding something." ) );
     }
@@ -261,7 +265,7 @@ ret_val<void> Character::can_wield( const item &it ) const
 
     if( is_armed() && !can_unwield( inventory_.weapon ).success() ) {
         return ret_val<void>::make_failure( _( "The %1$s prevents you from wielding the %2$s." ),
-                                            weapname(), it.tname() );
+                                            ccb::domains::character::weapname( *this ), it.tname() );
     }
     monster *mount = body_state_.mounted_creature.get();
     const itype_id mech_weapon = is_mounted() ? mount->type->mech_weapon : itype_id::NULL_ID();
@@ -269,7 +273,7 @@ ret_val<void> Character::can_wield( const item &it ) const
                         mech_weapon;
     bool armor_restricts_hands = worn_with_flag( flag_RESTRICT_HANDS );
     bool item_twohand = it.has_flag( flag_ALWAYS_TWOHAND );
-    bool missing_arms = !has_two_arms_lifting();
+    bool missing_arms = !ccb::domains::character::has_two_arms_lifting( *this );
     bool two_handed = it.is_two_handed( *this );
 
     if( two_handed &&
@@ -313,27 +317,27 @@ bool Character::has_wield_conflicts( const item &it ) const
     return is_wielding( it ) || ( is_armed() && !it.can_combine( inventory_.weapon ) );
 }
 
-bool Character::unwield()
+bool ccb::domains::character::unwield( Character &char_self )
 {
-    if( inventory_.weapon.is_null() ) {
+    if( char_self.inventory_state().weapon.is_null() ) {
         return true;
     }
 
-    if( !can_unwield( inventory_.weapon ).success() ) {
+    if( !char_self.can_unwield( char_self.inventory_state().weapon ).success() ) {
         return false;
     }
     // currently the only way to unwield NO_UNWIELD weapon is if it's a bionic that can be deactivated
-    if( inventory_.weapon.has_flag( flag_NO_UNWIELD ) ) {
-        std::optional<bionic *> bio_opt = find_bionic_by_uid( get_weapon_bionic_uid() );
-        if( !bio_opt || !deactivate_bionic( **bio_opt ) ) {
+    if( char_self.inventory_state().weapon.has_flag( flag_NO_UNWIELD ) ) {
+        std::optional<bionic *> bio_opt = char_self.find_bionic_by_uid( char_self.get_weapon_bionic_uid() );
+        if( !bio_opt || !char_self.deactivate_bionic( **bio_opt ) ) {
             return false;
         }
     } else {
-        const std::string query = string_format( _( "Stop wielding %s?" ), inventory_.weapon.tname() );
-        if( !dispose_item( item_location( *this, &inventory_.weapon ), query ) ) {
+        const std::string query = string_format( _( "Stop wielding %s?" ), char_self.inventory_state().weapon.tname() );
+        if( !char_self.dispose_item( item_location( char_self, &char_self.inventory_state().weapon ), query ) ) {
             return false;
         }
-        inventory_.inv->unsort();
+        char_self.inventory_state().inv->unsort();
     }
 
     return true;
@@ -343,83 +347,83 @@ bool Character::unwield()
 
 bool Character::wield( item &it, std::optional<int> obtain_cost, bool combat )
 {
-    return wield_impl( it, obtain_cost, combat, nullptr, nullptr );
+    return ccb::domains::character::wield_impl( *this,  it, obtain_cost, combat, nullptr, nullptr );
 }
 
-bool Character::wield_transferred_item( item_location &source, Character &donor )
+bool ccb::domains::character::wield_transferred_item( Character &char_self,  item_location &source, Character &donor )
 {
-    if( !source || &donor == this || !source.held_by( donor ) || has_wield_conflicts( *source ) ||
+    if( !source || &donor == (&char_self) || !source.held_by( donor ) || char_self.has_wield_conflicts( *source ) ||
         resolve_item_source( donor, get_map(), capture_item_source( donor, source ) ) != source ) {
         return false;
     }
     item prepared = *source;
-    prepared.set_owner( *this );
-    return wield_impl( prepared, std::nullopt, true, &source, nullptr );
+    prepared.set_owner( char_self );
+    return ccb::domains::character::wield_impl( char_self,  prepared, std::nullopt, true, &source, nullptr );
 }
 
-bool Character::wield_impl( item &it, std::optional<int> obtain_cost, bool combat,
+bool ccb::domains::character::wield_impl( Character &char_self,  item &it, std::optional<int> obtain_cost, bool combat,
                             item_location *source, item_location *result, int source_charges )
 {
-    const character_action_guard lifetime( *this );
-    invalidate_inventory_validity_cache();
-    invalidate_leak_level_cache();
+    const character_action_guard lifetime( char_self );
+    char_self.invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_leak_level_cache( char_self );
 
-    item_location wielded = get_wielded_item();
+    item_location wielded = char_self.get_wielded_item();
 
-    if( has_wield_conflicts( it ) ) {
-        const bool is_unwielding = is_wielding( it );
-        const auto ret = can_unwield( it );
+    if( char_self.has_wield_conflicts( it ) ) {
+        const bool is_unwielding = char_self.is_wielding( it );
+        const auto ret = char_self.can_unwield( it );
 
         if( !ret.success() ) {
-            add_msg_if_player( m_info, "%s", ret.c_str() );
+            char_self.add_msg_if_player( m_info, "%s", ret.c_str() );
             return false;
         }
 
         if( !is_unwielding && wielded->has_item( it ) ) {
-            add_msg_if_player( m_info,
+            char_self.add_msg_if_player( m_info,
                                _( "You need to put the bag away before trying to wield something from it." ) );
             return false;
         }
 
-        if( !unwield() ) {
+        if( !ccb::domains::character::unwield( char_self ) ) {
             return false;
         }
 
         if( is_unwielding ) {
-            if( !progression_.martial_arts_data->selected_is_none() ) {
-                progression_.martial_arts_data->martialart_use_message( *this );
+            if( !char_self.progression().martial_arts_data->selected_is_none() ) {
+                char_self.progression().martial_arts_data->martialart_use_message( char_self );
             }
             return true;
         }
     }
 
-    if( !can_wield( it ).success() ) {
+    if( !char_self.can_wield( it ).success() ) {
         return false;
     }
     bool combine_stacks = wielded && it.can_combine( *wielded );
-    mind_.cached_info.erase( "weapon_value" );
+    char_self.mind().cached_info.erase( "weapon_value" );
 
     // Wielding from inventory is relatively slow and does not improve with increasing weapon skill.
     // Worn items (including guns with shoulder straps) are faster but still slower
     // than a skilled player with a holster.
     // There is an additional penalty when wielding items from the inventory whilst currently grabbed.
 
-    bool worn = is_worn( it );
+    bool worn = char_self.is_worn( it );
 
     // Ideally the cost should be calculated from wield(item_location), but as backup try it here.
-    const int mv = obtain_cost.value_or( item_handling_cost( it, true,
+    const int mv = obtain_cost.value_or( ccb::domains::character::item_handling_cost( char_self,  it, true,
         INVENTORY_HANDLING_PENALTY / ( worn ? 2 : 1 ) ) );
 
     if( worn ) {
-        it.on_takeoff( *this );
+        it.on_takeoff( char_self );
     }
 
     add_msg_debug( debugmode::DF_AVATAR, "wielding took %d moves", mv );
-    mod_moves( -mv );
+    char_self.mod_moves( -mv );
 
     item to_wield;
-    if( has_item( it ) ) {
-        to_wield = i_rem( &it );
+    if( char_self.has_item( it ) ) {
+        to_wield = char_self.i_rem( &it );
     } else {
         // is_null means fists
         to_wield = it.is_null() ? item() : it;
@@ -428,11 +432,11 @@ bool Character::wield_impl( item &it, std::optional<int> obtain_cost, bool comba
     if( combine_stacks ) {
         wielded->combine( to_wield );
     } else {
-        set_wielded_item( to_wield );
+        char_self.set_wielded_item( to_wield );
     }
 
     // set_wielded_item invalidates the weapon item_location, so get it again
-    wielded = get_wielded_item();
+    wielded = char_self.get_wielded_item();
     if( source ) {
         if( source_charges > 0 && *source && ( *source )->count_by_charges() &&
             ( *source )->charges > source_charges ) {
@@ -449,22 +453,22 @@ bool Character::wield_impl( item &it, std::optional<int> obtain_cost, bool comba
     if( wielded ) {
         craft_relocated( wielded );
     }
-    body_state_.recoil = MAX_RECOIL;
+    char_self.body_state().recoil = MAX_RECOIL;
 
     // if fists are wielded get_wielded_item returns item_location::nowhere, which is a nullptr
     if( wielded ) {
-        inventory_.last_item = wielded->typeId();
-        wielded->on_wield( *this, combat );
+        char_self.inventory_state().last_item = wielded->typeId();
+        wielded->on_wield( char_self, combat );
         if( !lifetime || !wielded ) {
             return true;
         }
-        inventory_.inv->update_invlet( *wielded );
-        inventory_.inv->update_cache_with_item( *wielded );
-        cata::event e = cata::event::make<event_type::character_wields_item>( getID(), inventory_.last_item );
-        get_event_bus().send_with_talker( this, &wielded, e );
+        char_self.inventory_state().inv->update_invlet( *wielded );
+        char_self.inventory_state().inv->update_cache_with_item( *wielded );
+        cata::event e = cata::event::make<event_type::character_wields_item>( char_self.getID(), char_self.inventory_state().last_item );
+        get_event_bus().send_with_talker( (&char_self), &wielded, e );
     } else {
-        inventory_.last_item = to_wield.typeId();
-        get_event_bus().send<event_type::character_wields_item>( getID(), item().typeId() );
+        char_self.inventory_state().last_item = to_wield.typeId();
+        get_event_bus().send<event_type::character_wields_item>( char_self.getID(), item().typeId() );
     }
     return true;
 }
@@ -491,22 +495,22 @@ bool Character::wield( item_location loc, bool remove_old )
     return true;
 }
 
-bool Character::wield_charges( item_location source, int quantity )
+bool ccb::domains::character::wield_charges( Character &char_self,  item_location source, int quantity )
 {
     if( !source || !source->count_by_charges() || quantity <= 0 || quantity >= source->charges ||
-        !source->all_items_top().empty() || is_wielding( *source ) || is_worn( *source ) ) {
+        !source->all_items_top().empty() || char_self.is_wielding( *source ) || char_self.is_worn( *source ) ) {
         return false;
     }
     item selected( *source );
     selected.charges = quantity;
-    if( has_wield_conflicts( selected ) ) {
+    if( char_self.has_wield_conflicts( selected ) ) {
         return false;
     }
-    return wield_impl( selected, source.obtain_cost( *this, quantity ), true, &source, nullptr,
+    return ccb::domains::character::wield_impl( char_self,  selected, source.obtain_cost( char_self, quantity ), true, &source, nullptr,
                        quantity );
 }
 
-bool Character::wield_contents( item &container, item *internal_item, bool penalties,
+bool ccb::domains::character::wield_contents( Character &char_self,  item &container, item *internal_item, bool penalties,
                                 int base_cost )
 {
     // if index not specified and container has multiple items then ask the player to choose one
@@ -539,47 +543,47 @@ bool Character::wield_contents( item &container, item *internal_item, bool penal
         return false;
     }
 
-    const ret_val<void> ret = can_wield( *internal_item );
+    const ret_val<void> ret = char_self.can_wield( *internal_item );
     if( !ret.success() ) {
-        add_msg_if_player( m_info, "%s", ret.c_str() );
+        char_self.add_msg_if_player( m_info, "%s", ret.c_str() );
         return false;
     }
     int mv = 0;
 
-    if( has_wield_conflicts( *internal_item ) ) {
-        if( !unwield() ) {
+    if( char_self.has_wield_conflicts( *internal_item ) ) {
+        if( !ccb::domains::character::unwield( char_self ) ) {
             return false;
         }
-        inventory_.inv->unsort();
+        char_self.inventory_state().inv->unsort();
     }
 
     // for holsters, we should not include the cost of wielding the holster itself
     // The cost of wielding the holster was already added earlier in avatar_action::use_item.
     // As we couldn't make sure back then what action was going to be used, we remove the cost now.
-    item_location il = item_location( *this, &container );
-    mv -= il.obtain_cost( *this );
-    mv += item_retrieve_cost( *internal_item, container, penalties, base_cost );
+    item_location il = item_location( char_self, &container );
+    mv -= il.obtain_cost( char_self );
+    mv += ccb::domains::character::item_retrieve_cost( char_self,  *internal_item, container, penalties, base_cost );
 
-    if( internal_item->stacks_with( inventory_.weapon, true ) ) {
-        inventory_.weapon.combine( *internal_item );
+    if( internal_item->stacks_with( char_self.inventory_state().weapon, true ) ) {
+        char_self.inventory_state().weapon.combine( *internal_item );
     } else {
-        inventory_.weapon = std::move( *internal_item );
+        char_self.inventory_state().weapon = std::move( *internal_item );
     }
     container.remove_item( *internal_item );
     container.on_contents_changed();
 
-    inventory_.inv->update_invlet( inventory_.weapon );
-    inventory_.inv->update_cache_with_item( inventory_.weapon );
-    inventory_.last_item = inventory_.weapon.typeId();
+    char_self.inventory_state().inv->update_invlet( char_self.inventory_state().weapon );
+    char_self.inventory_state().inv->update_cache_with_item( char_self.inventory_state().weapon );
+    char_self.inventory_state().last_item = char_self.inventory_state().weapon.typeId();
 
-    mod_moves( -mv );
+    char_self.mod_moves( -mv );
 
-    progression_.martial_arts_data->auto_select_style( *this );
-    inventory_.weapon.on_wield( *this );
+    char_self.progression().martial_arts_data->auto_select_style( char_self );
+    char_self.inventory_state().weapon.on_wield( char_self );
 
-    item_location loc( *this, &inventory_.weapon );
-    cata::event e = cata::event::make<event_type::character_wields_item>( getID(), inventory_.weapon.typeId() );
-    get_event_bus().send_with_talker( this, &loc, e );
+    item_location loc( char_self, &char_self.inventory_state().weapon );
+    cata::event e = cata::event::make<event_type::character_wields_item>( char_self.getID(), char_self.inventory_state().weapon.typeId() );
+    get_event_bus().send_with_talker( (&char_self), &loc, e );
 
     return true;
 }
@@ -657,7 +661,7 @@ void Character::store( item &container, item &put, bool penalties, int base_cost
         if( total_stored <= 0 ) {
             return;
         }
-        mod_moves( -item_store_cost( put, container, penalties, base_cost ) );
+        mod_moves( -ccb::domains::character::item_store_cost( *this,  put, container, penalties, base_cost ) );
         if( total_stored >= put.charges ) {
             i_rem( &put );
         } else {
@@ -703,7 +707,7 @@ void Character::store( item &container, item &put, bool penalties, int base_cost
             rollback_split();
             return;
         }
-        mod_moves( -item_store_cost( put, container, penalties, base_cost ) );
+        mod_moves( -ccb::domains::character::item_store_cost( *this,  put, container, penalties, base_cost ) );
         if( !put.count_by_charges() || charges_stored >= put.charges ) {
             i_rem( &put );
         } else {
@@ -715,7 +719,7 @@ void Character::store( item &container, item &put, bool penalties, int base_cost
             rollback_split();
             return;
         }
-        mod_moves( -item_store_cost( put, container, penalties, base_cost ) );
+        mod_moves( -ccb::domains::character::item_store_cost( *this,  put, container, penalties, base_cost ) );
         i_rem( &put );
     }
     craft_relocated( item_location( *this, target_container ) );
@@ -738,7 +742,7 @@ void Character::store( item_pocket *pocket, item &put, bool penalties, int base_
     if( !result.success() ) {
         return;
     }
-    mod_moves( -std::max( item_store_cost( put, null_item_reference(), penalties, base_cost ),
+    mod_moves( -std::max( ccb::domains::character::item_store_cost( *this,  put, null_item_reference(), penalties, base_cost ),
                           pocket->obtain_cost( put ) ) );
     i_rem( &put );
     result.value()->on_pickup( *this );

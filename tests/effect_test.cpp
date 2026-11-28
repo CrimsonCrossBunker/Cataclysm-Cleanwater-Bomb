@@ -24,6 +24,8 @@
 #include "point.h"
 #include "stomach.h"
 #include "type_id.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 class Creature;
 
@@ -663,7 +665,7 @@ TEST_CASE( "bleed_effect_attribution", "[effect][bleed][monster]" )
         WHEN( "when player cuts npc" ) {
 
             npc &test_npc = *spawn_npc( player.pos_bub().xy() + point::south_west, "thug" );
-            test_npc.clear_worn(); // Ensure the victim doesn't generate with too much protection.
+            ccb::domains::character::clear_worn( test_npc ); // Ensure the victim doesn't generate with too much protection.
             REQUIRE( test_npc.get_hp() == test_npc.get_hp_max() );
             THEN( "bleed effect gets attributed to player" ) {
                 test_npc.deal_damage( player.as_character(), body_part_torso, cut_damage );
@@ -678,7 +680,7 @@ TEST_CASE( "bleed_effect_attribution", "[effect][bleed][monster]" )
     GIVEN( "two npcs" ) {
         npc &npc_src = *spawn_npc( player.pos_bub().xy() + point::south, "bandit" );
         npc &npc_dst = *spawn_npc( player.pos_bub().xy() + point::south_east, "thug" );
-        npc_dst.clear_worn(); // Ensure the victim doesn't generate with too much protection.
+        ccb::domains::character::clear_worn( npc_dst ); // Ensure the victim doesn't generate with too much protection.
         WHEN( "when npc_src cuts npc_dst" ) {
             REQUIRE( npc_dst.get_hp() == npc_dst.get_hp_max() );
             THEN( "bleed effect gets attributed to npc_src" ) {
@@ -723,7 +725,7 @@ TEST_CASE( "Vitamin_Effects", "[effect][vitamins]" )
     REQUIRE( subject.vitamin_get( vitx ) == 0 );
 
     // Track 5 hours under the effect, and register the affected vitamins after
-    subject.consume( food1 );
+    ccb::domains::character::consume( subject,  food1 );
     for( time_duration turn = 0_turns; turn < 5_hours; turn += 1_turns ) {
         calendar::turn += 1_turns;
         subject.update_body();
@@ -736,7 +738,7 @@ TEST_CASE( "Vitamin_Effects", "[effect][vitamins]" )
     clear_avatar();
     REQUIRE( subject.vitamin_get( vitv ) == 0 );
     REQUIRE( subject.vitamin_get( vitx ) == 0 );
-    subject.consume( food2 );
+    ccb::domains::character::consume( subject,  food2 );
     for( time_duration turn = 0_turns; turn < 5_hours; turn += 1_turns ) {
         calendar::turn += 1_turns;
         subject.update_body();

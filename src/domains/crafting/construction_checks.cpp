@@ -76,6 +76,7 @@
 
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const json_character_flag json_flag_PSYCHOPATH( "PSYCHOPATH" );
 static const morale_type morale_gravedigger( "morale_gravedigger" );
@@ -356,7 +357,7 @@ void construct::do_turn_shovel( const tripoint_bub_ms &p, Character &who )
         //~ Sound of a shovel digging a pit at work!
         sounds::sound( p, 10, sounds::sound_t::activity, _( "hsh!" ) );
     }
-    if( !who.knows_trap( p ) ) {
+    if( !ccb::domains::character::knows_trap( who,  p ) ) {
         get_map().maybe_trigger_trap( p, who, true );
     }
 }

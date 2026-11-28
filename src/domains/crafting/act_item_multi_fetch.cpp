@@ -90,6 +90,8 @@
 #include "weather.h"
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_MULTIPLE_CONSTRUCTION( "ACT_MULTIPLE_CONSTRUCTION" );
 
@@ -126,7 +128,7 @@ fetch_required_activity_actor::requirements_map( Character &you,
     }
     for( const tripoint_bub_ms &elem : mgr.get_point_set_loot(
              you.pos_abs(), distance, you.is_npc() &&
-             !you.is_player_controlled(), ccb::internal::crafting_split::act_item_fac_id( you ), &query ) ) {
+             !ccb::domains::character::is_player_controlled( you ), ccb::internal::crafting_split::act_item_fac_id( you ), &query ) ) {
         // if there is a loot zone that's already near the work spot, we don't want it to be added twice.
         if( std::find( already_there_spots.begin(), already_there_spots.end(),
                        elem ) != already_there_spots.end() ) {
@@ -395,7 +397,7 @@ bool fetch_required_activity_actor::fetch_activity(
         requirements_map( you, distance );
     int pickup_count = 1;
     map_stack items_there = here.i_at( src_loc );
-    const units::volume volume_allowed = you.free_space();
+    const units::volume volume_allowed = ccb::domains::character::free_space( you );
     const units::mass weight_allowed = you.weight_capacity() - you.weight_carried();
 
     // if the items are in vehicle cargo, move them to their position

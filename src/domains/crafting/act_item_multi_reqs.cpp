@@ -90,6 +90,8 @@
 #include "weather.h"
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
@@ -150,7 +152,7 @@ bool are_requirements_nearby(
         check_weight_if( you.mind().backlog.front().id() ) );
 
     if( check_weight ) {
-        volume_allowed = you.free_space();
+        volume_allowed = ccb::domains::character::free_space( you );
         weight_allowed = you.weight_capacity() - you.weight_carried();
     }
 
@@ -583,7 +585,7 @@ void add_basecamp_storage_to_loot_zone_list(
     std::vector<tripoint_bub_ms> &loot_zone_spots, std::vector<tripoint_bub_ms> &combined_spots )
 {
     const auto query = active_zone_query( you );
-    if( npc *const guy = you.is_player_controlled() ? nullptr : dynamic_cast<npc *>( &you ) ) {
+    if( npc *const guy = ccb::domains::character::is_player_controlled( you ) ? nullptr : dynamic_cast<npc *>( &you ) ) {
         map &here = get_map();
         if( guy->assigned_camp &&
             mgr.has_near( zone_type_CAMP_STORAGE, here.get_abs( src_loc ), MAX_VIEW_DISTANCE,

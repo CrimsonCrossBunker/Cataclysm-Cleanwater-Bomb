@@ -142,6 +142,8 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const activity_id ACT_JACKHAMMER( "ACT_JACKHAMMER" );
 static const activity_id ACT_PICKAXE( "ACT_PICKAXE" );
@@ -167,7 +169,7 @@ std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms 
                                get_map().get_abs( pos ) ) ) ) {
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
 
@@ -243,7 +245,7 @@ std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms 
 
 std::optional<int> iuse::makemound( Character *who, item *tool, const tripoint_bub_ms &position )
 {
-    if( !who || !tool || who->cant_do_mounted() ) {
+    if( !who || !tool || ccb::domains::character::cant_do_mounted( *(who) ) ) {
         return std::nullopt;
     }
     map &here = get_map();
@@ -264,7 +266,7 @@ std::optional<int> iuse::dig( Character *p, item *it, const tripoint_bub_ms & )
                   it->typeId().str() );
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
 
@@ -288,7 +290,7 @@ std::optional<int> iuse::dig_channel( Character *p, item *it, const tripoint_bub
                   it->typeId().str() );
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
 
@@ -308,7 +310,7 @@ std::optional<int> iuse::fill_pit( Character *p, item *it, const tripoint_bub_ms
                   it->typeId().str() );
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
 
@@ -328,7 +330,7 @@ std::optional<int> iuse::clear_rubble( Character *p, item *it, const tripoint_bu
                   it->typeId().str() );
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
 
@@ -343,7 +345,7 @@ std::optional<int> iuse::clear_rubble( Character *p, item *it, const tripoint_bu
 
 std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
 {
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     map &here = get_map();
@@ -402,7 +404,7 @@ static std::optional<int> dig_tool( Character *p, item *it, const tripoint_bub_m
     if( !it->ammo_sufficient( p ) ) {
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( p->cant_do_underwater() ) {
@@ -455,7 +457,7 @@ static std::optional<int> dig_tool( Character *p, item *it, const tripoint_bub_m
     if( activity == ACT_PICKAXE ) {
         /** @EFFECT_STR decreases time to dig with a pickaxe */
         digging_time += ( ( CHARACTER_STAT_MAX + 4 ) -
-                          std::min( p->get_arm_str(), CHARACTER_STAT_MAX ) ) * 5_minutes;
+                          std::min( ccb::domains::character::get_arm_str( *(p) ), CHARACTER_STAT_MAX ) ) * 5_minutes;
     }
 
     if( here.has_flag( ter_furn_flag::TFLAG_FLAT, pnt ) ) {
@@ -489,7 +491,7 @@ std::optional<int> iuse::jackhammer( Character *p, item *it, const tripoint_bub_
 
 std::optional<int> iuse::pick_lock( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    if( !p || !it || p->cant_do_mounted() ) {
+    if( !p || !it || ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     map &here = get_map();

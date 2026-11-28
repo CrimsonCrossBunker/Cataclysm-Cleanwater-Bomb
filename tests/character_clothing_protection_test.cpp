@@ -25,6 +25,9 @@
 #include "units.h"
 #include "weather.h"
 #include "weather_type.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const damage_type_id damage_heat( "heat" );
 static const itype_id itype_test_extra_bodypart_clothing( "test_extra_bodypart_clothing" );
@@ -54,12 +57,12 @@ TEST_CASE( "worn_clothing_provides_wind_resistance", "[character][clothing][wind
     avatar &dummy = get_avatar();
     clear_character( dummy );
 
-    const std::map<bodypart_id, int> unprotected = dummy.get_wind_resistance();
+    const std::map<bodypart_id, int> unprotected = ccb::domains::character::get_wind_resistance( dummy );
     CHECK( unprotected.at( body_part_torso ) == 0 );
 
     dummy.wear_item( item( itype_test_protective_clothing ), false );
 
-    const std::map<bodypart_id, int> protected_parts = dummy.get_wind_resistance();
+    const std::map<bodypart_id, int> protected_parts = ccb::domains::character::get_wind_resistance( dummy );
     CHECK( protected_parts.at( body_part_torso ) == 100 );
     CHECK( protected_parts.at( body_part_head ) == 0 );
 }
@@ -91,7 +94,7 @@ TEST_CASE( "wind_resistance_is_applied_independently_per_body_part", "[character
             dummy.wear_item( item( itype_test_protective_clothing ), false );
         }
 
-        dummy.update_bodytemp();
+        ccb::domains::character::update_bodytemp( dummy );
         return dummy.get_part_frostbite_timer( body_part_hand_l );
     };
 
@@ -112,10 +115,10 @@ TEST_CASE( "worn_clothing_protects_from_wetting", "[character][clothing][wetting
     dummy.set_part_wetness( body_part_torso, 0 );
     dummy.set_part_wetness( body_part_head, 0 );
 
-    dummy.drench( 100, { body_part_torso }, false );
+    ccb::domains::character::drench( dummy,  100, { body_part_torso }, false );
     CHECK( dummy.get_part_wetness( body_part_torso ) == 0 );
 
-    dummy.drench( 100, { body_part_head }, false );
+    ccb::domains::character::drench( dummy,  100, { body_part_head }, false );
     CHECK( dummy.get_part_wetness( body_part_head ) > 0 );
 }
 
@@ -124,9 +127,9 @@ TEST_CASE( "worn_clothing_protects_from_heat", "[character][clothing][heat]" )
     avatar &dummy = get_avatar();
     clear_character( dummy );
 
-    const std::map<bodypart_id, int> unprotected = dummy.get_all_armor_type( damage_heat );
+    const std::map<bodypart_id, int> unprotected = ccb::domains::character::get_all_armor_type( dummy,  damage_heat );
     dummy.wear_item( item( itype_test_protective_clothing ), false );
-    const std::map<bodypart_id, int> protected_parts = dummy.get_all_armor_type( damage_heat );
+    const std::map<bodypart_id, int> protected_parts = ccb::domains::character::get_all_armor_type( dummy,  damage_heat );
 
     CHECK( protected_parts.at( body_part_torso ) > unprotected.at( body_part_torso ) );
     CHECK( protected_parts.at( body_part_head ) == unprotected.at( body_part_head ) );

@@ -21,6 +21,7 @@
 #include "translation.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_combat_ops.h"
 
 static const gun_mode_id gun_mode_AUTO( "AUTO" );
 static const gun_mode_id gun_mode_BURST( "BURST" );
@@ -103,7 +104,7 @@ TEST_CASE( "trained_rifle_shooters_can_hold_a_close_automatic_burst",
     const int kick = rifle.gun_recoil( shooter );
     REQUIRE( kick > 0 );
 
-    firearm_burst_recoil control( shooter.get_arm_str(), shooter.get_skill_level( skill_rifle ),
+    firearm_burst_recoil control( ccb::domains::character::get_arm_str( shooter ), shooter.get_skill_level( skill_rifle ),
                                   mode.rpm );
     const double second_shot = control.after_shot( kick );
     const double third_shot = control.after_shot( kick );
@@ -114,7 +115,7 @@ TEST_CASE( "trained_rifle_shooters_can_hold_a_close_automatic_burst",
         const double recoil = control.after_shot( kick );
         if( fired >= 5 ) {
             // Aimed shots after settling stay inside a standing medium target at four tiles.
-            const double dispersion = shooter.total_gun_dispersion( rifle, aim + recoil, 0 ).max();
+            const double dispersion = ccb::domains::character::total_gun_dispersion( shooter,  rifle, aim + recoil, 0 ).max();
             CHECK( iso_tangent( 4, units::from_arcmin( dispersion + 11.0 ) ) <
                    occupied_tile_fraction( creature_size::medium ) );
             CHECK( recoil < second_shot );
@@ -167,7 +168,7 @@ TEST_CASE( "faster_cyclic_rate_and_lower_weapon_kick_tighten_the_second_shot",
     REQUIRE( m16_kick > kord_kick );
     REQUIRE( kord_kick > 0 );
 
-    const int arm_strength = shooter.get_arm_str();
+    const int arm_strength = ccb::domains::character::get_arm_str( shooter );
     const double m16_second = firearm_burst_recoil( arm_strength, 7.0f, m16_rpm ).after_shot(
                                   m16_kick );
     const double faster_second = firearm_burst_recoil( arm_strength, 7.0f, kord_rpm ).after_shot(

@@ -91,6 +91,7 @@
 #include "weather.h"
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 static const activity_id ACT_MULTIPLE_BUTCHER( "ACT_MULTIPLE_BUTCHER" );
@@ -551,7 +552,7 @@ std::optional<bool> route( Character &you, player_activity &act, const tripoint_
             // we don't need to check for safe mode,
             // activity will be restarted only if
             // player arrives on destination tile
-            you.set_destination( route, act );
+            ccb::domains::character::set_destination( you,  route, act );
             return true;
         }
     }

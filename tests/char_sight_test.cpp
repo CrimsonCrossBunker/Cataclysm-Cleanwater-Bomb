@@ -22,6 +22,8 @@
 #include "point.h"
 #include "type_id.h"
 #include "weather_type.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_boomered( "boomered" );
 static const efftype_id effect_darkness( "darkness" );
@@ -87,7 +89,7 @@ TEST_CASE( "light_and_fine_detail_vision_mod", "[character][sight][light][vision
     SECTION( "wielding a bright lamp" ) {
         item lamp( itype_test_lamp );
         dummy.wield( lamp );
-        REQUIRE( dummy.active_light() == Approx( 15.0f ) );
+        REQUIRE( ccb::domains::character::active_light( dummy ) == Approx( 15.0f ) );
 
         // 1.0 is LIGHT_AMBIENT_LIT or brighter
         CHECK( dummy.fine_detail_vision_mod() == Approx( 1.0f ) );
@@ -193,7 +195,7 @@ TEST_CASE( "character_sight_limits", "[character][sight][vision]" )
         REQUIRE_FALSE( g->is_in_sunlight( dummy.pos_bub() ) );
 
         THEN( "sight limit is" << MAX_VIEW_DISTANCE << "tiles away" ) {
-            dummy.recalc_sight_limits();
+            ccb::domains::character::recalc_sight_limits( dummy );
             CHECK( dummy.unimpaired_range() == MAX_VIEW_DISTANCE );
         }
     }
@@ -203,8 +205,8 @@ TEST_CASE( "character_sight_limits", "[character][sight][vision]" )
         REQUIRE( dummy.worn_with_flag( flag_BLIND ) );
 
         THEN( "impaired sight, with 0 tiles of range" ) {
-            dummy.recalc_sight_limits();
-            CHECK( dummy.sight_impaired() );
+            ccb::domains::character::recalc_sight_limits( dummy );
+            CHECK( ccb::domains::character::sight_impaired( dummy ) );
             CHECK( dummy.unimpaired_range() == 0 );
         }
     }
@@ -214,8 +216,8 @@ TEST_CASE( "character_sight_limits", "[character][sight][vision]" )
         REQUIRE( dummy.has_effect( effect_boomered ) );
 
         THEN( "impaired sight, with 1 tile of range" ) {
-            dummy.recalc_sight_limits();
-            CHECK( dummy.sight_impaired() );
+            ccb::domains::character::recalc_sight_limits( dummy );
+            CHECK( ccb::domains::character::sight_impaired( dummy ) );
             CHECK( dummy.unimpaired_range() == 1 );
         }
     }
@@ -225,12 +227,12 @@ TEST_CASE( "character_sight_limits", "[character][sight][vision]" )
         REQUIRE( dummy.has_trait( trait_MYOPIC ) );
 
         WHEN( "without glasses" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             REQUIRE_FALSE( dummy.worn_with_flag( flag_FIX_NEARSIGHT ) );
 
             THEN( "impaired sight, with 12 tiles of range" ) {
-                dummy.recalc_sight_limits();
-                CHECK( dummy.sight_impaired() );
+                ccb::domains::character::recalc_sight_limits( dummy );
+                CHECK( ccb::domains::character::sight_impaired( dummy ) );
                 CHECK( dummy.unimpaired_range() == 12 );
             }
         }
@@ -240,8 +242,8 @@ TEST_CASE( "character_sight_limits", "[character][sight][vision]" )
             REQUIRE( dummy.worn_with_flag( flag_FIX_NEARSIGHT ) );
 
             THEN( "unimpaired sight, with " << MAX_VIEW_DISTANCE << " tiles of range" ) {
-                dummy.recalc_sight_limits();
-                CHECK_FALSE( dummy.sight_impaired() );
+                ccb::domains::character::recalc_sight_limits( dummy );
+                CHECK_FALSE( ccb::domains::character::sight_impaired( dummy ) );
                 CHECK( dummy.unimpaired_range() == MAX_VIEW_DISTANCE );
             }
         }
@@ -252,8 +254,8 @@ TEST_CASE( "character_sight_limits", "[character][sight][vision]" )
         REQUIRE( dummy.has_effect( effect_darkness ) );
 
         THEN( "impaired sight, with 10 tiles of range" ) {
-            dummy.recalc_sight_limits();
-            CHECK( dummy.sight_impaired() );
+            ccb::domains::character::recalc_sight_limits( dummy );
+            CHECK( ccb::domains::character::sight_impaired( dummy ) );
             CHECK( dummy.unimpaired_range() == 10 );
         }
     }
@@ -289,7 +291,7 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
         dummy.toggle_trait( trait_URSINE_EYE );
         REQUIRE( dummy.has_trait( trait_URSINE_EYE ) );
 
-        dummy.clear_worn();
+        ccb::domains::character::clear_worn( dummy );
         REQUIRE_FALSE( dummy.worn_with_flag( flag_FIX_NEARSIGHT ) );
 
         WHEN( "under a new moon" ) {
@@ -299,8 +301,8 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
             REQUIRE( light_here == Approx( LIGHT_AMBIENT_MINIMAL ) );
 
             THEN( "unimpaired sight, with 7 tiles of range" ) {
-                dummy.recalc_sight_limits();
-                CHECK_FALSE( dummy.sight_impaired() );
+                ccb::domains::character::recalc_sight_limits( dummy );
+                CHECK_FALSE( ccb::domains::character::sight_impaired( dummy ) );
                 CHECK( dummy.unimpaired_range() == MAX_VIEW_DISTANCE );
                 CHECK( dummy.sight_range( light_here ) == 7 );
             }
@@ -313,8 +315,8 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
             REQUIRE( light_here == Approx( LIGHT_AMBIENT_DIM ).margin( 1.0f ) );
 
             THEN( "unimpaired sight, with 8 tiles of range" ) {
-                dummy.recalc_sight_limits();
-                CHECK_FALSE( dummy.sight_impaired() );
+                ccb::domains::character::recalc_sight_limits( dummy );
+                CHECK_FALSE( ccb::domains::character::sight_impaired( dummy ) );
                 CHECK( dummy.unimpaired_range() == MAX_VIEW_DISTANCE );
                 CHECK( dummy.sight_range( light_here ) == 8 );
             }
@@ -327,8 +329,8 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
             REQUIRE( light_here == Approx( 7 ) );
 
             THEN( "unimpaired sight, with 27 tiles of range" ) {
-                dummy.recalc_sight_limits();
-                CHECK_FALSE( dummy.sight_impaired() );
+                ccb::domains::character::recalc_sight_limits( dummy );
+                CHECK_FALSE( ccb::domains::character::sight_impaired( dummy ) );
                 CHECK( dummy.unimpaired_range() == MAX_VIEW_DISTANCE );
                 CHECK( dummy.sight_range( light_here ) == 18 );
             }
@@ -342,8 +344,8 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
             REQUIRE( light_here == Approx( 100.0f ).margin( 1 ) );
 
             THEN( "impaired sight, with 12 tiles of range" ) {
-                dummy.recalc_sight_limits();
-                CHECK( dummy.sight_impaired() );
+                ccb::domains::character::recalc_sight_limits( dummy );
+                CHECK( ccb::domains::character::sight_impaired( dummy ) );
                 CHECK( dummy.unimpaired_range() == 12 );
                 CHECK( dummy.sight_range( light_here ) == 12 );
             }
@@ -354,8 +356,8 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
                 REQUIRE( dummy.worn_with_flag( flag_FIX_NEARSIGHT ) );
 
                 THEN( "unimpaired sight, with 87 tiles of range" ) {
-                    dummy.recalc_sight_limits();
-                    CHECK_FALSE( dummy.sight_impaired() );
+                    ccb::domains::character::recalc_sight_limits( dummy );
+                    CHECK_FALSE( ccb::domains::character::sight_impaired( dummy ) );
                     CHECK( dummy.unimpaired_range() == MAX_VIEW_DISTANCE );
                     CHECK( dummy.sight_range( light_here ) == 87 );
                 }

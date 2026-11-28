@@ -116,6 +116,7 @@
 #include "weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_pet( "pet" );
 static const itype_id itype_char_smoker( "char_smoker" );
@@ -322,7 +323,7 @@ void deploy_furn_actor::load( const JsonObject &obj, const std::string & )
 static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
         map *here, const tripoint_bub_ms &pos )
 {
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return ret_val<tripoint_bub_ms>::make_failure( pos );
     }
     tripoint_bub_ms pnt( pos );

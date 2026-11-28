@@ -120,6 +120,8 @@
 #include "mp_equipment.h"
 #include "mp_gamestate.h"
 #include "mp_melee.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 enum class direction : unsigned int;
 
@@ -227,7 +229,7 @@ static void reach_attack( avatar &you )
         if( cata_mp::is_client_mode() ) {
             cata_mp::client_request_melee( traj.back(), cata_mp::melee_action::reach );
         } else {
-            you.reach_attack( traj.back() );
+            ccb::domains::character::reach_attack( you,  traj.back() );
         }
     }
     g->reenter_fullscreen();
@@ -258,7 +260,7 @@ void action_fire( bool sweeping )
                                  ( reach || ( weapon && is_sling_launcher( *weapon ) ) ) ) ||
                                ( weapon && cata_mp::client_uses_firearm_intents( *weapon ) );
     if( !remote_attack &&
-        !you.try_break_relax_gas( _( "Your willpower asserts itself, and so do you!" ),
+        !ccb::domains::character::try_break_relax_gas( you,  _( "Your willpower asserts itself, and so do you!" ),
                                   _( "You're too pacified to strike anything…" ) ) ) {
         return;
     }
@@ -372,7 +374,7 @@ void action_open_movement_mode_menu()
         if( selected_ret == cycle ) {
             ccb::domains::character::cycle_desired_move_mode( player_character );
         } else if( selected_ret >= 0 && static_cast<size_t>( selected_ret ) < modes.size() ) {
-            player_character.set_desired_movement_mode( modes[selected_ret] );
+            ccb::domains::character::set_desired_movement_mode( player_character,  modes[selected_ret] );
         }
     }
 }

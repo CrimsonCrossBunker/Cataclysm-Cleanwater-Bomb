@@ -53,6 +53,8 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "weather_type.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_docile( "docile" );
 static const efftype_id effect_paid( "paid" );
@@ -327,7 +329,7 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
         }
         who.grab( object_type::FURNITURE, who.body_state().grab_point );
     }
-    who.rebind_grab( here, destination );
+    ccb::domains::character::rebind_grab( who,  here, destination );
     if( vehicle *current = vehicle::find_vehicle_by_uid( here, source_vehicle ) ) {
         current->invalidate_mass();
     }
@@ -348,7 +350,7 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
 
 bool move_furniture_activity_actor::owns_grab( const Character &who ) const
 {
-    return operator_id == who.getID() && grab_generation == who.grab_generation() &&
+    return operator_id == who.getID() && grab_generation == ccb::domains::character::grab_generation( who ) &&
            source.position == who.pos_abs() + who.body_state().grab_point &&
            who.get_grab_type() == ( source.loaded_furniture ? object_type::FURNITURE_ON_VEHICLE :
                                     object_type::FURNITURE );
@@ -357,7 +359,7 @@ bool move_furniture_activity_actor::owns_grab( const Character &who ) const
 bool move_furniture_activity_actor::target_valid( const Character &who ) const
 {
     map &here = get_map();
-    if( !owns_grab( who ) || !who.grab_matches( here ) || origin != who.pos_abs() ||
+    if( !owns_grab( who ) || !ccb::domains::character::grab_matches( who,  here ) || origin != who.pos_abs() ||
         !here.inbounds( source.position ) ) {
         return false;
     }
@@ -381,18 +383,18 @@ bool move_furniture_activity_actor::target_valid( const Character &who ) const
 
 bool move_furniture_activity_actor::bind_target( Character &who )
 {
-    if( !who.validate_grab( get_map() ) ) {
+    if( !ccb::domains::character::validate_grab( who,  get_map() ) ) {
         return false;
     }
     if( operator_id != character_id() ) {
         if( grab_generation == 0 ) {
-            grab_generation = who.grab_generation();
+            grab_generation = ccb::domains::character::grab_generation( who );
         }
         return target_valid( who );
     }
     map &here = get_map();
     operator_id = who.getID();
-    grab_generation = who.grab_generation();
+    grab_generation = ccb::domains::character::grab_generation( who );
     origin = who.pos_abs();
     source.position = who.pos_abs() + who.body_state().grab_point;
     if( !here.inbounds( source.position ) ) {
@@ -423,7 +425,7 @@ void move_furniture_activity_actor::start( player_activity &act, Character &who 
     }
     int moves = 50;
     if( source.loaded_furniture ) {
-        if( source.furniture->move_str_req > who.get_arm_str() ) {
+        if( source.furniture->move_str_req > ccb::domains::character::get_arm_str( who ) ) {
             moves = std::max<int>( 3000, source.furniture->move_str_req * 10 +
                                    std::pow( source.furniture->move_str_req, 2.0 ) * 10 );
         }
@@ -454,14 +456,14 @@ void move_furniture_activity_actor::finish( player_activity &act, Character &who
     if( !lifetime || act.actor.get() != this ) {
         return;
     }
-    const uint64_t held_generation = who.grab_generation();
+    const uint64_t held_generation = ccb::domains::character::grab_generation( who );
     // Clear before stepping: placement may create hauling or another native
     // activity. Never erase that successor or access this actor after clearing.
     act.set_to_null();
     who.mind().activity.set_execution( execution );
     if( !stay ) {
         g->walk_move( who, who.pos_bub() + step, ramp, true, decisions ? &*decisions : nullptr );
-        if( lifetime && who.grab_generation() == held_generation &&
+        if( lifetime && ccb::domains::character::grab_generation( who ) == held_generation &&
             who.get_grab_type() != object_type::NONE ) {
             const auto offset = held_destination - who.pos_abs();
             if( std::abs( offset.x() ) < 2 && std::abs( offset.y() ) < 2 &&
@@ -469,7 +471,7 @@ void move_furniture_activity_actor::finish( player_activity &act, Character &who
                 who.body_state().grab_point = offset;
             }
             if( std::abs( offset.x() ) >= 2 || std::abs( offset.y() ) >= 2 ||
-                std::abs( offset.z() ) >= 2 || !who.grab_matches( get_map() ) ) {
+                std::abs( offset.z() ) >= 2 || !ccb::domains::character::grab_matches( who,  get_map() ) ) {
                 who.grab( object_type::NONE );
             }
         }

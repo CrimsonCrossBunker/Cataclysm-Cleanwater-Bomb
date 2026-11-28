@@ -22,6 +22,7 @@
 #include "ret_val.h"
 #include "rng.h"
 #include "translations.h"
+#include "domains/character/char_health_ops.h"
 
 static const efftype_id effect_hunger_engorged( "hunger_engorged" );
 static const itype_id itype_grass( "grass" );
@@ -172,7 +173,7 @@ bool start_ground_food( Character &who, map &here, const ground_food_target *sel
 
     const item food( food_type, calendar::turn, 1 );
     if( selection ) {
-        const auto edibility = allow_consequences ? who.can_eat( food ) : who.will_eat( food, false );
+        const auto edibility = allow_consequences ? ccb::domains::character::can_eat( who,  food ) : ccb::domains::character::will_eat( who,  food, false );
         if( !edibility.success() ) {
             who.add_msg_if_player( m_info, "%s", edibility.c_str() );
             return true;
@@ -223,7 +224,7 @@ bool select_client_ground_food( Character &who, map &here )
     const bool preview = !food_type.is_null() && !who.has_effect( effect_hunger_engorged );
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const bool accepted = !preview ||
-                          who.will_eat( item( food_type, calendar::turn, 1 ), true ).success();
+                          ccb::domains::character::will_eat( who,  item( food_type, calendar::turn, 1 ), true ).success();
     if( accepted && actor && context ) {
         cata_mp::client_start_consume_ground( target, preview );
     }
@@ -234,8 +235,8 @@ bool owned_consumption_allowed( Character &who, item_location source,
                                 bool allow_consequences, bool allow_theft )
 {
     if( !source || !supports_owned_consumption( *source ) || source->count() <= 0 ||
-        !who.can_eat( *source ).success() ||
-        ( !allow_consequences && !who.will_eat( *source, false ).success() ) ||
+        !ccb::domains::character::can_eat( who,  *source ).success() ||
+        ( !allow_consequences && !ccb::domains::character::will_eat( who,  *source, false ).success() ) ||
         ( !source->is_owned_by( who, true ) && !allow_theft ) ||
         ( source->is_container() && !source->is_container_empty() ) ) {
         return false;
@@ -269,7 +270,7 @@ void start_item_consumption( Character &who, const item_location &source, bool r
                      _( "This item requires a targeted or scripted use action that is not yet available in multiplayer." ) );
             return;
         }
-        if( who.will_eat( *source, true ).success() &&
+        if( ccb::domains::character::will_eat( who,  *source, true ).success() &&
             query_consumption_ownership( *source, who ) ) {
             cata_mp::client_start_consume( source, true, !source->is_owned_by( who, true ), reprompt );
         }

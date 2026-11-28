@@ -96,6 +96,9 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "weather_gen.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const bionic_id bio_blood_anal( "bio_blood_anal" );
 static const bionic_id bio_cqb( "bio_cqb" );
@@ -180,7 +183,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         const int success_positive = 1;
         const int pl_skill_big = INT_MAX / 4;
 
-        perform_uninstall( initial_bio, difficulty, success_positive, pl_skill_big );
+        ccb::domains::character::perform_uninstall( *this,  initial_bio, difficulty, success_positive, pl_skill_big );
 
         if( !character_reference ) {
             return false;
@@ -201,7 +204,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             // It's already on!
             return false;
         }
-        if( !enough_power_for( initial_bio.id ) ) {
+        if( !ccb::domains::character::enough_power_for( *this,  initial_bio.id ) ) {
             add_msg_if_player( m_info, _( "You don't have the power to activate your %s." ),
                                initial_bio.info().name );
             return false;
@@ -231,7 +234,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         bionic &current_bio = **spell_bionic;
 
         // We can actually activate now, do activation-y things
-        mod_power_level( -activation_cost );
+        ccb::domains::character::mod_power_level( *this,  -activation_cost );
 
         current_bio.powered = current_bio.info().has_flag( json_flag_BIONIC_TOGGLED ) ||
                               current_bio.info().charge_time > 0_turns;
@@ -273,7 +276,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
     };
     auto refund_power = [&]() {
         if( !eff_only ) {
-            mod_power_level( activation_cost );
+            ccb::domains::character::mod_power_level( *this,  activation_cost );
         }
     };
     const auto finish_activation = [&]() {
@@ -295,7 +298,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         current_character->body_state().bio_flag_cache.clear();
         current_character->calc_encumbrance();
         if( refresh_items ) {
-            current_character->invalidate_pseudo_items();
+            ccb::domains::character::invalidate_pseudo_items( *(current_character) );
             current_character->invalidate_crafting_inventory();
         }
         return true;
@@ -514,8 +517,8 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             if( !lifetime ) {
                 return false;
             }
-            if( has_unfulfilled_pyromania() ) {
-                fulfill_pyromania_msg( _( "You happily light a fire." ), 5, 10, 3_hours, 2_hours );
+            if( ccb::domains::character::has_unfulfilled_pyromania( *this ) ) {
+                ccb::domains::character::fulfill_pyromania_msg( *this,  _( "You happily light a fire." ), 5, 10, 3_hours, 2_hours );
             }
             mod_moves( -100 );
         } else {
@@ -661,7 +664,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
                           has_radio_car_control( *this, get_map() );
         }
     } else if( bio.info().is_remote_fueled ) {
-        std::vector<item_location> cables = cache_get_items_with( flag_CABLE_SPOOL );
+        std::vector<item_location> cables = ccb::domains::character::cache_get_items_with( *this,  flag_CABLE_SPOOL );
         bool has_cable = !cables.empty();
         bool free_cable = false;
         bool success = false;

@@ -18,6 +18,7 @@
 #include "talker_avatar.h"
 #include "translation.h"
 #include "translations.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_pacified( "pacified" );
 static const efftype_id effect_pet( "pet" );
@@ -65,11 +66,11 @@ int talker_avatar_const::parse_mod( const std::string &attribute, const int fact
 int talker_avatar_const::trial_chance_mod( const std::string &trial_type ) const
 {
     int chance = 0;
-    const social_modifiers &me_mods = me_chr->get_mutation_bionic_social_mods();
+    const social_modifiers &me_mods = ccb::domains::character::get_mutation_bionic_social_mods( *(me_chr) );
     if( trial_type == "lie" ) {
-        chance += me_chr->lie_skill() + me_mods.lie;
+        chance += ccb::domains::character::lie_skill( *(me_chr) ) + me_mods.lie;
     } else if( trial_type == "persuade" ) {
-        chance += me_chr->persuade_skill() + me_mods.persuade;
+        chance += ccb::domains::character::persuade_skill( *(me_chr) ) + me_mods.persuade;
     } else if( trial_type == "intimidate" ) {
         chance += me_chr->intimidation() + me_mods.intimidate;
     }

@@ -70,6 +70,7 @@
 #include "viewer.h"
 #include "vpart_position.h"
 #include "weighted_list.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -847,7 +848,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
             if( grab_data.drag_grab_break_distance > 0 && foe ) {
                 // Attempt to break the drag if we stepped the appropriate amount of distance
                 if( ( grab_data.drag_distance - distance ) % grab_data.drag_grab_break_distance == 0 ) {
-                    if( foe->try_remove_grab() ) {
+                    if( ccb::domains::character::try_remove_grab( *(foe) ) ) {
                         return 1;
                     } else {
                         target->set_moves( 0 );

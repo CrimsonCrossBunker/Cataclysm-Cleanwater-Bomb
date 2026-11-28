@@ -60,6 +60,8 @@
 #include "trap.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // IWYU pragma: no_forward_declare debug_menu::debug_menu_index
 
@@ -327,7 +329,7 @@ void memorial_logger::write_text_memorial( std::ostream &file,
 
     //Skills
     file << _( "Skills:" ) << eol;
-    for( const std::pair<const skill_id, SkillLevel> &pair : u.get_all_skills() ) {
+    for( const std::pair<const skill_id, SkillLevel> &pair : ccb::domains::character::get_all_skills( u ) ) {
         const SkillLevel &lobj = pair.second;
         //~ 1. skill name, 2. skill level, 3. exercise percentage to next level
         file << indent << string_format( _( "%s: %d (%d %%)" ), pair.first->name(), lobj.level(),
@@ -337,10 +339,10 @@ void memorial_logger::write_text_memorial( std::ostream &file,
 
     //Traits
     file << _( "Traits:" ) << eol;
-    for( const trait_id &mut : u.get_functioning_mutations() ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( u ) ) {
         file << indent << u.mutation_name( mut ) << eol;
     }
-    if( u.get_functioning_mutations().empty() ) {
+    if( ccb::domains::character::get_functioning_mutations( u ).empty() ) {
         file << indent << _( "(None)" ) << eol;
     }
     file << eol;
@@ -359,10 +361,10 @@ void memorial_logger::write_text_memorial( std::ostream &file,
 
     //Bionics
     file << _( "Bionics:" ) << eol;
-    for( const bionic_id &bionic : u.get_bionics() ) {
+    for( const bionic_id &bionic : ccb::domains::character::get_bionics( u ) ) {
         file << indent << bionic->name << eol;
     }
-    if( u.get_bionics().empty() ) {
+    if( ccb::domains::character::get_bionics( u ).empty() ) {
         file << indent << _( "No bionics were installed." ) << eol;
     }
     file << string_format(

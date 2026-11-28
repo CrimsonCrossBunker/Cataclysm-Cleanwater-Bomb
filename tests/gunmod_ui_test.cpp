@@ -31,6 +31,7 @@
 #include "ret_val.h"
 #include "type_id.h"
 #include "value_ptr.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_GUNMOD_ADD( "ACT_GUNMOD_ADD" );
 static const itype_id itype_223( "223" );
@@ -189,7 +190,7 @@ TEST_CASE( "gunmod_tool_preview_matches_installation_choices", "[gunmod][ui]" )
     const item_location gun = you.get_wielded_item();
     item mod( itype_shoulder_strap );
     mod.set_flag( flag_INSTALL_DIFFICULT );
-    const auto odds = you.gunmod_installation_odds( gun, mod );
+    const auto odds = ccb::domains::character::gunmod_installation_odds( you,  gun, mod );
     REQUIRE( odds.first < 100 );
     auto options = gunmod_ui::installation_options( you, gun, mod );
     REQUIRE( options.size() == 3 );
@@ -261,7 +262,7 @@ TEST_CASE( "gunmod_installation_keeps_selected_item_instance", "[gunmod][activit
         REQUIRE( you.wield( second ) );
         selected = you.get_wielded_item();
     }
-    you.gunmod_add( *gun, *selected, itype_id::NULL_ID() );
+    ccb::domains::character::gunmod_add( you,  *gun, *selected, itype_id::NULL_ID() );
     REQUIRE( you.mind().activity.id() == ACT_GUNMOD_ADD );
     REQUIRE( you.mind().activity.targets.size() == 2 );
     if( !wielded_mod ) {
@@ -295,7 +296,7 @@ TEST_CASE( "gunmod_installation_preserves_mod_inside_relocated_gun", "[gunmod][a
     REQUIRE( stored_gun );
     REQUIRE_FALSE( you.get_wielded_item() );
     item &selected = *stored_gun->all_items_top( pocket_type::CONTAINER ).front();
-    you.gunmod_add( *stored_gun, selected, itype_id::NULL_ID() );
+    ccb::domains::character::gunmod_add( you,  *stored_gun, selected, itype_id::NULL_ID() );
     REQUIRE( you.mind().activity.id() == ACT_GUNMOD_ADD );
     REQUIRE( you.mind().activity.targets.size() == 2 );
     CHECK( you.mind().activity.targets[1]->damage() == 2000 );
@@ -323,7 +324,7 @@ TEST_CASE( "gunmod_installation_stages_mod_outside_wielded_container", "[gunmod]
     REQUIRE( you.wield( bag ) );
     item_location held_bag = you.get_wielded_item();
     item &selected = *held_bag->all_items_top( pocket_type::CONTAINER ).front();
-    you.gunmod_add( gun, selected, itype_id::NULL_ID() );
+    ccb::domains::character::gunmod_add( you,  gun, selected, itype_id::NULL_ID() );
     CHECK_FALSE( you.mind().activity );
     REQUIRE( held_bag );
     CHECK( held_bag->all_items_top( pocket_type::CONTAINER ).empty() == storage_available );

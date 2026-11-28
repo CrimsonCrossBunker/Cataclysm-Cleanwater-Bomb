@@ -136,6 +136,7 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_bionics_ops.h"
 
 static const bionic_id bio_lighter( "bio_lighter" );
 static const efftype_id effect_sleep( "sleep" );
@@ -262,7 +263,7 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
     }
 
     const bool has_bionic_firestarter = you.has_bionic( bio_lighter ) &&
-                                        you.enough_power_for( bio_lighter );
+                                        ccb::domains::character::enough_power_for( you,  bio_lighter );
 
     bool use_cbm = false;
 

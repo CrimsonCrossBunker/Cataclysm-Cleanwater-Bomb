@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <coordinates.h>
@@ -84,7 +85,7 @@ TEST_CASE( "lua_platform_character_messages_match_native_actor_targeted_hook",
                           item( itype_efile_map ), false, false, false );
     npc beta;
     beta.normalize();
-    beta.setID( character_id( 941701 ), true );
+    ccb::domains::character::setID( beta,  character_id( 941701 ), true );
     register_npc_handle_identity( beta );
     const on_out_of_scope retire_beta( [&beta]() {
         retire_npc_handle_identity( beta );

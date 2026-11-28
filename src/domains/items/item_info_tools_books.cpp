@@ -1,4 +1,6 @@
 #include "item_sub_internal.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -14,7 +16,7 @@ void item::book_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
     avatar &player_character = get_avatar();
     // Some things about a book you CAN tell by it's cover.
     if( !book.skill && !type->can_use( "MA_MANUAL" ) && parts->test( iteminfo_parts::BOOK_SUMMARY ) &&
-        player_character.studied_all_recipes( *type ) ) {
+        ccb::domains::character::studied_all_recipes( player_character,  *type ) ) {
         info.emplace_back( "BOOK", _( "Just for fun." ) );
     }
 
@@ -71,11 +73,11 @@ void item::book_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
                                _( "Requires <info>intelligence of</info> <num> to easily "
                                   "read." ), iteminfo::lower_is_better, book.intel );
         }
-        if( player_character.book_fun_for( *this, player_character ) != 0 &&
+        if( ccb::domains::character::book_fun_for( player_character,  *this, player_character ) != 0 &&
             parts->test( iteminfo_parts::BOOK_MORALECHANGE ) ) {
             info.emplace_back( "BOOK", "",
                                _( "Reading this book affects your morale by <num>" ),
-                               iteminfo::show_plus, player_character.book_fun_for( *this, player_character ) );
+                               iteminfo::show_plus, ccb::domains::character::book_fun_for( player_character,  *this, player_character ) );
         }
         if( parts->test( iteminfo_parts::BOOK_TIMEPERCHAPTER ) ) {
             std::string fmt = n_gettext(

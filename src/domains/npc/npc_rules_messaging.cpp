@@ -1,6 +1,9 @@
 #include "npc_internal.h"
 #include "mp_actor_binding.h"
 #include "mp_world_session.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_sleep( "sleep" );
 static const mfaction_str_id monfaction_bee( "bee" );
@@ -11,14 +14,14 @@ static const trait_id trait_NO_BASH( "NO_BASH" );
 
 void npc::say( const std::string &line, const sounds::sound_t spriority ) const
 {
-    if( is_player_controlled() || cata_mp::is_player_proxy( *this ) ) {
+    if( ccb::domains::character::is_player_controlled( *this ) || cata_mp::is_player_proxy( *this ) ) {
         return;
     }
 
     std::string formatted_line = line;
     Character &player_character = get_player_character();
     parse_tags( formatted_line, player_character, *this );
-    if( is_mute() ) {
+    if( ccb::domains::character::is_mute( *this ) ) {
         return;
     }
 
@@ -26,7 +29,7 @@ void npc::say( const std::string &line, const sounds::sound_t spriority ) const
         add_msg_if_player_sees( *this, m_warning, _( "%1$s says something but you can't hear it!" ),
                                 get_name() );
     }
-    if( player_character.is_mute() ) {
+    if( ccb::domains::character::is_mute( player_character ) ) {
         add_msg_if_player_sees( *this, m_warning, _( "%1$s says something but you can't reply to it!" ),
                                 get_name() );
     }
@@ -40,12 +43,12 @@ void npc::say( const std::string &line, const sounds::sound_t spriority ) const
 
     // Sound happens even if we can't hear it
     if( spriority == sounds::sound_t::order || spriority == sounds::sound_t::alert ) {
-        sounds::sound( pos_bub(), get_shout_volume(), spriority, sound, false, "speech",
+        sounds::sound( pos_bub(), ccb::domains::character::get_shout_volume( *this ), spriority, sound, false, "speech",
                        identity_.male ? "NPC_m" : "NPC_f" );
     } else {
         // Always shouting when in danger or short time since being in danger
         sounds::sound( pos_bub(), danger_assessment() > NPC_DANGER_VERY_LOW ?
-                       get_shout_volume() : indoor_voice(),
+                       ccb::domains::character::get_shout_volume( *this ) : indoor_voice(),
                        sounds::sound_t::speech,
                        sound, false, "speech",
                        identity_.male ? "NPC_m_loud" : "NPC_f_loud" );
@@ -56,7 +59,7 @@ int npc::indoor_voice() const
 {
     const map &here = get_map();
 
-    const int max_volume = get_shout_volume();
+    const int max_volume = ccb::domains::character::get_shout_volume( *this );
     const int min_volume = 1;
     // Actual hearing distance is incredibly dependent on ambient noise and our noise propagation model is... rather binary
     // But we'll assume people normally want to project their voice about 6 meters away.
@@ -180,14 +183,14 @@ void npc::add_msg_player_or_say( const game_message_params &params,
 float npc::speed_rating() const
 {
     float ret = get_speed() / 100.0f;
-    ret *= 100.0f / run_cost( 100, false );
+    ret *= 100.0f / ccb::domains::character::run_cost( *this,  100, false );
 
     return ret;
 }
 
 void npc::process_turn()
 {
-    const bool player_controlled = is_player_controlled();
+    const bool player_controlled = ccb::domains::character::is_player_controlled( *this );
     Character::process_turn();
 
     if( player_controlled || cata_mp::is_player_proxy( *this ) ) {

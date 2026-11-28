@@ -107,6 +107,7 @@
 #include "value_ptr.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/character/char_progression_social_ops.h"
 #if !defined(TUI)
     #include "legacy_frontends/curses/cursesport.h"
 #endif
@@ -1261,7 +1262,7 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
         graf = true;
     }
 
-    const auto u_vision = player_character.get_vision_modes();
+    const auto u_vision = ccb::domains::character::get_vision_modes( player_character );
     if( u_vision[BOOMERED] ) {
         tercol = c_magenta;
     } else if( u_vision[NV_GOGGLES] ) {
@@ -1354,7 +1355,7 @@ void map_draw_ui::draw_from_above( const map &here, const catacurses::window &w,
         sym = here.determine_wall_corner( p );
     }
 
-    const std::bitset<NUM_VISION_MODES> &u_vision = get_player_character().get_vision_modes();
+    const std::bitset<NUM_VISION_MODES> &u_vision = ccb::domains::character::get_vision_modes( get_player_character() );
     if( u_vision[BOOMERED] ) {
         tercol = c_magenta;
     } else if( u_vision[NV_GOGGLES] ) {

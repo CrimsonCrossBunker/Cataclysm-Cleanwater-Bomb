@@ -133,6 +133,9 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
 
 static const activity_id ACT_OPERATION( "ACT_OPERATION" );
 static const bionic_id bio_painkiller( "bio_painkiller" );
@@ -314,14 +317,14 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                 progs.emplace_back( install_programs[0]->typeId(), 1 );
             }
 
-            const int weight = units::to_kilogram( patient.bodyweight() ) / 10;
+            const int weight = units::to_kilogram( ccb::domains::character::bodyweight( patient ) ) / 10;
             const int surgery_duration = itemtype->bionic->difficulty * 2;
             const requirement_data req_anesth = *requirement_data_anesthetic *
                                                 surgery_duration * weight;
 
-            if( patient.can_install_bionics( ( *itemtype ), installer, true, has_install_program ? 10 : -1 ) ) {
+            if( ccb::domains::character::can_install_bionics( patient,  ( *itemtype ), installer, true, has_install_program ? 10 : -1 ) ) {
                 const time_duration duration = itemtype->bionic->difficulty * 20_minutes;
-                patient.introduce_into_anesthesia( duration, installer, needs_anesthesia );
+                ccb::domains::character::introduce_into_anesthesia( patient,  duration, installer, needs_anesthesia );
                 std::optional<item> source_item = *bionic.get_item();
                 bionic.remove_item();
                 if( needs_anesthesia ) {
@@ -329,7 +332,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                         you.consume_items( e, 1, is_crafting_component );
                     }
                     for( const auto &e : req_anesth.get_tools() ) {
-                        you.consume_tools( e );
+                        ccb::domains::character::consume_tools( you,  e );
                     }
                     you.invalidate_crafting_inventory();
                 }
@@ -360,14 +363,14 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                 return;
             }
 
-            if( patient.can_uninstall_bionic( *bionics[bionic_index], installer, true ) ) {
+            if( ccb::domains::character::can_uninstall_bionic( patient,  *bionics[bionic_index], installer, true ) ) {
                 const time_duration duration = difficulty * 20_minutes;
-                patient.introduce_into_anesthesia( duration, installer, needs_anesthesia );
+                ccb::domains::character::introduce_into_anesthesia( patient,  duration, installer, needs_anesthesia );
                 if( needs_anesthesia ) {
-                    you.consume_tools( anesth_kit, volume_anesth );
+                    ccb::domains::character::consume_tools( you,  anesth_kit, volume_anesth );
                 }
                 installer.mod_moves( -to_moves<int>( 1_minutes ) );
-                patient.uninstall_bionic( *bionics[bionic_index], installer, true );
+                ccb::domains::character::uninstall_bionic( patient,  *bionics[bionic_index], installer, true );
             }
             break;
         }
@@ -512,10 +515,10 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                     patient.add_effect( effect_pblue, 1_hours );
                 }
             }
-            if( static_cast<int>( patient.get_leak_level() ) ) {
+            if( static_cast<int>( ccb::domains::character::get_leak_level( patient ) ) ) {
                 const std::string msg = string_format(
                                             _( "Warning!  Autodoc detected a radiation leak of %d mSv from items in patient's possession.  Urgent decontamination procedures highly recommended." ),
-                                            static_cast<int>( patient.get_leak_level() ) );
+                                            static_cast<int>( ccb::domains::character::get_leak_level( patient ) ) );
                 ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::autodoc_rad_leak", msg, false, true );
             }
             break;

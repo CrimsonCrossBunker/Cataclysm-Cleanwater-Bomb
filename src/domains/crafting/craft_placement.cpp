@@ -110,6 +110,8 @@
 #endif
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 using ccb::internal::crafting_split::craft_placement_target;
 using ccb::internal::crafting_split::set_item_inventory;
@@ -123,7 +125,7 @@ bool can_place_craft( const Character &ch, const item &craft,
     // With empty hands the placement path wields the craft without a menu.
     // Otherwise require a ground/cargo destination before the placement menu
     // offers to put the craft down.
-    if( !target && ch.has_two_arms_lifting() && !ch.has_wield_conflicts( craft ) &&
+    if( !target && ccb::domains::character::has_two_arms_lifting( ch ) && !ch.has_wield_conflicts( craft ) &&
         ch.can_wield( craft ).success() ) {
         return true;
     }
@@ -159,7 +161,7 @@ bool can_place_selected_craft( const Character &who, const item &craft,
         if( target ) {
             return can_place_craft( who, craft, target, on_ground );
         }
-        if( !who.has_two_arms_lifting() ) {
+        if( !ccb::domains::character::has_two_arms_lifting( who ) ) {
             return can_place_craft( who, craft, who.pos_bub(), true );
         }
         return !who.has_wield_conflicts( craft ) && who.can_wield( craft ).success();
@@ -169,14 +171,14 @@ bool can_place_selected_craft( const Character &who, const item &craft,
     }
     switch( placement ) {
         case craft_placement::wield:
-            return who.has_two_arms_lifting() && who.can_wield( craft ).success() &&
+            return ccb::domains::character::has_two_arms_lifting( who ) && who.can_wield( craft ).success() &&
                    ( !who.has_wield_conflicts( craft ) ||
                      who.can_unwield( *who.get_wielded_item() ).success() );
         case craft_placement::work_on_ground:
         case craft_placement::drop:
             return can_place_craft( who, craft, who.pos_bub(), true );
         case craft_placement::stash:
-            return who.can_pickVolume( craft ) && who.can_pickWeight( craft, false );
+            return who.can_pickVolume( craft ) && ccb::domains::character::can_pickWeight( who,  craft, false );
         case craft_placement::automatic:
             break;
     }
@@ -268,7 +270,7 @@ item_location place_craft_or_disassembly(
     if( selected && !target ) {
         switch( *selected ) {
             case craft_placement::automatic:
-                if( ch.has_two_arms_lifting() && !ch.has_wield_conflicts( craft ) &&
+                if( ccb::domains::character::has_two_arms_lifting( ch ) && !ch.has_wield_conflicts( craft ) &&
                     ch.can_wield( craft ).success() ) {
                     craft_wield();
                 } else {
@@ -297,7 +299,7 @@ item_location place_craft_or_disassembly(
 
     // Crafting without a workbench
     if( !target ) {
-        if( !ch.has_two_arms_lifting() ) {
+        if( !ccb::domains::character::has_two_arms_lifting( ch ) ) {
             craft_in_world = set_item_map_or_vehicle( ch, ch.pos_bub(), craft );
         } else if( !ch.has_wield_conflicts( craft ) || ch.is_npc() ) {
             craft_wield();
@@ -317,7 +319,7 @@ item_location place_craft_or_disassembly(
                                                 _( "Dispose of your wielded %s and start working." ),
                                                 ch.get_wielded_item()->tname() );
             const bool can_stash = ch.can_pickVolume( craft ) &&
-                                   ch.can_pickWeight( craft, false );
+                                   ccb::domains::character::can_pickWeight( ch,  craft, false );
 
             const std::vector<ccb::legacy_frontends::menus::crafting_menu_option> options = {
                 { WIELD_CRAFT, "wield_craft", wield_label, can_wield_craft, '1' },

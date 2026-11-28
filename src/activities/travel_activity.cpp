@@ -15,6 +15,7 @@
 #include "point.h"
 #include "translations.h"
 #include "type_id.h"
+#include "domains/character/char_movement_ops.h"
 
 static const activity_id ACT_TRAVELLING( "ACT_TRAVELLING" );
 
@@ -60,7 +61,7 @@ void travel_activity_actor::do_turn( player_activity &act, Character &who )
         const std::vector<tripoint_bub_ms> route_to =
             here.route( who, pathfinding_target::radius( centre_sub, waypoint_radius ) );
         if( !route_to.empty() ) {
-            who.set_destination( route_to, player_activity( travel_activity_actor() ) );
+            ccb::domains::character::set_destination( who,  route_to, player_activity( travel_activity_actor() ) );
         } else {
             who.add_msg_if_player( m_warning, _( "You cannot reach that destination." ) );
             ui::omap::force_quit();

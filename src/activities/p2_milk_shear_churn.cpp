@@ -17,6 +17,7 @@
 #include "liquid_transfer.h"
 #include "mtype.h"
 #include "north_america_soil.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_sheared( "sheared" );
 static const efftype_id effect_tied( "tied" );
@@ -359,7 +360,7 @@ bool churn_activity_actor::continue_work( player_activity &act, Character &who )
     const tripoint_bub_ms position = here.get_bub( source->target.position );
     const bool valid = source->target.tool_source ?
                        source->valid( who, tool, adjacent_tool_action::till ) :
-                       source->matches( who ) && who.has_unreserved_quality( qual_DIG, 1 ) &&
+                       source->matches( who ) && ccb::domains::character::has_unreserved_quality( who,  qual_DIG, 1 ) &&
                        source->target.position.z() == who.pos_abs().z() &&
                        rl_dist( who.pos_abs(), source->target.position ) <= 1 &&
                        here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, position ) && !here.has_furn( position );

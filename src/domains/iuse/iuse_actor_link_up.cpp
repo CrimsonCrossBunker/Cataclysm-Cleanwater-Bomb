@@ -116,6 +116,7 @@
 #include "weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_bionics_ops.h"
 
 
 using namespace ccb::internal::iuse_split;
@@ -238,7 +239,7 @@ int link_up_actor::query_link_action( Character &who, const item &it ) const
             add_link_option( 11, has_loose_end, _( "Attach tow cable to towed vehicle" ) );
         }
         if( targets.count( link_state::bio_cable ) > 0 ) {
-            if( !who.get_remote_fueled_bionic().is_empty() ) {
+            if( !ccb::domains::character::get_remote_fueled_bionic( who ).is_empty() ) {
                 add_link_option( 20, has_loose_end, _( "Attach to Cable Charger System CBM" ) );
             }
         }
@@ -329,7 +330,7 @@ int link_up_actor::query_link_action( Character &who, const item &it ) const
                              !it.link_has_state( link_state::solarpack ),
                              _( "Attach loose end to vehicle battery or appliance" ) );
         }
-        if( targets.count( link_state::bio_cable ) > 0 && !who.get_remote_fueled_bionic().is_empty() ) {
+        if( targets.count( link_state::bio_cable ) > 0 && !ccb::domains::character::get_remote_fueled_bionic( who ).is_empty() ) {
             add_link_option( 20, has_loose_end && !it.link_has_state( link_state::bio_cable ),
                              _( "Attach loose end to Cable Charger System CBM" ) );
         }
@@ -460,7 +461,7 @@ bool link_up_actor::can_attach_supply( Character &who, const item &cable, link_s
         return false;
     }
     if( supply == link_state::bio_cable ) {
-        return !device && !who.get_remote_fueled_bionic().is_empty() &&
+        return !device && !ccb::domains::character::get_remote_fueled_bionic( who ).is_empty() &&
                !cable.link_has_state( link_state::bio_cable );
     }
     if( !device || device.get_item() == &cable || !device.held_by( who ) ||

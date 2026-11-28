@@ -45,6 +45,7 @@
 #include "weather_type.h"
 #include "worldfactory.h"
 #include "zzip_stack.h"
+#include "domains/character/char_movement_ops.h"
 
 #if defined(TILES) || defined(HEADLESS)
     #include "cursesdef.h"
@@ -459,7 +460,7 @@ TEST_CASE( "map_memory_refreshes_visibility_after_avatar_moves", "[map_memory][v
     // only after the map has settled at the starting position.
     const tripoint_abs_ms destination_abs = here.get_abs( destination );
     you.clear_map_memory();
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
     REQUIRE( here.ter_set( destination, ter_t_floor ) );
 
     // Establish a valid visibility cache at the old position.  At midnight,
@@ -496,7 +497,7 @@ TEST_CASE( "map_memory_refreshes_visibility_after_transparency_changes", "[map_m
     const tripoint_abs_ms target_abs = here.get_abs( target );
     you.clear_map_memory();
     g->reset_light_level();
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
     REQUIRE( here.ter_set( blocker, ter_t_wall ) );
     REQUIRE( here.ter_set( target, ter_t_floor ) );
 
@@ -535,7 +536,7 @@ TEST_CASE( "map_memory_refreshes_visibility_dependencies", "[map_memory][vision]
     const time_point original_time = calendar::turn;
     on_out_of_scope restore_player( [&]() {
         you.remove_effect( effect_blind );
-        you.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( you );
         you.setpos( here, original_position );
         set_time( original_time );
     } );
@@ -554,12 +555,12 @@ TEST_CASE( "map_memory_refreshes_visibility_dependencies", "[map_memory][vision]
         REQUIRE( target_is_clear() );
         you.clear_map_memory();
         you.add_effect( effect_blind, 1_turns );
-        you.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( you );
         here.update_map_memory( you );
         CHECK_FALSE( target_is_clear() );
         CHECK_FALSE( you.has_memory_at( target_abs ) );
         you.remove_effect( effect_blind );
-        you.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( you );
         here.update_map_memory( you );
         CHECK( target_is_clear() );
         CHECK( you.get_memorized_tile( target_abs ).get_ter_id() == ter_t_floor.str() );
@@ -714,7 +715,7 @@ TEST_CASE( "ascii_map_memory_survives_simulation_and_decoration_updates",
     const tripoint_abs_ms abs_p = here.get_abs( p );
     you.clear_map_memory();
     g->reset_light_level();
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
 
     // Make both caches dirty through real terrain mutations.  Grass is
     // deliberately non-connecting, so an orientation pass will not re-dirty it.

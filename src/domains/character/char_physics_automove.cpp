@@ -148,6 +148,10 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
@@ -168,15 +172,15 @@ static const trait_id trait_CLUMSY( "CLUMSY" );
 static const trait_id trait_LIGHTSTEP( "LIGHTSTEP" );
 
 // adjacent_tile() returns a safe, unoccupied adjacent tile. If there are no such tiles, returns player position instead.
-tripoint_bub_ms Character::adjacent_tile() const
+tripoint_bub_ms ccb::domains::character::adjacent_tile( const Character &char_self )
 {
     std::vector < tripoint_bub_ms > ret;
     ret.reserve( 4 );
     int dangerous_fields = 0;
     map &here = get_map();
     creature_tracker &creatures = get_creature_tracker();
-    for( const tripoint_bub_ms &p : here.points_in_radius( pos_bub(), 1 ) ) {
-        if( p == pos_bub() ) {
+    for( const tripoint_bub_ms &p : here.points_in_radius( char_self.pos_bub(), 1 ) ) {
+        if( p == char_self.pos_bub() ) {
             // Don't consider player position
             continue;
         }
@@ -189,7 +193,7 @@ tripoint_bub_ms Character::adjacent_tile() const
         const trap &curtrap = here.tr_at( p );
         // If we don't known a trap here, the spot "appears" to be good, so consider it.
         // Same if we know a benign trap (as it's not dangerous).
-        if( curtrap.can_see( p, *this ) && !curtrap.is_benign() ) {
+        if( curtrap.can_see( p, char_self ) && !curtrap.is_benign() ) {
             continue;
         }
         // Only consider tile if unoccupied, passable and has no traps
@@ -207,7 +211,7 @@ tripoint_bub_ms Character::adjacent_tile() const
         }
     }
 
-    return random_entry( ret, pos_bub() ); // player position if no valid adjacent tiles
+    return random_entry( ret, char_self.pos_bub() ); // player position if no valid adjacent tiles
 }
 
 
@@ -264,13 +268,13 @@ void Character::gravity_check( map *here )
     }
 }
 
-void Character::stagger()
+void ccb::domains::character::stagger( Character &char_self )
 {
     map &here = get_map();
     std::vector < tripoint_bub_ms > valid_stumbles;
     valid_stumbles.reserve( 11 );
-    for( const tripoint_bub_ms &dest : here.points_in_radius( pos_bub(), 1 ) ) {
-        if( dest != pos_bub() ) {
+    for( const tripoint_bub_ms &dest : here.points_in_radius( char_self.pos_bub(), 1 ) ) {
+        if( dest != char_self.pos_bub() ) {
             if( here.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, dest ) ) {
                 valid_stumbles.emplace_back( dest + tripoint::below );
             } else if( here.has_flag( ter_furn_flag::TFLAG_RAMP_UP, dest ) ) {
@@ -280,8 +284,8 @@ void Character::stagger()
             }
         }
     }
-    const tripoint_bub_ms below = pos_bub( here ) + tripoint::below;
-    if( here.valid_move( pos_bub(), below, false, true ) ) {
+    const tripoint_bub_ms below = char_self.pos_bub( here ) + tripoint::below;
+    if( here.valid_move( char_self.pos_bub(), below, false, true ) ) {
         valid_stumbles.push_back( below );
     }
     creature_tracker &creatures = get_creature_tracker();
@@ -296,16 +300,16 @@ void Character::stagger()
             }
         }
         if( here.passable( dest ) && !blocked &&
-            ( creatures.creature_at( dest, is_hallucination() ) == nullptr ) ) {
+            ( creatures.creature_at( dest, char_self.is_hallucination() ) == nullptr ) ) {
             avatar &player_avatar = get_avatar();
-            if( is_avatar() && player_avatar.get_grab_type() != object_type::NONE ) {
+            if( char_self.is_avatar() && player_avatar.get_grab_type() != object_type::NONE ) {
                 player_avatar.grab( object_type::NONE );
             }
-            add_msg_player_or_npc( m_warning,
+            char_self.add_msg_player_or_npc( m_warning,
                                    _( "You stumble!" ),
                                    _( "<npcname> stumbles!" ) );
-            setpos( here, dest );
-            mod_moves( -100 );
+            char_self.setpos( here, dest );
+            char_self.mod_moves( -100 );
             break;
         }
     }
@@ -313,51 +317,51 @@ void Character::stagger()
 
 
 
-void Character::shift_destination( const point_rel_ms &shift )
+void ccb::domains::character::shift_destination( Character &char_self,  const point_rel_ms &shift )
 {
-    if( mind_.next_expected_position ) {
-        *mind_.next_expected_position += {shift, 0};
+    if( char_self.mind().next_expected_position ) {
+        *char_self.mind().next_expected_position += {shift, 0};
     }
 
-    for( tripoint_bub_ms &elem : mind_.auto_move_route ) {
+    for( tripoint_bub_ms &elem : char_self.mind().auto_move_route ) {
         elem += {shift, 0};
     }
 }
 
-void Character::set_destination( const std::vector < tripoint_bub_ms > &route,
+void ccb::domains::character::set_destination( Character &char_self,  const std::vector < tripoint_bub_ms > &route,
                                  const player_activity &new_destination_activity )
 {
     if( route.empty() ) {
-        clear_destination();
+        ccb::domains::character::clear_destination( char_self );
         return;
     }
-    ++mind_.destination_generation_;
-    mind_.auto_move_route = route;
-    mind_.next_expected_position = std::nullopt;
-    set_destination_activity( new_destination_activity );
-    mind_.destination_point.emplace( get_map().get_abs( route.back() ) );
+    ++char_self.mind().destination_generation_;
+    char_self.mind().auto_move_route = route;
+    char_self.mind().next_expected_position = std::nullopt;
+    ccb::domains::character::set_destination_activity( char_self,  new_destination_activity );
+    char_self.mind().destination_point.emplace( get_map().get_abs( route.back() ) );
 }
 
-void Character::clear_destination()
+void ccb::domains::character::clear_destination( Character &char_self )
 {
-    ++mind_.destination_generation_;
-    mind_.auto_move_route.clear();
-    clear_destination_activity();
-    mind_.destination_point = std::nullopt;
-    mind_.next_expected_position = std::nullopt;
+    ++char_self.mind().destination_generation_;
+    char_self.mind().auto_move_route.clear();
+    ccb::domains::character::clear_destination_activity( char_self );
+    char_self.mind().destination_point = std::nullopt;
+    char_self.mind().next_expected_position = std::nullopt;
 }
 
-uint64_t Character::destination_generation() const
+uint64_t ccb::domains::character::destination_generation( const Character &char_self )
 {
-    return mind_.destination_generation_;
+    return char_self.mind().destination_generation_;
 }
 
-void Character::abort_automove()
+void ccb::domains::character::abort_automove( Character &char_self )
 {
     // Restore zone sort viewport lock state before clearing destination.
     // The actor in destination_activity has the authoritative saved_zoom.
-    const bool had_visual_lock = is_avatar() && as_avatar()->zone_sort_viewport.active;
-    const player_activity &dest = peek_destination_activity();
+    const bool had_visual_lock = char_self.is_avatar() && char_self.as_avatar()->zone_sort_viewport.active;
+    const player_activity &dest = ccb::domains::character::peek_destination_activity( char_self );
     if( !dest.is_null() && dest.id() == ACT_MOVE_LOOT ) {
         if( const auto *a = dynamic_cast < const zone_sort_activity_actor * >(
                                 dest.actor.get() ) ) {
@@ -370,19 +374,19 @@ void Character::abort_automove()
         }
     }
     if( had_visual_lock ) {
-        as_avatar()->zone_sort_viewport = {};
+        char_self.as_avatar()->zone_sort_viewport = {};
     }
 
-    clear_destination();
-    if( g->overmap_data.overmap_only_auto_travel && is_avatar() ) {
+    ccb::domains::character::clear_destination( char_self );
+    if( g->overmap_data.overmap_only_auto_travel && char_self.is_avatar() ) {
         ui::omap::force_quit();
     }
 }
 
-bool Character::has_distant_destination() const
+bool ccb::domains::character::has_distant_destination( const Character &char_self )
 {
-    return has_destination() && !get_destination_activity().is_null() &&
-           get_destination_activity().id() == ACT_TRAVELLING && !mind_.omt_path.empty();
+    return char_self.has_destination() && !ccb::domains::character::get_destination_activity( char_self ).is_null() &&
+           ccb::domains::character::get_destination_activity( char_self ).id() == ACT_TRAVELLING && !char_self.mind().omt_path.empty();
 }
 
 bool Character::is_auto_moving() const
@@ -400,37 +404,37 @@ bool Character::has_destination_activity() const
     // The last step is removed before movement is dispatched. An empty route
     // alone therefore proves neither arrival nor a successful movement reply.
     const bool has_reached_destination = mind_.destination_point && pos_abs() == *mind_.destination_point;
-    return !get_destination_activity().is_null() && has_reached_destination;
+    return !ccb::domains::character::get_destination_activity( *this ).is_null() && has_reached_destination;
 }
 
-void Character::start_destination_activity()
+void ccb::domains::character::start_destination_activity( Character &char_self )
 {
-    if( !has_destination_activity() ) {
+    if( !char_self.has_destination_activity() ) {
         debugmsg( "Tried to start invalid destination activity" );
         return;
     }
 
-    const player_activity arrived = get_destination_activity();
-    clear_destination();
+    const player_activity arrived = ccb::domains::character::get_destination_activity( char_self );
+    ccb::domains::character::clear_destination( char_self );
     // Starting an activity can set a new route or remove this character.
     // Retire the completed route before invoking its callbacks.
-    assign_activity( arrived );
+    char_self.assign_activity( arrived );
 }
 
-std::vector < tripoint_bub_ms > &Character::get_auto_move_route()
+std::vector < tripoint_bub_ms > &ccb::domains::character::get_auto_move_route( Character &char_self )
 {
-    return mind_.auto_move_route;
+    return char_self.mind().auto_move_route;
 }
 
-action_id Character::get_next_auto_move_direction()
+action_id ccb::domains::character::get_next_auto_move_direction( Character &char_self )
 {
-    if( !has_destination() ) {
+    if( !char_self.has_destination() ) {
         return ACTION_NULL;
     }
 
-    if( mind_.next_expected_position ) {
+    if( char_self.mind().next_expected_position ) {
         // Difference between where the character is and where we expect them to be after last auto-move.
-        tripoint_rel_ms diff = ( pos_bub() - *mind_.next_expected_position ).abs();
+        tripoint_rel_ms diff = ( char_self.pos_bub() - *char_self.mind().next_expected_position ).abs();
         // This might differ by 1 (in z-direction), since the character might have crossed a ramp,
         // which teleported them a tile up or down. If the error is in x or y direction, we might as well
         // give them a turn to recover, as the move still might be vaild.
@@ -441,27 +445,27 @@ action_id Character::get_next_auto_move_direction()
             // We're off course, possibly stumbling or stuck, cancel auto move
             add_msg_debug( debugmode::DF_ACTIVITY,
                            "auto_move: OFF COURSE pos=(%d,%d) expected=(%d,%d) diff=(%d,%d,%d) route_left=%zu",
-                           pos_bub().x(), pos_bub().y(),
-                           mind_.next_expected_position->x(), mind_.next_expected_position->y(),
-                           diff.x(), diff.y(), diff.z(), mind_.auto_move_route.size() );
+                           char_self.pos_bub().x(), char_self.pos_bub().y(),
+                           char_self.mind().next_expected_position->x(), char_self.mind().next_expected_position->y(),
+                           diff.x(), diff.y(), diff.z(), char_self.mind().auto_move_route.size() );
             return ACTION_NULL;
         }
     }
 
-    const tripoint_rel_ms dp = mind_.auto_move_route.front() - pos_bub();
+    const tripoint_rel_ms dp = char_self.mind().auto_move_route.front() - char_self.pos_bub();
     // Keep invalid steps intact until the caller cancels the route. In
     // particular, a distant XY tile with dz=1 must not become a stair action.
     if( std::max( { std::abs( dp.x() ), std::abs( dp.y() ), std::abs( dp.z() ) } ) != 1 ) {
         return ACTION_NULL;
     }
-    mind_.next_expected_position.emplace( mind_.auto_move_route.front() );
-    mind_.auto_move_route.erase( mind_.auto_move_route.begin() );
+    char_self.mind().next_expected_position.emplace( char_self.mind().auto_move_route.front() );
+    char_self.mind().auto_move_route.erase( char_self.mind().auto_move_route.begin() );
 
     add_msg_debug( debugmode::DF_ACTIVITY,
                    "auto_move: step dp=(%d,%d) pos=(%d,%d) target=(%d,%d) route_left=%zu",
-                   dp.x(), dp.y(), pos_bub().x(), pos_bub().y(),
-                   mind_.next_expected_position->x(), mind_.next_expected_position->y(),
-                   mind_.auto_move_route.size() );
+                   dp.x(), dp.y(), char_self.pos_bub().x(), char_self.pos_bub().y(),
+                   char_self.mind().next_expected_position->x(), char_self.mind().next_expected_position->y(),
+                   char_self.mind().auto_move_route.size() );
 
     return get_movement_action_from_delta( dp, iso_rotate::yes );
 }
@@ -473,7 +477,7 @@ bool Character::avoid_trap( const tripoint_bub_ms &pos, const trap &tr ) const
 
     /** @EFFECT_DODGE increases chance to avoid traps */
     // Sensitivity slightly shifts trap avoidance, ±10% across 0..400.
-    const double sens_mult = clamp( 1.0 + 0.1 * std::log( std::clamp( get_sensitive(), 1,
+    const double sens_mult = clamp( 1.0 + 0.1 * std::log( std::clamp( ccb::domains::character::get_sensitive( *this ), 1,
         400 ) / 100.0 ) / std::log( 4.0 ), 0.9, 1.1 );
     int myroll = dice( 3, round( ( get_dex() + get_skill_level( skill_dodge ) * 1.5 ) *
                                  sens_mult ) );
@@ -508,7 +512,7 @@ float Character::fall_damage_mod() const
     /** @EFFECT_DODGE decreases damage from falling */
     float dex_dodge = get_dex() / 2.0 + get_skill_level( skill_dodge );
     // Reactions, legwork and footing determine your landing
-    dex_dodge *= get_modifier( character_modifier_limb_fall_mod );
+    dex_dodge *= ccb::domains::character::get_modifier( *this,  character_modifier_limb_fall_mod );
     // But prevent it from increasing damage
     dex_dodge = std::max( 0.0f, dex_dodge ); // 0
     // 100% damage at 0, 75% at 10, 50% at 20 and so on
@@ -544,7 +548,7 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
     // TODO: Make cushioned items like bike helmets help more
     float armor_eff = 1.0f;
     // Shock Absorber CBM heavily reduces damage
-    const bool shock_absorbers = has_active_bionic( bio_shock_absorber );
+    const bool shock_absorbers = ccb::domains::character::has_active_bionic( *this,  bio_shock_absorber );
 
     // Being slammed against things rather than landing means we can't
     // control the impact as well

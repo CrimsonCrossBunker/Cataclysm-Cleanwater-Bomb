@@ -38,6 +38,7 @@
 #include "translations.h"
 #include "type_id.h"
 #include "weather.h"
+#include "domains/character/char_bionics_ops.h"
 
 diary_page::diary_page() = default;
 
@@ -573,7 +574,7 @@ void diary::new_page()
         const int lvl = spell->get_level();
         page-> known_spells[id] = lvl;
     }
-    page-> bionics = u->get_bionics();
+    page-> bionics = ccb::domains::character::get_bionics( *(u) );
     for( Skill &elem : Skill::skills ) {
         int level = u->get_skill_level_object( elem.ident() ).level();
         page->skillsL.insert( { elem.ident(), level } );

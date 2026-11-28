@@ -1,4 +1,5 @@
 #include "mon_internal.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_docile( "docile" );
 static const efftype_id effect_pet( "pet" );
@@ -232,7 +233,7 @@ monster_attitude monster::attitude( const Character *u ) const
     // CHECK FOR ANGER RELATIONS **HERE**
     bool target_has_anger_relation = false;
     if( u != nullptr ) {
-        for( const trait_id &mut : u->get_functioning_mutations() ) {
+        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *(u) ) ) {
             const mutation_branch &branch = *mut;
             for( const std::pair<const species_id, int> &elem : branch.anger_relations ) {
                 if( type->in_species( elem.first ) ) {
@@ -321,7 +322,7 @@ monster_attitude monster::attitude( const Character *u ) const
             }
         }
 
-        for( const trait_id &mut : u->get_functioning_mutations() ) {
+        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *(u) ) ) {
             const mutation_branch &branch = *mut;
             if( branch.ignored_by.empty() && branch.anger_relations.empty() ) {
                 continue;

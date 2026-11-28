@@ -21,10 +21,12 @@
 #include "type_id.h"
 #include "value_ptr.h"
 #include "visitable.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 bool Character::has_recipe( const recipe *r ) const
 {
-    return knows_recipe( r ) || get_group_available_recipes().contains( r );
+    return knows_recipe( r ) || ccb::domains::character::get_group_available_recipes( *this ).contains( r );
 }
 
 bool Character::knows_recipe( const recipe *rec ) const
@@ -45,34 +47,34 @@ void Character::forget_recipe( const recipe *const rec )
     progression_.learned_recipes->remove( rec );
 }
 
-void Character::forget_all_recipes()
+void ccb::domains::character::forget_all_recipes( Character &char_self )
 {
-    progression_.learned_recipes->clear();
+    char_self.progression().learned_recipes->clear();
 }
 
-int Character::exceeds_recipe_requirements( const recipe &rec ) const
+int ccb::domains::character::exceeds_recipe_requirements( const Character &char_self,  const recipe &rec )
 {
-    return get_all_skills().exceeds_recipe_requirements( rec );
+    return ccb::domains::character::get_all_skills( char_self ).exceeds_recipe_requirements( rec );
 }
 
 bool Character::has_recipe_requirements( const recipe &rec ) const
 {
-    return get_all_skills().has_recipe_requirements( rec );
+    return ccb::domains::character::get_all_skills( *this ).has_recipe_requirements( rec );
 }
 
-bool Character::can_decomp_learn( const recipe &rec ) const
+bool ccb::domains::character::can_decomp_learn( const Character &char_self,  const recipe &rec )
 {
     return !rec.learn_by_disassembly.empty() &&
-           meets_skill_requirements( rec.learn_by_disassembly );
+           char_self.meets_skill_requirements( rec.learn_by_disassembly );
 }
 
-bool Character::studied_all_recipes( const itype &book ) const
+bool ccb::domains::character::studied_all_recipes( const Character &char_self,  const itype &book )
 {
     if( !book.book ) {
         return true;
     }
     for( const islot_book::recipe_with_description_t &elem : book.book->recipes ) {
-        if( !knows_recipe( elem.recipe ) ) {
+        if( !char_self.knows_recipe( elem.recipe ) ) {
             return false;
         }
     }
@@ -110,7 +112,7 @@ static bool check_nested_has_recipes( const recipe *r, const recipe_subset &res 
     return false;
 }
 
-recipe_subset Character::get_available_nested( const recipe_subset &res ) const
+recipe_subset ccb::domains::character::get_available_nested( const Character & /*char_self*/, const recipe_subset &res )
 {
     recipe_subset nested_recipes;
     for( const recipe * const &r : recipe_dict.all_nested() ) {
@@ -123,14 +125,14 @@ recipe_subset Character::get_available_nested( const recipe_subset &res ) const
     return nested_recipes;
 }
 
-recipe_subset Character::get_recipes_from_books( const temp_crafting_inventory &crafting_inv ) const
+recipe_subset ccb::domains::character::get_recipes_from_books( const Character &char_self,  const temp_crafting_inventory &crafting_inv )
 {
     recipe_subset res;
 
     crafting_inv.visit_items(
     [&]( item * candidate, item * ) {
         for( std::pair<const recipe *, int> recipe_entry :
-             candidate->get_available_recipes( *this ) ) {
+             candidate->get_available_recipes( char_self ) ) {
             res.include( recipe_entry.first, recipe_entry.second );
         }
         return VisitResponse::NEXT;
@@ -140,21 +142,21 @@ recipe_subset Character::get_recipes_from_books( const temp_crafting_inventory &
     return res;
 }
 
-recipe_subset Character::get_recipes_from_ebooks( const temp_crafting_inventory &crafting_inv )
-const
+recipe_subset ccb::domains::character::get_recipes_from_ebooks( const Character &char_self,  const temp_crafting_inventory &crafting_inv )
+
 {
     recipe_subset res;
 
     crafting_inv.visit_items(
     [&]( item * ereader, item * ) {
-        if( !ereader->is_estorage() || !ereader->ammo_sufficient( this ) ||
+        if( !ereader->is_estorage() || !ereader->ammo_sufficient( (&char_self) ) ||
             ereader->is_broken_on_active() ) {
             return VisitResponse::NEXT;
         }
 
         for( const item *it : ereader->get_contents().ebooks() ) {
             for( std::pair<const recipe *, int> recipe_entry :
-                 it->get_available_recipes( *this ) ) {
+                 it->get_available_recipes( char_self ) ) {
                 res.include( recipe_entry.first, recipe_entry.second );
             }
         }
@@ -165,62 +167,62 @@ const
     return res;
 }
 
-recipe_subset Character::get_available_recipes( const temp_crafting_inventory &crafting_inv,
-        const std::vector<Character *> *helpers ) const
+recipe_subset ccb::domains::character::get_available_recipes( const Character &char_self,  const temp_crafting_inventory &crafting_inv,
+        const std::vector<Character *> *helpers )
 {
-    recipe_subset res( get_learned_recipes() );
-    res.include( get_recipes_from_books( crafting_inv ) );
-    res.include( get_recipes_from_ebooks( crafting_inv ) );
+    recipe_subset res( char_self.get_learned_recipes() );
+    res.include( ccb::domains::character::get_recipes_from_books( char_self,  crafting_inv ) );
+    res.include( ccb::domains::character::get_recipes_from_ebooks( char_self,  crafting_inv ) );
 
     if( helpers != nullptr ) {
         for( Character *guy : *helpers ) {
             // Directly form the helper's inventory
-            res.include( get_recipes_from_books( guy->crafting_inventory( tripoint_bub_ms::zero, -1 ) ) );
+            res.include( ccb::domains::character::get_recipes_from_books( char_self,  guy->crafting_inventory( tripoint_bub_ms::zero, -1 ) ) );
             // Being told what to do
-            res.include_if( guy->get_learned_recipes(), [ this ]( const recipe & r ) {
-                return get_knowledge_level( r.skill_used ) >= static_cast<int>( r.get_difficulty(
-                            *this ) * 0.8f ); // Skilled enough to understand
+            res.include_if( guy->get_learned_recipes(), [ &char_self ]( const recipe & r ) {
+                return char_self.get_knowledge_level( r.skill_used ) >= static_cast<int>( r.get_difficulty(
+                            char_self ) * 0.8f ); // Skilled enough to understand
             } );
         }
     }
 
-    res.include( get_available_nested( res ) );
+    res.include( ccb::domains::character::get_available_nested( char_self,  res ) );
 
     return res;
 }
 
-recipe_subset &Character::get_group_available_recipes( temp_crafting_inventory *inventory_override )
-const
+recipe_subset &ccb::domains::character::get_group_available_recipes( const Character &char_self,  temp_crafting_inventory *inventory_override )
+
 {
-    if( !test_mode && calendar::turn == inventory_.cached_recipe_turn && inventory_.cached_recipe_subset->size() > 0 ) {
-        return *inventory_.cached_recipe_subset;
+    if( !test_mode && calendar::turn == char_self.inventory_state().cached_recipe_turn && char_self.inventory_state().cached_recipe_subset->size() > 0 ) {
+        return *char_self.inventory_state().cached_recipe_subset;
     }
 
-    inventory_.cached_recipe_turn = calendar::turn;
-    inventory_.cached_recipe_subset->clear();
+    char_self.inventory_state().cached_recipe_turn = calendar::turn;
+    char_self.inventory_state().cached_recipe_subset->clear();
 
     if( inventory_override ) {
-        inventory_.cached_recipe_subset->include( get_available_recipes( *inventory_override ) );
-        return *inventory_.cached_recipe_subset;
+        char_self.inventory_state().cached_recipe_subset->include( ccb::domains::character::get_available_recipes( char_self,  *inventory_override ) );
+        return *char_self.inventory_state().cached_recipe_subset;
     }
 
-    for( const Character *guy : get_crafting_group() ) {
-        inventory_.cached_recipe_subset->include( guy->get_available_recipes( crafting_inventory() ) );
+    for( const Character *guy : ccb::domains::character::get_crafting_group( char_self ) ) {
+        char_self.inventory_state().cached_recipe_subset->include( ccb::domains::character::get_available_recipes( *(guy),  char_self.crafting_inventory() ) );
     }
 
-    return *inventory_.cached_recipe_subset;
+    return *char_self.inventory_state().cached_recipe_subset;
 }
 
-std::set<itype_id> Character::get_books_for_recipe( const temp_crafting_inventory &crafting_inv,
-        const recipe *r ) const
+std::set<itype_id> ccb::domains::character::get_books_for_recipe( const Character &char_self,  const temp_crafting_inventory &crafting_inv,
+        const recipe *r )
 {
     std::set<itype_id> book_ids;
-    const int skill_level = get_knowledge_level( r->skill_used );
+    const int skill_level = char_self.get_knowledge_level( r->skill_used );
     for( const auto &book_lvl : r->booksets ) {
         itype_id book_id = book_lvl.first;
         int required_skill_level = book_lvl.second.skill_req;
         // NPCs don't need to identify books
-        if( !has_identified( book_id ) ) {
+        if( !char_self.has_identified( book_id ) ) {
             continue;
         }
 
@@ -231,8 +233,8 @@ std::set<itype_id> Character::get_books_for_recipe( const temp_crafting_inventor
     return book_ids;
 }
 
-int Character::get_num_crafting_helpers( int max ) const
+int ccb::domains::character::get_num_crafting_helpers( const Character &char_self,  int max )
 {
-    std::vector<Character *> helpers = get_crafting_helpers();
+    std::vector<Character *> helpers = ccb::domains::character::get_crafting_helpers( char_self );
     return std::min( max, static_cast<int>( helpers.size() ) );
 }

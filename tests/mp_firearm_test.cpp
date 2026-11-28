@@ -39,6 +39,9 @@
 #include "skill.h"
 #include "ret_val.h"
 #include "type_id.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace
 {
@@ -327,7 +330,7 @@ TEST_CASE( "sling_preparation_pacification_and_cancel_use_server_state",
         reference.add_effect( efftype_id( "relax_gas" ), 10_minutes );
     }
     const auto before = rng_get_engine();
-    const bool expected = reference.try_break_relax_gas( "ready", "blocked" );
+    const bool expected = ccb::domains::character::try_break_relax_gas( reference,  "ready", "blocked" );
     const auto expected_rng = rng_get_engine();
     rng_get_engine() = before;
     auto &peer = only_test_remote( g->multiplayer_session() );
@@ -508,9 +511,9 @@ TEST_CASE( "client_firearm_result_finishes_view_without_firing_again", "[multipl
     npc &host = spawn_npc( { 60, 80 }, "test_talker" );
     std::ostringstream carried;
     JsonOut carried_out( carried );
-    actor.store_carried_items( carried_out );
+    ccb::domains::character::store_carried_items( actor,  carried_out );
     JsonValue carried_value = json_loader::from_string( carried.str() );
-    host.load_carried_items( carried_value.get_object() );
+    ccb::domains::character::load_carried_items( host,  carried_value.get_object() );
     host.get_wielded_item()->ammo_set( itype_id( "9mm" ), 14 );
     cata_mp::pickup_host_state inventory;
     const std::string combat = cata_mp::make_combat_result( host, inventory );
@@ -558,7 +561,7 @@ cata_mp::firearm_intent prepare_laser_intent( Character &who )
 {
     who.add_bionic( bionic_id( "bio_power_storage" ) );
     const unsigned int uid = who.add_bionic( bionic_id( "bio_laser" ) );
-    who.set_max_power_level( 200_kJ );
+    ccb::domains::character::set_max_power_level( who,  200_kJ );
     who.set_power_level( 200_kJ );
     who.set_moves( 1000 );
     const item *gun = cata_mp::bionic_firearm_source( who, uid );

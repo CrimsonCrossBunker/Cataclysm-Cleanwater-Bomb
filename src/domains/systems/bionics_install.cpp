@@ -95,6 +95,11 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "weather_gen.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_painkiller( "bio_painkiller" );
 static const efftype_id effect_assisted( "assisted" );
@@ -116,7 +121,7 @@ static const trait_id trait_PROF_AUTODOC( "PROF_AUTODOC" );
 static const trait_id trait_PROF_MED( "PROF_MED" );
 static const trait_id trait_THRESH_MEDICAL( "THRESH_MEDICAL" );
 
-bool Character::has_enough_anesth( const itype &cbm, Character &patient ) const
+bool ccb::domains::character::has_enough_anesth( const Character &char_self,  const itype &cbm, Character &patient )
 {
     if( !cbm.bionic ) {
         debugmsg( "has_enough_anesth( const itype *cbm ): %s is not a bionic", cbm.get_id().str() );
@@ -124,56 +129,56 @@ bool Character::has_enough_anesth( const itype &cbm, Character &patient ) const
     }
 
     if( patient.has_bionic( bio_painkiller ) || patient.has_flag( json_flag_PAIN_IMMUNE ) ||
-        patient.has_flag( json_flag_MANUAL_CBM_INSTALLATION ) || has_trait( trait_DEBUG_BIONICS ) ) {
+        patient.has_flag( json_flag_MANUAL_CBM_INSTALLATION ) || char_self.has_trait( trait_DEBUG_BIONICS ) ) {
         return true;
     }
 
-    const int weight = units::to_kilogram( patient.bodyweight() ) / 10;
+    const int weight = units::to_kilogram( ccb::domains::character::bodyweight( patient ) ) / 10;
     const requirement_data req_anesth = *requirement_data_anesthetic *
                                         cbm.bionic->difficulty * 2 * weight;
 
-    return req_anesth.can_make_with_inventory( this, crafting_inventory(), is_crafting_component );
+    return req_anesth.can_make_with_inventory( (&char_self), char_self.crafting_inventory(), is_crafting_component );
 }
 
-void Character::consume_anesth_requirement( const itype &cbm, Character &patient )
+void ccb::domains::character::consume_anesth_requirement( Character &char_self,  const itype &cbm, Character &patient )
 {
-    const int weight = units::to_kilogram( patient.bodyweight() ) / 10;
+    const int weight = units::to_kilogram( ccb::domains::character::bodyweight( patient ) ) / 10;
     const requirement_data req_anesth = *requirement_data_anesthetic *
                                         cbm.bionic->difficulty * 2 * weight;
     for( const auto &e : req_anesth.get_components() ) {
-        consume_items( e, 1, is_crafting_component );
+        char_self.consume_items( e, 1, is_crafting_component );
     }
     for( const auto &e : req_anesth.get_tools() ) {
-        consume_tools( e );
+        ccb::domains::character::consume_tools( char_self,  e );
     }
-    invalidate_crafting_inventory();
+    char_self.invalidate_crafting_inventory();
 }
 
-void Character::consume_installation_requirement( const bionic_id &bid )
+void ccb::domains::character::consume_installation_requirement( Character &char_self,  const bionic_id &bid )
 {
     for( const auto &e : bid->installation_requirement->get_components() ) {
-        consume_items( e, 1, is_crafting_component );
+        char_self.consume_items( e, 1, is_crafting_component );
     }
     for( const auto &e : bid->installation_requirement->get_tools() ) {
-        consume_tools( e );
+        ccb::domains::character::consume_tools( char_self,  e );
     }
-    invalidate_crafting_inventory();
+    char_self.invalidate_crafting_inventory();
 }
 
 // bionic manipulation adjusted skill
-float Character::bionics_adjusted_skill( bool autodoc, int skill_level ) const
+float ccb::domains::character::bionics_adjusted_skill( const Character &char_self,  bool autodoc, int skill_level )
 {
-    int pl_skill = bionics_pl_skill( autodoc, skill_level );
+    int pl_skill = ccb::domains::character::bionics_pl_skill( char_self,  autodoc, skill_level );
 
     // for chance_of_success calculation, shift skill down to a float between ~0.4 - 30
     float adjusted_skill = static_cast<float>( pl_skill ) - std::min( static_cast<float>( 40 ),
         static_cast<float>( pl_skill ) - static_cast<float>( pl_skill ) / static_cast<float>( 10.0 ) );
-    adjusted_skill += get_effect_int( effect_assisted );
-    adjusted_skill *= env_surgery_bonus( 1 );
+    adjusted_skill += char_self.get_effect_int( effect_assisted );
+    adjusted_skill *= ccb::domains::character::env_surgery_bonus( char_self,  1 );
     return adjusted_skill;
 }
 
-int Character::bionics_pl_skill( bool autodoc, int skill_level ) const
+int ccb::domains::character::bionics_pl_skill( const Character &char_self,  bool autodoc, int skill_level )
 {
     skill_id most_important_skill;
     skill_id important_skill;
@@ -191,22 +196,22 @@ int Character::bionics_pl_skill( bool autodoc, int skill_level ) const
 
     float pl_skill;
     if( skill_level == -1 ) {
-        pl_skill = get_int()                                  * 4 +
-                   get_greater_skill_or_knowledge_level( most_important_skill )  * 4 +
-                   get_greater_skill_or_knowledge_level( important_skill )       * 3 +
-                   get_greater_skill_or_knowledge_level( least_important_skill ) * 1;
+        pl_skill = char_self.get_int()                                  * 4 +
+                   ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  most_important_skill )  * 4 +
+                   ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  important_skill )       * 3 +
+                   ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  least_important_skill ) * 1;
     } else {
         // override chance as though all values were skill_level if it is provided
         pl_skill = 12 * skill_level;
     }
 
     // Medical residents have some idea what they're doing
-    if( has_trait( trait_PROF_MED ) ) {
+    if( char_self.has_trait( trait_PROF_MED ) ) {
         pl_skill += 3;
     }
 
     // People trained in bionics gain an additional advantage towards using it
-    if( has_trait( trait_PROF_AUTODOC ) ) {
+    if( char_self.has_trait( trait_PROF_AUTODOC ) ) {
         pl_skill += 7;
     }
     return round( pl_skill );
@@ -214,7 +219,7 @@ int Character::bionics_pl_skill( bool autodoc, int skill_level ) const
 
 int bionic_success_chance( bool autodoc, int skill_level, int difficulty, const Character &target )
 {
-    return bionic_manip_cos( target.bionics_adjusted_skill( autodoc, skill_level ), difficulty );
+    return bionic_manip_cos( ccb::domains::character::bionics_adjusted_skill( target,  autodoc, skill_level ), difficulty );
 }
 
 // bionic manipulation chance of success
@@ -240,13 +245,13 @@ int bionic_manip_cos( float adjusted_skill, int bionic_difficulty )
     return chance_of_success;
 }
 
-ret_val<void> Character::is_installable( const item *it, const bool by_autodoc ) const
+ret_val<void> ccb::domains::character::is_installable( const Character &char_self,  const item *it, const bool by_autodoc )
 {
     const itype *itemtype = it->type;
     const bionic_id &bid = itemtype->bionic->id;
 
-    const auto has_trait_lambda = [this]( const trait_id & candidate ) {
-        return has_trait( candidate );
+    const auto has_trait_lambda = [&char_self]( const trait_id & candidate ) {
+        return char_self.has_trait( candidate );
     };
 
     if( it->has_flag( flag_FILTHY ) ) {
@@ -262,32 +267,32 @@ ret_val<void> Character::is_installable( const item *it, const bool by_autodoc )
         return ret_val<void>::make_failure( msg );
     } else if( it->has_fault( fault_bionic_salvaged ) ) {
         return ret_val<void>::make_failure( _( "CBM already deployed.  Please reset to factory state." ) );
-    } else if( has_bionic( bid ) && !bid->dupes_allowed ) {
+    } else if( char_self.has_bionic( bid ) && !bid->dupes_allowed ) {
         return ret_val<void>::make_failure( _( "CBM is already installed." ) );
-    } else if( !can_install_cbm_on_bp( get_occupied_bodyparts( bid ) ) ) {
+    } else if( !ccb::domains::character::can_install_cbm_on_bp( char_self,  get_occupied_bodyparts( bid ) ) ) {
         return ret_val<void>::make_failure( _( "CBM not compatible with patient's body." ) );
     } else if( std::any_of( bid->mutation_conflicts.begin(), bid->mutation_conflicts.end(),
                             has_trait_lambda ) ) {
         return ret_val<void>::make_failure( _( "CBM not compatible with patient's body." ) );
     } else if( bid->upgraded_bionic &&
-               !has_bionic( bid->upgraded_bionic ) &&
+               !char_self.has_bionic( bid->upgraded_bionic ) &&
                it->is_upgrade() ) {
         return ret_val<void>::make_failure( _( "No base version installed." ) );
     } else if( bid->required_bionic &&
-               !has_bionic( bid->required_bionic ) ) {
+               !char_self.has_bionic( bid->required_bionic ) ) {
         return ret_val<void>::make_failure( _( "CBM requires prior installation of %s." ),
                                             bid->required_bionic.obj().name );
     } else if( std::any_of( bid->available_upgrades.begin(),
                             bid->available_upgrades.end(),
-    [this]( const bionic_id & b ) {
-    return has_bionic( b );
+    [&char_self]( const bionic_id & b ) {
+    return char_self.has_bionic( b );
     } ) ) {
         return ret_val<void>::make_failure( _( "Superior version installed." ) );
     }
 
     if( !bid->replaced_bodyparts.empty() ) {
         std::vector<std::string> conflicts;
-        for( const bionic_id &installed : get_bionics() ) {
+        for( const bionic_id &installed : ccb::domains::character::get_bionics( char_self ) ) {
             for( const bodypart_str_id &bp : bid->replaced_bodyparts ) {
                 if( installed->replaced_bodyparts.count( bp ) > 0 ) {
                     conflicts.push_back( installed->name.translated() );
@@ -305,20 +310,20 @@ ret_val<void> Character::is_installable( const item *it, const bool by_autodoc )
     return ret_val<void>::make_success( std::string() );
 }
 
-bool Character::can_install_bionics( const itype &type, Character &installer, bool autodoc,
-                                     int skill_level ) const
+bool ccb::domains::character::can_install_bionics( const Character &char_self,  const itype &type, Character &installer, bool autodoc,
+                                     int skill_level )
 {
     if( !type.bionic ) {
         debugmsg( "Tried to install NULL bionic" );
         return false;
     }
-    if( has_trait( trait_DEBUG_BIONICS ) || has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ) {
+    if( char_self.has_trait( trait_DEBUG_BIONICS ) || char_self.has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ) {
         return true;
     }
-    if( is_mounted() ) {
+    if( char_self.is_mounted() ) {
         return false;
     }
-    if( has_flag( json_flag_NO_CBM_INSTALLATION ) ) {
+    if( char_self.has_flag( json_flag_NO_CBM_INSTALLATION ) ) {
         return false;
     }
 
@@ -327,29 +332,29 @@ bool Character::can_install_bionics( const itype &type, Character &installer, bo
 
     // if we're doing self install
     if( !autodoc && installer.is_avatar() ) {
-        return installer.has_enough_anesth( type ) &&
-               installer.has_installation_requirement( bioid );
+        return ccb::domains::character::has_enough_anesth( installer,  type ) &&
+               ccb::domains::character::has_installation_requirement( installer,  bioid );
     }
 
     int chance_of_success = bionic_success_chance( autodoc, skill_level, difficult, installer );
 
     std::vector<std::string> conflicting_muts;
     for( const trait_id &mid : bioid->canceled_mutations ) {
-        if( has_trait( mid ) ) {
-            conflicting_muts.push_back( mutation_name( mid ) );
+        if( char_self.has_trait( mid ) ) {
+            conflicting_muts.push_back( char_self.mutation_name( mid ) );
         }
     }
 
     if( !conflicting_muts.empty() &&
         !ccb::internal::bionics_split::character_confirm_yn_or_headless(
-            *this, "bionics::install_conflicts",
+            char_self, "bionics::install_conflicts",
             string_format(
                 _( "Installing this bionic will remove the conflicting traits: %s.  Continue anyway?" ),
                 enumerate_as_string( conflicting_muts ) ) ) ) {
         return false;
     }
 
-    const std::map<bodypart_id, int> &issues = bionic_installation_issues( bioid );
+    const std::map<bodypart_id, int> &issues = ccb::domains::character::bionic_installation_issues( char_self,  bioid );
     // show all requirements which are not satisfied
     if( !issues.empty() ) {
         std::string detailed_info;
@@ -385,11 +390,11 @@ bool Character::can_install_bionics( const itype &type, Character &installer, bo
     return true;
 }
 
-float Character::env_surgery_bonus( int radius ) const
+float ccb::domains::character::env_surgery_bonus( const Character &char_self,  int radius )
 {
     float bonus = 1.0f;
     map &here = get_map();
-    for( const tripoint_bub_ms &cell : here.points_in_radius( pos_bub(), radius ) ) {
+    for( const tripoint_bub_ms &cell : here.points_in_radius( char_self.pos_bub(), radius ) ) {
         const furn_id &f = here.furn( cell );
         if( f->surgery_skill_multiplier ) {
             bonus = std::max( bonus, *f->surgery_skill_multiplier );
@@ -410,7 +415,7 @@ bool Character::install_bionics( const itype &type, Character &installer, bool a
     const bionic_id &bioid = type.bionic->id;
     const bionic_id &upbioid = bioid->upgraded_bionic;
     const int difficulty = type.bionic->difficulty;
-    int pl_skill = installer.bionics_pl_skill( autodoc, skill_level );
+    int pl_skill = ccb::domains::character::bionics_pl_skill( installer,  autodoc, skill_level );
     int chance_of_success = bionic_success_chance( autodoc, skill_level, difficulty, installer );
 
     // Practice skills only if conducting manual installation
@@ -505,7 +510,7 @@ void Character::perform_install( const bionic_id &bid, bionic_uid upbio_uid, int
 
         for( const trait_id &tid : trait_to_rem ) {
             if( live_character->has_trait( tid ) ) {
-                live_character->remove_mutation( tid );
+                ccb::domains::character::remove_mutation( *(live_character),  tid );
                 live_creature = character_reference.get();
                 live_character = live_creature == nullptr ? nullptr :
                                  live_creature->as_character();
@@ -532,7 +537,7 @@ void Character::perform_install( const bionic_id &bid, bionic_uid upbio_uid, int
         float adjusted_skill = static_cast<float>( pl_skill ) - std::min( static_cast<float>( 40 ),
             static_cast<float>( pl_skill ) - static_cast<float>( pl_skill ) / static_cast<float>
             ( 10.0 ) );
-        live_character->bionics_install_failure( bid, installer_name_snapshot, difficulty, success,
+        ccb::domains::character::bionics_install_failure( *(live_character),  bid, installer_name_snapshot, difficulty, success,
                 adjusted_skill, patient_pos );
         if( !character_reference ) {
             return;
@@ -548,10 +553,10 @@ void Character::perform_install( const bionic_id &bid, bionic_uid upbio_uid, int
     here.invalidate_map_cache( here.get_abs_sub().z() );
 }
 
-void Character::bionics_install_failure( const bionic_id &bid, const std::string &installer,
+void ccb::domains::character::bionics_install_failure( Character &char_self,  const bionic_id &bid, const std::string &installer,
         int difficulty, int success, float adjusted_skill, const tripoint_bub_ms &patient_pos )
 {
-    const safe_reference<Creature> character_reference = get_safe_reference();
+    const safe_reference<Creature> character_reference = char_self.get_safe_reference();
     // "success" should be passed in as a negative integer representing how far off we
     // were for a successful install.  We use this to determine consequences for failing.
     success = std::abs( success );
@@ -583,9 +588,9 @@ void Character::bionics_install_failure( const bionic_id &bid, const std::string
         switch( fail_type ) {
 
             case 1:
-                if( !has_flag( json_flag_PAIN_IMMUNE ) ) {
-                    add_msg_if_player( m_bad, _( "It really hurts!" ) );
-                    mod_pain( rng( 10, 30 ) );
+                if( !char_self.has_flag( json_flag_PAIN_IMMUNE ) ) {
+                    char_self.add_msg_if_player( m_bad, _( "It really hurts!" ) );
+                    char_self.mod_pain( rng( 10, 30 ) );
                 }
                 drop_cbm = true;
                 break;
@@ -597,7 +602,7 @@ void Character::bionics_install_failure( const bionic_id &bid, const std::string
                 std::copy_if( begin( ccb::internal::bionics_split::faulty_bionics_list() ),
                               end( ccb::internal::bionics_split::faulty_bionics_list() ), std::back_inserter( valid ),
                 [&]( const bionic_id & id ) {
-                    return !has_bionic( id ) && !id->dupes_allowed;
+                    return !char_self.has_bionic( id ) && !id->dupes_allowed;
                 } );
 
                 if( valid.empty() ) {
@@ -614,7 +619,7 @@ void Character::bionics_install_failure( const bionic_id &bid, const std::string
                     debugmsg( "Couldn't find any faulty bionics to install!" );
                 } else {
                     const bionic_id &id = random_entry( valid );
-                    add_bionic( id );
+                    char_self.add_bionic( id );
                     Creature *live_creature = character_reference.get();
                     Character *live_character = live_creature == nullptr ? nullptr :
                                                 live_creature->as_character();
@@ -631,7 +636,7 @@ void Character::bionics_install_failure( const bionic_id &bid, const std::string
             }
             case 4:
             case 5: {
-                const std::vector<bodypart_id> all_body_parts = get_all_body_parts();
+                const std::vector<bodypart_id> all_body_parts = char_self.get_all_body_parts();
                 for( const bodypart_id &bp : all_body_parts ) {
                     Creature *live_creature = character_reference.get();
                     Character *live_character = live_creature == nullptr ? nullptr :
@@ -645,14 +650,14 @@ void Character::bionics_install_failure( const bionic_id &bid, const std::string
                         }
                         bp_hurt.emplace( bp->main_part );
 
-                        apply_damage( live_character, bp, rng( 25, 50 ), true );
+                        char_self.apply_damage( live_character, bp, rng( 25, 50 ), true );
                         live_creature = character_reference.get();
                         live_character = live_creature == nullptr ? nullptr :
                                          live_creature->as_character();
                         if( live_character == nullptr ) {
                             return;
                         }
-                        live_character->roll_critical_bionics_failure( bp );
+                        ccb::domains::character::roll_critical_bionics_failure( *(live_character),  bp );
 
                         live_character->add_msg_player_or_npc( m_bad, _( "Your %s is damaged." ),
                                                                _( "<npcname>'s %s is damaged." ), body_part_name_accusative( bp ) );
@@ -678,7 +683,7 @@ void Character::bionics_install_failure( const bionic_id &bid, const std::string
     }
 }
 
-void Character::introduce_into_anesthesia( const time_duration &duration, Character &installer,
+void ccb::domains::character::introduce_into_anesthesia( Character &char_self,  const time_duration &duration, Character &installer,
         bool needs_anesthesia )   //used by the Autodoc
 {
     if( installer.has_trait( trait_DEBUG_BIONICS ) ) {
@@ -690,47 +695,47 @@ void Character::introduce_into_anesthesia( const time_duration &duration, Charac
                                      _( "You set up the operation step-by-step, configuring the Autodoc to manipulate a CBM." ),
                                      _( "<npcname> sets up the operation, configuring the Autodoc to manipulate a CBM." ) );
 
-    add_msg_player_or_npc( m_info,
+    char_self.add_msg_player_or_npc( m_info,
                            _( "You settle into position, sliding your right wrist into the couch's strap." ),
                            _( "<npcname> settles into position, sliding their wrist into the couch's strap." ) );
     if( needs_anesthesia ) {
         //post-threshold medical mutants do not fear operations.
-        if( has_trait( trait_THRESH_MEDICAL ) ) {
-            add_msg_if_player( m_mixed,
+        if( char_self.has_trait( trait_THRESH_MEDICAL ) ) {
+            char_self.add_msg_if_player( m_mixed,
                                _( "You feel excited as the operation starts." ) );
         }
 
-        add_msg_if_player( m_mixed,
+        char_self.add_msg_if_player( m_mixed,
                            _( "You feel a tiny pricking sensation in your right arm, and lose all sensation before abruptly blacking out." ) );
 
         //post-threshold medical mutants with Deadened don't need anesthesia due to their inability to feel pain
     } else {
         //post-threshold medical mutants do not fear operations.
-        if( has_trait( trait_THRESH_MEDICAL ) ) {
-            add_msg_if_player( m_mixed,
+        if( char_self.has_trait( trait_THRESH_MEDICAL ) ) {
+            char_self.add_msg_if_player( m_mixed,
                                _( "You feel excited as the Autodoc slices painlessly into you.  You enjoy the sight of scalpels slicing you apart." ) );
         } else {
-            add_msg_if_player( m_mixed,
+            char_self.add_msg_if_player( m_mixed,
                                _( "You stay very, very still, focusing intently on an interesting stain on the ceiling, as the Autodoc slices painlessly into you." ) );
         }
     }
 
     //Pain junkies feel sorry about missed pain from operation.
-    if( has_trait( trait_MASOCHIST_MED ) || has_trait( trait_CENOBITE ) ) {
-        add_msg_if_player( m_mixed,
+    if( char_self.has_trait( trait_MASOCHIST_MED ) || char_self.has_trait( trait_CENOBITE ) ) {
+        char_self.add_msg_if_player( m_mixed,
                            _( "As your consciousness slips away, you feel regret that you won't be able to enjoy the operation." ) );
     }
 
-    if( has_effect( effect_narcosis ) ) {
-        const time_duration remaining_time = get_effect_dur( effect_narcosis );
+    if( char_self.has_effect( effect_narcosis ) ) {
+        const time_duration remaining_time = char_self.get_effect_dur( effect_narcosis );
         if( remaining_time < duration ) {
             const time_duration top_off_time = duration - remaining_time;
-            add_effect( effect_narcosis, top_off_time );
-            fall_asleep( top_off_time );
+            char_self.add_effect( effect_narcosis, top_off_time );
+            char_self.fall_asleep( top_off_time );
         }
     } else {
-        add_effect( effect_narcosis, duration );
-        fall_asleep( duration );
+        char_self.add_effect( effect_narcosis, duration );
+        char_self.fall_asleep( duration );
     }
 }
 

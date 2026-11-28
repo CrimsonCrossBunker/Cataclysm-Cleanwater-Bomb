@@ -1,5 +1,6 @@
 #include "domains/movement/movement_system.h"
 #include "npc_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
@@ -222,7 +223,7 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
             np->move_away_from( pos, true, realnomove );
             // if we moved NPC, readjust their path, so NPCs don't jostle each other out of their activity paths.
             if( np->attitude == NPCATT_ACTIVITY ) {
-                std::vector<tripoint_bub_ms> activity_route = np->get_auto_move_route();
+                std::vector<tripoint_bub_ms> activity_route = ccb::domains::character::get_auto_move_route( *(np) );
                 if( !activity_route.empty() && !np->has_destination_activity() ) {
                     tripoint_bub_ms final_destination;
                     if( mind_.destination_point ) {
@@ -394,7 +395,7 @@ void npc::move_pause()
             return;
         }
     }
-    pause();
+    ccb::domains::character::pause( *this );
 }
 
 void npc::move_away_from( const std::vector<sphere> &spheres, bool no_bashing )

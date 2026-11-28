@@ -58,6 +58,7 @@
 #include "visitable.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_inventory_ops.h"
 
 // Legacy: positional index lookup, used only for serializing idx (kept for old-save compat
 // from before #85905) and vehicle base items. Once legacy save support is dropped, this can
@@ -371,7 +372,7 @@ class item_location::impl::item_on_map : public item_location::impl
             }
 
             item *obj = target();
-            int mv = ch.item_handling_cost( *obj, true, MAP_HANDLING_PENALTY, qty );
+            int mv = ccb::domains::character::item_handling_cost( ch,  *obj, true, MAP_HANDLING_PENALTY, qty );
             mv += 100 * rl_dist( ch.pos_bub(), cur.pos_bub() );
 
             // TODO: handle unpacking costs
@@ -519,7 +520,7 @@ class item_location::impl::item_on_person : public item_location::impl
             ch.mod_moves( -obtain_cost( ch, qty ) );
 
             on_contents_changed();
-            if( &ch.i_at( ch.get_item_position( target() ) ) == target() ) {
+            if( &ccb::domains::character::i_at( ch,  ccb::domains::character::get_item_position( ch,  target() ) ) == target() ) {
                 // item already in target characters inventory at base of stack
                 return item_location( ch, target() );
             }
@@ -555,10 +556,10 @@ class item_location::impl::item_on_person : public item_location::impl
             int mv = 0;
             item *obj = target();
             if( who->is_wielding( *obj ) ) {
-                mv = who->item_handling_cost( *obj, false, 0, qty );
+                mv = ccb::domains::character::item_handling_cost( *(who),  *obj, false, 0, qty );
             } else {
                 // then we are wearing it
-                mv = who->item_handling_cost( *obj, true, INVENTORY_HANDLING_PENALTY / 2, qty );
+                mv = ccb::domains::character::item_handling_cost( *(who),  *obj, true, INVENTORY_HANDLING_PENALTY / 2, qty );
                 mv += 250;
             }
 
@@ -728,7 +729,7 @@ class item_location::impl::item_on_vehicle : public item_location::impl
 
             map &here = get_map();
             item *obj = target();
-            int mv = ch.item_handling_cost( *obj, true, VEHICLE_HANDLING_PENALTY, qty );
+            int mv = ccb::domains::character::item_handling_cost( ch,  *obj, true, VEHICLE_HANDLING_PENALTY, qty );
             mv += 100 * rl_dist( ch.pos_bub( here ), cur.veh.bub_part_pos( here, cur.part ) );
 
             // TODO: handle unpacking costs
@@ -966,15 +967,15 @@ class item_location::impl::item_in_container : public item_location::impl
                 return 0;
             }
 
-            int primary_cost = ch.item_handling_cost( *target(), true, container_mv, qty );
+            int primary_cost = ccb::domains::character::item_handling_cost( ch,  *target(), true, container_mv, qty );
             primary_cost = ch.enchantment_cache->modify_value( enchant_vals::mod::OBTAIN_COST_MULTIPLIER,
                            primary_cost );
             int parent_obtain_cost = container.obtain_cost( ch, qty );
             if( container->get_use( "holster" ) ) {
                 if( ch.is_worn( *container ) ) {
-                    primary_cost = ch.item_retrieve_cost( *target(), *container, false, container_mv );
+                    primary_cost = ccb::domains::character::item_retrieve_cost( ch,  *target(), *container, false, container_mv );
                 } else {
-                    primary_cost = ch.item_retrieve_cost( *target(), *container );
+                    primary_cost = ccb::domains::character::item_retrieve_cost( ch,  *target(), *container );
                 }
                 // for holsters, we should not include the cost of wielding the holster itself
                 parent_obtain_cost = 0;

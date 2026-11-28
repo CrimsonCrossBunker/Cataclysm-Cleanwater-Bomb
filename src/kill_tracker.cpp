@@ -18,6 +18,7 @@
 #include "mp_client_conn.h"
 #include "npc.h"
 #include "weakpoint.h"
+#include "domains/character/char_progression_social_ops.h"
 
 void kill_statistics::reset( const std::map<mtype_id, int> &kills_,
                              const std::vector<std::string> &npc_kills_ )
@@ -165,12 +166,12 @@ void kill_tracker::notify( const cata::event &event )
     const bool local_follower = !killer->is_avatar() && !player_proxy &&
                                 g->get_follower_list().count( id ) != 0;
     const bool receives_practice = killer->is_avatar() || player_proxy || local_follower;
-    kill_statistics &own = killer->get_kill_statistics();
+    kill_statistics &own = ccb::domains::character::get_kill_statistics( *(killer) );
     if( event.type() == event_type::character_kills_monster ) {
         const mtype_id victim = event.get<mtype_id>( "victim_type" );
         own.record_monster( victim );
         if( local_follower ) {
-            local.get_kill_statistics().record_monster( victim );
+            ccb::domains::character::get_kill_statistics( local ).record_monster( victim );
         }
         if( receives_practice ) {
             killer->identity().kill_xp += event.get<int>( "exp" );
@@ -181,7 +182,7 @@ void kill_tracker::notify( const cata::event &event )
         const std::string name = event.get<cata_variant_type::string>( "victim_name" );
         own.record_character( name );
         if( local_follower ) {
-            local.get_kill_statistics().record_character( name );
+            ccb::domains::character::get_kill_statistics( local ).record_character( name );
         }
         if( receives_practice ) {
             killer->identity().kill_xp += npc_kill_xp;

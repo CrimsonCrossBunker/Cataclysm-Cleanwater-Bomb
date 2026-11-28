@@ -83,6 +83,7 @@
 #include "vpart_position.h"
 #include "walking.h"
 #include "weather.h"
+#include "domains/character/char_movement_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -121,7 +122,7 @@ bool cancel_auto_move( Character &you, const std::string &text )
     if( confirm_yn_or_headless( "game::cancel_auto_move",
                                 string_format( _( "%s Cancel auto move?" ), text ) ) ) {
         add_msg( m_warning, _( "%s Auto move canceled." ), text );
-        you.abort_automove();
+        ccb::domains::character::abort_automove( you );
         return true;
     }
     return false;

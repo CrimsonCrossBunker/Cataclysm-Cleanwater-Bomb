@@ -84,12 +84,15 @@
 #include "visitable.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 
-int Character::count_softwares( const itype_id &id )
+int ccb::domains::character::count_softwares( Character &char_self,  const itype_id &id )
 {
     int count = 0;
-    for( const item_location &it_loc : all_items_loc() ) {
+    for( const item_location &it_loc : char_self.all_items_loc() ) {
         if( it_loc->is_estorage() ) {
             for( const item *soft : it_loc->softwares() ) {
                 if( soft->typeId() == id ) {
@@ -142,93 +145,93 @@ bool Character::has_software( const itype_id &software_id, int min_charges,
     return false;
 }
 
-units::length Character::max_single_item_length() const
+units::length ccb::domains::character::max_single_item_length( const Character &char_self )
 {
-    return std::max( inventory_.weapon.max_containable_length(), inventory_.worn.max_single_item_length() );
+    return std::max( char_self.inventory_state().weapon.max_containable_length(), char_self.inventory_state().worn.max_single_item_length() );
 }
 
-units::volume Character::max_single_item_volume() const
+units::volume ccb::domains::character::max_single_item_volume( const Character &char_self )
 {
-    return std::max( inventory_.weapon.max_containable_volume(), inventory_.worn.max_single_item_volume() );
+    return std::max( char_self.inventory_state().weapon.max_containable_volume(), char_self.inventory_state().worn.max_single_item_volume() );
 }
 
-std::pair<item_location, item_pocket *> Character::best_pocket( const item &it, const item *avoid,
+std::pair<item_location, item_pocket *> ccb::domains::character::best_pocket( Character &char_self,  const item &it, const item *avoid,
         bool ignore_settings )
 {
-    item_location weapon_loc( *this, &inventory_.weapon );
+    item_location weapon_loc( char_self, &char_self.inventory_state().weapon );
     std::pair<item_location, item_pocket *> ret = std::make_pair( item_location(), nullptr );
-    if( &inventory_.weapon != &it && &inventory_.weapon != avoid &&
-        !( inventory_.weapon.count_by_charges() && inventory_.weapon.charges > 1 &&
-           inventory_.weapon.is_container() && !inventory_.weapon.container_type_pockets_empty() ) ) {
-        ret = inventory_.weapon.best_pocket( it, weapon_loc, avoid, false, ignore_settings );
+    if( &char_self.inventory_state().weapon != &it && &char_self.inventory_state().weapon != avoid &&
+        !( char_self.inventory_state().weapon.count_by_charges() && char_self.inventory_state().weapon.charges > 1 &&
+           char_self.inventory_state().weapon.is_container() && !char_self.inventory_state().weapon.container_type_pockets_empty() ) ) {
+        ret = char_self.inventory_state().weapon.best_pocket( it, weapon_loc, avoid, false, ignore_settings );
     }
-    inventory_.worn.best_pocket( *this, it, avoid, ret, ignore_settings );
+    char_self.inventory_state().worn.best_pocket( char_self, it, avoid, ret, ignore_settings );
     return ret;
 }
 
 item_location Character::try_add( item it, const item *avoid, const item *original_inventory_item,
                                   const bool allow_wield, bool ignore_pkt_settings )
 {
-    return try_add_impl( std::move( it ), avoid, original_inventory_item, allow_wield,
+    return ccb::domains::character::try_add_impl( *this,  std::move( it ), avoid, original_inventory_item, allow_wield,
                          ignore_pkt_settings, nullptr );
 }
 
-item_location Character::transfer_item_to_inventory( item_location &source, item prepared,
+item_location ccb::domains::character::transfer_item_to_inventory( Character &char_self,  item_location &source, item prepared,
         bool allow_wield, Character *donor )
 {
-    Character &owner = donor ? *donor : *this;
-    if( !source || source.held_by( *this ) || prepared.count() <= 0 ||
+    Character &owner = donor ? *donor : char_self;
+    if( !source || source.held_by( char_self ) || prepared.count() <= 0 ||
         ( donor && !source.held_by( *donor ) ) ||
         source->typeId() != prepared.typeId() ||
         source->count() != prepared.count() ||
         resolve_item_source( owner, get_map(), capture_item_source( owner, source ) ) != source ) {
         return item_location();
     }
-    return try_add_impl( std::move( prepared ), nullptr, nullptr, allow_wield, false, &source );
+    return ccb::domains::character::try_add_impl( char_self,  std::move( prepared ), nullptr, nullptr, allow_wield, false, &source );
 }
 
-bool Character::transfer_furniture_item_to_inventory( item_location &source )
+bool ccb::domains::character::transfer_furniture_item_to_inventory( Character &char_self,  item_location &source )
 {
     if( !source || source.where() != item_location::type::map || source.has_parent() ) {
         return false;
     }
     map &here = get_map();
     const tripoint_abs_ms position = source.pos_abs();
-    const tripoint_abs_ms origin = pos_abs();
+    const tripoint_abs_ms origin = char_self.pos_abs();
     if( origin.z() != position.z() || !here.inbounds( position ) ||
         square_dist( origin, position ) > 1 ||
         resolve_furniture_item( here, position, source->uid().get_value() ) != source ) {
         return false;
     }
-    try_add_impl( item( *source ), nullptr, nullptr, false, false, &source );
+    ccb::domains::character::try_add_impl( char_self,  item( *source ), nullptr, nullptr, false, false, &source );
     return !source;
 }
 
-item_location Character::try_add_impl( item it, const item *avoid,
+item_location ccb::domains::character::try_add_impl( Character &char_self,  item it, const item *avoid,
                                        const item *original_inventory_item, bool allow_wield,
                                        bool ignore_pkt_settings, item_location *source )
 {
-    const character_action_guard lifetime( *this );
-    invalidate_inventory_validity_cache();
-    invalidate_leak_level_cache();
+    const character_action_guard lifetime( char_self );
+    char_self.invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_leak_level_cache( char_self );
     itype_id item_type_id = it.typeId();
-    inventory_.last_item = item_type_id;
+    char_self.inventory_state().last_item = item_type_id;
 
     // if there's a desired invlet for this item type, try to use it
     bool keep_invlet = false;
-    const invlets_bitset cur_inv = allocated_invlets();
-    for( const auto &iter : inventory_.inv->assigned_invlet ) {
+    const invlets_bitset cur_inv = ccb::domains::character::allocated_invlets( char_self );
+    for( const auto &iter : char_self.inventory_state().inv->assigned_invlet ) {
         if( iter.second == item_type_id && !cur_inv[iter.first] ) {
             it.invlet = iter.first;
             keep_invlet = true;
             break;
         }
     }
-    std::pair<item_location, item_pocket *> pocket = best_pocket( it, avoid, ignore_pkt_settings );
+    std::pair<item_location, item_pocket *> pocket = ccb::domains::character::best_pocket( char_self,  it, avoid, ignore_pkt_settings );
     item_location ret = item_location::nowhere;
     bool wielded = false;
     if( pocket.second == nullptr ) {
-        if( !has_weapon() && allow_wield && wield_impl( it, std::nullopt, true, source, &ret ) ) {
+        if( !char_self.has_weapon() && allow_wield && ccb::domains::character::wield_impl( char_self,  it, std::nullopt, true, source, &ret ) ) {
             wielded = true;
         } else {
             return ret;
@@ -241,7 +244,7 @@ item_location Character::try_add_impl( item it, const item *avoid,
             return ret;
         }
         if( !keep_invlet && ( !it.count_by_charges() || it.charges == newit->charges ) ) {
-            inventory_.inv->update_invlet( *newit, true, original_inventory_item );
+            char_self.inventory_state().inv->update_invlet( *newit, true, original_inventory_item );
         }
         pocket.first.on_contents_changed();
         pocket.second->on_contents_changed();
@@ -258,12 +261,12 @@ item_location Character::try_add_impl( item it, const item *avoid,
         ret->invlet = it.invlet;
     }
     if( !wielded ) {
-        ret->on_pickup( *this );
+        ret->on_pickup( char_self );
     }
     if( !lifetime ) {
         return ret;
     }
-    mind_.cached_info.erase( "reloadables" );
+    char_self.mind().cached_info.erase( "reloadables" );
     return ret;
 }
 
@@ -272,13 +275,13 @@ item_location Character::try_add( item it, int &copies_remaining, const item *av
                                   const bool allow_wield, bool ignore_pkt_settings )
 {
     invalidate_inventory_validity_cache();
-    invalidate_leak_level_cache();
+    ccb::domains::character::invalidate_leak_level_cache( *this );
     itype_id item_type_id = it.typeId();
     inventory_.last_item = item_type_id;
 
     // if there's a desired invlet for this item type, try to use it
     char invlet = 0;
-    const invlets_bitset cur_inv = allocated_invlets();
+    const invlets_bitset cur_inv = ccb::domains::character::allocated_invlets( *this );
     for( const auto &iter : inventory_.inv->assigned_invlet ) {
         if( iter.second == item_type_id && !cur_inv[iter.first] ) {
             invlet = iter.first;
@@ -294,7 +297,7 @@ item_location Character::try_add( item it, int &copies_remaining, const item *av
 
     std::pair<item_location, item_pocket *> pocket;
     while( copies_remaining > 0 ) {
-        pocket = best_pocket( it, avoid, ignore_pkt_settings );
+        pocket = ccb::domains::character::best_pocket( *this,  it, avoid, ignore_pkt_settings );
         if( pocket.second == nullptr ) {
             break;
         }
@@ -355,9 +358,9 @@ bool Character::can_add( const item &it, const item *avoid,
                          bool ignore_pkt_settings )
 {
     invalidate_inventory_validity_cache();
-    invalidate_leak_level_cache();
+    ccb::domains::character::invalidate_leak_level_cache( *this );
 
-    std::pair<item_location, item_pocket *> pocket = best_pocket( it, avoid, ignore_pkt_settings );
+    std::pair<item_location, item_pocket *> pocket = ccb::domains::character::best_pocket( *this,  it, avoid, ignore_pkt_settings );
     if( pocket.second == nullptr ) {
         if( !has_weapon() && allow_wield && can_wield( it ).success() ) {
             return true;
@@ -374,7 +377,7 @@ item_location Character::i_add( item it, bool /* should_stack */, const item *av
                                 const bool allow_wield, bool ignore_pkt_settings )
 {
     invalidate_inventory_validity_cache();
-    invalidate_leak_level_cache();
+    ccb::domains::character::invalidate_leak_level_cache( *this );
     item_location added = try_add( it, avoid, original_inventory_item, allow_wield,
                                    ignore_pkt_settings );
     if( added == item_location::nowhere ) {
@@ -405,7 +408,7 @@ item_location Character::i_add( item it, int &copies_remaining,
                       allow_drop, allow_wield, ignore_pkt_settings );
     }
     invalidate_inventory_validity_cache();
-    invalidate_leak_level_cache();
+    ccb::domains::character::invalidate_leak_level_cache( *this );
     item_location added = try_add( it, copies_remaining, avoid, original_inventory_item, allow_wield,
                                    ignore_pkt_settings );
     if( copies_remaining > 0 ) {
@@ -421,7 +424,7 @@ item_location Character::i_add( item it, int &copies_remaining,
     return added;
 }
 
-ret_val<item_location> Character::i_add_or_fill( item &it, bool should_stack, const item *avoid,
+ret_val<item_location> ccb::domains::character::i_add_or_fill( Character &char_self,  item &it, bool should_stack, const item *avoid,
         const item *original_inventory_item, const bool allow_drop,
         const bool allow_wield, bool ignore_pkt_settings )
 {
@@ -430,7 +433,7 @@ ret_val<item_location> Character::i_add_or_fill( item &it, bool should_stack, co
     if( it.count_by_charges() && it.charges >= 2 && !ignore_pkt_settings ) {
         const int last_charges = it.charges;
         int new_charge = last_charges;
-        this->inventory_state().worn.add_stash( *this, it, new_charge, false );
+        char_self.inventory_state().worn.add_stash( char_self, it, new_charge, false );
 
         if( new_charge < last_charges ) {
             it.charges = new_charge;
@@ -439,13 +442,13 @@ ret_val<item_location> Character::i_add_or_fill( item &it, bool should_stack, co
             success = false;
         }
         if( new_charge >= 1 ) {
-            if( !allow_wield || !wield( it ) ) {
+            if( !allow_wield || !char_self.wield( it ) ) {
                 if( allow_drop ) {
-                    loc = item_location( map_cursor( pos_abs() ), &get_map().add_item_or_charges( pos_bub(),
+                    loc = item_location( map_cursor( char_self.pos_abs() ), &get_map().add_item_or_charges( char_self.pos_bub(),
                         it ) );
                 }
             } else {
-                loc = item_location( *this, &inventory_.weapon );
+                loc = item_location( char_self, &char_self.inventory_state().weapon );
             }
         }
         if( success ) {
@@ -454,28 +457,28 @@ ret_val<item_location> Character::i_add_or_fill( item &it, bool should_stack, co
             return ret_val<item_location>::make_failure( loc );
         }
     } else {
-        loc = i_add( it, should_stack, avoid, original_inventory_item, allow_drop, allow_wield,
+        loc = char_self.i_add( it, should_stack, avoid, original_inventory_item, allow_drop, allow_wield,
                      ignore_pkt_settings );
         return ret_val<item_location>::make_success( loc );
     }
 }
 
 // Negative positions indicate weapon/clothing, 0 & positive indicate inventory
-const item &Character::i_at( int position ) const
+const item &ccb::domains::character::i_at( const Character &char_self,  int position )
 {
     if( position == -1 ) {
-        return inventory_.weapon;
+        return char_self.inventory_state().weapon;
     }
     if( position < -1 ) {
-        return inventory_.worn.i_at( worn_position_to_index( position ) );
+        return char_self.inventory_state().worn.i_at( Character::worn_position_to_index( position ) );
     }
 
-    return inventory_.inv->find_item( position );
+    return char_self.inventory_state().inv->find_item( position );
 }
 
-item &Character::i_at( int position )
+item &ccb::domains::character::i_at( Character &char_self,  int position )
 {
-    return const_cast<item &>( const_cast<const Character *>( this )->i_at( position ) );
+    return const_cast<item &>( ccb::domains::character::i_at( *(const_cast<const Character *>( (&char_self) )),  position ) );
 }
 
 item Character::i_rem( const item *it )
@@ -487,13 +490,13 @@ item Character::i_rem( const item *it )
         debugmsg( "did not found item %s to remove it!", it->tname() );
         return item();
     }
-    invalidate_leak_level_cache();
+    ccb::domains::character::invalidate_leak_level_cache( *this );
     return std::move( tmp.front() );
 }
 
-void Character::i_rem_keep_contents( const item *const it )
+void ccb::domains::character::i_rem_keep_contents( Character &char_self,  const item *const it )
 {
-    i_rem( it ).spill_contents( pos_bub() );
+    char_self.i_rem( it ).spill_contents( char_self.pos_bub() );
 }
 
 bool Character::i_add_or_drop( item &it, int qty, const item *avoid,
@@ -505,7 +508,7 @@ bool Character::i_add_or_drop( item &it, int qty, const item *avoid,
     inventory_.inv->assign_empty_invlet( it, *this );
     map &here = get_map();
     for( int i = 0; i < qty; ++i ) {
-        drop |= !can_pickWeight( it, false ) || !can_pickVolume( it );
+        drop |= !ccb::domains::character::can_pickWeight( *this,  it, false ) || !can_pickVolume( it );
         if( drop ) {
             retval &= !here.add_item_or_charges( pos_bub(), it ).is_null();
             if( !retval ) {
@@ -524,12 +527,12 @@ bool Character::i_add_or_drop( item &it, int qty, const item *avoid,
     return retval;
 }
 
-bool Character::i_drop_at( item &it, int qty )
+bool ccb::domains::character::i_drop_at( Character &char_self,  item &it, int qty )
 {
     bool retval = true;
     map &here = get_map();
     for( int i = 0; i < qty; ++i ) {
-        retval &= !here.add_item_or_charges( pos_bub(), it ).is_null();
+        retval &= !here.add_item_or_charges( char_self.pos_bub(), it ).is_null();
     }
 
     return retval;
@@ -537,20 +540,20 @@ bool Character::i_drop_at( item &it, int qty )
 
 
 
-void Character::store_carried_items( JsonOut &json ) const
+void ccb::domains::character::store_carried_items( const Character &char_self,  JsonOut &json )
 {
     json.start_object();
-    json.member( "outfit", inventory_.worn );
+    json.member( "outfit", char_self.inventory_state().worn );
     json.member( "inventory" );
-    inventory_.inv->json_save_items( json );
-    json.member( "has_weapon", !inventory_.weapon.is_null() );
-    if( !inventory_.weapon.is_null() ) {
-        json.member( "weapon", inventory_.weapon );
+    char_self.inventory_state().inv->json_save_items( json );
+    json.member( "has_weapon", !char_self.inventory_state().weapon.is_null() );
+    if( !char_self.inventory_state().weapon.is_null() ) {
+        json.member( "weapon", char_self.inventory_state().weapon );
     }
     json.end_object();
 }
 
-void Character::load_carried_items( const JsonObject &data )
+void ccb::domains::character::load_carried_items( Character &char_self,  const JsonObject &data )
 {
     // Default item construction rolls a display seed. Loading a carried snapshot
     // must not advance gameplay RNG while reconstructing those items.
@@ -563,32 +566,32 @@ void Character::load_carried_items( const JsonObject &data )
         outfit_data.throw_error_at( "worn", "Carried item snapshot requires a worn array" );
     }
     for( JsonObject entry : outfit_data.get_array( "worn" ) ) {
-        restored_outfit.worn.emplace_back( item::from_current_state( entry ) );
+        restored_outfit.worn_items().emplace_back( item::from_current_state( entry ) );
     }
     restored_inventory.load_current_items( data.get_array( "inventory" ) );
     if( data.get_bool( "has_weapon" ) ) {
         restored_weapon = item::from_current_state( data.get_object( "weapon" ) );
     }
 
-    item::reuse_current_nodes( inventory_.worn.worn, restored_outfit.worn );
-    inventory_.worn = std::move( restored_outfit );
-    inventory_.inv->apply_current_state( std::move( restored_inventory ) );
-    if( !inventory_.weapon.is_null() && inventory_.weapon.uid() == restored_weapon.uid() ) {
-        inventory_.weapon.apply_current_state( std::move( restored_weapon ) );
+    item::reuse_current_nodes( char_self.inventory_state().worn.worn_items(), restored_outfit.worn_items() );
+    char_self.inventory_state().worn = std::move( restored_outfit );
+    char_self.inventory_state().inv->apply_current_state( std::move( restored_inventory ) );
+    if( !char_self.inventory_state().weapon.is_null() && char_self.inventory_state().weapon.uid() == restored_weapon.uid() ) {
+        char_self.inventory_state().weapon.apply_current_state( std::move( restored_weapon ) );
     } else {
-        inventory_.weapon = std::move( restored_weapon );
+        char_self.inventory_state().weapon = std::move( restored_weapon );
     }
-    refresh_carried_item_caches();
+    ccb::domains::character::refresh_carried_item_caches( char_self );
 }
 
-void Character::refresh_carried_item_caches()
+void ccb::domains::character::refresh_carried_item_caches( Character &char_self )
 {
-    clear_inventory_search_cache();
-    invalidate_leak_level_cache();
-    invalidate_weight_carried_cache();
-    invalidate_inventory_validity_cache();
-    invalidate_crafting_inventory();
-    flag_encumbrance();
-    recalculate_enchantment_cache( false );
-    recalc_sight_limits();
+    ccb::domains::character::clear_inventory_search_cache( char_self );
+    ccb::domains::character::invalidate_leak_level_cache( char_self );
+    char_self.invalidate_weight_carried_cache();
+    char_self.invalidate_inventory_validity_cache();
+    char_self.invalidate_crafting_inventory();
+    ccb::domains::character::flag_encumbrance( char_self );
+    char_self.recalculate_enchantment_cache( false );
+    ccb::domains::character::recalc_sight_limits( char_self );
 }

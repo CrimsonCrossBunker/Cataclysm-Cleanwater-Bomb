@@ -30,13 +30,15 @@
 #include "vehicle_water.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 namespace
 {
 bool reachable_furniture( const Character &who, map &here, const tool_activity_target &station )
 {
     const tripoint_abs_ms origin = who.pos_abs();
-    if( who.is_dead_state() || who.cant_do_mounted( false ) ||
+    if( who.is_dead_state() || ccb::domains::character::cant_do_mounted( who,  false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || origin.z() != station.position.z() ||
         !here.inbounds( station.position ) || square_dist( origin, station.position ) > 1 ) {
         return false;
@@ -281,7 +283,7 @@ bool transfer_liquid( Character &who, item &liquid, liquid_dest_opt target,
         case LD_ITEM:
             if( !target.item_loc || target.item_loc.get_item() == &liquid ||
                 target.item_loc->has_item( liquid ) ||
-                !who.pour_into( target.item_loc, liquid, true, silent ) ) {
+                !ccb::domains::character::pour_into( who,  target.item_loc, liquid, true, silent ) ) {
                 return false;
             }
             if( context && target.item_loc ) {
@@ -300,7 +302,7 @@ bool transfer_liquid( Character &who, item &liquid, liquid_dest_opt target,
             for( const vpart_reference &part : target.veh->get_all_parts() ) {
                 if( part.part_index() == static_cast<size_t>( *tank_part ) && part.part().is_available() &&
                     part.part().is_tank() && part.part().can_reload( liquid ) ) {
-                    if( !who.pour_into( part, liquid ) ) {
+                    if( !ccb::domains::character::pour_into( who,  part, liquid ) ) {
                         return false;
                     }
                     if( charge_moves && lifetime && context ) {

@@ -20,6 +20,8 @@
 #include "type_id.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
 
@@ -108,7 +110,7 @@ struct weldrig_hack {
 void advance_repair_item_moves( player_activity &act, Character &who )
 {
     // Moves are decremented based on a combination of speed and good vision (not in the dark, farsighted, etc)
-    const float exertion_mult = who.exertion_adjusted_move_multiplier( act.exertion_level() );
+    const float exertion_mult = ccb::domains::character::exertion_adjusted_move_multiplier( who,  act.exertion_level() );
     const int effective_moves = who.get_moves() / ( who.fine_detail_vision_mod() * exertion_mult );
     if( effective_moves <= act.moves_left ) {
         act.moves_left -= effective_moves;
@@ -154,7 +156,7 @@ void repair_item_activity_actor::finish( player_activity &act, Character &who )
 
     item *main_tool = &( !w_hack.init( rig_pos, rig_tool_id ) ?
                          ploc ?
-                         **ploc : who.i_at( legacy_tool_index ) : w_hack.get_item() );
+                         **ploc : ccb::domains::character::i_at( who,  legacy_tool_index ) : w_hack.get_item() );
     if( main_tool == nullptr ) {
         debugmsg( "Empty main tool for repair" );
         act.set_to_null();

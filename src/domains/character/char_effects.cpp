@@ -141,6 +141,9 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 
 static const addiction_id addiction_opiate( "opiate" );
@@ -193,7 +196,7 @@ void Character::process_one_effect( effect &it, bool is_new )
     int val = 0;
 
     // Still hardcoded stuff, do this first since some modify their other traits
-    hardcoded_effects( it );
+    ccb::domains::character::hardcoded_effects( *this,  it );
 
     const auto get_effect = [&it, is_new]( const std::string & arg, bool reduced ) {
         if( is_new ) {
@@ -205,7 +208,7 @@ void Character::process_one_effect( effect &it, bool is_new )
     // Handle miss messages
     const std::vector < std::pair < translation, int>> &msgs = it.get_miss_msgs();
     for( const auto &i : msgs ) {
-        add_miss_reason( i.first.translated(), static_cast < unsigned >( i.second ) );
+        ccb::domains::character::add_miss_reason( *this,  i.first.translated(), static_cast < unsigned >( i.second ) );
     }
 
     // Handle vitamins
@@ -254,7 +257,7 @@ void Character::process_one_effect( effect &it, bool is_new )
     if( val != 0 ) {
         mod = 1;
         if( is_new || it.activated( calendar::turn, "SENSITIVE", val, reduced, mod ) ) {
-            mod_sensitive( bound_mod_to_vals( get_sensitive(), val,
+            ccb::domains::character::mod_sensitive( *this,  bound_mod_to_vals( ccb::domains::character::get_sensitive( *this ), val,
                                               it.get_max_val( "SENSITIVE", reduced ),
                                               it.get_min_val( "SENSITIVE", reduced ) ) );
         }
@@ -265,7 +268,7 @@ void Character::process_one_effect( effect &it, bool is_new )
     if( val != 0 ) {
         mod = 1;
         if( is_new || it.activated( calendar::turn, "SEN_MOD", val, reduced, mod ) ) {
-            mod_sensitive_mod( bound_mod_to_vals( get_sensitive_mod(), val,
+            ccb::domains::character::mod_sensitive_mod( *this,  bound_mod_to_vals( ccb::domains::character::get_sensitive_mod( *this ), val,
                                                   it.get_max_val( "SEN_MOD", reduced ),
                                                   it.get_min_val( "SEN_MOD", reduced ) ) );
         }
@@ -359,7 +362,7 @@ void Character::process_one_effect( effect &it, bool is_new )
             int pain_inc = bound_mod_to_vals( get_pain(), val, it.get_max_val( "PAIN", reduced ), 0 );
             mod_pain( pain_inc, it.get_bp() );
             if( pain_inc > 0 ) {
-                add_pain_msg( val, bp );
+                ccb::domains::character::add_pain_msg( *this,  val, bp );
             }
         }
     }
@@ -412,7 +415,7 @@ void Character::process_one_effect( effect &it, bool is_new )
     // Handle painkillers
     val = get_effect( "PKILL", reduced );
     if( val != 0 ) {
-        mod = it.get_addict_mod( "PKILL", addiction_level( addiction_opiate ) );
+        mod = it.get_addict_mod( "PKILL", ccb::domains::character::addiction_level( *this,  addiction_opiate ) );
         if( is_new || it.activated( calendar::turn, "PKILL", val, reduced, mod ) ) {
             mod_painkiller( bound_mod_to_vals( get_painkiller(), val, it.get_max_val( "PKILL", reduced ), 0 ) );
         }
@@ -422,7 +425,7 @@ void Character::process_one_effect( effect &it, bool is_new )
     val = get_effect( "BLOOD_PRESSURE", reduced );
     if( val != 0 ) {
         if( is_new || it.activated( calendar::turn, "BLOOD_PRESSURE", val, reduced, mod ) ) {
-            modify_bp_effect_mod( bound_mod_to_vals( get_bp_effect_mod(), val, it.get_max_val( "BLOOD_PRESSURE",
+            ccb::domains::character::modify_bp_effect_mod( *this,  bound_mod_to_vals( ccb::domains::character::get_bp_effect_mod( *this ), val, it.get_max_val( "BLOOD_PRESSURE",
                     reduced ), 0 ) );
         }
     }
@@ -431,7 +434,7 @@ void Character::process_one_effect( effect &it, bool is_new )
     val = get_effect( "HEART_RATE", reduced );
     if( val != 0 ) {
         if( is_new || it.activated( calendar::turn, "HEART_RATE", val, reduced, mod ) ) {
-            modify_heartrate_effect_mod( bound_mod_to_vals( get_heartrate_effect_mod(), val,
+            ccb::domains::character::modify_heartrate_effect_mod( *this,  bound_mod_to_vals( ccb::domains::character::get_heartrate_effect_mod( *this ), val,
                     it.get_max_val( "HEART_RATE", reduced ), 0 ) );
         }
     }
@@ -439,7 +442,7 @@ void Character::process_one_effect( effect &it, bool is_new )
     val = get_effect( "RESPIRATION_RATE", reduced );
     if( val != 0 ) {
         if( is_new || it.activated( calendar::turn, "RESPIRATION_RATE", val, reduced, mod ) ) {
-            modify_respiration_effect_mod( bound_mod_to_vals( get_respiration_effect_mod(), val,
+            ccb::domains::character::modify_respiration_effect_mod( *this,  bound_mod_to_vals( ccb::domains::character::get_respiration_effect_mod( *this ), val,
                     it.get_max_val( "RESPIRATION_RATE", reduced ), 0 ) );
         }
     }
@@ -449,11 +452,11 @@ void Character::process_one_effect( effect &it, bool is_new )
     mod = 1;
     val = 0;
     if( it.activated( calendar::turn, "COUGH", val, reduced, mod ) ) {
-        cough( it.get_harmful_cough() );
+        ccb::domains::character::cough( *this,  it.get_harmful_cough() );
     }
 
     // Handle vomiting
-    mod = vomit_mod();
+    mod = ccb::domains::character::vomit_mod( *this );
     val = 0;
     if( it.activated( calendar::turn, "VOMIT", val, reduced, mod ) ) {
         vomit();
@@ -557,7 +560,7 @@ void Character::process_effects()
     }
 
     // Clear hardcoded bonuses from last turn; recalculated in process_one_effect
-    clear_hardcoded_effect_stat_modifiers();
+    ccb::domains::character::clear_hardcoded_effect_stat_modifiers( *this );
     struct lua_effect_tick {
         std::string effect;
         std::string body_part;
@@ -644,13 +647,13 @@ void Character::process_effects()
     Creature::process_effects();
 }
 
-time_duration Character::estimate_effect_dur( const skill_id &relevant_skill,
+time_duration ccb::domains::character::estimate_effect_dur( const Character &char_self,  const skill_id &relevant_skill,
         const efftype_id &effect, const time_duration &error_magnitude,
-        const time_duration &minimum_error, int threshold, const Creature &target ) const
+        const time_duration &minimum_error, int threshold, const Creature &target )
 {
     const time_duration zero_duration = 0_turns;
 
-    int skill_lvl = get_skill_level( relevant_skill );
+    int skill_lvl = char_self.get_skill_level( relevant_skill );
 
     time_duration estimate = std::max( zero_duration, target.get_effect_dur( effect ) +
                                        rng_float( -1, 1 ) * ( minimum_error + ( error_magnitude - minimum_error ) *

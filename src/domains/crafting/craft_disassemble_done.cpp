@@ -108,6 +108,7 @@
 #endif
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const itype_id itype_disassembly( "disassembly" );
 static const itype_id itype_plut_cell( "plut_cell" );
@@ -118,36 +119,36 @@ using ccb::internal::crafting_split::disassembly_extra;
 using ccb::internal::crafting_split::place_disassembly_result;
 using ccb::internal::crafting_split::strip_disassembly_contents;
 
-void Character::complete_disassemble( item_location target )
+void ccb::domains::character::complete_disassemble( Character &char_self,  item_location target )
 {
     if( !target || target->typeId() != itype_disassembly ) {
         return;
     }
     const recipe &rec = target->get_making();
     if( rec ) {
-        complete_disassemble( target, rec );
+        ccb::domains::character::complete_disassemble( char_self,  target, rec );
     }
 }
 
-std::vector < item_location > Character::complete_disassemble( item_location &target,
+std::vector < item_location > ccb::domains::character::complete_disassemble( Character &char_self,  item_location &target,
         const recipe &dis,
         const std::vector < comp_selection < tool_comp>> *selected_tools )
 {
     map &here = get_map();
-    if( !target || target->typeId() != itype_disassembly || !accessible_disassembly( *this, target ) ) {
+    if( !target || target->typeId() != itype_disassembly || !accessible_disassembly( char_self, target ) ) {
         return {};
     }
-    const character_action_guard lifetime( *this );
+    const character_action_guard lifetime( char_self );
     const auto context = here.get_context_reference();
-    const auto generation = mind_.activity.identity_generation();
-    const auto origin = pos_abs();
+    const auto generation = char_self.mind().activity.identity_generation();
+    const auto origin = char_self.pos_abs();
     const auto continuing = [&]() {
-        return lifetime && context && mind_.activity.identity_generation() == generation && pos_abs() == origin;
+        return lifetime && context && char_self.mind().activity.identity_generation() == generation && char_self.pos_abs() == origin;
     };
     // Workpieces never stack, even with an unchanged copy. Compare their saved
     // state instead, including the recipe, progress and original components.
     const std::string original_workpiece = ::serialize( *target );
-    const item_source source = capture_item_source( *this, target );
+    const item_source source = capture_item_source( char_self, target );
     const int quantity = target->get_making_batch_size();
     if( quantity <= 0 ) {
         return {};
@@ -160,16 +161,16 @@ std::vector < item_location > Character::complete_disassemble( item_location &ta
         tools = *selected_tools;
         const requirement_data tools_only( dis_requirements.get_tools(), dis_requirements.get_qualities(), {} );
         std::vector < comp_selection < item_comp>> no_materials;
-        if( !target || !accessible_disassembly( *this, target ) ||
-            !validate_requirement_selection( *this, tools_only, no_materials, tools ) ) {
+        if( !target || !accessible_disassembly( char_self, target ) ||
+            !validate_requirement_selection( char_self, tools_only, no_materials, tools ) ) {
             return {};
         }
     }
     if( !selected_tools ) {
         temp_crafting_inventory nearby;
-        nearby.form_from_map( pos_bub(), pickup_range, this );
+        nearby.form_from_map( char_self.pos_bub(), pickup_range, (&char_self) );
         for( const auto &group : dis_requirements.get_tools() ) {
-            const auto choice = select_tool_component( group, 1, nearby, true, true, is_avatar() );
+            const auto choice = ccb::domains::character::select_tool_component( char_self,  group, 1, nearby, true, true, char_self.is_avatar() );
             if( choice.use_from == usage_from::cancel ) {
                 return {};
             }
@@ -218,11 +219,11 @@ std::vector < item_location > Character::complete_disassemble( item_location &ta
     }
 
     // Player skills should determine how many components are returned
-    int skill_dice = 2 + round( get_skill_level( dis.skill_used ) * 4 );
+    int skill_dice = 2 + round( char_self.get_skill_level( dis.skill_used ) * 4 );
 
     // Sides on dice is 16 plus your current intelligence
     ///\EFFECT_INT increases success rate for disassembling items
-    int skill_sides = 16 + get_int();
+    int skill_sides = 16 + char_self.get_int();
 
     int diff_dice = dis.difficulty;
     int diff_sides = 24; // 16 + 8 (default intelligence)
@@ -287,7 +288,7 @@ std::vector < item_location > Character::complete_disassemble( item_location &ta
             }
 
             act_item.set_relative_rot( dis_item.get_relative_rot() );
-            act_item.set_owner( *this );
+            act_item.set_owner( char_self );
 
             ret_val < item > removed = dis_item.components.remove( newit.typeId() );
             if( removed.success() ) {
@@ -301,7 +302,7 @@ std::vector < item_location > Character::complete_disassemble( item_location &ta
         }
     }
 
-    if( !continuing() || !target || resolve_item_source( *this, here, source ) != target ||
+    if( !continuing() || !target || resolve_item_source( char_self, here, source ) != target ||
         ::serialize( *target ) != original_workpiece ) {
         return {};
     }
@@ -321,7 +322,7 @@ std::vector < item_location > Character::complete_disassemble( item_location &ta
         return liquids;
     }
     for( const auto &tool : tools ) {
-        consume_tools( here, tool, 1, here.get_bub( origin ), pickup_range );
+        ccb::domains::character::consume_tools( char_self,  here, tool, 1, here.get_bub( origin ), pickup_range );
         if( !lifetime || !context ) {
             return liquids;
         }
@@ -330,7 +331,7 @@ std::vector < item_location > Character::complete_disassemble( item_location &ta
     // Training is a consequence of the settled work, even if unwielding replaced
     // its activity. Further destination handling stops on that replacement.
     if( dis.skill_used ) {
-        practice( dis.skill_used, dis.difficulty * 2, dis.difficulty );
+        char_self.practice( dis.skill_used, dis.difficulty * 2, dis.difficulty );
         if( !lifetime || !context ) {
             return liquids;
         }
@@ -338,24 +339,24 @@ std::vector < item_location > Character::complete_disassemble( item_location &ta
     if( !continuing() ) {
         return liquids;
     }
-    if( this->is_avatar() ) {
+    if( char_self.is_avatar() ) {
         add_msg( _( "You disassemble the %s into its components." ), dis_item.tname() );
     } else {
-        add_msg_if_player_sees( *this, _( "%1s disassembles the %2s into its components." ),
-                                this->disp_name( false, true ), dis_item.tname() );
+        add_msg_if_player_sees( char_self, _( "%1s disassembles the %2s into its components." ),
+                                char_self.disp_name( false, true ), dis_item.tname() );
     }
 
     // Log how many of each component failed to be recovered
     for( std::pair < itype_id, int > destroyed : destroy_tally ) {
         // Get name of item, pluralized for its quantity
         const std::string it_name = item( destroyed.first ).type_name( destroyed.second );
-        if( this->is_avatar() ) {
+        if( char_self.is_avatar() ) {
             //~ %1$d: quantity destroyed, %2$s: pluralized name of destroyed item
             add_msg( m_bad, _( "You fail to recover %1$d %2$s." ), destroyed.second, it_name );
         } else {
             //~ %1$s: NPC name, %2$d: quantity destroyed, %2$s: pluralized name of destroyed item
-            add_msg_if_player_sees( *this, m_bad, _( "%1$s fails to recover %2$d %3$s." ),
-                                    this->disp_name( false, true ), destroyed.second, it_name );
+            add_msg_if_player_sees( char_self, m_bad, _( "%1$s fails to recover %2$d %3$s." ),
+                                    char_self.disp_name( false, true ), destroyed.second, it_name );
         }
     }
 
@@ -364,13 +365,13 @@ std::vector < item_location > Character::complete_disassemble( item_location &ta
         // Get name of item, pluralized for its quantity
         const std::string it_name = item( recovered.first ).type_name( recovered.second );
         // Recovery successful; inform player
-        if( this->is_avatar() ) {
+        if( char_self.is_avatar() ) {
             //~ %1$d: quantity recovered, %2$s: pluralized name of recovered item
             add_msg( m_good, _( "You recover %1$d %2$s." ), recovered.second, it_name );
         } else {
             //~ %1$s: NPC name, %2$d: quantity recovered, %2$s: pluralized name of recovered item
-            add_msg_if_player_sees( *this, m_good, _( "%1$s recovers %2$d %3$s." ),
-                                    this->disp_name( false, true ), recovered.second, it_name );
+            add_msg_if_player_sees( char_self, m_good, _( "%1$s recovers %2$d %3$s." ),
+                                    char_self.disp_name( false, true ), recovered.second, it_name );
         }
     }
 
@@ -378,34 +379,34 @@ std::vector < item_location > Character::complete_disassemble( item_location &ta
         if( !continuing() ) {
             return liquids;
         }
-        place_disassembly_result( *this, here, result, loc );
+        place_disassembly_result( char_self, here, result, loc );
     }
     if( !continuing() ) {
         return liquids;
     }
 
-    if( !dis.learn_by_disassembly.empty() && !knows_recipe( &dis ) ) {
-        if( can_decomp_learn( dis ) ) {
+    if( !dis.learn_by_disassembly.empty() && !char_self.knows_recipe( &dis ) ) {
+        if( ccb::domains::character::can_decomp_learn( char_self,  dis ) ) {
             // TODO: make this depend on intelligence
             if( one_in( 4 ) ) {
                 // TODO: change to forward an id or a reference
-                learn_recipe( &dis.ident().obj() );
+                char_self.learn_recipe( &dis.ident().obj() );
                 if( !continuing() ) {
                     return liquids;
                 }
-                add_msg_if_player( m_good, _( "You learned a recipe for %s from disassembling it!" ),
+                char_self.add_msg_if_player( m_good, _( "You learned a recipe for %s from disassembling it!" ),
                                    dis_item.tname() );
             } else {
-                add_msg_if_player( m_info,
+                char_self.add_msg_if_player( m_info,
                                    _( "You might be able to learn a recipe for %s if you disassemble another." ),
                                    dis_item.tname() );
             }
         } else {
-            add_msg_if_player( m_info, _( "If you had better skills, you might learn a recipe next time." ) );
+            char_self.add_msg_if_player( m_info, _( "If you had better skills, you might learn a recipe next time." ) );
         }
     }
     if( !selected_tools && continuing() ) {
-        deliver_immediate_disassembly_liquids( *this, liquids );
+        deliver_immediate_disassembly_liquids( char_self, liquids );
     }
     return liquids;
 }

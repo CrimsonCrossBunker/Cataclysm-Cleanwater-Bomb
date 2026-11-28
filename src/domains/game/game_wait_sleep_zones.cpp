@@ -118,6 +118,8 @@
 #include "weather.h"
 #include "worldfactory.h"
 #include "zzip.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 static const efftype_id effect_gliding( "gliding" );
@@ -133,11 +135,11 @@ static const trait_id trait_VINES3( "VINES3" );
 
 bool game::cancel_activity_or_ignore_query( const distraction_type type, const std::string &text )
 {
-    if( u.has_distant_destination() ) {
+    if( ccb::domains::character::has_distant_destination( u ) ) {
         if( ccb::internal::game_split::cancel_auto_move( u, text ) ) {
             return true;
         } else {
-            u.set_destination( u.get_auto_move_route(), player_activity( travel_activity_actor() ) );
+            ccb::domains::character::set_destination( u,  ccb::domains::character::get_auto_move_route( u ), player_activity( travel_activity_actor() ) );
             return false;
         }
     }
@@ -175,11 +177,11 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
 
 bool game::portal_storm_query( const distraction_type type, const std::string &text )
 {
-    if( u.has_distant_destination() ) {
+    if( ccb::domains::character::has_distant_destination( u ) ) {
         if( ccb::internal::game_split::cancel_auto_move( u, text ) ) {
             return true;
         } else {
-            u.set_destination( u.get_auto_move_route(), player_activity( travel_activity_actor() ) );
+            ccb::domains::character::set_destination( u,  ccb::domains::character::get_auto_move_route( u ), player_activity( travel_activity_actor() ) );
             return false;
         }
     }
@@ -206,8 +208,8 @@ bool game::cancel_activity_query( const std::string &text )
     if( u.has_destination() ) {
         if( ccb::internal::game_split::cancel_auto_move( u, text ) ) {
             return true;
-        } else if( u.has_distant_destination() ) {
-            u.set_destination( u.get_auto_move_route(), player_activity( travel_activity_actor() ) );
+        } else if( ccb::domains::character::has_distant_destination( u ) ) {
+            ccb::domains::character::set_destination( u,  ccb::domains::character::get_auto_move_route( u ), player_activity( travel_activity_actor() ) );
             return false;
         }
     }
@@ -218,7 +220,7 @@ bool game::cancel_activity_query( const std::string &text )
     if( ccb::internal::game_split::confirm_yn_or_headless( "game::cancel_activity_query",
             string_format( "%s %s", text, u.mind().activity.get_stop_phrase() ) ) ) {
         u.cancel_activity();
-        u.abort_automove();
+        ccb::domains::character::abort_automove( u );
         u.resume_backlog_activity();
         return true;
     }
@@ -257,7 +259,7 @@ void game::try_activate_zone_sort_viewport()
         actor = dynamic_cast<const zone_sort_activity_actor *>( u.mind().activity.actor.get() );
     }
     if( !actor ) {
-        const player_activity &dest = u.peek_destination_activity();
+        const player_activity &dest = ccb::domains::character::peek_destination_activity( u );
         if( !dest.is_null() && dest.id() == ACT_MOVE_LOOT ) {
             actor = dynamic_cast<const zone_sort_activity_actor *>( dest.actor.get() );
         }
@@ -374,7 +376,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
             npc *guy = dynamic_cast<npc *>( blocking_creature );
             monster *mon = dynamic_cast<monster *>( blocking_creature );
             const Character *other = blocking_creature->as_character();
-            if( other && other != &who && ( other->is_avatar() || other->is_player_controlled() ) ) {
+            if( other && other != &who && ( other->is_avatar() || ccb::domains::character::is_player_controlled( *(other) ) ) ) {
                 who.add_msg_if_player( _( "Another player is blocking the stairs." ) );
                 return std::nullopt;
             }

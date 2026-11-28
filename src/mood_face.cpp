@@ -10,6 +10,7 @@
 #include "lua_platform_content.h"
 #include "mutation.h"
 #include "options.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const mood_face_id mood_face_DEFAULT( "DEFAULT" );
 static const mood_face_id mood_face_DEFAULT_HORIZONTAL( "DEFAULT_HORIZONTAL" );
@@ -93,7 +94,7 @@ const mood_face_id &avatar::character_mood_face( bool clear_cache ) const
 
     mood_face_horizontal = option_horizontal;
     std::string face_type;
-    for( const trait_id &mut : get_functioning_mutations() ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
         if( !mut->threshold ) {
             continue;
         }

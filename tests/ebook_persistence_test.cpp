@@ -25,6 +25,9 @@
 #include "ret_val.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 class recipe;
 
@@ -70,7 +73,7 @@ TEST_CASE( "integrated_ar_books_remain_readable_and_supply_recipes_after_reload"
     you.i_add( item( itype_test_lamp ) );
 
     const auto find_ar = [&you]() {
-        for( const item_location &loc : you.top_items_loc() ) {
+        for( const item_location &loc : ccb::domains::character::top_items_loc( you ) ) {
             if( loc->typeId() == itype_integrated_ar ) {
                 return loc;
             }
@@ -95,7 +98,7 @@ TEST_CASE( "integrated_ar_books_remain_readable_and_supply_recipes_after_reload"
         item_location book( device, device->get_contents().ebooks().front() );
         CHECK( you.has_identified( book->typeId() ) );
         you.invalidate_crafting_inventory();
-        CHECK( you.get_recipes_from_ebooks( you.crafting_inventory() ).contains( expected_recipe ) );
+        CHECK( ccb::domains::character::get_recipes_from_ebooks( you,  you.crafting_inventory() ).contains( expected_recipe ) );
         REQUIRE( you.fine_detail_vision_mod() == 1 );
         you.mind().activity = player_activity( read_activity_actor( 1_minutes, book, device, false ) );
         you.mind().activity.start_or_resume( you, false );
@@ -105,7 +108,7 @@ TEST_CASE( "integrated_ar_books_remain_readable_and_supply_recipes_after_reload"
 
         const std::string saved = serialize( you );
         clear_avatar();
-        you.setID( character_id(), true );
+        ccb::domains::character::setID( you,  character_id(), true );
         deserialize_from_string( you, saved );
     }
 }
@@ -123,7 +126,7 @@ TEST_CASE( "scanning_via_integrated_ar_item_action_persists_the_actual_books",
     you.i_add( item( itype_test_lamp ) );
 
     std::vector<item *> pseudos;
-    for( const item *pseudo : you.get_pseudo_items() ) {
+    for( const item *pseudo : ccb::domains::character::get_pseudo_items( you ) ) {
         pseudos.push_back( const_cast<item *>( pseudo ) );
     }
     const item_action_map actions = item_action_generator::generator().map_actions_to_items(
@@ -142,15 +145,15 @@ TEST_CASE( "scanning_via_integrated_ar_item_action_persists_the_actual_books",
     REQUIRE_FALSE( recipes.empty() );
     const recipe *expected_recipe = recipes.front().first;
     you.invalidate_crafting_inventory();
-    CHECK( you.get_recipes_from_ebooks( you.crafting_inventory() ).contains( expected_recipe ) );
+    CHECK( ccb::domains::character::get_recipes_from_ebooks( you,  you.crafting_inventory() ).contains( expected_recipe ) );
 
     const std::string saved = serialize( you );
     clear_avatar();
-    you.setID( character_id(), true );
+    ccb::domains::character::setID( you,  character_id(), true );
     deserialize_from_string( you, saved );
 
     int readers = 0;
-    for( const item_location &loc : you.top_items_loc() ) {
+    for( const item_location &loc : ccb::domains::character::top_items_loc( you ) ) {
         if( loc->typeId() == itype_integrated_ar ) {
             ++readers;
             reader = loc;
@@ -162,7 +165,7 @@ TEST_CASE( "scanning_via_integrated_ar_item_action_persists_the_actual_books",
     CHECK( book->typeId() == itype_manual_electronics );
     CHECK( you.has_identified( book->typeId() ) );
     you.invalidate_crafting_inventory();
-    CHECK( you.get_recipes_from_ebooks( you.crafting_inventory() ).contains( expected_recipe ) );
+    CHECK( ccb::domains::character::get_recipes_from_ebooks( you,  you.crafting_inventory() ).contains( expected_recipe ) );
     you.mind().activity = player_activity( read_activity_actor( 1_minutes, book, reader, false ) );
     you.mind().activity.start_or_resume( you, false );
     you.mind().activity.do_turn( you );

@@ -39,6 +39,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // Cartesian product of 1-3 pockets over the ammotype palette, installed
 // as runtime itypes. Same-ammo tuples are intentional: they exercise
@@ -532,7 +534,7 @@ TEST_CASE( "multimag_matrix_unload_action_rated_good_when_loaded",
             return true;
         } );
 
-        const hint_rating empty_rating = chr.rate_action_unload( host );
+        const hint_rating empty_rating = ccb::domains::character::rate_action_unload( chr,  host );
         CAPTURE( static_cast<int>( empty_rating ) );
         CHECK( empty_rating != hint_rating::good );
 
@@ -541,7 +543,7 @@ TEST_CASE( "multimag_matrix_unload_action_rated_good_when_loaded",
                                       make_synth_ammo( spec.pockets[i]->default_ammotype(), 1 ) );
             REQUIRE( ins.success() );
         }
-        const hint_rating loaded_rating = chr.rate_action_unload( host );
+        const hint_rating loaded_rating = ccb::domains::character::rate_action_unload( chr,  host );
         CAPTURE( static_cast<int>( loaded_rating ) );
         CHECK( loaded_rating == hint_rating::good );
     }
@@ -580,7 +582,7 @@ TEST_CASE( "multimag_matrix_fire_gun_no_invalid_or_shortage",
         clear_avatar();
         avatar &dummy = get_avatar();
         dummy.set_body();
-        dummy.clear_worn();
+        ccb::domains::character::clear_worn( dummy );
         dummy.remove_weapon();
         dummy.setpos( get_map(), tripoint_bub_ms( point_bub_ms::zero, 0 ) );
 

@@ -22,6 +22,7 @@
 #include "safe_reference.h"
 #include "sim/world/world_mutation_log.h"
 #include "translations.h"
+#include "domains/character/char_combat_ops.h"
 
 namespace ccb::domains::combat
 {
@@ -135,7 +136,7 @@ protocol::CommandResult CombatSystem::execute_melee( Character &actor, map &here
                           static_cast<int>( actor.calculate_by_enchantment( 1,
                                             enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
         if( rl_dist( intent.origin, intent.target ) > reach ||
-            ( victim && !actor.can_reach_attack( *victim ) ) ) {
+            ( victim && !ccb::domains::character::can_reach_attack( actor,  *victim ) ) ) {
             return protocol::CommandResult::rejected( "out_of_reach" );
         }
     } else if( intent.action == cata_mp::melee_action::strike &&
@@ -143,7 +144,7 @@ protocol::CommandResult CombatSystem::execute_melee( Character &actor, map &here
                !here.on_matching_stairs( actor.pos_bub( here ), target ) ) {
         return protocol::CommandResult::rejected( "not_adjacent" );
     }
-    if( !actor.try_break_relax_gas( _( "Your willpower asserts itself, and so do you!" ),
+    if( !ccb::domains::character::try_break_relax_gas( actor,  _( "Your willpower asserts itself, and so do you!" ),
                                     _( "You're too pacified to strike anything." ) ) ) {
         return protocol::CommandResult::rejected( "pacified" );
     }
@@ -151,9 +152,9 @@ protocol::CommandResult CombatSystem::execute_melee( Character &actor, map &here
         victim ? victim->get_safe_reference() : safe_reference<Creature>();
     const int before = actor.get_moves();
     if( intent.action == cata_mp::melee_action::reach ) {
-        actor.reach_attack( target, -1, intent.allow_collateral );
+        ccb::domains::character::reach_attack( actor,  target, -1, intent.allow_collateral );
     } else if( intent.action == cata_mp::melee_action::technique ) {
-        actor.use_active_technique( *victim, intent.technique );
+        ccb::domains::character::use_active_technique( actor,  *victim, intent.technique );
     } else {
         actor.melee_attack( *victim, true );
     }

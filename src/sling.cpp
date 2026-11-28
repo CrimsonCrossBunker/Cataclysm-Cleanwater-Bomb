@@ -51,6 +51,9 @@
 #include "type_id.h"
 #include "units.h"
 #include "weakpoint.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_HEAVY_HIT( "HEAVY_HIT" );
@@ -112,14 +115,14 @@ ret_val<void> can_launch_sling( const Character &who, const item_location &ammo 
                        _( "Take the ammunition out of its sealed container or magazine first." ) );
         }
     }
-    if( who.throw_range( single_round( *ammo ) ) <= 0 ) {
+    if( ccb::domains::character::throw_range( who,  single_round( *ammo ) ) <= 0 ) {
         return ret_val<void>::make_failure( _( "That is too heavy to launch." ) );
     }
     iuse_transform activation = *sling_activation( *ammo );
     // The sling holds the round during activation.  Keep the ordinary hand-use
     // action and all its other requirements unchanged.
     activation.need_wielding = false;
-    if( activation.need_fire && ( who.is_underwater() || !who.has_fire( activation.need_fire ) ) ) {
+    if( activation.need_fire && ( who.is_underwater() || !ccb::domains::character::has_fire( who,  activation.need_fire ) ) ) {
         return ret_val<void>::make_failure( _( "You need a usable source of fire to light this fuse." ) );
     }
     const item round = single_round( *ammo );
@@ -145,19 +148,19 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
         return std::nullopt;
     }
     item round = single_round( *ammo );
-    if( *target == who.pos_bub() || rl_dist( who.pos_bub(), *target ) > who.throw_range( round ) ) {
+    if( *target == who.pos_bub() || rl_dist( who.pos_bub(), *target ) > ccb::domains::character::throw_range( who,  round ) ) {
         return std::nullopt;
     }
 
     const itype_id launcher_type = who.get_wielded_item()->typeId();
     const tripoint_bub_ms source = who.pos_bub();
     const int moves = sling_launch_moves( who, ammo );
-    const int stamina = who.get_standard_stamina_cost( &round );
-    const float stamina_multiplier = who.throw_stamina_multiplier( round );
-    const int dispersion = who.throwing_dispersion( round,
+    const int stamina = ccb::domains::character::get_standard_stamina_cost( who,  &round );
+    const float stamina_multiplier = ccb::domains::character::throw_stamina_multiplier( who,  round );
+    const int dispersion = ccb::domains::character::throwing_dispersion( who,  round,
                            get_creature_tracker().creature_at( *target ), false );
-    projectile proj = who.thrown_item_projectile( round );
-    proj.impact = damage_instance( damage_bash, who.thrown_item_total_damage_raw( round ) );
+    projectile proj = ccb::domains::character::thrown_item_projectile( who,  round );
+    proj.impact = damage_instance( damage_bash, ccb::domains::character::thrown_item_total_damage_raw( who,  round ) );
     proj.range = rl_dist( who.pos_bub(), *target );
     proj.critical_multiplier += 0.15f * who.get_skill_level( skill_throw );
     if( who.get_dex() > 8 && who.get_per() > 8 ) {

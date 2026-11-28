@@ -111,6 +111,11 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -241,15 +246,15 @@ units::power vehicle::part_vpower_w( map &here, const vehicle_part &vp,
             if( const Character *muscle_user = get_passenger( vp_index ) ) {
                 // Calculate virtual strength bonus from cycling proficiency
                 float muscle_veh_boost_bonus = 0;
-                const float athlete_form_bonus = muscle_user->get_proficiency_bonus( "athlete",
+                const float athlete_form_bonus = ccb::domains::character::get_proficiency_bonus( *(muscle_user),  "athlete",
                     proficiency_bonus_type::strength );
-                if( muscle_user->has_trait_flag( json_flag_MUSCLE_VEH_BOOST ) ) {
+                if( ccb::domains::character::has_trait_flag( *(muscle_user),  json_flag_MUSCLE_VEH_BOOST ) ) {
                     muscle_veh_boost_bonus = 8;
                 }
                 ///\EFFECT_STR increases power produced for MUSCLE_* vehicles
                 const float muscle_multiplier = muscle_user->get_str() - 8 + athlete_form_bonus +
                                                 muscle_veh_boost_bonus;
-                const float weary_multiplier = muscle_user->exertion_adjusted_move_multiplier();
+                const float weary_multiplier = ccb::domains::character::exertion_adjusted_move_multiplier( *(muscle_user) );
                 const float engine_multiplier = vpi.engine_info->muscle_power_factor;
                 pwr += units::from_watt( muscle_multiplier * weary_multiplier * engine_multiplier );
             }
@@ -328,7 +333,7 @@ int64_t vehicle::fuel_left( map &here, const itype_id &ftype,
                 if( vp.enabled && vpi.fuel_type == fuel_type_muscle ) {
                     // intact limbs allow using muscle engines from working
                     if( ( vpi.has_flag( "MUSCLE_LEGS" ) && driver->get_working_leg_count() >= 2 ) ||
-                        ( vpi.has_flag( "MUSCLE_ARMS" ) && driver->has_two_arms_lifting() ) ) {
+                        ( vpi.has_flag( "MUSCLE_ARMS" ) && ccb::domains::character::has_two_arms_lifting( *(driver) ) ) ) {
                         fl += 10;
                     }
                 }
@@ -620,7 +625,7 @@ void vehicle::consume_fuel( map &here, int load, bool idling )
     }
     // we want this to update the activity level whenever we're using muscle power to move
     if( load > 0 && fuel_left( here, fuel_type_muscle ) > 0 ) {
-        driver->set_activity_level( ACTIVE_EXERCISE );
+        ccb::domains::character::set_activity_level( *(driver),  ACTIVE_EXERCISE );
         //do this as a function of current load
         // But only if the player is actually there!
         int eff_load = load / 10;
@@ -628,30 +633,30 @@ void vehicle::consume_fuel( map &here, int load, bool idling )
         const int base_staminaRegen = static_cast < int >
                                       ( get_option < float >( "PLAYER_BASE_STAMINA_REGEN_RATE" ) );
         const int actual_staminaRegen = static_cast < int >( base_staminaRegen *
-            driver->get_cardiofit() / driver->get_cardio_acc_base() );
+            ccb::domains::character::get_cardiofit( *(driver) ) / ccb::domains::character::get_cardio_acc_base( *(driver) ) );
         int base_burn = actual_staminaRegen - 3;
         base_burn = std::max( eff_load / 3, base_burn );
         //charge bionics when using muscle engine
         // FIXME: stop initializing new items every time this runs.
         // Can't make it static, itype can change if we quit to menu and load a different set of mods...
         const item muscle( fuel_type_muscle );
-        for( const bionic_id &bid : driver->get_bionic_fueled_with_muscle() ) {
-            if( driver->has_active_bionic( bid ) ) { // active power gen
+        for( const bionic_id &bid : ccb::domains::character::get_bionic_fueled_with_muscle( *(driver) ) ) {
+            if( ccb::domains::character::has_active_bionic( *(driver),  bid ) ) { // active power gen
                 // more pedaling = more power
-                driver->mod_power_level( muscle.fuel_energy() *
+                ccb::domains::character::mod_power_level( *(driver),  muscle.fuel_energy() *
                                          bid->fuel_efficiency *
                                          load / 1000 );
                 mod += eff_load / 5;
             } else { // passive power gen
-                driver->mod_power_level( muscle.fuel_energy() *
+                ccb::domains::character::mod_power_level( *(driver),  muscle.fuel_energy() *
                                          bid->passive_fuel_efficiency *
                                          load / 1000 );
                 mod += eff_load / 10;
             }
         }
         // decreased stamina burn scalable with load
-        if( driver->has_active_bionic( bio_jointservo ) ) {
-            driver->mod_power_level( units::from_kilojoule( static_cast < std::int64_t >( -std::max(
+        if( ccb::domains::character::has_active_bionic( *(driver),  bio_jointservo ) ) {
+            ccb::domains::character::mod_power_level( *(driver),  units::from_kilojoule( static_cast < std::int64_t >( -std::max(
                         eff_load / 20, 1 ) ) ) );
             mod -= std::max( eff_load / 5, 5 );
         }

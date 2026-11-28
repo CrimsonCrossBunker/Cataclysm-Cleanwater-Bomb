@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <coordinates.h>
@@ -242,7 +243,7 @@ TEST_CASE( "lua_platform_global_string_query_preserves_native_type_semantics",
     const sol::protected_function get_owner_snapshot = fixture.variables["get"];
     avatar player;
     player.normalize();
-    player.setID( character_id( 5920 ), true );
+    ccb::domains::character::setID( player,  character_id( 5920 ), true );
     const game_handle owner = fixture.owner( player );
     REQUIRE( get_string.valid() );
     REQUIRE( get_snapshot.valid() );
@@ -331,7 +332,7 @@ TEST_CASE( "lua_platform_variable_mutations_can_skip_before_snapshots",
     global_values_restore restore_globals;
     avatar player;
     player.normalize();
-    player.setID( character_id( 5921 ), true );
+    ccb::domains::character::setID( player,  character_id( 5921 ), true );
     variable_snapshot_fixture fixture;
     const game_handle owner = fixture.owner( player );
 

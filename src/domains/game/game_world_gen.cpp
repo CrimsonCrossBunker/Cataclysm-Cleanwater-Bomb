@@ -129,6 +129,9 @@
 #include "weakpoint.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -171,15 +174,15 @@ bool game::start_game()
 #ifdef MP_ENABLED
     cata_mp::mp_client_prepare_spawn();
 #endif
-    u.setID( assign_npc_id() ); // should be as soon as possible, but *after* load_master
+    ccb::domains::character::setID( u,  assign_npc_id() ); // should be as soon as possible, but *after* load_master
     // A template can carry a previous world's profile. Starting a new game
     // creates a new local player even when its character was imported.
     u.assign_new_player_id();
 
     // Make sure the items are added after the calendar is started
-    u.add_profession_items();
+    ccb::domains::character::add_profession_items( u );
     // Move items from the raw inventory to item_location s. See header TODO.
-    u.migrate_items_to_storage( true );
+    ccb::domains::character::migrate_items_to_storage( u,  true );
 
     const start_location &start_loc = u.identity().random_start_location ? scen->random_start_location().obj() :
                                       u.identity().start_location.obj();
@@ -332,9 +335,9 @@ bool game::start_game()
     }
 
     //Create mutation_category_level
-    u.calc_mutation_levels();
+    ccb::domains::character::calc_mutation_levels( u );
     //Calculate mutation drench protection stats
-    u.drench_mut_calc();
+    ccb::domains::character::drench_mut_calc( u );
     if( scen->has_flag( "FIRE_START" ) ) {
         start_loc.burn( omtstart, 3, 3 );
     }
@@ -467,7 +470,7 @@ bool game::start_game()
     const oter_id &cur_ter = omb.ter( abs_omt );
     get_event_bus().send<event_type::avatar_enters_omt>( abs_omt.raw(), cur_ter );
 
-    u.init_new_character();
+    ccb::domains::character::init_new_character( u );
     if( debug_menu::is_debug_character() ) {
         debug_menu::do_debug_quick_setup();
         add_msg( m_good, _( "Debug character detected.  Quick setup applied, good luck on the testing!" ) );

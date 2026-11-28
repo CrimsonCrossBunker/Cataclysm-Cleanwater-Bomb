@@ -1,4 +1,6 @@
 #include "dialogue_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_asked_to_train( "asked_to_train" );
 
@@ -80,7 +82,7 @@ void talk_function::start_training_seminar( npc &p )
     d.spell = p.chatbin.dialogue_spell;
     d.prof = p.chatbin.proficiency;
     std::vector<npc *> followers = g->get_npcs_if( [&p]( const npc & n ) {
-        return n.is_player_ally() && n.is_following() && n.can_hear( p.pos_bub(), p.get_shout_volume() );
+        return n.is_player_ally() && n.is_following() && ccb::domains::character::can_hear( n,  p.pos_bub(), ccb::domains::character::get_shout_volume( p ) );
     } );
     std::vector<Character *> students;
     for( npc *n : followers ) {
@@ -199,7 +201,7 @@ bool is_seminar_follower( const Character &teacher, const Character &student, co
     return follower && &student != &teacher && roster.count( follower->getID() ) != 0 &&
            !cata_mp::is_player_proxy( *follower ) && !follower->has_native_player_control() &&
            follower->is_player_ally() && follower->is_following() &&
-           follower->can_hear( teacher.pos_bub( here ), teacher.get_shout_volume() );
+           ccb::domains::character::can_hear( *(follower),  teacher.pos_bub( here ), ccb::domains::character::get_shout_volume( teacher ) );
 }
 
 class training_group

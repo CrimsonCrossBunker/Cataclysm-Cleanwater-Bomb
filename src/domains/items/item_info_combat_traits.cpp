@@ -1,4 +1,5 @@
 #include "item_sub_internal.h"
+#include "domains/character/char_combat_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -451,7 +452,7 @@ void item::melee_combat_info( std::vector<iteminfo> &info, const iteminfo_query 
         bool base_dpstam = parts->test( iteminfo_parts::BASE_DPSTAM );
 
         if( base_stamina || base_dpstam ) {
-            stam = player_character.get_total_melee_stamina_cost( this ) * -1;
+            stam = ccb::domains::character::get_total_melee_stamina_cost( player_character,  this ) * -1;
             stam_pct = std::truncf( stam * 1000.0 / player_character.get_stamina_max() ) / 10;
         }
 
@@ -549,10 +550,10 @@ void item::melee_combat_info( std::vector<iteminfo> &info, const iteminfo_query 
           ( !dmg_types.empty() || get_to_hit() > 0 ) ) || debug_mode ) {
         bodypart_id bp = bodypart_id( "torso" );
         damage_instance non_crit;
-        player_character.roll_all_damage( false, non_crit, true, *this, attack_vector_id::NULL_ID(),
+        ccb::domains::character::roll_all_damage( player_character,  false, non_crit, true, *this, attack_vector_id::NULL_ID(),
                                           sub_bodypart_str_id::NULL_ID(), nullptr, bp );
         damage_instance crit;
-        player_character.roll_all_damage( true, crit, true, *this, attack_vector_id::NULL_ID(),
+        ccb::domains::character::roll_all_damage( player_character,  true, crit, true, *this, attack_vector_id::NULL_ID(),
                                           sub_bodypart_str_id::NULL_ID(), nullptr, bp );
         int attack_cost = player_character.attack_speed( *this );
         insert_separation_line( info );
@@ -563,9 +564,9 @@ void item::melee_combat_info( std::vector<iteminfo> &info, const iteminfo_query 
         if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG_CRIT ) ) {
             info.emplace_back( "DESCRIPTION",
                                string_format( _( "Critical hit chance <neutral>%d%% - %d%%</neutral>" ),
-                                              static_cast<int>( player_character.crit_chance( 0, 100, *this ) *
+                                              static_cast<int>( ccb::domains::character::crit_chance( player_character,  0, 100, *this ) *
                                                       100 ),
-                                              static_cast<int>( player_character.crit_chance( 100, 0, *this ) *
+                                              static_cast<int>( ccb::domains::character::crit_chance( player_character,  100, 0, *this ) *
                                                       100 ) ) );
         }
         if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG_TYPES ) ) {

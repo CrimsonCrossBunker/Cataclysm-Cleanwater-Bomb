@@ -33,6 +33,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_acetaminophen( "acetaminophen" );
 static const itype_id itype_aspirin( "aspirin" );
@@ -287,7 +288,7 @@ char inventory::find_usable_cached_invlet( const itype_id &item_type )
             continue;
         }
         // Check if anything is using this invlet.
-        if( player_character.invlet_to_item( invlet ) != nullptr ) {
+        if( ccb::domains::character::invlet_to_item( player_character,  invlet ) != nullptr ) {
             continue;
         }
         return invlet;
@@ -473,7 +474,7 @@ void inventory::restack( Character &p )
         std::list<item> &stack = *iter;
         item &topmost = stack.front();
 
-        const item *invlet_item = p.invlet_to_item( topmost.invlet );
+        const item *invlet_item = ccb::domains::character::invlet_to_item( p,  topmost.invlet );
         if( !inv_chars.valid( topmost.invlet ) || ( invlet_item != nullptr &&
                 position_by_item( invlet_item ) != idx ) ) {
             assign_empty_invlet( topmost, p );
@@ -945,7 +946,7 @@ void inventory::assign_empty_invlet( item &it, const Character &p, const bool fo
         return;
     }
 
-    invlets_bitset cur_inv = p.allocated_invlets();
+    invlets_bitset cur_inv = ccb::domains::character::allocated_invlets( p );
     itype_id target_type = it.typeId();
     for( const auto &iter : assigned_invlet ) {
         if( iter.second == target_type && !cur_inv[iter.first] ) {
@@ -1018,7 +1019,7 @@ void inventory::update_invlet( item &newit, bool assign_invlet,
     if( newit.invlet ) {
         char tmp_invlet = newit.invlet;
         newit.invlet = '\0';
-        item *collidingItem = player_character.invlet_to_item( tmp_invlet );
+        item *collidingItem = ccb::domains::character::invlet_to_item( player_character,  tmp_invlet );
 
         if( collidingItem == nullptr || collidingItem == ignore_invlet_collision_with ) {
             newit.invlet = tmp_invlet;

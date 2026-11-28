@@ -57,6 +57,7 @@
 #include "vehicle_control.h"
 #include "vpart_range.h"
 #include "weather_type.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const flag_id json_flag_NO_RELOAD( "NO_RELOAD" );
 
@@ -70,7 +71,7 @@ static int item_move_cost( Character &who, item_location &item, bool bulk_cost )
         return obtain_cost + move_cost;
     } else {
         // Pure cost to handling item excluding overhead.
-        return std::max( who.item_handling_cost( *item, true, 0, -1, true ), 1 );
+        return std::max( ccb::domains::character::item_handling_cost( who,  *item, true, 0, -1, true ), 1 );
     }
 }
 

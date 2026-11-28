@@ -62,6 +62,7 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "weather_gen.h"
+#include "domains/character/char_health_ops.h"
 
 static const activity_id ACT_WAIT_WEATHER( "ACT_WAIT_WEATHER" );
 
@@ -460,7 +461,7 @@ void wet_character( Character &target, int amount )
         drenched_parts = target.get_drenching_body_parts();
     }
 
-    target.drench( amount, drenched_parts, false );
+    ccb::domains::character::drench( target,  amount, drenched_parts, false );
 }
 
 void weather_sound( const translation &sound_message, std::string_view sound_effect )

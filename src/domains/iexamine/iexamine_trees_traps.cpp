@@ -134,6 +134,7 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 static const itype_id itype_maple_sap( "maple_sap" );
 static const proficiency_id proficiency_prof_disarming( "prof_disarming" );
@@ -429,7 +430,7 @@ void trap::examine( const tripoint_bub_ms &examp ) const
         return;
     }
 
-    if( player_character.cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( player_character ) ) {
         return;
     }
 

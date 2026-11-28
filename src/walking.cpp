@@ -15,6 +15,7 @@
 #include "vpart_position.h"
 #include "vehicle.h"
 #include "vehicle_uid.h"
+#include "domains/character/char_movement_ops.h"
 
 static std::pair<int64_t, int64_t> openable_vehicle_door( map &here,
         const tripoint_bub_ms &target )
@@ -34,34 +35,34 @@ std::optional<automove_step> capture_automove_step( Character &who, map &here,
         return std::nullopt;
     }
     const tripoint_bub_ms target_pos = here.get_bub( target );
-    return automove_step{ who.getID(), who.destination_generation(), who.pos_abs(), target,
+    return automove_step{ who.getID(), ccb::domains::character::destination_generation( who ), who.pos_abs(), target,
                           here.get_context_reference(), here.ter( target_pos ), here.furn( target_pos ), openable_vehicle_door( here, target_pos ) };
 }
 
 void automove_step::finish( Character &who, map &here, bool cancelled ) const
 {
-    if( who.getID() != owner || who.destination_generation() != generation ) {
+    if( who.getID() != owner || ccb::domains::character::destination_generation( who ) != generation ) {
         return;
     }
     if( cancelled ) {
-        who.abort_automove();
+        ccb::domains::character::abort_automove( who );
         return;
     }
     if( who.pos_abs() != origin ) {
         return; // The next native route step checks displacement/ramp changes.
     }
     if( !context || context.get() != &here || !here.inbounds( target ) ) {
-        who.abort_automove();
+        ccb::domains::character::abort_automove( who );
         return;
     }
     const tripoint_bub_ms target_pos = here.get_bub( target );
-    if( who.mind().activity && who.has_destination() && who.get_auto_move_route().front() == target_pos ) {
+    if( who.mind().activity && who.has_destination() && ccb::domains::character::get_auto_move_route( who ).front() == target_pos ) {
         return; // Native auto-mining explicitly deferred movement until its activity finishes.
     }
     const bool changed = here.ter( target_pos ) != terrain || here.furn( target_pos ) != furniture ||
                          openable_vehicle_door( here, target_pos ) != vehicle_door;
-    if( !changed || !who.defer_move( target_pos ) ) {
-        who.abort_automove();
+    if( !changed || !ccb::domains::character::defer_move( who,  target_pos ) ) {
+        ccb::domains::character::abort_automove( who );
     }
 }
 

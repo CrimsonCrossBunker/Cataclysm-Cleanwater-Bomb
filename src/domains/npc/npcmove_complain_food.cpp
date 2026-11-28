@@ -1,4 +1,6 @@
 #include "npc_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const bionic_id bio_radscrubber( "bio_radscrubber" );
 static const efftype_id effect_bite( "bite" );
@@ -48,7 +50,7 @@ bool npc::consume_food_from_camp( consume_filter filter )
     }
     int current_kcals = get_stored_kcal() + metabolism_.stomach.get_calories() + metabolism_.guts.get_calories();
     int kcal_threshold = get_healthy_kcal() * 19 / 20;
-    if( ( get_hunger() > 0 || has_calorie_deficit() ) &&
+    if( ( get_hunger() > 0 || ccb::domains::character::has_calorie_deficit( *this ) ) &&
         current_kcals < kcal_threshold && bcp->allowed_access_by( *this ) ) {
         // Try to eat a bit more than the bare minimum so that we're not eating every 5 minutes
         // but also don't try to eat a week's worth of food in one sitting
@@ -79,7 +81,7 @@ bool npc::consume_food( consume_filter filter )
     int want_hunger = std::max( 0, get_hunger() );
     // When calorically starving but not short-term hungry (just ate but still
     // underweight), force a minimum hunger signal so rate_food scores food > 0.
-    if( want_hunger == 0 && has_calorie_deficit() ) {
+    if( want_hunger == 0 && ccb::domains::character::has_calorie_deficit( *this ) ) {
         want_hunger = 100;
     }
     // food_only: ignore thirst. drink_only: ignore hunger.
@@ -90,7 +92,7 @@ bool npc::consume_food( consume_filter filter )
     }
     int want_quench = ( filter == consume_filter::food_only ) ? 0 : std::max( 0, get_thirst() );
 
-    std::vector<item_location> inv_food = cache_get_items_with( "is_food", &item::is_food );
+    std::vector<item_location> inv_food = ccb::domains::character::cache_get_items_with( *this,  "is_food", &item::is_food );
     // Eating consumes the item it names, so per-item predicate is the right one
     inv_food.erase( std::remove_if( inv_food.begin(), inv_food.end(),
     []( const item_location & loc ) {
@@ -98,7 +100,7 @@ bool npc::consume_food( consume_filter filter )
     } ), inv_food.end() );
 
     if( inv_food.empty() ) {
-        if( !needs_food() ) {
+        if( !ccb::domains::character::needs_food( *this ) ) {
             // When NO_NPC_FOOD is active and NPC has no food, silently reset hunger/thirst
             set_hunger( 0 );
             set_thirst( 0 );
@@ -120,7 +122,7 @@ bool npc::consume_food( consume_filter filter )
             float cur_weight = ccb::internal::npc_split::rate_food( *this, *food_item, want_hunger,
                 want_quench );
             // Note: will_eat is expensive, avoid calling it if possible
-            if( cur_weight > best_weight && will_eat( *food_item ).success() ) {
+            if( cur_weight > best_weight && ccb::domains::character::will_eat( *this,  *food_item ).success() ) {
                 best_weight = cur_weight;
                 best_food = food_item;
             }
@@ -128,13 +130,13 @@ bool npc::consume_food( consume_filter filter )
 
         // consume doesn't return a meaningful answer, we need to compare moves
         if( best_food ) {
-            const time_duration &consume_time = get_consume_time( *best_food );
+            const time_duration &consume_time = ccb::domains::character::get_consume_time( *this,  *best_food );
             if( best_food->get_comestible()->quench > 0 && want_quench > want_hunger ) {
                 autonomous_announce( "drink", _( "I need a drink before we continue." ) );
             } else {
                 autonomous_announce( "eat", _( "I'll eat something before we continue." ) );
             }
-            consumed = consume( best_food ) != trinary::NONE;
+            consumed = ccb::domains::character::consume( *this,  best_food ) != trinary::NONE;
             if( consumed ) {
                 // TODO: Message that "X begins eating Y?" Right now it appears to the player
                 //       that "Urist eats a carp roast" and then stands still doing nothing
@@ -332,7 +334,7 @@ bool npc::complain()
     }
 
     // Hunger and thirst complaints only fire when NPC has food needs
-    if( needs_food() ) {
+    if( ccb::domains::character::needs_food( *this ) ) {
         // Hunger every 3-6 hours
         // Complaint frequency scales with hunger level
         if( get_hunger() > NPC_HUNGER_COMPLAIN &&
@@ -397,7 +399,7 @@ bool npc::wear_warmest_item()
         return false;
     }
     item_location loc = form_loc_recursive( *this, *best );
-    const int cost = std::max( 1, loc.obtain_cost( *this ) + item_wear_cost( *best ) );
+    const int cost = std::max( 1, loc.obtain_cost( *this ) + ccb::domains::character::item_wear_cost( *this,  *best ) );
     autonomous_announce( "warmth", _( "I'm cold; I'll put on something warmer." ) );
     if( !wear( loc, false, false ) ) {
         return false;
@@ -470,7 +472,7 @@ bool outfit::adjust_worn( npc &guy )
             item_location loc_for_takeoff = item_location( guy, &elem );
             // Try to change side (if it makes sense), or take off.
             std::list<item> temp_list;
-            if( ( needs_change && guy.change_side( elem ) ) || takeoff( loc_for_takeoff, &temp_list, guy ) ) {
+            if( ( needs_change && ccb::domains::character::change_side( guy,  elem ) ) || takeoff( loc_for_takeoff, &temp_list, guy ) ) {
                 return true;
             }
         }

@@ -90,13 +90,16 @@
 #include "weather.h"
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace zone_sorting
 {
 
 vehicle *grabbed_cart( const Character &who, const map &here )
 {
-    if( who.get_grab_type() != object_type::VEHICLE || !who.grab_matches( here ) ) {
+    if( who.get_grab_type() != object_type::VEHICLE || !ccb::domains::character::grab_matches( who,  here ) ) {
         return nullptr;
     }
     const auto vp = here.veh_at( who.pos_bub( here ) + who.body_state().grab_point );
@@ -138,12 +141,12 @@ struct zone_route_cache {
         const int64_t current_vehicle = cart ? cart->uid().get_value() : 0;
         if( cart ) {
             if( cart->get_points().size() == 1 ) {
-                cur_arm_str = who.get_arm_str();
+                cur_arm_str = ccb::domains::character::get_arm_str( who );
                 cur_veh_mass = cart->total_mass( here );
             }
         }
         if( !initialized || context.get() != &here || turn != calendar::turn ||
-            map_revision != here.pathfinding_cache_revision() || grab_generation != who.grab_generation() ||
+            map_revision != here.pathfinding_cache_revision() || grab_generation != ccb::domains::character::grab_generation( who ) ||
             vehicle_id != current_vehicle || owner != who.getID() || start != who.pos_bub() ||
             grab_type != gt ||
             grab_point != gp || arm_str != cur_arm_str || veh_mass != cur_veh_mass ) {
@@ -159,7 +162,7 @@ struct zone_route_cache {
             context = here.get_context_reference();
             turn = calendar::turn;
             map_revision = here.pathfinding_cache_revision();
-            grab_generation = who.grab_generation();
+            grab_generation = ccb::domains::character::grab_generation( who );
             vehicle_id = current_vehicle;
         }
     }
@@ -239,7 +242,7 @@ bool route_to_destination( Character &you, player_activity &act,
     // note: we don't need to check for safe mode,
     // the activity will be restarted only if player arrives on destination tile
     stage = DO;
-    you.set_destination( route, act );
+    ccb::domains::character::set_destination( you,  route, act );
     you.mind().activity.set_to_null();
     return true;
 }

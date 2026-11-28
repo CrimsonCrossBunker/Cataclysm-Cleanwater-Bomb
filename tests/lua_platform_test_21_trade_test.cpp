@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <avatar.h>
 #include <calendar.h>
@@ -505,7 +506,7 @@ TEST_CASE( "lua_platform_talk_payment_matches_native_npc_buy_from_credit",
     clear_avatar();
     avatar &active_avatar = get_avatar();
     active_avatar.normalize();
-    active_avatar.setID( character_id( 243 ), true );
+    ccb::domains::character::setID( active_avatar,  character_id( 243 ), true );
     platform_trade_quote_fixture fixture( 242, 503, 220021, 220022 );
     REQUIRE( fixture.ready() );
     const cata::lua_platform::game_handle active_avatar_handle =

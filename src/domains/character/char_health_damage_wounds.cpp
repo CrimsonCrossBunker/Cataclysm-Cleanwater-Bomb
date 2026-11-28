@@ -84,6 +84,8 @@
 #include "weather_type.h"
 #include "weighted_list.h"
 #include "wound.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
 
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
@@ -325,21 +327,21 @@ void Character::apply_damage( Creature *source, bodypart_id hurt, int dam,
         // remove healing effects if damaged
         int remove_med = roll_remainder( dam / 5.0f );
         if( remove_med > 0 && has_effect( effect_bandaged, part_to_damage.id() ) ) {
-            remove_med -= reduce_healing_effect( effect_bandaged, remove_med, part_to_damage );
+            remove_med -= ccb::domains::character::reduce_healing_effect( *this,  effect_bandaged, remove_med, part_to_damage );
         }
         if( remove_med > 0 && has_effect( effect_disinfected, part_to_damage.id() ) ) {
-            reduce_healing_effect( effect_disinfected, remove_med, part_to_damage );
+            ccb::domains::character::reduce_healing_effect( *this,  effect_disinfected, remove_med, part_to_damage );
         }
     }
 }
 
-bool Character::is_within_wound_limit_for_bp( const bodypart_id bp, wound_type_id wound_id ) const
+bool ccb::domains::character::is_within_wound_limit_for_bp( const Character &char_self,  const bodypart_id bp, wound_type_id wound_id )
 {
     if( wound_id->get_limit() == 0 ) {
         return true;
     }
 
-    const std::vector present_wounds = get_part( bp )->get_wounds();
+    const std::vector present_wounds = char_self.get_part( bp )->get_wounds();
     const int amount = std::count_if( present_wounds.begin(),
     present_wounds.end(), [wound_id]( wound wd ) {
         return wd.type == wound_id;
@@ -348,7 +350,7 @@ bool Character::is_within_wound_limit_for_bp( const bodypart_id bp, wound_type_i
     return amount < wound_id->get_limit();
 }
 
-void Character::apply_random_wound( bodypart_id bp, const damage_instance &d )
+void ccb::domains::character::apply_random_wound( Character &char_self,  bodypart_id bp, const damage_instance &d )
 {
     if( x_in_y( 1.0f - get_option<float>( "WOUND_CHANCE" ), 1.0f ) ) {
         return;
@@ -361,7 +363,7 @@ void Character::apply_random_wound( bodypart_id bp, const damage_instance &d )
                                               du.amount <= potential_wound.damage_required.second;
             const bool damage_type_matches = std::find( potential_wound.damage_type.begin(),
                 potential_wound.damage_type.end(), du.type ) != potential_wound.damage_type.end();
-            const bool iwwlfb = is_within_wound_limit_for_bp( bp, potential_wound.id );
+            const bool iwwlfb = ccb::domains::character::is_within_wound_limit_for_bp( char_self,  bp, potential_wound.id );
 
             if( damage_within_limits && damage_type_matches && iwwlfb ) {
                 possible_wounds.add( potential_wound.id, wound_weight );
@@ -369,7 +371,7 @@ void Character::apply_random_wound( bodypart_id bp, const damage_instance &d )
         }
     }
     if( !possible_wounds.empty() ) {
-        apply_wound( bp, *possible_wounds.pick() );
+        char_self.apply_wound( bp, *possible_wounds.pick() );
     }
 }
 
@@ -494,7 +496,7 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
         }
     }
 
-    apply_random_wound( bp, d );
+    ccb::domains::character::apply_random_wound( *this,  bp, d );
 
     on_hurt( source );
     return dealt_dams;
@@ -532,14 +534,14 @@ void Character::hurtall( int dam, Creature *source, bool disturb /*= true*/ )
     on_hurt( source, disturb );
 }
 
-int Character::hitall( int dam, int vary, Creature *source )
+int ccb::domains::character::hitall( Character &char_self,  int dam, int vary, Creature *source )
 {
     int damage_taken = 0;
-    for( const bodypart_id &bp : get_all_body_parts( get_body_part_flags::only_main ) ) {
+    for( const bodypart_id &bp : char_self.get_all_body_parts( get_body_part_flags::only_main ) ) {
         int ddam = vary ? dam * rng( 100 - vary, 100 ) / 100 : dam;
         // FIXME: Hardcoded damage type
         damage_instance damage( damage_bash, ddam );
-        damage_taken += deal_damage( source, bp, damage ).total_damage();
+        damage_taken += char_self.deal_damage( source, bp, damage ).total_damage();
     }
     return damage_taken;
 }
@@ -585,11 +587,11 @@ void Character::on_hurt( Creature *source, bool disturb /*= true*/ )
 
 
 
-int Character::get_lowest_hp() const
+int ccb::domains::character::get_lowest_hp( const Character &char_self )
 {
     // Set lowest_hp to an arbitrarily large number.
     int lowest_hp = INT_MAX;
-    for( const std::pair<const bodypart_str_id, bodypart> &elem : get_body() ) {
+    for( const std::pair<const bodypart_str_id, bodypart> &elem : char_self.get_body() ) {
         const int cur_hp = elem.second.get_hp_cur();
         if( cur_hp < lowest_hp ) {
             lowest_hp = cur_hp;
@@ -598,11 +600,11 @@ int Character::get_lowest_hp() const
     return lowest_hp;
 }
 
-int Character::get_highest_hp() const
+int ccb::domains::character::get_highest_hp( const Character &char_self )
 {
     // Set lowest_hp to an arbitrarily large number.
     int highest_hp = INT_MIN;
-    for( const std::pair<const bodypart_str_id, bodypart> &elem : get_body() ) {
+    for( const std::pair<const bodypart_str_id, bodypart> &elem : char_self.get_body() ) {
         const int cur_hp = elem.second.get_hp_cur();
         if( cur_hp > highest_hp ) {
             highest_hp = cur_hp;
@@ -612,16 +614,16 @@ int Character::get_highest_hp() const
 }
 
 
-bool Character::immune_to( const bodypart_id &bp, damage_unit dam ) const
+bool ccb::domains::character::immune_to( const Character &char_self,  const bodypart_id &bp, damage_unit dam )
 {
-    if( is_immune_damage( dam.type ) ||
-        has_effect( effect_incorporeal ) || has_flag( json_flag_CANNOT_TAKE_DAMAGE ) ) {
+    if( char_self.is_immune_damage( dam.type ) ||
+        char_self.has_effect( effect_incorporeal ) || char_self.has_flag( json_flag_CANNOT_TAKE_DAMAGE ) ) {
         return true;
     }
 
-    passive_absorb_hit( bp, dam );
+    ccb::domains::character::passive_absorb_hit( char_self,  bp, dam );
 
-    inventory_.worn.damage_mitigate( bp, dam );
+    char_self.inventory_state().worn.damage_mitigate( bp, dam );
 
     return dam.amount <= 0;
 }

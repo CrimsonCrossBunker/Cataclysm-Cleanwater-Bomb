@@ -24,6 +24,8 @@
 #include "string_formatter.h"
 #include "test_data.h"
 #include "type_id.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const damage_type_id damage_cut( "cut" );
 
@@ -64,7 +66,7 @@ static double weapon_dps_trials( avatar &attacker, monster &defender, item &weap
     for( int i = 0; i < 10 && melee_stats.actual_crit_count < 100;
          i++, melee_stats = melee::get_stats() ) {
         for( int j = 0; j < trials; j++ ) {
-            attacker.empty_skills();
+            ccb::domains::character::empty_skills( attacker );
             attacker.set_stamina( attacker.get_stamina_max() );
             attacker.set_stored_kcal( healthy_kcal );
             attacker.set_thirst( 0 );
@@ -76,7 +78,7 @@ static double weapon_dps_trials( avatar &attacker, monster &defender, item &weap
             attacker.set_per_bonus( 0 );
             attacker.reset_bonuses();
             attacker.clear_effects();
-            attacker.clear_miss_reasons();
+            ccb::domains::character::clear_miss_reasons( attacker );
             attacker.set_moves( 0 );
             // CCB melee wear can add faults independently of ordinary damage.
             // Restore the original weapon, not just its damage indicator.
@@ -90,7 +92,7 @@ static double weapon_dps_trials( avatar &attacker, monster &defender, item &weap
             defender.set_hp( starting_hp );
 
             // Attack once
-            attacker.melee_attack_abstract( defender, false, matec_id( "" ) );
+            ccb::domains::character::melee_attack_abstract( attacker,  defender, false, matec_id( "" ) );
 
             // Tally total damage and moves
             total_damage += std::max( 0, starting_hp - defender.get_hp() );
@@ -325,7 +327,7 @@ TEST_CASE( "cutting_critical_bonus_respects_armor_and_stat_boundaries", "[melee]
              } ) {
             const auto damage_at_armor = [&]( const float armor ) {
                 damage_instance damage;
-                attacker.roll_damage( damage_cut, critical, damage, true, weapon,
+                ccb::domains::character::roll_damage( attacker,  damage_cut, critical, damage, true, weapon,
                                       attack_vector_id::NULL_ID(), sub_bodypart_str_id::NULL_ID(), 1.0f, armor );
                 return damage.type_damage( damage_cut );
             };
@@ -356,7 +358,7 @@ TEST_CASE( "expected_weapon_dps", "[expected][dps]" )
 
     const auto calc_expected_dps = [&test_guy]( const itype_id & weapon_id ) {
         item weapon( weapon_id );
-        return Approx( test_guy.melee_value( weapon ) ).margin( 0.5 );
+        return Approx( ccb::domains::character::melee_value( test_guy,  weapon ) ).margin( 0.5 );
     };
 
     std::unordered_set<itype_id> tested;

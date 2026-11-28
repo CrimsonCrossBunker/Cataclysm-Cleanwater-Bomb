@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <talker.h>
@@ -44,10 +45,10 @@ TEST_CASE( "lua_platform_morale_semantics_match_legacy_character_operations",
     new_player.normalize();
     old_npc.normalize();
     new_npc.normalize();
-    old_player.setID( character_id( 4201 ), true );
-    new_player.setID( character_id( 4202 ), true );
-    old_npc.setID( character_id( 4203 ), true );
-    new_npc.setID( character_id( 4204 ), true );
+    ccb::domains::character::setID( old_player,  character_id( 4201 ), true );
+    ccb::domains::character::setID( new_player,  character_id( 4202 ), true );
+    ccb::domains::character::setID( old_npc,  character_id( 4203 ), true );
+    ccb::domains::character::setID( new_npc,  character_id( 4204 ), true );
     cata::lua_platform::register_npc_handle_identity( new_npc );
     const on_out_of_scope retire( [&]() {
         cata::lua_platform::retire_npc_handle_identity( new_npc );
@@ -115,8 +116,8 @@ TEST_CASE( "lua_platform_morale_semantics_match_legacy_character_operations",
         add();
         add();
         for( int minute = 0; minute < 61; ++minute ) {
-            old_target.update_morale();
-            new_target.update_morale();
+            ccb::domains::character::update_morale( old_target );
+            ccb::domains::character::update_morale( new_target );
             CHECK( old_target.has_morale( type ) == new_target.has_morale( type ) );
         }
         CHECK( old_target.has_morale( type ) == 0 );

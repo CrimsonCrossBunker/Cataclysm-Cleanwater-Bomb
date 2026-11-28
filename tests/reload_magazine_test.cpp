@@ -14,6 +14,8 @@
 #include "pimpl.h"
 #include "type_id.h"
 #include "visitable.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const ammotype ammo_223( "223" );
 static const ammotype ammo_38( "38" );
@@ -48,7 +50,7 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
     CHECK( mag_cap > 0 );
 
     avatar &player_character = get_avatar();
-    player_character.clear_worn();
+    ccb::domains::character::clear_worn( player_character );
     player_character.inventory_state().inv->clear();
     player_character.remove_weapon();
     player_character.wear_item( item( itype_backpack ) ); // so we don't drop anything
@@ -64,10 +66,10 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
     CHECK( mag->can_reload_with( ammo_it, true ) );
     CHECK( mag->can_reload_with( alt_ammo_it, true ) );
     CHECK_FALSE( mag->can_reload_with( bad_ammo_it, true ) );
-    CHECK( player_character.can_reload( mag_it ) );
-    CHECK( player_character.can_reload( *mag, &ammo_it ) );
-    CHECK( player_character.can_reload( *mag, &alt_ammo_it ) );
-    CHECK_FALSE( player_character.can_reload( *mag, &bad_ammo_it ) );
+    CHECK( ccb::domains::character::can_reload( player_character,  mag_it ) );
+    CHECK( ccb::domains::character::can_reload( player_character,  *mag, &ammo_it ) );
+    CHECK( ccb::domains::character::can_reload( player_character,  *mag, &alt_ammo_it ) );
+    CHECK_FALSE( ccb::domains::character::can_reload( player_character,  *mag, &bad_ammo_it ) );
     CHECK( mag->ammo_types().count( gun_ammo ) );
     CHECK( mag->ammo_capacity( gun_ammo ) == mag_cap );
     CHECK( mag->ammo_current().is_null() );
@@ -194,9 +196,9 @@ TEST_CASE( "reload_magazine", "[magazine] [visitable] [item] [item_location] [re
         item_location gun = player_character.i_add( item( gun_id ) );
         CHECK( gun->is_gun() );
         CHECK( gun->is_reloadable() );
-        CHECK( player_character.can_reload( *gun ) );
-        CHECK( player_character.can_reload( *gun, &mag_it ) );
-        CHECK_FALSE( player_character.can_reload( *gun, &ammo_it ) );
+        CHECK( ccb::domains::character::can_reload( player_character,  *gun ) );
+        CHECK( ccb::domains::character::can_reload( player_character,  *gun, &mag_it ) );
+        CHECK_FALSE( ccb::domains::character::can_reload( player_character,  *gun, &ammo_it ) );
         CHECK_FALSE( gun->magazine_integral() );
         CHECK( gun->magazine_default() == mag_id );
         CHECK( gun->magazine_compatible().count( mag_id ) == 1 );
@@ -344,7 +346,7 @@ TEST_CASE( "reload_revolver", "[visitable] [item] [item_location] [reload]" )
     CHECK( alt_ammo != bad_ammo );
 
     Character &player_character = get_player_character();
-    player_character.clear_worn();
+    ccb::domains::character::clear_worn( player_character );
     player_character.inventory_state().inv->clear();
     player_character.remove_weapon();
     player_character.wear_item( item( itype_backpack ) ); // so we don't drop anything
@@ -353,8 +355,8 @@ TEST_CASE( "reload_revolver", "[visitable] [item] [item_location] [reload]" )
         item_location gun = player_character.i_add( item( gun_id ) );
         CHECK( gun->is_gun() );
         CHECK( gun->is_reloadable() );
-        CHECK( player_character.can_reload( *gun ) );
-        CHECK( player_character.can_reload( *gun, &ammo_it ) );
+        CHECK( ccb::domains::character::can_reload( player_character,  *gun ) );
+        CHECK( ccb::domains::character::can_reload( player_character,  *gun, &ammo_it ) );
         CHECK( gun->magazine_integral() );
         CHECK( gun->ammo_capacity( gun_ammo ) == mag_cap );
         CHECK( gun->ammo_remaining( ) == 0 );

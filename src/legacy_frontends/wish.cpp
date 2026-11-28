@@ -65,6 +65,9 @@
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_pet( "pet" );
 
@@ -326,7 +329,7 @@ void debug_menu::wishmutate( Character *you )
             if( threshold || profession ) {
                 if( you->has_permanent_trait( mstr ) ) {
                     do {
-                        you->remove_mutation( mstr );
+                        ccb::domains::character::remove_mutation( *(you),  mstr );
                         rc++;
                     } while( you->has_permanent_trait( mstr ) && rc < 10 );
                 } else {
@@ -337,7 +340,7 @@ void debug_menu::wishmutate( Character *you )
                 }
             } else if( you->has_permanent_trait( mstr ) ) {
                 do {
-                    you->remove_mutation( mstr );
+                    ccb::domains::character::remove_mutation( *(you),  mstr );
                     rc++;
                 } while( you->has_permanent_trait( mstr ) && rc < 10 );
             } else {
@@ -385,7 +388,7 @@ void debug_menu::wishbionics( Character *you )
     while( true ) {
         units::energy power_level = you->get_power_level();
         units::energy power_max = you->get_max_power_level();
-        size_t num_installed = you->get_bionics().size();
+        size_t num_installed = ccb::domains::character::get_bionics( *(you) ).size();
 
         bool can_uninstall = num_installed > 0;
         bool can_uninstall_all = can_uninstall || power_max > 0_J;
@@ -450,15 +453,15 @@ void debug_menu::wishbionics( Character *you )
                 break;
             }
             case 2: {
-                you->clear_bionics();
+                ccb::domains::character::clear_bionics( *(you) );
                 you->set_power_level( units::from_kilojoule( 0 ) );
-                you->set_max_power_level( units::from_kilojoule( 0 ) );
+                ccb::domains::character::set_max_power_level( *(you),  units::from_kilojoule( 0 ) );
                 break;
             }
             case 3: {
                 int new_value = units::to_kilojoule( power_max );
                 if( query_int( new_value, true, _( "Set the value to (in kJ)?" ) ) ) {
-                    you->set_max_power_level( units::from_kilojoule( static_cast<std::int64_t>( new_value ) ) );
+                    ccb::domains::character::set_max_power_level( *(you),  units::from_kilojoule( static_cast<std::int64_t>( new_value ) ) );
                     you->set_power_level( you->get_power_level() );
                 }
                 break;
@@ -466,7 +469,7 @@ void debug_menu::wishbionics( Character *you )
             case 4: {
                 int new_value = units::to_joule( power_max );
                 if( query_int( new_value, true, _( "Set the value to (in J)?" ) ) ) {
-                    you->set_max_power_level( units::from_joule( static_cast<std::int64_t>( new_value ) ) );
+                    ccb::domains::character::set_max_power_level( *(you),  units::from_joule( static_cast<std::int64_t>( new_value ) ) );
                     you->set_power_level( you->get_power_level() );
                 }
                 break;
@@ -1461,7 +1464,7 @@ void debug_menu::wishproficiency( Character *you )
     prmenu.text = _( "Select proficiency to toggle" );
     prmenu.addentry( 0, true, '1', _( "Toggle all proficiencies" ) );
 
-    const std::vector<proficiency_id> &known_profs = you->known_proficiencies();
+    const std::vector<proficiency_id> &known_profs = ccb::domains::character::known_proficiencies( *(you) );
     std::vector<std::pair<proficiency_id, bool>> sorted_profs;
 
     for( const proficiency &cur : proficiency::get_all() ) {

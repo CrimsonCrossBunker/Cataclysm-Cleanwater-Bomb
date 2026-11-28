@@ -19,6 +19,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "vehicle.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const faction_id faction_free_merchants( "free_merchants" );
 static const faction_id faction_your_followers( "your_followers" );
@@ -81,7 +82,7 @@ TEST_CASE( "ordinary_container_pour_preserves_partial_ownership_and_charges",
     const faction_id original_owner = remaining.get_owner();
     const faction_id original_old_owner = remaining.get_old_owner();
 
-    REQUIRE( you.pour_into( destination, remaining, true, true ) );
+    REQUIRE( ccb::domains::character::pour_into( you,  destination, remaining, true, true ) );
     REQUIRE( destination->all_items_top().size() == 1 );
     CHECK( destination->legacy_front().charges == capacity );
     CHECK( remaining.charges == 2 );
@@ -90,7 +91,7 @@ TEST_CASE( "ordinary_container_pour_preserves_partial_ownership_and_charges",
     CHECK( destination->legacy_front().get_old_owner() == faction_free_merchants );
     CHECK( remaining.get_owner() == original_owner );
     CHECK( remaining.get_old_owner() == original_old_owner );
-    CHECK_FALSE( you.pour_into( destination, remaining, true, true ) );
+    CHECK_FALSE( ccb::domains::character::pour_into( you,  destination, remaining, true, true ) );
     CHECK( remaining.charges == 2 );
 }
 
@@ -126,7 +127,7 @@ TEST_CASE( "ordinary_container_pour_reports_no_transfer_when_parent_is_full",
     REQUIRE( destination->get_remaining_capacity_for_liquid( liquid, true ) > 0 );
     REQUIRE( destination.max_charges_by_parent_recursive( liquid ).value() == 0 );
 
-    CHECK_FALSE( you.pour_into( destination, liquid, true, true ) );
+    CHECK_FALSE( ccb::domains::character::pour_into( you,  destination, liquid, true, true ) );
     CHECK( liquid.charges == 10 );
     CHECK( destination->legacy_front().charges == 10 );
 }

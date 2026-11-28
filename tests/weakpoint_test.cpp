@@ -21,6 +21,7 @@
 #include "string_formatter.h"
 #include "type_id.h"
 #include "weakpoint.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_bullet( "bullet" );
@@ -100,7 +101,7 @@ static weakpoint_report damage_monster( const mtype_id &target_type, const damag
 
 static void reset_proficiencies( Character &dummy, const proficiency_id &prof )
 {
-    dummy.set_focus( 100 );
+    ccb::domains::character::set_focus( dummy,  100 );
     dummy.add_proficiency( prof, true );
     dummy.lose_proficiency( prof, true );
 }
@@ -314,7 +315,7 @@ static std::unordered_map<std::string, int> weakpoint_hit_distribution_proj(
 
     wp_attack.accuracy = test_values.accuracy;
 
-    player_character.set_all_skills( test_values.skill_lvl );
+    ccb::domains::character::set_all_skills( player_character,  test_values.skill_lvl );
 
     std::unordered_map<std::string, int> hits;
 

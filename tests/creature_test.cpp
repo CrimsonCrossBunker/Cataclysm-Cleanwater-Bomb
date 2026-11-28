@@ -16,6 +16,7 @@
 #include "rng.h"
 #include "test_statistics.h"
 #include "type_id.h"
+#include "domains/character/char_bionics_ops.h"
 
 static const json_character_flag json_flag_LIMB_LOWER( "LIMB_LOWER" );
 static const json_character_flag json_flag_LIMB_UPPER( "LIMB_UPPER" );
@@ -50,8 +51,8 @@ static void calculate_bodypart_distribution( const bool can_attack_high,
 
     npc &defender = spawn_npc( point_bub_ms::zero, "thug" );
     clear_character( defender );
-    REQUIRE( defender.has_bodypart_with_flag( json_flag_LIMB_LOWER ) );
-    REQUIRE( defender.has_bodypart_with_flag( json_flag_LIMB_UPPER ) );
+    REQUIRE( ccb::domains::character::has_bodypart_with_flag( defender,  json_flag_LIMB_LOWER ) );
+    REQUIRE( ccb::domains::character::has_bodypart_with_flag( defender,  json_flag_LIMB_UPPER ) );
 
     const int num_tests = 15000;
 

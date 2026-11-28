@@ -21,6 +21,7 @@
 #include "vpart_position.h"
 #include "game_inventory.h"
 #include "legacy_frontends/menus/item_prompts.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const activity_id ACT_CONSUME( "ACT_CONSUME" );
 static const itype_id itype_battery( "battery" );
@@ -36,7 +37,7 @@ int heat_activity_actor::get_available_heater( Character &p, item_location &loc 
     } else if( !loc->has_flag( flag_USE_UPS ) ) {
         available_heater = loc->ammo_remaining( );
     } else if( loc->has_flag( flag_USE_UPS ) ) {
-        available_heater = units::to_kilojoule( p.available_ups() );
+        available_heater = units::to_kilojoule( ccb::domains::character::available_ups( p ) );
     }
     return available_heater;
 }

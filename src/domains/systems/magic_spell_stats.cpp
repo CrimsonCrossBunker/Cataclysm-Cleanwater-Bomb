@@ -78,6 +78,9 @@
 #include "units.h"
 #include "vitamin.h"
 #include "vpart_position.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
 
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
 static const json_character_flag json_flag_SILENT_SPELL( "SILENT_SPELL" );
@@ -477,7 +480,7 @@ int spell::energy_cost( const Character &guy ) const
     if( !no_hands() && !guy.has_flag( json_flag_SUBTLE_SPELL ) ) {
         // the first 10 points of combined encumbrance is ignored, but quickly adds up
         const int hands_encumb = std::max( 0,
-                                           guy.avg_encumb_of_limb_type( bp_type::hand ) - 5 );
+                                           ccb::domains::character::avg_encumb_of_limb_type( guy,  bp_type::hand ) - 5 );
         switch( type->get_energy_source() ) {
             default:
                 cost += 10 * hands_encumb * temp_somatic_difficulty_multiplyer;
@@ -539,7 +542,7 @@ bool spell::can_cast( const Character &guy ) const
         return false;
     }
 
-    if( guy.is_mute() && !guy.has_flag( json_flag_SILENT_SPELL ) && has_flag( spell_flag::VERBAL ) ) {
+    if( ccb::domains::character::is_mute( guy ) && !guy.has_flag( json_flag_SILENT_SPELL ) && has_flag( spell_flag::VERBAL ) ) {
         return false;
     }
 
@@ -579,10 +582,10 @@ void spell::use_components( Character &guy ) const
     temp_crafting_inventory map_inv;
     map_inv.form_from_map( guy.pos_bub(), 0, &guy, false );
     for( const std::vector<item_comp> &comp_vec : spell_components.get_components() ) {
-        guy.consume_items( guy.select_item_component( comp_vec, 1, map_inv ), 1 );
+        guy.consume_items( ccb::domains::character::select_item_component( guy,  comp_vec, 1, map_inv ), 1 );
     }
     for( const std::vector<tool_comp> &tool_vec : spell_components.get_tools() ) {
-        guy.consume_tools( guy.select_tool_component( tool_vec, 1, map_inv ), 1 );
+        ccb::domains::character::consume_tools( guy,  ccb::domains::character::select_tool_component( guy,  tool_vec, 1, map_inv ), 1 );
     }
 }
 
@@ -649,13 +652,13 @@ int spell::casting_time( const Character &guy, bool ignore_encumb ) const
         if( !has_flag( spell_flag::NO_LEGS ) ) {
             // the first 20 points of encumbrance combined is ignored
             const int legs_encumb = std::max( 0,
-                                              guy.avg_encumb_of_limb_type( bp_type::leg ) - 10 );
+                                              ccb::domains::character::avg_encumb_of_limb_type( guy,  bp_type::leg ) - 10 );
             casting_time += legs_encumb * 3 * temp_somatic_difficulty_multiplyer;
         }
         if( has_flag( spell_flag::SOMATIC ) && !guy.has_flag( json_flag_SUBTLE_SPELL ) ) {
             // the first 20 points of encumbrance combined is ignored
             const int arms_encumb = std::max( 0,
-                                              guy.avg_encumb_of_limb_type( bp_type::arm ) - 10 );
+                                              ccb::domains::character::avg_encumb_of_limb_type( guy,  bp_type::arm ) - 10 );
             casting_time += arms_encumb * 2 * temp_somatic_difficulty_multiplyer;
         }
     }

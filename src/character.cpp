@@ -156,6 +156,11 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static const anatomy_id anatomy_human_anatomy( "human_anatomy" );
@@ -182,14 +187,14 @@ object_type Character::get_grab_type() const
 // *INDENT-OFF*
 Character::Character()
 {
-    randomize_blood();
+    ccb::domains::character::randomize_blood( *this );
     body_state_.cached_organic_size = 1.0f;
     body_state_.str_max = 8;
     body_state_.dex_max = 8;
     body_state_.int_max = 8;
     body_state_.per_max = 8;
-    set_dodges_left(1);
-    set_free_dodges_left(0);
+    ccb::domains::character::set_dodges_left( *this, 1);
+    ccb::domains::character::set_free_dodges_left( *this, 0);
     // NPC/proxy construction and old saves need a defined resting baseline.
     // Character creation can still randomize it without changing constructor RNG.
     body_state_.avg_nat_bpm = 80;
@@ -218,14 +223,14 @@ Character::Character()
     set_stamina( 10000 ); //Temporary value for stamina. It will be reset later from external json option.
     metabolism_.cardio_acc = 1000; // Temporary cardio accumulator. It will be updated when reset_cardio_acc is called.
     set_anatomy( anatomy_human_anatomy );
-    update_type_of_scent( true );
+    ccb::domains::character::update_type_of_scent( *this,  true );
     metabolism_.pkill = 0;
     // 55 Mcal or 55k kcal
     metabolism_.healthy_calories = 55000000;
     metabolism_.base_cardio_acc = 1000;
     // this makes sure characters start with normal bmi
     metabolism_.stored_calories = metabolism_.healthy_calories - 1000000;
-    initialize_stomach_contents();
+    ccb::domains::character::initialize_stomach_contents( *this );
 
     identity_.name.clear();
     identity_.custom_profession.clear();
@@ -250,7 +255,7 @@ Character::Character()
     body_state_.controlling_vehicle = false;
     body_state_.grab_point = tripoint_rel_ms::zero;
     inventory_.hauling = false;
-    set_focus( 100 );
+    ccb::domains::character::set_focus( *this,  100 );
     inventory_.last_item = itype_id::NULL_ID();
     body_state_.sight_max = 9999;
     inventory_.last_batch = 0;
@@ -266,7 +271,7 @@ Character::Character()
     }
     // Only call these if game is initialized
     if( !!g && json_flag::is_ready() ) {
-        recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( *this );
         body_state_.trait_flag_cache.clear();
         body_state_.bio_flag_cache.clear();
         calc_encumbrance();
@@ -279,14 +284,14 @@ Character::~Character() = default;
 Character::Character( Character && ) noexcept( map_is_noexcept ) = default;
 Character &Character::operator=( Character && ) noexcept( list_is_noexcept ) = default;
 
-void Character::setID( character_id i, bool force )
+void ccb::domains::character::setID( Character &char_self,  character_id i, bool force )
 {
-    if( identity_.id.is_valid() && !force ) {
-        debugmsg( "tried to set id of an npc/player, but has already a id: %d", identity_.id.get_value() );
+    if( char_self.identity().id.is_valid() && !force ) {
+        debugmsg( "tried to set id of an npc/player, but has already a id: %d", char_self.identity().id.get_value() );
     } else if( !i.is_valid() && !force ) {
         debugmsg( "tried to set invalid id of an npc/player: %d", i.get_value() );
     } else {
-        identity_.id = i;
+        char_self.identity().id = i;
     }
 }
 
@@ -306,15 +311,15 @@ void Character::swap_character( Character &other )
 
 
 
-void Character::mend_item( item_location &&obj, bool interactive )
+void ccb::domains::character::mend_item( Character &char_self,  item_location &&obj, bool interactive )
 {
     if( !obj ) {
         return;
     }
 #ifdef MP_ENABLED
-    const bool remote = is_avatar() && cata_mp::is_client_mode();
+    const bool remote = char_self.is_avatar() && cata_mp::is_client_mode();
 #endif
-    if( has_trait( trait_DEBUG_HS ) ) {
+    if( char_self.has_trait( trait_DEBUG_HS ) ) {
         std::vector < std::pair < fault_id, bool>> opts;
         std::vector<std::string> labels;
         for( const auto &f : obj->faults_potential() ) {
@@ -339,7 +344,7 @@ void Character::mend_item( item_location &&obj, bool interactive )
         if( chosen >= 0 && static_cast<size_t>( chosen ) < opts.size() && obj ) {
 #ifdef MP_ENABLED
             if( remote ) {
-                item_repair::mending_selection selection{ item_repair::capture_target( *this, obj ),
+                item_repair::mending_selection selection{ item_repair::capture_target( char_self, obj ),
                         opts[chosen].first, fault_fix_id() };
                 selection.debug_toggle = true;
                 selection.expected_fault = opts[chosen].second;
@@ -356,7 +361,7 @@ void Character::mend_item( item_location &&obj, bool interactive )
         return;
     }
 
-    const temp_crafting_inventory &inv = crafting_inventory();
+    const temp_crafting_inventory &inv = char_self.crafting_inventory();
 
     struct mending_option {
         fault_id fault;
@@ -369,11 +374,11 @@ void Character::mend_item( item_location &&obj, bool interactive )
     for( const fault_id &f : obj->faults ) {
         for( const fault_fix_id &fix_id : f->get_fixes() ) {
             const fault_fix &fix = *fix_id;
-            mending_options.push_back( { f, fix, item_repair::can_mend_fault( *this, fix ) } );
+            mending_options.push_back( { f, fix, item_repair::can_mend_fault( char_self, fix ) } );
         }
     }
 
-    const std::vector < item_repair::tool_option > repair_options = item_repair::tools_for( *this,
+    const std::vector < item_repair::tool_option > repair_options = item_repair::tools_for( char_self,
         obj );
     if( mending_options.empty() && repair_options.empty() ) {
         if( interactive ) {
@@ -408,14 +413,14 @@ void Character::mend_item( item_location &&obj, bool interactive )
         constexpr int fold_width = 80;
         for( mending_option &opt : mending_options ) {
             const fault_fix &fix = opt.fix;
-            opt.time_to_fix = item_repair::fault_repair_time( *this, *obj, fix );
+            opt.time_to_fix = item_repair::fault_repair_time( char_self, *obj, fix );
             if( is_headless ) {
                 prompt_opts.emplace_back( idx++, fix.id.str(), fix.name.translated(), true );
             } else {
                 const nc_color col = opt.doable ? c_white : c_light_gray;
                 const requirement_data &reqs = fix.get_requirements();
-                auto tools = reqs.get_folded_tools_list( this, fold_width, col, inv );
-                auto comps = reqs.get_folded_components_list( this, fold_width, col, inv,
+                auto tools = reqs.get_folded_tools_list( (&char_self), fold_width, col, inv );
+                auto comps = reqs.get_folded_components_list( (&char_self), fold_width, col, inv,
                     is_crafting_component );
 
                 std::string descr = word_rewrap( obj.get_item()->get_fault_description( opt.fault ), 80 ) + "\n\n";
@@ -443,18 +448,18 @@ void Character::mend_item( item_location &&obj, bool interactive )
                     descr += string_format( _( "Skills: <color_cyan>none</color>\n" ) );
                 } else {
                     descr += string_format( _( "Skills: %s\n" ), enumerate_as_string(
-                    fix.skills.begin(), fix.skills.end(), [this]( const std::pair < skill_id, int > &sk ) {
-                        if( get_greater_skill_or_knowledge_level( sk.first ) >= sk.second ) {
+                    fix.skills.begin(), fix.skills.end(), [&char_self]( const std::pair < skill_id, int > &sk ) {
+                        if( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  sk.first ) >= sk.second ) {
                             return string_format( pgettext( "skill requirement",
                                                             //~ %1$s: skill name, %2$s: current skill level, %3$s: required skill level
                                                             "<color_cyan>%1$s</color> <color_green>(%2$d/%3$d)</color>" ),
-                                                  sk.first->name(), static_cast < int >( get_greater_skill_or_knowledge_level( sk.first ) ),
+                                                  sk.first->name(), static_cast < int >( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  sk.first ) ),
                                                   sk.second );
                         } else {
                             return string_format( pgettext( "skill requirement",
                                                             //~ %1$s: skill name, %2$s: current skill level, %3$s: required skill level
                                                             "<color_cyan>%1$s</color> <color_red>(%2$d/%3$d)</color>" ),
-                                                  sk.first->name(), static_cast < int >( get_greater_skill_or_knowledge_level( sk.first ) ),
+                                                  sk.first->name(), static_cast < int >( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  sk.first ) ),
                                                   sk.second );
                         }
                     } ) );
@@ -479,7 +484,7 @@ void Character::mend_item( item_location &&obj, bool interactive )
                     string_format( _( "Repair damage using %s" ), opt.tool->tname() ),
                     true );
             } else {
-                const auto [success, damage] = opt.actor->repair_chance( *this, *obj,
+                const auto [success, damage] = opt.actor->repair_chance( char_self, *obj,
                     repair_item_actor::RT_REPAIR );
                 std::string descr = string_format( _( "Repair ordinary damage; no fault is required.\n"
                                                       "Skill: %s\nTime per attempt: %s\n"
@@ -526,7 +531,7 @@ void Character::mend_item( item_location &&obj, bool interactive )
         return;
     }
     if( sel >= static_cast < int >( mending_options.size() ) ) {
-        item_repair::start( *this, obj, repair_options[sel - mending_options.size()] );
+        item_repair::start( char_self, obj, repair_options[sel - mending_options.size()] );
         return;
     }
 
@@ -542,13 +547,13 @@ void Character::mend_item( item_location &&obj, bool interactive )
         const fault_fix &fix = opt.fix;
 #ifdef MP_ENABLED
         if( remote ) {
-            cata_mp::client_start_mending( obj, { item_repair::capture_target( *this, obj ),
+            cata_mp::client_start_mending( obj, { item_repair::capture_target( char_self, obj ),
                                                   opt.fault, fix.id
                                                 } );
             return;
         }
 #endif
-        assign_activity( mend_item_activity_actor( opt.time_to_fix, obj, opt.fault, fix.id ) );
+        char_self.assign_activity( mend_item_activity_actor( opt.time_to_fix, obj, opt.fault, fix.id ) );
     }
 }
 
@@ -594,10 +599,10 @@ std::list < item > Character::use_amount( const itype_id &it, int quantity,
     return ret;
 }
 
-bool Character::use_charges_if_avail( const itype_id &it, int quantity )
+bool ccb::domains::character::use_charges_if_avail( Character &char_self,  const itype_id &it, int quantity )
 {
-    if( has_charges( it, quantity ) ) {
-        use_charges( it, quantity );
+    if( char_self.has_charges( it, quantity ) ) {
+        char_self.use_charges( it, quantity );
         return true;
     }
     return false;
@@ -610,7 +615,7 @@ bool query_crush_frozen_liquid( Character &who, item_location loc )
     if( !loc ) {
         return false;
     }
-    const auto tool = who.can_crush_frozen_liquid( loc );
+    const auto tool = ccb::domains::character::can_crush_frozen_liquid( who,  loc );
     if( !tool.success() ) {
         std::string need = _( "somethings" );
         if( tool.value() == CRUSH_HAMMER ) {
@@ -628,7 +633,7 @@ bool query_crush_frozen_liquid( Character &who, item_location loc )
     const std::string msg = string_format(
                                 _( "Do you want to crush up %1$s with your %2$s?\n"
                                    "<color_red>Be wary of fragile items nearby!</color>" ),
-                                loc->display_name(), who.best_item_with_quality( qual_HAMMER ).tname() );
+                                loc->display_name(), ccb::domains::character::best_item_with_quality( who,  qual_HAMMER ).tname() );
     return ccb::legacy_frontends::menus::confirm_gameplay_yn(
                "character::crush_frozen_liquid", msg );
 }
@@ -638,15 +643,15 @@ bool execute_crush_frozen_liquid( Character &who, item_location loc, bool allow_
     if( !loc ) {
         return false;
     }
-    const auto tool = who.can_crush_frozen_liquid( loc );
+    const auto tool = ccb::domains::character::can_crush_frozen_liquid( who,  loc );
     if( !tool.success() || ( tool.value() == CRUSH_HAMMER && !allow_hammer ) ) {
         return false;
     }
     const std::string name = loc->display_name();
     if( tool.value() == CRUSH_HAMMER && one_in( 1 + who.get_dex() / 4 ) ) {
-        const item &hammer = who.best_item_with_quality( qual_HAMMER );
+        const item &hammer = ccb::domains::character::best_item_with_quality( who,  qual_HAMMER );
         who.add_msg_if_player( colorize( _( "You swing your %s wildly!" ), c_red ), hammer.tname() );
-        const int smashskill = who.get_arm_str() + hammer.damage_melee( damage_bash );
+        const int smashskill = ccb::domains::character::get_arm_str( who ) + hammer.damage_melee( damage_bash );
         get_map().bash( loc.pos_bub( get_map() ), smashskill );
     }
     // Bashing may destroy the source or its container.
@@ -657,8 +662,116 @@ bool execute_crush_frozen_liquid( Character &who, item_location loc, bool allow_
     return true;
 }
 
-bool Character::crush_frozen_liquid( item_location loc )
+bool ccb::domains::character::crush_frozen_liquid( Character &char_self,  item_location loc )
 {
-    return query_crush_frozen_liquid( *this, loc ) &&
-           execute_crush_frozen_liquid( *this, std::move( loc ), true );
+    return query_crush_frozen_liquid( char_self, loc ) &&
+           execute_crush_frozen_liquid( char_self, std::move( loc ), true );
+}
+
+const kill_statistics &ccb::domains::character::get_kill_statistics( const Character &char_self )
+{
+    return char_self.identity().kill_statistics_;
+}
+
+kill_statistics &ccb::domains::character::get_kill_statistics( Character &char_self )
+{
+    return char_self.identity().kill_statistics_;
+}
+
+uint64_t ccb::domains::character::grab_generation( const Character &char_self )
+{
+    return char_self.body_state().grab_generation_;
+}
+
+const ccb::sim::ModifierStack &ccb::domains::character::get_stat_modifiers( const Character &char_self )
+{
+    return char_self.body_state().stat_modifiers;
+}
+
+faction *Character::get_faction() const
+{
+    return nullptr;
+}
+
+void Character::power_bionics() {}
+
+void Character::power_mutations() {}
+
+int Character::worn_position_to_index( int position )
+{
+    return -2 - position;
+}
+
+bool Character::is_worn( const item &thing ) const
+{
+    return inventory_.worn.is_worn( thing );
+}
+
+bool ccb::domains::character::is_worn_module( const Character &char_self,  const item &thing )
+{
+    return char_self.inventory_state().worn.is_worn_module( thing );
+}
+
+time_point ccb::domains::character::get_time_died( const Character &char_self )
+{
+    return char_self.identity().time_died;
+}
+
+void ccb::domains::character::set_time_died( Character &char_self,  const time_point &time )
+{
+    if( char_self.identity().time_died != calendar::before_time_starts ) {
+        char_self.identity().time_died = time;
+    }
+}
+
+const std::bitset<NUM_VISION_MODES> &ccb::domains::character::get_vision_modes( const Character &char_self )
+{
+    return char_self.body_state().vision_mode_cache;
+}
+
+int Character::get_focus() const
+{
+    return std::max( 1, mind_.focus_pool / 1000 );
+}
+
+int ccb::domains::character::get_focus_pool( const Character &char_self )
+{
+    return char_self.mind().focus_pool;
+}
+
+void ccb::domains::character::set_focus_pool( Character &char_self,  int amount )
+{
+    char_self.mind().focus_pool = std::max( 0, amount );
+}
+
+void Character::mod_focus( int amount )
+{
+    mind_.focus_pool += amount * 1000;
+    mind_.focus_pool = std::max( mind_.focus_pool, 0 );
+}
+
+void ccb::domains::character::set_focus( Character &char_self,  int amount )
+{
+    char_self.mind().focus_pool = amount * 1000;
+}
+
+const std::set<mtype_id> &ccb::domains::character::get_known_monsters( const Character &char_self )
+{
+    return char_self.progression().known_monsters;
+}
+
+void Character::add_spent_calories( int /* cal */ ) {}
+
+void Character::add_gained_calories( int /* gained */ ) {}
+
+void Character::log_activity_level( float /* level */ ) {}
+
+bool ccb::domains::character::get_check_encumbrance( const Character &char_self )
+{
+    return char_self.body_state().check_encumbrance;
+}
+
+void ccb::domains::character::set_check_encumbrance( Character &char_self,  bool new_check )
+{
+    char_self.body_state().check_encumbrance = new_check;
 }

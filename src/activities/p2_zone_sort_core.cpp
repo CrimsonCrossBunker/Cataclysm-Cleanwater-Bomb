@@ -22,6 +22,8 @@
 #include "vpart_range.h"
 #include "vehicle_selector.h"
 #include "output.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const zone_type_id zone_type_LOOT_UNSORTED( "LOOT_UNSORTED" );
 
@@ -31,7 +33,7 @@ static constexpr int zone_sort_batch_min_cost = 10;
 
 int zone_sort_activity_actor::batch_handling_cost( Character &you, const item &it )
 {
-    int cost = you.item_handling_cost( it, true, INVENTORY_HANDLING_PENALTY, -1,
+    int cost = ccb::domains::character::item_handling_cost( you,  it, true, INVENTORY_HANDLING_PENALTY, -1,
                                        /*bulk_cost=*/true );
     if( it.typeId() == last_batch_itype ) {
         cost = std::max( zone_sort_batch_min_cost, cost / zone_sort_batch_discount_divisor );
@@ -72,7 +74,7 @@ bool zone_sort_activity_actor::owns_picked_item( const Character &who,
     const vehicle_cursor *cursor = loc.veh_cursor();
     if( !cart || !cursor || &cursor->veh != cart ||
         cart->uid().get_value() != cargo_vehicle_id ||
-        who.grab_generation() != cargo_grab_generation ||
+        ccb::domains::character::grab_generation( who ) != cargo_grab_generation ||
         cursor->part < 0 || cursor->part >= cart->part_count() || cart->part( cursor->part ).removed ) {
         return false;
     }
@@ -89,7 +91,7 @@ void zone_sort_activity_actor::prune_picked_items( Character &who )
     if( cargo_vehicle_id == 0 ) {
         if( const vehicle *cart = zone_sorting::grabbed_cart( who, get_map() ) ) {
             cargo_vehicle_id = cart->uid().get_value();
-            cargo_grab_generation = who.grab_generation();
+            cargo_grab_generation = ccb::domains::character::grab_generation( who );
         }
     }
     picked_up_stuff.erase( std::remove_if( picked_up_stuff.begin(), picked_up_stuff.end(),
@@ -126,7 +128,7 @@ void zone_sort_activity_actor::do_turn( player_activity &act, Character &you )
         act.set_to_null();
         return;
     }
-    if( you.get_grab_type() != object_type::NONE && !you.validate_grab( get_map() ) ) {
+    if( you.get_grab_type() != object_type::NONE && !ccb::domains::character::validate_grab( you,  get_map() ) ) {
         you.grab( object_type::NONE );
     }
     const character_action_guard lifetime( you );
@@ -245,14 +247,14 @@ bool zone_sort_activity_actor::stage_think( player_activity &act, Character &you
         you.pos_abs() != last_think_position ||
         cur_grab_type != last_think_grab_type ||
         cur_grab_point != last_think_grab_point ||
-        you.grab_generation() != last_think_grab_generation ) {
+        ccb::domains::character::grab_generation( you ) != last_think_grab_generation ) {
         unreachable_sources.clear();
         force_clear_unreachable = false;
     }
     last_think_position = you.pos_abs();
     last_think_grab_type = cur_grab_type;
     last_think_grab_point = cur_grab_point;
-    last_think_grab_generation = you.grab_generation();
+    last_think_grab_generation = ccb::domains::character::grab_generation( you );
 
     // Sort sources by A* route distance. Pre-sort by Chebyshev (lower bound),
     // compute A* lazily, stop when chebyshev > best_route + 1.

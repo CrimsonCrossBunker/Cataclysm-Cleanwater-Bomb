@@ -13,6 +13,7 @@
 #include "recipe.h"
 #include "type_id.h"
 #include "vitamin.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const itype_id itype_stick( "stick" );
 
@@ -84,25 +85,25 @@ TEST_CASE( "craft_character_resources_follow_progress_and_batch_size",
     item craft = make_test_craft( rec, 2 );
 
     SECTION( "a dry run checks availability without changing state" ) {
-        CHECK( you.craft_consume_character_resources( craft, 2500000, false ) );
+        CHECK( ccb::domains::character::craft_consume_character_resources( you,  craft, 2500000, false ) );
         CHECK( you.progression().magic->available_mana() == initial_mana );
         CHECK( you.get_stamina() == initial_stamina );
         CHECK( you.vitamin_get( vitamin_blood ) == 0 );
     }
 
     SECTION( "only the newly reached fraction is consumed" ) {
-        REQUIRE( you.craft_consume_character_resources( craft, 2500000 ) );
+        REQUIRE( ccb::domains::character::craft_consume_character_resources( you,  craft, 2500000 ) );
         CHECK( you.progression().magic->available_mana() == initial_mana - 500 );
         CHECK( you.get_stamina() == initial_stamina - 500 );
         CHECK( you.vitamin_get( vitamin_blood ) == -5000 );
 
         // Repeating the same target must not charge the craft twice.
-        REQUIRE( you.craft_consume_character_resources( craft, 2500000 ) );
+        REQUIRE( ccb::domains::character::craft_consume_character_resources( you,  craft, 2500000 ) );
         CHECK( you.progression().magic->available_mana() == initial_mana - 500 );
         CHECK( you.get_stamina() == initial_stamina - 500 );
         CHECK( you.vitamin_get( vitamin_blood ) == -5000 );
 
-        REQUIRE( you.craft_consume_character_resources( craft, 5000000 ) );
+        REQUIRE( ccb::domains::character::craft_consume_character_resources( you,  craft, 5000000 ) );
         CHECK( you.progression().magic->available_mana() == initial_mana - 1000 );
         CHECK( you.get_stamina() == initial_stamina - 1000 );
         CHECK( you.vitamin_get( vitamin_blood ) == -10000 );
@@ -123,7 +124,7 @@ TEST_CASE( "craft_character_resource_debits_are_atomic",
 
     item craft = make_test_craft( rec );
 
-    CHECK_FALSE( you.craft_consume_character_resources( craft, 10000000 ) );
+    CHECK_FALSE( ccb::domains::character::craft_consume_character_resources( you,  craft, 10000000 ) );
     CHECK( you.progression().magic->available_mana() == 1000 );
     CHECK( you.get_stamina() == 999 );
     CHECK( you.vitamin_get( vitamin_blood ) == 0 );
@@ -141,17 +142,17 @@ TEST_CASE( "craft_vitamin_availability_respects_the_safe_floor",
 
     SECTION( "an explicit safe level is used" ) {
         resource.safe_level = -20000;
-        CHECK( you.craft_vitamin_available( resource ) == 5000 );
+        CHECK( ccb::domains::character::craft_vitamin_available( you,  resource ) == 5000 );
     }
 
     SECTION( "the vitamin minimum is the default safe level" ) {
         resource.safe_level.reset();
-        CHECK( you.craft_vitamin_available( resource ) ==
+        CHECK( ccb::domains::character::craft_vitamin_available( you,  resource ) ==
                you.vitamin_get( vitamin_blood ) - vitamin_blood->min() );
     }
 
     SECTION( "nothing is available below the selected floor" ) {
         resource.safe_level = -10000;
-        CHECK( you.craft_vitamin_available( resource ) == 0 );
+        CHECK( ccb::domains::character::craft_vitamin_available( you,  resource ) == 0 );
     }
 }

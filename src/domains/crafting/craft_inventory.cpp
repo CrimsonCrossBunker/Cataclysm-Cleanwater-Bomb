@@ -109,6 +109,7 @@
 #endif
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const itype_id itype_pickaxe( "pickaxe" );
 static const itype_id itype_shovel( "shovel" );
@@ -116,9 +117,9 @@ static const quality_id qual_BOIL( "BOIL" );
 static const trait_id trait_BURROW( "BURROW" );
 static const trait_id trait_BURROWLARGE( "BURROWLARGE" );
 
-bool Character::check_eligible_containers_for_crafting( const recipe &rec, int batch_size ) const
+bool ccb::domains::character::check_eligible_containers_for_crafting( const Character &char_self,  const recipe &rec, int batch_size )
 {
-    std::vector<const item *> conts = get_eligible_containers_for_crafting();
+    std::vector<const item *> conts = ccb::domains::character::get_eligible_containers_for_crafting( char_self );
     const std::vector<item> res = rec.create_results( batch_size );
     const std::vector<item> bps = rec.create_byproducts( batch_size );
     std::vector<item> all;
@@ -146,7 +147,7 @@ bool Character::check_eligible_containers_for_crafting( const recipe &rec, int b
 
         // also check if we're currently in a vehicle that has the necessary storage
         if( charges_to_store > 0 ) {
-            if( optional_vpart_position vp = here.veh_at( pos_bub( here ) ) ) {
+            if( optional_vpart_position vp = here.veh_at( char_self.pos_bub( here ) ) ) {
                 const itype_id &ftype = prod.typeId();
                 int fuel_cap = vp->vehicle().fuel_capacity( here, ftype );
                 int fuel_amnt = vp->vehicle().fuel_left( here, ftype );
@@ -205,23 +206,23 @@ void outfit::get_eligible_containers_for_crafting( std::vector<const item *> &co
     }
 }
 
-std::vector<const item *> Character::get_eligible_containers_for_crafting() const
+std::vector<const item *> ccb::domains::character::get_eligible_containers_for_crafting( const Character &char_self )
 {
     std::vector<const item *> conts;
-    const item_location weapon = get_wielded_item();
+    const item_location weapon = char_self.get_wielded_item();
     if( weapon ) {
         conts = get_eligible_containers_recursive( *weapon, true );
     }
 
-    inventory_.worn.get_eligible_containers_for_crafting( conts );
+    char_self.inventory_state().worn.get_eligible_containers_for_crafting( conts );
 
     map &here = get_map();
     // get all potential containers within pickup_range tiles including vehicles
-    for( const tripoint_bub_ms &loc : closest_points_first( pos_bub(),
+    for( const tripoint_bub_ms &loc : closest_points_first( char_self.pos_bub(),
             pickup_range ) ) {
         // can not reach this -> can not access its contents
-        if( pos_bub() != loc &&
-            !here.clear_path( pos_bub(), loc, pickup_range, 1, 100 ) ) {
+        if( char_self.pos_bub() != loc &&
+            !here.clear_path( char_self.pos_bub(), loc, pickup_range, 1, 100 ) ) {
             continue;
         }
         if( here.accessible_items( loc ) ) {
@@ -364,7 +365,7 @@ void Character::invalidate_crafting_inventory()
     inventory_.crafting_cache.crafting_inventory->clear();
 }
 
-book_proficiency_bonuses Character::book_bonuses_nearby( int radius ) const
+book_proficiency_bonuses ccb::domains::character::book_bonuses_nearby( const Character &char_self,  int radius )
 {
     book_proficiency_bonuses result;
     // Deduplicate by item type to match inventory stacking behavior --
@@ -379,12 +380,12 @@ book_proficiency_bonuses Character::book_bonuses_nearby( int radius ) const
 
     // Character inventory (wielded, worn, carried -- includes e-readers)
     for( const item_location &it :
-         const_cast<Character *>( this )->all_items_loc() ) {
+         const_cast<Character *>( (&char_self) )->all_items_loc() ) {
         collect( *it );
     }
 
     // Map items in range (shared reachability/accessibility/vehicle logic)
-    get_map().for_each_reachable_item( pos_bub(), radius, this, collect );
+    get_map().for_each_reachable_item( char_self.pos_bub(), radius, (&char_self), collect );
 
     return result;
 }
@@ -392,16 +393,16 @@ book_proficiency_bonuses Character::book_bonuses_nearby( int radius ) const
 void Character::make_craft( const recipe_id &id_to_make, int batch_size,
                             const std::optional<tripoint_bub_ms> &loc )
 {
-    make_craft_with_command( id_to_make, batch_size, false, loc );
+    ccb::domains::character::make_craft_with_command( *this,  id_to_make, batch_size, false, loc );
 }
 
 void Character::make_all_craft( const recipe_id &id_to_make, int batch_size,
                                 const std::optional<tripoint_bub_ms> &loc )
 {
-    make_craft_with_command( id_to_make, batch_size, true, loc );
+    ccb::domains::character::make_craft_with_command( *this,  id_to_make, batch_size, true, loc );
 }
 
-void Character::make_craft_with_command( const recipe_id &id_to_make, int batch_size, bool is_long,
+void ccb::domains::character::make_craft_with_command( Character &char_self,  const recipe_id &id_to_make, int batch_size, bool is_long,
         const std::optional<tripoint_bub_ms> &loc )
 {
     const recipe &recipe_to_make = *id_to_make;
@@ -410,6 +411,6 @@ void Character::make_craft_with_command( const recipe_id &id_to_make, int batch_
         return;
     }
 
-    *inventory_.last_craft = craft_command( &recipe_to_make, batch_size, is_long, this, loc );
-    inventory_.last_craft->execute();
+    *char_self.inventory_state().last_craft = craft_command( &recipe_to_make, batch_size, is_long, (&char_self), loc );
+    char_self.inventory_state().last_craft->execute();
 }

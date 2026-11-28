@@ -57,6 +57,7 @@
 #include "weather.h"
 #include "weather_type.h"
 #include "worldfactory.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/sdl_wrappers.h"
@@ -165,7 +166,7 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
 
     get_avatar() = avatar();
     get_avatar().create( character_type::NOW );
-    get_avatar().setID( g->assign_npc_id(), false );
+    ccb::domains::character::setID( get_avatar(),  g->assign_npc_id(), false );
 
     get_map() = map();
 
@@ -293,7 +294,7 @@ struct CataListener : Catch::TestEventListenerBase {
         }
         // Reset lightweight global state that tests commonly modify without
         // restoring.  Expensive operations like clear_map() stay manual.
-        get_avatar().reset_all_missions();
+        ccb::domains::character::reset_all_missions( get_avatar() );
         mission::clear_all();
         calendar::turn = calendar::turn_zero;
         weather_manager &weather = get_weather();

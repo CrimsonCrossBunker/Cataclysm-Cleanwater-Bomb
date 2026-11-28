@@ -133,6 +133,9 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const itype_id itype_iso_material_disc_ammo( "iso_material_disc_ammo" );
 static const itype_id itype_iso_material_disc_basic( "iso_material_disc_basic" );
@@ -185,7 +188,7 @@ void iexamine::cvdmachine( Character &you, const tripoint_bub_ms & )
         you.consume_items( e, 1, is_crafting_component );
     }
     for( const auto &e : reqs.get_tools() ) {
-        you.consume_tools( e );
+        ccb::domains::character::consume_tools( you,  e );
     }
     you.invalidate_crafting_inventory();
 
@@ -212,9 +215,9 @@ void iexamine::change_appearance( Character &you, const tripoint_bub_ms & )
     const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
                         "iexamine::change_appearance", menu_cfg, options );
     if( ret == 0 ) {
-        you.customize_appearance( customize_appearance_choice::EYES );
+        ccb::domains::character::customize_appearance( you,  customize_appearance_choice::EYES );
     } else if( ret == 1 ) {
-        you.customize_appearance( customize_appearance_choice::SKIN );
+        ccb::domains::character::customize_appearance( you,  customize_appearance_choice::SKIN );
     }
 }
 
@@ -296,14 +299,14 @@ static void genemill_remove_thresh( Character &you, mutation_category_id highest
     for( const trait_id &mut : you.get_mutations( false, true ) ) {
         if( !mut->threshreq.empty() || mut->threshold ) {
             trait_id lastrevert = mut;
-            you.remove_mutation( mut );
+            ccb::domains::character::remove_mutation( you,  mut );
             do {
                 for( const trait_id &c : you.get_mutations( false, true ) ) {
                     if( std::find( c->replacements.begin(), c->replacements.end(),
                                    lastrevert ) != c->replacements.end() && ( !c->threshreq.empty() ||
                                            std::find( c->category.begin(), c->category.end(), highest_id ) != c->category.end() ) ) {
                         lastrevert = c;
-                        you.remove_mutation( c );
+                        ccb::domains::character::remove_mutation( you,  c );
                     } else {
                         break;
                     }
@@ -367,7 +370,7 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
 
             //Bionic Incompatibility
             std::vector<std::string> bionics;
-            for( const bionic_id &bid : you.get_bionics() ) {
+            for( const bionic_id &bid : ccb::domains::character::get_bionics( you ) ) {
                 if( bid->mutation_conflicts.count( trait ) != 0 ) {
                     bionics.push_back( bid->name.translated() );
                 }
@@ -433,13 +436,13 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
     int rc = 0;
     if( you.has_permanent_trait( treatment ) ) {
         trait_id lastrevert = treatment;
-        you.remove_mutation( treatment );
+        ccb::domains::character::remove_mutation( you,  treatment );
         do {
             for( const trait_id &c : you.get_mutations( false, true ) ) {
                 if( std::find( c->replacements.begin(), c->replacements.end(),
                                lastrevert ) != c->replacements.end() ) {
                     lastrevert = c;
-                    you.remove_mutation( c );
+                    ccb::domains::character::remove_mutation( you,  c );
                 }
             }
             rc++;
@@ -454,10 +457,10 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
 
     // Remove esper potential
     if( you.has_permanent_trait( trait_ESPER_ADVANCEMENT_OKAY ) ) {
-        you.remove_mutation( trait_ESPER_ADVANCEMENT_OKAY );
+        ccb::domains::character::remove_mutation( you,  trait_ESPER_ADVANCEMENT_OKAY );
     }
     if( you.has_permanent_trait( trait_ESPER_STARTER_ADVANCEMENT_OKAY ) ) {
-        you.remove_mutation( trait_ESPER_STARTER_ADVANCEMENT_OKAY );
+        ccb::domains::character::remove_mutation( you,  trait_ESPER_STARTER_ADVANCEMENT_OKAY );
     }
 
     // Add a trait to prevent later esper enkindling
@@ -475,7 +478,7 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
 
     //Since chimera grants access to most post thresh traits with little inconvenience, we prevent the player from getting it through genemill.
     if( highest_id->first != mutation_category_CHIMERA &&
-        you.get_threshold_category() != mutation_category_CHIMERA ) {
+        ccb::domains::character::get_threshold_category( you ) != mutation_category_CHIMERA ) {
         if( highest_id->second > 30 && !you.has_permanent_trait( highest_mct.threshold_mut ) ) {
             genemill_remove_thresh( you, highest_id->first );
             you.set_mutation( highest_mct.threshold_mut );

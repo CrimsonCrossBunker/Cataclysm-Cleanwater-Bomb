@@ -52,6 +52,8 @@
 #include "scent_map.h"
 #include "stats_tracker.h"
 #include "timed_event.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 class overmap_connection;
 
@@ -2262,7 +2264,7 @@ void npc::import_and_clean( const JsonObject &data )
     npc defaults;  // to avoid hardcoding defaults here
 
     // avoid duplicate id
-    setID( g->assign_npc_id(), /* force */ true );
+    ccb::domains::character::setID( *this,  g->assign_npc_id(), /* force */ true );
 
     // timestamps are irrelevant if importing into a different world
     last_updated = defaults.last_updated;
@@ -2305,7 +2307,7 @@ void npc::import_and_clean( const JsonObject &data )
     // activity related
     mind_.activity = defaults.mind().activity;
     mind_.backlog = defaults.mind().backlog;
-    clear_destination();
+    ccb::domains::character::clear_destination( *this );
     mind_.stashed_outbounds_activity = defaults.mind().stashed_outbounds_activity;
     mind_.stashed_outbounds_backlog = defaults.mind().stashed_outbounds_backlog;
     mind_.activity_vehicle_part_index = defaults.mind().activity_vehicle_part_index;

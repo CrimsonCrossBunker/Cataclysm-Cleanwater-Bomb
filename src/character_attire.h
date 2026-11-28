@@ -83,6 +83,12 @@ class outfit
     private:
         std::list<item> worn;
     public:
+        std::list<item> &worn_items() {
+            return worn;
+        }
+        const std::list<item> &worn_items() const {
+            return worn;
+        }
         outfit() = default;
         explicit outfit( const std::list<item> &items ) : worn( items ) {}
         bool is_worn( const item &clothing ) const;

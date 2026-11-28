@@ -24,6 +24,7 @@
 #include "player_activity.h"
 #include "sling.h"
 #include "translations.h"
+#include "domains/character/char_combat_ops.h"
 
 namespace cata_mp
 {
@@ -130,7 +131,7 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
             return firearm_outcome::rejected;
         }
         finish_firearm_activity( who, state, true );
-        if( !actor || !who.try_break_relax_gas( _( "Your willpower asserts itself, and so do you!" ),
+        if( !actor || !ccb::domains::character::try_break_relax_gas( who,  _( "Your willpower asserts itself, and so do you!" ),
                                                 _( "You're too pacified to strike anything…" ) ) ) {
             return firearm_outcome::rejected;
         }
@@ -146,7 +147,7 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
     const bool aim = intent.action == "AIM";
     const bool drop = intent.action == "DROP_AIM";
     const bool fire = intent.action == "FIRE";
-    const auto aim_modes = who.get_aim_types( *weapon );
+    const auto aim_modes = ccb::domains::character::get_aim_types( who,  *weapon );
     const bool threshold = std::any_of( aim_modes.begin(), aim_modes.end(),
     [&]( const aim_type & mode ) {
         return mode.has_threshold && mode.action == intent.action;
@@ -230,7 +231,7 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
         weapon->gun_set_mode( intent.mode );
         // Native CBM activation enters aiming directly; the wielded fire key
         // additionally checks pacification before startup.
-        if( ( !intent.bionic && !who.try_break_relax_gas(
+        if( ( !intent.bionic && !ccb::domains::character::try_break_relax_gas( who, 
                   _( "Your willpower asserts itself, and so do you!" ),
                   _( "You're too pacified to strike anything…" ) ) ) ||
             !prepare_gun_to_fire( who, *weapon ) ) {
@@ -277,7 +278,7 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
     }
     const int64_t turn = to_turn<int64_t>( calendar::turn );
     if( state.checked_turn != turn ) {
-        if( !who.try_break_relax_gas( _( "Your eyes steel, and you raise your weapon!" ),
+        if( !ccb::domains::character::try_break_relax_gas( who,  _( "Your eyes steel, and you raise your weapon!" ),
                                       _( "You can't fire your weapon, it's too heavy…" ) ) ) {
             finish_firearm_activity( who, state, true );
             return firearm_outcome::rejected;

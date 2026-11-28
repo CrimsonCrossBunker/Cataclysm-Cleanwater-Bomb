@@ -22,6 +22,8 @@
 #include "player_activity.h"
 #include "translations.h"
 #include "vpart_position.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 namespace
 {
@@ -102,7 +104,7 @@ item_location find_fireplace_firestarter( Character &who, map &here, const tripo
 
 bool can_light_fireplace_with_bionic( const Character &who )
 {
-    return who.has_bionic( bio_lighter ) && who.enough_power_for( bio_lighter );
+    return who.has_bionic( bio_lighter ) && ccb::domains::character::enough_power_for( who,  bio_lighter );
 }
 
 bool has_fireplace_quencher( Character &who, map &here, const tripoint_bub_ms &tile )
@@ -157,7 +159,7 @@ bool execute_fireplace_selection( Character &who, map &here, const fireplace_sel
                                   activity_execution execution,
                                   std::vector<tripoint_abs_ms> *changed_tiles )
 {
-    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || who.cant_do_mounted( false ) ||
+    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || ccb::domains::character::cant_do_mounted( who,  false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || who.pos_abs() != choice.origin ||
         choice.target.position.z() != choice.origin.z() || !here.inbounds( choice.target.position ) ||
         !here.inbounds( choice.origin ) || square_dist( choice.origin, choice.target.position ) > 1 ) {
@@ -193,7 +195,7 @@ bool execute_fireplace_selection( Character &who, map &here, const fireplace_sel
             return false;
         }
         if( lifetime ) {
-            who.mod_power_level( -bio_lighter->power_activate );
+            ccb::domains::character::mod_power_level( who,  -bio_lighter->power_activate );
             who.mod_moves( -to_moves<int>( 1_seconds ) );
         }
         return true;

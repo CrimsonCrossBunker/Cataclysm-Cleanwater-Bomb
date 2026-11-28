@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <memory>
@@ -23,7 +24,7 @@ TEST_CASE( "lua_platform_native_variable_scalar_strings_preserve_full_bytes",
 
     avatar player;
     player.normalize();
-    player.setID( character_id( 5902 ), true );
+    ccb::domains::character::setID( player,  character_id( 5902 ), true );
 
     const std::string actor_key = "lua_native_scalar_string_actor_5902";
     const std::string actor_copy_key = "lua_native_scalar_string_actor_copy_5902";

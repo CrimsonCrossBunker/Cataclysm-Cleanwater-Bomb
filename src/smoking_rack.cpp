@@ -28,6 +28,8 @@
 #include "translations.h"
 #include "output.h"
 #include "units_utility.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace smoking_rack
 {
@@ -182,7 +184,7 @@ bool move_portions( Character &who, map &here, const tripoint_bub_ms &pos,
                 who.add_msg_if_player( m_info, _( "The %s doesn't fit in the rack." ), moved.tname() );
                 continue;
             }
-            const int cost = who.item_handling_cost( moved );
+            const int cost = ccb::domains::character::item_handling_cost( who,  moved );
             const std::string name = moved.tname( quantity );
             // Stage in the sealed rack before debiting the original. Food is
             // checked for rot again when the rack actually starts smoking.
@@ -212,7 +214,7 @@ bool move_portions( Character &who, map &here, const tripoint_bub_ms &pos,
             who.add_msg_if_player( m_info, _( "You carefully place %1$d %2$s in the rack." ), quantity,
                                    name );
         } else {
-            const int cost = who.item_handling_cost( *source );
+            const int cost = ccb::domains::character::item_handling_cost( who,  *source );
             const std::string name = source->tname();
             item_location placed;
             if( here.unload_furniture_item( source, who, &placed ) == 0 ) {
@@ -305,7 +307,7 @@ preparation prepare( Character &who, map &here, const tripoint_bub_ms &pos, bool
             if( !eject_invalid ) {
                 return preparation::unready;
             }
-            const int cost = who.item_handling_cost( it );
+            const int cost = ccb::domains::character::item_handling_cost( who,  it );
             const character_action_guard lifetime( who );
             item_location source( map_cursor( here.get_abs( pos ) ), &it );
             if( here.unload_furniture_item( source, who ) == 0 ) {
@@ -547,7 +549,7 @@ bool execute( Character &who, map &here, const command &request,
             return true;
         case operation::fire_bionic: {
             if( !request.items.empty() || !is_idle( rack ) ||
-                !who.has_bionic( lighter ) || !who.enough_power_for( lighter ) ) {
+                !who.has_bionic( lighter ) || !ccb::domains::character::enough_power_for( who,  lighter ) ) {
                 return false;
             }
             const preparation ready = prepare( who, here, pos, true );
@@ -560,12 +562,12 @@ bool execute( Character &who, map &here, const command &request,
             const character_action_guard lifetime( who );
             const units::energy power = lighter->power_activate;
             const int moves = to_moves<int>( 1_seconds );
-            who.mod_power_level( -power );
+            ccb::domains::character::mod_power_level( who,  -power );
             who.mod_moves( -moves );
             const bool started = firestarter_actor::resolve_firestarter_use( &who, &here, pos,
                                  firestarter_actor::start_type::SMOKER );
             if( !started && lifetime ) {
-                who.mod_power_level( power );
+                ccb::domains::character::mod_power_level( who,  power );
                 who.mod_moves( moves );
             }
             return started;

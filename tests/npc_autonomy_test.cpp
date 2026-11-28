@@ -34,6 +34,10 @@
 #include "player_helpers.h"
 #include "player_identity.h"
 #include "type_id.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 struct npc_autonomy_test_access {
     static npc_short_term_cache &cache( npc &actor ) {
@@ -201,7 +205,7 @@ TEST_CASE( "npc_followers_keep_their_leader_across_reload_and_reconnect",
     npc &remote = autonomy_test_follower( point_bub_ms( 56, 50 ) );
     const player_id remote_player( "0f0110ae0f0110ae0f0110ae0f0110ae" );
     player_control control = g->player_controls().claim( remote_player, remote );
-    REQUIRE( remote.is_player_controlled() );
+    REQUIRE( ccb::domains::character::is_player_controlled( remote ) );
     CHECK( follower.follower_leader() == &get_avatar() );
 
     talk_function::follow( follower, remote );
@@ -226,7 +230,7 @@ TEST_CASE( "npc_followers_keep_their_leader_across_reload_and_reconnect",
     CHECK( follower.pos_abs() == rest );
 
     control = g->player_controls().claim( remote_player, remote );
-    REQUIRE( remote.is_player_controlled() );
+    REQUIRE( ccb::domains::character::is_player_controlled( remote ) );
     CHECK( loaded.follower_leader() == &remote );
 }
 
@@ -445,7 +449,7 @@ TEST_CASE( "npc_autonomy_equips_loaded_ground_gun_without_backpack",
     gun.ammo_set( itype_id( "9mm" ), 15 );
     REQUIRE( gun.ammo_remaining() == 15 );
     REQUIRE_FALSE( gun.is_silent() );
-    REQUIRE_FALSE( guy.can_stash( gun ) );
+    REQUIRE_FALSE( ccb::domains::character::can_stash( guy,  gun ) );
     REQUIRE( guy.can_wield( gun ).success() );
     map &here = get_map();
     const tripoint_bub_ms p = guy.pos_bub();
@@ -1072,7 +1076,7 @@ TEST_CASE( "npc_autonomy_cbm_defaults_are_automatic_and_explicit_reserves_still_
     npc &guy = autonomy_test_follower( point_bub_ms( 50, 50 ) );
     REQUIRE( guy.rules.cbm_recharge == cbm_recharge_rule::CBM_RECHARGE_AUTO );
     REQUIRE( guy.rules.cbm_reserve == cbm_reserve_rule::CBM_RESERVE_AUTO );
-    guy.set_max_power_level( 1000_kJ );
+    ccb::domains::character::set_max_power_level( guy,  1000_kJ );
     guy.set_power_level( 300_kJ );
     CHECK( guy.can_use_offensive_cbm() );
     guy.rules.cbm_reserve = cbm_reserve_rule::CBM_RESERVE_MOST;
@@ -1192,7 +1196,7 @@ TEST_CASE( "npc_retrieves_a_nearby_loaded_gun_before_a_distant_enemy_enters_mele
     npc_autonomy_test_access::cache( guy ).hostile_guys.push_back( g->shared_from<Creature>( enemy ) );
     npc_autonomy_test_access::cache( guy ).total_danger = 1;
     REQUIRE( guy.sees( get_map(), enemy ) );
-    REQUIRE( guy.confident_shoot_range( gun, guy.most_accurate_aiming_method_limit( gun ) ) >= 20 );
+    REQUIRE( guy.confident_shoot_range( gun, ccb::domains::character::most_accurate_aiming_method_limit( guy,  gun ) ) >= 20 );
     bool forbidden = false;
     SECTION( "distant visible enemy need not already be selected as attack target" ) {}
     SECTION( "explicit pickup prohibition remains effective" ) {

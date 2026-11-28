@@ -57,6 +57,8 @@
 #include "veh_utils.h"
 #include "vpart_range.h"
 #include "weather_type.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const activity_id ACT_GLIDE( "ACT_GLIDE" );
 static const bionic_id bio_painkiller( "bio_painkiller" );
@@ -197,7 +199,7 @@ void bionic_operation_activity_actor::do_turn( player_activity &act, Character &
             }
 
             if( std::optional<bionic *> bio = who.find_bionic_by_uid( removal_uid ) ) {
-                who.perform_uninstall( **bio, difficulty, result, skill );
+                ccb::domains::character::perform_uninstall( who,  **bio, difficulty, result, skill );
                 if( !activity_is_expected() ) {
                     return;
                 }
@@ -429,7 +431,7 @@ void glide_activity_actor::start( player_activity &act, Character &who )
     map &here = get_map();
     if( !entry_position || !expected_position || who.pos_abs() != *expected_position ||
         jump_direction < 0 || jump_direction > 7 || glide_distance <= 0 ||
-        !here.inbounds( *entry_position ) || !who.can_glide() ) {
+        !here.inbounds( *entry_position ) || !ccb::domains::character::can_glide( who ) ) {
         act.set_to_null();
         return;
     }
@@ -521,7 +523,7 @@ void glide_activity_actor::do_turn( player_activity &act, Character &who )
         finish_gliding( act, who );
         return;
     }
-    const bool can_continue = who.can_fly();
+    const bool can_continue = ccb::domains::character::can_fly( who );
     if( !still_current() || who.pos_abs() != origin ) {
         return;
     }

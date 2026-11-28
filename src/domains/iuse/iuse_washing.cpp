@@ -142,6 +142,9 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_bile_irritant( "bile_irritant" );
 static const efftype_id effect_boomered( "boomered" );
@@ -162,7 +165,7 @@ static const morale_type morale_wet( "morale_wet" );
 
 std::optional<int> iuse::water_purifier( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     item_location obj = g->inv_map_splice( []( const item & e ) {
@@ -252,7 +255,7 @@ std::optional<int> iuse::purify_water( Character *p, item *purifier, item_locati
 
 std::optional<int> iuse::mop( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     map &here = get_map();
@@ -386,12 +389,12 @@ std::optional<int> iuse::wash_soft_items( Character *p, item *, const tripoint_b
         p->add_msg_if_player( _( "You can't see to do that!" ) );
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     // Check that player isn't over volume limit as this might cause it to break... this is a hack.
     // TODO: find a better solution.
-    if( p->free_space() <= 0_ml ) {
+    if( ccb::domains::character::free_space( *(p) ) <= 0_ml ) {
         p->add_msg_if_player( _( "You're carrying too much to clean anything." ) );
         return std::nullopt;
     }
@@ -406,12 +409,12 @@ std::optional<int> iuse::wash_hard_items( Character *p, item *, const tripoint_b
         p->add_msg_if_player( _( "You can't see to do that!" ) );
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     // Check that player isn't over volume limit as this might cause it to break... this is a hack.
     // TODO: find a better solution.
-    if( p->free_space() <= 0_ml ) {
+    if( ccb::domains::character::free_space( *(p) ) <= 0_ml ) {
         p->add_msg_if_player( _( "You're carrying too much to clean anything." ) );
         return std::nullopt;
     }
@@ -429,7 +432,7 @@ std::optional<int> iuse::wash_all_items( Character *p, item *, const tripoint_bu
 
     // Check that player isn't over volume limit as this might cause it to break... this is a hack.
     // TODO: find a better solution.
-    if( p->free_space() <= 0_ml ) {
+    if( ccb::domains::character::free_space( *(p) ) <= 0_ml ) {
         p->add_msg_if_player( _( "You're carrying too much to clean anything." ) );
         return std::nullopt;
     }
@@ -440,7 +443,7 @@ std::optional<int> iuse::wash_all_items( Character *p, item *, const tripoint_bu
 
 std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_items )
 {
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     p->inventory_state().inv->restack( *p );
@@ -522,8 +525,8 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
                               required.cleanser );
         return std::nullopt;
     }
-    const std::vector<Character *> helpers = p->get_crafting_helpers();
-    const std::size_t helpersize = p->get_num_crafting_helpers( 3 );
+    const std::vector<Character *> helpers = ccb::domains::character::get_crafting_helpers( *(p) );
+    const std::size_t helpersize = ccb::domains::character::get_num_crafting_helpers( *(p),  3 );
     required.time *= ( 1.0f - ( helpersize / 10.0f ) );
     for( std::size_t i = 0; i < helpersize; i++ ) {
         add_msg( m_info, _( "%s helps with this task…" ), helpers[i]->get_name() );

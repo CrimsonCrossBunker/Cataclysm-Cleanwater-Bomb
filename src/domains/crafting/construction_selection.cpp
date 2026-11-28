@@ -76,6 +76,8 @@
 
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const construction_category_id construction_category_APPLIANCE( "APPLIANCE" );
 static const construction_str_id construction_constr_veh( "constr_veh" );
@@ -142,7 +144,7 @@ bool construction_accessible( Character &who, const construction &con,
 {
     return get_map().inbounds( position ) && position.z() == who.posz() &&
            position != who.pos_abs() && square_dist( position, who.pos_abs() ) <= 1 &&
-           !who.is_dead_state() && !who.cant_do_mounted( false ) &&
+           !who.is_dead_state() && !ccb::domains::character::cant_do_mounted( who,  false ) &&
            ( who.has_trait( trait_DEBUG_HS ) ||
              ( who.meets_skill_requirements( con ) &&
                ( con.dark_craftable || who.fine_detail_vision_mod() <= 4 ) ) );
@@ -186,7 +188,7 @@ std::optional<construction_selection> construction_selection::prepare( Character
         temp_crafting_inventory nearby;
         nearby.form_from_map( who.pos_bub(), pickup_range, &who );
         for( const auto &group : con.requirements->get_components() ) {
-            auto choice = who.select_item_component( group, 1, nearby, true, is_crafting_component,
+            auto choice = ccb::domains::character::select_item_component( who,  group, 1, nearby, true, is_crafting_component,
                 true, false, nullptr, automatic );
             if( choice.use_from == usage_from::cancel ) {
                 return std::nullopt;
@@ -194,7 +196,7 @@ std::optional<construction_selection> construction_selection::prepare( Character
             selected.components.push_back( choice );
         }
         for( const auto &group : con.requirements->get_tools() ) {
-            auto choice = who.select_tool_component( group, 1, nearby, true, true, false,
+            auto choice = ccb::domains::character::select_tool_component( who,  group, 1, nearby, true, true, false,
             []( int charges ) {
                 return charges;
             }, automatic );
@@ -264,7 +266,7 @@ bool construction_selection::start( Character &who, bool server_owned ) const
     map &here = get_map();
     here.partial_con_set( here.get_bub( position ), site );
     for( const auto &selected : tools ) {
-        who.consume_tools( selected, 1 );
+        ccb::domains::character::consume_tools( who,  selected, 1 );
     }
     who.invalidate_crafting_inventory();
     who.invalidate_weight_carried_cache();
@@ -400,7 +402,7 @@ void build_construction_activity_actor::complete_construction( player_activity &
     // Other friendly Characters gain exp from assisting or watching...
     // TODO: Characters watching other Characters do stuff and learning from it
     if( you.is_avatar() || owned ) {
-        for( Character *elem : you.get_crafting_helpers() ) {
+        for( Character *elem : ccb::domains::character::get_crafting_helpers( you ) ) {
             if( elem->meets_skill_requirements( built ) ) {
                 add_msg( m_info, _( "%s assists you with the work…" ), elem->get_name() );
             } else {

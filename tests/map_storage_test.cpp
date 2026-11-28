@@ -34,6 +34,7 @@
 #include "type_id.h"
 #include "world_identity.h"
 #include "worldfactory.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_floor( "t_floor" );
@@ -329,7 +330,7 @@ TEST_CASE( "npc_activation_uses_the_requested_map_and_shared_tracker",
     const auto inhabitant = make_shared_fast<npc>();
     inhabitant->normalize();
     const character_id id = g->assign_npc_id();
-    inhabitant->setID( id );
+    ccb::domains::character::setID( *(inhabitant),  id );
     inhabitant->spawn_at_precise( remote.get_abs( tile ) );
     REQUIRE_FALSE( get_map().inbounds( inhabitant->pos_abs() ) );
     overmap_buffer.insert_npc( inhabitant );

@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/character/char_health_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag
@@ -25,7 +26,7 @@ bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool ins
                            "open_door", ter.id.str() );
             ter_set( p, ter.open );
 
-            if( u.is_avatar() && u.as_avatar()->schizo_symptoms( 50 ) &&
+            if( u.is_avatar() && ccb::domains::character::schizo_symptoms( *(u.as_avatar()),  50 ) &&
                 !ter.has_flag( ter_furn_flag::TFLAG_TRANSPARENT ) ) {
                 tripoint_bub_ms mp = p + point_rel_ms( -2 * u.pos_bub().xy().raw() ) + tripoint_rel_ms{ 2 * p.x(), 2 * p.y(), p.z() };
                 g->spawn_hallucination( mp );

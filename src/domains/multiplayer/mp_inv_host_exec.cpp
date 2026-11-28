@@ -69,6 +69,7 @@
 #include "vehicle_heating.h"
 #include "vertical_movement.h"
 #include "line.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -304,7 +305,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
     out.member( "needs_placement", state.needs_placement );
     if( state.tracks_needs ) {
         out.member( "needs" );
-        who.store_needs_state( out );
+        ccb::domains::character::store_needs_state( who,  out );
     }
     if( state.tracks_body ) {
         out.member( "body" );
@@ -314,7 +315,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
                                        who.mind().activity.actor->suppresses_practice_sync();
         const bool learned = state.tracks_dialogue || state.tracks_item_use || state.tracks_walking ||
                              ( state.tracks_crafting && !suppress_practice );
-        who.store_practice_state( out, learned );
+        ccb::domains::character::store_practice_state( who,  out, learned );
         out.member( "missions" );
         write_mission_view( out, who );
     }

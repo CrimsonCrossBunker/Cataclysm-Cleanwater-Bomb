@@ -40,6 +40,7 @@
 #include "vehicle.h"
 #include "viewer.h"
 #include "vpart_position.h"
+#include "domains/character/char_health_ops.h"
 
 static const fault_id fault_broken_window( "fault_broken_window" );
 
@@ -437,7 +438,7 @@ bool doors::forced_door_closing( const tripoint_bub_ms &p,
             npc_or_player->cancel_activity();
         }
         // TODO: make the npc angry?
-        npc_or_player->hitall( bash_dmg, 0, nullptr );
+        ccb::domains::character::hitall( *(npc_or_player),  bash_dmg, 0, nullptr );
         g->knockback( kbp, p, std::max( 1, bash_dmg / 10 ), -1, 1 );
         // TODO: perhaps damage/destroy the gate
         // if the npc was really big?

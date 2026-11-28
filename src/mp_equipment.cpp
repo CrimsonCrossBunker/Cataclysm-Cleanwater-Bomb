@@ -27,6 +27,7 @@
 #include "ret_val.h"
 #include "safe_reference.h"
 #include "translations.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace cata_mp
 {
@@ -185,7 +186,7 @@ bool execute_equipment_intent( Character &who, map &here, const equipment_intent
             ( !unwield && weapon->has_item( *source ) ) ) {
             return false;
         }
-        const bool disposed = weapon->has_flag( flag_NO_UNWIELD ) ? who.unwield() :
+        const bool disposed = weapon->has_flag( flag_NO_UNWIELD ) ? ccb::domains::character::unwield( who ) :
                               intent.disposition && execute_item_disposition( who, weapon, *intent.disposition );
         if( !disposed || !actor || !context || who.pos_abs() != intent.origin ) {
             return false;
@@ -208,7 +209,7 @@ bool execute_equipment_intent( Character &who, map &here, const equipment_intent
     if( actor && context && source && valid_quantity( who, *source, intent ) ) {
         if( wield ) {
             success = intent.quantity > 0 && intent.quantity < source->count() ?
-                      who.wield_charges( source, intent.quantity ) : who.Character::wield( source );
+                      ccb::domains::character::wield_charges( who,  source, intent.quantity ) : who.Character::wield( source );
         } else if( wear ) {
             // Native wear clears the wielded slot and chooses sidedness before
             // can_wear; checking earlier would reject valid hand/side changes.

@@ -45,6 +45,9 @@
 #include "value_ptr.h"
 #include "vehicle.h"
 #include "weather_type.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
 static const activity_id ACT_BOLTCUTTING( "ACT_BOLTCUTTING" );
@@ -265,7 +268,7 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
         }
 
         GIVEN( "player has a stethoscope" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.remove_weapon();
             dummy.add_bionic( bio_power_storage );
             dummy.set_power_level( dummy.get_max_power_level() );
@@ -287,7 +290,7 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
         }
 
         GIVEN( "player has a stethoscope" ) {
-            dummy.clear_bionics();
+            ccb::domains::character::clear_bionics( dummy );
             dummy.i_add( item( itype_stethoscope ) );
             here.furn_set( safe, furn_f_safe_l );
             REQUIRE( dummy.cache_has_item_with( flag_SAFECRACK ) );
@@ -302,7 +305,7 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
                 }
 
                 THEN( "player loses their stethoscope" ) {
-                    dummy.clear_worn();
+                    ccb::domains::character::clear_worn( dummy );
                     dummy.remove_weapon();
                     REQUIRE( !dummy.cache_has_item_with( flag_SAFECRACK ) );
 
@@ -319,7 +322,7 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
         map &here = get_map();
 
         auto get_safecracking_time = [&dummy]() -> time_duration {
-            const std::vector<display_proficiency> profs = dummy.display_proficiencies();
+            const std::vector<display_proficiency> profs = ccb::domains::character::display_proficiencies( dummy );
             const auto iter = std::find_if( profs.begin(), profs.end(),
             []( const display_proficiency & p ) -> bool {
                 return p.id == proficiency_prof_safecracking;
@@ -351,7 +354,7 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
 
             REQUIRE( !dummy.has_proficiency( proficiency_prof_safecracking ) );
 
-            dummy.set_focus( 100 );
+            ccb::domains::character::set_focus( dummy,  100 );
             REQUIRE( dummy.get_focus() == 100 );
 
             const time_duration time_before = get_safecracking_time();
@@ -503,7 +506,7 @@ TEST_CASE( "shearing", "[activity][shearing][animals]" )
 
             WHEN( "tool runs out of charges mid activity" ) {
                 for( int i = 0; i < 10000; ++i ) {
-                    dummy.process_items( &here );
+                    ccb::domains::character::process_items( dummy,  &here );
                 }
 
                 CHECK( dummy.get_wielded_item()->ammo_remaining( ) == 0 );
@@ -1815,7 +1818,7 @@ TEST_CASE( "edevice", "[activity][edevice]" )
     };
 
     auto add_edevices = [&]( const item_group_id & igroup, bool add_etd = true ) {
-        dummy.clear_worn();
+        ccb::domains::character::clear_worn( dummy );
         dummy.wear_item( item( itype_test_backpack ) );
         edevice_locs.clear();
         item_group::ItemList items = item_group::items_from( igroup );

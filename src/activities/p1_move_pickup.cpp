@@ -34,6 +34,9 @@
 #include "units.h"
 #include "veh_utils.h"
 #include "vpart_range.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 void move_items_activity_actor::do_turn( player_activity &act, Character &who )
 {
@@ -99,7 +102,7 @@ void move_items_activity_actor::do_turn( player_activity &act, Character &who )
         item newit = leftovers;
 
         if( newit.is_owned_by( who, true ) ||
-            ( ( who.is_avatar() || who.is_player_controlled() ) &&
+            ( ( who.is_avatar() || ccb::domains::character::is_player_controlled( who ) ) &&
               who.get_value( "THIEF_MODE" ).str() == "THIEF_STEAL" ) ) {
             // There are two distinct reasons we could get here:
             //
@@ -133,7 +136,7 @@ void move_items_activity_actor::do_turn( player_activity &act, Character &who )
         const int distance = src.z() == dest.z() ? std::max( static_cast<int>( trig_dist( src, dest ) ),
             1 ) : 1;
         // Yuck, I'm sticking weariness scaling based on activity level here
-        const float weary_mult = who.exertion_adjusted_move_multiplier( exertion_level() );
+        const float weary_mult = ccb::domains::character::exertion_adjusted_move_multiplier( who,  exertion_level() );
         who.mod_moves( -Pickup::cost_to_move_item( who, newit ) * distance / weary_mult );
         if( to_vehicle ) {
             put_into_vehicle_or_drop( who, item_drop_reason::deliberate, { newit }, &here, dest );
@@ -162,9 +165,9 @@ void move_items_activity_actor::do_turn( player_activity &act, Character &who )
         act.set_to_null();
         if( was_hauling ) {
             std::vector<item_location> haulable_items = here.get_haulable_items( who.pos_bub() );
-            bool overflow = who.trim_haul_list( haulable_items );
+            bool overflow = ccb::domains::character::trim_haul_list( who,  haulable_items );
             if( who.is_hauling() && haulable_items.empty() ) {
-                who.stop_hauling();
+                ccb::domains::character::stop_hauling( who );
             }
 
             if( overflow ) {
@@ -213,9 +216,9 @@ static void cancel_pickup( Character &who )
 {
     who.cancel_activity();
     if( who.is_hauling() && !get_map().has_haulable_items( who.pos_bub() ) ) {
-        who.stop_hauling();
+        ccb::domains::character::stop_hauling( who );
     }
-    who.drop_invalid_inventory();
+    ccb::domains::character::drop_invalid_inventory( who );
 }
 
 void pickup_activity_actor::do_turn( player_activity &, Character &who )

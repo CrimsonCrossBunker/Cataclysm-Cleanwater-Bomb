@@ -39,6 +39,7 @@
 #include "translations.h"
 #include "type_id.h"
 #include "visitable.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const std::string errstring( "ERROR" );
 
@@ -105,7 +106,7 @@ item_action_map item_action_generator::map_actions_to_items( Character &you,
         // inv_dump omits integrated equipment because it cannot be dropped.
         // Actions must use its persistent worn instance, not the bionic's
         // temporary pseudo-item: e.g. scanned AR books belong in the save.
-        for( item_location &worn : you.top_items_loc() ) {
+        for( item_location &worn : ccb::domains::character::top_items_loc( you ) ) {
             if( worn->has_flag( flag_INTEGRATED ) ) {
                 items.push_back( worn.get_item() );
             }

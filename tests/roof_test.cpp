@@ -16,6 +16,7 @@
 #include "point.h"
 #include "type_id.h"
 #include "weather.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const furn_str_id furn_f_canvas_wall( "f_canvas_wall" );
 static const ter_str_id ter_t_floor( "t_floor" );
@@ -146,7 +147,7 @@ TEST_CASE( "weather_wetting_respects_roof", "[roof]" )
     calendar::turn = calendar::turn_zero;
 
     // Ensure avatar has no rain protection
-    you.clear_worn();
+    ccb::domains::character::clear_worn( you );
     you.set_wielded_item( item() );
 
     const tripoint_bub_ms surface_pos( 60, 60, 0 );

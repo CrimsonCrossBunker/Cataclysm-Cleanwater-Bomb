@@ -144,6 +144,8 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const damage_type_id damage_cut( "cut" );
 static const efftype_id effect_docile( "docile" );
@@ -201,10 +203,10 @@ std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms 
                 p->add_msg_if_player(
                     _( "Apparently, it's more interested in your flesh than the dog food in your hand!" ) );
                 if( halluc ) {
-                    item drop_me = p->reduce_charges( it, 1 );
-                    p->i_drop_at( drop_me );
+                    item drop_me = ccb::domains::character::reduce_charges( *(p),  it, 1 );
+                    ccb::domains::character::i_drop_at( *(p),  drop_me );
                 } else {
-                    p->consume_charges( *it, 1 );
+                    ccb::domains::character::consume_charges( *(p),  *it, 1 );
                 }
             }
             return std::nullopt;
@@ -227,10 +229,10 @@ std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms 
 
         mon->make_pet( *p );
         if( halluc ) {
-            item drop_me = p->reduce_charges( it, 1 );
-            p->i_drop_at( drop_me );
+            item drop_me = ccb::domains::character::reduce_charges( *(p),  it, 1 );
+            ccb::domains::character::i_drop_at( *(p),  drop_me );
         } else {
-            p->consume_charges( *it, 1 );
+            ccb::domains::character::consume_charges( *(p),  *it, 1 );
         }
         return std::nullopt;
     }
@@ -266,7 +268,7 @@ std::optional<int> iuse::fishing_rod( Character *p, item *it, const tripoint_bub
         // Long actions - NPCs don't like those yet.
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     map &here = get_map();
@@ -304,7 +306,7 @@ std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_m
         return 0;
     }
 
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( p->cant_do_underwater() ) {

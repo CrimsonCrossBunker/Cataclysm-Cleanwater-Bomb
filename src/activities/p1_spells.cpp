@@ -52,6 +52,8 @@
 #include "veh_type.h"
 #include "vpart_range.h"
 #include "weather_type.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_magic_channeling( "magic_channeling" );
 static const json_character_flag json_flag_SILENT_SPELL( "SILENT_SPELL" );
@@ -106,7 +108,7 @@ void study_spell_activity_actor::do_turn( player_activity &act, Character &who )
         bool leveled_up = who.practice( studying.skill(), xp, studying.get_difficulty( who ), true );
         if( leveled_up &&
             studying.get_difficulty( who ) < static_cast<int>( who.get_skill_level( studying.skill() ) ) ) {
-            who.handle_skill_warning( studying.skill(),
+            ccb::domains::character::handle_skill_warning( who,  studying.skill(),
                                       true ); // show the skill warning on level up, since we suppress it in practice() above
         }
         // Notify player if the spell leveled up
@@ -365,7 +367,7 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
             }
 
             if( spell_being_cast.has_flag( spell_flag::VERBAL ) && !who.has_flag( json_flag_SILENT_SPELL ) ) {
-                sounds::sound( who.pos_bub(), who.get_shout_volume() / 2, sounds::sound_t::speech,
+                sounds::sound( who.pos_bub(), ccb::domains::character::get_shout_volume( who ) / 2, sounds::sound_t::speech,
                                _( "cast a spell" ),
                                false );
             }

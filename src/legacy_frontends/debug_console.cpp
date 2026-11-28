@@ -100,6 +100,8 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "weather.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #include <coordinates.h>
 #include <debug.h>
 #include <type_id.h>
@@ -2264,7 +2266,7 @@ void render_char_vitals( Character &ch )
             {
                 "Focus", 0, 200, [&] { return ch.get_focus(); }, [&]( int v )
                 {
-                    ch.set_focus( v );
+                    ccb::domains::character::set_focus( ch,  v );
                 }
             },
             {
@@ -2284,7 +2286,7 @@ void render_char_metabolism( Character &ch )
                          "Hunger: %d  Thirst: %d  kcal: %d/%d  BMI: %.1f  BMR: %d",
                          ch.get_hunger(), ch.get_thirst(),
                          ch.get_stored_kcal(), ch.get_healthy_kcal(),
-                         ch.get_bmi_fat(), ch.get_bmr() ).c_str() );
+                         ch.get_bmi_fat(), ccb::domains::character::get_bmr( ch ) ).c_str() );
         ImGui::SameLine();
         add_monitor_button( "p_metab_mon", ch.get_name() + ":metabolism",
                             snap::char_metabolism( ch.getID() ) );
@@ -2395,7 +2397,7 @@ void render_char_proficiencies( Character &ch, character_edit_state &st )
     }
     ImGui::SameLine();
     if( ImGui::SmallButton( "Forget all##profs" ) ) {
-        for( const proficiency_id &pid : ch.known_proficiencies() ) {
+        for( const proficiency_id &pid : ccb::domains::character::known_proficiencies( ch ) ) {
             ch.lose_proficiency( pid, true );
         }
     }

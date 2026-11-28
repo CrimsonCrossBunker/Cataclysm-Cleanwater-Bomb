@@ -108,6 +108,7 @@
 #endif
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_brick_oven_pseudo( "brick_oven_pseudo" );
 static const itype_id itype_butchery_tree_pseudo( "butchery_tree_pseudo" );
@@ -306,7 +307,7 @@ std::vector < provider_candidate > enumerate_admitted_providers(
         out.push_back( cand );
         // A presence requirement names an item type, so innate items enter typed while
         // the capability candidate above covers qualities.
-        for( const item &pseudo : src.present_char->crafting_pseudo_items() ) {
+        for( const item &pseudo : ccb::domains::character::crafting_pseudo_items( *(src.present_char) ) ) {
             provider_candidate typed;
             typed.kind = craft_reservation::provider_kind::intrinsic;
             typed.intrinsic_owner = src.present_char->getID();

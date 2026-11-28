@@ -39,6 +39,7 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "vpart_position.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "lua_platform_handle.h"
@@ -520,13 +521,13 @@ void basecamp::start_crafting( const mission_id &miss_id )
     for( const npc_ptr &guy : assigned_npcs ) {
         if( guy.get() ) {
             // give the dummy a combination of all their skills
-            for( auto &skill_level_pair : guy->get_all_skills() ) {
+            for( auto &skill_level_pair : ccb::domains::character::get_all_skills( *(guy) ) ) {
                 if( skill_level_pair.second.level() > dummy.get_skill_level( skill_level_pair.first ) ) {
                     dummy.set_skill_level( skill_level_pair.first, skill_level_pair.second.level() );
                 }
             }
             // and their proficiencies
-            for( auto &some_proficiency : guy->known_proficiencies() ) {
+            for( auto &some_proficiency : ccb::domains::character::known_proficiencies( *(guy) ) ) {
                 dummy.add_proficiency( some_proficiency, true, true );
             }
         }

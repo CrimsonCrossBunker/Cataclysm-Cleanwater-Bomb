@@ -37,6 +37,9 @@
 #include "point.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_downed( "downed" );
 static const efftype_id effect_harnessed( "harnessed" );
@@ -70,7 +73,7 @@ static avatar &prepare_grappler( const std::string &style = "style_judo" )
     clear_map();
     avatar &dude = get_avatar();
     dude.setpos( get_map(), dude_pos );
-    dude.set_all_skills( 5 );
+    ccb::domains::character::set_all_skills( dude,  5 );
     dude.remove_weapon();
     const matype_id martial_art( style );
     dude.progression().martial_arts_data->add_martialart( martial_art );
@@ -94,7 +97,7 @@ TEST_CASE( "active_grappling_is_bound_to_appropriate_styles",
     for( const auto &entry : styles ) {
         CAPTURE( entry.first );
         avatar &dude = prepare_grappler( entry.first );
-        const std::vector<matec_id> available = dude.active_techniques();
+        const std::vector<matec_id> available = ccb::domains::character::active_techniques( dude );
         for( const matec_id &technique : {
                  tec_grapple_hold, tec_grapple_drag
              } ) {
@@ -114,7 +117,7 @@ TEST_CASE( "active_grappling_is_bound_to_appropriate_styles",
              "style_boxing", "style_none"
          } ) {
         avatar &dude = prepare_grappler( style );
-        for( const matec_id &technique : dude.active_techniques() ) {
+        for( const matec_id &technique : ccb::domains::character::active_techniques( dude ) ) {
             CHECK( technique->grapple_action.empty() );
         }
     }
@@ -128,7 +131,7 @@ TEST_CASE( "active_grappling_hold_controls_without_punch_damage",
 
     const int health = target.get_hp();
     const int stamina = dude.get_stamina();
-    REQUIRE( dude.use_active_technique( target, tec_grapple_hold ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
     CHECK( target.get_hp() == health );
     CHECK( dude.get_stamina() <= stamina - tec_grapple_hold->grapple_stamina );
     CHECK( dude.get_moves() < 1000 );
@@ -139,10 +142,10 @@ TEST_CASE( "active_grappling_hold_controls_without_punch_damage",
     CHECK( dude.has_effect( tec_grapple_hold->grapple_cooldown_effect() ) );
     const int spent_stamina = dude.get_stamina();
     const int spent_moves = dude.get_moves();
-    CHECK_FALSE( dude.use_active_technique( target, tec_grapple_hold ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
     CHECK( dude.get_stamina() == spent_stamina );
     CHECK( dude.get_moves() == spent_moves );
-    const std::vector<matec_id> available = dude.active_techniques();
+    const std::vector<matec_id> available = ccb::domains::character::active_techniques( dude );
     CHECK( std::find( available.begin(), available.end(), tec_grapple_hold ) != available.end() );
     CHECK_FALSE( tec_grapple_hold->activation_allowed( dude, "start" ) );
     for( int attempt = 0; attempt < 30; ++attempt ) {
@@ -159,20 +162,20 @@ TEST_CASE( "active_grappling_drag_and_throw_use_owned_grips",
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
 
     const tripoint_abs_ms origin = dude.pos_abs();
-    CHECK_FALSE( dude.use_active_technique( target, tec_grapple_drag ) );
-    CHECK_FALSE( dude.use_active_technique( target, tec_judo_hip_throw ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_drag ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_judo_hip_throw ) );
     CHECK( dude.get_moves() == 1000 );
-    REQUIRE( dude.use_active_technique( target, tec_grapple_hold ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
     const time_duration duration = target.get_effect( effect_martial_grapple ).get_duration();
     const int stamina = dude.get_stamina();
-    REQUIRE( dude.use_active_technique( target, tec_grapple_drag ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_drag ) );
     CHECK( dude.pos_abs() == origin + tripoint::west );
     CHECK( target.pos_abs() == origin );
     CHECK( target.get_effect( effect_martial_grapple ).get_duration() == duration );
     CHECK( dude.get_stamina() <= stamina - tec_grapple_drag->grapple_stamina );
-    CHECK_FALSE( dude.use_active_technique( target, tec_grapple_drag ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_drag ) );
     const int health = target.get_hp();
-    REQUIRE( dude.use_active_technique( target, tec_judo_hip_throw ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_judo_hip_throw ) );
     CHECK( dude.pos_abs() == origin + tripoint::west );
     CHECK( target.pos_abs() == origin + tripoint::west * 2 );
     CHECK_FALSE( target.has_effect( effect_martial_grapple ) );
@@ -191,15 +194,15 @@ TEST_CASE( "active_grappling_drag_updates_underwater_state",
     if( stays_in_water ) {
         here.ter_set( dude_pos + tripoint::west, ter_id( "t_water_dp" ) );
     }
-    dude.set_underwater( true );
+    ccb::domains::character::set_underwater( dude,  true );
     const tripoint_abs_ms origin = dude.pos_abs();
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
-    REQUIRE( dude.use_active_technique( target, tec_grapple_hold ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
     if( stays_in_water ) {
-        CHECK_FALSE( dude.use_active_technique( target, tec_grapple_drag ) );
+        CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_drag ) );
         CHECK( dude.pos_abs() == origin );
     } else {
-        REQUIRE( dude.use_active_technique( target, tec_grapple_drag ) );
+        REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_drag ) );
         CHECK( dude.pos_abs() == origin + tripoint::west );
     }
     CHECK( dude.is_underwater() == stays_in_water );
@@ -212,7 +215,7 @@ TEST_CASE( "active_grappling_requires_physical_and_unrestricted_hands",
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
     const bool held = GENERATE( false, true );
     if( held ) {
-        REQUIRE( dude.use_active_technique( target, tec_grapple_hold ) );
+        REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
     }
     SECTION( "incorporeal" ) {
         dude.add_effect( effect_incorporeal, 1_minutes );
@@ -223,9 +226,9 @@ TEST_CASE( "active_grappling_requires_physical_and_unrestricted_hands",
     const int moves = dude.get_moves();
     const int stamina = dude.get_stamina();
     const int health = target.get_hp();
-    CHECK_FALSE( dude.use_active_technique( target, tec_grapple_hold ) );
-    CHECK_FALSE( dude.use_active_technique( target, tec_grapple_drag ) );
-    CHECK_FALSE( dude.use_active_technique( target, tec_judo_hip_throw ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_drag ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_judo_hip_throw ) );
     CHECK( dude.get_moves() == moves );
     CHECK( dude.get_stamina() == stamina );
     CHECK( dude.pos_bub() == dude_pos );
@@ -249,7 +252,7 @@ TEST_CASE( "active_grappling_mass_and_size_change_cost_and_control",
         target_type.weight = units::from_kilogram( weight );
         target.type = &target_type;
         const int stamina = dude.get_stamina();
-        REQUIRE( dude.use_active_technique( target, tec_grapple_hold ) );
+        REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
         const int cost = stamina - dude.get_stamina();
         const int moves = 1000 - dude.get_moves();
         const time_duration duration = target.get_effect( effect_martial_grapple ).get_duration();
@@ -274,7 +277,7 @@ TEST_CASE( "active_grappling_mass_and_size_change_cost_and_control",
         target_type.size = oversized ? creature_size::huge : creature_size::medium;
         target.type = &target_type;
         const int stamina = dude.get_stamina();
-        CHECK_FALSE( dude.use_active_technique( target, tec_grapple_hold ) );
+        CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
         CHECK( dude.get_stamina() == stamina );
         CHECK( dude.get_moves() == 1000 );
     }
@@ -295,7 +298,7 @@ TEST_CASE( "active_grappling_size_limits_control_independently_of_weight",
         target_type.weight = 30_kilogram;
         target_type.size = size;
         target.type = &target_type;
-        REQUIRE( dude.use_active_technique( target, tec_grapple_hold ) );
+        REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
         const time_duration duration = target.get_effect( effect_martial_grapple ).get_duration();
         if( size == creature_size::medium ) {
             medium_duration = duration;
@@ -322,8 +325,8 @@ TEST_CASE( "active_grappling_heavy_targets_reduce_throw_effects",
         target_type.weight = units::from_kilogram( weight );
         target.type = &target_type;
         target.set_hp( 1000 );
-        REQUIRE( dude.use_active_technique( target, tec_grapple_hold ) );
-        REQUIRE( dude.use_active_technique( target, tec_judo_hip_throw ) );
+        REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
+        REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_judo_hip_throw ) );
         const int damage = 1000 - target.get_hp();
         const time_duration duration = target.get_effect( effect_downed ).get_duration();
         if( weight == 30 ) {
@@ -347,10 +350,10 @@ TEST_CASE( "active_grappling_defensive_projection_and_wrestling_slam_differ",
         avatar &dude = prepare_grappler( slam ? "style_pankration" : "style_aikido" );
         monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
         target.set_hp( 1000 );
-        REQUIRE( dude.use_active_technique( target, tec_grapple_hold ) );
+        REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
         const int stamina = dude.get_stamina();
         const matec_id technique( slam ? "tec_pankration_slam" : "tec_aikido_projection" );
-        REQUIRE( dude.use_active_technique( target, technique ) );
+        REQUIRE( ccb::domains::character::use_active_technique( dude,  target, technique ) );
         if( !slam ) {
             projection_damage = 1000 - target.get_hp();
             projection_stamina = stamina - dude.get_stamina();
@@ -388,7 +391,7 @@ TEST_CASE( "active_grappling_rejects_ungraspable_and_attached_targets",
         target.add_effect( effect_tied, 1_minutes );
     }
     const int stamina = dude.get_stamina();
-    CHECK_FALSE( dude.use_active_technique( target, tec_grapple_hold ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
     CHECK( dude.get_stamina() == stamina );
     CHECK( dude.get_moves() == 1000 );
 }
@@ -404,7 +407,7 @@ TEST_CASE( "active_grappling_accepts_flying_targets",
     target_type.set_flag( mon_flag_FLIES );
 
     const int stamina = dude.get_stamina();
-    REQUIRE( dude.use_active_technique( target, tec_grapple_hold ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
     CHECK( target.has_effect( effect_martial_grapple ) );
     CHECK( dude.get_stamina() <= stamina - tec_grapple_hold->grapple_stamina );
     CHECK( dude.get_moves() < 1000 );
@@ -415,7 +418,7 @@ TEST_CASE( "active_grappling_rejects_blocked_retreats_without_charging",
 {
     avatar &dude = prepare_grappler();
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
-    REQUIRE( dude.use_active_technique( target, tec_grapple_hold ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
     SECTION( "wall" ) {
         get_map().ter_set( dude_pos + tripoint::west, ter_id( "t_wall" ) );
     }
@@ -428,8 +431,8 @@ TEST_CASE( "active_grappling_rejects_blocked_retreats_without_charging",
     }
     const int stamina = dude.get_stamina();
     const int moves = dude.get_moves();
-    CHECK_FALSE( dude.use_active_technique( target, tec_grapple_drag ) );
-    CHECK_FALSE( dude.use_active_technique( target, tec_judo_hip_throw ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_drag ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_judo_hip_throw ) );
     CHECK( dude.get_stamina() == stamina );
     CHECK( dude.get_moves() == moves );
     CHECK( dude.pos_bub() == dude_pos );
@@ -442,7 +445,7 @@ TEST_CASE( "active_grappling_releases_when_holder_cannot_maintain_control",
     avatar &dude = prepare_grappler();
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
 
-    REQUIRE( dude.use_active_technique( target, tec_grapple_hold ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
     SECTION( "separation" ) {
         dude.setpos( get_map(), dude_pos + tripoint::west );
     }
@@ -477,15 +480,15 @@ TEST_CASE( "active_grappling_rechecks_stamina_and_grip_ownership",
     SECTION( "actual_weight_cost_exceeds_remaining_stamina" ) {
         dude.set_stamina( tec_grapple_hold->grapple_stamina );
         CHECK( tec_grapple_hold->activation_allowed( dude, "start" ) );
-        CHECK_FALSE( dude.use_active_technique( target, tec_grapple_hold ) );
+        CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
         CHECK( dude.get_stamina() == tec_grapple_hold->grapple_stamina );
     }
     SECTION( "another_creatures_grip_cannot_be_stolen_or_used" ) {
         target.add_effect( effect_source::empty(), effect_martial_grapple, 5_turns );
         const int stamina = dude.get_stamina();
-        CHECK_FALSE( dude.use_active_technique( target, tec_grapple_hold ) );
-        CHECK_FALSE( dude.use_active_technique( target, tec_grapple_drag ) );
-        CHECK_FALSE( dude.use_active_technique( target, tec_judo_hip_throw ) );
+        CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
+        CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_drag ) );
+        CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_judo_hip_throw ) );
         CHECK( dude.get_stamina() == stamina );
     }
     CHECK( dude.get_moves() == 1000 );
@@ -499,10 +502,10 @@ TEST_CASE( "active_grappling_only_holds_one_target_and_cooldowns_expire",
     monster &first = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
     monster &second = spawn_test_monster( "mon_zombie", dude_pos + tripoint::north );
 
-    REQUIRE( dude.use_active_technique( first, tec_grapple_hold ) );
-    CHECK_FALSE( dude.use_active_technique( second, tec_grapple_hold ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  first, tec_grapple_hold ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  second, tec_grapple_hold ) );
     dude.remove_effect( tec_grapple_hold->grapple_cooldown_effect() );
-    REQUIRE( dude.use_active_technique( second, tec_grapple_hold ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  second, tec_grapple_hold ) );
     CHECK_FALSE( first.has_effect( effect_martial_grapple ) );
     REQUIRE( second.has_effect( effect_martial_grapple ) );
     restore_on_out_of_scope restore_time( calendar::turn );
@@ -513,7 +516,7 @@ TEST_CASE( "active_grappling_only_holds_one_target_and_cooldowns_expire",
     }
     CHECK_FALSE( second.has_effect( effect_martial_grapple ) );
     CHECK_FALSE( dude.has_effect( tec_grapple_hold->grapple_cooldown_effect() ) );
-    REQUIRE( dude.use_active_technique( first, tec_grapple_hold ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  first, tec_grapple_hold ) );
 }
 
 TEST_CASE( "active_grappling_effects_preserve_sources_and_cooldowns_in_save_data",
@@ -522,7 +525,7 @@ TEST_CASE( "active_grappling_effects_preserve_sources_and_cooldowns_in_save_data
     avatar &dude = prepare_grappler();
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
 
-    REQUIRE( dude.use_active_technique( target, tec_grapple_hold ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
     for( const effect &original : {
              target.get_effect( effect_martial_grapple ),
              dude.get_effect( tec_grapple_hold->grapple_cooldown_effect() )
@@ -543,22 +546,22 @@ TEST_CASE( "active_grappling_throw_cooldown_cannot_be_bypassed_by_style_switch",
 {
     avatar &dude = prepare_grappler();
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
-    REQUIRE( dude.use_active_technique( target, tec_grapple_hold ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
 
-    REQUIRE( dude.use_active_technique( target, tec_judo_hip_throw ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_judo_hip_throw ) );
     dude.progression().martial_arts_data->add_martialart( style_aikido );
     dude.progression().martial_arts_data->set_style( style_aikido );
 
     CHECK( tec_judo_hip_throw->grapple_cooldown_effect() ==
            tec_aikido_projection->grapple_cooldown_effect() );
-    CHECK( dude.technique_cooldown_remaining( tec_judo_hip_throw ) ==
+    CHECK( ccb::domains::character::technique_cooldown_remaining( dude,  tec_judo_hip_throw ) ==
            tec_judo_hip_throw->grapple_cooldown );
-    CHECK( dude.technique_cooldown_remaining( tec_aikido_projection ) ==
+    CHECK( ccb::domains::character::technique_cooldown_remaining( dude,  tec_aikido_projection ) ==
            tec_judo_hip_throw->grapple_cooldown );
     CHECK_FALSE( tec_aikido_projection->activation_allowed( dude, "start" ) );
     const int stamina = dude.get_stamina();
     const int moves = dude.get_moves();
-    CHECK_FALSE( dude.use_active_technique( target, tec_aikido_projection ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_aikido_projection ) );
     CHECK( dude.get_stamina() == stamina );
     CHECK( dude.get_moves() == moves );
 }

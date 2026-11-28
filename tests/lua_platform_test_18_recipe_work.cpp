@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
 
@@ -6,7 +7,7 @@ TEST_CASE( "lua_platform_recipe_item_staging_is_atomic_and_rejects_double_spend"
 {
     avatar source;
     source.normalize();
-    source.setID( character_id( 99501 ), true );
+    ccb::domains::character::setID( source,  character_id( 99501 ), true );
     item charge_stack( itype_id( "tinder" ), calendar::turn_zero );
     charge_stack.charges = 8;
     item &added_stack = source.inventory_state().inv->add_item(
@@ -64,7 +65,7 @@ TEST_CASE( "lua_platform_recipe_work_staging_keeps_nonconsumed_tools_whole",
 {
     avatar source;
     source.normalize();
-    source.setID( character_id( 99502 ), true );
+    ccb::domains::character::setID( source,  character_id( 99502 ), true );
     item &added_tool = source.inventory_state().inv->add_item(
                            item( itype_id( "rock" ), calendar::turn_zero ),
                            false, false, false );
@@ -263,7 +264,7 @@ TEST_CASE( "lua_platform_recipe_work_refund_pending_rejects_stale_holder_and_rec
 
     avatar fallback;
     fallback.normalize();
-    fallback.setID( character_id( 99505 ), true );
+    ccb::domains::character::setID( fallback,  character_id( 99505 ), true );
     const cata::lua_platform::game_handle fallback_handle =
         cata::lua_platform::game_handle::from_creature(
             fallback, { "character", fallback.getID().get_value(), 0, 0, 0, {} },

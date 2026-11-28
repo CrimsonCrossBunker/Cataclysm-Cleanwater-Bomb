@@ -109,6 +109,7 @@
 #endif
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );
@@ -212,7 +213,7 @@ void finalize_passive_craft( item &craft, const item_location &loc )
     get_item_wakeups().cancel_all( craft.uid().get_value() );
     item_location mut_loc = loc;
     mut_loc.remove_item();
-    crafter->complete_craft( craft_copy, finalize_loc );
+    ccb::domains::character::complete_craft( *(crafter),  craft_copy, finalize_loc );
 }
 
 // Park the in-flight deadlines and turn ready_at into a 1-minute polling cursor
@@ -333,7 +334,7 @@ void craft_actualize_env( item &craft, time_point now, const item_location &loc 
     // Drain the step's charged tools to match wall-clock progress; a shortfall
     // pauses the step until the tools are recharged.
     if( Character *consumer = resolve_consume_crafter( craft, loc ) ) {
-        if( !consumer->craft_consume_passive_step_tools( craft, now, loc, !was_paused ) ) {
+        if( !ccb::domains::character::craft_consume_passive_step_tools( *(consumer),  craft, now, loc, !was_paused ) ) {
             craft_enter_env_pause( craft, now, loc );
             return;
         }

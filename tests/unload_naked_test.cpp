@@ -10,6 +10,7 @@
 #include "player_activity.h"
 #include "player_helpers.h"
 #include "type_id.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_sw629( "sw629" );
 
@@ -41,7 +42,7 @@ TEST_CASE( "unload_revolver_naked_one_bullet", "[unload][nonmagzine]" )
     // Unload weapon
     item_location revo_loc = player_character.get_wielded_item();
     player_character.set_moves( 200 );
-    REQUIRE( player_character.unload( revo_loc ) );
+    REQUIRE( ccb::domains::character::unload( player_character,  revo_loc ) );
     player_character.mind().activity.do_turn( player_character );
 
     // No bullets in wielded gun
@@ -76,7 +77,7 @@ TEST_CASE( "unload_revolver_naked_fully_loaded", "[unload][nonmagzine]" )
     // Unload weapon
     item_location revo_loc = player_character.get_wielded_item();
     player_character.set_moves( 200 );
-    REQUIRE( player_character.unload( revo_loc ) );
+    REQUIRE( ccb::domains::character::unload( player_character,  revo_loc ) );
     while( player_character.mind().activity ) {
         player_character.set_moves( 200 );
         player_character.mind().activity.do_turn( player_character );

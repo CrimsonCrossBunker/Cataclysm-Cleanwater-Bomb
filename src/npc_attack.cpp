@@ -48,6 +48,8 @@
 #include "temp_crafting_inventory.h"
 #include "translations.h"
 #include "type_id.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );
 
@@ -153,7 +155,7 @@ void npc_attack_spell::use( npc &source, const tripoint_bub_ms &location ) const
     spell &sp = source.progression().magic->get_spell( attack_spell_id );
     if( source.has_weapon() && !source.get_wielded_item()->has_flag( flag_MAGIC_FOCUS ) &&
         !sp.has_flag( spell_flag::NO_HANDS ) && !source.has_flag( json_flag_SUBTLE_SPELL ) ) {
-        source.unwield();
+        ccb::domains::character::unwield( source );
     }
     add_msg_debug( debugmode::debug_filter::DF_NPC, "%s is casting %s", source.disp_name(), sp.name() );
     source.cast_spell( sp, false, location );
@@ -312,7 +314,7 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
                 }
             }
             if( can_attack ) {
-                source.reach_attack( location );
+                ccb::domains::character::reach_attack( source,  location );
             } else if( can_move_melee( source ) ) {
                 source.avoid_friendly_fire();
             } else {
@@ -460,7 +462,7 @@ npc_attack_rating npc_attack_melee::evaluate_critter( const npc &source,
     const int reach_range = weapon.reach_range( source ).first;
     const int approach = std::max( 0, rl_dist( source.pos_bub(), critter->pos_bub() ) - reach_range );
     const int attack_moves = std::max( 25, weapon.attack_time( source ) );
-    const double hit = std::clamp( 0.5 + ( source.get_melee_hit_base() -
+    const double hit = std::clamp( 0.5 + ( ccb::domains::character::get_melee_hit_base( source ) -
                                            critter->get_dodge_base() ) * 0.08, 0.1, 0.95 );
     double potential = npc_autonomy::attack_utility( damage, hit,
                        attack_moves + approach * 100, critter->get_hp(),
@@ -581,7 +583,7 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
             source.body_state().recoil = aim_turning_recoil( source, source.pos_bub(), previous, aim_location );
             source.mind().last_target_pos = here.get_abs( aim_location );
 
-            const std::vector<aim_type> aims = source.get_aim_types( *mode );
+            const std::vector<aim_type> aims = ccb::domains::character::get_aim_types( source,  *mode );
             // Some sights have identical thresholds, so the shared list may omit a preset.
             const aim_type &aim = aims[std::min( static_cast<std::size_t>( range ), aims.size() - 1 )];
             if( !aim_gun_until_threshold( source, *mode, aim_location, aim.threshold ) ||
@@ -593,9 +595,9 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
         }
     } else {
         const Target_attributes target( source.pos_bub(), location );
-        const aim_mods_cache aim_cache = source.gen_aim_mods_cache( gun );
+        const aim_mods_cache aim_cache = ccb::domains::character::gen_aim_mods_cache( source,  gun );
         // Only aim if we aren't in risk of being hit.
-        if( target.range > 1 && source.aim_per_move( gun, source.body_state().recoil, target, aim_cache ) > 0 &&
+        if( target.range > 1 && ccb::domains::character::aim_per_move( source,  gun, source.body_state().recoil, target, aim_cache ) > 0 &&
             source.confident_gun_mode_range( gunmode, source.body_state().recoil ) < target.range ) {
             add_msg_debug( debugmode::debug_filter::DF_NPC, "%s is aiming", source.disp_name() );
             source.aim( target );
@@ -607,7 +609,7 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
     if( source.is_hallucination() ) {
         source.pretend_fire( mode, burst_rounds );
     } else if( sweep ) {
-        source.fire_gun_sweep( here, *sweep, mode, mode->shots_remaining( here, &source ), true );
+        ccb::domains::character::fire_gun_sweep( source,  here, *sweep, mode, mode->shots_remaining( here, &source ), true );
     } else {
         source.fire_gun( here, location, mode, item_location(), burst_rounds );
     }
@@ -759,14 +761,14 @@ npc_attack_rating npc_attack_gun::evaluate_tripoint(
         return npc_attack_rating( std::nullopt, location );
     }
     const double damage = damage_after_armor( weapon->gun_damage(), *critter ) * shots;
-    const int aim_recoil = source.most_accurate_aiming_method_limit( *weapon );
+    const int aim_recoil = ccb::domains::character::most_accurate_aiming_method_limit( source,  *weapon );
     const double hit = npc_autonomy::hit_estimate( distance,
                        source.confident_gun_mode_range( gunmode, aim_recoil ), critter->ranged_target_size() );
     // One native aim calculation, rather than simulating every aiming move per candidate.
     const Target_attributes attributes( source.pos_bub(), location );
-    const aim_mods_cache cache = source.gen_aim_mods_cache( *weapon );
+    const aim_mods_cache cache = ccb::domains::character::gen_aim_mods_cache( source,  *weapon );
     const int starting_recoil = source.is_wielding( gun ) ? source.body_state().recoil : MAX_RECOIL;
-    const double gain = source.aim_per_move( *weapon, starting_recoil, attributes, cache );
+    const double gain = ccb::domains::character::aim_per_move( source,  *weapon, starting_recoil, attributes, cache );
     const bool needs_aim = distance > 1 &&
                            source.confident_gun_mode_range( gunmode, starting_recoil ) < distance;
     const int aim_moves = needs_aim && gain > MIN_RECOIL_IMPROVEMENT ?
@@ -932,7 +934,7 @@ bool npc_attack_throw::can_use( const npc &source ) const
         return true;
     }
 
-    bool throwable = source.throw_range( single_item ) > 0 && !source.is_worn( thrown_item ) &&
+    bool throwable = ccb::domains::character::throw_range( source,  single_item ) > 0 && !source.is_worn( thrown_item ) &&
                      !thrown_item.has_flag( flag_NPC_ACTIVATE );
     throwable = throwable && !thrown_item.is_gun() && !thrown_item.is_armor() &&
                 !thrown_item.is_comestible() && !thrown_item.is_magazine() && !thrown_item.is_tool();
@@ -961,7 +963,7 @@ tripoint_range<tripoint_bub_ms> npc_attack_throw::targetable_points( const npc &
     if( single_item.count_by_charges() ) {
         single_item.charges = 1;
     }
-    const int range = source.throw_range( single_item );
+    const int range = ccb::domains::character::throw_range( source,  single_item );
     return get_map().points_in_radius( source.pos_bub(), range );
 }
 
@@ -1103,7 +1105,7 @@ npc_attack_rating npc_attack_throw::evaluate_tripoint(
     }
 
     const float throw_mult = throw_cost( source, single_item ) * source_speed_rating / 100.0f;
-    const int damage = source.thrown_item_total_damage_raw( single_item );
+    const int damage = ccb::domains::character::thrown_item_total_damage_raw( source,  single_item );
     float dps = damage / throw_mult;
     const int distance_to_me = rl_dist( location, source.pos_bub() );
     float suitable_item_mult = -0.15f;

@@ -143,6 +143,8 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_adrenaline( "adrenaline" );
 static const efftype_id effect_antibiotic( "antibiotic" );
@@ -509,7 +511,7 @@ std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_
     if( p->is_npc() ) {
         return std::nullopt;    // No NPCs for now!
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( !it->empty() ) {
@@ -626,7 +628,7 @@ std::optional<int> iuse::jet_injector( Character *p, item *it, const tripoint_bu
 
 std::optional<int> iuse::stimpack( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->get_item_position( it ) >= -1 ) {
+    if( ccb::domains::character::get_item_position( *(p),  it ) >= -1 ) {
         p->add_msg_if_player( m_info,
                               _( "You must wear the stimulant delivery system before you can activate it." ) );
         return std::nullopt;
@@ -655,7 +657,7 @@ std::optional<int> iuse::stimpack( Character *p, item *it, const tripoint_bub_ms
 
 std::optional<int> iuse::radglove( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->get_item_position( it ) >= -1 ) {
+    if( ccb::domains::character::get_item_position( *(p),  it ) >= -1 ) {
         p->add_msg_if_player( m_info,
                               _( "You must wear the radiation biomonitor before you can activate it." ) );
         return std::nullopt;

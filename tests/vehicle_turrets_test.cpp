@@ -36,6 +36,7 @@
 #include "vehicle_control.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const ammo_effect_str_id ammo_effect_RECYCLED( "RECYCLED" );
 
@@ -127,7 +128,7 @@ TEST_CASE( "vehicle_mount_supports_naval_rifle_strength", "[vehicle][gun][turret
 
     const item removed = veh->part_to_item( here, part );
     CHECK( removed.get_min_str() == 90 );
-    CHECK_FALSE( you.meets_stat_requirements( removed ) );
+    CHECK_FALSE( ccb::domains::character::meets_stat_requirements( you,  removed ) );
     here.destroy_vehicle( veh );
 }
 
@@ -482,10 +483,10 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         ups_mag.ammo_set( ups_mag.ammo_default(), 100 );
         REQUIRE( ups.put_in( ups_mag, pocket_type::MAGAZINE_WELL ).success() );
         player_character.i_add( ups );
-        REQUIRE( units::to_kilojoule( player_character.available_ups() ) == 100 );
+        REQUIRE( units::to_kilojoule( ccb::domains::character::available_ups( player_character ) ) == 100 );
 
         const int batt_before = veh->battery_left( here, /* apply_loss = */ false );
-        const int ups_before = units::to_kilojoule( player_character.available_ups() );
+        const int ups_before = units::to_kilojoule( ccb::domains::character::available_ups( player_character ) );
 
         turret_data qry = veh->turret_query( vp );
         REQUIRE( qry.query() == turret_data::status::ready );
@@ -500,7 +501,7 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
 
         // Vehicle pays the full per_use; player UPS is left alone.
         const int batt_after = veh->battery_left( here, /* apply_loss = */ false );
-        const int ups_after = units::to_kilojoule( player_character.available_ups() );
+        const int ups_after = units::to_kilojoule( ccb::domains::character::available_ups( player_character ) );
         CHECK( batt_before - batt_after == 5 * shots_fired );
         CHECK( ups_after == ups_before );
 

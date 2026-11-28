@@ -85,6 +85,9 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const fault_id fault_overheat_safety( "fault_overheat_safety" );
@@ -289,8 +292,8 @@ static constexpr std::array<double, 41> hits_by_accuracy = {
 double item::effective_dps( const Character &guy, Creature &mon ) const
 {
     const float mon_dodge = mon.get_dodge();
-    float base_hit = guy.get_dex() / 4.0f + guy.get_hit_weapon( *this );
-    base_hit *= std::max( 0.25f, 1.0f - guy.avg_encumb_of_limb_type( bp_type::torso ) /
+    float base_hit = guy.get_dex() / 4.0f + ccb::domains::character::get_hit_weapon( guy,  *this );
+    base_hit *= std::max( 0.25f, 1.0f - ccb::domains::character::avg_encumb_of_limb_type( guy,  bp_type::torso ) /
                           100.0f );
     float mon_defense = mon_dodge + mon.size_melee_penalty() / 5.0f;
     constexpr double hit_trials = 10000.0;
@@ -307,8 +310,8 @@ double item::effective_dps( const Character &guy, Creature &mon ) const
     const int rng_high_mean = std::max( std::min( static_cast<int>( base_hit - 1.5 * mon_dodge ),
         20 ), -20 ) + 20;
     double num_high_hits = hits_by_accuracy[ rng_high_mean ] * num_all_hits / hit_trials;
-    double double_crit_chance = guy.crit_chance( 4, 0, *this );
-    double crit_chance = guy.crit_chance( 0, 0, *this );
+    double double_crit_chance = ccb::domains::character::crit_chance( guy,  4, 0, *this );
+    double crit_chance = ccb::domains::character::crit_chance( guy,  0, 0, *this );
     double num_low_hits = std::max( 0.0, num_all_hits - num_high_hits );
 
     double moves_per_attack = guy.attack_speed( *this );
@@ -327,7 +330,7 @@ double item::effective_dps( const Character &guy, Creature &mon ) const
         Creature *temp_mon = &mon;
         double subtotal_damage = 0;
         damage_instance base_damage;
-        guy.roll_all_damage( crit, base_damage, true, *this, attack_vector_id::NULL_ID(),
+        ccb::domains::character::roll_all_damage( guy,  crit, base_damage, true, *this, attack_vector_id::NULL_ID(),
                              sub_bodypart_str_id::NULL_ID(), &mon, bp );
         damage_instance dealt_damage = base_damage;
         dealt_damage = guy.modify_damage_dealt_with_enchantments( dealt_damage );
@@ -354,7 +357,7 @@ double item::effective_dps( const Character &guy, Creature &mon ) const
         if( has_technique( RAPID ) ) {
             Creature *temp_rs_mon = &mon;
             damage_instance rs_base_damage;
-            guy.roll_all_damage( crit, rs_base_damage, true, *this, attack_vector_id::NULL_ID(),
+            ccb::domains::character::roll_all_damage( guy,  crit, rs_base_damage, true, *this, attack_vector_id::NULL_ID(),
                                  sub_bodypart_str_id::NULL_ID(), &mon, bp );
             damage_instance dealt_rs_damage = rs_base_damage;
             for( damage_unit &dmg_unit : dealt_rs_damage.damage_units ) {
@@ -535,9 +538,9 @@ void item::on_wield( Character &you, bool combat )
     }
 
     // Update encumbrance and discomfort in case we were wearing it
-    you.flag_encumbrance();
-    you.calc_discomfort();
-    you.on_item_acquire( *this );
+    ccb::domains::character::flag_encumbrance( you );
+    ccb::domains::character::calc_discomfort( you );
+    ccb::domains::character::on_item_acquire( you,  *this );
 }
 
 std::string item::dirt_symbol() const

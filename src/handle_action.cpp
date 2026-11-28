@@ -56,6 +56,7 @@
 #include "mp_client_conn.h"
 #include "mp_gamestate.h"
 #include "mp_world_session.h"
+#include "domains/character/char_movement_ops.h"
 
 #if defined(__ANDROID__)
     #include <jni.h>
@@ -431,7 +432,7 @@ bool game::handle_action()
         if( !player_character.has_destination() ) {
             return false;
         }
-        act = player_character.get_next_auto_move_direction();
+        act = ccb::domains::character::get_next_auto_move_direction( player_character );
 #ifdef MP_ENABLED
         if( cata_mp::is_client_mode() ) {
             cata_mp::mp_log( std::string( "[cdda-mp] HA-AUTOMOVE: dest=on next=" ) +
@@ -440,12 +441,12 @@ bool game::handle_action()
 #endif
         if( act == ACTION_NULL ) {
             add_msg( m_info, _( "Auto-move canceled" ) );
-            player_character.abort_automove();
+            ccb::domains::character::abort_automove( player_character );
             return false;
         }
     } else if( player_character.has_destination_activity() ) {
         // starts destination activity after the player successfully reached his destination
-        player_character.start_destination_activity();
+        ccb::domains::character::start_destination_activity( player_character );
         return false;
     } else if( uistate.open_menu ) {
         // make a copy so that uistate.open_menu can be assigned a new function
@@ -458,7 +459,7 @@ bool game::handle_action()
         // A consumed final step is not proof of arrival. With no pending
         // authoritative reply, retire an exhausted route before manual input.
         if( player_character.is_auto_moving() ) {
-            player_character.abort_automove();
+            ccb::domains::character::abort_automove( player_character );
         }
         ctxt = get_player_input( action );
     }
@@ -508,7 +509,7 @@ bool game::handle_action()
                 return false;
             }
             // No auto-move actions have or can be set at this point.
-            player_character.clear_destination();
+            ccb::domains::character::clear_destination( player_character );
             destination_preview.clear();
 #ifdef MP_ENABLED
             cata_mp::mp_log( "[cdda-mp] MAIN-MENU: enter" );
@@ -555,7 +556,7 @@ bool game::handle_action()
                 return false;
             }
             // No auto-move actions have or can be set at this point.
-            player_character.clear_destination();
+            ccb::domains::character::clear_destination( player_character );
             destination_preview.clear();
             act = handle_action_menu( here );
             if( act == ACTION_NULL ) {
@@ -579,7 +580,7 @@ bool game::handle_action()
         }
 
         if( act == ACTION_KEYBINDINGS ) {
-            player_character.clear_destination();
+            ccb::domains::character::clear_destination( player_character );
             destination_preview.clear();
             act = ctxt.display_menu( true );
             if( act == ACTION_NULL ) {
@@ -639,7 +640,7 @@ bool game::handle_action()
             // auto-move destination if the action is only a timeout, as this
             // would require the user to double click quicker than the
             // timeout delay.
-            player_character.clear_destination();
+            ccb::domains::character::clear_destination( player_character );
             destination_preview.clear();
         }
     }

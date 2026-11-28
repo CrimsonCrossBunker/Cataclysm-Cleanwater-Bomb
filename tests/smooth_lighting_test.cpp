@@ -32,6 +32,8 @@
 #include "smooth_lighting.h"
 #include "type_id.h"
 #include "weather_type.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const field_type_str_id field_fd_clairvoyant( "fd_clairvoyant" );
 
@@ -59,7 +61,7 @@ static void reset_avatar_and_map( const tripoint_bub_ms &center )
 {
     clear_avatar();
     Character &you = get_player_character();
-    you.clear_mutations();
+    ccb::domains::character::clear_mutations( you );
     g->place_player( center );
     // outside the middle submaps the map shifts and avatar lands elsewhere
     REQUIRE( get_avatar().pos_bub() == center );
@@ -81,7 +83,7 @@ static void build_dark_room( const tripoint_bub_ms &center, const int radius )
             here.ter_set( p + tripoint::above, ter_t_flat_roof.id() );
         }
     }
-    get_player_character().recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( get_player_character() );
 }
 
 // caches as a turn leaves them, run twice so vision threshold follows new light
@@ -169,7 +171,7 @@ TEST_CASE( "light_source_seen_from_beyond_unimpaired_range_shows_no_detail",
     calendar::turn = day_time;
     Character &you = get_player_character();
     you.set_mutation( trait_MYOPIC );
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
     const tripoint_bub_ms distant_light = center + tripoint::east * 14;
     REQUIRE( g->place_critter_at( mon_zombie_electric, distant_light ) );
     settle_caches( 0 );

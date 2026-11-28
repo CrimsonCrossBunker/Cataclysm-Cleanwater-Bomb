@@ -18,6 +18,8 @@
 #include "sounds.h"
 #include "translations.h"
 #include "trap.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 static const itype_id itype_battery( "battery" );
@@ -301,7 +303,7 @@ time_duration prying_activity_actor::prying_time( const activity_data_common &da
     difficulty -= tool->get_quality( qual_PRY ) - pdata.prying_level;
     return time_duration::from_seconds(
                /** @ARM_STR speeds up crowbar prying attempts */
-               std::max( 5, 2 * ( 4 * difficulty - who.get_arm_str() ) ) );
+               std::max( 5, 2 * ( 4 * difficulty - ccb::domains::character::get_arm_str( who ) ) ) );
 }
 
 void prying_activity_actor::start( player_activity &act, Character &who )
@@ -392,7 +394,7 @@ void prying_activity_actor::handle_prying( Character &who )
         difficulty -= tool->get_quality( qual_PRY ) - pdata.prying_level;
 
         /** @ARM_STR increases chance of prying success */
-        const int dice_str = dice( 4, who.get_arm_str() );
+        const int dice_str = dice( 4, ccb::domains::character::get_arm_str( who ) );
 
         return dice( 4, difficulty ) < dice_str;
     };
@@ -407,7 +409,7 @@ void prying_activity_actor::handle_prying( Character &who )
             const int dice_mech = dice( 2,
                                         static_cast<int>( round( who.get_skill_level( skill_mechanics ) ) ) );
             /** @ARM_STR reduces chance of breaking when prying */
-            const int dice_str = dice( 2, who.get_arm_str() );
+            const int dice_str = dice( 2, ccb::domains::character::get_arm_str( who ) );
 
             if( dice( 4, difficulty ) > dice_mech + dice_str ) {
                 // bash will always succeed
@@ -640,7 +642,7 @@ void hand_crank_activity_actor::do_turn( player_activity &act, Character &who )
 
     int time_to_crank = to_seconds<int>( 144_seconds );
     // Modify for weariness
-    time_to_crank /= who.exertion_adjusted_move_multiplier( act.exertion_level() );
+    time_to_crank /= ccb::domains::character::exertion_adjusted_move_multiplier( who,  act.exertion_level() );
     if( calendar::once_every( time_duration::from_seconds( time_to_crank ) ) ) {
         if( hand_crank_item.ammo_capacity( ammo_battery ) > hand_crank_item.ammo_remaining() ) {
             hand_crank_item.ammo_set( itype_battery, hand_crank_item.ammo_remaining() + 1 );

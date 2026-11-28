@@ -83,6 +83,10 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "weather_type.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 
@@ -394,11 +398,11 @@ TEST_CASE( "available_recipes", "[recipes]" )
             AND_WHEN( "he searches for the recipe in the book" ) {
                 THEN( "he finds it!" ) {
                     dummy.invalidate_crafting_inventory();
-                    CHECK( dummy.get_recipes_from_books( dummy.crafting_inventory() ).contains( r ) );
+                    CHECK( ccb::domains::character::get_recipes_from_books( dummy,  dummy.crafting_inventory() ).contains( r ) );
                 }
                 THEN( "it's easier in the book" ) {
                     dummy.invalidate_crafting_inventory();
-                    CHECK( dummy.get_recipes_from_books( dummy.crafting_inventory() ).get_custom_difficulty( r ) == 2 );
+                    CHECK( ccb::domains::character::get_recipes_from_books( dummy,  dummy.crafting_inventory() ).get_custom_difficulty( r ) == 2 );
                 }
                 THEN( "he still hasn't the recipe memorized" ) {
                     CHECK_FALSE( dummy.knows_recipe( r ) );
@@ -409,7 +413,7 @@ TEST_CASE( "available_recipes", "[recipes]" )
 
                 THEN( "he can't brew the recipe anymore" ) {
                     dummy.invalidate_crafting_inventory();
-                    CHECK_FALSE( dummy.get_recipes_from_books( dummy.crafting_inventory() ).contains( r ) );
+                    CHECK_FALSE( ccb::domains::character::get_recipes_from_books( dummy,  dummy.crafting_inventory() ).contains( r ) );
                 }
             }
         }
@@ -428,7 +432,7 @@ TEST_CASE( "available_recipes", "[recipes]" )
             AND_WHEN( "he searches for the recipe in the tablet" ) {
                 THEN( "he finds it!" ) {
                     dummy.invalidate_crafting_inventory();
-                    CHECK( dummy.get_recipes_from_books( dummy.crafting_inventory() ).contains( r2 ) );
+                    CHECK( ccb::domains::character::get_recipes_from_books( dummy,  dummy.crafting_inventory() ).contains( r2 ) );
                 }
                 THEN( "he still hasn't the recipe memorized" ) {
                     CHECK_FALSE( dummy.knows_recipe( r2 ) );
@@ -439,7 +443,7 @@ TEST_CASE( "available_recipes", "[recipes]" )
 
                 THEN( "he can't make the recipe anymore" ) {
                     dummy.invalidate_crafting_inventory();
-                    CHECK_FALSE( dummy.get_recipes_from_books( dummy.crafting_inventory() ).contains( r2 ) );
+                    CHECK_FALSE( ccb::domains::character::get_recipes_from_books( dummy,  dummy.crafting_inventory() ).contains( r2 ) );
                 }
             }
         }
@@ -466,11 +470,11 @@ TEST_CASE( "crafting_with_a_companion", "[.]" )
 
         CHECK( !dummy.body_state().in_vehicle );
         dummy.setpos( who.pos_abs() );
-        const auto helpers( dummy.get_crafting_helpers() );
+        const auto helpers( ccb::domains::character::get_crafting_helpers( dummy ) );
 
         REQUIRE( std::find( helpers.begin(), helpers.end(), &who ) != helpers.end() );
         dummy.invalidate_crafting_inventory();
-        REQUIRE_FALSE( dummy.get_group_available_recipes().contains( r ) );
+        REQUIRE_FALSE( ccb::domains::character::get_group_available_recipes( dummy ).contains( r ) );
         REQUIRE_FALSE( who.knows_recipe( r ) );
 
         WHEN( "you have the required skill" ) {
@@ -481,7 +485,7 @@ TEST_CASE( "crafting_with_a_companion", "[.]" )
 
                 THEN( "he helps you" ) {
                     dummy.invalidate_crafting_inventory();
-                    CHECK( dummy.get_group_available_recipes().contains( r ) );
+                    CHECK( ccb::domains::character::get_group_available_recipes( dummy ).contains( r ) );
                 }
             }
             AND_WHEN( "he has the cookbook in his inventory" ) {
@@ -492,7 +496,7 @@ TEST_CASE( "crafting_with_a_companion", "[.]" )
 
                 THEN( "he shows it to you" ) {
                     dummy.invalidate_crafting_inventory();
-                    CHECK( dummy.get_group_available_recipes().contains( r ) );
+                    CHECK( ccb::domains::character::get_group_available_recipes( dummy ).contains( r ) );
                 }
             }
         }
@@ -502,7 +506,7 @@ TEST_CASE( "crafting_with_a_companion", "[.]" )
 static void give_tools( const std::vector<item> &tools, const bool plug_in )
 {
     Character &player_character = get_player_character();
-    player_character.clear_worn();
+    ccb::domains::character::clear_worn( player_character );
     player_character.calc_encumbrance();
     player_character.inventory_state().inv->clear();
     player_character.remove_weapon();
@@ -601,8 +605,8 @@ static void setup_test_craft( const recipe_id &rid )
     set_time( midday ); // Ensure light for crafting
     avatar &player_character = get_avatar();
     const recipe &rec = rid.obj();
-    REQUIRE( player_character.morale_crafting_speed_multiplier( rec ) == 1.0 );
-    REQUIRE( player_character.lighting_craft_speed_multiplier( rec ) == 1.0 );
+    REQUIRE( ccb::domains::character::morale_crafting_speed_multiplier( player_character,  rec ) == 1.0 );
+    REQUIRE( ccb::domains::character::lighting_craft_speed_multiplier( player_character,  rec ) == 1.0 );
     REQUIRE( !player_character.mind().activity );
 
     // This really shouldn't be needed, but for some reason the tests fail for mingw builds without it
@@ -640,7 +644,7 @@ static int actually_test_craft( const recipe_id &rid, int interrupt_after_turns,
         player_character.set_moves( 100 );
         player_character.mind().activity.do_turn( player_character );
         if( turns % 60 == 0 ) {
-            player_character.update_mental_focus();
+            ccb::domains::character::update_mental_focus( player_character );
         }
     }
     return turns;
@@ -680,7 +684,7 @@ static int test_craft_for_prof( const recipe_id &rid, const proficiency_id &prof
         }
 
         player_character.set_moves( 100 );
-        player_character.set_focus( 100 );
+        ccb::domains::character::set_focus( player_character,  100 );
         player_character.mind().activity.do_turn( player_character );
         ++turns;
     }
@@ -705,7 +709,7 @@ TEST_CASE( "proficiency_gain_short_crafts", "[crafting][proficiency]" )
     int turns_taken = 0;
     const int max_turns = 100000;
 
-    float time_malus = rec->proficiency_time_maluses( ch, ch.book_bonuses_nearby() );
+    float time_malus = rec->proficiency_time_maluses( ch, ccb::domains::character::book_bonuses_nearby( ch ) );
 
     // Proficiency progress is checked every 5% of craft progress, so up to 5% of one craft worth can be wasted depending on timing
     // Rounding effects account for another tiny bit
@@ -752,7 +756,7 @@ static float craft_aggregate_fail_chance( const recipe_id &rid )
     int fails = 0;
     const int iterations = 100000;
     for( int i = 0; i < iterations; ++i ) {
-        fails += player_character.crafting_success_roll( *rid ) < 1.f;
+        fails += ccb::domains::character::crafting_success_roll( player_character,  *rid ) < 1.f;
     }
     return 100.f * ( static_cast<float>( fails ) / iterations );
 }
@@ -767,8 +771,8 @@ static std::pair<float, float> scen_fail_chance( const recipe_id &rid, int offse
         grant_profs_to_character( player_character, rec );
     }
     REQUIRE_FALSE( player_character.has_trait( trait_DEBUG_CNF ) );
-    return std::pair<float, float>( ( 1.f - player_character.recipe_success_chance( *rid ) ) * 100.f,
-                                    player_character.item_destruction_chance( *rid ) * 100.f );
+    return std::pair<float, float>( ( 1.f - ccb::domains::character::recipe_success_chance( player_character,  *rid ) ) * 100.f,
+                                    ccb::domains::character::item_destruction_chance( player_character,  *rid ) * 100.f );
 }
 
 TEST_CASE( "synthetic_recipe_fail_chances", "[.]" )
@@ -825,7 +829,7 @@ static void test_fail_scenario( const std::string &scen, const recipe_id &rid, i
             REQUIRE( player_character.has_proficiency( prof.id ) );
         }
     } else {
-        REQUIRE( player_character.known_proficiencies().empty() );
+        REQUIRE( ccb::domains::character::known_proficiencies( player_character ).empty() );
     }
     // The skills that the character is expected to have are the skills the recipes uses + the offset
     std::map<skill_id, int> expected_skills = rec.required_skills;
@@ -835,7 +839,7 @@ static void test_fail_scenario( const std::string &scen, const recipe_id &rid, i
                          remove_color_tags( rec.required_skills_string( player_character ) ) ) );
     // In case the difficulty and required skills for the primary skill mismatch
     expected_skills[rec.skill_used] = std::max( rec.difficulty, expected_skills[rec.skill_used] );
-    for( const std::pair<const skill_id, SkillLevel> &skill : player_character.get_all_skills() ) {
+    for( const std::pair<const skill_id, SkillLevel> &skill : ccb::domains::character::get_all_skills( player_character ) ) {
         INFO( string_format( "skill %s: prac %d know %d", skill.first.str(), skill.second.level(),
                              skill.second.knowledgeLevel() ) );
         // Only apply to skills that we expect to have a value
@@ -852,7 +856,7 @@ static void test_fail_scenario( const std::string &scen, const recipe_id &rid, i
     // The chance of failing the craft based on doing the craft roll many times
     float chance = craft_aggregate_fail_chance( rid );
     // The chance of failing the craft as calculated by math
-    float calculated = ( 1.f - player_character.recipe_success_chance( rec ) ) * 100;
+    float calculated = ( 1.f - ccb::domains::character::recipe_success_chance( player_character,  rec ) ) * 100;
     CHECK( chance == Approx( calculated ).margin( 1 ) );
     CHECK( chance == Approx( expected ).margin( 1 ) );
 }
@@ -920,7 +924,7 @@ TEST_CASE( "UPS_shows_as_a_crafting_component", "[crafting][ups]" )
     REQUIRE( result.success() );
     REQUIRE( dummy.has_item( *ups ) );
     REQUIRE( ups->ammo_remaining( ) == 259 );
-    REQUIRE( units::to_kilojoule( dummy.available_ups() ) == 259 );
+    REQUIRE( units::to_kilojoule( ccb::domains::character::available_ups( dummy ) ) == 259 );
 }
 
 TEST_CASE( "UPS_modded_tools", "[crafting][ups]" )
@@ -987,7 +991,7 @@ TEST_CASE( "UPS_modded_tools_dedup_one_pool_across_two_tools", "[crafting][ups]"
     item ups_mag( ups_loc->magazine_default() );
     ups_mag.ammo_set( ups_mag.ammo_default(), ups_charges );
     REQUIRE( ups_loc->put_in( ups_mag, pocket_type::MAGAZINE_WELL ).success() );
-    REQUIRE( units::to_kilojoule( dummy.available_ups() ) == ups_charges );
+    REQUIRE( units::to_kilojoule( ccb::domains::character::available_ups( dummy ) ) == ups_charges );
 
     GIVEN( "two UPS-modded soldering irons (charges_per_use 1) sharing one UPS" ) {
         for( int i = 0; i < 2; ++i ) {
@@ -1224,7 +1228,7 @@ TEST_CASE( "craft_continue_preserves_per_step_tool_buckets", "[crafting][charge]
         craft.set_step_tool_allocs( allocs );
         craft.set_tools_to_continue( false );
 
-        REQUIRE( u.can_continue_craft( craft ) );
+        REQUIRE( ccb::domains::character::can_continue_craft( u,  craft ) );
 
         const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
         CHECK( rebuilt.size() == 3 );
@@ -1248,7 +1252,7 @@ TEST_CASE( "craft_continue_preserves_per_step_tool_buckets", "[crafting][charge]
         craft.set_step_tool_allocs( {} );
         craft.set_tools_to_continue( false );
 
-        REQUIRE( u.can_continue_craft( craft ) );
+        REQUIRE( ccb::domains::character::can_continue_craft( u,  craft ) );
 
         const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
         REQUIRE( rebuilt.size() == 3 );
@@ -1273,7 +1277,7 @@ TEST_CASE( "craft_continue_preserves_per_step_tool_buckets", "[crafting][charge]
         craft.set_step_tool_allocs( allocs );
         craft.set_tools_to_continue( false );
 
-        REQUIRE( u.can_continue_craft( craft ) );
+        REQUIRE( ccb::domains::character::can_continue_craft( u,  craft ) );
 
         const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
         REQUIRE( rebuilt.size() == 1 );
@@ -1310,7 +1314,7 @@ TEST_CASE( "craft_continue_matches_duplicate_step_tool_allocs_positionally",
         craft.set_step_tool_allocs( allocs );
         craft.set_tools_to_continue( false );
 
-        REQUIRE( u.can_continue_craft( craft ) );
+        REQUIRE( ccb::domains::character::can_continue_craft( u,  craft ) );
 
         const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
         REQUIRE( rebuilt.size() == 1 );
@@ -1329,7 +1333,7 @@ TEST_CASE( "craft_continue_matches_duplicate_step_tool_allocs_positionally",
         craft.set_step_tool_allocs( allocs );
         craft.set_tools_to_continue( false );
 
-        REQUIRE( u.can_continue_craft( craft ) );
+        REQUIRE( ccb::domains::character::can_continue_craft( u,  craft ) );
 
         const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
         REQUIRE( rebuilt.size() == 1 );
@@ -1533,7 +1537,7 @@ TEST_CASE( "craft_step_consume_requires_selected_noncharged_tool",
         u.invalidate_crafting_inventory();
 
         THEN( "consuming the step's tools fails instead of running free" ) {
-            CHECK_FALSE( u.craft_consume_step_tools( craft ) );
+            CHECK_FALSE( ccb::domains::character::craft_consume_step_tools( u,  craft ) );
             CHECK( craft.get_step_tool_allocs()[0][0].consumed_buckets == 0 );
         }
     }
@@ -1543,7 +1547,7 @@ TEST_CASE( "craft_step_consume_requires_selected_noncharged_tool",
         u.invalidate_crafting_inventory();
 
         THEN( "the step trues up with no charge drain" ) {
-            CHECK( u.craft_consume_step_tools( craft ) );
+            CHECK( ccb::domains::character::craft_consume_step_tools( u,  craft ) );
             CHECK( craft.get_step_tool_allocs()[0][0].consumed_buckets == 20 );
         }
     }
@@ -1559,7 +1563,7 @@ TEST_CASE( "craft_step_consume_requires_selected_noncharged_tool",
         u.invalidate_crafting_inventory();
 
         THEN( "the verifier fails and clears tools_to_continue" ) {
-            CHECK_FALSE( u.verify_step_tools( craft, 0, u.pos_bub(), pickup_range,
+            CHECK_FALSE( ccb::domains::character::verify_step_tools( u,  craft, 0, u.pos_bub(), pickup_range,
                                               /*pin_to_map=*/false ) );
             CHECK_FALSE( craft.has_tools_to_continue() );
         }
@@ -1582,7 +1586,7 @@ TEST_CASE( "craft_step_consume_requires_selected_noncharged_tool",
         u.invalidate_crafting_inventory();
 
         THEN( "the mid-bucket call does not abort" ) {
-            CHECK( u.craft_consume_step_tools( craft ) );
+            CHECK( ccb::domains::character::craft_consume_step_tools( u,  craft ) );
             CHECK( craft.get_step_tool_allocs()[0][0].consumed_buckets == 5 );
         }
     }
@@ -1600,7 +1604,7 @@ TEST_CASE( "craft_step_consume_requires_selected_noncharged_tool",
         u.invalidate_crafting_inventory();
 
         THEN( "the boundary crossing re-checks presence and aborts" ) {
-            CHECK_FALSE( u.craft_consume_step_tools( craft ) );
+            CHECK_FALSE( ccb::domains::character::craft_consume_step_tools( u,  craft ) );
             CHECK( craft.get_step_tool_allocs()[0][0].consumed_buckets == 5 );
         }
     }
@@ -1730,10 +1734,10 @@ static int resume_craft()
     REQUIRE( crafts.size() == 1 );
     item *craft = crafts.front();
     set_time( midday ); // Ensure light for crafting
-    REQUIRE( player_character.crafting_speed_multiplier( *craft,
+    REQUIRE( ccb::domains::character::crafting_speed_multiplier( player_character,  *craft,
              std::optional<tripoint_bub_ms>( std::nullopt ) ) == 1.0 );
     REQUIRE( !player_character.mind().activity );
-    player_character.use( player_character.get_item_position( craft ) );
+    player_character.use( ccb::domains::character::get_item_position( player_character,  craft ) );
     REQUIRE( player_character.mind().activity );
     REQUIRE( player_character.mind().activity.id() == ACT_CRAFT );
     int turns = 0;
@@ -1742,7 +1746,7 @@ static int resume_craft()
         player_character.set_moves( 100 );
         player_character.mind().activity.do_turn( player_character );
         if( turns % 60 == 0 ) {
-            player_character.update_mental_focus();
+            ccb::domains::character::update_mental_focus( player_character );
         }
     }
     return turns;
@@ -1843,7 +1847,7 @@ static void grant_proficiencies_to_character( Character &you, const recipe &r,
             you.add_proficiency( prof, true );
         }
     } else {
-        REQUIRE( you.known_proficiencies().empty() );
+        REQUIRE( ccb::domains::character::known_proficiencies( you ).empty() );
     }
     for( const proficiency_id &prof : r.required_proficiencies() ) {
         you.add_proficiency( prof, true );
@@ -1887,7 +1891,7 @@ static void test_skill_progression( const recipe_id &test_recipe, int expected_t
 
     prep_craft( test_recipe, tools, true );
     grant_proficiencies_to_character( you, r, grant_optional_proficiencies );
-    you.set_focus( 100 );
+    ccb::domains::character::set_focus( you,  100 );
     if( morale_level != 0 ) {
         you.add_morale( morale_food_good, morale_level );
         REQUIRE( you.get_morale_level() == morale_level );
@@ -2067,7 +2071,7 @@ TEST_CASE( "book_proficiency_mitigation", "[crafting][proficiency]" )
 
         grant_skills_to_character( get_player_character(), test_recipe, 0 );
         const Character &ch = get_player_character();
-        crafting_cost_context ctx_no_book{ ch.book_bonuses_nearby(), {} };
+        crafting_cost_context ctx_no_book{ ccb::domains::character::book_bonuses_nearby( ch ), {} };
         int unmitigated_time_taken = test_recipe.batch_time( ch, 1, 1, 0, ctx_no_book );
 
         WHEN( "player has a book mitigating lack of proficiency" ) {
@@ -2075,14 +2079,14 @@ TEST_CASE( "book_proficiency_mitigation", "[crafting][proficiency]" )
             books.emplace_back( itype_manual_tailor );
             give_tools( books, true );
             get_player_character().invalidate_crafting_inventory();
-            crafting_cost_context ctx_with_book{ ch.book_bonuses_nearby(), {} };
+            crafting_cost_context ctx_with_book{ ccb::domains::character::book_bonuses_nearby( ch ), {} };
             int mitigated_time_taken = test_recipe.batch_time( ch, 1, 1, 0, ctx_with_book );
             THEN( "it takes less time to craft the recipe" ) {
                 CHECK( mitigated_time_taken < unmitigated_time_taken );
             }
             AND_WHEN( "player acquires missing proficiencies" ) {
                 grant_proficiencies_to_character( get_player_character(), test_recipe, true );
-                crafting_cost_context ctx_proficient{ ch.book_bonuses_nearby(), {} };
+                crafting_cost_context ctx_proficient{ ccb::domains::character::book_bonuses_nearby( ch ), {} };
                 int proficient_time_taken = test_recipe.batch_time( ch, 1, 1, 0, ctx_proficient );
                 THEN( "it takes even less time to craft the recipe" ) {
                     CHECK( proficient_time_taken < mitigated_time_taken );
@@ -2105,7 +2109,7 @@ TEST_CASE( "partial_proficiency_mitigation", "[crafting][proficiency]" )
 
         WHEN( "player acquires partial proficiency" ) {
             for( const proficiency_id &prof : test_recipe.used_proficiencies() ) {
-                tester.set_proficiency_practice( prof, tester.proficiency_training_needed( prof ) / 2 );
+                ccb::domains::character::set_proficiency_practice( tester,  prof, tester.proficiency_training_needed( prof ) / 2 );
             }
             int mitigated_time_taken = test_recipe.batch_time( tester, 1, 1, 0, {} );
             THEN( "it takes less time to craft the recipe" ) {
@@ -3726,7 +3730,7 @@ TEST_CASE( "craft_preview_cannot_count_one_noncharge_item_twice",
     crafter.set_wielded_item( item( itype_bottle_plastic ) );
     const item_location source = crafter.get_wielded_item();
     const comp_selection<item_comp> selection{ usage_from::player, item_comp( itype_bottle_plastic, 1 ) };
-    CHECK_FALSE( crafter.preview_crafting_components( { selection, selection }, 1,
+    CHECK_FALSE( ccb::domains::character::preview_crafting_components( crafter,  { selection, selection }, 1,
     []( const item & ) {
         return true;
     } ) );
@@ -3840,12 +3844,12 @@ TEST_CASE( "craft_completion_waits_for_delivery_and_survives_save_reload_once",
     const auto wait_for_destination = []( std::vector<item> &, bool ) {
         return false;
     };
-    CHECK_FALSE( crafter.advance_craft_completion( craft, wait_for_destination ) );
+    CHECK_FALSE( ccb::domains::character::advance_craft_completion( crafter,  craft, wait_for_destination ) );
     REQUIRE( craft.get_craft_results().pending.size() == 1 );
     CHECK( craft.get_craft_results().stage == craft_completion_stage::primary_results );
     const int64_t result_id = craft.get_craft_results().pending.front().uid().get_value();
     const std::string before_retry = capture_rng_state();
-    CHECK_FALSE( crafter.advance_craft_completion( craft, wait_for_destination ) );
+    CHECK_FALSE( ccb::domains::character::advance_craft_completion( crafter,  craft, wait_for_destination ) );
     CHECK( capture_rng_state() == before_retry );
     CHECK( craft.get_craft_results().pending.front().uid().get_value() == result_id );
     std::ostringstream encoded;
@@ -3863,11 +3867,11 @@ TEST_CASE( "craft_completion_waits_for_delivery_and_survives_save_reload_once",
         items.clear();
         return true;
     };
-    REQUIRE( crafter.advance_craft_completion( restored, receive ) );
+    REQUIRE( ccb::domains::character::advance_craft_completion( crafter,  restored, receive ) );
     CHECK( received == 1 );
     CHECK( restored.get_craft_results().stage == craft_completion_stage::done );
     const std::string completed_rng = capture_rng_state();
-    REQUIRE( crafter.advance_craft_completion( restored, receive ) );
+    REQUIRE( ccb::domains::character::advance_craft_completion( crafter,  restored, receive ) );
     CHECK( received == 1 );
     CHECK( capture_rng_state() == completed_rng );
 }

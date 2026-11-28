@@ -1,4 +1,8 @@
 #include "npc_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const efftype_id effect_npc_suspend( "npc_suspend" );
@@ -157,7 +161,7 @@ standard_npc::standard_npc( const std::string &name, const tripoint_bub_ms &pos,
     this->identity().name = name;
     set_pos_bub_only( here, pos );
     if( !getID().is_valid() ) {
-        setID( g->assign_npc_id() );
+        ccb::domains::character::setID( *this,  g->assign_npc_id() );
     }
 
     set_str_base( s_str );
@@ -166,7 +170,7 @@ standard_npc::standard_npc( const std::string &name, const tripoint_bub_ms &pos,
     set_int_base( s_int );
 
     set_body();
-    recalc_hp();
+    ccb::domains::character::recalc_hp( *this );
 
     for( const Skill &e : Skill::skills ) {
         set_skill_level( e.ident(), std::max( sk_lvl, 0 ) );
@@ -191,7 +195,7 @@ void npc::revert_after_activity()
     attitude = previous_attitude;
     mind_.activity = player_activity();
     current_activity_id = activity_id::NULL_ID();
-    clear_destination();
+    ccb::domains::character::clear_destination( *this );
     mind_.backlog.clear();
     activity_helpers::clean_may_activity_occupancy_items_var( *this );
 }
@@ -359,7 +363,7 @@ void npc::reboot()
     ai_cache.threat_map.clear();
     ai_cache.searched_tiles.clear();
     mind_.activity = player_activity();
-    clear_destination();
+    ccb::domains::character::clear_destination( *this );
     activity_helpers::clean_may_activity_occupancy_items_var( *this );
     add_effect( effect_npc_suspend, 24_hours, true, 1 );
 }
@@ -449,11 +453,11 @@ void npc::die( map *here, Creature *nkiller )
     }
     Character &player_character = get_player_character();
     if( killer == &player_character ) {
-        player_character.apply_murder_penalties( this );
+        ccb::domains::character::apply_murder_penalties( player_character,  this );
     }
 
     if( spawn_corpse ) {
-        place_corpse( here );
+        ccb::domains::character::place_corpse( *this,  here );
     }
 }
 
@@ -479,9 +483,9 @@ void npc::on_unload()
 
 void npc::update_bodytemp_and_wetness()
 {
-    if( needs_food() ) {
-        update_bodytemp();
-        update_body_wetness( *get_weather().weather_precise );
+    if( ccb::domains::character::needs_food( *this ) ) {
+        ccb::domains::character::update_bodytemp( *this );
+        ccb::domains::character::update_body_wetness( *this,  *get_weather().weather_precise );
     }
 }
 
@@ -521,7 +525,7 @@ void npc::on_load( map *here )
     };
     const auto advance_focus = [this]( const int minutes ) {
         // scale to match focus_pool magnitude
-        const int equilibrium = 1000 * focus_equilibrium_sleepiness_cap( calc_focus_equilibrium() );
+        const int equilibrium = 1000 * ccb::domains::character::focus_equilibrium_sleepiness_cap( *this,  ccb::domains::character::calc_focus_equilibrium( *this ) );
         const double focus_ratio = std::pow( 0.99, minutes );
         // Approximate new focus pool, every minute focus_pool contributes 99%, the remainder comes from equilibrium
         // This is pretty accurate as long as the equilibrium doesn't change too much during the period
@@ -551,7 +555,7 @@ void npc::on_load( map *here )
         update_body( cur, cur + 1_turns );
         process_effects();
         if( ( cur - calendar::turn_zero ) % 1_minutes == 0_turns ) {
-            update_mental_focus();
+            ccb::domains::character::update_mental_focus( *this );
         }
     }
 
@@ -563,7 +567,7 @@ void npc::on_load( map *here )
     if( dt > 0_turns ) {
         // This ensures food is properly rotten at load
         // Otherwise NPCs try to eat rotten food and fail
-        process_items( here );
+        ccb::domains::character::process_items( *this,  here );
         // give NPCs that are doing activities a pile of moves
         if( has_destination() || mind_.activity ) {
             add_msg_debug( debugmode::DF_NPC, "on_load: adding %d moves to %s (cur=%d)",
@@ -602,7 +606,7 @@ void npc::on_load( map *here )
     if( has_trait( trait_HALLUCINATION ) ) {
         hallucination = true;
     }
-    init_existing_character();
+    ccb::domains::character::init_existing_character( *this );
 
     // Migrate legacy camp assignees from GUARD_ALLY to CAMP_RESIDENT.
     const bool migrate_current =
@@ -624,7 +628,7 @@ void npc::on_load( map *here )
             path.clear();
             chair_pos = std::nullopt;
             wander_pos = std::nullopt;
-            clear_destination();
+            ccb::domains::character::clear_destination( *this );
             clear_committed_goal();
             chatbin.first_topic = "TALK_FRIEND_CAMP_RESIDENT";
         }

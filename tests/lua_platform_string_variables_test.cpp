@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <debug.h>
@@ -51,8 +52,8 @@ TEST_CASE( "lua_platform_string_variable_owners_match_native_assignment",
     npc partner;
     player.normalize();
     partner.normalize();
-    player.setID( character_id( 4801 ), true );
-    partner.setID( character_id( 4802 ), true );
+    ccb::domains::character::setID( player,  character_id( 4801 ), true );
+    ccb::domains::character::setID( partner,  character_id( 4802 ), true );
     cata::lua_platform::register_npc_handle_identity( partner );
     struct identity_cleanup {
         npc &value;
@@ -328,8 +329,8 @@ TEST_CASE( "lua_platform_string_assignment_lazy_choices_match_native_rng_and_val
     npc partner;
     player.normalize();
     partner.normalize();
-    player.setID( character_id( 4821 ), true );
-    partner.setID( character_id( 4822 ), true );
+    ccb::domains::character::setID( player,  character_id( 4821 ), true );
+    ccb::domains::character::setID( partner,  character_id( 4822 ), true );
     platform::register_npc_handle_identity( partner );
     const on_out_of_scope retire_partner( [&]() {
         platform::retire_npc_handle_identity( partner );
@@ -487,8 +488,8 @@ TEST_CASE( "lua_platform_indirect_string_assignment_matches_native_targets_and_d
     npc beta;
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 4841 ), true );
-    beta.setID( character_id( 4842 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4841 ), true );
+    ccb::domains::character::setID( beta,  character_id( 4842 ), true );
     platform::register_npc_handle_identity( beta );
     const on_out_of_scope retire_beta( [&]() {
         platform::retire_npc_handle_identity( beta );

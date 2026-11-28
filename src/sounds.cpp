@@ -54,6 +54,8 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "weather_type.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #if defined(SDL_SOUND)
     #include "sound_backend.h"
@@ -1587,7 +1589,7 @@ void sfx::do_danger_music()
     }
     audio_muted = false;
     int hostiles = 0;
-    for( Creature *&critter : player_character.get_visible_creatures( 40 ) ) {
+    for( Creature *&critter : ccb::domains::character::get_visible_creatures( player_character,  40 ) ) {
         if( player_character.attitude_to( *critter ) == Creature::Attitude::HOSTILE ) {
             hostiles++;
         }
@@ -1851,7 +1853,7 @@ void sfx::do_footstep( const Character &ch )
             play_plmove_sound_variant( "walk_water", seas_str, indoors, night );
             return;
         }
-        if( ch.is_barefoot() ) {
+        if( ccb::domains::character::is_barefoot( ch ) ) {
             play_plmove_sound_variant( "walk_barefoot", seas_str, indoors, night );
             return;
         }

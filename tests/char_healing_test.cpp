@@ -8,6 +8,9 @@
 #include "character.h"
 #include "options.h"
 #include "type_id.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // Tests for Character healing, including:
 //
@@ -38,7 +41,7 @@ static const efftype_id effect_disinfected( "disinfected" );
 static void give_one_trait( Character &dummy, const std::string &trait_name )
 {
     const trait_id trait( trait_name );
-    dummy.clear_mutations();
+    ccb::domains::character::clear_mutations( dummy );
     dummy.toggle_trait( trait );
     REQUIRE( dummy.has_trait( trait ) );
 }
@@ -49,7 +52,7 @@ static float healing_rate_at_health( Character &dummy, const int healthy_value,
 {
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     dummy.set_lifestyle( healthy_value );
-    return dummy.healing_rate( rest_quality );
+    return ccb::domains::character::healing_rate( dummy,  rest_quality );
 }
 
 // At baseline human defaults, with no treatment or traits, the character only heals while sleeping.
@@ -63,21 +66,21 @@ TEST_CASE( "baseline_healing_rate_with_no_healing_traits", "[heal][baseline]" )
     REQUIRE( normal > 1.0f * hp_per_day );
 
     // Ensure baseline hidden health stat
-    REQUIRE( dummy.get_cached_organic_size() == 1.0 );
+    REQUIRE( ccb::domains::character::get_cached_organic_size( dummy ) == 1.0 );
     REQUIRE( dummy.get_lifestyle() == 0 );
 
     GIVEN( "character with no healing traits" ) {
-        dummy.clear_mutations();
+        ccb::domains::character::clear_mutations( dummy );
         // just in case we mutated into something of a different size
         dummy.set_stored_kcal( dummy.get_healthy_kcal() );
         // Ensure there are no healing modifiers from traits/mutations
 
         THEN( "healing rate is zero when awake" ) {
-            CHECK( dummy.healing_rate( awake_rest ) == zero );
+            CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == zero );
         }
 
         THEN( "healing rate is normal when asleep" ) {
-            CHECK( dummy.healing_rate( sleep_rest ) == Approx( normal ) );
+            CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal ) );
         }
     }
 }
@@ -105,8 +108,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "REGEN" );
 
 
-        CHECK( dummy.healing_rate( awake_rest ) == Approx( normal * 2.5f * 0.8f ) );
-        CHECK( dummy.healing_rate( sleep_rest ) == Approx( normal * 2.5f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == Approx( normal * 2.5f * 0.8f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 2.5f ) );
     }
 
     // "You require more resources than most, but heal more rapidly as well.
@@ -115,8 +118,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "MET_RAT" );
 
 
-        CHECK( dummy.healing_rate( awake_rest ) == Approx( normal * 0.133f * 1.5f ) );
-        CHECK( dummy.healing_rate( sleep_rest ) == Approx( normal * 1.5f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == Approx( normal * 0.133f * 1.5f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 1.5f ) );
     }
 
     // "Your flesh regenerates slowly, and you will regain HP even when not sleeping."
@@ -124,8 +127,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "FASTHEALER2" );
 
 
-        CHECK( dummy.healing_rate( awake_rest ) == Approx( normal * 0.44f * 1.5f ) );
-        CHECK( dummy.healing_rate( sleep_rest ) == Approx( normal * 1.5f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == Approx( normal * 0.44f * 1.5f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 1.5f ) );
     }
 
     // "You heal faster when sleeping and will even recover a small amount of HP when not sleeping."
@@ -133,8 +136,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "FASTHEALER" );
 
 
-        CHECK( dummy.healing_rate( awake_rest ) == Approx( normal * 0.133f * 1.5f ) );
-        CHECK( dummy.healing_rate( sleep_rest ) == Approx( normal * 1.5f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == Approx( normal * 0.133f * 1.5f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 1.5f ) );
     }
 
     // "You feel as though you are slowly weakening and your body heals slower."
@@ -142,8 +145,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "ROT1" );
 
 
-        CHECK( dummy.healing_rate( awake_rest ) == Approx( normal * 0.75f * -0.166f ) );
-        CHECK( dummy.healing_rate( sleep_rest ) == Approx( normal * 0.75f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == Approx( normal * 0.75f * -0.166f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 0.75f ) );
     }
 
     // "You heal a little slower than most; sleeping will heal less HP."
@@ -151,8 +154,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "SLOWHEALER" );
 
 
-        CHECK( dummy.healing_rate( awake_rest ) == zero );
-        CHECK( dummy.healing_rate( sleep_rest ) == Approx( normal * 0.75f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == zero );
+        CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 0.75f ) );
     }
 
     // "Your health recovery through sleeping is severely impaired and causes you to recover only a third of usual HP."
@@ -160,8 +163,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "SLOWHEALER2" );
 
 
-        CHECK( dummy.healing_rate( awake_rest ) == zero );
-        CHECK( dummy.healing_rate( sleep_rest ) == Approx( normal * 0.33f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == zero );
+        CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 0.33f ) );
     }
 
     // "You recover barely any health through sleeping - it will heal only one tenth of usual HP."
@@ -169,8 +172,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "SLOWHEALER3" );
 
 
-        CHECK( dummy.healing_rate( awake_rest ) == zero );
-        CHECK( dummy.healing_rate( sleep_rest ) == Approx( normal * 0.10f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == zero );
+        CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 0.10f ) );
     }
 
     // "Your body is very slowly wasting away."
@@ -178,8 +181,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "ROT2" );
 
 
-        CHECK( dummy.healing_rate( awake_rest ) == Approx( normal * 0.75f * -0.266f ) );
-        CHECK( dummy.healing_rate( sleep_rest ) == Approx( normal * 0.75f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == Approx( normal * 0.75f * -0.266f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 0.75f ) );
     }
 
     // "Your body is slowly wasting away!"
@@ -187,8 +190,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "ROT3" );
 
 
-        CHECK( dummy.healing_rate( awake_rest ) == Approx( normal * 0.75f * -1.0f ) );
-        CHECK( dummy.healing_rate( sleep_rest ) == Approx( normal * 0.75f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == Approx( normal * 0.75f * -1.0f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 0.75f ) );
     }
 }
 

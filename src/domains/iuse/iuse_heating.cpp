@@ -143,6 +143,10 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const bionic_id bio_tools( "bio_tools" );
 static const itype_id itype_afs_atompot( "afs_atompot" );
@@ -158,13 +162,13 @@ std::optional<int> iuse::heat_food( Character *p, item *it, const tripoint_bub_m
     if( get_map().has_nearby_fire( p->pos_bub() ) ) {
         heat_solid_items( p, it, p->pos_bub() );
         return 0;
-    } else if( p->has_active_bionic( bio_tools ) && p->get_power_level() > 10_kJ ) {
+    } else if( ccb::domains::character::has_active_bionic( *(p),  bio_tools ) && p->get_power_level() > 10_kJ ) {
         const std::string prompt_msg =
             _( "There is no fire around; use your integrated toolset instead?" );
         if( ccb::legacy_frontends::menus::confirm_item_yn(
                 "iuse::heat_food_bionic", prompt_msg ) ) {
             if( heat_solid_items( p, it, p->pos_bub() ) ) {
-                p->mod_power_level( -10_kJ );
+                ccb::domains::character::mod_power_level( *(p),  -10_kJ );
                 return 0;
             }
         } else {
@@ -182,7 +186,7 @@ std::optional<int> iuse::heat_food( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::hotplate( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( !it->ammo_sufficient( p ) ) {
@@ -202,7 +206,7 @@ std::optional<int> iuse::hotplate( Character *p, item *it, const tripoint_bub_ms
 
 std::optional<int> iuse::hotplate_atomic( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( it->typeId() == itype_atomic_coffeepot || it->typeId() == itype_afs_atompot ||
@@ -349,7 +353,7 @@ heater find_heater( Character *p, item *it, bool force_use_it )
         } else if( !it->has_no_links() ) {
             p->add_msg_if_player( m_info, _( "You use %1$s to start heating." ), loc->tname() );
         } else if( it->has_flag( flag_USE_UPS ) &&
-                   units::to_kilojoule( p->available_ups() ) >= it->type->charges_to_use() ) {
+                   units::to_kilojoule( ccb::domains::character::available_ups( *(p) ) ) >= it->type->charges_to_use() ) {
             p->add_msg_if_player( m_info, _( "You use %1$s to start heating." ), loc->tname() );
         } else {
             p->add_msg_if_player( m_info, _( "The %s has been used up." ), it->tname() );
@@ -366,7 +370,7 @@ heater find_heater( Character *p, item *it, bool force_use_it )
                 }
             }
             if( e.has_quality( qual_HOTPLATE, 2 ) && e.has_flag( flag_USE_UPS ) ) {
-                if( units::to_kilojoule( p->available_ups() ) >= e.type->charges_to_use() ) {
+                if( units::to_kilojoule( ccb::domains::character::available_ups( *(p) ) ) >= e.type->charges_to_use() ) {
                     return true;
                 }
             }
@@ -401,7 +405,7 @@ heater find_heater( Character *p, item *it, bool force_use_it )
     } else if( !loc->has_flag( flag_USE_UPS ) ) {
         available_heater = loc->ammo_remaining( );
     } else if( loc->has_flag( flag_USE_UPS ) ) {
-        available_heater = units::to_kilojoule( p->available_ups() );
+        available_heater = units::to_kilojoule( ccb::domains::character::available_ups( *(p) ) );
     }
     // Vehicle tools are temporary, fuelled copies. Retain their actual fuel
     // for the activity after the copy has gone away.
@@ -546,8 +550,8 @@ static bool heat_items( Character *p, item *it, bool liquid_items, bool solid_it
         p->add_msg_if_player( _( "You need more energy to heat these items." ) );
         return false;
     }
-    const std::vector<Character *> helpers = p->get_crafting_helpers();
-    const std::size_t helpersize = p->get_num_crafting_helpers( 3 );
+    const std::vector<Character *> helpers = ccb::domains::character::get_crafting_helpers( *(p) );
+    const std::size_t helpersize = ccb::domains::character::get_num_crafting_helpers( *(p),  3 );
     required.time *= ( 1.0f - ( helpersize / 10.0f ) );
     for( std::size_t i = 0; i < helpersize; i++ ) {
         add_msg( m_info, _( "%s helps with this task…" ), helpers[i]->get_name() );
@@ -562,7 +566,7 @@ std::optional<int> iuse::heatpack( Character *p, item *it, const tripoint_bub_ms
         p->add_msg_if_player( _( "You can't see to do that!" ) );
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
 
@@ -583,7 +587,7 @@ std::optional<int> iuse::heat_solid_items( Character *p, item *it, const tripoin
         p->add_msg_if_player( _( "You can't see to do that!" ) );
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( !it->container_type_pockets_empty() ) {
@@ -603,7 +607,7 @@ std::optional<int> iuse::heat_liquid_items( Character *p, item *it, const tripoi
         p->add_msg_if_player( _( "You can't see to do that!" ) );
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( !it->container_type_pockets_empty() ) {
@@ -623,7 +627,7 @@ std::optional<int> iuse::heat_all_items( Character *p, item *it, const tripoint_
         p->add_msg_if_player( _( "You can't see to do that!" ) );
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( !it->container_type_pockets_empty() ) {

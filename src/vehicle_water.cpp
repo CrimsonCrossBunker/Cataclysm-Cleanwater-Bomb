@@ -33,6 +33,7 @@
 #include "vehicle_selector.h"
 #include "vpart_range.h"
 #include "weather.h"
+#include "domains/character/char_health_ops.h"
 
 namespace
 {
@@ -221,7 +222,7 @@ void drink_vehicle_liquid( Character &who, map &here, item_location liquid )
     }
     const int reserved = portion.charges;
     settle_tank_portion( who, here, liquid, portion, [&]( item & drink ) {
-        switch( who.consume( drink, true, true ) ) {
+        switch( ccb::domains::character::consume( who,  drink, true, true ) ) {
             case trinary::NONE:
                 drink.charges = reserved;
                 break;
@@ -482,7 +483,7 @@ std::optional<vehicle_control_selection> query_vehicle_water( Character &who, ma
             return std::nullopt;
         }
     } else if( choice.operation == "drink" ) {
-        if( !who.will_eat( liquid, true ).success() ) {
+        if( !ccb::domains::character::will_eat( who,  liquid, true ).success() ) {
             return std::nullopt;
         }
         choice.allow_consequences = true;
@@ -509,7 +510,7 @@ void add_vehicle_water_menu( veh_menu &menu, map &here, vehicle &target,
         }
         bool enabled = true;
         if( operation == "drink" ) {
-            enabled = get_player_character().will_eat( target.part(
+            enabled = ccb::domains::character::will_eat( get_player_character(),  target.part(
                           water_part ).get_base().only_item() ).success();
         } else if( operation == "purify" ) {
             enabled = target.fuel_left( here, water ) > 0 &&

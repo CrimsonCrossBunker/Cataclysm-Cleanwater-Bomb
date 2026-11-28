@@ -35,6 +35,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "vehicle.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -222,7 +224,7 @@ TEST_CASE( "native_unload_updates_the_operating_characters_recoil", "[unload][tr
     item_location source = who.get_wielded_item();
     who.body_state().recoil = 11;
     get_avatar().body_state().recoil = 29;
-    REQUIRE( who.Character::unload( source, true ) );
+    REQUIRE( ccb::domains::character::unload( who, source, true ) );
     CHECK( who.get_wielded_item()->ammo_remaining() == 0 );
     CHECK( who.body_state().recoil == MAX_RECOIL );
     CHECK( get_avatar().body_state().recoil == 29 );
@@ -275,7 +277,7 @@ TEST_CASE( "integral_unload_settles_only_fuel_actually_transferred",
     who.invalidate_weight_carried_cache();
     const units::mass before_weight = who.weight_carried();
     REQUIRE( before_weight == gun->weight() );
-    const int unload_cost = transferred > 0 ? who.item_reload_cost( *gun, gasoline,
+    const int unload_cost = transferred > 0 ? ccb::domains::character::item_reload_cost( who,  *gun, gasoline,
                             transferred ) / 2 : 0;
     int calls = 0;
     const bool complete = unload_ammo_pocket( who, *gun, *fuel,
@@ -335,7 +337,7 @@ TEST_CASE( "integral_unload_keeps_earlier_transfers_when_a_later_stack_is_partia
     REQUIRE( bottle.fill_with( existing, existing.charges ) == existing.charges );
     item moved = gasoline;
     moved.charges = 12;
-    const int unload_cost = who.item_reload_cost( *gun, moved, 12 ) / 2;
+    const int unload_cost = ccb::domains::character::item_reload_cost( who,  *gun, moved, 12 ) / 2;
     int calls = 0;
     CHECK_FALSE( unload_ammo_pocket( who, *gun, *fuel,
     [&]( item & output, const item & ) {

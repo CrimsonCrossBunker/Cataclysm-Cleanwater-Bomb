@@ -27,6 +27,12 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -64,7 +70,7 @@ void player_difficulty::npc_from_avatar( const avatar &u, npc &dummy )
     dummy.set_per_base( u.get_per_base() );
 
     // set skills
-    for( const auto &t : u.get_all_skills() ) {
+    for( const auto &t : ccb::domains::character::get_all_skills( u ) ) {
         dummy.set_skill_level( t.first, t.second.level() );
     }
 
@@ -73,7 +79,7 @@ void player_difficulty::npc_from_avatar( const avatar &u, npc &dummy )
     dummy.identity().hobbies = u.identity().hobbies;
 
     // set mutations
-    for( const trait_id &t : u.get_functioning_mutations( true ) ) {
+    for( const trait_id &t : ccb::domains::character::get_functioning_mutations( u,  true ) ) {
         dummy.set_mutation( t );
     }
 
@@ -87,48 +93,48 @@ void player_difficulty::reset_npc( Character &dummy )
     dummy.normalize(); // In particular this clears martial arts style
 
     // delete all worn items.
-    dummy.clear_worn();
+    ccb::domains::character::clear_worn( dummy );
     dummy.calc_encumbrance();
     dummy.inventory_state().inv->clear();
     dummy.remove_weapon();
-    dummy.clear_mutations();
+    ccb::domains::character::clear_mutations( dummy );
 
     // Clear stomach and then eat a nutritious meal to normalize stomach
     // contents (needs to happen before clear_morale).
     dummy.metabolism().stomach.empty();
     dummy.metabolism().guts.empty();
-    dummy.clear_vitamins();
+    ccb::domains::character::clear_vitamins( dummy );
 
     // This sets HP to max, clears addictions and morale,
     // and sets hunger, thirst, sleepiness and such to zero
-    dummy.environmental_revert_effect();
+    ccb::domains::character::environmental_revert_effect( dummy );
     // However, the above does not set stored kcal
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
 
-    dummy.empty_skills();
+    ccb::domains::character::empty_skills( dummy );
     dummy.progression().martial_arts_data->clear_styles();
     dummy.clear_morale();
-    dummy.clear_bionics();
+    ccb::domains::character::clear_bionics( dummy );
     dummy.mind().activity.set_to_null();
-    dummy.reset_chargen_attributes();
+    ccb::domains::character::reset_chargen_attributes( dummy );
     dummy.set_pain( 0 );
     dummy.reset_bonuses();
     dummy.set_speed_base( 100 );
     dummy.set_speed_bonus( 0 );
     dummy.set_sleep_deprivation( 0 );
-    for( const proficiency_id &prof : dummy.known_proficiencies() ) {
+    for( const proficiency_id &prof : ccb::domains::character::known_proficiencies( dummy ) ) {
         dummy.lose_proficiency( prof, true );
     }
-    dummy.add_default_background();
-    dummy.set_proficiencies_from_hobbies();
-    dummy.set_skills_from_hobbies();
+    ccb::domains::character::add_default_background( dummy );
+    ccb::domains::character::set_proficiencies_from_hobbies( dummy );
+    ccb::domains::character::set_skills_from_hobbies( dummy );
 
 
     // Reset cardio_acc to baseline
-    dummy.reset_cardio_acc();
+    ccb::domains::character::reset_cardio_acc( dummy );
     // Restore all stamina and go to walk mode
     dummy.set_stamina( dummy.get_stamina_max() );
-    dummy.reset_activity_level();
+    ccb::domains::character::reset_activity_level( dummy );
 
     // Make sure we don't carry around weird effects.
     dummy.clear_effects();
@@ -287,16 +293,16 @@ std::pair<OP_level, std::string> player_difficulty::get_defense_difficulty( cons
     const float armor_value = 0.2f;
 
     // calculate move cost on simple ground
-    float player_run_cost = static_cast<float>( u.run_cost( 100 ) ) / static_cast<float>
+    float player_run_cost = static_cast<float>( ccb::domains::character::run_cost( u,  100 ) ) / static_cast<float>
                             ( u.get_speed() );
-    float average_run_cost = static_cast<float>( average.run_cost( 100 ) ) / static_cast<float>
+    float average_run_cost = static_cast<float>( ccb::domains::character::run_cost( average,  100 ) ) / static_cast<float>
                              ( average.get_speed() );
     float per = standard_movement * ( player_run_cost - average_run_cost ) / average_run_cost;
 
     // calculate move cost on simple ground
-    player_run_cost = static_cast<float>( u.run_cost( 400 ) ) / static_cast<float>
+    player_run_cost = static_cast<float>( ccb::domains::character::run_cost( u,  400 ) ) / static_cast<float>
                       ( u.get_speed() );
-    average_run_cost = static_cast<float>( average.run_cost( 400 ) ) / static_cast<float>
+    average_run_cost = static_cast<float>( ccb::domains::character::run_cost( average,  400 ) ) / static_cast<float>
                        ( average.get_speed() );
     per += difficult_movement * ( player_run_cost - average_run_cost ) / average_run_cost;
 
@@ -329,14 +335,14 @@ double player_difficulty::calc_dps_value( const Character &u )
     double baseline = 0.0;
 
     for( item &weapon : weapons_to_test ) {
-        const double new_weapon_value = u.evaluate_weapon( weapon, true );
+        const double new_weapon_value = ccb::domains::character::evaluate_weapon( u,  weapon, true );
         baseline = std::max( baseline, new_weapon_value );
     }
 
     // check any other items the character has on them
     if( u.identity().prof ) {
         for( const item &i : u.identity().prof->items( true, std::vector<trait_id>() ) ) {
-            baseline = std::max( baseline, u.evaluate_weapon( i, true ) );
+            baseline = std::max( baseline, ccb::domains::character::evaluate_weapon( u,  i, true ) );
         }
     }
 
@@ -406,7 +412,7 @@ static int get_character_skill_value( const Character &u )
     // sum player skills and proficiencies
     int character_skills = 0;
     // every skill point is worth 1 point of value
-    for( const auto &t : u.get_all_skills() ) {
+    for( const auto &t : ccb::domains::character::get_all_skills( u ) ) {
         // combat skills will be handled in offence
         if( !t.first->is_combat_skill() ) {
             character_skills += t.second.level();
@@ -441,17 +447,17 @@ std::pair<OP_level, std::string> player_difficulty::get_expertise_difficulty( co
                 static_cast<float>( average_skill_ranks );
 
     // focus
-    per += focus_weighting * static_cast<float>( u.calc_focus_equilibrium(
-            true ) - average.calc_focus_equilibrium(
-            true ) ) / static_cast<float>( average.calc_focus_equilibrium( true ) );
+    per += focus_weighting * static_cast<float>( ccb::domains::character::calc_focus_equilibrium( u, 
+            true ) - ccb::domains::character::calc_focus_equilibrium( average, 
+            true ) ) / static_cast<float>( ccb::domains::character::calc_focus_equilibrium( average,  true ) );
 
     // reading speed negative is good
-    per -= reading_weighting * static_cast<float>( u.read_speed() - average.read_speed() ) /
-           static_cast<float>( average.read_speed() );
+    per -= reading_weighting * static_cast<float>( ccb::domains::character::read_speed( u ) - ccb::domains::character::read_speed( average ) ) /
+           static_cast<float>( ccb::domains::character::read_speed( average ) );
 
     // how much each point of experience is worth to your character
-    per += learn_weighting * static_cast<float>( u.adjust_for_focus( 100 ) -
-        average.adjust_for_focus( 100 ) ) / static_cast<float>( average.adjust_for_focus( 100 ) );
+    per += learn_weighting * static_cast<float>( ccb::domains::character::adjust_for_focus( u,  100 ) -
+        ccb::domains::character::adjust_for_focus( average,  100 ) ) / static_cast<float>( ccb::domains::character::adjust_for_focus( average,  100 ) );
 
     OP_level rating = level_for( percent_band, per );
     ratings[rating_category::Expertise] = rating;
@@ -462,8 +468,8 @@ int player_difficulty::calc_social_value( const Character &u, const npc &compare
 {
     // weighting skill and underlying values equally
 
-    int social = std::max( u.intimidation(), u.persuade_skill() );
-    int lying = u.lie_skill();
+    int social = std::max( u.intimidation(), ccb::domains::character::persuade_skill( u ) );
+    int lying = ccb::domains::character::lie_skill( u );
 
     npc_opinion npc_opinion = compare.get_opinion_values( u );
 

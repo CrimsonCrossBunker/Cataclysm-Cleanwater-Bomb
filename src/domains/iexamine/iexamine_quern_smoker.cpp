@@ -133,6 +133,7 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const itype_id itype_charcoal( "charcoal" );
 
@@ -214,7 +215,7 @@ static std::optional<comp_selection<item_comp>> choose_mill_input(
     choice.count = amount;
     temp_crafting_inventory nearby;
     nearby.form_from_map( who.pos_bub( here ), pickup_range, &who );
-    const auto selected = who.select_item_component( { choice }, 1, nearby, true, filter );
+    const auto selected = ccb::domains::character::select_item_component( who,  { choice }, 1, nearby, true, filter );
     if( selected.use_from == usage_from::cancel || !lifetime || !context || who.pos_abs() != origin ) {
         return std::nullopt;
     }

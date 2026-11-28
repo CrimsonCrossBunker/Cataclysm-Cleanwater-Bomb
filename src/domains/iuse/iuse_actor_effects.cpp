@@ -116,6 +116,8 @@
 #include "weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const efftype_id effect_masked_scent( "masked_scent" );
 static const itype_id itype_syringe( "syringe" );
@@ -314,7 +316,7 @@ std::optional<int> weigh_self_actor::use( Character *p, item &, map *,
             add_msg( m_info, msg );
         }
     } else {
-        p->set_value( "last_weighting_weight_kg", units::to_kilogram( p->bodyweight_with_bionic() ) );
+        p->set_value( "last_weighting_weight_kg", units::to_kilogram( ccb::domains::character::bodyweight_with_bionic( *(p) ) ) );
         p->set_value( "last_weighting_time", to_turn<int>( calendar::turn ) );
 
         const std::string msg = string_format( "%.0f %s", weight, weight_units() );
@@ -358,12 +360,12 @@ void change_scent_iuse::finalize( const itype_id &my_item_type )
 std::optional<int> change_scent_iuse::use( Character *p, item &it, map *,
         const tripoint_bub_ms & ) const
 {
-    p->set_value( "prev_scent", p->get_type_of_scent().c_str() );
+    p->set_value( "prev_scent", ccb::domains::character::get_type_of_scent( *(p) ).c_str() );
     if( waterproof ) {
         p->set_value( "waterproof_scent", "true" );
     }
     p->add_effect( effect_masked_scent, duration, false, scent_mod );
-    p->set_type_of_scent( scenttypeid );
+    ccb::domains::character::set_type_of_scent( *(p),  scenttypeid );
     p->mod_moves( -moves );
     add_msg( m_info, _( "You use the %s to mask your scent" ), it.tname() );
 

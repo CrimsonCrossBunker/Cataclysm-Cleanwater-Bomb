@@ -73,6 +73,10 @@
 #include "vpart_range.h"
 #include "weather_type.h"
 #include "wound.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_MULTIPLE_STUDY( "ACT_MULTIPLE_STUDY" );
 static const faction_id faction_your_followers( "your_followers" );
@@ -168,7 +172,7 @@ void read_activity_actor::do_turn( player_activity &act, Character &who )
     }
 
     if( bktype.value() == book_type::martial_art && one_in( 3 ) ) {
-        who.burn_energy_all( -1 );
+        ccb::domains::character::burn_energy_all( who,  -1 );
     }
 
     // do not spam the message log
@@ -221,8 +225,8 @@ void read_activity_actor::read_book( Character &learner,
 
     min_ex = learner.enchantment_cache->modify_value( enchant_vals::mod::READING_EXP, min_ex );
 
-    min_ex = std::lround( learner.adjust_for_focus( min_ex ) );
-    max_ex = std::lround( learner.adjust_for_focus( max_ex ) );
+    min_ex = std::lround( ccb::domains::character::adjust_for_focus( learner,  min_ex ) );
+    max_ex = std::lround( ccb::domains::character::adjust_for_focus( learner,  max_ex ) );
 
     max_ex = clamp( max_ex, 2, 10 );
     max_ex = std::max( min_ex, max_ex );
@@ -246,7 +250,7 @@ bool read_activity_actor::player_read( Character &you )
     }
 
     std::vector<std::string> fail_messages;
-    const Character *reader = you.get_book_reader( *book, fail_messages );
+    const Character *reader = ccb::domains::character::get_book_reader( you,  *book, fail_messages );
     if( reader == nullptr ) {
         // We can't read, and neither can our followers
         for( const std::string &reason : fail_messages ) {
@@ -268,16 +272,16 @@ bool read_activity_actor::player_read( Character &you )
                is_valid_book( book );
     };
     std::vector<character_action_guard> learners;
-    for( Character *learner : you.get_crafting_helpers() ) {
-        const book_mastery mastery = learner->get_book_mastery( *book );
-        const bool morale_req = learner->fun_to_read( *book ) || learner->has_morale_to_read();
+    for( Character *learner : ccb::domains::character::get_crafting_helpers( you ) ) {
+        const book_mastery mastery = ccb::domains::character::get_book_mastery( *(learner),  *book );
+        const bool morale_req = ccb::domains::character::fun_to_read( *(learner),  *book ) || ccb::domains::character::has_morale_to_read( *(learner) );
 
         if( learner->is_deaf() && learner != reader ) {
             continue;
         }
 
         if( // fun readers
-            ( mastery == book_mastery::MASTERED && learner->fun_to_read( *book ) )
+            ( mastery == book_mastery::MASTERED && ccb::domains::character::fun_to_read( *(learner),  *book ) )
             // reading for experience
             || ( mastery == book_mastery::LEARNING && morale_req )
         ) {
@@ -305,9 +309,9 @@ bool read_activity_actor::player_read( Character &you )
         double penalty = 1.0;
 
         const bool reading_for_skill =
-            learner->get_book_mastery( *book ) == book_mastery::LEARNING;
+            ccb::domains::character::get_book_mastery( *(learner),  *book ) == book_mastery::LEARNING;
 
-        const int book_fun = learner->book_fun_for( *book, *learner );
+        const int book_fun = ccb::domains::character::book_fun_for( *(learner),  *book, *learner );
         if( book_fun != 0 ) {
             // Fun bonus is no longer calculated here.
             learner->add_morale( morale_book,
@@ -372,7 +376,7 @@ bool read_activity_actor::player_read( Character &you )
 
             const SkillLevel &current_skill_level = learner->get_skill_level_object( skill );
             if( current_skill_level == islotbook->level || !current_skill_level.can_train() ||
-                learner->schizo_symptoms( 25 ) ) {
+                ccb::domains::character::schizo_symptoms( *(learner),  25 ) ) {
                 if( learner == &you ) {
                     you.add_msg_if_player( m_info, _( "You can no longer learn from %s." ), book->type_name() );
                 } else {
@@ -497,7 +501,7 @@ bool read_activity_actor::npc_read( npc &learner )
     const bool display_messages = learner.get_fac_id() == faction_your_followers &&
                                   get_player_character().sees( here, learner );
 
-    const int book_fun = learner.book_fun_for( *book, learner );
+    const int book_fun = ccb::domains::character::book_fun_for( learner,  *book, learner );
     if( book_fun != 0 ) {
         // Fun bonus is no longer calculated here.
         learner.add_morale( morale_book,
@@ -538,7 +542,7 @@ bool read_activity_actor::npc_read( npc &learner )
         }
 
         if( display_messages &&
-            ( skill_level == islotbook->level || !skill_level.can_train() || learner.schizo_symptoms( 25 ) ) ) {
+            ( skill_level == islotbook->level || !skill_level.can_train() || ccb::domains::character::schizo_symptoms( learner,  25 ) ) ) {
             add_msg( m_info, _( "%s can no longer learn from %s." ), learner.disp_name(),
                      book->type_name() );
         }
@@ -565,7 +569,7 @@ void read_activity_actor::finish( player_activity &act, Character &who )
     const auto activity_current = [&]() {
         return lifetime && who.mind().activity.actor.get() == this;
     };
-    const bool player_reader = who.is_avatar() || who.is_player_controlled();
+    const bool player_reader = who.is_avatar() || ccb::domains::character::is_player_controlled( who );
     const bool is_mabook = book->type->use_methods.count( "MA_MANUAL" ) != 0;
     if( player_reader ) {
         get_event_bus().send<event_type::reads_book>( who.getID(), book->typeId() );
@@ -613,7 +617,7 @@ void read_activity_actor::finish( player_activity &act, Character &who )
             // check if there can still be a reader before restarting
             // because npcs can move while reading for the player
             std::vector<std::string> fail_messages;
-            const Character *reader = who.get_book_reader( *book, fail_messages );
+            const Character *reader = ccb::domains::character::get_book_reader( who,  *book, fail_messages );
             if( reader == nullptr ) {
                 // We can't read, and neither can our followers
                 for( const std::string &reason : fail_messages ) {

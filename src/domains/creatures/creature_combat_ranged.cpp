@@ -34,6 +34,7 @@
 #include "value_ptr.h"
 #include "viewer.h"
 #include "weakpoint.h"
+#include "domains/character/char_combat_ops.h"
 
 static const ammo_effect_str_id ammo_effect_APPLY_SAP( "APPLY_SAP" );
 static const ammo_effect_str_id ammo_effect_BEANBAG( "BEANBAG" );
@@ -433,7 +434,7 @@ void Creature::deal_projectile_attack( map *here, Creature *source, dealt_projec
     }
 
     const bool can_dodge = !magic && attack.proj.speed < 20 &&
-                           ( !guy || guy->can_try_dodge().success() );
+                           ( !guy || ccb::domains::character::can_try_dodge( *(guy) ).success() );
     double goodhit = can_dodge ?
                      accuracy_projectile_attack( attack.proj.speed, missed_by ) :
                      missed_by;

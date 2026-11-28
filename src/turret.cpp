@@ -36,6 +36,8 @@
 #include "vehicle_turret_control.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );
 
@@ -530,7 +532,7 @@ int turret_data::fire( Character &c, map *here, const tripoint_bub_ms &target,
     if( sweep && automatic ) {
         mode.start_firing( calendar::turn );
     }
-    const int shots = sweep ? c.fire_gun_sweep( *here, *sweep, mode, limit, automatic ) :
+    const int shots = sweep ? ccb::domains::character::fire_gun_sweep( c,  *here, *sweep, mode, limit, automatic ) :
                       c.fire_gun( *here, target, mode );
     post_fire( here, c, shots );
     return shots;
@@ -590,7 +592,7 @@ npc &vehicle_part::get_targeting_npc( vehicle &veh )
         brain.set_skill_level( get_base().gun_skill(), 8 );
     }
     cpu.brain->setpos( here, veh.bub_part_pos( here, *this ) );
-    cpu.brain->recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( *(cpu.brain) );
     return *cpu.brain;
 }
 

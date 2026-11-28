@@ -98,6 +98,9 @@
 #include "viewer.h"
 #include "vpart_position.h"
 #include "weakpoint.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
 
 static const ammo_effect_str_id ammo_effect_SHOT( "SHOT" );
 static const ammotype ammo_120mm( "120mm" );
@@ -339,7 +342,7 @@ int Character::fire_gun( map &here, const tripoint_bub_ms &target, const gun_mod
     if( mode.fixed_burst() || burst_rounds != 0 ) {
         const int planned = mode.fixed_burst() ? mode.qty : roll_firearm_burst_rounds( *this, *mode,
             burst_rounds );
-        const int fired = fire_gun_impl( here, target, planned, *mode.target, ammo, false, mode.rpm,
+        const int fired = ccb::domains::character::fire_gun_impl( *this,  here, target, planned, *mode.target, ammo, false, mode.rpm,
                                          true );
         if( fired > 0 ) {
             add_msg_if_player( n_gettext( "You fire %d round.", "You fire %d rounds.", fired ), fired );
@@ -358,24 +361,24 @@ int Character::fire_gun( map &here, const tripoint_bub_ms &target, const gun_mod
         }
         return 0;
     }
-    return fire_gun_impl( here, target, shots, *mode.target, ammo, !uses_game_second, mode.rpm );
+    return ccb::domains::character::fire_gun_impl( *this,  here, target, shots, *mode.target, ammo, !uses_game_second, mode.rpm );
 }
 
 int Character::fire_gun( map &here, const tripoint_bub_ms &target, int shots, item &gun,
                          item_location ammo )
 {
-    return fire_gun_impl( here, target, shots, gun, std::move( ammo ), true );
+    return ccb::domains::character::fire_gun_impl( *this,  here, target, shots, gun, std::move( ammo ), true );
 }
 
-int Character::fire_gun_sweep( map &here, const firearm_sweep &sweep, const gun_mode &mode,
+int ccb::domains::character::fire_gun_sweep( Character &char_self,  map &here, const firearm_sweep &sweep, const gun_mode &mode,
                                int round_limit, bool protect_friendlies )
 {
     if( !mode || !mode.full_auto() || mode.melee() || round_limit <= 0 ||
         !here.inbounds( sweep.start ) || !here.inbounds( sweep.end ) ) {
         return 0;
     }
-    const tripoint_bub_ms origin = pos_bub( here );
-    const int range = mode->gun_range( this );
+    const tripoint_bub_ms origin = char_self.pos_bub( here );
+    const int range = mode->gun_range( (&char_self) );
     if( rl_dist( origin, sweep.start ) > range || rl_dist( origin, sweep.end ) > range ) {
         return 0;
     }
@@ -384,37 +387,37 @@ int Character::fire_gun_sweep( map &here, const firearm_sweep &sweep, const gun_
     if( shots == 0 ) {
         return 0;
     }
-    const int fired = fire_gun_impl( here, sweep.start, shots, *mode.target, item_location(), false,
+    const int fired = ccb::domains::character::fire_gun_impl( char_self,  here, sweep.start, shots, *mode.target, item_location(), false,
                                      mode.rpm, false, &targets, protect_friendlies );
-    if( !is_fake() ) {
+    if( !char_self.is_fake() ) {
         const double duration = sweep.duration( origin );
         const double seconds = fired == static_cast<int>( targets.size() ) ? duration :
                                std::min( duration, std::max( 1, fired ) * 60.0 / mode.rpm );
-        mod_moves( -sweep_move_cost( seconds, get_speed() ) );
+        char_self.mod_moves( -sweep_move_cost( seconds, char_self.get_speed() ) );
         if( fired > 0 ) {
-            mind_.last_target_pos = here.get_abs( targets[fired - 1] );
-            mind_.last_target.reset();
-            if( is_avatar() ) {
-                as_avatar()->mark_aim_cache_dirty();
+            char_self.mind().last_target_pos = here.get_abs( targets[fired - 1] );
+            char_self.mind().last_target.reset();
+            if( char_self.is_avatar() ) {
+                char_self.as_avatar()->mark_aim_cache_dirty();
             }
-            add_msg_if_player( n_gettext( "You sweep with %d round.", "You sweep with %d rounds.", fired ),
+            char_self.add_msg_if_player( n_gettext( "You sweep with %d round.", "You sweep with %d rounds.", fired ),
                                fired );
         }
     }
     return fired;
 }
 
-int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shots, item &gun,
+int ccb::domains::character::fire_gun_impl( Character &char_self,  map &here, const tripoint_bub_ms &target, int shots, item &gun,
                               item_location ammo, bool spend_attack_moves, int firing_rpm,
                               bool spend_burst_moves,
                               const std::vector<tripoint_bub_ms> *sweep_targets, bool protect_friendlies )
 {
     if( !gun.is_gun() ) {
-        debugmsg( "%s tried to fire non-gun (%s).", get_name(), gun.tname() );
+        debugmsg( "%s tried to fire non-gun (%s).", char_self.get_name(), gun.tname() );
         return 0;
     }
     if( gun.has_flag( flag_CHOKE ) && !gun.ammo_effects().count( ammo_effect_SHOT ) ) {
-        add_msg_if_player( _( "A shotgun equipped with choke cannot fire slugs." ) );
+        char_self.add_msg_if_player( _( "A shotgun equipped with choke cannot fire slugs." ) );
         return 0;
     }
     if( gun.ammo_required() > 0 && !gun.ammo_remaining( ) && !ammo ) {
@@ -422,14 +425,14 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
         return 0;
     }
     bool is_mech_weapon = false;
-    if( is_mounted() &&
-        body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+    if( char_self.is_mounted() &&
+        char_self.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
         is_mech_weapon = true;
     }
 
     // cap our maximum burst size by ammo and energy
     if( !gun.has_flag( flag_VEHICLE ) && !ammo ) {
-        shots = std::min( shots, gun.shots_remaining( here, this ) );
+        shots = std::min( shots, gun.shots_remaining( here, (&char_self) ) );
     } else if( gun.ammo_required() ) {
         // This checks ammo only. Vehicle turret energy drain is handled elsewhere.
         const int ammo_left = ammo ? ammo.get_item()->count() : gun.ammo_remaining( );
@@ -446,23 +449,23 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
         return 0;
     }
 
-    if( is_mounted() && get_steed_type() == steed_type::ANIMAL ) {
+    if( char_self.is_mounted() && char_self.get_steed_type() == steed_type::ANIMAL ) {
         const riding_config &config = get_riding_config();
-        practice( skill_swimming, config.ranged_practice );
+        char_self.practice( skill_swimming, config.ranged_practice );
         const time_duration practice_time = time_duration::from_seconds(
                                                 config.proficiency_practice_seconds );
-        practice_proficiency( config.mounted_combat_proficiency, practice_time );
-        if( has_proficiency( config.mounted_combat_proficiency ) ) {
-            practice_proficiency( config.mounted_ranged_proficiency, practice_time );
+        char_self.practice_proficiency( config.mounted_combat_proficiency, practice_time );
+        if( char_self.has_proficiency( config.mounted_combat_proficiency ) ) {
+            char_self.practice_proficiency( config.mounted_ranged_proficiency, practice_time );
         }
     }
 
     // usage of any attached bipod is dependent upon terrain or on being prone
-    bool bipod = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_MOUNTABLE, pos_bub( here ) ) ||
-                 is_prone();
+    bool bipod = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_MOUNTABLE, char_self.pos_bub( here ) ) ||
+                 char_self.is_prone();
     if( !bipod ) {
-        if( const optional_vpart_position vp = here.veh_at( pos_abs( ) ) ) {
-            bipod = vp->vehicle().has_part( pos_abs( ), "MOUNTABLE" );
+        if( const optional_vpart_position vp = here.veh_at( char_self.pos_abs( ) ) ) {
+            bipod = vp->vehicle().has_part( char_self.pos_abs( ), "MOUNTABLE" );
         }
     }
 
@@ -471,24 +474,24 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
     /** @EFFECT_RIFLE improves recoil control during automatic fire */
     /** @EFFECT_SHOTGUN improves recoil control during automatic fire */
     const skill_id gun_skill = gun.gun_skill();
-    const float gun_skill_level = get_skill_level( gun_skill );
+    const float gun_skill_level = char_self.get_skill_level( gun_skill );
     const double absorb = std::min( gun_skill_level, static_cast<float>( MAX_SKILL ) ) /
                           static_cast<double>( MAX_SKILL * 2 );
     std::optional<firearm_burst_recoil> recoil_control;
     if( firing_rpm > 0 && shots > 1 &&
-        ( sweep_targets || ( !gun.has_flag( flag_VEHICLE ) && !is_fake() && !is_mech_weapon ) ) ) {
-        recoil_control.emplace( get_arm_str(), gun_skill_level, firing_rpm );
+        ( sweep_targets || ( !gun.has_flag( flag_VEHICLE ) && !char_self.is_fake() && !is_mech_weapon ) ) ) {
+        recoil_control.emplace( ccb::domains::character::get_arm_str( char_self ), gun_skill_level, firing_rpm );
     }
     double burst_recoil = 0.0;
 
     itype_id gun_id = gun.typeId();
     const int attack_moves = spend_attack_moves
-                             ? time_to_attack( *this, *gun_id ) + action_time( *this, *gun_id )
+                             ? time_to_attack( char_self, *gun_id ) + action_time( char_self, *gun_id )
                              : 0;
-    const int reload_moves = reload_and_shoot_time( *this, ammo );
-    const int burst_speed = spend_burst_moves ? get_speed() : 0;
+    const int reload_moves = reload_and_shoot_time( char_self, ammo );
+    const int burst_speed = spend_burst_moves ? char_self.get_speed() : 0;
     add_msg_debug( debugmode::DF_RANGED, "Gun skill (%s) %g", gun_skill.c_str(),
-                   get_skill_level( gun_skill ) ) ;
+                   char_self.get_skill_level( gun_skill ) ) ;
     tripoint_bub_ms aim = target;
     int curshot = 0;
     std::chrono::steady_clock::time_point sound_burst_start;
@@ -499,43 +502,43 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
     // post-shot hurt_part / skill-practice blocks still need to read
     // it for the shots that already fired.
     const islot_gun *const original_gun = gun.is_gun() ? gun.type->gun.get() : nullptr;
-    const tripoint_bub_ms sweep_origin = pos_bub( here );
+    const tripoint_bub_ms sweep_origin = char_self.pos_bub( here );
     while( curshot != shots ) {
         if( sweep_targets ) {
             aim = ( *sweep_targets )[curshot];
-            if( !here.inbounds( aim ) || aim == sweep_origin || pos_bub( here ) != sweep_origin ) {
+            if( !here.inbounds( aim ) || aim == sweep_origin || char_self.pos_bub( here ) != sweep_origin ) {
                 break;
             }
         }
         // Special handling for weapons where we supply the ammo separately (i.e. ammo is populated)
         // instead of it being loaded into the weapon, reload right before firing.
         if( !!ammo && !gun.ammo_remaining( ) ) {
-            if( !gun.reload( *this, ammo, 1 ) ) {
+            if( !gun.reload( char_self, ammo, 1 ) ) {
                 break;
             }
-            burn_energy_arms( - gun.get_min_str() * static_cast<int>( 0.006f *
+            ccb::domains::character::burn_energy_arms( char_self,  - gun.get_min_str() * static_cast<int>( 0.006f *
                     get_option<int>( "PLAYER_MAX_STAMINA_BASE" ) ) );
         }
 
-        if( !handle_gun_damage( gun ) ) {
+        if( !ccb::domains::character::handle_gun_damage( char_self,  gun ) ) {
             break;
         }
-        if( !handle_gun_overheat( gun ) ) {
+        if( !ccb::domains::character::handle_gun_overheat( char_self,  gun ) ) {
             break;
         }
 
         // If this is a vehicle mounted turret, which vehicle is it mounted on?
-        const vehicle *in_veh = has_effect( effect_on_roof ) ? veh_pointer_or_null( here.veh_at(
-                pos_bub( here ) ) ) : nullptr;
+        const vehicle *in_veh = char_self.has_effect( effect_on_roof ) ? veh_pointer_or_null( here.veh_at(
+                char_self.pos_bub( here ) ) ) : nullptr;
 
         // Add gunshot noise
-        make_gun_sound_effect( *this, shots > 1, &gun );
+        make_gun_sound_effect( char_self, shots > 1, &gun );
         if( firing_rpm > 0 && curshot == 0 ) {
             sound_burst_start = std::chrono::steady_clock::now();
         }
-        sfx::generate_gun_sound( *this, gun, firing_rpm, curshot, sound_burst_start );
+        sfx::generate_gun_sound( char_self, gun, firing_rpm, curshot, sound_burst_start );
         // Muzzle flash light overlay (visible, loud firearms only).
-        make_gun_flash_effect( *this, aim, gun );
+        make_gun_flash_effect( char_self, aim, gun );
 
         weakpoint_attack wp_attack;
         wp_attack.weapon = &gun;
@@ -544,20 +547,20 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
         // get ammo_id in gun for event character_ranged_attacks_monster. If no ammo, use itype_id::NULL_ID()
         itype_id projectile_use_ammo_id = gun.has_ammo_data() ? gun.ammo_data()->get_id() :
                                           itype_id::NULL_ID();
-        projectile proj = make_gun_projectile( gun, *this );
+        projectile proj = make_gun_projectile( gun, char_self );
 
         for( damage_unit &elem : proj.impact.damage_units ) {
-            elem.amount = enchantment_cache->modify_value( enchant_vals::mod::RANGED_DAMAGE, elem.amount );
-            elem.res_pen = enchantment_cache->modify_value( enchant_vals::mod::RANGED_ARMOR_PENETRATION,
+            elem.amount = char_self.enchantment_cache->modify_value( enchant_vals::mod::RANGED_DAMAGE, elem.amount );
+            elem.res_pen = char_self.enchantment_cache->modify_value( enchant_vals::mod::RANGED_ARMOR_PENETRATION,
                 elem.res_pen );
         }
 
-        dispersion_sources dispersion = total_gun_dispersion( gun, recoil_total() + burst_recoil,
+        dispersion_sources dispersion = ccb::domains::character::total_gun_dispersion( char_self,  gun, ccb::domains::character::recoil_total( char_self ) + burst_recoil,
             proj.shot_spread );
-        dispersion.add_range( dispersion_variance() );
+        dispersion.add_range( ccb::domains::character::dispersion_variance( char_self ) );
 
         dealt_projectile_attack shot;
-        projectile_attack( shot, proj, &here, pos_bub( here ), aim, dispersion, this, in_veh, wp_attack );
+        projectile_attack( shot, proj, &here, char_self.pos_bub( here ), aim, dispersion, (&char_self), in_veh, wp_attack );
         if( !shot.targets_hit.empty() ) {
             hits++;
         }
@@ -567,17 +570,17 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
                 continue;
             }
             if( monster *const m = hit_entry.first->as_monster() ) {
-                cata::event e = cata::event::make<event_type::character_ranged_attacks_monster>( getID(), gun_id,
+                cata::event e = cata::event::make<event_type::character_ranged_attacks_monster>( char_self.getID(), gun_id,
                     projectile_use_ammo_id,
                     false,
                     m->type->id );
-                get_event_bus().send_with_talker( this, m, e );
+                get_event_bus().send_with_talker( (&char_self), m, e );
             } else if( Character *const c = hit_entry.first->as_character() ) {
-                cata::event e = cata::event::make<event_type::character_ranged_attacks_character>( getID(), gun_id,
+                cata::event e = cata::event::make<event_type::character_ranged_attacks_character>( char_self.getID(), gun_id,
                     projectile_use_ammo_id,
                     false,
                     c->getID(), c->get_name() );
-                get_event_bus().send_with_talker( this, c, e );
+                get_event_bus().send_with_talker( (&char_self), c, e );
             }
             if( shot.proj.multishot ) {
                 // TODO: Pull projectile name from the ammo entry.
@@ -586,7 +589,7 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
             }
         }
         if( shot.headshot ) {
-            get_event_bus().send<event_type::character_gets_headshot>( getID() );
+            get_event_bus().send<event_type::character_gets_headshot>( char_self.getID() );
         }
         curshot++;
 
@@ -595,8 +598,8 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
             break;
         }
 
-        const int qty = gun.gun_recoil( *this, bipod );
-        const double recoil_scale = enchantment_cache->modify_value(
+        const int qty = gun.gun_recoil( char_self, bipod );
+        const double recoil_scale = char_self.enchantment_cache->modify_value(
                                         enchant_vals::mod::RECOIL_MODIFIER, 5.0 );
         if( recoil_control ) {
             burst_recoil = recoil_control->after_shot( qty ) * std::max( 0.0, recoil_scale / 5.0 );
@@ -611,22 +614,22 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
             if( gun.gun_current_mode().flags.count( "VOLLEY" ) ) {
                 delay += added_recoil;
             } else {
-                body_state_.recoil += added_recoil;
+                char_self.body_state().recoil += added_recoil;
             }
         }
 
         const itype_id current_ammo = gun.ammo_current();
 
-        if( has_unfulfilled_pyromania() ) {
+        if( ccb::domains::character::has_unfulfilled_pyromania( char_self ) ) {
             const std::set<ammotype> &at = gun.ammo_types();
             if( at.count( ammo_flammable ) ) {
-                fulfill_pyromania_msg( string_format(
+                ccb::domains::character::fulfill_pyromania_msg( char_self,  string_format(
                                            _( "You feel a surge of euphoria as flames roar out of the %s!" ),
                                            gun.tname() ) );
             } else if( at.count( ammo_66mm ) || at.count( ammo_120mm ) || at.count( ammo_84x246mm ) ||
                        at.count( ammo_m235 ) || at.count( ammo_atgm ) || at.count( ammo_RPG_7 ) ||
                        at.count( ammo_homebrew_rocket ) ) {
-                fulfill_pyromania_msg_std();
+                ccb::domains::character::fulfill_pyromania_msg_std( char_self );
             }
         }
 
@@ -634,21 +637,21 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
             // Vehicle turret passes nullptr carrier so multimag_drain skips
             // player UPS/bionic. Vehicle is billed via drain_back_multimag
             // in turret_data::post_fire.
-            Character *drain_carrier = gun.has_flag( flag_VEHICLE ) ? nullptr : this;
-            if( gun.consume_one_shot( here, pos_bub( here ), drain_carrier ) != 1 ) {
+            Character *drain_carrier = gun.has_flag( flag_VEHICLE ) ? nullptr : (&char_self);
+            if( gun.consume_one_shot( here, char_self.pos_bub( here ), drain_carrier ) != 1 ) {
                 debugmsg( "Unexpected shortage of ammo whilst firing %s", gun.tname() );
                 break;
             }
         } else {
             const int required = gun.ammo_required();
-            if( gun.ammo_consume( required, here, pos_bub( here ), this ) != required ) {
+            if( gun.ammo_consume( required, here, char_self.pos_bub( here ), (&char_self) ) != required ) {
                 debugmsg( "Unexpected shortage of ammo whilst firing %s", gun.tname() );
                 break;
             }
             // Vehicle turrets drain vehicle battery and do not care about this
             if( !gun.has_flag( flag_VEHICLE ) ) {
                 const units::energy energ_req = gun.get_gun_energy_drain();
-                const units::energy drained = gun.energy_consume( energ_req, &here, pos_bub( here ), this );
+                const units::energy drained = gun.energy_consume( energ_req, &here, char_self.pos_bub( here ), (&char_self) );
                 if( drained < energ_req ) {
                     debugmsg( "Unexpected shortage of energy whilst firing %s. Required: %i J, drained: %i J",
                               gun.tname(), units::to_joule( energ_req ), units::to_joule( drained ) );
@@ -658,7 +661,7 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
         }
 
         if( !current_ammo.is_null() ) {
-            cycle_action( gun, current_ammo, &here, pos_bub( here ) );
+            cycle_action( gun, current_ammo, &here, char_self.pos_bub( here ) );
         }
 
         if( gun_skill == skill_launcher ) {
@@ -666,14 +669,14 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
         }
     }
     // Carry the last shot's aim displacement into the next trigger pull.
-    body_state_.recoil += burst_recoil;
+    char_self.body_state().recoil += burst_recoil;
 
     // Interrupted bursts only occupy the time spent firing, with one interval for a failed trigger.
     const int burst_moves = spend_burst_moves
                             ? firearm_burst_move_cost( std::max( 1, curshot ), firing_rpm, burst_speed )
                             : 0;
     const int64_t total_moves = static_cast<int64_t>( attack_moves ) + reload_moves + burst_moves;
-    mod_moves( -static_cast<int>( std::min<int64_t>( total_moves, std::numeric_limits<int>::max() ) ) );
+    char_self.mod_moves( -static_cast<int>( std::min<int64_t>( total_moves, std::numeric_limits<int>::max() ) ) );
 
     const islot_gun *firing = original_gun;
     if( !firing && gun.is_gun() ) {
@@ -681,8 +684,8 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
     }
     if( firing != nullptr ) {
         for( const std::pair<const bodypart_str_id, int> &hurt_part : firing->hurt_part_when_fired ) {
-            apply_damage( nullptr, bodypart_id( hurt_part.first ), hurt_part.second );
-            add_msg_player_or_npc( _( "Your %s is hurt by the recoil!" ),
+            char_self.apply_damage( nullptr, bodypart_id( hurt_part.first ), hurt_part.second );
+            char_self.add_msg_player_or_npc( _( "Your %s is hurt by the recoil!" ),
                                    _( "<npcname>'s %s is hurt by the recoil!" ),
                                    body_part_name_accusative( bodypart_id( hurt_part.first ) ) );
         }
@@ -690,16 +693,16 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
 
     // Practice the base gun skill proportionally to number of hits, but always by one.
     if( firing != nullptr && !gun.has_flag( flag_WONT_TRAIN_MARKSMANSHIP ) ) {
-        practice( skill_gun, ( hits + 1 ) * 5 );
+        char_self.practice( skill_gun, ( hits + 1 ) * 5 );
     }
     // launchers train weapon skill for both hits and misses.
     int practice_units = gun_skill == skill_launcher ? curshot : hits;
-    practice( gun_skill, ( practice_units + 1 ) * 5 );
+    char_self.practice( gun_skill, ( practice_units + 1 ) * 5 );
 
     if( curshot > 0 ) {
         cata::lua_platform::dispatch_native_hook(
         "on_shoot", {
-            { "character", static_cast<const Character *>( this ) },
+            { "character", static_cast<const Character *>( (&char_self) ) },
             { "weapon", static_cast<const item *>( &gun ) },
             {
                 "target", cata::lua_platform::native_callback_point {
@@ -725,25 +728,25 @@ int Character::fire_gun_impl( map &here, const tripoint_bub_ms &target, int shot
 
     if( gun.has_flag( flag_RELOAD_AND_SHOOT ) ) {
         // Reset aim for bows and other reload-and-shoot weapons.
-        body_state_.recoil = MAX_RECOIL;
+        char_self.body_state().recoil = MAX_RECOIL;
     } else {
         if( !recoil_control ) {
-            body_state_.recoil += enchantment_cache->modify_value( enchant_vals::mod::RECOIL_MODIFIER, delay );
+            char_self.body_state().recoil += char_self.enchantment_cache->modify_value( enchant_vals::mod::RECOIL_MODIFIER, delay );
         }
         if( is_mech_weapon ) {
             // mechs can handle recoil far better. they are built around their main gun.
             // TODO: shouldn't this affect only recoil accumulated during this function?
-            body_state_.recoil = body_state_.recoil / 2;
+            char_self.body_state().recoil = char_self.body_state().recoil / 2;
         }
 
-        body_state_.recoil += get_action_penalty( here, *this, gun );
+        char_self.body_state().recoil += get_action_penalty( here, char_self, gun );
 
         // Cap
-        body_state_.recoil = std::min( MAX_RECOIL, body_state_.recoil );
+        char_self.body_state().recoil = std::min( MAX_RECOIL, char_self.body_state().recoil );
     }
 
-    if( is_avatar() ) {
-        as_avatar()->mark_aim_cache_dirty();
+    if( char_self.is_avatar() ) {
+        char_self.as_avatar()->mark_aim_cache_dirty();
     }
 
     return curshot;

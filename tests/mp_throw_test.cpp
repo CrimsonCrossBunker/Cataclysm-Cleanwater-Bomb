@@ -58,6 +58,9 @@
 #include "skill.h"
 #include "sling.h"
 #include "type_id.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const itype_id itype_test_backpack( "test_backpack" );
 static const itype_id itype_test_sling_payload( "test_sling_payload" );
@@ -141,7 +144,7 @@ TEST_CASE( "authoritative_throw_matches_native_damage_cost_and_rng", "[multiplay
     npc &who = fixture.remote();
     avatar &reference = get_avatar();
     prepare_thrower( reference, tripoint_bub_ms( 60, 80, 0 ) );
-    REQUIRE( who.get_cardiofit() == reference.get_cardiofit() );
+    REQUIRE( ccb::domains::character::get_cardiofit( who ) == ccb::domains::character::get_cardiofit( reference ) );
     REQUIRE( who.get_stamina_max() == reference.get_stamina_max() );
     auto victim = make_shared_fast<monster>( mon_test_zombie,
                   tripoint_bub_ms( 65, 60, 0 ) );
@@ -194,7 +197,7 @@ TEST_CASE( "throw_preparation_uses_selected_disposal_and_keeps_cancel_cost",
     cata_mp::throw_intent intent = cata_mp::make_throw_intent( who, source );
     intent.disposition = item_disposition{ "drop", 0, 0 };
     const int before_moves = who.get_moves();
-    const int retrieve_cost = who.item_handling_cost( *source, true, INVENTORY_HANDLING_PENALTY );
+    const int retrieve_cost = ccb::domains::character::item_handling_cost( who,  *source, true, INVENTORY_HANDLING_PENALTY );
     // No target represents canceling the targeting UI after choosing preparation.
     CHECK_FALSE( cata_mp::execute_throw_intent( who, get_map(), intent ) );
     REQUIRE( who.get_wielded_item() );
@@ -474,7 +477,7 @@ TEST_CASE( "authoritative_sling_rejections_do_not_light_or_consume_ammo",
         CHECK_FALSE( can_launch_sling( who, ammo ).success() );
     }
     SECTION( "underwater" ) {
-        who.set_underwater( true );
+        ccb::domains::character::set_underwater( who,  true );
     }
     SECTION( "ground_ammunition" ) {
         item_location ground = get_map().add_item_or_charges_ret_loc( who.pos_bub(), *ammo );

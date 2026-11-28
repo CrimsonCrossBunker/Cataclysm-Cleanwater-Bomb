@@ -42,6 +42,11 @@
 #include "vehicle_uid.h"
 #include "vertical_movement.h"
 #include "vpart_position.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace ccb::domains::movement
 {
@@ -116,7 +121,7 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
                                _( "You can't climb because your arms are too damaged or encumbered." ) );
         return false;
     }
-    const int cost = who.climbing_cost( pos, stairs );
+    const int cost = ccb::domains::character::climbing_cost( who,  pos, stairs );
     add_msg_debug( debugmode::DF_GAME, "Climb cost %d", cost );
     const bool can_climb_here = cost > 0 || who.has_flag( json_flag_CLIMB_NO_LADDER ) ||
                                 wall_cling || climb_flying;
@@ -139,7 +144,7 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
                        string_format(
                            _( "You can't climb because you have to wield a %s with both hands.\n\nPut it away?" ),
                            weapon->tname() ) ) ) {
-            if( !who.unwield() ) {
+            if( !ccb::domains::character::unwield( who ) ) {
                 return false;
             }
         } else {
@@ -157,10 +162,10 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
     climbing = true;
     climbing_aid = climbing_aid_furn_CLIMBABLE;
     if( climb_flying ) {
-        who.set_activity_level( MODERATE_EXERCISE );
+        ccb::domains::character::set_activity_level( who,  MODERATE_EXERCISE );
         move_cost = 100;
     } else {
-        who.set_activity_level( EXTRA_EXERCISE );
+        ccb::domains::character::set_activity_level( who,  EXTRA_EXERCISE );
         move_cost = cost == 0 ? 1000 : cost + 500;
     }
 
@@ -214,12 +219,12 @@ bool handle_vertical_water_step( Character &who, const map &here, const tripoint
                 who.add_msg_if_player( m_info, _( "You can't dive while walking on water." ) );
                 return false;
             }
-            who.set_underwater( true );
+            ccb::domains::character::set_underwater( who,  true );
             who.add_msg_if_player( _( "You dive underwater!" ) );
             submerging = true;
         } else if( movez == 1 && who.is_underwater() ) {
-            if( who.swim_speed() < 500 || who.shoe_type_count( itype_swim_fins ) ) {
-                who.set_underwater( false );
+            if( ccb::domains::character::swim_speed( who ) < 500 || ccb::domains::character::shoe_type_count( who,  itype_swim_fins ) ) {
+                ccb::domains::character::set_underwater( who,  false );
                 who.add_msg_if_player( _( "You surface." ) );
                 surfacing = true;
             } else {
@@ -229,7 +234,7 @@ bool handle_vertical_water_step( Character &who, const map &here, const tripoint
         }
     } else if( here.has_flag( ter_furn_flag::TFLAG_WATER_CUBE, pos ) ) {
         if( !who.is_underwater() ) {
-            who.set_underwater( true );
+            ccb::domains::character::set_underwater( who,  true );
         }
         if( movez == -1 ) {
             if( target_ter->has_flag( ter_furn_flag::TFLAG_WATER_CUBE ) ) {
@@ -485,8 +490,8 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         if( wall_cling && !here.has_floor_or_support( pos ) ) {
             climbing = true;
             climbing_aid = climbing_aid_ability_WALL_CLING;
-            who.set_activity_level( EXTRA_EXERCISE );
-            who.burn_energy_all( -750 );
+            ccb::domains::character::set_activity_level( who,  EXTRA_EXERCISE );
+            ccb::domains::character::burn_energy_all( who,  -750 );
             move_cost += 500;
         } else if( ccb::internal::game_split::phasing_move_enchant(
                        who, dest_phase, who.calculate_by_enchantment( 0, enchant_vals::mod::PHASE_DISTANCE ) ) ) {
@@ -554,7 +559,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         return;
     }
     if( const Character *other = creatures.creature_at<Character>( stairs ) ) {
-        if( other != &who && ( other->is_avatar() || other->is_player_controlled() ) ) {
+        if( other != &who && ( other->is_avatar() || ccb::domains::character::is_player_controlled( *(other) ) ) ) {
             who.add_msg_if_player( _( "Another player is blocking the stairs." ) );
             return;
         }
@@ -584,7 +589,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         }
     } else if( !who.body_state().in_vehicle ) {
         who.mod_moves( -move_cost );
-        who.burn_energy_all( -move_cost );
+        ccb::domains::character::burn_energy_all( who,  -move_cost );
     }
     if( surfacing || submerging ) {
         return;

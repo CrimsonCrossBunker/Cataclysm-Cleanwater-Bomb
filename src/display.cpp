@@ -46,6 +46,9 @@
 #include "weather.h"
 #include "weather_type.h"
 #include "widget.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_bite( "bite" );
 static const efftype_id effect_bleed( "bleed" );
@@ -559,7 +562,7 @@ std::pair<std::string, nc_color> display::safe_mode_text_color( const bool class
 
 std::pair<std::string, nc_color> display::weariness_text_color( const Character &u )
 {
-    std::pair<translation, nc_color> trans_color = display::weariness_text_color( u.weariness_level() );
+    std::pair<translation, nc_color> trans_color = display::weariness_text_color( ccb::domains::character::weariness_level( u ) );
     return std::make_pair( trans_color.first.translated(), trans_color.second );
 }
 
@@ -582,9 +585,9 @@ std::pair<translation, nc_color> display::weariness_text_color( size_t weariness
 
 std::pair<std::string, nc_color> display::weary_malus_text_color( const Character &u )
 {
-    const float act_level = u.instantaneous_activity_level();
+    const float act_level = ccb::domains::character::instantaneous_activity_level( u );
     nc_color act_color;
-    if( u.exertion_adjusted_move_multiplier( act_level ) < 1.0 ) {
+    if( ccb::domains::character::exertion_adjusted_move_multiplier( u,  act_level ) < 1.0 ) {
         act_color = c_red;
     } else {
         act_color = c_light_gray;
@@ -611,19 +614,19 @@ std::string display::activity_level_str( float level )
 
 std::string display::activity_malus_str( const Character &u )
 {
-    const float act_level = u.instantaneous_activity_level();
-    const float exertion_mult = u.exertion_adjusted_move_multiplier( act_level ) ;
+    const float act_level = ccb::domains::character::instantaneous_activity_level( u );
+    const float exertion_mult = ccb::domains::character::exertion_adjusted_move_multiplier( u,  act_level ) ;
     const int malus_value = ( 1 / exertion_mult ) * 100 - 100;
     return string_format( "+%3d%%", malus_value );
 }
 
 std::pair<std::string, nc_color> display::activity_text_color( const Character &u )
 {
-    const float act_level = u.instantaneous_activity_level();
+    const float act_level = ccb::domains::character::instantaneous_activity_level( u );
     const std::string act_text = display::activity_level_str( act_level );
 
     nc_color act_color;
-    if( u.exertion_adjusted_move_multiplier( act_level ) < 1.0 ) {
+    if( ccb::domains::character::exertion_adjusted_move_multiplier( u,  act_level ) < 1.0 ) {
         act_color = c_red;
     } else {
         act_color = c_light_gray;
@@ -666,7 +669,7 @@ std::pair<std::string, nc_color> display::thirst_text_color( const Character &u 
 std::pair<std::string, nc_color> display::hunger_text_color( const Character &u )
 {
     // NPCs who do not need food have no hunger
-    if( !u.needs_food() ) {
+    if( !ccb::domains::character::needs_food( u ) ) {
         return std::make_pair( _( "Without Hunger" ), c_white );
     }
     // clang 3.8 has some sort of issue where if the initializer list contains const arguments,
@@ -699,7 +702,7 @@ std::pair<std::string, nc_color> display::weight_text_color( const Character &u 
     // Remove after 0.J.
     // NPCs with the default mod should always be spawned at healthy weight. But some older saves had NPCs generated without normal weight.
     // Just in case, debug mode always shows the real value.
-    if( !u.needs_food() && !debug_mode ) {
+    if( !ccb::domains::character::needs_food( u ) && !debug_mode ) {
         return { _( translate_marker( "Normal" ) ), c_light_gray };
     }
     const float bmi = u.get_bmi_fat();
@@ -1294,7 +1297,7 @@ std::string display::colorized_overmap_text( const avatar &u, const int width, c
     const int bottom = height + top - 1;
 
     oter_display_options opts( center_xyz,
-                               u.overmap_modified_sight_range( g->light_level( u.posz() ) ) );
+                               ccb::domains::character::overmap_modified_sight_range( u,  g->light_level( u.posz() ) ) );
     opts.showhordes = true;
     if( !mission_xyz.is_invalid() ) {
         opts.mission_target = mission_xyz;

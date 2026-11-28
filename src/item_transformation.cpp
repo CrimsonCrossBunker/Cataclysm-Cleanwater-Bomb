@@ -12,6 +12,8 @@
 #include "pocket_type.h"
 #include "ret_val.h"
 #include "rng.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const flag_id json_flag_BOMB( "BOMB" );
 static const flag_id json_flag_RADIO_ACTIVATION( "RADIO_ACTIVATION" );
@@ -134,12 +136,12 @@ void item_transformation::transform( Character *carrier, item &it, bool dont_tak
 
         } else {
             carrier->calc_encumbrance();
-            carrier->update_bodytemp();
-            carrier->on_worn_item_transform( obj_copy, it );
+            ccb::domains::character::update_bodytemp( *(carrier) );
+            ccb::domains::character::on_worn_item_transform( *(carrier),  obj_copy, it );
         }
     }
 
     if( carrier ) {
-        carrier->clear_inventory_search_cache();
+        ccb::domains::character::clear_inventory_search_cache( *(carrier) );
     }
 }

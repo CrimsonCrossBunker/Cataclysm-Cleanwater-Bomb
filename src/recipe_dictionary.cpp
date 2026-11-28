@@ -53,6 +53,7 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "visitable.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const flag_id json_flag_NUTRIENT_OVERRIDE( "NUTRIENT_OVERRIDE" );
 
@@ -350,7 +351,7 @@ std::vector<const recipe *> recipe_subset::search(
                 }
 
                 std::vector<const Character *> knowing_helpers;
-                for( const Character *helper : crafter_ref.get_crafting_group() ) {
+                for( const Character *helper : ccb::domains::character::get_crafting_group( crafter_ref ) ) {
                     if( crafter_ref.getID() != helper->getID() && helper->knows_recipe( r ) ) {
                         knowing_helpers.push_back( helper );
                     }

@@ -77,6 +77,7 @@
 #include "units.h"
 #include "vitamin.h"
 #include "vpart_position.h"
+#include "domains/character/char_combat_ops.h"
 
 static std::map<spell_id, spell_migration> spell_migrations;
 
@@ -87,12 +88,12 @@ bool spell::casting_time_encumbered( const Character &guy ) const
     int encumb = 0;
     if( !has_flag( spell_flag::NO_LEGS ) && temp_somatic_difficulty_multiplyer > 0 ) {
         // the first 20 points of encumbrance combined is ignored
-        encumb += std::max( 0, guy.avg_encumb_of_limb_type( bp_type::leg ) - 10 );
+        encumb += std::max( 0, ccb::domains::character::avg_encumb_of_limb_type( guy,  bp_type::leg ) - 10 );
     }
     if( has_flag( spell_flag::SOMATIC ) && !guy.has_flag( json_flag_SUBTLE_SPELL ) &&
         temp_somatic_difficulty_multiplyer > 0 ) {
         // the first 20 points of encumbrance combined is ignored
-        encumb += std::max( 0, guy.avg_encumb_of_limb_type( bp_type::arm ) - 10 );
+        encumb += std::max( 0, ccb::domains::character::avg_encumb_of_limb_type( guy,  bp_type::arm ) - 10 );
     }
     return encumb > 0;
 }
@@ -101,7 +102,7 @@ bool spell::energy_cost_encumbered( const Character &guy ) const
 {
 
     if( !no_hands() && !guy.has_flag( json_flag_SUBTLE_SPELL ) ) {
-        return std::max( 0, guy.avg_encumb_of_limb_type( bp_type:: hand ) - 5 ) >
+        return std::max( 0, ccb::domains::character::avg_encumb_of_limb_type( guy,  bp_type:: hand ) - 5 ) >
                0;
     }
     return false;

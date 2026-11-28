@@ -34,6 +34,8 @@
 #include "veh_type.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 class field;
 
@@ -970,7 +972,7 @@ static std::vector<tripoint_bub_ms> try_straight_grab_path(
 
 bool has_grabbed_single_tile_vehicle( const Character &you, const map &here )
 {
-    if( you.get_grab_type() != object_type::VEHICLE || !you.grab_matches( here ) ) {
+    if( you.get_grab_type() != object_type::VEHICLE || !ccb::domains::character::grab_matches( you,  here ) ) {
         return false;
     }
     const tripoint_bub_ms veh_pos = you.pos_bub() + you.body_state().grab_point;
@@ -989,7 +991,7 @@ std::vector<tripoint_bub_ms> route_with_grab(
 {
     std::vector<tripoint_bub_ms> ret;
 
-    if( you.get_grab_type() != object_type::VEHICLE || !you.grab_matches( here ) ) {
+    if( you.get_grab_type() != object_type::VEHICLE || !ccb::domains::character::grab_matches( you,  here ) ) {
         return ret;
     }
 
@@ -1023,7 +1025,7 @@ std::vector<tripoint_bub_ms> route_with_grab(
     const pathfinding_cache &pf_cache = here.get_pathfinding_cache_ref( start.z() );
 
     // Cache arm strength for strength checks
-    const int cached_arm_str = you.get_arm_str();
+    const int cached_arm_str = ccb::domains::character::get_arm_str( you );
 
     // Fast path: if grab is aligned with travel direction, check the
     // straight line before spinning up the full A* with its 157K-state arrays.

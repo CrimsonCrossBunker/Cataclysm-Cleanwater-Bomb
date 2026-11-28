@@ -26,6 +26,7 @@
 #include "vehicle.h"
 #include "vehicle_control.h"
 #include "vpart_range.h"
+#include "domains/character/char_crafting_ops.h"
 
 namespace
 {
@@ -307,7 +308,7 @@ std::optional<vehicle_control_selection> query_vehicle_appliance( Character &who
             }
             temp_crafting_inventory nearby;
             nearby.form_from_map( who.pos_bub(), pickup_range, &who );
-            choice.detergent = who.select_item_component( { item_comp( types[selected], 5 ) }, 1,
+            choice.detergent = ccb::domains::character::select_item_component( who,  { item_comp( types[selected], 5 ) }, 1,
                                nearby, true, is_crafting_component );
             if( choice.detergent->use_from == usage_from::cancel ) {
                 return std::nullopt;

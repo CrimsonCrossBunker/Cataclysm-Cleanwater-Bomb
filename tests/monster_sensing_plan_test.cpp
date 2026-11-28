@@ -15,6 +15,7 @@
 #include "units.h"
 #include "veh_type.h"
 #include "vehicle.h"
+#include "domains/character/char_movement_ops.h"
 
 // Owner sensing fixtures: all game state queries happen synchronously in plan().
 TEST_CASE( "monster_pet_follow_plan_keeps_visibility_and_stair_rules", "[monster][goal_policy]" )
@@ -34,7 +35,7 @@ TEST_CASE( "monster_pet_follow_plan_keeps_visibility_and_stair_rules", "[monster
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 0 );
     here.build_map_cache( 0, true );
-    player.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( player );
     const auto previous = here.get_abs( { 55, 50, 0 } );
     pet.set_dest( previous );
     SECTION( "visible same-level owner" ) {
@@ -86,7 +87,7 @@ TEST_CASE( "monster_plan_can_select_a_cloaked_moving_vehicle_driver", "[monster]
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 0 );
     here.build_map_cache( 0, true );
-    player.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( player );
     // Vehicle/player setup can load ambient monsters. This fixture tests the
     // fallback to a vehicle driver only when no other target is available.
     clear_creatures();

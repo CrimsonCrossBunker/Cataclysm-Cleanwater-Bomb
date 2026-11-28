@@ -36,6 +36,8 @@
 #include "type_id.h"
 #include "uistate.h"
 #include "units.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 
 static const itype_id itype_9mm( "9mm" );
@@ -289,12 +291,12 @@ static int u_carry_amount( item &it )
     int remaining = INT_MAX;
     avatar &player_character = get_avatar();
 
-    player_character.can_stash_partial( it, remaining );
+    ccb::domains::character::can_stash_partial( player_character,  it, remaining );
     int amount = INT_MAX - remaining;
 
     const units::mass unitweight = it.weight() / ( it.count_by_charges() ? it.charges : 1 );
     if( unitweight > 0_gram ) {
-        const units::mass overburden_capacity = player_character.max_pickup_capacity() -
+        const units::mass overburden_capacity = ccb::domains::character::max_pickup_capacity( player_character ) -
                                                 player_character.weight_carried();
 
         // TODO: have it consider pocket weight_multiplier
@@ -388,7 +390,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
             knife_combat_map.set_var( "uid", knife_combat_uid );
 
             GIVEN( "there is not enough space in the inventory" ) {
-                REQUIRE_FALSE( u.can_stash( knife_combat_map ) );
+                REQUIRE_FALSE( ccb::domains::character::can_stash( u,  knife_combat_map ) );
 
                 WHEN( "trying to move the item" ) {
                     THEN( "item does not get transferred" ) {
@@ -404,7 +406,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
             AND_GIVEN( "there is enough space in the inventory for some" ) {
                 AND_GIVEN( "there is enough space in the inventory for some" ) {
                     u.inventory_state().worn.wear_item( u, backpack, false, false );
-                    REQUIRE( u.can_stash( knife_combat_map ) );
+                    REQUIRE( ccb::domains::character::can_stash( u,  knife_combat_map ) );
 
                     WHEN( "trying to move the item" ) {
                         do_activity( advinv, "MOVE_SINGLE_ITEM" );
@@ -457,7 +459,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                     CAPTURE( expected_transfered );
 
                     // Returns false if it cannot contain ALL items
-                    REQUIRE_FALSE( u.can_stash_partial( knife_combat_map, remaining_stash ) );
+                    REQUIRE_FALSE( ccb::domains::character::can_stash_partial( u,  knife_combat_map, remaining_stash ) );
                     CAPTURE( remaining_stash );
                     REQUIRE( remaining_stash > 0 );
                     REQUIRE( expected_transfered < num_items );
@@ -481,12 +483,12 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                             CHECK( u.amount_of( itype_knife_combat ) == expected_transfered );
                         }
                         AND_THEN( "adding an item would not overburden you" ) {
-                            CHECK( u.max_pickup_capacity() > u.weight_carried() + knife_combat.weight() );
+                            CHECK( ccb::domains::character::max_pickup_capacity( u ) > u.weight_carried() + knife_combat.weight() );
                         }
 
                         // you are volume restricted, not overburden restricted
                         AND_THEN( "you cannot fit more" ) {
-                            CHECK_FALSE( u.can_stash( knife_combat ) );
+                            CHECK_FALSE( ccb::domains::character::can_stash( u,  knife_combat ) );
                         }
                     }
 
@@ -501,10 +503,10 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                             CHECK( spane.get_cur_item_ptr()->stacks == expected_remaining );
                         }
                         AND_THEN( "you are not overburdened" ) {
-                            CHECK( u.max_pickup_capacity() > u.weight_carried() );
+                            CHECK( ccb::domains::character::max_pickup_capacity( u ) > u.weight_carried() );
                         }
                         AND_THEN( "no more items can be transfered" ) {
-                            CHECK_FALSE( u.can_stash( knife_combat, 1 ) );
+                            CHECK_FALSE( ccb::domains::character::can_stash( u,  knife_combat, 1 ) );
                             CHECK_FALSE( u.try_add( knife_combat, /**avoid=*/ nullptr,
                                                     /**original_inventory_item=*/ nullptr, /*allow_wield=*/ false ) );
                         }
@@ -513,7 +515,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
 
                 GIVEN( "there is enough space for all items" ) {
                     u.inventory_state().worn.wear_item( u, debug_backpack, false, false );
-                    REQUIRE( u.can_stash_partial( knife_combat_map, remaining_stash ) );
+                    REQUIRE( ccb::domains::character::can_stash_partial( u,  knife_combat_map, remaining_stash ) );
                     REQUIRE( remaining_stash == 0 );
 
                     int can_carry = u_carry_amount( knife_combat );
@@ -533,7 +535,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                             CHECK( spane.items.size() < static_cast<size_t>( num_items ) );
                         }
                         AND_THEN( "you are not overburdened" ) {
-                            CHECK( u.max_pickup_capacity() > u.weight_carried() );
+                            CHECK( ccb::domains::character::max_pickup_capacity( u ) > u.weight_carried() );
                         }
                     }
                 }
@@ -560,7 +562,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                         const int expected_transfered = u_carry_amount( map_i_9mm_ammo );
                         REQUIRE( expected_transfered < num_charges );
                         const int expected_remaining = num_charges - expected_transfered;
-                        u.can_stash_partial( i_9mm_ammo, left_over );
+                        ccb::domains::character::can_stash_partial( u,  i_9mm_ammo, left_over );
                         REQUIRE( left_over > 0 );
 
                         // they should behave exactly the same for charges (atleast until you can enter an amount in query_charges)
@@ -586,11 +588,11 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                         // but still transfers weight to character. No current item fits that, so make a custom one.
                         u.inventory_state().worn.wear_item( u, debug_heavy_backpack, false, false );
                         const int expected_transfered = u_carry_amount( map_i_9mm_ammo );
-                        REQUIRE( u.can_stash_partial( i_9mm_ammo, left_over ) );
+                        REQUIRE( ccb::domains::character::can_stash_partial( u,  i_9mm_ammo, left_over ) );
                         // can stash all items ignoring overburden
                         REQUIRE( left_over == 0 );
 
-                        const units::mass overburden_capacity = u.max_pickup_capacity() -
+                        const units::mass overburden_capacity = ccb::domains::character::max_pickup_capacity( u ) -
                                                                 u.weight_carried();
                         REQUIRE( map_i_9mm_ammo.weight() > overburden_capacity );
                         const int num_until_overburden = map_i_9mm_ammo.charges_per_weight( overburden_capacity );
@@ -622,7 +624,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                     left_over = num_can_fit;
 
                     recalc_panes( advinv );
-                    u.can_stash_partial( i_9mm_ammo, left_over );
+                    ccb::domains::character::can_stash_partial( u,  i_9mm_ammo, left_over );
                     REQUIRE( left_over == 0 );
 
                     WHEN( "transfering all" ) {

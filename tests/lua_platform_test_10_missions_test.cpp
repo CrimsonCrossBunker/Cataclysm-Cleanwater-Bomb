@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <character_id.h>
 #include <coordinates.h>
@@ -150,13 +151,13 @@ TEST_CASE( "lua_platform_active_mission_pages_preserve_native_order_and_tokens",
 {
     avatar owner;
     owner.normalize();
-    owner.setID( character_id( 7301 ), true );
-    owner.reset_all_missions();
+    ccb::domains::character::setID( owner,  character_id( 7301 ), true );
+    ccb::domains::character::reset_all_missions( owner );
     mission::clear_all();
     struct mission_test_cleanup {
         avatar &owner;
         ~mission_test_cleanup() {
-            owner.reset_all_missions();
+            ccb::domains::character::reset_all_missions( owner );
             mission::clear_all();
         }
     } cleanup{ owner };
@@ -273,18 +274,18 @@ TEST_CASE( "lua_platform_mission_abandon_matches_native_remove_first_match",
     avatar platform_owner;
     avatar native_owner;
     platform_owner.normalize();
-    platform_owner.setID( character_id( 7310 ), true );
+    ccb::domains::character::setID( platform_owner,  character_id( 7310 ), true );
     native_owner.normalize();
-    native_owner.setID( character_id( 7311 ), true );
-    platform_owner.reset_all_missions();
-    native_owner.reset_all_missions();
+    ccb::domains::character::setID( native_owner,  character_id( 7311 ), true );
+    ccb::domains::character::reset_all_missions( platform_owner );
+    ccb::domains::character::reset_all_missions( native_owner );
     mission::clear_all();
     struct mission_test_cleanup {
         avatar &platform_owner;
         avatar &native_owner;
         ~mission_test_cleanup() {
-            platform_owner.reset_all_missions();
-            native_owner.reset_all_missions();
+            ccb::domains::character::reset_all_missions( platform_owner );
+            ccb::domains::character::reset_all_missions( native_owner );
             mission::clear_all();
         }
     } cleanup{ platform_owner, native_owner };
@@ -498,13 +499,13 @@ TEST_CASE( "lua_platform_npc_mission_provider_preflights_exact_owner_and_rollbac
 
     npc provider;
     provider.normalize();
-    provider.setID( character_id( 7003 ), true );
+    ccb::domains::character::setID( provider,  character_id( 7003 ), true );
     avatar explicit_owner;
     explicit_owner.normalize();
-    explicit_owner.setID( character_id( 7004 ), true );
+    ccb::domains::character::setID( explicit_owner,  character_id( 7004 ), true );
     avatar wrong_owner;
     wrong_owner.normalize();
-    wrong_owner.setID( character_id( 7005 ), true );
+    ccb::domains::character::setID( wrong_owner,  character_id( 7005 ), true );
     const cata::lua_platform::game_handle provider_handle =
         cata::lua_platform::game_handle::from_creature(
             provider, { "npc", 7003, 0, 0, 0, {} }, runtime, world_generation );
@@ -603,7 +604,7 @@ TEST_CASE( "lua_platform_npc_mission_reward_calls_native_no_selection_path",
     avatar &active_avatar = get_avatar();
     npc provider;
     provider.normalize();
-    provider.setID( character_id( 7391 ), true );
+    ccb::domains::character::setID( provider,  character_id( 7391 ), true );
     provider.chatbin.mission_selected = nullptr;
 
     const cata::lua_platform::game_handle_runtime_owner_ptr runtime_owner =
@@ -663,7 +664,7 @@ TEST_CASE( "lua_platform_npc_mission_reward_calls_native_no_selection_path",
 
     avatar other_avatar;
     other_avatar.normalize();
-    other_avatar.setID( character_id( 7392 ), true );
+    ccb::domains::character::setID( other_avatar,  character_id( 7392 ), true );
     const cata::lua_platform::game_handle other_avatar_handle =
         cata::lua_platform::game_handle::from_creature(
             other_avatar, { "avatar", 7392, 0, 0, 0, {} },
@@ -689,8 +690,8 @@ TEST_CASE( "lua_npc_services_use_the_owned_dialogue_selection",
     npc &remote = spawn_npc( { 61, 60 }, "test_talker" );
     avatar &host = get_avatar();
     const on_out_of_scope cleanup( [&]() {
-        remote.reset_all_missions();
-        host.reset_all_missions();
+        ccb::domains::character::reset_all_missions( remote );
+        ccb::domains::character::reset_all_missions( host );
         clear_npcs();
     } );
     const auto control = g->player_controls().claim(
@@ -782,14 +783,14 @@ TEST_CASE( "lua_platform_npc_mission_provider_lifecycle_is_generation_safe",
 {
     avatar owner;
     clear_character( owner, true );
-    owner.setID( character_id( 7303 ), true );
+    ccb::domains::character::setID( owner,  character_id( 7303 ), true );
     clear_npcs();
-    owner.reset_all_missions();
+    ccb::domains::character::reset_all_missions( owner );
     mission::clear_all();
     struct mission_test_cleanup {
         avatar &owner;
         ~mission_test_cleanup() {
-            owner.reset_all_missions();
+            ccb::domains::character::reset_all_missions( owner );
             clear_npcs();
             mission::clear_all();
         }
@@ -844,7 +845,7 @@ TEST_CASE( "lua_platform_npc_mission_provider_lifecycle_is_generation_safe",
     runtime, active_world );
     avatar wrong_owner;
     clear_character( wrong_owner, true );
-    wrong_owner.setID( character_id( 7304 ), true );
+    ccb::domains::character::setID( wrong_owner,  character_id( 7304 ), true );
     const cata::lua_platform::game_handle wrong_owner_handle =
         cata::lua_platform::game_handle::from_creature(
             wrong_owner, { "avatar", 7304, 0, 0, 0, {} },
@@ -855,7 +856,7 @@ TEST_CASE( "lua_platform_npc_mission_provider_lifecycle_is_generation_safe",
             other_runtime, active_world );
     npc wrong_provider;
     wrong_provider.normalize();
-    wrong_provider.setID( character_id( 7305 ), true );
+    ccb::domains::character::setID( wrong_provider,  character_id( 7305 ), true );
     const cata::lua_platform::game_handle wrong_provider_handle =
         cata::lua_platform::game_handle::from_creature(
             wrong_provider, { "npc", 7305, 0, 0, 0, {} },
@@ -1088,7 +1089,7 @@ TEST_CASE( "lua_platform_npc_mission_provider_lifecycle_is_generation_safe",
     mission loaded_mission;
     loaded_mission.deserialize( saved_mission_object );
     REQUIRE( loaded_mission.generic_reward_claimed() );
-    owner.reset_all_missions();
+    ccb::domains::character::reset_all_missions( owner );
     provider->chatbin.missions.clear();
     provider->chatbin.missions_assigned.clear();
     provider->chatbin.mission_selected = nullptr;

@@ -117,6 +117,8 @@
 #include "mp_equipment.h"
 #include "mp_gamestate.h"
 #include "mp_melee.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 enum class direction : unsigned int;
 
@@ -308,7 +310,7 @@ void action_sleep()
         }
     }
     for( int i = 0; i < player_character.num_bionics(); i++ ) {
-        const bionic &bio = player_character.bionic_at_index( i );
+        const bionic &bio = ccb::domains::character::bionic_at_index( player_character,  i );
         if( !bio.powered ) {
             continue;
         }
@@ -324,7 +326,7 @@ void action_sleep()
             active.push_back( info.name.translated() );
         }
     }
-    for( auto &mut : player_character.get_functioning_mutations() ) {
+    for( auto &mut : ccb::domains::character::get_functioning_mutations( player_character ) ) {
         const mutation_branch &mdata = mut.obj();
         if( mdata.cost > 0 && player_character.has_active_mutation( mut ) ) {
             active.push_back( player_character.mutation_name( mut ) );

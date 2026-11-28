@@ -79,6 +79,8 @@
 #include "units.h"
 #include "vitamin.h"
 #include "vpart_position.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
 
 static const ammo_effect_str_id ammo_effect_MAGIC( "MAGIC" );
 
@@ -225,7 +227,7 @@ void spell::consume_spell_cost( Character &caster, bool cast_success ) const
             caster.vitamin_mod( vitamin_energy_source().value(), -cost );
             break;
         case magic_energy_type::bionic:
-            caster.mod_power_level( -units::from_kilojoule( static_cast<std::int64_t>( cost ) ) );
+            ccb::domains::character::mod_power_level( caster,  -units::from_kilojoule( static_cast<std::int64_t>( cost ) ) );
             break;
         case magic_energy_type::hp:
             ccb::internal::magic_split::blood_magic( &caster, cost );
@@ -423,7 +425,7 @@ int spell::casting_exp( const Character &guy ) const
     } else {
         // the amount of xp you would get with no modifiers
         const int base_casting_xp = 75;
-        return std::round( guy.adjust_for_focus( base_casting_xp * exp_modifier( guy ) ) );
+        return std::round( ccb::domains::character::adjust_for_focus( guy,  base_casting_xp * exp_modifier( guy ) ) );
     }
 }
 

@@ -78,6 +78,8 @@
 #include "units.h"
 #include "vitamin.h"
 #include "vpart_position.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_magic_channeling( "magic_channeling" );
 static const json_character_flag json_flag_ALLOW_ADVANCED_SPELLS( "ALLOW_ADVANCED_SPELLS" );
@@ -244,7 +246,7 @@ void known_magic::learn_spell( const spell_type *sp, Character &guy, bool force 
             if( !guy.is_avatar() ||
                 ccb::internal::magic_split::confirm_yn_or_headless( "magic::learn_spell", learn_msg ) ) {
                 guy.set_mutation( sp->spell_class );
-                guy.on_mutation_gain( sp->spell_class );
+                ccb::domains::character::on_mutation_gain( guy,  sp->spell_class );
                 guy.add_msg_if_player( guy.mutation_desc( sp->spell_class ) );
             } else {
                 return;
@@ -334,14 +336,14 @@ bool known_magic::can_learn_spell( const Character &guy, const spell_id &sp,
         return guy.has_trait( sp_t.spell_class );
     }
     if( improved_spell ) {
-        for( trait_id trait : guy.get_opposite_traits( sp_t.spell_class ) ) {
+        for( trait_id trait : ccb::domains::character::get_opposite_traits( guy,  sp_t.spell_class ) ) {
             if( trait->flags.count( json_flag_ALLOW_ADVANCED_SPELLS ) == 0 ) {
                 return false;
             }
         }
         return true;
     }
-    return !guy.has_opposite_trait( sp_t.spell_class );
+    return !ccb::domains::character::has_opposite_trait( guy,  sp_t.spell_class );
 }
 
 spell &known_magic::get_spell( const spell_id &sp )
@@ -568,17 +570,17 @@ int known_magic::get_spellname_max_width()
     return width;
 }
 
-std::vector<spell> Character::spells_known_of_class( const trait_id &spell_class ) const
+std::vector<spell> ccb::domains::character::spells_known_of_class( const Character &char_self,  const trait_id &spell_class )
 {
     std::vector<spell> ret;
 
-    if( !has_trait( spell_class ) ) {
+    if( !char_self.has_trait( spell_class ) ) {
         return ret;
     }
 
-    for( const spell_id &sp : progression_.magic->spells() ) {
+    for( const spell_id &sp : char_self.progression().magic->spells() ) {
         if( sp->spell_class == spell_class ) {
-            ret.push_back( progression_.magic->get_spell( sp ) );
+            ret.push_back( char_self.progression().magic->get_spell( sp ) );
         }
     }
 

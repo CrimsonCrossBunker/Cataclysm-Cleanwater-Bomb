@@ -1,4 +1,5 @@
 #include "item_sub_internal.h"
+#include "domains/character/char_combat_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -234,7 +235,7 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
     // if effective sight dispersion differs from actual sight dispersion display both
     std::pair<int, int> disp = mod->sight_dispersion( player_character );
     const int eff_disp = disp.second;
-    const int point_shooting_limit = player_character.point_shooting_limit( *mod );
+    const int point_shooting_limit = ccb::domains::character::point_shooting_limit( player_character,  *mod );
 
     if( parts->test( iteminfo_parts::GUN_DISPERSION_SIGHT ) ) {
         if( point_shooting_limit <= eff_disp ) {
@@ -442,7 +443,7 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
 
     if( parts->test( iteminfo_parts::GUN_AIMING_STATS ) ) {
         insert_separation_line( info );
-        for( const aim_type &type : player_character.get_aim_types( *mod ) ) {
+        for( const aim_type &type : ccb::domains::character::get_aim_types( player_character,  *mod ) ) {
             // Nameless and immediate aim levels don't get an entry.
             if( type.name.empty() || type.threshold == static_cast<int>( MAX_RECOIL ) ) {
                 continue;
@@ -451,11 +452,11 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
             // distinct tag per aim type.
             const std::string tag = "GUN_" + type.name;
             info.emplace_back( tag, string_format( "<info>%s</info>", type.name ) );
-            int max_dispersion = player_character.get_weapon_dispersion( *loaded_mod ).max();
+            int max_dispersion = ccb::domains::character::get_weapon_dispersion( player_character,  *loaded_mod ).max();
             int range = range_with_even_chance_of_good_hit( max_dispersion + type.threshold );
             info.emplace_back( tag, _( "Even chance of good hit at range: " ),
                                _( "<num>" ), iteminfo::no_flags, range );
-            int aim_mv = player_character.gun_engagement_moves( *mod, type.threshold );
+            int aim_mv = ccb::domains::character::gun_engagement_moves( player_character,  *mod, type.threshold );
             info.emplace_back( tag, _( "Time to reach aim level: " ), _( "<num> moves" ),
                                iteminfo::lower_is_better, aim_mv );
         }

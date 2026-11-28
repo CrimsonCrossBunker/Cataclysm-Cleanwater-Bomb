@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const zone_type_id zone_type_NPC_INVESTIGATE_ONLY( "NPC_INVESTIGATE_ONLY" );
 static const zone_type_id zone_type_NPC_NO_INVESTIGATE( "NPC_NO_INVESTIGATE" );
@@ -395,7 +396,7 @@ void parse_tags( std::string &phrase, const_talker const &u, const_talker const 
         } else if( tag.find( "<total_kills>" ) == 0 ) {
             const Character *speaker = u.get_const_character();
             const std::string total_kills = std::to_string(
-                                                speaker ? speaker->get_kill_statistics().monster_kill_count() : 0 );
+                                                speaker ? ccb::domains::character::get_kill_statistics( *(speaker) ).monster_kill_count() : 0 );
             phrase.replace( fa, l, total_kills );
         } else if( !tag.empty() ) {
             debugmsg( "Bad tag.  '%s' (%d - %d)", tag.c_str(), fa, fb );

@@ -64,6 +64,9 @@
 #include "line.h"
 #include "cata_scope_helpers.h"
 #include "input_enums.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -133,7 +136,7 @@ bool start_craft( Character &who, const JsonObject &request )
 
 bool resume_craft( Character &who, map &here, const JsonObject &request )
 {
-    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 || who.cant_do_mounted() ) {
+    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 || ccb::domains::character::cant_do_mounted( who ) ) {
         return false;
     }
     item_source identity;
@@ -212,7 +215,7 @@ bool start_read( Character &who, map &here, const JsonObject &request )
         return false;
     }
     std::vector<std::string> reasons;
-    const Character *reader = who.get_book_reader( *book, reasons );
+    const Character *reader = ccb::domains::character::get_book_reader( who,  *book, reasons );
     if( !reader ) {
         for( const std::string &reason : reasons ) {
             who.add_msg_if_player( m_bad, reason );
@@ -240,15 +243,15 @@ bool start_read( Character &who, map &here, const JsonObject &request )
         const int selected = request.get_bool( "self", false ) ? who.getID().get_value() :
                              request.get_int( "learner", -1 );
         const Character *learner = selected == who.getID().get_value() ? &who : nullptr;
-        for( Character *helper : who.get_crafting_helpers() ) {
+        for( Character *helper : ccb::domains::character::get_crafting_helpers( who ) ) {
             if( helper->getID().get_value() == selected ) {
                 learner = helper;
                 break;
             }
         }
-        if( !learner || learner->get_book_mastery( *book ) != book_mastery::LEARNING ||
+        if( !learner || ccb::domains::character::get_book_mastery( *(learner),  *book ) != book_mastery::LEARNING ||
             ( learner != reader && learner->is_deaf() ) ||
-            ( !learner->fun_to_read( *book ) && !learner->has_morale_to_read() ) ) {
+            ( !ccb::domains::character::fun_to_read( *(learner),  *book ) && !ccb::domains::character::has_morale_to_read( *(learner) ) ) ) {
             return false;
         }
         learner_id = selected;

@@ -23,6 +23,8 @@
 #include "temp_crafting_inventory.h"
 #include "translations.h"
 #include "vpart_position.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 namespace autoclave
 {
@@ -110,7 +112,7 @@ bool pay_requirements( Character &who, map &here, const command &choice,
         who.consume_items( here, selected, 1, is_crafting_component, reachable );
     }
     for( const auto &selected : tools ) {
-        who.consume_tools( here, selected, 1, reachable );
+        ccb::domains::character::consume_tools( who,  here, selected, 1, reachable );
     }
     who.invalidate_crafting_inventory();
     who.invalidate_weight_carried_cache();
@@ -197,7 +199,7 @@ bool confirm_start( Character &who, command &choice )
     temp_crafting_inventory nearby;
     nearby.form_from_map( who.pos_bub(), pickup_range, &who );
     for( const auto &group : requirements.get_components() ) {
-        const auto selected = who.select_item_component( group, 1, nearby, true, is_crafting_component );
+        const auto selected = ccb::domains::character::select_item_component( who,  group, 1, nearby, true, is_crafting_component );
         if( selected.use_from == usage_from::cancel || !lifetime || !context ||
             who.pos_abs() != choice.origin ) {
             return false;
@@ -205,7 +207,7 @@ bool confirm_start( Character &who, command &choice )
         choice.components.push_back( selected );
     }
     for( const auto &group : requirements.get_tools() ) {
-        const auto selected = who.select_tool_component( group, 1, nearby, true );
+        const auto selected = ccb::domains::character::select_tool_component( who,  group, 1, nearby, true );
         if( selected.use_from == usage_from::cancel || !lifetime || !context ||
             who.pos_abs() != choice.origin ) {
             return false;
@@ -220,7 +222,7 @@ bool execute( Character &who, map &here, const command &choice,
 {
     const tripoint_abs_ms origin = who.pos_abs();
     const tripoint_abs_ms position = choice.target.position;
-    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || who.cant_do_mounted( false ) ||
+    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || ccb::domains::character::cant_do_mounted( who,  false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || origin != choice.origin ||
         origin.z() != position.z() || !here.inbounds( position ) || square_dist( origin, position ) > 1 ||
         get_craft_reservations().provider_tile_reserved( position ) ||

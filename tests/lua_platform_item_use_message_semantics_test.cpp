@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "debug.h"
@@ -163,7 +164,7 @@ TEST_CASE( "lua_platform_item_use_context_keeps_the_native_npc_and_item_beta",
 
     npc user;
     user.normalize();
-    user.setID( character_id( 941721 ), true );
+    ccb::domains::character::setID( user,  character_id( 941721 ), true );
     register_npc_handle_identity( user );
     const on_out_of_scope retire_user( [&user]() {
         retire_npc_handle_identity( user );

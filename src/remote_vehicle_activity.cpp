@@ -31,6 +31,7 @@
 #include "veh_utils.h"
 #include "vehicle.h"
 #include "vehicle_control.h"
+#include "domains/character/char_bionics_ops.h"
 
 namespace
 {
@@ -234,7 +235,7 @@ void settle_bionic_controller( Character &who, unsigned int uid, bool used, bool
         // A successful controller operation costs one charge. Security effort
         // drains the temporary controller only, not the operator's CBM power.
         if( used ) {
-            who.mod_power_level( -1_kJ );
+            ccb::domains::character::mod_power_level( who,  -1_kJ );
         }
         ( *bio )->powered = active;
     }

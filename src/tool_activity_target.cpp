@@ -26,6 +26,7 @@
 #include "vehicle.h"
 #include "vehicle_selector.h"
 #include "vpart_position.h"
+#include "domains/character/char_progression_social_ops.h"
 
 adjacent_tool_action adjacent_tool_method( const std::string &method )
 {
@@ -415,7 +416,7 @@ bool start_tilling_work( Character &who, const item_location &tool,
     if( automatic ) {
         // Zone work can use a tool or a native intrinsic DIG capability. Keep
         // the old capability rule and its lack of per-invocation tool billing.
-        if( tool || !who.has_unreserved_quality( quality_id( "DIG" ), 1 ) ||
+        if( tool || !ccb::domains::character::has_unreserved_quality( who,  quality_id( "DIG" ), 1 ) ||
             !here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, tile ) || here.has_furn( tile ) ) {
             return false;
         }

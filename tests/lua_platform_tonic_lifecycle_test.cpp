@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "avatar.h"
@@ -51,7 +52,7 @@ TEST_CASE( "lua_platform_tonic_survives_character_and_runtime_reload",
     REQUIRE( platform::loaded_mod_ids().empty() );
     clear_avatar();
     avatar &player = get_avatar();
-    player.setID( character_id( 4401 ), true );
+    ccb::domains::character::setID( player,  character_id( 4401 ), true );
     const time_point old_turn = calendar::turn;
     const std::string old_savedir = PATH_INFO::savedir();
     REQUIRE( world_generator != nullptr );
@@ -158,7 +159,7 @@ TEST_CASE( "lua_platform_tonic_survives_character_and_runtime_reload",
     std::ifstream stream( directory / std::filesystem::u8path( "avatar.json" ) );
     std::stringstream saved;
     saved << stream.rdbuf();
-    player.setID( character_id(), true );
+    ccb::domains::character::setID( player,  character_id(), true );
     player.deserialize( json_loader::from_string( saved.str() ).get_object() );
     REQUIRE( player.get_stamina() == 1100 );
     REQUIRE( player.amount_of( cell_id ) == 1 );

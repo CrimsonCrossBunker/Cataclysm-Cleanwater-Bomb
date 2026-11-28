@@ -25,6 +25,8 @@
 #include "vpart_range.h"
 #include "vehicle_selector.h"
 #include "vehicle_control.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_remote( "bio_remote" );
 static const itype_id itype_animal( "animal" );
@@ -200,7 +202,7 @@ void vehicle_folding_activity_actor::start( player_activity &act, Character &p )
         act.set_to_null();
         return;
     }
-    if( p.get_grab_type() == object_type::VEHICLE && p.validate_grab( get_map() ) ) {
+    if( p.get_grab_type() == object_type::VEHICLE && ccb::domains::character::validate_grab( p,  get_map() ) ) {
         const optional_vpart_position grabbed = get_map().veh_at( p.pos_bub() + p.body_state().grab_point );
         if( grabbed && grabbed->vehicle().uid().get_value() == vehicle_id ) {
             const std::string name = grabbed->vehicle().name;
@@ -272,7 +274,7 @@ bool vehicle_unfolding_activity_actor::unfold_vehicle( Character &p, bool check_
 {
     const character_action_guard lifetime( p );
     if( !lifetime || p.pos_abs() != origin || p.getID() != operator_id ||
-        p.cant_do_underwater() || p.cant_do_mounted() ) {
+        p.cant_do_underwater() || ccb::domains::character::cant_do_mounted( p ) ) {
         return false;
     }
     map &here = get_map();

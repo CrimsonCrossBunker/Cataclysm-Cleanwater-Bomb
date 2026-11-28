@@ -93,6 +93,11 @@
 #include "vpart_position.h"
 #include "weakpoint.h"
 #include "weighted_list.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const bionic_id bio_heat_absorb( "bio_heat_absorb" );
@@ -137,16 +142,16 @@ int melee::blocking_ability( const item &shield )
     return block_bonus;
 }
 
-item_location Character::best_shield()
+item_location ccb::domains::character::best_shield( Character &char_self )
 {
     // Note: wielded weapon, not one used for attacks
-    int best_value = melee::blocking_ability( inventory_.weapon );
+    int best_value = melee::blocking_ability( char_self.inventory_state().weapon );
     // "BLOCK_WHILE_WORN" without a blocking tech need to be worn for the bonus
     best_value = best_value == 2 ? 0 : best_value;
-    item_location best = best_value > 0 ? get_wielded_item() : item_location();
-    item *best_worn = inventory_.worn.best_shield();
+    item_location best = best_value > 0 ? char_self.get_wielded_item() : item_location();
+    item *best_worn = char_self.inventory_state().worn.best_shield();
     if( best_worn && melee::blocking_ability( *best_worn ) >= best_value ) {
-        best = item_location( *this, best_worn );
+        best = item_location( char_self, best_worn );
     }
 
     return best;
@@ -189,7 +194,7 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
 
     // Melee skill and reaction score governs if you can react in time
     // Skill of 5 without relevant encumbrance guarantees a block attempt
-    float melee_skill = has_active_bionic( bio_cqb ) ? 5 : get_skill_level( skill_melee );
+    float melee_skill = ccb::domains::character::has_active_bionic( *this,  bio_cqb ) ? 5 : get_skill_level( skill_melee );
     if( !x_in_y( melee_skill * 20.0 * get_limb_score( limb_score_reaction ), 100 ) ) {
         add_msg_debug( debugmode::DF_MELEE, "Block roll failed" );
         return false;
@@ -202,7 +207,7 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
     float total_phys_block = mabuff_block_bonus();
 
     // Extract this to make it easier to implement shields/multiwield later
-    item_location shield = best_shield();
+    item_location shield = ccb::domains::character::best_shield( *this );
 
     // Check if we are going to block with an item. This could
     // be worn equipment with the BLOCK_WHILE_WORN flag.
@@ -240,7 +245,7 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
         nonstandard_block = progression_.martial_arts_data->can_nonstandard_block( *this );
         if( arm_block || leg_block || nonstandard_block ) {
             // block_bonus for limb blocks will be added when the limb is decided
-            block_score = get_arm_str() + unarmed_skill;
+            block_score = ccb::domains::character::get_arm_str( *this ) + unarmed_skill;
         } else {
             // We don't have a shield or a technique. How are we blocking?
             return false;
@@ -248,7 +253,7 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
         // Do we block with a weapon? Worn shields are already filtered out
         // And weapon blocks are preferred by best_shield
     } else if( has_shield ) {
-        block_score = get_arm_str() + block_bonus + melee_skill;
+        block_score = ccb::domains::character::get_arm_str( *this ) + block_bonus + melee_skill;
     } else {
         // Can't block with limbs or items (do not block)
         return false;
@@ -268,7 +273,7 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
             wear_modifier = 0.0f;
         }
 
-        handle_melee_wear( shield, wear_modifier );
+        ccb::domains::character::handle_melee_wear( *this,  shield, wear_modifier );
     }  else {
         // Select part to block with, preferring worn blocking armor if applicable
         bp_hit = select_blocking_part( arm_block, leg_block, nonstandard_block );
@@ -381,8 +386,8 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
     const float block_skill_modifier = ( 20.0f - get_skill_level( skill_melee ) ) / 20.0f;
     const float block_stamina_cost = static_cast<float>( base_burn_rate )  * 6.0f *
                                      block_skill_modifier;
-    burn_energy_legs( -block_stamina_cost );
-    set_activity_level( EXTRA_EXERCISE );
+    ccb::domains::character::burn_energy_legs( *this,  -block_stamina_cost );
+    ccb::domains::character::set_activity_level( *this,  EXTRA_EXERCISE );
     add_msg_debug( debugmode::DF_MELEE, "Blocking stamina cost %.1f", block_stamina_cost );
 
     // fire martial arts block-triggered effects
@@ -411,9 +416,9 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
     return true;
 }
 
-void Character::perform_special_attacks( Creature &t, dealt_damage_instance &dealt_dam )
+void ccb::domains::character::perform_special_attacks( Character &char_self,  Creature &t, dealt_damage_instance &dealt_dam )
 {
-    std::vector<special_attack> special_attacks = mutation_attacks( t );
+    std::vector<special_attack> special_attacks = ccb::domains::character::mutation_attacks( char_self,  t );
 
     bool practiced = false;
     for( const special_attack &att : special_attacks ) {
@@ -421,74 +426,74 @@ void Character::perform_special_attacks( Creature &t, dealt_damage_instance &dea
             break;
         }
         //TODO: Add flags to distinct mutation attack that can be triggered by reach attack (or just use ranged_mutation to fire fake gun.)
-        if( !is_adjacent( &t, true ) ) {
+        if( !char_self.is_adjacent( &t, true ) ) {
             break;
         }
 
         // TODO: Make this hit roll use unarmed skill, not weapon skill + weapon to_hit
-        int hit_spread = t.deal_melee_attack( this, hit_roll() * 0.8 );
+        int hit_spread = t.deal_melee_attack( (&char_self), char_self.hit_roll() * 0.8 );
         if( hit_spread >= 0 ) {
             weakpoint_attack attack;
-            t.deal_melee_hit( this, hit_spread, false, att.damage, dealt_dam, attack );
+            t.deal_melee_hit( (&char_self), hit_spread, false, att.damage, dealt_dam, attack );
             if( !practiced ) {
                 // Practice unarmed, at most once per combo
                 practiced = true;
-                practice( skill_unarmed, rng( 0, 10 ) );
+                char_self.practice( skill_unarmed, rng( 0, 10 ) );
             }
         }
         int dam = dealt_dam.total_damage();
         if( dam > 0 ) {
-            player_hit_message( this, att.text, t, dam );
+            player_hit_message( (&char_self), att.text, t, dam );
         }
     }
 }
 
-std::string Character::melee_special_effects( Creature &t, damage_instance &d, item &weap )
+std::string ccb::domains::character::melee_special_effects( Character &char_self,  Creature &t, damage_instance &d, item &weap )
 {
     std::string dump;
 
     std::string target = t.disp_name();
 
-    if( has_active_bionic( bio_shock ) && get_power_level() >= bio_shock->power_trigger &&
-        ( weap.is_null() || weap.conductive() || inventory_.weapon.conductive() ) ) {
-        mod_power_level( -bio_shock->power_trigger );
+    if( ccb::domains::character::has_active_bionic( char_self,  bio_shock ) && char_self.get_power_level() >= bio_shock->power_trigger &&
+        ( weap.is_null() || weap.conductive() || char_self.inventory_state().weapon.conductive() ) ) {
+        ccb::domains::character::mod_power_level( char_self,  -bio_shock->power_trigger );
         d.add_damage( damage_electric, rng( 2, 10 ) );
 
-        if( is_avatar() ) {
+        if( char_self.is_avatar() ) {
             dump += string_format( _( "You shock %s!" ), target ) + "\n";
         } else {
-            add_msg_if_npc( _( "<npcname> shocks %s!" ), target );
+            char_self.add_msg_if_npc( _( "<npcname> shocks %s!" ), target );
         }
     }
 
-    if( has_active_bionic( bio_heat_absorb ) && weap.is_null() && t.is_warm() ) {
-        mod_power_level( bio_heat_absorb->power_trigger );
+    if( ccb::domains::character::has_active_bionic( char_self,  bio_heat_absorb ) && weap.is_null() && t.is_warm() ) {
+        ccb::domains::character::mod_power_level( char_self,  bio_heat_absorb->power_trigger );
         d.add_damage( damage_cold, 3 );
-        if( is_avatar() ) {
+        if( char_self.is_avatar() ) {
             dump += string_format( _( "You drain %s's body heat." ), target ) + "\n";
         } else {
-            add_msg_if_npc( _( "<npcname> drains %s's body heat!" ), target );
+            char_self.add_msg_if_npc( _( "<npcname> drains %s's body heat!" ), target );
         }
     }
 
     if( weap.has_flag( flag_FLAMING ) ) {
         d.add_damage( damage_heat, rng( 1, 8 ) );
 
-        if( is_avatar() ) {
+        if( char_self.is_avatar() ) {
             dump += string_format( _( "You burn %s." ), target ) + "\n";
         } else {
-            add_msg_player_or_npc( _( "<npcname> burns %s." ), target );
+            char_self.add_msg_player_or_npc( _( "<npcname> burns %s." ), target );
         }
     }
 
     //Hurting the wielder from poorly-chosen weapons
     if( weap.has_flag( flag_HURT_WHEN_WIELDED ) && x_in_y( 2, 3 ) ) {
-        add_msg_if_player( m_bad, _( "The %s cuts your hand!" ), weap.tname() );
+        char_self.add_msg_if_player( m_bad, _( "The %s cuts your hand!" ), weap.tname() );
         damage_instance di = damage_instance();
         di.add_damage( damage_cut, weap.damage_melee( damage_cut ) );
-        deal_damage( nullptr, bodypart_id( "hand_r" ), di );
-        if( weap.is_two_handed( *this ) ) { // Hurt left hand too, if it was big
-            deal_damage( nullptr, bodypart_id( "hand_l" ), di );
+        char_self.deal_damage( nullptr, bodypart_id( "hand_r" ), di );
+        if( weap.is_two_handed( char_self ) ) { // Hurt left hand too, if it was big
+            char_self.deal_damage( nullptr, bodypart_id( "hand_l" ), di );
         }
     }
 
@@ -502,33 +507,33 @@ std::string Character::melee_special_effects( Creature &t, damage_instance &d, i
     const int vol = weap.volume() * glass_fraction / 250_ml;
     if( glass_portion &&
         /** @ARM_STR increases chance of breaking glass weapons (NEGATIVE) */
-        rng_float( 0.0f, vol + 8 ) < vol + get_arm_str() ) {
-        if( is_avatar() ) {
+        rng_float( 0.0f, vol + 8 ) < vol + ccb::domains::character::get_arm_str( char_self ) ) {
+        if( char_self.is_avatar() ) {
             dump += string_format( _( "Your %s shatters!" ), weap.tname() ) + "\n";
         } else {
-            add_msg_player_or_npc( m_bad, _( "Your %s shatters!" ),
+            char_self.add_msg_player_or_npc( m_bad, _( "Your %s shatters!" ),
                                    _( "<npcname>'s %s shatters!" ),
                                    weap.tname() );
         }
 
-        sounds::sound( pos_bub(), 16, sounds::sound_t::combat, "Crack!", true, "smash_success",
+        sounds::sound( char_self.pos_bub(), 16, sounds::sound_t::combat, "Crack!", true, "smash_success",
                        "smash_glass_contents" );
         // Dump its contents on the ground
-        weap.spill_contents( pos_bub() );
+        weap.spill_contents( char_self.pos_bub() );
         // Take damage
         damage_instance di = damage_instance();
         di.add_damage( damage_cut, std::clamp( rng( 0, vol * 2 ), 0, 7 ) );
-        deal_damage( nullptr, bodypart_id( "arm_r" ), di );
-        if( weap.is_two_handed( *this ) ) { // Hurt left arm too, if it was big
+        char_self.deal_damage( nullptr, bodypart_id( "arm_r" ), di );
+        if( weap.is_two_handed( char_self ) ) { // Hurt left arm too, if it was big
             //redeclare shatter_dam because deal_damage mutates it
-            deal_damage( nullptr, bodypart_id( "arm_l" ), di );
+            char_self.deal_damage( nullptr, bodypart_id( "arm_l" ), di );
         }
         d.add_damage( damage_cut, rng( 0, 5 + static_cast<int>( vol * 1.5 ) ) ); // Hurt the monster extra
-        remove_weapon();
+        char_self.remove_weapon();
     }
 
     // on-hit effects for martial arts
-    progression_.martial_arts_data->ma_onhit_effects( *this );
+    char_self.progression().martial_arts_data->ma_onhit_effects( char_self );
 
     return dump;
 }
@@ -544,7 +549,7 @@ static damage_instance hardcoded_mutation_attack( const Character &u, const trai
         }
         // Note: we're counting arms, so we want wielded item here, not weapon used for attack
         if( ( u.get_wielded_item() && u.get_wielded_item()->is_two_handed( u ) ) ||
-            !u.has_two_arms_lifting() || u.worn_with_flag( flag_RESTRICT_HANDS ) ) {
+            !ccb::domains::character::has_two_arms_lifting( u ) || u.worn_with_flag( flag_RESTRICT_HANDS ) ) {
             num_attacks--;
         }
 
@@ -569,16 +574,16 @@ static damage_instance hardcoded_mutation_attack( const Character &u, const trai
     return damage_instance();
 }
 
-std::vector<special_attack> Character::mutation_attacks( Creature &t ) const
+std::vector<special_attack> ccb::domains::character::mutation_attacks( const Character &char_self,  Creature &t )
 {
     std::vector<special_attack> ret;
 
     std::string target = t.disp_name();
 
-    const body_part_set usable_body_parts = exclusive_flag_coverage( flag_ALLOWS_NATURAL_ATTACKS );
-    const int unarmed = get_skill_level( skill_unarmed );
+    const body_part_set usable_body_parts = ccb::domains::character::exclusive_flag_coverage( char_self,  flag_ALLOWS_NATURAL_ATTACKS );
+    const int unarmed = char_self.get_skill_level( skill_unarmed );
 
-    for( const trait_id &pr : get_functioning_mutations() ) {
+    for( const trait_id &pr : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         const mutation_branch &branch = pr.obj();
         for( const mut_attack &mut_atk : branch.attacks_granted ) {
             // Covered body part
@@ -590,7 +595,7 @@ std::vector<special_attack> Character::mutation_attacks( Creature &t ) const
             /** @EFFECT_DEX increases chance of attacking with mutated body parts */
 
             // Calculate actor ability value to be compared against mutation attack difficulty and add debug message
-            const int proc_value = get_dex() + unarmed;
+            const int proc_value = char_self.get_dex() + unarmed;
             add_msg_debug( debugmode::DF_MELEE, "%s proc chance: %d in %d", pr.c_str(), proc_value,
                            mut_atk.chance );
             // If the mutation attack fails to proc, bail out
@@ -600,8 +605,8 @@ std::vector<special_attack> Character::mutation_attacks( Creature &t ) const
 
             // If player has any blocker, bail out
             if( std::any_of( mut_atk.blocker_mutations.begin(), mut_atk.blocker_mutations.end(),
-            [this]( const trait_id & blocker ) {
-            return has_trait( blocker );
+            [&char_self]( const trait_id & blocker ) {
+            return char_self.has_trait( blocker );
             } ) ) {
                 add_msg_debug( debugmode::DF_MELEE, "%s not procing: blocked", pr.c_str() );
                 continue;
@@ -609,8 +614,8 @@ std::vector<special_attack> Character::mutation_attacks( Creature &t ) const
 
             // Player must have all needed traits
             if( !std::all_of( mut_atk.required_mutations.begin(), mut_atk.required_mutations.end(),
-            [this]( const trait_id & need ) {
-            return has_trait( need );
+            [&char_self]( const trait_id & need ) {
+            return char_self.has_trait( need );
             } ) ) {
                 add_msg_debug( debugmode::DF_MELEE, "%s not procing: unmet req", pr.c_str() );
                 continue;
@@ -620,19 +625,19 @@ std::vector<special_attack> Character::mutation_attacks( Creature &t ) const
             // Ugly special case: player's strings have only 1 variable, NPC have 2
             // Can't use <npcname> here
             // TODO: Fix
-            if( is_avatar() ) {
+            if( char_self.is_avatar() ) {
                 tmp.text = string_format( mut_atk.attack_text_u.translated(), target );
             } else {
-                tmp.text = string_format( mut_atk.attack_text_npc.translated(), get_name(), target );
+                tmp.text = string_format( mut_atk.attack_text_npc.translated(), char_self.get_name(), target );
             }
 
             // Attack starts here
             if( mut_atk.hardcoded_effect ) {
-                tmp.damage = hardcoded_mutation_attack( *this, pr );
+                tmp.damage = hardcoded_mutation_attack( char_self, pr );
             } else {
                 damage_instance dam = mut_atk.base_damage;
                 damage_instance scaled = mut_atk.strength_damage;
-                scaled.mult_damage( std::min<float>( 15.0f, get_str() ), true );
+                scaled.mult_damage( std::min<float>( 15.0f, char_self.get_str() ), true );
                 dam.add( scaled );
 
                 tmp.damage = dam;

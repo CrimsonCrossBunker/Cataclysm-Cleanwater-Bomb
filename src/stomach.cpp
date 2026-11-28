@@ -19,6 +19,7 @@
 #include "stomach.h"
 #include "units.h"
 #include "vitamin.h"
+#include "domains/character/char_progression_social_ops.h"
 
 void nutrients::min_in_place( const nutrients &r )
 {
@@ -571,11 +572,11 @@ time_duration stomach_contents::time_since_ate() const
 }
 
 // sets default stomach contents when starting the game
-void Character::initialize_stomach_contents()
+void ccb::domains::character::initialize_stomach_contents( Character &char_self )
 {
-    metabolism_.stomach = stomach_contents( 2500_ml, true );
-    metabolism_.guts = stomach_contents( 24_liter, false );
-    metabolism_.guts.mod_calories( 300 );
-    metabolism_.stomach.mod_calories( 800 );
-    metabolism_.stomach.mod_contents( 475_ml );
+    char_self.metabolism().stomach = stomach_contents( 2500_ml, true );
+    char_self.metabolism().guts = stomach_contents( 24_liter, false );
+    char_self.metabolism().guts.mod_calories( 300 );
+    char_self.metabolism().stomach.mod_calories( 800 );
+    char_self.metabolism().stomach.mod_contents( 475_ml );
 }

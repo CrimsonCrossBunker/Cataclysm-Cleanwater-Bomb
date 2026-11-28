@@ -144,6 +144,8 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_blind( "blind" );
@@ -275,7 +277,7 @@ std::optional<int> iuse::teleport( Character *p, item *it, const tripoint_bub_ms
         // That would be evil
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( !it->ammo_sufficient( p ) ) {
@@ -406,7 +408,7 @@ std::optional<int> iuse::granade_act( Character *, item *it, const tripoint_bub_
                     modified_stat = player_character.get_per_base() + rng( 0, player_character.get_per_base() / 2 );
                     player_character.set_per_base( std::max( player_character.get_per_base(),
                             std::min( 15, modified_stat ) ) );
-                    player_character.recalc_hp();
+                    ccb::domains::character::recalc_hp( player_character );
                     for( const bodypart_id &bp : player_character.get_all_body_parts(
                              get_body_part_flags::only_main ) ) {
                         player_character.set_part_hp_cur( bp, player_character.get_part_hp_cur( bp ) * rng_float( 1,
@@ -452,7 +454,7 @@ std::optional<int> iuse::granade_act( Character *, item *it, const tripoint_bub_
                     /** @EFFECT_PER_MAX increases possible granade per debuff (NEGATIVE) */
                     player_character.set_per_base( player_character.get_per_base()
                                                    - rng( 0, player_character.get_per_base() / 2 ) );
-                    player_character.recalc_hp();
+                    ccb::domains::character::recalc_hp( player_character );
                     for( const bodypart_id &bp : player_character.get_all_body_parts(
                              get_body_part_flags::only_main ) ) {
                         const int hp_cur = player_character.get_part_hp_cur( bp );
@@ -475,9 +477,9 @@ std::optional<int> iuse::granade_act( Character *, item *it, const tripoint_bub_
                     critter.set_hp( critter.get_hp_max() );
                     critter.clear_effects();
                 } else if( npc *const person = creatures.creature_at<npc>( dest ) ) {
-                    person->environmental_revert_effect();
+                    ccb::domains::character::environmental_revert_effect( *(person) );
                 } else if( player_character.pos_bub() == dest ) {
-                    player_character.environmental_revert_effect();
+                    ccb::domains::character::environmental_revert_effect( player_character );
                     do_purify( player_character );
                 }
             }
@@ -520,8 +522,8 @@ std::optional<int> iuse::grenade_inc_act( Character *p, item *, const tripoint_b
     }
 
     avatar &player = get_avatar();
-    if( player.has_unfulfilled_pyromania() ) {
-        player.fulfill_pyromania_sees( here, pos, _( "Fire…  Good…" ), false );
+    if( ccb::domains::character::has_unfulfilled_pyromania( player ) ) {
+        ccb::domains::character::fulfill_pyromania_sees( player,  here, pos, _( "Fire…  Good…" ), false );
     }
     return 0;
 }
@@ -585,7 +587,7 @@ std::optional<int> iuse::portal( Character *p, item *it, const tripoint_bub_ms &
     if( !it->ammo_sufficient( p ) ) {
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     tripoint_bub_ms t( pos.x() + rng( -2, 2 ), pos.y() + rng( -2, 2 ), pos.z() );

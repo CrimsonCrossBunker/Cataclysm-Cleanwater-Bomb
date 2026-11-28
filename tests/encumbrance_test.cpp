@@ -14,6 +14,8 @@
 #include "npc.h"
 #include "pocket_type.h"
 #include "type_id.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const flag_id json_flag_UNDERSIZE( "UNDERSIZE" );
 
@@ -58,8 +60,8 @@ static void test_encumbrance_on(
 {
     CAPTURE( body_part );
     p.set_body();
-    p.clear_mutations();
-    p.clear_worn();
+    ccb::domains::character::clear_mutations( p );
+    ccb::domains::character::clear_worn( p );
     if( tweak_player ) {
         tweak_player( p );
     }

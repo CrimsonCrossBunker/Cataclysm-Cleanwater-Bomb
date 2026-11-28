@@ -1,4 +1,6 @@
 #include "npc_internal.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_controlled( "controlled" );
 static const efftype_id effect_infection( "infection" );
@@ -418,7 +420,7 @@ float npc::danger_assessment() const
 float npc::average_damage_dealt()
 {
     item &weap = get_wielded_item() ? *get_wielded_item() : null_item_reference();
-    return static_cast<float>( melee_value( weap ) );
+    return static_cast<float>( ccb::domains::character::melee_value( *this,  weap ) );
 }
 
 bool npc::bravery_check( int diff ) const
@@ -628,7 +630,7 @@ Character *npc::follower_leader() const
         return host.is_dead_state() ? nullptr : &host;
     }
     Character *leader = g->critter_by_id<Character>( follower_leader_ );
-    if( !leader || leader->is_dead_state() || !leader->is_player_controlled() ||
+    if( !leader || leader->is_dead_state() || !ccb::domains::character::is_player_controlled( *(leader) ) ||
         !get_map().has_loaded_submap( leader->pos_bub() ) ) {
         return nullptr;
     }
@@ -653,7 +655,7 @@ bool npc::is_autonomy_teammate( const Character &other ) const
         return true;
     }
     const npc *peer = other.as_npc();
-    return peer && !peer->is_player_controlled() && peer->is_player_ally() &&
+    return peer && !ccb::domains::character::is_player_controlled( *(peer) ) && peer->is_player_ally() &&
            peer->follower_leader_id() == follower_leader_id();
 }
 

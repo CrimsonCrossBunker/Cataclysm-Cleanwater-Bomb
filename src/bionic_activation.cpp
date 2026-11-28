@@ -25,6 +25,7 @@
 #include "player_activity.h"
 #include "tool_activity_target.h"
 #include "translations.h"
+#include "domains/character/char_bionics_ops.h"
 
 bool bionic_requires_adjacent_target( const bionic_id &id )
 {
@@ -65,7 +66,7 @@ bool valid_bionic_activation_choices( Character &who, const bionic &bio,
             return false;
         }
         item_location held = who.get_wielded_item();
-        if( !held || ( held->has_flag( flag_NO_UNWIELD ) && who.is_using_bionic_weapon() ) ) {
+        if( !held || ( held->has_flag( flag_NO_UNWIELD ) && ccb::domains::character::is_using_bionic_weapon( who ) ) ) {
             return choices.weapon == 0 && !choices.unwield;
         }
         return !held->has_flag( flag_NO_UNWIELD ) && choices.unwield &&
@@ -227,7 +228,7 @@ bool execute_bionic_remote_choices( Character &who, unsigned int uid,
         return false;
     }
     if( result && *result > 0 ) {
-        who.mod_power_level( -1_kJ );
+        ccb::domains::character::mod_power_level( who,  -1_kJ );
     }
     ( *bio )->powered = controller.active;
     return result.has_value();

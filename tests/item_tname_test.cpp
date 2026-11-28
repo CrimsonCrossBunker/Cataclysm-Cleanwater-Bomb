@@ -19,6 +19,8 @@
 #include "ret_val.h"
 #include "type_id.h"
 #include "value_ptr.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #if defined(LOCALIZE)
     #include "translation_manager.h"
@@ -85,7 +87,7 @@ static const skill_id skill_survival( "survival" );
 TEST_CASE( "food_with_hidden_effects", "[item][tname][hidden]" )
 {
     Character &player_character = get_player_character();
-    player_character.clear_mutations();
+    ccb::domains::character::clear_mutations( player_character );
 
     GIVEN( "food with hidden poison" ) {
         item coffee = item( itype_coffee_pod );
@@ -616,7 +618,7 @@ TEST_CASE( "weapon_fouling", "[item][tname][fouling][dirt]" )
 
         Character &player_character = get_player_character();
         // Ensure the player and gun are normal size to prevent "too big" or "too small" suffix in tname
-        player_character.clear_mutations();
+        ccb::domains::character::clear_mutations( player_character );
         REQUIRE( gun.get_sizing( player_character ) == item::sizing::ignore );
         REQUIRE_FALSE( gun.has_flag( flag_OVERSIZE ) );
         REQUIRE_FALSE( gun.has_flag( flag_UNDERSIZE ) );
@@ -841,8 +843,8 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
             REQUIRE( ( salt.is_food() && pepper.is_food() && juniper.is_food() && ration.is_food() &&
                        carrot.is_food() && sauerkraut.is_food() ) );
 
-            REQUIRE( ( u.will_eat( salt ).value() == edible_rating::INEDIBLE &&
-                       u.will_eat( pepper ).value() == edible_rating::INEDIBLE ) );
+            REQUIRE( ( ccb::domains::character::will_eat( u,  salt ).value() == edible_rating::INEDIBLE &&
+                       ccb::domains::character::will_eat( u,  pepper ).value() == edible_rating::INEDIBLE ) );
             REQUIRE( bag.put_in( salt, pocket_type::CONTAINER ).success() );
             REQUIRE( bag.put_in( pepper, pocket_type::CONTAINER ).success() );
             CHECK( bag.tname( 1 ) == "plastic bag > 7g,2 " + colorize( cat_food_str, c_dark_gray ) );
@@ -850,8 +852,8 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
 
         SECTION( "non-perishable" ) {
             REQUIRE( ( !juniper.goes_bad() && !ration.goes_bad() ) );
-            REQUIRE( ( u.will_eat( juniper ).value() == edible_rating::EDIBLE &&
-                       u.will_eat( ration ).value() == edible_rating::EDIBLE ) );
+            REQUIRE( ( ccb::domains::character::will_eat( u,  juniper ).value() == edible_rating::EDIBLE &&
+                       ccb::domains::character::will_eat( u,  ration ).value() == edible_rating::EDIBLE ) );
             REQUIRE( bag.put_in( juniper, pocket_type::CONTAINER ).success() );
             REQUIRE( bag.put_in( ration, pocket_type::CONTAINER ).success() );
             CHECK( bag.tname( 1 ) == "plastic bag > 2 " + colorize( cat_food_str, c_cyan ) );
@@ -874,8 +876,8 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
             std::string frozen_str;
 
             REQUIRE( ( carrot.goes_bad() && second_food.goes_bad() ) );
-            REQUIRE( ( u.will_eat( carrot ).value() == edible_rating::EDIBLE &&
-                       u.will_eat( second_food ).value() == edible_rating::EDIBLE ) );
+            REQUIRE( ( ccb::domains::character::will_eat( u,  carrot ).value() == edible_rating::EDIBLE &&
+                       ccb::domains::character::will_eat( u,  second_food ).value() == edible_rating::EDIBLE ) );
             REQUIRE( ( carrot.is_fresh() && second_food.is_fresh() ) );
 
             if( rotten ) {

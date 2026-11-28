@@ -45,6 +45,9 @@
 #include "type_id.h"
 #include "units.h"
 #include "visitable.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const ammotype ammo_9mm( "9mm" );
 static const ammotype ammo_battery( "battery" );
@@ -256,17 +259,17 @@ TEST_CASE( "rate_action_unload_across_wells", "[multimag][hint]" )
         // Insert into the stanag (second) well only.
         gun.put_in( make_loaded_stanag(), pocket_type::MAGAZINE_WELL );
         REQUIRE( gun.magazines_current().size() == 1 );
-        CHECK( you.rate_action_unload( gun ) == hint_rating::good );
+        CHECK( ccb::domains::character::rate_action_unload( you,  gun ) == hint_rating::good );
     }
 
     SECTION( "good when both wells loaded" ) {
         item gun = make_dual_well_gun();
-        CHECK( you.rate_action_unload( gun ) == hint_rating::good );
+        CHECK( ccb::domains::character::rate_action_unload( you,  gun ) == hint_rating::good );
     }
 
     SECTION( "iffy when no wells loaded but item has ammo capacity" ) {
         item gun( itype_test_multimag_gun );
-        CHECK( you.rate_action_unload( gun ) == hint_rating::iffy );
+        CHECK( ccb::domains::character::rate_action_unload( you,  gun ) == hint_rating::iffy );
     }
 }
 
@@ -962,7 +965,7 @@ TEST_CASE( "character_unload_ejects_every_loaded_magazine", "[multimag][unload]"
     item_location gun_loc = you.i_add( gun );
     REQUIRE( gun_loc );
 
-    const bool unloaded = you.unload( gun_loc, /*bypass_activity=*/true );
+    const bool unloaded = ccb::domains::character::unload( you,  gun_loc, /*bypass_activity=*/true );
     CHECK( unloaded );
 
     const std::vector<item *> remaining = gun_loc->magazines_current();
@@ -1140,7 +1143,7 @@ TEST_CASE( "multimag_unload_drains_integral_and_well",
     REQUIRE( gun_loc );
     REQUIRE_FALSE( gun_loc->magazines_current().empty() );
 
-    const bool unloaded = you.unload( gun_loc, /*bypass_activity=*/true );
+    const bool unloaded = ccb::domains::character::unload( you,  gun_loc, /*bypass_activity=*/true );
     REQUIRE( unloaded );
 
     CHECK( gun_loc->magazines_current().empty() );
@@ -1479,18 +1482,18 @@ TEST_CASE( "multimag_gun_external_energy_drain_uses_declared_sources",
     SECTION( "USE_UPS drains UPS without a battery firing_requirements pocket" ) {
         item gun = make_multimag_external_power_gun( itype_test_multimag_external_ups_gun );
         add_ups( 12 );
-        REQUIRE( units::to_kilojoule( chr.available_ups() ) == 12 );
+        REQUIRE( units::to_kilojoule( ccb::domains::character::available_ups( chr ) ) == 12 );
 
         CHECK( gun.shots_remaining( here, &chr ) == 2 );
         CHECK( gun.consume_shots( gun_mode_DEFAULT, 2, here, pos, &chr ) == 2 );
         CHECK( gun.ammo_remaining_in_pocket( "ammo" ) == 13 );
-        CHECK( units::to_kilojoule( chr.available_ups() ) == 2 );
+        CHECK( units::to_kilojoule( ccb::domains::character::available_ups( chr ) ) == 2 );
         CHECK( gun.consume_shots( gun_mode_DEFAULT, 1, here, pos, &chr ) == 0 );
     }
 
     SECTION( "USES_BIONIC_POWER drains bionic power without a battery firing_requirements pocket" ) {
         item gun = make_multimag_external_power_gun( itype_test_multimag_external_bionic_gun );
-        chr.set_max_power_level( 100_kJ );
+        ccb::domains::character::set_max_power_level( chr,  100_kJ );
         chr.set_power_level( 12_kJ );
 
         CHECK( gun.shots_remaining( here, &chr ) == 2 );
@@ -1903,7 +1906,7 @@ TEST_CASE( "Character_consume_charges_hard_guards_multimag_tools",
 
     bool destroyed = false;
     const std::string captured = capture_debugmsg_during( [&]() {
-        destroyed = chr.consume_charges( *carried, 1 );
+        destroyed = ccb::domains::character::consume_charges( chr,  *carried, 1 );
     } );
     CHECK_FALSE( destroyed );
     CHECK( captured.find( "multimag" ) != std::string::npos );
@@ -2069,7 +2072,7 @@ TEST_CASE( "charges_of_for_multimag_tool_reports_local_uses",
         ups_mag.ammo_set( ups_mag.ammo_default(), 100 );
         REQUIRE( ups.put_in( ups_mag, pocket_type::MAGAZINE_WELL ).success() );
         chr.i_add( ups );
-        REQUIRE( units::to_kilojoule( chr.available_ups() ) == 100 );
+        REQUIRE( units::to_kilojoule( ccb::domains::character::available_ups( chr ) ) == 100 );
 
         const int reported = chr.charges_of( itype_test_multimag_vehicle_welder );
         CHECK( reported == 5 );
@@ -2083,7 +2086,7 @@ TEST_CASE( "charges_of_for_multimag_tool_reports_local_uses",
         chr.inventory_state().worn.wear_item( chr, item( itype_backpack ), false, false );
         item_location welder = chr.i_add( make_multimag_welder( 0, 10, 5 ) );
         REQUIRE( welder );
-        REQUIRE( units::to_kilojoule( chr.available_ups() ) == 0 );
+        REQUIRE( units::to_kilojoule( ccb::domains::character::available_ups( chr ) ) == 0 );
 
         item ups( itype_UPS_ON );
         item ups_mag( ups.magazine_default() );
@@ -2107,7 +2110,7 @@ TEST_CASE( "charges_of_for_multimag_tool_reports_local_uses",
         ups_mag.ammo_set( ups_mag.ammo_default(), 10 );
         REQUIRE( ups.put_in( ups_mag, pocket_type::MAGAZINE_WELL ).success() );
         chr.i_add( ups );
-        REQUIRE( units::to_kilojoule( chr.available_ups() ) == 10 );
+        REQUIRE( units::to_kilojoule( ccb::domains::character::available_ups( chr ) ) == 10 );
 
         const int reported = chr.charges_of( itype_test_multimag_vehicle_welder );
         CHECK( reported == 4 );
@@ -2176,7 +2179,7 @@ TEST_CASE( "multimag_fire_skips_incompatible_ammo_gate", "[multimag][fire]" )
     clear_map();
     avatar &dummy = get_avatar();
     dummy.set_body();
-    dummy.clear_worn();
+    ccb::domains::character::clear_worn( dummy );
     dummy.remove_weapon();
 
     item gun( itype_test_multimag_gun_integral_ammo );
@@ -2332,7 +2335,7 @@ TEST_CASE( "multimag_fire_without_projectile_does_not_crash", "[multimag][fire]"
     clear_map();
     avatar &dummy = get_avatar();
     dummy.set_body();
-    dummy.clear_worn();
+    ccb::domains::character::clear_worn( dummy );
     dummy.remove_weapon();
     dummy.setpos( get_map(), tripoint_bub_ms( point_bub_ms::zero, 0 ) );
 

@@ -60,6 +60,11 @@
 #include "units.h"
 #include "units_utility.h"
 #include "weather.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 
@@ -330,7 +335,7 @@ static void draw_proficiencies_tab( ui_adaptor &ui, const catacurses::window &wi
                                     const player_display_tab curtab, const input_context &ctxt )
 {
     werase( win );
-    const std::vector<display_proficiency> profs = guy.display_proficiencies();
+    const std::vector<display_proficiency> profs = ccb::domains::character::display_proficiencies( guy );
     const bool focused = curtab == player_display_tab::proficiencies;
     const nc_color title_color = focused ? h_light_gray : c_light_gray;
     if( focused ) {
@@ -375,7 +380,7 @@ static void draw_proficiencies_info( const catacurses::window &w_info, const uns
                                      const Character &guy, const unsigned info_line )
 {
     werase( w_info );
-    const std::vector<display_proficiency> profs = guy.display_proficiencies();
+    const std::vector<display_proficiency> profs = ccb::domains::character::display_proficiencies( guy );
     if( line < profs.size() ) {
         const display_proficiency &cur = profs[line];
         std::string progress;
@@ -470,13 +475,13 @@ static void draw_stats_tab( ui_adaptor &ui, const catacurses::window &w_stats, c
 
     set_highlight_cursor( 6 );
     mvwprintz( w_stats, point( 1, 7 ), line_color( 6 ), _( "Height:" ) );
-    mvwprintz( w_stats, point( 25 - utf8_width( you.height_string() ), 7 ), c_light_gray,
-               you.height_string() );
+    mvwprintz( w_stats, point( 25 - utf8_width( ccb::domains::character::height_string( you ) ), 7 ), c_light_gray,
+               ccb::domains::character::height_string( you ) );
 
     set_highlight_cursor( 7 );
     mvwprintz( w_stats, point( 1, 8 ), line_color( 7 ), _( "Age:" ) );
-    mvwprintz( w_stats, point( 25 - utf8_width( you.age_string() ), 8 ), c_light_gray,
-               you.age_string() );
+    mvwprintz( w_stats, point( 25 - utf8_width( ccb::domains::character::age_string( you ) ), 8 ), c_light_gray,
+               ccb::domains::character::age_string( you ) );
 
     set_highlight_cursor( 8 );
     mvwprintz( w_stats, point( 1, 9 ), line_color( 8 ), _( "Blood type:" ) );
@@ -506,27 +511,27 @@ static void draw_stats_info( const catacurses::window &w_info, const Character &
                             string_format( _( "Carry weight (%s): <color_white>%.1f</color>" ), weight_units(),
                                            convert_weight( you.weight_capacity() ) ) );
         print_colored_text( w_info, point( 1, 5 ), col_temp, c_light_gray,
-                            string_format( _( "Bash damage: <color_white>%.1f</color>" ), you.bonus_damage( false ) ) );
+                            string_format( _( "Bash damage: <color_white>%.1f</color>" ), ccb::domains::character::bonus_damage( you,  false ) ) );
     } else if( line == 1 ) {
         // NOLINTNEXTLINE(cata-use-named-point-constants)
         fold_and_print( w_info, point( 1, 0 ), FULL_SCREEN_WIDTH - 2, c_magenta,
                         _( "Dexterity affects your chance to hit in melee combat, helps you steady your "
                            "gun for ranged combat, and enhances many actions that require finesse." ) );
         print_colored_text( w_info, point( 1, 3 ), col_temp, c_light_gray,
-                            string_format( _( "Melee to-hit bonus: <color_white>%+.1lf</color>" ), you.get_melee_hit_base() ) );
+                            string_format( _( "Melee to-hit bonus: <color_white>%+.1lf</color>" ), ccb::domains::character::get_melee_hit_base( you ) ) );
         print_colored_text( w_info, point( 1, 4 ), col_temp, c_light_gray,
                             string_format( _( "Ranged penalty: <color_white>%+d</color>" ),
-                                           -std::abs( you.ranged_dex_mod() ) ) );
+                                           -std::abs( ccb::domains::character::ranged_dex_mod( you ) ) ) );
         print_colored_text( w_info, point( 1, 5 ), col_temp, c_light_gray,
                             string_format( _( "Throwing penalty per target's dodge: <color_white>%+d</color>" ),
-                                           you.throw_dispersion_per_dodge( false ) ) );
+                                           ccb::domains::character::throw_dispersion_per_dodge( you,  false ) ) );
     } else if( line == 2 ) {
         // NOLINTNEXTLINE(cata-use-named-point-constants)
         fold_and_print( w_info, point( 1, 0 ), FULL_SCREEN_WIDTH - 2, c_magenta,
                         _( "Intelligence is less important in most situations, but it is vital for more complex tasks like "
                            "electronics crafting.  It also affects how much skill you can pick up from reading a book." ) );
         print_colored_text( w_info, point( 1, 4 ), col_temp, c_light_gray,
-                            string_format( _( "Read times: <color_white>%d%%</color>" ), you.read_speed() ) );
+                            string_format( _( "Read times: <color_white>%d%%</color>" ), ccb::domains::character::read_speed( you ) ) );
         print_colored_text( w_info, point( 1, 5 ), col_temp, c_light_gray,
                             string_format( _( "Crafting bonus: <color_white>%d%%</color>" ), you.get_int() ) );
     } else if( line == 3 ) {
@@ -536,9 +541,9 @@ static void draw_stats_info( const catacurses::window &w_info, const Character &
                            "detecting traps and other things of interest." ) );
         print_colored_text( w_info, point( 1, 4 ), col_temp, c_light_gray,
                             string_format( _( "Trap detection level: <color_white>%d</color>" ), you.get_per() ) );
-        if( you.ranged_per_mod() > 0 ) {
+        if( ccb::domains::character::ranged_per_mod( you ) > 0 ) {
             print_colored_text( w_info, point( 1, 5 ), col_temp, c_light_gray,
-                                string_format( _( "Aiming penalty: <color_white>%+d</color>" ), -you.ranged_per_mod() ) );
+                                string_format( _( "Aiming penalty: <color_white>%+d</color>" ), -ccb::domains::character::ranged_per_mod( you ) ) );
         }
     } else if( line == 4 ) {
         // NOLINTNEXTLINE(cata-use-named-point-constants)
@@ -557,13 +562,13 @@ static void draw_stats_info( const catacurses::window &w_info, const Character &
         const int lines = fold_and_print( w_info, point( 1, 0 ), FULL_SCREEN_WIDTH - 2, c_magenta,
                                           _( "Your height.  Simply how tall you are." ) );
         fold_and_print( w_info, point( 1, 1 + lines ), FULL_SCREEN_WIDTH - 2, c_light_gray,
-                        you.height_string() );
+                        ccb::domains::character::height_string( you ) );
     } else if( line == 7 ) {
         // NOLINTNEXTLINE(cata-use-named-point-constants)
         const int lines = fold_and_print( w_info, point( 1, 0 ), FULL_SCREEN_WIDTH - 2, c_magenta,
                                           _( "This is how old you are." ) );
         fold_and_print( w_info, point( 1, 1 + lines ), FULL_SCREEN_WIDTH - 2, c_light_gray,
-                        you.age_string() );
+                        ccb::domains::character::age_string( you ) );
     } else if( line == 8 ) {
         // NOLINTNEXTLINE(cata-use-named-point-constants)
         const int lines = fold_and_print( w_info, point( 1, 0 ), FULL_SCREEN_WIDTH - 2, c_magenta,
@@ -833,7 +838,7 @@ static void draw_skills_tab( ui_adaptor &ui, const catacurses::window &w_skills,
             const bool skill_gap = level_num > level.level();
             const bool skill_small_gap = exercise > level.exercise();
             bool locked = false;
-            if( you.has_active_bionic( bio_cqb ) && is_cqb_skill( aSkill->ident() ) ) {
+            if( ccb::domains::character::has_active_bionic( you,  bio_cqb ) && is_cqb_skill( aSkill->ident() ) ) {
                 level_num = 5;
                 exercise = 0;
                 locked = true;
@@ -976,7 +981,7 @@ static std::vector<speedlist_entry> get_speedlist_entries( const Character &you,
         }
     }
 
-    for( const speed_bonus_effect &effect : you.get_speed_bonus_effects() ) {
+    for( const speed_bonus_effect &effect : ccb::domains::character::get_speed_bonus_effects( you ) ) {
         if( effect.bonus != 0 && speed_effects.end() == speed_effects.find( effect.description ) ) {
             const speedlist_entry entry { true, effect.description, effect.bonus, false };
             entries.push_back( entry );
@@ -985,7 +990,7 @@ static std::vector<speedlist_entry> get_speedlist_entries( const Character &you,
 
 
     float movecost = 100;
-    for( const run_cost_effect &effect : you.run_cost_effects( movecost ) ) {
+    for( const run_cost_effect &effect : ccb::domains::character::run_cost_effects( you,  movecost ) ) {
         const int percent = std::trunc( effect.times * 100 - 100 ); // truncate toward 0%
         const int constant = std::trunc( effect.plus ); // truncate toward 0
         if( ( effect.times != 1.0 && percent == 0 ) || ( effect.plus != 0 && constant == 0 ) ) {
@@ -1106,7 +1111,7 @@ static void draw_tip( const catacurses::window &w_tip, const Character &you,
         mvwprintz( w_tip, point::zero, c_white, _( " %1$s | %2$s | %3$s" ), you.get_name(),
                    you.identity().male ? _( "Male" ) : _( "Female" ), race );
     } else {
-        std::string profession = you.disp_profession();
+        std::string profession = ccb::domains::character::disp_profession( you );
         if( !profession.empty() ) {
             mvwprintz( w_tip, point::zero, c_white, _( " %1$s | %2$s | %3$s " ), you.get_name(),
                        you.identity().male ? _( "Male" ) : _( "Female" ), profession );
@@ -1243,7 +1248,7 @@ static int get_line_count( player_display_tab curtab,
         case player_display_tab::skills:
             return skillslist.size();
         case player_display_tab::proficiencies:
-            return you.display_proficiencies().size();
+            return ccb::domains::character::display_proficiencies( you ).size();
         case player_display_tab::num_tabs:
             cata_fatal( "Invalid curtab" );
     }
@@ -1399,7 +1404,7 @@ static bool handle_player_display_action( Character &you, unsigned int &line,
                         }
                         break;
                     case 1:
-                        you.disp_morale();
+                        ccb::domains::character::disp_morale( you );
                         break;
                     case 2:
                         ctxt.display_menu();
@@ -1424,7 +1429,7 @@ static bool handle_player_display_action( Character &you, unsigned int &line,
                 invalidate_tab( curtab );
                 break;
             case player_display_tab::proficiencies:
-                const std::vector<display_proficiency> profs = you.display_proficiencies();
+                const std::vector<display_proficiency> profs = ccb::domains::character::display_proficiencies( you );
                 if( !profs.empty() ) {
                     show_proficiencies_window( you, profs[line].id );
                 }
@@ -1444,7 +1449,7 @@ static bool handle_player_display_action( Character &you, unsigned int &line,
         show_proficiencies_window( you );
 
     } else if( action == "morale" ) {
-        you.disp_morale( );
+        ccb::domains::character::disp_morale( you  );
     } else if( action == "VIEW_BODYSTAT" ) {
         display_bodygraph( you );
     } else if( customize_character && action == "SWITCH_GENDER" ) {
@@ -1458,7 +1463,7 @@ static bool handle_player_display_action( Character &you, unsigned int &line,
         ++info_line;
         ui_info.invalidate_ui();
     } else if( action == "MEDICAL_MENU" ) {
-        if( you.disp_medical() ) {
+        if( ccb::domains::character::disp_medical( you ) ) {
             done = true;
         }
     } else if( action == "SELECT_STATS_TAB" ) {
@@ -1554,7 +1559,7 @@ void Character::disp_info( bool customize_character )
         }
     }
     if( get_perceived_pain() > 0 ) {
-        const stat_mod ppen = read_pain_penalty();
+        const stat_mod ppen = ccb::domains::character::read_pain_penalty( *this );
         std::pair<std::string, nc_color> pain_desc = display::pain_text_color( *this );
         std::string pain_text;
         pain_desc.first = string_format( _( "You are in %s\n" ), pain_desc.first );
@@ -1589,7 +1594,7 @@ void Character::disp_info( bool customize_character )
         }
 
         if( bmi < character_weight_category::normal ) {
-            const stat_mod wpen = get_weight_penalty();
+            const stat_mod wpen = ccb::domains::character::get_weight_penalty( *this );
             starvation_text += std::string( _( "Strength" ) ) + " -" + string_format( "%d\n",
                 wpen.strength );
             starvation_text += std::string( _( "Dexterity" ) ) + " -" + string_format( "%d\n",
@@ -1644,7 +1649,7 @@ void Character::disp_info( bool customize_character )
     } ), effect_name_and_text.end() );
 
     const unsigned int effect_win_size_y_max = 1 + effect_name_and_text.size();
-    const unsigned int proficiency_win_size_y_max = 1 + display_proficiencies().size();
+    const unsigned int proficiency_win_size_y_max = 1 + ccb::domains::character::display_proficiencies( *this ).size();
 
     std::vector<trait_and_var> traitslist = get_mutations_variants( false );
     std::sort( traitslist.begin(), traitslist.end(), trait_var_display_sort );

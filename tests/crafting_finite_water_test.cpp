@@ -24,6 +24,7 @@
 #include "ret_val.h"
 #include "temp_crafting_inventory.h"
 #include "type_id.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const itype_id itype_bottle_plastic( "bottle_plastic" );
 static const itype_id itype_water( "water" );
@@ -85,14 +86,14 @@ TEST_CASE( "crafting_previews_finite_water_without_consuming_it",
         const recipe &glue = recipe_glue_weak_from_bones.obj();
         const auto glue_filter = glue.get_component_filter();
         const comp_selection<item_comp> glue_water = { usage_from::map, item_comp( itype_water, 1 ) };
-        const auto preview = crafter.preview_crafting_components( { glue_water }, 1, glue_filter );
+        const auto preview = ccb::domains::character::preview_crafting_components( crafter,  { glue_water }, 1, glue_filter );
         REQUIRE( preview.has_value() );
         CHECK( preview_water_charges( *preview ) == 1 );
         CHECK( water_left() == 6 );
     }
     SECTION( "batch_preview_is_repeatable_and_only_consumption_drains_water" ) {
         for( int attempt = 0; attempt < 2; ++attempt ) {
-            const auto preview = crafter.preview_crafting_components( { water }, 3, filter );
+            const auto preview = ccb::domains::character::preview_crafting_components( crafter,  { water }, 3, filter );
             REQUIRE( preview.has_value() );
             CHECK( preview_water_charges( *preview ) == 6 );
             CHECK( water_left() == 6 );
@@ -105,14 +106,14 @@ TEST_CASE( "crafting_previews_finite_water_without_consuming_it",
         CHECK( water_left() == 0 );
     }
     SECTION( "multiple_selections_share_one_body_budget" ) {
-        const auto preview = crafter.preview_crafting_components( { water, water, water }, 1, filter );
+        const auto preview = ccb::domains::character::preview_crafting_components( crafter,  { water, water, water }, 1, filter );
         REQUIRE( preview.has_value() );
         CHECK( preview_water_charges( *preview ) == 6 );
         CHECK( water_left() == 6 );
     }
     SECTION( "adjacent_tiles_and_repeated_selections_do_not_multiply_available_water" ) {
-        CHECK_FALSE( crafter.preview_crafting_components( { water }, 4, filter ).has_value() );
-        CHECK_FALSE( crafter.preview_crafting_components( { water, water }, 2, filter ).has_value() );
+        CHECK_FALSE( ccb::domains::character::preview_crafting_components( crafter,  { water }, 4, filter ).has_value() );
+        CHECK_FALSE( ccb::domains::character::preview_crafting_components( crafter,  { water, water }, 2, filter ).has_value() );
         CHECK( water_left() == 6 );
     }
     SECTION( "finite_water_can_be_combined_with_bottled_water" ) {
@@ -121,7 +122,7 @@ TEST_CASE( "crafting_previews_finite_water_without_consuming_it",
         stored_water.charges = 2;
         REQUIRE( bottle.put_in( stored_water, pocket_type::CONTAINER ).success() );
         here.add_item_or_charges( crafter.pos_bub(), bottle );
-        const auto preview = crafter.preview_crafting_components( { water }, 4, filter );
+        const auto preview = ccb::domains::character::preview_crafting_components( crafter,  { water }, 4, filter );
         REQUIRE( preview.has_value() );
         CHECK( preview_water_charges( *preview ) == 8 );
         CHECK( water_left() == 6 );
@@ -136,7 +137,7 @@ TEST_CASE( "crafting_previews_finite_water_without_consuming_it",
         const tripoint_bub_ms other = crafter.pos_bub() + tripoint::north * 2;
         here.ter_set( other, ter_t_pond_water_sh );
         REQUIRE( finite_water::withdraw_finite_liquid( here.get_abs( other ), 396 ) == 396 );
-        const auto preview = crafter.preview_crafting_components( { water }, 5, filter );
+        const auto preview = ccb::domains::character::preview_crafting_components( crafter,  { water }, 5, filter );
         REQUIRE( preview.has_value() );
         CHECK( preview_water_charges( *preview ) == 10 );
         CHECK( water_left() == 6 );
@@ -146,20 +147,20 @@ TEST_CASE( "crafting_previews_finite_water_without_consuming_it",
         const auto reject_water = []( const item & ) {
             return false;
         };
-        CHECK_FALSE( crafter.preview_crafting_components( { water }, 1, reject_water ).has_value() );
+        CHECK_FALSE( ccb::domains::character::preview_crafting_components( crafter,  { water }, 1, reject_water ).has_value() );
         comp_selection<item_comp> clean_water = water;
         clean_water.comp.type = itype_water_clean;
-        CHECK_FALSE( crafter.preview_crafting_components( { clean_water }, 1, filter ).has_value() );
+        CHECK_FALSE( ccb::domains::character::preview_crafting_components( crafter,  { clean_water }, 1, filter ).has_value() );
         comp_selection<item_comp> carried_water = water;
         carried_water.use_from = usage_from::player;
-        CHECK_FALSE( crafter.preview_crafting_components( { carried_water }, 1, filter ).has_value() );
+        CHECK_FALSE( ccb::domains::character::preview_crafting_components( crafter,  { carried_water }, 1, filter ).has_value() );
         CHECK( water_left() == 6 );
     }
     SECTION( "an_infinite_well_still_takes_priority" ) {
         const tripoint_bub_ms well = crafter.pos_bub() + tripoint::west;
         here.ter_set( well, ter_t_wooden_well );
         REQUIRE( here.liquid_from( well ).charges == item::INFINITE_CHARGES );
-        const auto preview = crafter.preview_crafting_components( { water }, 100, filter );
+        const auto preview = ccb::domains::character::preview_crafting_components( crafter,  { water }, 100, filter );
         REQUIRE( preview.has_value() );
         CHECK( preview_water_charges( *preview ) == 200 );
         int consumed = 0;

@@ -107,6 +107,7 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "weighted_list.h"
+#include "domains/character/char_inventory_ops.h"
 
 
 static const itype_id itype_corpse( "corpse" );
@@ -430,7 +431,7 @@ item &item::convert( const itype_id &new_type, Character *carrier )
         active = true;
     }
     if( carrier && carrier->has_item( *this ) ) {
-        carrier->on_item_acquire( *this );
+        ccb::domains::character::on_item_acquire( *(carrier),  *this );
     }
 
     item_counter = 0;
@@ -454,7 +455,7 @@ item &item::deactivate( Character *ch, bool alert )
         active = false;
 
         if( ch ) {
-            ch->clear_inventory_search_cache();
+            ccb::domains::character::clear_inventory_search_cache( *(ch) );
         }
     }
     return *this;

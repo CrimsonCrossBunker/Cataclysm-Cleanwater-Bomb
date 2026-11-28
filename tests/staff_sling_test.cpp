@@ -25,6 +25,7 @@
 #include "point.h"
 #include "ret_val.h"
 #include "type_id.h"
+#include "domains/character/char_movement_ops.h"
 
 static const ammo_effect_str_id ammo_effect_STOP_ON_CONTACT( "STOP_ON_CONTACT" );
 static const itype_id itype_test_backpack( "test_backpack" );
@@ -170,7 +171,7 @@ TEST_CASE( "sling_ignition_requirements_and_hand_activation", "[ranged][sling]" 
     INFO( can_launch_sling( you, ammo ).str() );
     REQUIRE( can_launch_sling( you, ammo ).success() );
     SECTION( "underwater_ignition" ) {
-        you.set_underwater( true );
+        ccb::domains::character::set_underwater( you,  true );
         CHECK( can_launch_sling( you, ammo ).success() == ( activation->need_fire == 0 ) );
     }
     SECTION( "cancel_does_not_use_fire" ) {

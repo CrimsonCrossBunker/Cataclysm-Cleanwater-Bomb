@@ -35,6 +35,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const std::string CLOTHING_MOD_VAR_PREFIX( "clothing_mod_" );
 static const std::string var_lateral( "lateral" );
@@ -459,13 +461,13 @@ void item::on_wear( Character &p )
     if( get_player_character().getID().is_valid() ) {
         handle_pickup_ownership( p );
     }
-    p.on_item_acquire( *this );
-    p.on_item_wear( *this );
+    ccb::domains::character::on_item_acquire( p,  *this );
+    ccb::domains::character::on_item_wear( p,  *this );
 }
 
 void item::on_takeoff( Character &p )
 {
-    p.on_item_takeoff( *this );
+    ccb::domains::character::on_item_takeoff( p,  *this );
 
     if( is_sided() ) {
         set_side( side::BOTH );
@@ -545,7 +547,7 @@ int item::get_encumber( const Character &p, const bodypart_id &bodypart,
         // p.get_check_encumbrance() may be set when it's not possible
         // to reset `cached_relative_encumbrance` for individual items
         // (e.g. when dropping via AIM, see #42983)
-        if( !cached_relative_encumbrance || p.get_check_encumbrance() ) {
+        if( !cached_relative_encumbrance || ccb::domains::character::get_check_encumbrance( p ) ) {
             cached_relative_encumbrance = contents.relative_encumbrance();
         }
         relative_encumbrance = *cached_relative_encumbrance;

@@ -19,6 +19,8 @@
 #include "recipe_dictionary.h"
 #include "translations.h"
 #include "type_id.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 bool Character::has_proficiency( const proficiency_id &prof ) const
 {
@@ -68,9 +70,9 @@ void Character::lose_proficiency( const proficiency_id &prof, bool ignore_requir
     progression_._proficiencies->remove( prof );
 }
 
-std::vector<display_proficiency> Character::display_proficiencies() const
+std::vector<display_proficiency> ccb::domains::character::display_proficiencies( const Character &char_self )
 {
-    return progression_._proficiencies->display();
+    return char_self.progression()._proficiencies->display();
 }
 
 bool Character::practice_proficiency( const proficiency_id &prof, const time_duration &amount,
@@ -78,7 +80,7 @@ bool Character::practice_proficiency( const proficiency_id &prof, const time_dur
 {
     // Proficiencies can ignore focus using the `ignore_focus` JSON property
     const bool ignore_focus = prof->ignore_focus();
-    float focus_adjusted = adjust_for_focus( to_seconds<float>( amount ) );
+    float focus_adjusted = ccb::domains::character::adjust_for_focus( *this,  to_seconds<float>( amount ) );
     const time_duration &focused_amount = ignore_focus ? amount : time_duration::from_seconds(
             focus_adjusted );
 
@@ -108,9 +110,9 @@ time_duration Character::proficiency_training_needed( const proficiency_id &prof
     return progression_._proficiencies->training_time_needed( prof );
 }
 
-std::vector<proficiency_id> Character::known_proficiencies() const
+std::vector<proficiency_id> ccb::domains::character::known_proficiencies( const Character &char_self )
 {
-    return progression_._proficiencies->known_profs();
+    return char_self.progression()._proficiencies->known_profs();
 }
 
 std::vector<proficiency_id> Character::learning_proficiencies() const
@@ -118,25 +120,25 @@ std::vector<proficiency_id> Character::learning_proficiencies() const
     return progression_._proficiencies->learning_profs();
 }
 
-int Character::get_proficiency_bonus( const std::string &category,
-                                      proficiency_bonus_type prof_bonus ) const
+int ccb::domains::character::get_proficiency_bonus( const Character &char_self,  const std::string &category,
+                                      proficiency_bonus_type prof_bonus )
 {
-    return progression_._proficiencies->get_proficiency_bonus( category, prof_bonus );
+    return char_self.progression()._proficiencies->get_proficiency_bonus( category, prof_bonus );
 }
 
-void Character::set_proficiency_practice( const proficiency_id &id, const time_duration &amount )
+void ccb::domains::character::set_proficiency_practice( Character &char_self,  const proficiency_id &id, const time_duration &amount )
 {
     if( !test_mode ) {
         return;
     }
 
-    progression_._proficiencies->set_time_practiced( id, amount );
+    char_self.progression()._proficiencies->set_time_practiced( id, amount );
 }
 
 std::vector<proficiency_id> Character::proficiencies_offered_to( const Character *guy ) const
 {
     std::vector<proficiency_id> ret;
-    for( const proficiency_id &known : known_proficiencies() ) {
+    for( const proficiency_id &known : ccb::domains::character::known_proficiencies( *this ) ) {
         if( known->is_teachable() && ( !guy || !guy->has_proficiency( known ) ) ) {
             ret.push_back( known );
         }
@@ -144,25 +146,25 @@ std::vector<proficiency_id> Character::proficiencies_offered_to( const Character
     return ret;
 }
 
-void Character::store_practice_state( JsonOut &out, bool include_recipes ) const
+void ccb::domains::character::store_practice_state( const Character &char_self,  JsonOut &out, bool include_recipes )
 {
     out.start_object();
     out.member( "skills" );
     out.start_object();
-    for( const auto &entry : get_all_skills() ) {
+    for( const auto &entry : ccb::domains::character::get_all_skills( char_self ) ) {
         out.member( entry.first.str(), entry.second );
     }
     out.end_object();
-    out.member( "proficiencies", *progression_._proficiencies );
+    out.member( "proficiencies", *char_self.progression()._proficiencies );
     if( include_recipes ) {
-        out.member( "recipes", *progression_.learned_recipes );
-        out.member( "items_identified", inventory_.items_identified );
-        out.member( "book_chapters", progression_.book_chapters );
+        out.member( "recipes", *char_self.progression().learned_recipes );
+        out.member( "items_identified", char_self.inventory_state().items_identified );
+        out.member( "book_chapters", char_self.progression().book_chapters );
     }
     out.end_object();
 }
 
-void Character::load_practice_state( const JsonObject &data )
+void ccb::domains::character::load_practice_state( Character &char_self,  const JsonObject &data )
 {
     SkillLevelMap skills;
     for( const JsonMember &entry : data.get_object( "skills" ) ) {
@@ -174,9 +176,9 @@ void Character::load_practice_state( const JsonObject &data )
     }
     proficiency_set proficiencies;
     proficiencies.deserialize( data.get_object( "proficiencies" ) );
-    *progression_._skills = std::move( skills );
-    *progression_._proficiencies = std::move( proficiencies );
-    data.read( "recipes", *progression_.learned_recipes );
-    data.read( "items_identified", inventory_.items_identified );
-    data.read( "book_chapters", progression_.book_chapters );
+    *char_self.progression()._skills = std::move( skills );
+    *char_self.progression()._proficiencies = std::move( proficiencies );
+    data.read( "recipes", *char_self.progression().learned_recipes );
+    data.read( "items_identified", char_self.inventory_state().items_identified );
+    data.read( "book_chapters", char_self.progression().book_chapters );
 }

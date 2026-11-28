@@ -54,6 +54,7 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "weather.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const ammotype ammo_45( "45" );
 static const ammotype ammo_test_9mm( "test_9mm" );
@@ -1773,19 +1774,19 @@ TEST_CASE( "pocket_default_disabling_only_affects_player_inventory", "[pocket][f
     const item rock( itype_test_rock );
     REQUIRE( player.wear_item( item( itype_test_backpack ), false, false ) );
     REQUIRE( follower.wear_item( item( itype_test_backpack ), false, false ) );
-    CHECK_FALSE( player.can_stash( rock ) );
-    CHECK( follower.can_stash( rock ) );
-    CHECK( player.best_pocket( rock, nullptr, true ).second );
+    CHECK_FALSE( ccb::domains::character::can_stash( player,  rock ) );
+    CHECK( ccb::domains::character::can_stash( follower,  rock ) );
+    CHECK( ccb::domains::character::best_pocket( player,  rock, nullptr, true ).second );
 
-    item_pocket *const player_pocket = player.best_pocket( rock, nullptr, true ).second;
+    item_pocket *const player_pocket = ccb::domains::character::best_pocket( player,  rock, nullptr, true ).second;
     REQUIRE( player_pocket );
     player_pocket->settings.set_disabled( false );
-    CHECK( player.can_stash( rock ) );
+    CHECK( ccb::domains::character::can_stash( player,  rock ) );
 
-    item_pocket *const npc_pocket = follower.best_pocket( rock ).second;
+    item_pocket *const npc_pocket = ccb::domains::character::best_pocket( follower,  rock ).second;
     REQUIRE( npc_pocket );
     npc_pocket->settings.set_disabled( true );
-    CHECK_FALSE( follower.can_stash( rock ) );
+    CHECK_FALSE( ccb::domains::character::can_stash( follower,  rock ) );
 }
 
 TEST_CASE( "stacked_pickup_respects_default_pocket_disabling", "[pocket][favorite][item]" )
@@ -1806,8 +1807,8 @@ TEST_CASE( "stacked_pickup_respects_default_pocket_disabling", "[pocket][favorit
     enabled_pocket->settings.set_disabled( false );
 
     item ammo( itype_test_9mm_ammo, calendar::turn_zero, 10 );
-    REQUIRE( player.can_stash_partial( ammo ) );
-    REQUIRE( player.i_add_or_fill( ammo, true, nullptr, nullptr, false, false, false ).success() );
+    REQUIRE( ccb::domains::character::can_stash_partial( player,  ammo ) );
+    REQUIRE( ccb::domains::character::i_add_or_fill( player,  ammo, true, nullptr, nullptr, false, false, false ).success() );
     CHECK( ammo.charges == 0 );
     CHECK( ( **disabled_pack ).is_container_empty() );
     REQUIRE_FALSE( ( **enabled_pack ).is_container_empty() );
@@ -1873,12 +1874,12 @@ TEST_CASE( "disabled_outer_pockets_allow_enabled_soft_inner_pockets", "[pocket][
     }
 
     const item rock( itype_test_rock );
-    CHECK( player.can_stash( rock ) == !inner_disabled );
-    CHECK( player.best_pocket( rock, nullptr, true ).second );
+    CHECK( ccb::domains::character::can_stash( player,  rock ) == !inner_disabled );
+    CHECK( ccb::domains::character::best_pocket( player,  rock, nullptr, true ).second );
     if( inner_disabled ) {
-        CHECK_FALSE( player.best_pocket( rock ).second );
+        CHECK_FALSE( ccb::domains::character::best_pocket( player,  rock ).second );
     } else {
-        REQUIRE( player.best_pocket( rock ).second == inner_pocket );
+        REQUIRE( ccb::domains::character::best_pocket( player,  rock ).second == inner_pocket );
         const item_location stored =
             player.i_add( rock, true, nullptr, nullptr, false, false, false );
         REQUIRE( stored );
@@ -1909,9 +1910,9 @@ TEST_CASE( "nested_pocket_defaults_only_affect_player_carriers", "[pocket][favor
         ( **npc_pack ).only_item().get_contents().get_standard_pockets().front();
 
     const item rock( itype_test_rock );
-    CHECK( player.can_stash( rock ) == inner_explicitly_enabled );
-    CHECK( follower.can_stash( rock ) );
-    CHECK( follower.best_pocket( rock ).second == npc_inner_pocket );
+    CHECK( ccb::domains::character::can_stash( player,  rock ) == inner_explicitly_enabled );
+    CHECK( ccb::domains::character::can_stash( follower,  rock ) );
+    CHECK( ccb::domains::character::best_pocket( follower,  rock ).second == npc_inner_pocket );
 }
 
 TEST_CASE( "pocket_default_disabling_preserves_generated_contents", "[pocket][favorite][item]" )
@@ -2249,7 +2250,7 @@ TEST_CASE( "pocket_favorites_allow_or_restrict_containers", "[pocket][favorite][
   */
 static item *add_item_to_best_pocket( Character &dummy, const item &it )
 {
-    item_pocket *pocket = dummy.best_pocket( it ).second;
+    item_pocket *pocket = ccb::domains::character::best_pocket( dummy,  it ).second;
     REQUIRE( pocket );
 
     item *ret = nullptr;
@@ -2285,10 +2286,10 @@ TEST_CASE( "character_best_pocket", "[pocket][character][best]" )
 
         THEN( "the player can stash an item in it" ) {
             // check to see if the item can be stored in any pocket.
-            CHECK( dummy.can_stash_partial( socks ) );
+            CHECK( ccb::domains::character::can_stash_partial( dummy,  socks ) );
 
             // and check to see if the item is actually stored in the wielded container.
-            std::pair<item_location, item_pocket *> pocket = dummy.best_pocket( socks );
+            std::pair<item_location, item_pocket *> pocket = ccb::domains::character::best_pocket( dummy,  socks );
             REQUIRE( pocket.second );
             CHECK( *pocket.second == *get_only_pocket( container ) );
         }
@@ -2303,10 +2304,10 @@ TEST_CASE( "character_best_pocket", "[pocket][character][best]" )
 
         THEN( "the player can stash an item in it" ) {
             // check to see if the item can be stored in any pocket.
-            CHECK( dummy.can_stash_partial( socks ) );
+            CHECK( ccb::domains::character::can_stash_partial( dummy,  socks ) );
 
             // and check to see if the item is actually stored in the wielded container.
-            std::pair<item_location, item_pocket *> pocket = dummy.best_pocket( socks );
+            std::pair<item_location, item_pocket *> pocket = ccb::domains::character::best_pocket( dummy,  socks );
             REQUIRE( pocket.second );
             CHECK( *pocket.second == *get_only_pocket( backpack ) );
         }
@@ -2323,11 +2324,11 @@ TEST_CASE( "character_best_pocket", "[pocket][character][best]" )
 
         THEN( "the wielded container has priority" ) {
             // check to see if the item can be stored in any pocket.
-            CHECK( dummy.can_stash_partial( socks ) );
+            CHECK( ccb::domains::character::can_stash_partial( dummy,  socks ) );
 
             // and try to find a fitting pocket.
             // then check to see if it is, indeed, the wielded container.
-            std::pair<item_location, item_pocket *> pocket = dummy.best_pocket( socks );
+            std::pair<item_location, item_pocket *> pocket = ccb::domains::character::best_pocket( dummy,  socks );
             REQUIRE( pocket.second );
             CHECK( *pocket.second == *get_only_pocket( container_wield ) );
         }
@@ -2350,11 +2351,11 @@ TEST_CASE( "character_best_pocket", "[pocket][character][best]" )
 
         THEN( "best pocket will be in nested rigid container" ) {
             // check to see if the item can be stored in any pocket.
-            CHECK( dummy.can_stash_partial( socks ) );
+            CHECK( ccb::domains::character::can_stash_partial( dummy,  socks ) );
 
             // and try to find a fitting pocket.
             // then check to see if it is, indeed, the nested container.
-            std::pair<item_location, item_pocket *> best_pocket = dummy.best_pocket( socks );
+            std::pair<item_location, item_pocket *> best_pocket = ccb::domains::character::best_pocket( dummy,  socks );
             REQUIRE( best_pocket.second );
             CHECK( *best_pocket.second == *get_only_pocket( container ) );
         }
@@ -2373,11 +2374,11 @@ TEST_CASE( "character_best_pocket", "[pocket][character][best]" )
 
         THEN( "best pocket will be in worn container" ) {
             // check to see if the item can be stored in any pocket.
-            CHECK( dummy.can_stash_partial( socks ) );
+            CHECK( ccb::domains::character::can_stash_partial( dummy,  socks ) );
 
             // and try to find a fitting pocket.
             // then check to see if it is, indeed, the worn container.
-            std::pair<item_location, item_pocket *> best_pocket = dummy.best_pocket( socks );
+            std::pair<item_location, item_pocket *> best_pocket = ccb::domains::character::best_pocket( dummy,  socks );
             REQUIRE( best_pocket.second );
             CHECK( *best_pocket.second == *get_only_pocket( backpack ) );
         }
@@ -2396,12 +2397,12 @@ TEST_CASE( "character_best_pocket", "[pocket][character][best]" )
 
         THEN( "best pocket for new item will be in worn container" ) {
             // check to see if the item can be stored in any pocket.
-            CHECK( dummy.can_stash_partial( socks ) );
+            CHECK( ccb::domains::character::can_stash_partial( dummy,  socks ) );
 
             // and try to find a fitting pocket.
             // then check to see if it is, indeed, the worn backpack
             // when the nested (preferable) container should be avoided.
-            std::pair<item_location, item_pocket *> best_pocket = dummy.best_pocket( socks, nested_container );
+            std::pair<item_location, item_pocket *> best_pocket = ccb::domains::character::best_pocket( dummy,  socks, nested_container );
             REQUIRE( best_pocket.second );
             CHECK( *best_pocket.second == *get_only_pocket( backpack ) );
         }
@@ -2456,20 +2457,20 @@ static void test_pickup_autoinsert_results( Character &u, bool wear, const item_
         } else {
             CHECK( u.get_wielded_item()->all_items_top().size() == in_top );
         }
-        CHECK( u.top_items_loc().empty() );
+        CHECK( ccb::domains::character::top_items_loc( u ).empty() );
     } else {
         CHECK( !u.get_wielded_item() );
-        CHECK( u.top_items_loc().size() == 1 );
+        CHECK( ccb::domains::character::top_items_loc( u ).size() == 1 );
         if( count_by_charges ) {
             size_t charges_in_top = -1;
-            for( item *it : u.top_items_loc().front()->all_items_top() ) {
+            for( item *it : ccb::domains::character::top_items_loc( u ).front()->all_items_top() ) {
                 if( !nested || it->typeId() != nested->typeId() ) {
                     charges_in_top = it->charges;
                 }
             }
             CHECK( charges_in_top == in_top );
         } else {
-            CHECK( u.top_items_loc().front()->all_items_top().size() == in_top );
+            CHECK( ccb::domains::character::top_items_loc( u ).front()->all_items_top().size() == in_top );
         }
     }
     if( !!nested ) {
@@ -2524,12 +2525,12 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
     item_location pack;
     if( wear ) {
         u.wear_item( cont_top_soft, false );
-        pack = item_location( u.top_items_loc().front() );
+        pack = item_location( ccb::domains::character::top_items_loc( u ).front() );
         REQUIRE( pack.get_item() != nullptr );
         REQUIRE( m.i_at( u.pos_bub() ).size() == 4 );
         REQUIRE( !u.get_wielded_item() );
-        REQUIRE( u.top_items_loc().size() == 1 );
-        REQUIRE( u.top_items_loc().front()->all_items_top().empty() );
+        REQUIRE( ccb::domains::character::top_items_loc( u ).size() == 1 );
+        REQUIRE( ccb::domains::character::top_items_loc( u ).front()->all_items_top().empty() );
     } else {
         u.wield( cont_top_soft );
         pack = u.get_wielded_item();
@@ -2537,7 +2538,7 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
         REQUIRE( m.i_at( u.pos_bub() ).size() == 4 );
         REQUIRE( !!u.get_wielded_item() );
         REQUIRE( u.get_wielded_item()->all_items_top().empty() );
-        REQUIRE( u.top_items_loc().empty() );
+        REQUIRE( ccb::domains::character::top_items_loc( u ).empty() );
     }
 
     WHEN( "backpack autoinsert as normal" ) {
@@ -3588,7 +3589,7 @@ TEST_CASE( "unload_from_spillable_container", "[item][pocket]" )
     map &here = get_map();
     item pill( itype_tums ); // "antacid pill"
     REQUIRE( u.wear_item( item( itype_backpack ) ) );
-    item_location backpack_loc = u.top_items_loc().front();
+    item_location backpack_loc = ccb::domains::character::top_items_loc( u ).front();
     item *backpack = backpack_loc.get_item();
     GIVEN( "spillable container contains two pillbottles, one with 4 pills and one with 1 pill" ) {
         // Starting inventory looks like:
@@ -3615,7 +3616,7 @@ TEST_CASE( "unload_from_spillable_container", "[item][pocket]" )
                 //     bottle_plastic_small
                 //     bottle_plastic_small > antacid tablet (5)
                 CHECK( here.i_at( u.pos_bub() ).empty() ); // no items spilled to ground
-                CHECK( u.top_items_loc().size() == 1 ); // backpack is still only inventory item
+                CHECK( ccb::domains::character::top_items_loc( u ).size() == 1 ); // backpack is still only inventory item
                 const std::list<item *> backpack_items_list = backpack->all_items_top();
                 const std::vector<item *> backpack_items_vec( backpack_items_list.begin(),
                         backpack_items_list.end() );

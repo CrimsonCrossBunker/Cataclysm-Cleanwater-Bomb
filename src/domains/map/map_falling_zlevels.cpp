@@ -1,4 +1,8 @@
 #include "map_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
 static const damage_type_id damage_bash( "bash" );
@@ -500,7 +504,7 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
         height++;
     }
 
-    if( height == 0 && c->as_character() && c->as_character()->is_player_controlled() ) {
+    if( height == 0 && c->as_character() && ccb::domains::character::is_player_controlled( *(c->as_character()) ) ) {
         // Only player-controlled characters can land on and displace a zombie.
         Creature *critter = creatures.creature_at( below, true );
         if( critter == nullptr || !critter->is_monster() ) {
@@ -555,7 +559,7 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
         return false;
     }
 
-    if( you->is_player_controlled() ) {
+    if( ccb::domains::character::is_player_controlled( *(you) ) ) {
         you->add_msg_if_player( m_bad, n_gettext( "You fall down %d story!", "You fall down %d stories!",
                 height ),
                                 height );
@@ -584,7 +588,7 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
         height += 1;
     }
 
-    const bool can_slow_fall = you->can_fly();
+    const bool can_slow_fall = ccb::domains::character::can_fly( *(you) );
     if( !lifetime || you->pos_abs() != landing ) {
         return true;
     }
@@ -594,9 +598,9 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
         height = std::max( 0, height - 2 );
     }
 
-    item jetpack = you->item_worn_with_flag( json_flag_JETPACK );
+    item jetpack = ccb::domains::character::item_worn_with_flag( *(you),  json_flag_JETPACK );
 
-    if( you->has_active_bionic( bio_shock_absorber ) ) {
+    if( ccb::domains::character::has_active_bionic( *(you),  bio_shock_absorber ) ) {
         you->add_msg_if_player( m_info,
                                 _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
     } else if( !jetpack.is_null() ) {
@@ -619,7 +623,7 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
     }
     where = get_bub( landing );
     if( has_flag( ter_furn_flag::TFLAG_DEEP_WATER, where ) ) {
-        you->set_underwater( true );
+        ccb::domains::character::set_underwater( *(you),  true );
         g->water_affect_items( *you );
         if( !lifetime ) {
             return true;

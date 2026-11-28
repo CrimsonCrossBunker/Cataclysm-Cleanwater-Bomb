@@ -44,6 +44,7 @@
 #include "translation.h"
 #include "type_id.h"
 #include "units_fwd.h"
+#include "domains/character/char_progression_social_ops.h"
 
 class Creature;
 class JsonObject;
@@ -1141,10 +1142,10 @@ class npc : public Character
         void use_painkiller();
         void activate_item( item &it );
         bool has_identified( const itype_id &id ) const override {
-            return !is_player_controlled() || Character::has_identified( id );
+            return !ccb::domains::character::is_player_controlled( *this ) || Character::has_identified( id );
         }
         void identify( const item &book ) override {
-            if( is_player_controlled() ) {
+            if( ccb::domains::character::is_player_controlled( *this ) ) {
                 Character::identify( book );
             }
         }

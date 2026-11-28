@@ -48,6 +48,8 @@
 #include "npc.h"
 #include "player_helpers.h"
 #include "type_id.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -107,7 +109,7 @@ monster &setup_mounted_weapon( avatar &player, const itype_id &weapon_type )
 
     monster &horse = spawn_test_monster( "mon_horse_police", player.pos_bub() + tripoint::east );
     horse.friendly = -1;
-    player.mount_creature( horse );
+    ccb::domains::character::mount_creature( player,  horse );
     player.set_wielded_item( item( weapon_type ) );
     player.set_moves( 1000 );
     return horse;
@@ -175,7 +177,7 @@ TEST_CASE( "mounted_charge_cooldown_commits_once_and_does_not_cancel_its_activit
     CHECK_FALSE( player.mind().activity.is_null() );
     player.cancel_activity();
     CHECK( player.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) == 0_turns );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_combat_mount_does_not_refuse_hostile_approach",
@@ -191,9 +193,9 @@ TEST_CASE( "mounted_charge_combat_mount_does_not_refuse_hostile_approach",
     here.build_map_cache( player.pos_bub().z() );
     REQUIRE( player.sees( here, threat ) );
     REQUIRE( threat.attitude_to( player ) == Creature::Attitude::HOSTILE );
-    CHECK( player.mount_move_refusal_chance( threat ) == 0.0 );
-    CHECK( player.check_mount_will_move( threat.pos_bub() ) );
-    player.forced_dismount();
+    CHECK( ccb::domains::character::mount_move_refusal_chance( player,  threat ) == 0.0 );
+    CHECK( ccb::domains::character::check_mount_will_move( player,  threat.pos_bub() ) );
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_profile_has_bounded_momentum", "[mounted][charge]" )
@@ -272,9 +274,9 @@ TEST_CASE( "mounted_charge_supports_existing_weapon_families_and_material_varian
     REQUIRE( weapon.has_technique( tec_mounted_charge ) );
     REQUIRE( weapon.type->mounted_charge );
     CHECK( avatar_action::mounted_charge_available( player ) );
-    const std::vector<matec_id> available = player.active_techniques();
+    const std::vector<matec_id> available = ccb::domains::character::active_techniques( player );
     CHECK( std::find( available.begin(), available.end(), tec_mounted_charge ) != available.end() );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_bundled_mod_variants_remain_usable",
@@ -317,9 +319,9 @@ TEST_CASE( "mounted_charge_bundled_mod_variants_remain_usable",
     CHECK( profile.valid() );
     CHECK( weapon.damage_melee( damage_type_id( profile.damage_type ) ) > 0 );
     CHECK( avatar_action::mounted_charge_available( player ) );
-    const std::vector<matec_id> available = player.active_techniques();
+    const std::vector<matec_id> available = ccb::domains::character::active_techniques( player );
     CHECK( std::find( available.begin(), available.end(), tec_mounted_charge ) != available.end() );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_folded_mod_weapons_do_not_inherit_profiles",
@@ -406,9 +408,9 @@ TEST_CASE( "mounted_charge_activity_resumes_with_a_migrated_weapon_type",
     player.mind().activity.do_turn( player );
     CHECK( player.pos_abs() == origin + tripoint::east );
     CHECK( horse.pos_abs() == player.pos_abs() );
-    CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 10_seconds );
+    CHECK( ccb::domains::character::technique_cooldown_remaining( player,  tec_mounted_charge ) == 10_seconds );
     player.cancel_activity();
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "steel_spear_loads_an_explicit_charge_profile", "[mounted][charge][json]" )
@@ -458,7 +460,7 @@ TEST_CASE( "mounted_charge_is_available_only_as_a_usable_weapon_technique",
 
     player.set_wielded_item( item( itype_spear_steel ) );
     CHECK( avatar_action::mounted_charge_available( player ) );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
     CHECK_FALSE( avatar_action::mounted_charge_available( player ) );
 }
 
@@ -471,16 +473,16 @@ TEST_CASE( "cavalry_saber_charge_scales_cut_damage_only", "[mounted][charge][dam
 
     const auto roll = [&]() {
         damage_instance result;
-        player.roll_all_damage( false, result, true, saber, attack_vector_id::NULL_ID(),
+        ccb::domains::character::roll_all_damage( player,  false, result, true, saber, attack_vector_id::NULL_ID(),
                                 sub_bodypart_str_id::NULL_ID(), nullptr, body_part_torso );
         return result;
     };
     const damage_instance ordinary = roll();
     REQUIRE( ordinary.type_damage( damage_cut ) > 0.0f );
-    player.set_mounted_charge_damage_multiplier( damage_cut,
+    ccb::domains::character::set_mounted_charge_damage_multiplier( player,  damage_cut,
             mounted_charge_multiplier( *saber.type->mounted_charge, 1, 300 ) );
     const damage_instance charged = roll();
-    player.clear_mounted_charge_stab_multiplier();
+    ccb::domains::character::clear_mounted_charge_stab_multiplier( player );
     const damage_instance restored = roll();
 
     CHECK( charged.type_damage( damage_cut ) ==
@@ -491,7 +493,7 @@ TEST_CASE( "cavalry_saber_charge_scales_cut_damage_only", "[mounted][charge][dam
            Approx( ordinary.type_damage( damage_stab ) ) );
     CHECK( restored.type_damage( damage_cut ) ==
            Approx( ordinary.type_damage( damage_cut ) ) );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_is_provided_by_the_weapon_technique_list",
@@ -504,15 +506,15 @@ TEST_CASE( "mounted_charge_is_provided_by_the_weapon_technique_list",
     REQUIRE( weapon );
     CHECK( weapon->has_technique( tec_mounted_charge ) );
 
-    const std::vector<matec_id> mounted_techniques = player.active_techniques();
+    const std::vector<matec_id> mounted_techniques = ccb::domains::character::active_techniques( player );
     CHECK( std::find( mounted_techniques.begin(), mounted_techniques.end(), tec_mounted_charge ) !=
            mounted_techniques.end() );
 
-    player.forced_dismount();
-    const std::vector<matec_id> unmounted_techniques = player.active_techniques();
+    ccb::domains::character::forced_dismount( player );
+    const std::vector<matec_id> unmounted_techniques = ccb::domains::character::active_techniques( player );
     CHECK( std::find( unmounted_techniques.begin(), unmounted_techniques.end(), tec_mounted_charge ) ==
            unmounted_techniques.end() );
-    const std::vector<matec_id> visible = player.active_techniques( true );
+    const std::vector<matec_id> visible = ccb::domains::character::active_techniques( player,  true );
     CHECK( std::find( visible.begin(), visible.end(), tec_mounted_charge ) != visible.end() );
     CHECK_FALSE( player.active_technique_availability( tec_mounted_charge ).success() );
 }
@@ -530,7 +532,7 @@ TEST_CASE( "mounted_charge_blunt_weapons_scale_only_their_bash_damage",
     REQUIRE( profile.damage_type == "bash" );
     const auto roll = [&]() {
         damage_instance result;
-        player.roll_all_damage( false, result, true, weapon, attack_vector_id::NULL_ID(),
+        ccb::domains::character::roll_all_damage( player,  false, result, true, weapon, attack_vector_id::NULL_ID(),
                                 sub_bodypart_str_id::NULL_ID(), nullptr, body_part_torso );
         return result;
     };
@@ -538,12 +540,12 @@ TEST_CASE( "mounted_charge_blunt_weapons_scale_only_their_bash_damage",
     REQUIRE( ordinary.type_damage( damage_bash ) > 0 );
     REQUIRE( ordinary.type_damage( damage_stab ) > 0 );
     const float multiplier = mounted_charge_multiplier( profile, 3, 300 );
-    player.set_mounted_charge_damage_multiplier( damage_bash, multiplier );
+    ccb::domains::character::set_mounted_charge_damage_multiplier( player,  damage_bash, multiplier );
     const damage_instance charged = roll();
-    player.clear_mounted_charge_stab_multiplier();
+    ccb::domains::character::clear_mounted_charge_stab_multiplier( player );
     const damage_instance restored = roll();
     const float weapon_bash = weapon.damage_melee( damage_bash );
-    const float strength_bonus = player.bonus_damage( false );
+    const float strength_bonus = ccb::domains::character::bonus_damage( player,  false );
     const float expected_ratio = ( weapon_bash * multiplier + strength_bonus ) /
                                  ( weapon_bash + strength_bonus );
     CHECK( charged.type_damage( damage_bash ) ==
@@ -552,7 +554,7 @@ TEST_CASE( "mounted_charge_blunt_weapons_scale_only_their_bash_damage",
            Approx( ordinary.type_damage( damage_stab ) ) );
     CHECK( restored.type_damage( damage_bash ) ==
            Approx( ordinary.type_damage( damage_bash ) ) );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_stops_at_heavy_monster", "[mounted][charge][activity]" )
@@ -579,7 +581,7 @@ TEST_CASE( "mounted_charge_stops_at_heavy_monster", "[mounted][charge][activity]
     CHECK( player.pos_bub() == start + tripoint::east );
     CHECK( melee::get_stats().attack_count == 1 );
     CHECK( target.has_effect( effect_hit_by_player ) );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_uses_the_weapon_with_a_force_unarmed_style",
@@ -614,7 +616,7 @@ TEST_CASE( "mounted_charge_uses_the_weapon_with_a_force_unarmed_style",
     CHECK( target.get_hp() < 480 );
     CHECK_FALSE( player.used_weapon() );
     player.cancel_activity();
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_knocks_light_survivor_aside_and_continues",
@@ -649,7 +651,7 @@ TEST_CASE( "mounted_charge_knocks_light_survivor_aside_and_continues",
     player.mind().activity.do_turn( player );
     CHECK( player.pos_bub() == start + tripoint( 3, 0, 0 ) );
     player.cancel_activity();
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_does_not_fling_heavy_corpse", "[mounted][charge][activity]" )
@@ -676,7 +678,7 @@ TEST_CASE( "mounted_charge_does_not_fling_heavy_corpse", "[mounted][charge][acti
         corpse_at_impact |= ground_item.is_corpse() && ground_item.get_corpse_mon() == target.type;
     }
     CHECK( corpse_at_impact );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_fling_light_corpse_and_hits_next_monster",
@@ -718,7 +720,7 @@ TEST_CASE( "mounted_charge_fling_light_corpse_and_hits_next_monster",
     player.mind().activity.do_turn( player );
     CHECK( second.get_hp() < second_hp );
     CHECK_FALSE( player.mind().activity );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_moves_one_tile_and_stops_at_wall", "[mounted][charge][activity]" )
@@ -740,7 +742,7 @@ TEST_CASE( "mounted_charge_moves_one_tile_and_stops_at_wall", "[mounted][charge]
     player.mind().activity.do_turn( player );
     CHECK( player.pos_bub() == start + tripoint::east );
     CHECK_FALSE( player.mind().activity );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_reaches_selected_endpoint", "[mounted][charge][activity]" )
@@ -769,7 +771,7 @@ TEST_CASE( "mounted_charge_reaches_selected_endpoint", "[mounted][charge][activi
 
     CHECK_FALSE( player.mind().activity );
     CHECK( player.pos_abs() == endpoint_abs );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_attacks_friendly_creature", "[mounted][charge][activity]" )
@@ -794,7 +796,7 @@ TEST_CASE( "mounted_charge_attacks_friendly_creature", "[mounted][charge][activi
     CHECK( pet.has_effect( effect_hit_by_player ) );
     CHECK( player.mind().activity );
     player.cancel_activity();
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_attacks_non_hostile_npc", "[mounted][charge][activity]" )
@@ -816,7 +818,7 @@ TEST_CASE( "mounted_charge_attacks_non_hostile_npc", "[mounted][charge][activity
     CHECK( melee::get_stats().attack_count == 1 );
     CHECK( target.is_enemy() );
     CHECK_FALSE( player.mind().activity );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_cooldown_starts_only_after_execution", "[mounted][charge][cooldown]" )
@@ -832,23 +834,23 @@ TEST_CASE( "mounted_charge_cooldown_starts_only_after_execution", "[mounted][cha
     REQUIRE( tec_mounted_charge->cooldown == 10_seconds );
     start_mounted_charge( player, horse );
     REQUIRE( player.mind().activity );
-    CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 0_turns );
+    CHECK( ccb::domains::character::technique_cooldown_remaining( player,  tec_mounted_charge ) == 0_turns );
 
     SECTION( "canceling before movement does not start cooldown" ) {
         player.cancel_activity();
-        CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 0_turns );
+        CHECK( ccb::domains::character::technique_cooldown_remaining( player,  tec_mounted_charge ) == 0_turns );
     }
     SECTION( "blocked first step does not start cooldown" ) {
         here.ter_set( origin + tripoint::east, ter_id( "t_wall" ) );
         player.mind().activity.do_turn( player );
         CHECK_FALSE( player.mind().activity );
-        CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 0_turns );
+        CHECK( ccb::domains::character::technique_cooldown_remaining( player,  tec_mounted_charge ) == 0_turns );
     }
     SECTION( "movement starts one cooldown without interrupting the charge" ) {
         player.mind().activity.do_turn( player );
         REQUIRE( player.mind().activity );
         CHECK( player.pos_bub() == origin + tripoint::east );
-        CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 10_seconds );
+        CHECK( ccb::domains::character::technique_cooldown_remaining( player,  tec_mounted_charge ) == 10_seconds );
         CHECK_FALSE( avatar_action::mounted_charge_available( player ) );
         calendar::turn += 2_seconds;
 
@@ -861,15 +863,15 @@ TEST_CASE( "mounted_charge_cooldown_starts_only_after_execution", "[mounted][cha
         REQUIRE( player.mind().activity );
         player.mind().activity.do_turn( player );
         CHECK( player.pos_bub() == origin + tripoint( 2, 0, 0 ) );
-        CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 8_seconds );
+        CHECK( ccb::domains::character::technique_cooldown_remaining( player,  tec_mounted_charge ) == 8_seconds );
         player.cancel_activity();
-        CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 8_seconds );
+        CHECK( ccb::domains::character::technique_cooldown_remaining( player,  tec_mounted_charge ) == 8_seconds );
         start_mounted_charge( player, horse );
         CHECK_FALSE( player.mind().activity );
         calendar::turn += 8_seconds;
         CHECK( avatar_action::mounted_charge_available( player ) );
     }
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_attack_starts_cooldown_without_a_movement_step",
@@ -885,8 +887,8 @@ TEST_CASE( "mounted_charge_attack_starts_cooldown_without_a_movement_step",
     player.mind().activity.do_turn( player );
     CHECK_FALSE( player.mind().activity );
     CHECK( player.pos_bub() == origin );
-    CHECK( player.technique_cooldown_remaining( tec_mounted_charge ) == 10_seconds );
-    player.forced_dismount();
+    CHECK( ccb::domains::character::technique_cooldown_remaining( player,  tec_mounted_charge ) == 10_seconds );
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "mounted_charge_activity_serializes_route_identity", "[mounted][charge][save]" )
@@ -925,7 +927,7 @@ TEST_CASE( "mounted_charge_activity_serializes_route_identity", "[mounted][charg
     CHECK( weapon_uid == player.get_wielded_item()->uid().get_value() );
     CHECK( item_type == itype_spear_steel );
     player.cancel_activity();
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "charge_spear_retains_reach_with_an_explicit_charge_profile", "[mounted][charge][json]" )
@@ -953,25 +955,25 @@ TEST_CASE( "mounted_charge_damage_tracks_mount_speed_and_gait_after_full_runup",
 #endif
     player.set_movement_mode( move_mode_walk );
     const float walking = tec_mounted_charge->charge_damage_multiplier( player, profile, 15 );
-    CHECK( walking == Approx( mounted_charge_multiplier( profile, 15, player.mount_speed() ) ) );
+    CHECK( walking == Approx( mounted_charge_multiplier( profile, 15, ccb::domains::character::mount_speed( player ) ) ) );
 
     player.set_movement_mode( move_mode_run );
     const float trotting = tec_mounted_charge->charge_damage_multiplier( player, profile, 15 );
     CHECK( trotting > walking );
     CHECK( trotting < profile.max_multiplier );
-    CHECK( trotting == Approx( mounted_charge_multiplier( profile, 15, player.mount_speed() ) ) );
+    CHECK( trotting == Approx( mounted_charge_multiplier( profile, 15, ccb::domains::character::mount_speed( player ) ) ) );
     CHECK( tec_mounted_charge->charge_damage_multiplier( player, profile, 0 ) == 1.0f );
 
     horse.set_speed_base( horse.get_speed_base() / 2 );
     CHECK( tec_mounted_charge->charge_damage_multiplier( player, profile, 15 ) < walking );
     CHECK( tec_mounted_charge->charge_damage_multiplier( player, profile, 15 ) ==
-           Approx( mounted_charge_multiplier( profile, 15, player.mount_speed() ) ) );
+           Approx( mounted_charge_multiplier( profile, 15, ccb::domains::character::mount_speed( player ) ) ) );
 
     ma_technique fallback_technique = *tec_mounted_charge;
     fallback_technique.lua_platform_mod = "missing-charge-damage-owner";
     fallback_technique.lua_platform_charge_damage_handler = "missing";
     CHECK( fallback_technique.charge_damage_multiplier( player, profile, 15 ) ==
-           Approx( mounted_charge_multiplier( profile, 15, player.mount_speed() ) ) );
+           Approx( mounted_charge_multiplier( profile, 15, ccb::domains::character::mount_speed( player ) ) ) );
 }
 
 TEST_CASE( "mounted_saber_loads_a_short_cut_profile", "[mounted][charge][json]" )
@@ -995,16 +997,16 @@ TEST_CASE( "mounted_saber_charge_scales_cut_damage_only", "[mounted][charge][dam
 
     const auto roll = [&]() {
         damage_instance result;
-        player.roll_all_damage( false, result, true, saber, attack_vector_id::NULL_ID(),
+        ccb::domains::character::roll_all_damage( player,  false, result, true, saber, attack_vector_id::NULL_ID(),
                                 sub_bodypart_str_id::NULL_ID(), nullptr, body_part_torso );
         return result;
     };
     const damage_instance ordinary = roll();
     REQUIRE( ordinary.type_damage( damage_cut ) > 0.0f );
-    player.set_mounted_charge_damage_multiplier( damage_cut,
+    ccb::domains::character::set_mounted_charge_damage_multiplier( player,  damage_cut,
             mounted_charge_multiplier( *saber.type->mounted_charge, 1, 300 ) );
     const damage_instance charged = roll();
-    player.clear_mounted_charge_stab_multiplier();
+    ccb::domains::character::clear_mounted_charge_stab_multiplier( player );
     const damage_instance restored = roll();
 
     CHECK( charged.type_damage( damage_cut ) ==
@@ -1015,5 +1017,5 @@ TEST_CASE( "mounted_saber_charge_scales_cut_damage_only", "[mounted][charge][dam
            Approx( ordinary.type_damage( damage_stab ) ) );
     CHECK( restored.type_damage( damage_cut ) ==
            Approx( ordinary.type_damage( damage_cut ) ) );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }

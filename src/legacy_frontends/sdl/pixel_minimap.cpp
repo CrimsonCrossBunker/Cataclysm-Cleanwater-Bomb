@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(TILES)
 
 #include "pixel_minimap.h"
@@ -335,7 +336,7 @@ void pixel_minimap::update_cache_at( const tripoint_bub_sm &sm_pos )
 {
     const map &here = get_map();
     const level_cache &access_cache = here.access_cache( sm_pos.z() );
-    const bool nv_goggle = get_player_character().get_vision_modes()[NV_GOGGLES];
+    const bool nv_goggle = ccb::domains::character::get_vision_modes( get_player_character() )[NV_GOGGLES];
 
     submap_cache &cache_item = get_cache_at( here.get_abs_sub() + rebase_rel( sm_pos ) );
     const tripoint_bub_ms ms_pos = coords::project_to<coords::ms>( sm_pos );

@@ -110,6 +110,8 @@
 #endif
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );
@@ -142,7 +144,7 @@ item_location set_item_inventory( Character &p, item &newit )
         // We might not have space for the item
         if( !p.can_pickVolume( newit ) ) { //Accounts for result_mult
             put_into_vehicle_or_drop( p, item_drop_reason::too_large, { newit } );
-        } else if( !p.can_pickWeight( newit, false ) ) {
+        } else if( !ccb::domains::character::can_pickWeight( p,  newit, false ) ) {
             put_into_vehicle_or_drop( p, item_drop_reason::too_heavy, { newit } );
         } else {
             ret_val = p.i_add( newit );
@@ -671,7 +673,7 @@ void deliver_immediate_disassembly_liquids( Character &who, std::vector < item_l
     const auto generation = who.mind().activity.identity_generation();
     while( lifetime && context && who.mind().activity.identity_generation() == generation &&
            !liquids.empty() ) {
-        if( who.is_player_controlled() && ( !who.is_avatar() || cata_mp::is_client_mode() ) ) {
+        if( ccb::domains::character::is_player_controlled( who ) && ( !who.is_avatar() || cata_mp::is_client_mode() ) ) {
             return; // Only the operator's frontend may choose a destination.
         }
         if( !activity_liquid_handling::process_activity_liquids( who, liquids ) ) {

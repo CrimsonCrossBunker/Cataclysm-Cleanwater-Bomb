@@ -86,6 +86,7 @@
 #include "wcwidth.h"
 #include "worldfactory.h"
 #include "legacy_frontends/worldfactory_ui.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const mod_id MOD_INFORMATION_ccb( "ccb" );
 static const mod_id MOD_INFORMATION_ccb_tutorial( "dda_tutorial" );
@@ -2442,8 +2443,8 @@ auto clear_world = [this, &worldname]( bool do_delete ) {
         case 2: // Character to Template
             if( load_character_tab( worldname ) ) {
                 avatar &pc = get_avatar();
-                pc.setID( character_id(), true );
-                pc.reset_all_missions();
+                ccb::domains::character::setID( pc,  character_id(), true );
+                ccb::domains::character::reset_all_missions( pc );
                 pc.character_to_template( pc.identity().name );
                 pc = avatar();
                 MAPBUFFER.clear();

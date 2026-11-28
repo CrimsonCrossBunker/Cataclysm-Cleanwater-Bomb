@@ -21,6 +21,7 @@
 #include "messages.h"
 #include "translations.h"
 #include "units.h"
+#include "domains/character/char_bionics_ops.h"
 
 namespace charcoal_kiln
 {
@@ -244,19 +245,19 @@ bool execute( Character &who, map &here, const command &request )
         return request.batch == batch_identity( here, pos ) && inspect( who, here, pos );
     }
     if( request.action != operation::fire_bionic || request.batch != 0 ||
-        !who.has_bionic( lighter ) || !who.enough_power_for( lighter ) ||
+        !who.has_bionic( lighter ) || !ccb::domains::character::enough_power_for( who,  lighter ) ||
         !prepare( who, here, pos ) ) {
         return false;
     }
     const character_action_guard lifetime( who );
     const units::energy power = lighter->power_activate;
     const int moves = to_moves<int>( 1_seconds );
-    who.mod_power_level( -power );
+    ccb::domains::character::mod_power_level( who,  -power );
     who.mod_moves( -moves );
     const bool started = firestarter_actor::resolve_firestarter_use( &who, &here, pos,
                          firestarter_actor::start_type::KILN );
     if( !started && lifetime ) {
-        who.mod_power_level( power );
+        ccb::domains::character::mod_power_level( who,  power );
         who.mod_moves( moves );
     }
     return started;

@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -358,9 +359,9 @@ int calc_spell_training_cost( const Character &teacher, const Character &student
                                          temp_spell.get_level() );
 }
 
-int Character::calc_spell_training_cost( const bool knows, int difficulty, int level ) const
+int ccb::domains::character::calc_spell_training_cost( const Character &char_self,  const bool knows, int difficulty, int level )
 {
-    const npc *n = as_npc();
+    const npc *n = char_self.as_npc();
     if( !n || n->is_player_ally() ) {
         return 0;
     }

@@ -101,6 +101,13 @@
 #include "units_utility.h"
 #include "veh_type.h"
 #include "worldfactory.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #if defined(TILES)
     // For the character paper-doll preview: tilecontext / cata_tiles::render_character_preview,
@@ -600,29 +607,29 @@ static std::pair<int, int> selected_trait_points( const Character &u )
 }
 
 // Toggle this trait and all prereqs, removing upgrades on removal
-void Character::toggle_trait_deps( const trait_id &tr, const std::string &variant )
+void ccb::domains::character::toggle_trait_deps( Character &char_self,  const trait_id &tr, const std::string &variant )
 {
     static const int depth_max = 10;
     const mutation_branch &mdata = tr.obj();
     if( mdata.category.empty() || mdata.startingtrait ) {
-        toggle_trait( tr, variant );
-    } else if( !has_trait( tr ) ) {
+        char_self.toggle_trait( tr, variant );
+    } else if( !char_self.has_trait( tr ) ) {
         int rc = 0;
-        while( !has_trait( tr ) && rc < depth_max ) {
+        while( !char_self.has_trait( tr ) && rc < depth_max ) {
             const mutation_variant *chosen_var = variant.empty() ? nullptr : tr->variant( variant );
-            mutate_towards( tr, chosen_var );
+            char_self.mutate_towards( tr, chosen_var );
             rc++;
         }
-    } else if( has_trait( tr ) ) {
-        for( const auto &addition : get_addition_traits( tr ) ) {
-            unset_mutation( addition );
+    } else if( char_self.has_trait( tr ) ) {
+        for( const auto &addition : ccb::domains::character::get_addition_traits( char_self,  tr ) ) {
+            char_self.unset_mutation( addition );
         }
-        for( const auto &lower : get_lower_traits( tr ) ) {
-            unset_mutation( lower );
+        for( const auto &lower : ccb::domains::character::get_lower_traits( char_self,  tr ) ) {
+            char_self.unset_mutation( lower );
         }
-        unset_mutation( tr );
+        char_self.unset_mutation( tr );
     }
-    calc_mutation_levels();
+    ccb::domains::character::calc_mutation_levels( char_self );
 }
 
 static std::optional<std::string> query_for_template_name();
@@ -644,12 +651,12 @@ class ma_style_callback : public uilist_callback
         ~ma_style_callback() override = default;
 };
 
-void Character::pick_name( bool bUseDefault )
+void ccb::domains::character::pick_name( Character &char_self,  bool bUseDefault )
 {
-    if( bUseDefault && !get_option<std::string>( "DEF_CHAR_NAME" ).empty() && is_avatar() ) {
-        identity_.name = get_option<std::string>( "DEF_CHAR_NAME" );
+    if( bUseDefault && !get_option<std::string>( "DEF_CHAR_NAME" ).empty() && char_self.is_avatar() ) {
+        char_self.identity().name = get_option<std::string>( "DEF_CHAR_NAME" );
     } else {
-        identity_.name = SNIPPET.expand( identity_.male ? "<male_full_name>" : "<female_full_name>" );
+        char_self.identity().name = SNIPPET.expand( char_self.identity().male ? "<male_full_name>" : "<female_full_name>" );
     }
 }
 
@@ -709,13 +716,13 @@ void Character::randomize( const bool random_scenario, bool play_now )
         outfit = gender_selection;
     }
     if( !MAP_SHARING::isSharing() ) {
-        play_now ? pick_name() : pick_name( true );
+        play_now ? ccb::domains::character::pick_name( *this ) : ccb::domains::character::pick_name( *this,  true );
     } else {
         identity_.name = MAP_SHARING::getUsername();
     }
-    randomize_height();
-    randomize_blood();
-    randomize_heartrate();
+    ccb::domains::character::randomize_height( *this );
+    ccb::domains::character::randomize_blood( *this );
+    ccb::domains::character::randomize_heartrate( *this );
     // NOTE: do not query overmap settings here: the overmap must only be
     // generated after the world seed is set (see main_menu::new_character_tab).
     // Use the same world-option check as the rest of the character UI.
@@ -739,7 +746,7 @@ void Character::randomize( const bool random_scenario, bool play_now )
     const scenario *scenario_from = is_avatar() ? get_scenario() : scenario::generic();
     identity_.prof = scenario_from->weighted_random_profession( is_npc() );
     identity_.play_name_suffix = identity_.prof->gender_appropriate_name( identity_.male );
-    zero_all_skills();
+    ccb::domains::character::zero_all_skills( *this );
 
     identity_.init_age = rng( this->identity().prof->age_lower, this->identity().prof->age_upper );
     // random NPCs have a special minimum age
@@ -759,7 +766,7 @@ void Character::randomize( const bool random_scenario, bool play_now )
     set_per_base( rng( 6, HIGH_STAT - 2 ) );
 
     set_body();
-    randomize_hobbies();
+    ccb::domains::character::randomize_hobbies( *this );
     if( is_npc() ) {
         const trait_id background = identity_.prof->pick_background();
         if( !background.is_empty() ) {
@@ -770,7 +777,7 @@ void Character::randomize( const bool random_scenario, bool play_now )
     int num_gtraits = 0;
     int num_btraits = 0;
     int tries = 0;
-    add_traits(); // adds mandatory profession/scenario traits.
+    ccb::domains::character::add_traits( *this ); // adds mandatory profession/scenario traits.
     for( const trait_id &mut : get_mutations() ) {
         const mutation_branch &mut_info = mut.obj();
         if( mut_info.profession ) {
@@ -796,13 +803,13 @@ void Character::randomize( const bool random_scenario, bool play_now )
         if( num_btraits < max_trait_points && one_in( 3 ) ) {
             tries = 0;
             do {
-                rn = random_bad_trait();
+                rn = ccb::domains::character::random_bad_trait( *this );
                 tries++;
             } while( ( has_trait( rn ) || num_btraits - rn->points > max_trait_points ) &&
                      tries < 5 );
 
-            if( tries < 5 && !has_conflicting_trait( rn ) ) {
-                toggle_trait_deps( rn );
+            if( tries < 5 && !ccb::domains::character::has_conflicting_trait( *this,  rn ) ) {
+                ccb::domains::character::toggle_trait_deps( *this,  rn );
                 num_btraits -= rn->points;
             }
         } else {
@@ -845,11 +852,11 @@ void Character::randomize( const bool random_scenario, bool play_now )
             case 3:
             case 4:
                 if( allow_traits ) {
-                    rn = random_good_trait();
+                    rn = ccb::domains::character::random_good_trait( *this );
                     const mutation_branch &mdata = rn.obj();
                     if( !has_trait( rn ) && p.trait_points_left >= mdata.points &&
-                        num_gtraits + mdata.points <= max_trait_points && !has_conflicting_trait( rn ) ) {
-                        toggle_trait_deps( rn );
+                        num_gtraits + mdata.points <= max_trait_points && !ccb::domains::character::has_conflicting_trait( *this,  rn ) ) {
+                        ccb::domains::character::toggle_trait_deps( *this,  rn );
                         num_gtraits += mdata.points;
                     }
                     break;
@@ -889,36 +896,36 @@ void Character::randomize( const bool random_scenario, bool play_now )
         }
     }
 
-    randomize_cosmetics();
+    ccb::domains::character::randomize_cosmetics( *this );
 
     // Restart cardio accumulator
-    reset_cardio_acc();
+    ccb::domains::character::reset_cardio_acc( *this );
 
     if( is_npc() ) {
         for( const trait_and_var &cur : trait_group::traits_from( Trait_group_NPC_starting_traits ) ) {
-            if( !has_conflicting_trait( cur.trait ) ) {
+            if( !ccb::domains::character::has_conflicting_trait( *this,  cur.trait ) ) {
                 set_mutation( cur.trait, cur.trait->variant( cur.variant ) );
             }
         }
         as_npc()->randomize_personality();
         as_npc()->generate_personality_traits();
         initialize();
-        add_profession_items();
+        ccb::domains::character::add_profession_items( *this );
         as_npc()->catchup_skills();
     }
 }
 
-void Character::add_profession_items( bool identify_books )
+void ccb::domains::character::add_profession_items( Character &char_self,  bool identify_books )
 {
     // Our profession should not be a hobby
-    if( identity_.prof->is_hobby() ) {
+    if( char_self.identity().prof->is_hobby() ) {
         return;
     }
 
-    std::list<item> prof_items = identity_.prof->items( outfit, get_mutations() );
+    std::list<item> prof_items = char_self.identity().prof->items( outfit, char_self.get_mutations() );
     std::list<item> try_adding_again;
 
-    auto attempt_add_items = [this, identify_books]( std::list<item> &prof_items,
+    auto attempt_add_items = [&char_self, identify_books]( std::list<item> &prof_items,
     std::list<item> &failed_to_add ) {
         for( item &it : prof_items ) {
             if( it.has_flag( json_flag_WET ) ) {
@@ -931,30 +938,30 @@ void Character::add_profession_items( bool identify_books )
             // TODO: debugmsg if food that isn't a seed is inedible
             if( it.has_flag( json_flag_no_auto_equip ) ) {
                 it.unset_flag( json_flag_no_auto_equip );
-                success = try_add( it, nullptr, nullptr, false );
+                success = char_self.try_add( it, nullptr, nullptr, false );
             } else if( it.has_flag( json_flag_auto_wield ) ) {
                 it.unset_flag( json_flag_auto_wield );
-                if( !has_wield_conflicts( it ) ) {
-                    wield( it );
+                if( !char_self.has_wield_conflicts( it ) ) {
+                    char_self.wield( it );
                     wield_or_wear = &it;
-                    success = item_location( *this, wield_or_wear );
+                    success = item_location( char_self, wield_or_wear );
                 } else {
-                    success = try_add( it, nullptr, nullptr, false );
+                    success = char_self.try_add( it, nullptr, nullptr, false );
                 }
             } else if( it.is_armor() ) {
-                if( can_wear( it ).success() ) {
-                    wear_item( it, false, false );
+                if( char_self.can_wear( it ).success() ) {
+                    char_self.wear_item( it, false, false );
                     wield_or_wear = &it;
-                    success = item_location( *this, wield_or_wear );
+                    success = item_location( char_self, wield_or_wear );
                 } else {
-                    success = try_add( it, nullptr, nullptr, false );
+                    success = char_self.try_add( it, nullptr, nullptr, false );
                 }
             } else {
-                success = try_add( it, nullptr, nullptr, false );
+                success = char_self.try_add( it, nullptr, nullptr, false );
             }
 
-            if( it.is_book() && identify_books && this->is_avatar() ) {
-                as_avatar()->identify( it );
+            if( it.is_book() && identify_books && char_self.is_avatar() ) {
+                char_self.as_avatar()->identify( it );
             }
 
             if( !success ) {
@@ -971,8 +978,8 @@ void Character::add_profession_items( bool identify_books )
         //if there's one item left that still can't be added, attempt to wield it
         if( prof_items.size() == 1 ) {
             item last_item = prof_items.front();
-            if( !has_wield_conflicts( last_item ) ) {
-                bool success_wield = wield( last_item );
+            if( !char_self.has_wield_conflicts( last_item ) ) {
+                bool success_wield = char_self.wield( last_item );
                 if( success_wield ) {
                     prof_items.pop_front();
                 }
@@ -980,17 +987,17 @@ void Character::add_profession_items( bool identify_books )
         }
     }
 
-    recalc_sight_limits();
-    calc_encumbrance();
+    ccb::domains::character::recalc_sight_limits( char_self );
+    char_self.calc_encumbrance();
 }
 
-void Character::randomize_hobbies()
+void ccb::domains::character::randomize_hobbies( Character &char_self )
 {
-    identity_.hobbies.clear();
-    std::vector<profession_id> choices = get_scenario()->permitted_hobbies( is_npc() );
+    char_self.identity().hobbies.clear();
+    std::vector<profession_id> choices = get_scenario()->permitted_hobbies( char_self.is_npc() );
     choices.erase( std::remove_if( choices.begin(), choices.end(),
-    [this]( const string_id<profession> &hobby ) {
-        return !identity_.prof->allows_hobby( hobby );
+    [&char_self]( const string_id<profession> &hobby ) {
+        return !char_self.identity().prof->allows_hobby( hobby );
     } ), choices.end() );
     if( choices.empty() ) {
         debugmsg( "Why would you blacklist all hobbies?" );
@@ -1000,28 +1007,28 @@ void Character::randomize_hobbies()
     int random = rng( 0, 5 );
 
     if( random >= 1 ) {
-        add_random_hobby( choices );
+        ccb::domains::character::add_random_hobby( char_self,  choices );
     }
     if( random >= 3 ) {
-        add_random_hobby( choices );
+        ccb::domains::character::add_random_hobby( char_self,  choices );
     }
     if( random >= 5 ) {
-        add_random_hobby( choices );
+        ccb::domains::character::add_random_hobby( char_self,  choices );
     }
 }
 
-void Character::add_random_hobby( std::vector<profession_id> &choices )
+void ccb::domains::character::add_random_hobby( Character &char_self,  std::vector<profession_id> &choices )
 {
     if( choices.empty() ) {
         return;
     }
 
     const profession_id hobby = random_entry_removed( choices );
-    identity_.hobbies.insert( &*hobby );
+    char_self.identity().hobbies.insert( &*hobby );
 
     // Add or remove traits from hobby
     for( const trait_and_var &cur : hobby->get_locked_traits() ) {
-        toggle_trait( cur.trait );
+        char_self.toggle_trait( cur.trait );
     }
 }
 
@@ -1047,7 +1054,7 @@ bool avatar::create( character_type type, const std::string &tempname )
             if( !get_option<std::string>( "DEF_CHAR_NAME" ).empty() ) {
                 identity_.name = get_option<std::string>( "DEF_CHAR_NAME" );
             }
-            randomize_cosmetics();
+            ccb::domains::character::randomize_cosmetics( *this );
             break;
         case character_type::RANDOM:
             //random scenario, default name if exist
@@ -1071,7 +1078,7 @@ bool avatar::create( character_type type, const std::string &tempname )
             // new character. The recipe list will be rebuilt when entering the game.
             // Except if it is a character transfer template
             if( pool != pool_type::TRANSFER ) {
-                forget_all_recipes();
+                ccb::domains::character::forget_all_recipes( *this );
             }
             //tabs.position.last();
             break;
@@ -1079,7 +1086,7 @@ bool avatar::create( character_type type, const std::string &tempname )
     // Don't apply the default backgrounds on a template or scenario with SKIP_DEFAULT_BACKGROUND
     if( type != character_type::TEMPLATE &&
         !get_scenario()->has_flag( flag_SKIP_DEFAULT_BACKGROUND ) ) {
-        add_default_background();
+        ccb::domains::character::add_default_background( *this );
     }
 
     auto nameExists = [&]( const std::string & name ) {
@@ -1119,50 +1126,50 @@ bool avatar::create( character_type type, const std::string &tempname )
     return true;
 }
 
-void Character::set_skills_from_hobbies( bool no_override )
+void ccb::domains::character::set_skills_from_hobbies( Character &char_self,  bool no_override )
 {
-    for( const profession *profession : identity_.hobbies ) {
+    for( const profession *profession : char_self.identity().hobbies ) {
         for( const profession::StartingSkill &e : profession->skills() ) {
             if( no_override ) {
                 continue;
             }
-            if( get_skill_level( e.first ) < e.second ) {
-                set_skill_level( e.first, e.second );
+            if( char_self.get_skill_level( e.first ) < e.second ) {
+                char_self.set_skill_level( e.first, e.second );
             }
         }
     }
 }
 
-void Character::set_recipes_from_hobbies()
+void ccb::domains::character::set_recipes_from_hobbies( Character &char_self )
 {
-    for( const profession *profession : identity_.hobbies ) {
+    for( const profession *profession : char_self.identity().hobbies ) {
         for( const recipe_id &recipeID : profession->recipes() ) {
             const recipe &r = recipe_dictionary::get_craft( recipeID->result() );
-            learn_recipe( &r );
+            char_self.learn_recipe( &r );
         }
     }
 }
 
-void Character::set_proficiencies_from_hobbies()
+void ccb::domains::character::set_proficiencies_from_hobbies( Character &char_self )
 {
-    for( const profession *profession : identity_.hobbies ) {
+    for( const profession *profession : char_self.identity().hobbies ) {
         for( const proficiency_id &proficiency : profession->proficiencies() ) {
             // Do not duplicate proficiencies
-            if( !progression_._proficiencies->has_learned( proficiency ) ) {
-                add_proficiency( proficiency );
+            if( !char_self.progression()._proficiencies->has_learned( proficiency ) ) {
+                char_self.add_proficiency( proficiency );
             }
         }
     }
 }
 
-void Character::set_bionics_from_hobbies()
+void ccb::domains::character::set_bionics_from_hobbies( Character &char_self )
 {
-    for( const profession *profession : identity_.hobbies ) {
+    for( const profession *profession : char_self.identity().hobbies ) {
         for( const bionic_id &bio : profession->CBMs() ) {
-            if( has_bionic( bio ) && !bio->dupes_allowed ) {
+            if( char_self.has_bionic( bio ) && !bio->dupes_allowed ) {
                 return;
             } else {
-                add_bionic( bio );
+                char_self.add_bionic( bio );
             }
         }
     }
@@ -1170,7 +1177,7 @@ void Character::set_bionics_from_hobbies()
 
 void Character::initialize( bool learn_recipes )
 {
-    recalc_hp();
+    ccb::domains::character::recalc_hp( *this );
 
     if( has_trait( trait_SMELLY ) ) {
         body_state_.scent = 800;
@@ -1184,15 +1191,15 @@ void Character::initialize( bool learn_recipes )
     // Grab skills from profession and increment level
     // We want to do this before the recipes
     for( const profession::StartingSkill &e : identity_.prof->skills() ) {
-        mod_skill_level( e.first, e.second );
+        ccb::domains::character::mod_skill_level( *this,  e.first, e.second );
     }
 
-    set_skills_from_hobbies();
+    ccb::domains::character::set_skills_from_hobbies( *this );
 
     // setup staring bank money
     identity_.cash = identity_.prof->starting_cash().value_or( rng( -200000, 200000 ) );
 
-    randomize_heartrate();
+    ccb::domains::character::randomize_heartrate( *this );
 
     //set stored kcal to a normal amount for your height
     set_stored_kcal( get_healthy_kcal() );
@@ -1229,7 +1236,7 @@ void Character::initialize( bool learn_recipes )
         add_bionic( bio );
     }
 
-    set_bionics_from_hobbies();
+    ccb::domains::character::set_bionics_from_hobbies( *this );
     // Adjust current energy level to maximum
     set_power_level( get_max_power_level() );
 
@@ -1252,10 +1259,10 @@ void Character::initialize( bool learn_recipes )
     }
 
     // Add hobby proficiencies
-    set_proficiencies_from_hobbies();
+    ccb::domains::character::set_proficiencies_from_hobbies( *this );
 
     // Add hobby recipes
-    set_recipes_from_hobbies();
+    ccb::domains::character::set_recipes_from_hobbies( *this );
 
     // Activate some mutations right from the start.
     for( const trait_id &mut : get_mutations() ) {
@@ -1267,10 +1274,10 @@ void Character::initialize( bool learn_recipes )
     body_state_.trait_flag_cache.clear();
 
     // Ensure that persistent morale effects (e.g. Optimist) are present at the start.
-    apply_persistent_morale();
+    ccb::domains::character::apply_persistent_morale( *this );
 
     // Restart cardio accumulator
-    reset_cardio_acc();
+    ccb::domains::character::reset_cardio_acc( *this );
 
     recalc_speed_bonus();
 }
@@ -1302,7 +1309,7 @@ void avatar::initialize( character_type type )
         }
     }
 
-    for( const trait_id &t : get_base_traits() ) {
+    for( const trait_id &t : ccb::domains::character::get_base_traits( *this ) ) {
         std::vector<matype_id> styles;
         for( const matype_id &s : t->initial_ma_styles ) {
             if( !progression_.martial_arts_data->has_martialart( s ) ) {
@@ -1519,7 +1526,7 @@ void draw_stat_details( avatar &u )
     character_stat selected_stat = static_cast<character_stat>( cc_uistate.selected_stat_index );
     switch( selected_stat ) {
         case character_stat::STRENGTH: {
-            u.recalc_hp();
+            ccb::domains::character::recalc_hp( u );
             u.set_stored_kcal( u.get_healthy_kcal() );
             description_str =
                 string_format( _( "Base HP: %d" ), u.get_part_hp_max( bodypart_id( "head" ) ) )
@@ -1528,11 +1535,11 @@ void draw_stat_details( avatar &u )
                 + string_format( _( "\nResistance to knock down effect when hit: %.1f" ), u.stability_roll() )
                 + string_format( _( "\nIntimidation skill: %i" ), u.intimidation() )
                 + string_format( _( "\nMaximum oxygen: %i" ), u.get_oxygen_max() )
-                + string_format( _( "\nShout volume: %i" ), u.get_shout_volume() )
-                + string_format( _( "\nLifting strength: %i" ), u.get_lift_str() )
-                + string_format( _( "\nMove cost while swimming: %i" ), u.swim_speed() )
+                + string_format( _( "\nShout volume: %i" ), ccb::domains::character::get_shout_volume( u ) )
+                + string_format( _( "\nLifting strength: %i" ), ccb::domains::character::get_lift_str( u ) )
+                + string_format( _( "\nMove cost while swimming: %i" ), ccb::domains::character::swim_speed( u ) )
                 + colorize(
-                    string_format( _( "\nBash damage bonus: %.1f" ), u.bonus_damage( false ) ),
+                    string_format( _( "\nBash damage bonus: %.1f" ), ccb::domains::character::bonus_damage( u,  false ) ),
                     COL_STAT_BONUS )
                 + _( "\n\nAffects:" )
                 + colorize(
@@ -1558,20 +1565,20 @@ void draw_stat_details( avatar &u )
         case character_stat::DEXTERITY: {
             description_str =
                 colorize(
-                    string_format( _( "Melee to-hit bonus: %+.2f" ), u.get_melee_hit_base() ),
-                    u.get_melee_hit_base() >= 0 ? COL_STAT_BONUS : COL_STAT_PENALTY );
+                    string_format( _( "Melee to-hit bonus: %+.2f" ), ccb::domains::character::get_melee_hit_base( u ) ),
+                    ccb::domains::character::get_melee_hit_base( u ) >= 0 ? COL_STAT_BONUS : COL_STAT_PENALTY );
             description_str += colorize(
                                    string_format( _( "\nThrowing penalty per target's dodge: +%d" ),
-                                                  u.throw_dispersion_per_dodge( false ) ), COL_STAT_PENALTY );
-            if( u.ranged_dex_mod() != 0 ) {
+                                                  ccb::domains::character::throw_dispersion_per_dodge( u,  false ) ), COL_STAT_PENALTY );
+            if( ccb::domains::character::ranged_dex_mod( u ) != 0 ) {
                 description_str += colorize( string_format( _( "\nRanged penalty: -%d" ),
-                    std::abs( u.ranged_dex_mod() ) ), COL_STAT_PENALTY );
+                    std::abs( ccb::domains::character::ranged_dex_mod( u ) ) ), COL_STAT_PENALTY );
             } else {
                 description_str += "\n";
             }
             description_str +=
                 string_format( _( "\nDodge skill: %.f" ), u.get_dodge() )
-                + string_format( _( "\nMove cost while swimming: %i" ), u.swim_speed() )
+                + string_format( _( "\nMove cost while swimming: %i" ), ccb::domains::character::swim_speed( u ) )
                 + _( "\n\nAffects:" )
                 + colorize(
                     _( "\n- Effectiveness of lockpicking"
@@ -1596,12 +1603,12 @@ void draw_stat_details( avatar &u )
         break;
 
         case character_stat::INTELLIGENCE: {
-            const int read_spd = u.read_speed();
+            const int read_spd = ccb::domains::character::read_speed( u );
             description_str =
                 colorize( string_format( _( "Read times: %d%%" ), read_spd ),
                           ( read_spd == 100 ? COL_STAT_NEUTRAL :
                             ( read_spd < 100 ? COL_STAT_BONUS : COL_STAT_PENALTY ) ) )
-                + string_format( _( "\nPersuade/lie skill: %i" ), u.persuade_skill() )
+                + string_format( _( "\nPersuade/lie skill: %i" ), ccb::domains::character::persuade_skill( u ) )
                 + colorize( string_format( _( "\nCrafting bonus: %2d%%" ), u.get_int() ),
                             COL_STAT_BONUS )
                 + _( "\n\nAffects:" )
@@ -1623,13 +1630,13 @@ void draw_stat_details( avatar &u )
         break;
 
         case character_stat::PERCEPTION: {
-            if( u.ranged_per_mod() > 0 ) {
+            if( ccb::domains::character::ranged_per_mod( u ) > 0 ) {
                 description_str =
-                    colorize( string_format( _( "Aiming penalty: -%d" ), u.ranged_per_mod() ),
+                    colorize( string_format( _( "Aiming penalty: -%d" ), ccb::domains::character::ranged_per_mod( u ) ),
                               COL_STAT_PENALTY );
             }
             description_str +=
-                string_format( _( "\nPersuade/lie skill: %i" ), u.persuade_skill() )
+                string_format( _( "\nPersuade/lie skill: %i" ), ccb::domains::character::persuade_skill( u ) )
                 + _( "\n\nAffects:" )
                 + colorize(
                     _( "\n- Speed of 'catching up' practical experience to theoretical knowledge"
@@ -1716,7 +1723,7 @@ const mutation_variant *variant_trait_selection_menu( const trait_id &cur_trait 
     std::vector<const mutation_variant *> variants;
     variants.reserve( cur_trait->variants.size() );
     for( const std::pair<const std::string, mutation_variant> &pr : cur_trait->variants ) {
-        if( pc.has_trait_variant( { cur_trait, pr.first } ) ) {
+        if( ccb::domains::character::has_trait_variant( pc,  { cur_trait, pr.first } ) ) {
             ret = &pr.second;
         }
         variants.emplace_back( &pr.second );
@@ -2109,7 +2116,7 @@ void draw_skill_details( const avatar &u,
     std::string assembled;
     // We want recipes from profession skills displayed, but
     // without boosting the skills. Copy the skills, and boost the copy
-    SkillLevelMap with_prof_skills = u.get_all_skills();
+    SkillLevelMap with_prof_skills = ccb::domains::character::get_all_skills( u );
     for( const auto &sk : prof_skills ) {
         with_prof_skills.mod_skill_level( sk.first, sk.second );
     }
@@ -2310,14 +2317,14 @@ void draw_height( const Character &you )
 {
     draw_action_button( _( "Height:" ), "CHANGE_HEIGHT" );
     ImGui::SameLine();
-    cataimgui::draw_colored_text( you.height_string(), c_light_gray );
+    cataimgui::draw_colored_text( ccb::domains::character::height_string( you ), c_light_gray );
 }
 
 void draw_age( const Character &you )
 {
     draw_action_button( _( "Age:" ), "CHANGE_AGE" );
     ImGui::SameLine();
-    cataimgui::draw_colored_text( you.age_string( get_scenario()->start_of_game() ), c_light_gray );
+    cataimgui::draw_colored_text( ccb::domains::character::age_string( you,  get_scenario()->start_of_game() ), c_light_gray );
 }
 
 void draw_blood( const Character &you )
@@ -2445,9 +2452,9 @@ void draw_starting_city( const avatar &you )
 
 } // namespace char_creation
 
-std::vector<trait_id> Character::get_base_traits() const
+std::vector<trait_id> ccb::domains::character::get_base_traits( const Character &char_self )
 {
-    return std::vector<trait_id>( body_state_.my_traits.begin(), body_state_.my_traits.end() );
+    return std::vector<trait_id>( char_self.body_state().my_traits.begin(), char_self.body_state().my_traits.end() );
 }
 
 std::vector<trait_id> Character::get_mutations( bool include_hidden,
@@ -2484,13 +2491,13 @@ std::vector<trait_id> Character::get_mutations( bool include_hidden,
     return result;
 }
 
-std::vector<trait_id> Character::get_functioning_mutations( bool include_hidden,
-        bool ignore_enchantments, const std::function<bool( const mutation_branch & )> &filter ) const
+std::vector<trait_id> ccb::domains::character::get_functioning_mutations( const Character &char_self,  bool include_hidden,
+        bool ignore_enchantments, const std::function<bool( const mutation_branch & )> &filter )
 {
     std::vector<trait_id> result;
-    const auto &test = ignore_enchantments ? body_state_.my_mutations : body_state_.cached_mutations;
+    const auto &test = ignore_enchantments ? char_self.body_state().my_mutations : char_self.body_state().cached_mutations;
     result.reserve( test.size() );
-    for( const std::pair<const trait_id, trait_data> &t : test ) {
+    for( const std::pair<const trait_id, Character::trait_data> &t : test ) {
         if( t.second.corrupted == 0 ) {
             const mutation_branch &mut = t.first.obj();
             if( include_hidden || mut.player_display ) {
@@ -2520,67 +2527,67 @@ std::vector<trait_and_var> Character::get_mutations_variants( bool include_hidde
     return result;
 }
 
-void Character::clear_mutations()
+void ccb::domains::character::clear_mutations( Character &char_self )
 {
-    while( !body_state_.my_traits.empty() ) {
-        body_state_.my_traits.erase( *body_state_.my_traits.begin() );
+    while( !char_self.body_state().my_traits.empty() ) {
+        char_self.body_state().my_traits.erase( *char_self.body_state().my_traits.begin() );
     }
-    while( !body_state_.my_mutations.empty() ) {
-        body_state_.my_mutations.erase( body_state_.my_mutations.begin() );
+    while( !char_self.body_state().my_mutations.empty() ) {
+        char_self.body_state().my_mutations.erase( char_self.body_state().my_mutations.begin() );
     }
-    while( !body_state_.my_mutations_dirty.empty() ) {
-        body_state_.my_mutations_dirty.erase( body_state_.my_mutations_dirty.begin() );
+    while( !char_self.body_state().my_mutations_dirty.empty() ) {
+        char_self.body_state().my_mutations_dirty.erase( char_self.body_state().my_mutations_dirty.begin() );
     }
-    while( !body_state_.cached_mutations.empty() ) {
-        const trait_id trait = body_state_.cached_mutations.begin()->first;
-        body_state_.cached_mutations.erase( body_state_.cached_mutations.begin() );
-        mutation_loss_effect( trait );
+    while( !char_self.body_state().cached_mutations.empty() ) {
+        const trait_id trait = char_self.body_state().cached_mutations.begin()->first;
+        char_self.body_state().cached_mutations.erase( char_self.body_state().cached_mutations.begin() );
+        ccb::domains::character::mutation_loss_effect( char_self,  trait );
     }
-    body_state_.old_mutation_cache->clear();
-    recalc_sight_limits();
-    calc_encumbrance();
+    char_self.body_state().old_mutation_cache->clear();
+    ccb::domains::character::recalc_sight_limits( char_self );
+    char_self.calc_encumbrance();
 }
 
-void Character::empty_skills()
+void ccb::domains::character::empty_skills( Character &char_self )
 {
-    for( auto &sk : *progression_._skills ) {
+    for( auto &sk : *char_self.progression()._skills ) {
         sk.second = SkillLevel();
     }
 }
 
-void Character::add_traits()
+void ccb::domains::character::add_traits( Character &char_self )
 {
     {
-        for( const trait_and_var &tr : identity_.prof->get_locked_traits() ) {
-            if( !has_trait( tr.trait ) ) {
-                toggle_trait_deps( tr.trait );
+        for( const trait_and_var &tr : char_self.identity().prof->get_locked_traits() ) {
+            if( !char_self.has_trait( tr.trait ) ) {
+                ccb::domains::character::toggle_trait_deps( char_self,  tr.trait );
             }
         }
         for( const trait_id &tr : get_scenario()->get_locked_traits() ) {
-            if( !has_trait( tr ) ) {
-                toggle_trait_deps( tr );
+            if( !char_self.has_trait( tr ) ) {
+                ccb::domains::character::toggle_trait_deps( char_self,  tr );
             }
         }
     }
 }
 
-trait_id Character::random_good_trait()
+trait_id ccb::domains::character::random_good_trait( Character &char_self )
 {
-    return get_random_trait( [this]( const mutation_branch & mb ) {
-        return mb.points > 0 && ( mb.chargen_allow_npc || is_avatar() );
+    return ccb::domains::character::get_random_trait( char_self,  [&char_self]( const mutation_branch & mb ) {
+        return mb.points > 0 && ( mb.chargen_allow_npc || char_self.is_avatar() );
     } );
 }
 
-trait_id Character::random_bad_trait()
+trait_id ccb::domains::character::random_bad_trait( Character &char_self )
 {
-    return get_random_trait( [this]( const mutation_branch & mb ) {
+    return ccb::domains::character::get_random_trait( char_self,  [&char_self]( const mutation_branch & mb ) {
         return mb.points < 0 &&
-               ( ( !is_avatar() && mb.chargen_allow_npc ) ||
-                 ( is_avatar() && mb.random_start_allowed ) );
+               ( ( !char_self.is_avatar() && mb.chargen_allow_npc ) ||
+                 ( char_self.is_avatar() && mb.random_start_allowed ) );
     } );
 }
 
-trait_id Character::get_random_trait( const std::function<bool( const mutation_branch & )> &func )
+trait_id ccb::domains::character::get_random_trait( Character & /*char_self*/, const std::function<bool( const mutation_branch & )> &func )
 {
     std::vector<trait_id> vTraits;
 
@@ -2593,14 +2600,14 @@ trait_id Character::get_random_trait( const std::function<bool( const mutation_b
     return random_entry( vTraits );
 }
 
-void Character::randomize_cosmetic_trait( const std::string &mutation_type )
+void ccb::domains::character::randomize_cosmetic_trait( Character &char_self,  const std::string &mutation_type )
 {
-    trait_id trait = get_random_trait( [mutation_type]( const mutation_branch & mb ) {
+    trait_id trait = ccb::domains::character::get_random_trait( char_self,  [mutation_type]( const mutation_branch & mb ) {
         return mb.points == 0 && mb.types.count( mutation_type );
     } );
 
-    if( !has_conflicting_trait( trait ) ) {
-        toggle_trait( trait );
+    if( !ccb::domains::character::has_conflicting_trait( char_self,  trait ) ) {
+        char_self.toggle_trait( trait );
     }
 }
 
@@ -2642,12 +2649,12 @@ void avatar::character_to_template( const std::string &name )
     save_template( name, pool_type::TRANSFER );
 }
 
-void Character::add_default_background()
+void ccb::domains::character::add_default_background( Character &char_self )
 {
     for( const profession_group &prof_grp : profession_group::get_all() ) {
         if( prof_grp.get_id() == profession_group_adult_basic_background ) {
             for( const profession_id &hobb : prof_grp.get_professions() ) {
-                identity_.hobbies.insert( &hobb.obj() );
+                char_self.identity().hobbies.insert( &hobb.obj() );
             }
         }
     }
@@ -2750,12 +2757,12 @@ void reset_scenario( avatar &u, const scenario *scen )
 
     u.identity().hobbies.clear();
     if( !scen->has_flag( flag_SKIP_DEFAULT_BACKGROUND ) ) {
-        u.add_default_background();
+        ccb::domains::character::add_default_background( u );
     };
-    u.clear_mutations();
-    u.recalc_hp();
-    u.empty_skills();
-    u.add_traits();
+    ccb::domains::character::clear_mutations( u );
+    ccb::domains::character::recalc_hp( u );
+    ccb::domains::character::empty_skills( u );
+    ccb::domains::character::add_traits( u );
 }
 
 character_creator_ui_impl::character_creator_ui_impl( character_creator_ui *parent ) :
@@ -3040,7 +3047,7 @@ void character_creator_ui::update_uilist_entries()
                 uilist_entry trait_entry = get_uilist_entry( current_trait->name() );
                 trait_entry.retval = i;
                 trait_entry.text_color = u.has_trait( current_trait ) ? COL_SELECTED : COL_NOT_SELECTED;
-                trait_entry.enabled = !( u.has_conflicting_trait( current_trait ) ||
+                trait_entry.enabled = !( ccb::domains::character::has_conflicting_trait( u,  current_trait ) ||
                                          get_scenario()->is_forbidden_trait( current_trait ) ||
                                          u.identity().prof->is_forbidden_trait( current_trait ) );
                 menu->addentry( trait_entry );
@@ -3224,17 +3231,17 @@ static void build_preview_avatar( const avatar &src, avatar &dst )
     dst.identity().prof = src.identity().prof;
 
     // Mirror the visible mutations (with variants) so trait-driven overlays match the live one.
-    dst.clear_mutations();
+    ccb::domains::character::clear_mutations( dst );
     for( const trait_and_var &tv : src.get_mutations_variants() ) {
         dst.set_mutation( tv.trait, tv.trait->variant( tv.variant ) );
     }
-    dst.recalc_hp();
+    ccb::domains::character::recalc_hp( dst );
 
     // Wear/wield the profession's starting items onto the temporary so its worn/wielded
     // overlays populate. Hobbies carry no starting outfit, so this is a no-op for them.
     // identify_books=false keeps the throwaway from spamming the global message log.
     if( dst.identity().prof && !dst.identity().prof->is_hobby() ) {
-        dst.add_profession_items( false );
+        ccb::domains::character::add_profession_items( dst,  false );
     }
 
 }
@@ -4062,7 +4069,7 @@ bool character_creator_uistate::hobby_conflict_check( const avatar &u )
     bool conflict_found = false;
     bool conflict_reason_found = false;
     for( const trait_and_var &new_trait : selected_hobby->get_locked_traits() ) {
-        if( u.has_conflicting_trait( new_trait.trait ) ) {
+        if( ccb::domains::character::has_conflicting_trait( u,  new_trait.trait ) ) {
             conflict_found = true;
             for( const trait_and_var &suspect : u.identity().prof->get_locked_traits() ) {
                 if( are_conflicting_traits( new_trait.trait, suspect.trait ) ) {
@@ -4408,7 +4415,7 @@ bool character_creator_ui::handle_action( const std::string &action )
             if( confirm_character_action( _( "Finish Character" ), query,
                                           _( "Finish" ), false ) ) {
                 if( you.identity().name.empty() ) {
-                    you.pick_name();
+                    ccb::domains::character::pick_name( you );
                 }
                 cc_uistate.finished_character_creator = true;
             }
@@ -4431,7 +4438,7 @@ bool character_creator_ui::handle_action( const std::string &action )
         // Don't allow random names when sharing maps.
         // We don't need to check at the top as you won't be able to edit the name
         if( !MAP_SHARING::isSharing() ) {
-            you.pick_name();
+            ccb::domains::character::pick_name( you );
         }
     } else if( action == "RANDOMIZE_CHAR_DESCRIPTION" ) {
         bool gender_selection = one_in( 2 );
@@ -4442,12 +4449,12 @@ bool character_creator_ui::handle_action( const std::string &action )
             outfit = gender_selection;
         }
         if( !MAP_SHARING::isSharing() ) {
-            you.pick_name();
+            ccb::domains::character::pick_name( you );
         }
-        you.set_base_age( rng( CHARACTER_AGE_MIN, CHARACTER_AGE_MAX ) );
-        you.randomize_height();
-        you.randomize_blood();
-        you.randomize_heartrate();
+        ccb::domains::character::set_base_age( you,  rng( CHARACTER_AGE_MIN, CHARACTER_AGE_MAX ) );
+        ccb::domains::character::randomize_height( you );
+        ccb::domains::character::randomize_blood( you );
+        ccb::domains::character::randomize_heartrate( you );
     } else if( action == "REROLL_CHARACTER" ) {
         cc_uistate.reset();
         you.randomize( true );
@@ -4575,7 +4582,7 @@ bool character_creator_ui::handle_action( const std::string &action )
                                                    CHARACTER_AGE_MIN, CHARACTER_AGE_MAX ) );
         int age_result = age_query.query();
         if( age_result != age_current ) {
-            you.set_base_age( clamp( age_result, CHARACTER_AGE_MIN, CHARACTER_AGE_MAX ) );
+            ccb::domains::character::set_base_age( you,  clamp( age_result, CHARACTER_AGE_MIN, CHARACTER_AGE_MAX ) );
         }
     } else if( action == "CHANGE_HEIGHT" ) {
 
@@ -4688,7 +4695,7 @@ void character_creator_callback::confirm( uilist *menu )
 
             // Remove traits from the previous profession
             for( const trait_and_var &old : u.identity().prof->get_locked_traits() ) {
-                u.toggle_trait_deps( old.trait );
+                ccb::domains::character::toggle_trait_deps( u,  old.trait );
             }
 
             u.identity().prof = &*selected_profession;
@@ -4696,19 +4703,19 @@ void character_creator_callback::confirm( uilist *menu )
             // Remove pre-selected traits that conflict
             // with the new profession's traits
             for( const trait_and_var &new_trait : selected_profession->get_locked_traits() ) {
-                if( u.has_conflicting_trait( new_trait.trait ) ) {
+                if( ccb::domains::character::has_conflicting_trait( u,  new_trait.trait ) ) {
                     for( const trait_id &suspect_trait : u.get_mutations() ) {
                         if( are_conflicting_traits( new_trait.trait, suspect_trait ) ) {
                             popup( _( "Your trait %1$s has been removed since it conflicts with the %2$s's %3$s trait." ),
                                    u.mutation_name( suspect_trait ), u.identity().prof->gender_appropriate_name( u.identity().male ), new_trait.name() );
-                            u.toggle_trait_deps( suspect_trait );
+                            ccb::domains::character::toggle_trait_deps( u,  suspect_trait );
                         }
                     }
                 }
             }
             // Add traits for the new profession (and perhaps scenario, if, for example,
             // both the scenario and old profession require the same trait)
-            u.add_traits();
+            ccb::domains::character::add_traits( u );
 
             cc_uistate.recalc_hobbies = true;
             cc_uistate.recalc_traits = true;
@@ -4738,7 +4745,7 @@ void character_creator_callback::confirm( uilist *menu )
                 const trait_id &trait = cur.trait;
                 if( enabling ) {
                     if( !u.has_trait( trait ) ) {
-                        u.toggle_trait_deps( trait );
+                        ccb::domains::character::toggle_trait_deps( u,  trait );
                     }
                     continue;
                 }
@@ -4751,7 +4758,7 @@ void character_creator_callback::confirm( uilist *menu )
                 if( from_other_hobbies > 0 ) {
                     continue;
                 }
-                u.toggle_trait_deps( trait );
+                ccb::domains::character::toggle_trait_deps( u,  trait );
             }
 
             cc_uistate.recalc_traits = true;
@@ -4788,7 +4795,7 @@ void character_creator_callback::confirm( uilist *menu )
 
             // Look through the profession bionics, and see if any of them conflict with this trait
             std::vector<bionic_id> cbms_blocking_trait = bionics_cancelling_trait( u.identity().prof->CBMs(), cur_trait );
-            const std::unordered_set<trait_id> conflicting_traits = u.get_conflicting_traits( cur_trait );
+            const std::unordered_set<trait_id> conflicting_traits = ccb::domains::character::get_conflicting_traits( u,  cur_trait );
 
             if( u.has_trait( cur_trait ) ) {
                 if( !cur_trait->variants.empty() ) {
@@ -4873,7 +4880,7 @@ void character_creator_callback::confirm( uilist *menu )
                         break;
                     }
                 }
-                u.toggle_trait_deps( cur_trait, variant );
+                ccb::domains::character::toggle_trait_deps( u,  cur_trait, variant );
             }
             break;
         }
@@ -5061,7 +5068,7 @@ void ma_details_ui_impl::init_data()
             ma.nonstandard_block != 99 ) {
             Character &u = get_player_character();
             int unarmed_skill = u.get_skill_level( ma_skill_unarmed );
-            if( u.has_active_bionic( ma_bio_cqb ) ) {
+            if( ccb::domains::character::has_active_bionic( u,  ma_bio_cqb ) ) {
                 unarmed_skill = BIO_CQB_LEVEL;
             }
             if( ma.arm_block_with_bio_armor_arms ) {

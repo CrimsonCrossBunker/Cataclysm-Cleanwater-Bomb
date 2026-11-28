@@ -53,6 +53,7 @@
 #include "vpart_range.h"
 #include "mp_log.h"
 #include "type_id.h"
+#include "domains/character/char_inventory_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -269,7 +270,7 @@ void apply_tile_changes( JsonObject &jo )
     // Run detection so newly synced traps show the warning tile immediately,
     // mirroring the search_surroundings() call that SP makes after every move.
     if( any_new_trap ) {
-        get_avatar().search_surroundings();
+        ccb::domains::character::search_surroundings( get_avatar() );
     }
 }
 

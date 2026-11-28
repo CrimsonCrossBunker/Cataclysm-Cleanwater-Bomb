@@ -101,6 +101,11 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "weighted_list.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static const material_id material_wool( "wool" );
@@ -368,9 +373,9 @@ nc_color item::color_in_inventory( const Character *const ch ) const
     } else if( ( is_relic() && !has_flag( flag_MUNDANE ) ) || has_flag( flag_RELIC_PINK ) ) {
         ret = c_pink;
     } else if( is_bionic() ) {
-        if( player_character.is_installable( this, false ).success() &&
+        if( ccb::domains::character::is_installable( player_character,  this, false ).success() &&
             ( !player_character.has_bionic( type->bionic->id ) || type->bionic->id->dupes_allowed ) ) {
-            ret = player_character.bionic_installation_issues( type->bionic->id ).empty() ? c_green : c_red;
+            ret = ccb::domains::character::bionic_installation_issues( player_character,  type->bionic->id ).empty() ? c_green : c_red;
         } else if( !has_flag( flag_NO_STERILE ) ) {
             ret = c_dark_gray;
         }
@@ -384,7 +389,7 @@ nc_color item::color_in_inventory( const Character *const ch ) const
     } else if( is_food() ) {
         // Give color priority to allergy (allergy > inedible by freeze or other conditions)
         // TODO: refactor u.will_eat to let this section handle coloring priority without duplicating code.
-        if( player_character.allergy_type( *this ) != morale_type::NULL_ID() ) {
+        if( ccb::domains::character::allergy_type( player_character,  *this ) != morale_type::NULL_ID() ) {
             return c_red;
         }
 
@@ -395,7 +400,7 @@ nc_color item::color_in_inventory( const Character *const ch ) const
         // Yellow: will rot soon
         // Cyan: edible
         // Light Cyan: will rot eventually
-        const ret_val<edible_rating> rating = player_character.will_eat( *this );
+        const ret_val<edible_rating> rating = ccb::domains::character::will_eat( player_character,  *this );
         // TODO: More colors
         switch( rating.value() ) {
             case EDIBLE:
@@ -439,10 +444,10 @@ nc_color item::color_in_inventory( const Character *const ch ) const
             // get_ammo finds uncontained ammo, find_ammo finds ammo in magazines.
             // Pass now=false: we want "does the player possess compatible ammo/mags?",
             // not "can this be reloaded right this second?".
-            bool has_ammo = !player_character.get_ammo( at ).empty() ||
-                            !player_character.find_ammo( *this, false, -1, false ).empty();
+            bool has_ammo = !ccb::domains::character::get_ammo( player_character,  at ).empty() ||
+                            !ccb::domains::character::find_ammo( player_character,  *this, false, -1, false ).empty();
             bool has_mag = magazine_integral() ||
-                           !player_character.find_ammo( *this, true, -1, false ).empty();
+                           !ccb::domains::character::find_ammo( player_character,  *this, true, -1, false ).empty();
             if( has_ammo && has_mag ) {
                 ret = c_green;
                 break;
@@ -483,7 +488,7 @@ nc_color item::color_in_inventory( const Character *const ch ) const
         } );
         // Pass now=false so a full magazine still counts as "you have ammo for it"
         // when the player is still carrying spare loose rounds of the same type.
-        bool has_ammo = !player_character.find_ammo( *this, false, -1, false ).empty();
+        bool has_ammo = !ccb::domains::character::find_ammo( player_character,  *this, false, -1, false ).empty();
         if( has_gun && has_ammo ) {
             ret = c_green;
         } else if( has_gun || has_ammo ) {
@@ -505,12 +510,12 @@ nc_color item::color_in_inventory( const Character *const ch ) const
                        player_character.get_skill_level_object( tmp.skill ).can_train() &&
                        player_character.get_knowledge_level( tmp.skill ) < tmp.level ) {
                 ret = c_pink;
-            } else if( !player_character.studied_all_recipes(
+            } else if( !ccb::domains::character::studied_all_recipes( player_character, 
                            *type ) ) { // Book can't improve skill anymore, but has more recipes: yellow
                 ret = c_yellow;
             }
         } else if( ( tmp.skill || type->can_use( "MA_MANUAL" ) ) ||
-                   !player_character.studied_all_recipes( *type ) ) {
+                   !ccb::domains::character::studied_all_recipes( player_character,  *type ) ) {
             // Book can teach you something and hasn't been identified yet
             ret = c_red;
         } else {
@@ -592,8 +597,8 @@ void item::on_pickup( Character &p )
     }
     contents.on_pickup( p, this );
 
-    p.flag_encumbrance();
-    p.on_item_acquire( *this );
+    ccb::domains::character::flag_encumbrance( p );
+    ccb::domains::character::on_item_acquire( p,  *this );
 }
 
 void item::update_inherited_flags()

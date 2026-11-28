@@ -26,6 +26,7 @@
 #include "point.h"
 #include "type_id.h"
 #include "visitable.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_a( "a" );
 static const itype_id itype_b( "b" );
@@ -211,17 +212,17 @@ static std::string test_action_desc(
 
 static void assign_invlet( avatar &you, item &it, const char invlet, const invlet_state invstate )
 {
-    you.reassign_item( it, '\0' );
+    ccb::domains::character::reassign_item( you,  it, '\0' );
     switch( invstate ) {
         case NONE:
             break;
         case CACHED:
             // assigning it twice makes it a cached but non-player-assigned invlet
-            you.reassign_item( it, invlet );
-            you.reassign_item( it, invlet );
+            ccb::domains::character::reassign_item( you,  it, invlet );
+            ccb::domains::character::reassign_item( you,  it, invlet );
             break;
         case ASSIGNED:
-            you.reassign_item( it, invlet );
+            ccb::domains::character::reassign_item( you,  it, invlet );
             break;
         default:
             FAIL( "unimplemented" );
@@ -467,7 +468,7 @@ static void invlet_test( avatar &dummy, const inventory_location from, const inv
 
         // remove all items
         dummy.inventory_state().inv->clear();
-        dummy.clear_worn();
+        ccb::domains::character::clear_worn( dummy );
         dummy.remove_weapon();
         get_map().i_clear( dummy.pos_bub() );
         dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
@@ -549,7 +550,7 @@ static void stack_invlet_test( avatar &dummy, inventory_location from, inventory
 
     // remove all items
     dummy.inventory_state().inv->clear();
-    dummy.clear_worn();
+    ccb::domains::character::clear_worn( dummy );
     dummy.remove_weapon();
     get_map().i_clear( dummy.pos_bub() );
     dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
@@ -602,7 +603,7 @@ static void swap_invlet_test( avatar &dummy, inventory_location loc )
 
     // remove all items
     dummy.inventory_state().inv->clear();
-    dummy.clear_worn();
+    ccb::domains::character::clear_worn( dummy );
     dummy.remove_weapon();
     get_map().i_clear( dummy.pos_bub() );
 
@@ -623,8 +624,8 @@ static void swap_invlet_test( avatar &dummy, inventory_location loc )
     assign_invlet( dummy, item_at( dummy, "2", loc ), invlet_2, CACHED );
 
     // swap the invlets (invoking twice to make the invlet non-player-assigned)
-    dummy.reassign_item( item_at( dummy, "1", loc ), invlet_2 );
-    dummy.reassign_item( item_at( dummy, "1", loc ), invlet_2 );
+    ccb::domains::character::reassign_item( dummy,  item_at( dummy, "1", loc ), invlet_2 );
+    ccb::domains::character::reassign_item( dummy,  item_at( dummy, "1", loc ), invlet_2 );
 
     // drop the items
     move_item( dummy, "1", loc, GROUND );
@@ -687,7 +688,7 @@ static void merge_invlet_test( avatar &dummy, inventory_location from )
 
         // remove all items
         dummy.inventory_state().inv->clear();
-        dummy.clear_worn();
+        ccb::domains::character::clear_worn( dummy );
         dummy.remove_weapon();
         get_map().i_clear( dummy.pos_bub() );
         dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );

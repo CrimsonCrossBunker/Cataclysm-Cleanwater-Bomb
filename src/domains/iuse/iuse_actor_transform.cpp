@@ -116,6 +116,8 @@
 #include "weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const itype_id itype_fire( "fire" );
 
@@ -297,7 +299,7 @@ std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *,
     int result = 0;
 
     if( need_fire ) {
-        if( !p->use_charges_if_avail( itype_fire, need_fire ) ) {
+        if( !ccb::domains::character::use_charges_if_avail( *(p),  itype_fire, need_fire ) ) {
             p->add_msg_if_player( m_info, need_fire_msg, it.tname() );
             return std::nullopt;
         }
@@ -340,12 +342,12 @@ std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *,
     // Uses the moves specified by iuse_actor's definition
     p->mod_moves( -moves );
 
-    if( need_fire && p->has_unfulfilled_pyromania() ) {
+    if( need_fire && ccb::domains::character::has_unfulfilled_pyromania( *(p) ) ) {
         if( one_in( 2 ) ) {
             p->add_msg_if_player( m_mixed,
                                   _( "You light a fire, but it isn't enough.  You need to light more." ) );
         } else {
-            p->fulfill_pyromania_msg( _( "You happily light a fire." ), 5, 10, 3_hours, 2_hours );
+            ccb::domains::character::fulfill_pyromania_msg( *(p),  _( "You happily light a fire." ), 5, 10, 3_hours, 2_hours );
         }
     }
 
@@ -405,7 +407,7 @@ ret_val<void> iuse_transform::can_use( const Character &p, const item &it,
         item tmp = item( transform.target );
         if( !tmp.has_flag( flag_OVERSIZE ) && !tmp.has_flag( flag_INTEGRATED ) &&
             !tmp.has_flag( flag_SEMITANGIBLE ) ) {
-            for( const trait_id &mut : p.get_functioning_mutations() ) {
+            for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( p ) ) {
                 const mutation_branch &branch = mut.obj();
                 if( branch.conflicts_with_item( tmp ) ) {
                     return ret_val<void>::make_failure( _( "Your %1$s mutation prevents you from doing that." ),

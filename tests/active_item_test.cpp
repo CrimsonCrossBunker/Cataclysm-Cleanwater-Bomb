@@ -23,6 +23,7 @@
 #include "value_ptr.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_chainsaw_on( "chainsaw_on" );
 static const itype_id itype_debug_backpack( "debug_backpack" );
@@ -65,7 +66,7 @@ TEST_CASE( "active_items_processed_regularly", "[active_item]" )
 
     // Call item processing entry points.
     here.process_items();
-    player_character.process_items( &here );
+    ccb::domains::character::process_items( player_character,  &here );
 
     // Each chainsaw was processed and turned off from lack of fuel
     CHECK( inventory_item->typeId().str() == "chainsaw_off" );

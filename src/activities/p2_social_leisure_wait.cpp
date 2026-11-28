@@ -37,6 +37,7 @@
 #include "weather.h"
 #include "character_martial_arts.h"
 #include "mp_actor_binding.h"
+#include "domains/character/char_combat_ops.h"
 
 static const activity_id ACT_TRAIN( "ACT_TRAIN" );
 static const efftype_id effect_asocial_dissatisfied( "asocial_dissatisfied" );
@@ -577,7 +578,7 @@ void vibe_activity_actor::do_turn( player_activity &act, Character &who )
     item &vibrator_item = *vibe_item;
     Character *who_ptr = &who;
 
-    if( who.encumb( bodypart_id( "mouth" ) ) >= 30 ) {
+    if( ccb::domains::character::encumb( who,  bodypart_id( "mouth" ) ) >= 30 ) {
         act.moves_left = 0;
         add_msg( m_bad, _( "You have trouble breathing, and stop." ) );
     }

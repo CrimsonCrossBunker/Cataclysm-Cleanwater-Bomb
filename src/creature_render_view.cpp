@@ -13,6 +13,7 @@
 #include "monster.h"
 #include "mutation.h"
 #include "npc.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -29,7 +30,7 @@ entity_render_view capture_character_render_view( const Character &ch,
     view.male = ch.identity().male;
     view.rotation = rotation_for( facing_override == FacingDirection::NONE ? ch.facing :
                                   facing_override );
-    const std::vector<trait_id> mutations = ch.get_functioning_mutations( true,
+    const std::vector<trait_id> mutations = ccb::domains::character::get_functioning_mutations( ch,  true,
     false, []( const mutation_branch & mut ) {
         return mut.override_look.has_value();
     } );

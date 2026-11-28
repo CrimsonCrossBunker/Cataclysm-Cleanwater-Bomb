@@ -36,6 +36,9 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "weather_type.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_grabbed( "grabbed" );
@@ -78,7 +81,7 @@ static void reset_caches( int a_zlev, int t_zlev )
         here.invalidate_map_cache( t_zlev );
         here.build_map_cache( t_zlev );
     }
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
 }
 
 static void test_monster_attack( const tripoint &target_offset, bool expect_attack,
@@ -219,7 +222,7 @@ TEST_CASE( "monster_throwing_sanity_test", "[throwing] [balance]" )
     // You got a player
     Character &you = get_player_character();
     clear_avatar();
-    you.set_dodges_left( 1 ) ;
+    ccb::domains::character::set_dodges_left( you,  1 ) ;
     REQUIRE( Approx( you.get_dodge() ) == 4.0 );
     you.setpos( here, target_location );
     const tripoint_abs_ms abs_target_location = you.pos_abs();
@@ -248,7 +251,7 @@ TEST_CASE( "monster_throwing_sanity_test", "[throwing] [balance]" )
             you.set_stamina( you.get_stamina_max() ); // Resets stamina so dummy can keep dodging
             // Remove stagger/winded effects
             you.clear_effects();
-            you.set_dodges_left( 1 );
+            ccb::domains::character::set_dodges_left( you,  1 );
             int prev_hp = you.get_hp();
             // monster shoots the player
             REQUIRE( attack->call( test_monster ) == true );
@@ -641,7 +644,7 @@ TEST_CASE( "Unified_grab_break_test", "[mattack][grab]" )
             CHECK( grab.get_intensity() == expected_grab_strength );
         }
         for( int i = 0; i < 10000; i++ ) {
-            if( you.try_remove_grab() ) {
+            if( ccb::domains::character::try_remove_grab( you ) ) {
                 // Record success and reapply grab
                 success++;
                 you.clear_effects();
@@ -667,7 +670,7 @@ TEST_CASE( "Unified_grab_break_test", "[mattack][grab]" )
         REQUIRE( attack_3.call( test_monster_3 ) );
         for( int i = 0; i < 10000; i++ ) {
             REQUIRE( you.get_effects_with_flag( json_flag_GRAB ).size() == 3 );
-            if( you.try_remove_grab() ) {
+            if( ccb::domains::character::try_remove_grab( you ) ) {
                 // Record success if all grabs are broken
                 success++;
             }

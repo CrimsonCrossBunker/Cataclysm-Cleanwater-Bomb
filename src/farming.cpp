@@ -33,6 +33,7 @@
 #include "temp_crafting_inventory.h"
 #include "translations.h"
 #include "weather.h"
+#include "domains/character/char_inventory_ops.h"
 
 maple_tree_items inspect_maple_tree( map &here, const tripoint_abs_ms &position )
 {
@@ -195,7 +196,7 @@ bool work_maple_tree( Character &who, map &here, const farming_command &command 
         here.ter_set( tile, ter_str_id( installing ? "t_tree_maple_tapped" : "t_tree_maple" ) );
         moved.push_back( stage_maple_item( here, tap, destination ) );
     } else {
-        who.mod_moves( -who.item_handling_cost( *container ) );
+        who.mod_moves( -ccb::domains::character::item_handling_cost( who,  *container ) );
     }
     if( valid() && container ) {
         moved.push_back( stage_maple_item( here, container, destination ) );

@@ -50,6 +50,7 @@
 #include "veh_type.h"
 #include "vpart_range.h"
 #include "weather_type.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_efile_junk( "efile_junk" );
 static const itype_id itype_efile_photos( "efile_photos" );
@@ -422,7 +423,7 @@ item_location efile_activity_actor::find_external_transfer_estorage( Character &
                it->remaining_ememory() >= largest_efile_size &&
                it->is_tool();
     };
-    std::vector<item_location> nearby_etds = p.nearby( func, pickup_range );
+    std::vector<item_location> nearby_etds = ccb::domains::character::nearby( p,  func, pickup_range );
     for( item_location &loc : nearby_etds ) {
         if( loc->type->tool->etransfer_rate > fastest_rate ) {
             fastest_edevice = loc;

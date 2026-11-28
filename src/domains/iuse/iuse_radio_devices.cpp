@@ -144,6 +144,7 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_radio_mod( "radio_mod" );
 static const itype_id itype_radio_on( "radio_on" );
@@ -259,7 +260,7 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
         return std::nullopt;
     }
 
-    if( !loc->ammo_remaining( ) || p->unload( loc ) ) {
+    if( !loc->ammo_remaining( ) || ccb::domains::character::unload( *(p),  loc ) ) {
         item *mod = loc->get_item_with(
         []( const item & e ) {
             return e.is_toolmod() && !e.is_irremovable();
@@ -276,7 +277,7 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
 std::optional<int> iuse::directional_antenna( Character *p, item *it, const tripoint_bub_ms & )
 {
     // Find out if we have an active radio
-    auto radios = p->cache_get_items_with( itype_radio_on );
+    auto radios = ccb::domains::character::cache_get_items_with( *(p),  itype_radio_on );
     // If we don't wield the radio, also check on the ground
     if( radios.empty() ) {
         map_stack items = get_map().i_at( p->pos_bub() );

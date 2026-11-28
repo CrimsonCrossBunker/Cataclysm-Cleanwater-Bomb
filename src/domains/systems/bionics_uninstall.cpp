@@ -95,6 +95,7 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "weather_gen.h"
+#include "domains/character/char_bionics_ops.h"
 
 static const efftype_id effect_narcosis( "narcosis" );
 static const efftype_id effect_operating( "operating" );
@@ -108,15 +109,15 @@ static const json_character_flag json_flag_MANUAL_CBM_INSTALLATION( "MANUAL_CBM_
 static const json_character_flag json_flag_PAIN_IMMUNE( "PAIN_IMMUNE" );
 static const trait_id trait_DEBUG_BIONICS( "DEBUG_BIONICS" );
 
-void Character::roll_critical_bionics_failure( const bodypart_id &bp )
+void ccb::domains::character::roll_critical_bionics_failure( Character &char_self,  const bodypart_id &bp )
 {
     const bodypart_id bp_to_hurt = bp->main_part;
-    if( one_in( get_part_hp_cur( bp_to_hurt ) / 4 ) ) {
-        set_part_hp_cur( bp_to_hurt, 0 );
+    if( one_in( char_self.get_part_hp_cur( bp_to_hurt ) / 4 ) ) {
+        char_self.set_part_hp_cur( bp_to_hurt, 0 );
     }
 }
 
-void Character::bionics_uninstall_failure( int difficulty, int success, float adjusted_skill )
+void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  int difficulty, int success, float adjusted_skill )
 {
     // "success" should be passed in as a negative integer representing how far off we
     // were for a successful removal.  We use this to determine consequences for failing.
@@ -139,22 +140,22 @@ void Character::bionics_uninstall_failure( int difficulty, int success, float ad
     std::set<bodypart_id> bp_hurt;
     switch( fail_type ) {
         case 1:
-            if( !has_flag( json_flag_PAIN_IMMUNE ) ) {
-                add_msg_if_player( m_bad, _( "It really hurts!" ) );
-                mod_pain( rng( 10, 30 ) );
+            if( !char_self.has_flag( json_flag_PAIN_IMMUNE ) ) {
+                char_self.add_msg_if_player( m_bad, _( "It really hurts!" ) );
+                char_self.mod_pain( rng( 10, 30 ) );
             }
             break;
 
         case 2:
         case 3:
-            for( const bodypart_id &bp : get_all_body_parts() ) {
-                if( has_effect( effect_under_operation, bp.id() ) ) {
+            for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
+                if( char_self.has_effect( effect_under_operation, bp.id() ) ) {
                     if( bp_hurt.count( bp->main_part ) > 0 ) {
                         continue;
                     }
                     bp_hurt.emplace( bp->main_part );
-                    apply_damage( this, bp, rng( 5, 10 ), true );
-                    add_msg_player_or_npc( m_bad, _( "Your %s is damaged." ), _( "<npcname>'s %s is damaged." ),
+                    char_self.apply_damage( (&char_self), bp, rng( 5, 10 ), true );
+                    char_self.add_msg_player_or_npc( m_bad, _( "Your %s is damaged." ), _( "<npcname>'s %s is damaged." ),
                                            body_part_name_accusative( bp ) );
                 }
             }
@@ -162,17 +163,17 @@ void Character::bionics_uninstall_failure( int difficulty, int success, float ad
 
         case 4:
         case 5:
-            for( const bodypart_id &bp : get_all_body_parts() ) {
-                if( has_effect( effect_under_operation, bp.id() ) ) {
+            for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
+                if( char_self.has_effect( effect_under_operation, bp.id() ) ) {
                     if( bp_hurt.count( bp->main_part ) > 0 ) {
                         continue;
                     }
                     bp_hurt.emplace( bp->main_part );
 
-                    apply_damage( this, bp, rng( 25, 50 ), true );
-                    roll_critical_bionics_failure( bp );
+                    char_self.apply_damage( (&char_self), bp, rng( 25, 50 ), true );
+                    ccb::domains::character::roll_critical_bionics_failure( char_self,  bp );
 
-                    add_msg_player_or_npc( m_bad, _( "Your %s is severely damaged." ),
+                    char_self.add_msg_player_or_npc( m_bad, _( "Your %s is severely damaged." ),
                                            _( "<npcname>'s %s is severely damaged." ),
                                            body_part_name_accusative( bp ) );
                 }
@@ -182,7 +183,7 @@ void Character::bionics_uninstall_failure( int difficulty, int success, float ad
 
 }
 
-void Character::bionics_uninstall_failure( monster &installer, Character &patient, int difficulty,
+void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  monster &installer, Character &patient, int difficulty,
         int success, float adjusted_skill )
 {
     const map &here = get_map();
@@ -199,7 +200,7 @@ void Character::bionics_uninstall_failure( monster &installer, Character &patien
         adjusted_skill ) );
     const int fail_type = std::min( 5, failure_level );
 
-    bool u_see = sees( here, patient );
+    bool u_see = char_self.sees( here, patient );
 
     if( u_see || patient.is_avatar() ) {
         if( fail_type <= 0 ) {
@@ -227,7 +228,7 @@ void Character::bionics_uninstall_failure( monster &installer, Character &patien
     std::set<bodypart_id> bp_hurt;
     switch( fail_type ) {
         case 1:
-            if( !has_flag( json_flag_PAIN_IMMUNE ) ) {
+            if( !char_self.has_flag( json_flag_PAIN_IMMUNE ) ) {
                 patient.add_msg_if_player( m_bad, _( "It really hurts!" ) );
                 patient.mod_pain( rng( 10, 30 ) );
             }
@@ -235,13 +236,13 @@ void Character::bionics_uninstall_failure( monster &installer, Character &patien
 
         case 2:
         case 3:
-            for( const bodypart_id &bp : get_all_body_parts() ) {
-                if( has_effect( effect_under_operation, bp.id() ) ) {
+            for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
+                if( char_self.has_effect( effect_under_operation, bp.id() ) ) {
                     if( bp_hurt.count( bp->main_part ) > 0 ) {
                         continue;
                     }
                     bp_hurt.emplace( bp->main_part );
-                    patient.apply_damage( this, bp, rng( failure_level, failure_level * 2 ), true );
+                    patient.apply_damage( (&char_self), bp, rng( failure_level, failure_level * 2 ), true );
                     if( u_see ) {
                         patient.add_msg_player_or_npc( m_bad, _( "Your %s is damaged." ), _( "<npcname>'s %s is damaged." ),
                                                        body_part_name_accusative( bp ) );
@@ -252,15 +253,15 @@ void Character::bionics_uninstall_failure( monster &installer, Character &patien
 
         case 4:
         case 5:
-            for( const bodypart_id &bp : get_all_body_parts() ) {
-                if( has_effect( effect_under_operation, bp.id() ) ) {
+            for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
+                if( char_self.has_effect( effect_under_operation, bp.id() ) ) {
                     if( bp_hurt.count( bp->main_part ) > 0 ) {
                         continue;
                     }
                     bp_hurt.emplace( bp->main_part );
 
-                    patient.apply_damage( this, bp, rng( 25, 50 ), true );
-                    roll_critical_bionics_failure( bp );
+                    patient.apply_damage( (&char_self), bp, rng( 25, 50 ), true );
+                    ccb::domains::character::roll_critical_bionics_failure( char_self,  bp );
 
                     if( u_see ) {
                         patient.add_msg_player_or_npc( m_bad, _( "Your %s is severely damaged." ),
@@ -273,8 +274,8 @@ void Character::bionics_uninstall_failure( monster &installer, Character &patien
     }
 }
 
-bool Character::can_uninstall_bionic( const bionic &bio, Character &installer, bool autodoc,
-                                      int skill_level ) const
+bool ccb::domains::character::can_uninstall_bionic( const Character &char_self,  const bionic &bio, Character &installer, bool autodoc,
+                                      int skill_level )
 {
 
     // if malfunctioning bionics doesn't have associated item it gets a difficulty of 12
@@ -296,7 +297,7 @@ bool Character::can_uninstall_bionic( const bionic &bio, Character &installer, b
         return false;
     }
 
-    for( const bionic_id &bid : get_bionics() ) {
+    for( const bionic_id &bid : ccb::domains::character::get_bionics( char_self ) ) {
         if( bid->required_bionic && bid->required_bionic == bio.id ) {
             ccb::internal::bionics_split::notify_popup_or_headless(
                 "bionics::uninstall_required",
@@ -309,15 +310,15 @@ bool Character::can_uninstall_bionic( const bionic &bio, Character &installer, b
     if( bio.id->cant_remove_reason.has_value() ) {
         ccb::internal::bionics_split::notify_popup_or_headless(
             "bionics::uninstall_cant_remove",
-            string_format( bio.id->cant_remove_reason.value().translated(), disp_name( true ),
-                           disp_name() ) );
+            string_format( bio.id->cant_remove_reason.value().translated(), char_self.disp_name( true ),
+                           char_self.disp_name() ) );
         return false;
     }
 
     // warn a player that removing a limb removes CBMs that touch that limb
     std::vector<std::string> dependent_bionics;
     if( !bio.id->replaced_bodyparts.empty() ) {
-        for( const bionic_id &installed : get_bionics() ) {
+        for( const bionic_id &installed : ccb::domains::character::get_bionics( char_self ) ) {
             if( installed == bio.id ) {
                 continue;
             }
@@ -362,10 +363,10 @@ bool Character::can_uninstall_bionic( const bionic &bio, Character &installer, b
     return true;
 }
 
-bool Character::uninstall_bionic( const bionic &bio, Character &installer, bool autodoc,
+bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bionic &bio, Character &installer, bool autodoc,
                                   int skill_level )
 {
-    const safe_reference<Creature> patient_reference = get_safe_reference();
+    const safe_reference<Creature> patient_reference = char_self.get_safe_reference();
     const safe_reference<Creature> installer_reference = installer.get_safe_reference();
     const bionic_uid target_uid = bio.get_uid();
     const bionic_id target_id = bio.id;
@@ -384,7 +385,7 @@ bool Character::uninstall_bionic( const bionic &bio, Character &installer, bool 
     }
 
     // removal of bionics adds +2 difficulty over installation
-    int pl_skill = bionics_pl_skill( autodoc, skill_level );
+    int pl_skill = ccb::domains::character::bionics_pl_skill( char_self,  autodoc, skill_level );
     int chance_of_success = bionic_success_chance( autodoc, skill_level, difficulty + 2, installer );
 
     // Surgery is imminent, retract claws or blade if active
@@ -436,7 +437,7 @@ bool Character::uninstall_bionic( const bionic &bio, Character &installer, bool 
         if( !target ) {
             return false;
         }
-        live_patient->perform_uninstall( **target, difficulty, success, pl_skill );
+        ccb::domains::character::perform_uninstall( *(live_patient),  **target, difficulty, success, pl_skill );
         return static_cast<bool>( patient_reference );
     }
     live_patient->assign_activity( bionic_operation_activity_actor(
@@ -457,20 +458,20 @@ bool Character::uninstall_bionic( const bionic &bio, Character &installer, bool 
     return true;
 }
 
-void Character::perform_uninstall( const bionic &bio, int difficulty, int success, int pl_skill )
+void ccb::domains::character::perform_uninstall( Character &char_self,  const bionic &bio, int difficulty, int success, int pl_skill )
 {
-    const safe_reference<Creature> character_reference = get_safe_reference();
+    const safe_reference<Creature> character_reference = char_self.get_safe_reference();
     const bionic_uid bio_uid = bio.get_uid();
     const bionic_id bio_id = bio.id;
     const std::optional<item> bio_source_item = bio.source_item;
-    std::optional<bionic *> bio_opt = find_bionic_by_uid( bio_uid );
+    std::optional<bionic *> bio_opt = char_self.find_bionic_by_uid( bio_uid );
     if( !bio_opt ) {
         debugmsg( "Tried to uninstall non-existent bionic with UID %d", bio_uid );
         return;
     }
 
     if( success > 0 ) {
-        get_event_bus().send<event_type::removes_cbm>( getID(), bio_id );
+        get_event_bus().send<event_type::removes_cbm>( char_self.getID(), bio_id );
         Creature *live_creature = character_reference.get();
         Character *live_character = live_creature == nullptr ? nullptr :
                                     live_creature->as_character();
@@ -532,7 +533,7 @@ void Character::perform_uninstall( const bionic &bio, int difficulty, int succes
             add_msg( m_neutral, _( "%s removed with %s." ),
                      dependent_id->name.translated(),
                      bio_id->name.translated() );
-            get_event_bus().send<event_type::removes_cbm>( getID(), dependent_id );
+            get_event_bus().send<event_type::removes_cbm>( char_self.getID(), dependent_id );
             live_creature = character_reference.get();
             live_character = live_creature == nullptr ? nullptr :
                              live_creature->as_character();
@@ -628,7 +629,7 @@ void Character::perform_uninstall( const bionic &bio, int difficulty, int succes
             get_map().add_item( live_character->pos_bub(), cbm );
         }
     } else {
-        get_event_bus().send<event_type::fails_to_remove_cbm>( getID(), bio_id );
+        get_event_bus().send<event_type::fails_to_remove_cbm>( char_self.getID(), bio_id );
         Creature *live_creature = character_reference.get();
         Character *live_character = live_creature == nullptr ? nullptr :
                                     live_creature->as_character();
@@ -639,7 +640,7 @@ void Character::perform_uninstall( const bionic &bio, int difficulty, int succes
         float adjusted_skill = static_cast<float>( pl_skill ) - std::min( static_cast<float>( 40 ),
             static_cast<float>( pl_skill ) - static_cast<float>( pl_skill ) / static_cast<float>
             ( 10.0 ) );
-        live_character->bionics_uninstall_failure( difficulty, success, adjusted_skill );
+        ccb::domains::character::bionics_uninstall_failure( *(live_character),  difficulty, success, adjusted_skill );
 
     }
     Creature *live_creature = character_reference.get();
@@ -651,7 +652,7 @@ void Character::perform_uninstall( const bionic &bio, int difficulty, int succes
     }
 }
 
-bool Character::uninstall_bionic( const bionic &bio, monster &installer, Character &patient,
+bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bionic &bio, monster &installer, Character &patient,
                                   float adjusted_skill )
 {
     map &here = get_map();
@@ -728,7 +729,7 @@ bool Character::uninstall_bionic( const bionic &bio, monster &installer, Charact
             here.add_item( patient.pos_bub(), cbm );
         }
     } else {
-        bionics_uninstall_failure( installer, patient, difficulty, success, adjusted_skill );
+        ccb::domains::character::bionics_uninstall_failure( char_self,  installer, patient, difficulty, success, adjusted_skill );
     }
 
     return false;

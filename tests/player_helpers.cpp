@@ -38,6 +38,13 @@
 #include "temp_crafting_inventory.h"
 #include "type_id.h"
 #include "value_ptr.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const itype_id itype_debug_backpack( "debug_backpack" );
 static const itype_id itype_debug_nutrition( "debug_nutrition" );
@@ -88,31 +95,31 @@ void clear_character( Character &dummy, bool skip_nutrition )
     dummy.normalize(); // In particular this clears martial arts style
 
     // delete all worn items.
-    dummy.clear_worn();
+    ccb::domains::character::clear_worn( dummy );
     dummy.calc_encumbrance();
     dummy.invalidate_crafting_inventory();
     dummy.inventory_state().inv->clear();
     dummy.remove_weapon();
-    dummy.clear_mutations();
+    ccb::domains::character::clear_mutations( dummy );
     // clear_mutations() removes traits but does not rebuild bodypart topology.
     // Rebuild anatomy now so tests see baseline human limbs (e.g. feet, not talons).
     dummy.set_body();
-    dummy.tally_organic_size();
+    ccb::domains::character::tally_organic_size( dummy );
     dummy.body_state().mutation_category_level.clear();
-    dummy.clear_bionics();
+    ccb::domains::character::clear_bionics( dummy );
 
     // Clear stomach and then eat a nutritious meal to normalize stomach
     // contents (needs to happen before clear_morale).
     dummy.metabolism().stomach.empty();
     dummy.metabolism().guts.empty();
-    dummy.clear_vitamins();
+    ccb::domains::character::clear_vitamins( dummy );
     dummy.metabolism().health_tally = 0;
-    dummy.set_sensitive( 100 );
-    dummy.set_sensitive_mod( 100 );
+    ccb::domains::character::set_sensitive( dummy,  100 );
+    ccb::domains::character::set_sensitive_mod( dummy,  100 );
     dummy.update_body( calendar::turn, calendar::turn ); // sets last_updated to current turn
     if( !skip_nutrition ) {
         item food( itype_debug_nutrition, calendar::turn, 1 );
-        dummy.consume( food );
+        ccb::domains::character::consume( dummy,  food );
     }
 
     dummy.identity().prof = profession::generic();
@@ -125,8 +132,8 @@ void clear_character( Character &dummy, bool skip_nutrition )
     dummy.mind().backlog.clear();
     // Reset age/height before stored kcal since get_healthy_kcal()
     // depends on height.
-    dummy.reset_chargen_attributes();
-    dummy.environmental_revert_effect();
+    ccb::domains::character::reset_chargen_attributes( dummy );
+    ccb::domains::character::environmental_revert_effect( dummy );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
 
     dummy.set_pain( 0 );
@@ -136,7 +143,7 @@ void clear_character( Character &dummy, bool skip_nutrition )
     dummy.set_sleep_deprivation( 0 );
     dummy.set_moves( 0 );
     dummy.metabolism().oxygen = dummy.get_oxygen_max();
-    for( const proficiency_id &prof : dummy.known_proficiencies() ) {
+    for( const proficiency_id &prof : ccb::domains::character::known_proficiencies( dummy ) ) {
         dummy.lose_proficiency( prof, true );
     }
     for( const proficiency_id &prof : dummy.learning_proficiencies() ) {
@@ -144,16 +151,16 @@ void clear_character( Character &dummy, bool skip_nutrition )
     }
 
     // Reset cardio_acc to baseline
-    dummy.reset_cardio_acc();
+    ccb::domains::character::reset_cardio_acc( dummy );
     // Restore all stamina and go to walk mode
     dummy.set_stamina( dummy.get_stamina_max() );
     dummy.set_movement_mode( move_mode_walk );
-    dummy.reset_activity_level();
+    ccb::domains::character::reset_activity_level( dummy );
 
     // Make sure we don't carry around weird effects.
     dummy.clear_effects();
-    dummy.set_dodges_left( dummy.get_num_dodges() );
-    dummy.set_underwater( false );
+    ccb::domains::character::set_dodges_left( dummy,  dummy.get_num_dodges() );
+    ccb::domains::character::set_underwater( dummy,  false );
 
     // Make stats nominal.
     dummy.set_str_base( 8 );
@@ -171,13 +178,13 @@ void clear_character( Character &dummy, bool skip_nutrition )
     dummy.setpos( here, spot );
     dummy.clear_values();
     dummy.progression().magic = pimpl<known_magic>();
-    dummy.forget_all_recipes();
-    dummy.set_focus( dummy.calc_focus_equilibrium() );
+    ccb::domains::character::forget_all_recipes( dummy );
+    ccb::domains::character::set_focus( dummy,  ccb::domains::character::calc_focus_equilibrium( dummy ) );
 
     // Final stored_kcal sync after all attribute resets.
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     // Recompute hp_max now that stats, body, and kcal are all finalized.
-    dummy.recalc_hp();
+    ccb::domains::character::recalc_hp( dummy );
 }
 
 void arm_shooter( Character &shooter, const itype_id &gun_type,
@@ -209,7 +216,7 @@ void arm_shooter( Character &shooter, const itype_id &gun_type,
         item_location ammo = shooter.i_add( item( ammo_id, calendar::turn,
             gun->ammo_capacity( type_of_ammo ) ) );
         REQUIRE( gun.can_reload_with( ammo, true ) );
-        REQUIRE( shooter.can_reload( *gun, &*ammo ) );
+        REQUIRE( ccb::domains::character::can_reload( shooter,  *gun, &*ammo ) );
         gun->reload( shooter, ammo, gun->ammo_capacity( type_of_ammo ) );
     } else {
         const itype_id magazine_id = gun->magazine_default();
@@ -217,7 +224,7 @@ void arm_shooter( Character &shooter, const itype_id &gun_type,
         item_location ammo = shooter.i_add( item( ammo_id, calendar::turn,
             magazine->ammo_capacity( type_of_ammo ) ) );
         REQUIRE( magazine.can_reload_with( ammo,  true ) );
-        REQUIRE( shooter.can_reload( *magazine, &*ammo ) );
+        REQUIRE( ccb::domains::character::can_reload( shooter,  *magazine, &*ammo ) );
         magazine->reload( shooter, ammo, magazine->ammo_capacity( type_of_ammo ) );
         gun->reload( shooter, magazine, magazine->ammo_capacity( type_of_ammo ) );
     }
@@ -232,10 +239,10 @@ void clear_avatar()
     avatar &avatar = get_avatar();
     clear_character( avatar );
     avatar.grab( object_type::NONE );
-    avatar.clear_destination();
-    avatar.clear_identified();
+    ccb::domains::character::clear_destination( avatar );
+    ccb::domains::character::clear_identified( avatar );
     avatar.clear_nutrition();
-    avatar.reset_all_missions();
+    ccb::domains::character::reset_all_missions( avatar );
     // Records outlive the items they claim.
     clear_reservations();
 }
@@ -243,7 +250,7 @@ void clear_avatar()
 void equip_shooter( npc &shooter, const std::vector<itype_id> &apparel )
 {
     CHECK( !shooter.body_state().in_vehicle );
-    shooter.clear_worn();
+    ccb::domains::character::clear_worn( shooter );
     shooter.inventory_state().inv->clear();
     for( const itype_id &article : apparel ) {
         shooter.wear_item( item( article ) );
@@ -295,7 +302,7 @@ npc &spawn_npc( const point_bub_ms &p, const std::string &npc_class )
 // Clear player traits and give them a single trait by name
 void set_single_trait( Character &dummy, const std::string &trait_name )
 {
-    dummy.clear_mutations();
+    ccb::domains::character::clear_mutations( dummy );
     dummy.toggle_trait( trait_id( trait_name ) );
     REQUIRE( dummy.has_trait( trait_id( trait_name ) ) );
 }
@@ -319,7 +326,7 @@ void give_and_activate_bionic( Character &you, bionic_id const &bioid )
     }
     REQUIRE( bioindex != -1 );
 
-    bionic &bio = you.bionic_at_index( bioindex );
+    bionic &bio = ccb::domains::character::bionic_at_index( you,  bioindex );
     REQUIRE( bio.id == bioid );
 
     // turn on if possible
@@ -330,7 +337,7 @@ void give_and_activate_bionic( Character &you, bionic_id const &bioid )
         }
         you.activate_bionic( bio );
         INFO( "bionic " + bio.id.str() + " with index " + std::to_string( bioindex ) + " is active " );
-        REQUIRE( you.has_active_bionic( bioid ) );
+        REQUIRE( ccb::domains::character::has_active_bionic( you,  bioid ) );
         if( !fuel_opts.empty() ) {
             you.remove_value( fuel_opts.front().str() );
         }

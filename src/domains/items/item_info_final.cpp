@@ -1,4 +1,5 @@
 #include "item_sub_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -270,7 +271,7 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         // with the inventory display allowing you to select items, showing the things you could make with contained items could be confusing.
         const itype_id &tid = typeId();
         const temp_crafting_inventory &crafting_inv = player_character.crafting_inventory();
-        const recipe_subset &available_recipe_subset = player_character.get_group_available_recipes();
+        const recipe_subset &available_recipe_subset = ccb::domains::character::get_group_available_recipes( player_character );
         const std::set<const recipe *> &item_recipes = available_recipe_subset.of_component( tid );
 
         insert_separation_line( info );

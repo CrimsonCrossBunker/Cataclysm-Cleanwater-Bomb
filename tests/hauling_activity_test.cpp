@@ -15,6 +15,7 @@
 #include "player_helpers.h"
 #include "point.h"
 #include "type_id.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_test_rock( "test_rock" );
 
@@ -30,7 +31,7 @@ TEST_CASE( "hauling_keeps_one_location_per_item", "[activity][hauling]" )
     const item_location location( map_cursor( pos ), &rock );
 
     you.inventory_state().haul_list = { location, location };
-    CHECK_FALSE( you.trim_haul_list( here.get_haulable_items( pos ) ) );
+    CHECK_FALSE( ccb::domains::character::trim_haul_list( you,  here.get_haulable_items( pos ) ) );
     REQUIRE( you.inventory_state().haul_list.size() == 1 );
     CHECK( you.inventory_state().haul_list.front() == location );
 }

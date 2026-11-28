@@ -109,6 +109,7 @@
 #endif
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace ccb::internal::crafting_split
 {
@@ -224,7 +225,7 @@ static bool abstract_capacity_holds( const item &craft, const step_source_contex
     for( const auto &[key, slots] : intrinsic_quality_slots ) {
         const auto &[qual, level] = key;
         if( src.present_char == nullptr ||
-            !src.present_char->has_intrinsic_quality( qual, level,
+            !ccb::domains::character::has_intrinsic_quality( *(src.present_char),  qual, level,
                     static_cast < int >( slots.size() ) ) ) {
             return false;
         }
@@ -374,7 +375,7 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
                 }
                 const bool still_supplies =
                     b.req == craft_reservation::requirement_kind::quality
-                    ? src.present_char->has_intrinsic_quality( b.qual, b.level, 1 )
+                    ? ccb::domains::character::has_intrinsic_quality( *(src.present_char),  b.qual, b.level, 1 )
                     : intrinsic_exposure( *src.present_char, b.pseudo_type ) >= 1;
                 if( !still_supplies ) {
                     return acquire_outcome::provider_lost;

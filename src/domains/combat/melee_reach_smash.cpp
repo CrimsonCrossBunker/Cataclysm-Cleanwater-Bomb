@@ -94,6 +94,9 @@
 #include "vpart_position.h"
 #include "weakpoint.h"
 #include "weighted_list.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -110,15 +113,15 @@ bool melee::has_revivable_corpse( map &here, const tripoint_bub_ms &target )
     } );
 }
 
-Character::smash_result Character::smash( map &here, tripoint_bub_ms &smashp,
+Character::smash_result ccb::domains::character::smash( Character &char_self,  map &here, tripoint_bub_ms &smashp,
         std::optional<bool> vehicle_theft )
 {
-    smash_result ret;
-    const character_action_guard actor( *this );
+    Character::smash_result ret;
+    const character_action_guard actor( char_self );
     const auto context = here.get_context_reference();
-    const tripoint_abs_ms origin = pos_abs();
-    if( is_mounted() ) {
-        auto *mons = body_state_.mounted_creature.get();
+    const tripoint_abs_ms origin = char_self.pos_abs();
+    if( char_self.is_mounted() ) {
+        auto *mons = char_self.body_state().mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             if( !mons->check_mech_powered() ) {
                 add_msg( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
@@ -127,36 +130,36 @@ Character::smash_result Character::smash( map &here, tripoint_bub_ms &smashp,
             }
         }
     }
-    const int move_cost = !is_armed() ? 80 :
-                          get_wielded_item()->attack_time( *this ) * 0.8;
+    const int move_cost = !char_self.is_armed() ? 80 :
+                          char_self.get_wielded_item()->attack_time( char_self ) * 0.8;
     bool mech_smash = false;
-    if( is_mounted() ) {
+    if( char_self.is_mounted() ) {
         mech_smash = true;
     }
 
     bool smash_floor = false;
-    if( smashp.z() != posz() ) {
-        if( smashp.z() > posz() ) {
+    if( smashp.z() != char_self.posz() ) {
+        if( smashp.z() > char_self.posz() ) {
             // TODO: Knock on the ceiling
             return ret;
         }
 
-        smashp.z() = posz();
+        smashp.z() = char_self.posz();
         smash_floor = true;
     }
 
     get_event_bus().send<event_type::character_smashes_tile>(
-        getID(), here.ter( smashp ).id(), here.furn( smashp ).id() );
-    if( !actor || !context || pos_abs() != origin || is_dead_state() ) {
+        char_self.getID(), here.ter( smashp ).id(), here.furn( smashp ).id() );
+    if( !actor || !context || char_self.pos_abs() != origin || char_self.is_dead_state() ) {
         return ret;
     }
-    if( is_mounted() ) {
-        monster *crit = body_state_.mounted_creature.get();
+    if( char_self.is_mounted() ) {
+        monster *crit = char_self.body_state().mounted_creature.get();
         if( crit->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             crit->use_mech_power( 3_kJ );
         }
     }
-    std::map<damage_type_id, int> smash_damage = smash_ability();
+    std::map<damage_type_id, int> smash_damage = char_self.smash_ability();
     for( const auto &field : here.field_at( smashp ) ) {
         const field_type_id type = field.first;
         const std::optional<map_fd_bash_info> &bash_info = type->bash_info;
@@ -176,7 +179,7 @@ Character::smash_result Character::smash( map &here, tripoint_bub_ms &smashp,
             if( !bash_info->destroyed_field.first.is_null() ) {
                 here.add_field( smashp, bash_info->destroyed_field.first, bash_info->destroyed_field.second );
             }
-            mod_moves( - bash_info->fd_bash_move_cost );
+            char_self.mod_moves( - bash_info->fd_bash_move_cost );
             add_msg( m_info, bash_info->field_bash_msg_success.translated() );
             ret.did_smash = true;
             ret.success = true;
@@ -199,22 +202,22 @@ Character::smash_result Character::smash( map &here, tripoint_bub_ms &smashp,
         if( vehicle_theft ) {
             pulp.set_execution( activity_execution::authoritative );
         }
-        assign_activity( pulp );
+        char_self.assign_activity( pulp );
         return ret;
     }
 
     if( vehicle *veh = veh_pointer_or_null( here.veh_at( smashp ) ) ) {
-        if( vehicle_theft && veh->has_owner() && !veh->is_owned_by( *this ) && !*vehicle_theft ) {
+        if( vehicle_theft && veh->has_owner() && !veh->is_owned_by( char_self ) && !*vehicle_theft ) {
             return ret;
         }
-        if( !veh->handle_potential_theft( *this, false, !vehicle_theft.has_value() ) ||
-            !actor || !context || pos_abs() != origin ) {
+        if( !veh->handle_potential_theft( char_self, false, !vehicle_theft.has_value() ) ||
+            !actor || !context || char_self.pos_abs() != origin ) {
             return ret;
         }
     }
 
-    if( !has_weapon() ) {
-        std::pair<bodypart_id, int> best_part_to_smash = this->best_part_to_smash();
+    if( !char_self.has_weapon() ) {
+        std::pair<bodypart_id, int> best_part_to_smash = ccb::domains::character::best_part_to_smash( char_self );
         if( best_part_to_smash.first != bodypart_str_id::NULL_ID() && here.is_bashable( smashp ) ) {
             std::string name_to_bash = _( "thing" );
             if( here.is_bashable_furn( smashp ) ) {
@@ -233,28 +236,28 @@ Character::smash_result Character::smash( map &here, tripoint_bub_ms &smashp,
     }
 
     const bash_params bash_result = here.bash( smashp, smash_damage, false, false, smash_floor );
-    if( !actor || !context || pos_abs() != origin ) {
+    if( !actor || !context || char_self.pos_abs() != origin ) {
         return ret;
     }
     ret.can_smash = bash_result.can_bash;
     // Weariness scaling
     float weary_mult = 1.0f;
-    item_location weapon = used_weapon();
+    item_location weapon = char_self.used_weapon();
     if( bash_result.did_bash ) {
         ret.did_smash = true;
         if( !mech_smash ) {
-            set_activity_level( MODERATE_EXERCISE );
-            handle_melee_wear( weapon );
-            if( !actor || !context || pos_abs() != origin ) {
+            ccb::domains::character::set_activity_level( char_self,  MODERATE_EXERCISE );
+            ccb::domains::character::handle_melee_wear( char_self,  weapon );
+            if( !actor || !context || char_self.pos_abs() != origin ) {
                 return ret;
             }
-            weary_mult = 1.0f / exertion_adjusted_move_multiplier( MODERATE_EXERCISE );
+            weary_mult = 1.0f / ccb::domains::character::exertion_adjusted_move_multiplier( char_self,  MODERATE_EXERCISE );
 
-            const int mod_sta = 2 * get_standard_stamina_cost();
-            burn_energy_arms( mod_sta );
+            const int mod_sta = 2 * ccb::domains::character::get_standard_stamina_cost( char_self );
+            ccb::domains::character::burn_energy_arms( char_self,  mod_sta );
 
-            if( static_cast<int>( get_skill_level( skill_melee ) ) == 0 ) {
-                practice( skill_melee, rng( 0, 1 ) * rng( 0, 1 ) );
+            if( static_cast<int>( char_self.get_skill_level( skill_melee ) ) == 0 ) {
+                char_self.practice( skill_melee, rng( 0, 1 ) * rng( 0, 1 ) );
             }
             if( weapon ) {
                 const int glass_portion = weapon->made_of( material_glass );
@@ -265,24 +268,24 @@ Character::smash_result Character::smash( map &here, tripoint_bub_ms &smashp,
                 const int vol = weapon->volume() * glass_fraction / 250_ml;
                 if( glass_portion && rng( 0, vol + 3 ) < vol ) {
                     add_msg( m_bad, _( "Your %s shatters!" ), weapon->tname() );
-                    weapon->spill_contents( pos_bub() );
-                    sounds::sound( pos_bub(), 24, sounds::sound_t::combat, "CRACK!", true, "smash",
+                    weapon->spill_contents( char_self.pos_bub() );
+                    sounds::sound( char_self.pos_bub(), 24, sounds::sound_t::combat, "CRACK!", true, "smash",
                                    "glass" );
-                    deal_damage( nullptr, bodypart_id( "hand_r" ), damage_instance( damage_cut,
+                    char_self.deal_damage( nullptr, bodypart_id( "hand_r" ), damage_instance( damage_cut,
                             rng( 0,
                                  vol ) ) );
                     if( vol > 20 ) {
                         // Hurt left arm too, if it was big
-                        deal_damage( nullptr, bodypart_id( "hand_l" ), damage_instance( damage_cut,
+                        char_self.deal_damage( nullptr, bodypart_id( "hand_l" ), damage_instance( damage_cut,
                                 rng( 0, static_cast<int>( vol * .5 ) ) ) );
                     }
-                    remove_weapon();
-                    check_dead_state( &here );
+                    char_self.remove_weapon();
+                    char_self.check_dead_state( &here );
                 }
             }
         }
-        mod_moves( -move_cost * weary_mult );
-        body_state_.recoil = MAX_RECOIL;
+        char_self.mod_moves( -move_cost * weary_mult );
+        char_self.body_state().recoil = MAX_RECOIL;
 
         if( bash_result.success ) {
             ret.success = true;
@@ -312,41 +315,41 @@ Character::smash_result Character::smash( map &here, tripoint_bub_ms &smashp,
     return ret;
 }
 
-bool Character::can_reach_attack( const Creature &target ) const
+bool ccb::domains::character::can_reach_attack( const Character &char_self,  const Creature &target )
 {
-    if( pos_bub().z() == target.pos_bub().z() ) {
+    if( char_self.pos_bub().z() == target.pos_bub().z() ) {
         return true;
     }
-    if( get_map().on_matching_stairs( pos_bub(), target.pos_bub() ) ) {
+    if( get_map().on_matching_stairs( char_self.pos_bub(), target.pos_bub() ) ) {
         return true;
     }
 
-    item_location maybe_weapon = get_wielded_item();
+    item_location maybe_weapon = char_self.get_wielded_item();
     int vert_reach = 0;
     if( maybe_weapon ) {
-        vert_reach = maybe_weapon->current_reach_range( *this ).second;
+        vert_reach = maybe_weapon->current_reach_range( char_self ).second;
     } else {
-        vert_reach = null_item_reference().current_reach_range( *this ).second;
+        vert_reach = null_item_reference().current_reach_range( char_self ).second;
     }
 
     // CCB: weapons with horizontal reach greater than one keep at least one
     // z-level of vertical reach, even when the derived vertical reach is zero.
-    if( maybe_weapon && maybe_weapon->reach_range( *this ).first > 1 && vert_reach < 1 ) {
+    if( maybe_weapon && maybe_weapon->reach_range( char_self ).first > 1 && vert_reach < 1 ) {
         vert_reach = 1;
     }
 
-    if( std::abs( pos_bub().z() - target.pos_bub().z() ) > vert_reach ) {
+    if( std::abs( char_self.pos_bub().z() - target.pos_bub().z() ) > vert_reach ) {
         return false;
     }
     return true;
 }
 
-void Character::reach_attack( const tripoint_bub_ms &p, int forced_movecost,
+void ccb::domains::character::reach_attack( Character &char_self,  const tripoint_bub_ms &p, int forced_movecost,
                               std::optional<bool> allow_collateral )
 {
     // Blind attacks are allowed, but a weapon cannot cross a solid floor.
     // Validate the actual path, independently of whether the target is visible.
-    const tripoint_bub_ms source = pos_bub();
+    const tripoint_bub_ms source = char_self.pos_bub();
     if( source == p ) {
         return;
     }
@@ -355,7 +358,7 @@ void Character::reach_attack( const tripoint_bub_ms &p, int forced_movecost,
         for( const tripoint_bub_ms &step : line_to( source, p ) ) {
             if( previous.z() != step.z() &&
                 !get_map().valid_move( previous, step, false, true ) ) {
-                add_msg_if_player( _( "Something blocks your attack." ) );
+                char_self.add_msg_if_player( _( "Something blocks your attack." ) );
                 return;
             }
             previous = step;
@@ -364,27 +367,27 @@ void Character::reach_attack( const tripoint_bub_ms &p, int forced_movecost,
     static const matec_id no_technique_id( "" );
     matec_id force_technique = no_technique_id;
     /** @EFFECT_MELEE >5 allows WHIP_DISARM technique */
-    if( inventory_.weapon.has_flag( flag_WHIP ) && ( get_skill_level( skill_melee ) > 5 ) && one_in( 3 ) ) {
+    if( char_self.inventory_state().weapon.has_flag( flag_WHIP ) && ( char_self.get_skill_level( skill_melee ) > 5 ) && one_in( 3 ) ) {
         force_technique = WHIP_DISARM;
     }
 
     // Fighting is hard work
-    set_activity_level( EXTRA_EXERCISE );
+    ccb::domains::character::set_activity_level( char_self,  EXTRA_EXERCISE );
 
     creature_tracker &creatures = get_creature_tracker();
     Creature *critter = creatures.creature_at( p );
     // Original target size, used when there are monsters in front of our target
     const int target_size = critter != nullptr ? static_cast<int>( critter->get_size() ) : 2;
     // Reset last target pos
-    mind_.last_target_pos = std::nullopt;
+    char_self.mind().last_target_pos = std::nullopt;
     // Max out recoil
-    body_state_.recoil = MAX_RECOIL;
+    char_self.body_state().recoil = MAX_RECOIL;
 
-    int move_cost = attack_speed( inventory_.weapon );
-    float skill = std::min( 10.0f, get_skill_level( skill_melee ) );
+    int move_cost = char_self.attack_speed( char_self.inventory_state().weapon );
+    float skill = std::min( 10.0f, char_self.get_skill_level( skill_melee ) );
     int t = 0;
     map &here = get_map();
-    std::vector<tripoint_bub_ms> path = line_to( pos_bub(), p, t, 0 );
+    std::vector<tripoint_bub_ms> path = line_to( char_self.pos_bub(), p, t, 0 );
     path.pop_back(); // Last point is our critter
     for( const tripoint_bub_ms &path_point : path ) {
         // Possibly hit some unintended target instead
@@ -395,7 +398,7 @@ void Character::reach_attack( const tripoint_bub_ms &p, int forced_movecost,
                      ( inter->get_size() * inter->get_size() + 1 ) * 10 ) ) {
             // Even if we miss here, low roll means weapon is pushed away or something like that
             if( inter->has_effect( effect_pet ) || ( inter->is_npc() &&
-                    inter->as_npc()->is_friendly( *this ) ) ) {
+                    inter->as_npc()->is_friendly( char_self ) ) ) {
                 bool proceed = false;
                 if( allow_collateral ) {
                     proceed = *allow_collateral;
@@ -415,36 +418,36 @@ void Character::reach_attack( const tripoint_bub_ms &p, int forced_movecost,
             break;
         } else if( here.impassable( path_point ) &&
                    // Fences etc. Spears can stab through those
-                   !( inventory_.weapon.has_flag( flag_SPEAR ) &&
+                   !( char_self.inventory_state().weapon.has_flag( flag_SPEAR ) &&
                       here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, path_point ) ) ) {
             /** @ARM_STR increases bash effects when reach attacking past something */
-            here.bash( path_point, get_arm_str() + inventory_.weapon.damage_melee( damage_bash ) );
-            handle_melee_wear( get_wielded_item() );
-            reduce_moves_from_attack( forced_movecost, move_cost );
+            here.bash( path_point, ccb::domains::character::get_arm_str( char_self ) + char_self.inventory_state().weapon.damage_melee( damage_bash ) );
+            ccb::domains::character::handle_melee_wear( char_self,  char_self.get_wielded_item() );
+            ccb::domains::character::reduce_moves_from_attack( char_self,  forced_movecost, move_cost );
             return;
         }
     }
 
     if( critter == nullptr ) {
-        add_msg_if_player( _( "You swing at the air." ) );
+        char_self.add_msg_if_player( _( "You swing at the air." ) );
 
-        const ma_technique miss_recovery = progression_.martial_arts_data->get_miss_recovery( *this );
+        const ma_technique miss_recovery = char_self.progression().martial_arts_data->get_miss_recovery( char_self );
 
         if( miss_recovery.id != tec_none ) {
             move_cost /= 3; // "Probing" is faster than a regular miss
             // Communicate this with a different message?
         }
 
-        const int total_stamina = enchantment_cache->modify_value(
-                                      enchant_vals::mod::MELEE_STAMINA_CONSUMPTION, get_total_melee_stamina_cost() );
-        burn_energy_arms( std::min( -50, total_stamina ) );
+        const int total_stamina = char_self.enchantment_cache->modify_value(
+                                      enchant_vals::mod::MELEE_STAMINA_CONSUMPTION, ccb::domains::character::get_total_melee_stamina_cost( char_self ) );
+        ccb::domains::character::burn_energy_arms( char_self,  std::min( -50, total_stamina ) );
 
-        reduce_moves_from_attack( forced_movecost, move_cost );
+        ccb::domains::character::reduce_moves_from_attack( char_self,  forced_movecost, move_cost );
         return;
     }
 
-    body_state_.reach_attacking = true;
-    melee_attack_abstract( *critter, true, force_technique, false, forced_movecost );
-    body_state_.reach_attacking = false;
+    char_self.body_state().reach_attacking = true;
+    ccb::domains::character::melee_attack_abstract( char_self,  *critter, true, force_technique, false, forced_movecost );
+    char_self.body_state().reach_attacking = false;
 }
 

@@ -45,6 +45,10 @@
 #include "vehicle_uid.h"
 #include "vpart_position.h"
 #include "walking.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace ccb::domains::movement
 {
@@ -100,7 +104,7 @@ bool prepare_avatar_step_dest( Character &you, map &m, creature_tracker &creatur
         ( you.has_effect( effect_quadruped_full ) && you.is_running() ) ) {
         m.set_transparency_cache_dirty( you.posz() );
     }
-    if( !you.enough_working_legs() && !you.is_prone() &&
+    if( !ccb::domains::character::enough_working_legs( you ) && !you.is_prone() &&
         !( you.get_wielded_item() && you.get_wielded_item()->has_flag( flag_CRUTCHES ) ) ) {
         you.set_movement_mode( move_mode_prone );
         you.add_msg_if_player( m_bad,
@@ -157,11 +161,11 @@ void update_avatar_facing_and_exertion( Character &you, const tripoint_bub_ms &y
 {
     const bool is_riding = you.is_mounted();
     if( !is_riding ) {
-        you.set_activity_level( you.enchantment_cache->modify_value(
+        ccb::domains::character::set_activity_level( you,  you.enchantment_cache->modify_value(
                                     enchant_vals::mod::MOVEMENT_EXERTION_MODIFIER,
                                     you.current_movement_mode()->exertion_level() ) );
     } else if( you.get_steed_type() == steed_type::ANIMAL ) {
-        you.set_activity_level( you.enchantment_cache->modify_value(
+        ccb::domains::character::set_activity_level( you,  you.enchantment_cache->modify_value(
                                     enchant_vals::mod::MOVEMENT_EXERTION_MODIFIER,
                                     you.current_movement_mode()->exertion_level_animal_riding() ) );
     }
@@ -230,7 +234,7 @@ bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker 
             if( you.is_auto_moving() ) {
                 you.add_msg_if_player( m_warning, _( "Monster in the way.  Auto move canceled." ) );
                 you.add_msg_if_player( m_info, _( "Move into the monster to attack." ) );
-                you.abort_automove();
+                ccb::domains::character::abort_automove( you );
                 return false;
             }
             if( !local_input ) {
@@ -242,7 +246,7 @@ bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker 
                 }
                 return false;
             }
-            if( !you.try_break_relax_gas( _( "Your willpower asserts itself, and so do you!" ),
+            if( !ccb::domains::character::try_break_relax_gas( you,  _( "Your willpower asserts itself, and so do you!" ),
                                           _( "You're too pacified to strike anything…" ) ) ) {
                 return false;
             }
@@ -271,7 +275,7 @@ bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker 
         if( you.is_auto_moving() ) {
             you.add_msg_if_player( _( "NPC in the way, Auto move canceled." ) );
             you.add_msg_if_player( m_info, _( "Move into the NPC to interact or attack." ) );
-            you.abort_automove();
+            ccb::domains::character::abort_automove( you );
             return false;
         }
         if( !local_input ) {
@@ -331,9 +335,9 @@ bool try_avatar_vehicle_or_water_step( Character &you, map &m, map &here,
         out_handled = false;
     }
 
-    if( you.is_mounted() && !you.check_mount_will_move( dest_loc ) ) {
+    if( you.is_mounted() && !ccb::domains::character::check_mount_will_move( you,  dest_loc ) ) {
         if( you.is_auto_moving() ) {
-            you.abort_automove();
+            ccb::domains::character::abort_automove( you );
         }
         you.mod_moves( -you.get_speed() * 0.2 );
         out_handled = true;
@@ -364,7 +368,7 @@ bool try_avatar_vehicle_or_water_step( Character &you, map &m, map &here,
             if( !at_origin() ) {
                 return true;
             }
-            if( ( !from_deep_water || from_boat ) && you.swim_speed() < 500 ) {
+            if( ( !from_deep_water || from_boat ) && ccb::domains::character::swim_speed( you ) < 500 ) {
                 you.add_msg_if_player( _( "You start swimming." ) );
                 you.add_msg_if_player( m_info, _( "%s to dive underwater." ), press_x( ACTION_MOVE_DOWN ) );
             }
@@ -441,7 +445,7 @@ bool try_avatar_door_or_bump( Character &you, map &m, const tripoint_bub_ms &des
             you.add_msg_if_player( _( "You open the %1$s's %2$s." ), vehicle_name, part_name );
             you.mod_moves( -you.get_speed() );
             if( you.is_auto_moving() ) {
-                you.defer_move( dest_loc );
+                ccb::domains::character::defer_move( you,  dest_loc );
             }
             return true;
         }
@@ -455,7 +459,7 @@ bool try_avatar_door_or_bump( Character &you, map &m, const tripoint_bub_ms &des
         you.mod_moves( -you.get_speed() );
         you.add_msg_if_player( _( "You open the %s." ), door_name );
         if( you.is_auto_moving() ) {
-            you.defer_move( dest_loc );
+            ccb::domains::character::defer_move( you,  dest_loc );
         }
         return true;
     }
@@ -541,12 +545,12 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
     }
     const bool local_input = you.is_avatar() && !choices;
     const tripoint_abs_ms origin = you.pos_abs();
-    const uint64_t route_generation = you.destination_generation();
+    const uint64_t route_generation = ccb::domains::character::destination_generation( you );
     const auto movement_context = m.get_context_reference();
     const auto mount = you.body_state().mounted_creature;
     const auto at_origin = [&]() {
         return lifetime && movement_context && you.pos_abs() == origin &&
-               you.body_state().mounted_creature == mount && you.destination_generation() == route_generation;
+               you.body_state().mounted_creature == mount && ccb::domains::character::destination_generation( you ) == route_generation;
     };
     creature_tracker &creatures = get_creature_tracker();
 
@@ -568,7 +572,7 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
             }
             you.invoke_item( &*you.get_wielded_item(), method, dest_loc );
             if( at_origin() && you.mind().activity ) {
-                you.defer_move( dest_loc );
+                ccb::domains::character::defer_move( you,  dest_loc );
             }
             return true;
         }
@@ -623,7 +627,7 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
         veh_closed_door = dpart >= 0 && !veh1->part( dpart ).open;
     }
     const std::string door_name = m.obstacle_name( dest_loc );
-    if( m.passable_ter_furn( dest_loc ) && you.is_walking() && !veh_closed_door &&
+    if( m.passable_ter_furn( dest_loc ) && ccb::domains::character::is_walking( you ) && !veh_closed_door &&
         m.open_door( you, dest_loc, !m.is_outside( you.pos_bub() ) ) ) {
         if( !at_origin() ) {
             return false;
@@ -631,7 +635,7 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
         you.mod_moves( -you.get_speed() );
         you.add_msg_if_player( _( "You open the %s." ), door_name );
         if( you.is_auto_moving() ) {
-            you.defer_move( dest_loc );
+            ccb::domains::character::defer_move( you,  dest_loc );
         }
         return true;
     }

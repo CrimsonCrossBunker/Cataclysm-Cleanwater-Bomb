@@ -14,6 +14,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "weather.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const itype_id itype_balclava( "balclava" );
 static const itype_id itype_bandana( "bandana" );
@@ -63,7 +65,7 @@ static void temperature_check( Character *p, const int ambient_temp,
             break;
         }
         prev_temp = torso_temp_cur;
-        p->update_bodytemp();
+        ccb::domains::character::update_bodytemp( *(p) );
     }
     const units::temperature high = target_temp + 0.2_C_delta;
     const units::temperature low = target_temp - 0.2_C_delta;
@@ -83,8 +85,8 @@ static void temperature_and_sweat_check( Character *p, const int ambient_temp,
 
     for( int i = 0; i < 1000; i++ ) {
         p->process_effects();
-        p->update_bodytemp();
-        p->update_body_wetness( *weather.weather_precise );
+        ccb::domains::character::update_bodytemp( *(p) );
+        ccb::domains::character::update_body_wetness( *(p),  *weather.weather_precise );
     }
     const units::temperature high = target_temp + 0.2_C_delta;
     const units::temperature low = target_temp - 0.2_C_delta;
@@ -117,7 +119,7 @@ TEST_CASE( "player_body_temperatures_converge_on_expected_values", "[.bodytemp]"
     Character &dummy = get_player_character();
 
     // Strip off any potentially encumbering clothing.
-    dummy.remove_worn_items_with( []( item & ) {
+    ccb::domains::character::remove_worn_items_with( dummy,  []( item & ) {
         return true;
     } );
 
@@ -195,19 +197,19 @@ TEST_CASE( "sweating", "[char][suffer][.bodytemp]" )
 
     GIVEN( "avatar wears outfit and sweats for an hour" ) {
         WHEN( "wearing fur" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wear_item( fur_jumper, false );
 
             temperature_and_sweat_check( &dummy, 100, 43.2_C );
         }
         WHEN( "wearing cotton" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wear_item( cotton_jumper, false );
 
             temperature_and_sweat_check( &dummy, 100, 42.8_C );
         }
         WHEN( "wearing lycra" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wear_item( lycra_jumper, false );
 
             temperature_and_sweat_check( &dummy, 100, 41_C );

@@ -76,6 +76,12 @@
 #include "units.h"
 #include "units_utility.h"
 #include "vitamin.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // Current character state crosses a player boundary; savegame world links do not.
 // Keep the native writer, but deliberately avoid the save loader's migrations,
@@ -111,14 +117,14 @@ bionic_uid read_bionic_weapon_binding( const JsonObject &data, const item &weapo
 }
 } // namespace
 
-void Character::store_player_state( JsonOut &out ) const
+void ccb::domains::character::store_player_state( const Character &char_self,  JsonOut &out )
 {
     out.start_object();
     out.member( "schema", 1 );
     out.member( "character" );
     out.start_object();
-    store( out );
-    out.member( "weapon_bionic_uid", body_state_.weapon_bionic_uid );
+    char_self.store( out );
+    out.member( "weapon_bionic_uid", char_self.body_state().weapon_bionic_uid );
     out.end_object();
     out.end_object();
 }
@@ -128,7 +134,7 @@ void Character::store_turn_state( JsonOut &out ) const
     out.start_object();
     out.member( "schema", 1 );
     out.member( "kill_xp", identity_.kill_xp );
-    store_grab_state( out );
+    ccb::domains::character::store_grab_state( *this,  out );
     out.member( "hauling", inventory_.hauling );
     out.member( "autohaul", inventory_.autohaul );
     out.member( "suppress_autohaul", inventory_.suppress_autohaul );
@@ -141,7 +147,7 @@ void Character::store_turn_state( JsonOut &out ) const
     }
     out.member( "haul_sources", haul_sources );
     out.member( "needs" );
-    store_needs_state( out );
+    ccb::domains::character::store_needs_state( *this,  out );
     out.member( "mana", progression_.magic->available_mana() );
     out.member( "str_max", body_state_.str_max );
     out.member( "dex_max", body_state_.dex_max );
@@ -271,7 +277,7 @@ void Character::load_turn_state( const JsonObject &snapshot )
         read( "archery_aim_counter", archery_aim_counter );
         read( "underwater", underwater );
         if( data.has_member( "grab_type" ) ) {
-            load_grab_state( data );
+            ccb::domains::character::load_grab_state( *this,  data );
         }
         read( "hauling", inventory_.hauling );
         read( "autohaul", inventory_.autohaul );
@@ -321,12 +327,12 @@ void Character::load_turn_state( const JsonObject &snapshot )
         body_state_.trait_flag_cache.clear();
         body_state_.next_bionic_uid = 0;
         data.read( "next_bionic_uid", body_state_.next_bionic_uid );
-        update_last_bionic_uid();
+        ccb::domains::character::update_last_bionic_uid( *this );
         *mind_.morale = player_morale();
         identity_.kill_xp = data.get_int( "kill_xp", identity_.kill_xp );
         const JsonObject needs = data.get_object( "needs" );
-        load_needs_state( needs );
-        for( const trait_id &mut : get_functioning_mutations() ) {
+        ccb::domains::character::load_needs_state( *this,  needs );
+        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
             mind_.morale->on_mutation_gain( mut );
         }
         for( const effect &eff : get_effects() ) {
@@ -344,11 +350,11 @@ void Character::load_turn_state( const JsonObject &snapshot )
         body_state_.old_mutation_cache->clear();
         body_state_.old_mutation_cache->mutations = enchantment_cache->mutations;
         body_state_.new_mutation_cache->clear();
-        recalculate_size();
-        calc_mutation_levels();
-        update_bionic_power_capacity();
-        flag_encumbrance();
-        recalc_sight_limits();
+        ccb::domains::character::recalculate_size( *this );
+        ccb::domains::character::calc_mutation_levels( *this );
+        ccb::domains::character::update_bionic_power_capacity( *this );
+        ccb::domains::character::flag_encumbrance( *this );
+        ccb::domains::character::recalc_sight_limits( *this );
     };
     try {
         restore( snapshot );
@@ -368,7 +374,7 @@ void Character::load_player_state( const JsonObject &snapshot )
     // some fields. No gameplay callbacks run in either direction.
     std::ostringstream previous;
     JsonOut backup( previous );
-    store_player_state( backup );
+    ccb::domains::character::store_player_state( *this,  backup );
     const auto restore = [&]( const JsonObject & data ) {
         data.allow_omitted_members();
         for( const char *member : {
@@ -438,7 +444,7 @@ void Character::load_player_state( const JsonObject &snapshot )
         read( "my_bionics", *body_state_.my_bionics );
         body_state_.next_bionic_uid = 0;
         data.read( "next_bionic_uid", body_state_.next_bionic_uid );
-        update_last_bionic_uid();
+        ccb::domains::character::update_last_bionic_uid( *this );
         read( "move_mode", body_state_.move_mode );
         read( "known_monsters", progression_.known_monsters );
         read( "power_level", body_state_.power_level );
@@ -453,7 +459,7 @@ void Character::load_player_state( const JsonObject &snapshot )
         read( "cash", identity_.cash );
         read( "recoil", body_state_.recoil );
         read( "book_chapters", progression_.book_chapters );
-        load_grab_state( data );
+        ccb::domains::character::load_grab_state( *this,  data );
         inventory_.items_identified.clear();
         // Old schema-1 projections predate per-player book discovery.
         if( data.has_member( "items_identified" ) ) {
@@ -506,7 +512,7 @@ void Character::load_player_state( const JsonObject &snapshot )
             member.read( ( *progression_._skills )[id] );
         }
         *mind_.morale = player_morale();
-        for( const trait_id &mut : get_functioning_mutations() ) {
+        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
             mind_.morale->on_mutation_gain( mut );
         }
         for( const effect &eff : get_effects() ) {
@@ -561,8 +567,8 @@ void Character::load_player_state( const JsonObject &snapshot )
         *inventory_.inv = std::move( restored_inventory );
         inventory_.weapon = std::move( restored_weapon );
         body_state_.weapon_bionic_uid = read_bionic_weapon_binding( data, inventory_.weapon, *body_state_.my_bionics );
-        invalidate_pseudo_items();
-        invalidate_leak_level_cache();
+        ccb::domains::character::invalidate_pseudo_items( *this );
+        ccb::domains::character::invalidate_leak_level_cache( *this );
         invalidate_weight_carried_cache();
         invalidate_inventory_validity_cache();
         invalidate_crafting_inventory();
@@ -571,11 +577,11 @@ void Character::load_player_state( const JsonObject &snapshot )
         body_state_.old_mutation_cache->clear();
         body_state_.old_mutation_cache->mutations = enchantment_cache->mutations;
         body_state_.new_mutation_cache->clear();
-        recalculate_size();
-        calc_mutation_levels();
-        update_bionic_power_capacity();
-        flag_encumbrance();
-        recalc_sight_limits();
+        ccb::domains::character::recalculate_size( *this );
+        ccb::domains::character::calc_mutation_levels( *this );
+        ccb::domains::character::update_bionic_power_capacity( *this );
+        ccb::domains::character::flag_encumbrance( *this );
+        ccb::domains::character::recalc_sight_limits( *this );
     };
     try {
         restore( snapshot.get_object( "character" ) );

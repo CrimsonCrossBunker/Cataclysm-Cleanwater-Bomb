@@ -28,6 +28,7 @@
 #include "point.h"
 #include "skill.h"
 #include "type_id.h"
+#include "domains/character/char_combat_ops.h"
 
 static const damage_type_id damage_test_fire( "test_fire" );
 
@@ -76,10 +77,10 @@ TEST_CASE( "reach_attack_cannot_cross_a_solid_floor", "[melee][reach]" )
     here.ter_set( source, ter_t_floor );
     you.set_moves( 1000 );
     const int before = you.get_moves();
-    you.reach_attack( target );
+    ccb::domains::character::reach_attack( you,  target );
     CHECK( you.get_moves() == before );
     // An empty, unseen same-level tile remains a valid blind attack.
-    you.reach_attack( tripoint_bub_ms{ 62, 60, 0 } );
+    ccb::domains::character::reach_attack( you,  tripoint_bub_ms{ 62, 60, 0 } );
     CHECK( you.get_moves() < before );
 }
 
@@ -114,8 +115,8 @@ static std::string full_attack_details( const Character &dude )
     std::stringstream ss;
     ss << "Details for " << dude.disp_name() << std::endl;
     ss << "get_hit() == " << dude.get_hit() << std::endl;
-    ss << "get_melee_hit_base() == " << dude.get_melee_hit_base() << std::endl;
-    ss << "get_hit_weapon() == " << dude.get_hit_weapon( *dude.get_wielded_item() ) << std::endl;
+    ss << "get_melee_hit_base() == " << ccb::domains::character::get_melee_hit_base( dude ) << std::endl;
+    ss << "get_hit_weapon() == " << ccb::domains::character::get_hit_weapon( dude,  *dude.get_wielded_item() ) << std::endl;
     return ss.str();
 }
 
@@ -158,7 +159,7 @@ TEST_CASE( "strong_mutation_venom_keeps_character_effects", "[melee][mutation][v
     attacker.set_mutation( trait_CLAWS_TENTACLE );
     attacker.set_mutation( trait_POISONOUS2 );
 
-    attacker.melee_attack_abstract( target, true, matec_id( "" ) );
+    ccb::domains::character::melee_attack_abstract( attacker,  target, true, matec_id( "" ) );
 
     REQUIRE( target.has_effect( effect_venom_dmg ) );
     REQUIRE( target.has_effect( effect_venom_weaken ) );
@@ -382,18 +383,18 @@ TEST_CASE( "Melee_skill_training_caps", "[melee], [melee_training_cap], [skill]"
     }
 
     SECTION( "Attacking a monster when above its traing cap will not cause further skill gain" ) {
-        dude.melee_attack_abstract( dummy_1, false, matec_id( "" ) );
+        ccb::domains::character::melee_attack_abstract( dude,  dummy_1, false, matec_id( "" ) );
         CHECK( level.knowledgeLevel() == 4 );
         CHECK( level.knowledgeExperience( true ) == 0 );
     }
     SECTION( "Attacking a monster when below the traing cap will train the skill up to the cap" ) {
-        dude.melee_attack_abstract( zed, false, matec_id( "" ) );
+        ccb::domains::character::melee_attack_abstract( dude,  zed, false, matec_id( "" ) );
         CHECK( level.knowledgeLevel() == 4 );
         CHECK( level.knowledgeExperience( true ) > 0 );
         // Training stops if we get above the cap
         dude.set_skill_level( skill_melee, 7 );
         int prev_xp = level.knowledgeExperience( true );
-        dude.melee_attack_abstract( zed, false, matec_id( "" ) );
+        ccb::domains::character::melee_attack_abstract( dude,  zed, false, matec_id( "" ) );
         CHECK( level.knowledgeExperience( true ) == prev_xp );
     }
     SECTION( "Using a monster as a training dummy will not cause further skill gain" ) {
@@ -401,7 +402,7 @@ TEST_CASE( "Melee_skill_training_caps", "[melee], [melee_training_cap], [skill]"
         dude.set_skill_level( skill_melee, 0 );
         dude.set_knowledge_level( skill_melee, 0 );
         const int prev_xp = level.knowledgeExperience( true );
-        dude.melee_attack_abstract( zed, false, matec_id( "" ) );
+        ccb::domains::character::melee_attack_abstract( dude,  zed, false, matec_id( "" ) );
         CHECK( level.knowledgeLevel() == 0 );
         CHECK( level.level() == 0 );
         CHECK( level.knowledgeExperience( true ) == 0 );

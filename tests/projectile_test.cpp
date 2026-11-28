@@ -32,6 +32,9 @@
 #include "rng.h"
 #include "type_id.h"
 #include "value_ptr.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_bile_stink( "bile_stink" );
 
@@ -266,11 +269,11 @@ static npc &liquid_projectiles_setup( Character &player )
     clear_map_without_vision();
 
     arm_shooter( player, itype_boomer_head );
-    const tripoint_bub_ms next_to = player.adjacent_tile();
+    const tripoint_bub_ms next_to = ccb::domains::character::adjacent_tile( player );
 
     npc &dummy = spawn_npc( next_to.xy(), "mi-go_prisoner" );
-    dummy.clear_worn();
-    dummy.clear_mutations();
+    ccb::domains::character::clear_worn( dummy );
+    ccb::domains::character::clear_mutations( dummy );
 
     return dummy;
 }
@@ -282,7 +285,7 @@ TEST_CASE( "liquid_projectiles_applies_effect", "[projectile_effect]" )
     npc &dummy = liquid_projectiles_setup( player );
     const item hazmat( itype_hazmat_suit );
 
-    REQUIRE( dummy.top_items_loc().empty() );
+    REQUIRE( ccb::domains::character::top_items_loc( dummy ).empty() );
 
     //Fire on naked NPC and check that it got the effect
     SECTION( "Naked NPC gets the effect" ) {

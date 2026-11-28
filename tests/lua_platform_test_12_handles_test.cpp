@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <avatar.h>
 #include <character.h>
@@ -324,7 +325,7 @@ TEST_CASE( "lua_platform_vehicle_part_service_rejects_invalid_requests_before_ui
             target, { "map_vehicle", 0, 0, 0, 0, {} }, runtime, active_world );
     npc mechanic;
     mechanic.normalize();
-    mechanic.setID( character_id( 1220 ), true );
+    ccb::domains::character::setID( mechanic,  character_id( 1220 ), true );
     mechanic.set_value( "vehicle_part_service_status", "unchanged" );
     const cata::lua_platform::game_handle mechanic_handle =
         cata::lua_platform::game_handle::from_creature(
@@ -390,7 +391,7 @@ TEST_CASE( "lua_platform_vehicle_part_service_rejects_invalid_requests_before_ui
         check_error( vehicle_handle, mechanic_handle, "stale_vehicle" );
     }
     SECTION( "replaced_mechanic_identity_is_rejected" ) {
-        mechanic.setID( character_id( 1221 ), true );
+        ccb::domains::character::setID( mechanic,  character_id( 1221 ), true );
         check_error( vehicle_handle, mechanic_handle, "stale_identity" );
     }
     SECTION( "replaced_world_is_rejected" ) {
@@ -560,7 +561,7 @@ TEST_CASE( "lua_platform_item_holder_resolution_rejects_wrong_character",
     const cata::lua_platform::game_handle_runtime runtime( owner, 14 );
     avatar character;
     character.normalize();
-    character.setID( character_id( 6400 ), true );
+    ccb::domains::character::setID( character,  character_id( 6400 ), true );
     item value( itype_rock );
     const cata::lua_platform::game_handle character_handle =
         cata::lua_platform::game_handle::from_creature(
@@ -626,7 +627,7 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
 
     avatar native_character;
     native_character.normalize();
-    native_character.setID( character_id( 6401 ), true );
+    ccb::domains::character::setID( native_character,  character_id( 6401 ), true );
     item &native_inventory_match = native_character.inventory_state().inv->add_item(
                                        item( itype_backpack ), false, false, false );
     item native_nested_container( itype_debug_backpack );
@@ -682,7 +683,7 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
 
     avatar character;
     character.normalize();
-    character.setID( character_id( 6402 ), true );
+    ccb::domains::character::setID( character,  character_id( 6402 ), true );
 
     item &inventory_match = character.inventory_state().inv->add_item(
                                 item( itype_backpack ), false, false, false );
@@ -804,7 +805,7 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     REQUIRE( avatar_decoy.has_item( avatar_decoy_apple ) );
     npc native_npc;
     native_npc.normalize();
-    native_npc.setID( character_id( 6410 ), true );
+    ccb::domains::character::setID( native_npc,  character_id( 6410 ), true );
     item &native_npc_apple = native_npc.inventory_state().inv->add_item(
                                  item( itype_apple ), false, false, false );
     REQUIRE( native_npc.has_item( native_npc_apple ) );
@@ -816,7 +817,7 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
 
     npc platform_npc;
     platform_npc.normalize();
-    platform_npc.setID( character_id( 6411 ), true );
+    ccb::domains::character::setID( platform_npc,  character_id( 6411 ), true );
     item &platform_npc_apple = platform_npc.inventory_state().inv->add_item(
                                    item( itype_apple ), false, false, false );
     REQUIRE( platform_npc.has_item( platform_npc_apple ) );
@@ -847,7 +848,7 @@ TEST_CASE( "lua_platform_inventory_consume_by_type_matches_native_talker_search"
     constexpr std::size_t world_generation = 1;
     avatar character;
     character.normalize();
-    character.setID( character_id( 6403 ), true );
+    ccb::domains::character::setID( character,  character_id( 6403 ), true );
     item initial_apple( itype_apple );
     character.set_wielded_item( initial_apple );
     REQUIRE( character.has_amount( itype_apple, 1 ) );
@@ -1011,7 +1012,7 @@ TEST_CASE( "lua_platform_item_page_binds_cursor_to_root_and_generations",
 
     avatar character;
     character.normalize();
-    character.setID( character_id( 6401 ), true );
+    ccb::domains::character::setID( character,  character_id( 6401 ), true );
     character.inventory_state().inv->add_item(
         item( itype_rock ), false, false, false );
     character.inventory_state().inv->add_item(
@@ -1194,7 +1195,7 @@ TEST_CASE( "lua_platform_inventory_has_items_sum_matches_native_condition",
     map &here = get_map();
     avatar &alpha = get_avatar();
     alpha.normalize();
-    alpha.setID( character_id( 6490 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 6490 ), true );
     const tripoint_bub_ms alpha_pos( 60, 60, 0 );
     alpha.setpos( here, alpha_pos );
     item alpha_rock( itype_rock );
@@ -1202,7 +1203,7 @@ TEST_CASE( "lua_platform_inventory_has_items_sum_matches_native_condition",
 
     npc beta;
     beta.normalize();
-    beta.setID( character_id( 6491 ), true );
+    ccb::domains::character::setID( beta,  character_id( 6491 ), true );
     cata::lua_platform::register_npc_handle_identity( beta );
     struct cleanup_npc_handle_identity {
         npc &value;
@@ -1358,11 +1359,11 @@ TEST_CASE( "lua_platform_recipe_mutations_match_native_talk_effects",
 
     avatar &alpha = get_avatar();
     alpha.normalize();
-    alpha.setID( character_id( 6498 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 6498 ), true );
 
     npc beta;
     beta.normalize();
-    beta.setID( character_id( 6499 ), true );
+    ccb::domains::character::setID( beta,  character_id( 6499 ), true );
     cata::lua_platform::register_npc_handle_identity( beta );
     struct cleanup_npc_handle_identity {
         npc &value;
@@ -1558,7 +1559,7 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
     map &here = get_map();
     avatar &alpha = get_avatar();
     alpha.normalize();
-    alpha.setID( character_id( 6494 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 6494 ), true );
     const tripoint_bub_ms alpha_pos( 60, 60, 0 );
     const tripoint_bub_ms alpha_map_pos( 61, 60, 0 );
     const tripoint_bub_ms alpha_vehicle_pos( 59, 60, 0 );
@@ -1566,7 +1567,7 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
 
     npc beta;
     beta.normalize();
-    beta.setID( character_id( 6495 ), true );
+    ccb::domains::character::setID( beta,  character_id( 6495 ), true );
     beta.set_fac( faction_tacoma_commune );
     cata::lua_platform::register_npc_handle_identity( beta );
     struct cleanup_npc_handle_identity {
@@ -1932,7 +1933,7 @@ TEST_CASE( "lua_platform_item_conditions_match_native_alpha_beta_and_item_talker
     map &here = get_map();
     avatar &alpha = get_avatar();
     alpha.normalize();
-    alpha.setID( character_id( 6510 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 6510 ), true );
     const tripoint_bub_ms alpha_pos( 60, 60, 0 );
     alpha.setpos( here, alpha_pos );
     item &alpha_rock = alpha.inventory_state().inv->add_item(
@@ -1953,7 +1954,7 @@ TEST_CASE( "lua_platform_item_conditions_match_native_alpha_beta_and_item_talker
 
     npc beta;
     beta.normalize();
-    beta.setID( character_id( 6511 ), true );
+    ccb::domains::character::setID( beta,  character_id( 6511 ), true );
     cata::lua_platform::register_npc_handle_identity( beta );
     struct cleanup_npc_handle_identity {
         npc &value;

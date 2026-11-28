@@ -55,6 +55,12 @@
 #include "vitamin.h"
 #include "weather.h"
 #include "weighted_list.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 
@@ -194,23 +200,23 @@ static void eff_fun_antifungal( Character &u, effect & )
 static void eff_fun_fake_common_cold( Character &u, effect & )
 {
     if( calendar::once_every( time_duration::from_seconds( rng( 30, 300 ) ) ) && one_in( 2 ) ) {
-        u.cough( true );
+        ccb::domains::character::cough( u,  true );
     }
 
     avatar &you = get_avatar(); // No NPCs for now.
     if( rl_dist( u.pos_bub(), you.pos_bub() ) <= 1 ) {
-        you.get_sick( false );
+        ccb::domains::character::get_sick( you,  false );
     }
 }
 static void eff_fun_fake_flu( Character &u, effect & )
 {
     if( calendar::once_every( time_duration::from_seconds( rng( 30, 300 ) ) ) && one_in( 2 ) ) {
-        u.cough( true );
+        ccb::domains::character::cough( u,  true );
     }
 
     avatar &you = get_avatar(); // No NPCs for now.
     if( rl_dist( u.pos_bub(), you.pos_bub() ) <= 1 ) {
-        you.get_sick( true );
+        ccb::domains::character::get_sick( you,  true );
     }
 }
 static void eff_fun_fungus( Character &u, effect &it )
@@ -231,7 +237,7 @@ static void eff_fun_fungus( Character &u, effect &it )
         case 1:
             // 0-6 hours symptoms
             if( one_in( 960 + bonus * 6 ) ) {
-                u.cough( true );
+                ccb::domains::character::cough( u,  true );
             }
             if( one_in( 600 + bonus * 6 ) ) {
                 u.add_msg_if_player( m_warning, _( "You feel nauseous." ) );
@@ -247,7 +253,7 @@ static void eff_fun_fungus( Character &u, effect &it )
                 u.mod_moves( -to_moves<int>( 1_seconds ) );
                 u.apply_damage( nullptr, bodypart_id( "torso" ), resists ? rng( 1, 5 ) : 5 );
             }
-            if( x_in_y( u.vomit_mod(), ( 4800 + bonus * 24 ) ) || one_in( 12000 + bonus * 60 ) ) {
+            if( x_in_y( ccb::domains::character::vomit_mod( u ), ( 4800 + bonus * 24 ) ) || one_in( 12000 + bonus * 60 ) ) {
                 u.add_msg_player_or_npc( m_bad, _( "You vomit a thick, gray goop." ),
                                          _( "<npcname> vomits a thick, gray goop." ) );
 
@@ -396,7 +402,7 @@ static void eff_fun_bleed( Character &u, effect &it )
                                      final_message,
                                      _( "<npcname> loses some blood." ) );
             if( u.is_avatar() && one_in( 10 ) && it.get_duration() > 1_turns ) {
-                bodypart_id bp_id = u.most_staunchable_bp();
+                bodypart_id bp_id = ccb::domains::character::most_staunchable_bp( u );
                 if( bp_id == bp ) {
                     if( u.body_state().controlling_vehicle || u.is_armed() ) {
                         u.add_msg_if_player( m_warning,
@@ -436,7 +442,7 @@ static void eff_fun_hallu( Character &u, effect &it )
             u.add_msg_if_player( m_warning, _( "Something feels very, very wrong." ) );
         }
     } else if( dur > peakTime && dur < comeupTime ) {
-        if( u.metabolism().stomach.contains() > 0_ml && ( one_in( 1200 ) || x_in_y( u.vomit_mod(), 300 ) ) ) {
+        if( u.metabolism().stomach.contains() > 0_ml && ( one_in( 1200 ) || x_in_y( ccb::domains::character::vomit_mod( u ), 300 ) ) ) {
             u.add_msg_if_player( m_bad, _( "You feel sick to your stomach." ) );
             u.mod_hunger( -2 );
             if( one_in( 6 ) ) {
@@ -468,14 +474,14 @@ static void eff_fun_hallu( Character &u, effect &it )
         u.add_effect( effect_visuals, time_duration::from_turns( peakTime - comedownTime ) );
     } else if( dur > comedownTime && dur < peakTime ) {
         // Full symptoms
-        u.set_stat_modifier( ccb::sim::StatId::per, "hardcoded_effect:hallu",
+        ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::per, "hardcoded_effect:hallu",
                              "Hallucination", -2 );
-        u.set_stat_modifier( ccb::sim::StatId::intel, "hardcoded_effect:hallu",
+        ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::intel, "hardcoded_effect:hallu",
                              "Hallucination", -1 );
-        u.set_stat_modifier( ccb::sim::StatId::dex, "hardcoded_effect:hallu",
+        ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::dex, "hardcoded_effect:hallu",
                              "Hallucination", -2 );
-        u.add_miss_reason( _( "Dancing fractals distract you." ), 2 );
-        u.set_stat_modifier( ccb::sim::StatId::str, "hardcoded_effect:hallu",
+        ccb::domains::character::add_miss_reason( u,  _( "Dancing fractals distract you." ), 2 );
+        ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::str, "hardcoded_effect:hallu",
                              "Hallucination", -1 );
         if( u.is_avatar() && one_in( 50 ) ) {
             g->spawn_hallucination( u.pos_bub() + tripoint( rng( -10, 10 ), rng( -10, 10 ), 0 ) );
@@ -508,20 +514,20 @@ struct temperature_effect {
 
     void apply( Character &u, const std::string &source_id, const std::string &label ) const {
         if( str_pen > 0 ) {
-            u.set_stat_modifier( ccb::sim::StatId::str, source_id, label,
+            ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::str, source_id, label,
                                  static_cast<double>( -str_pen ) );
         }
         if( dex_pen > 0 ) {
-            u.set_stat_modifier( ccb::sim::StatId::dex, source_id, label,
+            ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::dex, source_id, label,
                                  static_cast<double>( -dex_pen ) );
-            u.add_miss_reason( miss_msg.translated(), dex_pen );
+            ccb::domains::character::add_miss_reason( u,  miss_msg.translated(), dex_pen );
         }
         if( int_pen > 0 ) {
-            u.set_stat_modifier( ccb::sim::StatId::intel, source_id, label,
+            ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::intel, source_id, label,
                                  static_cast<double>( -int_pen ) );
         }
         if( per_pen > 0 ) {
-            u.set_stat_modifier( ccb::sim::StatId::per, source_id, label,
+            ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::per, source_id, label,
                                  static_cast<double>( -per_pen ) );
         }
         if( !msg.empty() && !u.has_effect( effect_sleep ) && one_in( msg_chance ) ) {
@@ -784,7 +790,7 @@ static void eff_fun_datura( Character &u, effect &it )
                                  _( "You're experiencing loss of basic motor skills and blurred vision.  Your mind recoils in horror, unable to communicate with your spinal column." ) );
             u.add_msg_if_player( m_bad, _( "You stagger and fall!" ) );
             u.add_effect( effect_downed, rng( 1_turns, 4_turns ), false, 0, true );
-            if( one_in( 8 ) || x_in_y( u.vomit_mod(), 10 ) ) {
+            if( one_in( 8 ) || x_in_y( ccb::domains::character::vomit_mod( u ), 10 ) ) {
                 u.vomit();
             }
         }
@@ -812,7 +818,7 @@ static void eff_fun_datura( Character &u, effect &it )
         if( one_in( 8 ) ) {
             u.add_msg_if_player( m_bad,
                                  _( "The possibility of physical and mental collapse is now very real." ) );
-            if( one_in( 2 ) || x_in_y( u.vomit_mod(), 10 ) ) {
+            if( one_in( 2 ) || x_in_y( ccb::domains::character::vomit_mod( u ), 10 ) ) {
                 u.add_msg_if_player( m_bad, _( "No one should be asked to handle this trip." ) );
                 u.vomit();
                 u.mod_pain( rng( 8, 40 ) );
@@ -1134,7 +1140,7 @@ static void eff_fun_sleep( Character &u, effect &it )
                     u.mod_sleepiness( -5 ); // Local guides need less sleep on fungal soil
                 }
                 if( calendar::once_every( 1_hours ) ) {
-                    u.spores(); // spawn some P O O F Y   B O I S
+                    ccb::domains::character::spores( u ); // spawn some P O O F Y   B O I S
                 }
             }
         }
@@ -1146,8 +1152,8 @@ static void eff_fun_sleep( Character &u, effect &it )
     // Check mutation category strengths to see if we're mutated enough to get a dream
     // If we've crossed a threshold, always show dreams for that category
     // Otherwise, check for the category that we have the most vitamins in our blood for
-    mutation_category_id cat = u.get_threshold_category();
-    weighted_int_list<mutation_category_id> cat_list = u.get_vitamin_weighted_categories();
+    mutation_category_id cat = ccb::domains::character::get_threshold_category( u );
+    weighted_int_list<mutation_category_id> cat_list = ccb::domains::character::get_vitamin_weighted_categories( u );
     if( cat.is_null() && cat_list.get_weight() > 0 ) {
         cat = *cat_list.pick();
     }
@@ -1177,7 +1183,7 @@ static void eff_fun_sleep( Character &u, effect &it )
                 // Once every 6 / 3 / 2 hours, with a bit of randomness.
                 if( calendar::once_every( 6_hours / strength ) && one_in( 6 ) ) {
                     // Select a dream.
-                    std::string dream = u.get_category_dream( cat, strength );
+                    std::string dream = ccb::domains::character::get_category_dream( u,  cat, strength );
                     if( !dream.empty() ) {
                         u.add_msg_if_player( dream );
                     }
@@ -1240,7 +1246,7 @@ static void eff_fun_sleep( Character &u, effect &it )
 
         // Have we already woken up?
         if( !woke_up && calendar::once_every( 180_seconds ) &&
-            !u.has_active_bionic( bio_sleep_shutdown ) ) {
+            !ccb::domains::character::has_active_bionic( u,  bio_sleep_shutdown ) ) {
             // Cold or heat may wake you up.
             // Player will sleep through cold or heat if sleepy enough
             const units::temperature_delta sleepiness_modifier =
@@ -1290,14 +1296,14 @@ static void eff_fun_sleep( Character &u, effect &it )
     }
 }
 
-void Character::hardcoded_effects( effect &it )
+void ccb::domains::character::hardcoded_effects( Character &char_self,  effect &it )
 {
     map &here = get_map();
-    const tripoint_bub_ms pos = pos_bub( here );
+    const tripoint_bub_ms pos = char_self.pos_bub( here );
 
     if( const ma_buff *buff = ma_buff::from_effect( it ) ) {
-        if( buff->is_valid_character( *this ) ) {
-            buff->apply_character( *this );
+        if( buff->is_valid_character( char_self ) ) {
+            buff->apply_character( char_self );
         } else {
             it.set_duration( 0_turns ); // removes the effect
         }
@@ -1327,31 +1333,31 @@ void Character::hardcoded_effects( effect &it )
     const efftype_id &id = it.get_id();
     const auto &iter = hc_effect_map.find( id );
     if( iter != hc_effect_map.end() ) {
-        iter->second( *this, it );
+        iter->second( char_self, it );
         return;
     }
 
     const time_duration dur = it.get_duration();
     int intense = it.get_intensity();
     const bodypart_id &bp = it.get_bp();
-    bool sleeping = has_effect( effect_sleep );
+    bool sleeping = char_self.has_effect( effect_sleep );
     Character &player_character = get_player_character();
     creature_tracker &creatures = get_creature_tracker();
     if( id == effect_formication ) {
         ///\EFFECT_INT decreases occurrence of itching from formication effect
-        if( x_in_y( intense, 600 + 300 * get_int() ) && !has_effect( effect_narcosis ) ) {
-            if( !is_npc() ) {
+        if( x_in_y( intense, 600 + 300 * char_self.get_int() ) && !char_self.has_effect( effect_narcosis ) ) {
+            if( !char_self.is_npc() ) {
                 //~ %s is bodypart in accusative.
                 add_msg( m_warning, _( "You start scratching your %s!" ),
                          body_part_name_accusative( bp ) );
             } else {
                 //~ 1$s is NPC name, 2$s is bodypart in accusative.
-                add_msg_if_player_sees( pos, _( "%1$s starts scratching their %2$s!" ), get_name(),
+                add_msg_if_player_sees( pos, _( "%1$s starts scratching their %2$s!" ), char_self.get_name(),
                                         body_part_name_accusative( bp ) );
             }
-            mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
-            mod_pain( 1 );
-            apply_damage( nullptr, bp, 1 );
+            char_self.mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
+            char_self.mod_pain( 1 );
+            char_self.apply_damage( nullptr, bp, 1 );
         }
     } else if( id == effect_evil ) {
         // Major effects, all bad.
@@ -1359,11 +1365,11 @@ void Character::hardcoded_effects( effect &it )
         const int dex_mod = static_cast<int>( -( dur > 600_minutes ? 10.0 : dur / 60_minutes ) );
         const int int_mod = static_cast<int>( -( dur > 450_minutes ? 10.0 : dur / 45_minutes ) );
         const int per_mod = static_cast<int>( -( dur > 400_minutes ? 10.0 : dur / 40_minutes ) );
-        set_stat_modifier( ccb::sim::StatId::str, "hardcoded_effect:evil", "Evil", str_mod );
-        set_stat_modifier( ccb::sim::StatId::dex, "hardcoded_effect:evil", "Evil", dex_mod );
-        add_miss_reason( _( "Why waste your time on that insignificant speck?" ), -dex_mod );
-        set_stat_modifier( ccb::sim::StatId::intel, "hardcoded_effect:evil", "Evil", int_mod );
-        set_stat_modifier( ccb::sim::StatId::per, "hardcoded_effect:evil", "Evil", per_mod );
+        ccb::domains::character::set_stat_modifier( char_self,  ccb::sim::StatId::str, "hardcoded_effect:evil", "Evil", str_mod );
+        ccb::domains::character::set_stat_modifier( char_self,  ccb::sim::StatId::dex, "hardcoded_effect:evil", "Evil", dex_mod );
+        ccb::domains::character::add_miss_reason( char_self,  _( "Why waste your time on that insignificant speck?" ), -dex_mod );
+        ccb::domains::character::set_stat_modifier( char_self,  ccb::sim::StatId::intel, "hardcoded_effect:evil", "Evil", int_mod );
+        ccb::domains::character::set_stat_modifier( char_self,  ccb::sim::StatId::per, "hardcoded_effect:evil", "Evil", per_mod );
     } else if( id == effect_attention ) {
         if( to_turns<int>( dur ) != 0 && one_in( 100000 / to_turns<int>( dur ) ) &&
             one_in( 100000 / to_turns<int>( dur ) ) && one_in( 250 ) ) {
@@ -1386,111 +1392,111 @@ void Character::hardcoded_effects( effect &it )
                 if( uistate.distraction_hostile_spotted && player_character.sees( here, dest ) ) {
                     g->cancel_activity_or_ignore_query( distraction_type::hostile_spotted_far,
                                                         _( "A monster appears nearby!" ) );
-                    add_msg_if_player( m_warning, _( "A portal opens nearby, and a monster crawls through!" ) );
+                    char_self.add_msg_if_player( m_warning, _( "A portal opens nearby, and a monster crawls through!" ) );
                 }
                 it.mult_duration( .25 );
             }
         }
     } else if( id == effect_meth ) {
         if( intense == 1 ) {
-            add_miss_reason( _( "The bees have started escaping your teeth." ), 2 );
+            ccb::domains::character::add_miss_reason( char_self,  _( "The bees have started escaping your teeth." ), 2 );
             if( one_in( 900 ) ) {
-                add_msg_if_player( m_bad, _( "You feel paranoid.  They're watching you." ) );
-                mod_pain( 1 );
-                mod_sleepiness( dice( 1, 6 ) );
+                char_self.add_msg_if_player( m_bad, _( "You feel paranoid.  They're watching you." ) );
+                char_self.mod_pain( 1 );
+                char_self.mod_sleepiness( dice( 1, 6 ) );
             } else if( one_in( 3000 ) ) {
-                add_msg_if_player( m_bad,
+                char_self.add_msg_if_player( m_bad,
                                    _( "You feel like you need less teeth.  You pull one out, and it is rotten to the core." ) );
-                mod_pain( 1 );
+                char_self.mod_pain( 1 );
             } else if( one_in( 3000 ) ) {
-                add_msg_if_player( m_bad, _( "You notice a large abscess.  You pick at it." ) );
-                const bodypart_id &itch = random_body_part( true );
-                schedule_effect( effect_formication, 60_minutes, itch );
-                mod_pain( 1 );
+                char_self.add_msg_if_player( m_bad, _( "You notice a large abscess.  You pick at it." ) );
+                const bodypart_id &itch = char_self.random_body_part( true );
+                char_self.schedule_effect( effect_formication, 60_minutes, itch );
+                char_self.mod_pain( 1 );
             } else if( one_in( 3000 ) ) {
-                add_msg_if_player( m_bad,
+                char_self.add_msg_if_player( m_bad,
                                    _( "You feel so sick, like you've been poisoned, but you need more.  So much more." ) );
-                vomit();
-                mod_sleepiness( dice( 1, 6 ) );
+                char_self.vomit();
+                char_self.mod_sleepiness( dice( 1, 6 ) );
             }
         }
     } else if( id == effect_tindrift ) {
-        add_msg_if_player( m_bad, _( "You are beset with a vision of a prowling beast." ) );
+        char_self.add_msg_if_player( m_bad, _( "You are beset with a vision of a prowling beast." ) );
         for( const tripoint_bub_ms &dest : here.points_in_radius( pos, 6 ) ) {
             if( here.is_cornerfloor( dest ) ) {
                 here.add_field( dest, fd_tindalos_rift, 3 );
-                add_msg_if_player( m_info, _( "Your surroundings are permeated with a foul scent." ) );
+                char_self.add_msg_if_player( m_info, _( "Your surroundings are permeated with a foul scent." ) );
                 // Queue the effect for removal, since it's done all it needs to do to the target.
                 it.set_duration( 0_turns );
             }
         }
     } else if( id == effect_asthma ) {
-        if( has_effect( effect_adrenaline ) || has_effect( effect_datura ) ) {
-            add_msg_if_player( m_good, _( "Your asthma attack stops." ) );
+        if( char_self.has_effect( effect_adrenaline ) || char_self.has_effect( effect_datura ) ) {
+            char_self.add_msg_if_player( m_good, _( "Your asthma attack stops." ) );
             it.set_duration( 0_turns );
         } else if( dur > 2_hours ) {
-            add_msg_if_player( m_bad, _( "Your asthma overcomes you.\nYou asphyxiate." ) );
-            get_event_bus().send<event_type::dies_from_asthma_attack>( getID() );
-            hurtall( 500, nullptr );
+            char_self.add_msg_if_player( m_bad, _( "Your asthma overcomes you.\nYou asphyxiate." ) );
+            get_event_bus().send<event_type::dies_from_asthma_attack>( char_self.getID() );
+            char_self.hurtall( 500, nullptr );
         } else if( dur > 70_minutes ) {
             if( one_in( 120 ) ) {
-                add_msg_if_player( m_bad, _( "You wheeze and gasp for air." ) );
+                char_self.add_msg_if_player( m_bad, _( "You wheeze and gasp for air." ) );
             }
         }
     } else if( id == effect_brainworms ) {
         if( one_in( 1536 ) ) {
-            add_msg_if_player( m_bad, _( "Your head aches faintly." ) );
+            char_self.add_msg_if_player( m_bad, _( "Your head aches faintly." ) );
         }
         if( one_in( 6144 ) ) {
-            mod_daily_health( -10, -100 );
-            apply_damage( nullptr, bodypart_id( "head" ), rng( 0, 1 ) );
-            if( !has_effect( effect_visuals ) ) {
-                add_msg_if_player( m_bad, _( "Your vision is getting fuzzy." ) );
-                schedule_effect( effect_visuals, rng( 1_minutes, 60_minutes ) );
+            char_self.mod_daily_health( -10, -100 );
+            char_self.apply_damage( nullptr, bodypart_id( "head" ), rng( 0, 1 ) );
+            if( !char_self.has_effect( effect_visuals ) ) {
+                char_self.add_msg_if_player( m_bad, _( "Your vision is getting fuzzy." ) );
+                char_self.schedule_effect( effect_visuals, rng( 1_minutes, 60_minutes ) );
             }
         }
         if( one_in( 24576 ) ) {
-            mod_daily_health( -10, -100 );
-            apply_damage( nullptr, bodypart_id( "head" ), rng( 1, 2 ) );
-            if( !is_blind() && !sleeping ) {
-                add_msg_if_player( m_bad, _( "Your vision goes black!" ) );
-                schedule_effect( effect_blind, rng( 5_turns, 20_turns ) );
+            char_self.mod_daily_health( -10, -100 );
+            char_self.apply_damage( nullptr, bodypart_id( "head" ), rng( 1, 2 ) );
+            if( !char_self.is_blind() && !sleeping ) {
+                char_self.add_msg_if_player( m_bad, _( "Your vision goes black!" ) );
+                char_self.schedule_effect( effect_blind, rng( 5_turns, 20_turns ) );
             }
         }
     } else if( id == effect_tapeworm ) {
         if( one_in( 3072 ) ) {
-            add_msg_if_player( m_bad, _( "Your bowels ache." ) );
+            char_self.add_msg_if_player( m_bad, _( "Your bowels ache." ) );
         }
     } else if( id == effect_bloodworms ) {
         if( one_in( 3072 ) ) {
-            add_msg_if_player( m_bad, _( "Your veins itch." ) );
+            char_self.add_msg_if_player( m_bad, _( "Your veins itch." ) );
         }
     } else if( id == effect_paincysts ) {
         if( one_in( 3072 ) ) {
-            add_msg_if_player( m_bad, _( "Your muscles feel like they're knotted and tired." ) );
+            char_self.add_msg_if_player( m_bad, _( "Your muscles feel like they're knotted and tired." ) );
         }
     } else if( id == effect_tetanus ) {
         if( one_in( 1536 ) ) {
-            add_msg_if_player( m_bad, _( "Your muscles are tight and sore." ) );
+            char_self.add_msg_if_player( m_bad, _( "Your muscles are tight and sore." ) );
         }
         // to do: make muscle spasms not as dangerous if you have bionic limbs
-        if( !has_effect( effect_valium ) ) {
-            add_miss_reason( _( "Your muscles are locking up and you can't fight effectively." ), 4 );
+        if( !char_self.has_effect( effect_valium ) ) {
+            ccb::domains::character::add_miss_reason( char_self,  _( "Your muscles are locking up and you can't fight effectively." ), 4 );
             if( one_in( 3072 ) ) {
-                add_msg_if_player( m_bad, _( "Your muscles spasm." ) );
-                if( !is_on_ground() ) {
-                    schedule_effect( effect_downed, rng( 1_turns, 4_turns ), false, 0, true );
+                char_self.add_msg_if_player( m_bad, _( "Your muscles spasm." ) );
+                if( !char_self.is_on_ground() ) {
+                    char_self.schedule_effect( effect_downed, rng( 1_turns, 4_turns ), false, 0, true );
                 }
-                schedule_effect( effect_stunned, rng( 1_turns, 4_turns ) );
+                char_self.schedule_effect( effect_stunned, rng( 1_turns, 4_turns ) );
                 if( one_in( 10 ) ) {
-                    mod_pain( rng( 1, 10 ) );
+                    char_self.mod_pain( rng( 1, 10 ) );
                 }
             }
         }
     } else if( id == effect_anemia ) {
         // effects: reduces effective redcells regen and depletes redcells at high intensity
-        if( calendar::once_every( vitamin_rate( vitamin_redcells ) ) ) {
-            vitamin_mod( vitamin_redcells, -rng( 0, intense ) );
+        if( calendar::once_every( char_self.vitamin_rate( vitamin_redcells ) ) ) {
+            char_self.vitamin_mod( vitamin_redcells, -rng( 0, intense ) );
         }
     } else if( id == effect_bite ) {
         bool recovered = false;
@@ -1519,26 +1525,26 @@ void Character::hardcoded_effects( effect &it )
          */
         if( dur % 10_turns == 0_turns )  {
             int recover_factor = 100;
-            if( has_effect( effect_recover ) ) {
-                recover_factor -= get_effect_dur( effect_recover ) / 1_hours;
+            if( char_self.has_effect( effect_recover ) ) {
+                recover_factor -= char_self.get_effect_dur( effect_recover ) / 1_hours;
             }
-            if( has_trait( trait_INFRESIST ) ) {
+            if( char_self.has_trait( trait_INFRESIST ) ) {
                 recover_factor += 200;
             }
-            if( has_effect( effect_panacea ) ) {
+            if( char_self.has_effect( effect_panacea ) ) {
                 recover_factor = 648000; //panacea is a guaranteed cure
-            } else if( has_effect( effect_strong_antibiotic ) ) {
+            } else if( char_self.has_effect( effect_strong_antibiotic ) ) {
                 recover_factor += 400;
-            } else if( has_effect( effect_antibiotic ) ) {
+            } else if( char_self.has_effect( effect_antibiotic ) ) {
                 recover_factor += 200;
-            } else if( has_effect( effect_weak_antibiotic ) ) {
+            } else if( char_self.has_effect( effect_weak_antibiotic ) ) {
                 recover_factor += 100;
             }
-            recover_factor += get_lifestyle() / 10;
+            recover_factor += char_self.get_lifestyle() / 10;
 
             if( x_in_y( recover_factor, 648000 ) ) {
                 //~ %s is bodypart name.
-                add_msg_if_player( m_good, _( "Your %s wound begins to feel better!" ),
+                char_self.add_msg_if_player( m_good, _( "Your %s wound begins to feel better!" ),
                                    body_part_name( bp ) );
                 // Set ourselves up for removal
                 it.set_duration( 0_turns );
@@ -1548,16 +1554,16 @@ void Character::hardcoded_effects( effect &it )
         if( !recovered ) {
             // Move up to infection
             if( dur > 6_hours ) {
-                schedule_effect( effect_infected, 1_turns, bp, true );
+                char_self.schedule_effect( effect_infected, 1_turns, bp, true );
                 // Set ourselves up for removal
                 it.set_duration( 0_turns );
-            } else if( has_effect( effect_strong_antibiotic ) ) {
+            } else if( char_self.has_effect( effect_strong_antibiotic ) ) {
                 it.mod_duration( -1_turns ); //strong antibiotic reverses!
-            } else if( has_effect( effect_antibiotic ) ) {
+            } else if( char_self.has_effect( effect_antibiotic ) ) {
                 if( calendar::once_every( 8_turns ) ) {
                     it.mod_duration( 1_turns ); //normal antibiotic slows down progression by a factor of 8
                 }
-            } else if( has_effect( effect_weak_antibiotic ) ) {
+            } else if( char_self.has_effect( effect_weak_antibiotic ) ) {
                 if( calendar::once_every( 2_turns ) ) {
                     it.mod_duration( 1_turns ); //weak antibiotic slows down by half
                 }
@@ -1571,31 +1577,31 @@ void Character::hardcoded_effects( effect &it )
         // See "bite" for balancing notes on this.
         if( dur % 10_turns == 0_turns )  {
             int recover_factor = 100;
-            if( has_effect( effect_recover ) ) {
-                recover_factor -= get_effect_dur( effect_recover ) / 1_hours;
+            if( char_self.has_effect( effect_recover ) ) {
+                recover_factor -= char_self.get_effect_dur( effect_recover ) / 1_hours;
             }
-            if( has_trait( trait_INFRESIST ) ) {
+            if( char_self.has_trait( trait_INFRESIST ) ) {
                 recover_factor += 200;
             }
-            if( has_flag( json_flag_INFECTION_RECOVERY ) ) {
+            if( char_self.has_flag( json_flag_INFECTION_RECOVERY ) ) {
                 recover_factor += 200;
             }
-            if( has_effect( effect_panacea ) ) {
+            if( char_self.has_effect( effect_panacea ) ) {
                 recover_factor = 5184000;
-            } else if( has_effect( effect_strong_antibiotic ) ) {
+            } else if( char_self.has_effect( effect_strong_antibiotic ) ) {
                 recover_factor += 400;
-            } else if( has_effect( effect_antibiotic ) ) {
+            } else if( char_self.has_effect( effect_antibiotic ) ) {
                 recover_factor += 200;
-            } else if( has_effect( effect_weak_antibiotic ) ) {
+            } else if( char_self.has_effect( effect_weak_antibiotic ) ) {
                 recover_factor += 100;
             }
-            recover_factor += get_lifestyle() / 10;
+            recover_factor += char_self.get_lifestyle() / 10;
 
             if( x_in_y( recover_factor, 5184000 ) ) {
                 //~ %s is bodypart name.
-                add_msg_if_player( m_good, _( "Your %s wound begins to feel better!" ),
+                char_self.add_msg_if_player( m_good, _( "Your %s wound begins to feel better!" ),
                                    body_part_name( bp ) );
-                schedule_effect( effect_recover, 4 * dur );
+                char_self.schedule_effect( effect_recover, 4 * dur );
                 // Set ourselves up for removal
                 it.set_duration( 0_turns );
                 recovered = true;
@@ -1604,10 +1610,10 @@ void Character::hardcoded_effects( effect &it )
         if( !recovered ) {
             // PAUSE_INFECTIONS means you cannot die and you have plenty of time when it wears off
             // PAUSE_BODYPART_INFECTION is the same but only if it's on the same bodypart as the infection
-            bool paused_infections = has_flag( json_flag_PAUSE_INFECTIONS );
+            bool paused_infections = char_self.has_flag( json_flag_PAUSE_INFECTIONS );
             if( !paused_infections ) {
                 if( bp != bodypart_str_id::NULL_ID() ) {
-                    for( const effect &eff : get_effects_from_bp( bp ) ) {
+                    for( const effect &eff : char_self.get_effects_from_bp( bp ) ) {
                         if( eff.has_flag( json_flag_PAUSE_BODYPART_INFECTION ) ) {
                             paused_infections = true;
                             break;
@@ -1621,16 +1627,16 @@ void Character::hardcoded_effects( effect &it )
                 }
             } else if( dur > 1_days ) {
                 // Death happens
-                add_msg_if_player( m_bad, _( "You succumb to the infection." ) );
-                get_event_bus().send<event_type::dies_of_infection>( getID() );
-                set_all_parts_hp_cur( 0 );
-            } else if( has_effect( effect_strong_antibiotic ) ) {
+                char_self.add_msg_if_player( m_bad, _( "You succumb to the infection." ) );
+                get_event_bus().send<event_type::dies_of_infection>( char_self.getID() );
+                char_self.set_all_parts_hp_cur( 0 );
+            } else if( char_self.has_effect( effect_strong_antibiotic ) ) {
                 it.mod_duration( -1_turns );
-            } else if( has_effect( effect_antibiotic ) ) {
+            } else if( char_self.has_effect( effect_antibiotic ) ) {
                 if( calendar::once_every( 8_turns ) ) {
                     it.mod_duration( 1_turns );
                 }
-            } else if( has_effect( effect_weak_antibiotic ) ) {
+            } else if( char_self.has_effect( effect_weak_antibiotic ) ) {
                 if( calendar::once_every( 2_turns ) ) {
                     it.mod_duration( 1_turns );
                 }
@@ -1639,19 +1645,19 @@ void Character::hardcoded_effects( effect &it )
             }
         }
     } else if( id == effect_lying_down ) {
-        set_moves( 0 );
-        if( can_sleep() ) {
-            fall_asleep();
+        char_self.set_moves( 0 );
+        if( ccb::domains::character::can_sleep( char_self ) ) {
+            char_self.fall_asleep();
             // Set ourselves up for removal
             it.set_duration( 0_turns );
         }
         if( dur == 1_turns && !sleeping ) {
-            add_msg_if_player( _( "You try to sleep, but can't…" ) );
+            char_self.add_msg_if_player( _( "You try to sleep, but can't…" ) );
         }
     } else if( id == effect_alarm_clock ) {
-        if( in_sleep_state() ) {
-            const bool asleep = has_effect( effect_sleep );
-            if( has_flag( json_flag_ALARMCLOCK ) ) {
+        if( char_self.in_sleep_state() ) {
+            const bool asleep = char_self.has_effect( effect_sleep );
+            if( char_self.has_flag( json_flag_ALARMCLOCK ) ) {
                 if( dur == 1_turns ) {
                     // Normal alarm is volume 12, tested against (2/3/6)d15 for
                     // normal/HEAVYSLEEPER/HEAVYSLEEPER2.
@@ -1660,26 +1666,26 @@ void Character::hardcoded_effects( effect &it )
                     // so this uses an effective volume of 20.
                     const int volume = 20;
                     if( !asleep ) {
-                        add_msg_if_player( _( "Your internal chronometer went off and you haven't slept a wink." ) );
-                        mind_.activity.set_to_null();
-                    } else if( ( !( has_trait( trait_HEAVYSLEEPER ) ||
-                                    has_trait( trait_HEAVYSLEEPER2 ) ||
-                                    has_bionic( bio_sleep_shutdown ) ) &&
+                        char_self.add_msg_if_player( _( "Your internal chronometer went off and you haven't slept a wink." ) );
+                        char_self.mind().activity.set_to_null();
+                    } else if( ( !( char_self.has_trait( trait_HEAVYSLEEPER ) ||
+                                    char_self.has_trait( trait_HEAVYSLEEPER2 ) ||
+                                    char_self.has_bionic( bio_sleep_shutdown ) ) &&
                                  dice( 2, 15 ) < volume ) ||
-                               ( has_trait( trait_HEAVYSLEEPER ) && dice( 3, 15 ) < volume ) ||
-                               ( has_trait( trait_HEAVYSLEEPER2 ) && dice( 6, 15 ) < volume ) ||
-                               has_bionic( bio_sleep_shutdown ) ) {
+                               ( char_self.has_trait( trait_HEAVYSLEEPER ) && dice( 3, 15 ) < volume ) ||
+                               ( char_self.has_trait( trait_HEAVYSLEEPER2 ) && dice( 6, 15 ) < volume ) ||
+                               char_self.has_bionic( bio_sleep_shutdown ) ) {
                         // Secure the flag before wake_up() clears the effect
-                        bool slept_through = has_effect( effect_slept_through_alarm );
-                        wake_up();
+                        bool slept_through = char_self.has_effect( effect_slept_through_alarm );
+                        char_self.wake_up();
                         if( slept_through ) {
-                            add_msg_if_player( _( "Your internal chronometer finally wakes you up." ) );
+                            char_self.add_msg_if_player( _( "Your internal chronometer finally wakes you up." ) );
                         } else {
-                            add_msg_if_player( _( "Your internal chronometer wakes you up." ) );
+                            char_self.add_msg_if_player( _( "Your internal chronometer wakes you up." ) );
                         }
                     } else {
-                        if( !has_effect( effect_slept_through_alarm ) ) {
-                            schedule_effect( effect_slept_through_alarm, 1_turns, true );
+                        if( !char_self.has_effect( effect_slept_through_alarm ) ) {
+                            char_self.schedule_effect( effect_slept_through_alarm, 1_turns, true );
                         }
                         // 10 minute cyber-snooze
                         it.mod_duration( 10_minutes );
@@ -1687,8 +1693,8 @@ void Character::hardcoded_effects( effect &it )
                 }
             } else {
                 if( asleep && dur == 1_turns ) {
-                    if( !has_effect( effect_slept_through_alarm ) ) {
-                        schedule_effect( effect_slept_through_alarm, 1_turns, true );
+                    if( !char_self.has_effect( effect_slept_through_alarm ) ) {
+                        char_self.schedule_effect( effect_slept_through_alarm, 1_turns, true );
                     }
                     // 10 minute automatic snooze
                     it.mod_duration( 10_minutes );
@@ -1700,23 +1706,23 @@ void Character::hardcoded_effects( effect &it )
             }
         } else {
             if( dur == 2_turns ) {
-                if( has_alarm_clock() ) {
+                if( char_self.has_alarm_clock() ) {
                     sounds::sound( pos, 16, sounds::sound_t::alarm,
                                    _( "beep-beep-beep!" ), false, "tool", "alarm_clock" );
-                    if( is_avatar() ) {
+                    if( char_self.is_avatar() ) {
                         g->cancel_activity_or_ignore_query( distraction_type::noise,
                                                             _( "Your alarm is going off." ) );
                     }
-                    add_msg_if_player( _( "Your alarm went off." ) );
+                    char_self.add_msg_if_player( _( "Your alarm went off." ) );
                 }
             }
         }
     } else if( id == effect_mending ) {
-        if( !is_limb_broken( bp ) ) {
+        if( !char_self.is_limb_broken( bp ) ) {
             it.set_duration( 0_turns );
         }
     } else if( id == effect_disabled ) {
-        if( !is_limb_broken( bp ) ) {
+        if( !char_self.is_limb_broken( bp ) ) {
             // Just unpause, in case someone added it as a temporary effect (numbing poison etc.)
             it.unpause_effect();
         }
@@ -1727,7 +1733,7 @@ void Character::hardcoded_effects( effect &it )
         // but lowered immune response and neurotoxicity (i.e. seizures, migraines) are common.
         // to do: make these interact with bionic limbs? if they are neurotoxins your brain might be sending faulty signals to your mecahnical limbs anyways however
 
-        if( in_sleep_state() ) {
+        if( char_self.in_sleep_state() ) {
             return;
         }
         // Modifier for symptom frequency.
@@ -1736,57 +1742,57 @@ void Character::hardcoded_effects( effect &it )
         switch( intense ) {
             case 3:
                 // Tonic-clonic seizure (full body convulsive seizure)
-                if( one_turn_in( 3_days ) && !has_effect( effect_valium ) ) {
-                    add_msg_if_player( m_bad, _( "You lose control of your body as it begins to convulse!" ) );
+                if( one_turn_in( 3_days ) && !char_self.has_effect( effect_valium ) ) {
+                    char_self.add_msg_if_player( m_bad, _( "You lose control of your body as it begins to convulse!" ) );
                     time_duration td = rng( 30_seconds, 4_minutes );
-                    schedule_effect( effect_motor_seizure, td );
-                    if( !is_on_ground() ) {
-                        schedule_effect( effect_downed, td );
+                    char_self.schedule_effect( effect_motor_seizure, td );
+                    if( !char_self.is_on_ground() ) {
+                        char_self.schedule_effect( effect_downed, td );
                     }
-                    schedule_effect( effect_stunned, td );
+                    char_self.schedule_effect( effect_stunned, td );
                     if( one_in( 3 ) ) {
-                        add_msg_if_player( m_bad, _( "You lose consciousness!" ) );
-                        fall_asleep( td );
+                        char_self.add_msg_if_player( m_bad, _( "You lose consciousness!" ) );
+                        char_self.fall_asleep( td );
                     }
                 }
                 mod *= 2;
                 [[fallthrough]];
             case 2:
                 // Myoclonic seizure (muscle spasm)
-                if( one_turn_in( 2_hours / mod ) && !has_effect( effect_valium ) ) {
+                if( one_turn_in( 2_hours / mod ) && !char_self.has_effect( effect_valium ) ) {
                     std::string limb = random_entry<std::vector<std::string>>( {
                         translate_marker( "arm" ), translate_marker( "hand" ), translate_marker( "leg" )
                     } );
-                    add_msg_if_player( m_bad, string_format(
+                    char_self.add_msg_if_player( m_bad, string_format(
                                            _( "Your %s suddenly jerks in an unexpected direction!" ), _( limb ) ) );
                     if( limb == "arm" ) {
-                        add_stat_modifier( ccb::sim::StatId::dex,
+                        ccb::domains::character::add_stat_modifier( char_self,  ccb::sim::StatId::dex,
                                            "hardcoded_effect:teleglow_seizure", "Seizure", -8 );
-                        body_state_.recoil = MAX_RECOIL;
+                        char_self.body_state().recoil = MAX_RECOIL;
                     } else if( limb == "hand" ) {
-                        if( is_armed() && can_drop( *get_wielded_item() ).success() ) {
-                            if( dice( 4, 4 ) > get_dex() ) {
-                                cancel_activity();  //Prevent segfaults from activities trying to access missing item
-                                put_into_vehicle_or_drop( *this, item_drop_reason::tumbling, { remove_weapon() } );
+                        if( char_self.is_armed() && char_self.can_drop( *char_self.get_wielded_item() ).success() ) {
+                            if( dice( 4, 4 ) > char_self.get_dex() ) {
+                                char_self.cancel_activity();  //Prevent segfaults from activities trying to access missing item
+                                put_into_vehicle_or_drop( char_self, item_drop_reason::tumbling, { char_self.remove_weapon() } );
                             } else {
-                                add_msg_if_player( m_neutral, _( "However, you manage to keep hold of your weapon." ) );
+                                char_self.add_msg_if_player( m_neutral, _( "However, you manage to keep hold of your weapon." ) );
                             }
                         }
                     } else if( limb == "leg" ) {
-                        if( dice( 4, 4 ) > get_dex() && !is_on_ground() ) {
-                            schedule_effect( effect_downed, rng( 5_seconds, 10_seconds ) );
+                        if( dice( 4, 4 ) > char_self.get_dex() && !char_self.is_on_ground() ) {
+                            char_self.schedule_effect( effect_downed, rng( 5_seconds, 10_seconds ) );
                         } else {
-                            add_msg_if_player( m_neutral, _( "However, you manage to keep your footing." ) );
+                            char_self.add_msg_if_player( m_neutral, _( "However, you manage to keep your footing." ) );
                         }
                     }
                 }
                 // Atonic seizure (a.k.a. drop seizure)
-                if( one_turn_in( 2_days / mod ) && !has_effect( effect_valium ) ) {
-                    add_msg_if_player( m_bad,
+                if( one_turn_in( 2_days / mod ) && !char_self.has_effect( effect_valium ) ) {
+                    char_self.add_msg_if_player( m_bad,
                                        _( "You suddenly lose all muscle tone, and can't support your own weight!" ) );
-                    schedule_effect( effect_motor_seizure, rng( 1_seconds, 2_seconds ) );
-                    if( !is_on_ground() ) {
-                        schedule_effect( effect_downed, rng( 5_seconds, 10_seconds ) );
+                    char_self.schedule_effect( effect_motor_seizure, rng( 1_seconds, 2_seconds ) );
+                    if( !char_self.is_on_ground() ) {
+                        char_self.schedule_effect( effect_downed, rng( 5_seconds, 10_seconds ) );
                     }
                 }
                 mod *= 2;
@@ -1794,8 +1800,8 @@ void Character::hardcoded_effects( effect &it )
             case 1:
                 // Migraine
                 if( one_turn_in( 2_days / mod ) ) {
-                    add_msg_if_player( m_bad, _( "You have a splitting headache." ) );
-                    mod_pain( 12 );
+                    char_self.add_msg_if_player( m_bad, _( "You have a splitting headache." ) );
+                    char_self.mod_pain( 12 );
                 }
 
                 break;

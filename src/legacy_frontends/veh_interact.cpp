@@ -94,6 +94,11 @@
 #include "vehicle_selector.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #if defined(TILES)
     // Only for the graphical vehicle-layout branch in display_veh(): use_tiles (cached_options),
@@ -341,12 +346,12 @@ bool vehicle_work_can_lift( Character &who, map &here, vehicle &target, const vp
 {
     if( !info.has_flag( "NEEDS_JACKING" ) ) {
         item base( info.base_item );
-        return who.can_lift( base ) || who.best_nearby_lifting_assist( position ) >= base.weight();
+        return ccb::domains::character::can_lift( who,  base ) || ccb::domains::character::best_nearby_lifting_assist( who,  position ) >= base.weight();
     }
     if( here.ter( position )->has_flag( ter_furn_flag::TFLAG_LIQUID ) ) {
         return false;
     }
-    if( who.can_lift( target, here ) ) {
+    if( ccb::domains::character::can_lift( who,  target, here ) ) {
         return true;
     }
     const int quality = jack_quality( here, target );
@@ -1437,7 +1442,7 @@ void veh_interact::cache_tool_availability()
 
 void veh_interact::cache_tool_availability_update_lifting( const tripoint_bub_ms &world_cursor_pos )
 {
-    max_lift = get_player_character().best_nearby_lifting_assist( world_cursor_pos );
+    max_lift = ccb::domains::character::best_nearby_lifting_assist( get_player_character(),  world_cursor_pos );
 }
 
 /**
@@ -2032,7 +2037,7 @@ void veh_interact::do_repair( map &here )
                 }
                 sel_vehicle_part = &pt;
                 sel_vpart_info = &vp;
-                for( const Character *helper : player_character.get_crafting_helpers() ) {
+                for( const Character *helper : ccb::domains::character::get_crafting_helpers( player_character ) ) {
                     add_msg( m_info, _( "%s helps with this task…" ), helper->get_name() );
                 }
                 sel_cmd = VEHICLE_REPAIR;
@@ -2079,7 +2084,7 @@ void veh_interact::do_mend( map &here )
     };
 
     auto act = [&]( const map &, const vehicle_part & pt ) {
-        player_character.mend_item( veh->part_base( veh->index_of_part( &pt ) ) );
+        ccb::domains::character::mend_item( player_character,  veh->part_base( veh->index_of_part( &pt ) ) );
         sel_cmd = VEHICLE_QUIT;
     };
 
@@ -2722,7 +2727,7 @@ void veh_interact::do_remove( map &here )
                     return;
                 }
             }
-            for( const Character *helper : player_character.get_crafting_helpers() ) {
+            for( const Character *helper : ccb::domains::character::get_crafting_helpers( player_character ) ) {
                 add_msg( m_info, _( "%s helps with this task…" ), helper->get_name() );
             }
             sel_cmd = VEHICLE_REMOVE;
@@ -2927,7 +2932,7 @@ std::pair<bool, std::string> veh_interact::calc_lift_requirements( map &here, co
         lvl = jack_quality( here, *veh );
         str = veh->lift_strength( here );
         use_aid = ( max_jack >= lifting_quality_to_mass( lvl ) ) || can_self_jack( here );
-        use_str = player_character.can_lift( *veh, here );
+        use_str = ccb::domains::character::can_lift( player_character,  *veh, here );
     } else {
         item base( sel_vpart_info.base_item );
         qual = qual_LIFT;
@@ -2935,7 +2940,7 @@ std::pair<bool, std::string> veh_interact::calc_lift_requirements( map &here, co
                          lifting_quality_to_mass( 1 ) );
         str = base.lift_strength();
         use_aid = max_lift >= base.weight();
-        use_str = player_character.can_lift( base );
+        use_str = ccb::domains::character::can_lift( player_character,  base );
     }
 
     if( !( use_aid || use_str ) ) {
@@ -2943,9 +2948,9 @@ std::pair<bool, std::string> veh_interact::calc_lift_requirements( map &here, co
     }
 
     std::string str_suffix;
-    int lift_strength = player_character.get_lift_str();
-    int total_lift_strength = lift_strength + player_character.get_lift_assist();
-    int total_base_strength = player_character.get_arm_str() + player_character.get_lift_assist();
+    int lift_strength = ccb::domains::character::get_lift_str( player_character );
+    int total_lift_strength = lift_strength + ccb::domains::character::get_lift_assist( player_character );
+    int total_base_strength = ccb::domains::character::get_arm_str( player_character ) + ccb::domains::character::get_lift_assist( player_character );
 
     if( player_character.has_trait( trait_STRONGBACK ) && total_lift_strength >= str &&
         total_base_strength < str ) {
@@ -2963,7 +2968,7 @@ std::pair<bool, std::string> veh_interact::calc_lift_requirements( map &here, co
 
     nc_color aid_color = use_aid ? c_green : ( use_str ? c_dark_gray : c_red );
     nc_color str_color = use_str ? c_green : ( use_aid ? c_dark_gray : c_red );
-    const std::vector<Character *> helpers = player_character.get_crafting_helpers();
+    const std::vector<Character *> helpers = ccb::domains::character::get_crafting_helpers( player_character );
     //~ %1$s is quality name, %2$d is quality level
     std::string aid_string = string_format( _( "1 tool with %1$s %2$d" ),
                                             qual.obj().name, lvl );
@@ -4622,7 +4627,7 @@ void veh_app_interact::disconnect( map &here )
     choice.operation = "disconnect_grid";
     if( !cata_mp::client_manage_vehicle( who, here, *veh, choice, &veh->part( index ) ) ) {
         veh->separate_from_grid( here, a_point, who );
-        who.pause();
+        ccb::domains::character::pause( who );
     }
 }
 

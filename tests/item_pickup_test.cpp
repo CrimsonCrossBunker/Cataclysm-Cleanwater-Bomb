@@ -20,6 +20,7 @@
 #include "ret_val.h"
 #include "rng.h"
 #include "type_id.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_backpack_hiking( "backpack_hiking" );
 static const itype_id itype_debug_modular_m4_carbine( "debug_modular_m4_carbine" );
@@ -61,7 +62,7 @@ TEST_CASE( "putting_items_into_inventory_with_put_in_or_i_add", "[pickup][invent
     REQUIRE_FALSE( character_has_item_with_var_val( they, "uid", rope_uid ) );
 
     WHEN( "avatar wears a hiking backpack from the ground with wear_item" ) {
-        they.clear_worn();
+        ccb::domains::character::clear_worn( they );
         // Get the backpack from the iterator returned by wear_item,
         // for the reference to the backpack that the avatar is wearing now
         std::optional<std::list<item>::iterator> worn = they.wear_item( backpack_map );
@@ -113,7 +114,7 @@ TEST_CASE( "putting_items_into_inventory_with_put_in_or_i_add", "[pickup][invent
     // But Character::pick_up cannot wield or wear items in the act of picking them up;
     // the available storage needs to be worn ahead of time.
     GIVEN( "avatar is not wearing anything that can store items" ) {
-        they.clear_worn();
+        ccb::domains::character::clear_worn( they );
 
         WHEN( "avatar tries to get the backpack with pick_up" ) {
             item_location backpack_loc( map_cursor( tripoint_bub_ms( ground ) ), &backpack_map );
@@ -289,7 +290,7 @@ TEST_CASE( "charged_item_pickup_partial_merge_no_debugmsg", "[pickup][charges]" 
     item probe_nail( itype_nail );
     probe_nail.charges = 1;
     int remaining = INT_MAX;
-    they.can_stash_partial( probe_nail, remaining );
+    ccb::domains::character::can_stash_partial( they,  probe_nail, remaining );
     const int total_capacity = INT_MAX - remaining;
     REQUIRE( total_capacity > 100 );
 
@@ -297,7 +298,7 @@ TEST_CASE( "charged_item_pickup_partial_merge_no_debugmsg", "[pickup][charges]" 
     const int margin = 50;
     item prefill_nails( itype_nail );
     prefill_nails.charges = total_capacity - margin;
-    they.i_add_or_fill( prefill_nails, true, nullptr, nullptr,
+    ccb::domains::character::i_add_or_fill( they,  prefill_nails, true, nullptr, nullptr,
                         /*allow_drop=*/false, /*allow_wield=*/false );
 
     const int inv_before = they.charges_of( itype_nail );
@@ -308,7 +309,7 @@ TEST_CASE( "charged_item_pickup_partial_merge_no_debugmsg", "[pickup][charges]" 
 
     // Re-probe remaining capacity after prefill
     int post_fill_remaining = INT_MAX;
-    they.can_stash_partial( probe_nail, post_fill_remaining );
+    ccb::domains::character::can_stash_partial( they,  probe_nail, post_fill_remaining );
     const int can_still_fit = INT_MAX - post_fill_remaining;
 
     // Place more nails on ground than remaining capacity

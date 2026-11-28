@@ -108,6 +108,9 @@
 #include "walking.h"
 #include "weakpoint.h"
 #include "weather.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_inventory_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -318,7 +321,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
             if( salvage_source && salvage_iuse && salvage_iuse->valid_to_cut_up( nullptr, *it ) ) {
                 salvageables.push_back( it );
             }
-            if( u.can_disassemble( *it, crafting_inv ).success() ) {
+            if( ccb::domains::character::can_disassemble( u,  *it, crafting_inv ).success() ) {
                 disassembles.push_back( it );
             } else if( !first_item_without_tools ) {
                 first_item_without_tools = &*it;
@@ -341,7 +344,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         if( first_item_without_tools ) {
             add_msg( m_info, _( "You don't have the necessary tools to disassemble any items here." ) );
             // Just for the "You need x to disassemble y" messages
-            const auto ret = u.can_disassemble( *first_item_without_tools, crafting_inv );
+            const auto ret = ccb::domains::character::can_disassemble( u,  *first_item_without_tools, crafting_inv );
             if( !ret.success() ) {
                 add_msg( m_info, "%s", ret.c_str() );
             }
@@ -497,7 +500,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         }
         return;
     }
-    const std::vector<Character *> helpers = u.get_crafting_helpers();
+    const std::vector<Character *> helpers = ccb::domains::character::get_crafting_helpers( u );
     for( std::size_t i = 0; i < helpers.size() && i < 3; i++ ) {
         add_msg( m_info, _( "%s helps with this task…" ), helpers[i]->get_name() );
     }
@@ -543,9 +546,9 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
                     butcher_selected( targets, *bt );
                 }
             } else if( indexer_index == MULTIDISASSEMBLE_ONE ) {
-                u.disassemble_all( true );
+                ccb::domains::character::disassemble_all( u,  true );
             } else if( indexer_index == MULTIDISASSEMBLE_ALL ) {
-                u.disassemble_all( false );
+                ccb::domains::character::disassemble_all( u,  false );
             } else {
                 debugmsg( "Invalid butchery type: %d", indexer_index );
                 return;
@@ -562,7 +565,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         case BUTCHER_DISASSEMBLE: {
             // Pick index of first item in the disassembly stack
             item *const target = &*disassembly_stacks[indexer_index].first;
-            u.disassemble( item_location( map_cursor( pos ), target ), true );
+            ccb::domains::character::disassemble( u,  item_location( map_cursor( pos ), target ), true );
         }
         break;
         case BUTCHER_SALVAGE: {
@@ -580,7 +583,7 @@ pulp_data game::calculate_character_ability_to_pulp( const Character &you )
     double pulp_power_bash = 1;
 
     // the idea was that roll_damage() gonna handle melee skills, but it doesn't care for skill, apparently?
-    const std::pair<float, item> pair_bash = you.get_best_weapon_by_damage_type( damage_bash );
+    const std::pair<float, item> pair_bash = ccb::domains::character::get_best_weapon_by_damage_type( you,  damage_bash );
     pulp_power_bash = pair_bash.first;
     pd.bash_tool = item::nname( pair_bash.second.typeId() );
 
@@ -590,10 +593,10 @@ pulp_data game::calculate_character_ability_to_pulp( const Character &you )
 
     // bash is good, but the rest physical damages can be useful also
     damage_instance di;
-    you.roll_damage( damage_cut, false, di, true, pair_bash.second, attack_vector_id::NULL_ID(),
+    ccb::domains::character::roll_damage( you,  damage_cut, false, di, true, pair_bash.second, attack_vector_id::NULL_ID(),
                      sub_bodypart_str_id::NULL_ID(), 1.f, 0.f );
 
-    you.roll_damage( damage_stab, false, di, true, pair_bash.second, attack_vector_id::NULL_ID(),
+    ccb::domains::character::roll_damage( you,  damage_stab, false, di, true, pair_bash.second, attack_vector_id::NULL_ID(),
                      sub_bodypart_str_id::NULL_ID(), 1.f, 0.f );
 
     for( const damage_unit &du : di ) {
@@ -633,13 +636,13 @@ pulp_data game::calculate_character_ability_to_pulp( const Character &you )
 
     bash_factor = std::pow( bash_factor, 1.8f );
 
-    const item &best_cut = you.best_item_with_quality( qual_BUTCHER );
+    const item &best_cut = ccb::domains::character::best_item_with_quality( you,  qual_BUTCHER );
     if( best_cut.get_quality( qual_BUTCHER ) > 5 ) {
         pd.can_cut_precisely = true;
         pd.cut_tool = item::nname( best_cut.typeId() );
     }
 
-    const item &best_pry = you.best_item_with_quality( qual_PRY );
+    const item &best_pry = ccb::domains::character::best_item_with_quality( you,  qual_PRY );
     if( best_pry.get_quality( qual_PRY ) > 0 ) {
         pd.can_pry_armor = true;
         pd.pry_tool = item::nname( best_pry.typeId() );

@@ -23,6 +23,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "vehicle.h"
+#include "domains/character/char_movement_ops.h"
 
 static const furn_str_id furn_f_chair( "f_chair" );
 
@@ -150,7 +151,7 @@ TEST_CASE( "NPC-rules-close-doors", "[npc_rules]" )
     int turns_taken = 0;
     while( turns_taken++ < 100 && test_subject->pos_bub() != chair_target ) {
         test_subject->set_moves( 100 );
-        test_subject->process_activity();
+        ccb::domains::character::process_activity( *(test_subject) );
         test_subject->move();
     }
 

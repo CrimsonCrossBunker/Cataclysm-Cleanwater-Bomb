@@ -23,6 +23,8 @@
 #include "point.h"
 #include "subbodypart.h"
 #include "type_id.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_cold( "cold" );
 static const efftype_id effect_hot( "hot" );
@@ -220,7 +222,7 @@ TEST_CASE( "player_morale_murdered_innocent", "[player_morale]" )
     clear_avatar();
     Character &player = get_player_character();
     player_morale &m = *player.mind().morale;
-    tripoint_bub_ms next_to = player.adjacent_tile();
+    tripoint_bub_ms next_to = ccb::domains::character::adjacent_tile( player );
     standard_npc innocent( "Lapin", next_to, {}, 0, 8, 8, 8, 7 );
     // Innocent as could be.
     faction_id lapin( "lapin" );
@@ -245,7 +247,7 @@ TEST_CASE( "player_morale_kills_hostile_bandit", "[player_morale]" )
     clear_avatar();
     Character &player = get_player_character();
     player_morale &m = *player.mind().morale;
-    tripoint_bub_ms next_to = player.adjacent_tile();
+    tripoint_bub_ms next_to = ccb::domains::character::adjacent_tile( player );
     standard_npc badguy( "Raider", next_to, {}, 0, 8, 8, 8, 7 );
     // Always-hostile
     faction_id hells_raiders( "hells_raiders" );
@@ -773,7 +775,7 @@ TEST_CASE( "morale_mutation_state_after_load_like_sequence", "[player_morale]" )
         dummy.wear_item( item( itype_tinfoil_hat ) );
 
         // Activate mutations in morale (simulates the fix in savegame_json)
-        for( const trait_id &mut : dummy.get_functioning_mutations() ) {
+        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( dummy ) ) {
             m.on_mutation_gain( mut );
         }
 

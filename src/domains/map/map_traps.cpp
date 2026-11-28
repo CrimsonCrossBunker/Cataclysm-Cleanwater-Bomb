@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_gliding( "gliding" );
 static const flag_id json_flag_AVATAR_ONLY( "AVATAR_ONLY" );
@@ -176,7 +177,7 @@ void map::remove_trap( const tripoint_bub_ms &p )
             if( player_character.sees( *this,  p ) ) {
                 player_character.memorize_clear_decoration( get_abs( p ), "tr_" );
             }
-            player_character.add_known_trap( p, tr_null.obj() );
+            ccb::domains::character::add_known_trap( player_character,  p, tr_null.obj() );
         }
 
         current_submap->set_trap( l, tr_null );
@@ -291,9 +292,9 @@ void map::maybe_trigger_prox_trap( const tripoint_bub_ms &pos, Creature &c,
 
     if( !tr.has_flag( json_flag_UNDODGEABLE ) && may_avoid && c.avoid_trap( pos, tr ) ) {
         Character *const pl = c.as_character();
-        if( !tr.is_always_invisible() && pl && !pl->knows_trap( pos ) ) {
+        if( !tr.is_always_invisible() && pl && !ccb::domains::character::knows_trap( *(pl),  pos ) ) {
             pl->add_msg_if_player( _( "You've spotted a %1$s!" ), tr.name() );
-            pl->add_known_trap( pos, tr );
+            ccb::domains::character::add_known_trap( *(pl),  pos, tr );
         }
         return;
     }
@@ -324,9 +325,9 @@ void map::maybe_trigger_trap( const tripoint_bub_ms &pos, Creature &c, const boo
 
     if( !tr.has_flag( json_flag_UNDODGEABLE ) && may_avoid && c.avoid_trap( pos, tr ) ) {
         Character *const pl = c.as_character();
-        if( !tr.is_always_invisible() && pl && !pl->knows_trap( pos ) ) {
+        if( !tr.is_always_invisible() && pl && !ccb::domains::character::knows_trap( *(pl),  pos ) ) {
             pl->add_msg_if_player( _( "You've spotted a %1$s!" ), tr.name() );
-            pl->add_known_trap( pos, tr );
+            ccb::domains::character::add_known_trap( *(pl),  pos, tr );
         }
         return;
     }

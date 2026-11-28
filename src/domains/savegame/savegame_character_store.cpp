@@ -76,6 +76,7 @@
 #include "units.h"
 #include "units_utility.h"
 #include "vitamin.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 
@@ -183,15 +184,15 @@ void activity_tracker::deserialize( const JsonObject &jo )
 /**
  * Gather variables for saving. These variables are common to both the avatar and NPCs.
  */
-void Character::store_grab_state( JsonOut &out ) const
+void ccb::domains::character::store_grab_state( const Character &char_self,  JsonOut &out )
 {
-    out.member( "grab_point", body_state_.grab_point );
-    out.member( "grab_type", obj_type_name[static_cast<int>( body_state_.grab_type )] );
-    out.member( "grab_generation", body_state_.grab_generation_ );
-    out.member( "grab_target", body_state_.grab_target );
+    out.member( "grab_point", char_self.body_state().grab_point );
+    out.member( "grab_type", obj_type_name[static_cast<int>( char_self.body_state().grab_type )] );
+    out.member( "grab_generation", char_self.body_state().grab_generation_ );
+    out.member( "grab_target", char_self.body_state().grab_target );
 }
 
-void Character::load_grab_state( const JsonObject &data )
+void ccb::domains::character::load_grab_state( Character &char_self,  const JsonObject &data )
 {
     tripoint_rel_ms point = tripoint_rel_ms::zero;
     data.read( "grab_point", point );
@@ -200,27 +201,27 @@ void Character::load_grab_state( const JsonObject &data )
     const std::array<std::string, static_cast<size_t>( object_type::NUM_OBJECT_TYPES )>::const_iterator
     found = std::find( obj_type_name.begin(), obj_type_name.end(), type );
     // Projection/save restoration must not invoke local view or gameplay callbacks.
-    body_state_.grab_type = point == tripoint_rel_ms::zero || found == obj_type_name.end() ? object_type::NONE :
+    char_self.body_state().grab_type = point == tripoint_rel_ms::zero || found == obj_type_name.end() ? object_type::NONE :
                 static_cast<object_type>( std::distance( obj_type_name.begin(), found ) );
-    body_state_.grab_point = body_state_.grab_type == object_type::NONE ? tripoint_rel_ms::zero : point;
-    mind_.path_settings->avoid_rough_terrain = body_state_.grab_type != object_type::NONE;
-    body_state_.grab_generation_ = 0;
-    data.read( "grab_generation", body_state_.grab_generation_ );
-    body_state_.grab_target.reset();
-    data.read( "grab_target", body_state_.grab_target );
+    char_self.body_state().grab_point = char_self.body_state().grab_type == object_type::NONE ? tripoint_rel_ms::zero : point;
+    char_self.mind().path_settings->avoid_rough_terrain = char_self.body_state().grab_type != object_type::NONE;
+    char_self.body_state().grab_generation_ = 0;
+    data.read( "grab_generation", char_self.body_state().grab_generation_ );
+    char_self.body_state().grab_target.reset();
+    data.read( "grab_target", char_self.body_state().grab_target );
 }
 
-void Character::store_mission_state( JsonOut &out ) const
+void ccb::domains::character::store_mission_state( const Character &char_self,  JsonOut &out )
 {
-    out.member( "active_mission", identity_.active_mission ? identity_.active_mission->get_id() : -1 );
-    out.member( "active_missions", mission::to_uid_vector( identity_.active_missions ) );
-    out.member( "completed_missions", mission::to_uid_vector( identity_.completed_missions ) );
-    out.member( "failed_missions", mission::to_uid_vector( identity_.failed_missions ) );
+    out.member( "active_mission", char_self.identity().active_mission ? char_self.identity().active_mission->get_id() : -1 );
+    out.member( "active_missions", mission::to_uid_vector( char_self.identity().active_missions ) );
+    out.member( "completed_missions", mission::to_uid_vector( char_self.identity().completed_missions ) );
+    out.member( "failed_missions", mission::to_uid_vector( char_self.identity().failed_missions ) );
 }
 
-void Character::load_mission_state( const JsonObject &data )
+void ccb::domains::character::load_mission_state( Character &char_self,  const JsonObject &data )
 {
-    reset_all_missions();
+    ccb::domains::character::reset_all_missions( char_self );
     const auto read_list = [&]( const char *key, std::vector<mission *> &result ) {
         std::vector<int> ids;
         data.read( key, ids );
@@ -230,35 +231,35 @@ void Character::load_mission_state( const JsonObject &data )
             }
         }
     };
-    read_list( "active_missions", identity_.active_missions );
-    read_list( "completed_missions", identity_.completed_missions );
-    read_list( "failed_missions", identity_.failed_missions );
+    read_list( "active_missions", char_self.identity().active_missions );
+    read_list( "completed_missions", char_self.identity().completed_missions );
+    read_list( "failed_missions", char_self.identity().failed_missions );
     const int selected = data.get_int( "active_mission", -1 );
-    const auto selected_it = std::find_if( identity_.active_missions.begin(), identity_.active_missions.end(),
+    const auto selected_it = std::find_if( char_self.identity().active_missions.begin(), char_self.identity().active_missions.end(),
     [selected]( const mission * entry ) {
         return entry->get_id() == selected;
     } );
-    identity_.active_mission = selected_it == identity_.active_missions.end() ? nullptr : *selected_it;
+    char_self.identity().active_mission = selected_it == char_self.identity().active_missions.end() ? nullptr : *selected_it;
 
     // A disconnected character's mission can finish while its ledger is saved.
     // Reconcile without replaying completion rewards, dialogue or Lua callbacks.
-    for( auto it = identity_.active_missions.begin(); it != identity_.active_missions.end(); ) {
+    for( auto it = char_self.identity().active_missions.begin(); it != char_self.identity().active_missions.end(); ) {
         mission *entry = *it;
         if( !entry->has_failed() && !entry->has_succeeded() ) {
             ++it;
             continue;
         }
         if( !entry->get_type().invisible_on_complete ) {
-            auto &finished = entry->has_failed() ? identity_.failed_missions : identity_.completed_missions;
+            auto &finished = entry->has_failed() ? char_self.identity().failed_missions : char_self.identity().completed_missions;
             if( std::find( finished.begin(), finished.end(), entry ) == finished.end() ) {
                 finished.push_back( entry );
             }
         }
-        it = identity_.active_missions.erase( it );
+        it = char_self.identity().active_missions.erase( it );
     }
-    if( identity_.active_mission && std::find( identity_.active_missions.begin(), identity_.active_missions.end(),
-                                     identity_.active_mission ) == identity_.active_missions.end() ) {
-        update_active_mission();
+    if( char_self.identity().active_mission && std::find( char_self.identity().active_missions.begin(), char_self.identity().active_missions.end(),
+                                     char_self.identity().active_mission ) == char_self.identity().active_missions.end() ) {
+        ccb::domains::character::update_active_mission( char_self );
     }
 }
 
@@ -435,8 +436,8 @@ void Character::store( JsonOut &json ) const
     json.member( "cash", identity_.cash );
     json.member( "recoil", body_state_.recoil );
     json.member( "book_chapters", progression_.book_chapters );
-    store_grab_state( json );
-    store_mission_state( json );
+    ccb::domains::character::store_grab_state( *this,  json );
+    ccb::domains::character::store_mission_state( *this,  json );
     if( is_avatar() || !identity_.faction_representatives.empty() ) {
         json.member( "faction_representatives", identity_.faction_representatives );
     }

@@ -13,6 +13,7 @@
 #include "json_loader.h"
 #include "npc.h"
 #include "type_id.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const trait_id trait_QUICK( "QUICK" );
 
@@ -87,7 +88,7 @@ TEST_CASE( "lua_platform_named_predicate_uses_current_dialogue_alpha",
     native_original_alpha.normalize();
     npc native_child_alpha;
     native_child_alpha.normalize();
-    native_child_alpha.setID( character_id( 7402 ), true );
+    ccb::domains::character::setID( native_child_alpha,  character_id( 7402 ), true );
     native_child_alpha.set_mutation( trait_QUICK );
     dialogue native_original( get_talker_for( native_original_alpha ), nullptr );
 
@@ -122,7 +123,7 @@ TEST_CASE( "lua_platform_named_predicate_uses_current_dialogue_alpha",
 
     avatar platform_original_alpha;
     platform_original_alpha.normalize();
-    platform_original_alpha.setID( character_id( 7401 ), true );
+    ccb::domains::character::setID( platform_original_alpha,  character_id( 7401 ), true );
     platform::register_npc_handle_identity( native_child_alpha );
     const on_out_of_scope cleanup_npc_handle( [&native_child_alpha]() {
         platform::retire_npc_handle_identity( native_child_alpha );

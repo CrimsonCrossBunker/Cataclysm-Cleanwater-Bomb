@@ -28,6 +28,7 @@
 #include "string_formatter.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
+#include "domains/character/char_crafting_ops.h"
 
 namespace
 {
@@ -151,7 +152,7 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
     if( !accessible_disassembly( who, target ) ) {
         return std::nullopt;
     }
-    const auto can = who.can_disassemble( *target, who.crafting_inventory() );
+    const auto can = ccb::domains::character::can_disassemble( who,  *target, who.crafting_inventory() );
     if( !can.success() ) {
         who.add_msg_if_player( m_info, "%s", can.c_str() );
         return std::nullopt;
@@ -189,7 +190,7 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
             list += "- " + component.to_string() + "\n";
         }
         if( !rec.learn_by_disassembly.empty() && !who.knows_recipe( &rec ) &&
-            who.can_decomp_learn( rec ) ) {
+            ccb::domains::character::can_decomp_learn( who,  rec ) ) {
             list += _( "You feel you may be able to understand this object's construction.\n" );
         }
         if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
@@ -245,7 +246,7 @@ std::optional<disassembly_preparation> query_disassembly_preparation( Character 
     nearby.form_from_map( who.pos_bub(), pickup_range, &who );
     const requirement_data requirements = uncraft_recipe( *target ).disassembly_requirements();
     for( const auto &group : requirements.get_tools() ) {
-        choice.tools.push_back( who.select_tool_component( group, 1, nearby, true, true,
+        choice.tools.push_back( ccb::domains::character::select_tool_component( who,  group, 1, nearby, true, true,
                 who.is_avatar() ) );
     }
     return validate_disassembly_preparation( who, selected, choice ) ?
@@ -259,7 +260,7 @@ bool validate_disassembly_preparation( Character &who, const disassembly_selecti
     if( !target || target->uid().get_value() != preparation.source ||
         preparation.placement < craft_placement::automatic ||
         preparation.placement > craft_placement::drop ||
-        !who.can_disassemble( *target, who.crafting_inventory() ).success() ) {
+        !ccb::domains::character::can_disassemble( who,  *target, who.crafting_inventory() ).success() ) {
         return false;
     }
     const item preview = preview_disassembly( *target, selected.quantity );
@@ -294,7 +295,7 @@ bool start_owned_disassembly( Character &who, const std::vector<disassembly_sele
     for( const disassembly_selection &selection : selected ) {
         const item_location target = resolve_disassembly( who, selection );
         if( !target || !originals.insert( target->uid().get_value() ).second ||
-            !who.can_disassemble( *target, who.crafting_inventory() ).success() ) {
+            !ccb::domains::character::can_disassemble( who,  *target, who.crafting_inventory() ).success() ) {
             return false;
         }
     }

@@ -48,6 +48,11 @@
 #include <sstream>
 #include <thread>
 #include "player_activity.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -76,7 +81,7 @@ std::string initial_player_packet( const std::string &name )
     out.start_object();
     out.member( "action", "player_create" );
     out.member( "player_state" );
-    get_avatar().store_player_state( out );
+    ccb::domains::character::store_player_state( get_avatar(),  out );
     out.end_object();
     return encoded.str();
 }
@@ -355,7 +360,7 @@ TEST_CASE( "mp_player_view_rebuild_preserves_rng_and_does_not_create_a_controlle
     source.spawn_at_precise( get_map().get_abs( tripoint_bub_ms( 62, 62, 0 ) ) );
     source.set_wielded_item( item( itype_id( "rock" ) ) );
     source.add_effect( efftype_id( "glowing" ), 10_turns );
-    REQUIRE( source.active_light() > 0.0f );
+    REQUIRE( ccb::domains::character::active_light( source ) > 0.0f );
     cata_mp::peer_observation observation;
     observation.partner_activity = "ACT_CRAFT";
     observation.partner_activity_pct = 35;
@@ -381,7 +386,7 @@ TEST_CASE( "mp_player_view_rebuild_preserves_rng_and_does_not_create_a_controlle
     REQUIRE( replica->get_wielded_item() );
     CHECK( replica->get_wielded_item()->uid() == source.get_wielded_item()->uid() );
     CHECK( view.observation.partner_activity_pct == 35 );
-    CHECK( view.observation.mp_remote_player_luminance == source.active_light() );
+    CHECK( view.observation.mp_remote_player_luminance == ccb::domains::character::active_light( source ) );
     const character_id id = replica->getID();
     source.spawn_at_precise( get_map().get_abs( tripoint_bub_ms( 63, 62, 0 ) ) );
     const auto moved = json_loader::from_string( encode() );
@@ -791,7 +796,7 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     CHECK( only_test_remote( session ).admission.peer_id() == 0 );
     CHECK( g->critter_by_id<npc>( original_id ) == actor );
     CHECK( actor->identity().name == "Rosalee Blanco" );
-    CHECK( actor->is_player_controlled() );
+    CHECK( ccb::domains::character::is_player_controlled( *(actor) ) );
     CHECK( cata_mp::is_partner_npc( original_id ) );
     cata_mp::wait_for_client_action(); // Must not wait for the disconnected peer.
     actor->set_wielded_item( item( itype_id( "chocolate" ), calendar::turn, 3 ) );
@@ -916,7 +921,7 @@ TEST_CASE( "mp_dispatch_never_controls_an_unloaded_or_replaced_actor",
         g->remove_npc( actor.getID() );
         auto replacement = make_shared_fast<npc>();
         replacement->normalize();
-        replacement->setID( actor.getID() );
+        ccb::domains::character::setID( *(replacement),  actor.getID() );
         replacement->spawn_at_precise( actor.pos_abs() );
         replacement->set_value( "mp_proxy", std::string( "1" ) );
         replacement->set_value( "mp_player_id", test_player().str() );
@@ -927,7 +932,7 @@ TEST_CASE( "mp_dispatch_never_controls_an_unloaded_or_replaced_actor",
         start_wait();
         CHECK( replacement->identity().name == "replacement" );
         CHECK( activity.empty() );
-        CHECK_FALSE( replacement->is_player_controlled() );
+        CHECK_FALSE( ccb::domains::character::is_player_controlled( *(replacement) ) );
         CHECK_FALSE( cata_mp::is_partner_npc( replacement->getID() ) );
     }
 }
@@ -949,12 +954,12 @@ TEST_CASE( "mp_proxy_bindings_belong_to_one_world", "[multiplayer][world_session
     cata_mp::world_session second;
     npc first_actor;
     first_actor.normalize();
-    first_actor.setID( character_id( 12 ), true );
+    ccb::domains::character::setID( first_actor,  character_id( 12 ), true );
     first_actor.set_value( "mp_proxy", std::string( "1" ) );
     first_actor.set_value( "mp_player_id", test_player().str() );
     npc second_actor;
     second_actor.normalize();
-    second_actor.setID( character_id( 12 ), true );
+    ccb::domains::character::setID( second_actor,  character_id( 12 ), true );
     second_actor.set_value( "mp_proxy", std::string( "1" ) );
     second_actor.set_value( "mp_player_id", test_player().str() );
     npc_lifetime_registry first_world;
@@ -1008,7 +1013,7 @@ TEST_CASE( "mp_world_reset_clears_bindings_before_character_ids_are_reused",
 
     session.client_apply_watchdog.begin( "world reset" );
     REQUIRE( session.client_apply_watchdog.running() );
-    REQUIRE( bound_actor.is_player_controlled() );
+    REQUIRE( ccb::domains::character::is_player_controlled( bound_actor ) );
     REQUIRE( cata_mp::is_partner_npc( actor_id ) );
     g->reset_game_state();
     CHECK_FALSE( session.client_apply_watchdog.running() );
@@ -1052,7 +1057,7 @@ TEST_CASE( "mp_late_disconnect_cannot_remove_another_peers_actor",
     CHECK( only_test_remote( session ).connected );
     CHECK( only_test_remote( session ).admission.peer_id() == 202 );
     CHECK( only_test_remote( session ).observation.partner_activity.empty() );
-    CHECK( actor->is_player_controlled() );
+    CHECK( ccb::domains::character::is_player_controlled( *(actor) ) );
     CHECK( cata_mp::is_partner_npc( actor_id ) );
 
     cata_mp::mp_on_world_exit();
@@ -1534,16 +1539,16 @@ TEST_CASE( "activated_mutation_flags_belong_to_the_queried_player",
     remote.activate_mutation( mutation );
     REQUIRE( remote.has_active_mutation( mutation ) );
     REQUIRE_FALSE( local.has_active_mutation( mutation ) );
-    CHECK( remote.has_trait_flag( flag ) );
-    CHECK( remote.count_trait_flag( flag ) == 1 );
-    CHECK_FALSE( local.has_trait_flag( flag ) );
-    CHECK( local.count_trait_flag( flag ) == 0 );
+    CHECK( ccb::domains::character::has_trait_flag( remote,  flag ) );
+    CHECK( ccb::domains::character::count_trait_flag( remote,  flag ) == 1 );
+    CHECK_FALSE( ccb::domains::character::has_trait_flag( local,  flag ) );
+    CHECK( ccb::domains::character::count_trait_flag( local,  flag ) == 0 );
     remote.deactivate_mutation( mutation );
     local.activate_mutation( mutation );
-    CHECK_FALSE( remote.has_trait_flag( flag ) );
-    CHECK( remote.count_trait_flag( flag ) == 0 );
-    CHECK( local.has_trait_flag( flag ) );
-    CHECK( local.count_trait_flag( flag ) == 1 );
+    CHECK_FALSE( ccb::domains::character::has_trait_flag( remote,  flag ) );
+    CHECK( ccb::domains::character::count_trait_flag( remote,  flag ) == 0 );
+    CHECK( ccb::domains::character::has_trait_flag( local,  flag ) );
+    CHECK( ccb::domains::character::count_trait_flag( local,  flag ) == 1 );
     clear_avatar();
 }
 
@@ -1746,7 +1751,7 @@ TEST_CASE( "authoritative_melee_uses_native_rng_damage_and_action_cost", "[multi
         clear_character( *person, true );
         person->set_wielded_item( item( itype_id( "spear_wood" ) ) );
         person->set_skill_level( skill_id( "melee" ), 5 );
-        person->reset_cardio_acc();
+        ccb::domains::character::reset_cardio_acc( *(person) );
         person->set_stamina( person->get_stamina_max() );
         person->set_moves( 100 );
     }
@@ -1780,9 +1785,9 @@ TEST_CASE( "authoritative_melee_uses_native_rng_damage_and_action_cost", "[multi
     REQUIRE( get_creature_tracker().add( second ) );
     const auto before = rng_get_engine();
     if( action == cata_mp::melee_action::reach ) {
-        reference.reach_attack( second->pos_bub(), -1, false );
+        ccb::domains::character::reach_attack( reference,  second->pos_bub(), -1, false );
     } else if( action == cata_mp::melee_action::technique ) {
-        REQUIRE( reference.use_active_technique( *second, technique ) );
+        REQUIRE( ccb::domains::character::use_active_technique( reference,  *second, technique ) );
     } else {
         reference.melee_attack( *second, true );
     }
@@ -1797,7 +1802,7 @@ TEST_CASE( "authoritative_melee_uses_native_rng_damage_and_action_cost", "[multi
     CHECK( first->get_hp() == second->get_hp() );
     CHECK( actor.get_moves() == reference.get_moves() );
     CHECK( actor.get_stamina() == reference.get_stamina() );
-    CHECK( actor.get_focus_pool() == reference.get_focus_pool() );
+    CHECK( ccb::domains::character::get_focus_pool( actor ) == ccb::domains::character::get_focus_pool( reference ) );
     CHECK( actor.get_skill_level_object( skill_id( "melee" ) ).exercise( true ) ==
            reference.get_skill_level_object( skill_id( "melee" ) ).exercise( true ) );
     CHECK( rng_get_engine() == expected_rng );
@@ -1909,7 +1914,7 @@ TEST_CASE( "melee_result_preserves_weapon_identity_and_skill_progress_without_st
     clear_character( actor, true );
     actor.set_wielded_item( item( itype_id( "spear_wood" ) ) );
     actor.get_skill_level_object( skill_id( "melee" ) ).set_exercise( 4321, true );
-    actor.set_focus_pool( 43210 );
+    ccb::domains::character::set_focus_pool( actor,  43210 );
     const auto control = g->player_controls().claim(
                              cata_mp::player_id( std::string( 32, '8' ) ), actor );
     actor.set_stamina( 1234 );
@@ -1927,7 +1932,7 @@ TEST_CASE( "melee_result_preserves_weapon_identity_and_skill_progress_without_st
     REQUIRE( observer.get_wielded_item() );
     CHECK( observer.get_wielded_item()->uid() == actor.get_wielded_item()->uid() );
     CHECK( observer.get_stamina() == 1234 );
-    CHECK( observer.get_focus_pool() == 43210 );
+    CHECK( ccb::domains::character::get_focus_pool( observer ) == 43210 );
     CHECK( observer.get_skill_level_object( skill_id( "melee" ) ).exercise( true ) == 4321 );
     CHECK( observer.get_effect_dur( efftype_id( "stunned" ) ) == 3_turns );
     observer.set_stamina( 500 );

@@ -27,6 +27,7 @@
 #include "translation.h"
 #include "translations.h"
 #include "legacy_frontends/menus/ui_manager.h"
+#include "domains/character/char_bionics_ops.h"
 
 class follower_rules_ui_impl : public cataimgui::window
 {
@@ -500,7 +501,7 @@ void follower_rules_ui_impl::draw_controls()
     /* Shows CBM rules, but only if the character has bionics. Must be last because it will
     only appear sometimes and we don't want hotkeys to be different depending on whether
     the character has bionics. That's bad for muscle memory! */
-    if( !guy->get_bionics().empty() ) {
+    if( !ccb::domains::character::get_bionics( *(guy) ).empty() ) {
         assigned_hotkey = input_ptr->next_unassigned_hotkey( hotkeys, assigned_hotkey );
         radio_group( "RECHARGE_RULES", _( "CBM recharging rules:" ), &guy->rules.cbm_recharge, recharge_map,
                      assigned_hotkey, pressed_key );

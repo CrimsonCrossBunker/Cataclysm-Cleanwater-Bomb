@@ -100,6 +100,9 @@
 #include "vpart_position.h"
 #include "weakpoint.h"
 #include "weighted_list.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const character_modifier_id
@@ -152,7 +155,7 @@ bool Character::unarmed_attack() const
     return !weap;
 }
 
-bool Character::handle_melee_wear( item_location shield, float wear_multiplier )
+bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_location shield, float wear_multiplier )
 {
     if( wear_multiplier <= 0.0f ) {
         return false;
@@ -163,7 +166,7 @@ bool Character::handle_melee_wear( item_location shield, float wear_multiplier )
     }
 
     // Percentage chance that item takes damage divided by 100.
-    double enchant_multiplier = calculate_by_enchantment( 1,
+    double enchant_multiplier = char_self.calculate_by_enchantment( 1,
         enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE );
     if( enchant_multiplier <= 0.0f ) {
         return false;
@@ -179,9 +182,9 @@ bool Character::handle_melee_wear( item_location shield, float wear_multiplier )
     /** @ARM_STR increases chance of damaging your melee weapon (NEGATIVE) */
 
     /** @EFFECT_MELEE reduces chance of damaging your melee weapon */
-    const float stat_factor = get_dex() / 2.0f
-                              + get_skill_level( skill_melee )
-                              + ( 64.0f / std::max( get_arm_str(), 4 ) );
+    const float stat_factor = char_self.get_dex() / 2.0f
+                              + char_self.get_skill_level( skill_melee )
+                              + ( 64.0f / std::max( ccb::domains::character::get_arm_str( char_self ), 4 ) );
 
     float material_factor;
 
@@ -234,7 +237,7 @@ bool Character::handle_melee_wear( item_location shield, float wear_multiplier )
     // notifies the player; threading holder would double-report alongside the
     // per-fault "%s was dented!" message.
     if( !shield->inc_damage() ) {
-        add_msg_player_or_npc( m_bad, _( "Your %s is damaged by the force of the blow!" ),
+        char_self.add_msg_player_or_npc( m_bad, _( "Your %s is damaged by the force of the blow!" ),
                                _( "<npcname>'s %s is damaged by the force of the blow!" ),
                                str );
         return false;
@@ -245,20 +248,20 @@ bool Character::handle_melee_wear( item_location shield, float wear_multiplier )
 
     for( item *mod : shield->gunmods() ) {
         if( mod->is_irremovable() ) {
-            remove_item( *mod );
+            char_self.remove_item( *mod );
         }
     }
 
     // Preserve item temporarily for component breakdown
     item temp = *shield;
 
-    shield->get_contents().spill_contents( pos_bub() );
+    shield->get_contents().spill_contents( char_self.pos_bub() );
 
     shield.remove_item();
 
     // Breakdown fragile weapons into components
     if( temp.has_flag( flag_FRAGILE_MELEE ) && !temp.components.empty() ) {
-        add_msg_player_or_npc( m_bad, _( "Your %s breaks apart!" ),
+        char_self.add_msg_player_or_npc( m_bad, _( "Your %s breaks apart!" ),
                                _( "<npcname>'s %s breaks apart!" ),
                                str );
 
@@ -267,30 +270,30 @@ bool Character::handle_melee_wear( item_location shield, float wear_multiplier )
                 int break_chance = comp.typeId() == weak_comp ? 2 : 8;
 
                 if( one_in( break_chance ) ) {
-                    add_msg_if_player( m_bad, _( "The %s is destroyed!" ), comp.tname() );
+                    char_self.add_msg_if_player( m_bad, _( "The %s is destroyed!" ), comp.tname() );
                     continue;
                 }
 
-                if( comp.typeId() == big_comp && !has_wield_conflicts( comp ) ) {
-                    wield( comp );
+                if( comp.typeId() == big_comp && !char_self.has_wield_conflicts( comp ) ) {
+                    char_self.wield( comp );
                 } else {
-                    get_map().add_item_or_charges( pos_bub(), comp );
+                    get_map().add_item_or_charges( char_self.pos_bub(), comp );
                 }
             }
         }
     } else {
-        add_msg_player_or_npc( m_bad, _( "Your %s is destroyed by the blow!" ),
+        char_self.add_msg_player_or_npc( m_bad, _( "Your %s is destroyed by the blow!" ),
                                _( "<npcname>'s %s is destroyed by the blow!" ),
                                str );
     }
 
-    if( is_using_bionic_weapon() && temp.has_flag( flag_NO_UNWIELD ) ) {
-        if( std::optional<bionic *> bio_opt = find_bionic_by_uid( get_weapon_bionic_uid() ) ) {
+    if( ccb::domains::character::is_using_bionic_weapon( char_self ) && temp.has_flag( flag_NO_UNWIELD ) ) {
+        if( std::optional<bionic *> bio_opt = char_self.find_bionic_by_uid( char_self.get_weapon_bionic_uid() ) ) {
             bionic &bio = **bio_opt;
             if( bio.get_weapon().typeId() == temp.typeId() ) {
-                body_state_.weapon_bionic_uid = 0;
+                char_self.body_state().weapon_bionic_uid = 0;
                 bio.set_weapon( item() );
-                force_bionic_deactivation( bio );
+                ccb::domains::character::force_bionic_deactivation( char_self,  bio );
             }
         }
     }
@@ -298,42 +301,42 @@ bool Character::handle_melee_wear( item_location shield, float wear_multiplier )
     return true;
 }
 
-float Character::get_hit_weapon( const item &weap ) const
+float ccb::domains::character::get_hit_weapon( const Character &char_self,  const item &weap )
 {
     /** @EFFECT_UNARMED improves hit chance for unarmed weapons */
     /** @EFFECT_BASHING improves hit chance for bashing weapons */
     /** @EFFECT_CUTTING improves hit chance for cutting weapons */
     /** @EFFECT_STABBING improves hit chance for piercing weapons */
-    float skill = get_skill_level( weap.melee_skill() );
+    float skill = char_self.get_skill_level( weap.melee_skill() );
 
     // CQB bionic acts as a lower bound providing item uses a weapon skill
-    if( skill < BIO_CQB_LEVEL && has_active_bionic( bio_cqb ) ) {
+    if( skill < BIO_CQB_LEVEL && ccb::domains::character::has_active_bionic( char_self,  bio_cqb ) ) {
         skill = BIO_CQB_LEVEL;
     }
 
     /** @EFFECT_MELEE improves hit chance for all items (including non-weapons) */
-    return ( skill / 3.0f ) + ( get_skill_level( skill_melee ) / 2.0f ) + weap.get_to_hit();
+    return ( skill / 3.0f ) + ( char_self.get_skill_level( skill_melee ) / 2.0f ) + weap.get_to_hit();
 }
 
-float Character::get_melee_hit_base() const
+float ccb::domains::character::get_melee_hit_base( const Character &char_self )
 {
     float hit_weapon = 0.0f;
 
-    item_location cur_weapon = used_weapon();
+    item_location cur_weapon = char_self.used_weapon();
     item cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
 
-    hit_weapon = get_hit_weapon( cur_weap );
+    hit_weapon = ccb::domains::character::get_hit_weapon( char_self,  cur_weap );
 
     // Character::get_hit_base includes stat calculations already
-    return Character::get_hit_base() + hit_weapon + mabuff_tohit_bonus() +
-           enchantment_cache->modify_value( enchant_vals::mod::MELEE_TO_HIT, 0.0f );
+    return char_self.Character::get_hit_base() + hit_weapon + char_self.mabuff_tohit_bonus() +
+           char_self.enchantment_cache->modify_value( enchant_vals::mod::MELEE_TO_HIT, 0.0f );
 }
 
 
 float Character::hit_roll() const
 {
     // Dexterity, skills, weapon and martial arts
-    float hit = get_melee_hit_base();
+    float hit = ccb::domains::character::get_melee_hit_base( *this );
 
     // Farsightedness makes us hit worse
     if( has_flag( json_flag_HYPEROPIC ) && !worn_with_flag( flag_FIX_FARSIGHT ) &&
@@ -369,7 +372,7 @@ float Character::hit_roll() const
                                   body_state_.mounted_creature->pet_equipment_melee_hit_multiplier() );
     }
 
-    hit *= get_modifier( character_modifier_melee_attack_roll_mod );
+    hit *= ccb::domains::character::get_modifier( *this,  character_modifier_melee_attack_roll_mod );
 
     return melee::melee_hit_range( hit );
 }
@@ -379,37 +382,37 @@ bool Character::can_attack_high() const
     return !is_on_ground();
 }
 
-void Character::add_miss_reason( const std::string &reason, const unsigned int weight )
+void ccb::domains::character::add_miss_reason( Character &char_self,  const std::string &reason, const unsigned int weight )
 {
-    body_state_.melee_miss_reasons.add( reason, weight );
+    char_self.body_state().melee_miss_reasons.add( reason, weight );
 
 }
 
-void Character::clear_miss_reasons()
+void ccb::domains::character::clear_miss_reasons( Character &char_self )
 {
-    body_state_.melee_miss_reasons.clear();
+    char_self.body_state().melee_miss_reasons.clear();
 }
 
-std::string Character::get_miss_reason()
+std::string ccb::domains::character::get_miss_reason( Character &char_self )
 {
     // everything that lowers accuracy in player::hit_roll()
     // adding it in hit_roll() might not be safe if it's called multiple times
     // in one turn
-    add_miss_reason(
+    ccb::domains::character::add_miss_reason( char_self, 
         _( "Your torso encumbrance throws you off-balance." ),
-        roll_remainder( avg_encumb_of_limb_type( bp_type::torso ) / 10.0 ) );
-    const int farsightedness = 2 * ( has_flag( json_flag_HYPEROPIC ) &&
-                                     !worn_with_flag( flag_FIX_FARSIGHT ) &&
-                                     !has_effect( effect_contacts ) &&
-                                     !has_effect( effect_transition_contacts ) );
-    add_miss_reason(
+        roll_remainder( ccb::domains::character::avg_encumb_of_limb_type( char_self,  bp_type::torso ) / 10.0 ) );
+    const int farsightedness = 2 * ( char_self.has_flag( json_flag_HYPEROPIC ) &&
+                                     !char_self.worn_with_flag( flag_FIX_FARSIGHT ) &&
+                                     !char_self.has_effect( effect_contacts ) &&
+                                     !char_self.has_effect( effect_transition_contacts ) );
+    ccb::domains::character::add_miss_reason( char_self, 
         _( "You can't hit reliably due to your farsightedness." ),
         farsightedness );
-    add_miss_reason(
+    ccb::domains::character::add_miss_reason( char_self, 
         _( "You struggle to hit reliably while on the ground." ),
-        3 * is_on_ground() );
+        3 * char_self.is_on_ground() );
 
-    const std::string *const reason = body_state_.melee_miss_reasons.pick();
+    const std::string *const reason = char_self.body_state().melee_miss_reasons.pick();
     if( reason == nullptr ) {
         return std::string();
     }

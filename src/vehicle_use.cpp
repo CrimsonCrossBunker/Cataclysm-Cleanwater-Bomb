@@ -91,6 +91,11 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "weather.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 
@@ -384,7 +389,7 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
     if( out_of_fuel ) {
         if( vpi.fuel_type == fuel_type_muscle ) {
             // Muscle engines cannot start with broken limbs
-            if( vpi.has_flag( "MUSCLE_ARMS" ) && !player_character.has_two_arms_lifting() ) {
+            if( vpi.has_flag( "MUSCLE_ARMS" ) && !ccb::domains::character::has_two_arms_lifting( player_character ) ) {
                 player_character.add_msg_if_player( _( "You cannot use %s with a broken arm." ), vp.name() );
                 return false;
             } else if( vpi.has_flag( "MUSCLE_LEGS" ) && ( player_character.get_working_leg_count() < 2 ) ) {
@@ -635,7 +640,7 @@ void vehicle::honk_horn( map &here, const Character &who ) const
 void vehicle::reload_seeds( map *here, const tripoint_bub_ms &pos )
 {
     Character &player_character = get_player_character();
-    std::vector<item_location> seed_inv = player_character.cache_get_items_with( "is_seed",
+    std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( player_character,  "is_seed",
         &item::is_seed );
 
     auto seed_entries = iexamine::get_seed_entries( seed_inv );
@@ -1428,16 +1433,16 @@ static void pickup_furniture_for_carry( map &here, vehicle_part &part )
     const Character &you = get_player_character();
     // FURNITURE_LIFT_ASSIST gives 5 bonus strength for the lift check
     const int part_lifting_bonus = part.info().has_flag( "FURNITURE_LIFT_ASSIST" ) ? 5 : 0;
-    const int lifting_str_available = you.get_lift_str() + you.get_lift_assist() + part_lifting_bonus;
+    const int lifting_str_available = ccb::domains::character::get_lift_str( you ) + ccb::domains::character::get_lift_assist( you ) + part_lifting_bonus;
 
     // This handles cranes, the actual "LIFT" quality, and all that. Sure, you can boom crane a freezer onto the back of a truck. Why not.
-    const bool crane_lift = you.best_nearby_lifting_assist() >= picked_up_furn->mass;
+    const bool crane_lift = ccb::domains::character::best_nearby_lifting_assist( you ) >= picked_up_furn->mass;
 
     if( picked_up_furn->move_str_req < 0 ) {
         add_msg( _( "That furniture can't be moved." ) );
         return;
     } else if( !crane_lift && picked_up_furn->move_str_req > lifting_str_available ) {
-        if( you.get_lift_assist() > 0 ) {
+        if( ccb::domains::character::get_lift_assist( you ) > 0 ) {
             add_msg( string_format( _( "Even working together, you are unable to lift the %s." ),
                                     picked_up_furn->name() ) );
         } else {
@@ -2207,7 +2212,7 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
             .skip_locked_check()
         .on_submit( [this, vppos, here, &player_character] {
             item_location loc = turret_query( here, vppos ).base();
-            player_character.unload( loc );
+            ccb::domains::character::unload( player_character,  loc );
         } );
     }
 
@@ -2283,7 +2288,7 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
             .hotkey( "DISCONNECT_CABLES" )
         .on_submit( [here, this, vp, &player_character] {
             unlink_cables( *here, vp.mount_pos3(), player_character, true, true, true );
-            player_character.pause();
+            ccb::domains::character::pause( player_character );
         } );
     }
     if( item_linked || tow_linked ) {
@@ -2294,7 +2299,7 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
             .hotkey( "DISCONNECT_CABLES" )
         .on_submit( [here, this, vp, &player_character] {
             unlink_cables( *here, vp.mount_pos3(), player_character, true, true, false );
-            player_character.pause();
+            ccb::domains::character::pause( player_character );
         } );
     }
 

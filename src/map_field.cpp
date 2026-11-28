@@ -66,6 +66,8 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const damage_type_id damage_acid( "acid" );
 static const damage_type_id damage_bash( "bash" );
@@ -1540,7 +1542,7 @@ void map::player_in_field( Character &you )
                     }
                     total_damage += burn_body_part( you, cur, bodypart_id( "torso" ), 2 );
                     // Less arms = less ability to keep upright
-                    if( ( !you.has_two_arms_lifting() && one_in( 4 ) ) || one_in( 2 ) ) {
+                    if( ( !ccb::domains::character::has_two_arms_lifting( you ) && one_in( 4 ) ) || one_in( 2 ) ) {
                         total_damage += burn_body_part( you, cur, bodypart_id( "arm_l" ), 1 );
                         total_damage += burn_body_part( you, cur, bodypart_id( "arm_r" ), 1 );
                         total_damage += burn_body_part( you, cur, bodypart_id( "head" ), 1 );
@@ -1698,7 +1700,7 @@ void map::player_in_field( Character &you )
             // Get irradiated by the nuclear fallout.
             const float rads = rng( int_level.extra_radiation_min + 1,
                                     int_level.extra_radiation_max * ( int_level.extra_radiation_max + 1 ) );
-            const bool rad_proof = !you.irradiate( rads );
+            const bool rad_proof = !ccb::domains::character::irradiate( you,  rads );
             // TODO: Reduce damage for rad resistant?
             if( int_level.extra_radiation_min > 0 && !rad_proof ) {
                 you.add_msg_if_player( m_bad, int_level.radiation_hurt_message.translated() );

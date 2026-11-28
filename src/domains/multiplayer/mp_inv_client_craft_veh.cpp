@@ -62,6 +62,7 @@
 #include "vehicle_control.h"
 #include "vpart_position.h"
 #include "cata_scope_helpers.h"
+#include "domains/character/char_movement_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -125,7 +126,7 @@ void client_resume_craft( const item_location &source )
 {
     avatar &who = get_avatar();
     if( !source || !source->is_craft() || !is_client_mode() || is_client_waiting_for_ack() ||
-        who.get_moves() <= 0 || who.cant_do_mounted() ) {
+        who.get_moves() <= 0 || ccb::domains::character::cant_do_mounted( who ) ) {
         return;
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );

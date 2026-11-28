@@ -29,6 +29,8 @@
 #include "subbodypart.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 static const damage_type_id damage_bash( "bash" );
@@ -58,7 +60,7 @@ TEST_CASE( "rm13_default_battery_can_be_unloaded", "[item][battery][rm13]" )
     CHECK_FALSE( armor.magazine_current()->has_flag( json_flag_IRREMOVABLE ) );
     REQUIRE( armor.ammo_remaining_in_pocket( "battery" ) == 5000 );
     item_location carried = you.i_add( armor );
-    REQUIRE( you.unload( carried, true ) );
+    REQUIRE( ccb::domains::character::unload( you,  carried, true ) );
     CHECK( carried->magazine_current() == nullptr );
     CHECK( carried->ammo_remaining_in_pocket( "battery" ) == 0 );
     CHECK( carried->can_reload_with( item( itype_rm13_battery ), true ) );
@@ -154,13 +156,13 @@ TEST_CASE( "rm13_power_mod_consumes_external_energy", "[item][battery][toolmod][
         battery.ammo_set( battery.ammo_default(), 10 );
         REQUIRE( ups.put_in( battery, pocket_type::MAGAZINE_WELL ).success() );
         you.i_add( ups );
-        REQUIRE( you.available_ups() == 10_kJ );
+        REQUIRE( ccb::domains::character::available_ups( you ) == 10_kJ );
     } else {
-        you.set_max_power_level( 10_kJ );
+        ccb::domains::character::set_max_power_level( you,  10_kJ );
         you.set_power_level( 10_kJ );
     }
     REQUIRE( armor.consume_tool_uses( 1, here, you.pos_bub(), &you ) == 1 );
-    const units::energy remaining = ups_power ? you.available_ups() : you.get_power_level();
+    const units::energy remaining = ups_power ? ccb::domains::character::available_ups( you ) : you.get_power_level();
     CHECK( remaining == ( rebreather ? 7_kJ : 9_kJ ) );
     CHECK( armor.ammo_remaining_in_pocket( "rebreather" ) ==
            rebreather_before - ( rebreather ? 1 : 0 ) );
@@ -227,7 +229,7 @@ TEST_CASE( "rm13_hit_uses_the_installed_power_source", "[item][battery][toolmod]
             REQUIRE( ups.put_in( battery, pocket_type::MAGAZINE_WELL ).success() );
             you.i_add( ups );
         } else {
-            you.set_max_power_level( 10_kJ );
+            ccb::domains::character::set_max_power_level( you,  10_kJ );
             you.set_power_level( stored * 1_kJ );
         }
     }
@@ -247,9 +249,9 @@ TEST_CASE( "rm13_hit_uses_the_installed_power_source", "[item][battery][toolmod]
     const bodypart_id torso( "torso" );
     if( subpart ) {
         const sub_bodypart_id upper_torso = sub_body_part_torso_upper.id();
-        you.armor_absorb( hit, worn_armor, torso, upper_torso, 0, false );
+        ccb::domains::character::armor_absorb( you,  hit, worn_armor, torso, upper_torso, 0, false );
     } else {
-        you.armor_absorb( hit, worn_armor, torso, 0, false );
+        ccb::domains::character::armor_absorb( you,  hit, worn_armor, torso, 0, false );
     }
     const bool sufficient = stored >= hit_damage;
     CHECK( worn_armor.active == sufficient );
@@ -270,11 +272,11 @@ TEST_CASE( "ups_available_energy_includes_partial_battery_charges", "[item][batt
     battery.ammo_set( battery.ammo_default(), 1 );
     REQUIRE( ups.put_in( battery, pocket_type::MAGAZINE_WELL ).success() );
     you.i_add( ups );
-    REQUIRE( you.available_ups() == 1_kJ );
-    CHECK( you.consume_ups( 250_J ) == 250_J );
-    CHECK( you.available_ups() == 750_J );
-    CHECK( you.consume_ups( 750_J ) == 750_J );
-    CHECK( you.available_ups() == 0_J );
+    REQUIRE( ccb::domains::character::available_ups( you ) == 1_kJ );
+    CHECK( ccb::domains::character::consume_ups( you,  250_J ) == 250_J );
+    CHECK( ccb::domains::character::available_ups( you ) == 750_J );
+    CHECK( ccb::domains::character::consume_ups( you,  750_J ) == 750_J );
+    CHECK( ccb::domains::character::available_ups( you ) == 0_J );
 }
 
 TEST_CASE( "rm13_external_power_requirements_do_not_request_batteries",
@@ -326,13 +328,13 @@ TEST_CASE( "ups_fuel_sources_keep_charge_based_availability", "[item][battery][u
     REQUIRE_FALSE( ups.uses_energy() );
     REQUIRE( ups.ammo_remaining() == 2 );
     you.i_add( ups );
-    CHECK( you.available_ups() == 2_kJ );
+    CHECK( ccb::domains::character::available_ups( you ) == 2_kJ );
     const units::energy requested = GENERATE( 250_J, 1_kJ, 3_kJ );
-    CHECK( you.consume_ups( requested ) == std::min( requested, 2_kJ ) );
-    CHECK( you.available_ups() == ( requested > 1_kJ ? 0_kJ : 1_kJ ) );
-    CHECK( you.consume_ups( 2_kJ ) == ( requested > 1_kJ ? 0_kJ : 1_kJ ) );
-    CHECK( you.available_ups() == 0_kJ );
-    CHECK( you.consume_ups( 1_kJ ) == 0_kJ );
+    CHECK( ccb::domains::character::consume_ups( you,  requested ) == std::min( requested, 2_kJ ) );
+    CHECK( ccb::domains::character::available_ups( you ) == ( requested > 1_kJ ? 0_kJ : 1_kJ ) );
+    CHECK( ccb::domains::character::consume_ups( you,  2_kJ ) == ( requested > 1_kJ ? 0_kJ : 1_kJ ) );
+    CHECK( ccb::domains::character::available_ups( you ) == 0_kJ );
+    CHECK( ccb::domains::character::consume_ups( you,  1_kJ ) == 0_kJ );
 }
 
 TEST_CASE( "rm13_hits_exhaust_fuel_ups", "[item][battery][toolmod][rm13][armor][ups]" )
@@ -356,12 +358,12 @@ TEST_CASE( "rm13_hits_exhaust_fuel_ups", "[item][battery][toolmod][rm13][armor][
     for( int hit = 0; hit < 3; ++hit ) {
         damage_unit damage( damage_bash, 1.0f );
         if( subpart ) {
-            you.armor_absorb( damage, worn_armor, bodypart_id( "torso" ),
+            ccb::domains::character::armor_absorb( you,  damage, worn_armor, bodypart_id( "torso" ),
                               sub_body_part_torso_upper.id(), 0, false );
         } else {
-            you.armor_absorb( damage, worn_armor, bodypart_id( "torso" ), 0, false );
+            ccb::domains::character::armor_absorb( you,  damage, worn_armor, bodypart_id( "torso" ), 0, false );
         }
-        CHECK( you.available_ups() == std::max( 1 - hit, 0 ) * 1_kJ );
+        CHECK( ccb::domains::character::available_ups( you ) == std::max( 1 - hit, 0 ) * 1_kJ );
         CHECK( worn_armor.active == ( hit < 2 ) );
     }
 }
@@ -386,7 +388,7 @@ TEST_CASE( "rm13_external_power_activation_does_not_require_a_battery",
         REQUIRE( ups.put_in( battery, pocket_type::MAGAZINE_WELL ).success() );
         you.i_add( ups );
     } else {
-        you.set_max_power_level( 10_kJ );
+        ccb::domains::character::set_max_power_level( you,  10_kJ );
         you.set_power_level( 10_kJ );
     }
     if( rebreather ) {

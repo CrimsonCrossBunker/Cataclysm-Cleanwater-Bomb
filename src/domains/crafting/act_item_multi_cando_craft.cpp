@@ -90,6 +90,7 @@
 #include "weather.h"
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const flag_id json_flag_CUT_HARVEST( "CUT_HARVEST" );
 static const itype_id itype_disassembly( "disassembly" );
@@ -274,7 +275,7 @@ activity_reason_info multi_chop_planks_activity_actor::multi_activity_can_do( Ch
     for( item &i : here.i_at( src_loc ) ) {
         if( i.typeId() == itype_log ) {
             // do we have an axe?
-            if( you.has_unreserved_quality( qual_AXE, 1 ) ) {
+            if( ccb::domains::character::has_unreserved_quality( you,  qual_AXE, 1 ) ) {
                 return activity_reason_info::ok( do_activity_reason::NEEDS_CHOPPING );
             } else {
                 return activity_reason_info::fail( do_activity_reason::NEEDS_CHOPPING );
@@ -357,7 +358,7 @@ activity_reason_info multi_farm_activity_actor::multi_activity_can_do( Character
                 return activity_reason_info::fail( do_activity_reason::ALREADY_DONE );
             } else if( seed_iter->has_flag( json_flag_CUT_HARVEST ) ) {
                 // The plant in this location needs a grass cutting tool.
-                if( you.has_unreserved_quality( quality_id( qual_GRASS_CUT ), 1 ) ) {
+                if( ccb::domains::character::has_unreserved_quality( you,  quality_id( qual_GRASS_CUT ), 1 ) ) {
                     return activity_reason_info::ok( do_activity_reason::NEEDS_CUT_HARVESTING );
                 } else {
                     return activity_reason_info::fail( do_activity_reason::NEEDS_CUT_HARVESTING );
@@ -379,7 +380,7 @@ activity_reason_info multi_farm_activity_actor::multi_activity_can_do( Character
                          here.get_abs( src_loc ) ).is_null() ) {
             return activity_reason_info::ok( do_activity_reason::NEEDS_FERTILIZING );
         } else if( here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, src_loc ) && !here.has_furn( src_loc ) ) {
-            if( you.has_unreserved_quality( qual_DIG, 1 ) ) {
+            if( ccb::domains::character::has_unreserved_quality( you,  qual_DIG, 1 ) ) {
                 // we have a shovel/hoe already, great
                 return activity_reason_info::ok( do_activity_reason::NEEDS_TILLING );
             } else {

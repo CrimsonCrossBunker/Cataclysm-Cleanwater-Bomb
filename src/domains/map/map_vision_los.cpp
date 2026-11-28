@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_boomered( "boomered" );
 static const field_type_str_id field_fd_clairvoyant( "fd_clairvoyant" );
@@ -10,12 +11,12 @@ void map::update_visibility_cache( const int zlev )
     Character &player_character = get_player_character();
     const tripoint_bub_ms pos = observer_position( player_character );
 
-    const float vision_threshold = player_character.get_vision_threshold(
+    const float vision_threshold = ccb::domains::character::get_vision_threshold( player_character, 
                                        get_cache_ref( pos.z() ).lm[pos.x()][pos.y()].max() );
-    const int clairvoyance = player_character.clairvoyance();
+    const int clairvoyance = ccb::domains::character::clairvoyance( player_character );
     const int unimpaired_range = player_character.unimpaired_range();
     const int light_level = static_cast<int>( g->light_level( zlev ) );
-    const bool sight_impaired = player_character.sight_impaired();
+    const bool sight_impaired = ccb::domains::character::sight_impaired( player_character );
     const bool boomered = player_character.has_effect( effect_boomered );
     // Perception can change before a render-driven map-cache rebuild.
     const bool perception_changed = vision_threshold != visibility_variables_cache.vision_threshold ||

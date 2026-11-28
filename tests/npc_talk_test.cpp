@@ -83,6 +83,10 @@
 #include "units.h"
 #include "weather.h"
 #include "weather_gen.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static std::string gameplay_rng_state()
@@ -951,8 +955,8 @@ TEST_CASE( "npc_talk_bionics", "[npc_talk]" )
     npc &beta = prep_test( d );
     Character &player_character = get_avatar();
 
-    player_character.clear_bionics();
-    beta.clear_bionics();
+    ccb::domains::character::clear_bionics( player_character );
+    ccb::domains::character::clear_bionics( beta );
     d.add_topic( "TALK_TEST_BIONICS" );
     gen_response_lines( d, 1 );
     CHECK( d.responses[0].text == "This is a basic test response." );
@@ -1266,7 +1270,7 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     player_character.set_pain( 21 );
     player_character.add_bionic( bio_power_storage );
     player_character.set_power_level( 22_mJ );
-    player_character.set_max_power_level( 44_mJ );
+    ccb::domains::character::set_max_power_level( player_character,  44_mJ );
     player_character.clear_morale();
     player_character.add_morale( morale_haircut, 23 );
     player_character.set_hunger( 26 );
@@ -1287,11 +1291,11 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     player_character.progression().magic->set_spell_level( spell_test_spell_pew, 4, &player_character );
     player_character.progression().magic->learn_spell( spell_test_spell_lava, player_character, true );
     player_character.progression().magic->set_spell_level( spell_test_spell_lava, 12, &player_character );
-    player_character.set_proficiency_practice( proficiency_prof_test, 12_hours );
+    ccb::domains::character::set_proficiency_practice( player_character,  proficiency_prof_test, 12_hours );
     // Set focus after killing monster, since the character
     // gains weakpoint proficiency practice which lowers focus
     // (see kill_tracker::notify() -> weakpoint_families::practice_kill())
-    player_character.set_focus( 24 );
+    ccb::domains::character::set_focus( player_character,  24 );
     player_character.set_str_bonus( 0 );
     player_character.set_dex_bonus( 0 );
     player_character.set_int_bonus( 0 );
@@ -1499,7 +1503,7 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
 
     player_character.add_bionic( bio_power_storage );
     player_character.set_power_level( 10_mJ );
-    player_character.set_max_power_level( 44_mJ );
+    ccb::domains::character::set_max_power_level( player_character,  44_mJ );
     // "Sets power to 18."
     effects = d.responses[ 16 ].success;
     effects.apply( d );
@@ -1625,7 +1629,7 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     };
 
     // For 100 focus
-    player_character.set_focus( 100 );
+    ccb::domains::character::set_focus( player_character,  100 );
     // No starting XP
     REQUIRE( prof_xp() == 0 );
 
@@ -1643,11 +1647,11 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
                        proficiency_prof_test ) == 1 );
 
     // Reset progress
-    player_character.set_proficiency_practice( proficiency_prof_test, 0_seconds );
+    ccb::domains::character::set_proficiency_practice( player_character,  proficiency_prof_test, 0_seconds );
     REQUIRE( prof_xp() == 0 );
 
     // For 5 focus
-    player_character.set_focus( 5 );
+    ccb::domains::character::set_focus( player_character,  5 );
 
     // "Learns Test Proficiency for 1h"
     effects = d.responses[30].success;
@@ -1703,7 +1707,7 @@ TEST_CASE( "dialogue_opinions_belong_to_the_interlocutor", "[npc_talk][multiplay
 
     npc remote;
     remote.normalize();
-    remote.setID( character_id( 700001 ) );
+    ccb::domains::character::setID( remote,  character_id( 700001 ) );
     REQUIRE( remote.getID() != get_avatar().getID() );
     dialogue remote_dialogue( get_talker_for( remote ), get_talker_for( provider ) );
     REQUIRE( remote_dialogue.const_actor( true )->get_npc_trust() == 0 );
@@ -1781,14 +1785,14 @@ TEST_CASE( "npc_opinion_writes_require_a_live_character_interlocutor",
     monster target( mon_zombie );
     npc speaker;
     speaker.normalize();
-    speaker.setID( character_id( 700091 ) );
+    ccb::domains::character::setID( speaker,  character_id( 700091 ) );
     dialogue d;
     SECTION( "monster has no character identity" ) {
         d = dialogue( get_talker_for( target ), get_talker_for( provider ) );
     }
     SECTION( "character identity changed after binding" ) {
         d = dialogue( get_talker_for( speaker ), get_talker_for( provider ) );
-        speaker.setID( character_id( 700092 ), true );
+        ccb::domains::character::setID( speaker,  character_id( 700092 ), true );
     }
     std::ostringstream before;
     JsonOut before_json( before );
@@ -1831,7 +1835,7 @@ TEST_CASE( "dialogue_trials_and_hostility_use_the_same_player_opinion", "[npc_ta
     provider.op_of_u.anger = 25;
     npc remote;
     remote.normalize();
-    remote.setID( character_id( 700001 ) );
+    ccb::domains::character::setID( remote,  character_id( 700001 ) );
     dialogue remote_dialogue( get_talker_for( remote ), get_talker_for( provider ) );
     talker &remote_provider = *remote_dialogue.actor( true );
     remote_provider.set_npc_trust( -2 );
@@ -1890,21 +1894,21 @@ TEST_CASE( "npc_opinions_keep_their_owners_across_save_and_reload",
     // Client replicas may have a different local avatar. The saved legacy slot
     // must remain the host's relationship, not silently become the client's.
     const on_out_of_scope restore_player_id( [host]() {
-        get_avatar().setID( host, true );
+        ccb::domains::character::setID( get_avatar(),  host, true );
     } );
-    get_avatar().setID( remote, true );
+    ccb::domains::character::setID( get_avatar(),  remote, true );
     npc replica;
     replica.deserialize( json_loader::from_string( encoded.str() ).get_object() );
     const int replica_host_debt = replica.opinion_of( host ).owed;
     const int replica_remote_debt = replica.opinion_of( remote ).owed;
-    get_avatar().setID( host, true );
+    ccb::domains::character::setID( get_avatar(),  host, true );
     CHECK( replica_host_debt == 500 );
     CHECK( replica_remote_debt == 80 );
 
     // Loading another save into the same object must discard stale entries.
     restored.opinion_of( character_id( 700002 ) ).trust = 99;
     // Character loading expects an unassigned identity.
-    restored.setID( character_id(), true );
+    ccb::domains::character::setID( restored,  character_id(), true );
     restored.deserialize( json_loader::from_string( encoded.str() ).get_object() );
     CHECK( std::as_const( restored ).opinion_of( character_id( 700002 ) ).trust == 0 );
 }
@@ -1944,7 +1948,7 @@ TEST_CASE( "legacy_npc_opinion_is_not_inherited_by_the_first_remote_speaker",
     restored.deserialize( json_loader::from_string( legacy.str() ).get_object() );
     npc remote;
     remote.normalize();
-    remote.setID( character_id( 700001 ) );
+    ccb::domains::character::setID( remote,  character_id( 700001 ) );
     dialogue remote_dialogue( get_talker_for( remote ), get_talker_for( restored ) );
     CHECK( remote_dialogue.const_actor( true )->debt() == 0 );
     remote_dialogue.actor( true )->add_debt( 20 );
@@ -1960,14 +1964,14 @@ TEST_CASE( "interleaved_dialogues_isolate_selected_missions_and_preserve_clones"
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     npc &provider = create_test_talker();
     npc &remote = spawn_npc( point_bub_ms( 26, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
-        remote.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
+        ccb::domains::character::reset_all_missions( remote );
         mission::clear_all();
         clear_npcs();
     } );
@@ -2052,15 +2056,15 @@ TEST_CASE( "competing_dialogue_mission_assignment_and_unauthorized_selection_are
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     npc &provider = create_test_talker();
     npc &other_npc = create_test_talker();
     npc &remote = spawn_npc( point_bub_ms( 26, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
-        remote.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
+        ccb::domains::character::reset_all_missions( remote );
         mission::clear_all();
         clear_npcs();
     } );
@@ -2147,13 +2151,13 @@ TEST_CASE( "mission_dialogue_callbacks_survive_mission_replacement_and_actor_ret
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     npc &provider = create_test_talker();
     npc &remote = spawn_npc( point_bub_ms( 26, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
         mission::clear_all();
         clear_npcs();
     } );
@@ -2244,14 +2248,14 @@ TEST_CASE( "native_talk_effects_and_lua_dialogue_context_share_session_mission_s
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     npc &provider = create_test_talker();
     npc &remote = spawn_npc( point_bub_ms( 26, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
-        remote.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
+        ccb::domains::character::reset_all_missions( remote );
         mission::clear_all();
         clear_npcs();
     } );
@@ -2316,13 +2320,13 @@ TEST_CASE( "mission_phase_removal_stops_the_outer_dialogue_effect_chain",
     clear_avatar();
     clear_map();
     avatar &owner = get_avatar();
-    owner.reset_all_missions();
+    ccb::domains::character::reset_all_missions( owner );
     mission::clear_all();
     npc &provider = create_test_talker();
     const character_id provider_id = provider.getID();
     const npc_lifetime reference = g->npc_lifetimes().track_active( provider );
     const on_out_of_scope cleanup( [&]() {
-        owner.reset_all_missions();
+        ccb::domains::character::reset_all_missions( owner );
         mission::clear_all();
         clear_npcs();
     } );
@@ -2390,7 +2394,7 @@ TEST_CASE( "mission_dialogue_rejects_freed_objects_and_same_id_substitutes",
     } );
     auto speaker = std::make_unique<npc>();
     speaker->normalize();
-    speaker->setID( get_avatar().getID() );
+    ccb::domains::character::setID( *(speaker),  get_avatar().getID() );
     dialogue conversation( get_talker_for( *speaker ), get_talker_for( provider ) );
     CHECK( mission_dialogue::resolve_dialogue_character( conversation ) == speaker.get() );
     mission *task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
@@ -2417,12 +2421,12 @@ TEST_CASE( "dialogue_training_uses_its_selected_reward_and_preserves_paid_traini
     clear_avatar();
     clear_map();
     avatar &owner = get_avatar();
-    owner.reset_all_missions();
+    ccb::domains::character::reset_all_missions( owner );
     mission::clear_all();
     npc &teacher = create_test_talker();
     const on_out_of_scope cleanup( [&]() {
         owner.mind().activity.set_to_null();
-        owner.reset_all_missions();
+        ccb::domains::character::reset_all_missions( owner );
         mission::clear_all();
         clear_npcs();
     } );
@@ -2469,8 +2473,8 @@ TEST_CASE( "dialogue_total_kills_belongs_to_its_speaker", "[npc_talk][multiplaye
     const on_out_of_scope cleanup( []() {
         clear_npcs();
     } );
-    host.get_kill_statistics().reset( { { mon_zombie, 9 } }, {} );
-    speaker.get_kill_statistics().reset( { { mon_zombie, 2 } }, {} );
+    ccb::domains::character::get_kill_statistics( host ).reset( { { mon_zombie, 9 } }, {} );
+    ccb::domains::character::get_kill_statistics( speaker ).reset( { { mon_zombie, 2 } }, {} );
     std::string local_text = "<total_kills>";
     std::string remote_text = "<total_kills>";
     parse_tags( local_text, host, speaker );
@@ -2576,15 +2580,15 @@ TEST_CASE( "dialogue_choice_rejects_mission_taken_by_another_player",
     clear_avatar();
     clear_map();
     avatar &owner = get_avatar();
-    owner.reset_all_missions();
+    ccb::domains::character::reset_all_missions( owner );
     mission::clear_all();
     npc &provider = create_test_talker();
     npc remote;
     remote.normalize();
-    remote.setID( character_id( 87433 ) );
+    ccb::domains::character::setID( remote,  character_id( 87433 ) );
     const on_out_of_scope cleanup( [&]() {
-        remote.reset_all_missions();
-        owner.reset_all_missions();
+        ccb::domains::character::reset_all_missions( remote );
+        ccb::domains::character::reset_all_missions( owner );
         mission::clear_all();
         clear_npcs();
     } );
@@ -2666,9 +2670,9 @@ TEST_CASE( "dialogue_native_topic_actions_run_once_outside_text_preview",
     npc &provider = create_test_talker();
     npc remote;
     clear_character( remote );
-    remote.setID( character_id( 87434 ), true );
+    ccb::domains::character::setID( remote,  character_id( 87434 ), true );
     remote.setpos( get_map(), tripoint_bub_ms( 26, 25, 0 ) );
-    remote.set_underwater( true );
+    ccb::domains::character::set_underwater( remote,  true );
     remote.metabolism().oxygen = 200;
     const on_out_of_scope cleanup( []() {
         sounds::reset_sounds();
@@ -2685,7 +2689,7 @@ TEST_CASE( "dialogue_native_topic_actions_run_once_outside_text_preview",
              dialogue_start_result::started );
     REQUIRE( conversation.prepare_topic() );
     const int after_shout = remote.metabolism().oxygen;
-    CHECK( after_shout == 200 - remote.get_shout_volume() );
+    CHECK( after_shout == 200 - ccb::domains::character::get_shout_volume( remote ) );
     CHECK( host.metabolism().oxygen == host_oxygen );
     const std::uint64_t revision = conversation.response_revision();
     const std::string after_rng = gameplay_rng_state();
@@ -2744,8 +2748,8 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
     remote.setpos( get_map(), tripoint_bub_ms( 26, 25, 0 ) );
 
     const on_out_of_scope cleanup( [&]() {
-        remote.reset_all_missions();
-        get_avatar().reset_all_missions();
+        ccb::domains::character::reset_all_missions( remote );
+        ccb::domains::character::reset_all_missions( get_avatar() );
         clear_npcs();
     } );
 
@@ -2856,7 +2860,7 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
                                            player_id( std::string( 32, 'c' ) ), remote );
         REQUIRE( control.get() == &remote );
         provider.setpos( get_map(), remote.pos_bub() + tripoint::west );
-        provider.clear_worn();
+        ccb::domains::character::clear_worn( provider );
         REQUIRE( provider.wear_item( item( itype_debug_backpack ), false ) );
         host.set_wielded_item( item( itype_knife_huge ) );
         item_location offered = host.get_wielded_item();

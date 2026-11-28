@@ -39,6 +39,7 @@
 #include "requirements.h"
 #include "type_id.h"
 #include "weather_type.h"
+#include "domains/character/char_movement_ops.h"
 
 static const construction_str_id construction_constr_floor( "constr_floor" );
 static const construction_str_id
@@ -90,7 +91,7 @@ void run_activities( Character &u, int max_moves )
         if( u.is_auto_moving() ) {
             u.setpos( here, here.get_bub( *u.mind().destination_point ) );
             here.build_map_cache( u.posz() );
-            u.start_destination_activity();
+            ccb::domains::character::start_destination_activity( u );
         }
         u.mind().activity.do_turn( u );
         turns++;

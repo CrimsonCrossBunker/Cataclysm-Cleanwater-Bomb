@@ -34,6 +34,8 @@
 #include "talker.h"
 #include "units.h"
 #include "vehicle.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bodypart_str_id body_part_all( "all" );
 
@@ -376,7 +378,7 @@ bool enchantment::is_active( const Character &guy, const item &parent ) const
     if( !( active_conditions.first == has::HELD ||
            ( active_conditions.first == has::WIELD && guy.is_wielding( parent ) ) ||
            ( active_conditions.first == has::WORN &&
-             ( guy.is_worn( parent ) || guy.is_worn_module( parent ) ) ) ) ) {
+             ( guy.is_worn( parent ) || ccb::domains::character::is_worn_module( guy,  parent ) ) ) ) ) {
         return false;
     }
 
@@ -1802,19 +1804,19 @@ body_part_set enchantment::modify_bodyparts( const body_part_set &unmodified ) c
 void enchant_cache::activate_passive( Character &guy ) const
 {
     // since it's a modifier, need to remove original value from the math
-    guy.add_stat_modifier( ccb::sim::StatId::str, "enchantment:passive", "Enchantment",
+    ccb::domains::character::add_stat_modifier( guy,  ccb::sim::StatId::str, "enchantment:passive", "Enchantment",
                            static_cast<int>( modify_value( enchant_vals::mod::STRENGTH,
                                    guy.get_str_base() ) - guy.get_str_base() ) );
 
-    guy.add_stat_modifier( ccb::sim::StatId::dex, "enchantment:passive", "Enchantment",
+    ccb::domains::character::add_stat_modifier( guy,  ccb::sim::StatId::dex, "enchantment:passive", "Enchantment",
                            static_cast<int>( modify_value( enchant_vals::mod::DEXTERITY,
                                    guy.get_dex_base() ) - guy.get_dex_base() ) );
 
-    guy.add_stat_modifier( ccb::sim::StatId::per, "enchantment:passive", "Enchantment",
+    ccb::domains::character::add_stat_modifier( guy,  ccb::sim::StatId::per, "enchantment:passive", "Enchantment",
                            static_cast<int>( modify_value( enchant_vals::mod::PERCEPTION,
                                    guy.get_per_base() ) - guy.get_per_base() ) );
 
-    guy.add_stat_modifier( ccb::sim::StatId::intel, "enchantment:passive", "Enchantment",
+    ccb::domains::character::add_stat_modifier( guy,  ccb::sim::StatId::intel, "enchantment:passive", "Enchantment",
                            static_cast<int>( modify_value( enchant_vals::mod::INTELLIGENCE,
                                    guy.get_int_base() ) - guy.get_int_base() ) );
 

@@ -17,6 +17,7 @@
 #include "stomach.h"
 #include "translation.h"
 #include "type_id.h"
+#include "domains/character/char_health_ops.h"
 
 static const itype_id itype_acorns_cooked( "acorns_cooked" );
 static const itype_id itype_dry_rice( "dry_rice" );
@@ -89,7 +90,7 @@ TEST_CASE( "mill_finalize_counts_stackable_food_by_charges", "[iexamine][mill][s
             rice_count += it.count();
         } else if( it.typeId() == itype_flour_wheat_free ) {
             flour_count += it.count();
-            CHECK( you.compute_effective_nutrients( it ).kcal() == 65 );
+            CHECK( ccb::domains::character::compute_effective_nutrients( you,  it ).kcal() == 65 );
         }
     }
 
@@ -176,7 +177,7 @@ TEST_CASE( "stook_preserves_grain_quantity_and_nutrients", "[iexamine][stook][st
     const int count = GENERATE( 1, 10 );
     here.furn_set( pos, furn_id( "f_stook_full" ) );
     item grain( itype_wheat_stalks, calendar::turn - 336_hours, count );
-    const int kcal = you.compute_effective_nutrients( grain ).kcal();
+    const int kcal = ccb::domains::character::compute_effective_nutrients( you,  grain ).kcal();
     REQUIRE( grain.count() == count );
     here.add_item( pos, grain );
 
@@ -186,7 +187,7 @@ TEST_CASE( "stook_preserves_grain_quantity_and_nutrients", "[iexamine][stook][st
     for( const item &it : here.i_at( pos ) ) {
         REQUIRE( it.typeId() == itype_dry_wheat_stalks );
         dried_count += it.count();
-        CHECK( you.compute_effective_nutrients( it ).kcal() == kcal );
+        CHECK( ccb::domains::character::compute_effective_nutrients( you,  it ).kcal() == kcal );
     }
     CHECK( dried_count == count );
     CHECK( here.furn( pos ) == furn_str_id::NULL_ID() );

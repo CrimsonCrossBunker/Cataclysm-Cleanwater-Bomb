@@ -159,6 +159,13 @@
 #include "worldfactory.h"
 #include "zzip.h"
 #include "zzip_stack.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const achievement_id achievement_achievement_arcade_mode( "achievement_arcade_mode" );
 
@@ -654,19 +661,19 @@ static int player_uilist()
 
 static void normalize_body( Character &u )
 {
-    for( const std::pair<const skill_id, SkillLevel> &pair : u.get_all_skills() ) {
+    for( const std::pair<const skill_id, SkillLevel> &pair : ccb::domains::character::get_all_skills( u ) ) {
         u.set_knowledge_level( pair.first, 0 );
         u.set_skill_level( pair.first, 0 );
     }
-    u.forget_all_recipes();
+    ccb::domains::character::forget_all_recipes( u );
     u.progression()._proficiencies->clear();
     u.initialize( true );
     u.clear_effects();
     u.clear_morale();
-    u.clear_vitamins();
+    ccb::domains::character::clear_vitamins( u );
     u.set_all_parts_hp_to_max();
     u.set_sleepiness( 0 );
-    u.set_focus( 100 );
+    ccb::domains::character::set_focus( u,  100 );
     u.set_hunger( 0 );
     u.set_pain( 0 );
     u.set_rad( 0 );
@@ -1990,7 +1997,7 @@ static void character_edit_needs_menu( Character &you )
     data << string_format( _( "Sleepiness: %d  %s" ), you.get_sleepiness(),
                            colorize( sleepiness_pair.first,
                                      sleepiness_pair.second ) ) << std::endl;
-    data << string_format( _( "Weariness: %d  %s" ), you.weariness(), colorize( weariness_pair.first,
+    data << string_format( _( "Weariness: %d  %s" ), ccb::domains::character::weariness( you ), colorize( weariness_pair.first,
             weariness_pair.second ) ) << std::endl;
     data << std::endl;
     data << _( "Stored kcal: " ) << you.get_stored_kcal() << std::endl;
@@ -2016,7 +2023,7 @@ static void character_edit_needs_menu( Character &you )
     smenu.addentry( 4, true, 't', "%s: %d", _( "Thirst" ), you.get_thirst() );
     smenu.addentry( 5, true, 'f', "%s: %d", _( "Sleepiness" ), you.get_sleepiness() );
     smenu.addentry( 6, true, 'd', "%s: %d", _( "Sleep Deprivation" ), you.get_sleep_deprivation() );
-    smenu.addentry( 7, true, 'w', "%s: %d", _( "Weariness" ), you.weariness() );
+    smenu.addentry( 7, true, 'w', "%s: %d", _( "Weariness" ), ccb::domains::character::weariness( you ) );
     smenu.addentry( 8, true, 'W', "%s: %d", _( "Weariness tracker" ),
                     you.metabolism().activity_history.debug_get_tracker() );
     smenu.addentry( 9, true, 'a', _( "Reset all basic needs" ) );
@@ -2083,7 +2090,7 @@ static void character_edit_needs_menu( Character &you )
             break;
 
         case 7:
-            value = you.weariness();
+            value = ccb::domains::character::weariness( you );
             if( query_int( value, true, _( "Set weariness to?" ) ) ) {
                 you.metabolism().activity_history.weary_clear();
             }
@@ -2095,7 +2102,7 @@ static void character_edit_needs_menu( Character &you )
             }
             break;
         case 9:
-            you.initialize_stomach_contents();
+            ccb::domains::character::initialize_stomach_contents( you );
             you.set_hunger( 0 );
             you.set_thirst( 0 );
             you.set_sleepiness( 0 );
@@ -2131,8 +2138,8 @@ static void character_edit_hp_menu( Character &you )
         pos++;
         hotkey++;
     }
-    smenu.addentry( pos, true, hotkey, "%s: %d-%d", _( "All" ), you.get_lowest_hp(),
-                    you.get_highest_hp() );
+    smenu.addentry( pos, true, hotkey, "%s: %d-%d", _( "All" ), ccb::domains::character::get_lowest_hp( you ),
+                    ccb::domains::character::get_highest_hp( you ) );
     part_ids.emplace_back( bodypart_str_id::NULL_ID().id() );
     smenu.query();
     bodypart_str_id bp = body_part_no_a_real_part;
@@ -2154,9 +2161,9 @@ static void character_edit_hp_menu( Character &you )
             you.reset_stats();
         }
     } else if( all_select ) {
-        int value = you.get_lowest_hp();
+        int value = ccb::domains::character::get_lowest_hp( you );
         if( query_int( value, true, _( "Set the hitpoints to?  Current highest %d, Current lowest:" ),
-                       you.get_highest_hp() ) && value >= 0 ) {
+                       ccb::domains::character::get_highest_hp( you ) ) && value >= 0 ) {
             for( bodypart_id part_id : you.get_all_body_parts( get_body_part_flags::only_main ) ) {
                 you.set_part_hp_cur( part_id, value );
             }
@@ -2294,7 +2301,7 @@ static void character_edit_desc_menu( Character &you )
             int result = you.base_age();
             if( query_int( result, true, _( "Enter age in years.  Minimum %d, maximum %d" ), CHARACTER_AGE_MIN,
                            CHARACTER_AGE_MAX ) && result > 0 ) {
-                you.set_base_age( clamp( result, CHARACTER_AGE_MIN, CHARACTER_AGE_MAX ) );
+                ccb::domains::character::set_base_age( you,  clamp( result, CHARACTER_AGE_MIN, CHARACTER_AGE_MAX ) );
             }
         }
         break;
@@ -2503,7 +2510,7 @@ static void character_edit_menu()
                 break;
             }
             you.inventory_state().worn.on_takeoff( you );
-            you.clear_worn();
+            ccb::domains::character::clear_worn( you );
             you.inventory_state().inv->clear();
             you.remove_weapon();
             break;
@@ -2517,7 +2524,7 @@ static void character_edit_menu()
             }
             item &to_wear = *loc;
             if( to_wear.is_armor() ) {
-                you.on_item_wear( to_wear );
+                ccb::domains::character::on_item_wear( you,  to_wear );
                 you.inventory_state().worn.wear_item( you, to_wear, false, false );
             } else if( !to_wear.is_null() ) {
                 you.set_wielded_item( to_wear );
@@ -2554,7 +2561,7 @@ static void character_edit_menu()
                 you.rem_morale( morale_perm_debug );
                 int morale_level_delta = value - you.get_morale_level();
                 you.add_morale( morale_perm_debug, morale_level_delta );
-                you.apply_persistent_morale();
+                ccb::domains::character::apply_persistent_morale( you );
             }
         }
         break;
@@ -2615,14 +2622,14 @@ static void character_edit_menu()
                     }
                     ssmenu.query();
                     if( ssmenu.ret >= 0 && ssmenu.ret < static_cast<int>( mutation_categories_list.size() ) ) {
-                        you.give_all_mutations( mutation_category_trait::get_category(
+                        ccb::domains::character::give_all_mutations( you,  mutation_category_trait::get_category(
                                                     mutation_categories_list[ssmenu.ret].second ), query_yn( _( "Include post-threshold traits?" ) ) );
                     }
                     break;
                 }
                 case 2:
                     if( query_yn( _( "Remove all mutations?" ) ) ) {
-                        you.unset_all_mutations();
+                        ccb::domains::character::unset_all_mutations( you );
                     }
                     break;
                 default:
@@ -3355,8 +3362,8 @@ static void debug_menu_game_state()
              player_character.get_hunger(), player_character.get_thirst(), player_character.get_stored_kcal(),
              player_character.get_healthy_kcal() );
     add_msg( m_info, _( "Body Mass Index: %.0f\nBasal Metabolic Rate: %i" ), player_character.get_bmi(),
-             player_character.get_bmr() );
-    add_msg( m_info, _( "Player activity level: %s" ), player_character.activity_level_str() );
+             ccb::domains::character::get_bmr( player_character ) );
+    add_msg( m_info, _( "Player activity level: %s" ), ccb::domains::character::activity_level_str( player_character ) );
     add_msg( m_info, _( "Is debugger active: %s" ), isDebuggerActive() ? _( "Yes" ) : _( "No" ) );
     g->invalidate_main_ui_adaptor();
     g->disp_NPCs();
@@ -3927,7 +3934,7 @@ static void set_automove()
     std::vector<tripoint_bub_ms> rt = get_map().route( player_character,
         pathfinding_target::point( *dest ) );
     if( !rt.empty() ) {
-        player_character.set_destination( rt );
+        ccb::domains::character::set_destination( player_character,  rt );
     } else {
         popup( "Couldn't find path" );
     }
@@ -4290,12 +4297,12 @@ void do_debug_quick_setup()
     Character &u = get_avatar();
     normalize_body( u );
     // Specifically only adds mutations instead of toggling them.
-    u.set_mutations( setup_traits );
+    ccb::domains::character::set_mutations( u,  setup_traits );
     u.remove_weapon();
-    u.clear_worn();
+    ccb::domains::character::clear_worn( u );
     item backpack( itype_debug_backpack );
     u.wear_item( backpack );
-    for( const std::pair<const skill_id, SkillLevel> &pair : u.get_all_skills() ) {
+    for( const std::pair<const skill_id, SkillLevel> &pair : ccb::domains::character::get_all_skills( u ) ) {
         u.set_skill_level( pair.first, 10 );
     }
     map_reveal( static_cast<int>( om_vision_level::full ) );
@@ -4372,7 +4379,7 @@ const std::vector<debug_action_entry> &all_actions()
             debug_menu_index::FORGET_ALL_RECIPES, translate_marker( "Forget recipes" ), "recipe forget", "Player", []()
             {
                 add_msg( m_info, _( "Recipe debug: forget recipes." ) );
-                get_avatar().forget_all_recipes();
+                ccb::domains::character::forget_all_recipes( get_avatar() );
                 add_msg( m_bad, _( "You don't know how to craft anymore." ) );
             }
         },

@@ -1,4 +1,5 @@
 #include "domains/npc/npc_internal.h"
+#include "domains/character/char_progression_social_ops.h"
 
 nc_color npc::basic_symbol_color() const
 {
@@ -124,7 +125,7 @@ std::string npc::describe_mission() const
 
 std::string npc::display_name( bool possessive ) const
 {
-    const std::string profession = disp_profession();
+    const std::string profession = ccb::domains::character::disp_profession( *this );
     if( profession.empty() ) {
         return possessive ? string_format( _( "%1$s's" ), get_name() ) : get_name();
     }

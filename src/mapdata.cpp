@@ -44,6 +44,7 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static furn_id f_null;
@@ -1039,7 +1040,7 @@ std::vector<std::string> map_data_common_t::extended_description() const
 
     if( has_any_harvest( harvest_by_season ) ) {
         tmp.emplace_back( "--" );
-        int player_skill = get_player_character().get_greater_skill_or_knowledge_level( skill_survival );
+        int player_skill = ccb::domains::character::get_greater_skill_or_knowledge_level( get_player_character(),  skill_survival );
         tmp.emplace_back( _( "You could harvest the following things from it:" ) );
         // Group them by identical ids to avoid repeating same blocks of data
         // First, invert the mapping: season->id to id->seasons

@@ -115,6 +115,8 @@
 #include "weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 static const efftype_id effect_bandaged( "bandaged" );
@@ -198,7 +200,7 @@ std::optional<int> heal_actor::use( Character *p, item &it, map *here,
     if( p->cant_do_underwater() ) {
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( it.is_filthy() ) {
@@ -513,7 +515,7 @@ static bodypart_id pick_part_to_heal(
                              ( healer.has_proficiency( proficiency_prof_wound_care ) ? 0 : 2 ) ) * 4 +
                            healer.get_per() >= 20 );
     while( true ) {
-        bodypart_id healed_part = patient.body_window( menu_header, force, precise,
+        bodypart_id healed_part = ccb::domains::character::body_window( patient,  menu_header, force, precise,
             limb_power, head_bonus, torso_bonus,
             bleed_stop, bite_chance, infect_chance, bandage_power, disinfectant_power );
         if( healed_part == bodypart_str_id::NULL_ID() ) {
@@ -552,7 +554,7 @@ bodypart_id heal_actor::use_healing_item( Character &healer, Character &patient,
     const int limb_power = get_heal_value( healer, bodypart_id( "arm_l" ) );
     const int torso_bonus = get_heal_value( healer, bodypart_id( "torso" ) );
 
-    if( !patient.can_use_heal_item( it ) ) {
+    if( !ccb::domains::character::can_use_heal_item( patient,  it ) ) {
         patient.add_msg_player_or_npc( m_bad,
                                        _( "Your biology is not compatible with that item." ),
                                        _( "<npcname>'s biology is not compatible with that item." ) );

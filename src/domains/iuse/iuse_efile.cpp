@@ -144,6 +144,7 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_transition_contacts( "transition_contacts" );
@@ -177,7 +178,7 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
     if( p->is_npc() ) {
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( p->cant_do_underwater() ) {

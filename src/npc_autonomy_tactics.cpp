@@ -9,6 +9,7 @@
 #include "line.h"
 #include "map.h"
 #include "translations.h"
+#include "domains/character/char_combat_ops.h"
 
 namespace
 {
@@ -50,7 +51,7 @@ bool npc::autonomous_tactical_step()
         autonomy.withdrawing_until = calendar::turn + 3_seconds;
     }
     const int effective_range = shooter ? std::max( 1, confident_shoot_range( *weapon,
-                                most_accurate_aiming_method_limit( *weapon ) ) ) : 1;
+                                ccb::domains::character::most_accurate_aiming_method_limit( *this,  *weapon ) ) ) : 1;
     const int preferred_range = shooter ? std::clamp( rl_dist( pos_bub(), target->pos_bub() ),
                                 std::min( 4, effective_range ), effective_range ) : 1;
     std::vector<const Creature *> threats;

@@ -95,6 +95,7 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "weather_gen.h"
+#include "domains/character/char_bionics_ops.h"
 
 static const bionic_id afs_bio_dopamine_stimulators( "afs_bio_dopamine_stimulators" );
 static const bionic_id bio_evap( "bio_evap" );
@@ -125,11 +126,11 @@ Character::bionic_fuels Character::bionic_fuel_check( bionic &bio,
     }
 
     if( is_remote_fueled ) {
-        result.connected_vehicles = get_cable_vehicle();
-        result.connected_solar = get_cable_solar();
-        result.connected_fuel = get_cable_ups();
+        result.connected_vehicles = ccb::domains::character::get_cable_vehicle( *this );
+        result.connected_solar = ccb::domains::character::get_cable_solar( *this );
+        result.connected_fuel = ccb::domains::character::get_cable_ups( *this );
     } else {
-        result.connected_fuel = get_bionic_fuels( bio.id );
+        result.connected_fuel = ccb::domains::character::get_bionic_fuels( *this,  bio.id );
     }
 
     // There could be multiple fuels. But probably not. So we just check the first.
@@ -195,13 +196,13 @@ void Character::burn_fuel( bionic &bio )
     float efficiency;
     if( !bio.powered ) {
         // Modifiers for passive bionic
-        efficiency = get_effective_efficiency( bio, bio.info().passive_fuel_efficiency );
+        efficiency = ccb::domains::character::get_effective_efficiency( *this,  bio, bio.info().passive_fuel_efficiency );
         if( efficiency == 0.f ) {
             return;
         }
         return;
     } else {
-        efficiency = get_effective_efficiency( bio, bio.info().fuel_efficiency );
+        efficiency = ccb::domains::character::get_effective_efficiency( *this,  bio, bio.info().fuel_efficiency );
     }
 
     if( bio.is_safe_fuel_on()
@@ -343,8 +344,8 @@ void Character::burn_fuel( bionic &bio )
     }
 
     const emit_id power_generation_emission = current_bio.info().power_gen_emission;
-    live_character->mod_power_level( energy_gain * efficiency );
-    live_character->heat_emission( current_bio, energy_gain );
+    ccb::domains::character::mod_power_level( *(live_character),  energy_gain * efficiency );
+    ccb::domains::character::heat_emission( *(live_character),  current_bio, energy_gain );
     live_creature = character_reference.get();
     live_character = live_creature == nullptr ? nullptr :
                      live_creature->as_character();
@@ -354,9 +355,9 @@ void Character::burn_fuel( bionic &bio )
     get_map().emit_field( live_character->pos_bub(), power_generation_emission );
 }
 
-void Character::heat_emission( const bionic &bio, units::energy fuel_energy )
+void ccb::domains::character::heat_emission( Character &char_self,  const bionic &bio, units::energy fuel_energy )
 {
-    const safe_reference<Creature> character_reference = get_safe_reference();
+    const safe_reference<Creature> character_reference = char_self.get_safe_reference();
     const bionic_data &bio_info = bio.info();
     if( !bio_info.exothermic_power_gen ) {
         return;
@@ -393,7 +394,7 @@ void Character::heat_emission( const bionic &bio, units::energy fuel_energy )
     }
 }
 
-float Character::get_effective_efficiency( const bionic &bio, float fuel_efficiency ) const
+float ccb::domains::character::get_effective_efficiency( const Character &char_self,  const bionic &bio, float fuel_efficiency )
 {
     const std::optional<float> &coverage_penalty = bio.info().coverage_power_gen_penalty;
     float effective_efficiency = fuel_efficiency;
@@ -401,7 +402,7 @@ float Character::get_effective_efficiency( const bionic &bio, float fuel_efficie
         int coverage = 0;
         const std::map< bodypart_str_id, size_t > &occupied_bodyparts = bio.info().occupied_bodyparts;
         for( const std::pair< const bodypart_str_id, size_t > &elem : occupied_bodyparts ) {
-            coverage += inventory_.worn.coverage_with_flags_exclude( elem.first.id(),
+            coverage += char_self.inventory_state().worn.coverage_with_flags_exclude( elem.first.id(),
             { flag_ALLOWS_NATURAL_ATTACKS, flag_SEMITANGIBLE, flag_PERSONAL, flag_AURA } );
         }
         effective_efficiency = fuel_efficiency * ( 1.0 - ( coverage / ( 100.0 *
@@ -466,7 +467,7 @@ void Character::process_bionic( bionic &initial_bio )
 
         if( inventory_.weapon.is_null() || wrong_weapon_wielded ) {
             // Force deactivation because the weapon is gone
-            force_bionic_deactivation( initial_bio );
+            ccb::domains::character::force_bionic_deactivation( *this,  initial_bio );
             return;
         }
     }
@@ -507,7 +508,7 @@ void Character::process_bionic( bionic &initial_bio )
                     return;
                 }
                 if( cost > 0_mJ ) {
-                    mod_power_level( -cost );
+                    ccb::domains::character::mod_power_level( *this,  -cost );
                 }
             }
         }
@@ -592,7 +593,7 @@ void Character::process_bionic( bionic &initial_bio )
         }
         if( damaged_hp_parts.empty() && bleeding_bp_parts.empty() ) {
             // Nothing to heal. Return the consumed power and exit early
-            mod_power_level( cost );
+            ccb::domains::character::mod_power_level( *this,  cost );
             return;
         }
         for( const bodypart_id &i : bleeding_bp_parts ) {
@@ -622,7 +623,7 @@ void Character::process_bionic( bionic &initial_bio )
         int max_pkill = std::min( 150, pain );
         if( pkill < max_pkill ) {
             mod_painkiller( 1 );
-            mod_power_level( -trigger_cost );
+            ccb::domains::character::mod_power_level( *this,  -trigger_cost );
         }
 
         // Only dull pain so extreme that we can't pkill it safely
@@ -630,7 +631,7 @@ void Character::process_bionic( bionic &initial_bio )
             mod_pain( -1 );
             // Negative side effect: negative stim
             mod_stim( -1 );
-            mod_power_level( -trigger_cost );
+            ccb::domains::character::mod_power_level( *this,  -trigger_cost );
         }
     } else if( bio.id == bio_gills ) {
         const units::energy trigger_cost = bio.info().power_trigger / 8;
@@ -642,7 +643,7 @@ void Character::process_bionic( bionic &initial_bio )
             if( !character_reference ) {
                 return;
             }
-            mod_power_level( -trigger_cost );
+            ccb::domains::character::mod_power_level( *this,  -trigger_cost );
         }
     } else if( bio.id == bio_evap ) {
         if( is_underwater() ) {

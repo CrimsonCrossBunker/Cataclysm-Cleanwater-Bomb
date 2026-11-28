@@ -1,4 +1,6 @@
 #include "map_internal.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_haslight( "haslight" );
 static const efftype_id effect_onfire( "onfire" );
@@ -512,7 +514,7 @@ void map::build_map_cache( const int zlev, bool skip_lightmap )
         skew_vision_wo_fields_cache.clear();
     }
     avatar &u = get_avatar();
-    Character::moncam_cache_t mcache = u.get_active_moncams();
+    Character::moncam_cache_t mcache = ccb::domains::character::get_active_moncams( u );
     Character::moncam_cache_t diff;
     std::set_symmetric_difference( u.body_state().moncam_cache.begin(), u.body_state().moncam_cache.end(), mcache.begin(),
                                    mcache.end(), std::inserter( diff, diff.end() ) );
@@ -548,7 +550,7 @@ void map::build_map_cache( const int zlev, bool skip_lightmap )
         CATA_PROFILE_SCOPE_NAMED( "map.character_light_cache" );
         current_char_lights.clear();
         auto record_light = [this]( const Character & ch ) {
-            float light = ch.active_light();
+            float light = ccb::domains::character::active_light( ch );
             if( ch.has_effect( effect_onfire ) ) {
                 light += 8.0f;
             } else if( ch.has_effect( effect_haslight ) ) {

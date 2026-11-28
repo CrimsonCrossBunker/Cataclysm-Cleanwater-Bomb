@@ -77,6 +77,7 @@
 
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const construction_category_id construction_category_DECONSTRUCT( "DECONSTRUCT" );
 static const construction_category_id construction_category_REPAIR( "REPAIR" );
@@ -183,7 +184,7 @@ int construction::adjusted_time( const Character &builder ) const
     int final_time = time;
     int assistants = 0;
 
-    for( Character *elem : builder.get_crafting_helpers() ) {
+    for( Character *elem : ccb::domains::character::get_crafting_helpers( builder ) ) {
         if( elem->meets_skill_requirements( *this ) ) {
             assistants++;
         }

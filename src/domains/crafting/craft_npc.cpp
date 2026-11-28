@@ -109,23 +109,24 @@
 #endif
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );
 
-std::vector < Character * > Character::get_crafting_helpers() const
+std::vector < Character * > ccb::domains::character::get_crafting_helpers( const Character &char_self )
 {
-    return g->get_characters_if( [this]( const Character & guy ) {
+    return g->get_characters_if( [&char_self]( const Character & guy ) {
         // NPCs can help craft if awake, taking orders, within pickup range and have clear path
 #ifdef MP_ENABLED
         const bool is_mp_partner = cata_mp::is_partner_npc( guy.getID() );
-        return getID() != guy.getID()
+        return char_self.getID() != guy.getID()
                && guy.is_npc()
-               && ( !is_mp_partner || cata_mp::is_partner_helping( guy.getID(), getID() ) )
+               && ( !is_mp_partner || cata_mp::is_partner_helping( guy.getID(), char_self.getID() ) )
                && !guy.in_sleep_state()
-               && guy.is_obeying( *this )
-               && rl_dist( guy.pos_bub(), pos_bub() ) < pickup_range
-               && get_map().clear_path( pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
+               && guy.is_obeying( char_self )
+               && rl_dist( guy.pos_bub(), char_self.pos_bub() ) < pickup_range
+               && get_map().clear_path( char_self.pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
 #else
         return getID() != guy.getID()
                && guy.is_npc()
@@ -137,15 +138,15 @@ std::vector < Character * > Character::get_crafting_helpers() const
     } );
 }
 
-std::vector < Character * > Character::get_crafting_group() const
+std::vector < Character * > ccb::domains::character::get_crafting_group( const Character &char_self )
 {
-    return g->get_characters_if( [this]( const Character & guy ) {
+    return g->get_characters_if( [&char_self]( const Character & guy ) {
 #ifdef MP_ENABLED
         const bool is_mp_partner = cata_mp::is_partner_npc( guy.getID() );
-        return guy.is_ally( *this )
-               && ( !is_mp_partner || cata_mp::is_partner_helping( guy.getID(), getID() ) )
-               && rl_dist( guy.pos_bub(), pos_bub() ) < pickup_range
-               && get_map().clear_path( pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
+        return guy.is_ally( char_self )
+               && ( !is_mp_partner || cata_mp::is_partner_helping( guy.getID(), char_self.getID() ) )
+               && rl_dist( guy.pos_bub(), char_self.pos_bub() ) < pickup_range
+               && get_map().clear_path( char_self.pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
 #else
         return guy.is_ally( *this )
                && rl_dist( guy.pos_bub(), pos_bub() ) < pickup_range
@@ -255,7 +256,7 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
     }
 
     if( craft_item_list.empty() ) {
-        craft( loc, goto_recipe );
+        ccb::domains::character::craft( *this,  loc, goto_recipe );
     } else {
         ccb::legacy_frontends::menus::crafting_menu_config mode_cfg;
         mode_cfg.text = "Craft what?";
@@ -267,7 +268,7 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
                                  "crafting::do_npc_craft_mode", mode_cfg, options );
 
         if( menu_ret == 0 ) {
-            craft( loc, goto_recipe );
+            ccb::domains::character::craft( *this,  loc, goto_recipe );
         } else if( menu_ret == 1 ) {
             int selected = 0;
             auto build_entries = [&]( int prev_selected ) {

@@ -73,6 +73,13 @@
 #include "uistate.h"
 #include "units.h"
 #include "weather.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
 static const addiction_id addiction_nicotine( "nicotine" );
@@ -264,11 +271,11 @@ void suffer::mutation_power( Character &you, const trait_id &mut_id )
 {
     if( you.get_cost_timer( mut_id ) > 0_turns ) {
         // Not ready to consume cost yet, the timer ticks on
-        you.mod_cost_timer( mut_id, -1_turns );
+        ccb::domains::character::mod_cost_timer( you,  mut_id, -1_turns );
     } else {
         // Ready to consume cost: pay the power cost and reset timer
         if( mut_id->cooldown > 0_turns ) {
-            you.set_cost_timer( mut_id, mut_id->cooldown - 1_turns );
+            ccb::domains::character::set_cost_timer( you,  mut_id, mut_id->cooldown - 1_turns );
         }
         if( mut_id->hunger ) {
             if( you.get_bmi_fat() < character_weight_category::underweight ) {
@@ -353,7 +360,7 @@ void suffer::while_underwater( Character &you )
     if( you.metabolism().oxygen <= 5 ) {
         if( you.has_bionic( bio_gills ) && you.get_power_level() >= bio_gills->power_trigger ) {
             you.metabolism().oxygen += 5;
-            you.mod_power_level( -bio_gills->power_trigger );
+            ccb::domains::character::mod_power_level( you,  -bio_gills->power_trigger );
         } else {
             you.add_msg_if_player( m_bad, _( "You're drowning!" ) );
             you.apply_damage( nullptr, bodypart_id( "torso" ), rng( 1, 4 ) );
@@ -525,7 +532,7 @@ void suffer::from_addictions( Character &you )
 void suffer::while_awake( Character &you, const int current_stim )
 {
     // The purpose of reapplying the effects for 2 turns is to prevent the application message from appearing every turn.
-    if( you.weight_carried() > you.max_pickup_capacity() ) {
+    if( you.weight_carried() > ccb::domains::character::max_pickup_capacity( you ) ) {
         if( you.has_effect( effect_downed ) ) {
             you.add_effect( effect_downed, 1_turns, false, 0, true );
         } else {
@@ -584,23 +591,23 @@ void suffer::while_awake( Character &you, const int current_stim )
     }
 
     if( you.has_trait( trait_HAS_NEMESIS ) && one_turn_in( 2_minutes ) ) {
-        you.signal_nemesis();
+        ccb::domains::character::signal_nemesis( you );
     }
 
     if( you.has_trait( trait_SHOUT1 ) && one_turn_in( 6_hours ) ) {
-        you.shout();
+        ccb::domains::character::shout( you );
     }
     if( you.has_trait( trait_SHOUT2 ) && one_turn_in( 4_hours ) ) {
-        you.shout();
+        ccb::domains::character::shout( you );
     }
     if( you.has_trait( trait_SHOUT3 ) && one_turn_in( 3_hours ) ) {
-        you.shout();
+        ccb::domains::character::shout( you );
     }
     if( you.has_trait( trait_M_SPORES ) && one_turn_in( 4_hours ) ) {
-        you.spores();
+        ccb::domains::character::spores( you );
     }
     if( you.has_trait( trait_M_BLOSSOMS ) && one_turn_in( 3_hours ) ) {
-        you.blossoms();
+        ccb::domains::character::blossoms( you );
     }
 }
 
@@ -702,15 +709,15 @@ void suffer::from_asthma( Character &you, const int current_stim )
                           map_inv.has_charges( itype_smoxygen_tank, 1 );
         // check if character has an oxygenator first
         if( oxygenator ) {
-            you.mod_power_level( -bio_gills->power_trigger / 8 );
+            ccb::domains::character::mod_power_level( you,  -bio_gills->power_trigger / 8 );
             you.add_msg_if_player( m_info, _( "You use your Oxygenator to clear it up, "
                                               "then go back to sleep." ) );
         } else if( auto_use  && !you.has_bionic( bio_sleep_shutdown ) ) {
-            if( you.use_charges_if_avail( itype_inhaler, 1 ) ) {
+            if( ccb::domains::character::use_charges_if_avail( you,  itype_inhaler, 1 ) ) {
                 you.add_msg_if_player( m_info, _( "You use your inhaler and go back to sleep." ) );
                 you.add_effect( effect_took_antiasthmatic, rng( 6_hours, 12_hours ) );
-            } else if( you.use_charges_if_avail( itype_oxygen_tank, 1 ) ||
-                       you.use_charges_if_avail( itype_smoxygen_tank, 1 ) ) {
+            } else if( ccb::domains::character::use_charges_if_avail( you,  itype_oxygen_tank, 1 ) ||
+                       ccb::domains::character::use_charges_if_avail( you,  itype_smoxygen_tank, 1 ) ) {
                 you.add_msg_if_player( m_info, _( "You take a deep breath from your oxygen tank "
                                                   "and go back to sleep." ) );
             }
@@ -740,7 +747,7 @@ void suffer::from_asthma( Character &you, const int current_stim )
         }
     } else if( auto_use ) {
         int charges = 0;
-        if( you.use_charges_if_avail( itype_inhaler, 1 ) ) {
+        if( ccb::domains::character::use_charges_if_avail( you,  itype_inhaler, 1 ) ) {
             you.mod_moves( -to_moves<int>( 1_seconds ) * 0.4 );
             charges = you.charges_of( itype_inhaler );
             if( charges == 0 ) {
@@ -753,8 +760,8 @@ void suffer::from_asthma( Character &you, const int current_stim )
                                        charges );
             }
             you.add_effect( effect_took_antiasthmatic, rng( 6_hours, 12_hours ) );
-        } else if( you.use_charges_if_avail( itype_oxygen_tank, 1 ) ||
-                   you.use_charges_if_avail( itype_smoxygen_tank, 1 ) ) {
+        } else if( ccb::domains::character::use_charges_if_avail( you,  itype_oxygen_tank, 1 ) ||
+                   ccb::domains::character::use_charges_if_avail( you,  itype_smoxygen_tank, 1 ) ) {
             you.mod_moves( -to_moves<int>( 5_seconds ) ); // synched with use action
             charges = you.charges_of( itype_oxygen_tank ) + you.charges_of( itype_smoxygen_tank );
             if( charges == 0 ) {
@@ -792,8 +799,8 @@ void suffer::in_sunlight( Character &you )
     if( leafy ) {
         const bool leafier = you.has_trait( trait_LEAVES2 );
         const bool leafiest = you.has_trait( trait_LEAVES3 );
-        const double sleeve_factor = you.armwear_factor();
-        const bool has_hat = you.wearing_something_on( bodypart_id( "head" ) );
+        const double sleeve_factor = ccb::domains::character::armwear_factor( you );
+        const bool has_hat = ccb::domains::character::wearing_something_on( you,  bodypart_id( "head" ) );
         const float weather_factor = std::min( incident_sun_irradiance( get_weather().weather_id,
             calendar::turn ) / irradiance::moderate, 1.f );
         const int player_local_temp = units::to_fahrenheit( get_weather().get_temperature(
@@ -823,48 +830,48 @@ void suffer::in_sunlight( Character &you )
 
     if( ( you.has_trait( trait_TROGLO ) || you.has_trait( trait_TROGLO2 ) ) &&
         incident_sun_irradiance( get_weather().weather_id, calendar::turn ) > irradiance::moderate ) {
-        you.add_stat_modifier( ccb::sim::StatId::str, "suffer:troglo", "Sunlight", -1 );
-        you.add_stat_modifier( ccb::sim::StatId::dex, "suffer:troglo", "Sunlight", -1 );
-        you.add_miss_reason( _( "The sunlight distracts you." ), 1 );
-        you.add_stat_modifier( ccb::sim::StatId::intel, "suffer:troglo", "Sunlight", -1 );
-        you.add_stat_modifier( ccb::sim::StatId::per, "suffer:troglo", "Sunlight", -1 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo", "Sunlight", -1 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:troglo", "Sunlight", -1 );
+        ccb::domains::character::add_miss_reason( you,  _( "The sunlight distracts you." ), 1 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::intel, "suffer:troglo", "Sunlight", -1 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::per, "suffer:troglo", "Sunlight", -1 );
     }
     if( you.has_trait( trait_TROGLO2 ) &&
         incident_sun_irradiance( get_weather().weather_id, calendar::turn ) > irradiance::low ) {
-        you.add_stat_modifier( ccb::sim::StatId::str, "suffer:troglo2", "Sunlight", -1 );
-        you.add_stat_modifier( ccb::sim::StatId::dex, "suffer:troglo2", "Sunlight", -1 );
-        you.add_miss_reason( _( "The sunlight distracts you." ), 1 );
-        you.add_stat_modifier( ccb::sim::StatId::intel, "suffer:troglo2", "Sunlight", -1 );
-        you.add_stat_modifier( ccb::sim::StatId::per, "suffer:troglo2", "Sunlight", -1 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo2", "Sunlight", -1 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:troglo2", "Sunlight", -1 );
+        ccb::domains::character::add_miss_reason( you,  _( "The sunlight distracts you." ), 1 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::intel, "suffer:troglo2", "Sunlight", -1 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::per, "suffer:troglo2", "Sunlight", -1 );
     }
     if( you.has_flag( json_flag_DAYFEAR ) ) {
-        you.add_stat_modifier( ccb::sim::StatId::str, "suffer:dayfear", "Sunlight", -2 );
-        you.add_stat_modifier( ccb::sim::StatId::dex, "suffer:dayfear", "Sunlight", -2 );
-        you.add_miss_reason( _( "You fear the sunlight!" ), 2 );
-        you.add_stat_modifier( ccb::sim::StatId::intel, "suffer:dayfear", "Sunlight", -2 );
-        you.add_stat_modifier( ccb::sim::StatId::per, "suffer:dayfear", "Sunlight", -2 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:dayfear", "Sunlight", -2 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:dayfear", "Sunlight", -2 );
+        ccb::domains::character::add_miss_reason( you,  _( "You fear the sunlight!" ), 2 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::intel, "suffer:dayfear", "Sunlight", -2 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::per, "suffer:dayfear", "Sunlight", -2 );
     }
     if( you.has_trait( trait_TROGLO3 ) ) {
-        you.add_stat_modifier( ccb::sim::StatId::str, "suffer:troglo3", "Sunlight", -4 );
-        you.add_stat_modifier( ccb::sim::StatId::dex, "suffer:troglo3", "Sunlight", -4 );
-        you.add_miss_reason( _( "You can't stand the sunlight!" ), 4 );
-        you.add_stat_modifier( ccb::sim::StatId::intel, "suffer:troglo3", "Sunlight", -4 );
-        you.add_stat_modifier( ccb::sim::StatId::per, "suffer:troglo3", "Sunlight", -4 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo3", "Sunlight", -4 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:troglo3", "Sunlight", -4 );
+        ccb::domains::character::add_miss_reason( you,  _( "You can't stand the sunlight!" ), 4 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::intel, "suffer:troglo3", "Sunlight", -4 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::per, "suffer:troglo3", "Sunlight", -4 );
     }
 }
 
-std::map<bodypart_id, float> Character::bodypart_exposure()
+std::map<bodypart_id, float> ccb::domains::character::bodypart_exposure( Character &char_self )
 {
     std::map<bodypart_id, float> bp_exposure;
     // May need to iterate over all body parts several times, so make a copy
-    const std::vector<bodypart_id> all_body_parts = get_all_body_parts();
+    const std::vector<bodypart_id> all_body_parts = char_self.get_all_body_parts();
 
     // Initially, all parts are assumed to be fully exposed
     for( const bodypart_id &bp : all_body_parts ) {
         bp_exposure[bp] = 1.0f;
     }
     // For every item worn, for every body part, adjust coverage
-    inventory_.worn.bodypart_exposure( bp_exposure, all_body_parts );
+    char_self.inventory_state().worn.bodypart_exposure( bp_exposure, all_body_parts );
     return bp_exposure;
 }
 
@@ -915,7 +922,7 @@ void suffer::from_sunburn( Character &you, bool severe )
     }
 
     // TODO: Could factor bodypart_exposure out of Character too
-    std::map<bodypart_id, float> bp_exposure = you.bodypart_exposure();
+    std::map<bodypart_id, float> bp_exposure = ccb::domains::character::bodypart_exposure( you );
 
     enum Sunburn { None, Focus_Loss, Pain, Damage };
 
@@ -981,13 +988,13 @@ void suffer::from_sunburn( Character &you, bool severe )
                 you.get_wielded_item()->has_flag( flag_RAIN_PROTECT ) )
                 || ( ( bp == body_part_hand_l || bp == body_part_hand_r )
                      && you.worn_with_flag( flag_POCKETS )
-                     && you.can_use_pockets() )
+                     && ccb::domains::character::can_use_pockets( you ) )
                 || ( bp == body_part_head
                      && you.worn_with_flag( flag_HOOD )
-                     && you.can_use_hood() )
+                     && ccb::domains::character::can_use_hood( you ) )
                 || ( bp == body_part_mouth
                      && you.worn_with_flag( flag_COLLAR )
-                     && you.can_use_collar() ) ) ) {
+                     && ccb::domains::character::can_use_collar( you ) ) ) ) {
             // Eyes suffer even in the presence of the checks in this branch!
             // Umbrellas can keep the sun off all bodyparts
             // Pockets can keep the sun off your hands if you don't wield a too large item
@@ -1153,7 +1160,7 @@ void suffer::from_other_mutations( Character &you )
             if( bp == bodypart_id( "head" ) ) {
                 continue;
             }
-            int sores_pain = 5 + 0.4 * std::abs( you.encumb( bp ) );
+            int sores_pain = 5 + 0.4 * std::abs( ccb::domains::character::encumb( you,  bp ) );
             if( you.get_pain() < sores_pain ) {
                 you.set_pain( sores_pain );
             }
@@ -1224,7 +1231,7 @@ void suffer::from_radiation( Character &you )
 {
     map &here = get_map();
     // get radioactive leak level of your inventory
-    float item_radiation = you.get_leak_level();
+    float item_radiation = ccb::domains::character::get_leak_level( you );
     const int map_radiation = here.get_radiation( you.pos_bub() );
     float rads = map_radiation / 100.0f + item_radiation / 10.0f;
 
@@ -1243,11 +1250,11 @@ void suffer::from_radiation( Character &you )
         3_hours : 30_minutes ) );
 
     bool has_helmet = false;
-    const bool power_armored = you.is_wearing_power_armor( &has_helmet );
+    const bool power_armored = ccb::domains::character::is_wearing_power_armor( you,  &has_helmet );
     const bool rad_resist = power_armored || you.worn_with_flag( flag_RAD_RESIST );
 
     if( rad_mut > 0 ) {
-        const bool kept_in = you.is_rad_immune() || ( rad_resist && !one_in( 4 ) );
+        const bool kept_in = ccb::domains::character::is_rad_immune( you ) || ( rad_resist && !one_in( 4 ) );
         if( kept_in ) {
             // As if standing on a map tile with radiation level equal to rad_mut
             rads += rad_mut / 100.0f;
@@ -1267,7 +1274,7 @@ void suffer::from_radiation( Character &you )
     }
 
     // Used to control vomiting from radiation to make it not-annoying
-    bool radiation_increasing = you.irradiate( rads );
+    bool radiation_increasing = ccb::domains::character::irradiate( you,  rads );
 
     if( radiation_increasing && calendar::once_every( 3_minutes ) ) {
         if( you.has_bionic( bio_geiger ) ) {
@@ -1336,7 +1343,7 @@ void suffer::from_radiation( Character &you )
 void suffer::from_bad_bionics( Character &you )
 {
     // Negative bionics effects
-    if( you.has_bionic( bio_synlungs ) && !you.has_active_bionic( bio_synlungs ) &&
+    if( you.has_bionic( bio_synlungs ) && !ccb::domains::character::has_active_bionic( you,  bio_synlungs ) &&
         !you.has_effect( effect_narcosis ) ) {
         if( you.get_power_level() >= bio_synlungs->power_trigger ) {
             std::optional<bionic *> bio_opt = you.find_bionic_by_type( bio_synlungs );
@@ -1356,7 +1363,7 @@ void suffer::from_bad_bionics( Character &you )
             you.add_msg_if_player( m_bad, _( "You experience an electrical discharge!" ) );
         }
         you.mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
-        you.mod_power_level( -bio_dis_shock->power_trigger );
+        ccb::domains::character::mod_power_level( you,  -bio_dis_shock->power_trigger );
 
         item_location weapon = you.get_wielded_item();
         if( weapon && weapon->typeId() == itype_e_handcuffs && weapon->charges > 0 ) {
@@ -1382,7 +1389,7 @@ void suffer::from_bad_bionics( Character &you )
     }
     if( you.has_bionic( bio_power_weakness ) && you.has_max_power() &&
         you.get_power_level() >= you.get_max_power_level() * .75 ) {
-        you.add_stat_modifier( ccb::sim::StatId::str, "suffer:bio_power_weakness",
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:bio_power_weakness",
                                "Power Weakness", -3 );
     }
     if( you.has_bionic( bio_radleak ) && one_turn_in( 300_minutes ) ) {
@@ -1532,8 +1539,8 @@ static void apply_weariness( Character &you, int level, int old )
 
 void suffer::from_exertion( Character &you )
 {
-    int new_weary_level = you.weariness_level();
-    float max_activity = you.maximum_exertion_level();
+    int new_weary_level = ccb::domains::character::weariness_level( you );
+    float max_activity = ccb::domains::character::maximum_exertion_level( you );
 
     // Only if there are changes (duh)
     if( new_weary_level != you.metabolism().old_weary_level ) {
@@ -1715,7 +1722,7 @@ void suffer::from_artifact_resonance( Character &you, int amt )
                 you.add_msg_player_or_npc( m_bad, _( "You are suddenly beset with agonizing, unbearable pain." ),
                                            _( "<npcname> suddenly cries out in agony." ) );
                 you.mod_pain( 100 );
-                you.shout();
+                ccb::domains::character::shout( you );
             } else if( rng_outcome == 2 ) {
                 you.add_msg_player_or_npc( m_bad, _( "The air folds and distorts around you." ),
                                            _( "The air folds and distorts around <npcname>." ) );
@@ -1723,8 +1730,8 @@ void suffer::from_artifact_resonance( Character &you, int amt )
             } else if( rng_outcome == 3 ) {
                 you.add_msg_player_or_npc( m_bad, _( "You're bombarded with radioactive energy!" ),
                                            _( "<npcname> is bombarded with radioactive energy!" ) );
-                you.irradiate( 5, true );
-                you.irradiate( 45, false );
+                ccb::domains::character::irradiate( you,  5, true );
+                ccb::domains::character::irradiate( you,  45, false );
             }
         } else if( amt > 4500 && one_in( 2 ) ) {
             //bad effects from moderately high resonance
@@ -1744,7 +1751,7 @@ void suffer::from_artifact_resonance( Character &you, int amt )
                 you.add_msg_player_or_npc( m_bad,
                                            _( "The air suddenly crackles around you." ),
                                            _( "The air suddenly crackles around <npcname>." ) );
-                you.irradiate( 10, false );
+                ccb::domains::character::irradiate( you,  10, false );
             }
         } else {
             //mild effects from somewhat high resonance
@@ -1765,64 +1772,64 @@ void suffer::from_artifact_resonance( Character &you, int amt )
     }
 }
 
-void Character::suffer()
+void ccb::domains::character::suffer( Character &char_self )
 {
-    const int current_stim = get_stim();
+    const int current_stim = char_self.get_stim();
 
-    for( const bodypart_id &bp : get_all_body_parts( get_body_part_flags::only_main ) ) {
-        if( is_limb_broken( bp ) ) {
-            add_effect( effect_disabled, 1_turns, bp, true );
+    for( const bodypart_id &bp : char_self.get_all_body_parts( get_body_part_flags::only_main ) ) {
+        if( char_self.is_limb_broken( bp ) ) {
+            char_self.add_effect( effect_disabled, 1_turns, bp, true );
         }
     }
 
-    units::energy trickle = enchantment_cache->modify_value( enchant_vals::mod::POWER_TRICKLE,
+    units::energy trickle = char_self.enchantment_cache->modify_value( enchant_vals::mod::POWER_TRICKLE,
         0_J );
     if( trickle != 0_J ) {
-        mod_power_level( trickle );
+        ccb::domains::character::mod_power_level( char_self,  trickle );
     }
 
-    for( bionic &bio : *body_state_.my_bionics ) {
-        process_bionic( bio );
+    for( bionic &bio : *char_self.body_state().my_bionics ) {
+        char_self.process_bionic( bio );
     }
 
-    for( const trait_id &mut_id : get_functioning_mutations() ) {
+    for( const trait_id &mut_id : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         if( calendar::once_every( 1_seconds ) &&
-            enchantment_cache->modify_value( enchant_vals::mod::WEAKNESS_TO_WATER,
+            char_self.enchantment_cache->modify_value( enchant_vals::mod::WEAKNESS_TO_WATER,
                                              0 ) != 0 ) {
-            suffer::water_damage( *this );
+            suffer::water_damage( char_self );
         }
-        if( has_active_mutation( mut_id ) || ( !mut_id->activated &&
+        if( char_self.has_active_mutation( mut_id ) || ( !mut_id->activated &&
                                                ( !mut_id->processed_eocs.empty() || mut_id->platform_on_process ) ) ) {
-            suffer::mutation_power( *this, mut_id );
+            suffer::mutation_power( char_self, mut_id );
         }
     }
 
-    if( has_flag( json_flag_GRAB ) ) {
-        suffer::while_grabbed( *this );
+    if( char_self.has_flag( json_flag_GRAB ) ) {
+        suffer::while_grabbed( char_self );
     }
 
-    if( underwater ) {
-        suffer::while_underwater( *this );
+    if( char_self.underwater ) {
+        suffer::while_underwater( char_self );
     }
 
-    suffer::from_addictions( *this );
+    suffer::from_addictions( char_self );
 
-    if( !in_sleep_state() ) {
-        suffer::while_awake( *this, current_stim );
+    if( !char_self.in_sleep_state() ) {
+        suffer::while_awake( char_self, current_stim );
     } // Done with while-awake-only effects
 
-    if( has_trait( trait_ASTHMA ) ) {
-        suffer::from_asthma( *this, current_stim );
+    if( char_self.has_trait( trait_ASTHMA ) ) {
+        suffer::from_asthma( char_self, current_stim );
     }
 
-    suffer::in_sunlight( *this );
-    suffer::from_exertion( *this );
-    suffer::from_item_dropping( *this );
-    suffer::from_other_mutations( *this );
-    suffer::from_radiation( *this );
-    suffer::from_bad_bionics( *this );
-    suffer::from_stimulants( *this, current_stim );
-    int sleep_deprivation = in_sleep_state() ? 0 : get_sleep_deprivation();
+    suffer::in_sunlight( char_self );
+    suffer::from_exertion( char_self );
+    suffer::from_item_dropping( char_self );
+    suffer::from_other_mutations( char_self );
+    suffer::from_radiation( char_self );
+    suffer::from_bad_bionics( char_self );
+    suffer::from_stimulants( char_self, current_stim );
+    int sleep_deprivation = char_self.in_sleep_state() ? 0 : char_self.get_sleep_deprivation();
     // Stimulants can lessen the PERCEIVED effects of sleep deprivation, but
     // they do nothing to cure it. As such, abuse is even more dangerous now.
     if( current_stim > 0 ) {
@@ -1832,50 +1839,50 @@ void Character::suffer()
         sleep_deprivation -= current_stim * 50;
     }
 
-    suffer::without_sleep( *this, sleep_deprivation );
-    suffer::from_tourniquet( *this );
+    suffer::without_sleep( char_self, sleep_deprivation );
+    suffer::from_tourniquet( char_self );
     //Suffer from enchantments
-    enchantment_cache->activate_passive( *this );
+    char_self.enchantment_cache->activate_passive( char_self );
     if( calendar::once_every( 30_minutes ) ) {
-        int healthy_mod = enchantment_cache->modify_value( enchant_vals::mod::MOD_HEALTH, 0 );
-        int healthy_mod_cap = enchantment_cache->modify_value( enchant_vals::mod::MOD_HEALTH_CAP, 0 );
-        mod_daily_health( healthy_mod, healthy_mod_cap );
+        int healthy_mod = char_self.enchantment_cache->modify_value( enchant_vals::mod::MOD_HEALTH, 0 );
+        int healthy_mod_cap = char_self.enchantment_cache->modify_value( enchant_vals::mod::MOD_HEALTH_CAP, 0 );
+        char_self.mod_daily_health( healthy_mod, healthy_mod_cap );
     }
 }
 
-bool Character::irradiate( float rads, bool bypass )
+bool ccb::domains::character::irradiate( Character &char_self,  float rads, bool bypass )
 {
     int rad_mut = 0;
-    if( has_trait( trait_RADIOACTIVE3 ) ) {
+    if( char_self.has_trait( trait_RADIOACTIVE3 ) ) {
         rad_mut = 3;
-    } else if( has_trait( trait_RADIOACTIVE2 ) ) {
+    } else if( char_self.has_trait( trait_RADIOACTIVE2 ) ) {
         rad_mut = 2;
-    } else if( has_trait( trait_RADIOACTIVE1 ) ) {
+    } else if( char_self.has_trait( trait_RADIOACTIVE1 ) ) {
         rad_mut = 1;
     }
 
     if( rads > 0 ) {
         bool has_helmet = false;
-        const bool power_armored = is_wearing_power_armor( &has_helmet );
-        const bool rad_resist = power_armored || worn_with_flag( flag_RAD_RESIST );
+        const bool power_armored = ccb::domains::character::is_wearing_power_armor( char_self,  &has_helmet );
+        const bool rad_resist = power_armored || char_self.worn_with_flag( flag_RAD_RESIST );
 
-        if( is_rad_immune() && !bypass ) {
+        if( ccb::domains::character::is_rad_immune( char_self ) && !bypass ) {
             // Power armor and some high-tech gear protects completely from radiation
             rads = 0.0f;
         } else if( rad_resist && !bypass ) {
             rads /= 4.0f;
         }
 
-        if( has_effect( effect_iodine ) ) {
+        if( char_self.has_effect( effect_iodine ) ) {
             // Radioactive mutation makes iodine less efficient (but more useful)
             rads *= 0.3f + 0.1f * rad_mut;
         }
 
         int rads_max = roll_remainder( rads );
-        mod_rad( rng( 0, rads_max ) );
+        char_self.mod_rad( rng( 0, rads_max ) );
 
         // Apply rads to any radiation badges that are exposed (worn or wielded)
-        for( item *const it : inv_dump() ) {
+        for( item *const it : char_self.inv_dump() ) {
             if( !it->has_flag( json_flag_RAD_DETECT ) ) {
                 continue;
             }
@@ -1892,7 +1899,7 @@ bool Character::irradiate( float rads, bool bypass )
             it->irradiation += delta;
 
             // If in inventory (not worn), don't print anything.
-            if( inventory_.inv->has_item( *it ) ) {
+            if( char_self.inventory_state().inv->has_item( *it ) ) {
                 continue;
             }
 
@@ -1904,7 +1911,7 @@ bool Character::irradiate( float rads, bool bypass )
             }
 
             //~ %1$s = previous badge color, %2%s = current badge color
-            add_msg_if_player( m_bad, _( "Your radiation badge changes from %1$s to %2$s!" ),
+            char_self.add_msg_if_player( m_bad, _( "Your radiation badge changes from %1$s to %2$s!" ),
                                col_before, col_after );
         }
 
@@ -1915,12 +1922,12 @@ bool Character::irradiate( float rads, bool bypass )
     return false;
 }
 
-void Character::mend( int rate_multiplier )
+void ccb::domains::character::mend( Character &char_self,  int rate_multiplier )
 {
     // Wearing splints can slowly mend a broken limb back to 1 hp.
     bool any_broken = false;
-    for( const bodypart_id &bp : get_all_body_parts() ) {
-        if( is_limb_broken( bp ) ) {
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
+        if( char_self.is_limb_broken( bp ) ) {
             any_broken = true;
             break;
         }
@@ -1935,47 +1942,47 @@ void Character::mend( int rate_multiplier )
     // Being under effect is 50% slowdown
     // Being addicted but not under effect scales from 25% slowdown to 75% slowdown
     // The improvement from being intoxicated over withdrawal is intended
-    if( has_effect( effect_cig ) ) {
+    if( char_self.has_effect( effect_cig ) ) {
         healing_factor *= 0.5;
     } else {
-        healing_factor *= addiction_scaling( 0.25f, 0.75f, addiction_level( addiction_nicotine ) );
+        healing_factor *= addiction_scaling( 0.25f, 0.75f, ccb::domains::character::addiction_level( char_self,  addiction_nicotine ) );
     }
 
-    if( has_effect( effect_drunk ) ) {
+    if( char_self.has_effect( effect_drunk ) ) {
         healing_factor *= 0.5;
     } else {
-        healing_factor *= addiction_scaling( 0.25f, 0.75f, addiction_level( addiction_alcohol ) );
+        healing_factor *= addiction_scaling( 0.25f, 0.75f, ccb::domains::character::addiction_level( char_self,  addiction_alcohol ) );
     }
 
-    if( get_rad() > 0 && !has_trait( trait_RADIOGENIC ) ) {
-        healing_factor *= clamp( ( 1000.0f - get_rad() ) / 1000.0f, 0.0f, 1.0f );
+    if( char_self.get_rad() > 0 && !char_self.has_trait( trait_RADIOGENIC ) ) {
+        healing_factor *= clamp( ( 1000.0f - char_self.get_rad() ) / 1000.0f, 0.0f, 1.0f );
     }
 
     // Bed rest speeds up mending
-    if( has_effect( effect_sleep ) ) {
+    if( char_self.has_effect( effect_sleep ) ) {
         healing_factor *= 4.0;
-    } else if( get_sleepiness() > sleepiness_levels::DEAD_TIRED ) {
+    } else if( char_self.get_sleepiness() > sleepiness_levels::DEAD_TIRED ) {
         // but being dead tired does not...
         healing_factor *= 0.75;
     } else {
         // If not dead tired, resting without sleep also helps
-        healing_factor *= 1.0f + rest_quality();
+        healing_factor *= 1.0f + ccb::domains::character::rest_quality( char_self );
     }
 
     // Being healthy helps.
-    healing_factor *= 1.0f + get_lifestyle() / 200.0f;
+    healing_factor *= 1.0f + char_self.get_lifestyle() / 200.0f;
 
     // Very hungry starts lowering the chance
     // square rooting the value makes the numbers drop off faster when below 1
-    healing_factor *= std::sqrt( static_cast<float>( get_stored_kcal() ) / static_cast<float>
-                                 ( get_healthy_kcal() ) );
+    healing_factor *= std::sqrt( static_cast<float>( char_self.get_stored_kcal() ) / static_cast<float>
+                                 ( char_self.get_healthy_kcal() ) );
     // Similar for thirst - starts at very thirsty, drops to 0 ~halfway between two last statuses
-    healing_factor *= 1.0f - clamp( ( get_thirst() - 80.0f ) / 300.0f, 0.0f, 1.0f );
+    healing_factor *= 1.0f - clamp( ( char_self.get_thirst() - 80.0f ) / 300.0f, 0.0f, 1.0f );
 
     // Mutagenic healing factor!
     bool needs_splint = true;
 
-    healing_factor = enchantment_cache->modify_value( enchant_vals::mod::MENDING_MODIFIER,
+    healing_factor = char_self.enchantment_cache->modify_value( enchant_vals::mod::MENDING_MODIFIER,
         healing_factor );
 
     add_msg_debug( debugmode::DF_CHAR_HEALTH, "Limb mend healing factor: %.2f", healing_factor );
@@ -1984,9 +1991,9 @@ void Character::mend( int rate_multiplier )
         return;
     }
 
-    for( const bodypart_id &bp : get_all_body_parts() ) {
-        const bool broken = is_limb_broken( bp );
-        needs_splint = !has_flag( json_flag_MEND_ALL );
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
+        const bool broken = char_self.is_limb_broken( bp );
+        needs_splint = !char_self.has_flag( json_flag_MEND_ALL );
         if( !broken ) {
             continue;
         }
@@ -1995,52 +2002,52 @@ void Character::mend( int rate_multiplier )
             needs_splint = false;
         }
 
-        if( needs_splint && !worn_with_flag( flag_SPLINT,  bp ) ) {
+        if( needs_splint && !char_self.worn_with_flag( flag_SPLINT,  bp ) ) {
             continue;
         }
 
         healing_factor *= bp->mend_rate;
 
         const time_duration dur_inc = 1_turns * roll_remainder( rate_multiplier * healing_factor );
-        effect &eff = get_effect( effect_mending, bp );
+        effect &eff = char_self.get_effect( effect_mending, bp );
         if( eff.is_null() ) {
-            add_effect( effect_mending, dur_inc, bp, true );
+            char_self.add_effect( effect_mending, dur_inc, bp, true );
             continue;
         }
 
         eff.set_duration( eff.get_duration() + dur_inc );
 
         if( eff.get_duration() >= eff.get_max_duration() ) {
-            set_part_hp_cur( bp, 1 );
-            remove_effect( effect_mending, bp );
-            get_event_bus().send<event_type::broken_bone_mends>( getID(), bp );
+            char_self.set_part_hp_cur( bp, 1 );
+            char_self.remove_effect( effect_mending, bp );
+            get_event_bus().send<event_type::broken_bone_mends>( char_self.getID(), bp );
             //~ %s is bodypart
-            add_msg_if_player( m_good, _( "Your %s has started to mend!" ),
+            char_self.add_msg_if_player( m_good, _( "Your %s has started to mend!" ),
                                body_part_name( bp ) );
         }
     }
 }
 
-void Character::drench( int saturation, const body_part_set &flags, bool ignore_waterproof )
+void ccb::domains::character::drench( Character &char_self,  int saturation, const body_part_set &flags, bool ignore_waterproof )
 {
-    bool in_shell = has_active_mutation( trait_SHELL2 ) ||
-                    has_active_mutation( trait_SHELL3 );
+    bool in_shell = char_self.has_active_mutation( trait_SHELL2 ) ||
+                    char_self.has_active_mutation( trait_SHELL3 );
     if( saturation < 1 ) {
         return;
     }
 
     // OK, water gets in your AEP suit or whatever.  It wasn't built to keep you dry.
-    if( has_trait( trait_DEBUG_NOTEMP ) || in_shell ||
-        ( !ignore_waterproof && is_waterproof( flags ) ) ) {
+    if( char_self.has_trait( trait_DEBUG_NOTEMP ) || in_shell ||
+        ( !ignore_waterproof && ccb::domains::character::is_waterproof( char_self,  flags ) ) ) {
         return;
     }
 
     // Make the body wet
-    for( const bodypart_id &bp : get_all_body_parts() ) {
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
         // Different body parts have different size, they can only store so much water
         int bp_wetness_max = 0;
         if( flags.test( bp.id() ) ) {
-            bp_wetness_max = get_part_drench_capacity( bp );
+            bp_wetness_max = char_self.get_part_drench_capacity( bp );
         }
 
         if( bp_wetness_max == 0 ) {
@@ -2051,37 +2058,37 @@ void Character::drench( int saturation, const body_part_set &flags, bool ignore_
         int wetness_increment = ignore_waterproof ? 100 : bp->drench_increment;
         // Respect maximums
         const int wetness_max = std::min( source_wet_max, bp_wetness_max );
-        const int curr_wetness = get_part_wetness( bp );
+        const int curr_wetness = char_self.get_part_wetness( bp );
         if( curr_wetness < wetness_max ) {
-            set_part_wetness( bp, std::min( wetness_max, curr_wetness + wetness_increment * 100 ) );
+            char_self.set_part_wetness( bp, std::min( wetness_max, curr_wetness + wetness_increment * 100 ) );
         }
     }
-    const int torso_wetness = get_part_wetness( bodypart_id( "torso" ) );
-    if( torso_wetness >= get_part_drench_capacity( bodypart_id( "torso" ) ) / 2.0 &&
-        has_effect( effect_masked_scent ) &&
-        !maybe_get_value( "waterproof_scent" ) ) {
-        add_msg_if_player( m_info, _( "The water washes away the scent." ) );
-        restore_scent();
+    const int torso_wetness = char_self.get_part_wetness( bodypart_id( "torso" ) );
+    if( torso_wetness >= char_self.get_part_drench_capacity( bodypart_id( "torso" ) ) / 2.0 &&
+        char_self.has_effect( effect_masked_scent ) &&
+        !char_self.maybe_get_value( "waterproof_scent" ) ) {
+        char_self.add_msg_if_player( m_info, _( "The water washes away the scent." ) );
+        ccb::domains::character::restore_scent( char_self );
     }
 
-    if( enchantment_cache->modify_value( enchant_vals::mod::WEAKNESS_TO_WATER, 0 ) > 0 ) {
-        add_msg_if_player( m_bad, _( "You feel the water burning your skin." ) );
-    } else if( enchantment_cache->modify_value( enchant_vals::mod::WEAKNESS_TO_WATER, 0 ) < 0 &&
+    if( char_self.enchantment_cache->modify_value( enchant_vals::mod::WEAKNESS_TO_WATER, 0 ) > 0 ) {
+        char_self.add_msg_if_player( m_bad, _( "You feel the water burning your skin." ) );
+    } else if( char_self.enchantment_cache->modify_value( enchant_vals::mod::WEAKNESS_TO_WATER, 0 ) < 0 &&
                one_in( 300 ) ) {
-        add_msg_if_player( m_good, _( "You feel the water runs on your skin, making you feel better." ) );
+        char_self.add_msg_if_player( m_good, _( "You feel the water runs on your skin, making you feel better." ) );
     }
 
     // Remove onfire effect
     if( saturation > 10 || x_in_y( saturation, 10 ) ) {
-        remove_effect( effect_onfire );
+        char_self.remove_effect( effect_onfire );
     }
 }
 
-void Character::apply_wetness_morale( units::temperature temperature )
+void ccb::domains::character::apply_wetness_morale( Character &char_self,  units::temperature temperature )
 {
     // First, a quick check if we have any wetness to calculate morale from
     // Faster than checking all worn items for friendliness
-    if( !has_atleast_one_wet_part() ) {
+    if( !char_self.has_atleast_one_wet_part() ) {
         return;
     }
 
@@ -2091,15 +2098,15 @@ void Character::apply_wetness_morale( units::temperature temperature )
     const double global_temperature_mod = -1.0 + ( 2.0 * temperature_f / 100.0 );
 
     int total_morale = 0;
-    const body_part_set wet_friendliness = exclusive_flag_coverage( flag_WATER_FRIENDLY );
-    for( const bodypart_id &bp : get_all_body_parts() ) {
+    const body_part_set wet_friendliness = ccb::domains::character::exclusive_flag_coverage( char_self,  flag_WATER_FRIENDLY );
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
         // Sum of body wetness can go up to 103
-        const int part_drench = get_part_wetness( bp ) / 100;
+        const int part_drench = char_self.get_part_wetness( bp ) / 100;
         if( part_drench == 0 ) {
             continue;
         }
 
-        const std::array<int, NUM_WATER_TOLERANCE> &part_arr = get_part_mut_drench( bp );
+        const std::array<int, NUM_WATER_TOLERANCE> &part_arr = char_self.get_part_mut_drench( bp );
         const int part_ignored = part_arr[WT_IGNORED];
         const int part_neutral = part_arr[WT_NEUTRAL];
         const int part_good    = part_arr[WT_GOOD];
@@ -2126,7 +2133,7 @@ void Character::apply_wetness_morale( units::temperature temperature )
 
         // Clamp to [COLD,HOT]
         const units::temperature part_temperature =
-            std::min( BODYTEMP_HOT, std::max( BODYTEMP_COLD, get_part_temp_cur( bp ) ) );
+            std::min( BODYTEMP_HOT, std::max( BODYTEMP_COLD, char_self.get_part_temp_cur( bp ) ) );
         // 0.0 at COLD, 1.0 at HOT
         const double part_mod = ( part_temperature - BODYTEMP_COLD ) /
                                 ( BODYTEMP_HOT - BODYTEMP_COLD );
@@ -2159,7 +2166,7 @@ void Character::apply_wetness_morale( units::temperature temperature )
     }
 
     // Sensitivity scales how much being wet affects morale, ±50% across 0..500.
-    const double sens_mult = clamp( 1.0 + 0.5 * std::log( std::clamp( get_sensitive(), 1,
+    const double sens_mult = clamp( 1.0 + 0.5 * std::log( std::clamp( ccb::domains::character::get_sensitive( char_self ), 1,
         500 ) / 100.0 ) / std::log( 5.0 ), 0.5, 1.5 );
     const int scaled_effect = round( morale_effect * sens_mult );
     if( scaled_effect != 0 || morale_effect == 0 ) {
@@ -2167,7 +2174,7 @@ void Character::apply_wetness_morale( units::temperature temperature )
     }
 
     // 61_seconds because decay is applied in 1_minutes increments
-    add_morale( morale_wet, morale_effect, total_morale, 61_seconds, 61_seconds, true );
+    char_self.add_morale( morale_wet, morale_effect, total_morale, 61_seconds, 61_seconds, true );
 }
 
 void Character::add_addiction( const addiction_id &type, int strength )
@@ -2218,9 +2225,9 @@ void Character::add_addiction( const addiction_id &type, int strength )
     }
 }
 
-bool Character::has_addiction( const addiction_id &type ) const
+bool ccb::domains::character::has_addiction( const Character &char_self,  const addiction_id &type )
 {
-    return std::any_of( metabolism_.addictions.begin(), metabolism_.addictions.end(),
+    return std::any_of( char_self.metabolism().addictions.begin(), char_self.metabolism().addictions.end(),
     [type]( const addiction & ad ) {
         return ad.type == type && ad.intensity >= MIN_ADDICTION_LEVEL;
     } );
@@ -2239,11 +2246,11 @@ void Character::rem_addiction( const addiction_id &type )
     }
 }
 
-int Character::addiction_level( const addiction_id &type ) const
+int ccb::domains::character::addiction_level( const Character &char_self,  const addiction_id &type )
 {
-    auto iter = std::find_if( metabolism_.addictions.begin(), metabolism_.addictions.end(),
+    auto iter = std::find_if( char_self.metabolism().addictions.begin(), char_self.metabolism().addictions.end(),
     [type]( const addiction & ad ) {
         return ad.type == type;
     } );
-    return iter != metabolism_.addictions.end() ? iter->intensity : 0;
+    return iter != char_self.metabolism().addictions.end() ? iter->intensity : 0;
 }

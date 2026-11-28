@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <pimpl.h>
@@ -34,8 +35,8 @@ TEST_CASE( "lua_platform_spell_level_query_matches_native_math_scope",
     npc beta;
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 6411 ), true );
-    beta.setID( character_id( 6412 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 6411 ), true );
+    ccb::domains::character::setID( beta,  character_id( 6412 ), true );
     platform::register_npc_handle_identity( beta );
     const on_out_of_scope retire_beta( [&]() {
         platform::retire_npc_handle_identity( beta );

@@ -46,6 +46,12 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -137,7 +143,7 @@ bool valid_vehicle_management( Character &who, map &here, vehicle &target,
         }
         const npc *member = g->critter_by_id<npc>( choice.crew );
         return member && member != &who && !member->is_dead_state() && !member->is_hallucination() &&
-               !member->is_player_controlled() && member->is_ally( who ) &&
+               !ccb::domains::character::is_player_controlled( *(member) ) && member->is_ally( who ) &&
                ( member->is_walking_with() || member->is_player_ally() );
     }
     if( !target.is_appliance() || rl_dist( who.pos_abs(), position ) > 1 ) {
@@ -200,7 +206,7 @@ bool execute_vehicle_management( Character &who, map &here, vehicle &target,
         const point_rel_ms mount = selected.mount;
         target.separate_from_grid( here, mount, who );
         if( actor && context ) {
-            who.pause();
+            ccb::domains::character::pause( who );
         }
     }
     return true;
@@ -208,8 +214,8 @@ bool execute_vehicle_management( Character &who, map &here, vehicle &target,
 
 bool has_remote_controller( const Character &who )
 {
-    return who.has_active_bionic( bionic_id( "bio_remote" ) ) ||
-           who.has_active_item( itype_id( "remotevehcontrol" ) );
+    return ccb::domains::character::has_active_bionic( who,  bionic_id( "bio_remote" ) ) ||
+           ccb::domains::character::has_active_item( who,  itype_id( "remotevehcontrol" ) );
 }
 
 bool connection_available( const Character &who, map &here, const vehicle &target )
@@ -803,7 +809,7 @@ std::optional<vehicle_control_selection> query_vehicle_control( Character &who, 
             who.add_msg_if_player( _( "Something you are wearing hinders the use of both hands." ) );
             return std::nullopt;
         }
-        if( !who.has_two_arms_lifting() || weapon->is_two_handed( who ) ) {
+        if( !ccb::domains::character::has_two_arms_lifting( who ) || weapon->is_two_handed( who ) ) {
             selection.weapon_id = weapon->uid().get_value();
             selection.unwield = query_item_disposition( who, weapon,
                                 _( "Put your weapon away to use the vehicle controls?" ) );
@@ -1131,7 +1137,7 @@ bool execute_vehicle_control( Character &who, map &here,
         if( weapon && who.worn_with_flag( flag_RESTRICT_HANDS ) ) {
             return false;
         }
-        if( weapon && ( !who.has_two_arms_lifting() || weapon->is_two_handed( who ) ) ) {
+        if( weapon && ( !ccb::domains::character::has_two_arms_lifting( who ) || weapon->is_two_handed( who ) ) ) {
             if( !selection.unwield || weapon->uid().get_value() != selection.weapon_id ||
                 !execute_item_disposition( who, weapon, *selection.unwield ) ) {
                 return false;
@@ -1369,7 +1375,7 @@ bool cata_mp::client_siphon_vehicle( Character &who, map &here, vehicle &target,
     }
     bool drink_theft = false;
     if( choice.destination->kind == LD_CONSUME ) {
-        if( !who.will_eat( contents, true ).success() || !current() ||
+        if( !ccb::domains::character::will_eat( who,  contents, true ).success() || !current() ||
             !query_consumption_ownership( contents, who ) || !current() ) {
             return true;
         }

@@ -13,6 +13,10 @@
 #include "player_helpers.h"
 #include "point.h"
 #include "type_id.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 // Cardio Fitness
 // --------------
@@ -67,7 +71,7 @@ static int running_steps( Character &they, const ter_str_id &terrain = ter_t_pav
 {
     map &here = get_map();
     // Please take off your shoes when entering, and no NPCs allowed
-    REQUIRE_FALSE( they.is_wearing_shoes() );
+    REQUIRE_FALSE( ccb::domains::character::is_wearing_shoes( they ) );
     REQUIRE_FALSE( they.is_npc() );
     // You put your left foot in, you put your right foot in
     const tripoint_bub_ms left = they.pos_bub();
@@ -89,7 +93,7 @@ static int running_steps( Character &they, const ter_str_id &terrain = ter_t_pav
     they.set_stamina( last_stamina );
     they.set_movement_mode( move_mode_run );
     // Run as long as possible
-    while( they.can_run() && steps < STOP_STEPS ) {
+    while( ccb::domains::character::can_run( they ) && steps < STOP_STEPS ) {
         // Step right on even steps, left on odd steps
         if( steps % 2 == 0 ) {
             REQUIRE( they.pos_bub() == left );
@@ -141,7 +145,7 @@ static void check_trait_cardio_stamina_run( Character &they, std::string trait_n
     //it's possible suddenly becoming huge or tiny will cause BMI issues so we reset stored kcal to new normal
     they.set_stored_kcal( they.get_healthy_kcal() );
     GIVEN( "trait: " + trait_name ) {
-        CHECK( they.get_cardiofit() == Approx( expect_cardio_fit ).margin( 2 ) );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == Approx( expect_cardio_fit ).margin( 2 ) );
         CHECK( they.get_stamina_max() == Approx( expect_stamina_max ).margin( 5 ) );
         //CHECK( they.get_stamina_max() == Approx( 3500 + 3 * expect_cardio_fit ).margin( 2 ) );
         CHECK( running_steps( they ) == Approx( expect_run_tiles ).margin( 3 ) );
@@ -161,12 +165,12 @@ TEST_CASE( "base_cardio", "[cardio][base]" )
     REQUIRE( they.get_lifestyle() == 0 );
     REQUIRE( static_cast<int>( they.get_skill_level( skill_swimming ) ) == 0 );
     // Ensure starting cardio are what we expect
-    REQUIRE( they.get_cardiofit() == 1000 );
+    REQUIRE( ccb::domains::character::get_cardiofit( they ) == 1000 );
     // Ensure that the character has the correct leg configuration
-    they.recalc_limb_energy_usage();
+    ccb::domains::character::recalc_limb_energy_usage( they );
     REQUIRE( they.get_working_leg_count() == 2 );
-    REQUIRE( they.get_legs_power_use() == 0 );
-    REQUIRE( they.get_legs_stam_mult() == 1 );
+    REQUIRE( ccb::domains::character::get_legs_power_use( they ) == 0 );
+    REQUIRE( ccb::domains::character::get_legs_stam_mult( they ) == 1 );
 
     SECTION( "Base character with no traits" ) {
         // pre-Cardio, could run 96 steps
@@ -203,12 +207,12 @@ TEST_CASE( "cardio_is_and_is_not_affected_by_certain_traits", "[cardio][traits]"
     REQUIRE( they.get_lifestyle() == 0 );
     REQUIRE( static_cast<int>( they.get_skill_level( skill_swimming ) ) == 0 );
     // Ensure starting cardio are what we expect
-    REQUIRE( they.get_cardiofit() == 1000 );
+    REQUIRE( ccb::domains::character::get_cardiofit( they ) == 1000 );
     // Ensure that the character has the correct leg configuration
-    they.recalc_limb_energy_usage();
+    ccb::domains::character::recalc_limb_energy_usage( they );
     REQUIRE( they.get_working_leg_count() == 2 );
-    REQUIRE( they.get_legs_power_use() == 0 );
-    REQUIRE( they.get_legs_stam_mult() == 1 );
+    REQUIRE( ccb::domains::character::get_legs_power_use( they ) == 0 );
+    REQUIRE( ccb::domains::character::get_legs_stam_mult( they ) == 1 );
 
     SECTION( "Base character with no traits" ) {
         // pre-Cardio, could run 96 steps
@@ -294,11 +298,11 @@ TEST_CASE( "cardio_is_not_affected_by_character_height", "[cardio][height]" )
 
     SECTION( "No difference in cardio between heights" ) {
         they.set_base_height( Character::default_height( they.body_state().size_class ) );
-        CHECK( they.get_cardiofit() == base_cardio );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == base_cardio );
         they.set_base_height( Character::max_height( they.body_state().size_class ) );
-        CHECK( they.get_cardiofit() == base_cardio );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == base_cardio );
         they.set_base_height( Character::min_height( they.body_state().size_class ) );
-        CHECK( they.get_cardiofit() == base_cardio );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == base_cardio );
     }
 }
 
@@ -315,11 +319,11 @@ TEST_CASE( "cardio_is_affected_by_character_health", "[cardio][health]" )
 
     SECTION( "Hidden health stat adds directly to cardio fitness" ) {
         they.set_lifestyle( 0 );
-        CHECK( they.get_cardiofit() == base_cardio );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == base_cardio );
         they.set_lifestyle( 200 );
-        CHECK( they.get_cardiofit() == static_cast<int>( base_cardio * 1.20f ) );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == static_cast<int>( base_cardio * 1.20f ) );
         they.set_lifestyle( -200 );
-        CHECK( they.get_cardiofit() == static_cast<int>( base_cardio * 0.60f ) );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == static_cast<int>( base_cardio * 0.60f ) );
     }
 }
 
@@ -331,26 +335,26 @@ TEST_CASE( "cardio_is_affected_by_athletics_skill", "[cardio][athletics]" )
 
     SECTION( "Athletics skill adds 10 per level to cardio fitness" ) {
         they.set_skill_level( skill_swimming, 0 );
-        CHECK( they.get_cardiofit() == base_cardio );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == base_cardio );
         they.set_skill_level( skill_swimming, 1 );
-        CHECK( they.get_cardiofit() == static_cast<int>( base_cardio * 1.01f ) );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == static_cast<int>( base_cardio * 1.01f ) );
         they.set_skill_level( skill_swimming, 2 );
-        CHECK( they.get_cardiofit() == static_cast<int>( base_cardio * 1.02f ) );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == static_cast<int>( base_cardio * 1.02f ) );
         they.set_skill_level( skill_swimming, 3 );
-        CHECK( they.get_cardiofit() == static_cast<int>( base_cardio * 1.03f ) );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == static_cast<int>( base_cardio * 1.03f ) );
         they.set_skill_level( skill_swimming, 4 );
-        CHECK( they.get_cardiofit() == static_cast<int>( base_cardio * 1.04f ) );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == static_cast<int>( base_cardio * 1.04f ) );
         they.set_skill_level( skill_swimming, 5 );
-        CHECK( they.get_cardiofit() == static_cast<int>( base_cardio * 1.05f ) );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == static_cast<int>( base_cardio * 1.05f ) );
         they.set_skill_level( skill_swimming, 6 );
-        CHECK( they.get_cardiofit() == static_cast<int>( base_cardio * 1.06f ) );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == static_cast<int>( base_cardio * 1.06f ) );
         they.set_skill_level( skill_swimming, 7 );
-        CHECK( they.get_cardiofit() == static_cast<int>( base_cardio * 1.07f ) );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == static_cast<int>( base_cardio * 1.07f ) );
         they.set_skill_level( skill_swimming, 8 );
-        CHECK( they.get_cardiofit() == static_cast<int>( base_cardio * 1.08f ) );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == static_cast<int>( base_cardio * 1.08f ) );
         they.set_skill_level( skill_swimming, 9 );
-        CHECK( they.get_cardiofit() == static_cast<int>( base_cardio * 1.09f ) );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == static_cast<int>( base_cardio * 1.09f ) );
         they.set_skill_level( skill_swimming, 10 );
-        CHECK( they.get_cardiofit() == static_cast<int>( base_cardio * 1.10f ) );
+        CHECK( ccb::domains::character::get_cardiofit( they ) == static_cast<int>( base_cardio * 1.10f ) );
     }
 }

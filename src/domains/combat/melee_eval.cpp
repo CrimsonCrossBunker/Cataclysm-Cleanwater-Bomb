@@ -94,6 +94,9 @@
 #include "vpart_position.h"
 #include "weakpoint.h"
 #include "weighted_list.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const character_modifier_id
@@ -114,7 +117,7 @@ using ccb::internal::combat_split::stumble;
 int Character::attack_speed( const item &weap ) const
 {
     const int base_move_cost = weap.attack_time( *this ) / 2;
-    const float melee_skill = has_active_bionic( bionic_id( bio_cqb ) ) ? BIO_CQB_LEVEL :
+    const float melee_skill = ccb::domains::character::has_active_bionic( *this,  bionic_id( bio_cqb ) ) ? BIO_CQB_LEVEL :
                               get_skill_level( skill_melee );
     /** @EFFECT_MELEE increases melee attack speed */
     const int skill_cost = static_cast<int>( ( base_move_cost * ( 15 - melee_skill ) / 15 ) );
@@ -128,8 +131,8 @@ int Character::attack_speed( const item &weap ) const
     const float ma_mult = mabuff_attack_cost_mult();
 
     double move_cost = base_move_cost;
-    move_cost *= get_modifier( character_modifier_melee_thrown_move_lift_mod );
-    move_cost *= get_modifier( character_modifier_melee_thrown_move_balance_mod );
+    move_cost *= ccb::domains::character::get_modifier( *this,  character_modifier_melee_thrown_move_lift_mod );
+    move_cost *= ccb::domains::character::get_modifier( *this,  character_modifier_melee_thrown_move_balance_mod );
     move_cost *= stamina_penalty;
     move_cost += skill_cost;
     move_cost -= dexbonus;
@@ -157,11 +160,11 @@ int Character::attack_speed( const item &weap ) const
     return std::round( move_cost );
 }
 
-double Character::evaluate_weapon( const item &maybe_weapon, const bool pretend_have_ammo ) const
+double ccb::domains::character::evaluate_weapon( const Character &char_self,  const item &maybe_weapon, const bool pretend_have_ammo )
 {
     bool can_use_gun = true;
     bool use_silent = false;
-    const npc *me_as_npc = dynamic_cast<const npc *>( this );
+    const npc *me_as_npc = dynamic_cast<const npc *>( (&char_self) );
     if( me_as_npc ) {
         if( me_as_npc->is_player_ally() && !me_as_npc->rules.has_flag( ally_rule::use_guns ) ) {
             can_use_gun = false;
@@ -184,15 +187,15 @@ double Character::evaluate_weapon( const item &maybe_weapon, const bool pretend_
             }
         }
     }
-    return evaluate_weapon_internal( maybe_weapon, can_use_gun, use_silent, pretend_ammo );
+    return ccb::domains::character::evaluate_weapon_internal( char_self,  maybe_weapon, can_use_gun, use_silent, pretend_ammo );
 }
 
-double Character::evaluate_weapon_internal( const item &maybe_weapon, bool can_use_gun,
-        bool use_silent, const int pretend_ammo ) const
+double ccb::domains::character::evaluate_weapon_internal( const Character &char_self,  const item &maybe_weapon, bool can_use_gun,
+        bool use_silent, const int pretend_ammo )
 {
-    if( is_wielding( maybe_weapon ) || ( !get_wielded_item() && maybe_weapon.is_null() ) ) {
-        auto cached_value = mind_.cached_info.find( "weapon_value" );
-        if( cached_value != mind_.cached_info.end() ) {
+    if( char_self.is_wielding( maybe_weapon ) || ( !char_self.get_wielded_item() && maybe_weapon.is_null() ) ) {
+        auto cached_value = char_self.mind().cached_info.find( "weapon_value" );
+        if( cached_value != char_self.mind().cached_info.end() ) {
             return cached_value->second;
         }
     }
@@ -204,42 +207,42 @@ double Character::evaluate_weapon_internal( const item &maybe_weapon, bool can_u
     // This is relatively reasonable, as players can issue commands to NPCs when we do not want them to use ranged weapons.
     // Conversely, we cannot directly issue commands when we want NPCs to prioritize ranged weapons.
     // Note that the scoring method here is different from the 'weapon_value' used elsewhere.
-    double val_gun = allowed ? gun_value( maybe_weapon,
-                                          std::max( maybe_weapon.shots_remaining( here, this ), pretend_ammo )
+    double val_gun = allowed ? ccb::domains::character::gun_value( char_self,  maybe_weapon,
+                                          std::max( maybe_weapon.shots_remaining( here, (&char_self) ), pretend_ammo )
                                         ) : 0;
     add_msg_debug( debugmode::DF_NPC_ITEMAI,
                    "%s %s valued at <color_light_cyan>%1.2f as a ranged weapon to wield</color>.",
-                   disp_name( true ), maybe_weapon.type->get_id().str(), val_gun );
-    double val_melee = melee_value( maybe_weapon );
+                   char_self.disp_name( true ), maybe_weapon.type->get_id().str(), val_gun );
+    double val_melee = ccb::domains::character::melee_value( char_self,  maybe_weapon );
     add_msg_debug( debugmode::DF_NPC_ITEMAI,
-                   "%s %s valued at <color_light_cyan>%1.2f as a melee weapon to wield</color>.", disp_name( true ),
+                   "%s %s valued at <color_light_cyan>%1.2f as a melee weapon to wield</color>.", char_self.disp_name( true ),
                    maybe_weapon.type->get_id().str(), val_melee );
     double val = std::max( val_gun, val_melee );
 
 
-    if( is_wielding( maybe_weapon ) || ( !get_wielded_item() && maybe_weapon.is_null() ) ) {
-        mind_.cached_info.emplace( "weapon_value", val );
+    if( char_self.is_wielding( maybe_weapon ) || ( !char_self.get_wielded_item() && maybe_weapon.is_null() ) ) {
+        char_self.mind().cached_info.emplace( "weapon_value", val );
     }
     return val;
 }
 
-double Character::melee_value( const item &weap ) const
+double ccb::domains::character::melee_value( const Character &char_self,  const item &weap )
 {
     // start with average effective dps against a range of enemies
-    double my_value = weap.average_dps( *this );
+    double my_value = weap.average_dps( char_self );
 
-    float reach = weap.reach_range( *this ).first;
+    float reach = weap.reach_range( char_self ).first;
     // value reach weapons more
     if( reach > 1.0f ) {
         my_value *= 1.0f + 0.5f * ( std::sqrt( reach ) - 1.0f );
     }
     // value polearms less to account for the trickiness of keeping the right range
-    if( inventory_.weapon.has_flag( flag_POLEARM ) ) {
+    if( char_self.inventory_state().weapon.has_flag( flag_POLEARM ) ) {
         my_value *= 0.8;
     }
 
     // value style weapons more
-    if( !progression_.martial_arts_data->enumerate_known_styles( weap.type->get_id() ).empty() ) {
+    if( !char_self.progression().martial_arts_data->enumerate_known_styles( weap.type->get_id() ).empty() ) {
         my_value *= 1.5;
     }
 
@@ -248,10 +251,10 @@ double Character::melee_value( const item &weap ) const
     return std::max( 0.0, my_value );
 }
 
-double Character::unarmed_value() const
+double ccb::domains::character::unarmed_value( const Character &char_self )
 {
     // TODO: Martial arts
-    return melee_value( item() );
+    return ccb::domains::character::melee_value( char_self,  item() );
 }
 
 namespace ccb::domains::character
@@ -271,13 +274,13 @@ void disarm_npc( Character &actor, npc &target )
     /** @ARM_STR increases chance to disarm, primary stat */
     /** @EFFECT_DEX increases chance to disarm, secondary stat */
     /** Grip strength modifies all disarm rolls */
-    int my_roll = dice( 3, actor.get_limb_score( limb_score_grip ) * actor.get_arm_str() +
+    int my_roll = dice( 3, actor.get_limb_score( limb_score_grip ) * ccb::domains::character::get_arm_str( actor ) +
                         actor.get_dex() );
 
     /** @EFFECT_MELEE increases chance to disarm */
     my_roll += dice( 3, round( actor.get_skill_level( skill_melee ) ) );
 
-    int their_roll = dice( 3, target.get_limb_score( limb_score_grip ) * target.get_arm_str() +
+    int their_roll = dice( 3, target.get_limb_score( limb_score_grip ) * ccb::domains::character::get_arm_str( target ) +
                            target.get_dex() );
     their_roll *= target.get_limb_score( limb_score_reaction );
     their_roll += dice( 3, round( target.get_skill_level( skill_melee ) ) );

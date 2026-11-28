@@ -134,6 +134,8 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_nectar( "nectar" );
 static const quality_id qual_DIG( "DIG" );
@@ -171,7 +173,7 @@ bool iexamine_helper::can_drink_nectar( const Character &you )
 {
     return ( you.has_active_mutation( trait_PROBOSCIS )  ||
              you.has_active_mutation( trait_BEAK_HUM ) ) &&
-           ( you.get_hunger() > 0 ) && ( !you.wearing_something_on( bodypart_id( "mouth" ) ) );
+           ( you.get_hunger() > 0 ) && ( !ccb::domains::character::wearing_something_on( you,  bodypart_id( "mouth" ) ) );
 }
 
 /**
@@ -222,14 +224,14 @@ void iexamine_helper::handle_harvest( Character &you, item_location source, bool
                     worker->get_committed_goal() == "drink_water";
     }
     if( self_care && source->is_food() &&
-        ( you.get_hunger() > 0 || you.has_calorie_deficit() ) &&
-        you.will_eat( *source ).success() ) {
+        ( you.get_hunger() > 0 || ccb::domains::character::has_calorie_deficit( you ) ) &&
+        ccb::domains::character::will_eat( you,  *source ).success() ) {
         // Consume a detached native value after debiting the published item.
         // Reentrant eating cannot rediscover the same portion on the ground.
         item portion( *source );
-        const time_duration cost = you.get_consume_time( portion );
+        const time_duration cost = ccb::domains::character::get_consume_time( you,  portion );
         source.remove_item();
-        const trinary result = you.consume( portion );
+        const trinary result = ccb::domains::character::consume( you,  portion );
         source = item_location();
         if( context && result != trinary::ALL ) {
             item &rest = here.add_item_unprocessed( here.get_bub( origin ), std::move( portion ) );
@@ -250,9 +252,9 @@ void iexamine_helper::handle_harvest( Character &you, item_location source, bool
     }
     const std::string name = source->tname();
     const bool collect = !force_drop && you.can_pickVolume( *source, true ) &&
-                         you.can_pickWeight( *source, self_care );
+                         ccb::domains::character::can_pickWeight( you,  *source, self_care );
     if( collect ) {
-        you.transfer_item_to_inventory( source, item( *source ) );
+        ccb::domains::character::transfer_item_to_inventory( you,  source, item( *source ) );
     }
     if( !lifetime || !context || you.pos_abs() != origin ||
         you.mind().activity.identity_generation() != generation ) {

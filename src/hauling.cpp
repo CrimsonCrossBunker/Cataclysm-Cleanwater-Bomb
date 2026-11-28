@@ -14,6 +14,7 @@
 #include "map.h"
 #include "mapdata.h"
 #include "vpart_position.h"
+#include "domains/character/char_inventory_ops.h"
 
 void haul_item_selection::serialize( JsonOut &out ) const
 {
@@ -55,7 +56,7 @@ bool execute_hauling( Character &who, map &here, const hauling_selection &choice
         return false;
     }
     if( choice.action == "stop" ) {
-        who.stop_hauling();
+        ccb::domains::character::stop_hauling( who );
         return true;
     }
     if( choice.action == "filter" ) {
@@ -66,7 +67,7 @@ bool execute_hauling( Character &who, map &here, const hauling_selection &choice
         return true;
     }
     if( choice.action == "autohaul" && !choice.enable_autohaul ) {
-        who.stop_autohaul();
+        ccb::domains::character::stop_autohaul( who );
         return true;
     }
     if( who.get_moves() <= 0 || who.is_mounted() ||
@@ -79,7 +80,7 @@ bool execute_hauling( Character &who, map &here, const hauling_selection &choice
         return false;
     }
     if( choice.action == "autohaul" ) {
-        who.start_autohaul();
+        ccb::domains::character::start_autohaul( who );
         return true;
     }
     if( choice.action != "all" && choice.action != "select" ) {
@@ -138,9 +139,9 @@ bool execute_hauling( Character &who, map &here, const hauling_selection &choice
             who.inventory_state().suppress_autohaul = true;
         }
     }
-    who.start_hauling( selected );
+    ccb::domains::character::start_hauling( who,  selected );
     if( choice.enable_autohaul ) {
-        who.start_autohaul();
+        ccb::domains::character::start_autohaul( who );
     }
     return true;
 }

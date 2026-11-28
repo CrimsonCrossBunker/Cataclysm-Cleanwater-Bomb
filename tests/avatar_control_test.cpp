@@ -27,6 +27,7 @@
 #include "player_helpers.h"
 #include "player_control.h"
 #include "rng.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -50,7 +51,7 @@ class control_fixture
             local = avatar();
             clear_avatar();
             clear_map();
-            local.setID( g->assign_npc_id(), true );
+            ccb::domains::character::setID( local,  g->assign_npc_id(), true );
             local.identity().name = "Local controller";
             local.set_save_id( "local-control-slot" );
             local.ensure_player_id();
@@ -367,7 +368,7 @@ TEST_CASE( "remote_player_body_and_combat_effects_advance_without_npc_ai",
     peer.actor.bind_player( actor, owner, g->npc_lifetimes(), g->player_controls().claim( owner,
             actor ) );
     peer.connected = true;
-    REQUIRE( actor.is_player_controlled() );
+    REQUIRE( ccb::domains::character::is_player_controlled( actor ) );
     REQUIRE( cata_mp::is_partner_npc( actor.getID() ) );
     const efftype_id blind( "blind" );
     actor.add_effect( blind, 500_turns );
@@ -402,8 +403,8 @@ TEST_CASE( "local_takeover_transfers_only_the_players_mission_ledger",
     const character_id target = follower.getID();
     const mission_type_id type( "TEST_MISSION_GENERIC_REWARD" );
     const mtype_id killed( "mon_zombie" );
-    fixture.local.get_kill_statistics().reset( { { killed, 8 } }, {} );
-    follower.get_kill_statistics().reset( { { killed, 3 } }, {} );
+    ccb::domains::character::get_kill_statistics( fixture.local ).reset( { { killed, 8 } }, {} );
+    ccb::domains::character::get_kill_statistics( follower ).reset( { { killed, 3 } }, {} );
     npc &giver = spawn_npc( point_bub_ms( 63, 60 ), "test_talker" );
     mission *owned = mission::reserve_new( type, giver.getID() );
     mission *unassigned = mission::reserve_new( type, giver.getID() );
@@ -412,15 +413,15 @@ TEST_CASE( "local_takeover_transfers_only_the_players_mission_ledger",
     owned->assign( fixture.local );
     unassigned->assign( fixture.local );
     other->assign( fixture.local );
-    fixture.local.reset_all_missions();
-    fixture.local.on_mission_assignment( *owned );
+    ccb::domains::character::reset_all_missions( fixture.local );
+    ccb::domains::character::on_mission_assignment( fixture.local,  *owned );
     unassigned->set_assigned_player_id( character_id() );
     const character_id other_player( 700011 );
     other->set_assigned_player_id( other_player );
     const on_out_of_scope cleanup( [&]() {
         giver.chatbin.missions_assigned.clear();
-        fixture.local.reset_all_missions();
-        follower.reset_all_missions();
+        ccb::domains::character::reset_all_missions( fixture.local );
+        ccb::domains::character::reset_all_missions( follower );
         owned->remove_active_world_mission( *owned );
         unassigned->remove_active_world_mission( *unassigned );
         other->remove_active_world_mission( *other );
@@ -434,16 +435,16 @@ TEST_CASE( "local_takeover_transfers_only_the_players_mission_ledger",
     CHECK( fixture.local.get_active_mission() == owned );
     CHECK( fixture.local.get_active_missions() == std::vector<mission *> { owned } );
     CHECK( owned->get_assigned_player_id() == target );
-    CHECK( fixture.local.get_kill_statistics().kill_count( killed ) == 8 );
-    CHECK( follower.get_kill_statistics().monster_kill_count() == 0 );
+    CHECK( ccb::domains::character::get_kill_statistics( fixture.local ).kill_count( killed ) == 8 );
+    CHECK( ccb::domains::character::get_kill_statistics( follower ).monster_kill_count() == 0 );
     CHECK( follower.get_active_missions().empty() );
     CHECK_FALSE( unassigned->is_assigned() );
     CHECK( other->get_assigned_player_id() == other_player );
     CHECK( giver.chatbin.missions_assigned == std::vector<mission *> { owned, unassigned, other } );
     fixture.local.control_npc( follower );
     CHECK( owned->get_assigned_player_id() == original );
-    CHECK( fixture.local.get_kill_statistics().kill_count( killed ) == 8 );
-    CHECK( follower.get_kill_statistics().monster_kill_count() == 0 );
+    CHECK( ccb::domains::character::get_kill_statistics( fixture.local ).kill_count( killed ) == 8 );
+    CHECK( ccb::domains::character::get_kill_statistics( follower ).monster_kill_count() == 0 );
     CHECK( fixture.local.get_active_mission() == owned );
     CHECK( follower.get_active_missions().empty() );
     CHECK_FALSE( unassigned->is_assigned() );

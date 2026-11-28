@@ -25,6 +25,7 @@
 #include "player_activity.h"
 #include "translations.h"
 #include "vpart_position.h"
+#include "domains/character/char_movement_ops.h"
 
 namespace keg
 {
@@ -33,7 +34,7 @@ namespace
 bool reachable( const Character &who, const map &here, const tool_activity_target &station )
 {
     const auto origin = who.pos_abs();
-    if( who.is_dead_state() || who.cant_do_mounted( false ) ||
+    if( who.is_dead_state() || ccb::domains::character::cant_do_mounted( who,  false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || origin.z() != station.position.z() ||
         !here.inbounds( station.position ) || square_dist( origin, station.position ) > 1 ) {
         return false;

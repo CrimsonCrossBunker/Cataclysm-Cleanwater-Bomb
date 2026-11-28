@@ -109,6 +109,9 @@
 #endif
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const itype_id itype_disassembly( "disassembly" );
 
@@ -118,8 +121,8 @@ using ccb::internal::crafting_split::disassembly_extra;
 using ccb::internal::crafting_split::place_disassembly_result;
 using ccb::internal::crafting_split::strip_disassembly_contents;
 
-ret_val < void > Character::can_disassemble( const item &obj,
-        const temp_crafting_inventory &inv ) const
+ret_val < void > ccb::domains::character::can_disassemble( const Character &char_self,  const item &obj,
+        const temp_crafting_inventory &inv )
 {
     if( !obj.is_disassemblable() ) {
         return ret_val < void >::make_failure( _( "You cannot disassemble this." ) );
@@ -129,7 +132,7 @@ ret_val < void > Character::can_disassemble( const item &obj,
         obj.components.only_item().typeId() : obj.typeId() );
 
     // check sufficient light
-    if( lighting_craft_speed_multiplier( r ) == 0.0f ) {
+    if( ccb::domains::character::lighting_craft_speed_multiplier( char_self,  r ) == 0.0f ) {
         return ret_val < void >::make_failure( _( "You can't see to craft!" ) );
     }
 
@@ -165,7 +168,7 @@ ret_val < void > Character::can_disassemble( const item &obj,
 
     for( const auto &opts : dis.get_qualities() ) {
         for( const quality_requirement &qual : opts ) {
-            if( !qual.has( this, inv, return_true < item > ) ) {
+            if( !qual.has( (&char_self), inv, return_true < item > ) ) {
                 // Here should be no dot at the end of the string as 'to_string()' provides it.
                 return ret_val < void >::make_failure( _( "You need %s" ), qual.to_string() );
             }
@@ -197,22 +200,22 @@ ret_val < void > Character::can_disassemble( const item &obj,
     return ret_val < void >::make_success();
 }
 
-item_location Character::create_in_progress_disassembly( item_location target,
+item_location ccb::domains::character::create_in_progress_disassembly( Character &char_self,  item_location target,
         const disassembly_preparation *preparation, std::vector < item_location > *liquids )
 {
-    if( !accessible_disassembly( *this, target ) || !target->is_disassemblable() ) {
+    if( !accessible_disassembly( char_self, target ) || !target->is_disassemblable() ) {
         return {};
     }
-    const character_action_guard lifetime( *this );
+    const character_action_guard lifetime( char_self );
     map &here = get_map();
     const auto context = here.get_context_reference();
-    const auto generation = mind_.activity.identity_generation();
-    const tripoint_abs_ms origin = pos_abs();
+    const auto generation = char_self.mind().activity.identity_generation();
+    const tripoint_abs_ms origin = char_self.pos_abs();
     const auto continuing = [&]() {
-        return lifetime && context && mind_.activity.identity_generation() == generation && pos_abs() == origin;
+        return lifetime && context && char_self.mind().activity.identity_generation() == generation && char_self.pos_abs() == origin;
     };
     const bool resume = target->typeId() == itype_disassembly;
-    const int quantity = resume ? target->get_making_batch_size() : std::max( 1, mind_.activity.position );
+    const int quantity = resume ? target->get_making_batch_size() : std::max( 1, char_self.mind().activity.position );
     if( quantity <= 0 || ( !resume && quantity > target->count() ) ) {
         return {};
     }
@@ -231,12 +234,12 @@ item_location Character::create_in_progress_disassembly( item_location target,
     std::optional < craft_placement > placement;
     if( preparation ) {
         placement = preparation->placement;
-    } else if( target == get_wielded_item() ) {
+    } else if( target == char_self.get_wielded_item() ) {
         placement = craft_placement::wield;
-    } else if( is_avatar() ) {
-        placement = query_craft_placement( *this, work, std::nullopt, false );
+    } else if( char_self.is_avatar() ) {
+        placement = query_craft_placement( char_self, work, std::nullopt, false );
     } else {
-        placement = can_place_selected_craft( *this, work, std::nullopt, false,
+        placement = can_place_selected_craft( char_self, work, std::nullopt, false,
                                               craft_placement::automatic ) ?
                     craft_placement::automatic : craft_placement::work_on_ground;
     }
@@ -244,8 +247,8 @@ item_location Character::create_in_progress_disassembly( item_location target,
         !target->stacks_with( original, true, false, false, 0, 999, true ) ) {
         return {};
     }
-    const auto destination = craft_placement_target( *this, std::nullopt, false );
-    const auto stage_position = pos_bub();
+    const auto destination = craft_placement_target( char_self, std::nullopt, false );
+    const auto stage_position = char_self.pos_bub();
     item &stored = here.add_item_unprocessed( stage_position, std::move( work ) );
     if( stored.is_null() ) {
         return {}; // Nothing consumed if even the initial workpiece cannot be published.
@@ -281,23 +284,23 @@ item_location Character::create_in_progress_disassembly( item_location target,
         return workpiece;
     }
     if( !destination && ( *placement == craft_placement::wield ||
-                          ( *placement == craft_placement::automatic && has_two_arms_lifting() &&
-                            !has_wield_conflicts( *workpiece ) && can_wield( *workpiece ).success() ) ) ) {
-        if( !has_wield_conflicts( *workpiece ) ) {
+                          ( *placement == craft_placement::automatic && ccb::domains::character::has_two_arms_lifting( char_self ) &&
+                            !char_self.has_wield_conflicts( *workpiece ) && char_self.can_wield( *workpiece ).success() ) ) ) {
+        if( !char_self.has_wield_conflicts( *workpiece ) ) {
             item moving( *workpiece );
             item_location wielded;
-            wield_impl( moving, std::nullopt, false, &workpiece, &wielded );
+            ccb::domains::character::wield_impl( char_self,  moving, std::nullopt, false, &workpiece, &wielded );
             if( wielded ) {
                 workpiece = wielded;
             }
         }
     } else if( !destination && *placement == craft_placement::stash ) {
-        item_location stashed = transfer_item_to_inventory( workpiece, item( *workpiece ), false );
+        item_location stashed = ccb::domains::character::transfer_item_to_inventory( char_self,  workpiece, item( *workpiece ), false );
         if( stashed ) {
             workpiece = stashed;
         }
     } else {
-        workpiece = place_disassembly_result( *this, here, workpiece,
+        workpiece = place_disassembly_result( char_self, here, workpiece,
                                               destination.value_or( stage_position ) );
     }
     for( auto &[location, inventory] : staged ) {
@@ -308,51 +311,51 @@ item_location Character::create_in_progress_disassembly( item_location target,
             continue;
         }
         if( inventory ) {
-            transfer_item_to_inventory( location, item( *location ) );
+            ccb::domains::character::transfer_item_to_inventory( char_self,  location, item( *location ) );
         }
         if( continuing() && location ) {
-            place_disassembly_result( *this, here, location, stage_position );
+            place_disassembly_result( char_self, here, location, stage_position );
         }
     }
     if( !liquids && continuing() ) {
-        deliver_immediate_disassembly_liquids( *this, pending_liquids );
+        deliver_immediate_disassembly_liquids( char_self, pending_liquids );
     }
     return workpiece;
 }
 
-bool Character::disassemble()
+bool ccb::domains::character::disassemble( Character &char_self )
 {
-    return disassemble( game_menus::inv::disassemble( *this ), false );
+    return ccb::domains::character::disassemble( char_self,  game_menus::inv::disassemble( char_self ), false );
 }
 
-bool Character::disassemble( item_location target, bool interactive, bool all_charges )
+bool ccb::domains::character::disassemble( Character &char_self,  item_location target, bool interactive, bool all_charges )
 {
-    const auto selected = query_disassembly_selection( *this, target, interactive, all_charges );
+    const auto selected = query_disassembly_selection( char_self, target, interactive, all_charges );
     if( !selected ) {
         return false;
     }
-    if( is_avatar() && cata_mp::client_start_disassembly( { *selected }, false ) ) {
+    if( char_self.is_avatar() && cata_mp::client_start_disassembly( { *selected }, false ) ) {
         return true;
     }
-    return start_owned_disassembly( *this, { *selected } );
+    return start_owned_disassembly( char_self, { *selected } );
 }
 
-void Character::disassemble_all( bool one_pass )
+void ccb::domains::character::disassemble_all( Character &char_self,  bool one_pass )
 {
     std::vector < item_location > originals;
-    for( item &value : get_map().i_at( pos_bub() ) ) {
+    for( item &value : get_map().i_at( char_self.pos_bub() ) ) {
         if( value.is_disassemblable() ) {
-            originals.emplace_back( map_cursor( pos_abs() ), &value );
+            originals.emplace_back( map_cursor( char_self.pos_abs() ), &value );
         }
     }
     std::vector < disassembly_selection > selected;
     for( const item_location &original : originals ) {
-        if( const auto choice = query_disassembly_selection( *this, original, false, true ) ) {
+        if( const auto choice = query_disassembly_selection( char_self, original, false, true ) ) {
             selected.push_back( *choice );
         }
     }
-    if( !selected.empty() && !( is_avatar() &&
+    if( !selected.empty() && !( char_self.is_avatar() &&
                                 cata_mp::client_start_disassembly( selected, !one_pass ) ) ) {
-        start_owned_disassembly( *this, selected, !one_pass );
+        start_owned_disassembly( char_self, selected, !one_pass );
     }
 }

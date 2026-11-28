@@ -58,6 +58,7 @@
 #include "mp_log.h"
 #include "type_id.h"
 #include "world_identity.h"
+#include "domains/character/char_inventory_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -106,7 +107,7 @@ void apply_host_appearance_and_gear( const JsonObject &jo )
                 if( jo.has_bool( "host_male" ) ) {
                     host_npc->identity().male = jo.get_bool( "host_male" );
                 }
-                host_npc->clear_worn();
+                ccb::domains::character::clear_worn( *(host_npc) );
                 std::string applied_log;
                 for( const JsonValue &wv : jo.get_array( "host_worn" ) ) {
                     JsonObject wo = wv.get_object();

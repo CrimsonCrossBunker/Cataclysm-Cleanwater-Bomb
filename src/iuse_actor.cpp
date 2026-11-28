@@ -120,6 +120,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const material_id material_bone( "bone" );
 static const material_id material_chitin( "chitin" );
@@ -365,7 +366,7 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         p->add_msg_if_player( m_bad, _( "Sorcerers cannot learn spells from books or scrolls." ) );
         return std::nullopt;
     }
-    if( !p->has_morale_to_read() ) {
+    if( !ccb::domains::character::has_morale_to_read( *(p) ) ) {
         p->add_msg_if_player( m_bad, _( "What's the point of studying?  (Your morale is too low!)" ) );
         return std::nullopt;
     }
@@ -439,7 +440,7 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         time_duration study_time = ui_times[ui_index];
         spell &studying = p->progression().magic->get_spell( selected_spell );
         if( studying.get_difficulty( *p ) < static_cast<int>( p->get_skill_level( studying.skill() ) ) ) {
-            p->handle_skill_warning( studying.skill(),
+            ccb::domains::character::handle_skill_warning( *(p),  studying.skill(),
                                      true ); // show the skill warning on start reading, since we don't show it during
         }
         p->assign_activity( study_spell_activity_actor( selected_spell, study_time ) );

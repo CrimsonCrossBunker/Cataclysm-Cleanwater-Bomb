@@ -80,6 +80,7 @@
 #include "veh_type.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const ammotype ammo_plutonium( "plutonium" );
 
@@ -99,7 +100,7 @@ item::reload_option::reload_option( const Character *who, const item_location &t
 
 int item::reload_option::moves() const
 {
-    int mv = ammo.obtain_cost( *who, qty() ) + who->item_reload_cost( *target, *ammo, qty() );
+    int mv = ammo.obtain_cost( *who, qty() ) + ccb::domains::character::item_reload_cost( *(who),  *target, *ammo, qty() );
     if( target.has_parent() ) {
         item_location parent = target.parent_item();
         if( parent->is_gun() && !target->is_gunmod() ) {
@@ -352,7 +353,7 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
         qty = std::min( qty, source().charges );
 
         if( who && target.is_ammo_belt() && target.type->magazine->linkage ) {
-            if( !who->use_charges_if_avail( *target.type->magazine->linkage, qty ) ) {
+            if( !ccb::domains::character::use_charges_if_avail( *(who),  *target.type->magazine->linkage, qty ) ) {
                 debugmsg( "insufficient linkages available when reloading ammo belt" );
             }
         }

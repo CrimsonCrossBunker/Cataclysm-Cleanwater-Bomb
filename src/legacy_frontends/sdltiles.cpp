@@ -6,6 +6,7 @@
 #include "cuboid_rectangle.h"
 #include "point.h"
 #include "render3d.h"
+#include "domains/character/char_movement_ops.h"
 
 #if defined(TILES)
 
@@ -3889,7 +3890,7 @@ void cata_tiles::draw_om( const point &dest, const tripoint_abs_omt &center_abs_
     const bool has_debug_vision = you.has_trait( trait_DEBUG_NIGHTVISION );
     // sight_points is hoisted for speed reasons.
     const int sight_points = !has_debug_vision ?
-                             you.overmap_modified_sight_range( g->light_level( you.posz() ) ) :
+                             ccb::domains::character::overmap_modified_sight_range( you,  g->light_level( you.posz() ) ) :
                              100;
     const bool showhordes = uistate.overmap_show_hordes;
     const bool show_map_revealed = uistate.overmap_show_revealed_omts;
@@ -3919,7 +3920,7 @@ void cata_tiles::draw_om( const point &dest, const tripoint_abs_omt &center_abs_
             const tripoint_abs_omt ground_omp( omp.xy(), std::min( omp.z(), 0 ) );
             const bool los =
                 overmap_buffer.seen_more_than( ground_omp, om_vision_level::details ) &&
-                ( you.overmap_los( ground_omp, sight_points ) ||
+                ( ccb::domains::character::overmap_los( you,  ground_omp, sight_points ) ||
                   uistate.overmap_debug_mongroup ||
                   you.has_trait( trait_DEBUG_CLAIRVOYANCE ) );
             // the full string from the ter_id including _north etc.
@@ -3936,7 +3937,7 @@ void cata_tiles::draw_om( const point &dest, const tripoint_abs_omt &center_abs_
             if( viewing_weather ) {
                 const tripoint_abs_omt omp_sky( omp.xy(), OVERMAP_HEIGHT );
                 if( uistate.overmap_debug_weather ||
-                    you.overmap_los( omp_sky, sight_points * 2 ) ) {
+                    ccb::domains::character::overmap_los( you,  omp_sky, sight_points * 2 ) ) {
                     id = overmap_ui::get_weather_at_point( omp_sky ).c_str();
                     category = TILE_CATEGORY::OVERMAP_WEATHER;
                 } else {

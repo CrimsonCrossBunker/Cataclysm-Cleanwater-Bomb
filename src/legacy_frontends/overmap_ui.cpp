@@ -99,6 +99,7 @@
 #include "vpart_position.h"
 #include "weather_gen.h"
 #include "weather_type.h"
+#include "domains/character/char_movement_ops.h"
 
 #ifdef TILES
     #include "cached_options.h"
@@ -215,7 +216,7 @@ void overmap_sidebar::draw_tile_info()
     const bool viewing_weather = uistate.overmap_debug_weather || uistate.overmap_visible_weather;
     // If we're debugging hordes, find the monsters we've selected
     const int sight_points = !has_debug_vision ?
-                             player_character.overmap_modified_sight_range( g->light_level( player_character.posz() ) ) :
+                             ccb::domains::character::overmap_modified_sight_range( player_character,  g->light_level( player_character.posz() ) ) :
                              100;
 
     // Draw text describing the overmap tile at the cursor position.
@@ -265,7 +266,7 @@ void overmap_sidebar::draw_tile_info()
     // Describe the weather conditions on the following line, if weather is visible
     if( viewing_weather ) {
         const bool weather_is_visible = uistate.overmap_debug_weather ||
-                                        player_character.overmap_los( cursor_pos, sight_points * 2 );
+                                        ccb::domains::character::overmap_los( player_character,  cursor_pos, sight_points * 2 );
         if( weather_is_visible ) {
             draw_sidebar_text( _( "Weather: " ), c_white );
             ImGui::SameLine();
@@ -946,7 +947,7 @@ static bool get_and_assign_los( int &los, avatar &player_character, const tripoi
                                 const int &sight_points )
 {
     if( los == -1 ) {
-        los = player_character.overmap_los( omp, sight_points );
+        los = ccb::domains::character::overmap_los( player_character,  omp, sight_points );
     }
 
     return los;
@@ -985,7 +986,7 @@ static void draw_ascii( const catacurses::window &w, overmap_draw_data_t &data )
     const bool has_debug_vision = player_character.has_trait( trait_DEBUG_NIGHTVISION );
     // sight_points is hoisted for speed reasons.
     const int sight_points = !has_debug_vision ?
-                             player_character.overmap_modified_sight_range( g->light_level( player_character.posz() ) ) :
+                             ccb::domains::character::overmap_modified_sight_range( player_character,  g->light_level( player_character.posz() ) ) :
                              100;
 
     oter_display_lru lru_cache;
@@ -2177,7 +2178,7 @@ static bool try_travel_to_destination( avatar &player_character, const tripoint_
         if( driving ) {
             player_character.assign_activity( autodrive_activity_actor() );
         } else {
-            player_character.reset_move_mode();
+            ccb::domains::character::reset_move_mode( player_character );
             player_character.assign_activity( travel_activity_actor() );
         }
         return true;

@@ -78,6 +78,8 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "uistate.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const trait_id trait_INATTENTIVE( "INATTENTIVE" );
 
@@ -470,7 +472,7 @@ void monster_tab_data::init( const Character &you )
 
 void monster_tab_data::find_nearby_monsters( const Character &you )
 {
-    std::vector<Creature *> mons = you.get_visible_creatures( radius );
+    std::vector<Creature *> mons = ccb::domains::character::get_visible_creatures( you,  radius );
 
     for( Creature *mon : mons ) {
         tripoint_rel_ms pos = mon->pos_bub() - get_map().observer_position( you );
@@ -1307,7 +1309,7 @@ std::optional<view_action> surroundings_menu::execute( bool defer_action )
                 popup( msg );
             } );
             if( try_route.has_value() ) {
-                you.set_destination( *try_route );
+                ccb::domains::character::set_destination( you,  *try_route );
                 break;
             }
         } else if( action == "look" && defer_action ) {
@@ -1870,7 +1872,7 @@ action_id handle_action_menu( map &here )
     std::map<action_id, int> action_weightings;
 
     Character &player_character = get_player_character();
-    if( !player_character.get_hostile_creatures( MAX_VIEW_DISTANCE ).empty() ) {
+    if( !ccb::domains::character::get_hostile_creatures( player_character,  MAX_VIEW_DISTANCE ).empty() ) {
         if( !player_character.body_state().controlling_vehicle ) {
             action_weightings[ACTION_CYCLE_MOVE] = 400;
             action_weightings[ACTION_CYCLE_MOVE_REVERSE] = 400;

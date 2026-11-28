@@ -114,6 +114,7 @@
 #include "walking.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_movement_ops.h"
 #if defined(__ANDROID__)
 #endif
 #ifdef MP_ENABLED
@@ -265,7 +266,7 @@ bool game::apply_view_action( const view_action &selection )
             add_msg( msg );
         }, true );
         if( route && !route->empty() ) {
-            u.set_destination( *route );
+            ccb::domains::character::set_destination( u,  *route );
             return true;
         }
     } else if( selection.action == view_action::kind::fire ) {

@@ -47,6 +47,11 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "value_ptr.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const itype_id itype_guidebook( "guidebook" );
 static const itype_id itype_mut_longpull( "mut_longpull" );
@@ -79,7 +84,7 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
     }
 
     std::vector<std::string> fail_messages;
-    const Character *reader = actor.get_book_reader( *book, fail_messages );
+    const Character *reader = ccb::domains::character::get_book_reader( actor,  *book, fail_messages );
     if( reader == nullptr ) {
         // We can't read, and neither can our followers
         for( const std::string &reason : fail_messages ) {
@@ -143,14 +148,14 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
     // reading only for fun
     std::map<Character *, std::string> fun_learners;
     std::map<Character *, std::string> nonlearners;
-    for( Character *elem : actor.get_crafting_helpers() ) {
-        const book_mastery mastery = elem->get_book_mastery( *book );
-        const bool morale_req = elem->fun_to_read( *book ) || elem->has_morale_to_read();
+    for( Character *elem : ccb::domains::character::get_crafting_helpers( actor ) ) {
+        const book_mastery mastery = ccb::domains::character::get_book_mastery( *(elem),  *book );
+        const bool morale_req = ccb::domains::character::fun_to_read( *(elem),  *book ) || ccb::domains::character::has_morale_to_read( *(elem) );
 
         if( elem->is_deaf() && elem != reader ) {
             nonlearners.insert( { elem, _( " (deaf)" ) } );
 
-        } else if( mastery == book_mastery::MASTERED && elem->fun_to_read( *book ) ) {
+        } else if( mastery == book_mastery::MASTERED && ccb::domains::character::fun_to_read( *(elem),  *book ) ) {
             fun_learners.insert( { elem, elem == reader ? _( " (reading aloud to you)" ) : "" } );
 
         } else if( mastery == book_mastery::LEARNING && morale_req ) {
@@ -388,7 +393,7 @@ bool is_walk_mode_desired( const Character &actor )
 void set_walk_mode_desired( Character &actor )
 {
     if( !is_walk_mode_desired( actor ) ) {
-        actor.set_desired_movement_mode( move_mode_walk );
+        ccb::domains::character::set_desired_movement_mode( actor,  move_mode_walk );
     }
 }
 
@@ -400,9 +405,9 @@ bool is_run_mode_desired( const Character &actor )
 void toggle_run_mode_desired( Character &actor )
 {
     if( is_run_mode_desired( actor ) ) {
-        actor.set_desired_movement_mode( move_mode_walk );
+        ccb::domains::character::set_desired_movement_mode( actor,  move_mode_walk );
     } else {
-        actor.set_desired_movement_mode( move_mode_run );
+        ccb::domains::character::set_desired_movement_mode( actor,  move_mode_run );
     }
 }
 
@@ -414,9 +419,9 @@ bool is_crouch_mode_desired( const Character &actor )
 void toggle_crouch_mode_desired( Character &actor )
 {
     if( actor.is_crouching() ) {
-        actor.set_desired_movement_mode( move_mode_walk );
+        ccb::domains::character::set_desired_movement_mode( actor,  move_mode_walk );
     } else {
-        actor.set_desired_movement_mode( move_mode_crouch );
+        ccb::domains::character::set_desired_movement_mode( actor,  move_mode_crouch );
     }
 }
 
@@ -428,9 +433,9 @@ bool is_prone_mode_desired( const Character &actor )
 void toggle_prone_mode_desired( Character &actor )
 {
     if( actor.is_prone() ) {
-        actor.set_desired_movement_mode( move_mode_walk );
+        ccb::domains::character::set_desired_movement_mode( actor,  move_mode_walk );
     } else {
-        actor.set_desired_movement_mode( move_mode_prone );
+        ccb::domains::character::set_desired_movement_mode( actor,  move_mode_prone );
     }
 }
 
@@ -439,7 +444,7 @@ void cycle_desired_move_mode( Character &actor )
     move_mode_id next = actor.get_desired_move_mode()->cycle();
     while( next != actor.get_desired_move_mode() ) {
         if( actor.can_switch_to( next ) ) {
-            actor.set_desired_movement_mode( next );
+            ccb::domains::character::set_desired_movement_mode( actor,  next );
             return;
         }
         next = next->cycle();
@@ -451,7 +456,7 @@ void cycle_desired_move_mode_reverse( Character &actor )
     move_mode_id prev = actor.get_desired_move_mode()->cycle_reverse();
     while( prev != actor.get_desired_move_mode() ) {
         if( actor.can_switch_to( prev ) ) {
-            actor.set_desired_movement_mode( prev );
+            ccb::domains::character::set_desired_movement_mode( actor,  prev );
             return;
         }
         prev = prev->cycle_reverse();
@@ -464,7 +469,7 @@ void reassign_bionic_invlet( Character &actor, bionic &target, const int new_inv
         target.invlet = ' ';
         return;
     }
-    bionic *other = actor.bionic_by_invlet( new_invlet );
+    bionic *other = ccb::domains::character::bionic_by_invlet( actor,  new_invlet );
     if( other != nullptr ) {
         std::swap( target.invlet, other->invlet );
     } else {
@@ -480,7 +485,7 @@ void assign_missing_mutation_invlets( Character &actor )
         }
         if( mut.second.key == ' ' ) {
             for( const char letter : k_mutation_chars ) {
-                if( actor.trait_by_invlet( letter ).is_null() ) {
+                if( ccb::domains::character::trait_by_invlet( actor,  letter ).is_null() ) {
                     mut.second.key = letter;
                     break;
                 }
@@ -495,7 +500,7 @@ void reassign_mutation_invlet( Character &actor, const trait_id &mut_id, const c
         actor.body_state().cached_mutations[mut_id].key = ' ';
         return;
     }
-    const trait_id other_mut_id = actor.trait_by_invlet( new_invlet );
+    const trait_id other_mut_id = ccb::domains::character::trait_by_invlet( actor,  new_invlet );
     if( !other_mut_id.is_null() ) {
         std::swap( actor.body_state().cached_mutations[mut_id].key, actor.body_state().cached_mutations[other_mut_id].key );
     } else {

@@ -20,6 +20,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_fat( "fat" );
 static const itype_id itype_rock( "rock" );
@@ -46,11 +47,11 @@ TEST_CASE( "upstream_nullable_weight_query_preserves_dropped_weight", "[upstream
     REQUIRE( you.wield( rock ) );
     const item_location target = you.get_wielded_item();
     REQUIRE( target );
-    const units::mass full = you.weight_carried_with_tweaks( Character::item_tweaks() );
+    const units::mass full = ccb::domains::character::weight_carried_with_tweaks( you,  Character::item_tweaks() );
     const std::map<const item *, int> dropped{ { target.get_item(), 1 } };
-    const units::mass after = you.weight_carried_with_tweaks( Character::item_tweaks( dropped ) );
+    const units::mass after = ccb::domains::character::weight_carried_with_tweaks( you,  Character::item_tweaks( dropped ) );
     CHECK( full - after == target->weight() );
-    CHECK( you.weight_carried_with_tweaks( Character::item_tweaks() ) == full );
+    CHECK( ccb::domains::character::weight_carried_with_tweaks( you,  Character::item_tweaks() ) == full );
 }
 
 TEST_CASE( "upstream_vehicle_iterators_keep_independent_copy_positions", "[upstream_compat]" )

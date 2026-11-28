@@ -8,6 +8,7 @@
 #include "monster.h"
 #include "mtype.h"
 #include "type_id.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_badpoison( "badpoison" );
 static const efftype_id effect_bleed( "bleed" );
@@ -500,7 +501,7 @@ TEST_CASE( "character_is_immune_effect", "[creature][character][effect][immune]"
 {
     avatar dummy;
     dummy.set_body();
-    dummy.clear_mutations();
+    ccb::domains::character::clear_mutations( dummy );
 
     // TODO: Character may be immune to:
     // - onfire (if immune_damage DT_HEAT)

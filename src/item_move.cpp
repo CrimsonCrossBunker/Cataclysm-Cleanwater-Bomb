@@ -29,6 +29,8 @@
 #include "vehicle_selector.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -322,7 +324,7 @@ void do_owned_item_move( Character &who, player_activity &activity, item_move_se
             here.get_bub( endpoint.target.position ) ) ) );
         const int cost = endpoint.dropping ? source.obtain_cost( who, quantity ) :
                          Pickup::cost_to_move_item( who, portion ) * distance /
-                         who.exertion_adjusted_move_multiplier( activity.exertion_level() );
+                         ccb::domains::character::exertion_adjusted_move_multiplier( who,  activity.exertion_level() );
         portion.handle_pickup_ownership( who );
         if( !active() || !destination_matches( who, here, endpoint ) ) {
             break;
@@ -358,7 +360,7 @@ void do_owned_item_move( Character &who, player_activity &activity, item_move_se
             who.mod_moves( -std::max( 1, cost ) );
             who.invalidate_weight_carried_cache();
             who.invalidate_crafting_inventory();
-            who.set_check_encumbrance( true );
+            ccb::domains::character::set_check_encumbrance( who,  true );
             who.add_msg_if_player( _( "You move %s." ), name );
         }
     }

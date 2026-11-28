@@ -33,6 +33,8 @@
 #include "vehicle_control.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
 
 namespace
 {
@@ -155,7 +157,7 @@ std::optional<heating_plan> plan_heating( Character &who, map &here, vehicle &ta
         ( multiple && volume > tool.max_containable_volume() ) ) {
         return std::nullopt;
     }
-    required.time *= 1.0f - who.get_num_crafting_helpers( 3 ) / 10.0f;
+    required.time *= 1.0f - ccb::domains::character::get_num_crafting_helpers( who,  3 ) / 10.0f;
     return heating_plan{ required, fuel, static_cast<int>( cost ), startup, std::move( targets ) };
 }
 
@@ -280,7 +282,7 @@ class vehicle_heating_activity_actor : public activity_actor
                     who.cancel_activity();
                     break;
                 }
-                if( choice.kind != LD_CONSUME || who.will_eat( liquid, true ).success() ) {
+                if( choice.kind != LD_CONSUME || ccb::domains::character::will_eat( who,  liquid, true ).success() ) {
                     apply_vehicle_heating_liquid( who, choice, true );
                 }
             }
@@ -564,8 +566,8 @@ bool apply_vehicle_heating_liquid( Character &who, const unload_liquid_choice &c
         who.cancel_activity();
         return false;
     }
-    if( choice.kind == LD_CONSUME && ( !who.can_eat( actor->pending.front() ).success() ||
-                                       ( !allow_consequences && !who.will_eat( actor->pending.front(), false ).success() ) ) ) {
+    if( choice.kind == LD_CONSUME && ( !ccb::domains::character::can_eat( who,  actor->pending.front() ).success() ||
+                                       ( !allow_consequences && !ccb::domains::character::will_eat( who,  actor->pending.front(), false ).success() ) ) ) {
         return false;
     }
     const character_action_guard lifetime( who );
@@ -575,8 +577,8 @@ bool apply_vehicle_heating_liquid( Character &who, const unload_liquid_choice &c
     actor->pending.erase( actor->pending.begin() );
     const int before = liquid.charges;
     if( choice.kind == LD_CONSUME ) {
-        const int moves = to_moves<int>( who.get_consume_time( liquid ) );
-        if( who.consume( liquid, true, true ) != trinary::NONE && lifetime ) {
+        const int moves = to_moves<int>( ccb::domains::character::get_consume_time( who,  liquid ) );
+        if( ccb::domains::character::consume( who,  liquid, true, true ) != trinary::NONE && lifetime ) {
             who.mod_moves( -moves );
         }
     } else {

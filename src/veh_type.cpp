@@ -57,6 +57,7 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "wcwidth.h"
+#include "domains/character/char_crafting_ops.h"
 
 class emit;
 class proficiency;
@@ -1242,7 +1243,7 @@ static time_duration scale_time( const std::map<skill_id, int> &sk, time_duratio
     } );
     // 10% per excess level (reduced proportionally if >1 skill required) with max 50% reduction
     // 10% reduction per assisting Character
-    const int helpersize = you.get_num_crafting_helpers( 3 );
+    const int helpersize = ccb::domains::character::get_num_crafting_helpers( you,  3 );
     return mv * ( 1.0 - std::min( static_cast<double>( lvl ) / sk.size() / 10.0,
                                   0.5 ) ) * ( 1 - ( helpersize / 10.0 ) );
 }

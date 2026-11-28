@@ -1,3 +1,6 @@
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <creature.h>
@@ -104,12 +107,12 @@ TEST_CASE( "lua_platform_progression_grant_random_missing_matches_native_roll_re
     avatar platform_actor;
     native_actor.normalize();
     platform_actor.normalize();
-    native_actor.setID( character_id( 6401 ), true );
-    platform_actor.setID( character_id( 6402 ), true );
+    ccb::domains::character::setID( native_actor,  character_id( 6401 ), true );
+    ccb::domains::character::setID( platform_actor,  character_id( 6402 ), true );
     native_actor.set_mutation( trait_QUICK );
     platform_actor.set_mutation( trait_QUICK );
-    native_actor.set_max_power_level( 10_kJ );
-    platform_actor.set_max_power_level( 10_kJ );
+    ccb::domains::character::set_max_power_level( native_actor,  10_kJ );
+    ccb::domains::character::set_max_power_level( platform_actor,  10_kJ );
     prepare_book_recipe_availability( native_actor );
     prepare_book_recipe_availability( platform_actor );
 
@@ -117,11 +120,11 @@ TEST_CASE( "lua_platform_progression_grant_random_missing_matches_native_roll_re
     // A book makes the recipe available for crafting, but the talker method
     // used by f_roll_remainder reports only recipes already learned.
     REQUIRE_FALSE( native_actor.knows_recipe( &recipe_brew_mead.obj() ) );
-    REQUIRE( native_actor.get_recipes_from_books( native_actor.crafting_inventory() ).contains(
+    REQUIRE( ccb::domains::character::get_recipes_from_books( native_actor,  native_actor.crafting_inventory() ).contains(
                  &recipe_brew_mead.obj() ) );
     REQUIRE_FALSE( get_talker_for( native_actor )->has_recipe( recipe_brew_mead ) );
     REQUIRE_FALSE( platform_actor.knows_recipe( &recipe_brew_mead.obj() ) );
-    REQUIRE( platform_actor.get_recipes_from_books( platform_actor.crafting_inventory() ).contains(
+    REQUIRE( ccb::domains::character::get_recipes_from_books( platform_actor,  platform_actor.crafting_inventory() ).contains(
                  &recipe_brew_mead.obj() ) );
     REQUIRE_FALSE( get_talker_for( platform_actor )->has_recipe( recipe_brew_mead ) );
 

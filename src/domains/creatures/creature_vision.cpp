@@ -37,6 +37,7 @@
 #include "units.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_all_fours( "all_fours" );
 static const efftype_id effect_eff_mind_seeing_bonus_10( "eff_mind_seeing_bonus_10" );
@@ -361,7 +362,7 @@ bool Creature::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
         }
         if( is_avatar ) {
             // Special case monster -> player visibility, forcing it to be symmetric with player vision.
-            const float player_visibility_factor = get_player_character().visibility() / 100.0f;
+            const float player_visibility_factor = ccb::domains::character::visibility( get_player_character() ) / 100.0f;
             int adj_range = std::floor( range * player_visibility_factor );
             return adj_range >= wanted_range &&
                    here.get_cache_ref( pos.z() ).seen_cache[pos.x()][pos.y()] > LIGHT_TRANSPARENCY_SOLID;

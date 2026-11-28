@@ -16,6 +16,7 @@
 #include "rng.h"
 #include "translations.h"
 #include "vpart_range.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const zone_type_id zone_type_LOOT_IGNORE( "LOOT_IGNORE" );
 static const zone_type_id zone_type_LOOT_IGNORE_FAVORITES( "LOOT_IGNORE_FAVORITES" );
@@ -192,7 +193,7 @@ void zone_activity_actor::do_turn( player_activity &act, Character &you )
     }
     // If we got here without restarting the activity, it means we're done
     add_msg( m_info, _( "%s sorted out every item possible." ), you.disp_name( false, true ) );
-    if( you.is_npc() && !you.is_player_controlled() ) {
+    if( you.is_npc() && !ccb::domains::character::is_player_controlled( you ) ) {
         npc *guy = dynamic_cast<npc *>( &you );
         guy->revert_after_activity();
     }

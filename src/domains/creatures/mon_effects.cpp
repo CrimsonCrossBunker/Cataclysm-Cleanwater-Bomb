@@ -1,4 +1,5 @@
 #include "mon_internal.h"
+#include "domains/character/char_health_ops.h"
 
 static const damage_type_id damage_heat( "heat" );
 static const efftype_id effect_beartrap( "beartrap" );
@@ -314,7 +315,7 @@ void monster::process_one_effect( effect &it, bool is_new )
 
         avatar &you = get_avatar(); // No NPCs for now.
         if( rl_dist( pos_bub(), you.pos_bub() ) <= 1 ) {
-            you.get_sick( false );
+            ccb::domains::character::get_sick( you,  false );
         }
     } else if( id == effect_fake_flu ) {
         // Need to define the two separately because it's theoretically (and realistically) possible to have both flu and cold at once, both for players and monsters.
@@ -325,7 +326,7 @@ void monster::process_one_effect( effect &it, bool is_new )
 
         avatar &you = get_avatar(); // No NPCs for now.
         if( rl_dist( pos_bub(), you.pos_bub() ) <= 1 ) {
-            you.get_sick( true );
+            ccb::domains::character::get_sick( you,  true );
         }
     }
 

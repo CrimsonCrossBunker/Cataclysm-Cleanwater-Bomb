@@ -141,6 +141,12 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static const bionic_id bio_ods( "bio_ods" );
@@ -181,68 +187,68 @@ int Character::get_dodges_left() const
     return body_state_.dodges_left;
 }
 
-void Character::set_dodges_left( int dodges )
+void ccb::domains::character::set_dodges_left( Character &char_self,  int dodges )
 {
-    body_state_.dodges_left = dodges;
+    char_self.body_state().dodges_left = dodges;
 }
 
-void Character::mod_dodges_left( int mod )
+void ccb::domains::character::mod_dodges_left( Character &char_self,  int mod )
 {
-    body_state_.dodges_left += mod;
+    char_self.body_state().dodges_left += mod;
 }
 
-int Character::get_free_dodges_left() const
+int ccb::domains::character::get_free_dodges_left( const Character &char_self )
 {
-    return body_state_.free_dodges_left;
+    return char_self.body_state().free_dodges_left;
 }
 
-void Character::set_free_dodges_left( int dodges )
+void ccb::domains::character::set_free_dodges_left( Character &char_self,  int dodges )
 {
-    body_state_.free_dodges_left = dodges;
+    char_self.body_state().free_dodges_left = dodges;
 }
 
-void Character::mod_free_dodges_left( int mod )
+void ccb::domains::character::mod_free_dodges_left( Character &char_self,  int mod )
 {
-    body_state_.free_dodges_left += mod;
+    char_self.body_state().free_dodges_left += mod;
 }
 
-void Character::consume_dodge_attempts()
+void ccb::domains::character::consume_dodge_attempts( Character &char_self )
 {
-    if( get_dodges_left() > 0 ) {
-        mod_dodges_left( -1 );
+    if( char_self.get_dodges_left() > 0 ) {
+        ccb::domains::character::mod_dodges_left( char_self,  -1 );
     }
 }
 
-ret_val<void> Character::can_try_dodge( bool ignore_dodges_left ) const
+ret_val<void> ccb::domains::character::can_try_dodge( const Character &char_self,  bool ignore_dodges_left )
 {
     //If we're asleep or busy we can't dodge
-    if( in_sleep_state() || has_effect( effect_narcosis ) ||
-        has_effect( effect_winded ) || has_effect( effect_fearparalyze ) || is_driving() ||
-        has_flag( json_flag_CANNOT_MOVE ) ) {
+    if( char_self.in_sleep_state() || char_self.has_effect( effect_narcosis ) ||
+        char_self.has_effect( effect_winded ) || char_self.has_effect( effect_fearparalyze ) || char_self.is_driving() ||
+        char_self.has_flag( json_flag_CANNOT_MOVE ) ) {
         add_msg_debug( debugmode::DF_MELEE, "Unable to dodge (sleeping, winded, or driving)" );
         return ret_val<void>::make_failure();
     }
     //If stamina is too low we can't dodge
-    if( get_stamina_dodge_modifier() <= 0.11 ) {
-        add_msg_debug( debugmode::DF_MELEE, "Stamina too low to dodge.  Stamina: %d", get_stamina() );
-        add_msg_debug( debugmode::DF_MELEE, "Stamina dodge modifier: %f", get_stamina_dodge_modifier() );
-        return ret_val<void>::make_failure( !is_npc() ? _( "Your stamina is too low to attempt to dodge." )
+    if( ccb::domains::character::get_stamina_dodge_modifier( char_self ) <= 0.11 ) {
+        add_msg_debug( debugmode::DF_MELEE, "Stamina too low to dodge.  Stamina: %d", char_self.get_stamina() );
+        add_msg_debug( debugmode::DF_MELEE, "Stamina dodge modifier: %f", ccb::domains::character::get_stamina_dodge_modifier( char_self ) );
+        return ret_val<void>::make_failure( !char_self.is_npc() ? _( "Your stamina is too low to attempt to dodge." )
                                             :
                                             _( "<npcname>'s stamina is too low to attempt to dodge." ) );
     }
     // Ensure no attempt to dodge without sources of extra dodges, eg martial arts
-    if( get_dodges_left() <= 0 && !ignore_dodges_left ) {
+    if( char_self.get_dodges_left() <= 0 && !ignore_dodges_left ) {
         add_msg_debug( debugmode::DF_MELEE, "No remaining dodge attempts" );
         return ret_val<void>::make_failure();
     }
     return ret_val<void>::make_success();
 }
 
-float Character::get_stamina_dodge_modifier() const
+float ccb::domains::character::get_stamina_dodge_modifier( const Character &char_self )
 {
-    const double stamina = get_stamina();
-    const double stamina_min = get_stamina_max() * 0.1;
-    const double stamina_max = get_stamina_max() * 0.9;
+    const double stamina = char_self.get_stamina();
+    const double stamina_min = char_self.get_stamina_max() * 0.1;
+    const double stamina_max = char_self.get_stamina_max() * 0.9;
     const double stamina_logistic = 1.0 - logarithmic_range( stamina_min, stamina_max, stamina );
     return stamina_logistic;
 }
@@ -251,27 +257,27 @@ float Character::get_stamina_dodge_modifier() const
 
 void Character::on_try_dodge()
 {
-    ret_val<void> can_dodge = can_try_dodge();
+    ret_val<void> can_dodge = ccb::domains::character::can_try_dodge( *this );
     if( !can_dodge.success() ) {
         add_msg( m_bad, can_dodge.c_str() );
         return;
     }
 
     // Each attempt consumes an available dodge
-    consume_dodge_attempts();
+    ccb::domains::character::consume_dodge_attempts( *this );
 
     add_msg_debug( debugmode::DF_MELEE,
                    "Dodging with %d total dodges, %d total free dodges, %d free dodges left",
-                   get_num_dodges(), get_num_free_dodges(), get_free_dodges_left() );
+                   get_num_dodges(), get_num_free_dodges(), ccb::domains::character::get_free_dodges_left( *this ) );
 
-    if( get_free_dodges_left() > 0 ) {
-        mod_free_dodges_left( -1 );
+    if( ccb::domains::character::get_free_dodges_left( *this ) > 0 ) {
+        ccb::domains::character::mod_free_dodges_left( *this,  -1 );
     } else {
         const int base_burn_rate = get_option<int>( player_base_stamina_burn_rate );
         const float dodge_skill_modifier = ( 20.0f - get_skill_level( skill_dodge ) ) / 20.0f;
-        burn_energy_legs( - std::floor( static_cast<float>( base_burn_rate ) * 6.0f *
+        ccb::domains::character::burn_energy_legs( *this,  - std::floor( static_cast<float>( base_burn_rate ) * 6.0f *
                                         dodge_skill_modifier ) );
-        set_activity_level( EXTRA_EXERCISE );
+        ccb::domains::character::set_activity_level( *this,  EXTRA_EXERCISE );
     }
 }
 
@@ -279,7 +285,7 @@ void Character::on_dodge( Creature *source, float difficulty, float training_lev
 {
     // Make sure we're not practicing dodge in situation where we can't dodge
     // We can ignore dodges_left because it was already checked in get_dodge()
-    if( !can_try_dodge( true ).success() ) {
+    if( !ccb::domains::character::can_try_dodge( *this,  true ).success() ) {
         return;
     }
 
@@ -299,7 +305,7 @@ void Character::on_dodge( Creature *source, float difficulty, float training_lev
 
     if( source && source->times_combatted_player <= 100 ) {
         source->times_combatted_player++;
-        practice_combat( skill_dodge, difficulty * 2, difficulty );
+        ccb::domains::character::practice_combat( *this,  skill_dodge, difficulty * 2, difficulty );
     }
     progression_.martial_arts_data->ma_ondodge_effects( *this );
 
@@ -340,17 +346,17 @@ bool Character::uncanny_dodge()
     const units::energy trigger_cost = bio_uncanny_dodge->power_trigger;
 
     const bool can_dodge_bio = get_power_level() >= trigger_cost &&
-                               has_active_bionic( bio_uncanny_dodge );
-    const bool can_dodge_stam = get_stamina() >= 300 && ( has_trait_flag( json_flag_UNCANNY_DODGE ) ||
+                               ccb::domains::character::has_active_bionic( *this,  bio_uncanny_dodge );
+    const bool can_dodge_stam = get_stamina() >= 300 && ( ccb::domains::character::has_trait_flag( *this,  json_flag_UNCANNY_DODGE ) ||
         has_effect_with_flag( json_flag_UNCANNY_DODGE ) );
     const bool can_dodge_both = get_power_level() >= ( trigger_cost / 2 ) &&
-                                has_active_bionic( bio_uncanny_dodge ) &&
-                                get_stamina() >= 150 && has_trait_flag( json_flag_UNCANNY_DODGE );
+                                ccb::domains::character::has_active_bionic( *this,  bio_uncanny_dodge ) &&
+                                get_stamina() >= 150 && ccb::domains::character::has_trait_flag( *this,  json_flag_UNCANNY_DODGE );
 
     if( !( can_dodge_bio || can_dodge_stam || can_dodge_both ) ) {
         return false;
     }
-    tripoint_bub_ms adjacent{ adjacent_tile() };
+    tripoint_bub_ms adjacent{ ccb::domains::character::adjacent_tile( *this ) };
 
     const optional_vpart_position veh_part = here.veh_at( pos_bub( here ) );
     if( body_state_.in_vehicle && veh_part && veh_part.avail_part_with_feature( "SEATBELT" ) ) {
@@ -377,12 +383,12 @@ bool Character::uncanny_dodge()
         }
 
         if( can_dodge_both ) {
-            mod_power_level( -trigger_cost / 2 );
-            burn_energy_legs( -150 );
+            ccb::domains::character::mod_power_level( *this,  -trigger_cost / 2 );
+            ccb::domains::character::burn_energy_legs( *this,  -150 );
         } else if( can_dodge_bio ) {
-            mod_power_level( -trigger_cost );
+            ccb::domains::character::mod_power_level( *this,  -trigger_cost );
         } else if( can_dodge_stam ) {
-            burn_energy_legs( -300 );
+            ccb::domains::character::burn_energy_legs( *this,  -300 );
         }
         return true;
     }
@@ -401,13 +407,13 @@ bool Character::check_avoid_friendly_fire() const
 }
 
 
-std::pair<bodypart_id, int> Character::best_part_to_smash() const
+std::pair<bodypart_id, int> ccb::domains::character::best_part_to_smash( const Character &char_self )
 {
     std::pair<bodypart_id, int> best_part_to_smash = {bodypart_str_id::NULL_ID().id(), 0};
     int tmp_bash_armor = 0;
-    for( const bodypart_id &bp : get_all_body_parts() ) {
-        tmp_bash_armor += inventory_.worn.damage_resist( damage_bash, bp );
-        for( const trait_id &mut : get_functioning_mutations() ) {
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
+        tmp_bash_armor += char_self.inventory_state().worn.damage_resist( damage_bash, bp );
+        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
             const resistances &res = mut->damage_resistance( bp );
             tmp_bash_armor += std::floor( res.type_resist( damage_bash ) );
         }
@@ -428,7 +434,7 @@ std::map<damage_type_id, int> Character::smash_ability() const
     int bonus = 0;
     std::map<damage_type_id, int> ret;
     ///\EFFECT_STR and SMASH_BONUS increase smashing capability
-    bonus += get_arm_str();
+    bonus += ccb::domains::character::get_arm_str( *this );
     bonus += enchantment_cache->get_value_add( enchant_vals::mod::SMASH_BONUS );
     if( is_mounted() ) {
         auto *mon = body_state_.mounted_creature.get();
@@ -448,7 +454,7 @@ std::map<damage_type_id, int> Character::smash_ability() const
 
     int damage = 0;
     if( !has_weapon() ) {
-        std::pair<bodypart_id, int> best_part = best_part_to_smash();
+        std::pair<bodypart_id, int> best_part = ccb::domains::character::best_part_to_smash( *this );
         const int min_ret = bonus * best_part.first->smash_efficiency;
         const int max_ret = bonus * ( 1.0f + best_part.first->smash_efficiency );
         damage = std::min( best_part.second + min_ret, max_ret );
@@ -474,22 +480,22 @@ bool Character::made_of_any( const std::set<material_id> &ms ) const
 
 
 
-void Character::passive_absorb_hit( const bodypart_id &bp, damage_unit &du ) const
+void ccb::domains::character::passive_absorb_hit( const Character &char_self,  const bodypart_id &bp, damage_unit &du )
 {
     // >0 check because some mutations provide negative armor
     // Thin skin check goes before subdermal armor plates because SUBdermal
     if( du.amount > 0.0f ) {
-        du.amount -= mutation_armor( bp, du );
+        du.amount -= ccb::domains::character::mutation_armor( char_self,  bp, du );
         du.amount -= bp->damage_resistance( du );
     }
-    du.amount -= bionic_armor_bonus( bp, du.type ); //Check for passive armor bionics
-    du.amount -= mabuff_armor_bonus( du.type );
+    du.amount -= ccb::domains::character::bionic_armor_bonus( char_self,  bp, du.type ); //Check for passive armor bionics
+    du.amount -= char_self.mabuff_armor_bonus( du.type );
     du.amount = std::max( 0.0f, du.amount );
 }
 
-void Character::did_hit( Creature &target )
+void ccb::domains::character::did_hit( Character &char_self,  Creature &target )
 {
-    enchantment_cache->cast_hit_you( *this, target );
+    char_self.enchantment_cache->cast_hit_you( char_self, target );
 }
 
 void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
@@ -511,7 +517,7 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
 
     bool u_see = get_player_view().sees( *here, *this );
     const units::energy trigger_cost_base = bio_ods->power_trigger;
-    if( has_active_bionic( bio_ods ) && get_power_level() > ( 5 * trigger_cost_base ) ) {
+    if( ccb::domains::character::has_active_bionic( *this,  bio_ods ) && get_power_level() > ( 5 * trigger_cost_base ) ) {
         if( is_avatar() ) {
             add_msg( m_good, _( "Your offensive defense system shocks %s in mid-attack!" ),
                      source->disp_name() );
@@ -521,14 +527,14 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
                      source->disp_name() );
         }
         int shock = rng( 1, 4 );
-        mod_power_level( -shock * trigger_cost_base );
+        ccb::domains::character::mod_power_level( *this,  -shock * trigger_cost_base );
         damage_instance ods_shock_damage;
         // FIXME: Hardcoded damage type
         ods_shock_damage.add_damage( damage_electric, shock * 5 );
         // Should hit body part used for attack
         source->deal_damage( this, body_part_torso, ods_shock_damage );
     }
-    if( !wearing_something_on( bp_hit ) &&
+    if( !ccb::domains::character::wearing_something_on( *this,  bp_hit ) &&
         ( has_trait( trait_SPINES ) || has_trait( trait_QUILLS ) ) ) {
         int spine = rng( 1, has_trait( trait_QUILLS ) ? 20 : 8 );
         if( !is_avatar() ) {
@@ -547,7 +553,7 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
         spine_damage.add_damage( damage_stab, spine );
         source->deal_damage( this, body_part_torso, spine_damage );
     }
-    if( ( !wearing_something_on( bp_hit ) ) && has_trait( trait_THORNS ) &&
+    if( ( !ccb::domains::character::wearing_something_on( *this,  bp_hit ) ) && has_trait( trait_THORNS ) &&
         ( !source->has_weapon() ) ) {
         if( !is_avatar() ) {
             if( u_see ) {
@@ -565,7 +571,7 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
         // so safer to target the torso
         source->deal_damage( this, body_part_torso, thorn_damage );
     }
-    if( ( !wearing_something_on( bp_hit ) ) && has_trait( trait_CF_HAIR ) ) {
+    if( ( !ccb::domains::character::wearing_something_on( *this,  bp_hit ) ) && has_trait( trait_CF_HAIR ) ) {
         if( !is_avatar() ) {
             if( u_see ) {
                 add_msg( _( "%1$s gets a load of %2$s's %3$s stuck in!" ), source->disp_name(),
@@ -618,15 +624,15 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
 }
 
 
-std::pair < float, item > Character::get_best_weapon_by_damage_type( const damage_type_id dmg_type )
-const
+std::pair < float, item > ccb::domains::character::get_best_weapon_by_damage_type( const Character &char_self,  const damage_type_id dmg_type )
+
 {
     std::pair < float, item > best_weapon = std::make_pair( 0.0f, item() );
 
-    cache_visit_items_with( "best_damage_" + dmg_type.str(), &item::is_melee, [&best_weapon, this,
+    ccb::domains::character::cache_visit_items_with( char_self,  "best_damage_" + dmg_type.str(), &item::is_melee, [&best_weapon, &char_self,
     dmg_type]( const item_location & it ) {
         damage_instance di;
-        roll_damage( dmg_type, false, di, true, *it, attack_vector_id::NULL_ID(),
+        ccb::domains::character::roll_damage( char_self,  dmg_type, false, di, true, *it, attack_vector_id::NULL_ID(),
                      sub_bodypart_str_id::NULL_ID(), 1.f, 0.f );
         for( damage_unit &du : di.damage_units ) {
             if( du.type == dmg_type && best_weapon.first < du.amount ) {
@@ -662,7 +668,7 @@ float Character::power_rating() const
     if( get_size() == creature_size::huge ) {
         ret += 1;
     }
-    if( is_wearing_power_armor( nullptr ) ) {
+    if( ccb::domains::character::is_wearing_power_armor( *this,  nullptr ) ) {
         ret = 5; // No mercy!
     }
     return ret;
@@ -671,7 +677,7 @@ float Character::power_rating() const
 float Character::speed_rating() const
 {
     float ret = get_speed() / 100.0f;
-    ret *= 100.0f / run_cost( 100, false );
+    ret *= 100.0f / ccb::domains::character::run_cost( *this,  100, false );
     // Adjustment for player being able to run, but not doing so at the moment
     if( !is_running() ) {
         ret *= 1.0f + ( static_cast < float >( get_stamina() ) / static_cast < float >

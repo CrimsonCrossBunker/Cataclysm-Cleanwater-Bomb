@@ -9,6 +9,7 @@
 #include "mtype.h"
 #include "rng.h"
 #include "type_id.h"
+#include "domains/character/char_health_ops.h"
 
 static const efftype_id effect_ridden( "ridden" );
 
@@ -52,8 +53,8 @@ Character *mounted_rider_hit_redirect( Creature &target )
 void notify_pyromania_fire_seen( const map &here, const Creature &target )
 {
     Character &player_character = get_player_character();
-    if( player_character.has_unfulfilled_pyromania() ) {
-        player_character.fulfill_pyromania_sees( here, target );
+    if( ccb::domains::character::has_unfulfilled_pyromania( player_character ) ) {
+        ccb::domains::character::fulfill_pyromania_sees( player_character,  here, target );
     }
 }
 

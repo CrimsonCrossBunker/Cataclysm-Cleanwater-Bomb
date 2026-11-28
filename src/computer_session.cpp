@@ -64,6 +64,8 @@
 #include "trap.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_amigara( "amigara" );
 
@@ -301,7 +303,7 @@ bool computer_session::hack_attempt( Character &you, int Security ) const
 
     you.mod_moves( -( 10 * ( 5 + Security * 2 ) / std::max( 1, hack_skill + 1 ) ) );
 
-    int player_roll = round( you.get_greater_skill_or_knowledge_level(
+    int player_roll = round( ccb::domains::character::get_greater_skill_or_knowledge_level( you, 
                                  skill_computer ) ); //this relates to the success of the roll for hacking - the practical skill covers the time.
     ///\EFFECT_INT <8 randomly penalizes hack attempts, 50% of the time
     if( you.get_int() < 8 && one_in( 2 ) ) {
@@ -1000,8 +1002,8 @@ void computer_session::action_repeater_mod( map &here, avatar &you )
     static const mission_type_id repeat = mission_MISSION_OLD_GUARD_REPEATER;
     static const mission_type_id repeatb = mission_MISSION_OLD_GUARD_REPEATER_BEGIN;
     if( you.has_amount( itype_radio_repeater_mod, 1 ) ) {
-        if( !( you.has_mission_id( commo_3 ) || you.has_mission_id( commo_4 ) ||
-               you.has_mission_id( repeat ) || you.has_mission_id( repeatb ) ) ) {
+        if( !( ccb::domains::character::has_mission_id( you,  commo_3 ) || ccb::domains::character::has_mission_id( you,  commo_4 ) ||
+               ccb::domains::character::has_mission_id( you,  repeat ) || ccb::domains::character::has_mission_id( you,  repeatb ) ) ) {
             print_error( _( "You wouldn't gain anything from installing this repeater.  "
                             "However, someone else in the wasteland might reward you "
                             "for doing so." ) );
@@ -1315,9 +1317,9 @@ void computer_session::action_irradiator( map &here, avatar &you )
                                     dest ) > 0 ? rl_dist( radorigin, dest ) : 1 ) );
                         }
                         if( here.pl_sees( dest, 10 ) ) {
-                            you.irradiate( rng_float( 50, 250 ) / rl_dist( you.pos_bub(), dest ) );
+                            ccb::domains::character::irradiate( you,  rng_float( 50, 250 ) / rl_dist( you.pos_bub(), dest ) );
                         } else {
-                            you.irradiate( rng_float( 20, 100 ) / rl_dist( you.pos_bub(), dest ) );
+                            ccb::domains::character::irradiate( you,  rng_float( 20, 100 ) / rl_dist( you.pos_bub(), dest ) );
                         }
                         query_any( _( "EMERGENCY SHUTDOWN!  Press any key…" ) );
                         error = true;
@@ -1332,7 +1334,7 @@ void computer_session::action_irradiator( map &here, avatar &you )
                     }
                     // if unshielded, rad source irradiates player directly, reduced by distance to source
                     if( here.pl_sees( dest, 10 ) ) {
-                        you.irradiate( rng_float( 5, 25 ) / rl_dist( you.pos_bub(), dest ) );
+                        ccb::domains::character::irradiate( you,  rng_float( 5, 25 ) / rl_dist( you.pos_bub(), dest ) );
                     }
                 }
                 if( !error && platform_exists ) {

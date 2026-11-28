@@ -25,6 +25,8 @@
 #include "skill.h"
 #include "string_formatter.h"
 #include "type_id.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_winded( "winded" );
 
@@ -65,7 +67,7 @@ TEST_CASE( "avatar_diving", "[diving]" )
     constexpr tripoint_bub_ms test_origin( 60, 60, 0 );
 
     GIVEN( "avatar is above water at z0" ) {
-        dummy.set_underwater( false );
+        ccb::domains::character::set_underwater( dummy,  false );
         dummy.setpos( here, test_origin );
         g->vertical_shift( 0 );
 
@@ -91,7 +93,7 @@ TEST_CASE( "avatar_diving", "[diving]" )
     }
 
     GIVEN( "avatar is underwater at z0" ) {
-        dummy.set_underwater( true );
+        ccb::domains::character::set_underwater( dummy,  true );
         dummy.setpos( here, test_origin );
         g->vertical_shift( 0 );
 
@@ -117,7 +119,7 @@ TEST_CASE( "avatar_diving", "[diving]" )
     }
 
     GIVEN( "avatar is underwater at z-1" ) {
-        dummy.set_underwater( true );
+        ccb::domains::character::set_underwater( dummy,  true );
         dummy.setpos( here, test_origin + tripoint::below );
         g->vertical_shift( -1 );
 
@@ -143,7 +145,7 @@ TEST_CASE( "avatar_diving", "[diving]" )
     }
 
     GIVEN( "avatar is underwater at z-2" ) {
-        dummy.set_underwater( true );
+        ccb::domains::character::set_underwater( dummy,  true );
         dummy.setpos( here, test_origin + tripoint( 0, 0, -2 ) );
         g->vertical_shift( -2 );
 
@@ -341,7 +343,7 @@ static void configure_swimmer( avatar &swimmer, const move_mode_id move_mode,
 
     if( config.prof != nullptr ) {
         swimmer.identity().prof = config.prof;
-        swimmer.add_profession_items();
+        ccb::domains::character::add_profession_items( swimmer );
     }
 
     swimmer.toggle_trait( trait_DISIMMUNE ); // random diseases can flake the test
@@ -354,7 +356,7 @@ static swim_result swim( avatar &swimmer, const move_mode_id move_mode,
     clear_avatar();
     configure_swimmer( swimmer, move_mode, config );
 
-    const swim_result result{ swimmer.swim_speed(), swimming_steps( swimmer ) };
+    const swim_result result{ ccb::domains::character::swim_speed( swimmer ), swimming_steps( swimmer ) };
     return result;
 }
 

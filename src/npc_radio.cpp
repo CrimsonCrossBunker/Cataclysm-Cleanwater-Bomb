@@ -10,6 +10,7 @@
 #include "npc.h"
 #include "overmapbuffer.h"
 #include "type_id.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace npc_radio
 {
@@ -17,7 +18,7 @@ static const flag_id json_flag_TWO_WAY_RADIO( "TWO_WAY_RADIO" );
 
 bool has_radio( const Character &guy )
 {
-    return guy.cache_has_item_with_flag( json_flag_TWO_WAY_RADIO, true );
+    return ccb::domains::character::cache_has_item_with_flag( guy,  json_flag_TWO_WAY_RADIO, true );
 }
 
 // is physically close enough to contact the beta without much hassle

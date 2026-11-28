@@ -94,6 +94,8 @@
 #include "vpart_position.h"
 #include "weakpoint.h"
 #include "weighted_list.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_beartrap( "beartrap" );
@@ -137,7 +139,7 @@ std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> Character::pick_tech
             continue;
         }
 
-        auto tec = evaluate_technique( tec_id, t, weap, crit,
+        auto tec = ccb::domains::character::evaluate_technique( *this,  tec_id, t, weap, crit,
                                        dodge_counter, block_counter );
         if( tec ) {
             possible.push_back( tec.value() );
@@ -154,27 +156,27 @@ std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> Character::pick_tech
             sub_bodypart_str_id::NULL_ID() ) );
 }
 
-time_duration Character::technique_cooldown_remaining( const matec_id &technique ) const
+time_duration ccb::domains::character::technique_cooldown_remaining( const Character &char_self,  const matec_id &technique )
 {
-    time_duration remaining = progression_.martial_arts_data->technique_cooldown_remaining( technique );
+    time_duration remaining = char_self.progression().martial_arts_data->technique_cooldown_remaining( technique );
     if( technique.is_valid() && !technique->grapple_action.empty() &&
-        has_effect( technique->grapple_cooldown_effect() ) ) {
+        char_self.has_effect( technique->grapple_cooldown_effect() ) ) {
         remaining = std::max( remaining,
-                              get_effect( technique->grapple_cooldown_effect() ).get_duration() );
+                              char_self.get_effect( technique->grapple_cooldown_effect() ).get_duration() );
     }
     return remaining;
 }
 
-void Character::start_technique_cooldown( const matec_id &technique )
+void ccb::domains::character::start_technique_cooldown( Character &char_self,  const matec_id &technique )
 {
-    progression_.martial_arts_data->start_technique_cooldown( technique, technique->activation_cooldown( *this ) );
+    char_self.progression().martial_arts_data->start_technique_cooldown( technique, technique->activation_cooldown( char_self ) );
 }
 
-std::vector<std::pair<matec_id, time_duration>> Character::active_technique_cooldowns() const
+std::vector<std::pair<matec_id, time_duration>> ccb::domains::character::active_technique_cooldowns( const Character &char_self )
 {
     std::vector<std::pair<matec_id, time_duration>> result;
     for( const ma_technique &technique : ma_technique::get_all() ) {
-        const time_duration remaining = technique_cooldown_remaining( technique.id );
+        const time_duration remaining = ccb::domains::character::technique_cooldown_remaining( char_self,  technique.id );
         if( remaining > 0_turns ) {
             result.emplace_back( technique.id, remaining );
         }
@@ -182,12 +184,12 @@ std::vector<std::pair<matec_id, time_duration>> Character::active_technique_cool
     return result;
 }
 
-std::vector<matec_id> Character::active_techniques( const bool include_unavailable ) const
+std::vector<matec_id> ccb::domains::character::active_techniques( const Character &char_self,  const bool include_unavailable )
 {
     std::vector<matec_id> available;
     std::set<matec_id> seen;
-    std::vector<matec_id> candidates = progression_.martial_arts_data->get_all_techniques( used_weapon(), *this );
-    const item_location wielded = get_wielded_item();
+    std::vector<matec_id> candidates = char_self.progression().martial_arts_data->get_all_techniques( char_self.used_weapon(), char_self );
+    const item_location wielded = char_self.get_wielded_item();
     if( wielded && wielded->has_technique( tec_mounted_charge ) ) {
         candidates.push_back( tec_mounted_charge );
     }
@@ -195,14 +197,14 @@ std::vector<matec_id> Character::active_techniques( const bool include_unavailab
         if( !id.is_valid() || !id->can_activate() || !seen.insert( id ).second ) {
             continue;
         }
-        if( !include_unavailable && ( !id->is_valid_character( *this ) ||
-                                      progression_.martial_arts_data->technique_cooldown_remaining( id ) > 0_turns ||
-                                      !id->activation_allowed( *this, "menu" ) ) ) {
+        if( !include_unavailable && ( !id->is_valid_character( char_self ) ||
+                                      char_self.progression().martial_arts_data->technique_cooldown_remaining( id ) > 0_turns ||
+                                      !id->activation_allowed( char_self, "menu" ) ) ) {
             continue;
         }
         if( id == tec_mounted_charge ) {
-            if( !include_unavailable && ( !is_mounted() || !body_state_.mounted_creature ||
-                                          body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ) {
+            if( !include_unavailable && ( !char_self.is_mounted() || !char_self.body_state().mounted_creature ||
+                                          char_self.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ) {
                 continue;
             }
             // Mounted charge is an explicit weapon action; use the actual
@@ -219,7 +221,7 @@ std::vector<matec_id> Character::active_techniques( const bool include_unavailab
 
 ret_val<void> Character::active_technique_availability( const matec_id &technique ) const
 {
-    const std::vector<matec_id> known = active_techniques( true );
+    const std::vector<matec_id> known = ccb::domains::character::active_techniques( *this,  true );
     if( std::find( known.begin(), known.end(), technique ) == known.end() ) {
         return ret_val<void>::make_failure( _( "Technique not available with this style and weapon." ) );
     }
@@ -243,13 +245,13 @@ ret_val<void> Character::active_technique_availability( const matec_id &techniqu
     return ret_val<void>::make_success();
 }
 
-std::string Character::active_technique_cooldowns_text() const
+std::string ccb::domains::character::active_technique_cooldowns_text( const Character &char_self )
 {
     std::string text;
     int shown = 0;
     int hidden = 0;
-    for( const matec_id &technique : active_techniques( true ) ) {
-        const time_duration remaining = progression_.martial_arts_data->technique_cooldown_remaining( technique );
+    for( const matec_id &technique : ccb::domains::character::active_techniques( char_self,  true ) ) {
+        const time_duration remaining = char_self.progression().martial_arts_data->technique_cooldown_remaining( technique );
         if( remaining <= 0_turns ) {
             continue;
         }
@@ -269,14 +271,14 @@ std::string Character::active_technique_cooldowns_text() const
     return text;
 }
 
-int Character::active_technique_range( const matec_id &technique ) const
+int ccb::domains::character::active_technique_range( const Character &char_self,  const matec_id &technique )
 {
     if( !technique.is_valid() || !technique->can_activate() ) {
         return 0;
     }
     if( technique->reach_ok || technique->reach_tec ) {
-        const item_location weapon = used_weapon();
-        return weapon ? weapon->current_reach_range( *this ).first : 1;
+        const item_location weapon = char_self.used_weapon();
+        return weapon ? weapon->current_reach_range( char_self ).first : 1;
     }
     return 1;
 }
@@ -422,7 +424,7 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
     } else if( technique.grapple_action == "drag" ) {
         const tripoint_bub_ms previous = attacker.pos_bub();
         attacker.setpos( here, retreat );
-        attacker.set_underwater( false );
+        ccb::domains::character::set_underwater( attacker,  false );
         victim->setpos( here, previous );
         here.creature_on_trap( attacker );
         here.creature_on_trap( *victim );
@@ -463,7 +465,7 @@ static std::optional<cata::lua_platform::technique_position_plan> prepare_positi
     if( !technique.is_valid() || !technique->targets_position() ||
         !technique->can_activate() || !technique->activation_allowed( actor, "start" ) ||
         !technique->is_valid_character( actor ) ||
-        actor.technique_cooldown_remaining( technique ) > 0_turns ||
+        ccb::domains::character::technique_cooldown_remaining( actor,  technique ) > 0_turns ||
         actor.has_flag( json_flag_CANNOT_ATTACK ) || actor.is_mounted() ||
         actor.in_sleep_state() || actor.has_effect( effect_incorporeal ) ||
         !here.inbounds( position ) || position.z() != actor.pos_bub().z() ||
@@ -471,7 +473,7 @@ static std::optional<cata::lua_platform::technique_position_plan> prepare_positi
         get_creature_tracker().creature_at( position, true ) || here.veh_at( position ) ) {
         return std::nullopt;
     }
-    const std::vector<matec_id> granted = actor.active_techniques();
+    const std::vector<matec_id> granted = ccb::domains::character::active_techniques( actor );
     if( std::find( granted.begin(), granted.end(), technique ) == granted.end() ||
         !actor.progression().martial_arts_data->choose_attack_vector( actor, technique ) ) {
         return std::nullopt;
@@ -487,56 +489,56 @@ static std::optional<cata::lua_platform::technique_position_plan> prepare_positi
     return plan;
 }
 
-bool Character::can_use_active_technique_at( const tripoint_bub_ms &position,
-        const matec_id &technique ) const
+bool ccb::domains::character::can_use_active_technique_at( const Character &char_self,  const tripoint_bub_ms &position,
+        const matec_id &technique )
 {
-    return prepare_position_technique( *this, position, technique, "target" ).has_value();
+    return prepare_position_technique( char_self, position, technique, "target" ).has_value();
 }
 
-bool Character::use_active_technique( const tripoint_bub_ms &position,
+bool ccb::domains::character::use_active_technique( Character &char_self,  const tripoint_bub_ms &position,
                                       const matec_id &technique )
 {
-    const auto plan = prepare_position_technique( *this, position, technique, "execute" );
+    const auto plan = prepare_position_technique( char_self, position, technique, "execute" );
     if( !plan ) {
         return false;
     }
-    mod_stamina( -plan->stamina_cost );
-    mod_moves( -plan->move_cost );
-    start_technique_cooldown( technique );
-    add_msg_if_player( m_info, _( "You perform %s." ), technique->name.translated() );
+    char_self.mod_stamina( -plan->stamina_cost );
+    char_self.mod_moves( -plan->move_cost );
+    ccb::domains::character::start_technique_cooldown( char_self,  technique );
+    char_self.add_msg_if_player( m_info, _( "You perform %s." ), technique->name.translated() );
     if( plan->bash_power > 0 ) {
         get_map().bash( position, plan->bash_power );
     }
     return true;
 }
 
-bool Character::use_active_technique( Creature &target, const matec_id &technique )
+bool ccb::domains::character::use_active_technique( Character &char_self,  Creature &target, const matec_id &technique )
 {
     if( !technique.is_valid() || technique->targets_position() || technique == tec_mounted_charge ||
-        !technique->can_activate() || !technique->activation_allowed( *this, "start" ) ||
-        &target == this || target.is_dead_state() ||
-        !technique->activation_allowed( *this, "target", &target ) ||
-        has_flag( json_flag_CANNOT_ATTACK ) ||
-        ( is_mounted() && body_state_.mounted_creature && body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ||
-        pos_bub().z() != target.pos_bub().z() ) {
+        !technique->can_activate() || !technique->activation_allowed( char_self, "start" ) ||
+        &target == (&char_self) || target.is_dead_state() ||
+        !technique->activation_allowed( char_self, "target", &target ) ||
+        char_self.has_flag( json_flag_CANNOT_ATTACK ) ||
+        ( char_self.is_mounted() && char_self.body_state().mounted_creature && char_self.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ||
+        char_self.pos_bub().z() != target.pos_bub().z() ) {
         return false;
     }
-    if( !active_technique_availability( technique ).success() ||
-        !technique->activation_allowed( *this, "start" ) ) {
+    if( !char_self.active_technique_availability( technique ).success() ||
+        !technique->activation_allowed( char_self, "start" ) ) {
         return false;
     }
-    const item_location weapon = used_weapon();
-    const int distance = rl_dist( pos_bub(), target.pos_bub() );
-    if( distance < 1 || distance > active_technique_range( technique ) ||
-        ( distance == 1 && !is_adjacent( &target, false ) ) ||
-        ( technique->reach_tec && ( !weapon || weapon->current_reach_range( *this ).first <= 1 ) ) ) {
+    const item_location weapon = char_self.used_weapon();
+    const int distance = rl_dist( char_self.pos_bub(), target.pos_bub() );
+    if( distance < 1 || distance > ccb::domains::character::active_technique_range( char_self,  technique ) ||
+        ( distance == 1 && !char_self.is_adjacent( &target, false ) ) ||
+        ( technique->reach_tec && ( !weapon || weapon->current_reach_range( char_self ).first <= 1 ) ) ) {
         return false;
     }
 
     // Keep reach attacks from passing through walls or intervening creatures.
     // Spears retain their normal ability to stab through thin obstacles.
     map &here = get_map();
-    std::vector<tripoint_bub_ms> path = line_to( pos_bub(), target.pos_bub() );
+    std::vector<tripoint_bub_ms> path = line_to( char_self.pos_bub(), target.pos_bub() );
     path.pop_back();
     for( const tripoint_bub_ms &point : path ) {
         if( get_creature_tracker().creature_at( point, true ) ||
@@ -546,19 +548,19 @@ bool Character::use_active_technique( Creature &target, const matec_id &techniqu
         }
     }
 
-    restore_on_out_of_scope restore_reach( body_state_.reach_attacking );
-    body_state_.reach_attacking = technique->reach_tec || distance > 1;
+    restore_on_out_of_scope restore_reach( char_self.body_state().reach_attacking );
+    char_self.body_state().reach_attacking = technique->reach_tec || distance > 1;
     const std::optional<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>> selected =
-        evaluate_technique( technique, target, weapon, false, false, false, true );
+        ccb::domains::character::evaluate_technique( char_self,  technique, target, weapon, false, false, false, true );
     if( !selected || ( distance > 1 && !std::get<1>( *selected )->weapon ) ) {
         return false;
     }
-    const time_duration cooldown = technique->activation_cooldown( *this );
+    const time_duration cooldown = technique->activation_cooldown( char_self );
     const bool executed = !technique->grapple_action.empty() ?
-                          use_grapple_technique( *this, target, *technique ) :
-                          melee_attack( target, false, technique, true, -1, selected );
+                          use_grapple_technique( char_self, target, *technique ) :
+                          char_self.melee_attack( target, false, technique, true, -1, selected );
     if( executed ) {
-        progression_.martial_arts_data->start_technique_cooldown( technique, cooldown );
+        char_self.progression().martial_arts_data->start_technique_cooldown( technique, cooldown );
     }
     return executed;
 }

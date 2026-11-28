@@ -60,6 +60,7 @@
 #include "translations.h"
 #include "type_id.h"
 #include "walking.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -470,8 +471,8 @@ for( const item_location & loc : who.all_items_loc() )
     // 7. Dialogue via inventory_activity("dialogue") -> mission acceptance -> client mission sync.
     {
         fx.advance_turn();
-        fx.host.reset_all_missions();
-        fx.remote.reset_all_missions();
+        ccb::domains::character::reset_all_missions( fx.host );
+        ccb::domains::character::reset_all_missions( fx.remote );
         mission::clear_all();
 
         npc &provider = spawn_npc( { 62, 60 }, "test_talker" );

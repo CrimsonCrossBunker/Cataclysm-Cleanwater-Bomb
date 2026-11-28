@@ -32,6 +32,8 @@
 #include "units.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const bionic_id bio_ups( "bio_ups" );
 static const gun_mode_id gun_mode_BURST( "BURST" );
@@ -267,10 +269,10 @@ static units::energy firing_requirement_external_power_available( const item &ho
     }
     units::energy available = 0_kJ;
     if( host.has_flag( flag_USE_UPS ) ) {
-        available += carrier->available_ups();
+        available += ccb::domains::character::available_ups( *(carrier) );
     }
     if( host.has_flag( flag_USES_BIONIC_POWER ) && !( host.has_flag( flag_USE_UPS ) &&
-            carrier->has_active_bionic( bio_ups ) ) ) {
+            ccb::domains::character::has_active_bionic( *(carrier),  bio_ups ) ) ) {
         available += carrier->get_power_level();
     }
     return available;
@@ -309,7 +311,7 @@ static external_power_reservation reserve_firing_requirement_external_power(
     int remaining = ceil_kilojoules( host.get_gun_energy_drain() * uses );
     if( host.has_flag( flag_USE_UPS ) ) {
         reservation.ups_kj = static_cast<int>( std::min<int64_t>(
-                remaining, units::to_kilojoule( carrier->available_ups() ) ) );
+                remaining, units::to_kilojoule( ccb::domains::character::available_ups( *(carrier) ) ) ) );
         remaining -= reservation.ups_kj;
     }
     if( host.has_flag( flag_USES_BIONIC_POWER ) ) {
@@ -329,11 +331,11 @@ static bool consume_firing_requirement_external_power( item &host, Character *ca
     }
     units::energy qty = host.get_gun_energy_drain() * uses;
     if( host.has_flag( flag_USE_UPS ) ) {
-        qty -= carrier->consume_ups( qty );
+        qty -= ccb::domains::character::consume_ups( *(carrier),  qty );
     }
     if( host.has_flag( flag_USES_BIONIC_POWER ) ) {
         const units::energy bio_used = std::min( carrier->get_power_level(), qty );
-        carrier->mod_power_level( -bio_used );
+        ccb::domains::character::mod_power_level( *(carrier),  -bio_used );
         qty -= bio_used;
     }
     return qty == 0_kJ;
@@ -440,10 +442,10 @@ int multimag_drain( item &host, const std::vector<pocket_consumption_entry> &ent
     }
     if( carrier ) {
         if( ups_used > 0 ) {
-            carrier->consume_ups( units::from_kilojoule( static_cast<int64_t>( ups_used ) ) );
+            ccb::domains::character::consume_ups( *(carrier),  units::from_kilojoule( static_cast<int64_t>( ups_used ) ) );
         }
         if( bionic_used > 0 ) {
-            carrier->mod_power_level(
+            ccb::domains::character::mod_power_level( *(carrier), 
                 -units::from_kilojoule( static_cast<int64_t>( bionic_used ) ) );
         }
     }

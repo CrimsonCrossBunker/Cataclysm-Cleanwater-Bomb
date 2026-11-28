@@ -23,6 +23,8 @@
 #include "rng.h"
 #include "translations.h"
 #include "vpart_position.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 namespace furniture_reload
 {
@@ -42,7 +44,7 @@ bool accepts( const furn_t &furniture, const item &ammo )
 bool reachable_station( const Character &who, map &here, const tool_activity_target &target )
 {
     const tripoint_abs_ms origin = who.pos_abs();
-    if( who.is_dead_state() || who.cant_do_mounted( false ) ||
+    if( who.is_dead_state() || ccb::domains::character::cant_do_mounted( who,  false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || target.position.z() != origin.z() ||
         !here.inbounds( target.position ) || square_dist( origin, target.position ) > 1 ) {
         return false;
@@ -171,10 +173,10 @@ bool execute( Character &who, map &here, const command &choice,
             return false;
         }
         const std::string ammo_name = source->tname();
-        const int cost = who.item_handling_cost( *source );
-        if( who.can_stash( *source ) ) {
+        const int cost = ccb::domains::character::item_handling_cost( who,  *source );
+        if( ccb::domains::character::can_stash( who,  *source ) ) {
             const int stash_cost = source.obtain_cost( who, source->charges );
-            if( who.transfer_furniture_item_to_inventory( source ) ) {
+            if( ccb::domains::character::transfer_furniture_item_to_inventory( who,  source ) ) {
                 if( lifetime && context ) {
                     who.mod_moves( -stash_cost );
                     who.invalidate_crafting_inventory();
@@ -207,7 +209,7 @@ bool execute( Character &who, map &here, const command &choice,
     }
     item portion( *source );
     portion.charges = choice.quantity;
-    const int cost = who.item_handling_cost( portion );
+    const int cost = ccb::domains::character::item_handling_cost( who,  portion );
     map_stack contents = here.i_at( tile );
     const bool merged = std::any_of( contents.begin(), contents.end(), [&]( item & loaded ) {
         return loaded.merge_charges( portion );

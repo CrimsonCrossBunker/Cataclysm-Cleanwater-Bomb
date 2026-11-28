@@ -28,6 +28,9 @@
 #include "skill.h"
 #include "translations.h"
 #include "item_category.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_MEND_ITEM( "ACT_MEND_ITEM" );
 static const item_category_id item_category_veh_parts( "veh_parts" );
@@ -87,7 +90,7 @@ void disassemble_activity_actor::queue_recursive( Character &who )
         item_location location( map_cursor( who.pos_abs() ), &value );
         if( !value.is_disassemblable() || value.typeId() == itype_disassembly ||
             !accessible_disassembly( who, location ) ||
-            !who.can_disassemble( value, who.crafting_inventory() ).success() ) {
+            !ccb::domains::character::can_disassemble( who,  value, who.crafting_inventory() ).success() ) {
             continue;
         }
         disassembly_selection selected = capture_disassembly( who, location, value.count() );
@@ -189,7 +192,7 @@ bool disassemble_activity_actor::apply_preparation( Character &who, disassembly_
         }
     } );
     std::vector<item_location> liquids;
-    item_location workpiece = who.create_in_progress_disassembly( original, &choice, &liquids );
+    item_location workpiece = ccb::domains::character::create_in_progress_disassembly( who,  original, &choice, &liquids );
     if( !continuing() ) {
         return false;
     }
@@ -256,7 +259,7 @@ void disassemble_activity_actor::do_turn( player_activity &act, Character &who )
     if( const auto selected = pending_preparation( who ) ) {
         if( !resolve_disassembly( who, *selected ) ) {
             who.cancel_activity();
-        } else if( !who.is_player_controlled() || ( who.is_avatar() && !cata_mp::is_client_mode() ) ) {
+        } else if( !ccb::domains::character::is_player_controlled( who ) || ( who.is_avatar() && !cata_mp::is_client_mode() ) ) {
             const auto choice = query_disassembly_preparation( who, *selected );
             if( choice ) {
                 apply_preparation( who, *choice );
@@ -280,10 +283,10 @@ void disassemble_activity_actor::do_turn( player_activity &act, Character &who )
     const std::optional<tripoint_bub_ms> location = target.where() == item_location::type::character
         ? std::optional<tripoint_bub_ms>() : std::optional<tripoint_bub_ms>( target.pos_bub( here ) );
     if( !use_cached_workbench_multiplier ) {
-        cached_workbench_multiplier = who.workbench_crafting_speed_multiplier( craft, location );
+        cached_workbench_multiplier = ccb::domains::character::workbench_crafting_speed_multiplier( who,  craft, location );
         use_cached_workbench_multiplier = true;
     }
-    const float crafting_speed = who.crafting_speed_multiplier( craft, location,
+    const float crafting_speed = ccb::domains::character::crafting_speed_multiplier( who,  craft, location,
         use_cached_workbench_multiplier, cached_workbench_multiplier );
     if( crafting_speed <= 0.0f ) {
         who.cancel_activity();
@@ -292,7 +295,7 @@ void disassemble_activity_actor::do_turn( player_activity &act, Character &who )
     if( moves_total == 0 ) {
         craft.item_counter = 10000000;
     } else {
-        const int spent_moves = who.get_moves() * who.exertion_adjusted_move_multiplier( exertion_level() );
+        const int spent_moves = who.get_moves() * ccb::domains::character::exertion_adjusted_move_multiplier( who,  exertion_level() );
         craft.item_counter += std::round( spent_moves * crafting_speed * 10000000.0 / moves_total );
         craft.item_counter = std::min( craft.item_counter, 10000000 );
         who.set_moves( 0 );
@@ -305,7 +308,7 @@ void disassemble_activity_actor::do_turn( player_activity &act, Character &who )
         item_location completed = target;
         const recipe &rec = craft.get_making();
         // Native completion is independent of the queue and successor activity.
-        auto liquids = who.complete_disassemble( completed, rec, &tools );
+        auto liquids = ccb::domains::character::complete_disassemble( who,  completed, rec, &tools );
         if( !lifetime || !context || act.identity_generation() != generation || act.actor.get() != this ) {
             return;
         }
@@ -473,7 +476,7 @@ void mend_item_activity_actor::finish( player_activity &act, Character &who )
         }
     }
     for( const auto &e : reqs.get_tools() ) {
-        who.consume_tools( e );
+        ccb::domains::character::consume_tools( who,  e );
         if( !can_finish() ) {
             return;
         }

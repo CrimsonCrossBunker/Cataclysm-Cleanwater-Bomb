@@ -11,6 +11,7 @@
 #include "rng.h"
 #include "skill.h"
 #include "units.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata_mp
 {
@@ -25,13 +26,13 @@ std::string make_combat_result( const Character &actor, pickup_host_state &state
     *out.get_stream() << inventory;
     out.set_need_separator();
     out.member( "stamina", actor.get_stamina() );
-    out.member( "focus", actor.get_focus_pool() );
+    out.member( "focus", ccb::domains::character::get_focus_pool( actor ) );
     out.member( "recoil", actor.body_state().recoil );
     out.member( "pain", actor.get_pain() );
     out.member( "power_mj", units::to_millijoule( actor.get_power_level() ) );
     out.member( "skills" );
     out.start_object();
-    for( const auto &entry : actor.get_all_skills() ) {
+    for( const auto &entry : ccb::domains::character::get_all_skills( actor ) ) {
         out.member( entry.first.str(), entry.second );
     }
     out.end_object();
@@ -73,7 +74,7 @@ bool apply_combat_result( Character &actor, const JsonObject &message, pickup_cl
         return false;
     }
     actor.set_stamina( stamina );
-    actor.set_focus_pool( focus );
+    ccb::domains::character::set_focus_pool( actor,  focus );
     actor.body_state().recoil = recoil;
     // The authority already resolved pain reactions and activity interruptions.
     actor.Creature::set_pain( pain );
@@ -94,7 +95,7 @@ std::string make_player_resume_result( const Character &actor, pickup_host_state
     out.member( "type", "player_resume" );
     out.member( "inventory_revision", ++state.revision );
     out.member( "player_state" );
-    actor.store_player_state( out );
+    ccb::domains::character::store_player_state( actor,  out );
     out.end_object();
     return text.str();
 }

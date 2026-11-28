@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "domains/character/char_health_ops.h"
 
 static const activity_id ACT_TRAIN( "ACT_TRAIN" );
 static const efftype_id effect_narcosis( "narcosis" );
@@ -87,7 +88,7 @@ std::string dialogue::make_dynamic_line( const talk_topic &the_topic, bool &nati
                                  "medication or sedation wears off.\nYou estimate it will wear "
                                  "off in %2$s." ),
                               actor( true )->disp_name(),
-                              to_string_approx( speaker->estimate_effect_dur( skill_firstaid,
+                              to_string_approx( ccb::domains::character::estimate_effect_dur( *(speaker),  skill_firstaid,
                                       effect_narcosis, 90_minutes, 60_minutes, 6,
                                       *actor( true )->get_npc() ) ) );
     }

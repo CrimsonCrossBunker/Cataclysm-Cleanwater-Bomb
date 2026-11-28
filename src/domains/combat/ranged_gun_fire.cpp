@@ -97,6 +97,7 @@
 #include "viewer.h"
 #include "vpart_position.h"
 #include "weakpoint.h"
+#include "domains/character/char_combat_ops.h"
 
 static const ammo_effect_str_id ammo_effect_BLACKPOWDER( "BLACKPOWDER" );
 static const ammo_effect_str_id ammo_effect_EMP( "EMP" );
@@ -120,23 +121,23 @@ static const flag_id json_flag_SINGLE_ACTION( "SINGLE_ACTION" );
 static const skill_id skill_gun( "gun" );
 static const std::string gun_mechanical_simple( "gun_mechanical_simple" );
 
-dispersion_sources Character::total_gun_dispersion( const item &gun, double recoil,
-        int spread ) const
+dispersion_sources ccb::domains::character::total_gun_dispersion( const Character &char_self,  const item &gun, double recoil,
+        int spread )
 {
-    dispersion_sources dispersion = get_weapon_dispersion( gun );
+    dispersion_sources dispersion = ccb::domains::character::get_weapon_dispersion( char_self,  gun );
     dispersion.add_range( recoil );
     dispersion.add_spread( spread );
     return dispersion;
 }
 
-int Character::gun_engagement_moves( const item &gun, int target, int start,
-                                     const Target_attributes &attributes ) const
+int ccb::domains::character::gun_engagement_moves( const Character &char_self,  const item &gun, int target, int start,
+                                     const Target_attributes &attributes )
 {
     int mv = 0;
     double penalty = start;
-    const aim_mods_cache aim_cache = gen_aim_mods_cache( gun );
+    const aim_mods_cache aim_cache = ccb::domains::character::gen_aim_mods_cache( char_self,  gun );
     while( penalty > target ) {
-        const double adj = aim_per_move( gun, penalty, attributes, aim_cache );
+        const double adj = ccb::domains::character::aim_per_move( char_self,  gun, penalty, attributes, aim_cache );
         if( adj <= MIN_RECOIL_IMPROVEMENT ) {
             break;
         }
@@ -177,7 +178,7 @@ int action_time( const Character &p, const itype &firing )
 }
 } // namespace ccb::internal::combat_split
 
-bool Character::handle_gun_damage( item &it )
+bool ccb::domains::character::handle_gun_damage( Character &char_self,  item &it )
 {
     // Below item (maximum dirt possible) should be greater than or equal to dirt range in item_group.cpp. Also keep in mind that monster drops can have specific ranges and these should be below the max!
     const double dirt_max_dbl = 10000;
@@ -201,14 +202,14 @@ bool Character::handle_gun_damage( item &it )
     if( !it.has_flag( flag_NEVER_JAMS ) &&
         x_in_y( dirt_dbl * dirt_dbl * dirt_dbl,
                 1000000000000.0 ) ) {
-        add_msg_player_or_npc(
+        char_self.add_msg_player_or_npc(
             _( "Your %s misfires with a muffled click!" ),
             _( "<npcname>'s %s misfires with a muffled click!" ),
             it.tname() );
         // at high dirt levels the chance to misfire gets to significant levels. 10,000 is max and 7800 is quite high so above that the player gets some relief in the form of exchanging time for some dirt reduction. Basically jiggling the parts loose to remove some dirt and get a few more shots out.
         if( dirt_dbl >
             7800 ) {
-            add_msg_player_or_npc(
+            char_self.add_msg_player_or_npc(
                 _( "Perhaps taking the ammo out of your %s and reloading will help." ),
                 _( "Perhaps taking the ammo out of <npcname>'s %s and reloading will help." ),
                 it.tname() );
@@ -271,8 +272,8 @@ bool Character::handle_gun_damage( item &it )
     // and so are immune to this effect, note also that WATERPROOF_GUN status does not
     // mean the gun will actually be accurate underwater.
     int effective_durability = firing.durability;
-    if( is_underwater() && !it.has_flag( flag_WATERPROOF_GUN ) && one_in( effective_durability ) ) {
-        add_msg_player_or_npc( _( "Your %s misfires with a wet click!" ),
+    if( char_self.is_underwater() && !it.has_flag( flag_WATERPROOF_GUN ) && one_in( effective_durability ) ) {
+        char_self.add_msg_player_or_npc( _( "Your %s misfires with a wet click!" ),
                                _( "<npcname>'s %s misfires with a wet click!" ),
                                it.tname() );
         return false;
@@ -282,7 +283,7 @@ bool Character::handle_gun_damage( item &it )
         // a chance of mechanical failure between 1/(64*3) and 1/(1024*3) on any given shot.
         // the malfunction can't cause damage
     } else if( one_in( ( 2 << effective_durability ) * 3 ) && !it.has_flag( flag_NEVER_JAMS ) ) {
-        add_msg_player_or_npc( _( "Your %s malfunctions!" ),
+        char_self.add_msg_player_or_npc( _( "Your %s malfunctions!" ),
                                _( "<npcname>'s %s malfunctions!" ),
                                it.tname() );
         return false;
@@ -290,7 +291,7 @@ bool Character::handle_gun_damage( item &it )
         // Chance for the weapon to suffer a failure, caused by the magazine size, quality, or condition
     } else if( x_in_y( jam_chance, 1 ) && !it.has_flag( flag_NEVER_JAMS ) &&
                !it.has_var( "u_know_round_in_chamber" ) ) {
-        add_msg_player_or_npc( m_bad, _( "Your %s malfunctions!" ),
+        char_self.add_msg_player_or_npc( m_bad, _( "Your %s malfunctions!" ),
                                _( "<npcname>'s %s malfunctions!" ),
                                it.tname() );
         it.set_random_fault_of_type( gun_mechanical_simple );
@@ -322,12 +323,12 @@ bool Character::handle_gun_damage( item &it )
                 }
                 if( one_in( modconsume ) ) {
                     if( mod->mod_damage( dmgamt ) ) {
-                        add_msg_player_or_npc( m_bad, _( "Your attached %s is destroyed by your shot!" ),
+                        char_self.add_msg_player_or_npc( m_bad, _( "Your attached %s is destroyed by your shot!" ),
                                                _( "<npcname>'s attached %s is destroyed by their shot!" ),
                                                mod->tname() );
-                        i_rem( mod );
+                        char_self.i_rem( mod );
                     } else if( it.damage() > initstate ) {
-                        add_msg_player_or_npc( m_bad, _( "Your attached %s is damaged by your shot!" ),
+                        char_self.add_msg_player_or_npc( m_bad, _( "Your attached %s is damaged by your shot!" ),
                                                _( "<npcname>'s %s is damaged by their shot!" ),
                                                mod->tname() );
                     }
@@ -337,7 +338,7 @@ bool Character::handle_gun_damage( item &it )
     }
     if( it.has_fault_flag( "UNLUBRICATED" ) &&
         x_in_y( dirt_dbl, dirt_max_dbl ) ) {
-        add_msg_player_or_npc( m_bad, _( "Your %s emits a grimace-inducing screech!" ),
+        char_self.add_msg_player_or_npc( m_bad, _( "Your %s emits a grimace-inducing screech!" ),
                                _( "<npcname>'s %s emits a grimace-inducing screech!" ),
                                it.tname() );
         it.inc_damage();
@@ -346,7 +347,7 @@ bool Character::handle_gun_damage( item &it )
         if( it.has_ammo() && ( ( it.ammo_data()->ammo->recoil < it.min_cycle_recoil() ) ||
                                ( it.has_fault_flag( "BAD_CYCLING" ) && one_in( 16 ) ) ) &&
             it.faults_potential().count( fault_gun_chamber_spent ) ) {
-            add_msg_player_or_npc( m_bad, _( "Your %s fails to cycle!" ),
+            char_self.add_msg_player_or_npc( m_bad, _( "Your %s fails to cycle!" ),
                                    _( "<npcname>'s %s fails to cycle!" ),
                                    it.tname() );
             it.ammo_data()->has_flag( flag_CASELESS_ROUNDS ) ? it.set_fault( fault_fail_to_feed ) :
@@ -386,7 +387,7 @@ bool Character::handle_gun_damage( item &it )
     // if you have a bullet loaded with match head powder this can happen randomly at any time. The chances are about the same as a recycled ammo jamming the gun
     if( ( dirt_dbl > 5000 && x_in_y( dirt_dbl * dirt_dbl * dirt_dbl, 5555555555555 ) ) ||
         ( curammo_effects.count( ammo_effect_MATCHHEAD ) && one_in( 256 ) ) ) {
-        add_msg_player_or_npc( m_bad, _( "Your %s is damaged by the high pressure!" ),
+        char_self.add_msg_player_or_npc( m_bad, _( "Your %s is damaged by the high pressure!" ),
                                _( "<npcname>'s %s is damaged by the high pressure!" ),
                                it.tname() );
         // Don't increment until after the message
@@ -400,7 +401,7 @@ bool Character::handle_gun_damage( item &it )
     return true;
 }
 
-bool Character::handle_gun_overheat( item &it )
+bool ccb::domains::character::handle_gun_overheat( Character &char_self,  item &it )
 {
     double overheat_modifier = 0;
     float overheat_multiplier = 1.0f;
@@ -433,7 +434,7 @@ bool Character::handle_gun_overheat( item &it )
 
     if( heat > threshold ) {
         if( it.faults_potential().count( fault_overheat_safety ) && !one_in( gun_type.durability ) ) {
-            add_msg_if_player( m_bad,
+            char_self.add_msg_if_player( m_bad,
                                _( "Your %s displays a warning sequence as its active cooling cycle engages." ),
                                it.tname() );
             it.set_fault( fault_overheat_safety );
@@ -444,26 +445,26 @@ bool Character::handle_gun_overheat( item &it )
         //A durability above 8 prevents the most serious failures
         int fault_roll = rng( 5, 15 ) - gun_type.durability;
         if( it.faults_potential().count( fault_overheat_explosion ) && fault_roll > 9 ) {
-            add_msg_if_player( m_bad,
+            char_self.add_msg_if_player( m_bad,
                                _( "Your %s revs and chokes violently as its internal containment fields detune!" ),
                                it.tname() );
-            add_msg_if_player( m_bad, _( "Your %s detonates!" ),
+            char_self.add_msg_if_player( m_bad, _( "Your %s detonates!" ),
                                it.tname() );
             it.set_fault( fault_overheat_melting );
-            explosion_handler::explosion( this, this->pos_bub(), 1200, 0.4 );
+            explosion_handler::explosion( (&char_self), char_self.pos_bub(), 1200, 0.4 );
             return false;
         } else if( it.faults_potential().count( fault_overheat_melting ) && fault_roll > 6 ) {
-            add_msg_if_player( m_bad, _( "Acrid smoke pours from your %s as its internals fuse together." ),
+            char_self.add_msg_if_player( m_bad, _( "Acrid smoke pours from your %s as its internals fuse together." ),
                                it.tname() );
             it.set_fault( fault_overheat_melting );
             return false;
         } else if( it.faults_potential().count( fault_overheat_venting ) && fault_roll > 2 ) {
             map &here = get_map();
-            add_msg_if_player( m_bad,
+            char_self.add_msg_if_player( m_bad,
                                _( "The cooling system of your %s chokes and vents a dense cloud of superheated coolant." ),
                                it.tname() );
             for( int i = 0; i < 3; i++ ) {
-                here.add_field( pos_bub() + point( rng( -1, 1 ), rng( -1, 1 ) ), field_type_id( "fd_nuke_gas" ),
+                here.add_field( char_self.pos_bub() + point( rng( -1, 1 ), rng( -1, 1 ) ), field_type_id( "fd_nuke_gas" ),
                                 3 );
             }
             it.set_var( "gun_heat", heat - gun_type.cooling_value * 4.0 );

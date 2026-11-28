@@ -51,6 +51,7 @@
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
 static const itype_id itype_large_repairkit( "large_repairkit" );
@@ -152,7 +153,7 @@ std::string installation_denial( const Character &who, const item_location &gun,
             return wieldable.str();
         }
     }
-    if( who.gunmod_installation_odds( gun, mod ).first <= 0 ) {
+    if( ccb::domains::character::gunmod_installation_odds( who,  gun, mod ).first <= 0 ) {
         return _( "This modification is too difficult for you to install." );
     }
     return {};
@@ -166,7 +167,7 @@ std::string installation_option::name() const
 std::vector<installation_option> installation_options( const Character &who,
         const item_location &gun, const item &mod )
 {
-    const auto odds = who.gunmod_installation_odds( gun, mod );
+    const auto odds = ccb::domains::character::gunmod_installation_odds( who,  gun, mod );
     std::vector<installation_option> result = {
         { itype_id::NULL_ID(), 0, odds.first, odds.second, true }
     };
@@ -444,7 +445,7 @@ std::vector<std::string> requirements( const Character &who, const item_location
         for( const auto &required : mod->type->min_skills ) {
             const skill_id skill = required.first.str() == "weapon" ? gun->gun_skill() : required.first;
             lines.push_back( string_format( _( "%1$s: %2$.1f / %3$d required" ), skill->name(),
-                                            who.get_greater_skill_or_knowledge_level( skill ), required.second ) );
+                                            ccb::domains::character::get_greater_skill_or_knowledge_level( who,  skill ), required.second ) );
         }
         lines.push_back( string_format( _( "Source: %s" ), mod.describe( &who ) ) );
         if( !who.is_wielding( *gun ) ) {
@@ -732,7 +733,7 @@ void show( Character &who, item_location gun, bool resume )
                 if( !query_yn( _( "Remove %1$s from %2$s?" ), selected->tname(), gun->tname() ) ) {
                     continue;
                 }
-                if( who.gunmod_remove( gun, *selected ) ) {
+                if( ccb::domains::character::gunmod_remove( who,  gun, *selected ) ) {
                     auto *actor = dynamic_cast<gunmod_remove_activity_actor *>( who.mind().activity.actor.get() );
                     actor->reopen_menu = true;
                     saved_gun = gun;
@@ -755,7 +756,7 @@ void show( Character &who, item_location gun, bool resume )
                         return;
                     }
                 }
-                who.gunmod_add( *gun, *selected, option.tool );
+                ccb::domains::character::gunmod_add( who,  *gun, *selected, option.tool );
                 if( auto *actor = dynamic_cast<gunmod_add_activity_actor *>( who.mind().activity.actor.get() );
                     who.mind().activity && actor ) {
                     actor->reopen_menu = true;

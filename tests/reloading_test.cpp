@@ -34,6 +34,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const flag_id json_flag_CASING( "CASING" );
 static const flag_id json_flag_SPEEDLOADER( "SPEEDLOADER" );
@@ -1037,7 +1039,7 @@ TEST_CASE( "reload_gun_with_swappable_magazine", "[reload] [gun]" )
     REQUIRE( glock.magazine_current() != nullptr );
     // We're expecting the magazine to end up in the inventory.
     item_location glock_loc( dummy, &glock );
-    REQUIRE( dummy.unload( glock_loc ) );
+    REQUIRE( ccb::domains::character::unload( dummy,  glock_loc ) );
     const std::vector<item *> glock_mags = dummy.items_with( []( const item & it ) {
         return it.typeId() == itype_glockmag;
     } );
@@ -1111,7 +1113,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
 
         WHEN( "the player triggers auto reload until the revolver is full" ) {
             reload_a_revolver( dummy, *dummy.get_wielded_item(), *ammo );
-            REQUIRE( dummy.find_reloadables().empty() );
+            REQUIRE( ccb::domains::character::find_reloadables( dummy ).empty() );
             WHEN( "the player triggers auto reload again" ) {
                 g->reload_weapon( false );
                 THEN( "no activity is generated" ) {
@@ -1123,7 +1125,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
             item_location gun2 = dummy.i_add( item( itype_sw_610, calendar::turn_zero, 0 ) );
             REQUIRE( gun2->ammo_remaining( ) == 0 );
             REQUIRE( ammo->charges >= gun2->ammo_capacity( ammo->ammo_type() ) );
-            REQUIRE( dummy.find_reloadables().size() == 2 );
+            REQUIRE( ccb::domains::character::find_reloadables( dummy ).size() == 2 );
             WHEN( "the player triggers auto reload until the first revolver is full" ) {
                 reload_a_revolver( dummy, *dummy.get_wielded_item(), *ammo );
 
@@ -1131,7 +1133,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
                     CHECK( dummy.get_wielded_item()->is_container_full() );
                 }
                 THEN( "one unloaded revolver remains" ) {
-                    CHECK( dummy.find_reloadables().size() == 1 );
+                    CHECK( ccb::domains::character::find_reloadables( dummy ).size() == 1 );
                 }
                 THEN( "no activity is generated" ) {
                     CHECK( !dummy.mind().activity );
@@ -1144,10 +1146,10 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
 
                     }
                     THEN( "there are no more reloadables" ) {
-                        for( const item_location &it : dummy.find_reloadables() ) {
+                        for( const item_location &it : ccb::domains::character::find_reloadables( dummy ) ) {
                             CAPTURE( it.where() );
                         }
-                        CHECK( dummy.find_reloadables().empty() );
+                        CHECK( ccb::domains::character::find_reloadables( dummy ).empty() );
                     }
                     THEN( "no activity is generated" ) {
                         CAPTURE( dummy.mind().activity.id() );
@@ -1155,7 +1157,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
                     }
                     WHEN( "the player triggers auto reload again with no reloadables" ) {
                         CAPTURE( dummy.get_wielded_item()->ammo_remaining( ) );
-                        REQUIRE( dummy.find_reloadables().empty() );
+                        REQUIRE( ccb::domains::character::find_reloadables( dummy ).empty() );
 
                         g->reload_weapon( false );
                         THEN( "no activity is generated" ) {
@@ -1169,7 +1171,7 @@ TEST_CASE( "automatic_reloading_action", "[reload] [gun]" )
     }
 
     GIVEN( "a player wielding an unloaded gun, carrying an unloaded magazine, and carrying ammo for the magazine" ) {
-        dummy.clear_worn();
+        ccb::domains::character::clear_worn( dummy );
         dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
         item_location ammo = dummy.i_add( item( itype_9mm, calendar::turn_zero, 50 ) );
         const cata::value_ptr<islot_ammo> &ammo_type = ammo->type->ammo;

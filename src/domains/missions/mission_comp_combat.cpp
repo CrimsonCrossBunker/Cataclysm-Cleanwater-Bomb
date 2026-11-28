@@ -37,6 +37,7 @@
 #include "translations.h"
 #include "type_id.h"
 #include "value_ptr.h"
+#include "domains/character/char_combat_ops.h"
 
 static const skill_id skill_dodge( "dodge" );
 static const skill_id skill_survival( "survival" );
@@ -84,7 +85,7 @@ void talk_function::attack_random( const std::vector<npc_ptr> &attacker,
     }
     const auto att = random_entry( attacker );
     monster *def = random_entry( group );
-    att->melee_attack_abstract( *def, false, matec_id( "" ) );
+    ccb::domains::character::melee_attack_abstract( *(att),  *def, false, matec_id( "" ) );
     if( def->get_hp() <= 0 ) {
         ccb::internal::mission_split::notify_popup_or_headless(
             "talk_function::attack_random",

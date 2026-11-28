@@ -143,6 +143,11 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
@@ -155,31 +160,31 @@ static const quality_id qual_LIFT( "LIFT" );
 static const skill_id skill_dodge( "dodge" );
 static const trait_id trait_SUNLIGHT_DEPENDENT( "SUNLIGHT_DEPENDENT" );
 
-void Character::tally_organic_size()
+void ccb::domains::character::tally_organic_size( Character &char_self )
 {
     float ret = 0.0;
-    for( const bodypart_id &part : get_all_body_parts() ) {
+    for( const bodypart_id &part : char_self.get_all_body_parts() ) {
         if( !part->has_flag( json_flag_BIONIC_LIMB ) ) {
             ret += part->hit_size;
         }
     }
-    body_state_.cached_organic_size = ret / 100.0f;
+    char_self.body_state().cached_organic_size = ret / 100.0f;
     //return creature_anatomy->get_organic_size_sum() / 100.0f;
 }
 
-float Character::get_cached_organic_size() const
+float ccb::domains::character::get_cached_organic_size( const Character &char_self )
 {
-    return body_state_.cached_organic_size;
+    return char_self.body_state().cached_organic_size;
 }
 
 units::volume Character::get_total_volume() const
 {
     item_location wep = get_wielded_item();
     units::volume wep_volume = wep ? wep->volume() : 0_ml;
-    return get_base_volume() + volume_carried() + wep_volume;
+    return ccb::domains::character::get_base_volume( *this ) + volume_carried() + wep_volume;
 }
 
-units::volume Character::get_base_volume() const
+units::volume ccb::domains::character::get_base_volume( const Character &char_self )
 {
     // The formula used here to calculate base volume for a human body is
     //     BV = W / BD
@@ -191,8 +196,8 @@ units::volume Character::get_base_volume() const
     // See
     //   https://en.wikipedia.org/wiki/Body_fat_percentage
     //   https://calculator.academy/body-volume-calculator/
-    const int your_height = height();
-    const double your_weight = units::to_kilogram( bodyweight() );
+    const int your_height = char_self.height();
+    const double your_weight = units::to_kilogram( ccb::domains::character::bodyweight( char_self ) );
     const double your_density = 1.097 - 0.00046971 * your_weight
                                 + 0.00000056 * std::pow( your_weight, 2 )
                                 - 0.00012828 * your_height;
@@ -200,23 +205,23 @@ units::volume Character::get_base_volume() const
     return your_base_volume;
 }
 
-units::mass Character::best_nearby_lifting_assist() const
+units::mass ccb::domains::character::best_nearby_lifting_assist( const Character &char_self )
 {
-    return best_nearby_lifting_assist( this->pos_bub() );
+    return ccb::domains::character::best_nearby_lifting_assist( char_self,  char_self.pos_bub() );
 }
 
-units::mass Character::best_nearby_lifting_assist( const tripoint_bub_ms &world_pos ) const
+units::mass ccb::domains::character::best_nearby_lifting_assist( const Character &char_self,  const tripoint_bub_ms &world_pos )
 {
     map &here = get_map();
     int mech_lift = 0;
-    if( is_mounted() ) {
-        auto *mons = body_state_.mounted_creature.get();
+    if( char_self.is_mounted() ) {
+        auto *mons = char_self.body_state().mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             mech_lift = mons->mech_str_addition() + 10;
         }
     }
-    int lift_quality = std::max( { this->max_quality( qual_LIFT ), mech_lift,
-                                   map_selector( this->pos_bub(), pickup_range ).max_quality( qual_LIFT ),
+    int lift_quality = std::max( { char_self.max_quality( qual_LIFT ), mech_lift,
+                                   map_selector( char_self.pos_bub(), pickup_range ).max_quality( qual_LIFT ),
                                    vehicle_selector( here, world_pos, 4, true, true ).max_quality( qual_LIFT )
                                  } );
     return lifting_quality_to_mass( lift_quality );
@@ -247,9 +252,9 @@ units::mass Character::weight_capacity() const
     return ret;
 }
 
-units::mass Character::max_pickup_capacity() const
+units::mass ccb::domains::character::max_pickup_capacity( const Character &char_self )
 {
-    return weight_capacity() * 4;
+    return char_self.weight_capacity() * 4;
 }
 
 units::mass Character::get_weight() const
@@ -257,30 +262,30 @@ units::mass Character::get_weight() const
     units::mass ret = 0_gram;
     units::mass wornWeight = inventory_.worn.weight();
 
-    ret += bodyweight();       // The base weight of the player's body
+    ret += ccb::domains::character::bodyweight( *this );       // The base weight of the player's body
     ret += inventory_.inv->weight();           // Weight of the stored inventory
     ret += wornWeight;             // Weight of worn items
     ret += inventory_.weapon.weight();        // Weight of wielded item
-    ret += bionics_weight();       // Weight of installed bionics
+    ret += ccb::domains::character::bionics_weight( *this );       // Weight of installed bionics
     return enchantment_cache->modify_value( enchant_vals::mod::TOTAL_WEIGHT, ret );
 }
 
-units::mass Character::bodyweight_with_bionic() const
+units::mass ccb::domains::character::bodyweight_with_bionic( const Character &char_self )
 {
     units::mass ret = 0_gram;
 
-    ret += bodyweight();       // The base weight of the player's body
-    ret += bionics_weight();       // Weight of installed bionics
-    return enchantment_cache->modify_value( enchant_vals::mod::TOTAL_WEIGHT, ret );
+    ret += ccb::domains::character::bodyweight( char_self );       // The base weight of the player's body
+    ret += ccb::domains::character::bionics_weight( char_self );       // Weight of installed bionics
+    return char_self.enchantment_cache->modify_value( enchant_vals::mod::TOTAL_WEIGHT, ret );
 }
 
-int Character::avg_encumb_of_limb_type( bp_type part_type ) const
+int ccb::domains::character::avg_encumb_of_limb_type( const Character &char_self,  bp_type part_type )
 {
     float limb_encumb = 0.0f;
     int num_limbs = 0;
-    for( const bodypart_id &part : get_all_body_parts_of_type( part_type,
+    for( const bodypart_id &part : char_self.get_all_body_parts_of_type( part_type,
             get_body_part_flags::primary_type ) ) {
-        limb_encumb += encumb( part );
+        limb_encumb += ccb::domains::character::encumb( char_self,  part );
         num_limbs++;
     }
     if( num_limbs == 0 ) {
@@ -290,18 +295,18 @@ int Character::avg_encumb_of_limb_type( bp_type part_type ) const
     return std::round( limb_encumb );
 }
 
-int Character::encumb( const bodypart_id &bp ) const
+int ccb::domains::character::encumb( const Character &char_self,  const bodypart_id &bp )
 {
-    if( !has_part( bp, body_part_filter::equivalent ) ) {
+    if( !char_self.has_part( bp, body_part_filter::equivalent ) ) {
         debugmsg( "INFO: Tried to check encumbrance of a bodypart that does not exist." );
         return 0;
     }
-    return get_part_encumbrance( bp );
+    return char_self.get_part_encumbrance( bp );
 }
 
-void Character::apply_mut_encumbrance( std::map<bodypart_id, encumbrance_data> &vals ) const
+void ccb::domains::character::apply_mut_encumbrance( const Character &char_self,  std::map<bodypart_id, encumbrance_data> &vals )
 {
-    const std::vector<trait_id> all_muts = get_functioning_mutations();
+    const std::vector<trait_id> all_muts = ccb::domains::character::get_functioning_mutations( char_self );
     std::map<bodypart_str_id, float> total_enc;
 
     // Lower penalty for bps covered only by XL or unrestricted armor
@@ -313,7 +318,7 @@ void Character::apply_mut_encumbrance( std::map<bodypart_id, encumbrance_data> &
             total_enc[enc.first] += enc.second;
         }
         for( const std::pair<const bodypart_str_id, int> &enc : mut->encumbrance_covered ) {
-            if( wearing_fitting_on( enc.first ) ) {
+            if( ccb::domains::character::wearing_fitting_on( char_self,  enc.first ) ) {
                 total_enc[enc.first] += enc.second;
             }
         }
@@ -332,22 +337,22 @@ void Character::apply_mut_encumbrance( std::map<bodypart_id, encumbrance_data> &
     }
 }
 
-void Character::mut_cbm_encumb( std::map<bodypart_id, encumbrance_data> &vals ) const
+void ccb::domains::character::mut_cbm_encumb( const Character &char_self,  std::map<bodypart_id, encumbrance_data> &vals )
 {
-    for( const bionic_id &bid : get_bionics() ) {
+    for( const bionic_id &bid : ccb::domains::character::get_bionics( char_self ) ) {
         for( const std::pair<const bodypart_str_id, int> &element : bid->encumbrance ) {
             vals[element.first.id()].encumbrance += element.second;
         }
     }
 
-    if( has_active_bionic( bio_shock_absorber ) ) {
+    if( ccb::domains::character::has_active_bionic( char_self,  bio_shock_absorber ) ) {
         for( std::pair<const bodypart_id, encumbrance_data> &val : vals ) {
             val.second.encumbrance += 3; // Slight encumbrance to all parts except eyes
         }
         vals[body_part_eyes].encumbrance -= 3;
     }
 
-    apply_mut_encumbrance( vals );
+    ccb::domains::character::apply_mut_encumbrance( char_self,  vals );
 }
 
 void Character::calc_bmi_encumb( std::map<bodypart_id, encumbrance_data> &vals ) const
@@ -355,7 +360,7 @@ void Character::calc_bmi_encumb( std::map<bodypart_id, encumbrance_data> &vals )
     for( const std::pair<const bodypart_str_id, bodypart> &elem : get_body() ) {
         int penalty = std::floor( elem.second.get_bmi_encumbrance_scalar() * std::max( 0.0f,
             get_bmi_fat() - static_cast<float>( elem.second.get_bmi_encumbrance_threshold() ) ) );
-        if( !needs_food() ) {
+        if( !ccb::domains::character::needs_food( *this ) ) {
             penalty = 0;
         }
         vals[elem.first.id()].encumbrance += penalty;
@@ -420,25 +425,25 @@ int Character::get_int_bonus() const
     return static_cast<int>( body_state_.stat_modifiers.evaluate( ccb::sim::StatId::intel ) );
 }
 
-int Character::get_primary_stat_value( const scaling_stat stat ) const
+int ccb::domains::character::get_primary_stat_value( const Character &char_self,  const scaling_stat stat )
 {
     switch( stat ) {
         case STAT_STR:
-            return get_str();
+            return char_self.get_str();
         case STAT_DEX:
-            return get_dex();
+            return char_self.get_dex();
         case STAT_INT:
-            return get_int();
+            return char_self.get_int();
         case STAT_PER:
-            return get_per();
+            return char_self.get_per();
         default:
             cata_fatal( "Invalid primary character stat" );
     }
 }
 
-int Character::get_enchantment_speed_bonus() const
+int ccb::domains::character::get_enchantment_speed_bonus( const Character &char_self )
 {
-    return body_state_.enchantment_speed_bonus;
+    return char_self.body_state().enchantment_speed_bonus;
 }
 
 int Character::get_speed() const
@@ -449,9 +454,9 @@ int Character::get_speed() const
     return Creature::get_speed();
 }
 
-int Character::get_arm_str() const
+int ccb::domains::character::get_arm_str( const Character &char_self )
 {
-    return get_str() * get_modifier( character_modifier_limb_str_mod );
+    return char_self.get_str() * ccb::domains::character::get_modifier( char_self,  character_modifier_limb_str_mod );
 }
 
 int Character::get_eff_per() const
@@ -461,16 +466,16 @@ int Character::get_eff_per() const
              Character::get_per_base() ) * get_limb_score( limb_score_vision ) ;
 }
 
-int Character::ranged_dex_mod() const
+int ccb::domains::character::ranged_dex_mod( const Character &char_self )
 {
     ///\EFFECT_DEX <20 increases ranged penalty
-    return std::max( ( 20.0 - get_dex() ) * 0.35, 0.0 );
+    return std::max( ( 20.0 - char_self.get_dex() ) * 0.35, 0.0 );
 }
 
-int Character::ranged_per_mod() const
+int ccb::domains::character::ranged_per_mod( const Character &char_self )
 {
     ///\EFFECT_PER <20 increases ranged aiming penalty.
-    return std::max( ( 20.0 - get_per() ) * 0.8, 0.0 );
+    return std::max( ( 20.0 - char_self.get_per() ) * 0.8, 0.0 );
 }
 
 /*
@@ -480,66 +485,66 @@ int Character::ranged_per_mod() const
 void Character::set_str_bonus( int nstr )
 {
     body_state_.stat_modifiers.clear_stat( ccb::sim::StatId::str );
-    set_stat_modifier( ccb::sim::StatId::str, "manual", "Manual", static_cast<double>( nstr ) );
+    ccb::domains::character::set_stat_modifier( *this,  ccb::sim::StatId::str, "manual", "Manual", static_cast<double>( nstr ) );
 }
 void Character::set_dex_bonus( int ndex )
 {
     body_state_.stat_modifiers.clear_stat( ccb::sim::StatId::dex );
-    set_stat_modifier( ccb::sim::StatId::dex, "manual", "Manual", static_cast<double>( ndex ) );
+    ccb::domains::character::set_stat_modifier( *this,  ccb::sim::StatId::dex, "manual", "Manual", static_cast<double>( ndex ) );
 }
 void Character::set_per_bonus( int nper )
 {
     body_state_.stat_modifiers.clear_stat( ccb::sim::StatId::per );
-    set_stat_modifier( ccb::sim::StatId::per, "manual", "Manual", static_cast<double>( nper ) );
+    ccb::domains::character::set_stat_modifier( *this,  ccb::sim::StatId::per, "manual", "Manual", static_cast<double>( nper ) );
 }
 void Character::set_int_bonus( int nint )
 {
     body_state_.stat_modifiers.clear_stat( ccb::sim::StatId::intel );
-    set_stat_modifier( ccb::sim::StatId::intel, "manual", "Manual", static_cast<double>( nint ) );
+    ccb::domains::character::set_stat_modifier( *this,  ccb::sim::StatId::intel, "manual", "Manual", static_cast<double>( nint ) );
 }
-void Character::mod_str_bonus( int nstr )
+void ccb::domains::character::mod_str_bonus( Character &char_self,  int nstr )
 {
-    add_stat_modifier( ccb::sim::StatId::str, "manual", "Manual", static_cast<double>( nstr ) );
+    ccb::domains::character::add_stat_modifier( char_self,  ccb::sim::StatId::str, "manual", "Manual", static_cast<double>( nstr ) );
 }
-void Character::mod_dex_bonus( int ndex )
+void ccb::domains::character::mod_dex_bonus( Character &char_self,  int ndex )
 {
-    add_stat_modifier( ccb::sim::StatId::dex, "manual", "Manual", static_cast<double>( ndex ) );
+    ccb::domains::character::add_stat_modifier( char_self,  ccb::sim::StatId::dex, "manual", "Manual", static_cast<double>( ndex ) );
 }
-void Character::mod_per_bonus( int nper )
+void ccb::domains::character::mod_per_bonus( Character &char_self,  int nper )
 {
-    add_stat_modifier( ccb::sim::StatId::per, "manual", "Manual", static_cast<double>( nper ) );
+    ccb::domains::character::add_stat_modifier( char_self,  ccb::sim::StatId::per, "manual", "Manual", static_cast<double>( nper ) );
 }
-void Character::mod_int_bonus( int nint )
+void ccb::domains::character::mod_int_bonus( Character &char_self,  int nint )
 {
-    add_stat_modifier( ccb::sim::StatId::intel, "manual", "Manual", static_cast<double>( nint ) );
+    ccb::domains::character::add_stat_modifier( char_self,  ccb::sim::StatId::intel, "manual", "Manual", static_cast<double>( nint ) );
 }
 
-void Character::set_stat_modifier( ccb::sim::StatId stat, std::string_view source_id,
+void ccb::domains::character::set_stat_modifier( Character &char_self,  ccb::sim::StatId stat, std::string_view source_id,
                                    std::string_view label, double value, int priority )
 {
     if( value == 0.0 ) {
-        body_state_.stat_modifiers.remove_source( stat, std::string( source_id ) );
+        char_self.body_state().stat_modifiers.remove_source( stat, std::string( source_id ) );
         return;
     }
-    body_state_.stat_modifiers.set_source( ccb::sim::ModifierEntry{
+    char_self.body_state().stat_modifiers.set_source( ccb::sim::ModifierEntry{
         std::string( source_id ), std::string( label ), stat,
         ccb::sim::ModifierOp::flat_add, value, priority
     } );
 }
 
-void Character::add_stat_modifier( ccb::sim::StatId stat, std::string_view source_id,
+void ccb::domains::character::add_stat_modifier( Character &char_self,  ccb::sim::StatId stat, std::string_view source_id,
                                    std::string_view label, double delta, int priority )
 {
-    body_state_.stat_modifiers.add_or_accumulate_flat( stat, source_id, label, delta, priority );
+    char_self.body_state().stat_modifiers.add_or_accumulate_flat( stat, source_id, label, delta, priority );
 }
 
-void Character::clear_hardcoded_effect_stat_modifiers()
+void ccb::domains::character::clear_hardcoded_effect_stat_modifiers( Character &char_self )
 {
     for( const ccb::sim::StatId stat : {
              ccb::sim::StatId::str, ccb::sim::StatId::dex,
              ccb::sim::StatId::per, ccb::sim::StatId::intel
          } ) {
-        body_state_.stat_modifiers.remove_sources_by_prefix( stat, "hardcoded_effect:" );
+        char_self.body_state().stat_modifiers.remove_sources_by_prefix( stat, "hardcoded_effect:" );
     }
 }
 
@@ -598,7 +603,7 @@ std::string enum_to_full_string( character_stat data )
 }
 } // namespace io
 
-std::string Character::activity_level_str( float level ) const
+std::string ccb::domains::character::activity_level_str( const Character & /*char_self*/, float level )
 {
     for( const std::pair<const float, std::string> &member : activity_levels_str_map ) {
         if( level <= member.first ) {
@@ -619,33 +624,33 @@ void Character::reset_bonuses()
     Creature::reset_bonuses();
 }
 
-void Character::reset_bonuses_preserving_hardcoded()
+void ccb::domains::character::reset_bonuses_preserving_hardcoded( Character &char_self )
 {
     for( const ccb::sim::StatId stat : {
              ccb::sim::StatId::str, ccb::sim::StatId::dex,
              ccb::sim::StatId::per, ccb::sim::StatId::intel
          } ) {
-        body_state_.stat_modifiers.keep_only_sources_by_prefix( stat, "hardcoded_effect:" );
+        char_self.body_state().stat_modifiers.keep_only_sources_by_prefix( stat, "hardcoded_effect:" );
     }
-    Creature::reset_bonuses();
+    char_self.Creature::reset_bonuses();
 }
 
-float Character::instantaneous_activity_level() const
+float ccb::domains::character::instantaneous_activity_level( const Character &char_self )
 {
-    return metabolism_.activity_history.instantaneous_activity_level();
+    return char_self.metabolism().activity_history.instantaneous_activity_level();
 }
 
 int Character::activity_level_index() const
 {
     // Activity levels are 1, 2, 4, 6, 8, 10
     // So we can easily cut them in half and round down for an index
-    return std::floor( instantaneous_activity_level() / 2 );
+    return std::floor( ccb::domains::character::instantaneous_activity_level( *this ) / 2 );
 }
 
-float Character::activity_level() const
+float ccb::domains::character::activity_level( const Character &char_self )
 {
-    float max = maximum_exertion_level();
-    float attempted_level = metabolism_.activity_history.activity( in_sleep_state() );
+    float max = ccb::domains::character::maximum_exertion_level( char_self );
+    float attempted_level = char_self.metabolism().activity_history.activity( char_self.in_sleep_state() );
     return std::min( max, attempted_level );
 }
 
@@ -661,23 +666,23 @@ float Character::get_hit_base() const
     return get_dex() / 4.0f;
 }
 
-void Character::set_activity_level( float new_level )
+void ccb::domains::character::set_activity_level( Character &char_self,  float new_level )
 {
-    if( new_level <= NO_EXERCISE && in_sleep_state() ) {
+    if( new_level <= NO_EXERCISE && char_self.in_sleep_state() ) {
         new_level = std::min( new_level, SLEEP_EXERCISE );
     }
 
-    metabolism_.activity_history.log_activity( new_level );
+    char_self.metabolism().activity_history.log_activity( new_level );
 }
 
-void Character::reset_activity_level()
+void ccb::domains::character::reset_activity_level( Character &char_self )
 {
-    metabolism_.activity_history.reset_activity_level();
+    char_self.metabolism().activity_history.reset_activity_level();
 }
 
-std::string Character::activity_level_str() const
+std::string ccb::domains::character::activity_level_str( const Character &char_self )
 {
-    return metabolism_.activity_history.activity_level_str();
+    return char_self.metabolism().activity_history.activity_level_str();
 }
 
 std::string get_stat_name( character_stat Stat )
@@ -696,9 +701,9 @@ std::string get_stat_name( character_stat Stat )
 }
 
 
-std::vector < speed_bonus_effect > Character::get_speed_bonus_effects() const
+std::vector < speed_bonus_effect > ccb::domains::character::get_speed_bonus_effects( const Character &char_self )
 {
-    return body_state_.speed_bonus_effects;
+    return char_self.body_state().speed_bonus_effects;
 }
 
 void Character::mod_speed_bonus( int nspeed, const std::string &desc )
@@ -735,7 +740,7 @@ void Character::recalc_speed_bonus()
                               ? 25 * ( weight_carried() - weight_cap ) / weight_cap
                               : 0;
     add_speed_mod( "carry_weight", _( "Weight Carried" ), -carry_penalty );
-    add_speed_mod( "pain", _( "Pain" ), -get_pain_penalty().speed );
+    add_speed_mod( "pain", _( "Pain" ), -ccb::domains::character::get_pain_penalty( *this ).speed );
     if( get_thirst() > 40 ) {
         add_speed_mod( "thirst", _( "Thirst" ), thirst_speed_penalty( get_thirst() ) );
     }

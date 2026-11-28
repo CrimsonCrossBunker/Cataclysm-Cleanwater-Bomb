@@ -55,6 +55,7 @@
 #include "visitable.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const itype_id itype_candle( "candle" );
 
@@ -228,7 +229,7 @@ bool craft_command::select_components( bool only_cache_comps )
 
         for( const auto &it : needs->get_components() ) {
             comp_selection<item_comp> is =
-                crafter->select_item_component( it, batch_size, map_inv, true, filter, true, true, rec );
+                ccb::domains::character::select_item_component( *(crafter),  it, batch_size, map_inv, true, filter, true, true, rec );
             if( is.use_from == usage_from::cancel ) {
                 return false;
             }
@@ -241,7 +242,7 @@ bool craft_command::select_components( bool only_cache_comps )
         tool_selections.clear();
         if( !rec->has_steps() ) {
             for( const auto &it : needs->get_tools() ) {
-                comp_selection<tool_comp> ts = crafter->select_tool_component(
+                comp_selection<tool_comp> ts = ccb::domains::character::select_tool_component( *(crafter), 
                 it, batch_size, map_inv, true, true, true, []( int charges ) {
                     return charges / 20 + charges % 20;
                 } );
@@ -294,7 +295,7 @@ item craft_command::preview_start() const
         return item();
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    const auto components = crafter->preview_crafting_components( item_selections, batch_size,
+    const auto components = ccb::domains::character::preview_crafting_components( *(crafter),  item_selections, batch_size,
                             rec->get_component_filter( flags ) );
     return components ? item( rec, batch_size, *components, std::vector<item_comp> {}, false ) : item();
 }
@@ -305,7 +306,7 @@ const char *craft_command::spoilage_warning( const item &preview ) const
         return nullptr;
     }
     const time_duration duration = time_duration::from_moves(
-                                       crafter->expected_time_to_craft( *rec, batch_size ) );
+                                       ccb::domains::character::expected_time_to_craft( *(crafter),  *rec, batch_size ) );
     const double rot = preview.get_relative_rot_after(
                            get_weather().get_temperature( crafter->pos_bub() ), 1.0f, duration );
     if( rot >= 1.0 ) {
@@ -400,7 +401,7 @@ void craft_command::execute_prepared()
             return;
         }
     }
-    crafter->start_craft( *this, loc, std::move( plans ) );
+    ccb::domains::character::start_craft( *(crafter),  *this, loc, std::move( plans ) );
     record_selection();
 }
 
@@ -471,7 +472,7 @@ bool craft_command::continue_prompt_liquids( const std::function<bool( const ite
             containers.push_back( selection );
         }
     }
-    const std::optional<item_components> preview = crafter->preview_crafting_components(
+    const std::optional<item_components> preview = ccb::domains::character::preview_crafting_components( *(crafter), 
                 containers, batch_size, filter );
     if( !preview ) {
         return false;
@@ -692,7 +693,7 @@ std::vector<std::vector<step_tool_alloc>> select_step_tool_allocs(
                 return r.second;
             }
         }
-        comp_selection<tool_comp> ts = crafter.select_tool_component(
+        comp_selection<tool_comp> ts = ccb::domains::character::select_tool_component( crafter, 
                                            group, batch, map_inv, true, true, true, start_charges );
         if( ts.use_from != usage_from::cancel )
         {
@@ -801,7 +802,7 @@ bool validate_requirement_selection( Character &who, const requirement_data &req
         !requirements.can_make_with_inventory( &who, who.crafting_inventory( who.pos_bub(), radius,
                 clear_path ),
                 filter, 1, craft_flags::none, false ) ||
-        !who.preview_crafting_components( components, 1, filter, radius ) ) {
+        !ccb::domains::character::preview_crafting_components( who,  components, 1, filter, radius ) ) {
         return false;
     }
     temp_crafting_inventory nearby;
@@ -1021,7 +1022,7 @@ std::optional<craft_command> craft_command::from_selection( Character &who, cons
     }
     command.plans = std::move( *plans );
     const auto filter = id->get_component_filter( command.flags );
-    if( !who.preview_crafting_components( command.item_selections, batch, filter ) ) {
+    if( !ccb::domains::character::preview_crafting_components( who,  command.item_selections, batch, filter ) ) {
         return std::nullopt;
     }
     if( data.has_object( "start" ) ) {
@@ -1067,7 +1068,7 @@ std::optional<craft_resume_selection> craft_resume_selection::prepare( Character
         return std::nullopt;
     }
     craft_resume_selection selected( craft );
-    if( !who.can_continue_craft( craft, craft.get_continue_reqs(), &selected ) ) {
+    if( !ccb::domains::character::can_continue_craft( who,  craft, craft.get_continue_reqs(), &selected ) ) {
         return std::nullopt;
     }
     return selected;
@@ -1197,7 +1198,7 @@ std::optional<craft_resume_selection> craft_resume_selection::from_selection(
                ( component.is_container_empty() || !component.is_watertight_container() );
     };
     if( !selected.components.empty() &&
-        !who.preview_crafting_components( selected.components, 1, filter ) ) {
+        !ccb::domains::character::preview_crafting_components( who,  selected.components, 1, filter ) ) {
         return std::nullopt;
     }
     return selected;
@@ -1216,7 +1217,7 @@ bool craft_resume_selection::apply( Character &who, item &craft ) const
     auto validated = components;
     if( !components.empty() &&
         ( !canonical_selections( validated, craft.get_continue_reqs().get_components(), 1, false ) ||
-          !who.preview_crafting_components( components, 1, filter ) ) ) {
+          !ccb::domains::character::preview_crafting_components( who,  components, 1, filter ) ) ) {
         return false;
     }
     if( replaces_tools && !selected_tools_available( who, tools, batch,
@@ -1282,7 +1283,7 @@ item craft_command::create_in_progress_craft()
         start_allocs = { step0 };
     }
 
-    std::optional<item_components> preview_used = crafter->preview_crafting_components(
+    std::optional<item_components> preview_used = ccb::domains::character::preview_crafting_components( *(crafter), 
                 item_selections, batch_size, filter );
     if( !preview_used ) {
         debugmsg( "Aborting crafting: couldn't preview selected components" );
@@ -1314,7 +1315,7 @@ item craft_command::create_in_progress_craft()
     {
         item probe( rec, batch_size, item_components{}, std::vector<item_comp> {} );
         probe.set_step_tool_allocs( start_allocs );
-        if( !crafter->craft_consume_step_tools( probe ) ) {
+        if( !ccb::domains::character::craft_consume_step_tools( *(crafter),  probe ) ) {
             debugmsg( "start tool debit failed for craft %s", rec->ident().str() );
             return item();
         }

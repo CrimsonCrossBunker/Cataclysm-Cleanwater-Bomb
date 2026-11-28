@@ -99,6 +99,7 @@
 #include "viewer.h"
 #include "vpart_position.h"
 #include "weakpoint.h"
+#include "domains/character/char_combat_ops.h"
 
 static const skill_id skill_gun( "gun" );
 
@@ -474,7 +475,7 @@ static bool aim_gun_until_recoil( Character &you, const item &weapon,
                                   const tripoint_bub_ms &dst, int aim_threshold,
                                   bool require_aim_move )
 {
-    const double sight_dispersion = you.most_accurate_aiming_method_limit( weapon );
+    const double sight_dispersion = ccb::domains::character::most_accurate_aiming_method_limit( you,  weapon );
     const Target_attributes target( you.pos_bub(), dst );
     const double min_recoil = calculate_aim_cap( you, dst );
     const auto aimed = [&]() {
@@ -499,7 +500,7 @@ bool aim_gun_until_threshold( Character &you, const item &weapon,
 bool aim_gun_until_threshold( Character &you, const item &weapon,
                               const tripoint_bub_ms &dst, const std::string &action )
 {
-    const auto aim_types = you.get_aim_types( weapon );
+    const auto aim_types = ccb::domains::character::get_aim_types( you,  weapon );
     auto it = aim_types.begin();
     for( it = aim_types.begin(); it != aim_types.end(); it++ ) {
         if( action == it->action ) {

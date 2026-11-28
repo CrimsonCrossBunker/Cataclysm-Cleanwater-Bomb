@@ -17,6 +17,7 @@
 #include "player_helpers.h"
 #include "point.h"
 #include "type_id.h"
+#include "domains/character/char_movement_ops.h"
 
 static const activity_id ACT_JACKHAMMER( "ACT_JACKHAMMER" );
 
@@ -38,9 +39,9 @@ TEST_CASE( "automatic_mining_recognizes_powered_mining_tools", "[movement][minin
     clear_avatar();
     clear_map_without_vision();
     avatar &you = get_avatar();
-    you.clear_destination();
+    ccb::domains::character::clear_destination( you );
     const on_out_of_scope clear_route( [&you]() {
-        you.clear_destination();
+        ccb::domains::character::clear_destination( you );
     } );
     map &here = get_map();
     const override_option auto_features( "AUTO_FEATURES", "true" );

@@ -139,6 +139,9 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 
 static const bionic_id bio_voice( "bio_voice" );
@@ -176,43 +179,43 @@ void Character::set_power_level( const units::energy &npower )
     body_state_.power_level = clamp( npower, 0_kJ, get_max_power_level() );
 }
 
-void Character::set_max_power_level_modifier( const units::energy &capacity )
+void ccb::domains::character::set_max_power_level_modifier( Character &char_self,  const units::energy &capacity )
 {
-    body_state_.max_power_level_modifier = clamp( capacity, units::energy::min(), units::energy::max() );
+    char_self.body_state().max_power_level_modifier = clamp( capacity, units::energy::min(), units::energy::max() );
 }
 
-void Character::set_max_power_level( const units::energy &capacity )
+void ccb::domains::character::set_max_power_level( Character &char_self,  const units::energy &capacity )
 {
-    body_state_.max_power_level_modifier = clamp( capacity - body_state_.max_power_level_cached, units::energy::min(),
+    char_self.body_state().max_power_level_modifier = clamp( capacity - char_self.body_state().max_power_level_cached, units::energy::min(),
                                       units::energy::max() );
 }
 
-void Character::mod_power_level( const units::energy &npower )
+void ccb::domains::character::mod_power_level( Character &char_self,  const units::energy &npower )
 {
-    set_power_level( body_state_.power_level + npower );
-    if( npower < 0_kJ && !has_power() ) {
-        for( const bodypart_id &bp : get_all_body_parts() ) {
+    char_self.set_power_level( char_self.body_state().power_level + npower );
+    if( npower < 0_kJ && !ccb::domains::character::has_power( char_self ) ) {
+        for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
             if( !bp->no_power_effect.is_null() ) {
-                add_effect( bp->no_power_effect, 5_turns, bp );
+                char_self.add_effect( bp->no_power_effect, 5_turns, bp );
             }
         }
     }
 }
 
-void Character::mod_max_power_level_modifier( const units::energy &npower )
+void ccb::domains::character::mod_max_power_level_modifier( Character &char_self,  const units::energy &npower )
 {
-    body_state_.max_power_level_modifier = clamp( body_state_.max_power_level_modifier + npower, units::energy::min(),
+    char_self.body_state().max_power_level_modifier = clamp( char_self.body_state().max_power_level_modifier + npower, units::energy::min(),
                                       units::energy::max() );
 }
 
-bool Character::is_max_power() const
+bool ccb::domains::character::is_max_power( const Character &char_self )
 {
-    return get_power_level() >= get_max_power_level();
+    return char_self.get_power_level() >= char_self.get_max_power_level();
 }
 
-bool Character::has_power() const
+bool ccb::domains::character::has_power( const Character &char_self )
 {
-    return get_power_level() > 0_kJ;
+    return char_self.get_power_level() > 0_kJ;
 }
 
 bool Character::has_max_power() const
@@ -220,9 +223,9 @@ bool Character::has_max_power() const
     return get_max_power_level() > 0_kJ;
 }
 
-bool Character::enough_power_for( const bionic_id &bid ) const
+bool ccb::domains::character::enough_power_for( const Character &char_self,  const bionic_id &bid )
 {
-    return get_power_level() >= bid->power_activate;
+    return char_self.get_power_level() >= bid->power_activate;
 }
 
 
@@ -332,7 +335,7 @@ bool Character::is_immune_effect( const efftype_id &eff ) const
 {
     // FIXME: Hardcoded damage types
     if( eff == effect_downed ) {
-        return is_knockdown_immune();
+        return ccb::domains::character::is_knockdown_immune( *this );
     } else if( eff == effect_onfire ) {
         return is_immune_damage( damage_heat );
     } else if( eff == effect_deaf ) {
@@ -367,26 +370,26 @@ bool Character::is_immune_damage( const damage_type_id &dt ) const
     return false;
 }
 
-bool Character::is_rad_immune() const
+bool ccb::domains::character::is_rad_immune( const Character &char_self )
 {
     bool has_helmet = false;
-    return ( is_wearing_power_armor( &has_helmet ) && has_helmet ) || worn_with_flag( flag_RAD_PROOF );
+    return ( ccb::domains::character::is_wearing_power_armor( char_self,  &has_helmet ) && has_helmet ) || char_self.worn_with_flag( flag_RAD_PROOF );
 }
 
-bool Character::is_knockdown_immune() const
+bool ccb::domains::character::is_knockdown_immune( const Character &char_self )
 {
     // hard code for old tentacle mutation
-    bool knockdown_immune = has_trait( trait_LEG_TENT_BRACE ) && is_barefoot();
+    bool knockdown_immune = char_self.has_trait( trait_LEG_TENT_BRACE ) && ccb::domains::character::is_barefoot( char_self );
 
     // if we have 1.0 or greater knockdown resist
-    knockdown_immune |= calculate_by_enchantment( 0.0, enchant_vals::mod::KNOCKDOWN_RESIST ) >= 1;
+    knockdown_immune |= char_self.calculate_by_enchantment( 0.0, enchant_vals::mod::KNOCKDOWN_RESIST ) >= 1;
     return knockdown_immune;
 }
 
-units::mass Character::bionics_weight() const
+units::mass ccb::domains::character::bionics_weight( const Character &char_self )
 {
     units::mass bio_weight = 0_gram;
-    for( const bionic_id &bid : get_bionics() ) {
+    for( const bionic_id &bid : ccb::domains::character::get_bionics( char_self ) ) {
         if( !bid->included ) {
             bio_weight += item::find_type( bid->itype() )->weight;
         }
@@ -395,153 +398,153 @@ units::mass Character::bionics_weight() const
 }
 
 
-int Character::get_arms_power_use() const
+int ccb::domains::character::get_arms_power_use( const Character &char_self )
 {
     // millijoules
-    return body_state_.arms_power_use;
+    return char_self.body_state().arms_power_use;
 }
 
-int Character::get_legs_power_use() const
+int ccb::domains::character::get_legs_power_use( const Character &char_self )
 {
     // millijoules
-    return body_state_.legs_power_use;
+    return char_self.body_state().legs_power_use;
 }
 
-float Character::get_arms_stam_mult() const
+float ccb::domains::character::get_arms_stam_mult( const Character &char_self )
 {
-    return body_state_.arms_stam_mult;
+    return char_self.body_state().arms_stam_mult;
 }
 
-float Character::get_legs_stam_mult() const
+float ccb::domains::character::get_legs_stam_mult( const Character &char_self )
 {
-    return body_state_.legs_stam_mult;
+    return char_self.body_state().legs_stam_mult;
 }
 
-void Character::recalc_limb_energy_usage()
+void ccb::domains::character::recalc_limb_energy_usage( Character &char_self )
 {
     // calculate energy usage of arms
     float total_limb_count = 0.0f;
     float bionic_limb_count = 0.0f;
     float bionic_powercost = 0;
     bp_type arm_type = bp_type::arm;
-    for( const bodypart_id &bp : get_all_body_parts_of_type( arm_type ) ) {
+    for( const bodypart_id &bp : char_self.get_all_body_parts_of_type( arm_type ) ) {
         total_limb_count++;
         if( bp->has_flag( json_flag_BIONIC_LIMB ) ) {
             bionic_powercost += bp->power_efficiency;
             bionic_limb_count++;
         }
     }
-    for( const bionic_id &bid : get_bionic_fueled_with_muscle() ) {
-        if( has_active_bionic( bid ) ) {
+    for( const bionic_id &bid : ccb::domains::character::get_bionic_fueled_with_muscle( char_self ) ) {
+        if( ccb::domains::character::has_active_bionic( char_self,  bid ) ) {
             bionic_powercost = bionic_powercost * 20;
         } else {
             bionic_powercost = bionic_powercost * 2;
         }
     }
-    body_state_.arms_power_use = bionic_powercost;
+    char_self.body_state().arms_power_use = bionic_powercost;
     if( bionic_limb_count > 0 ) {
-        body_state_.arms_stam_mult = 1 - ( bionic_limb_count / total_limb_count );
+        char_self.body_state().arms_stam_mult = 1 - ( bionic_limb_count / total_limb_count );
     } else {
-        body_state_.arms_stam_mult = 1.0f;
+        char_self.body_state().arms_stam_mult = 1.0f;
     }
     //sanity check ourselves in debug
     add_msg_debug( debugmode::DF_CHAR_HEALTH, "Total arms in use: %.1f, Bionic arms: %.1f",
                    total_limb_count,
                    bionic_limb_count );
-    add_msg_debug( debugmode::DF_CHAR_HEALTH, "bionic power per arms stamina: %d", body_state_.arms_power_use );
-    add_msg_debug( debugmode::DF_CHAR_HEALTH, "arms stam usage mult by %.1f", body_state_.arms_stam_mult );
+    add_msg_debug( debugmode::DF_CHAR_HEALTH, "bionic power per arms stamina: %d", char_self.body_state().arms_power_use );
+    add_msg_debug( debugmode::DF_CHAR_HEALTH, "arms stam usage mult by %.1f", char_self.body_state().arms_stam_mult );
 
     // calculate energy usage of legs
     total_limb_count = 0.0f;
     bionic_limb_count = 0.0f;
     bionic_powercost = 0;
     bp_type leg_type = bp_type::leg;
-    for( const bodypart_id &bp : get_all_body_parts_of_type( leg_type ) ) {
+    for( const bodypart_id &bp : char_self.get_all_body_parts_of_type( leg_type ) ) {
         total_limb_count++;
         if( bp->has_flag( json_flag_BIONIC_LIMB ) ) {
             bionic_powercost += bp->power_efficiency;
             bionic_limb_count++;
         }
     }
-    for( const bionic_id &bid : get_bionic_fueled_with_muscle() ) {
-        if( has_active_bionic( bid ) ) {
+    for( const bionic_id &bid : ccb::domains::character::get_bionic_fueled_with_muscle( char_self ) ) {
+        if( ccb::domains::character::has_active_bionic( char_self,  bid ) ) {
             bionic_powercost = bionic_powercost * 20;
         } else {
             bionic_powercost = bionic_powercost * 2;
         }
     }
-    body_state_.legs_power_use = bionic_powercost;
+    char_self.body_state().legs_power_use = bionic_powercost;
     if( bionic_limb_count > 0 ) {
-        body_state_.legs_stam_mult = 1 - ( bionic_limb_count / total_limb_count );
+        char_self.body_state().legs_stam_mult = 1 - ( bionic_limb_count / total_limb_count );
     } else {
-        body_state_.legs_stam_mult = 1.0f;
+        char_self.body_state().legs_stam_mult = 1.0f;
     }
     //sanity check ourselves in debug
     add_msg_debug( debugmode::DF_CHAR_HEALTH, "Total legs in use: %.1f, Bionic legs: %.1f",
                    total_limb_count,
                    bionic_limb_count );
-    add_msg_debug( debugmode::DF_CHAR_HEALTH, "bionic power per legs stamina: %d", body_state_.legs_power_use );
-    add_msg_debug( debugmode::DF_CHAR_HEALTH, "legs stam usage mult by %.1f", body_state_.legs_stam_mult );
+    add_msg_debug( debugmode::DF_CHAR_HEALTH, "bionic power per legs stamina: %d", char_self.body_state().legs_power_use );
+    add_msg_debug( debugmode::DF_CHAR_HEALTH, "legs stam usage mult by %.1f", char_self.body_state().legs_stam_mult );
 }
 
-void Character::burn_energy_arms( int mod )
+void ccb::domains::character::burn_energy_arms( Character &char_self,  int mod )
 {
-    mod_stamina( mod * get_arms_stam_mult() );
-    if( get_arms_power_use() > 0 ) {
-        mod_power_level( units::from_millijoule( mod * get_arms_power_use() ) );
+    char_self.mod_stamina( mod * ccb::domains::character::get_arms_stam_mult( char_self ) );
+    if( ccb::domains::character::get_arms_power_use( char_self ) > 0 ) {
+        ccb::domains::character::mod_power_level( char_self,  units::from_millijoule( mod * ccb::domains::character::get_arms_power_use( char_self ) ) );
     }
 }
 
-void Character::burn_energy_legs( int mod )
+void ccb::domains::character::burn_energy_legs( Character &char_self,  int mod )
 {
-    mod_stamina( mod * get_legs_stam_mult() );
-    if( get_legs_power_use() > 0 ) {
-        mod_power_level( units::from_millijoule( mod * get_legs_power_use() ) );
+    char_self.mod_stamina( mod * ccb::domains::character::get_legs_stam_mult( char_self ) );
+    if( ccb::domains::character::get_legs_power_use( char_self ) > 0 ) {
+        ccb::domains::character::mod_power_level( char_self,  units::from_millijoule( mod * ccb::domains::character::get_legs_power_use( char_self ) ) );
     }
 }
 
-void Character::burn_energy_all( int mod )
+void ccb::domains::character::burn_energy_all( Character &char_self,  int mod )
 {
-    mod_stamina( mod * ( get_arms_stam_mult() + get_legs_stam_mult() ) * 0.5f );
-    if( ( get_arms_power_use() + get_legs_power_use() ) > 0 ) {
-        mod_power_level( units::from_millijoule( mod * ( get_arms_power_use() + get_legs_power_use() ) ) );
+    char_self.mod_stamina( mod * ( ccb::domains::character::get_arms_stam_mult( char_self ) + ccb::domains::character::get_legs_stam_mult( char_self ) ) * 0.5f );
+    if( ( ccb::domains::character::get_arms_power_use( char_self ) + ccb::domains::character::get_legs_power_use( char_self ) ) > 0 ) {
+        ccb::domains::character::mod_power_level( char_self,  units::from_millijoule( mod * ( ccb::domains::character::get_arms_power_use( char_self ) + ccb::domains::character::get_legs_power_use( char_self ) ) ) );
     }
 }
 
 
-bool Character::has_bionic_with_flag( const json_character_flag &flag ) const
+bool ccb::domains::character::has_bionic_with_flag( const Character &char_self,  const json_character_flag &flag )
 {
-    auto iter = body_state_.bio_flag_cache.find( flag );
-    if( iter != body_state_.bio_flag_cache.end() ) {
+    auto iter = char_self.body_state().bio_flag_cache.find( flag );
+    if( iter != char_self.body_state().bio_flag_cache.end() ) {
         return iter->second;
     }
-    for( const bionic &bio : *body_state_.my_bionics ) {
+    for( const bionic &bio : *char_self.body_state().my_bionics ) {
         if( bio.info().has_flag( flag ) ) {
-            body_state_.bio_flag_cache[flag] = true;
+            char_self.body_state().bio_flag_cache[flag] = true;
             return true;
         }
         if( bio.info().activated ) {
-            if( ( bio.info().has_active_flag( flag ) && has_active_bionic( bio.id ) ) ||
-                ( bio.info().has_inactive_flag( flag ) && !has_active_bionic( bio.id ) ) ) {
-                body_state_.bio_flag_cache[flag] = true;
+            if( ( bio.info().has_active_flag( flag ) && ccb::domains::character::has_active_bionic( char_self,  bio.id ) ) ||
+                ( bio.info().has_inactive_flag( flag ) && !ccb::domains::character::has_active_bionic( char_self,  bio.id ) ) ) {
+                char_self.body_state().bio_flag_cache[flag] = true;
                 return true;
             }
         }
     }
-    body_state_.bio_flag_cache[flag] = false;
+    char_self.body_state().bio_flag_cache[flag] = false;
     return false;
 }
 
-int Character::count_bionic_with_flag( const json_character_flag &flag ) const
+int ccb::domains::character::count_bionic_with_flag( const Character &char_self,  const json_character_flag &flag )
 {
     int ret = 0;
-    for( const bionic &bio : *body_state_.my_bionics ) {
+    for( const bionic &bio : *char_self.body_state().my_bionics ) {
         if( bio.info().has_flag( flag ) ) {
             ret++;
         }
         if( bio.info().activated ) {
-            if( ( bio.info().has_active_flag( flag ) && has_active_bionic( bio.id ) ) ||
-                ( bio.info().has_inactive_flag( flag ) && !has_active_bionic( bio.id ) ) ) {
+            if( ( bio.info().has_active_flag( flag ) && ccb::domains::character::has_active_bionic( char_self,  bio.id ) ) ||
+                ( bio.info().has_inactive_flag( flag ) && !ccb::domains::character::has_active_bionic( char_self,  bio.id ) ) ) {
                 ret++;
             }
         }
@@ -550,17 +553,17 @@ int Character::count_bionic_with_flag( const json_character_flag &flag ) const
     return ret;
 }
 
-bool Character::has_bodypart_with_flag( const json_character_flag &flag ) const
+bool ccb::domains::character::has_bodypart_with_flag( const Character &char_self,  const json_character_flag &flag )
 {
-    for( const std::pair < const bodypart_str_id, bodypart > &elem : get_body() ) {
+    for( const std::pair < const bodypart_str_id, bodypart > &elem : char_self.get_body() ) {
         if( elem.first->has_flag( flag ) ) {
             return true;
         }
-        if( elem.second.has_conditional_flag( *this, flag ) ) {
+        if( elem.second.has_conditional_flag( char_self, flag ) ) {
             // Checking for disabling effects is a bit convoluted
             bool disabled = false;
-            if( has_effect_with_flag( flag_EFFECT_LIMB_DISABLE_CONDITIONAL_FLAGS ) ) {
-                for( const effect &eff : get_effects_from_bp( elem.first ) ) {
+            if( char_self.has_effect_with_flag( flag_EFFECT_LIMB_DISABLE_CONDITIONAL_FLAGS ) ) {
+                for( const effect &eff : char_self.get_effects_from_bp( elem.first ) ) {
                     if( eff.has_flag( flag_EFFECT_LIMB_DISABLE_CONDITIONAL_FLAGS ) ) {
                         disabled = true;
                         break;
@@ -577,17 +580,17 @@ bool Character::has_bodypart_with_flag( const json_character_flag &flag ) const
     return false;
 }
 
-int Character::count_bodypart_with_flag( const json_character_flag &flag ) const
+int ccb::domains::character::count_bodypart_with_flag( const Character &char_self,  const json_character_flag &flag )
 {
     int ret = 0;
-    for( const bodypart_id &bp : get_all_body_parts() ) {
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
         if( bp->has_flag( flag ) ) {
             ret++;
         }
-        if( get_part( bp )->has_conditional_flag( *this, flag ) ) {
+        if( char_self.get_part( bp )->has_conditional_flag( char_self, flag ) ) {
             bool disabled = false;
-            if( has_effect_with_flag( flag_EFFECT_LIMB_DISABLE_CONDITIONAL_FLAGS ) ) {
-                for( const effect &eff : get_effects_from_bp( bp ) ) {
+            if( char_self.has_effect_with_flag( flag_EFFECT_LIMB_DISABLE_CONDITIONAL_FLAGS ) ) {
+                for( const effect &eff : char_self.get_effects_from_bp( bp ) ) {
                     if( eff.has_flag( flag_EFFECT_LIMB_DISABLE_CONDITIONAL_FLAGS ) ) {
                         disabled = true;
                         break;
@@ -605,21 +608,21 @@ int Character::count_bodypart_with_flag( const json_character_flag &flag ) const
 bool Character::has_flag( const json_character_flag &flag ) const
 {
     // If this is a performance problem create a map of flags stored for a character and updated on trait, mutation, bionic add/remove, activate/deactivate, effect gain/loss
-    return has_trait_flag( flag ) ||
-           has_bionic_with_flag( flag ) ||
+    return ccb::domains::character::has_trait_flag( *this,  flag ) ||
+           ccb::domains::character::has_bionic_with_flag( *this,  flag ) ||
            has_effect_with_flag( flag ) ||
-           has_bodypart_with_flag( flag ) ||
+           ccb::domains::character::has_bodypart_with_flag( *this,  flag ) ||
            has_mabuff_flag( flag );
 }
 
-bionic *Character::bionic_by_invlet( const int ch )
+bionic *ccb::domains::character::bionic_by_invlet( Character &char_self,  const int ch )
 {
     // space is a special case for unassigned
     if( ch == ' ' ) {
         return nullptr;
     }
 
-    for( bionic &elem : *body_state_.my_bionics ) {
+    for( bionic &elem : *char_self.body_state().my_bionics ) {
         if( elem.invlet == ch ) {
             return &elem;
         }
@@ -627,12 +630,12 @@ bionic *Character::bionic_by_invlet( const int ch )
     return nullptr;
 }
 
-int Character::count_flag( const json_character_flag &flag ) const
+int ccb::domains::character::count_flag( const Character &char_self,  const json_character_flag &flag )
 {
     // If this is a performance problem create a map of flags stored for a character and updated on trait, mutation, bionic add/remove, activate/deactivate, effect gain/loss
-    return count_trait_flag( flag ) +
-           count_bionic_with_flag( flag ) +
-           has_effect_with_flag( flag ) +
-           count_bodypart_with_flag( flag ) +
-           count_mabuff_flag( flag );
+    return ccb::domains::character::count_trait_flag( char_self,  flag ) +
+           ccb::domains::character::count_bionic_with_flag( char_self,  flag ) +
+           char_self.has_effect_with_flag( flag ) +
+           ccb::domains::character::count_bodypart_with_flag( char_self,  flag ) +
+           char_self.count_mabuff_flag( flag );
 }

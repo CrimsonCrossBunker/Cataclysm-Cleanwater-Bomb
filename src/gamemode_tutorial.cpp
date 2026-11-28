@@ -34,6 +34,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "weather.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const furn_str_id furn_f_rack( "f_rack" );
 
@@ -150,9 +152,9 @@ bool tutorial_game::init()
     player_character.set_all_parts_hp_to_max();
     player_character.clear_effects();
     player_character.clear_morale();
-    player_character.clear_vitamins();
+    ccb::domains::character::clear_vitamins( player_character );
     player_character.set_sleepiness( 0 );
-    player_character.set_focus( 100 );
+    ccb::domains::character::set_focus( player_character,  100 );
     player_character.set_hunger( 0 );
     player_character.set_pain( 0 );
     player_character.set_rad( 0 );

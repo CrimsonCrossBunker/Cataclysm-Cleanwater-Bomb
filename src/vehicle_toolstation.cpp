@@ -24,6 +24,7 @@
 #include "vehicle.h"
 #include "vehicle_control.h"
 #include "vpart_range.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace
 {
@@ -137,7 +138,7 @@ bool execute_vehicle_tool_selection( Character &who, map &here, vehicle &target,
         who.add_msg_if_player( _( "You detach %s from %s." ), detached.tname(), station.name( false ) );
         // Remove the installed identity before native placement can call back
         // into gameplay. A repeated or reentrant request cannot detach it twice.
-        who.add_or_drop_with_msg( detached );
+        ccb::domains::character::add_or_drop_with_msg( who,  detached );
     }
     return true;
 }

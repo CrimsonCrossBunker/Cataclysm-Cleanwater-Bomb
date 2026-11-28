@@ -26,6 +26,9 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "trap.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_MULTIPLE_MINE( "ACT_MULTIPLE_MINE" );
 static const ter_str_id ter_t_tree( "t_tree" );
@@ -207,7 +210,7 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
         complete_construction( act, you );
         return;
     }
-    you.set_activity_level( pc->id->activity_level );
+    ccb::domains::character::set_activity_level( you,  pc->id->activity_level );
     // if you ( or NPC ) are finishing someone else's started construction...
     const construction &built = pc->id.obj();
     if( !you.has_trait( trait_DEBUG_HS ) && !you.meets_skill_requirements( built ) ) {
@@ -390,10 +393,10 @@ void jackhammer_activity_actor::do_turn( player_activity &act, Character &who )
 
 void pickaxe_activity_actor::mining_strain( Character &who )
 {
-    if( who.is_avatar() || who.is_player_controlled() ) {
+    if( who.is_avatar() || ccb::domains::character::is_player_controlled( who ) ) {
         map &here = get_map();
         const tripoint_bub_ms mined_location_bub = here.get_bub( mined_location );
-        const int helpersize = who.get_num_crafting_helpers( 3 );
+        const int helpersize = ccb::domains::character::get_num_crafting_helpers( who,  3 );
         if( here.is_bashable( mined_location_bub ) &&
             here.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, mined_location_bub ) &&
             here.ter( mined_location_bub ) != ter_t_tree ) {

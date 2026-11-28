@@ -116,6 +116,7 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "try_parse_integer.h"
+#include "domains/character/char_mutations_ops.h"
 
 
 template<typename T>
@@ -166,7 +167,7 @@ void do_purify( Character &p )
     for( int i = 0; i < num_cured && !valid.empty(); i++ ) {
         const trait_id id = random_entry_removed( valid );
         if( p.purifiable( id ) ) {
-            p.remove_mutation( id );
+            ccb::domains::character::remove_mutation( p,  id );
         } else {
             p.add_msg_if_player( m_warning, _( "You feel a slight itching inside, but it passes." ) );
         }

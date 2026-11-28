@@ -42,6 +42,8 @@
 #include "translations.h"
 #include "type_id.h"
 #include "uistate.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 crafting_component_groups build_component_display( const recipe &rec, const Character &crafter,
         const temp_crafting_inventory &inv, int batch_size )
@@ -90,7 +92,7 @@ bool cannot_gain_skill_or_prof( const Character &crafter, const recipe &recp )
 const book_proficiency_bonuses &availability::get_book_bonuses() const
 {
     if( !cached_book_bonuses ) {
-        cached_book_bonuses = crafter.book_bonuses_nearby();
+        cached_book_bonuses = ccb::domains::character::book_bonuses_nearby( crafter );
     }
     return *cached_book_bonuses;
 }
@@ -282,7 +284,7 @@ craft_confirm_result can_start_craft(
     if( !avail.can_craft || !avail.crafter_has_primary_skill ) {
         return craft_confirm_result::cannot_craft;
     }
-    if( crafter.lighting_craft_speed_multiplier( rec ) <= 0.0f ) {
+    if( ccb::domains::character::lighting_craft_speed_multiplier( crafter,  rec ) <= 0.0f ) {
         return craft_confirm_result::too_dark;
     }
     return craft_confirm_result::ok;
@@ -325,7 +327,7 @@ bool recipe_sort_compare(
 
 static std::string craft_success_chance_string( const recipe &recp, const Character &guy )
 {
-    float chance = 100.f * ( 1.f - guy.recipe_success_chance( recp ) );
+    float chance = 100.f * ( 1.f - ccb::domains::character::recipe_success_chance( guy,  recp ) );
     std::string color;
     if( chance > 75 ) {
         color = "yellow";
@@ -342,7 +344,7 @@ static std::string craft_success_chance_string( const recipe &recp, const Charac
 
 static std::string cata_fail_chance_string( const recipe &recp, const Character &guy )
 {
-    float chance = 100.f * guy.item_destruction_chance( recp );
+    float chance = 100.f * ccb::domains::character::item_destruction_chance( guy,  recp );
     std::string color;
     if( chance > 50 ) {
         color = "i_red";
@@ -403,7 +405,7 @@ std::vector<std::string> recipe_info(
     oss << cata_fail_chance_string( recp, guy ) << "\n";
 
     if( !recp.is_nested() ) {
-        const int expected_turns = guy.expected_time_to_craft( recp, batch_size )
+        const int expected_turns = ccb::domains::character::expected_time_to_craft( guy,  recp, batch_size )
                                    / to_moves<int>( 1_turns );
         oss << string_format( _( "Time to complete: <color_cyan>%s</color>\n" ),
                               to_string( time_duration::from_turns( expected_turns ) ) );
@@ -520,7 +522,7 @@ std::vector<std::string> recipe_info(
     oss = std::ostringstream();
     if( !guy.knows_recipe( &recp ) ) {
         oss << _( "Recipe not memorized yet\n" );
-        const std::set<itype_id> books_with_recipe = guy.get_books_for_recipe( crafting_inv, &recp );
+        const std::set<itype_id> books_with_recipe = ccb::domains::character::get_books_for_recipe( guy,  crafting_inv, &recp );
         if( !books_with_recipe.empty() ) {
             const std::string enumerated_books = enumerate_as_string( books_with_recipe,
             []( const itype_id & type_id ) {
@@ -563,7 +565,7 @@ std::string practice_recipe_description( const recipe &recp,
         oss << txt << "\n";
     }
     if( recp.skill_used ) {
-        const int player_skill_level = crafter.get_all_skills().get_skill_level( recp.skill_used );
+        const int player_skill_level = ccb::domains::character::get_all_skills( crafter ).get_skill_level( recp.skill_used );
         if( player_skill_level < recp.practice_data->min_difficulty ) {
             std::string txt = string_format(
                                   _( "The crafter does not possess the minimum <color_cyan>%s</color> skill level required to practice this." ),
@@ -1011,7 +1013,7 @@ static void recursively_expand_recipes( std::vector<const recipe *> &current,
     }
 
     const bool want_unread = highlight_unread_recipes && unread_recipes_first;
-    const crafting_cost_context sort_ctx{ crafter.book_bonuses_nearby(), {} };
+    const crafting_cost_context sort_ctx{ ccb::domains::character::book_bonuses_nearby( crafter ), {} };
     std::unordered_map<const recipe *, std::string> sort_name_cache;
     std::stable_sort( tmp.begin(), tmp.end(), [
                           &crafter, &availability_cache, want_unread, &sort_ctx, &sort_name_cache
@@ -1111,7 +1113,7 @@ recipe_list_data build_recipe_list(
 
     if( !skip_sort ) {
         const bool want_unread = highlight_unread && unread_first;
-        const crafting_cost_context sort_ctx{ crafter.book_bonuses_nearby(), {} };
+        const crafting_cost_context sort_ctx{ ccb::domains::character::book_bonuses_nearby( crafter ), {} };
         std::unordered_map<const recipe *, std::string> sort_name_cache;
         std::stable_sort( result.entries.begin(), result.entries.end(), [
                               &crafter, &availability_cache, want_unread, &sort_ctx, &sort_name_cache

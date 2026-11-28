@@ -63,6 +63,7 @@
 
 #include "mtype.h"
 #include "vehicle_control.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -323,11 +324,11 @@ bool apply_inventory_activity_result( const JsonObject &response )
         response.read( "lua_character_state", u.identity().lua_character_state, true );
     }
     if( response.has_object( "needs" ) ) {
-        u.load_needs_state( response.get_object( "needs" ) );
+        ccb::domains::character::load_needs_state( u,  response.get_object( "needs" ) );
     }
     if( response.has_object( "body" ) ) {
         u.load_turn_state( response.get_object( "body" ) );
-        u.load_practice_state( response.get_object( "practice" ) );
+        ccb::domains::character::load_practice_state( u,  response.get_object( "practice" ) );
     }
     if( response.has_object( "missions" ) ) {
         apply_mission_view( response.get_object( "missions" ), u );

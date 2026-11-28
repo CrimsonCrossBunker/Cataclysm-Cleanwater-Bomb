@@ -34,6 +34,8 @@
 #include "stomach.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "lua_platform_character_tasks.h"
@@ -66,9 +68,9 @@ TEST_CASE( "mycus_consumption_activity_finishes_before_sleep", "[marloss]" )
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     cata::lua_platform::runtime_world_ready( true );
 #endif
-    get_avatar().clear_turn_tasks();
+    ccb::domains::character::clear_turn_tasks( get_avatar() );
     on_out_of_scope reset_character( []() {
-        get_avatar().clear_turn_tasks();
+        ccb::domains::character::clear_turn_tasks( get_avatar() );
         // Clear sleep before resetting the character, which includes feeding them.
         get_avatar().clear_effects();
         clear_avatar();
@@ -77,7 +79,7 @@ TEST_CASE( "mycus_consumption_activity_finishes_before_sleep", "[marloss]" )
 
     you.set_mutation( trait_THRESH_MARLOSS );
     item fruit( itype_mycus_fruit );
-    REQUIRE( you.can_eat( fruit ).success() );
+    REQUIRE( ccb::domains::character::can_eat( you,  fruit ).success() );
     you.mind().activity = player_activity( consume_activity_actor( fruit ) );
 
     // Exercise the real actor: synchronous sleep used to destroy it inside
@@ -89,7 +91,7 @@ TEST_CASE( "mycus_consumption_activity_finishes_before_sleep", "[marloss]" )
 
     // Keep normal sleep processing from immediately waking the rested test avatar.
     you.add_effect( effect_narcosis, 1_turns );
-    you.process_turn_tasks();
+    ccb::domains::character::process_turn_tasks( you );
     CHECK( you.get_effect_dur( effect_sleep ) == 5_hours - you.get_int() * 1_minutes );
 }
 
@@ -103,24 +105,24 @@ TEST_CASE( "marloss_refusal_prevents_consumption", "[marloss][can_eat]" )
     item food( food_id );
     CAPTURE( food_id, refusal_trait );
 
-    REQUIRE( you.can_eat( food ).success() );
+    REQUIRE( ccb::domains::character::can_eat( you,  food ).success() );
     you.set_mutation( refusal_trait );
-    CHECK( you.can_eat( food ).value() == INEDIBLE_MUTATION );
-    CHECK_FALSE( you.will_eat( food ).success() );
+    CHECK( ccb::domains::character::can_eat( you,  food ).value() == INEDIBLE_MUTATION );
+    CHECK_FALSE( ccb::domains::character::will_eat( you,  food ).success() );
 
     const int charges = food.charges;
     const int calories = you.metabolism().stomach.get_calories();
     const int morale = you.get_morale_level();
-    CHECK( you.consume( food, /*force=*/true ) == trinary::NONE );
+    CHECK( ccb::domains::character::consume( you,  food, /*force=*/true ) == trinary::NONE );
     CHECK( food.charges == charges );
     CHECK( you.metabolism().stomach.get_calories() == calories );
     CHECK( you.get_morale_level() == morale );
     CHECK( you.metabolism().addictions.empty() );
 
     // The restriction is on Marloss, not Mycus food.
-    CHECK( you.can_eat( item( itype_mycus_fruit ) ).success() );
+    CHECK( ccb::domains::character::can_eat( you,  item( itype_mycus_fruit ) ).success() );
     standard_npc other;
-    CHECK_FALSE( other.can_eat( food ).success() );
+    CHECK_FALSE( ccb::domains::character::can_eat( other,  food ).success() );
 }
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -157,7 +159,7 @@ TEST_CASE( "lua_platform_eoc_call_and_vars_dispatch",
     clear_npcs();
     clear_avatar();
     const on_out_of_scope cleanup( []() {
-        get_avatar().clear_turn_tasks();
+        ccb::domains::character::clear_turn_tasks( get_avatar() );
         clear_npcs();
         clear_avatar();
     } );
@@ -245,7 +247,7 @@ TEST_CASE( "lua_platform_eoc_call_and_vars_dispatch",
     const sol::protected_function_result scheduled =
         caller_ccb["tasks"]["after_character_turn"]( you_handle, 0, "run_eoc_caller" );
     REQUIRE( scheduled.valid() );
-    you.process_turn_tasks();
+    ccb::domains::character::process_turn_tasks( you );
 
     CHECK( provider_lua["provider_calls"].get<int>() == 2 );
     CHECK( provider_lua["saw_u_calls"].get<int>() == 2 );
@@ -267,9 +269,9 @@ TEST_CASE( "lua_platform_character_and_avatar_turn_tasks_roundtrip",
     scoped_active_runtimes runtime_scope;
     clear_map_without_vision();
     clear_avatar();
-    get_avatar().clear_turn_tasks();
+    ccb::domains::character::clear_turn_tasks( get_avatar() );
     const on_out_of_scope cleanup( []() {
-        get_avatar().clear_turn_tasks();
+        ccb::domains::character::clear_turn_tasks( get_avatar() );
         clear_avatar();
     } );
 
@@ -329,7 +331,7 @@ TEST_CASE( "lua_platform_character_and_avatar_turn_tasks_roundtrip",
                restored, "eoc_task_roundtrip_test", "char_tick" ) );
 
     calendar::turn += 1_turns;
-    you.process_turn_tasks();
+    ccb::domains::character::process_turn_tasks( you );
     CHECK( lua["char_runs"].get<int>() == 1 );
     CHECK( lua["followup_runs"].get<int>() == 0 );
     CHECK( lua["avatar_runs"].get<int>() == 0 );
@@ -337,13 +339,13 @@ TEST_CASE( "lua_platform_character_and_avatar_turn_tasks_roundtrip",
                you, "eoc_task_roundtrip_test", "char_followup" ) );
 
     calendar::turn += 2_turns;
-    you.process_turn_tasks();
+    ccb::domains::character::process_turn_tasks( you );
     CHECK( lua["followup_runs"].get<int>() == 1 );
     CHECK( lua["avatar_runs"].get<int>() == 1 );
 
     REQUIRE( ccb["tasks"]["after_avatar_turn"]( 10, "avatar_tick" ).valid() );
     REQUIRE( ccb["tasks"]["after_character_turn"]( you_handle, 10, "char_tick" ).valid() );
-    you.clear_turn_tasks();
+    ccb::domains::character::clear_turn_tasks( you );
     CHECK( you.identity().lua_turn_tasks.empty() );
     CHECK( g->lua_avatar_turn_tasks.empty() );
 }
@@ -388,8 +390,8 @@ TEST_CASE( "lua_platform_retired_eoc_compatibility_stubs",
             cata::lua_platform::detail::runtime_handle_identity( runtime ),
             cata::lua_platform::runtime_world_generation() );
     REQUIRE( ccb["tasks"]["after_character_turn"]( you_handle, 0, "check_stubs" ).valid() );
-    you.process_turn_tasks();
-    you.clear_turn_tasks();
+    ccb::domains::character::process_turn_tasks( you );
+    ccb::domains::character::clear_turn_tasks( you );
 
     CHECK_FALSE( lua["eoc_id_valid"].get<bool>() );
     CHECK( lua["ma_eoc_total"].get<int>() == 0 );
@@ -442,7 +444,7 @@ TEST_CASE( "legacy_eoc_save_keys_are_safely_ignored_d1",
     // Portable player state loads cleanly without legacy queued_effect_on_conditions.
     std::ostringstream state_buf;
     JsonOut state_out( state_buf );
-    you.store_player_state( state_out );
+    ccb::domains::character::store_player_state( you,  state_out );
     CHECK( state_buf.str().find( "\"queued_effect_on_conditions\"" ) == std::string::npos );
     const std::string state_diag = capture_debugmsg_during( [&]() {
         you.load_player_state( json_loader::from_string( state_buf.str() ).get_object() );

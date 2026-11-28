@@ -135,6 +135,9 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const itype_id itype_disassembly( "disassembly" );
@@ -177,7 +180,7 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
     const bool has_examine_below = here.has_flag_furn( "EXAMINE_FROM_ABOVE", just_below );
     const bool has_glide_opt = you.has_flag( json_flag_GLIDE ) ||
                                you.has_flag( json_flag_WING_GLIDE ) ||
-                               you.has_bodypart_with_flag( json_flag_WING_ARMS );
+                               ccb::domains::character::has_bodypart_with_flag( you,  json_flag_WING_ARMS );
     std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
     options.emplace_back( ledge_peek_down, "peek_down", _( "Peek down." ), true, 'p' );
     const vertical_move_prompt climb_prompt = make_climb_down_prompt( you, here, examp );
@@ -201,8 +204,8 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
     if( has_glide_opt ) {
         options.emplace_back(
             ledge_glide, "glide",
-            ( you.can_glide() ? _( "Glide away." ) : _( "You can't glide in your current state" ) ),
-            you.can_glide(), 'g' );
+            ( ccb::domains::character::can_glide( you ) ? _( "Glide away." ) : _( "You can't glide in your current state" ) ),
+            ccb::domains::character::can_glide( you ), 'g' );
     }
     ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
     menu_cfg.text = menu_title;
@@ -371,7 +374,7 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
             } else if( shapeshift_handless ) {
                 add_msg( m_info, _( "You don't have proper hands to do that." ) );
             } else {
-                you.craft( examp );
+                ccb::domains::character::craft( you,  examp );
             }
             break;
         }
@@ -383,7 +386,7 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
             } else if( shapeshift_handless ) {
                 add_msg( m_info, _( "You don't have proper hands to do that." ) );
             } else {
-                you.recraft( examp );
+                ccb::domains::character::recraft( you,  examp );
             }
             break;
         }
@@ -395,7 +398,7 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
             } else if( shapeshift_handless ) {
                 add_msg( m_info, _( "You don't have proper hands to do that." ) );
             } else {
-                you.long_craft( examp );
+                ccb::domains::character::long_craft( you,  examp );
             }
             break;
         }
@@ -425,7 +428,7 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
             }
 
             if( selected_craft->typeId() == itype_disassembly ) {
-                you.disassemble( valid_crafts[amenu2_ret], true );
+                ccb::domains::character::disassemble( you,  valid_crafts[amenu2_ret], true );
             } else {
                 craft_resolve_overdue_passive( *selected_craft, calendar::turn, valid_crafts[amenu2_ret] );
                 if( !valid_crafts[amenu2_ret] || !valid_crafts[amenu2_ret].get_item() ) {
@@ -449,7 +452,7 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
                         break;
                     }
                 }
-                if( !you.can_continue_craft( *selected_craft ) ) {
+                if( !ccb::domains::character::can_continue_craft( you,  *selected_craft ) ) {
                     break;
                 }
                 if( !you.has_recipe( &rec ) ) {

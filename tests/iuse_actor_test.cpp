@@ -31,6 +31,7 @@
 #include "ret_val.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 
@@ -254,7 +255,7 @@ TEST_CASE( "timed_transform_spills_oversize_result_out_of_parent_pocket",
             stashed_baton.active = true;
             stashed_baton.countdown_point = calendar::turn - 1_seconds;
             stashed_baton.process( get_map(), &dummy, dummy.pos_bub() );
-            dummy.drop_invalid_inventory();
+            ccb::domains::character::drop_invalid_inventory( dummy );
             THEN( "the extended baton has spilled out onto the ground" ) {
                 CHECK( worn_vest.empty_container() );
                 bool spilled_to_ground = false;
@@ -283,7 +284,7 @@ TEST_CASE( "timed_transform_spills_oversize_result_out_of_parent_pocket",
             stashed_baton.active = true;
             stashed_baton.countdown_point = calendar::turn - 1_seconds;
             stashed_baton.process( get_map(), &dummy, dummy.pos_bub() );
-            dummy.drop_invalid_inventory();
+            ccb::domains::character::drop_invalid_inventory( dummy );
             THEN( "the extended baton stays in the pocket" ) {
                 REQUIRE_FALSE( worn_bag.empty_container() );
                 CHECK( worn_bag.only_item().typeId() == itype_test_transform_baton_long );

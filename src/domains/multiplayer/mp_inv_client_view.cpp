@@ -62,6 +62,9 @@
 #include "vertical_movement.h"
 #include "view_action.h"
 #include "cata_scope_helpers.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -146,7 +149,7 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
                     client_vertical_move( *choice );
                 }
             } else if( who.is_auto_moving() ) {
-                who.abort_automove();
+                ccb::domains::character::abort_automove( who );
             }
             return;
         }
@@ -329,7 +332,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
         if( choice.kind == LD_NULL ) {
             view.cancel_requested = true;
             send_inventory_activity( "cancel" );
-        } else if( choice.kind != LD_CONSUME || who.will_eat( water, true ).success() ) {
+        } else if( choice.kind != LD_CONSUME || ccb::domains::character::will_eat( who,  water, true ).success() ) {
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
                 out.member( "liquid", choice );
                 out.member( "allow_consequences", true );
@@ -351,7 +354,7 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
                 return;
             }
             if( view.craft_recipe.is_valid() &&
-                who.making_would_work( view.craft_recipe, view.craft_batch ) ) {
+                ccb::domains::character::making_would_work( who,  view.craft_recipe, view.craft_batch ) ) {
                 const auto target = view.craft_location ?
                                     std::make_optional( get_map().get_bub( *view.craft_location ) ) : std::nullopt;
                 craft_command next( &view.craft_recipe.obj(), view.craft_batch, true, &who, target );

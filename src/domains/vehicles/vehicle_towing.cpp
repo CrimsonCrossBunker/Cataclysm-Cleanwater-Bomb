@@ -112,6 +112,7 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/character/char_inventory_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -306,7 +307,7 @@ void vehicle::invalidate_towing( map &here, bool first_vehicle, Character *remov
             }
 
             if( remover != nullptr ) {
-                if( !drop.has_flag( flag_NO_DROP ) && remover->can_stash( drop ) ) {
+                if( !drop.has_flag( flag_NO_DROP ) && ccb::domains::character::can_stash( *(remover),  drop ) ) {
                     remover->i_add_or_drop( drop );
                 } else {
                     std::list < item > drops{ drop };
@@ -487,7 +488,7 @@ void vehicle::unlink_cables( map &here, const tripoint_rel_ms &mount, Character 
             remover.add_msg_if_player( _( "You detach items connected to the %s." ), part.name( false ) );
         }
         if( unlink_tow_cables && part.info().has_flag( "TOW_CABLE" ) ) {
-            bool u_can_stash_tow = remover.can_stash( part.get_base() );
+            bool u_can_stash_tow = ccb::domains::character::can_stash( remover,  part.get_base() );
             invalidate_towing( here, true, &remover );
             if( u_can_stash_tow ) {
                 remover.add_msg_if_player( _( "You detach the %s and take it." ), part.name( false ) );
@@ -497,7 +498,7 @@ void vehicle::unlink_cables( map &here, const tripoint_rel_ms &mount, Character 
         }
         if( unlink_power_cords && part.info().has_flag( VPFLAG_POWER_TRANSFER ) ) {
             item drop = part_to_item( here, part );
-            bool u_can_stash = remover.can_stash( drop );
+            bool u_can_stash = ccb::domains::character::can_stash( remover,  drop );
             if( !magic && !drop.has_flag( flag_NO_DROP ) && remover.i_add_or_drop( drop ) ) {
                 if( u_can_stash ) {
                     remover.add_msg_if_player( _( "You detach the %s and take it." ), drop.type_name() );

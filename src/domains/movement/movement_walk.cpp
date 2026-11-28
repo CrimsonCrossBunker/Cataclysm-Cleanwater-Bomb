@@ -43,6 +43,11 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "walking.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace ccb::domains::movement
 {
@@ -129,7 +134,7 @@ WalkGrabState inspect_walk_grab_state( Character &who, const map &here,
     const vehicle *grabbed_vehicle = veh_pointer_or_null( vp_grab );
     st.expected_grab_vehicle = grabbed_vehicle ? grabbed_vehicle->uid().get_value() : 0;
     st.expected_grab_type = who.get_grab_type();
-    st.expected_grab_generation = who.grab_generation();
+    st.expected_grab_generation = ccb::domains::character::grab_generation( who );
     st.expected_grab_point = who.body_state().grab_point;
     st.expected_grab_furniture = here.furn( pos + who.body_state().grab_point );
     st.furn_pos = pos + who.body_state().grab_point;
@@ -359,14 +364,14 @@ bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms
             who.add_msg_if_player( m_warning, _( "You cannot pass obstacles whilst mounted." ) );
             return false;
         }
-        const double crit_speed = who.mount_speed();
-        const double base_moves = who.run_cost( mcost, diag, dest_loc ) * 100.0 / crit_speed;
+        const double crit_speed = ccb::domains::character::mount_speed( who );
+        const double base_moves = ccb::domains::character::run_cost( who,  mcost, diag, dest_loc ) * 100.0 / crit_speed;
         const double encumb_moves = who.get_weight() / 4800.0_gram;
         who.mod_moves( -static_cast<int>( std::ceil( base_moves + encumb_moves ) ) );
         crit->use_mech_power( who.current_movement_mode()->mech_power_use() );
     } else {
-        who.mod_moves( -who.run_cost( mcost, diag, dest_loc ) );
-        who.burn_move_stamina( ( grabbed_has_wheels ? 0.50 : 1.0 ) *
+        who.mod_moves( -ccb::domains::character::run_cost( who,  mcost, diag, dest_loc ) );
+        ccb::domains::character::burn_move_stamina( who,  ( grabbed_has_wheels ? 0.50 : 1.0 ) *
                                ( previous_moves - who.get_moves() ) );
     }
     if( !still_at_origin() ) {
@@ -376,16 +381,16 @@ bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms
     who.body_state().recoil = MAX_RECOIL;
     who.mind().last_target_pos = std::nullopt;
     report_slow_walk( who, here, pos, dest_loc, mcost_from );
-    if( !who.is_mounted() && who.has_trait( trait_LEG_TENT_BRACE ) && who.is_barefoot() &&
+    if( !who.is_mounted() && who.has_trait( trait_LEG_TENT_BRACE ) && ccb::domains::character::is_barefoot( who ) &&
         !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, dest_loc ) &&
         one_in( 80 + who.get_dex() + who.get_int() ) ) {
         who.add_msg_if_player( _( "Your tentacles stick to the ground, but you pull them free." ) );
         who.mod_sleepiness( 1 );
     }
-    who.make_footstep_noise();
+    ccb::domains::character::make_footstep_noise( who );
     if( to_turns<int>( calendar::turn - who.inventory_state().last_pocket_noise ) >
-        std::max( static_cast<int>( 10 - who.activity_level() ), 1 ) ) {
-        who.make_clatter_sound();
+        std::max( static_cast<int>( 10 - ccb::domains::character::activity_level( who ) ), 1 ) ) {
+        ccb::domains::character::make_clatter_sound( who );
         who.inventory_state().last_pocket_noise = calendar::turn;
     }
     if( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_HIDE_PLACE, dest_loc ) ) {
@@ -454,7 +459,7 @@ void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos
     if( who.will_be_cramped_in_vehicle_tile( here, dest_loc_abs ) ) {
         if( who.get_size() == creature_size::huge ) {
             who.add_msg_if_player( m_warning, _( "You barely fit in this tiny human vehicle." ) );
-        } else if( who.get_total_volume() > who.get_base_volume() ) {
+        } else if( who.get_total_volume() > ccb::domains::character::get_base_volume( who ) ) {
             who.add_msg_if_player( m_warning,
                                    _( "All the stuff you're carrying isn't making it any easier to move in here." ) );
         }
@@ -504,7 +509,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
     if( !lifetime || !here.inbounds( dest_loc ) ) {
         return false;
     }
-    if( !furniture_move && who.get_grab_type() != object_type::NONE && !who.validate_grab( here ) ) {
+    if( !furniture_move && who.get_grab_type() != object_type::NONE && !ccb::domains::character::validate_grab( who,  here ) ) {
         who.grab( object_type::NONE );
     }
     if( const Character *occupant = creatures.creature_at<Character>( dest_loc ) ) {
@@ -580,7 +585,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
         who.add_msg_if_player( m_warning, _( "You cannot board a vehicle whilst riding." ) );
         return false;
     }
-    who.set_underwater( false );
+    ccb::domains::character::set_underwater( who,  false );
     if( !dispatch_lua_try_move_hooks( who, pos, dest_loc, via_ramp, still_at_origin ) ) {
         return false;
     }
@@ -594,8 +599,8 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
             ( !impassable_field_ids.empty() && !who.is_immune_fields( impassable_field_ids ) ) ) ) ) {
         return false;
     }
-    if( grab_st.grabbed && ( ( !furniture_move && !who.grab_matches( here ) ) ||
-                             who.grab_generation() != grab_st.expected_grab_generation ||
+    if( grab_st.grabbed && ( ( !furniture_move && !ccb::domains::character::grab_matches( who,  here ) ) ||
+                             ccb::domains::character::grab_generation( who ) != grab_st.expected_grab_generation ||
                              who.get_grab_type() != grab_st.expected_grab_type ||
                              who.body_state().grab_point != grab_st.expected_grab_point ||
                              ( grab_st.expected_grab_type == object_type::VEHICLE &&

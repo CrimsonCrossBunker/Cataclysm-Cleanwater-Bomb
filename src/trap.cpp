@@ -29,6 +29,8 @@
 #include "rng.h"
 #include "string_formatter.h"
 #include "translations.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const flag_id json_flag_CONSUME_ON_TRIGGER( "CONSUME_ON_TRIGGER" );
 static const flag_id json_flag_ECHOLOCATION_DETECTABLE( "ECHOLOCATION_DETECTABLE" );
@@ -291,7 +293,7 @@ bool trap::detect_trap( const tripoint_bub_ms &pos, const Character &p ) const
     const float weighted_stat_average = ( 4.0f * p.get_per() + p.get_int() ) / 5.0f;
 
     // Eye encumbrance will penalize spotting
-    const float encumbrance_penalty = p.encumb( bodypart_id( "eyes" ) ) / 10.0f;
+    const float encumbrance_penalty = ccb::domains::character::encumb( p,  bodypart_id( "eyes" ) ) / 10.0f;
 
     // The further away the trap is, the harder it is to spot.
     // Subtract 1 so that we don't get an unfair penalty when not quite on top of the trap.
@@ -338,7 +340,7 @@ bool trap::can_see( const tripoint_bub_ms &pos, const Character &p ) const
     if( is_always_invisible() ) {
         return false;
     }
-    return visibility < 0 || p.knows_trap( pos );
+    return visibility < 0 || ccb::domains::character::knows_trap( p,  pos );
 }
 
 void trap::trigger( const tripoint_bub_ms &pos ) const

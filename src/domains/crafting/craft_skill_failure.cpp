@@ -108,6 +108,8 @@
 #endif
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_transition_contacts( "transition_contacts" );
@@ -119,7 +121,7 @@ static const trait_id trait_DEBUG_CNF( "DEBUG_CNF" );
 static const trait_id trait_INT_ALPHA( "INT_ALPHA" );
 static const std::string flag_NO_RESIZE( "NO_RESIZE" );
 
-bool Character::craft_skill_gain( const item &craft, const int &num_practice_ticks )
+bool ccb::domains::character::craft_skill_gain( Character &char_self,  const item &craft, const int &num_practice_ticks )
 {
     if( !craft.is_craft() ) {
         debugmsg( "craft_skill_check() called on non-craft '%s.' Aborting.", craft.tname() );
@@ -134,47 +136,47 @@ bool Character::craft_skill_gain( const item &craft, const int &num_practice_tic
     const int skill_cap = making.get_skill_cap();
     const int batch_size = craft.get_making_batch_size();
     // Characters assisting or watching should gain experience...
-    for( Character *helper : get_crafting_helpers() ) {
+    for( Character *helper : ccb::domains::character::get_crafting_helpers( char_self ) ) {
         // If the Character can understand what you are doing, they gain more exp
         if( helper->get_skill_level( making.skill_used ) >= making.difficulty ) {
             helper->practice( making.skill_used, roll_remainder( num_practice_ticks / 2.0 ),
                               skill_cap );
             if( batch_size > 1 && one_in( 300 ) ) {
-                if( is_avatar() ) {
+                if( char_self.is_avatar() ) {
                     add_msg( m_info, _( "%s assists with crafting…" ), helper->get_name() );
                 } else {
-                    add_msg_if_player_sees( pos_bub(), m_info, _( "%s assists with crafting…" ), helper->get_name() );
+                    add_msg_if_player_sees( char_self.pos_bub(), m_info, _( "%s assists with crafting…" ), helper->get_name() );
                 }
             }
             if( batch_size == 1 && one_in( 300 ) ) {
-                if( is_avatar() ) {
+                if( char_self.is_avatar() ) {
                     add_msg( m_info, _( "%s could assist you with a batch…" ), helper->get_name() );
                 } else {
-                    add_msg_if_player_sees( pos_bub(), m_info, _( "%1s could assist %2s with a batch…" ),
-                                            helper->get_name(), get_name() );
+                    add_msg_if_player_sees( char_self.pos_bub(), m_info, _( "%1s could assist %2s with a batch…" ),
+                                            helper->get_name(), char_self.get_name() );
                 }
             }
         } else {
             helper->practice( making.skill_used, roll_remainder( num_practice_ticks / 10.0 ),
                               skill_cap );
             if( one_in( 300 ) ) {
-                if( is_avatar() ) {
+                if( char_self.is_avatar() ) {
                     add_msg( m_info, _( "%s watches you craft…" ), helper->get_name() );
                 } else {
-                    add_msg_if_player_sees( pos_bub(), m_info, _( "%1s watches %2s crafts…" ), helper->get_name(),
-                                            get_name() );
+                    add_msg_if_player_sees( char_self.pos_bub(), m_info, _( "%1s watches %2s crafts…" ), helper->get_name(),
+                                            char_self.get_name() );
                 }
             }
         }
     }
 
-    SkillLevel &level = get_skill_level_object( making.skill_used );
+    SkillLevel &level = char_self.get_skill_level_object( making.skill_used );
     const int old_level = level.level();  // Real level, not XP-based theoretical
-    practice( making.skill_used, num_practice_ticks, skill_cap, true );
+    char_self.practice( making.skill_used, num_practice_ticks, skill_cap, true );
     return level.level() > old_level;
 }
 
-bool Character::craft_proficiency_gain( const item &craft, const time_duration &time )
+bool ccb::domains::character::craft_proficiency_gain( Character &char_self,  const item &craft, const time_duration &time )
 {
     if( !craft.is_craft() ) {
         debugmsg( "craft_proficiency_gain() called on non-craft %s", craft.tname() );
@@ -189,8 +191,8 @@ bool Character::craft_proficiency_gain( const item &craft, const time_duration &
         std::optional < time_duration > max_experience;
     };
 
-    std::vector < Character * > all_crafters = get_crafting_helpers();
-    all_crafters.push_back( this );
+    std::vector < Character * > all_crafters = ccb::domains::character::get_crafting_helpers( char_self );
+    all_crafters.push_back( (&char_self) );
 
     bool this_character_gained = false;
 
@@ -241,7 +243,7 @@ bool Character::craft_proficiency_gain( const item &craft, const time_duration &
                               subject.max_experience
                           );
 
-            if( p == this ) {
+            if( p == (&char_self) ) {
                 this_character_gained |= gained;
             }
         }
@@ -252,14 +254,14 @@ bool Character::craft_proficiency_gain( const item &craft, const time_duration &
 
 
 
-float Character::get_recipe_weighted_skill_average( const recipe &making ) const
+float ccb::domains::character::get_recipe_weighted_skill_average( const Character &char_self,  const recipe &making )
 {
     float secondary_skill_total = 0;
     int secondary_difficulty = 0;
     for( const std::pair < const skill_id, int > &count_secondaries : making.required_skills ) {
         // the difficulty of each secondary skill, count_secondaries.second, adds weight:
         // skills required at a higher level count more.
-        secondary_skill_total += get_skill_level( count_secondaries.first ) * count_secondaries.second;
+        secondary_skill_total += char_self.get_skill_level( count_secondaries.first ) * count_secondaries.second;
         secondary_difficulty += count_secondaries.second;
     }
     add_msg_debug( debugmode::DF_CRAFTING,
@@ -267,7 +269,7 @@ float Character::get_recipe_weighted_skill_average( const recipe &making ) const
                    secondary_skill_total, secondary_difficulty );
     // The primary required skill counts extra compared to the secondary skills, before factoring in the
     // weight added by the required level.
-    float primary_skill_level = get_skill_level( making.skill_used );
+    float primary_skill_level = char_self.get_skill_level( making.skill_used );
     if( making.skill_used.is_null() ) {
         primary_skill_level = static_cast < float >( MAX_SKILL );
     }
@@ -282,9 +284,9 @@ float Character::get_recipe_weighted_skill_average( const recipe &making ) const
 
     // farsightedness can impose a penalty on electronics and tailoring success
     // This should be changed to a json-defined penalty by skill (vision_penalty) in skills.json
-    if( has_flag( json_flag_HYPEROPIC ) && !worn_with_flag( flag_FIX_FARSIGHT ) &&
-        !has_effect( effect_contacts ) &&
-        !has_effect( effect_transition_contacts ) ) {
+    if( char_self.has_flag( json_flag_HYPEROPIC ) && !char_self.worn_with_flag( flag_FIX_FARSIGHT ) &&
+        !char_self.has_effect( effect_contacts ) &&
+        !char_self.has_effect( effect_transition_contacts ) ) {
         float vision_penalty = 0.0f;
         if( making.skill_used == skill_electronics ) {
             vision_penalty = 2.0f;
@@ -295,7 +297,7 @@ float Character::get_recipe_weighted_skill_average( const recipe &making ) const
     }
 
     // Mutations can define specific skill bonuses and penalties.  Gotta include those.
-    for( const trait_id &mut : get_functioning_mutations() ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         for( const std::pair < const skill_id, int > &skill_bonuses : mut->craft_skill_bonus ) {
             if( making.skill_used == skill_bonuses.first ) {
                 total_skill_modifiers += skill_bonuses.second * 1.0f;
@@ -306,13 +308,13 @@ float Character::get_recipe_weighted_skill_average( const recipe &making ) const
     // TO DO: Attribute role should also be data-driven either in skills.json or in the recipe itself.
     // For now let's just use Intelligence.  For the average intelligence of 8, give +2.  Inc/dec by 0.25 per stat point.
     // This ensures that at parity, where skill = difficulty, you have a roughly 85% chance of success at average intelligence.
-    total_skill_modifiers += get_int() / 4.0f;
+    total_skill_modifiers += char_self.get_int() / 4.0f;
     add_msg_debug( debugmode::DF_CRAFTING, "Total skill modifiers: %g (+%g from int)",
-                   total_skill_modifiers, get_int() / 4.f );
+                   total_skill_modifiers, char_self.get_int() / 4.f );
 
     // Missing proficiencies penalize skill level
     for( const recipe_proficiency &recip : making.get_proficiencies() ) {
-        if( !recip.required && !has_proficiency( recip.id ) ) {
+        if( !recip.required && !char_self.has_proficiency( recip.id ) ) {
             total_skill_modifiers -= recip.skill_penalty;
         }
     }
@@ -322,10 +324,10 @@ float Character::get_recipe_weighted_skill_average( const recipe &making ) const
     return weighted_skill_average + total_skill_modifiers;
 }
 
-Character::craft_roll_data Character::recipe_success_roll_data( const recipe &making ) const
+Character::craft_roll_data ccb::domains::character::recipe_success_roll_data( const Character &char_self,  const recipe &making )
 {
     // We're going to use a sqrt( sum of squares ) method here to give diminishing returns for more low level helpers.
-    float player_weighted_skill_average = get_recipe_weighted_skill_average( making );
+    float player_weighted_skill_average = ccb::domains::character::get_recipe_weighted_skill_average( char_self,  making );
     bool negative = player_weighted_skill_average < 0;
     player_weighted_skill_average = std::pow( player_weighted_skill_average, 2 );
     if( negative ) {
@@ -333,7 +335,7 @@ Character::craft_roll_data Character::recipe_success_roll_data( const recipe &ma
     }
 
     float helpers_weighted_average = 0.0f;
-    for( const Character *guy : get_crafting_helpers() ) {
+    for( const Character *guy : ccb::domains::character::get_crafting_helpers( char_self ) ) {
         // can they actually craft this recipe?
         bool has_all_skills = guy->get_skill_level( making.skill_used ) >= making.difficulty;
         if( has_all_skills ) {
@@ -347,10 +349,10 @@ Character::craft_roll_data Character::recipe_success_roll_data( const recipe &ma
             has_all_skills = false;
         }
         if( has_all_skills ) {
-            const float helper_skill_average = std::max( guy->get_recipe_weighted_skill_average( making ),
+            const float helper_skill_average = std::max( ccb::domains::character::get_recipe_weighted_skill_average( *(guy),  making ),
                 0.0f );
             helpers_weighted_average += std::pow( helper_skill_average, 2 );
-            add_msg_if_player( m_info, _( "%s helps with crafting…" ), guy->get_name() );
+            char_self.add_msg_if_player( m_info, _( "%s helps with crafting…" ), guy->get_name() );
         }
     }
 
@@ -403,11 +405,11 @@ Character::craft_roll_data Character::recipe_success_roll_data( const recipe &ma
     // Let's just be careful, I don't want to touch a negative stddev
     crafting_stddev = std::max( crafting_stddev, 1.f );
 
-    craft_roll_data ret;
+    Character::craft_roll_data ret;
     ret.center = weighted_skill_average;
     ret.stddev = crafting_stddev;
     ret.final_difficulty = final_difficulty + 1;
-    if( has_trait( trait_DEBUG_CNF ) ) {
+    if( char_self.has_trait( trait_DEBUG_CNF ) ) {
         ret.center = 2.f;
         ret.stddev = std::numeric_limits < decltype( ret.stddev ) >::epsilon();
         ret.final_difficulty = 0.f;
@@ -415,9 +417,9 @@ Character::craft_roll_data Character::recipe_success_roll_data( const recipe &ma
     return ret;
 }
 
-Character::craft_roll_data Character::recipe_failure_roll_data( const recipe &making ) const
+Character::craft_roll_data ccb::domains::character::recipe_failure_roll_data( const Character &char_self,  const recipe &making )
 {
-    craft_roll_data data = recipe_success_roll_data( making );
+    Character::craft_roll_data data = ccb::domains::character::recipe_success_roll_data( char_self,  making );
     // Fund the numbers for the outcomes we want
     data.final_difficulty -= 1;
     data.final_difficulty *= 0.25;
@@ -425,9 +427,9 @@ Character::craft_roll_data Character::recipe_failure_roll_data( const recipe &ma
     return data;
 }
 
-float Character::crafting_success_roll( const recipe &making ) const
+float ccb::domains::character::crafting_success_roll( const Character &char_self,  const recipe &making )
 {
-    craft_roll_data data = recipe_success_roll_data( making );
+    Character::craft_roll_data data = ccb::domains::character::recipe_success_roll_data( char_self,  making );
     float craft_roll = std::max( normal_roll( data.center, data.stddev ), 0.0 );
 
     add_msg_debug( debugmode::DF_CHARACTER, "Crafting skill roll: %f, final difficulty %g", craft_roll,
@@ -436,9 +438,9 @@ float Character::crafting_success_roll( const recipe &making ) const
     return std::max( craft_roll - data.final_difficulty, 0.0f );
 }
 
-float Character::crafting_failure_roll( const recipe &making ) const
+float ccb::domains::character::crafting_failure_roll( const Character &char_self,  const recipe &making )
 {
-    craft_roll_data data = recipe_failure_roll_data( making );
+    Character::craft_roll_data data = ccb::domains::character::recipe_failure_roll_data( char_self,  making );
     float craft_roll = std::max( normal_roll( data.center, data.stddev ), 0.0 );
 
     add_msg_debug( debugmode::DF_CHARACTER, "Crafting skill roll: %f, final difficulty %g", craft_roll,
@@ -447,21 +449,21 @@ float Character::crafting_failure_roll( const recipe &making ) const
     return std::max( craft_roll, 0.0f );
 }
 
-float Character::recipe_success_chance( const recipe &making ) const
+float ccb::domains::character::recipe_success_chance( const Character &char_self,  const recipe &making )
 {
     // We calculate the failure chance of a recipe by performing a normal roll with a given
     // standard deviation and center, then subtracting a "final difficulty" score from that.
     // If that result is above 1, there is no chance of failure.
-    craft_roll_data data = recipe_success_roll_data( making );
+    Character::craft_roll_data data = ccb::domains::character::recipe_success_roll_data( char_self,  making );
 
     return normal_roll_chance( data.center, data.stddev, 1.f + data.final_difficulty );
 }
 
-float Character::item_destruction_chance( const recipe &making ) const
+float ccb::domains::character::item_destruction_chance( const Character &char_self,  const recipe &making )
 {
     // If a normal roll with these parameters rolls over 1, we will not have a catastrophic failure
     // If we roll under one, we will
-    craft_roll_data data = recipe_failure_roll_data( making );
+    Character::craft_roll_data data = ccb::domains::character::recipe_failure_roll_data( char_self,  making );
 
     // normal_roll_chance returns the chance that we roll over, we want the chance we roll under
     return 1.f - normal_roll_chance( data.center, data.stddev, 1.f + data.final_difficulty );
@@ -484,7 +486,7 @@ void item::set_next_failure_point( const Character &crafter )
     }
 
     const int percent = 10000000;
-    const float roll = crafter.crafting_success_roll( get_making() );
+    const float roll = ccb::domains::character::crafting_success_roll( crafter,  get_making() );
     const int failure_point_delta = roll * percent;
 
     craft_data_->next_failure_point = item_counter + failure_point_delta;
@@ -523,7 +525,7 @@ bool item::handle_craft_failure( Character &crafter, bool prompt_continue )
         set_flag( flag_FAULT_ON_COMPLETION );
     }
 
-    const double success_roll = crafter.crafting_failure_roll( get_making() );
+    const double success_roll = ccb::domains::character::crafting_failure_roll( crafter,  get_making() );
     const int starting_components = this->components.size();
     // Destroy at most 75% of the components, always a chance of losing 1 though
     const size_t max_destroyed = std::max < size_t > ( 1, components.size() * 3 / 4 );
@@ -566,7 +568,7 @@ bool item::handle_craft_failure( Character &crafter, bool prompt_continue )
     set_next_failure_point( crafter );
 
     // Check if we can consume a new component and continue
-    if( prompt_continue && !crafter.can_continue_craft( *this ) ) {
+    if( prompt_continue && !ccb::domains::character::can_continue_craft( crafter,  *this ) ) {
         crafter.cancel_activity();
     }
     return false;

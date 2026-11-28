@@ -1,3 +1,4 @@
+#include "domains/character/char_movement_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "avatar.h"
@@ -343,7 +344,7 @@ platform_avatar_relocation_fixture::platform_avatar_relocation_fixture(
     player.body_state().grab_point = tripoint_rel_ms::zero;
     player.inventory_state().hauling = false;
     player.mind().activity = player_activity();
-    player.clear_destination();
+    ccb::domains::character::clear_destination( player );
 
     services = lua.create_table();
     cata::lua_platform::install_value_type_api(
@@ -448,7 +449,7 @@ platform_npc_relocation_fixture::platform_npc_relocation_fixture(
         test_npc->body_state().grab_point = tripoint_rel_ms::zero;
         test_npc->inventory_state().hauling = false;
         test_npc->mind().activity = player_activity();
-        test_npc->clear_destination();
+        ccb::domains::character::clear_destination( *(test_npc) );
     }
 
     services = lua.create_table();

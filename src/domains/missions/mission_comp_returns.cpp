@@ -19,6 +19,8 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const item_group_id Item_spawn_data_farming_seeds( "farming_seeds" );
 static const item_group_id Item_spawn_data_forage_autumn( "forage_autumn" );
@@ -221,7 +223,7 @@ bool talk_function::scavenging_raid_return( npc &p )
     for( item i : all_returned_items ) {
         // Scavengers get most items and put them up for sale, player gets the scraps
         if( one_in( 8 ) ) {
-            player_character.i_drop_at( i );
+            ccb::domains::character::i_drop_at( player_character,  i );
         } else {
             i.set_owner( p );
             to_distribute.push_back( i );
@@ -334,7 +336,7 @@ bool talk_function::hospital_raid_return( npc &p )
     for( item i : all_returned_items ) {
         // One time mission, so the loot gets split evenly
         if( one_in( 2 ) ) {
-            player_character.i_drop_at( i );
+            ccb::domains::character::i_drop_at( player_character,  i );
         } else {
             i.set_owner( p );
             to_distribute.push_back( i );
@@ -403,7 +405,7 @@ bool talk_function::carpenter_return( npc &p )
         ///\EFFECT_DODGE_NPC affects carpenter mission results
 
         ///\EFFECT_SURVIVAL_NPC affects carpenter mission results
-        int skill_1 = comp->get_greater_skill_or_knowledge_level( skill_fabrication );
+        int skill_1 = ccb::domains::character::get_greater_skill_or_knowledge_level( *(comp),  skill_fabrication );
         int skill_2 = comp->get_skill_level( skill_dodge );
         int skill_3 = comp->get_skill_level( skill_survival );
         ccb::internal::mission_split::notify_popup_or_headless(

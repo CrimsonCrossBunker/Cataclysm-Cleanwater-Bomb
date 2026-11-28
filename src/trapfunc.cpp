@@ -44,6 +44,9 @@
 #include "translations.h"
 #include "units.h"
 #include "viewer.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
 
@@ -186,7 +189,7 @@ bool trapfunc::thin_ice( const tripoint_bub_ms &p, Creature *c, item * )
     if( you != nullptr ) {
         const ter_t &cur = here.ter( p ).obj();
         if( cur.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ) {
-            you->set_underwater( true );
+            ccb::domains::character::set_underwater( *(you),  true );
             g->water_affect_items( *you );
             you->add_msg_if_player( m_bad, _( "You are underwater and struggling to stay afloat!" ) );
         } else if( cur.has_flag( ter_furn_flag::TFLAG_SHALLOW_WATER ) ) {
@@ -949,7 +952,7 @@ bool trapfunc::goo( const tripoint_bub_ms &p, Creature *c, item * )
         return true;
     } else if( z != nullptr ) {
         if( z->has_effect( effect_ridden ) ) {
-            get_player_character().forced_dismount();
+            ccb::domains::character::forced_dismount( get_player_character() );
         }
         //All monsters except for blobs get a speed decrease
         if( z->type->id != mon_blob ) {
@@ -1045,10 +1048,10 @@ bool trapfunc::pit( const tripoint_bub_ms &p, Creature *c, item * )
     monster *z = dynamic_cast<monster *>( c );
     Character *you = dynamic_cast<Character *>( c );
     if( you != nullptr ) {
-        if( you->can_fly() ) {
+        if( ccb::domains::character::can_fly( *(you) ) ) {
             you->add_msg_player_or_npc( _( "You spread your wings to slow your fall." ),
                                         _( "<npcname> spreads their wings to slow their fall." ) );
-        } else if( you->has_active_bionic( bio_shock_absorber ) ) {
+        } else if( ccb::domains::character::has_active_bionic( *(you),  bio_shock_absorber ) ) {
             you->add_msg_if_player( m_info,
                                     _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
         } else {
@@ -1068,7 +1071,7 @@ bool trapfunc::pit( const tripoint_bub_ms &p, Creature *c, item * )
     } else if( z != nullptr ) {
         if( z->has_effect( effect_ridden ) ) {
             add_msg( m_bad, _( "Your %s falls into a pit!" ), z->get_name() );
-            get_player_character().forced_dismount();
+            ccb::domains::character::forced_dismount( get_player_character() );
         }
         z->deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash, eff * rng( 10,
                 20 ) ) );
@@ -1099,10 +1102,10 @@ bool trapfunc::pit_spikes( const tripoint_bub_ms &p, Creature *c, item * )
     if( you != nullptr ) {
         int dodge = you->get_dodge();
         int damage = pit_effectiveness( p ) * rng( 20, 50 );
-        if( you->can_fly() ) {
+        if( ccb::domains::character::can_fly( *(you) ) ) {
             you->add_msg_player_or_npc( _( "You spread your wings to slow your fall." ),
                                         _( "<npcname> spreads their wings to slow their fall." ) );
-        } else if( you->has_active_bionic( bio_shock_absorber ) ) {
+        } else if( ccb::domains::character::has_active_bionic( *(you),  bio_shock_absorber ) ) {
             you->add_msg_if_player( m_info,
                                     _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
             ///\EFFECT_DODGE reduces chance of landing on spikes in spiked pit
@@ -1147,7 +1150,7 @@ bool trapfunc::pit_spikes( const tripoint_bub_ms &p, Creature *c, item * )
     } else if( z != nullptr ) {
         if( z->has_effect( effect_ridden ) ) {
             add_msg( m_bad, _( "Your %s falls into a pit!" ), z->get_name() );
-            player_character.forced_dismount();
+            ccb::domains::character::forced_dismount( player_character );
         }
         z->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20, 50 ) ) );
     }
@@ -1186,10 +1189,10 @@ bool trapfunc::pit_glass( const tripoint_bub_ms &p, Creature *c, item * )
     if( you != nullptr ) {
         int dodge = you->get_dodge();
         int damage = pit_effectiveness( p ) * rng( 15, 35 );
-        if( you->can_fly() ) {
+        if( ccb::domains::character::can_fly( *(you) ) ) {
             you->add_msg_player_or_npc( _( "You spread your wings to slow your fall." ),
                                         _( "<npcname> spreads their wings to slow their fall." ) );
-        } else if( you->has_active_bionic( bio_shock_absorber ) ) {
+        } else if( ccb::domains::character::has_active_bionic( *(you),  bio_shock_absorber ) ) {
             you->add_msg_if_player( m_info,
                                     _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
             ///\EFFECT_DODGE reduces chance of landing on glass in glass pit
@@ -1238,7 +1241,7 @@ bool trapfunc::pit_glass( const tripoint_bub_ms &p, Creature *c, item * )
     } else if( z != nullptr ) {
         if( z->has_effect( effect_ridden ) ) {
             add_msg( m_bad, _( "Your %s falls into a pit!" ), z->get_name() );
-            player_character.forced_dismount();
+            ccb::domains::character::forced_dismount( player_character );
         }
         z->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20,
                 50 ) ) );
@@ -1370,7 +1373,7 @@ bool trapfunc::sinkhole( const tripoint_bub_ms &p, Creature *c, item *i )
     if( z != nullptr ) {
         if( z->has_effect( effect_ridden ) ) {
             add_msg( m_bad, _( "Your %s falls into a sinkhole!" ), z->get_name() );
-            get_player_character().forced_dismount();
+            ccb::domains::character::forced_dismount( get_player_character() );
         }
     } else if( you != nullptr ) {
         bool success = false;
@@ -1518,7 +1521,7 @@ bool trapfunc::glow( const tripoint_bub_ms &p, Creature *c, item * )
         if( z->has_effect( effect_ridden ) ) {
             if( one_in( 3 ) ) {
                 add_msg( m_bad, _( "You're bathed in radiation!" ) );
-                get_player_character().irradiate( rng( 10, 30 ) );
+                ccb::domains::character::irradiate( get_player_character(),  rng( 10, 30 ) );
             } else if( one_in( 4 ) ) {
                 add_msg( m_bad, _( "A blinding flash strikes you!" ) );
                 explosion_handler::flashbang( p );
@@ -1530,7 +1533,7 @@ bool trapfunc::glow( const tripoint_bub_ms &p, Creature *c, item * )
     if( you != nullptr ) {
         if( one_in( 3 ) ) {
             you->add_msg_if_player( m_bad, _( "You're bathed in radiation!" ) );
-            you->irradiate( rng( 10, 30 ) );
+            ccb::domains::character::irradiate( *(you),  rng( 10, 30 ) );
         } else if( one_in( 4 ) ) {
             you->add_msg_if_player( m_bad, _( "A blinding flash strikes you!" ) );
             explosion_handler::flashbang( p );

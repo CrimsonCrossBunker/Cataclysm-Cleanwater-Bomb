@@ -98,6 +98,7 @@
 #include "viewer.h"
 #include "vpart_position.h"
 #include "weakpoint.h"
+#include "domains/character/char_combat_ops.h"
 
 static const ammo_effect_str_id ammo_effect_MAGIC( "MAGIC" );
 static const efftype_id effect_quadruped_full( "quadruped_full" );
@@ -315,10 +316,10 @@ static recoil_prediction predict_recoil( const Character &you, const item &weapo
 
     double predicted_recoil = start_recoil;
     int predicted_delay = 0;
-    const aim_mods_cache &aim_cache = you.gen_aim_mods_cache( weapon );
+    const aim_mods_cache &aim_cache = ccb::domains::character::gen_aim_mods_cache( you,  weapon );
     // next loop simulates aiming until either aim mode threshold or sight_dispersion is reached
     do {
-        const double aim_amount = you.aim_per_move( weapon, predicted_recoil, target, aim_cache );
+        const double aim_amount = ccb::domains::character::aim_per_move( you,  weapon, predicted_recoil, target, aim_cache );
         if( aim_amount <= MIN_RECOIL_IMPROVEMENT ) {
             break;
         }
@@ -347,7 +348,7 @@ static std::vector < aim_type_prediction > calculate_ranged_chances(
     std::vector < aim_type_prediction > aim_outputs;
 
     if( mode != target_ui::TargetMode::Throw && mode != target_ui::TargetMode::ThrowBlind ) {
-        aim_types = you.get_aim_types( weapon );
+        aim_types = ccb::domains::character::get_aim_types( you,  weapon );
     }
 
     const double start_recoil = mode == target_ui::TargetMode::Fire ?
@@ -435,8 +436,8 @@ std::vector<aim_type_prediction> calculate_gun_aim_chances(
     const target_ui &ui, const Character &you, const input_context &ctxt,
     const item &weapon, const tripoint_bub_ms &pos, const item_location &load_loc )
 {
-    dispersion_sources dispersion = you.get_weapon_dispersion( weapon );
-    dispersion.add_range( you.recoil_vehicle() );
+    dispersion_sources dispersion = ccb::domains::character::get_weapon_dispersion( you,  weapon );
+    dispersion.add_range( ccb::domains::character::recoil_vehicle( you ) );
 
     static const std::vector<confidence_rating> confidence_config = {{
             { accuracy_critical, '*', "green", translate_marker_context( "aim_confidence", "Great" ) },
@@ -461,7 +462,7 @@ std::vector<aim_type_prediction> calculate_throw_aim_chances(
         target = nullptr;
     }
 
-    const dispersion_sources dispersion( you.throwing_dispersion( weapon, target, is_blind_throw ) );
+    const dispersion_sources dispersion( ccb::domains::character::throwing_dispersion( you,  weapon, target, is_blind_throw ) );
     const double range = rl_dist( you.pos_bub(), target_pos );
     const double target_size = target != nullptr ? target->ranged_target_size() : 1.0f;
 
@@ -563,7 +564,7 @@ std::vector<control_line_entry> build_target_ui_controls_lines( const target_ui 
     if( ui.mode == target_ui::TargetMode::Fire || ui.mode == target_ui::TargetMode::TurretManual ||
         ( ui.mode == target_ui::TargetMode::Reach &&
           ( ui.relevant && ui.relevant->is_gun() ) &&
-          ui.you->get_aim_types( *ui.relevant ).size() > 1 ) ) {
+          ccb::domains::character::get_aim_types( *(ui.you),  *ui.relevant ).size() > 1 ) ) {
         lines.push_back( { 5, colored( col_enabled, string_format( _( "[%s] to switch firing modes." ),
                 bound_key( "SWITCH_MODE" ).short_description() ) ) } );
         if( ( ui.mode == target_ui::TargetMode::Fire ||
@@ -650,7 +651,7 @@ std::vector<gun_info_line> build_target_ui_gun_info_lines( const target_ui &ui )
 
 std::string build_target_ui_recoil_line( const target_ui &ui )
 {
-    const int val = ui.you->recoil_total();
+    const int val = ccb::domains::character::recoil_total( *(ui.you) );
     const int min_recoil = ui.relevant->sight_dispersion( *ui.you ).second;
     const int recoil_range = MAX_RECOIL - min_recoil;
     std::string str;

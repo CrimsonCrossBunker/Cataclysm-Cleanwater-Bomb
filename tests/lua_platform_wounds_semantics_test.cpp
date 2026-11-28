@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <creature.h>
@@ -65,11 +66,11 @@ TEST_CASE( "lua_platform_direct_wound_services_match_native_effects",
     capped_alpha.normalize();
     native_beta.normalize();
     platform_beta.normalize();
-    native_alpha.setID( character_id( 7311 ), true );
-    platform_alpha.setID( character_id( 7312 ), true );
-    capped_alpha.setID( character_id( 7313 ), true );
-    native_beta.setID( character_id( 7315 ), true );
-    platform_beta.setID( character_id( 7316 ), true );
+    ccb::domains::character::setID( native_alpha,  character_id( 7311 ), true );
+    ccb::domains::character::setID( platform_alpha,  character_id( 7312 ), true );
+    ccb::domains::character::setID( capped_alpha,  character_id( 7313 ), true );
+    ccb::domains::character::setID( native_beta,  character_id( 7315 ), true );
+    ccb::domains::character::setID( platform_beta,  character_id( 7316 ), true );
     cata::lua_platform::register_npc_handle_identity( platform_beta );
     const on_out_of_scope retire_npc( [&]() {
         cata::lua_platform::retire_npc_handle_identity( platform_beta );

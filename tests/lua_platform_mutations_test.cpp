@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <coordinates.h>
@@ -58,9 +59,9 @@ namespace
 struct mutation_fixture {
     explicit mutation_fixture( const int first_id = 1800 ) {
         player.normalize();
-        player.setID( character_id( first_id + 1 ), true );
+        ccb::domains::character::setID( player,  character_id( first_id + 1 ), true );
         other.normalize();
-        other.setID( character_id( first_id + 2 ), true );
+        ccb::domains::character::setID( other,  character_id( first_id + 2 ), true );
         cata::lua_platform::register_npc_handle_identity( other );
         cata::lua_platform::install_value_type_api( lua, services, []() {} );
         cata::lua_platform::install_game_handle_api(

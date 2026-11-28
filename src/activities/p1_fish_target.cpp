@@ -52,6 +52,7 @@
 #include "veh_type.h"
 #include "veh_utils.h"
 #include "vpart_range.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_MULTIPLE_FISH( "ACT_MULTIPLE_FISH" );
 static const itype_id itype_attachable_ear_muffs( "attachable_ear_muffs" );
@@ -421,12 +422,12 @@ bool target_practice_activity_actor::attempt_reload( Character &who )
     item_location reload_target = gun_loc;
 
     // Try to find compatible loaded magazines, or ammo for guns without detachable magazines
-    ammo_locs = who.find_ammo( *gun, false, 3 );
+    ammo_locs = ccb::domains::character::find_ammo( who,  *gun, false, 3 );
 
     // Didn't find loaded magazines, try to find loose ammo for the magazine inside the gun
     if( ammo_locs.empty() && gun->magazine_current() ) {
         const item *mag = gun->magazine_current();
-        ammo_locs = who.find_ammo( *mag, false, 3 );
+        ammo_locs = ccb::domains::character::find_ammo( who,  *mag, false, 3 );
         reload_target = item_location( gun_loc, const_cast<item *>( mag ) );
     }
 

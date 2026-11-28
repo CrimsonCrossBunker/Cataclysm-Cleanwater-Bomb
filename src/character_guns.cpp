@@ -36,6 +36,8 @@
 #include "value_ptr.h"
 #include "vehicle_selector.h"
 #include "visitable.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 
@@ -107,24 +109,24 @@ static void find_ammo_helper( T &src, const item &obj, bool empty, Output out, b
     } );
 }
 
-std::vector<item_location> Character::get_ammo( const ammotype &at ) const
+std::vector<item_location> ccb::domains::character::get_ammo( const Character &char_self,  const ammotype &at )
 {
-    return cache_get_items_with( "is_ammo", &item::is_ammo, [at]( const item_location & it ) {
+    return ccb::domains::character::cache_get_items_with( char_self,  "is_ammo", &item::is_ammo, [at]( const item_location & it ) {
         return it->ammo_type() == at;
     } );
 }
 
-std::vector<item_location> Character::find_ammo( const item &obj, bool empty, int radius,
-        bool now ) const
+std::vector<item_location> ccb::domains::character::find_ammo( const Character &char_self,  const item &obj, bool empty, int radius,
+        bool now )
 {
     map &here = get_map();
 
-    std::vector<item_location> res = cache_get_items_with( "is_ammo",
+    std::vector<item_location> res = ccb::domains::character::cache_get_items_with( char_self,  "is_ammo",
     &item::is_ammo, [&obj, now]( const item_location & it ) {
         return obj.can_reload_with( *it, now );
     } );
 
-    std::vector<item_location> mag_locs = cache_get_items_with( "is_magazine",
+    std::vector<item_location> mag_locs = ccb::domains::character::cache_get_items_with( char_self,  "is_magazine",
     &item::is_magazine, [&obj, &empty, now]( const item_location & it ) {
         if( &obj == &*it ) {
             return false;
@@ -144,10 +146,10 @@ std::vector<item_location> Character::find_ammo( const item &obj, bool empty, in
     res.insert( res.end(), mag_locs.begin(), mag_locs.end() );
 
     if( radius >= 0 ) {
-        for( map_cursor &cursor : map_selector( pos_bub(), radius ) ) {
+        for( map_cursor &cursor : map_selector( char_self.pos_bub(), radius ) ) {
             find_ammo_helper( cursor, obj, empty, std::back_inserter( res ), false, now );
         }
-        for( vehicle_cursor &cursor : vehicle_selector( here, pos_bub( here ), radius ) ) {
+        for( vehicle_cursor &cursor : vehicle_selector( here, char_self.pos_bub( here ), radius ) ) {
             find_ammo_helper( cursor, obj, empty, std::back_inserter( res ), false, now );
         }
     }
@@ -155,11 +157,11 @@ std::vector<item_location> Character::find_ammo( const item &obj, bool empty, in
     return res;
 }
 
-std::pair<int, int> Character::gunmod_installation_odds( const item_location &gun,
-        const item &mod ) const
+std::pair<int, int> ccb::domains::character::gunmod_installation_odds( const Character &char_self,  const item_location &gun,
+        const item &mod )
 {
     // Mods with INSTALL_DIFFICULT have a chance to fail, potentially damaging the gun
-    if( !mod.has_flag( flag_INSTALL_DIFFICULT ) || has_trait( trait_DEBUG_HS ) ) {
+    if( !mod.has_flag( flag_INSTALL_DIFFICULT ) || char_self.has_trait( trait_DEBUG_HS ) ) {
         return std::make_pair( 100, 0 );
     }
 
@@ -170,15 +172,15 @@ std::pair<int, int> Character::gunmod_installation_odds( const item_location &gu
     for( const auto &e : mod.type->min_skills ) {
         // gain an additional chance for every level above the minimum requirement
         skill_id sk = e.first.str() == "weapon" ? gun->gun_skill() : e.first;
-        chances += std::max( get_greater_skill_or_knowledge_level( sk )  - e.second, 0.0f );
+        chances += std::max( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  sk )  - e.second, 0.0f );
     }
     // cap success from skill alone to 1 in 5 (~83% chance)
     roll = std::min( static_cast<double>( chances ), 5.0 ) / 6.0 * 100;
     // focus is either a penalty or bonus of at most +/-10%
-    roll += ( std::clamp( get_focus(), 60, 140 ) - 100 ) / 4;
+    roll += ( std::clamp( char_self.get_focus(), 60, 140 ) - 100 ) / 4;
     // dexterity and intelligence give +/-2% for each point above or below 12
-    roll += ( get_dex() - 12 ) * 2;
-    roll += ( get_int() - 12 ) * 2;
+    roll += ( char_self.get_dex() - 12 ) * 2;
+    roll += ( char_self.get_int() - 12 ) * 2;
     // each level of damage to the base gun reduces success by 10%
     roll -= gun->damage_level() * 10;
     roll = std::min( std::max( roll, 0 ), 100 );
@@ -189,72 +191,72 @@ std::pair<int, int> Character::gunmod_installation_odds( const item_location &gu
     return std::make_pair( roll, risk );
 }
 
-void Character::gunmod_add( item &gun, item &mod, const std::optional<itype_id> &selected_tool )
+void ccb::domains::character::gunmod_add( Character &char_self,  item &gun, item &mod, const std::optional<itype_id> &selected_tool )
 {
     if( !gun.is_gunmod_compatible( mod ).success() ) {
         debugmsg( "Tried to add incompatible gunmod" );
         return;
     }
 
-    if( !has_item( gun ) && !has_item( mod ) ) {
+    if( !char_self.has_item( gun ) && !char_self.has_item( mod ) ) {
         debugmsg( "Tried gunmod installation but mod/gun not in player possession" );
         return;
     }
 
     // first check at least the minimum requirements are met
-    if( !has_trait( trait_DEBUG_HS ) && !can_use( mod, gun ) ) {
+    if( !char_self.has_trait( trait_DEBUG_HS ) && !char_self.can_use( mod, gun ) ) {
         return;
     }
 
-    item_location selected_mod( *this, &mod );
+    item_location selected_mod( char_self, &mod );
     std::string mod_name = mod.tname();
 
-    const item_location wielded = get_wielded_item();
-    if( !is_wielding( gun ) && ( is_wielding( mod ) ||
+    const item_location wielded = char_self.get_wielded_item();
+    if( !char_self.is_wielding( gun ) && ( char_self.is_wielding( mod ) ||
                                  ( wielded && wielded->has_item( mod ) ) || gun.has_item( mod ) ) ) {
-        if( is_wielding( mod ) ) {
-            const ret_val<void> can_stow = can_unwield( mod );
+        if( char_self.is_wielding( mod ) ) {
+            const ret_val<void> can_stow = char_self.can_unwield( mod );
             if( !can_stow.success() ) {
-                add_msg_if_player( m_info, "%s", can_stow.c_str() );
+                char_self.add_msg_if_player( m_info, "%s", can_stow.c_str() );
                 return;
             }
         }
         std::pair<item_location, item_pocket *> destination;
-        inventory_.worn.best_pocket( *this, mod, &gun, destination );
+        char_self.inventory_state().worn.best_pocket( char_self, mod, &gun, destination );
         if( !destination.second ) {
-            add_msg_if_player( _( "You have no room to store the %s." ), mod_name );
+            char_self.add_msg_if_player( _( "You have no room to store the %s." ), mod_name );
             return;
         }
         const ret_val<item *> stored = destination.second->insert_item( mod );
         if( !stored.success() ) {
-            add_msg_if_player( m_info, "%s", stored.c_str() );
+            char_self.add_msg_if_player( m_info, "%s", stored.c_str() );
             return;
         }
         item_location stowed_mod( destination.first, stored.value() );
-        mod_moves( -item_handling_cost( mod ) );
-        i_rem( &mod );
+        char_self.mod_moves( -ccb::domains::character::item_handling_cost( char_self,  mod ) );
+        char_self.i_rem( &mod );
         stowed_mod.on_contents_changed();
-        stowed_mod->on_pickup( *this );
+        stowed_mod->on_pickup( char_self );
         craft_relocated( stowed_mod );
-        calc_encumbrance();
+        char_self.calc_encumbrance();
         selected_mod = stowed_mod;
     }
 
-    if( !is_wielding( gun ) && !wield( gun ) ) {
-        add_msg_if_player( _( "You can't wield the %1$s." ), gun.tname() );
+    if( !char_self.is_wielding( gun ) && !char_self.wield( gun ) ) {
+        char_self.add_msg_if_player( _( "You can't wield the %1$s." ), gun.tname() );
         return;
     }
 
     // Wielding will create a new gun and/or mod when the item changes location.
-    item_location wielded_gun = get_wielded_item();
+    item_location wielded_gun = char_self.get_wielded_item();
     if( !selected_mod ) {
-        add_msg_if_player( _( "You no longer have a %s and can't continue crafting." ), mod_name );
+        char_self.add_msg_if_player( _( "You no longer have a %s and can't continue crafting." ), mod_name );
         return;
     }
 
     item &moved_mod = *selected_mod;
     // any (optional) tool charges that are used during installation
-    const auto options = gunmod_ui::installation_options( *this, wielded_gun, moved_mod );
+    const auto options = gunmod_ui::installation_options( char_self, wielded_gun, moved_mod );
     int option_index = 0;
 
     std::string tool;
@@ -266,7 +268,7 @@ void Character::gunmod_add( item &gun, item &mod, const std::optional<itype_id> 
                 string_format( _( "Permanently install your %1$s in your %2$s?" ),
                                colorize( moved_mod.tname(), moved_mod.color_in_inventory() ),
                                colorize( wielded_gun->tname(), wielded_gun->color_in_inventory() ) ) ) ) {
-            add_msg_if_player( _( "Never mind." ) );
+            char_self.add_msg_if_player( _( "Never mind." ) );
             return; // player canceled installation
         }
     }
@@ -278,7 +280,7 @@ void Character::gunmod_add( item &gun, item &mod, const std::optional<itype_id> 
             return option.tool == *selected_tool;
         } );
         if( found == options.end() || !found->available ) {
-            add_msg_if_player( _( "The selected installation tool is no longer available." ) );
+            char_self.add_msg_if_player( _( "The selected installation tool is no longer available." ) );
             return;
         }
         option_index = std::distance( options.begin(), found );
@@ -303,7 +305,7 @@ void Character::gunmod_add( item &gun, item &mod, const std::optional<itype_id> 
         const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
                             "character_guns::gunmod_add_tool", cfg, menu_opts );
         if( ret < 0 || static_cast<size_t>( ret ) >= options.size() ) {
-            add_msg_if_player( _( "Never mind." ) );
+            char_self.add_msg_if_player( _( "Never mind." ) );
             return; // player canceled installation
         }
         option_index = ret;
@@ -313,24 +315,24 @@ void Character::gunmod_add( item &gun, item &mod, const std::optional<itype_id> 
     tool = option.tool.is_null() ? "" : option.tool.str();
     qty = option.charges;
 
-    const int moves = !has_trait( trait_DEBUG_HS ) ? to_moves<int>
+    const int moves = !char_self.has_trait( trait_DEBUG_HS ) ? to_moves<int>
                       ( moved_mod.type->gunmod->install_time ) : 0;
 
-    assign_activity( gunmod_add_activity_actor( moves, tool ) );
-    mind_.activity.targets.emplace_back( wielded_gun );
-    mind_.activity.targets.emplace_back( *this, &moved_mod );
-    mind_.activity.values.push_back( 0 ); // dummy value
-    mind_.activity.values.push_back( option.success ); // chance of success (%)
-    mind_.activity.values.push_back( option.damage ); // chance of damage (%)
-    mind_.activity.values.push_back( qty ); // tool charges
+    char_self.assign_activity( gunmod_add_activity_actor( moves, tool ) );
+    char_self.mind().activity.targets.emplace_back( wielded_gun );
+    char_self.mind().activity.targets.emplace_back( char_self, &moved_mod );
+    char_self.mind().activity.values.push_back( 0 ); // dummy value
+    char_self.mind().activity.values.push_back( option.success ); // chance of success (%)
+    char_self.mind().activity.values.push_back( option.damage ); // chance of damage (%)
+    char_self.mind().activity.values.push_back( qty ); // tool charges
 }
 
-bool Character::gunmod_remove( item &gun, item &mod )
+bool ccb::domains::character::gunmod_remove( Character &char_self,  item &gun, item &mod )
 {
-    return gunmod_remove( item_location( *this, &gun ), mod );
+    return ccb::domains::character::gunmod_remove( char_self,  item_location( char_self, &gun ), mod );
 }
 
-bool Character::gunmod_remove( item_location gun_loc, item &mod )
+bool ccb::domains::character::gunmod_remove( Character &char_self,  item_location gun_loc, item &mod )
 {
     if( !gun_loc ) {
         return false;
@@ -351,36 +353,36 @@ bool Character::gunmod_remove( item_location gun_loc, item &mod )
 
     const std::string denial = gunmod_ui::removal_denial( gun, mod );
     if( !denial.empty() ) {
-        add_msg_if_player( m_info, "%s", denial );
+        char_self.add_msg_if_player( m_info, "%s", denial );
         return false;
     }
 
-    if( !gunmod_remove_activity_actor::gunmod_unload( *this, mod ) ) {
+    if( !gunmod_remove_activity_actor::gunmod_unload( char_self, mod ) ) {
         return false;
     }
 
     // Removing gunmod takes only half as much time as installing it
-    const int moves = has_trait( trait_DEBUG_HS ) ? 0 : to_moves<int>
+    const int moves = char_self.has_trait( trait_DEBUG_HS ) ? 0 : to_moves<int>
                       ( mod.type->gunmod->install_time ) / 2;
-    assign_activity( gunmod_remove_activity_actor( moves, gun_loc, static_cast<int>( gunmod_idx ) ) );
+    char_self.assign_activity( gunmod_remove_activity_actor( moves, gun_loc, static_cast<int>( gunmod_idx ) ) );
     return true;
 }
 
-bool Character::has_gun_for_ammo( const ammotype &at ) const
+bool ccb::domains::character::has_gun_for_ammo( const Character &char_self,  const ammotype &at )
 {
-    return cache_has_item_with( "is_gun", &item::is_gun, [&at]( const item & it ) {
+    return char_self.cache_has_item_with( "is_gun", &item::is_gun, [&at]( const item & it ) {
         return it.ammo_types().count( at );
     } );
 }
 
-bool Character::has_magazine_for_ammo( const ammotype &at ) const
+bool ccb::domains::character::has_magazine_for_ammo( const Character &char_self,  const ammotype &at )
 {
-    if( cache_has_item_with( "is_magazine", &item::is_magazine, [&at]( const item & it ) {
+    if( char_self.cache_has_item_with( "is_magazine", &item::is_magazine, [&at]( const item & it ) {
     return !it.has_flag( flag_NO_RELOAD ) && it.ammo_types().count( at );
     } ) ) {
         return true;
     }
-    return cache_has_item_with( "is_gun", &item::is_gun, [&at]( const item & it ) {
+    return char_self.cache_has_item_with( "is_gun", &item::is_gun, [&at]( const item & it ) {
         return !it.has_flag( flag_NO_RELOAD ) &&
                ( ( it.magazine_integral() && it.ammo_types().count( at ) ) ||
                  ( it.magazine_current() != nullptr && it.magazine_current()->ammo_types().count( at ) ) );

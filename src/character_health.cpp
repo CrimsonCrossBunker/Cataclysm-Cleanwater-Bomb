@@ -91,6 +91,9 @@
 #include "weather_type.h"
 #include "weighted_list.h"
 #include "wound.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
@@ -139,12 +142,12 @@ std::string enum_to_string<blood_type>( blood_type data )
 
 } // namespace io
 
-bool Character::can_recover_oxygen() const
+bool ccb::domains::character::can_recover_oxygen( const Character &char_self )
 {
-    return get_limb_score( limb_score_breathing ) > 0.5f && !is_underwater() &&
-           !( has_effect_with_flag( json_flag_GRAB ) && has_effect( effect_crowd_crushed ) ) &&
-           !( has_bionic( bio_synlungs ) &&
-              !has_active_bionic( bio_synlungs ) );
+    return char_self.get_limb_score( limb_score_breathing ) > 0.5f && !char_self.is_underwater() &&
+           !( char_self.has_effect_with_flag( json_flag_GRAB ) && char_self.has_effect( effect_crowd_crushed ) ) &&
+           !( char_self.has_bionic( bio_synlungs ) &&
+              !ccb::domains::character::has_active_bionic( char_self,  bio_synlungs ) );
 }
 
 bool Character::is_warm() const
@@ -156,39 +159,39 @@ bool Character::is_warm() const
     }
 }
 
-int Character::get_fat_to_hp() const
+int ccb::domains::character::get_fat_to_hp( const Character &char_self )
 {
-    int fat_to_hp = ( get_bmi_fat() - character_weight_category::normal );
-    fat_to_hp = enchantment_cache->modify_value( enchant_vals::mod::FAT_TO_MAX_HP, fat_to_hp );
+    int fat_to_hp = ( char_self.get_bmi_fat() - character_weight_category::normal );
+    fat_to_hp = char_self.enchantment_cache->modify_value( enchant_vals::mod::FAT_TO_MAX_HP, fat_to_hp );
     return fat_to_hp;
 }
 
-void Character::react_to_felt_pain( int intensity )
+void ccb::domains::character::react_to_felt_pain( Character &char_self,  int intensity )
 {
     if( intensity <= 0 ) {
         return;
     }
-    if( uistate.distraction_pain && is_avatar() && intensity >= 2 ) {
+    if( uistate.distraction_pain && char_self.is_avatar() && intensity >= 2 ) {
         g->cancel_activity_or_ignore_query( distraction_type::pain, _( "Ouch, something hurts!" ) );
     }
     // Only a large pain burst will actually wake people while sleeping.
-    if( has_effect( effect_sleep ) && get_effect( effect_sleep ).get_duration() > 0_turns &&
-        !has_effect( effect_narcosis ) ) {
+    if( char_self.has_effect( effect_sleep ) && char_self.get_effect( effect_sleep ).get_duration() > 0_turns &&
+        !char_self.has_effect( effect_narcosis ) ) {
         int pain_thresh = rng( 3, 5 );
 
         // Sensitivity shifts the pain wake-up threshold by up to ±100%.
-        pain_thresh = std::max( 1, pain_thresh + ( 100 - get_sensitive() ) / 25 );
+        pain_thresh = std::max( 1, pain_thresh + ( 100 - ccb::domains::character::get_sensitive( char_self ) ) / 25 );
 
-        if( has_bionic( bio_sleep_shutdown ) ) {
+        if( char_self.has_bionic( bio_sleep_shutdown ) ) {
             pain_thresh += 999;
-        } else if( has_trait( trait_HEAVYSLEEPER ) ) {
+        } else if( char_self.has_trait( trait_HEAVYSLEEPER ) ) {
             pain_thresh += 2;
-        } else if( has_trait( trait_HEAVYSLEEPER2 ) ) {
+        } else if( char_self.has_trait( trait_HEAVYSLEEPER2 ) ) {
             pain_thresh += 5;
         }
 
         if( intensity >= pain_thresh ) {
-            wake_up();
+            char_self.wake_up();
         }
     }
 }
@@ -239,35 +242,35 @@ void Character::mod_part_hp_cur( const bodypart_id &id, int set )
     }
 }
 
-void Character::expose_to_disease( const diseasetype_id &dis_type )
+void ccb::domains::character::expose_to_disease( Character &char_self,  const diseasetype_id &dis_type )
 {
     const std::optional<int> &healt_thresh = dis_type->health_threshold;
-    if( healt_thresh && healt_thresh.value() < get_lifestyle() ) {
+    if( healt_thresh && healt_thresh.value() < char_self.get_lifestyle() ) {
         return;
     }
     const std::set<bodypart_str_id> &bps = dis_type->affected_bodyparts;
     if( !bps.empty() ) {
         for( const bodypart_str_id &bp : bps ) {
-            add_effect( dis_type->symptoms, rng( dis_type->min_duration, dis_type->max_duration ), bp.id(),
+            char_self.add_effect( dis_type->symptoms, rng( dis_type->min_duration, dis_type->max_duration ), bp.id(),
                         false,
                         rng( dis_type->min_intensity, dis_type->max_intensity ) );
         }
     } else {
-        add_effect( dis_type->symptoms, rng( dis_type->min_duration, dis_type->max_duration ),
+        char_self.add_effect( dis_type->symptoms, rng( dis_type->min_duration, dis_type->max_duration ),
                     bodypart_str_id::NULL_ID(),
                     false,
                     rng( dis_type->min_intensity, dis_type->max_intensity ) );
     }
 }
 
-void Character::recalc_hp()
+void ccb::domains::character::recalc_hp( Character &char_self )
 {
     // Mutated toughness stacks with starting, by design.
-    float hp_mod = 1.0f + enchantment_cache->get_value_multiply( enchant_vals::mod::MAX_HP );
-    float hp_adjustment = enchantment_cache->get_value_add( enchant_vals::mod::MAX_HP );
-    calc_all_parts_hp( hp_mod, hp_adjustment, get_str_base(), get_dex_base(), get_per_base(),
-                       get_int_base(), get_lifestyle(), get_fat_to_hp() );
-    body_state_.cached_dead_state.reset();
+    float hp_mod = 1.0f + char_self.enchantment_cache->get_value_multiply( enchant_vals::mod::MAX_HP );
+    float hp_adjustment = char_self.enchantment_cache->get_value_add( enchant_vals::mod::MAX_HP );
+    char_self.calc_all_parts_hp( hp_mod, hp_adjustment, char_self.get_str_base(), char_self.get_dex_base(), char_self.get_per_base(),
+                       char_self.get_int_base(), char_self.get_lifestyle(), ccb::domains::character::get_fat_to_hp( char_self ) );
+    char_self.body_state().cached_dead_state.reset();
 }
 
 void Character::calc_all_parts_hp( float hp_mod, float hp_adjustment, int str_max, int dex_max,
@@ -328,7 +331,7 @@ void Character::conduct_blood_analysis()
     ccb::legacy_frontends::menus::show_blood_test_results( effect_descriptions, colors );
 }
 
-int Character::get_standard_stamina_cost( const item *thrown_item ) const
+int ccb::domains::character::get_standard_stamina_cost( const Character &char_self,  const item *thrown_item )
 {
     // Previously calculated as 2_gram * std::max( 1, get_str() )
     // using 16_gram normalizes it to 8 str. Same effort expenditure
@@ -336,11 +339,11 @@ int Character::get_standard_stamina_cost( const item *thrown_item ) const
     // for by the additional move cost as weapon weight increases
     //If the item is thrown, override with the thrown item instead.
 
-    item current_weapon = used_weapon() ? *used_weapon() : null_item_reference();
+    item current_weapon = char_self.used_weapon() ? *char_self.used_weapon() : null_item_reference();
 
     const int weight_cost = ( thrown_item == nullptr ) ? current_weapon.weight() /
                             16_gram : thrown_item->weight() / 16_gram;
-    return ( weight_cost + 50 ) * -1 * get_modifier( character_modifier_melee_stamina_cost_mod );
+    return ( weight_cost + 50 ) * -1 * ccb::domains::character::get_modifier( char_self,  character_modifier_melee_stamina_cost_mod );
 }
 
 // Actual player death is mostly handled in game::is_game_over
@@ -349,7 +352,7 @@ void Character::die( map *, Creature *nkiller )
     g->set_critter_died();
     set_all_parts_hp_cur( 0 );
     set_killer( nkiller );
-    set_time_died( calendar::turn );
+    ccb::domains::character::set_time_died( *this,  calendar::turn );
 
     if( has_effect( effect_heavysnare ) ) {
         inventory_.inv->add_item( item( itype_rope_6, calendar::turn_zero ) );
@@ -433,11 +436,11 @@ std::pair<int, int> Character::climate_control_strength() const
     return { power_heat, power_chill };
 }
 
-std::map<bodypart_id, int> Character::get_wind_resistance() const
+std::map<bodypart_id, int> ccb::domains::character::get_wind_resistance( const Character &char_self )
 {
-    std::map<bodypart_id, int> ret = inventory_.worn.wind_resistance( *this );
-    const bool in_shell = has_active_mutation( trait_SHELL2 ) ||
-                          has_active_mutation( trait_SHELL3 );
+    std::map<bodypart_id, int> ret = char_self.inventory_state().worn.wind_resistance( char_self );
+    const bool in_shell = char_self.has_active_mutation( trait_SHELL2 ) ||
+                          char_self.has_active_mutation( trait_SHELL3 );
     // Your shell provides complete wind protection if you're inside it
     if( in_shell ) {
         for( std::pair<const bodypart_id, int> &this_bp : ret ) {
@@ -449,8 +452,8 @@ std::map<bodypart_id, int> Character::get_wind_resistance() const
 
 
 
-units::temperature Character::temp_corrected_by_climate_control( units::temperature temperature,
-        int heat_strength, int chill_strength ) const
+units::temperature ccb::domains::character::temp_corrected_by_climate_control( const Character & /*char_self*/, units::temperature temperature,
+        int heat_strength, int chill_strength )
 {
     const units::temperature_delta base_variation = BODYTEMP_NORM - 27_C;
     const units::temperature_delta variation_heat = base_variation * ( heat_strength / 100.0f );

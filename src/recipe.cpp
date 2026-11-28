@@ -57,6 +57,9 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "visitable.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const itype_id itype_atomic_coffeepot( "atomic_coffeepot" );
 static const itype_id itype_hotplate( "hotplate" );
@@ -91,7 +94,7 @@ std::string recipe::get_description( const Character &crafter ) const
 int recipe::get_difficulty( const Character &crafter ) const
 {
     if( is_practice() && skill_used ) {
-        return clamp( static_cast<int>( crafter.get_all_skills().get_skill_level( skill_used ) ),
+        return clamp( static_cast<int>( ccb::domains::character::get_all_skills( crafter ).get_skill_level( skill_used ) ),
                       practice_data->min_difficulty, practice_data->max_difficulty );
     } else {
         return difficulty;
@@ -110,12 +113,12 @@ int recipe::get_skill_cap() const
 crafting_cost_context crafting_cost_context::for_recipe( const Character &guy,
         const recipe &rec )
 {
-    return { guy.book_bonuses_nearby(), compute_tool_speeds( rec, guy ) };
+    return { ccb::domains::character::book_bonuses_nearby( guy ), compute_tool_speeds( rec, guy ) };
 }
 
 crafting_cost_context crafting_cost_context::for_proficiencies( const Character &guy )
 {
-    return { guy.book_bonuses_nearby(), {} };
+    return { ccb::domains::character::book_bonuses_nearby( guy ), {} };
 }
 
 time_duration recipe::batch_duration( const Character &guy, const crafting_cost_context &ctx,
@@ -127,7 +130,7 @@ time_duration recipe::batch_duration( const Character &guy, const crafting_cost_
 
 static bool helpers_have_proficiencies( const Character &guy, const proficiency_id &prof )
 {
-    for( Character *helper : guy.get_crafting_group() ) {
+    for( Character *helper : ccb::domains::character::get_crafting_group( guy ) ) {
         if( helper->has_proficiency( prof ) ) {
             return true;
         }
@@ -1507,7 +1510,7 @@ std::vector<proficiency_id> recipe::used_proficiencies() const
 static float get_aided_proficiency_level( const Character &crafter, const proficiency_id &prof )
 {
     float max_prof = crafter.get_proficiency_practice( prof );
-    for( const Character *helper : crafter.get_crafting_group() ) {
+    for( const Character *helper : ccb::domains::character::get_crafting_group( crafter ) ) {
         max_prof = std::max( max_prof, helper->get_proficiency_practice( prof ) );
     }
     return max_prof;
@@ -1593,7 +1596,7 @@ float best_quality_speed_modifier( const temp_crafting_inventory &inv,
     } );
     // Character-provided qualities (bionics, mutations) have no speed modifier.  Items
     // reach this through the inventory alone, so a reserved one stays hidden.
-    if( !found && crafter.has_intrinsic_quality( qual, level ) ) {
+    if( !found && ccb::domains::character::has_intrinsic_quality( crafter,  qual, level ) ) {
         return 1.0f;
     }
     return best;
@@ -1616,7 +1619,7 @@ std::vector<float> compute_tool_speeds( const recipe &rec, const Character &craf
                 // The inventory is the whole item pool; the crafter contributes only
                 // what no item can supply.
                 if( !inv.has_quality( alt.type, alt.level, alt.count ) &&
-                    !crafter.has_intrinsic_quality( alt.type, alt.level, alt.count ) ) {
+                    !ccb::domains::character::has_intrinsic_quality( crafter,  alt.type, alt.level, alt.count ) ) {
                     continue;
                 }
                 float s = best_quality_speed_modifier( inv, crafter, alt.type, alt.level );
@@ -1699,7 +1702,7 @@ std::string recipe::missing_proficiencies_string( const Character *crafter ) con
     }
     std::vector<prof_penalty> missing_profs;
 
-    const book_proficiency_bonuses book_bonuses = crafter->book_bonuses_nearby();
+    const book_proficiency_bonuses book_bonuses = ccb::domains::character::book_bonuses_nearby( *(crafter) );
     for( const recipe_proficiency &prof : get_proficiencies() ) {
         if( !prof.required ) {
             if( !( crafter->has_proficiency( prof.id ) || helpers_have_proficiencies( *crafter, prof.id ) ) ) {
@@ -1769,7 +1772,7 @@ static std::string required_skills_as_string( const std::vector<std::pair<skill_
 bool recipe::character_meets_requirements( const Character &character ) const
 {
     for( const auto &[stat, requirement] : character_requirements_ ) {
-        if( character.get_primary_stat_value( stat ) < requirement ) {
+        if( ccb::domains::character::get_primary_stat_value( character,  stat ) < requirement ) {
             return false;
         }
     }

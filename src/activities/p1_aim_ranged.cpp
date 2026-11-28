@@ -66,6 +66,8 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "weather_type.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const flag_id json_flag_ALWAYS_AIMED( "ALWAYS_AIMED" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
@@ -278,7 +280,7 @@ void aim_activity_actor::finish( player_activity &act, Character &who )
     gun_mode gun = weapon->gun_current_mode();
     if( !remote ) {
         if( sweeping && sweep_end && !fin_trajectory.empty() ) {
-            who.fire_gun_sweep( here, { fin_trajectory.back(), here.get_bub( *sweep_end ), sweep_speed },
+            ccb::domains::character::fire_gun_sweep( who,  here, { fin_trajectory.back(), here.get_bub( *sweep_end ), sweep_speed },
                                 gun, std::numeric_limits<int>::max(), false );
         } else if( !sweeping ) {
             who.fire_gun( here, fin_trajectory.back(), gun, reload_loc, burst_rounds );
@@ -534,7 +536,7 @@ bool gunmod_remove_activity_actor::gunmod_unload( Character &who, item &gunmod )
     // Character::gunmod_remove
     // Remove one of them before making gunmod_unload take time
     item_location loc = item_location( who, &gunmod );
-    return !( gunmod.ammo_remaining( ) && !who.unload( loc, true ) );
+    return !( gunmod.ammo_remaining( ) && !ccb::domains::character::unload( who,  loc, true ) );
 }
 
 void gunmod_remove_activity_actor::gunmod_remove( Character &who, item &gun, item &mod )

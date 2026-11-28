@@ -29,6 +29,8 @@
 #include "veh_type.h"
 #include "veh_utils.h"
 #include "vpart_range.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_VEHICLE( "ACT_VEHICLE" );
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
@@ -241,7 +243,7 @@ void vehicle_activity_actor::finish( player_activity &act, Character &you )
     // was completely dismantled, otherwise the vehicle still exist and
     // is to be examined again.
     if( act.is_null() ) {
-        if( you.is_npc() && !you.is_player_controlled() ) {
+        if( you.is_npc() && !ccb::domains::character::is_player_controlled( you ) ) {
             npc *you_as_npc = you.as_npc();
             you_as_npc->revert_after_activity();
             you_as_npc->set_moves( 0 );
@@ -335,7 +337,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                     break;
                 }
                 for( const auto &e : reqs.get_tools() ) {
-                    you.consume_tools( e );
+                    ccb::domains::character::consume_tools( you,  e );
                 }
             }
 
@@ -474,7 +476,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                 you.consume_items( e, 1, is_crafting_component );
             }
             for( const auto &e : reqs.get_tools() ) {
-                you.consume_tools( e );
+                ccb::domains::character::consume_tools( you,  e );
             }
 
             you.invalidate_crafting_inventory();
@@ -593,7 +595,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
             }
             // This will be part of an NPC "job" where they need to clean up the activity
             // items afterwards
-            if( you.is_npc() && !you.is_player_controlled() ) {
+            if( you.is_npc() && !ccb::domains::character::is_player_controlled( you ) ) {
                 for( item &it : resulting_items ) {
                     activity_helpers::mark_activity_item( it, you );
                 }
@@ -604,7 +606,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
             std::vector<item_location> locs = put_into_vehicle_or_drop_ret_locs( you,
                 item_drop_reason::deliberate,
                 resulting_items );
-            if( you.is_npc() && !you.is_player_controlled() ) {
+            if( you.is_npc() && !ccb::domains::character::is_player_controlled( you ) ) {
                 for( const item_location &itl : locs ) {
                     you.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( itl );
                 }

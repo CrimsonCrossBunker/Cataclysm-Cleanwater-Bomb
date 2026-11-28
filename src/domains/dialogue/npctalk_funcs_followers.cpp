@@ -1,4 +1,6 @@
 #include "dialogue_internal.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_allow_sleep( "allow_sleep" );
 static const efftype_id effect_asked_for_item( "asked_for_item" );
@@ -67,7 +69,7 @@ void talk_function::assign_camp( npc &p )
         p.path.clear();
         p.chair_pos = std::nullopt;
         p.wander_pos = std::nullopt;
-        p.clear_destination();
+        ccb::domains::character::clear_destination( p );
         p.clear_committed_goal();
     }
 }
@@ -102,7 +104,7 @@ void talk_function::return_to_camp_duties( npc &p )
     p.path.clear();
     p.chair_pos = std::nullopt;
     p.wander_pos = std::nullopt;
-    p.clear_destination();
+    ccb::domains::character::clear_destination( p );
     add_msg( _( "%s returns to camp duties." ), p.get_name() );
 }
 
@@ -353,7 +355,7 @@ void talk_function::drop_stolen_item( npc &p, Character &player_character )
         p.known_stolen_item = nullptr;
     }
     if( player_character.is_hauling() ) {
-        player_character.stop_hauling();
+        ccb::domains::character::stop_hauling( player_character );
     }
     p.set_attitude( NPCATT_NULL );
 }

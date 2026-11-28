@@ -55,6 +55,11 @@
 #include "weather.h"
 #include "weather_type.h"
 #include "widget.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // Needed for screen scraping
 #if defined(TILES)
@@ -254,13 +259,13 @@ TEST_CASE( "active_technique_cooldown_widget_reads_native_remaining_time",
     player.progression().martial_arts_data->set_style( test_style_cooldown );
     player.set_wielded_item( item( itype_test_weapon1 ) );
     widget cooldowns = widget_technique_cooldowns.obj();
-    CHECK( player.active_technique_cooldowns_text().empty() );
+    CHECK( ccb::domains::character::active_technique_cooldowns_text( player ).empty() );
     player.progression().martial_arts_data->start_technique_cooldown( test_active_cooldown_strike, 8_seconds );
     CHECK( cooldowns.layout( player ).find( test_active_cooldown_strike->name.translated() ) !=
            std::string::npos );
     CHECK( cooldowns.layout( player ).find( to_string( 8_seconds ) ) != std::string::npos );
     calendar::turn += 8_seconds;
-    CHECK( player.active_technique_cooldowns_text().empty() );
+    CHECK( ccb::domains::character::active_technique_cooldowns_text( player ).empty() );
 }
 
 TEST_CASE( "row_layout_skips_disabled_empty_cooldown_widgets", "[widget][layout][cooldown]" )
@@ -806,9 +811,9 @@ TEST_CASE( "widgets_showing_avatar_attributes", "[widget][avatar]" )
     SECTION( "focus pool" ) {
         widget focus_w = widget_test_focus_num.obj();
 
-        ava.set_focus( 75 );
+        ccb::domains::character::set_focus( ava,  75 );
         CHECK( focus_w.layout( ava ) == "FOCUS: 75" );
-        ava.set_focus( 120 );
+        ccb::domains::character::set_focus( ava,  120 );
         CHECK( focus_w.layout( ava ) == "FOCUS: 120" );
     }
 
@@ -869,7 +874,7 @@ TEST_CASE( "widgets_showing_avatar_attributes", "[widget][avatar]" )
 
         CHECK( head_wetness_w.layout( ava ) == "HEAD WET: 0" );
         CHECK( torso_wetness_w.layout( ava ) == "TORSO WET: 0" );
-        ava.drench( 100, { body_part_head, body_part_torso }, false );
+        ccb::domains::character::drench( ava,  100, { body_part_head, body_part_torso }, false );
         CHECK( head_wetness_w.layout( ava ) == "HEAD WET: 200" );
         CHECK( torso_wetness_w.layout( ava ) == "TORSO WET: 200" );
     }
@@ -882,7 +887,7 @@ TEST_CASE( "widgets_showing_activity_level", "[widget][activity]" )
 
     widget activity_w = widget_test_activity_clauses.obj();
 
-    ava.reset_activity_level();
+    ccb::domains::character::reset_activity_level( ava );
     activity_tracker &tracker = ava.metabolism().activity_history;
 
     tracker.new_turn();
@@ -1028,23 +1033,23 @@ TEST_CASE( "widgets_showing_movement_cost", "[widget][move_cost]" )
     clear_avatar();
 
     SECTION( "without shoes" ) {
-        REQUIRE_FALSE( ava.is_wearing_shoes() );
+        REQUIRE_FALSE( ccb::domains::character::is_wearing_shoes( ava ) );
         // Having no shoes adds +8 per foot to base run cost
-        REQUIRE( ava.run_cost( 100 ) == 116 );
+        REQUIRE( ccb::domains::character::run_cost( ava,  100 ) == 116 );
         CHECK( cost_num_w.layout( ava ) == "MOVE COST: 116" );
     }
     SECTION( "wearing sneakers" ) {
         // Sneakers eliminate the no-shoes penalty
         ava.wear_item( item( itype_sneakers ) );
-        REQUIRE( ava.is_wearing_shoes() );
-        REQUIRE( ava.run_cost( 100 ) == 100 );
+        REQUIRE( ccb::domains::character::is_wearing_shoes( ava ) );
+        REQUIRE( ccb::domains::character::run_cost( ava,  100 ) == 100 );
         CHECK( cost_num_w.layout( ava ) == "MOVE COST: 100" );
     }
     SECTION( "wearing swim fins" ) {
         // Swim fins multiply cost by 1.5
         ava.wear_item( item( itype_swim_fins ) );
-        REQUIRE( ava.is_wearing_shoes() );
-        REQUIRE( ava.run_cost( 100 ) == 167 );
+        REQUIRE( ccb::domains::character::is_wearing_shoes( ava ) );
+        REQUIRE( ccb::domains::character::run_cost( ava,  100 ) == 167 );
         CHECK( cost_num_w.layout( ava ) == "MOVE COST: 167" );
     }
 }
@@ -1770,7 +1775,7 @@ TEST_CASE( "layout_widgets_in_columns", "[widget][layout][columns]" )
     ava.set_int_base( 8 );
     ava.set_per_base( 8 );
     ava.movecounter = 50;
-    ava.set_focus( 120 );
+    ccb::domains::character::set_focus( ava,  120 );
     ava.set_speed_base( 100 );
     ava.progression().magic->set_mana( 1000 );
 
@@ -1910,7 +1915,7 @@ TEST_CASE( "multi-line_overmap_text_widget", "[widget][overmap]" )
     msn.set_target( ava.pos_abs_omt() + tripoint( 5, 0, 0 ) );
     clear_avatar();
     clear_map_without_vision();
-    ava.on_mission_assignment( msn );
+    ccb::domains::character::on_mission_assignment( ava,  msn );
 
     // Mission marker is a red asterisk when it's along the border
     const std::string red_star = "<color_c_red>*</color>";
@@ -2605,8 +2610,8 @@ TEST_CASE( "widget_rows_in_columns", "[widget]" )
     clear_map_without_vision();
     // Setup overmap
     fill_overmap_area( ava, oter_id( "field" ) );
-    ava.reset_all_missions();
-    ava.set_focus( 100 );
+    ccb::domains::character::reset_all_missions( ava );
+    ccb::domains::character::set_focus( ava,  100 );
     ava.movecounter = 0;
 
     REQUIRE( ava.movecounter == 0 );
@@ -2670,7 +2675,7 @@ TEST_CASE( "explicit_widget_label_width_reaches_nested_rows",
     avatar &ava = get_avatar();
     clear_avatar();
     ava.movecounter = 0;
-    ava.set_focus( 100 );
+    ccb::domains::character::set_focus( ava,  100 );
     ava.set_speed_base( 100 );
     ava.progression().magic->set_mana( 1000 );
 
@@ -2737,7 +2742,7 @@ TEST_CASE( "thick_sidebar_hud_layout_preserves_original_and_custom_columns",
     avatar &ava = get_avatar();
     clear_avatar();
     ava.movecounter = 0;
-    ava.set_focus( 100 );
+    ccb::domains::character::set_focus( ava,  100 );
     ava.set_speed_base( 100 );
 
     widget thick = widget_thick_side_by_side.obj();
@@ -3028,8 +3033,8 @@ TEST_CASE( "W_NO_PADDING_widget_flag", "[widget]" )
     avatar &ava = get_avatar();
     clear_avatar();
     clear_map_without_vision();
-    ava.reset_all_missions();
-    ava.set_focus( 100 );
+    ccb::domains::character::reset_all_missions( ava );
+    ccb::domains::character::set_focus( ava,  100 );
     ava.movecounter = 0;
 
     // workaround for mbstowcs to process multibyte utf-8 chars
@@ -3121,9 +3126,9 @@ TEST_CASE( "widgets_using_custom_vars", "[widget]" )
     SECTION( "static range" ) {
         widget static_range_w = widget_test_custom_var_static_range.obj();
 
-        ava.set_focus( 75 );
+        ccb::domains::character::set_focus( ava,  75 );
         CHECK( static_range_w.layout( ava ) == "FOCUS: 75" );
-        ava.set_focus( 120 );
+        ccb::domains::character::set_focus( ava,  120 );
         CHECK( static_range_w.layout( ava ) == "FOCUS: 120" );
     }
 

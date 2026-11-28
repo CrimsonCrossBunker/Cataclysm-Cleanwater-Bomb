@@ -100,6 +100,7 @@
 #include "viewer.h"
 #include "vpart_position.h"
 #include "weakpoint.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const trap_str_id tr_practice_target( "tr_practice_target" );
 static const trap_str_id tr_target_spinner( "tr_target_spinner" );
@@ -360,12 +361,12 @@ void target_ui::update_target_list()
 
     // Get targets in range and sort them by distance (targets[0] is the closest)
     if( targeting_Mode == LegalTargets::Both || targeting_Mode == LegalTargets::Vehicles ) {
-        for( vehicle *target : you->get_visible_vehicles( range ) ) {
+        for( vehicle *target : ccb::domains::character::get_visible_vehicles( *(you),  range ) ) {
             targets.push_back( target->pos_bub( get_map() ) );
         }
     }
     if( targeting_Mode == LegalTargets::Both || targeting_Mode == LegalTargets::Creatures ) {
-        for( Creature *target : you->get_targetable_creatures( range, mode == TargetMode::Reach ) ) {
+        for( Creature *target : ccb::domains::character::get_targetable_creatures( *(you),  range, mode == TargetMode::Reach ) ) {
             targets.push_back( target->pos_bub() );
         }
     }

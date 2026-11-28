@@ -24,6 +24,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const item_group_id Item_spawn_data_m27iar( "m27iar" );
 
@@ -49,7 +50,7 @@ static void remove_and_reinstall_gunmod( item_location gun, const itype_id &mod_
     REQUIRE( installed );
     REQUIRE_FALSE( installed->is_irremovable() );
     const units::mass before_weight = gun->weight();
-    REQUIRE( you.gunmod_remove( gun, *installed ) );
+    REQUIRE( ccb::domains::character::gunmod_remove( you,  gun, *installed ) );
     process_activity( you, true );
     REQUIRE_FALSE( gun->gunmod_find( mod_type ) );
 

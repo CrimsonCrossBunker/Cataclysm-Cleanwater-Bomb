@@ -18,6 +18,8 @@
 #include "mp_client_conn.h"
 #include "mp_gamestate.h"
 #include "player_activity.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace activity_liquid_handling
 {
@@ -46,8 +48,8 @@ bool apply_activity_liquid_choice( Character &who, std::vector<item_location> &p
         who.cancel_activity();
         return false;
     }
-    if( choice.kind == LD_CONSUME && ( !who.can_eat( *preview ).success() ||
-                                       ( !allow_consequences && !who.will_eat( *preview, false ).success() ) ) ) {
+    if( choice.kind == LD_CONSUME && ( !ccb::domains::character::can_eat( who,  *preview ).success() ||
+                                       ( !allow_consequences && !ccb::domains::character::will_eat( who,  *preview, false ).success() ) ) ) {
         return false;
     }
     liquid_dest_opt destination;
@@ -78,8 +80,8 @@ bool apply_activity_liquid_choice( Character &who, std::vector<item_location> &p
     pending.pop_back();
     source.remove_item();
     if( choice.kind == LD_CONSUME ) {
-        const int moves = to_moves<int>( who.get_consume_time( liquid ) );
-        if( who.consume( liquid, true, true ) != trinary::NONE && lifetime ) {
+        const int moves = to_moves<int>( ccb::domains::character::get_consume_time( who,  liquid ) );
+        if( ccb::domains::character::consume( who,  liquid, true, true ) != trinary::NONE && lifetime ) {
             who.mod_moves( -moves );
         }
     } else {
@@ -111,7 +113,7 @@ bool process_activity_liquids( Character &who, std::vector<item_location> &pendi
     if( pending.empty() ) {
         return false;
     }
-    if( !who.is_player_controlled() ) {
+    if( !ccb::domains::character::is_player_controlled( who ) ) {
         item_location source = pending.back();
         pending.pop_back();
         liquid_handler::handle_npc_liquid( source, who );
@@ -127,7 +129,7 @@ bool process_activity_liquids( Character &who, std::vector<item_location> &pendi
             who.mind().activity.actor.get() == actor ) {
             if( choice.kind == LD_NULL ) {
                 who.cancel_activity();
-            } else if( choice.kind != LD_CONSUME || who.will_eat( liquid, true ).success() ) {
+            } else if( choice.kind != LD_CONSUME || ccb::domains::character::will_eat( who,  liquid, true ).success() ) {
                 apply_activity_liquid_choice( who, pending, choice, true );
             }
         }

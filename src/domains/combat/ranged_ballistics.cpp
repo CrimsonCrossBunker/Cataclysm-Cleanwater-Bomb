@@ -97,6 +97,10 @@
 #include "viewer.h"
 #include "vpart_position.h"
 #include "weakpoint.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_BLACKPOWDER( "BLACKPOWDER" );
@@ -141,13 +145,13 @@ static const skill_id skill_throw( "throw" );
 using ccb::internal::combat_split::get_default_aim_type;
 using ccb::internal::combat_split::time_to_attack;
 
-std::vector < aim_type > Character::get_aim_types( const item &gun ) const
+std::vector < aim_type > ccb::domains::character::get_aim_types( const Character &char_self,  const item &gun )
 {
     std::vector < aim_type > aim_types { get_default_aim_type() };
     if( !gun.is_gun() ) {
         return aim_types;
     }
-    int sight_dispersion = most_accurate_aiming_method_limit( gun );
+    int sight_dispersion = ccb::domains::character::most_accurate_aiming_method_limit( char_self,  gun );
     // Aiming thresholds are dependent on weapon sight dispersion, attempting to place thresholds
     // at 10%, 5% and 0% of the difference between MAX_RECOIL and sight dispersion.
     std::vector < int > thresholds = {
@@ -275,7 +279,7 @@ bool ready_ranged_ammo( Character &who, item &gun, const item_location &ammo )
         return false;
     }
     who.mod_moves( -moves );
-    who.burn_energy_arms( -gun.get_min_str() * static_cast < int >( 0.006f *
+    ccb::domains::character::burn_energy_arms( who,  -gun.get_min_str() * static_cast < int >( 0.006f *
             get_option < int >( "PLAYER_MAX_STAMINA_BASE" ) ) );
     return true;
 }
@@ -290,8 +294,8 @@ bool unload_ready_ranged_ammo( Character &who, item &gun )
         ammo.set_flag( flag_FILTHY );
     }
     const int before = ammo.charges;
-    const int cost = who.item_reload_cost( gun, ammo, before ) / 2;
-    if( !who.add_or_drop_with_msg( ammo, before > 1 ) ) {
+    const int cost = ccb::domains::character::item_reload_cost( who,  gun, ammo, before ) / 2;
+    if( !ccb::domains::character::add_or_drop_with_msg( who,  ammo, before > 1 ) ) {
         return false;
     }
     who.mod_moves( -cost );
@@ -530,30 +534,30 @@ static double dispersion_from_skill( double skill, double weapon_dispersion )
 }
 
 // utility functions for projectile_attack
-dispersion_sources Character::get_weapon_dispersion( const item &obj ) const
+dispersion_sources ccb::domains::character::get_weapon_dispersion( const Character &char_self,  const item &obj )
 {
     int weapon_dispersion = obj.gun_dispersion();
     dispersion_sources dispersion( weapon_dispersion );
-    dispersion.add_range( ranged_dex_mod() );
+    dispersion.add_range( ccb::domains::character::ranged_dex_mod( char_self ) );
 
-    dispersion.add_range( get_modifier( character_modifier_ranged_dispersion_manip_mod ) );
+    dispersion.add_range( ccb::domains::character::get_modifier( char_self,  character_modifier_ranged_dispersion_manip_mod ) );
 
-    if( is_driving() ) {
+    if( char_self.is_driving() ) {
         // get volume of gun (or for auxiliary gunmods the parent gun)
-        const item *parent = has_item( obj ) ? find_parent( obj ) : nullptr;
+        const item *parent = char_self.has_item( obj ) ? char_self.find_parent( obj ) : nullptr;
         const int vol = ( parent ? parent->volume() : obj.volume() ) / 250_ml;
 
         /** @EFFECT_DRIVING reduces the inaccuracy penalty when using guns whilst driving */
-        dispersion.add_range( std::max( vol - get_skill_level( skill_driving ), 1.0f ) * 20 );
+        dispersion.add_range( std::max( vol - char_self.get_skill_level( skill_driving ), 1.0f ) * 20 );
     }
 
-    if( is_mounted() && get_steed_type() == steed_type::ANIMAL ) {
+    if( char_self.is_mounted() && char_self.get_steed_type() == steed_type::ANIMAL ) {
         const riding_config &config = get_riding_config();
         int mounted_penalty = std::max( 0,
                                         config.mounted_ranged_dispersion_penalty -
-                                        static_cast < int >( get_skill_level( skill_swimming ) ) *
+                                        static_cast < int >( char_self.get_skill_level( skill_swimming ) ) *
                                         config.ranged_dispersion_skill_reduction );
-        if( has_proficiency( config.mounted_ranged_proficiency ) ) {
+        if( char_self.has_proficiency( config.mounted_ranged_proficiency ) ) {
             mounted_penalty = std::max( 0,
                                         mounted_penalty - config.mounted_ranged_proficiency_bonus );
         }
@@ -561,8 +565,8 @@ dispersion_sources Character::get_weapon_dispersion( const item &obj ) const
     }
 
     /** @EFFECT_GUN improves usage of accurate weapons and sights */
-    double avgSkill = static_cast < double >( get_skill_level( skill_gun ) +
-        get_skill_level( obj.gun_skill() ) ) / 2.0;
+    double avgSkill = static_cast < double >( char_self.get_skill_level( skill_gun ) +
+        char_self.get_skill_level( obj.gun_skill() ) ) / 2.0;
     avgSkill = std::min( avgSkill, static_cast < double >( MAX_SKILL ) );
     // If the value is affected by the accuracy of the firearm itself,
     // then beginners will rely heavily on high-precision weapons, while experts are not.
@@ -576,14 +580,14 @@ dispersion_sources Character::get_weapon_dispersion( const item &obj ) const
                 300 / get_option < float > ( "GUN_DISPERSION_DIVIDER" ) ) );
     }
 
-    float disperation_mod = enchantment_cache->modify_value( enchant_vals::mod::WEAPON_DISPERSION,
+    float disperation_mod = char_self.enchantment_cache->modify_value( enchant_vals::mod::WEAPON_DISPERSION,
         1.0f );
     if( disperation_mod != 1.0f ) {
         dispersion.add_multiplier( disperation_mod );
     }
 
     // Range is effectively four times longer when shooting unflagged/flagged guns underwater/out of water.
-    if( is_underwater() != obj.has_flag( flag_UNDERWATER_GUN ) ) {
+    if( char_self.is_underwater() != obj.has_flag( flag_UNDERWATER_GUN ) ) {
         // Adding dispersion for additional debuff
         dispersion.add_range( 150 );
         dispersion.add_multiplier( 4 );
@@ -592,7 +596,7 @@ dispersion_sources Character::get_weapon_dispersion( const item &obj ) const
     return dispersion;
 }
 
-double Character::gun_value( const item &weap, int ammo ) const
+double ccb::domains::character::gun_value( const Character &char_self,  const item &weap, int ammo )
 {
     // TODO: Mods
     // TODO: Allow using a specified type of ammo rather than default or current
@@ -600,7 +604,7 @@ double Character::gun_value( const item &weap, int ammo ) const
         return 0.0;
     }
 
-    if( ammo <= 0 || !meets_requirements( weap ) ) {
+    if( ammo <= 0 || !char_self.meets_requirements( weap ) ) {
         return 0.0;
     }
 
@@ -624,7 +628,7 @@ double Character::gun_value( const item &weap, int ammo ) const
     if( tmp.is_magazine() || tmp.magazine_current() || tmp.magazine_default() ) {
         tmp.ammo_set( ammo_type );
     }
-    int total_dispersion = get_weapon_dispersion( tmp ).max() + tmp.sight_dispersion( *this ).second;
+    int total_dispersion = ccb::domains::character::get_weapon_dispersion( char_self,  tmp ).max() + tmp.sight_dispersion( char_self ).second;
 
     if( def_ammo_i != nullptr && def_ammo_i->ammo ) {
         const islot_ammo &def_ammo = *def_ammo_i->ammo;
@@ -638,10 +642,10 @@ double Character::gun_value( const item &weap, int ammo ) const
         damage_factor += 0.5f * gun_damage.damage_units.front().res_pen;
     }
 
-    int move_cost = time_to_attack( *this, *weap.type );
+    int move_cost = time_to_attack( char_self, *weap.type );
     if( gun.clip != 0 && gun.clip < 10 ) {
         // TODO: RELOAD_ONE should get a penalty here
-        int reload_cost = gun.reload_time + encumb( bodypart_id( "hand_l" ) ) + encumb(
+        int reload_cost = gun.reload_time + ccb::domains::character::encumb( char_self,  bodypart_id( "hand_l" ) ) + ccb::domains::character::encumb( char_self, 
                               bodypart_id( "hand_r" ) );
         reload_cost /= gun.clip;
         move_cost += reload_cost;
@@ -681,7 +685,7 @@ double Character::gun_value( const item &weap, int ammo ) const
 
     // Penalty for dodging in melee makes the gun unusable in melee
     // Until NPCs get proper kiting, at least
-    int melee_penalty = weap.volume() / 250_ml - get_skill_level( skill_dodge );
+    int melee_penalty = weap.volume() / 250_ml - char_self.get_skill_level( skill_dodge );
     if( melee_penalty <= 0 ) {
         // Dispersion matters less if you can just use the gun in melee
         total_dispersion = std::min < int > ( total_dispersion / move_cost_factor, total_dispersion );

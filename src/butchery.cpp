@@ -59,6 +59,8 @@
 #include "legacy_frontends/menus/item_prompts.h"
 #include "units.h"
 #include "weakpoint.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_BLEED( "ACT_BLEED" );
 static const activity_id ACT_BUTCHER( "ACT_BUTCHER" );
@@ -222,7 +224,7 @@ butcher_type get_butcher_type( player_activity *act )
 bool character_has_butchery_empathy( const Character &character, const mtype_id &corpse )
 {
     return ( corpse == mtype_id::NULL_ID() || !corpse->in_species( species_ZOMBIE ) ) &&
-           character.empathizes_with_monster( corpse );
+           ccb::domains::character::empathizes_with_monster( character,  corpse );
 }
 
 static std::string butchery_empathy_prompt( const Character &you, const mtype_id &monster )
@@ -258,7 +260,7 @@ static bool butchery_needs_empathy_check( const Character &who, butcher_type act
 static bool check_anger_empathetic_npcs_with_cannibalism( const Character &you,
         const mtype_id &monster, const std::optional<bool> &consent )
 {
-    if( !you.is_player_controlled() ) {
+    if( !ccb::domains::character::is_player_controlled( you ) ) {
         return true;
     }
     const std::string prompt = butchery_empathy_prompt( you, monster );
@@ -670,7 +672,7 @@ int butcher_time_to_cut( Character &you, const item &corpse_item, const butcher_
         time_to_cut *= 1 + prof_skin_penalty;
     }
 
-    time_to_cut *= ( 1.0f - ( you.get_num_crafting_helpers( 3 ) / 10.0f ) );
+    time_to_cut *= ( 1.0f - ( ccb::domains::character::get_num_crafting_helpers( you,  3 ) / 10.0f ) );
     return time_to_cut;
 }
 
@@ -741,12 +743,12 @@ static int butchery_dissect_skill_level( Character &you, int tool_quality,
         float sk_total = 0;
         int sk_count = 0;
         for( const skill_id &sk : htype->get_harvest_skills() ) {
-            sk_total += you.get_average_skill_level( sk );
+            sk_total += ccb::domains::character::get_average_skill_level( you,  sk );
             sk_count++;
         }
         return round( ( sk_total + tool_quality ) / ( sk_count > 0 ? sk_count : 1 ) );
     }
-    return round( you.get_average_skill_level( skill_survival ) );
+    return round( ccb::domains::character::get_average_skill_level( you,  skill_survival ) );
 }
 
 int roll_butchery_dissect( int skill_level, int dex, int tool_quality )
@@ -830,7 +832,7 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
 
     //all BUTCHERY types - FATAL FAILURE
     if( action != butcher_type::DISSECT &&
-        roll_butchery_dissect( round( you.get_average_skill_level( skill_survival ) ), you.get_dex(),
+        roll_butchery_dissect( round( ccb::domains::character::get_average_skill_level( you,  skill_survival ) ), you.get_dex(),
                                tool_quality ) <= ( -15 ) && one_in( 2 ) ) {
         return false;
     }
@@ -1272,7 +1274,7 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
     if( action != butcher_type::FIELD_DRESS && action != butcher_type::SKIN &&
         action != butcher_type::BLEED && action != butcher_type:: DISMEMBER ) {
         for( item *content : corpse_item.all_items_top( pocket_type::CONTAINER ) ) {
-            if( ( roll_butchery_dissect( round( you.get_average_skill_level( skill_survival ) ), you.get_dex(),
+            if( ( roll_butchery_dissect( round( ccb::domains::character::get_average_skill_level( you,  skill_survival ) ), you.get_dex(),
                                          tool_quality ) + 10 ) * 5 > rng( 0, 100 ) ) {
                 //~ %1$s - item name, %2$s - monster name
                 you.add_msg_if_player( m_good, _( "You discover a %1$s in the %2$s!" ), content->tname(),
@@ -1335,7 +1337,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
     }
     bool field_dress_success = false;
     if( *result && action == butcher_type::FIELD_DRESS ) {
-        field_dress_success = roll_butchery_dissect( round( you.get_average_skill_level( skill_survival ) ),
+        field_dress_success = roll_butchery_dissect( round( ccb::domains::character::get_average_skill_level( you,  skill_survival ) ),
             you.get_dex(), you.max_quality( qual_BUTCHER, pickup_range ) ) > 0;
     }
     target->erase_var( butcher_progress_var( action ) );
@@ -1484,7 +1486,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
                            SNIPPET.random_from_category( message ).value_or( translation() ).translated() );
     if( action == butcher_type::DISSECT &&
         ( corpse->id == mtype_id::NULL_ID() || corpse->in_species( species_HUMAN ) ) ) {
-        you.record_mental_metric_human_dissection();
+        ccb::domains::character::record_mental_metric_human_dissection( you );
     }
     if( continuing() ) {
         you.body_state().recoil = MAX_RECOIL;

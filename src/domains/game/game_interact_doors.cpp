@@ -99,6 +99,7 @@
 #include "vpart_range.h"
 #include "walking.h"
 #include "weather.h"
+#include "domains/character/char_movement_ops.h"
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
 static const efftype_id effect_contacts( "contacts" );
@@ -513,10 +514,10 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
                 }
             }
         } else {
-            u.cant_do_mounted();
+            ccb::domains::character::cant_do_mounted( u );
         }
         npc *np = dynamic_cast<npc *>( c );
-        if( np != nullptr && !u.cant_do_mounted() ) {
+        if( np != nullptr && !ccb::domains::character::cant_do_mounted( u ) ) {
             if( npc_menu( *np ) ) {
                 return;
             }
@@ -553,7 +554,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
     const tripoint_bub_ms player_pos = u.pos_bub();
 
     if( here.has_furn( examp ) ) {
-        if( !u.cant_do_mounted() ) {
+        if( !ccb::domains::character::cant_do_mounted( u ) ) {
             if( !here.has_flag( "FREE_TO_EXAMINE", examp ) &&
                 !warn_player_maybe_anger_local_faction( false, true ) ) {
                 return; // player declined to mess with faction's stuff

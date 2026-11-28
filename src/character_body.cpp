@@ -48,6 +48,10 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "weather_gen.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const addiction_id addiction_nicotine( "nicotine" );
 
@@ -125,7 +129,7 @@ static const trait_id trait_URSINE_FUR( "URSINE_FUR" );
 static const vitamin_id vitamin_blood( "blood" );
 static const vitamin_id vitamin_nicotine( "nicotine" );
 
-void Character::update_body_wetness( const w_point &weather )
+void ccb::domains::character::update_body_wetness( Character &char_self,  const w_point &weather )
 {
     // Average number of turns to go from completely soaked to fully dry
     // assuming average temperature and humidity
@@ -133,12 +137,12 @@ void Character::update_body_wetness( const w_point &weather )
 
     // Fur/slime retains moisture
     float trait_mult = 1.0;
-    if( has_trait( trait_LIGHTFUR ) || has_trait( trait_FUR ) || has_trait( trait_FELINE_FUR ) ||
-        has_trait( trait_LUPINE_FUR ) || has_trait( trait_CHITIN_FUR ) || has_trait( trait_CHITIN_FUR2 ) ||
-        has_trait( trait_CHITIN_FUR3 ) ) {
+    if( char_self.has_trait( trait_LIGHTFUR ) || char_self.has_trait( trait_FUR ) || char_self.has_trait( trait_FELINE_FUR ) ||
+        char_self.has_trait( trait_LUPINE_FUR ) || char_self.has_trait( trait_CHITIN_FUR ) || char_self.has_trait( trait_CHITIN_FUR2 ) ||
+        char_self.has_trait( trait_CHITIN_FUR3 ) ) {
         trait_mult = 2.0;
     }
-    if( has_trait( trait_URSINE_FUR ) || has_trait( trait_SLIMY ) ) {
+    if( char_self.has_trait( trait_URSINE_FUR ) || char_self.has_trait( trait_SLIMY ) ) {
         trait_mult = 4.0;
     }
 
@@ -148,15 +152,15 @@ void Character::update_body_wetness( const w_point &weather )
             weather.temperature ) - 65.0f ) ) / 100.0f;
     weather_mult = std::max( 0.1f, weather_mult );
 
-    for( const bodypart_id &bp : get_all_body_parts() ) {
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
 
-        const units::temperature temp_conv = get_part_temp_conv( bp );
-        const int drench_cap = get_part_drench_capacity( bp );
+        const units::temperature temp_conv = char_self.get_part_temp_conv( bp );
+        const int drench_cap = char_self.get_part_drench_capacity( bp );
         // do sweat related tests assuming not underwater
-        if( !is_underwater() ) {
-            const int wetness = get_part_wetness( bp );
+        if( !char_self.is_underwater() ) {
+            const int wetness = char_self.get_part_wetness( bp );
             if( wetness == 0 ) {
-                remove_effect( effect_wet, bp );
+                char_self.remove_effect( effect_wet, bp );
                 continue;
             }
 
@@ -177,45 +181,45 @@ void Character::update_body_wetness( const w_point &weather )
             }
 
             // Make clothing slow down drying
-            const float clothing_mult = inventory_.worn.clothing_wetness_mult( bp );
+            const float clothing_mult = char_self.inventory_state().worn.clothing_wetness_mult( bp );
             const float drying_rate = bp->drying_rate;
             const time_duration drying = average_drying * trait_mult * weather_mult *
                                          temp_mult / clothing_mult;
             const float turns_to_dry = to_turns<float>( drying ) / drying_rate;
             const float dry_per_turn = static_cast<float>( drench_cap ) / turns_to_dry;
-            mod_part_wetness( bp, roll_remainder( dry_per_turn ) * -1 );
+            char_self.mod_part_wetness( bp, roll_remainder( dry_per_turn ) * -1 );
 
             // Make evaporation reduce body heat
             // if under 50 in the menu or 7500 temp_conv you should be able to regulate temperature by sweating
             // with current calcs a character moving towards 7500 heat will at most move 5 temperature points
             // down to not having a slowdown
-            if( !bp->has_flag( json_flag_IGNORE_TEMP ) && !has_flag( json_flag_CANNOT_CHANGE_TEMPERATURE ) ) {
-                mod_part_temp_cur( bp, -0.008_C_delta * clothing_mult );
+            if( !bp->has_flag( json_flag_IGNORE_TEMP ) && !char_self.has_flag( json_flag_CANNOT_CHANGE_TEMPERATURE ) ) {
+                char_self.mod_part_temp_cur( bp, -0.008_C_delta * clothing_mult );
             }
         }
 
         // Safety measure to keep wetness within bounds
-        if( get_part_wetness( bp ) <= 0 ) {
+        if( char_self.get_part_wetness( bp ) <= 0 ) {
             // if we are hot still we should always be a bit wet (still sweating), this is a small hack to make sure we don't miss cooling ticks with good breathability clothing
             if( temp_conv >= BODYTEMP_HOT && drench_cap > 0 ) {
-                set_part_wetness( bp, 1 );
+                char_self.set_part_wetness( bp, 1 );
             } else {
-                set_part_wetness( bp, 0 );
+                char_self.set_part_wetness( bp, 0 );
             }
         }
-        if( get_part_wetness( bp ) > drench_cap ) {
-            set_part_wetness( bp, drench_cap );
+        if( char_self.get_part_wetness( bp ) > drench_cap ) {
+            char_self.set_part_wetness( bp, drench_cap );
         }
 
         // Add effects to track wetness
-        if( get_part_wetness( bp ) > 0 ) {
-            const float wetness_pct = get_part_wetness_percentage( bp );
+        if( char_self.get_part_wetness( bp ) > 0 ) {
+            const float wetness_pct = char_self.get_part_wetness_percentage( bp );
             const int effect_level =
                 wetness_pct < BODYWET_PERCENT_WET ? 1 :
                 wetness_pct < BODYWET_PERCENT_SOAKED ? 2 :
                 3;
 
-            add_effect( effect_wet, 1_turns, bp, true, effect_level );
+            char_self.add_effect( effect_wet, 1_turns, bp, true, effect_level );
         }
     }
 }
@@ -243,14 +247,14 @@ void Character::update_body( const time_point &from, const time_point &to )
         return;
     }
     if( !is_npc() || has_native_player_control() ) {
-        update_stamina( to_turns<int>( to - from ) );
+        ccb::domains::character::update_stamina( *this,  to_turns<int>( to - from ) );
     }
-    if( can_recover_oxygen() && metabolism_.oxygen < get_oxygen_max() ) {
-        metabolism_.oxygen += std::max( static_cast<int>( to_turns<int>( to - from ) * get_stamina() * 5 * get_modifier(
+    if( ccb::domains::character::can_recover_oxygen( *this ) && metabolism_.oxygen < get_oxygen_max() ) {
+        metabolism_.oxygen += std::max( static_cast<int>( to_turns<int>( to - from ) * get_stamina() * 5 * ccb::domains::character::get_modifier( *this, 
                 character_modifier_stamina_recovery_breathing_mod )  / get_stamina_max() ), 1 );
         metabolism_.oxygen = std::min( metabolism_.oxygen, get_oxygen_max() );
     }
-    update_stomach( from, to );
+    ccb::domains::character::update_stomach( *this,  from, to );
     recalculate_enchantment_cache();
     if( ticks_between( from, to, 3_minutes ) > 0 ) {
         progression_.magic->update_mana( *this, to_turns<float>( 3_minutes ) );
@@ -260,26 +264,26 @@ void Character::update_body( const time_point &from, const time_point &to )
         float sleepiness_mod = enchantment_cache->modify_value( enchant_vals::mod::SLEEPINESS, 1 );
         float sleepiness_regen_mod = enchantment_cache->modify_value( enchant_vals::mod::SLEEPINESS_REGEN,
             1 );
-        metabolism_.activity_history.try_reduce_weariness( base_bmr(), sleepiness_mod, sleepiness_regen_mod );
+        metabolism_.activity_history.try_reduce_weariness( ccb::domains::character::base_bmr( *this ), sleepiness_mod, sleepiness_regen_mod );
 
-        check_needs_extremes();
-        update_needs( five_mins );
-        regen( five_mins );
+        ccb::domains::character::check_needs_extremes( *this );
+        ccb::domains::character::update_needs( *this,  five_mins );
+        ccb::domains::character::regen( *this,  five_mins );
         // Note: mend ticks once per 5 minutes, but wants rate in TURNS, not 5 minute intervals
         // TODO: change @ref mend to take time_duration
-        mend( five_mins * to_turns<int>( 5_minutes ) );
+        ccb::domains::character::mend( *this,  five_mins * to_turns<int>( 5_minutes ) );
         metabolism_.activity_history.reset_activity_level();
     }
     const int one_min = ticks_between( from, to, 1_minutes );
     if( one_min > 0 ) {
         for( int i = 0; i < one_min; ++i ) {
-            update_sensitive();
+            ccb::domains::character::update_sensitive( *this );
         }
     }
     bool was_sleeping = get_value( "was_sleeping" ).str() == "true";
     if( in_sleep_state() && was_sleeping ) {
         needs_rates tmp_rates;
-        calc_sleep_recovery_rate( tmp_rates );
+        ccb::domains::character::calc_sleep_recovery_rate( *this,  tmp_rates );
         const int sleepiness_regen_rate = tmp_rates.recovery;
         const time_duration effective_time_slept = ( to - from ) * sleepiness_regen_rate;
         mod_daily_sleep( effective_time_slept );
@@ -314,7 +318,7 @@ void Character::update_body( const time_point &from, const time_point &to )
         // reset counter for number of time going below quarter stamina
         set_value( "quarter_stam_counter", 0 );
 
-        int cardio_accumultor = get_cardio_acc();
+        int cardio_accumultor = ccb::domains::character::get_cardio_acc( *this );
         if( cardio_accumultor > 0 ) {
             mod_daily_health( 1, 200 );
             if( cardio_accumultor >= 10 ) {
@@ -327,7 +331,7 @@ void Character::update_body( const time_point &from, const time_point &to )
                 mod_daily_health( -1, -200 );
             }
         }
-        if( cardio_accumultor >= get_cardio_acc_base() ) {
+        if( cardio_accumultor >= ccb::domains::character::get_cardio_acc_base( *this ) ) {
             mod_daily_health( 2, 200 );
         }
     }
@@ -355,7 +359,7 @@ void Character::update_body( const time_point &from, const time_point &to )
         }
         if( calendar::once_every( 24_hours ) && v.type() == vitamin_type::VITAMIN ) {
             const int &vit_quantity = get_daily_vitamin( v.id, true );
-            const int RDA = vitamin_RDA( v.id, vit_quantity );
+            const int RDA = ccb::domains::character::vitamin_RDA( *this,  v.id, vit_quantity );
             if( RDA >= 50 ) {
                 mod_daily_health( 1, 200 );
             }
@@ -374,9 +378,9 @@ void Character::update_body( const time_point &from, const time_point &to )
     }
 
     if( calendar::once_every( 1_minutes ) ) {
-        update_bloodvol_index();
-        update_heartrate_index();
-        update_circulation();
+        ccb::domains::character::update_bloodvol_index( *this );
+        ccb::domains::character::update_heartrate_index( *this );
+        ccb::domains::character::update_circulation( *this );
     }
 
     if( is_avatar() && ticks_between( from, to, 24_hours ) > 0 ) {
@@ -385,7 +389,7 @@ void Character::update_body( const time_point &from, const time_point &to )
     }
 
     if( calendar::once_every( 24_hours ) ) {
-        do_skill_rust();
+        ccb::domains::character::do_skill_rust( *this );
     }
 }
 
@@ -423,42 +427,42 @@ Hurricane : 100 mph (920 hPa)
 HURRICANE : 185 mph (880 hPa) [Ref: Hurricane Wilma]
 */
 
-void Character::update_bodytemp()
+void ccb::domains::character::update_bodytemp( Character &char_self )
 {
-    if( has_trait( trait_DEBUG_NOTEMP ) ) {
-        set_all_parts_temp_conv( BODYTEMP_NORM );
-        set_all_parts_temp_cur( BODYTEMP_NORM );
+    if( char_self.has_trait( trait_DEBUG_NOTEMP ) ) {
+        char_self.set_all_parts_temp_conv( BODYTEMP_NORM );
+        char_self.set_all_parts_temp_cur( BODYTEMP_NORM );
         return;
     }
-    if( has_flag( json_flag_CANNOT_CHANGE_TEMPERATURE ) ) {
+    if( char_self.has_flag( json_flag_CANNOT_CHANGE_TEMPERATURE ) ) {
         return;
     }
     weather_manager &weather_man = get_weather();
     /* Cache calls to g->get_temperature( player position ), used in several places in function */
-    const units::temperature player_local_temp = weather_man.get_temperature( pos_bub() );
+    const units::temperature player_local_temp = weather_man.get_temperature( char_self.pos_bub() );
     const w_point weather = *weather_man.weather_precise;
     int vehwindspeed = 0;
     map &here = get_map();
-    const optional_vpart_position vp = here.veh_at( pos_bub() );
+    const optional_vpart_position vp = here.veh_at( char_self.pos_bub() );
     if( vp ) {
         vehwindspeed = std::abs( vp->vehicle().velocity / 100 ); // vehicle velocity in mph
     }
-    const oter_id &cur_om_ter = overmap_buffer.ter( pos_abs_omt() );
-    bool sheltered = g->is_sheltered( pos_bub() );
+    const oter_id &cur_om_ter = overmap_buffer.ter( char_self.pos_abs_omt() );
+    bool sheltered = g->is_sheltered( char_self.pos_bub() );
     const int windpower = get_local_windpower( weather_man.windspeed + vehwindspeed, cur_om_ter,
-        pos_abs(), weather_man.winddirection, sheltered );
+        char_self.pos_abs(), weather_man.winddirection, sheltered );
     // Let's cache this not to check it for every bodyparts
-    const bool has_bark = has_flag( json_flag_BARKY );
-    const bool has_sleep = has_effect( effect_sleep );
-    const bool has_sleep_state = has_sleep || in_sleep_state();
-    const bool heat_immune = has_flag( json_flag_HEAT_IMMUNE );
-    const bool has_heatsink = has_flag( json_flag_HEATSINK ) || heat_immune;
-    const bool has_common_cold = has_effect( effect_common_cold );
-    const std::pair<int, int> climate_control = climate_control_strength();
+    const bool has_bark = char_self.has_flag( json_flag_BARKY );
+    const bool has_sleep = char_self.has_effect( effect_sleep );
+    const bool has_sleep_state = has_sleep || char_self.in_sleep_state();
+    const bool heat_immune = char_self.has_flag( json_flag_HEAT_IMMUNE );
+    const bool has_heatsink = char_self.has_flag( json_flag_HEATSINK ) || heat_immune;
+    const bool has_common_cold = char_self.has_effect( effect_common_cold );
+    const std::pair<int, int> climate_control = char_self.climate_control_strength();
     const int climate_control_heat = climate_control.first;
     const int climate_control_chill = climate_control.second;
-    const bool use_floor_warmth = can_use_floor_warmth();
-    const furn_id &furn_at_pos = here.furn( pos_bub() );
+    const bool use_floor_warmth = ccb::domains::character::can_use_floor_warmth( char_self );
+    const furn_id &furn_at_pos = here.furn( char_self.pos_bub() );
     const std::optional<vpart_reference> boardable = vp.part_with_feature( "BOARDABLE", true );
     // This means which temperature is comfortable for a naked person
     // Ambient normal temperature is lower while asleep
@@ -471,13 +475,13 @@ void Character::update_bodytemp()
     // -2C when about to starve to death
     // -2.6666C when starving with light eater
     // -4C if you managed to get 0 metabolism rate somehow
-    const float met_rate = metabolic_rate();
+    const float met_rate = ccb::domains::character::metabolic_rate( char_self );
     const units::temperature_delta hunger_warmth = 4_C_delta * std::min( met_rate, 1.0f ) - 4_C_delta;
     // Give SOME bonus to those living furnaces with extreme metabolism
     const units::temperature_delta metabolism_warmth = std::max( 0.0f, met_rate - 1.0f ) * 2_C_delta;
     // Sleepiness
     // -1.725C when exhausted, scaled up and capped at 900 sleepiness.
-    const float scaled_sleepiness = clamp( get_sleepiness(), 0,
+    const float scaled_sleepiness = clamp( char_self.get_sleepiness(), 0,
                                            900 ) / static_cast<float>( sleepiness_levels::EXHAUSTED );
     const units::temperature_delta sleepiness_warmth = has_sleep ? 0_C_delta : -1.725_C_delta *
         scaled_sleepiness;
@@ -491,21 +495,21 @@ void Character::update_bodytemp()
         scaled_sun_irradiance :
         0_C_delta;
 
-    const int best_fire = get_best_fire( pos_bub() );
+    const int best_fire = get_best_fire( char_self.pos_bub() );
 
-    const units::temperature_delta lying_warmth = use_floor_warmth ? floor_warmth(
-            pos_bub() ) : 0_C_delta;
+    const units::temperature_delta lying_warmth = use_floor_warmth ? ccb::domains::character::floor_warmth( char_self, 
+            char_self.pos_bub() ) : 0_C_delta;
     const units::temperature water_temperature =
         get_weather().get_cur_weather_gen().get_water_temperature();
 
     // Correction of body temperature due to traits and mutations
     // Lower heat is applied always
-    const units::temperature_delta mutation_heat_low = bodytemp_modifier_traits( true );
-    const units::temperature_delta mutation_heat_high = bodytemp_modifier_traits( false );
+    const units::temperature_delta mutation_heat_low = ccb::domains::character::bodytemp_modifier_traits( char_self,  true );
+    const units::temperature_delta mutation_heat_high = ccb::domains::character::bodytemp_modifier_traits( char_self,  false );
     // Difference between high and low is the "safe" heat - one we only apply if it's beneficial
     const units::temperature_delta mutation_heat_bonus = mutation_heat_high - mutation_heat_low;
 
-    const units::temperature_delta h_radiation = get_heat_radiation( pos_bub() );
+    const units::temperature_delta h_radiation = get_heat_radiation( char_self.pos_bub() );
 
     // 111F (44C) is a temperature in which proteins break down: https://en.wikipedia.org/wiki/Burn
     // Blisters arbitrarily scale with the sqrt of the temperature difference in fahrenheit.
@@ -516,10 +520,10 @@ void Character::update_bodytemp()
     // at 5 over healthy bmi (obese), it is ~5 warmth, at 20 over healthy bmi (morbid obesity) it is ~12 warmth
     // effects start to kick in halfway through overweightness
     const units::temperature_delta bmi_heat_bonus = 0.1_C_delta * std::sqrt( std::max( 0.0f,
-        ( get_bmi_fat() - 8.0f ) ) );
-    std::map<bodypart_id, int> warmth_per_bp = inventory_.worn.warmth( *this );
-    std::map<bodypart_id, int> bonus_warmth_per_bp = bonus_item_warmth();
-    std::map<bodypart_id, int> wind_res_per_bp = get_wind_resistance();
+        ( char_self.get_bmi_fat() - 8.0f ) ) );
+    std::map<bodypart_id, int> warmth_per_bp = char_self.inventory_state().worn.warmth( char_self );
+    std::map<bodypart_id, int> bonus_warmth_per_bp = ccb::domains::character::bonus_item_warmth( char_self );
+    std::map<bodypart_id, int> wind_res_per_bp = ccb::domains::character::get_wind_resistance( char_self );
     // We might not use this at all, so leave it empty
     // If we do need to use it, we'll initialize it (once) there
     std::map<bodypart_id, int> fire_armor_per_bp;
@@ -529,7 +533,7 @@ void Character::update_bodytemp()
         sheltered );
 
     // Current temperature and converging temperature calculations
-    for( const bodypart_id &bp : get_all_body_parts() ) {
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
 
         if( bp->has_flag( json_flag_IGNORE_TEMP ) ) {
             continue;
@@ -539,7 +543,7 @@ void Character::update_bodytemp()
         // TODO: : should this increase hunger?
         const double scaled_temperature = logarithmic_range( units::to_celsius( BODYTEMP_VERY_COLD ),
             units::to_celsius( BODYTEMP_VERY_HOT ),
-            units::to_celsius( get_part_temp_cur( bp ) ) );
+            units::to_celsius( char_self.get_part_temp_cur( bp ) ) );
         // Produces a smooth curve between 0.06C and 0.12C.
         const units::temperature_delta homeostasis_adjustment = 0.06_C_delta * ( 1.0 + scaled_temperature );
         const units::temperature_delta clothing_warmth_adjustment = homeostasis_adjustment *
@@ -566,8 +570,8 @@ void Character::update_bodytemp()
         // Change the ambient temperature into a delta based on our comfortable temperature.
         units::temperature_delta adjusted_temp = player_local_temp - ambient_norm;
         // If you're standing in water, air temperature is replaced by water temperature. No wind.
-        if( here.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, pos_bub() ) ||
-            ( here.has_flag_ter( ter_furn_flag::TFLAG_SHALLOW_WATER, pos_bub() ) && is_lower( bp ) ) ) {
+        if( here.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, char_self.pos_bub() ) ||
+            ( here.has_flag_ter( ter_furn_flag::TFLAG_SHALLOW_WATER, char_self.pos_bub() ) && is_lower( bp ) ) ) {
             adjusted_temp = water_temperature - ambient_norm; // Swap out air temp for water temp.
             windchill = 0_C_delta;
         }
@@ -587,25 +591,25 @@ void Character::update_bodytemp()
         // clothing warmth, and body wetness.
         const units::temperature temp = BODYTEMP_NORM + adjusted_temp + clothing_warmth_adjustment +
                                         bp_temp_min + bugged_windchill;
-        set_part_temp_conv( bp, temp );
+        char_self.set_part_temp_conv( bp, temp );
         // HUNGER / STARVATION
-        mod_part_temp_conv( bp, hunger_warmth );
+        char_self.mod_part_temp_conv( bp, hunger_warmth );
         // SLEEPINESS
-        mod_part_temp_conv( bp, sleepiness_warmth );
+        char_self.mod_part_temp_conv( bp, sleepiness_warmth );
         // Mutations
-        mod_part_temp_conv( bp, mutation_heat_low );
+        char_self.mod_part_temp_conv( bp, mutation_heat_low );
         // BMI
-        mod_part_temp_conv( bp, bmi_heat_bonus );
+        char_self.mod_part_temp_conv( bp, bmi_heat_bonus );
         // DIRECT HEAT SOURCES (generates body heat, helps fight frostbite)
         // Bark : lowers blister count to -5; harder to get blisters
         int blister_count = has_bark ? -5 : 0; // If the counter is high, your skin starts to burn
 
-        if( get_part_frostbite_timer( bp ) > 0 ) {
-            mod_part_frostbite_timer( bp, -std::max( 5.0f, units::to_fahrenheit_delta( h_radiation ) ) );
+        if( char_self.get_part_frostbite_timer( bp ) > 0 ) {
+            char_self.mod_part_frostbite_timer( bp, -std::max( 5.0f, units::to_fahrenheit_delta( h_radiation ) ) );
         }
         blister_count += radiation_blister_count;
 
-        const bool pyromania = has_trait( trait_PYROMANIA );
+        const bool pyromania = char_self.has_trait( trait_PYROMANIA );
         // BLISTERS : Skin gets blisters from intense heat exposure.
         // Fire protection protects from blisters.
         // Heatsinks give near-immunity.
@@ -613,36 +617,36 @@ void Character::update_bodytemp()
             blister_count -= 20;
         }
         if( fire_armor_per_bp.empty() && blister_count > 0 ) {
-            fire_armor_per_bp = get_all_armor_type( damage_heat );
+            fire_armor_per_bp = ccb::domains::character::get_all_armor_type( char_self,  damage_heat );
         }
         if( blister_count - fire_armor_per_bp[bp] > 0 ) {
-            add_effect( effect_blisters, 1_turns, bp );
+            char_self.add_effect( effect_blisters, 1_turns, bp );
             if( pyromania ) {
-                add_morale( morale_pyromania_nearfire, 10, 10, 1_hours,
+                char_self.add_morale( morale_pyromania_nearfire, 10, 10, 1_hours,
                             30_minutes ); // Proximity that's close enough to harm us gives us a bit of a thrill
-                rem_morale( morale_pyromania_nofire );
+                char_self.rem_morale( morale_pyromania_nofire );
             }
         } else if( pyromania && best_fire >= 1 ) { // Only give us fire bonus if there's actually fire
-            add_morale( morale_pyromania_nearfire, 5, 5, 30_minutes,
+            char_self.add_morale( morale_pyromania_nearfire, 5, 5, 30_minutes,
                         15_minutes ); // Gain a much smaller mood boost even if it doesn't hurt us
-            rem_morale( morale_pyromania_nofire );
+            char_self.rem_morale( morale_pyromania_nofire );
         }
 
-        mod_part_temp_conv( bp, sunlight_warmth );
+        char_self.mod_part_temp_conv( bp, sunlight_warmth );
         // DISEASES
-        if( bp == body_part_head && has_effect( effect_flu ) ) {
-            mod_part_temp_conv( bp, 3_C_delta );
+        if( bp == body_part_head && char_self.has_effect( effect_flu ) ) {
+            char_self.mod_part_temp_conv( bp, 3_C_delta );
         }
         if( has_common_cold ) {
-            mod_part_temp_conv( bp, -1.5_C_delta );
+            char_self.mod_part_temp_conv( bp, -1.5_C_delta );
         }
 
-        temp_equalizer( bp, bp->connected_to );
-        temp_equalizer( bp, bp->main_part );
+        ccb::domains::character::temp_equalizer( char_self,  bp, bp->connected_to );
+        ccb::domains::character::temp_equalizer( char_self,  bp, bp->main_part );
 
         // Climate Control eases the effects of high and low ambient temps
         if( climate_control_heat || climate_control_chill ) {
-            set_part_temp_conv( bp, temp_corrected_by_climate_control( get_part_temp_conv( bp ),
+            char_self.set_part_temp_conv( bp, ccb::domains::character::temp_corrected_by_climate_control( char_self,  char_self.get_part_temp_conv( bp ),
                     climate_control_heat, climate_control_chill ) );
         }
 
@@ -676,7 +680,7 @@ void Character::update_bodytemp()
         if( bonus_warmth > 0_C_delta ) {
             // Approximate temp_conv needed to reach comfortable temperature in this very turn
             // Basically inverted formula for temp_cur below
-            const units::temperature_delta delta = ( BODYTEMP_NORM - get_part_temp_conv(
+            const units::temperature_delta delta = ( BODYTEMP_NORM - char_self.get_part_temp_conv(
                     bp ) ) / convergence_multiplier;
             units::temperature desired = BODYTEMP_NORM + delta;
             if( units::abs( BODYTEMP_NORM - desired ) < 2_C_delta ) {
@@ -684,82 +688,82 @@ void Character::update_bodytemp()
             } else if( desired > BODYTEMP_HOT ) {
                 desired = BODYTEMP_HOT; // Cap excess at sane temperature
             }
-            if( desired < get_part_temp_conv( bp ) ) {
+            if( desired < char_self.get_part_temp_conv( bp ) ) {
                 // Too hot, can't help here
-            } else if( desired < get_part_temp_conv( bp ) + bonus_warmth ) {
+            } else if( desired < char_self.get_part_temp_conv( bp ) + bonus_warmth ) {
                 // Use some heat, but not all of it
-                set_part_temp_conv( bp, desired );
+                char_self.set_part_temp_conv( bp, desired );
             } else {
                 // Use all the heat
-                mod_part_temp_conv( bp, bonus_warmth );
+                char_self.mod_part_temp_conv( bp, bonus_warmth );
             }
 
             // Morale bonus for comfiness - only if actually comfy (not too warm/cold)
             // Spread the morale bonus in time.
             if( comfortable_warmth > 0_C_delta &&
-                calendar::once_every( 1_minutes ) && get_effect_int( effect_cold ) == 0 &&
-                get_effect_int( effect_hot ) == 0 &&
-                get_part_temp_conv( bp ) > BODYTEMP_COLD && get_part_temp_conv( bp ) <= BODYTEMP_NORM ) {
-                add_morale( morale_comfy, 1, 10, 2_minutes, 1_minutes, true );
+                calendar::once_every( 1_minutes ) && char_self.get_effect_int( effect_cold ) == 0 &&
+                char_self.get_effect_int( effect_hot ) == 0 &&
+                char_self.get_part_temp_conv( bp ) > BODYTEMP_COLD && char_self.get_part_temp_conv( bp ) <= BODYTEMP_NORM ) {
+                char_self.add_morale( morale_comfy, 1, 10, 2_minutes, 1_minutes, true );
             }
         }
 
-        const units::temperature temp_before = get_part_temp_cur( bp );
-        const units::temperature cur_temp_conv = get_part_temp_conv( bp );
+        const units::temperature temp_before = char_self.get_part_temp_cur( bp );
+        const units::temperature cur_temp_conv = char_self.get_part_temp_conv( bp );
         units::temperature_delta temp_difference = cur_temp_conv - temp_before;
 
         // This statement checks if we should be wearing our bonus warmth.
         // If, after all the warmth calculations, we should be, then we have to recalculate the temperature.
         if( clothing_warmth_adjusted_bonus > 0_C_delta &&
             ( ( cur_temp_conv + clothing_warmth_adjusted_bonus ) < BODYTEMP_HOT ||
-              get_part_temp_cur( bp ) < BODYTEMP_COLD ) ) {
-            mod_part_temp_conv( bp, clothing_warmth_adjusted_bonus );
-            const units::temperature new_temp_conv = get_part_temp_conv( bp );
-            temp_difference = new_temp_conv - get_part_temp_cur( bp );
+              char_self.get_part_temp_cur( bp ) < BODYTEMP_COLD ) ) {
+            char_self.mod_part_temp_conv( bp, clothing_warmth_adjusted_bonus );
+            const units::temperature new_temp_conv = char_self.get_part_temp_conv( bp );
+            temp_difference = new_temp_conv - char_self.get_part_temp_cur( bp );
         }
 
         // Finally apply the temperature changes, subject to decay.
-        set_part_temp_cur( bp, temp_before + temp_difference * convergence_multiplier );
+        char_self.set_part_temp_cur( bp, temp_before + temp_difference * convergence_multiplier );
 
-        const units::temperature temp_after = get_part_temp_cur( bp );
+        const units::temperature temp_after = char_self.get_part_temp_cur( bp );
         // PENALTIES
         if( temp_after < BODYTEMP_FREEZING ) {
-            add_effect( effect_cold, 1_turns, bp, true, 3 );
+            char_self.add_effect( effect_cold, 1_turns, bp, true, 3 );
         } else if( temp_after < BODYTEMP_VERY_COLD ) {
-            add_effect( effect_cold, 1_turns, bp, true, 2 );
+            char_self.add_effect( effect_cold, 1_turns, bp, true, 2 );
         } else if( temp_after < BODYTEMP_COLD ) {
-            add_effect( effect_cold, 1_turns, bp, true, 1 );
+            char_self.add_effect( effect_cold, 1_turns, bp, true, 1 );
         } else if( temp_after > BODYTEMP_SCORCHING && !heat_immune ) {
-            add_effect( effect_hot, 1_turns, bp, true, 3 );
+            char_self.add_effect( effect_hot, 1_turns, bp, true, 3 );
             // if a main part and past the additional threshold for heat tolerance
             if( bp->main_part == bp.id() && temp_after > BODYTEMP_SCORCHING + BODYTEMP_THRESHOLD ) {
-                add_effect( effect_hot_speed, 1_turns, bp, true, 3 );
+                char_self.add_effect( effect_hot_speed, 1_turns, bp, true, 3 );
             } else {
-                add_effect( effect_hot_speed, 1_turns, bp, true, 2 );
+                char_self.add_effect( effect_hot_speed, 1_turns, bp, true, 2 );
             }
         } else if( temp_after > BODYTEMP_VERY_HOT && !heat_immune ) {
-            add_effect( effect_hot, 1_turns, bp, true, 2 );
+            char_self.add_effect( effect_hot, 1_turns, bp, true, 2 );
             // if a main part and past the additional threshold for heat tolerance
             if( bp->main_part == bp.id() && temp_after > BODYTEMP_VERY_HOT + BODYTEMP_THRESHOLD ) {
-                add_effect( effect_hot_speed, 1_turns, bp, true, 2 );
+                char_self.add_effect( effect_hot_speed, 1_turns, bp, true, 2 );
             } else {
-                add_effect( effect_hot_speed, 1_turns, bp, true, 1 );
+                char_self.add_effect( effect_hot_speed, 1_turns, bp, true, 1 );
             }
         } else if( temp_after > BODYTEMP_HOT && !heat_immune ) {
-            add_effect( effect_hot, 1_turns, bp, true, 1 );
+            char_self.add_effect( effect_hot, 1_turns, bp, true, 1 );
             // if a main part and past the additional threshold for heat tolerance
             if( bp->main_part == bp.id() && temp_after > BODYTEMP_HOT + BODYTEMP_THRESHOLD ) {
-                add_effect( effect_hot_speed, 1_turns, bp, true, 1 );
+                char_self.add_effect( effect_hot_speed, 1_turns, bp, true, 1 );
             } else {
-                remove_effect( effect_hot_speed, bp );
+                char_self.remove_effect( effect_hot_speed, bp );
             }
         } else {
-            remove_effect( effect_cold, bp );
-            remove_effect( effect_hot, bp );
-            remove_effect( effect_hot_speed, bp );
+            char_self.remove_effect( effect_cold, bp );
+            char_self.remove_effect( effect_hot, bp );
+            char_self.remove_effect( effect_hot_speed, bp );
         }
 
-        update_frostbite( bp, bp_windpower, warmth_per_bp );
+        ccb::domains::character::update_frostbite( char_self,  bp, bp_windpower, warmth_per_bp );
 
         // Warn the player if condition worsens.
         // To avoid flooding the log when a body part's temperature hovers around a
@@ -797,47 +801,47 @@ void Character::update_bodytemp()
                                ( tier_after < 0 && tier_after < tier_before );
         if( worsening ) {
             constexpr time_duration temp_message_cooldown = 5_minutes;
-            const auto rec = body_state_.temp_message_record.find( bp );
+            const auto rec = char_self.body_state().temp_message_record.find( bp );
             const bool is_danger = tier_after <= -3 || tier_after >= 3;
-            const bool new_tier = rec == body_state_.temp_message_record.end() || rec->second.first != tier_after;
-            const bool cooled_down = rec == body_state_.temp_message_record.end() ||
+            const bool new_tier = rec == char_self.body_state().temp_message_record.end() || rec->second.first != tier_after;
+            const bool cooled_down = rec == char_self.body_state().temp_message_record.end() ||
                                      calendar::turn - rec->second.second >= temp_message_cooldown;
             if( is_danger || new_tier || cooled_down ) {
                 switch( tier_after ) {
                     case -3:
                         //~ %s is bodypart
-                        add_msg_if_player( m_warning, _( "You feel your %s beginning to go numb from the cold!" ),
+                        char_self.add_msg_if_player( m_warning, _( "You feel your %s beginning to go numb from the cold!" ),
                                            body_part_name( bp ) );
                         break;
                     case -2:
                         //~ %s is bodypart
-                        add_msg_if_player( m_warning, _( "You feel your %s getting very cold." ),
+                        char_self.add_msg_if_player( m_warning, _( "You feel your %s getting very cold." ),
                                            body_part_name( bp ) );
                         break;
                     case -1:
                         //~ %s is bodypart
-                        add_msg_if_player( m_warning, _( "You feel your %s getting chilly." ),
+                        char_self.add_msg_if_player( m_warning, _( "You feel your %s getting chilly." ),
                                            body_part_name( bp ) );
                         break;
                     case 3:
                         //~ %s is bodypart
-                        add_msg_if_player( m_bad, _( "You feel your %s getting red hot from the heat!" ),
+                        char_self.add_msg_if_player( m_bad, _( "You feel your %s getting red hot from the heat!" ),
                                            body_part_name( bp ) );
                         break;
                     case 2:
                         //~ %s is bodypart
-                        add_msg_if_player( m_warning, _( "You feel your %s getting very hot." ),
+                        char_self.add_msg_if_player( m_warning, _( "You feel your %s getting very hot." ),
                                            body_part_name( bp ) );
                         break;
                     case 1:
                         //~ %s is bodypart
-                        add_msg_if_player( m_warning, _( "You feel your %s getting warm." ),
+                        char_self.add_msg_if_player( m_warning, _( "You feel your %s getting warm." ),
                                            body_part_name( bp ) );
                         break;
                     default:
                         break;
                 }
-                body_state_.temp_message_record[bp] = std::make_pair( tier_after, calendar::turn );
+                char_self.body_state().temp_message_record[bp] = std::make_pair( tier_after, calendar::turn );
             }
         }
 
@@ -849,45 +853,45 @@ void Character::update_bodytemp()
         // by numbers that are in different unit.
         // Otherwise, if any other body part is BODYTEMP_VERY_COLD, or 31C
         // AND you have frostbite, then that also prevents you from sleeping
-        if( in_sleep_state() && !has_effect( effect_narcosis ) ) {
+        if( char_self.in_sleep_state() && !char_self.has_effect( effect_narcosis ) ) {
             if( bp == body_part_torso && temp_after <= BODYTEMP_COLD && calendar::once_every( 1_hours ) ) {
-                add_msg_if_player( m_warning, _( "You feel cold and shiver." ) );
+                char_self.add_msg_if_player( m_warning, _( "You feel cold and shiver." ) );
             }
             if( temp_after <= BODYTEMP_VERY_COLD &&
-                get_sleepiness() <= sleepiness_levels::DEAD_TIRED && !has_bionic( bio_sleep_shutdown ) ) {
+                char_self.get_sleepiness() <= sleepiness_levels::DEAD_TIRED && !char_self.has_bionic( bio_sleep_shutdown ) ) {
                 if( bp == body_part_torso ) {
-                    add_msg_if_player( m_warning, _( "Your shivering prevents you from sleeping." ) );
-                    wake_up();
-                } else if( has_effect( effect_frostbite ) ) {
-                    add_msg_if_player( m_warning,
+                    char_self.add_msg_if_player( m_warning, _( "Your shivering prevents you from sleeping." ) );
+                    char_self.wake_up();
+                } else if( char_self.has_effect( effect_frostbite ) ) {
+                    char_self.add_msg_if_player( m_warning,
                                        _( "You are too cold.  Your frostbite prevents you from sleeping." ) );
-                    wake_up();
+                    char_self.wake_up();
                 }
             }
         }
 
-        const units::temperature conv_temp = get_part_temp_conv( bp );
+        const units::temperature conv_temp = char_self.get_part_temp_conv( bp );
         // Warn the player that wind is going to be a problem.
         // But only if it can be a problem, no need to spam player with "wind chills your scorching body"
         if( conv_temp <= BODYTEMP_COLD && windchill < units::from_fahrenheit_delta( -10 ) &&
             one_in( 200 ) ) {
-            add_msg_if_player( m_bad, _( "The wind is making your %s feel quite cold." ),
+            char_self.add_msg_if_player( m_bad, _( "The wind is making your %s feel quite cold." ),
                                body_part_name( bp ) );
         } else if( conv_temp <= BODYTEMP_COLD && windchill < units::from_fahrenheit_delta( -20 ) &&
                    one_in( 100 ) ) {
-            add_msg_if_player( m_bad,
+            char_self.add_msg_if_player( m_bad,
                                _( "The wind is very strong; you should find some more wind-resistant clothing for your %s." ),
                                body_part_name( bp ) );
         } else if( conv_temp <= BODYTEMP_COLD && windchill < units::from_fahrenheit_delta( -30 ) &&
                    one_in( 50 ) ) {
-            add_msg_if_player( m_bad,
+            char_self.add_msg_if_player( m_bad,
                                _( "Your clothing is not providing enough protection from the wind for your %s!" ),
                                body_part_name( bp ) );
         }
     }
 }
 
-void Character::update_frostbite( const bodypart_id &bp, const int FBwindPower,
+void ccb::domains::character::update_frostbite( Character &char_self,  const bodypart_id &bp, const int FBwindPower,
                                   const std::map<bodypart_id, int> &warmth_per_bp )
 {
     // FROSTBITE - only occurs to hands, feet, face
@@ -917,31 +921,31 @@ void Character::update_frostbite( const bodypart_id &bp, const int FBwindPower,
     Less than -35F, more than 10 mp
     **/
 
-    const float player_local_temp = units::to_fahrenheit( get_weather().get_temperature( pos_bub() ) );
-    const units::temperature temp_after = get_part_temp_cur( bp );
+    const float player_local_temp = units::to_fahrenheit( get_weather().get_temperature( char_self.pos_bub() ) );
+    const units::temperature temp_after = char_self.get_part_temp_cur( bp );
 
     if( bp == body_part_mouth || bp == body_part_foot_r ||
         bp == body_part_foot_l || bp == body_part_hand_r || bp == body_part_hand_l ) {
         // Handle the frostbite timer
         // Need temps in F, windPower already in mph
-        int wetness_percentage = 100 * get_part_wetness_percentage( bp ); // 0 - 100
+        int wetness_percentage = 100 * char_self.get_part_wetness_percentage( bp ); // 0 - 100
         // Warmth gives a slight buff to temperature resistance
         // Wetness gives a heavy nerf to temperature resistance
         double adjusted_warmth = warmth_per_bp.at( bp ) - wetness_percentage;
         int Ftemperature = static_cast<int>( player_local_temp + 0.2 * adjusted_warmth );
 
-        int intense = get_effect_int( effect_frostbite, bp );
+        int intense = char_self.get_effect_int( effect_frostbite, bp );
 
         // This has been broken down into 8 zones
         // Low risk zones (stops at frostnip)
         if( temp_after < BODYTEMP_COLD && ( ( Ftemperature < 30 && Ftemperature >= 10 ) ||
                                             ( Ftemperature < 10 && Ftemperature >= -5 && FBwindPower < 20 &&
                                               -4 * Ftemperature + 3 * FBwindPower - 20 >= 0 ) ) ) {
-            if( get_part_frostbite_timer( bp ) < 2000 ) {
-                mod_part_frostbite_timer( bp, 3 );
+            if( char_self.get_part_frostbite_timer( bp ) < 2000 ) {
+                char_self.mod_part_frostbite_timer( bp, 3 );
             }
-            if( one_in( 100 ) && !has_effect( effect_frostbite, bp.id() ) ) {
-                add_msg_if_player( m_warning, _( "Your %s will be frostnipped in the next few hours." ),
+            if( one_in( 100 ) && !char_self.has_effect( effect_frostbite, bp.id() ) ) {
+                char_self.add_msg_if_player( m_warning, _( "Your %s will be frostnipped in the next few hours." ),
                                    body_part_name( bp ) );
             }
             // Medium risk zones
@@ -952,9 +956,9 @@ void Character::update_frostbite( const bodypart_id &bp, const int FBwindPower,
                      ( Ftemperature < -5 && FBwindPower < 10 ) ||
                      ( Ftemperature < -5 && FBwindPower >= 10 &&
                        -4 * Ftemperature + 3 * FBwindPower - 170 >= 0 ) ) ) {
-            mod_part_frostbite_timer( bp, 8 );
+            char_self.mod_part_frostbite_timer( bp, 8 );
             if( one_in( 100 ) && intense < 2 ) {
-                add_msg_if_player( m_warning, _( "Your %s will be frostbitten within the hour!" ),
+                char_self.add_msg_if_player( m_warning, _( "Your %s will be frostbitten within the hour!" ),
                                    body_part_name( bp ) );
             }
             // High risk zones
@@ -962,63 +966,63 @@ void Character::update_frostbite( const bodypart_id &bp, const int FBwindPower,
                    ( ( Ftemperature < -5 && FBwindPower >= 10 &&
                        -4 * Ftemperature + 3 * FBwindPower - 170 < 0 ) ||
                      ( Ftemperature < -35 && FBwindPower >= 10 ) ) ) {
-            mod_part_frostbite_timer( bp, 72 );
+            char_self.mod_part_frostbite_timer( bp, 72 );
             if( one_in( 100 ) && intense < 2 ) {
-                add_msg_if_player( m_warning, _( "Your %s will be frostbitten any minute now!" ),
+                char_self.add_msg_if_player( m_warning, _( "Your %s will be frostbitten any minute now!" ),
                                    body_part_name( bp ) );
             }
             // Risk free, so reduce frostbite timer
         } else {
-            mod_part_frostbite_timer( bp, -3 );
+            char_self.mod_part_frostbite_timer( bp, -3 );
         }
 
-        int frostbite_timer = get_part_frostbite_timer( bp );
+        int frostbite_timer = char_self.get_part_frostbite_timer( bp );
         // Handle the bestowing of frostbite
         if( frostbite_timer < 0 ) {
-            set_part_frostbite_timer( bp, 0 );
+            char_self.set_part_frostbite_timer( bp, 0 );
         } else if( frostbite_timer > 4200 ) {
             // This ensures that the player will recover in at most 3 hours.
-            set_part_frostbite_timer( bp, 4200 );
+            char_self.set_part_frostbite_timer( bp, 4200 );
         }
-        frostbite_timer = get_part_frostbite_timer( bp );
+        frostbite_timer = char_self.get_part_frostbite_timer( bp );
         // Frostbite, no recovery possible
         if( frostbite_timer >= 3600 ) {
-            add_effect( effect_frostbite, 1_turns, bp, true, 2 );
-            remove_effect( effect_frostbite_recovery, bp );
+            char_self.add_effect( effect_frostbite, 1_turns, bp, true, 2 );
+            char_self.remove_effect( effect_frostbite_recovery, bp );
             // Else frostnip, add recovery if we were frostbitten
         } else if( frostbite_timer >= 1800 ) {
             if( intense == 2 ) {
-                add_effect( effect_frostbite_recovery, 1_turns, bp, true );
+                char_self.add_effect( effect_frostbite_recovery, 1_turns, bp, true );
             }
-            add_effect( effect_frostbite, 1_turns, bp, true, 1 );
+            char_self.add_effect( effect_frostbite, 1_turns, bp, true, 1 );
             // Else fully recovered
         } else if( frostbite_timer == 0 ) {
-            remove_effect( effect_frostbite, bp );
-            remove_effect( effect_frostbite_recovery, bp );
+            char_self.remove_effect( effect_frostbite, bp );
+            char_self.remove_effect( effect_frostbite_recovery, bp );
         }
     }
 }
 
-void Character::update_stomach( const time_point &from, const time_point &to )
+void ccb::domains::character::update_stomach( Character &char_self,  const time_point &from, const time_point &to )
 {
-    const needs_rates rates = calc_needs_rates();
+    const needs_rates rates = ccb::domains::character::calc_needs_rates( char_self );
     // No food/thirst/sleepiness clock at all
-    const bool debug_ls = has_trait( trait_DEBUG_LS );
-    const bool foodless = debug_ls || !needs_food();
-    const bool no_thirst = has_flag( json_flag_NO_THIRST );
-    const bool mycus = has_trait( trait_M_DEPENDENT );
-    const float kcal_per_time = get_bmr() / ( 12.0f * 24.0f );
+    const bool debug_ls = char_self.has_trait( trait_DEBUG_LS );
+    const bool foodless = debug_ls || !ccb::domains::character::needs_food( char_self );
+    const bool no_thirst = char_self.has_flag( json_flag_NO_THIRST );
+    const bool mycus = char_self.has_trait( trait_M_DEPENDENT );
+    const float kcal_per_time = ccb::domains::character::get_bmr( char_self ) / ( 12.0f * 24.0f );
     const int five_mins = ticks_between( from, to, 5_minutes );
     const int half_hours = ticks_between( from, to, 30_minutes );
-    const units::volume stomach_capacity = metabolism_.stomach.capacity( *this );
+    const units::volume stomach_capacity = char_self.metabolism().stomach.capacity( char_self );
 
     if( five_mins > 0 ) {
         // Digest nutrients in stomach, they are destined for the guts (except water)
-        food_summary digested_to_guts = metabolism_.stomach.digest( *this, rates, five_mins, half_hours );
+        food_summary digested_to_guts = char_self.metabolism().stomach.digest( char_self, rates, five_mins, half_hours );
         // Digest nutrients in guts, they will be distributed to needs levels
-        food_summary digested_to_body = metabolism_.guts.digest( *this, rates, five_mins, half_hours );
+        food_summary digested_to_body = char_self.metabolism().guts.digest( char_self, rates, five_mins, half_hours );
         // Water from stomach skips guts and gets absorbed by body
-        mod_thirst( -units::to_milliliter<int>( digested_to_guts.water ) / 5 );
+        char_self.mod_thirst( -units::to_milliliter<int>( digested_to_guts.water ) / 5 );
         // For vitamins, normal vitamins go through guts.
         // However, drug vitamins skip guts and get absorbed directly into the body.
         for( const auto &vitamin : digested_to_guts.nutr.vitamins() ) {
@@ -1028,45 +1032,45 @@ void Character::update_stomach( const time_point &from, const time_point &to )
             if( vitamin_type == vitamin_type::DRUG ) {
                 drug_vitamins[vitamin.first] = vitamin.second;
             }
-            vitamins_mod( effect_vitamin_mod( drug_vitamins ) );
+            ccb::domains::character::vitamins_mod( char_self,  char_self.effect_vitamin_mod( drug_vitamins ) );
         }
 
-        metabolism_.guts.ingest( digested_to_guts );
+        char_self.metabolism().guts.ingest( digested_to_guts );
 
-        mod_stored_kcal( digested_to_body.nutr.kcal() );
-        vitamins_mod( effect_vitamin_mod( digested_to_body.nutr.vitamins() ) );
-        log_activity_level( metabolism_.activity_history.average_activity() );
+        char_self.mod_stored_kcal( digested_to_body.nutr.kcal() );
+        ccb::domains::character::vitamins_mod( char_self,  char_self.effect_vitamin_mod( digested_to_body.nutr.vitamins() ) );
+        char_self.log_activity_level( char_self.metabolism().activity_history.average_activity() );
 
         if( !foodless && rates.hunger > 0.0f ) {
-            mod_hunger( roll_remainder( rates.hunger * five_mins ) );
+            char_self.mod_hunger( roll_remainder( rates.hunger * five_mins ) );
             // instead of hunger keeping track of how you're living, burn calories instead
             // Explicitly floor it here, the int cast will do so anyways
-            mod_stored_calories( -std::floor( five_mins * kcal_per_time * 1000 ) );
+            ccb::domains::character::mod_stored_calories( char_self,  -std::floor( five_mins * kcal_per_time * 1000 ) );
         }
     }
     // if foodless no need to calc hunger, and set hunger_effect
     if( foodless ) {
         return;
     }
-    if( metabolism_.stomach.time_since_ate() > 10_minutes ) {
-        if( metabolism_.stomach.contains() >= stomach_capacity && get_hunger() > -61 ) {
+    if( char_self.metabolism().stomach.time_since_ate() > 10_minutes ) {
+        if( char_self.metabolism().stomach.contains() >= stomach_capacity && char_self.get_hunger() > -61 ) {
             // you're engorged! your stomach is full to bursting!
-            set_hunger( -61 );
-        } else if( metabolism_.stomach.contains() >= stomach_capacity / 2 && get_hunger() > -21 ) {
+            char_self.set_hunger( -61 );
+        } else if( char_self.metabolism().stomach.contains() >= stomach_capacity / 2 && char_self.get_hunger() > -21 ) {
             // full
-            set_hunger( -21 );
-        } else if( metabolism_.stomach.contains() >= stomach_capacity / 8 && get_hunger() > -1 ) {
+            char_self.set_hunger( -21 );
+        } else if( char_self.metabolism().stomach.contains() >= stomach_capacity / 8 && char_self.get_hunger() > -1 ) {
             // that's really all the food you need to feel full
-            set_hunger( -1 );
-        } else if( metabolism_.stomach.contains() == 0_ml ) {
-            if( metabolism_.guts.get_calories() == 0 && get_stored_kcal() < get_healthy_kcal() && get_hunger() < 300 ) {
+            char_self.set_hunger( -1 );
+        } else if( char_self.metabolism().stomach.contains() == 0_ml ) {
+            if( char_self.metabolism().guts.get_calories() == 0 && char_self.get_stored_kcal() < char_self.get_healthy_kcal() && char_self.get_hunger() < 300 ) {
                 // there's no food except what you have stored in fat
-                set_hunger( 300 );
-            } else if( get_hunger() < 100 && ( ( metabolism_.guts.get_calories() == 0 &&
-                                                 get_stored_kcal() >= get_healthy_kcal() ) || get_stored_kcal() < get_healthy_kcal() ) ) {
-                set_hunger( 100 );
-            } else if( get_hunger() < 0 ) {
-                set_hunger( 0 );
+                char_self.set_hunger( 300 );
+            } else if( char_self.get_hunger() < 100 && ( ( char_self.metabolism().guts.get_calories() == 0 &&
+                                                 char_self.get_stored_kcal() >= char_self.get_healthy_kcal() ) || char_self.get_stored_kcal() < char_self.get_healthy_kcal() ) ) {
+                char_self.set_hunger( 100 );
+            } else if( char_self.get_hunger() < 0 ) {
+                char_self.set_hunger( 0 );
             }
         }
     } else
@@ -1074,39 +1078,39 @@ void Character::update_stomach( const time_point &from, const time_point &to )
         // if you just ate but your stomach is still empty it will still
         // delay your filling up (drugs?)
     {
-        if( metabolism_.stomach.contains() >= stomach_capacity && get_hunger() > -61 ) {
+        if( char_self.metabolism().stomach.contains() >= stomach_capacity && char_self.get_hunger() > -61 ) {
             // you're engorged! your stomach is full to bursting!
-            set_hunger( -61 );
-        } else if( metabolism_.stomach.contains() >= stomach_capacity * 3 / 4 && get_hunger() > -21 ) {
+            char_self.set_hunger( -61 );
+        } else if( char_self.metabolism().stomach.contains() >= stomach_capacity * 3 / 4 && char_self.get_hunger() > -21 ) {
             // full
-            set_hunger( -21 );
-        } else if( metabolism_.stomach.contains() >= stomach_capacity / 2 && get_hunger() > -1 ) {
+            char_self.set_hunger( -21 );
+        } else if( char_self.metabolism().stomach.contains() >= stomach_capacity / 2 && char_self.get_hunger() > -1 ) {
             // that's really all the food you need to feel full
-            set_hunger( -1 );
-        } else if( metabolism_.stomach.contains() > 0_ml && get_kcal_percent() > 0.95 ) {
+            char_self.set_hunger( -1 );
+        } else if( char_self.metabolism().stomach.contains() > 0_ml && char_self.get_kcal_percent() > 0.95 ) {
             // usually eating something cools your hunger
-            set_hunger( 0 );
+            char_self.set_hunger( 0 );
         }
     }
 
     if( !foodless && rates.thirst > 0.0f ) {
-        mod_thirst( roll_remainder( rates.thirst * five_mins ) );
+        char_self.mod_thirst( roll_remainder( rates.thirst * five_mins ) );
     }
     // Mycus and Metabolic Rehydration makes thirst unnecessary
     // since water is not limited by intake but by absorption, we can just set thirst to zero
     if( mycus || no_thirst ) {
-        set_thirst( 0 );
+        char_self.set_thirst( 0 );
     }
 
-    const bool calorie_deficit = has_calorie_deficit();
-    const units::volume contains = metabolism_.stomach.contains();
-    const units::volume cap = metabolism_.stomach.capacity( *this );
+    const bool calorie_deficit = ccb::domains::character::has_calorie_deficit( char_self );
+    const units::volume contains = char_self.metabolism().stomach.contains();
+    const units::volume cap = char_self.metabolism().stomach.capacity( char_self );
 
     efftype_id hunger_effect;
     // i ate just now!
-    const bool just_ate = metabolism_.stomach.time_since_ate() < 15_minutes;
+    const bool just_ate = char_self.metabolism().stomach.time_since_ate() < 15_minutes;
     // i ate a meal recently enough that i shouldn't need another meal
-    const bool recently_ate = metabolism_.stomach.time_since_ate() < 3_hours;
+    const bool recently_ate = char_self.metabolism().stomach.time_since_ate() < 3_hours;
     // Hunger effect should intensify whenever stomach contents decreases, last eaten time increases, or calorie deficit intensifies.
     if( calorie_deficit ) {
         //              just_ate    recently_ate
@@ -1115,9 +1119,9 @@ void Character::update_stomach( const time_point &from, const time_point &to )
         // > 3/4 cap    full        full        full
         // > 1/2 cap    satisfied   v. hungry   famished/(near)starving
         // <= 1/2 cap   hungry      v. hungry   famished/(near)starving
-        if( metabolism_.stomach.would_be_engorged_with( *this, 0_ml, calorie_deficit ) ) {
+        if( char_self.metabolism().stomach.would_be_engorged_with( char_self, 0_ml, calorie_deficit ) ) {
             hunger_effect = effect_hunger_engorged;
-        } else if( metabolism_.stomach.would_be_full_with( *this, 0_ml, calorie_deficit ) ) {
+        } else if( char_self.metabolism().stomach.would_be_full_with( char_self, 0_ml, calorie_deficit ) ) {
             hunger_effect = effect_hunger_full;
         } else if( just_ate && contains > cap / 2 ) {
             hunger_effect = effect_hunger_satisfied;
@@ -1125,9 +1129,9 @@ void Character::update_stomach( const time_point &from, const time_point &to )
             hunger_effect = effect_hunger_hungry;
         } else if( recently_ate ) {
             hunger_effect = effect_hunger_very_hungry;
-        } else if( get_bmi_fat() < character_weight_category::underweight ) {
+        } else if( char_self.get_bmi_fat() < character_weight_category::underweight ) {
             hunger_effect = effect_hunger_near_starving;
-        } else if( get_bmi_fat() < character_weight_category::emaciated ) {
+        } else if( char_self.get_bmi_fat() < character_weight_category::emaciated ) {
             hunger_effect = effect_hunger_starving;
         } else {
             hunger_effect = effect_hunger_famished;
@@ -1140,41 +1144,41 @@ void Character::update_stomach( const time_point &from, const time_point &to )
         // >= 3/8 cap   satisfied   satisfied   blank
         // > 0          blank       blank       blank
         // 0            blank       blank       (v.) hungry
-        if( metabolism_.stomach.would_be_engorged_with( *this, 0_ml, calorie_deficit ) ) {
+        if( char_self.metabolism().stomach.would_be_engorged_with( char_self, 0_ml, calorie_deficit ) ) {
             hunger_effect = effect_hunger_engorged;
-        } else if( metabolism_.stomach.would_be_full_with( *this, 0_ml, calorie_deficit ) ) {
+        } else if( char_self.metabolism().stomach.would_be_full_with( char_self, 0_ml, calorie_deficit ) ) {
             hunger_effect = effect_hunger_full;
         } else if( recently_ate && contains >= cap * 3 / 8 ) {
             hunger_effect = effect_hunger_satisfied;
         } else if( recently_ate || contains > 0_ml ) {
             hunger_effect = effect_hunger_blank;
-        } else if( get_bmi_fat() > character_weight_category::overweight ) {
+        } else if( char_self.get_bmi_fat() > character_weight_category::overweight ) {
             hunger_effect = effect_hunger_hungry;
         } else {
             hunger_effect = effect_hunger_very_hungry;
         }
     }
-    if( has_effect_with_flag( json_flag_HUNGER_DISRUPTION ) ) {
+    if( char_self.has_effect_with_flag( json_flag_HUNGER_DISRUPTION ) ) {
         hunger_effect = effect_hunger_blank;
     }
-    if( !has_effect( hunger_effect ) ) {
-        remove_effect( effect_hunger_engorged );
-        remove_effect( effect_hunger_full );
-        remove_effect( effect_hunger_satisfied );
-        remove_effect( effect_hunger_hungry );
-        remove_effect( effect_hunger_very_hungry );
-        remove_effect( effect_hunger_near_starving );
-        remove_effect( effect_hunger_starving );
-        remove_effect( effect_hunger_famished );
-        remove_effect( effect_hunger_blank );
-        add_effect( hunger_effect, 24_hours, true );
+    if( !char_self.has_effect( hunger_effect ) ) {
+        char_self.remove_effect( effect_hunger_engorged );
+        char_self.remove_effect( effect_hunger_full );
+        char_self.remove_effect( effect_hunger_satisfied );
+        char_self.remove_effect( effect_hunger_hungry );
+        char_self.remove_effect( effect_hunger_very_hungry );
+        char_self.remove_effect( effect_hunger_near_starving );
+        char_self.remove_effect( effect_hunger_starving );
+        char_self.remove_effect( effect_hunger_famished );
+        char_self.remove_effect( effect_hunger_blank );
+        char_self.add_effect( hunger_effect, 24_hours, true );
     }
 }
 
-bodypart_id Character::body_window( const std::string &menu_header,
+bodypart_id ccb::domains::character::body_window( const Character &char_self,  const std::string &menu_header,
                                     bool show_all, bool precise,
                                     int normal_bonus, int /* head_bonus */, int /* torso_bonus */,
-                                    int bleed, float bite, float infect, float bandage_power, float disinfectant_power ) const
+                                    int bleed, float bite, float infect, float bandage_power, float disinfectant_power )
 {
     /* This struct establishes some kind of connection between the hp_part (which can be healed and
      * have HP) and the body_part. Note that there are more body_parts than hp_parts. For example:
@@ -1187,7 +1191,7 @@ bodypart_id Character::body_window( const std::string &menu_header,
     };
 
     std::vector<healable_bp> parts;
-    for( const bodypart_id &part : this->get_all_body_parts( get_body_part_flags::only_main ) ) {
+    for( const bodypart_id &part : char_self.get_all_body_parts( get_body_part_flags::only_main ) ) {
         // TODO: figure out how to do head and torso bonus?
         parts.push_back( { false, part, part->name.translated(), normal_bonus } );
     }
@@ -1209,23 +1213,23 @@ bodypart_id Character::body_window( const std::string &menu_header,
 
     // If this is an NPC, the player is the one examining them and so the fact
     // that they can't self-diagnose effectively doesn't matter
-    bool no_feeling = is_avatar() && has_flag( json_flag_PAIN_IMMUNE );
+    bool no_feeling = char_self.is_avatar() && char_self.has_flag( json_flag_PAIN_IMMUNE );
 
     for( size_t i = 0; i < parts.size(); i++ ) {
         const healable_bp &e = parts[i];
         const bodypart_id &bp = e.bp;
-        const int maximal_hp = get_part_hp_max( bp );
-        const int current_hp = get_part_hp_cur( bp );
+        const int maximal_hp = char_self.get_part_hp_max( bp );
+        const int current_hp = char_self.get_part_hp_cur( bp );
         const float cur_hp_pcnt = current_hp / static_cast<float>( maximal_hp );
         // This will c_light_gray if the part does not have any effects cured by the item/effect
         // (e.g. it cures only bites, but the part does not have a bite effect)
-        const nc_color state_col = display::limb_color( *this, bp, bleed > 0, bite > 0.0f, infect > 0.0f );
+        const nc_color state_col = display::limb_color( char_self, bp, bleed > 0, bite > 0.0f, infect > 0.0f );
         const bool has_curable_effect = state_col != c_light_gray;
         // The same as in the main UI sidebar. Independent of the capability of the healing item/effect!
-        const nc_color all_state_col = display::limb_color( *this, bp, true, true, true );
+        const nc_color all_state_col = display::limb_color( char_self, bp, true, true, true );
         // Broken means no HP can be restored, it requires surgical attention.
-        const bool limb_is_broken = is_limb_broken( bp );
-        const bool limb_is_mending = worn_with_flag( flag_SPLINT, bp );
+        const bool limb_is_broken = char_self.is_limb_broken( bp );
+        const bool limb_is_mending = char_self.worn_with_flag( flag_SPLINT, bp );
         // How much this treatment would help, if applied to this bodypart.
         // The value itself is just a sorting number and has no actual meaning in itself, but is roughly ranged at:
         // 0-30=bandage, 30-60=disinfectant, 60-70=bitten/infected, 70-80=bleeding
@@ -1246,15 +1250,15 @@ bodypart_id Character::body_window( const std::string &menu_header,
 
         std::string msg;
         std::string desc;
-        bool bleeding = has_effect( effect_bleed, bp.id() );
-        bool bitten = has_effect( effect_bite, bp.id() );
-        bool infected = has_effect( effect_infected, bp.id() );
-        bool bandaged = has_effect( effect_bandaged, bp.id() );
-        const int b_power = get_effect_int( effect_bandaged, bp );
-        const int d_power = get_effect_int( effect_disinfected, bp );
+        bool bleeding = char_self.has_effect( effect_bleed, bp.id() );
+        bool bitten = char_self.has_effect( effect_bite, bp.id() );
+        bool infected = char_self.has_effect( effect_infected, bp.id() );
+        bool bandaged = char_self.has_effect( effect_bandaged, bp.id() );
+        const int b_power = char_self.get_effect_int( effect_bandaged, bp );
+        const int d_power = char_self.get_effect_int( effect_disinfected, bp );
         int new_b_power = static_cast<int>( std::floor( bandage_power ) );
         if( bandaged ) {
-            const effect &eff = get_effect( effect_bandaged, bp );
+            const effect &eff = char_self.get_effect( effect_bandaged, bp );
             if( new_b_power > eff.get_max_intensity() ) {
                 new_b_power = eff.get_max_intensity();
             }
@@ -1270,7 +1274,7 @@ bodypart_id Character::body_window( const std::string &menu_header,
             if( no_feeling ) {
                 hp_str = colorize( "==%==", c_blue );
             } else {
-                const effect &eff = get_effect( effect_mending, bp );
+                const effect &eff = char_self.get_effect( effect_mending, bp );
                 const int mend_perc = eff.is_null() ? 0.0 : 100 * eff.get_duration() / eff.get_max_duration();
 
                 const int num = mend_perc / 20;
@@ -1307,9 +1311,9 @@ bodypart_id Character::body_window( const std::string &menu_header,
 
         // BLEEDING block
         if( bleeding ) {
-            const int bleeding_intensity = get_effect_int( effect_bleed, bp );
+            const int bleeding_intensity = char_self.get_effect_int( effect_bleed, bp );
             desc += string_format( _( "Bleeding: %s" ),
-                                   colorize( get_effect( effect_bleed, bp ).get_speed_name(),
+                                   colorize( char_self.get_effect( effect_bleed, bp ).get_speed_name(),
                                              colorize_bleeding_intensity( bleeding_intensity ) ) );
             if( bleed > 0 ) {
                 int percent = static_cast<int>( bleed * 100 / bleeding_intensity );
@@ -1354,7 +1358,7 @@ bodypart_id Character::body_window( const std::string &menu_header,
 
         // BITTEN block
         if( bitten ) {
-            desc += string_format( "%s: ", get_effect( effect_bite, bp ).get_speed_name() );
+            desc += string_format( "%s: ", char_self.get_effect( effect_bite, bp ).get_speed_name() );
             if( bite > 0 ) {
                 desc += colorize( string_format( _( "Chance to clean and disinfect: %d %%" ),
                                                  static_cast<int>( bite * 100 ) ), c_light_green );
@@ -1367,7 +1371,7 @@ bodypart_id Character::body_window( const std::string &menu_header,
 
         // INFECTED block
         if( infected ) {
-            desc += string_format( "%s: ", get_effect( effect_infected, bp ).get_speed_name() );
+            desc += string_format( "%s: ", char_self.get_effect( effect_infected, bp ).get_speed_name() );
             if( infect > 0 ) {
                 desc += colorize( string_format( _( "Chance to cure infection: %d %%" ),
                                                  static_cast<int>( infect * 100 ) ), c_light_green ) + "\n";
@@ -1419,48 +1423,48 @@ bodypart_id Character::body_window( const std::string &menu_header,
     }
 }
 
-float Character::get_heartrate_index() const
+float ccb::domains::character::get_heartrate_index( const Character &char_self )
 {
-    return body_state_.heart_rate_index;
+    return char_self.body_state().heart_rate_index;
 }
 
-void Character::set_heartrate_effect_mod( int mod )
+void ccb::domains::character::set_heartrate_effect_mod( Character &char_self,  int mod )
 {
-    body_state_.heart_rate_effect_mod = mod;
+    char_self.body_state().heart_rate_effect_mod = mod;
 }
 
-void Character::modify_heartrate_effect_mod( int mod )
+void ccb::domains::character::modify_heartrate_effect_mod( Character &char_self,  int mod )
 {
-    body_state_.heart_rate_effect_mod += mod;
+    char_self.body_state().heart_rate_effect_mod += mod;
 }
 
-int Character::get_heartrate_effect_mod() const
+int ccb::domains::character::get_heartrate_effect_mod( const Character &char_self )
 {
-    return body_state_.heart_rate_effect_mod;
+    return char_self.body_state().heart_rate_effect_mod;
 }
 
-void Character::update_heartrate_index()
+void ccb::domains::character::update_heartrate_index( Character &char_self )
 {
     // The following code was adapted from the heartrate function, which will now probably need to be rewritten to be based on the heartrate index.
 
     //COLDBLOOD dependencies, works almost same way as temperature effect for speed.
-    const float player_local_temp = units::to_fahrenheit( get_weather().get_temperature( pos_bub() ) );
+    const float player_local_temp = units::to_fahrenheit( get_weather().get_temperature( char_self.pos_bub() ) );
     float temperature_modifier = 0.0f;
-    if( has_flag( json_flag_COLDBLOOD ) ) {
+    if( char_self.has_flag( json_flag_COLDBLOOD ) ) {
         temperature_modifier = 0.002f;
     }
-    if( has_flag( json_flag_COLDBLOOD2 ) ) {
+    if( char_self.has_flag( json_flag_COLDBLOOD2 ) ) {
         temperature_modifier = 0.00333f;
     }
-    if( has_flag( json_flag_COLDBLOOD3 ) || has_flag( json_flag_ECTOTHERM ) ) {
+    if( char_self.has_flag( json_flag_COLDBLOOD3 ) || char_self.has_flag( json_flag_ECTOTHERM ) ) {
         temperature_modifier = 0.005f;
     }
     const float hr_temp_mod = ( player_local_temp - 65 ) * temperature_modifier;
-    const float stamina_level = static_cast<float>( get_stamina() ) / get_stamina_max();
+    const float stamina_level = static_cast<float>( char_self.get_stamina() ) / char_self.get_stamina_max();
     // The influence of stamina on heartrate seemeed excessive and was toned down.
     const float hr_stamina_mod = 1.6f * ( 1.0f - stamina_level );
 
-    const int stim_level = get_stim();
+    const int stim_level = char_self.get_stim();
     float hr_stim_mod = 0.0f;
     if( stim_level > 0 ) {
         //that's asymptotical function that is equal to 1 at around 30 stim level
@@ -1469,20 +1473,20 @@ void Character::update_heartrate_index()
         hr_stim_mod = 2 - 2 / ( 1 + 0.001 * stim_level * stim_level );
     }
     float hr_nicotine_mod = 0.0f;
-    if( has_effect( effect_cig ) ) {
+    if( char_self.has_effect( effect_cig ) ) {
         //Nicotine-induced tachycardia.  The excess effect is permanent, so compare
         //nicotine load to tolerance: 1 unit decays per vitamin rate, 10 min = 2 units.
-        if( vitamin_get( vitamin_nicotine ) >
-            2 * ( addiction_level( addiction_nicotine ) + 1 ) ) {
+        if( char_self.vitamin_get( vitamin_nicotine ) >
+            2 * ( ccb::domains::character::addiction_level( char_self,  addiction_nicotine ) + 1 ) ) {
             hr_nicotine_mod = 0.2f;
         } else {
             hr_nicotine_mod = 0.1f;
         }
     }
     float hr_caffeine_mod = 0.0f;
-    if( has_effect( effect_caffeine_eff ) ) {
+    if( char_self.has_effect( effect_caffeine_eff ) ) {
         //Caffeine overdose causes palpitations; severe caffeine toxicity causes tachycardia and arrhythmia.
-        const int caff_int = get_effect( effect_caffeine_eff ).get_intensity();
+        const int caff_int = char_self.get_effect( effect_caffeine_eff ).get_intensity();
         if( caff_int >= 3 ) {
             hr_caffeine_mod = 0.1f;
         }
@@ -1504,7 +1508,7 @@ void Character::update_heartrate_index()
 
     // Pain simply adds 1% per point after it reaches 5 (that's arbitrary)
     // this seems weird -- A character with brachycardia shouldn't be able to just hurt themselves to fix it.
-    const int cur_pain = get_perceived_pain();
+    const int cur_pain = char_self.get_perceived_pain();
     float hr_pain_mod = 0.0f;
     if( cur_pain > 5 ) {
         hr_pain_mod = 0.01 * ( cur_pain - 5 );
@@ -1515,8 +1519,8 @@ void Character::update_heartrate_index()
     }
 
     float hr_adrenaline_mod = 0.0f;
-    if( has_effect( effect_adrenaline ) ) {
-        const int adrenaline_level = get_effect_int( effect_adrenaline );
+    if( char_self.has_effect( effect_adrenaline ) ) {
+        const int adrenaline_level = char_self.get_effect_int( effect_adrenaline );
         // at adrenaline level 0, do nothing.
         // at adrenaline level 1, decrease heart rate by 10% (comedown).
         // at adrenaline level 2, increase heart rate by 20% (woooo!).
@@ -1528,8 +1532,8 @@ void Character::update_heartrate_index()
     }
 
     // if under the effect of a betablocker, decrease hr_adrenaline_mod and hr_pain_mod
-    if( has_effect( effect_betablock ) ) {
-        const int betablock_level = get_effect_int( effect_betablock );
+    if( char_self.has_effect( effect_betablock ) ) {
+        const int betablock_level = char_self.get_effect_int( effect_betablock );
         // at betablock level 1, reduce by 60%
         // at betablock level 2, 80%.
         // at betablock level 3, 100%.
@@ -1560,51 +1564,51 @@ void Character::update_heartrate_index()
     // index change as blood vessels dilate. In other words, your blood pressure doesn't double when you're exercising.
     const float hr_bp_loss_mod = 0.0f;
 
-    const int effect_mod = get_heartrate_effect_mod();
+    const int effect_mod = ccb::domains::character::get_heartrate_effect_mod( char_self );
     // heartrate effect is an integer.  Div by 10000 currently.(HR mod of 200 in JSON becomes 2%).
     constexpr float HR_EFFECT_INT_TO_FLOAT_MULT = 0.0001f;
     const float hr_effect_mod = effect_mod * HR_EFFECT_INT_TO_FLOAT_MULT;
 
-    body_state_.heart_rate_index = 1.0f + hr_temp_mod + hr_activity_mods + hr_stim_mod + hr_nicotine_mod
+    char_self.body_state().heart_rate_index = 1.0f + hr_temp_mod + hr_activity_mods + hr_stim_mod + hr_nicotine_mod
                        + hr_caffeine_mod + hr_bp_loss_mod + hr_effect_mod;
 }
 
-float Character::get_bloodvol_index() const
+float ccb::domains::character::get_bloodvol_index( const Character &char_self )
 {
-    return body_state_.blood_vol_index;
+    return char_self.body_state().blood_vol_index;
 }
 
 
-void Character::update_bloodvol_index()
+void ccb::domains::character::update_bloodvol_index( Character &char_self )
 {
     // vitamin_blood ranges from -50k(death) to 0(no hypovolemia).
-    body_state_.blood_vol_index = 1.0f - ( static_cast<float>( vitamin_get( vitamin_blood ) ) / static_cast<float>
+    char_self.body_state().blood_vol_index = 1.0f - ( static_cast<float>( char_self.vitamin_get( vitamin_blood ) ) / static_cast<float>
                                ( vitamin_blood->min() ) );
 }
 
-float Character::get_circulation_resistance() const
+float ccb::domains::character::get_circulation_resistance( const Character &char_self )
 {
-    return body_state_.circulation_resistance;
+    return char_self.body_state().circulation_resistance;
 }
 
-void Character::set_bp_effect_mod( int mod )
+void ccb::domains::character::set_bp_effect_mod( Character &char_self,  int mod )
 {
-    body_state_.bp_effect_mod = mod;
+    char_self.body_state().bp_effect_mod = mod;
 }
 
-void Character::modify_bp_effect_mod( int mod )
+void ccb::domains::character::modify_bp_effect_mod( Character &char_self,  int mod )
 {
-    body_state_.bp_effect_mod += mod;
+    char_self.body_state().bp_effect_mod += mod;
 }
 
-int Character::get_bp_effect_mod() const
+int ccb::domains::character::get_bp_effect_mod( const Character &char_self )
 {
-    return body_state_.bp_effect_mod;
+    return char_self.body_state().bp_effect_mod;
 }
 
-void Character::update_circulation_resistance()
+void ccb::domains::character::update_circulation_resistance( Character &char_self )
 {
-    const int bp_effect_mod = get_bp_effect_mod();
+    const int bp_effect_mod = ccb::domains::character::get_bp_effect_mod( char_self );
     constexpr float BP_EFFECT_INT_TO_FLOAT_MULT = 0.0001f;
     const float bp_item_effect_mod = bp_effect_mod * BP_EFFECT_INT_TO_FLOAT_MULT;
 
@@ -1612,17 +1616,17 @@ void Character::update_circulation_resistance()
     // DOI: 10.1111/j.1365-2702.2005.01494.x
     // when prone, 8% higher than standing.
     float bp_stance_mod = 0.0f;
-    if( is_prone() ) {
+    if( char_self.is_prone() ) {
         bp_stance_mod = 0.08f;
     }
 
-    body_state_.circulation_resistance = 1.0f + bp_item_effect_mod + bp_stance_mod;
+    char_self.body_state().circulation_resistance = 1.0f + bp_item_effect_mod + bp_stance_mod;
 }
 
-void Character::update_circulation()
+void ccb::domains::character::update_circulation( Character &char_self )
 {
-    update_circulation_resistance();
-    body_state_.circulation = get_bloodvol_index() * get_heartrate_index() * get_circulation_resistance();
+    ccb::domains::character::update_circulation_resistance( char_self );
+    char_self.body_state().circulation = ccb::domains::character::get_bloodvol_index( char_self ) * ccb::domains::character::get_heartrate_index( char_self ) * ccb::domains::character::get_circulation_resistance( char_self );
     //Incredibly annoying debug function - don't forget to comment out before merge!
     //if( circulation < 0.8 ) {
     //    debugmsg( "Low blood pressure: " + std::to_string(circulation_resistance) + " " + std::to_string(
@@ -1636,37 +1640,37 @@ void Character::update_circulation()
     //              get_bloodvol_index() ) + " " + std::to_string( get_heartrate_index() ) );
 }
 
-float Character::get_respiration_rate() const
+float ccb::domains::character::get_respiration_rate( const Character &char_self )
 {
-    return body_state_.respiration_rate;
+    return char_self.body_state().respiration_rate;
 }
 
-int Character::get_respiration_effect_mod() const
+int ccb::domains::character::get_respiration_effect_mod( const Character &char_self )
 {
-    return body_state_.resp_rate_effect_mod;
+    return char_self.body_state().resp_rate_effect_mod;
 }
 
-void Character::modify_respiration_effect_mod( int mod )
+void ccb::domains::character::modify_respiration_effect_mod( Character &char_self,  int mod )
 {
-    body_state_.resp_rate_effect_mod += mod;
+    char_self.body_state().resp_rate_effect_mod += mod;
 }
 
-void Character::set_respiration_effect_mod( int mod )
+void ccb::domains::character::set_respiration_effect_mod( Character &char_self,  int mod )
 {
-    body_state_.resp_rate_effect_mod = mod;
+    char_self.body_state().resp_rate_effect_mod = mod;
 }
 
-void Character::update_respiration_rate()
+void ccb::domains::character::update_respiration_rate( Character &char_self )
 {
-    const int effect_mod = get_respiration_effect_mod();
+    const int effect_mod = ccb::domains::character::get_respiration_effect_mod( char_self );
     constexpr float RESP_EFFECT_INT_TO_FLOAT_MULT = 0.0001f;
-    body_state_.respiration_rate = 1.0f + effect_mod * RESP_EFFECT_INT_TO_FLOAT_MULT;
+    char_self.body_state().respiration_rate = 1.0f + effect_mod * RESP_EFFECT_INT_TO_FLOAT_MULT;
 }
 
-bool Character::has_sub_bodypart( const sub_bodypart_id &sbp ) const
+bool ccb::domains::character::has_sub_bodypart( const Character &char_self,  const sub_bodypart_id &sbp )
 {
     bool character_has_sub_part = false;
-    for( const bodypart_id &part : get_all_body_parts() ) {
+    for( const bodypart_id &part : char_self.get_all_body_parts() ) {
         for( const sub_bodypart_id sub_part : part->sub_parts ) {
             if( sub_part == sbp ) {
                 character_has_sub_part = true;

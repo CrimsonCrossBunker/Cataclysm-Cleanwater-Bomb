@@ -31,6 +31,9 @@
 #include "type_id.h"
 #include "units.h"
 #include "walking.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -63,7 +66,7 @@ int reference_speed_bonus( const Character &who, const int pre_enchant_override 
     if( who.weight_carried() > weight_cap ) {
         total -= 25 * ( who.weight_carried() - weight_cap ) / weight_cap;
     }
-    total -= who.get_pain_penalty().speed;
+    total -= ccb::domains::character::get_pain_penalty( who ).speed;
     if( who.get_thirst() > 40 ) {
         total += who.thirst_speed_penalty( who.get_thirst() );
     }
@@ -88,7 +91,7 @@ int reference_speed_bonus( const Character &who, const int pre_enchant_override 
 
 float reference_dodge( const Character &who )
 {
-    if( !who.can_try_dodge().success() ) {
+    if( !ccb::domains::character::can_try_dodge( who ).success() ) {
         return 0.0f;
     }
     float ret = who.get_dodge_base() + who.get_dodge_bonus();
@@ -104,12 +107,12 @@ float reference_dodge( const Character &who )
     if( speed_stat < 100 ) {
         ret *= speed_stat / 100.0f;
     }
-    ret *= who.get_stamina_dodge_modifier();
+    ret *= ccb::domains::character::get_stamina_dodge_modifier( who );
     ret *= who.get_limb_score( limb_score_reaction );
-    ret *= who.get_modifier( character_modifier_limb_dodge_mod );
+    ret *= ccb::domains::character::get_modifier( who,  character_modifier_limb_dodge_mod );
     ret /= anatomy( who.get_all_body_parts() ).get_size_ratio( anatomy_human_anatomy );
     ret *= clamp(
-               1.0 + 0.05 * std::log( std::clamp( who.get_sensitive(), 1, 250 ) / 100.0 ) / std::log( 2.5 ),
+               1.0 + 0.05 * std::log( std::clamp( ccb::domains::character::get_sensitive( who ), 1, 250 ) / 100.0 ) / std::log( 2.5 ),
                0.95, 1.05 );
     return std::max( 0.0f, ret );
 }
@@ -171,7 +174,7 @@ TEST_CASE( "modifier_stack_dodge_equivalence", "[modifier_stack][refactor_safety
                     dummy.set_str_base( str_val );
                     dummy.set_dex_base( dex_val );
                     dummy.set_skill_level( skill_dodge, 5 );
-                    dummy.set_dodges_left( 1 );
+                    ccb::domains::character::set_dodges_left( dummy,  1 );
                     if( skate_mode >= 1 ) {
                         dummy.wear_item( item( itype_test_rollerskates ), false );
                     }

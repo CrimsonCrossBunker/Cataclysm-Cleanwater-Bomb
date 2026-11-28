@@ -38,6 +38,8 @@
 #include "visitable.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace veh_utils
 {
@@ -114,7 +116,7 @@ bool repair_part( map &here, vehicle &veh, vehicle_part &pt, Character &who )
                                   ? vp.install_requirements()
                                   : vp.repair_requirements() * pt.get_base().repairable_levels();
 
-    const bool require_reach = !who.is_npc() || who.is_player_controlled();
+    const bool require_reach = !who.is_npc() || ccb::domains::character::is_player_controlled( who );
     const temp_crafting_inventory &inv = who.crafting_inventory( who.pos_bub(), pickup_range,
                                          require_reach );
     temp_crafting_inventory map_inv;
@@ -131,7 +133,7 @@ bool repair_part( map &here, vehicle &veh, vehicle_part &pt, Character &who )
     // consume items extracting any base item (which we will need if replacing broken part)
     item base( vp.base_item );
     for( const auto &e : reqs.get_components() ) {
-        for( item &obj : who.consume_items( who.select_item_component( e, 1, map_inv ), 1,
+        for( item &obj : who.consume_items( ccb::domains::character::select_item_component( who,  e, 1, map_inv ), 1,
                                             is_crafting_component ) ) {
             if( obj.typeId() == vp.base_item ) {
                 base = obj;
@@ -140,7 +142,7 @@ bool repair_part( map &here, vehicle &veh, vehicle_part &pt, Character &who )
     }
 
     for( const auto &e : reqs.get_tools() ) {
-        who.consume_tools( who.select_tool_component( e, 1, map_inv ), 1 );
+        ccb::domains::character::consume_tools( who,  ccb::domains::character::select_tool_component( who,  e, 1, map_inv ), 1 );
     }
 
     who.invalidate_crafting_inventory();

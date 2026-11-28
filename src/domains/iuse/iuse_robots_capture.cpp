@@ -143,6 +143,7 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_docile( "docile" );
@@ -314,7 +315,7 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
 
 std::optional<int> iuse::capture_monster_veh( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( !it->has_flag( flag_VEHICLE ) ) {

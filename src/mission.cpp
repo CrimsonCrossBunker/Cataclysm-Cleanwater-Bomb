@@ -44,6 +44,9 @@
 #include "talker.h"
 #include "temp_crafting_inventory.h"
 #include "visitable.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -233,7 +236,7 @@ std::unordered_set<itype_id> present_mission_items( const std::unordered_set<ity
         return VisitResponse::NEXT;
     } );
     for( const itype_id &target : software_targets ) {
-        if( player_character.count_softwares( target ) > 0 ) {
+        if( ccb::domains::character::count_softwares( player_character,  target ) > 0 ) {
             result.insert( target );
         }
     }
@@ -528,7 +531,7 @@ void mission::assign( Character &u )
         return;
     }
     player_id = u.getID();
-    u.on_mission_assignment( *this );
+    ccb::domains::character::on_mission_assignment( u,  *this );
     if( status != mission_status::yet_to_start ) {
         return;
     }
@@ -538,7 +541,7 @@ void mission::assign( Character &u )
         const mission *current = find( mission_id, true );
         return owner && current == this && current->identity_generation() == generation;
     };
-    const kill_statistics &kills = u.get_kill_statistics();
+    const kill_statistics &kills = ccb::domains::character::get_kill_statistics( u );
     if( type->goal == MGOAL_KILL_MONSTER_TYPE && monster_type != mtype_id::NULL_ID() ) {
         kill_count_to_reach = kills.kill_count( monster_type ) + monster_kill_goal;
     } else if( type->goal == MGOAL_KILL_MONSTER_SPEC ) {
@@ -607,7 +610,7 @@ void mission::finish_failure( Character &who )
     // Consume before calling out: a repeated process() or saved result cannot
     // replay a partially executed phase.
     failure_effects_pending = false;
-    who.on_mission_finished( *this );
+    ccb::domains::character::on_mission_finished( who,  *this );
     if( fail_phase ) {
         fail_phase( this, who );
     }
@@ -678,7 +681,7 @@ void mission::wrap_up( Character &player_character )
 
     status = mission_status::success;
     nemesis_respawn_pending = false;
-    player_character.on_mission_finished( *this );
+    ccb::domains::character::on_mission_finished( player_character,  *this );
     std::vector<item_comp> comps;
     switch( type->goal ) {
         case MGOAL_FIND_ITEM_GROUP: {
@@ -731,7 +734,7 @@ void mission::wrap_up( Character &player_character )
             if( item_sought.is_software() ) {
                 int consumed = 0;
                 while( consumed < item_count ) {
-                    const bool consumed_item = player_character.consume_software_container( type->item_id );
+                    const bool consumed_item = ccb::domains::character::consume_software_container( player_character,  type->item_id );
                     if( !live() ) {
                         return;
                     }
@@ -752,7 +755,7 @@ void mission::wrap_up( Character &player_character )
         }
         break;
         case MGOAL_FIND_ANY_ITEM:
-            player_character.remove_mission_items( uid );
+            ccb::domains::character::remove_mission_items( player_character,  uid );
             break;
         case MGOAL_FIND_MONSTER: {
             Creature *found_creature = g->get_creature_if( [&]( const Creature & critter ) {
@@ -887,7 +890,7 @@ bool mission::is_complete( const character_id &_npc_id,
                 }
             } );
             if( software ) {
-                found_quantity += player_character.count_softwares( type->item_id );
+                found_quantity += ccb::domains::character::count_softwares( player_character,  type->item_id );
             }
             if( charges ) {
                 return player_character.charges_of( type->item_id ) + found_quantity >= item_count;
@@ -898,7 +901,7 @@ bool mission::is_complete( const character_id &_npc_id,
         return true;
 
         case MGOAL_FIND_ANY_ITEM:
-            return player_character.has_mission_item( uid ) && ( !npc_id.is_valid() || npc_id == _npc_id );
+            return ccb::domains::character::has_mission_item( player_character,  uid ) && ( !npc_id.is_valid() || npc_id == _npc_id );
 
         case MGOAL_FIND_MONSTER:
             if( npc_id.is_valid() && npc_id != _npc_id ) {
@@ -936,10 +939,10 @@ bool mission::is_complete( const character_id &_npc_id,
             return step >= 1;
 
         case MGOAL_KILL_MONSTER_TYPE:
-            return player_character.get_kill_statistics().kill_count( monster_type ) >= kill_count_to_reach;
+            return ccb::domains::character::get_kill_statistics( player_character ).kill_count( monster_type ) >= kill_count_to_reach;
 
         case MGOAL_KILL_MONSTER_SPEC:
-            return player_character.get_kill_statistics().kill_count( monster_species ) >= kill_count_to_reach;
+            return ccb::domains::character::get_kill_statistics( player_character ).kill_count( monster_species ) >= kill_count_to_reach;
 
         case MGOAL_CONDITION: {
             std::unique_ptr<talker> beta;

@@ -32,6 +32,7 @@
 #include "trap.h"
 #include "farming.h"
 #include "submap.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const item_group_id
 Item_spawn_data_SUS_trash_forest_no_manmade( "SUS_trash_forest_no_manmade" );
@@ -337,7 +338,7 @@ std::unique_ptr<activity_actor> fertilize_plant_activity_actor::deserialize( Jso
 
 std::optional<itype_id> multi_farm_activity_actor::query_fertilizer( Character &you )
 {
-    std::vector<item_location> f_inv = you.cache_get_items_with( flag_FERTILIZER );
+    std::vector<item_location> f_inv = ccb::domains::character::cache_get_items_with( you,  flag_FERTILIZER );
     if( f_inv.empty() ) {
         add_msg( m_info, _( "You have no fertilizer." ) );
         return std::nullopt;

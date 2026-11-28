@@ -135,6 +135,9 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const character_modifier_id character_modifier_obstacle_climb_mod( "obstacle_climb_mod" );
 static const climbing_aid_id climbing_aid_furn_CLIMBABLE( "furn_CLIMBABLE" );
@@ -180,7 +183,7 @@ bool iexamine::can_hack( Character &you )
         add_msg( _( "You cannot read!" ) );
         return false;
     }
-    item &best_hacking = you.best_item_with_quality( qual_HACK );
+    item &best_hacking = ccb::domains::character::best_item_with_quality( you,  qual_HACK );
     if( best_hacking.is_null() || !item_location{you, &best_hacking}->ammo_sufficient( &you ) ) {
         add_msg( _( "You don't have a hacking tool with enough charges!" ) );
         return false;
@@ -195,7 +198,7 @@ bool iexamine::try_start_hacking( Character &you, const tripoint_bub_ms &examp )
     if( !can_hack( you ) ) {
         return false;
     } else {
-        item_location hacking_tool = item_location{you, &you.best_item_with_quality( qual_HACK )};
+        item_location hacking_tool = item_location{you, &ccb::domains::character::best_item_with_quality( you,  qual_HACK )};
         hacking_tool->consume_tool_uses( 1, here, hacking_tool.pos_bub( here ), &you );
         you.assign_activity( hacking_activity_actor( hacking_tool ) );
         you.mind().activity.placement = here.get_abs( examp );
@@ -390,7 +393,7 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
                                                weapon->tname() );
         if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
                 "iexamine::chainfence_unwield", unwield_prompt ) ) {
-            if( !you.unwield() ) {
+            if( !ccb::domains::character::unwield( you ) ) {
                 return;
             }
         } else {
@@ -424,11 +427,11 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
             move_cost = 300; // Most common move cost for barricades pre-change.
         }
     } else if( you.has_trait( trait_ARACHNID_ARMS_OK ) &&
-               !you.wearing_fitting_on( bodypart_id( "torso" ) ) ) {
+               !ccb::domains::character::wearing_fitting_on( you,  bodypart_id( "torso" ) ) ) {
         add_msg( _( "Climbing this obstacle is trivial for one such as you." ) );
         move_cost = 75; // Yes, faster than walking.  6-8 limbs are impressive.
     } else if( you.has_trait( trait_INSECT_ARMS_OK ) &&
-               !you.wearing_fitting_on( bodypart_id( "torso" ) ) ) {
+               !ccb::domains::character::wearing_fitting_on( you,  bodypart_id( "torso" ) ) ) {
         add_msg( _( "You quickly scale the fence." ) );
         move_cost = 90;
     } else if( you.has_proficiency( proficiency_prof_parkour ) ) {
@@ -446,8 +449,8 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
                              sfx::get_heard_volume( player_character.pos_bub() ) );
     add_msg_debug( debugmode::DF_IEXAMINE,
                    "Move cost to vault: %d, limb score modifier %.1f", move_cost,
-                   you.get_modifier( character_modifier_obstacle_climb_mod ) );
-    move_cost /= you.get_modifier( character_modifier_obstacle_climb_mod );
+                   ccb::domains::character::get_modifier( you,  character_modifier_obstacle_climb_mod ) );
+    move_cost /= ccb::domains::character::get_modifier( you,  character_modifier_obstacle_climb_mod );
     add_msg_debug( debugmode::DF_IEXAMINE,
                    "Final move cost %d", move_cost );
     you.mod_moves( -move_cost );
@@ -474,7 +477,7 @@ void iexamine::bars( Character &you, const tripoint_bub_ms &examp )
     }
     map &here = get_map();
     for( const bodypart_id &bp : you.get_all_body_parts() ) {
-        if( you.encumb( bp ) >= 10 ) {
+        if( ccb::domains::character::encumb( you,  bp ) >= 10 ) {
             add_msg( m_info,
                      _( "Your amorphous body could slip though the %s, but your cumbersome gear can't." ),
                      here.tername( examp ) );

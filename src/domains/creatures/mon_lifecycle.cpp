@@ -1,4 +1,5 @@
 #include "mon_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 static const anatomy_id anatomy_default_anatomy( "default_anatomy" );
 static const efftype_id effect_has_bag( "has_bag" );
@@ -155,7 +156,7 @@ void monster::on_move( const tripoint_abs_ms &old_pos )
         mounted_player->pos_abs() != pos_abs() ) {
         add_msg_debug( debugmode::DF_MONSTER, "Ridden monster %s moved independently and dumped player",
                        get_name() );
-        mounted_player->forced_dismount();
+        ccb::domains::character::forced_dismount( *(mounted_player) );
     }
     if( has_dest() && pos_abs() == get_dest() ) {
         unset_dest();

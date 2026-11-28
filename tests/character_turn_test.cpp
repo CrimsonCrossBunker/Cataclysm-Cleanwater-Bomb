@@ -16,6 +16,7 @@
 #include "player_helpers.h"
 #include "rng.h"
 #include "type_id.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -24,7 +25,7 @@ const efftype_id effect_blind( "blind" );
 void prepare( avatar &actor, int id )
 {
     clear_character( actor );
-    actor.setID( character_id( id ), true );
+    ccb::domains::character::setID( actor,  character_id( id ), true );
     actor.setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ) );
     actor.set_stamina( actor.get_stamina_max() / 2 );
     actor.set_moves( -37 );

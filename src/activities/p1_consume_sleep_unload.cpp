@@ -53,6 +53,9 @@
 #include "vehicle_control.h"
 #include "vehicle_water.h"
 #include "vpart_range.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const activity_id ACT_CONSUME( "ACT_CONSUME" );
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
@@ -113,8 +116,8 @@ void consume_activity_actor::start( player_activity &act, Character &who )
     const item *target = consume_location ? &*consume_location :
                          !consume_item.is_null() ? &consume_item : nullptr;
     const bool allowed = target && ( server_owned ||
-                                     ( ground_continuation && allow_consequences ? who.can_eat( *target ) :
-                                       who.will_eat( *target, who.is_avatar() && !ground_continuation ) ).success() );
+                                     ( ground_continuation && allow_consequences ? ccb::domains::character::can_eat( who,  *target ) :
+                                       ccb::domains::character::will_eat( who,  *target, who.is_avatar() && !ground_continuation ) ).success() );
     if( !allowed ) {
         was_canceled = true;
         if( !target ) {
@@ -124,7 +127,7 @@ void consume_activity_actor::start( player_activity &act, Character &who )
             uistate.consume_uistate.clear();
         }
     }
-    act.moves_total = was_canceled ? 0 : to_moves<int>( who.get_consume_time( *target ) );
+    act.moves_total = was_canceled ? 0 : to_moves<int>( ccb::domains::character::get_consume_time( who,  *target ) );
     act.moves_left = act.moves_total;
 }
 
@@ -154,9 +157,9 @@ void consume_activity_actor::finish( player_activity &act, Character &who )
         if( location && consumes_vehicle_water() ) {
             drink_vehicle_liquid( who, here, location );
         } else if( location ) {
-            who.consume( location, /*force=*/true, owned );
+            ccb::domains::character::consume( who,  location, /*force=*/true, owned );
         } else if( !temporary.is_null() ) {
-            consumed_ground_food = who.consume( temporary, /*force=*/true ) != trinary::NONE;
+            consumed_ground_food = ccb::domains::character::consume( who,  temporary, /*force=*/true ) != trinary::NONE;
         }
     }
     if( !lifetime ) {
@@ -279,7 +282,7 @@ void try_sleep_activity_actor::do_turn( player_activity &act, Character &who )
     if( who.has_effect( effect_sleep ) ) {
         return;
     }
-    if( who.can_sleep() ) {
+    if( ccb::domains::character::can_sleep( who ) ) {
         const character_action_guard lifetime( who );
         who.fall_asleep(); // calls act.set_to_null()
         if( lifetime && !who.has_effect( effect_sleep ) ) {
@@ -308,7 +311,7 @@ void try_sleep_activity_actor::finish( player_activity &act, Character &who )
 
 void try_sleep_activity_actor::canceled( player_activity &, Character &who )
 {
-    if( who.movement_mode_is( move_mode_prone ) ) {
+    if( ccb::domains::character::movement_mode_is( who,  move_mode_prone ) ) {
         who.set_movement_mode( move_mode_walk );
     }
 }
@@ -491,7 +494,7 @@ void unload_activity_actor::unload( Character &who, item_location &target,
     if( it.is_ammo_belt() ) {
         if( it.type->magazine->linkage ) {
             item link( *it.type->magazine->linkage, calendar::turn, qty );
-            if( who.add_or_drop_with_msg( link, true ) ) {
+            if( ccb::domains::character::add_or_drop_with_msg( who,  link, true ) ) {
                 actually_unloaded = true;
             }
         }

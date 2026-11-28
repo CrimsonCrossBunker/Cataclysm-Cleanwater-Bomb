@@ -28,6 +28,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "domains/character/char_health_ops.h"
 
 static const efftype_id effect_meth( "meth" );
 static const efftype_id effect_npc_run_away( "npc_run_away" );
@@ -90,7 +91,7 @@ status_t character_oracle_t::needs_warmth_badly( std::string_view ) const
 status_t character_oracle_t::needs_water_badly( std::string_view ) const
 {
     // NO_NPC_FOOD disables thirst for NPCs.
-    if( !subject->needs_food() ) {
+    if( !ccb::domains::character::needs_food( *(subject) ) ) {
         return status_t::success;
     }
     // Check thirst threshold.
@@ -103,7 +104,7 @@ status_t character_oracle_t::needs_water_badly( std::string_view ) const
 status_t character_oracle_t::needs_food_badly( std::string_view ) const
 {
     // NO_NPC_FOOD disables hunger for NPCs.
-    if( !subject->needs_food() ) {
+    if( !ccb::domains::character::needs_food( *(subject) ) ) {
         return status_t::success;
     }
     // Short-term: stomach empty and actively starving.
@@ -230,7 +231,7 @@ status_t character_oracle_t::can_obtain_warmth( std::string_view ) const
 status_t character_oracle_t::needs_sleep_badly( std::string_view ) const
 {
     // NO_NPC_FOOD disables sleep for NPCs.
-    if( !subject->needs_food() ) {
+    if( !ccb::domains::character::needs_food( *(subject) ) ) {
         return status_t::success;
     }
     // TIRED (191): low enough that off-shift NPCs go to bed early.
@@ -243,7 +244,7 @@ status_t character_oracle_t::needs_sleep_badly( std::string_view ) const
 
 float character_oracle_t::thirst_urgency( std::string_view ) const
 {
-    if( !subject->needs_food() ) {
+    if( !ccb::domains::character::needs_food( *(subject) ) ) {
         return 0.0f;
     }
     // 0 = hydrated, 1 = dehydration death (threshold 1200, character_health.cpp).
@@ -253,7 +254,7 @@ float character_oracle_t::thirst_urgency( std::string_view ) const
 
 float character_oracle_t::hunger_urgency( std::string_view ) const
 {
-    if( !subject->needs_food() ) {
+    if( !ccb::domains::character::needs_food( *(subject) ) ) {
         return 0.0f;
     }
     // 0 = healthy weight, 1 = starvation death (stored_kcal <= 0, character_health.cpp).
@@ -286,7 +287,7 @@ float character_oracle_t::warmth_urgency( std::string_view ) const
 status_t character_oracle_t::can_sleep( std::string_view ) const
 {
     // NO_NPC_FOOD disables sleep for NPCs.
-    if( !subject->needs_food() ) {
+    if( !ccb::domains::character::needs_food( *(subject) ) ) {
         return status_t::failure;
     }
     // Meth is the only hard blocker in Character::can_sleep().
@@ -305,7 +306,7 @@ status_t character_oracle_t::can_sleep( std::string_view ) const
 float character_oracle_t::sleepiness_urgency( std::string_view ) const
 {
     // NO_NPC_FOOD disables sleep for NPCs.
-    if( !subject->needs_food() ) {
+    if( !ccb::domains::character::needs_food( *(subject) ) ) {
         return 0.0f;
     }
     // 0 = rested, 1 = forced unconsciousness (MASSIVE_SLEEPINESS = 1000).

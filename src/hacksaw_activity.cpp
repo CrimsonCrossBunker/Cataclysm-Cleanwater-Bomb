@@ -24,6 +24,7 @@
 #include "tool_activity_target.h"
 #include "translations.h"
 #include "vehicle_tool_use.h"
+#include "domains/character/char_health_ops.h"
 
 namespace
 {
@@ -69,7 +70,7 @@ bool query_hacksaw_work( Character &who, const item &tool, const tripoint_abs_ms
     const int remaining = static_cast<const hacksaw_activity_actor &>( *preview.actor ).moves_left;
     std::string query = string_format( resume ? _( "Resume cutting up metal using your %1$s?" ) :
                                        _( "Cut up metal using your %1$s?" ), tool.tname() );
-    const float weariness = who.exertion_adjusted_move_multiplier( preview.exertion_level() );
+    const float weariness = ccb::domains::character::exertion_adjusted_move_multiplier( who,  preview.exertion_level() );
     const time_duration duration = time_duration::from_turns( remaining * weariness / who.get_speed() );
     query += "\n" + std::string( _( "Time to complete: " ) ) +
              colorize( to_string( duration, true ), c_light_gray );

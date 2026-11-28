@@ -24,6 +24,7 @@
 #include "player_helpers.h"
 #include "point.h"
 #include "type_id.h"
+#include "domains/character/char_movement_ops.h"
 
 static const faction_id faction_your_followers( "your_followers" );
 static const itype_id itype_knife_large( "knife_large" );
@@ -51,7 +52,7 @@ static void reset_caches( int zlev )
     here.update_visibility_cache( zlev );
     here.invalidate_map_cache( zlev );
     here.build_map_cache( zlev );
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
 }
 
 // Phase 1: monster::attack_at SWIM_UNDER position check

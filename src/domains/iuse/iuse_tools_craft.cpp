@@ -143,6 +143,10 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const itype_id itype_splinter( "splinter" );
 static const itype_id itype_stick( "stick" );
@@ -165,7 +169,7 @@ std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms
             _( "This CBM is faulty.  You should mend it first.  Do you want to try?" );
         if( ccb::legacy_frontends::menus::confirm_actor_item_yn(
                 *p, "iuse::pack_cbm_mend", prompt_msg ) ) {
-            p->mend_item( std::move( bionic ) );
+            ccb::domains::character::mend_item( *(p),  std::move( bionic ) );
         }
         return 0;
     }
@@ -217,7 +221,7 @@ std::optional<int> iuse::pack_item( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::lumber( Character *who, item *tool, const tripoint_bub_ms & )
 {
-    if( !who || !tool || !who->is_avatar() || who->cant_do_mounted() ) {
+    if( !who || !tool || !who->is_avatar() || ccb::domains::character::cant_do_mounted( *(who) ) ) {
         return std::nullopt;
     }
     const auto reference = tool->get_safe_reference();
@@ -232,7 +236,7 @@ std::optional<int> iuse::lumber( Character *who, item *tool, const tripoint_bub_
 static std::optional<int> use_chopping_tool( Character *who, item *tool,
         const tripoint_bub_ms &position, adjacent_tool_action action )
 {
-    if( !who || !tool || who->cant_do_mounted() ) {
+    if( !who || !tool || ccb::domains::character::cant_do_mounted( *(who) ) ) {
         return std::nullopt;
     }
     map &here = get_map();
@@ -263,7 +267,7 @@ std::optional<int> iuse::chop_logs( Character *who, item *tool, const tripoint_b
 
 std::optional<int> iuse::oxytorch( Character *p, item *it, const tripoint_bub_ms &position )
 {
-    if( !p || !it || p->cant_do_mounted() ) {
+    if( !p || !it || ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( !p->has_quality( qual_GLARE, 1 ) ) {
@@ -286,7 +290,7 @@ std::optional<int> iuse::oxytorch( Character *p, item *it, const tripoint_bub_ms
 
 std::optional<int> iuse::hacksaw( Character *p, item *it, const tripoint_bub_ms &position )
 {
-    if( !p || !it || p->cant_do_mounted() ) {
+    if( !p || !it || ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( it->has_flag( flag_PSEUDO ) ) {
@@ -305,7 +309,7 @@ std::optional<int> iuse::hacksaw( Character *p, item *it, const tripoint_bub_ms 
 
 std::optional<int> iuse::boltcutters( Character *p, item *it, const tripoint_bub_ms &position )
 {
-    if( !p || !it || p->cant_do_mounted() ) {
+    if( !p || !it || ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     map &here = get_map();
@@ -341,7 +345,7 @@ std::optional<int> iuse::gun_repair( Character *p, item *it, const tripoint_bub_
     if( p->cant_do_underwater() ) {
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     /** @EFFECT_MECHANICS >1 allows gun repair */
@@ -420,7 +424,7 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
             continue;
         }
 
-        p->gunmod_add( *loc, *it );
+        ccb::domains::character::gunmod_add( *(p),  *loc, *it );
         return 0;
     } while( true );
 }
@@ -470,13 +474,13 @@ std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_
     }
 
     if( loc->ammo_remaining( ) ) {
-        if( !p->unload( loc ) ) {
+        if( !ccb::domains::character::unload( *(p),  loc ) ) {
             p->add_msg_if_player( m_info, _( "You cancel unloading the tool." ) );
             return std::nullopt;
         }
     }
 
-    p->toolmod_add( std::move( loc ), item_location( *p, it ) );
+    ccb::domains::character::toolmod_add( *(p),  std::move( loc ), item_location( *p, it ) );
     return 0;
 }
 
@@ -548,7 +552,7 @@ std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & 
         }
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     it = wield_before_use( p, it, _( "Wield the %s and start working?" ) );
@@ -590,7 +594,7 @@ std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & 
             return std::nullopt;
         }
     }
-    if( !p->can_continue_craft( *it ) ) {
+    if( !ccb::domains::character::can_continue_craft( *(p),  *it ) ) {
         return std::nullopt;
     }
     if( !p->has_recipe( &rec ) ) {
@@ -615,12 +619,12 @@ std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & 
 
 std::optional<int> iuse::disassemble( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->cant_do_mounted() || !p->has_item( *it ) ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) || !p->has_item( *it ) ) {
         return std::nullopt;
     }
     // Disassembly owns placement and any wielded-item disposition. Its frontend
     // must select first, before a client or another player's inventory is mutated.
-    p->disassemble( item_location( *p, it ), false );
+    ccb::domains::character::disassemble( *(p),  item_location( *p, it ), false );
 
     return 0;
 }

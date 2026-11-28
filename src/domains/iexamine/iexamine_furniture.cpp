@@ -133,6 +133,7 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const trait_id trait_ILLITERATE( "ILLITERATE" );
 
@@ -387,7 +388,7 @@ void iexamine::sign( Character &you, const tripoint_bub_ms &examp )
                     here.set_signage( examp, signage );
                     you.add_msg_if_player( m_info, spray_painted_message );
                     you.mod_moves( - 20 * signage.length() );
-                    you.consume_tools( tools, 1 );
+                    ccb::domains::character::consume_tools( you,  tools, 1 );
                 }
             } else {
                 you.add_msg_if_player( m_neutral, ignore_message );

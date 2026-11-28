@@ -5,6 +5,7 @@
 #include "character.h"
 #include "player_helpers.h"
 #include "skill.h"
+#include "domains/character/char_health_ops.h"
 
 TEST_CASE( "skill_rust_occurs", "[character][skill]" )
 {
@@ -28,7 +29,7 @@ TEST_CASE( "skill_rust_occurs", "[character][skill]" )
             // Don't starve
             guy.set_stored_kcal( guy.get_healthy_kcal() );
             // Clear thirst and sleepiness
-            guy.environmental_revert_effect();
+            ccb::domains::character::environmental_revert_effect( guy );
             // And sleep deprivation
             guy.set_sleep_deprivation( 0 );
         }

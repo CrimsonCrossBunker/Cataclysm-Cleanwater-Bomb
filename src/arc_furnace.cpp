@@ -16,6 +16,7 @@
 #include "translations.h"
 #include "units.h"
 #include "vpart_position.h"
+#include "domains/character/char_movement_ops.h"
 
 namespace arc_furnace
 {
@@ -93,7 +94,7 @@ bool finish( Character &who, map &here, const completion &choice )
 {
     const tripoint_abs_ms origin = who.pos_abs();
     const tripoint_abs_ms position = choice.target.position;
-    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || who.cant_do_mounted( false ) ||
+    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || ccb::domains::character::cant_do_mounted( who,  false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || origin != choice.origin ||
         origin.z() != position.z() || !here.inbounds( position ) || square_dist( origin, position ) > 1 ||
         get_craft_reservations().provider_tile_reserved( position ) ) {

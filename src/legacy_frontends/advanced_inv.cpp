@@ -80,6 +80,8 @@
 #include "units.h"
 #include "units_utility.h"
 #include "vehicle.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 #if defined(__ANDROID__)
     #include <SDL_keyboard.h>
@@ -193,7 +195,7 @@ advanced_inventory::~advanced_inventory()
     }
     // Only refresh if we exited manually, otherwise we're going to be right back
     if( exit ) {
-        get_player_character().check_item_encumbrance_flag();
+        ccb::domains::character::check_item_encumbrance_flag( get_player_character() );
     }
 }
 
@@ -345,8 +347,8 @@ void advanced_inventory::print_items( side p, bool active )
         } else {
             weight_carried = convert_weight( player_character.weight_carried() );
             weight_capacity = convert_weight( player_character.weight_capacity() );
-            volume_carried = player_character.volume_capacity() - player_character.free_space();
-            volume_capacity = player_character.volume_capacity();
+            volume_carried = ccb::domains::character::volume_capacity( player_character ) - ccb::domains::character::free_space( player_character );
+            volume_capacity = ccb::domains::character::volume_capacity( player_character );
         }
         // align right, so calculate formatted head length
         const std::string formatted_head = string_format( "%.1f/%.1f %s  %s/%s %s",
@@ -948,7 +950,7 @@ bool advanced_inventory::fill_lists_with_pane_items( Character &player_character
             }
             if( dpane.get_area() == AIM_INVENTORY ) {
 
-                if( !player_character.can_stash_partial( *it ) ) {
+                if( !ccb::domains::character::can_stash_partial( player_character,  *it ) ) {
                     continue;
                 }
             } else if( dpane.container &&
@@ -1837,7 +1839,7 @@ bool advanced_inventory::action_move_item( advanced_inv_listitem *sitem,
         exit = true;
     } else {
         if( destarea == AIM_INVENTORY ) {
-            bool can_stash = player_character.can_stash( it_copy );
+            bool can_stash = ccb::domains::character::can_stash( player_character,  it_copy );
             if( !can_stash ) {
                 popup_getkey( _( "You have no space for the %s." ), sitem->items.front()->tname() );
                 return false;
@@ -1937,7 +1939,7 @@ bool advanced_inventory::action_unload( advanced_inv_listitem *sitem,
     do_return_entry();
     // always exit to proc do_return_entry, even when no activity was assigned
     exit = true;
-    return u.unload( src, false, dest );
+    return ccb::domains::character::unload( u,  src, false, dest );
 }
 
 void advanced_inventory::process_action( const std::string &input_action )
@@ -2365,7 +2367,7 @@ bool advanced_inventory::query_charges( aim_location destarea, const advanced_in
     // Check how many items you can stash. extra check because free_volume() doesn't account for pockets the item would not fit .
     if( destarea == AIM_INVENTORY ) {
         int copies_remaining = amount;
-        player_character.can_stash_partial( it, copies_remaining, /*ignore_pkt_settings=*/false );
+        ccb::domains::character::can_stash_partial( player_character,  it, copies_remaining, /*ignore_pkt_settings=*/false );
         amount -= copies_remaining;
         if( amount <= 0 ) {
             popup_getkey( _( "No pocket can contain the %s." ), it.tname() );
@@ -2411,7 +2413,7 @@ bool advanced_inventory::query_charges( aim_location destarea, const advanced_in
     // Inventory has a weight capacity, map and vehicle don't have that
     if( destarea == AIM_INVENTORY || destarea == AIM_WORN || destarea == AIM_WIELD ) {
         const units::mass unitweight = it.weight() / ( by_charges ? it.charges : 1 );
-        const units::mass max_weight = player_character.max_pickup_capacity() -
+        const units::mass max_weight = ccb::domains::character::max_pickup_capacity( player_character ) -
                                        player_character.weight_carried();
         if( unitweight > 0_gram && unitweight * amount > max_weight ) {
             const int weightmax = max_weight / unitweight;

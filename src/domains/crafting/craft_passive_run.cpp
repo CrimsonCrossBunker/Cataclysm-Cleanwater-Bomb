@@ -109,6 +109,8 @@
 #endif
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 using ccb::internal::crafting_split::compose_unattend_message;
 using ccb::internal::crafting_split::craft_actualize_alarm;
@@ -251,7 +253,7 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
     Character *consumer = resolve_consume_crafter( craft, loc );
     if( consumer != nullptr ) {
         const step_source_context src = resolve_step_source( craft, loc );
-        if( !consumer->verify_step_tools( craft, step_idx, src.origin, src.radius,
+        if( !ccb::domains::character::verify_step_tools( *(consumer),  craft, step_idx, src.origin, src.radius,
                                           /*pin_to_map=*/src.present_char == nullptr, !was_paused ) ) {
             craft_enter_env_pause( craft, now, loc );
             return;
@@ -263,7 +265,7 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
     // return below, since craft_check_env_step only restores on qualities: a pause
     // for missing charges must not clear while the charges are still short.
     if( consumer != nullptr ) {
-        if( !consumer->craft_consume_passive_step_tools( craft, now, loc, !was_paused ) ) {
+        if( !ccb::domains::character::craft_consume_passive_step_tools( *(consumer),  craft, now, loc, !was_paused ) ) {
             craft_enter_env_pause( craft, now, loc );
             return;
         }
@@ -402,7 +404,7 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
     const attention_plan plan = idx < static_cast < int >( plans.size() ) ? plans[idx] :
                                 attention_plan{};
 
-    const crafting_cost_context passive_ctx{ crafter.book_bonuses_nearby(),
+    const crafting_cost_context passive_ctx{ ccb::domains::character::book_bonuses_nearby( crafter ),
             compute_tool_speeds( rec, crafter ) };
     const int64_t step_moves = static_cast < int64_t >( rec.step_budget_moves(
             crafter, idx, craft.get_making_batch_size(),
@@ -497,7 +499,7 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
     // Drain the entry (bucket 0) charges now so a passive step pays its entry
     // debit like an active one.  A shortfall pauses the step.
     if( Character *consumer = resolve_consume_crafter( craft, loc ) ) {
-        if( !consumer->craft_consume_passive_step_tools( craft, now, loc ) ) {
+        if( !ccb::domains::character::craft_consume_passive_step_tools( *(consumer),  craft, now, loc ) ) {
             craft_enter_env_pause( craft, now, loc );
         }
     }
@@ -570,7 +572,7 @@ void craft_actualize_scheduled( item &craft, item_wakeup_kind kind, time_point n
     }
 }
 
-void Character::start_craft( craft_command &command, const std::optional < tripoint_bub_ms > &loc,
+void ccb::domains::character::start_craft( Character &char_self,  craft_command &command, const std::optional < tripoint_bub_ms > &loc,
                              std::vector < attention_plan > plans )
 {
     if( command.empty() ) {
@@ -583,12 +585,12 @@ void Character::start_craft( craft_command &command, const std::optional < tripo
         return;
     }
     const recipe &making = craft.get_making();
-    if( static_cast < int >( get_skill_level( command.get_skill_id() ) ) > making.get_skill_cap() ) {
-        handle_skill_warning( command.get_skill_id(), true );
+    if( static_cast < int >( char_self.get_skill_level( command.get_skill_id() ) ) > making.get_skill_cap() ) {
+        ccb::domains::character::handle_skill_warning( char_self,  command.get_skill_id(), true );
     }
 
     if( making.has_attention_steps() ) {
-        craft.set_crafter_id( getID() );
+        craft.set_crafter_id( char_self.getID() );
     }
     if( !plans.empty() ) {
         craft.set_step_plans( std::move( plans ) );
@@ -596,29 +598,29 @@ void Character::start_craft( craft_command &command, const std::optional < tripo
 
     // In case we were wearing something just consumed
     if( !craft.components.empty() ) {
-        calc_encumbrance();
+        char_self.calc_encumbrance();
     }
 
-    item_location craft_in_world = place_craft_or_disassembly( *this, craft, loc,
+    item_location craft_in_world = place_craft_or_disassembly( char_self, craft, loc,
         command.always_start_on_ground(), command.selected_placement() );
 
     if( !craft_in_world ) {
         return;
     }
 
-    if( is_avatar() || command.is_owned_start() ) {
-        assign_activity( craft_activity_actor( craft_in_world, command.is_long(),
-                                               command.is_owned_start() ? this : nullptr ) );
+    if( char_self.is_avatar() || command.is_owned_start() ) {
+        char_self.assign_activity( craft_activity_actor( craft_in_world, command.is_long(),
+                                               command.is_owned_start() ? (&char_self) : nullptr ) );
     } else {
         // set flag to craft
-        craft_in_world.get_item()->set_var( "crafter", identity_.name );
-        assign_activity( multi_craft_activity_actor() );
+        craft_in_world.get_item()->set_var( "crafter", char_self.identity().name );
+        char_self.assign_activity( multi_craft_activity_actor() );
     }
 
     // Morale penalties happen on start, to penalize crafting speed during the craft.
-    making.apply_negative_morale_mods( *this );
+    making.apply_negative_morale_mods( char_self );
 
-    add_msg_player_or_npc(
+    char_self.add_msg_player_or_npc(
         pgettext( "in progress craft", "You start working on the %s." ),
         pgettext( "in progress craft", "<npcname> starts working on the %s." ),
         craft.tname() );

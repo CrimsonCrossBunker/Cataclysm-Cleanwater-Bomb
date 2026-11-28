@@ -11,6 +11,8 @@
 #include "itype.h"
 #include "player_helpers.h"
 #include "value_ptr.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
 static const addiction_id addiction_amphetamine( "amphetamine" );
@@ -89,7 +91,7 @@ static void clear_addictions( Character &u )
     u.set_stim( 0 );
     u.set_painkiller( 0 );
     u.set_pain( 0 );
-    u.set_focus( 100 );
+    ccb::domains::character::set_focus( u,  100 );
 
     REQUIRE( u.get_sleepiness() == 0 );
     REQUIRE( u.get_morale_level() == 0 );
@@ -106,7 +108,7 @@ static int suffer_addiction( const addiction_id &aid, const int intens, Characte
         clear_addictions( u );
         REQUIRE( u.metabolism().addictions.empty() );
         u.metabolism().addictions.emplace_back( aid, intens );
-        REQUIRE( u.addiction_level( aid ) == intens );
+        REQUIRE( ccb::domains::character::addiction_level( u,  aid ) == intens );
         auto add = std::find_if( u.metabolism().addictions.begin(), u.metabolism().addictions.end(), [&aid]( const addiction & a ) {
             return a.type == aid;
         } );
@@ -719,12 +721,12 @@ TEST_CASE( "check_that_items_can_inflict_multiple_addictions", "[addiction]" )
 
     Character &victim = get_player_character();
     clear_character( victim );
-    REQUIRE( !victim.has_addiction( addiction_alcohol ) );
-    REQUIRE( !victim.has_addiction( addiction_caffeine ) );
+    REQUIRE( !ccb::domains::character::has_addiction( victim,  addiction_alcohol ) );
+    REQUIRE( !ccb::domains::character::has_addiction( victim,  addiction_caffeine ) );
     for( int i = 0; i < MIN_ADDICTION_LEVEL; i++ ) {
         item addict_itm = item( itype_test_whiskey_caffenated );
-        REQUIRE( victim.consume( addict_itm, true ) != trinary::NONE );
+        REQUIRE( ccb::domains::character::consume( victim,  addict_itm, true ) != trinary::NONE );
     }
-    CHECK( victim.has_addiction( addiction_alcohol ) );
-    CHECK( victim.has_addiction( addiction_caffeine ) );
+    CHECK( ccb::domains::character::has_addiction( victim,  addiction_alcohol ) );
+    CHECK( ccb::domains::character::has_addiction( victim,  addiction_caffeine ) );
 }

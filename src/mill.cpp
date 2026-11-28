@@ -28,6 +28,9 @@
 #include "rng.h"
 #include "translations.h"
 #include "vpart_position.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 namespace mill
 {
@@ -112,7 +115,7 @@ bool load( Character &who, map &here, const tripoint_bub_ms &tile,
     };
     {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
-        const auto preview = who.preview_crafting_components( { selection }, 1, filter );
+        const auto preview = ccb::domains::character::preview_crafting_components( who,  { selection }, 1, filter );
         if( !preview ) {
             return false;
         }
@@ -133,7 +136,7 @@ bool load( Character &who, map &here, const tripoint_bub_ms &tile,
         return false;
     }
     for( item &entry : materials ) {
-        who.mod_moves( -who.item_handling_cost( entry ) );
+        who.mod_moves( -ccb::domains::character::item_handling_cost( who,  entry ) );
         who.add_msg_if_player( m_info, _( "You carefully place %1$d %2$s in the mill." ), entry.count(),
                                entry.tname( entry.count() ) );
         here.add_item_unprocessed( tile, std::move( entry ) );
@@ -156,7 +159,7 @@ int eject( Character &who, map &here, const tripoint_bub_ms &tile, item &entry, 
         portion.charges = quantity;
     }
     portion.unset_flag( flag_PROCESSING );
-    const int cost = who.item_handling_cost( portion );
+    const int cost = ccb::domains::character::item_handling_cost( who,  portion );
     const std::string name = portion.tname();
     item_location placed;
     const int moved = here.unload_furniture_item( who.pos_bub( here ),
@@ -409,7 +412,7 @@ bool execute( Character &who, map &here, const command &choice,
 {
     const tripoint_abs_ms origin = who.pos_abs();
     const tripoint_abs_ms target = choice.target.position;
-    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 || who.cant_do_mounted( false ) ||
+    if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 || ccb::domains::character::cant_do_mounted( who,  false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || origin != choice.origin ||
         origin.z() != target.z() || !here.inbounds( target ) || square_dist( origin, target ) > 1 ||
         get_craft_reservations().provider_tile_reserved( target ) ||

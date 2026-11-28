@@ -18,6 +18,7 @@
 #include "output.h"
 #include "translation.h"
 #include "translations.h"
+#include "domains/character/char_bionics_ops.h"
 
 static const matype_id style_kicks( "style_kicks" );
 static const matype_id style_none( "style_none" );
@@ -110,8 +111,8 @@ void character_martial_arts::auto_select_style( Character &owner )
         return;
     }
     // Active combat implants supply their own restricted style list.
-    for( const bionic_id &bio : owner.get_bionics() ) {
-        if( !bio->ma_styles.empty() && owner.has_active_bionic( bio ) ) {
+    for( const bionic_id &bio : ccb::domains::character::get_bionics( owner ) ) {
+        if( !bio->ma_styles.empty() && ccb::domains::character::has_active_bionic( owner,  bio ) ) {
             return;
         }
     }

@@ -7,6 +7,7 @@
 #include "mission.h"
 #include "messages.h"
 #include "translations.h"
+#include "domains/character/char_progression_social_ops.h"
 
 std::vector<mission *> Character::get_active_missions() const
 {
@@ -28,64 +29,64 @@ mission *Character::get_active_mission() const
     return identity_.active_mission;
 }
 
-void Character::reset_all_missions()
+void ccb::domains::character::reset_all_missions( Character &char_self )
 {
-    identity_.active_mission = nullptr;
-    identity_.active_missions.clear();
-    identity_.completed_missions.clear();
-    identity_.failed_missions.clear();
+    char_self.identity().active_mission = nullptr;
+    char_self.identity().active_missions.clear();
+    char_self.identity().completed_missions.clear();
+    char_self.identity().failed_missions.clear();
 }
 
-void Character::update_active_mission()
+void ccb::domains::character::update_active_mission( Character &char_self )
 {
-    if( identity_.active_missions.empty() ) {
-        identity_.active_mission = nullptr;
+    if( char_self.identity().active_missions.empty() ) {
+        char_self.identity().active_mission = nullptr;
     } else {
-        identity_.active_mission = identity_.active_missions.front();
+        char_self.identity().active_mission = char_self.identity().active_missions.front();
     }
 }
 
-void Character::on_mission_assignment( mission &new_mission )
+void ccb::domains::character::on_mission_assignment( Character &char_self,  mission &new_mission )
 {
-    if( ( new_mission.is_assigned() && new_mission.get_assigned_player_id() != getID() ) ||
-        std::find( identity_.active_missions.begin(), identity_.active_missions.end(),
-                   &new_mission ) != identity_.active_missions.end() ) {
+    if( ( new_mission.is_assigned() && new_mission.get_assigned_player_id() != char_self.getID() ) ||
+        std::find( char_self.identity().active_missions.begin(), char_self.identity().active_missions.end(),
+                   &new_mission ) != char_self.identity().active_missions.end() ) {
         return;
     }
-    identity_.active_missions.push_back( &new_mission );
-    set_active_mission( new_mission );
+    char_self.identity().active_missions.push_back( &new_mission );
+    char_self.set_active_mission( new_mission );
 }
 
-void Character::on_mission_finished( mission &cur_mission )
+void ccb::domains::character::on_mission_finished( Character &char_self,  mission &cur_mission )
 {
-    if( cur_mission.get_assigned_player_id() != getID() ) {
+    if( cur_mission.get_assigned_player_id() != char_self.getID() ) {
         return;
     }
-    const auto iter = std::find( identity_.active_missions.begin(), identity_.active_missions.end(), &cur_mission );
-    if( iter == identity_.active_missions.end() ) {
+    const auto iter = std::find( char_self.identity().active_missions.begin(), char_self.identity().active_missions.end(), &cur_mission );
+    if( iter == char_self.identity().active_missions.end() ) {
         return; // A repeated notification must not duplicate the completion ledger.
     }
-    identity_.active_missions.erase( iter );
+    char_self.identity().active_missions.erase( iter );
     if( cur_mission.has_failed() ) {
         if( !cur_mission.get_type().invisible_on_complete ) {
-            identity_.failed_missions.push_back( &cur_mission );
+            char_self.identity().failed_missions.push_back( &cur_mission );
         }
-        add_msg_if_player( m_bad, _( "Mission \"%s\" is failed." ), cur_mission.name() );
+        char_self.add_msg_if_player( m_bad, _( "Mission \"%s\" is failed." ), cur_mission.name() );
     } else {
         if( !cur_mission.get_type().invisible_on_complete ) {
-            identity_.completed_missions.push_back( &cur_mission );
+            char_self.identity().completed_missions.push_back( &cur_mission );
         }
-        add_msg_if_player( m_good, _( "Mission \"%s\" is successfully completed." ),
+        char_self.add_msg_if_player( m_good, _( "Mission \"%s\" is successfully completed." ),
                            cur_mission.name() );
     }
-    if( &cur_mission == identity_.active_mission ) {
-        update_active_mission();
+    if( &cur_mission == char_self.identity().active_mission ) {
+        ccb::domains::character::update_active_mission( char_self );
     }
 }
 
-bool Character::has_mission_id( const mission_type_id &miss_id )
+bool ccb::domains::character::has_mission_id( Character &char_self,  const mission_type_id &miss_id )
 {
-    for( mission *miss : identity_.active_missions ) {
+    for( mission *miss : char_self.identity().active_missions ) {
         if( miss->mission_id() == miss_id ) {
             return true;
         }
@@ -105,7 +106,7 @@ void Character::remove_active_mission( mission &cur_mission )
     }
 
     if( &cur_mission == identity_.active_mission ) {
-        update_active_mission();
+        ccb::domains::character::update_active_mission( *this );
     }
     cur_mission.remove_active_world_mission( cur_mission );
 }
@@ -121,23 +122,23 @@ void Character::set_active_mission( mission &cur_mission )
     identity_.active_mission = &cur_mission;
 }
 
-void Character::transfer_missions_to( Character &successor )
+void ccb::domains::character::transfer_missions_to( Character &char_self,  Character &successor )
 {
-    if( &successor == this || !getID().is_valid() || !successor.getID().is_valid() ) {
+    if( &successor == (&char_self) || !char_self.getID().is_valid() || !successor.getID().is_valid() ) {
         return;
     }
-    mission *selected = identity_.active_mission;
+    mission *selected = char_self.identity().active_mission;
     const auto transfer = [&]( const std::vector<mission *> &from, std::vector<mission *> &to,
     bool active ) {
         for( mission *entry : from ) {
-            if( active && entry->is_assigned() && entry->get_assigned_player_id() != getID() ) {
+            if( active && entry->is_assigned() && entry->get_assigned_player_id() != char_self.getID() ) {
                 continue;
             }
             // Old local-takeover saves can retain historical owner IDs in
             // completed entries. Preserve that history without reassigning it.
             // Death releases active assignments. Only adopt released entries
             // from this character's own ledger, not every unassigned world quest.
-            if( entry->get_assigned_player_id() == getID() || ( active && !entry->is_assigned() ) ) {
+            if( entry->get_assigned_player_id() == char_self.getID() || ( active && !entry->is_assigned() ) ) {
                 entry->set_assigned_player_id( successor.getID() );
             }
             if( std::find( to.begin(), to.end(), entry ) == to.end() ) {
@@ -145,10 +146,10 @@ void Character::transfer_missions_to( Character &successor )
             }
         }
     };
-    transfer( identity_.active_missions, successor.identity().active_missions, true );
-    transfer( identity_.completed_missions, successor.identity().completed_missions, false );
-    transfer( identity_.failed_missions, successor.identity().failed_missions, false );
-    reset_all_missions();
+    transfer( char_self.identity().active_missions, successor.identity().active_missions, true );
+    transfer( char_self.identity().completed_missions, successor.identity().completed_missions, false );
+    transfer( char_self.identity().failed_missions, successor.identity().failed_missions, false );
+    ccb::domains::character::reset_all_missions( char_self );
     if( selected && std::find( successor.identity().active_missions.begin(), successor.identity().active_missions.end(),
                                selected ) != successor.identity().active_missions.end() ) {
         successor.set_active_mission( *selected );

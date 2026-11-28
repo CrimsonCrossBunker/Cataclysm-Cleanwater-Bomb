@@ -124,6 +124,7 @@ extern "C" {
 #include "talker_topic.h"
 #include "veh_type.h"
 #include "vehicle.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata::lua_platform
 {
@@ -323,7 +324,7 @@ npc_ptr make_platform_test_npc( const character_id id, const faction_id &owner,
 {
     npc_ptr result = make_shared_fast<npc>();
     result->normalize();
-    result->setID( id, true );
+    ccb::domains::character::setID( *(result),  id, true );
     result->set_fac( owner );
     result->spawn_at_omt( position );
     return result;
@@ -341,9 +342,9 @@ struct platform_npc_dialogue_fixture {
         active_runtime( runtime ),
         services( lua.create_table() ) {
         target.normalize();
-        target.setID( character_id( 1271 ), true );
+        ccb::domains::character::setID( target,  character_id( 1271 ), true );
         speaker.normalize();
-        speaker.setID( character_id( 1272 ), true );
+        ccb::domains::character::setID( speaker,  character_id( 1272 ), true );
         target_handle = cata::lua_platform::game_handle::from_creature(
                             target, { "npc", 1271, 0, 0, 0, {} },
                             runtime, active_world );
@@ -408,10 +409,10 @@ struct platform_registered_dialogue_call_fixture {
         runtime( runtime_identity ), active_runtime( runtime_identity ),
         active_world( world_generation ), services( lua.create_table() ) {
         target.normalize();
-        target.setID( character_id( first_character_id ), true );
+        ccb::domains::character::setID( target,  character_id( first_character_id ), true );
         target.set_attitude( NPCATT_KILL );
         speaker.normalize();
-        speaker.setID( character_id( first_character_id + 1 ), true );
+        ccb::domains::character::setID( speaker,  character_id( first_character_id + 1 ), true );
         target_handle = cata::lua_platform::game_handle::from_creature(
                             target, { "npc", first_character_id, 0, 0, 0, {} },
                             runtime, active_world );
@@ -624,7 +625,7 @@ struct platform_trade_quote_fixture {
                    character_id( buyer_number ), faction_id( "your_followers" ),
                    tripoint_abs_omt{ 220, 220, 0 } ) ) {
         seller.normalize();
-        seller.setID( character_id( seller_number ), true );
+        ccb::domains::character::setID( seller,  character_id( seller_number ), true );
         buyer->identity().cash = std::numeric_limits<int>::max();
         cata::lua_platform::register_npc_handle_identity( *buyer );
 
@@ -784,7 +785,7 @@ struct platform_trade_commit_fixture {
                    character_id( buyer_number ), faction_id( "no_faction" ),
                    tripoint_abs_omt{ 230, 230, 0 } ) ) {
         seller.normalize();
-        seller.setID( character_id( seller_number ), true );
+        ccb::domains::character::setID( seller,  character_id( seller_number ), true );
         buyer->identity().cash = std::numeric_limits<int>::max();
         cata::lua_platform::register_npc_handle_identity( *buyer );
 

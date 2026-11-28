@@ -27,6 +27,10 @@
 #include "weather.h"
 #include "weather_gen.h"
 #include "weather_type.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bodypart_str_id body_part_test_alt_arm_l( "test_alt_arm_l" );
 static const bodypart_str_id body_part_test_bird_foot_l( "test_bird_foot_l" );
@@ -120,27 +124,27 @@ TEST_CASE( "limb_conditional_flags", "[character][encumbrance][limb]" )
     item wing_cover_left( itype_test_winglets_left );
     create_bird_char( dude );
     // Flags are recognized and counted correctly
-    REQUIRE( dude.has_bodypart_with_flag( json_flag_WALL_CLING ) );
-    REQUIRE( dude.count_flag( json_flag_WALL_CLING ) == 2 );
+    REQUIRE( ccb::domains::character::has_bodypart_with_flag( dude,  json_flag_WALL_CLING ) );
+    REQUIRE( ccb::domains::character::count_flag( dude,  json_flag_WALL_CLING ) == 2 );
 
     // Damage the right wing below its health limit, disabling one instance of the flag
     dude.set_part_hp_cur( body_part_test_bird_wing_r, 10 );
-    CHECK( dude.has_bodypart_with_flag( json_flag_WALL_CLING ) );
-    CHECK( dude.count_flag( json_flag_WALL_CLING ) == 1 );
+    CHECK( ccb::domains::character::has_bodypart_with_flag( dude,  json_flag_WALL_CLING ) );
+    CHECK( ccb::domains::character::count_flag( dude,  json_flag_WALL_CLING ) == 1 );
 
     // Encumber the left wing above its enc limit, disabling all flags
     dude.wear_item( wing_cover_left, false );
     REQUIRE( dude.get_part_encumbrance( body_part_test_bird_wing_l ) >= 15 );
-    CHECK( !dude.has_bodypart_with_flag( json_flag_WALL_CLING ) );
-    CHECK( dude.count_flag( json_flag_WALL_CLING ) == 0 );
+    CHECK( !ccb::domains::character::has_bodypart_with_flag( dude,  json_flag_WALL_CLING ) );
+    CHECK( ccb::domains::character::count_flag( dude,  json_flag_WALL_CLING ) == 0 );
 
     // Reset our right wing, flag still is enabled again
     dude.set_part_hp_cur( body_part_test_bird_wing_r, 100 );
-    CHECK( dude.count_flag( json_flag_WALL_CLING ) == 1 );
+    CHECK( ccb::domains::character::count_flag( dude,  json_flag_WALL_CLING ) == 1 );
     // Disable it with a windage effect
     dude.add_effect( effect_winded_arm, 1_hours, body_part_test_bird_wing_r, false, 1, true );
     REQUIRE( dude.get_effects_with_flag( flag_EFFECT_LIMB_DISABLE_CONDITIONAL_FLAGS ).size() == 1 );
-    CHECK( dude.count_flag( json_flag_WALL_CLING ) == 0 );
+    CHECK( ccb::domains::character::count_flag( dude,  json_flag_WALL_CLING ) == 0 );
 
 }
 
@@ -173,7 +177,7 @@ TEST_CASE( "Healing/mending_bonuses", "[character][limb]" )
         dude.set_part_hp_cur( body_part_test_lizard_tail, 10 );
         REQUIRE( dude.get_part_hp_cur( body_part_test_lizard_tail ) < dude.get_part_hp_max(
                      body_part_test_lizard_tail ) );
-        dude.regen( to_turns<int>( 5_minutes ) );
+        ccb::domains::character::regen( dude,  to_turns<int>( 5_minutes ) );
         CHECK( dude.get_part_hp_cur( body_part_test_lizard_tail ) == 11 );
     }
     SECTION( "Mend override" ) {
@@ -181,7 +185,7 @@ TEST_CASE( "Healing/mending_bonuses", "[character][limb]" )
         dude.set_part_hp_cur( body_part_arm_l, 0 );
         REQUIRE( dude.is_limb_broken( body_part_test_lizard_tail ) );
         REQUIRE( dude.is_limb_broken( body_part_arm_l ) );
-        dude.mend( to_turns<int>( 5_minutes ) );
+        ccb::domains::character::mend( dude,  to_turns<int>( 5_minutes ) );
         CHECK( dude.has_effect( effect_mending, body_part_test_lizard_tail ) );
         CHECK( !dude.has_effect( effect_mending, body_part_arm_l ) );
     }
@@ -211,13 +215,13 @@ TEST_CASE( "drying_rate", "[character][limb]" )
     REQUIRE( here.furn( dude.pos_bub() ).id() == furn_str_id::NULL_ID() );
 
     REQUIRE( body_part_arm_l->drying_rate == 1.0f );
-    dude.drench( 100, dude.get_drenching_body_parts(), false );
+    ccb::domains::character::drench( dude,  100, dude.get_drenching_body_parts(), false );
     REQUIRE( dude.get_part_wetness( body_part_arm_l ) == 200 );
 
     // Baseline arm dries in 450ish turns
     int base_dry = 0;
     while( dude.get_part_wetness( body_part_arm_l ) > 0 ) {
-        dude.update_body_wetness( weather_point );
+        ccb::domains::character::update_body_wetness( dude,  weather_point );
         base_dry++;
     }
     // 200 wetness / (1000 drench cap / ~1800 turns ) = 360
@@ -232,7 +236,7 @@ TEST_CASE( "drying_rate", "[character][limb]" )
     REQUIRE( body_part_test_bird_wing_r->drying_rate == 0.5f );
     REQUIRE( dude.get_part_wetness( body_part_test_bird_wing_l ) == 0 );
     REQUIRE( dude.get_part_wetness( body_part_test_bird_wing_r ) == 0 );
-    dude.drench( 100, dude.get_drenching_body_parts(), false );
+    ccb::domains::character::drench( dude,  100, dude.get_drenching_body_parts(), false );
     REQUIRE( dude.get_part_wetness( body_part_test_bird_wing_l ) == 200 );
     REQUIRE( dude.get_part_wetness( body_part_test_bird_wing_r ) == 200 );
 
@@ -240,7 +244,7 @@ TEST_CASE( "drying_rate", "[character][limb]" )
     int low_dry = 0;
     // Filter on the slower drying limb
     while( dude.get_part_wetness( body_part_test_bird_wing_r ) > 0 ) {
-        dude.update_body_wetness( weather_point );
+        ccb::domains::character::update_body_wetness( dude,  weather_point );
         if( dude.get_part_wetness( body_part_test_bird_wing_l ) > 0 ) {
             high_dry++;
         }
@@ -262,16 +266,16 @@ TEST_CASE( "Limb_consumption", "[limb]" )
     const item liquid( itype_test_liquid );
     clear_character( dude, true );
     // Normal chars are normal
-    REQUIRE( dude.get_modifier( character_modifier_liquid_consume_mod ) == 1.0f );
-    REQUIRE( dude.get_modifier( character_modifier_solid_consume_mod ) == 1.0f );
-    const time_duration base_solid = dude.get_consume_time( solid );
-    const time_duration base_liquid = dude.get_consume_time( liquid );
+    REQUIRE( ccb::domains::character::get_modifier( dude,  character_modifier_liquid_consume_mod ) == 1.0f );
+    REQUIRE( ccb::domains::character::get_modifier( dude,  character_modifier_solid_consume_mod ) == 1.0f );
+    const time_duration base_solid = ccb::domains::character::get_consume_time( dude,  solid );
+    const time_duration base_liquid = ccb::domains::character::get_consume_time( dude,  liquid );
     create_bird_char( dude );
     // Testbird chars are birdy
-    REQUIRE( dude.get_modifier( character_modifier_liquid_consume_mod ) == 2.0f );
-    REQUIRE( dude.get_modifier( character_modifier_solid_consume_mod ) == 0.5f );
-    CHECK( dude.get_consume_time( liquid ) == base_liquid * 2 );
-    CHECK( dude.get_consume_time( solid ) == base_solid / 2 );
+    REQUIRE( ccb::domains::character::get_modifier( dude,  character_modifier_liquid_consume_mod ) == 2.0f );
+    REQUIRE( ccb::domains::character::get_modifier( dude,  character_modifier_solid_consume_mod ) == 0.5f );
+    CHECK( ccb::domains::character::get_consume_time( dude,  liquid ) == base_liquid * 2 );
+    CHECK( ccb::domains::character::get_consume_time( dude,  solid ) == base_solid / 2 );
 }
 TEST_CASE( "Limb_armor_coverage", "[character][limb][armor]" )
 {

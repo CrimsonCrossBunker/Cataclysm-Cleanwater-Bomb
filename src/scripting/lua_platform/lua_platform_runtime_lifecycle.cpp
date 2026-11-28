@@ -19,6 +19,7 @@
 #include "lua_platform_handle.h"
 #include "lua_platform_sol.h"
 #include "lua_platform_values.h"
+#include "monster.h"
 #include "vehicle.h"
 #include "scripting/lua_platform/rt_lifecycle/rt_lifecycle_internal.h"
 

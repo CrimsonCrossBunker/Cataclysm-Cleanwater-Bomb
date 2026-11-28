@@ -84,6 +84,7 @@
 #include "vehicle_control.h"
 #include "vertical_movement.h"
 #include "cata_scope_helpers.h"
+#include "domains/character/char_combat_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -257,7 +258,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
                 const auto activity = who.mind().activity.identity_generation();
                 const std::string name = here.has_furn( position ) ? here.furnname( position ) :
                                          here.tername( position );
-                const auto result = who.smash( here, position, theft );
+                const auto result = ccb::domains::character::smash( who,  here, position, theft );
                 if( lifetime && result.did_smash ) {
                     if( result.success ) {
                         who.add_msg_player_or_npc( m_good, _( "You smash the %s to pieces!" ),

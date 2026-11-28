@@ -142,6 +142,8 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static const bionic_id bio_synlungs( "bio_synlungs" );
@@ -166,22 +168,22 @@ static const std::string type_skin_tone( "skin_tone" );
 static const std::string type_facial_hair( "facial_hair" );
 static const std::string type_eye_color( "eye_color" );
 
-void Character::randomize_height()
+void ccb::domains::character::randomize_height( Character &char_self )
 {
     // Height distribution data is taken from CDC distributes statistics for the US population
     // https://github.com/CleverRaven/Cataclysm-DDA/pull/49270#issuecomment-861339732
     const int x = std::round( normal_roll( 168.35, 15.50 ) );
-    identity_.init_height = clamp( x, Character::min_height(), Character::max_height() );
+    char_self.identity().init_height = clamp( x, Character::min_height(), Character::max_height() );
 }
 
-int Character::count_threshold_substitute_traits() const
+int ccb::domains::character::count_threshold_substitute_traits( const Character &char_self )
 {
     int count = 0;
     for( const mutation_branch &mut : mutation_branch::get_all() ) {
-        if( !mut.threshold_substitutes.empty() && has_trait( mut.id ) &&
+        if( !mut.threshold_substitutes.empty() && char_self.has_trait( mut.id ) &&
             std::find_if( mut.threshold_substitutes.begin(), mut.threshold_substitutes.end(),
-        [this]( const trait_id & t ) {
-        return has_trait( t );
+        [&char_self]( const trait_id & t ) {
+        return char_self.has_trait( t );
         } ) != mut.threshold_substitutes.end() ) {
             ++count;
             break;
@@ -195,13 +197,13 @@ int Character::get_oxygen_max() const
     return 30 + ( has_bionic( bio_synlungs ) ? 30 : 2 * get_str() );
 }
 
-void Character::randomize_heartrate()
+void ccb::domains::character::randomize_heartrate( Character &char_self )
 {
     // assume starting character is sedentary so we have some room to go down for cardio hr lowering
-    body_state_.avg_nat_bpm = rng_normal( 70, 90 );
+    char_self.body_state().avg_nat_bpm = rng_normal( 70, 90 );
 }
 
-void Character::randomize_blood()
+void ccb::domains::character::randomize_blood( Character &char_self )
 {
     // Blood type distribution data is taken from this study on blood types of
     // COVID-19 patients presented to five major hospitals in Massachusetts:
@@ -224,35 +226,35 @@ void Character::randomize_blood()
     for( const std::tuple<double, blood_type, bool> &type : blood_type_distribution ) {
         cumulative_prob += std::get<0>( type );
         if( x <= cumulative_prob ) {
-            body_state_.my_blood_type = std::get<1>( type );
-            body_state_.blood_rh_factor = std::get<2>( type );
+            char_self.body_state().my_blood_type = std::get<1>( type );
+            char_self.body_state().blood_rh_factor = std::get<2>( type );
             return;
         }
     }
-    body_state_.my_blood_type = blood_type::blood_AB;
-    body_state_.blood_rh_factor = false;
+    char_self.body_state().my_blood_type = blood_type::blood_AB;
+    char_self.body_state().blood_rh_factor = false;
 }
-void Character::randomize_cosmetics()
+void ccb::domains::character::randomize_cosmetics( Character &char_self )
 {
-    randomize_cosmetic_trait( type_hair_color );
-    randomize_cosmetic_trait( type_hair_style );
-    randomize_cosmetic_trait( type_skin_tone );
-    randomize_cosmetic_trait( type_eye_color );
+    ccb::domains::character::randomize_cosmetic_trait( char_self,  type_hair_color );
+    ccb::domains::character::randomize_cosmetic_trait( char_self,  type_hair_style );
+    ccb::domains::character::randomize_cosmetic_trait( char_self,  type_skin_tone );
+    ccb::domains::character::randomize_cosmetic_trait( char_self,  type_eye_color );
     //arbitrary 50% chance to add beard to male characters
-    if( identity_.male && one_in( 2 ) ) {
-        randomize_cosmetic_trait( type_facial_hair );
+    if( char_self.identity().male && one_in( 2 ) ) {
+        ccb::domains::character::randomize_cosmetic_trait( char_self,  type_facial_hair );
     } else {
-        set_mutation( trait_FACIAL_HAIR_NONE );
+        char_self.set_mutation( trait_FACIAL_HAIR_NONE );
     }
 }
 
-void Character::starting_inv_damage_worn( int days )
+void ccb::domains::character::starting_inv_damage_worn( Character &char_self,  int days )
 {
     //damage equipment depending on days passed
     int chances_to_damage = std::max( days / 14 + rng( -3, 3 ), 0 );
     do {
         std::vector<item *> worn_items;
-        inventory_.worn.inv_dump( worn_items );
+        char_self.inventory_state().worn.inv_dump( worn_items );
         if( !worn_items.empty() ) {
             item *to_damage = random_entry( worn_items );
             int damage_count = rng( 1, 3 );
@@ -261,7 +263,7 @@ void Character::starting_inv_damage_worn( int days )
                 destroy = to_damage->inc_damage();
                 if( destroy ) {
                     //if the clothing was destroyed in a simulated "dangerous situation", all contained items are lost
-                    i_rem( to_damage );
+                    char_self.i_rem( to_damage );
                 }
             } while( damage_count-- > 0 && !destroy );
         }
@@ -313,18 +315,18 @@ std::string Character::disp_name( bool possessive, bool capitalize_first ) const
             capitalize_first ) : as_npc()->display_name( possessive );
 }
 
-std::string Character::disp_profession() const
+std::string ccb::domains::character::disp_profession( const Character &char_self )
 {
-    if( !identity_.custom_profession.empty() ) {
-        return identity_.custom_profession;
+    if( !char_self.identity().custom_profession.empty() ) {
+        return char_self.identity().custom_profession;
     }
-    if( is_npc() && as_npc()->myclass != npc_class_id::NULL_ID() ) {
-        if( identity_.play_name_suffix ) {
-            return identity_.play_name_suffix.value();
+    if( char_self.is_npc() && char_self.as_npc()->myclass != npc_class_id::NULL_ID() ) {
+        if( char_self.identity().play_name_suffix ) {
+            return char_self.identity().play_name_suffix.value();
         }
     }
-    if( identity_.prof != nullptr && identity_.prof != profession::generic() ) {
-        return identity_.prof->gender_appropriate_name( identity_.male );
+    if( char_self.identity().prof != nullptr && char_self.identity().prof != profession::generic() ) {
+        return char_self.identity().prof->gender_appropriate_name( char_self.identity().male );
     }
     return "";
 }
@@ -436,10 +438,10 @@ nc_color Character::symbol_color() const
 
 
 
-void Character::reset_chargen_attributes()
+void ccb::domains::character::reset_chargen_attributes( Character &char_self )
 {
-    identity_.init_age = 25;
-    identity_.init_height = 175;
+    char_self.identity().init_age = 25;
+    char_self.identity().init_height = 175;
 }
 
 int Character::base_age() const
@@ -447,9 +449,9 @@ int Character::base_age() const
     return identity_.init_age;
 }
 
-void Character::set_base_age( int age )
+void ccb::domains::character::set_base_age( Character &char_self,  int age )
 {
-    identity_.init_age = age;
+    char_self.identity().init_age = age;
 }
 
 void Character::mod_base_age( int mod )
@@ -464,11 +466,11 @@ int Character::age( time_point when ) const
     return identity_.init_age + years_since_cataclysm;
 }
 
-std::string Character::age_string( time_point when ) const
+std::string ccb::domains::character::age_string( const Character &char_self,  time_point when )
 {
     //~ how old the character is in years. try to limit number of characters to fit on the screen
     std::string unformatted = _( "%d years" );
-    return string_format( unformatted, age( when ) );
+    return string_format( unformatted, char_self.age( when ) );
 }
 
 namespace
@@ -514,21 +516,21 @@ void Character::set_base_height( int height )
     identity_.init_height = height;
 }
 
-void Character::mod_base_height( int mod )
+void ccb::domains::character::mod_base_height( Character &char_self,  int mod )
 {
-    identity_.init_height += mod;
+    char_self.identity().init_height += mod;
 }
 
-std::string Character::height_string() const
+std::string ccb::domains::character::height_string( const Character &char_self )
 {
     const bool metric = get_option < std::string > ( "DISTANCE_UNITS" ) == "metric";
 
     if( metric ) {
         std::string metric_string = _( "%d cm" );
-        return string_format( metric_string, height() );
+        return string_format( metric_string, char_self.height() );
     }
 
-    int total_inches = std::round( height() / 2.54 );
+    int total_inches = std::round( char_self.height() / 2.54 );
     int feet = std::floor( total_inches / 12 );
     int remainder_inches = total_inches % 12;
     return string_format( "%d\'%d\"", feet, remainder_inches );
@@ -543,16 +545,16 @@ int Character::height() const
                            limits.min_height, limits.max_height );
 }
 
-int Character::base_bmr() const
+int ccb::domains::character::base_bmr( const Character &char_self )
 {
     /**
     Values are for males, and average!
     */
     const int equation_constant = 5;
-    const int weight_factor = units::to_gram < int > ( bodyweight() / 100.0 );
-    const int height_factor = 6.25 * height();
-    const int age_factor = 5 * age();
-    return metabolic_rate_base() * ( weight_factor + height_factor - age_factor + equation_constant );
+    const int weight_factor = units::to_gram < int > ( ccb::domains::character::bodyweight( char_self ) / 100.0 );
+    const int height_factor = 6.25 * char_self.height();
+    const int age_factor = 5 * char_self.age();
+    return ccb::domains::character::metabolic_rate_base( char_self ) * ( weight_factor + height_factor - age_factor + equation_constant );
 }
 
 
@@ -583,14 +585,14 @@ int Character::intimidation() const
 
 
 
-bool Character::empathizes_with_species( const species_id &species ) const
+bool ccb::domains::character::empathizes_with_species( const Character &char_self,  const species_id &species )
 {
-    if( has_flag( json_flag_CANNIBAL ) || has_flag( json_flag_PSYCHOPATH ) ||
-        has_flag( json_flag_SAPIOVORE ) ) {
+    if( char_self.has_flag( json_flag_CANNIBAL ) || char_self.has_flag( json_flag_PSYCHOPATH ) ||
+        char_self.has_flag( json_flag_SAPIOVORE ) ) {
         return false;
     }
     // Negative empathy list.  Takes precedence over positive traits or human
-    for( const trait_id &mut : get_functioning_mutations() ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         const mutation_branch &mut_data = mut.obj();
         if( std::find( mut_data.no_empathize_with.begin(), mut_data.no_empathize_with.end(),
                        species ) != mut_data.no_empathize_with.end() ) {
@@ -604,7 +606,7 @@ bool Character::empathizes_with_species( const species_id &species ) const
     }
 
     // positive empathy list
-    for( const trait_id &mut : get_functioning_mutations() ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         const mutation_branch &mut_data = mut.obj();
         if( std::find( mut_data.empathize_with.begin(), mut_data.empathize_with.end(),
                        species ) != mut_data.empathize_with.end() ) {
@@ -616,75 +618,75 @@ bool Character::empathizes_with_species( const species_id &species ) const
     return false;
 }
 
-bool Character::empathizes_with_monster( const mtype_id &monster ) const
+bool ccb::domains::character::empathizes_with_monster( const Character &char_self,  const mtype_id &monster )
 {
-    if( has_flag( json_flag_CANNIBAL ) || has_flag( json_flag_PSYCHOPATH ) ||
-        has_flag( json_flag_SAPIOVORE ) ) {
+    if( char_self.has_flag( json_flag_CANNIBAL ) || char_self.has_flag( json_flag_PSYCHOPATH ) ||
+        char_self.has_flag( json_flag_SAPIOVORE ) ) {
         return false;
     }
     for( species_id species : monster->species ) {
-        if( empathizes_with_species( species ) ) {
+        if( ccb::domains::character::empathizes_with_species( char_self,  species ) ) {
             return true;
         }
     }
     // used since this method is called on corpse ids, which are null for npc corpses.
-    if( monster == mtype_id::NULL_ID() && empathizes_with_species( species_HUMAN ) ) {
+    if( monster == mtype_id::NULL_ID() && ccb::domains::character::empathizes_with_species( char_self,  species_HUMAN ) ) {
         return true;
     }
     return false;
 }
 
-void Character::record_mental_metric_guilt_kill()
+void ccb::domains::character::record_mental_metric_guilt_kill( Character &char_self )
 {
-    mind_.mental_metric_guilt_kills++;
-    maybe_gain_insensitivity();
+    char_self.mind().mental_metric_guilt_kills++;
+    ccb::domains::character::maybe_gain_insensitivity( char_self );
 }
 
-void Character::record_mental_metric_human_dissection()
+void ccb::domains::character::record_mental_metric_human_dissection( Character &char_self )
 {
-    mind_.mental_metric_human_dissections++;
+    char_self.mind().mental_metric_human_dissections++;
 }
 
-void Character::record_mental_metric_cannibalism()
+void ccb::domains::character::record_mental_metric_cannibalism( Character &char_self )
 {
-    mind_.mental_metric_cannibalism++;
+    char_self.mind().mental_metric_cannibalism++;
 }
 
-int Character::insensitivity_score() const
+int ccb::domains::character::insensitivity_score( const Character &char_self )
 {
     const int days_survived = std::max( to_days < int > ( calendar::turn -
         calendar::start_of_cataclysm ),
                                         0 );
-    return mind_.mental_metric_guilt_kills * 5 +
-           std::max( std::min( mind_.mental_metric_human_dissections, 100 ) * 10,
-                     has_proficiency( proficiency_prof_dissect_humans ) ? 125 : 0 ) +
-           std::min( get_kill_statistics().monster_kill_count(), 5000 ) / 10 +
+    return char_self.mind().mental_metric_guilt_kills * 5 +
+           std::max( std::min( char_self.mind().mental_metric_human_dissections, 100 ) * 10,
+                     char_self.has_proficiency( proficiency_prof_dissect_humans ) ? 125 : 0 ) +
+           std::min( ccb::domains::character::get_kill_statistics( char_self ).monster_kill_count(), 5000 ) / 10 +
            days_survived * 2 +
-           std::min( mind_.mental_metric_cannibalism, 100 );
+           std::min( char_self.mind().mental_metric_cannibalism, 100 );
 }
 
-void Character::maybe_gain_insensitivity()
+void ccb::domains::character::maybe_gain_insensitivity( Character &char_self )
 {
-    if( has_trait( trait_INSENSITIVITY ) ) {
+    if( char_self.has_trait( trait_INSENSITIVITY ) ) {
         return;
     }
 
     const int days_survived = std::max( to_days < int > ( calendar::turn -
         calendar::start_of_cataclysm ),
                                         0 );
-    if( days_survived < 30 || get_kill_statistics().monster_kill_count() < 100 ||
-        mind_.mental_metric_guilt_kills < 50 ||
-        ( mind_.mental_metric_human_dissections < 1 &&
-          !has_proficiency( proficiency_prof_dissect_humans ) ) ) {
+    if( days_survived < 30 || ccb::domains::character::get_kill_statistics( char_self ).monster_kill_count() < 100 ||
+        char_self.mind().mental_metric_guilt_kills < 50 ||
+        ( char_self.mind().mental_metric_human_dissections < 1 &&
+          !char_self.has_proficiency( proficiency_prof_dissect_humans ) ) ) {
         return;
     }
 
-    if( insensitivity_score() < 1000 ) {
+    if( ccb::domains::character::insensitivity_score( char_self ) < 1000 ) {
         return;
     }
 
-    set_mutation( trait_INSENSITIVITY );
-    add_msg_if_player( m_neutral, _( "The horror has become routine." ) );
+    char_self.set_mutation( trait_INSENSITIVITY );
+    char_self.add_msg_if_player( m_neutral, _( "The horror has become routine." ) );
 }
 
 

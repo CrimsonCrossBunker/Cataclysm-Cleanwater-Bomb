@@ -114,6 +114,8 @@
 #include "walking.h"
 #include "weakpoint.h"
 #include "weather.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -509,7 +511,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
             ccb::internal::game_split::cancel_auto_move( who, _( "You're about to stop hauling!" ) ) ) {
             return point_rel_sm::zero;
         } else {
-            who.stop_hauling();
+            ccb::domains::character::stop_hauling( who );
         }
     }
     who.setpos( here, dest_loc );
@@ -602,7 +604,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
 
     // Traps!
     // Try to detect.
-    who.search_surroundings();
+    ccb::domains::character::search_surroundings( who );
     if( who.is_mounted() ) {
         here.creature_on_trap( *who.body_state().mounted_creature );
     } else {
@@ -617,7 +619,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         !( who.is_mounted() || ( who.body_state().in_vehicle && here.veh_at( who.pos_bub() ) &&
                                  here.veh_at( who.pos_bub() )->vehicle().can_float( here ) ) ) &&
         !who.has_flag( json_flag_WATERWALKING ) ) {
-        who.drench( 80, who.get_drenching_body_parts( false, false ),
+        ccb::domains::character::drench( who,  80, who.get_drenching_body_parts( false, false ),
                     false );
     }
 

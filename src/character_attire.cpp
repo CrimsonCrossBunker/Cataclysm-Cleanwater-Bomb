@@ -60,6 +60,12 @@
 #include "translations.h"
 #include "value_ptr.h"
 #include "viewer.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const damage_type_id damage_heat( "heat" );
 
@@ -187,7 +193,7 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
     if( !it.has_flag( flag_OVERSIZE ) && !it.has_flag( flag_INTEGRATED ) &&
         !it.has_flag( flag_SEMITANGIBLE ) && !it.has_flag( flag_MORPHIC ) &&
         !it.has_flag( flag_UNRESTRICTED ) ) {
-        for( const trait_id &mut : get_functioning_mutations() ) {
+        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
             const mutation_branch &branch = mut.obj();
             if( branch.conflicts_with_item( it ) ) {
                 return ret_val<void>::make_failure( is_avatar() ?
@@ -249,7 +255,7 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
         }
     }
 
-    if( it.has_flag( flag_RESTRICT_HANDS ) && !has_min_manipulators() ) {
+    if( it.has_flag( flag_RESTRICT_HANDS ) && !ccb::domains::character::has_min_manipulators( *this ) ) {
         return ret_val<void>::make_failure( ( is_avatar() ? _( "You don't have enough arms to wear that." )
                                               : string_format( _( "%s doesn't have enough arms to wear that." ), get_name() ) ) );
     }
@@ -306,7 +312,7 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
 std::optional<std::list<item>::iterator>
 Character::wear( int pos, bool interactive )
 {
-    return wear( item_location( *this, &i_at( pos ) ), interactive );
+    return wear( item_location( *this, &ccb::domains::character::i_at( *this,  pos ) ), interactive );
 }
 
 std::optional<std::list<item>::iterator>
@@ -461,11 +467,11 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
                 _( "<npcname> puts on their %s." ),
                 to_wear.tname() );
         }
-        guy.mod_moves( -guy.item_wear_cost( to_wear ) );
+        guy.mod_moves( -ccb::domains::character::item_wear_cost( guy,  to_wear ) );
 
         if( !quiet ) {
             for( const bodypart_id &bp : guy.get_all_body_parts() ) {
-                if( to_wear.covers( bp ) && guy.encumb( bp ) >= 40 ) {
+                if( to_wear.covers( bp ) && ccb::domains::character::encumb( guy,  bp ) >= 40 ) {
                     guy.add_msg_if_player( m_warning,
                                            bp == body_part_eyes ?
                                            _( "Your %s are very encumbered!  %s" ) : _( "Your %s is very encumbered!  %s" ),
@@ -498,9 +504,9 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
     }
 
     if( do_calc_encumbrance ) {
-        guy.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( guy );
         guy.calc_encumbrance();
-        guy.calc_discomfort();
+        ccb::domains::character::calc_discomfort( guy );
     }
 
     if( to_wear.is_rigid() || to_wear.is_ablative() ) {
@@ -550,7 +556,7 @@ std::optional<std::list<item>::iterator> Character::wear_item( const item &to_we
         bool interactive, bool do_calc_encumbrance, bool do_sort_items, bool quiet )
 {
     invalidate_inventory_validity_cache();
-    invalidate_leak_level_cache();
+    ccb::domains::character::invalidate_leak_level_cache( *this );
     const auto ret = can_wear( to_wear );
     if( !ret.success() ) {
         if( interactive ) {
@@ -567,30 +573,30 @@ int Character::amount_worn( const itype_id &id ) const
     return inventory_.worn.amount_worn( id );
 }
 
-bool Character::wear_transferred_item( item_location &source, Character &donor )
+bool ccb::domains::character::wear_transferred_item( Character &char_self,  item_location &source, Character &donor )
 {
     if( !source || !source.held_by( donor ) ||
-        ( &donor == this && !is_wielding( *source ) ) ||
+        ( &donor == (&char_self) && !char_self.is_wielding( *source ) ) ||
         resolve_item_source( donor, get_map(), capture_item_source( donor, source ) ) != source ) {
         return false;
     }
     item prepared = *source;
-    prepared.set_owner( *this );
-    inventory_.worn.check_rigid_sidedness( prepared );
-    inventory_.worn.one_per_layer_sidedness( prepared );
-    if( !can_wear( prepared ).success() ) {
+    prepared.set_owner( char_self );
+    char_self.inventory_state().worn.check_rigid_sidedness( prepared );
+    char_self.inventory_state().worn.one_per_layer_sidedness( prepared );
+    if( !char_self.can_wear( prepared ).success() ) {
         return false;
     }
-    invalidate_inventory_validity_cache();
-    invalidate_leak_level_cache();
-    inventory_.worn.wear_item( *this, prepared, false, true, true, false, &source );
+    char_self.invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_leak_level_cache( char_self );
+    char_self.inventory_state().worn.wear_item( char_self, prepared, false, true, true, false, &source );
     // The source is debited before a wear callback can consume the new item.
     return !source;
 }
 
-int Character::item_wear_cost( const item &it ) const
+int ccb::domains::character::item_wear_cost( const Character &char_self,  const item &it )
 {
-    double mv = item_handling_cost( it );
+    double mv = ccb::domains::character::item_handling_cost( char_self,  it );
 
     for( layer_level layer : it.get_layer() ) {
         switch( layer ) {
@@ -617,7 +623,7 @@ int Character::item_wear_cost( const item &it ) const
         }
     }
 
-    mv *= std::max( it.get_avg_encumber( *this ) / 10.0, 1.0 );
+    mv *= std::max( it.get_avg_encumber( char_self ) / 10.0, 1.0 );
 
     return mv;
 }
@@ -634,7 +640,7 @@ ret_val<void> Character::can_takeoff( const item &it, const std::list<item> *res
                                             _( "You can't remove a part of your body." ) :
                                             _( "<npcname> can't remove a part of their body." ) );
     }
-    if( res == nullptr && !get_dependent_worn_items( it ).empty() ) {
+    if( res == nullptr && !ccb::domains::character::get_dependent_worn_items( *this,  it ).empty() ) {
         return ret_val<void>::make_failure( !is_npc() ?
                                             _( "You can't take off power armor while wearing other power armor components." ) :
                                             _( "<npcname> can't take off power armor while wearing other power armor components." ) );
@@ -662,10 +668,10 @@ bool Character::takeoff( item_location loc, std::list<item> *res )
                                _( "<npcname> takes off their %s." ),
                                name );
 
-        recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( *this );
         calc_encumbrance();
         inventory_.worn.recalc_ablative_blocking( this );
-        calc_discomfort();
+        ccb::domains::character::calc_discomfort( *this );
         body_state_.recoil = MAX_RECOIL;
         return true;
     } else {
@@ -675,7 +681,7 @@ bool Character::takeoff( item_location loc, std::list<item> *res )
 
 bool Character::takeoff( int pos )
 {
-    item_location loc = item_location( *this, &i_at( pos ) );
+    item_location loc = item_location( *this, &ccb::domains::character::i_at( *this,  pos ) );
     return takeoff( loc );
 }
 
@@ -684,9 +690,9 @@ bool Character::is_wearing( const itype_id &it ) const
     return inventory_.worn.is_worn( it );
 }
 
-bool Character::is_wearing_on_bp( const itype_id &it, const bodypart_id &bp ) const
+bool ccb::domains::character::is_wearing_on_bp( const Character &char_self,  const itype_id &it, const bodypart_id &bp )
 {
-    return inventory_.worn.is_wearing_on_bp( it, bp );
+    return char_self.inventory_state().worn.is_wearing_on_bp( it, bp );
 }
 
 bool Character::worn_with_flag( const flag_id &f, const bodypart_id &bp ) const
@@ -699,34 +705,34 @@ bool Character::worn_with_flag( const flag_id &f ) const
     return inventory_.worn.worn_with_flag( f );
 }
 
-item Character::item_worn_with_flag( const flag_id &f, const bodypart_id &bp ) const
+item ccb::domains::character::item_worn_with_flag( const Character &char_self,  const flag_id &f, const bodypart_id &bp )
 {
-    return inventory_.worn.item_worn_with_flag( f, bp );
+    return char_self.inventory_state().worn.item_worn_with_flag( f, bp );
 }
 
-item Character::item_worn_with_flag( const flag_id &f ) const
+item ccb::domains::character::item_worn_with_flag( const Character &char_self,  const flag_id &f )
 {
-    return inventory_.worn.item_worn_with_flag( f );
+    return char_self.inventory_state().worn.item_worn_with_flag( f );
 }
 
-item *Character::item_worn_with_id( const itype_id &i )
+item *ccb::domains::character::item_worn_with_id( Character &char_self,  const itype_id &i )
 {
-    return inventory_.worn.item_worn_with_id( i );
+    return char_self.inventory_state().worn.item_worn_with_id( i );
 }
 
-bool Character::wearing_something_on( const bodypart_id &bp ) const
+bool ccb::domains::character::wearing_something_on( const Character &char_self,  const bodypart_id &bp )
 {
-    return inventory_.worn.wearing_something_on( bp );
+    return char_self.inventory_state().worn.wearing_something_on( bp );
 }
 
-bool Character::wearing_fitting_on( const bodypart_id &bp ) const
+bool ccb::domains::character::wearing_fitting_on( const Character &char_self,  const bodypart_id &bp )
 {
-    return inventory_.worn.wearing_fitting_on( bp );
+    return char_self.inventory_state().worn.wearing_fitting_on( bp );
 }
 
-bool Character::is_barefoot() const
+bool ccb::domains::character::is_barefoot( const Character &char_self )
 {
-    return inventory_.worn.is_barefoot();
+    return char_self.inventory_state().worn.is_barefoot();
 }
 
 std::optional<const item *> outfit::item_worn_with_inv_let( const char invlet ) const
@@ -778,18 +784,18 @@ side outfit::is_wearing_shoes( const bodypart_id &bp ) const
     }
 }
 
-bool Character::is_wearing_shoes( const side &check_side ) const
+bool ccb::domains::character::is_wearing_shoes( const Character &char_self,  const side &check_side )
 {
     side side_covered = side::num_sides;
     bool any_left_foot_is_covered = false;
     bool any_right_foot_is_covered = false;
 
-    for( const bodypart_id &part : get_all_body_parts() ) {
+    for( const bodypart_id &part : char_self.get_all_body_parts() ) {
         // Is any right|left foot...
         if( !part->has_type( bp_type::foot ) ) {
             continue;
         }
-        side_covered = inventory_.worn.is_wearing_shoes( part );
+        side_covered = char_self.inventory_state().worn.is_wearing_shoes( part );
 
         // early return if we've found a match
         switch( side_covered ) {
@@ -823,36 +829,36 @@ bool Character::is_wearing_shoes( const side &check_side ) const
     return false;
 }
 
-bool Character::is_worn_item_visible( std::list<item>::const_iterator worn_item ) const
+bool ccb::domains::character::is_worn_item_visible( const Character &char_self,  std::list<item>::const_iterator worn_item )
 {
     const body_part_set worn_item_body_parts = worn_item->get_covered_body_parts();
-    return inventory_.worn.is_worn_item_visible( worn_item, worn_item_body_parts );
+    return char_self.inventory_state().worn.is_worn_item_visible( worn_item, worn_item_body_parts );
 }
 
-std::list<item_location> Character::get_visible_worn_items() const
+std::list<item_location> ccb::domains::character::get_visible_worn_items( const Character &char_self )
 {
-    return const_cast<outfit &>( inventory_.worn ).get_visible_worn_items( *this );
+    return const_cast<outfit &>( char_self.inventory_state().worn ).get_visible_worn_items( char_self );
 }
 
-double Character::armwear_factor() const
+double ccb::domains::character::armwear_factor( const Character &char_self )
 {
     double ret = 0;
-    if( wearing_something_on( body_part_arm_l ) ) {
+    if( ccb::domains::character::wearing_something_on( char_self,  body_part_arm_l ) ) {
         ret += .5;
     }
-    if( wearing_something_on( body_part_arm_r ) ) {
+    if( ccb::domains::character::wearing_something_on( char_self,  body_part_arm_r ) ) {
         ret += .5;
     }
     return ret;
 }
 
-int Character::shoe_type_count( const itype_id &it ) const
+int ccb::domains::character::shoe_type_count( const Character &char_self,  const itype_id &it )
 {
     int ret = 0;
-    if( is_wearing_on_bp( it, body_part_foot_l ) ) {
+    if( ccb::domains::character::is_wearing_on_bp( char_self,  it, body_part_foot_l ) ) {
         ret++;
     }
-    if( is_wearing_on_bp( it, body_part_foot_r ) ) {
+    if( ccb::domains::character::is_wearing_on_bp( char_self,  it, body_part_foot_r ) ) {
         ret++;
     }
     return ret;
@@ -902,11 +908,11 @@ bool outfit::check_rigid_change_side( item &it, const Character &guy ) const
     return true;
 }
 
-bool Character::change_side( item &it, bool interactive )
+bool ccb::domains::character::change_side( Character &char_self,  item &it, bool interactive )
 {
     if( !it.is_sided() ) {
         if( interactive ) {
-            add_msg_player_or_npc( m_info,
+            char_self.add_msg_player_or_npc( m_info,
                                    _( "You cannot swap the side on which your %s is worn." ),
                                    _( "<npcname> cannot swap the side on which their %s is worn." ),
                                    it.tname() );
@@ -914,11 +920,11 @@ bool Character::change_side( item &it, bool interactive )
         return false;
     }
 
-    if( !inventory_.worn.one_per_layer_change_side( it, *this ) ) {
+    if( !char_self.inventory_state().worn.one_per_layer_change_side( it, char_self ) ) {
         return false;
     }
 
-    if( !inventory_.worn.check_rigid_change_side( it, *this ) ) {
+    if( !char_self.inventory_state().worn.check_rigid_change_side( it, char_self ) ) {
         return false;
     }
 
@@ -926,45 +932,45 @@ bool Character::change_side( item &it, bool interactive )
     it.swap_side();
 
     if( interactive ) {
-        add_msg_player_or_npc( m_info, _( "You swap the side on which your %s is worn." ),
+        char_self.add_msg_player_or_npc( m_info, _( "You swap the side on which your %s is worn." ),
                                _( "<npcname> swaps the side on which their %s is worn." ),
                                it.tname() );
     }
 
-    mod_moves( -250 );
-    calc_encumbrance();
-    calc_discomfort();
+    char_self.mod_moves( -250 );
+    char_self.calc_encumbrance();
+    ccb::domains::character::calc_discomfort( char_self );
 
     return true;
 }
 
-bool Character::change_side( item_location &loc, bool interactive )
+bool ccb::domains::character::change_side( Character &char_self,  item_location &loc, bool interactive )
 {
-    if( !loc || !is_worn( *loc ) ) {
+    if( !loc || !char_self.is_worn( *loc ) ) {
         if( interactive ) {
-            add_msg_player_or_npc( m_info,
+            char_self.add_msg_player_or_npc( m_info,
                                    _( "You are not wearing that item." ),
                                    _( "<npcname> isn't wearing that item." ) );
         }
         return false;
     }
 
-    return change_side( *loc, interactive );
+    return ccb::domains::character::change_side( char_self,  *loc, interactive );
 }
 
-bool Character::is_wearing_power_armor( bool *hasHelmet ) const
+bool ccb::domains::character::is_wearing_power_armor( const Character &char_self,  bool *hasHelmet )
 {
-    return inventory_.worn.is_wearing_power_armor( hasHelmet );
+    return char_self.inventory_state().worn.is_wearing_power_armor( hasHelmet );
 }
 
-bool Character::is_wearing_active_power_armor() const
+bool ccb::domains::character::is_wearing_active_power_armor( const Character &char_self )
 {
-    return inventory_.worn.is_wearing_active_power_armor();
+    return char_self.inventory_state().worn.is_wearing_active_power_armor();
 }
 
-bool Character::is_wearing_active_optcloak() const
+bool ccb::domains::character::is_wearing_active_optcloak( const Character &char_self )
 {
-    return inventory_.worn.is_wearing_active_optcloak();
+    return char_self.inventory_state().worn.is_wearing_active_optcloak();
 }
 
 static void layer_item( std::map<bodypart_id, encumbrance_data> &vals, const item &it,
@@ -1222,7 +1228,7 @@ std::list<item_location> outfit::get_visible_worn_items( const Character &guy )
 {
     std::list<item_location> result;
     for( auto i = worn.begin(), end = worn.end(); i != end; ++i ) {
-        if( guy.is_worn_item_visible( i ) ) {
+        if( ccb::domains::character::is_worn_item_visible( guy,  i ) ) {
             item_location loc_here( const_cast<Character &>( guy ), &*i );
             result.emplace_back( loc_here );
         }
@@ -1990,14 +1996,14 @@ void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
             const sub_bodypart_id armor_sbp = sbp;
             // if the armor location has ablative armor apply that first
             if( armor.is_ablative() ) {
-                guy.ablative_armor_absorb( elem, armor, armor_sbp, roll, damage_armor );
+                ccb::domains::character::ablative_armor_absorb( guy,  elem, armor, armor_sbp, roll, damage_armor );
             }
 
             // if not already destroyed to an armor absorb
-            destroy = guy.armor_absorb( elem, armor, bp, armor_sbp, roll, damage_armor );
+            destroy = ccb::domains::character::armor_absorb( guy,  elem, armor, bp, armor_sbp, roll, damage_armor );
             // for the torso we also need to consider if it hits anything hanging off the character or their neck
             if( secondary_sbp != sub_bodypart_id() && !destroy ) {
-                destroy = guy.armor_absorb( elem, armor, bp, secondary_sbp, roll, damage_armor );
+                destroy = ccb::domains::character::armor_absorb( guy,  elem, armor, bp, secondary_sbp, roll, damage_armor );
             }
         }
 
@@ -2127,7 +2133,7 @@ std::unordered_set<bodypart_id> outfit::where_discomfort( const Character &guy )
 
                 // need to go through each locations under location to check if it's covered, since secondary locations can cover multiple underlying locations
                 for( const sub_bodypart_str_id &under_sbp : sbp->locations_under ) {
-                    if( covered_sbps.count( under_sbp ) != 1 && guy.has_sub_bodypart( sbp ) ) {
+                    if( covered_sbps.count( under_sbp ) != 1 && ccb::domains::character::has_sub_bodypart( guy,  sbp ) ) {
                         guy.add_msg_if_player(
                             string_format( _( "<color_c_red>The %s rubs uncomfortably against your unpadded %s.</color>" ),
                                            i.display_name(), under_sbp->name ) );
@@ -2263,7 +2269,7 @@ void outfit::on_item_wear( Character &guy )
         if( clothing.relic_data && clothing.type->relic_data ) {
             clothing.relic_data = clothing.type->relic_data;
         }
-        guy.on_item_wear( clothing );
+        ccb::domains::character::on_item_wear( guy,  clothing );
     }
 }
 
@@ -2352,15 +2358,15 @@ void outfit::prepare_bodymap_info( bodygraph_info &info, const bodypart_id &bp,
             // these are included in the worn list so that players aren't confused about why body parts are warm
             // but not included in the later coverage and encumbrance calculations
             if( ( bp == body_part_hand_l || bp == body_part_hand_r ) && armor.has_flag( flag_POCKETS ) &&
-                person.can_use_pockets() ) {
+                ccb::domains::character::can_use_pockets( person ) ) {
                 //~ name of a clothing/armor item, indicating it has pockets providing hand warmth
                 info.worn_names.push_back( string_format( _( "%s (pockets)" ), armor.tname() ) );
             }
-            if( bp == body_part_head && armor.has_flag( flag_HOOD ) && person.can_use_hood() ) {
+            if( bp == body_part_head && armor.has_flag( flag_HOOD ) && ccb::domains::character::can_use_hood( person ) ) {
                 //~ name of a clothing/armor item, indicating it has a hood providing head warmth
                 info.worn_names.push_back( string_format( _( "%s (hood)" ), armor.tname() ) );
             }
-            if( bp == body_part_mouth && armor.has_flag( flag_COLLAR ) && person.can_use_collar() ) {
+            if( bp == body_part_mouth && armor.has_flag( flag_COLLAR ) && ccb::domains::character::can_use_collar( person ) ) {
                 // collars don't cover or encumber, but do conditionally provide warmth
                 //~ name of a clothing/armor item, indicating it has a collar providing mouth warmth
                 info.worn_names.push_back( string_format( _( "%s (collar)" ), armor.tname() ) );
@@ -2588,18 +2594,18 @@ static void get_all_pockets_with_constraints_in_loc_recursive( const item_locati
     }
 }
 
-std::vector<pocket_with_constraint> Character::get_all_pockets_with_constraints(
+std::vector<pocket_with_constraint> ccb::domains::character::get_all_pockets_with_constraints( Character &char_self, 
     const std::function<bool( const item_pocket & )> &include_pocket,
     const std::function<bool( const item_pocket & )> &check_pocket_tree
 )
 {
     std::vector<pocket_with_constraint> ret;
-    item_location carried_item = get_wielded_item();
+    item_location carried_item = char_self.get_wielded_item();
     if( carried_item != item_location::nowhere ) {
         get_all_pockets_with_constraints_in_loc_recursive( carried_item, include_pocket, check_pocket_tree,
                 ret );
     }
-    for( item_location &worn_loc : top_items_loc() ) {
+    for( item_location &worn_loc : ccb::domains::character::top_items_loc( char_self ) ) {
         if( worn_loc != item_location::nowhere ) {
             get_all_pockets_with_constraints_in_loc_recursive( worn_loc, include_pocket, check_pocket_tree,
                     ret );
@@ -2608,7 +2614,7 @@ std::vector<pocket_with_constraint> Character::get_all_pockets_with_constraints(
     return ret;
 }
 
-std::vector<pocket_data_with_parent> Character::get_all_pocket_with_parent(
+std::vector<pocket_data_with_parent> ccb::domains::character::get_all_pocket_with_parent( Character &char_self, 
     const std::function<bool( const item_pocket * )> &filter,
     const std::function<bool( const pocket_data_with_parent &a, const pocket_data_with_parent &b )>
     *sort_func )
@@ -2621,11 +2627,11 @@ std::vector<pocket_data_with_parent> Character::get_all_pocket_with_parent(
     };
 
     std::list<item_location> locs;
-    item_location carried_item = get_wielded_item();
+    item_location carried_item = char_self.get_wielded_item();
     if( carried_item != item_location::nowhere ) {
         locs.emplace_back( carried_item );
     }
-    for( item_location &worn_loc : top_items_loc( ) ) {
+    for( item_location &worn_loc : ccb::domains::character::top_items_loc( char_self  ) ) {
         if( worn_loc != item_location::nowhere ) {
             locs.emplace_back( worn_loc );
         }
@@ -2727,7 +2733,7 @@ void outfit::add_stash( Character &guy, const item &newit, int &remaining_charge
         &sort_f = [&temp_it]( const pocket_data_with_parent & a, const pocket_data_with_parent & b ) {
             return b.pocket_ptr->better_pocket( *a.pocket_ptr, temp_it, false );
         };
-        pockets_with_parent = guy.get_all_pocket_with_parent( pocket_filter, &sort_f );
+        pockets_with_parent = ccb::domains::character::get_all_pocket_with_parent( guy,  pocket_filter, &sort_f );
 
         const int amount = remaining_charges;
         int num_contained = 0;

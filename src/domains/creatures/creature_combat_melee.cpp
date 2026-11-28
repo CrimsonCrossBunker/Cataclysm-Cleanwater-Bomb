@@ -38,6 +38,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "weakpoint.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const anatomy_id anatomy_human_anatomy( "human_anatomy" );
 static const damage_type_id damage_acid( "acid" );
@@ -188,7 +190,7 @@ void Creature::deal_melee_hit( Creature *source, int hit_spread, bool critical_h
     dealt_dam = deal_damage( source, bp_hit, d, attack_copy );
     dealt_dam.bp_hit = bp_hit;
     if( Character *character = as_character() ) {
-        character->check_mounted_balance( dealt_dam.total_damage() );
+        ccb::domains::character::check_mounted_balance( *(character),  dealt_dam.total_damage() );
     }
 }
 
@@ -419,7 +421,7 @@ bool Creature::attack_air( const tripoint_bub_ms &p )
         item_location cur_weapon = as_character()->used_weapon();
         item cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
         move_cost = as_character()->attack_speed( cur_weap ) * ( 1 /
-            as_character()->exertion_adjusted_move_multiplier( EXTRA_EXERCISE ) );
+            ccb::domains::character::exertion_adjusted_move_multiplier( *(as_character()),  EXTRA_EXERCISE ) );
     }
     mod_moves( -move_cost );
 

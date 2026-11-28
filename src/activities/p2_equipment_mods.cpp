@@ -26,6 +26,8 @@
 #include "rng.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const activity_id ACT_GUNMOD_ADD( "ACT_GUNMOD_ADD" );
 static const activity_id ACT_WEAR( "ACT_WEAR" );
@@ -49,18 +51,18 @@ void outfit_swap_actor::start( player_activity &act, Character &who )
         outfit_item = who.get_wielded_item();
     }
     item fake_storage( outfit_item->typeId() );
-    for( const item_location &worn_item : who.get_visible_worn_items() ) {
-        act.moves_total += who.item_handling_cost( *worn_item ); // Cost of taking it off
-        act.moves_total += who.item_store_cost( *worn_item, fake_storage ); // And putting it away
+    for( const item_location &worn_item : ccb::domains::character::get_visible_worn_items( who ) ) {
+        act.moves_total += ccb::domains::character::item_handling_cost( who,  *worn_item ); // Cost of taking it off
+        act.moves_total += ccb::domains::character::item_store_cost( who,  *worn_item, fake_storage ); // And putting it away
     }
     for( const item *clothing : outfit_item->all_items_top() ) {
         auto ret = who.can_wear( *clothing );
         // Note this is checking if we can put something new on, but it might conflict with our current clothing, causing a
         // spurious failure. Maybe we should strip the player first?
         if( ret.success() ) {
-            act.moves_total += who.item_wear_cost( *clothing );
+            act.moves_total += ccb::domains::character::item_wear_cost( who,  *clothing );
         } else {
-            act.moves_total += who.item_retrieve_cost( *clothing, *outfit_item );
+            act.moves_total += ccb::domains::character::item_retrieve_cost( who,  *clothing, *outfit_item );
             // Dropping takes no time? So I guess that's all we need
         }
     }
@@ -80,7 +82,7 @@ void outfit_swap_actor::finish( player_activity &act, Character &who )
     }
     // Taken-off items are put in this temporary list, then naturally deleted from the world when the function returns.
     std::list<item> it_list;
-    for( item_location &worn_item : who.top_items_loc() ) {
+    for( item_location &worn_item : ccb::domains::character::top_items_loc( who ) ) {
         if( !static_cast<bool>( worn_item ) ) {
             //Due to the eoc triggered who.takeoff, the item may become invalid.
             continue;
@@ -176,9 +178,9 @@ void haircut_activity_actor::finish( player_activity &act, Character &who )
                                "p2_equipment_mods::haircut_finish",
                                _( "Change what?" ), options, true );
         if( choice == 0 ) {
-            who.customize_appearance( customize_appearance_choice::HAIR );
+            ccb::domains::character::customize_appearance( who,  customize_appearance_choice::HAIR );
         } else if( choice == 1 ) {
-            who.customize_appearance( customize_appearance_choice::HAIR_F );
+            ccb::domains::character::customize_appearance( who,  customize_appearance_choice::HAIR_F );
         }
     }
     act.set_to_null();
@@ -630,7 +632,7 @@ void wash_activity_actor::finish( player_activity &act, Character &p )
                     pocket->unset_flag( flag_FILTHY );
                 }
             }
-            p.on_worn_item_washed( *filthy_item );
+            ccb::domains::character::on_worn_item_washed( p,  *filthy_item );
         }
     }
 

@@ -66,6 +66,7 @@
 #include "type_id.h"
 
 #include "current_map.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -433,7 +434,7 @@ void spawn_remote_player( const std::string &name, const peer_admission &admissi
     // assign one explicitly here. Loaded NPCs may already have a valid id from
     // their save file; assign_npc_id() is safe to call regardless.
     if( !remote->getID().is_valid() ) {
-        remote->setID( g->assign_npc_id() );
+        ccb::domains::character::setID( *(remote),  g->assign_npc_id() );
     }
     remote->body_state().in_vehicle = false;
     remote->body_state().controlling_vehicle = false;

@@ -20,6 +20,9 @@
 #include "string_formatter.h"
 #include "type_id.h"
 #include "visitable.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const trait_id trait_ALBINO( "ALBINO" );
 static const trait_id trait_ANTIFRUIT( "ANTIFRUIT" );
@@ -61,18 +64,18 @@ static std::vector<trait_id> next_subset( const std::vector<trait_id> &set )
 static bool try_set_traits( const std::vector<trait_id> &traits )
 {
     avatar &player_character = get_avatar();
-    player_character.clear_mutations();
-    player_character.add_traits(); // mandatory prof/scen traits
+    ccb::domains::character::clear_mutations( player_character );
+    ccb::domains::character::add_traits( player_character ); // mandatory prof/scen traits
     std::vector<trait_id> oked_traits;
     for( const trait_id &tr : traits ) {
-        if( player_character.has_conflicting_trait( tr ) ||
+        if( ccb::domains::character::has_conflicting_trait( player_character,  tr ) ||
             !get_scenario()->traitquery( tr ) ) {
             return false;
         } else if( !player_character.has_trait( tr ) ) {
             oked_traits.push_back( tr );
         }
     }
-    player_character.set_mutations( oked_traits );
+    ccb::domains::character::set_mutations( player_character,  oked_traits );
     return true;
 }
 
@@ -161,13 +164,13 @@ TEST_CASE( "starting_items", "[slow]" )
                     continue; // Trait conflict: this prof/scen/trait combo is impossible to attain
                 }
                 for( int i = 0; i < 2; i++ ) {
-                    player_character.clear_worn();
+                    ccb::domains::character::clear_worn( player_character );
                     player_character.remove_weapon();
                     player_character.inventory_state().inv->clear();
                     player_character.calc_encumbrance();
                     player_character.identity().male = i == 0;
 
-                    player_character.add_profession_items();
+                    ccb::domains::character::add_profession_items( player_character );
                     std::set<const item *> items_visited;
                     const auto visitable_counter = [&items_visited]( const item * it, auto ) {
                         items_visited.emplace( it );
@@ -211,26 +214,26 @@ TEST_CASE( "Generated_character_with_category_mutations", "[mutation]" )
     avatar &u = get_avatar();
     clear_avatar();
     REQUIRE( u.get_mutations().empty() );
-    REQUIRE( u.get_base_traits().empty() );
+    REQUIRE( ccb::domains::character::get_base_traits( u ).empty() );
     REQUIRE( u.body_state().mutation_category_level.empty() );
 
     SECTION( "Mutations have category levels" ) {
-        u.toggle_trait_deps( trait_TAIL_FLUFFY );
+        ccb::domains::character::toggle_trait_deps( u,  trait_TAIL_FLUFFY );
         CHECK( u.has_trait( trait_TAIL_FLUFFY ) );
         CHECK( !u.get_mutations().empty() );
-        CHECK( u.get_base_traits().empty() );
+        CHECK( ccb::domains::character::get_base_traits( u ).empty() );
         CHECK( !u.body_state().mutation_category_level.empty() );
-        u.toggle_trait_deps( trait_TAIL_FLUFFY );
+        ccb::domains::character::toggle_trait_deps( u,  trait_TAIL_FLUFFY );
         CHECK( !u.has_trait( trait_TAIL_FLUFFY ) );
         CHECK( u.get_mutations().empty() );
-        CHECK( u.get_base_traits().empty() );
+        CHECK( ccb::domains::character::get_base_traits( u ).empty() );
         CHECK( u.body_state().mutation_category_level.empty() );
     }
 
     SECTION( "Category mutations can be removed" ) {
-        u.toggle_trait_deps( trait_TAIL_FLUFFY );
+        ccb::domains::character::toggle_trait_deps( u,  trait_TAIL_FLUFFY );
         CHECK( u.has_trait( trait_TAIL_FLUFFY ) );
-        u.remove_mutation( trait_TAIL_FLUFFY );
+        ccb::domains::character::remove_mutation( u,  trait_TAIL_FLUFFY );
         CHECK( !u.has_trait( trait_TAIL_FLUFFY ) );
     }
 }
@@ -238,7 +241,7 @@ TEST_CASE( "Generated_character_with_category_mutations", "[mutation]" )
 TEST_CASE( "cannibal_not_randomly_selected", " [character] [traits] [random]" )
 {
     for( int i = 0; i < 1000; ++i ) {
-        trait_id random_trait = get_avatar().random_bad_trait();
+        trait_id random_trait = ccb::domains::character::random_bad_trait( get_avatar() );
         REQUIRE( random_trait != trait_CANNIBAL );
     }
 }

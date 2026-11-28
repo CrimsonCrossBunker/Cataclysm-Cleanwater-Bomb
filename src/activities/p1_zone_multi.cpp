@@ -54,6 +54,8 @@
 #include "veh_type.h"
 #include "veh_utils.h"
 #include "vpart_range.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 static const activity_id ACT_OPERATION( "ACT_OPERATION" );
@@ -399,7 +401,7 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
         std::vector<tripoint_bub_ms> loot_zone_spots;
         std::vector<tripoint_bub_ms> combined_spots;
         for( const tripoint_bub_ms &elem : mgr.get_point_set_loot(
-                 you.pos_abs(), MAX_VIEW_DISTANCE, you.is_npc() && !you.is_player_controlled(), fac_id,
+                 you.pos_abs(), MAX_VIEW_DISTANCE, you.is_npc() && !ccb::domains::character::is_player_controlled( you ), fac_id,
                  &query ) ) {
             loot_zone_spots.emplace_back( elem );
             combined_spots.emplace_back( elem );
@@ -466,7 +468,7 @@ requirement_check_result multi_zone_activity_actor::fetch_requirements( Characte
 
     map &here = get_map();
 
-    if( you.as_npc() && !you.is_player_controlled() &&
+    if( you.as_npc() && !ccb::domains::character::is_player_controlled( you ) &&
         you.as_npc()->job.fetch_history.count( what_we_need.str() ) != 0 &&
         you.as_npc()->job.fetch_history[what_we_need.str()] == calendar::turn ) {
         // this may be a failed fetch already. Quit task to avoid infinite loop.
@@ -514,7 +516,7 @@ void multi_zone_activity_actor::serialize( JsonOut &jsout ) const
 
 void fetch_required_activity_actor::set_npc_fetch_history( Character &you )
 {
-    if( !fetch_requirements.is_empty() && you.as_npc() && !you.is_player_controlled() ) {
+    if( !fetch_requirements.is_empty() && you.as_npc() && !ccb::domains::character::is_player_controlled( you ) ) {
         you.as_npc()->job.fetch_history[fetch_requirements.str()] = calendar::turn;
     }
 }
@@ -623,7 +625,7 @@ void migration_cancel_activity_actor::do_turn( player_activity &act, Character &
         npc_who.revert_after_activity();
     } else {
         avatar &avatar_who = dynamic_cast<avatar &>( who );
-        avatar_who.clear_destination();
+        ccb::domains::character::clear_destination( avatar_who );
         avatar_who.mind().backlog.clear();
     }
 }

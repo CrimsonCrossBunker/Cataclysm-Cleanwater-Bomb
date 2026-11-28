@@ -107,6 +107,7 @@
 #include "weakpoint.h"
 #include "weather.h"
 #include "zzip.h"
+#include "domains/character/char_progression_social_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -149,7 +150,7 @@ Creature *game::is_hostile_very_close( bool dangerous )
 
 Creature *game::is_hostile_within( int distance, bool dangerous )
 {
-    for( Creature *&critter : u.get_visible_creatures( distance ) ) {
+    for( Creature *&critter : ccb::domains::character::get_visible_creatures( u,  distance ) ) {
         if( u.attitude_to( *critter ) == Creature::Attitude::HOSTILE ) {
             if( dangerous ) {
                 if( critter->is_ranged_attacker() ) {
@@ -303,7 +304,7 @@ void game::mon_info_update( )
     const time_duration sm_ignored_turns =
         time_duration::from_turns( get_option<int>( "SAFEMODEIGNORETURNS" ) );
 
-    for( Creature *c : u.get_visible_creatures( MAPSIZE_X ) ) {
+    for( Creature *c : ccb::domains::character::get_visible_creatures( u,  MAPSIZE_X ) ) {
         monster *m = dynamic_cast<monster *>( c );
         npc *p = dynamic_cast<npc *>( c );
         const tripoint_bub_ms c_pos = c->pos_bub( here );

@@ -80,6 +80,9 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 static const fault_id fault_overheat_safety( "fault_overheat_safety" );
@@ -333,7 +336,7 @@ bool item::process_tool( Character *carrier, const tripoint_bub_ms &pos )
     map &here = get_map();
 
     // FIXME: remove this once power armors don't need to be TOOL_ARMOR anymore
-    if( is_power_armor() && carrier && carrier->can_interface_armor() && carrier->has_power() ) {
+    if( is_power_armor() && carrier && ccb::domains::character::can_interface_armor( *(carrier) ) && ccb::domains::character::has_power( *(carrier) ) ) {
         return false;
     }
 
@@ -553,7 +556,7 @@ int item::get_min_str() const
         int min_str = type->min_str;
         // we really need some better check for bows than its skill
         if( type->gun->skill_used == skill_archery ) {
-            min_str -= p.get_proficiency_bonus( "archery", proficiency_bonus_type::strength );
+            min_str -= ccb::domains::character::get_proficiency_bonus( p,  "archery", proficiency_bonus_type::strength );
         }
         for( const item *mod : gunmods() ) {
             min_str += mod->type->gunmod->min_str_required_mod;

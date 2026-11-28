@@ -90,6 +90,8 @@
 #include "weather.h"
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const zone_type_id zone_type_LOOT_CUSTOM( "LOOT_CUSTOM" );
 static const zone_type_id zone_type_LOOT_IGNORE( "LOOT_IGNORE" );
@@ -304,7 +306,7 @@ carry_gate_result carry_gate_check( Character &you, const item &it,
         return carry_gate_result::no_space;
     }
     // TODO: haul items instead of skipping
-    if( you.weight_carried() + it.weight() > you.max_pickup_capacity() ) {
+    if( you.weight_carried() + it.weight() > ccb::domains::character::max_pickup_capacity( you ) ) {
         return carry_gate_result::knockdown;
     }
     if( have_staged_items &&
@@ -438,7 +440,7 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
         //if we're unloading all or a corpse
         if( zone_unload_options.unload_all || ( zone_unload_options.unload_corpses && it->is_corpse() ) ) {
             if( dest_set.empty() || zone_unload_options.unload_always ) {
-                if( you.rate_action_unload( *it ) == hint_rating::good &&
+                if( ccb::domains::character::rate_action_unload( you,  *it ) == hint_rating::good &&
                     !it->any_pockets_sealed() ) {
                     //we can unload this item, so stop here
                     return true;
@@ -520,7 +522,7 @@ std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
         ( mgr.has_near( zone_type_STRIP_CORPSES, abspos, 1, fac_id, query ) && it->is_corpse() ) ) {
         if( dest_set.empty() || zone_unload_options.unload_always ) {
 
-            if( you.rate_action_unload( *it ) == hint_rating::good &&
+            if( ccb::domains::character::rate_action_unload( you,  *it ) == hint_rating::good &&
                 !it->any_pockets_sealed() ) {
 
                 //first, count items by type at top-level
@@ -634,7 +636,7 @@ std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
                     // mod is processed, including its viewport and tile progress.
                     const bool was_auto_resume = you.mind().activity.auto_resume;
                     you.mind().activity.auto_resume = true;
-                    if( you.gunmod_remove( gun_loc, *mod ) ) {
+                    if( ccb::domains::character::gunmod_remove( you,  gun_loc, *mod ) ) {
                         return std::nullopt;
                     }
                     you.mind().activity.auto_resume = was_auto_resume;

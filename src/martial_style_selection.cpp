@@ -13,6 +13,7 @@
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
 #include "player_activity.h"
+#include "domains/character/char_bionics_ops.h"
 
 void martial_style_choice::serialize( JsonOut &out ) const
 {
@@ -37,7 +38,7 @@ std::vector<matype_id> available_martial_styles( const Character &who,
 {
     std::set<matype_id> bio_styles;
     for( const bionic &bio : *who.body_state().my_bionics ) {
-        if( who.has_active_bionic( bio.id ) || activating_bionic == bio.get_uid() ) {
+        if( ccb::domains::character::has_active_bionic( who,  bio.id ) || activating_bionic == bio.get_uid() ) {
             bio_styles.insert( bio.info().ma_styles.begin(), bio.info().ma_styles.end() );
         }
     }

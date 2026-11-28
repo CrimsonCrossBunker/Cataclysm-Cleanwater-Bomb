@@ -44,6 +44,10 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "weather_type.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_narcosis( "narcosis" );
 
@@ -238,7 +242,7 @@ TEST_CASE( "only_emitting_character_movement_invalidates_lightmap", "[vision][ma
     Character &actor = npc_actor ? static_cast<Character &>( spawn_npc( left.xy(), "test_talker" ) ) :
                        static_cast<Character &>( you );
     actor.setpos( here, left );
-    REQUIRE( actor.active_light() == 0.0f );
+    REQUIRE( ccb::domains::character::active_light( actor ) == 0.0f );
     here.build_map_cache( 0, true );
     here.access_cache( 0 ).lightmap_dirty = false;
 
@@ -288,7 +292,7 @@ BENCHMARK_TEST_CASE( "moving_unlit_character_map_cache", "[vision][map_cache]" )
     Character &actor = npc_actor ? static_cast<Character &>( spawn_npc( left.xy(), "test_talker" ) ) :
                        static_cast<Character &>( you );
     actor.setpos( here, left );
-    REQUIRE( actor.active_light() == 0.0f );
+    REQUIRE( ccb::domains::character::active_light( actor ) == 0.0f );
     here.build_map_cache( 0 );
     bool move_right = true;
     BENCHMARK( npc_actor ? "moving unlit NPC with lightmap generation" :
@@ -567,7 +571,7 @@ TEST_CASE( "visibility_grid_refresh_uses_current_observer", "[vision][map][cache
     CAPTURE( aiming, blind );
     if( blind ) {
         you.add_effect( efftype_id( "blind" ), 1_turns );
-        you.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( you );
     }
     if( aiming ) {
         you.mind().last_target_pos = here.get_abs( target );
@@ -758,7 +762,7 @@ TEST_CASE( "visibility_grid_tracks_fields_across_submap_boundaries", "[vision][m
     CAPTURE( blind, aiming );
     if( blind ) {
         you.add_effect( efftype_id( "blind" ), 1_turns );
-        you.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( you );
     }
     if( aiming ) {
         you.mind().last_target_pos = here.get_abs( tripoint_bub_ms( 72, 60, 0 ) );
@@ -870,12 +874,12 @@ TEST_CASE( "visibility_cache_reuse_preserves_invalidation", "[vision][map][cache
 
     SECTION( "explicit invalidation refreshes previously queried levels" ) {
         you.add_effect( efftype_id( "blind" ), 1_turns );
-        you.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( you );
         here.invalidate_visibility_cache();
     }
     SECTION( "perception changes without an explicit map invalidation" ) {
         you.add_effect( efftype_id( "blind" ), 1_turns );
-        you.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( you );
     }
     SECTION( "observer movement invalidates previously queried levels" ) {
         you.setpos( here, tripoint_bub_ms( 1, 1, 0 ) );
@@ -902,7 +906,7 @@ TEST_CASE( "same_level_visibility_refreshes_after_perception_changes", "[vision]
                                          efftype_id( "narcosis" ) );
     on_out_of_scope restore_player( [&]() {
         you.remove_effect( perception_effect );
-        you.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( you );
         you.setpos( here, original_position );
         set_time( original_time );
     } );
@@ -918,7 +922,7 @@ TEST_CASE( "same_level_visibility_refreshes_after_perception_changes", "[vision]
 
     // Effects may change between frames without a map-cache rebuild or a level switch.
     you.add_effect( perception_effect, 1_turns );
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
     here.update_visibility_cache( 0 );
     CHECK( target_visibility() == lit_level::BLANK );
     CHECK( here.get_visibility_variables_cache().u_is_boomered ==
@@ -926,7 +930,7 @@ TEST_CASE( "same_level_visibility_refreshes_after_perception_changes", "[vision]
 
     // Recovery before a map-cache rebuild must also refresh the same level.
     you.remove_effect( perception_effect );
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
     here.update_visibility_cache( 0 );
     CHECK( target_visibility() == here.apparent_light_at( target,
             here.get_visibility_variables_cache() ) );
@@ -1067,11 +1071,11 @@ struct vision_test_case {
     void test_all() const {
         Character &player_character = get_player_character();
         g->place_player( { 60, 60, 0 } );
-        player_character.clear_worn(); // Remove any light-emitting clothing
+        ccb::domains::character::clear_worn( player_character ); // Remove any light-emitting clothing
         player_character.clear_effects();
-        player_character.clear_bionics();
-        player_character.clear_mutations(); // remove mutations that potentially affect vision
-        player_character.clear_moncams();
+        ccb::domains::character::clear_bionics( player_character );
+        ccb::domains::character::clear_mutations( player_character ); // remove mutations that potentially affect vision
+        ccb::domains::character::clear_moncams( player_character );
         clear_map_without_vision( -2,
                                   OVERMAP_HEIGHT ); // without_vision just skips updating map memory which we don't test here.
         g->reset_light_level();
@@ -1081,7 +1085,7 @@ struct vision_test_case {
         REQUIRE( !player_character.in_sleep_state() );
         REQUIRE( !player_character.has_effect( effect_narcosis ) );
 
-        player_character.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( player_character );
 
         calendar::turn = time;
 
@@ -1108,7 +1112,7 @@ struct vision_test_case {
             player_wear_blindfold();
         }
         if( flags.moncam ) {
-            player_character.add_moncam( { mon_test_camera, 60 } );
+            ccb::domains::character::add_moncam( player_character,  { mon_test_camera, 60 } );
         }
         if( flags.myopic ) {
             player_character.set_mutation( trait_MYOPIC );

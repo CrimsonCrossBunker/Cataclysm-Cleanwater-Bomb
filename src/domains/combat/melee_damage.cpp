@@ -94,6 +94,11 @@
 #include "vpart_position.h"
 #include "weakpoint.h"
 #include "weighted_list.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const anatomy_id anatomy_human_anatomy( "human_anatomy" );
 static const bionic_id bio_cqb( "bio_cqb" );
@@ -114,10 +119,10 @@ static const trait_id trait_PROF_SKATER( "PROF_SKATER" );
 
 using ccb::internal::combat_split::mounted_damage_proficiencies;
 
-void Character::roll_all_damage( bool crit, damage_instance &di, bool average,
+void ccb::domains::character::roll_all_damage( const Character &char_self,  bool crit, damage_instance &di, bool average,
                                  const item &weap, const attack_vector_id &attack_vector, const sub_bodypart_str_id &contact,
                                  const Creature *target,
-                                 const bodypart_id &bp ) const
+                                 const bodypart_id &bp )
 {
     float crit_mod = 1.f;
     if( target != nullptr ) {
@@ -126,16 +131,16 @@ void Character::roll_all_damage( bool crit, damage_instance &di, bool average,
     const float target_cut_armor = target ?
                                    target->get_armor_type( damage_cut, bp ) : 0.0f;
     for( const damage_type &dt : damage_type::get_all() ) {
-        roll_damage( dt.id, crit, di, average, weap, attack_vector, contact, crit_mod,
+        ccb::domains::character::roll_damage( char_self,  dt.id, crit, di, average, weap, attack_vector, contact, crit_mod,
                      target_cut_armor );
     }
-    if( is_mounted() && get_steed_type() == steed_type::ANIMAL ) {
+    if( char_self.is_mounted() && char_self.get_steed_type() == steed_type::ANIMAL ) {
         const riding_config &config = get_riding_config();
-        const double equipment_multiplier = body_state_.mounted_creature->pet_equipment_melee_damage_multiplier();
+        const double equipment_multiplier = char_self.body_state().mounted_creature->pet_equipment_melee_damage_multiplier();
         for( damage_unit &unit : di.damage_units ) {
             double multiplier = equipment_multiplier;
             for( const auto &[damage_type, proficiency] : mounted_damage_proficiencies() ) {
-                if( unit.type == damage_type && has_proficiency( proficiency ) ) {
+                if( unit.type == damage_type && char_self.has_proficiency( proficiency ) ) {
                     multiplier *= 1.0 + config.mounted_melee_proficiency_damage_bonus;
                     break;
                 }
@@ -145,28 +150,28 @@ void Character::roll_all_damage( bool crit, damage_instance &di, bool average,
     }
 }
 
-void Character::set_mounted_charge_damage_multiplier( const damage_type_id &damage_type,
+void ccb::domains::character::set_mounted_charge_damage_multiplier( Character &char_self,  const damage_type_id &damage_type,
         const float multiplier )
 {
-    body_state_.mounted_charge_damage_type_ = damage_type;
-    body_state_.mounted_charge_stab_multiplier_ = std::clamp( multiplier, 1.0f, 2.0f );
+    char_self.body_state().mounted_charge_damage_type_ = damage_type;
+    char_self.body_state().mounted_charge_stab_multiplier_ = std::clamp( multiplier, 1.0f, 2.0f );
 }
 
-void Character::set_mounted_charge_stab_multiplier( const float multiplier )
+void ccb::domains::character::set_mounted_charge_stab_multiplier( Character &char_self,  const float multiplier )
 {
-    set_mounted_charge_damage_multiplier( damage_stab, multiplier );
+    ccb::domains::character::set_mounted_charge_damage_multiplier( char_self,  damage_stab, multiplier );
 }
 
-void Character::clear_mounted_charge_stab_multiplier()
+void ccb::domains::character::clear_mounted_charge_stab_multiplier( Character &char_self )
 {
-    body_state_.mounted_charge_stab_multiplier_ = 1.0f;
-    body_state_.mounted_charge_damage_type_ = damage_type_id::NULL_ID();
+    char_self.body_state().mounted_charge_stab_multiplier_ = 1.0f;
+    char_self.body_state().mounted_charge_damage_type_ = damage_type_id::NULL_ID();
 }
 
 
-bool Character::scored_crit( float target_dodge, const item &weap ) const
+bool ccb::domains::character::scored_crit( const Character &char_self,  float target_dodge, const item &weap )
 {
-    return rng_float( 0, 1.0 ) < crit_chance( hit_roll(), target_dodge, weap );
+    return rng_float( 0, 1.0 ) < ccb::domains::character::crit_chance( char_self,  char_self.hit_roll(), target_dodge, weap );
 }
 
 /**
@@ -177,17 +182,17 @@ static double limit_probability( double unbounded_probability )
     return std::max( std::min( unbounded_probability, 1.0 ), 0.0 );
 }
 
-double Character::crit_chance( float roll_hit, float target_dodge, const item &weap ) const
+double ccb::domains::character::crit_chance( const Character &char_self,  float roll_hit, float target_dodge, const item &weap )
 {
     // Martial arts buff bonuses
-    double ma_buff_crit_chance = mabuff_critical_hit_chance_bonus() / 100;
+    double ma_buff_crit_chance = char_self.mabuff_critical_hit_chance_bonus() / 100;
 
     // Weapon to-hit roll
     double weapon_crit_chance = 0.5;
     if( weap.is_null() ) {
         // Unarmed attack: 1/2 of unarmed skill is to-hit
         /** @EFFECT_UNARMED increases critical chance */
-        weapon_crit_chance = 0.5 + 0.05 * get_skill_level( skill_unarmed );
+        weapon_crit_chance = 0.5 + 0.05 * char_self.get_skill_level( skill_unarmed );
     }
     if( weap.get_to_hit() > 0 ) {
         weapon_crit_chance = std::max( weapon_crit_chance, 0.5 + 0.1 * weap.get_to_hit() );
@@ -200,19 +205,19 @@ double Character::crit_chance( float roll_hit, float target_dodge, const item &w
     /** @EFFECT_DEX increases chance for critical hits */
 
     /** @EFFECT_PER increases chance for critical hits */
-    const double stat_crit_chance = limit_probability( 0.25 + 0.01 * get_dex() + ( 0.02 * get_per() ) );
+    const double stat_crit_chance = limit_probability( 0.25 + 0.01 * char_self.get_dex() + ( 0.02 * char_self.get_per() ) );
 
     /** @EFFECT_BASHING increases critical chance with bashing weapons */
     /** @EFFECT_CUTTING increases critical chance with cutting weapons */
     /** @EFFECT_STABBING increases critical chance with piercing weapons */
     /** @EFFECT_UNARMED increases critical chance with unarmed weapons */
-    float sk = get_skill_level( weap.melee_skill() );
-    if( has_active_bionic( bio_cqb ) ) {
+    float sk = char_self.get_skill_level( weap.melee_skill() );
+    if( ccb::domains::character::has_active_bionic( char_self,  bio_cqb ) ) {
         sk = std::max( sk, static_cast<float>( BIO_CQB_LEVEL ) );
     }
 
     /** @EFFECT_MELEE slightly increases critical chance with any item */
-    sk += get_skill_level( skill_melee ) / 2.5;
+    sk += char_self.get_skill_level( skill_melee ) / 2.5;
 
     const double skill_crit_chance = limit_probability( 0.25 + sk * 0.025 );
 
@@ -256,7 +261,7 @@ int Character::get_spell_resist() const
 
 float Character::get_dodge() const
 {
-    if( !can_try_dodge().success() ) {
+    if( !ccb::domains::character::can_try_dodge( *this ).success() ) {
         return 0.0f;
     }
 
@@ -281,16 +286,16 @@ float Character::get_dodge() const
                             speed_stat / 100.0, 30 } );
     }
     stack.add_source( { "stamina", "Stamina", ccb::sim::StatId::dodge, Op::post_flat_multiply,
-                        static_cast<double>( get_stamina_dodge_modifier() ), 40 } );
+                        static_cast<double>( ccb::domains::character::get_stamina_dodge_modifier( *this ) ), 40 } );
     stack.add_source( { "reaction", "Reaction", ccb::sim::StatId::dodge, Op::post_flat_multiply,
                         static_cast<double>( get_limb_score( limb_score_reaction ) ), 50 } );
     stack.add_source( { "limb_dodge", "Limb Mod", ccb::sim::StatId::dodge, Op::post_flat_multiply,
-                        static_cast<double>( get_modifier( character_modifier_limb_dodge_mod ) ), 60 } );
+                        static_cast<double>( ccb::domains::character::get_modifier( *this,  character_modifier_limb_dodge_mod ) ), 60 } );
     stack.add_source( { "bodysize", "Body Size", ccb::sim::StatId::dodge, Op::post_flat_divide,
                         static_cast<double>( anatomy( get_all_body_parts() ).get_size_ratio( anatomy_human_anatomy ) ),
                         70 } );
     const double sens_mult = clamp(
-                                 1.0 + 0.05 * std::log( std::clamp( get_sensitive(), 1, 250 ) / 100.0 ) / std::log( 2.5 ),
+                                 1.0 + 0.05 * std::log( std::clamp( ccb::domains::character::get_sensitive( *this ), 1, 250 ) / 100.0 ) / std::log( 2.5 ),
                                  0.95, 1.05 );
     stack.add_source( { "sensitivity", "Sensitivity", ccb::sim::StatId::dodge, Op::post_flat_multiply,
                         sens_mult, 80 } );
@@ -317,14 +322,14 @@ float Character::dodge_roll() const
     return get_dodge() * 5;
 }
 
-float Character::bonus_damage( bool random ) const
+float ccb::domains::character::bonus_damage( const Character &char_self,  bool random )
 {
     /** @ARM_STR increases bashing damage */
     if( random ) {
-        return rng_float( get_arm_str() / 2.0f, get_arm_str() );
+        return rng_float( ccb::domains::character::get_arm_str( char_self ) / 2.0f, ccb::domains::character::get_arm_str( char_self ) );
     }
 
-    return get_arm_str() * 0.75f;
+    return ccb::domains::character::get_arm_str( char_self ) * 0.75f;
 }
 
 static void roll_melee_damage_internal( const Character &u, const damage_type_id &dt, bool crit,
@@ -340,7 +345,7 @@ static void roll_melee_damage_internal( const Character &u, const damage_type_id
 
     float skill = u.get_skill_level( unarmed ? skill_unarmed : dt->skill );
 
-    if( u.has_active_bionic( bio_cqb ) ) {
+    if( ccb::domains::character::has_active_bionic( u,  bio_cqb ) ) {
         skill = BIO_CQB_LEVEL;
     }
 
@@ -348,9 +353,9 @@ static void roll_melee_damage_internal( const Character &u, const damage_type_id
     if( dt == damage_bash ) {
         /** @ARM_STR increases bashing damage */
         /** @EFFECT_STR increases bashing damage */
-        dmg += u.bonus_damage( !average );
+        dmg += ccb::domains::character::bonus_damage( u,  !average );
         /** @EFFECT_BASHING caps bash damage with bashing weapons */
-        float bash_cap = 2 * u.get_arm_str() + 2 * skill;
+        float bash_cap = 2 * ccb::domains::character::get_arm_str( u ) + 2 * skill;
 
         /** Martial arts can increase bash cap by melee skill. */
         if( u.is_melee_bash_damage_cap_bonus() ) {
@@ -363,16 +368,16 @@ static void roll_melee_damage_internal( const Character &u, const damage_type_id
         }
 
         /** @ARM_STR boosts low cap on bashing damage */
-        const float low_cap = std::min( 1.0f, u.get_arm_str() / 20.0f );
+        const float low_cap = std::min( 1.0f, ccb::domains::character::get_arm_str( u ) / 20.0f );
         const float bash_min = low_cap * dmg;
         dmg = average ? ( bash_min + dmg ) * 0.5f : rng_float( bash_min, dmg );
     }
 
-    if( unarmed && !u.natural_attack_restricted_on( contact ) ) {
+    if( unarmed && !ccb::domains::character::natural_attack_restricted_on( u,  contact ) ) {
         // Add contact/parent damage bonuses to unarmed
         dmg += contact->unarmed_damage.type_damage( dt );
         arpen += contact->unarmed_damage.type_arpen( dt );
-        if( !u.natural_attack_restricted_on( contact->parent ) ) {
+        if( !ccb::domains::character::natural_attack_restricted_on( u,  contact->parent ) ) {
 
             dmg += contact->parent->unarmed_damage( dt );
             arpen += contact->parent->unarmed_arpen( dt );
@@ -431,29 +436,29 @@ static void roll_melee_damage_internal( const Character &u, const damage_type_id
     di.add_damage( dt, dmg, arpen, armor_mult, dmg_mul );
 }
 
-void Character::roll_damage( const damage_type_id &dt, bool crit, damage_instance &di, bool average,
+void ccb::domains::character::roll_damage( const Character &char_self,  const damage_type_id &dt, bool crit, damage_instance &di, bool average,
                              const item &weap, const attack_vector_id &attack_vector, const sub_bodypart_str_id &contact,
-                             float crit_mod, float target_cut_armor ) const
+                             float crit_mod, float target_cut_armor )
 {
     // For handling melee damage types, and physical damage types during melee attacks
     if( dt->melee_only || dt->physical ) {
-        const float weapon_damage_multiplier = is_mounted() &&
-                                               get_steed_type() == steed_type::ANIMAL &&
-                                               dt == body_state_.mounted_charge_damage_type_ ?
-                                               body_state_.mounted_charge_stab_multiplier_ : 1.0f;
-        roll_melee_damage_internal( *this, dt, crit, di, average, weap, attack_vector, contact, crit_mod,
+        const float weapon_damage_multiplier = char_self.is_mounted() &&
+                                               char_self.get_steed_type() == steed_type::ANIMAL &&
+                                               dt == char_self.body_state().mounted_charge_damage_type_ ?
+                                               char_self.body_state().mounted_charge_stab_multiplier_ : 1.0f;
+        roll_melee_damage_internal( char_self, dt, crit, di, average, weap, attack_vector, contact, crit_mod,
                                     target_cut_armor, weapon_damage_multiplier );
         return;
     }
 
-    float other_dam = mabuff_damage_bonus( dt ) + weap.damage_melee( dt );
+    float other_dam = char_self.mabuff_damage_bonus( dt ) + weap.damage_melee( dt );
     float arpen = 0.0f;
     bool unarmed = !attack_vector->weapon;
-    if( unarmed && !this->natural_attack_restricted_on( contact ) ) {
+    if( unarmed && !ccb::domains::character::natural_attack_restricted_on( char_self,  contact ) ) {
         // Add contact/parent damage bonuses to unarmed
         other_dam += contact->unarmed_damage.type_damage( dt );
         arpen += contact->unarmed_damage.type_arpen( dt );
-        if( !this->natural_attack_restricted_on( contact->parent ) ) {
+        if( !ccb::domains::character::natural_attack_restricted_on( char_self,  contact->parent ) ) {
             other_dam += contact->parent->unarmed_damage( dt );
             arpen += contact->parent->unarmed_arpen( dt );
         }
@@ -461,7 +466,7 @@ void Character::roll_damage( const damage_type_id &dt, bool crit, damage_instanc
 
     // No negative damage!
     if( other_dam > 0 ) {
-        float other_mul = 1.0f * mabuff_damage_mult( dt );
+        float other_mul = 1.0f * char_self.mabuff_damage_mult( dt );
         float armor_mult = 1.0f;
 
         di.add_damage( dt, other_dam, arpen, armor_mult, other_mul );

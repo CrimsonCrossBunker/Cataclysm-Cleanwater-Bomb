@@ -22,6 +22,8 @@
 #include "ret_val.h"
 #include "rng.h"
 #include "translations.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
 
 namespace
 {
@@ -141,8 +143,8 @@ bool bionic_water_activity_actor::apply_choice( Character &who,
         who.cancel_activity();
         return false;
     }
-    if( choice.kind == LD_CONSUME && ( !who.can_eat( water ).success() ||
-                                       ( !allow_consequences && !who.will_eat( water, false ).success() ) ) ) {
+    if( choice.kind == LD_CONSUME && ( !ccb::domains::character::can_eat( who,  water ).success() ||
+                                       ( !allow_consequences && !ccb::domains::character::will_eat( who,  water, false ).success() ) ) ) {
         return false;
     }
     const auto generation = who.mind().activity.identity_generation();
@@ -153,8 +155,8 @@ bool bionic_water_activity_actor::apply_choice( Character &who,
     const int available = water.charges;
     target->set_var( "remaining_water", 0 );
     if( choice.kind == LD_CONSUME ) {
-        const int moves = to_moves<int>( who.get_consume_time( water ) );
-        if( who.consume( water, true, true ) != trinary::NONE && lifetime ) {
+        const int moves = to_moves<int>( ccb::domains::character::get_consume_time( who,  water ) );
+        if( ccb::domains::character::consume( who,  water, true, true ) != trinary::NONE && lifetime ) {
             who.mod_moves( -moves );
         }
     } else {
@@ -176,7 +178,7 @@ bool bionic_water_activity_actor::apply_choice( Character &who,
         if( current ) {
             current->refundable_power = refund;
         } else {
-            who.mod_power_level( refund );
+            ccb::domains::character::mod_power_level( who,  refund );
         }
     } else if( refund > 0_kJ ) {
         who.add_msg_if_player( m_neutral, _( "You activate your %s." ),
@@ -207,7 +209,7 @@ bool run_local_bionic_water( Character &who )
         if( !lifetime || who.mind().activity.identity_generation() != generation ) {
             break;
         }
-        const bool consume = choice.kind != LD_CONSUME || who.will_eat( *water, true ).success();
+        const bool consume = choice.kind != LD_CONSUME || ccb::domains::character::will_eat( who,  *water, true ).success();
         if( !lifetime || who.mind().activity.identity_generation() != generation ) {
             break;
         }
@@ -239,7 +241,7 @@ void bionic_water_activity_actor::finish( player_activity &, Character &who )
 
 void bionic_water_activity_actor::canceled( player_activity &, Character &who )
 {
-    who.mod_power_level( refundable_power );
+    ccb::domains::character::mod_power_level( who,  refundable_power );
     refundable_power = 0_kJ;
 }
 

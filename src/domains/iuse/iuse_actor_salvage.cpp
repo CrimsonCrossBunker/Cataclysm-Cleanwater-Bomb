@@ -116,6 +116,7 @@
 #include "weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const skill_id skill_fabrication( "fabrication" );
 
@@ -613,9 +614,9 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
             continue;
         }
         if( cut_type == item_location::type::character &&
-            !product->made_of( phase_id::LIQUID ) && p.can_pickWeight( *product, false ) &&
+            !product->made_of( phase_id::LIQUID ) && ccb::domains::character::can_pickWeight( p,  *product, false ) &&
             p.can_pickVolume( *product ) && ( product->is_gun() || !product->is_irremovable() ) ) {
-            p.transfer_item_to_inventory( product, item( *product ) );
+            ccb::domains::character::transfer_item_to_inventory( p,  product, item( *product ) );
             if( !lifetime || !context || p.pos_abs() != origin ||
                 p.mind().activity.identity_generation() != generation ) {
                 break;

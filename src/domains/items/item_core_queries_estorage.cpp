@@ -102,6 +102,7 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "weighted_list.h"
+#include "domains/character/char_combat_ops.h"
 
 
 static const ammotype ammo_money( "money" );
@@ -402,7 +403,7 @@ bool item::is_two_handed( const Character &guy ) const
         return true;
     }
     ///\EFFECT_STR determines which weapons can be wielded with one hand
-    return ( ( weight() / 113_gram ) > guy.get_arm_str() * 4 );
+    return ( ( weight() / 113_gram ) > ccb::domains::character::get_arm_str( guy ) * 4 );
 }
 
 const std::map<material_id, int> &item::made_of() const

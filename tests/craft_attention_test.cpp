@@ -73,6 +73,10 @@
 #include "visitable.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_MULTIPLE_CONSTRUCTION( "ACT_MULTIPLE_CONSTRUCTION" );
 
@@ -1078,7 +1082,7 @@ TEST_CASE( "craft_unattended_charged_tool_debits_at_step_completion",
     on_map.set_step_tool_allocs( { {}, { alloc } } );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
-    REQUIRE( u.craft_consume_passive_step_tools( on_map, calendar::turn + 10_minutes, loc ) );
+    REQUIRE( ccb::domains::character::craft_consume_passive_step_tools( u,  on_map, calendar::turn + 10_minutes, loc ) );
 
     u.invalidate_crafting_inventory();
     CHECK( get_remaining_charges( itype_soldering_iron_portable ) == 30 );
@@ -1204,7 +1208,7 @@ TEST_CASE( "craft_unattended_charged_tool_offset_crafter_uses_map_source",
 
     item_location loc( map_cursor( here.get_abs( craft_pos ) ), &on_map );
 
-    REQUIRE( u.craft_consume_passive_step_tools( on_map, calendar::turn + 10_minutes, loc ) );
+    REQUIRE( ccb::domains::character::craft_consume_passive_step_tools( u,  on_map, calendar::turn + 10_minutes, loc ) );
 
     CHECK( map_iron.ammo_remaining() == 30 );
     REQUIRE( on_map.get_step_tool_allocs().size() == 2 );
@@ -1261,7 +1265,7 @@ TEST_CASE( "craft_unattended_or_group_uses_noncharged_alternative_free",
         on_map.set_step_tool_allocs( { {}, { alloc } } );
 
         WHEN( "the step completes" ) {
-            REQUIRE( u.craft_consume_passive_step_tools(
+            REQUIRE( ccb::domains::character::craft_consume_passive_step_tools( u, 
                          on_map, calendar::turn + 10_minutes, loc ) );
             u.invalidate_crafting_inventory();
 
@@ -1281,7 +1285,7 @@ TEST_CASE( "craft_unattended_or_group_uses_noncharged_alternative_free",
         on_map.set_step_tool_allocs( { {}, { alloc } } );
 
         WHEN( "the step completes" ) {
-            REQUIRE( u.craft_consume_passive_step_tools(
+            REQUIRE( ccb::domains::character::craft_consume_passive_step_tools( u, 
                          on_map, calendar::turn + 10_minutes, loc ) );
             u.invalidate_crafting_inventory();
 
@@ -1322,7 +1326,7 @@ TEST_CASE( "craft_unattended_charged_tools_shared_pool_no_partial_debit",
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
-    REQUIRE_FALSE( u.craft_consume_passive_step_tools(
+    REQUIRE_FALSE( ccb::domains::character::craft_consume_passive_step_tools( u, 
                        on_map, calendar::turn + 10_minutes, loc ) );
 
     u.invalidate_crafting_inventory();
@@ -1439,14 +1443,14 @@ TEST_CASE( "craft_unattended_noncharged_tool_offset_crafter_uses_map_source",
         here.add_item( craft_pos, item( itype_soldering_iron_portable, calendar::turn ) );
 
         THEN( "the step trues up without pausing" ) {
-            CHECK( u.craft_consume_passive_step_tools( on_map, calendar::turn + 10_minutes, loc ) );
+            CHECK( ccb::domains::character::craft_consume_passive_step_tools( u,  on_map, calendar::turn + 10_minutes, loc ) );
             CHECK( on_map.get_step_tool_allocs()[1][0].consumed_buckets == 20 );
         }
     }
 
     GIVEN( "the non-charged tool is absent from the craft and the crafter" ) {
         THEN( "the step consume fails instead of running free" ) {
-            CHECK_FALSE( u.craft_consume_passive_step_tools(
+            CHECK_FALSE( ccb::domains::character::craft_consume_passive_step_tools( u, 
                              on_map, calendar::turn + 10_minutes, loc ) );
         }
     }
@@ -1454,7 +1458,7 @@ TEST_CASE( "craft_unattended_noncharged_tool_offset_crafter_uses_map_source",
     GIVEN( "the tool is removed after its last bucket but before completion" ) {
         item &tool = here.add_item( craft_pos, item( itype_soldering_iron_portable, calendar::turn ) );
         // A near-end tick reaches bucket 20 while the tool is still present.
-        REQUIRE( u.craft_consume_passive_step_tools(
+        REQUIRE( ccb::domains::character::craft_consume_passive_step_tools( u, 
                      on_map, calendar::turn + 9_minutes + 30_seconds, loc ) );
         REQUIRE( on_map.get_step_tool_allocs()[1][0].consumed_buckets == 20 );
 
@@ -1463,7 +1467,7 @@ TEST_CASE( "craft_unattended_noncharged_tool_offset_crafter_uses_map_source",
             on_map.set_tools_to_continue( true );
 
             THEN( "the verifier fails and clears tools_to_continue" ) {
-                CHECK_FALSE( u.verify_step_tools( on_map, 1, craft_pos, pickup_range,
+                CHECK_FALSE( ccb::domains::character::verify_step_tools( u,  on_map, 1, craft_pos, pickup_range,
                                                   /*pin_to_map=*/true ) );
                 CHECK_FALSE( on_map.has_tools_to_continue() );
             }
@@ -2790,11 +2794,11 @@ TEST_CASE( "intrinsic_qualities_count_provider_occurrences",
         u.add_bionic( test_bio_reserve_two_pseudo );
 
         THEN( "each pseudo item is its own occurrence" ) {
-            CHECK( u.has_intrinsic_quality( qual_TEST_RESERVE_A, 1, 2 ) );
+            CHECK( ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_A, 1, 2 ) );
         }
 
         THEN( "a third occurrence is not invented" ) {
-            CHECK_FALSE( u.has_intrinsic_quality( qual_TEST_RESERVE_A, 1, 3 ) );
+            CHECK_FALSE( ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_A, 1, 3 ) );
         }
 
     }
@@ -2803,33 +2807,33 @@ TEST_CASE( "intrinsic_qualities_count_provider_occurrences",
         u.add_bionic( test_bio_reserve_weapon );
 
         THEN( "it supplies one occurrence while unpowered" ) {
-            CHECK( u.has_intrinsic_quality( qual_TEST_RESERVE_B, 1, 1 ) );
+            CHECK( ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_B, 1, 1 ) );
         }
 
         THEN( "the direct and pseudo routes are not counted twice" ) {
-            CHECK_FALSE( u.has_intrinsic_quality( qual_TEST_RESERVE_B, 1, 2 ) );
+            CHECK_FALSE( ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_B, 1, 2 ) );
         }
 
         WHEN( "the bionic is powered" ) {
-            bionic &bio = u.bionic_at_index( u.get_bionics().size() - 1 );
+            bionic &bio = ccb::domains::character::bionic_at_index( u,  ccb::domains::character::get_bionics( u ).size() - 1 );
             bio.powered = true;
 
             THEN( "the exposed weapon is still the occurrence it already was" ) {
-                CHECK( u.has_intrinsic_quality( qual_TEST_RESERVE_B, 1, 1 ) );
-                CHECK_FALSE( u.has_intrinsic_quality( qual_TEST_RESERVE_B, 1, 2 ) );
+                CHECK( ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_B, 1, 1 ) );
+                CHECK_FALSE( ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_B, 1, 2 ) );
             }
         }
     }
 
     GIVEN( "a bionic that exposes its pseudo tool only while it is on" ) {
         u.add_bionic( test_bio_reserve_toggled_pseudo );
-        bionic &bio = u.bionic_at_index( u.get_bionics().size() - 1 );
+        bionic &bio = ccb::domains::character::bionic_at_index( u,  ccb::domains::character::get_bionics( u ).size() - 1 );
 
         WHEN( "the bionic is off" ) {
             REQUIRE_FALSE( bio.powered );
 
             THEN( "it supplies no occurrence" ) {
-                CHECK_FALSE( u.has_intrinsic_quality( qual_TEST_RESERVE_A, 1, 1 ) );
+                CHECK_FALSE( ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_A, 1, 1 ) );
             }
         }
 
@@ -2837,7 +2841,7 @@ TEST_CASE( "intrinsic_qualities_count_provider_occurrences",
             bio.powered = true;
 
             THEN( "the pseudo tool counts" ) {
-                CHECK( u.has_intrinsic_quality( qual_TEST_RESERVE_A, 1, 1 ) );
+                CHECK( ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_A, 1, 1 ) );
             }
         }
     }
@@ -2848,8 +2852,8 @@ TEST_CASE( "intrinsic_qualities_count_provider_occurrences",
         // Of the innate pair only the shovel carries a DIG quality; the pickaxe digs
         // through its use action.  One occurrence is therefore the whole supply.
         THEN( "the innate pair is granted once, not once per trait" ) {
-            CHECK( u.has_intrinsic_quality( qual_DIG, 1, 1 ) );
-            CHECK_FALSE( u.has_intrinsic_quality( qual_DIG, 1, 2 ) );
+            CHECK( ccb::domains::character::has_intrinsic_quality( u,  qual_DIG, 1, 1 ) );
+            CHECK_FALSE( ccb::domains::character::has_intrinsic_quality( u,  qual_DIG, 1, 2 ) );
         }
     }
 }
@@ -4493,7 +4497,7 @@ TEST_CASE( "reservation_preflight_counts_the_power_a_bound_tool_takes_with_it",
     on_map.set_step_tool_allocs( { { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
-    u.set_max_power_level( units::from_kilojoule( 100 ) );
+    ccb::domains::character::set_max_power_level( u,  units::from_kilojoule( 100 ) );
     u.set_power_level( units::from_kilojoule( 100 ) );
 
     GIVEN( "one carried tool covering both the quality and the charges" ) {
@@ -4802,7 +4806,7 @@ TEST_CASE( "reservation_pauses_when_an_abstract_multiset_shrinks",
     GIVEN( "two intrinsic occurrences covering a group that demands two" ) {
         u.set_mutation( trait_TEST_RESERVE_QUALITIES );
         u.set_mutation( trait_TEST_RESERVE_QUALITIES_2 );
-        REQUIRE( u.has_intrinsic_quality( qual_TEST_RESERVE_A, 1, 2 ) );
+        REQUIRE( ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_A, 1, 2 ) );
 
         craft_stamp_passive_entry( on_map, u, t0, loc );
         REQUIRE( on_map.get_reservations().size() == 2 );
@@ -4811,8 +4815,8 @@ TEST_CASE( "reservation_pauses_when_an_abstract_multiset_shrinks",
 
         WHEN( "one occurrence goes away and a single one remains" ) {
             u.unset_mutation( trait_TEST_RESERVE_QUALITIES_2 );
-            REQUIRE( u.has_intrinsic_quality( qual_TEST_RESERVE_A, 1, 1 ) );
-            REQUIRE( !u.has_intrinsic_quality( qual_TEST_RESERVE_A, 1, 2 ) );
+            REQUIRE( ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_A, 1, 1 ) );
+            REQUIRE( !ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_A, 1, 2 ) );
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step pauses, since two slots cannot share one source" ) {
@@ -5105,7 +5109,7 @@ TEST_CASE( "reservation_search_terminates_on_a_shared_abstract_provider",
 
     GIVEN( "a shared intrinsic provider and a charge demand nothing can meet" ) {
         u.set_mutation( trait_TEST_RESERVE_QUALITIES );
-        REQUIRE( u.has_intrinsic_quality( qual_TEST_RESERVE_A, 1, 1 ) );
+        REQUIRE( ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_A, 1, 1 ) );
 
         WHEN( "the step is entered" ) {
             craft_reservation::reset_search_expansions();
@@ -5332,7 +5336,7 @@ TEST_CASE( "reservation_shares_one_abstract_source_across_groups",
 
     GIVEN( "one mutation supplying both groups' qualities" ) {
         u.set_mutation( trait_TEST_RESERVE_QUALITIES );
-        REQUIRE( u.has_intrinsic_quality( qual_TEST_RESERVE_A, 1, 1 ) );
+        REQUIRE( ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_A, 1, 1 ) );
 
         WHEN( "the step is entered" ) {
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
@@ -5783,7 +5787,7 @@ TEST_CASE( "reservation_keeps_group_slots_distinct_across_an_abstract_source",
     GIVEN( "two intrinsic occurrences shared by a one-provider and a two-provider group" ) {
         u.set_mutation( trait_TEST_RESERVE_QUALITIES );
         u.set_mutation( trait_TEST_RESERVE_QUALITIES_2 );
-        REQUIRE( u.has_intrinsic_quality( qual_TEST_RESERVE_A, 1, 2 ) );
+        REQUIRE( ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_A, 1, 2 ) );
 
         WHEN( "the step is entered" ) {
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
@@ -5803,7 +5807,7 @@ TEST_CASE( "reservation_keeps_group_slots_distinct_across_an_abstract_source",
 
     GIVEN( "a single intrinsic occurrence and a group that demands two" ) {
         u.set_mutation( trait_TEST_RESERVE_QUALITIES );
-        REQUIRE( !u.has_intrinsic_quality( qual_TEST_RESERVE_A, 1, 2 ) );
+        REQUIRE( !ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_A, 1, 2 ) );
 
         WHEN( "the step is entered" ) {
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
@@ -6102,7 +6106,7 @@ TEST_CASE( "reservation_fingerprint_reads_the_power_behind_a_carried_tool",
     // term moves without any item moving, which no class key can see.
     u.inventory_state().worn.wear_item( u, item( itype_debug_backpack ), false, false );
     REQUIRE( u.i_add( item( itype_test_reserve_bionic_powered_tool ) ) );
-    u.set_max_power_level( units::from_kilojoule( 300 ) );
+    ccb::domains::character::set_max_power_level( u,  units::from_kilojoule( 300 ) );
     u.set_power_level( units::from_kilojoule( 150 ) );
     u.invalidate_crafting_inventory();
 
@@ -6738,7 +6742,7 @@ TEST_CASE( "reservation_keeps_node_local_npc_selectors_off_a_bound_item",
     set_time_to_day();
 
     npc &guy = spawn_npc( point_bub_ms( 60, 62 ), "thug" );
-    guy.clear_worn();
+    ccb::domains::character::clear_worn( guy );
     guy.inventory_state().inv->clear();
     guy.remove_weapon();
     guy.wear_item( item( itype_debug_backpack ) );
@@ -6764,7 +6768,7 @@ TEST_CASE( "reservation_keeps_node_local_npc_selectors_off_a_bound_item",
 
         THEN( "free meal is still offered, since eating is node-local" ) {
             std::vector<item_location> offered =
-                guy.cache_get_items_with( "is_food", &item::is_food );
+                ccb::domains::character::cache_get_items_with( guy,  "is_food", &item::is_food );
             offered.erase( std::remove_if( offered.begin(), offered.end(),
             []( const item_location & e ) {
                 return !e || !craft_reservation::usable_by_automation( *e );
@@ -6794,7 +6798,7 @@ TEST_CASE( "reservation_keeps_npc_pickup_off_a_bound_provider",
     u.setpos( here, origin );
 
     npc &scavenger = spawn_npc( point_bub_ms( 60, 62 ), "thug" );
-    scavenger.clear_worn();
+    ccb::domains::character::clear_worn( scavenger );
     scavenger.inventory_state().inv->clear();
     scavenger.remove_weapon();
     scavenger.wear_item( item( itype_debug_backpack ) );
@@ -7063,7 +7067,7 @@ TEST_CASE( "reserved_carried_tools_keep_their_charges",
         sel.comp = tool_comp( itype_test_reserve_charged_tool, 40 );
 
         WHEN( "the charges are consumed" ) {
-            u.consume_tools( sel, 1 );
+            ccb::domains::character::consume_tools( u,  sel, 1 );
 
             THEN( "the reserved tool is untouched" ) {
                 CHECK( reserved->ammo_remaining( ) == 100 );
@@ -7244,11 +7248,11 @@ TEST_CASE( "reservation_keeps_direct_quality_selection_off_a_bound_tool",
         REQUIRE( worse );
 
         THEN( "planning still passes on the free one" ) {
-            CHECK( u.has_unreserved_quality( qual_TEST_RESERVE_A, 1, 1 ) );
+            CHECK( ccb::domains::character::has_unreserved_quality( u,  qual_TEST_RESERVE_A, 1, 1 ) );
         }
 
         THEN( "selection returns the free one, not the bound better one" ) {
-            const item &chosen = u.best_unreserved_item_with_quality( qual_TEST_RESERVE_A );
+            const item &chosen = ccb::domains::character::best_unreserved_item_with_quality( u,  qual_TEST_RESERVE_A );
             REQUIRE_FALSE( chosen.is_null() );
             CHECK( chosen.typeId() == itype_test_reserve_tool_a );
         }
@@ -7265,7 +7269,7 @@ TEST_CASE( "reservation_keeps_direct_quality_selection_off_a_bound_tool",
         REQUIRE( on_map.get_reservations().size() == 1 );
 
         THEN( "planning declines rather than selection returning nothing" ) {
-            CHECK_FALSE( u.has_unreserved_quality( qual_TEST_RESERVE_A, 1, 1 ) );
+            CHECK_FALSE( ccb::domains::character::has_unreserved_quality( u,  qual_TEST_RESERVE_A, 1, 1 ) );
         }
     }
 }
@@ -7281,14 +7285,14 @@ TEST_CASE( "reservation_keeps_npc_selectors_off_a_bound_provider",
     Character &player_character = get_player_character();
     const point five_tiles_south( 0, 5 );
     npc &hostile = spawn_npc( player_character.pos_bub().xy() + five_tiles_south, "thug" );
-    hostile.clear_worn();
+    ccb::domains::character::clear_worn( hostile );
     hostile.invalidate_crafting_inventory();
     hostile.inventory_state().inv->clear();
     hostile.remove_weapon();
-    hostile.clear_mutations();
+    ccb::domains::character::clear_mutations( hostile );
     hostile.set_body();
     hostile.body_state().mutation_category_level.clear();
-    hostile.clear_bionics();
+    ccb::domains::character::clear_bionics( hostile );
     hostile.set_attitude( NPCATT_KILL );
     // Storage, or everything handed over below lands on the floor instead.
     hostile.wear_item( item( itype_debug_backpack ) );
@@ -7596,7 +7600,7 @@ TEST_CASE( "reservation_keeps_zone_planning_off_a_bound_tool",
         here.ter_set( work_pos, ter_t_water_sh );
         REQUIRE( here.has_flag( ter_furn_flag::TFLAG_FISHABLE, work_pos ) );
         u.i_add( item( itype_test_reserve_bionic_rod ) );
-        u.set_max_power_level( 10_kJ );
+        ccb::domains::character::set_max_power_level( u,  10_kJ );
 
         WHEN( "the character has power for it" ) {
             u.set_power_level( 10_kJ );

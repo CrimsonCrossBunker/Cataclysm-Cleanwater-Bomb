@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <string_view>
@@ -163,7 +164,7 @@ TEST_CASE( "lua_platform_native_variable_keys_keep_native_string_range",
     global_values_restore restore_global_values;
     avatar player;
     player.normalize();
-    player.setID( character_id( 4911 ), true );
+    ccb::domains::character::setID( player,  character_id( 4911 ), true );
     item item_value( itype_rock );
     vehicle vehicle_value{ vproto_id() };
     item_identity_cleanup retire_item{ item_value };
@@ -305,7 +306,7 @@ TEST_CASE( "lua_platform_variable_string_reads_preserve_handle_errors",
 {
     avatar player;
     player.normalize();
-    player.setID( character_id( 4913 ), true );
+    ccb::domains::character::setID( player,  character_id( 4913 ), true );
     variable_api_fixture fixture;
     const sol::protected_function get_string = fixture.variables["get_string"];
     const sol::protected_function get_tripoint = fixture.variables["get_tripoint"];
@@ -340,7 +341,7 @@ TEST_CASE( "lua_platform_native_variable_long_keys_survive_var_indirection",
     global_values_restore restore_global_values;
     avatar player;
     player.normalize();
-    player.setID( character_id( 4912 ), true );
+    ccb::domains::character::setID( player,  character_id( 4912 ), true );
     variable_api_fixture fixture;
     const game_handle player_handle = cata::lua_platform::game_handle::from_creature(
                                           player, { "avatar", player.getID().get_value(), 0, 0, 0, {} }, fixture.runtime, 1 );
@@ -542,7 +543,7 @@ TEST_CASE( "lua_platform_strict_numeric_reads_distinguish_type_failure_missing_a
     require_error( read_owner( game_handle{}, "key", strict ), "wrong_kind" );
     avatar alpha;
     alpha.normalize();
-    alpha.setID( character_id( 4913 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4913 ), true );
     const game_handle owner = game_handle::from_creature(
                                   alpha, { "avatar", alpha.getID().get_value(), 0, 0, 0, {} }, fixture.runtime, 1 );
     CHECK_FALSE( require_value( read_owner( owner, "missing", strict ) )["exists"].get<bool>() );
@@ -700,8 +701,8 @@ TEST_CASE( "lua_platform_coordinate_variable_reads_match_native_types_presence_a
     avatar beta;
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 4925 ), true );
-    beta.setID( character_id( 4926 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4925 ), true );
+    ccb::domains::character::setID( beta,  character_id( 4926 ), true );
     variable_api_fixture fixture;
     const game_handle alpha_handle = game_handle::from_creature(
                                          alpha, { "avatar", alpha.getID().get_value(), 0, 0, 0, {} }, fixture.runtime, 1 );
@@ -828,8 +829,8 @@ TEST_CASE( "lua_platform_indirect_numeric_duration_matches_native_participants_a
     avatar beta;
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 4921 ), true );
-    beta.setID( character_id( 4922 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4921 ), true );
+    ccb::domains::character::setID( beta,  character_id( 4922 ), true );
     variable_api_fixture fixture;
     fixture.lua.open_libraries( sol::lib::string );
     fixture.lua["services"] = fixture.services;
@@ -946,8 +947,8 @@ TEST_CASE( "lua_platform_coordinate_reflection_matches_native_variable_scopes",
     avatar beta;
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 4927 ), true );
-    beta.setID( character_id( 4928 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4927 ), true );
+    ccb::domains::character::setID( beta,  character_id( 4928 ), true );
     variable_api_fixture fixture;
     fixture.lua.open_libraries( sol::lib::string );
     fixture.lua["services"] = fixture.services;
@@ -3072,8 +3073,8 @@ end
     avatar beta;
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 4922 ), true );
-    beta.setID( character_id( 4923 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4922 ), true );
+    ccb::domains::character::setID( beta,  character_id( 4923 ), true );
     const std::size_t generation = cata::lua_platform::detail::runtime_world_generation_storage();
     lua["alpha"] = game_handle::from_creature( alpha,
     { "avatar", 4922, 0, 0, 0, {} }, owner->handle_runtime(), generation );
@@ -3336,8 +3337,8 @@ end
     avatar beta;
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 4942 ), true );
-    beta.setID( character_id( 4943 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4942 ), true );
+    ccb::domains::character::setID( beta,  character_id( 4943 ), true );
     const std::size_t generation = cata::lua_platform::detail::runtime_world_generation_storage();
     lua["alpha"] = game_handle::from_creature( alpha,
     { "avatar", 4942, 0, 0, 0, {} }, owner->handle_runtime(), generation );

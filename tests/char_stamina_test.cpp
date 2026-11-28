@@ -9,6 +9,10 @@
 #include "player_helpers.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_power_storage( "bio_power_storage" );
 static const bionic_id test_bio_limb_leg_l( "test_bio_limb_leg_l" );
@@ -68,11 +72,11 @@ static float move_cost_mod( Character &dummy, const move_mode_id &move_mode,
     // Reset and be able to run
     clear_avatar();
     catch_breath( dummy );
-    REQUIRE( dummy.can_run() );
+    REQUIRE( ccb::domains::character::can_run( dummy ) );
 
     // Walk, run, or crouch
     dummy.set_movement_mode( move_mode );
-    REQUIRE( dummy.movement_mode_is( move_mode ) );
+    REQUIRE( ccb::domains::character::movement_mode_is( dummy,  move_mode ) );
 
     // Adjust stamina to desired proportion and ensure it was set correctly
     int new_stamina = static_cast<int>( stamina_proportion * dummy.get_stamina_max() );
@@ -80,7 +84,7 @@ static float move_cost_mod( Character &dummy, const move_mode_id &move_mode,
     REQUIRE( dummy.get_stamina() == new_stamina );
 
     // The point of it all: move cost modifier
-    return dummy.get_modifier( character_modifier_stamina_move_cost_mod ) * dummy.get_modifier(
+    return ccb::domains::character::get_modifier( dummy,  character_modifier_stamina_move_cost_mod ) * ccb::domains::character::get_modifier( dummy, 
                character_modifier_move_mode_move_cost_mod );
 }
 
@@ -90,15 +94,15 @@ static int actual_burn_rate( Character &dummy, const move_mode_id &move_mode )
     // Ensure we can run if necessary (aaaa zombies!)
     dummy.set_stamina( dummy.get_stamina_max() );
     catch_breath( dummy );
-    REQUIRE( dummy.can_run() );
+    REQUIRE( ccb::domains::character::can_run( dummy ) );
 
     // Walk, run, or crouch
     dummy.set_movement_mode( move_mode );
-    REQUIRE( dummy.movement_mode_is( move_mode ) );
+    REQUIRE( ccb::domains::character::movement_mode_is( dummy,  move_mode ) );
 
     // Measure stamina burned, and ensure it is nonzero
     int before_stam = dummy.get_stamina();
-    dummy.burn_move_stamina( to_moves<int>( 1_turns ) );
+    ccb::domains::character::burn_move_stamina( dummy,  to_moves<int>( 1_turns ) );
     int after_stam = dummy.get_stamina();
     REQUIRE( before_stam >= after_stam );
 
@@ -143,7 +147,7 @@ static float actual_regen_rate( Character &dummy, int turns )
     REQUIRE( dummy.get_stamina() == dummy.get_stamina_max() / 10 );
 
     int before_stam = dummy.get_stamina();
-    dummy.update_stamina( turns );
+    ccb::domains::character::update_stamina( dummy,  turns );
     int after_stam = dummy.get_stamina();
 
     return after_stam - before_stam;
@@ -158,7 +162,7 @@ static int one_bionic_burn_rate( Character &dummy, const move_mode_id &move_mode
 
     // confirm that we have the bionic and that our limb is missing
     REQUIRE( dummy.has_bionic( test_bio_limb_leg_l ) );
-    REQUIRE( dummy.get_cached_organic_size() == 0.85f );
+    REQUIRE( ccb::domains::character::get_cached_organic_size( dummy ) == 0.85f );
     return actual_burn_rate( dummy, move_mode );
 }
 
@@ -173,7 +177,7 @@ static int two_bionic_burn_rate( Character &dummy, const move_mode_id &move_mode
     // confirm that we have the bionics and that our limbs are missing
     REQUIRE( dummy.has_bionic( test_bio_limb_leg_l ) );
     REQUIRE( dummy.has_bionic( test_bio_limb_leg_r ) );
-    REQUIRE( dummy.get_cached_organic_size() == 0.70f );
+    REQUIRE( ccb::domains::character::get_cached_organic_size( dummy ) == 0.70f );
     return actual_burn_rate( dummy, move_mode );
 }
 
@@ -398,7 +402,7 @@ TEST_CASE( "burning_stamina_when_overburdened_may_cause_pain", "[stamina][burn][
 
             THEN( "they feel pain when carrying too much weight" ) {
                 pain_before = dummy.get_pain();
-                dummy.burn_move_stamina( to_moves<int>( 1_turns ) );
+                ccb::domains::character::burn_move_stamina( dummy,  to_moves<int>( 1_turns ) );
                 pain_after = dummy.get_pain();
                 CHECK( pain_after > pain_before );
             }
@@ -410,7 +414,7 @@ TEST_CASE( "burning_stamina_when_overburdened_may_cause_pain", "[stamina][burn][
 
             THEN( "they feel pain when carrying too much weight" ) {
                 pain_before = dummy.get_pain();
-                dummy.burn_move_stamina( to_moves<int>( 1_turns ) );
+                ccb::domains::character::burn_move_stamina( dummy,  to_moves<int>( 1_turns ) );
                 pain_after = dummy.get_pain();
                 CHECK( pain_after > pain_before );
             }
@@ -456,15 +460,15 @@ TEST_CASE( "stamina_regen_in_different_movement_modes", "[stamina][update][regen
     int turn_moves = to_moves<int>( 1_turns );
 
     dummy.set_movement_mode( move_mode_run );
-    REQUIRE( dummy.movement_mode_is( move_mode_run ) );
+    REQUIRE( ccb::domains::character::movement_mode_is( dummy,  move_mode_run ) );
     float run_regen_rate = actual_regen_rate( dummy, turn_moves );
 
     dummy.set_movement_mode( move_mode_walk );
-    REQUIRE( dummy.movement_mode_is( move_mode_walk ) );
+    REQUIRE( ccb::domains::character::movement_mode_is( dummy,  move_mode_walk ) );
     float walk_regen_rate = actual_regen_rate( dummy, turn_moves );
 
     dummy.set_movement_mode( move_mode_crouch );
-    REQUIRE( dummy.movement_mode_is( move_mode_crouch ) );
+    REQUIRE( ccb::domains::character::movement_mode_is( dummy,  move_mode_crouch ) );
     float crouch_regen_rate = actual_regen_rate( dummy, turn_moves );
 
     // The calculations for each mode vary slightly, probably due to cardio math
@@ -496,12 +500,12 @@ TEST_CASE( "stamina_regen_with_mouth_encumbrance", "[stamina][update][regen][enc
     const float normal_regen_rate = get_option<float>( "PLAYER_BASE_STAMINA_REGEN_RATE" );
     REQUIRE( normal_regen_rate == Approx( 20.0 ) );
     // Regen is reduced in proportion to stamina_recovery_breathing_modifier
-    const float normal_breathing_mod = dummy.get_modifier(
+    const float normal_breathing_mod = ccb::domains::character::get_modifier( dummy, 
                                            character_modifier_stamina_recovery_breathing_mod );
     REQUIRE( normal_breathing_mod == Approx( 1.0 ) );
 
     GIVEN( "character has no mouth encumbrance" ) {
-        REQUIRE( dummy.encumb( bodypart_id( "mouth" ) ) == 0 );
+        REQUIRE( ccb::domains::character::encumb( dummy,  bodypart_id( "mouth" ) ) == 0 );
         THEN( "stamina regen is normal" ) {
             CHECK( actual_regen_rate( dummy, turn_moves ) == Approx( 2000.0 ).margin( 5.0 ) );
         }
@@ -509,10 +513,10 @@ TEST_CASE( "stamina_regen_with_mouth_encumbrance", "[stamina][update][regen][enc
 
     GIVEN( "character has mouth encumbrance" ) {
         dummy.wear_item( item( itype_scarf_fur ) );
-        REQUIRE( dummy.encumb( bodypart_id( "mouth" ) ) == 10 );
+        REQUIRE( ccb::domains::character::encumb( dummy,  bodypart_id( "mouth" ) ) == 10 );
 
         THEN( "stamina regen is reduced" ) {
-            CHECK( dummy.get_modifier( character_modifier_stamina_recovery_breathing_mod ) == Approx(
+            CHECK( ccb::domains::character::get_modifier( dummy,  character_modifier_stamina_recovery_breathing_mod ) == Approx(
                        0.85 ).margin( 0.01 ) );
             CHECK( actual_regen_rate( dummy, turn_moves ) == Approx( 1700.0 ).margin( 5.0 ) );
         }
@@ -520,10 +524,10 @@ TEST_CASE( "stamina_regen_with_mouth_encumbrance", "[stamina][update][regen][enc
         WHEN( "they have even more mouth encumbrance" ) {
             // Layering two scarves triples the encumbrance
             dummy.wear_item( item( itype_scarf_fur ) );
-            REQUIRE( dummy.encumb( bodypart_id( "mouth" ) ) == 30 );
+            REQUIRE( ccb::domains::character::encumb( dummy,  bodypart_id( "mouth" ) ) == 30 );
 
             THEN( "stamina regen is reduced further" ) {
-                CHECK( dummy.get_modifier( character_modifier_stamina_recovery_breathing_mod ) == Approx(
+                CHECK( ccb::domains::character::get_modifier( dummy,  character_modifier_stamina_recovery_breathing_mod ) == Approx(
                            0.65 ).margin( 0.01 ) );
                 CHECK( actual_regen_rate( dummy, turn_moves ) == Approx( 1310.0 ).margin( 5.0 ) );
             }

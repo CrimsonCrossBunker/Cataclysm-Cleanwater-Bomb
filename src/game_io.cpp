@@ -94,6 +94,8 @@
 #include "vpart_position.h"
 #include "worldfactory.h"
 #include "zzip.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #if defined(_WIN32)
     #if 1 // HACK: Hack to prevent reordering of #include "platform_win.h" by IWYU
@@ -547,7 +549,7 @@ bool game::load( const save_t &name )
                     // Now that the player's worn items are updated, their sight limits need to be
                     // recalculated. (This would be cleaner if u.worn were private.)
                     weather.update_solar_location();
-                    u.recalc_sight_limits();
+                    ccb::domains::character::recalc_sight_limits( u );
 
                     if( !gamemode ) {
                         gamemode = std::make_unique<special_game>();
@@ -578,7 +580,7 @@ bool game::load( const save_t &name )
                     // legacy, needs to be here as we access the map.
                     if( !u.getID().is_valid() ) {
                         // player does not have a real id, so assign a new one,
-                        u.setID( assign_npc_id() );
+                        ccb::domains::character::setID( u,  assign_npc_id() );
                         // The vehicle stores the IDs of the boarded players, so update it, too.
                         if( u.body_state().in_vehicle ) {
                             if( const std::optional<vpart_reference> vp = here.veh_at(
@@ -626,7 +628,7 @@ bool game::load( const save_t &name )
                         }
                     }
 
-                    u.init_existing_character();
+                    ccb::domains::character::init_existing_character( u );
                     // recalculate light level for correctly resuming crafting and disassembly
                     here.build_map_cache( here.get_abs_sub().z() );
 

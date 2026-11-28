@@ -124,6 +124,7 @@
 #include "mp_gamestate.h"
 #include "mp_melee.h"
 #include "npc.h"
+#include "domains/character/char_movement_ops.h"
 
 enum class direction : unsigned int;
 
@@ -234,7 +235,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         move_mode_actions.end(), act ) != move_mode_actions.end();
     // Are we performing an action that is not a move mode action?
     int desired_move_mode_cost = 0;
-    if( player_character.is_waiting_to_change_mode_mode() && !is_actions_move_mode ) {
+    if( ccb::domains::character::is_waiting_to_change_mode_mode( player_character ) && !is_actions_move_mode ) {
         move_mode_id desired_move = player_character.get_desired_move_mode();
         if( player_character.can_switch_to( desired_move ) ) {
             desired_move_mode_cost = player_character.move_mode_switch_cost( player_character.body_state().move_mode,
@@ -264,13 +265,13 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             }
 #endif
             if( check_safe_mode_allowed( false ) ) {
-                player_character.pause();
+                ccb::domains::character::pause( player_character );
             }
             break;
 
         case ACTION_PAUSE:
             if( check_safe_mode_allowed() ) {
-                player_character.pause();
+                ccb::domains::character::pause( player_character );
             }
             break;
 
@@ -517,7 +518,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         }
         case ACTION_CONTROL_VEHICLE:
             if( player_character.is_mounted() ) {
-                player_character.dismount();
+                ccb::domains::character::dismount( player_character );
             } else if( player_character.has_trait( trait_WAYFARER ) ) {
                 add_msg( m_info, _( "You refuse to take control of this vehicle." ) );
             } else {

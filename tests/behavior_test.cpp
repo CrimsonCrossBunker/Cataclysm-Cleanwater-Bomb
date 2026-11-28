@@ -52,6 +52,8 @@
 #include "units.h"
 #include "weather.h"
 #include "weighted_list.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_meth( "meth" );
 static const efftype_id effect_npc_run_away( "npc_run_away" );
@@ -221,7 +223,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         weather.temperature = units::from_fahrenheit( 0 );
         weather.clear_temp_cache();
         REQUIRE( units::to_fahrenheit( weather.get_temperature( test_npc.pos_bub() ) ) == Approx( 0 ) );
-        test_npc.update_bodytemp();
+        ccb::domains::character::update_bodytemp( test_npc );
         REQUIRE( oracle.needs_warmth_badly( "" ) == behavior::status_t::running );
         CHECK( npc_needs.tick( &oracle ) == "idle" );
         test_npc.inventory_state().worn.wear_item( test_npc, item( itype_backpack ), false, false );
@@ -255,7 +257,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
     }
     SECTION( "NO_NPC_FOOD suppresses hunger, thirst and sleep" ) {
         override_option no_food( "NO_NPC_FOOD", "true" );
-        REQUIRE_FALSE( test_npc.needs_food() );
+        REQUIRE_FALSE( ccb::domains::character::needs_food( test_npc ) );
 
         // Extreme values that would normally trigger needs.
         test_npc.set_hunger( 500 );
@@ -354,7 +356,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         weather_manager &weather = get_weather();
         weather.temperature = units::from_fahrenheit( 0 );
         weather.clear_temp_cache();
-        test_npc.update_bodytemp();
+        ccb::domains::character::update_bodytemp( test_npc );
         REQUIRE( oracle.needs_warmth_badly( "" ) == behavior::status_t::running );
 
         test_npc.set_thirst( 700 );
@@ -379,7 +381,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         weather_manager &weather = get_weather();
         weather.temperature = units::from_fahrenheit( 0 );
         weather.clear_temp_cache();
-        test_npc.update_bodytemp();
+        ccb::domains::character::update_bodytemp( test_npc );
         REQUIRE( oracle.needs_warmth_badly( "" ) == behavior::status_t::running );
 
         test_npc.set_thirst( 700 );
@@ -523,7 +525,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         weather_manager &weather = get_weather();
         weather.temperature = units::from_fahrenheit( 0 );
         weather.clear_temp_cache();
-        test_npc.update_bodytemp();
+        ccb::domains::character::update_bodytemp( test_npc );
         REQUIRE( oracle.needs_warmth_badly( "" ) == behavior::status_t::running );
 
         // No warm clothes, no fire, but indoor tile adjacent
@@ -540,7 +542,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         weather_manager &weather = get_weather();
         weather.temperature = units::from_fahrenheit( 0 );
         weather.clear_temp_cache();
-        test_npc.update_bodytemp();
+        ccb::domains::character::update_bodytemp( test_npc );
         REQUIRE( oracle.needs_warmth_badly( "" ) == behavior::status_t::running );
         REQUIRE( oracle.can_obtain_warmth( "" ) == behavior::status_t::failure );
 
@@ -1018,14 +1020,14 @@ TEST_CASE( "npc_decision_combat_predicates", "[npc][behavior]" )
                                             guy.pos_bub() + point::east );
         REQUIRE( zed != nullptr );
         REQUIRE( zed->attitude_to( guy ) == Creature::Attitude::HOSTILE );
-        guy.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( guy );
         REQUIRE( guy.sees( here, *zed ) );
         guy.regen_ai_cache();
         REQUIRE( guy.get_ai_danger() > 0 );
         CHECK( oracle.in_danger( "" ) == behavior::status_t::running );
     }
     SECTION( "in_danger failure when no danger" ) {
-        guy.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( guy );
         guy.regen_ai_cache();
         CHECK( oracle.in_danger( "" ) == behavior::status_t::failure );
     }
@@ -1046,14 +1048,14 @@ TEST_CASE( "npc_decision_combat_predicates", "[npc][behavior]" )
         monster *zed = g->place_critter_at( mon_zombie,
                                             guy.pos_bub() + point::east );
         REQUIRE( zed != nullptr );
-        guy.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( guy );
         REQUIRE( guy.sees( here, *zed ) );
         guy.regen_ai_cache();
         REQUIRE( guy.get_ai_danger() > 0 );
         CHECK( oracle.has_target( "" ) == behavior::status_t::running );
     }
     SECTION( "has_target failure when no target" ) {
-        guy.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( guy );
         guy.regen_ai_cache();
         CHECK( oracle.has_target( "" ) == behavior::status_t::failure );
     }
@@ -1167,7 +1169,7 @@ TEST_CASE( "npc_decision_tree_priorities", "[npc][behavior]" )
         monster *zed = g->place_critter_at( mon_zombie,
                                             guy.pos_bub() + point::east );
         REQUIRE( zed != nullptr );
-        guy.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( guy );
         guy.regen_ai_cache();
         REQUIRE( guy.get_ai_danger() > 0 );
         guy.set_stored_kcal( 1000 );
@@ -1182,7 +1184,7 @@ TEST_CASE( "npc_decision_tree_priorities", "[npc][behavior]" )
         monster *zed = g->place_critter_at( mon_zombie,
                                             guy.pos_bub() + point::east );
         REQUIRE( zed != nullptr );
-        guy.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( guy );
         guy.regen_ai_cache();
         REQUIRE( guy.get_ai_danger() > 0 );
         guy.add_effect( effect_npc_run_away, 10_turns );

@@ -18,6 +18,7 @@
 #include "npc.h"
 #include "player_activity.h"
 #include "player_helpers.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -185,7 +186,7 @@ TEST_CASE( "proficiency_callback_can_destroy_its_character", "[activity_callback
         }
     } observer;
     observer.character->normalize();
-    observer.character->setID( character_id( 13370 ), true );
+    ccb::domains::character::setID( *(observer.character),  character_id( 13370 ), true );
     get_event_bus().subscribe( &observer );
     REQUIRE( observer.character->practice_proficiency( proficiency_id( "prof_knapping" ), 365_days ) );
     CHECK_FALSE( observer.character );

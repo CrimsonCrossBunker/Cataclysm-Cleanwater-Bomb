@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "calendar.h"
@@ -86,8 +87,8 @@ TEST_CASE( "lua_platform_knowledge_semantics_match_both_dialogue_participants",
     npc partner;
     player.normalize();
     partner.normalize();
-    player.setID( character_id( 4301 ), true );
-    partner.setID( character_id( 4302 ), true );
+    ccb::domains::character::setID( player,  character_id( 4301 ), true );
+    ccb::domains::character::setID( partner,  character_id( 4302 ), true );
     partner.assign_activity( wait_activity_actor( 100_turns ) );
     partner.mind().omt_path.emplace_back( 4, 5, 0 );
     cata::lua_platform::register_npc_handle_identity( partner );
@@ -490,8 +491,8 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
     npc partner;
     player.normalize();
     partner.normalize();
-    player.setID( character_id( 4321 ), true );
-    partner.setID( character_id( 4322 ), true );
+    ccb::domains::character::setID( player,  character_id( 4321 ), true );
+    ccb::domains::character::setID( partner,  character_id( 4322 ), true );
     cata::lua_platform::register_npc_handle_identity( partner );
     const on_out_of_scope retire( [&]() {
         cata::lua_platform::retire_npc_handle_identity( partner );
@@ -1556,7 +1557,7 @@ TEST_CASE( "lua_platform_roll_contested_matches_native_rng_semantics",
     cata::lua_platform::clear_active_runtimes();
     avatar player;
     player.normalize();
-    player.setID( character_id( 4311 ), true );
+    ccb::domains::character::setID( player,  character_id( 4311 ), true );
     dialogue conversation( get_talker_for( player ), get_talker_for( player ) );
     const cata_default_random_engine saved_rng = rng_get_engine(); // NOLINT(cata-determinism)
     const on_out_of_scope restore_rng( [&saved_rng]() {

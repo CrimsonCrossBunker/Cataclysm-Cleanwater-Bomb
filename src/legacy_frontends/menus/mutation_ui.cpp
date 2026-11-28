@@ -38,6 +38,7 @@
 #include "translations.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
+#include "domains/character/char_mutations_ops.h"
 namespace
 {
 enum class mutation_menu_mode {
@@ -411,7 +412,7 @@ static void show_mutations_menu( Character &actor )
             if( ch == ' ' ) { //skip if space is pressed (space is used as an empty hotkey)
                 continue;
             }
-            const trait_id mut_id = actor.trait_by_invlet( ch );
+            const trait_id mut_id = ccb::domains::character::trait_by_invlet( actor,  ch );
             if( !mut_id.is_null() ) {
                 const mutation_branch &mut_data = mut_id.obj();
                 switch( menu_mode ) {

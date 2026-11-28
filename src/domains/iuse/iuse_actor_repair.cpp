@@ -116,6 +116,10 @@
 #include "weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag
@@ -167,7 +171,7 @@ bool repair_item_actor::can_use_tool( const Character &p, const item &tool, bool
 
     }
 
-    if( p.cant_do_mounted( print_msg ) ) {
+    if( ccb::domains::character::cant_do_mounted( p,  print_msg ) ) {
         return false;
     }
     if( p.fine_detail_vision_mod() > 4 ) {
@@ -304,7 +308,7 @@ bool repair_item_actor::handle_components( Character &pl, const item &fix,
         comp_selection<item_comp> selected = *material;
         // The player chooses material and source, never the quantity consumed.
         selected.comp.count = items_needed;
-        if( !pl.preview_crafting_components( { selected }, 1, filter ) ) {
+        if( !ccb::domains::character::preview_crafting_components( pl,  { selected }, 1, filter ) ) {
             return false;
         }
         if( !just_check ) {
@@ -540,7 +544,7 @@ static bool damage_item( Character &pl, item_location &fix )
     if( destroyed ) {
         pl.add_msg_if_player( m_bad, _( "You destroy it!" ) );
         if( fix.where() == item_location::type::character ) {
-            pl.i_rem_keep_contents( fix.get_item() );
+            ccb::domains::character::i_rem_keep_contents( pl,  fix.get_item() );
         } else {
             for( const item *it : fix->all_items_top() ) {
                 if( it->has_flag( flag_NO_DROP ) ) {
@@ -552,7 +556,7 @@ static bool damage_item( Character &pl, item_location &fix )
         }
 
         pl.calc_encumbrance();
-        pl.calc_discomfort();
+        ccb::domains::character::calc_discomfort( pl );
 
         return true;
     }

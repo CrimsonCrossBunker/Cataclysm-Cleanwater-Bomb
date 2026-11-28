@@ -59,6 +59,11 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 struct bionic;
 
@@ -218,22 +223,22 @@ void talker_character::set_per_max( int value )
 
 void talker_character::set_str_bonus( int value )
 {
-    me_chr->mod_str_bonus( value );
+    ccb::domains::character::mod_str_bonus( *(me_chr),  value );
 }
 
 void talker_character::set_dex_bonus( int value )
 {
-    me_chr->mod_dex_bonus( value );
+    ccb::domains::character::mod_dex_bonus( *(me_chr),  value );
 }
 
 void talker_character::set_int_bonus( int value )
 {
-    me_chr->mod_int_bonus( value );
+    ccb::domains::character::mod_int_bonus( *(me_chr),  value );
 }
 
 void talker_character::set_per_bonus( int value )
 {
-    me_chr->mod_per_bonus( value );
+    ccb::domains::character::mod_per_bonus( *(me_chr),  value );
 }
 
 void talker_character::set_cash( int value )
@@ -325,7 +330,7 @@ bool talker_character_const::is_deaf() const
 
 bool talker_character_const::is_mute() const
 {
-    return me_chr_const->is_mute();
+    return ccb::domains::character::is_mute( *(me_chr_const) );
 }
 
 void talker_character::mutate( const int &highest_cat_chance, const bool &use_vitamins )
@@ -455,7 +460,7 @@ void talker_character::set_skill_exp( const skill_id &skill, int value, bool raw
 int talker_character_const::get_spell_level( const trait_id &spell_school ) const
 {
     int spell_level = -1;
-    for( const spell &sp : me_chr_const->spells_known_of_class( spell_school ) ) {
+    for( const spell &sp : ccb::domains::character::spells_known_of_class( *(me_chr_const),  spell_school ) ) {
         spell_level = std::max( sp.get_effective_level(), spell_level );
     }
     return spell_level;
@@ -745,7 +750,7 @@ faction *talker_character_const::get_faction() const
 
 std::string talker_character_const::short_description() const
 {
-    return me_chr_const->short_description();
+    return ccb::domains::character::short_description( *(me_chr_const) );
 }
 
 bool talker_character_const::has_activity() const
@@ -832,7 +837,7 @@ bool talker_character_const::is_in_control_of( const vehicle &veh ) const
 
 void talker_character::shout( const std::string &speech, bool order )
 {
-    me_chr->shout( speech, order );
+    ccb::domains::character::shout( *(me_chr),  speech, order );
 }
 
 int talker_character_const::pain_cur() const
@@ -857,7 +862,7 @@ int talker_character_const::coverage_at( bodypart_id &id ) const
 
 int talker_character_const::encumbrance_at( bodypart_id &id ) const
 {
-    return me_chr_const->encumb( id );
+    return ccb::domains::character::encumb( *(me_chr_const),  id );
 }
 
 void talker_character::mod_pain( int amount )
@@ -925,7 +930,7 @@ bool talker_character_const::has_item_with_flag( const flag_id &flag ) const
 int talker_character_const::item_rads( const flag_id &flag, aggregate_type agg_func ) const
 {
     std::vector<int> rad_vals;
-    me_chr_const->cache_visit_items_with( flag, [&]( const item_location & it ) {
+    ccb::domains::character::cache_visit_items_with( *(me_chr_const),  flag, [&]( const item_location & it ) {
         if( me_chr_const->is_worn( *it ) || me_chr_const->is_wielding( *it ) ) {
             rad_vals.emplace_back( it->irradiation );
         }
@@ -1059,7 +1064,7 @@ int talker_character_const::get_stim() const
 
 int talker_character_const::get_addiction_intensity( const addiction_id &add_id ) const
 {
-    return me_chr_const->addiction_level( add_id );
+    return ccb::domains::character::addiction_level( *(me_chr_const),  add_id );
 }
 
 int talker_character_const::get_addiction_turns( const addiction_id &add_id ) const
@@ -1088,22 +1093,22 @@ void talker_character::set_stim( int amount )
 
 int talker_character_const::get_sensitive() const
 {
-    return me_chr_const->get_sensitive();
+    return ccb::domains::character::get_sensitive( *(me_chr_const) );
 }
 
 int talker_character_const::get_sensitive_mod() const
 {
-    return me_chr_const->get_sensitive_mod();
+    return ccb::domains::character::get_sensitive_mod( *(me_chr_const) );
 }
 
 void talker_character::set_sensitive( int amount )
 {
-    me_chr->set_sensitive( amount );
+    ccb::domains::character::set_sensitive( *(me_chr),  amount );
 }
 
 void talker_character::set_sensitive_mod( int amount )
 {
-    me_chr->set_sensitive_mod( amount );
+    ccb::domains::character::set_sensitive_mod( *(me_chr),  amount );
 }
 
 int talker_character_const::get_pkill() const
@@ -1155,7 +1160,7 @@ void talker_character::set_age( int amount )
 {
     int years_since_cataclysm = to_turns<int>( calendar::turn - calendar::turn_zero ) /
                                 to_turns<int>( calendar::year_length() );
-    me_chr->set_base_age( amount + years_since_cataclysm );
+    ccb::domains::character::set_base_age( *(me_chr),  amount + years_since_cataclysm );
 }
 
 int talker_character_const::get_age() const
@@ -1392,7 +1397,7 @@ std::string talker_character_const::spell_training_text( const_talker const &stu
     }
     const spell &temp_spell = me_chr_const->progression().magic->get_spell( sp );
     const bool knows = pupil->progression().magic->knows_spell( sp );
-    const int cost = me_chr_const->calc_spell_training_cost( knows, temp_spell.get_difficulty( *pupil ),
+    const int cost = ccb::domains::character::calc_spell_training_cost( *(me_chr_const),  knows, temp_spell.get_difficulty( *pupil ),
                      temp_spell.get_level() );
     std::string text;
     if( cost == 0 && ( !me_chr_const->is_npc() || me_chr_const->as_npc()->is_ally( *pupil ) ) ) {

@@ -11,6 +11,7 @@
 #include "magic.h"
 #include "map.h"
 #include "rng.h"
+#include "domains/character/char_crafting_ops.h"
 
 void spell_casting_choice::serialize( JsonOut &out ) const
 {
@@ -95,14 +96,14 @@ std::optional<spell_casting_choice> spell_casting_prompt::query( Character &who 
         temp_crafting_inventory nearby;
         nearby.form_from_map( who.pos_bub(), 0, &who, false );
         for( const auto &group : selected.components().get_components() ) {
-            const auto component = who.select_item_component( group, 1, nearby, true );
+            const auto component = ccb::domains::character::select_item_component( who,  group, 1, nearby, true );
             if( !lifetime || component.use_from == usage_from::cancel ) {
                 return std::nullopt;
             }
             choice.components.push_back( component );
         }
         for( const auto &group : selected.components().get_tools() ) {
-            const auto tool = who.select_tool_component( group, 1, nearby, true );
+            const auto tool = ccb::domains::character::select_tool_component( who,  group, 1, nearby, true );
             if( !lifetime || tool.use_from == usage_from::cancel ) {
                 return std::nullopt;
             }
@@ -121,6 +122,6 @@ void consume_spell_casting_components( Character &who, const spell_casting_choic
         who.consume_items( here, component, 1, return_true<item>, points );
     }
     for( const auto &tool : choice.tools ) {
-        who.consume_tools( here, tool, 1, points );
+        ccb::domains::character::consume_tools( who,  here, tool, 1, points );
     }
 }

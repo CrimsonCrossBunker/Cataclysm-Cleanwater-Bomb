@@ -21,6 +21,8 @@
 #include "ret_val.h"
 #include "type_id.h"
 #include "value_ptr.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_antifungal( "antifungal" );
 static const efftype_id effect_asthma( "asthma" );
@@ -92,7 +94,7 @@ TEST_CASE( "eyedrops", "[iuse][eyedrops]" )
         REQUIRE( dummy.has_effect( effect_boomered ) );
 
         WHEN( "they use eye drops" ) {
-            dummy.consume( eyedrops );
+            ccb::domains::character::consume( dummy,  eyedrops );
 
             THEN( "one dose is depleted" ) {
                 CHECK( eyedrops.charges == charges_before - 1 );
@@ -113,7 +115,7 @@ TEST_CASE( "eyedrops", "[iuse][eyedrops]" )
         REQUIRE( dummy.get_effect_dur( effect_conjunctivitis, bodypart_id( "eyes" ) ) > 24_hours );
 
         WHEN( "they use eye drops" ) {
-            dummy.consume( eyedrops );
+            ccb::domains::character::consume( dummy,  eyedrops );
 
             THEN( "one dose is depleted" ) {
                 CHECK( eyedrops.charges == charges_before - 1 );
@@ -129,10 +131,10 @@ TEST_CASE( "eyedrops", "[iuse][eyedrops]" )
     REQUIRE( charges_before > 0 );
 
     GIVEN( "avatar is underwater" ) {
-        dummy.set_underwater( true );
+        ccb::domains::character::set_underwater( dummy,  true );
 
         WHEN( "they try to use eye drops" ) {
-            dummy.consume( eyedrops );
+            ccb::domains::character::consume( dummy,  eyedrops );
 
             THEN( "None were used" ) {
                 CHECK( eyedrops.charges == charges_before );
@@ -157,7 +159,7 @@ TEST_CASE( "antifungal", "[iuse][antifungal]" )
         REQUIRE( dummy.has_effect( effect_fungus ) );
 
         WHEN( "they take an antifungal drug" ) {
-            dummy.consume( antifungal );
+            ccb::domains::character::consume( dummy,  antifungal );
 
             THEN( "antifungal is used up" ) {
                 CHECK_FALSE( dummy.has_item_with( []( const item & it ) {
@@ -184,7 +186,7 @@ TEST_CASE( "antifungal", "[iuse][antifungal]" )
         REQUIRE( dummy.has_effect( effect_spores ) );
 
         WHEN( "they take an antifungal drug" ) {
-            dummy.consume( antifungal );
+            ccb::domains::character::consume( dummy,  antifungal );
 
             THEN( "antifungal is used up" ) {
                 CHECK_FALSE( dummy.has_item_with( []( const item & it ) {
@@ -224,7 +226,7 @@ TEST_CASE( "antiparasitic", "[iuse][antiparasitic]" )
         REQUIRE( dummy.has_effect( effect_paincysts ) );
 
         WHEN( "they use an antiparasitic drug" ) {
-            dummy.consume( antiparasitic );
+            ccb::domains::character::consume( dummy,  antiparasitic );
 
             THEN( "antiparasitic was used up" ) {
                 CHECK_FALSE( dummy.has_item_with( []( const item & it ) {
@@ -251,7 +253,7 @@ TEST_CASE( "antiparasitic", "[iuse][antiparasitic]" )
         REQUIRE( dummy.has_effect( effect_fungus ) );
 
         WHEN( "they use an antiparasitic drug" ) {
-            dummy.consume( antiparasitic );
+            ccb::domains::character::consume( dummy,  antiparasitic );
 
             THEN( "antiparasitic was used up" ) {
                 CHECK_FALSE( dummy.has_item_with( []( const item & it ) {
@@ -282,7 +284,7 @@ TEST_CASE( "anticonvulsant", "[iuse][anticonvulsant]" )
         REQUIRE( dummy.has_effect( effect_shakes ) );
 
         WHEN( "they use an anticonvulsant drug" ) {
-            dummy.consume( anticonvulsant );
+            ccb::domains::character::consume( dummy,  anticonvulsant );
 
             THEN( "anticonvulsant was used up" ) {
                 CHECK_FALSE( dummy.has_item_with( []( const item & it ) {
@@ -424,7 +426,7 @@ TEST_CASE( "caffeine_and_atomic_caffeine", "[iuse][caff][atomic_caff]" )
 
     SECTION( "coffee delivers caffeine to the stomach without an instant effect" ) {
         item coffee( itype_coffee, calendar::turn_zero, item::default_charges_tag{} );
-        dummy.consume( coffee );
+        ccb::domains::character::consume( dummy,  coffee );
         CHECK( dummy.metabolism().stomach.get_vitamin( vitamin_caffeine ) == 90 );
         CHECK( dummy.get_stim() == 0 );
         // Drug vitamins absorb on the first stomach step, so any sleepiness
@@ -434,7 +436,7 @@ TEST_CASE( "caffeine_and_atomic_caffeine", "[iuse][caff][atomic_caff]" )
 
     SECTION( "atomic coffee delivers a larger dose" ) {
         item atomic_coffee( itype_atomic_coffee, calendar::turn_zero, item::default_charges_tag{} );
-        dummy.consume( atomic_coffee );
+        ccb::domains::character::consume( dummy,  atomic_coffee );
         CHECK( dummy.metabolism().stomach.get_vitamin( vitamin_caffeine ) == 200 );
         CHECK( dummy.get_stim() == 0 );
         CHECK( dummy.get_sleepiness() == sleepiness_before );
@@ -450,7 +452,7 @@ TEST_CASE( "towel", "[iuse][towel]" )
 
     GIVEN( "avatar is wet" ) {
         // Saturate torso, head, and both arms
-        dummy.drench( 100, { body_part_torso, body_part_head, body_part_arm_l, body_part_arm_r },
+        ccb::domains::character::drench( dummy,  100, { body_part_torso, body_part_head, body_part_arm_l, body_part_arm_r },
                       false );
         REQUIRE( dummy.get_part_wetness( bodypart_id( "torso" ) ) > 0 );
         REQUIRE( dummy.get_part_wetness( bodypart_id( "head" ) ) > 0 );
@@ -488,7 +490,7 @@ TEST_CASE( "towel", "[iuse][towel]" )
     }
 
     GIVEN( "avatar has poor morale due to being wet" ) {
-        dummy.drench( 100, { body_part_torso, body_part_head, body_part_arm_l, body_part_arm_r },
+        ccb::domains::character::drench( dummy,  100, { body_part_torso, body_part_head, body_part_arm_l, body_part_arm_r },
                       false );
         dummy.add_morale( morale_wet, -10, -10, 1_hours, 1_hours );
         REQUIRE( dummy.has_morale( morale_wet ) == -10 );
@@ -585,7 +587,7 @@ TEST_CASE( "thorazine", "[iuse][thorazine]" )
         REQUIRE( dummy.has_effect( effect_high ) );
 
         WHEN( "they take some thorazine" ) {
-            dummy.consume( thorazine );
+            ccb::domains::character::consume( dummy,  thorazine );
 
             THEN( "it relieves all those effects with a single dose" ) {
                 CHECK_FALSE( dummy.has_item_with( []( const item & it ) {
@@ -604,7 +606,7 @@ TEST_CASE( "thorazine", "[iuse][thorazine]" )
 
     GIVEN( "avatar has already taken some thorazine" ) {
         item thora( itype_thorazine, calendar::turn );
-        dummy.consume( thora );
+        ccb::domains::character::consume( dummy,  thora );
 
         REQUIRE( dummy.has_item_with( []( const item & it ) {
             return it.typeId() == itype_thorazine;
@@ -613,7 +615,7 @@ TEST_CASE( "thorazine", "[iuse][thorazine]" )
         REQUIRE( dummy.has_effect( effect_took_thorazine ) );
 
         WHEN( "they take more thorazine" ) {
-            dummy.consume( thorazine );
+            ccb::domains::character::consume( dummy,  thorazine );
 
             THEN( "it only causes more sleepiness" ) {
                 CHECK_FALSE( dummy.has_item_with( []( const item & it ) {
@@ -636,7 +638,7 @@ TEST_CASE( "prozac", "[iuse][prozac]" )
         REQUIRE_FALSE( dummy.has_effect( effect_took_prozac ) );
         REQUIRE_FALSE( dummy.has_effect( effect_took_prozac_visible ) );
 
-        dummy.consume( prozac );
+        ccb::domains::character::consume( dummy,  prozac );
         CHECK( dummy.has_effect( effect_took_prozac ) );
         CHECK( dummy.has_effect( effect_took_prozac_visible ) );
     }
@@ -644,10 +646,10 @@ TEST_CASE( "prozac", "[iuse][prozac]" )
     SECTION( "taking prozac twice gives a stimulant effect" ) {
         dummy.set_stim( 0 );
 
-        dummy.consume( prozac );
+        ccb::domains::character::consume( dummy,  prozac );
         CHECK( dummy.get_stim() == -5 ); // The iuse action gives +0 and item itself -5
         item second_prozac( itype_prozac, calendar::turn_zero, item::default_charges_tag{} );
-        dummy.consume( second_prozac );
+        ccb::domains::character::consume( dummy,  second_prozac );
         CHECK( dummy.get_stim() == -7 ); // Second iuse gives +3
     }
 }
@@ -704,7 +706,7 @@ TEST_CASE( "panacea", "[iuse][panacea]" )
     SECTION( "panacea gives cure-all effect" ) {
         REQUIRE_FALSE( dummy.has_effect( effect_cureall ) );
 
-        dummy.consume( panacea );
+        ccb::domains::character::consume( dummy,  panacea );
         CHECK( dummy.has_effect( effect_cureall ) );
     }
 }
@@ -720,7 +722,7 @@ TEST_CASE( "xanax", "[iuse][xanax]" )
         REQUIRE_FALSE( dummy.has_effect( effect_took_xanax ) );
         REQUIRE_FALSE( dummy.has_effect( effect_took_xanax_visible ) );
 
-        dummy.consume( xanax );
+        ccb::domains::character::consume( dummy,  xanax );
         CHECK( dummy.has_effect( effect_took_xanax ) );
         CHECK( dummy.has_effect( effect_took_xanax_visible ) );
     }

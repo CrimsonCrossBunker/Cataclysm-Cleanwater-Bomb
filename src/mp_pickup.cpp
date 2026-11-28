@@ -26,6 +26,7 @@
 #include "pickup.h"
 #include "player_identity.h"
 #include "rng.h"
+#include "domains/character/char_inventory_ops.h"
 #include <stdexcept>
 
 namespace cata_mp
@@ -55,7 +56,7 @@ std::string record_inventory_result( const Character &who, int64_t sequence, boo
     out.member( "recoil", who.body_state().recoil );
     out.member( "last_item", who.inventory_state().last_item.str() );
     out.member( "carried" );
-    who.store_carried_items( out );
+    ccb::domains::character::store_carried_items( who,  out );
     out.end_object();
     state.last_request = sequence;
     ++state.revision;
@@ -305,7 +306,7 @@ std::string make_inventory_update( const Character &who, pickup_host_state &stat
     out.member( "type", "inventory_update" );
     out.member( "inventory_revision", state.revision + 1 );
     out.member( "carried" );
-    who.store_carried_items( out );
+    ccb::domains::character::store_carried_items( who,  out );
     out.end_object();
     ++state.revision;
     return text.str();
@@ -329,7 +330,7 @@ bool apply_pickup_result( Character &who, const JsonObject &result, pickup_clien
     if( !last_item.is_empty() && !last_item.is_valid() ) {
         result.throw_error_at( "last_item", "Unknown last picked item" );
     }
-    who.load_carried_items( result.get_object( "carried" ) );
+    ccb::domains::character::load_carried_items( who,  result.get_object( "carried" ) );
     who.body_state().recoil = recoil;
     who.inventory_state().last_item = last_item;
     state.revision = revision;
@@ -343,7 +344,7 @@ bool apply_inventory_update( Character &who, const JsonObject &result, pickup_cl
     if( revision <= state.revision ) {
         return false;
     }
-    who.load_carried_items( result.get_object( "carried" ) );
+    ccb::domains::character::load_carried_items( who,  result.get_object( "carried" ) );
     state.revision = revision;
     // A pending pickup retains its request number until its own ACK arrives.
     return true;
@@ -381,7 +382,7 @@ std::vector<carried_turn_node> carried_turn_nodes( Character &who )
         visit( visit, *weapon, 0, -1, 0 );
     }
     int position = 0;
-    for( item_location root : who.top_items_loc() ) {
+    for( item_location root : ccb::domains::character::top_items_loc( who ) ) {
         visit( visit, *root, 0, -2, position++ );
     }
     return nodes;
@@ -513,7 +514,7 @@ bool apply_inventory_turn_update( Character &who, const JsonObject &message,
             parent = parents.at( parent );
         }
     }
-    who.refresh_carried_item_caches();
+    ccb::domains::character::refresh_carried_item_caches( who );
     state.revision = revision;
     return true;
 }

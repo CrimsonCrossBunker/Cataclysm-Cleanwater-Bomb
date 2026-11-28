@@ -134,6 +134,8 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_lockpick( "bio_lockpick" );
 static const itype_id itype_petrified_eye( "petrified_eye" );
@@ -199,9 +201,9 @@ void iexamine::thin_ice( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
     const trap &tr = here.tr_at( examp );
-    if( !you.knows_trap( examp ) ) {
+    if( !ccb::domains::character::knows_trap( you,  examp ) ) {
         you.add_msg_if_player( m_warning, _( "The ice looks thin and won't support your weight." ) );
-        you.add_known_trap( examp, tr );
+        ccb::domains::character::add_known_trap( you,  examp, tr );
     } else {
         you.add_msg_if_player( m_info, _( "The ice here is thin." ) );
     }
@@ -254,8 +256,8 @@ void iexamine::gunsafe_el( Character &you, const tripoint_bub_ms &examp )
 void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
-    item &best_prying = you.best_item_with_quality( qual_PRY );
-    item &best_lockpick = you.best_item_with_quality( qual_LOCKPICK );
+    item &best_prying = ccb::domains::character::best_item_with_quality( you,  qual_PRY );
+    item &best_lockpick = ccb::domains::character::best_item_with_quality( you,  qual_LOCKPICK );
     optional_vpart_position veh = here.veh_at( examp );
     int locked_part = -1;
 

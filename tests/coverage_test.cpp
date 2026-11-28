@@ -30,6 +30,8 @@
 #include "subbodypart.h"
 #include "type_id.h"
 #include "weakpoint.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const damage_type_id damage_bullet( "bullet" );
 
@@ -104,7 +106,7 @@ static float get_avg_melee_dmg( item cloth, bool infect_risk = false )
         dude.set_all_parts_hp_to_max();
         dude.clear_effects();
         dude.add_effect( effect_sleep, 1_hours );
-        dude.clear_worn();
+        ccb::domains::character::clear_worn( dude );
         dude.wear_item( cloth, false );
         if( zed.melee_attack( dude, 10000.0f ) ) {
             num_hits++;
@@ -364,7 +366,7 @@ TEST_CASE( "body_temperature_clothing_coverage_performance", "[.][performance][b
     };
 
     BENCHMARK( "Character::update_bodytemp()" ) {
-        dude.update_bodytemp();
+        ccb::domains::character::update_bodytemp( dude );
     };
 
     SUCCEED();

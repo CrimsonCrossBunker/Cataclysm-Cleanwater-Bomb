@@ -68,6 +68,8 @@
 
 #include "current_map.h"
 #include "itype.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -527,7 +529,7 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
     JsonOut radio_out( radio_state );
     write_radio_contacts( radio_out, *remote );
     std::string kill_statistics_update;
-    const kill_statistics &kills = remote->get_kill_statistics();
+    const kill_statistics &kills = ccb::domains::character::get_kill_statistics( *(remote) );
     if( recipient.turn.last_kill_statistics_revision != kills.revision() ) {
         std::ostringstream serialized_kills;
         JsonOut kill_out( serialized_kills );
@@ -562,7 +564,7 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
            "\"host_appearance\":" + host_appearance_json + ","
            "\"host_move_mode\":\"" + host.body_state().move_mode.str() + "\","
            "\"host_facing\":" + std::to_string( host.facing == FacingDirection::LEFT ? 0 : 1 ) + ","
-           "\"host_light\":" + std::to_string( host.active_light() ) + ","
+           "\"host_light\":" + std::to_string( ccb::domains::character::active_light( host ) ) + ","
            "\"host_in_vehicle\":" + std::string( host.body_state().in_vehicle ? "true" : "false" ) + ","
            "\"host_ctrl_veh\":" + std::string( host.body_state().controlling_vehicle ? "true" : "false" ) + ","
            "\"host_activity\":\"" + ( host.mind().activity ? host.mind().activity.id().str() : "" ) + "\","

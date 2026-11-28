@@ -34,6 +34,7 @@
 #include "rng.h"
 #include "talker.h"
 #include "translations.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -93,30 +94,30 @@ float monster::weakpoint_skill() const
     return type->melee_skill;
 }
 
-float Character::generic_weakpoint_skill( skill_id skill_1, skill_id skill_2,
-        limb_score_id limb_score_1, limb_score_id limb_score_2 ) const
+float ccb::domains::character::generic_weakpoint_skill( const Character &char_self,  skill_id skill_1, skill_id skill_2,
+        limb_score_id limb_score_1, limb_score_id limb_score_2 )
 {
-    float skill = ( get_skill_level( skill_1 ) + get_skill_level( skill_2 ) ) / 2.0;
-    float stat = ( get_dex() - 8 ) / 8.0 + ( get_per() - 8 ) / 8.0;
-    float mul = ( get_limb_score( limb_score_1 ) + get_limb_score( limb_score_2 ) ) / 2.0;
+    float skill = ( char_self.get_skill_level( skill_1 ) + char_self.get_skill_level( skill_2 ) ) / 2.0;
+    float stat = ( char_self.get_dex() - 8 ) / 8.0 + ( char_self.get_per() - 8 ) / 8.0;
+    float mul = ( char_self.get_limb_score( limb_score_1 ) + char_self.get_limb_score( limb_score_2 ) ) / 2.0;
     return ( skill + stat ) * mul;
 }
 
-float Character::melee_weakpoint_skill( const item &weapon ) const
+float ccb::domains::character::melee_weakpoint_skill( const Character &char_self,  const item &weapon )
 {
-    return generic_weakpoint_skill( weapon.is_null() ? skill_unarmed : weapon.melee_skill(),
+    return ccb::domains::character::generic_weakpoint_skill( char_self,  weapon.is_null() ? skill_unarmed : weapon.melee_skill(),
                                     skill_melee, limb_score_vision, limb_score_reaction );
 }
 
-float Character::ranged_weakpoint_skill( const item &weapon ) const
+float ccb::domains::character::ranged_weakpoint_skill( const Character &char_self,  const item &weapon )
 {
-    return generic_weakpoint_skill( weapon.gun_skill(), skill_gun, limb_score_vision,
+    return ccb::domains::character::generic_weakpoint_skill( char_self,  weapon.gun_skill(), skill_gun, limb_score_vision,
                                     limb_score_vision );
 }
 
-float Character::throw_weakpoint_skill() const
+float ccb::domains::character::throw_weakpoint_skill( const Character &char_self )
 {
-    return generic_weakpoint_skill( skill_throw, skill_throw, limb_score_vision, limb_score_vision );
+    return ccb::domains::character::generic_weakpoint_skill( char_self,  skill_throw, skill_throw, limb_score_vision, limb_score_vision );
 }
 
 float weakpoint_family::modifier( const Character &attacker ) const
@@ -402,17 +403,17 @@ void weakpoint_attack::compute_wp_skill()
         switch( type ) {
             case attack_type::MELEE_BASH:
             case attack_type::MELEE_STAB:
-                attacker_skill = chr_att->melee_weakpoint_skill( *weapon );
+                attacker_skill = ccb::domains::character::melee_weakpoint_skill( *(chr_att),  *weapon );
                 break;
             case attack_type::MELEE_CUT:
                 // Skill with cutting weapons improves the chance to hit weak points.
-                attacker_skill = chr_att->melee_weakpoint_skill( *weapon ) +
+                attacker_skill = ccb::domains::character::melee_weakpoint_skill( *(chr_att),  *weapon ) +
                                  0.1f * chr_att->get_skill_level( damage_cut->skill );
                 break;
             case attack_type::PROJECTILE:
                 attacker_skill = is_thrown
-                                 ? chr_att->throw_weakpoint_skill()
-                                 : chr_att->ranged_weakpoint_skill( *weapon );
+                                 ? ccb::domains::character::throw_weakpoint_skill( *(chr_att) )
+                                 : ccb::domains::character::ranged_weakpoint_skill( *(chr_att),  *weapon );
                 break;
             default:
                 attacker_skill = 0.0f;

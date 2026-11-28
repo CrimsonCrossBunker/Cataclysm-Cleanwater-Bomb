@@ -147,6 +147,11 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() const
@@ -200,7 +205,7 @@ std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() co
         rval.emplace_back( "wielded_" + inventory_.weapon.typeId().str(), variant );
     }
 
-    if( !is_walking() && show_creature_overlay_icons ) {
+    if( !ccb::domains::character::is_walking( *this ) && show_creature_overlay_icons ) {
         rval.emplace_back( body_state_.move_mode.str(), "" );
     }
 
@@ -219,7 +224,7 @@ const
         rval.emplace_back( "effect_" + eff_pr.first.str(), "" );
     }
     // then move_move sign
-    if( !is_walking() ) {
+    if( !ccb::domains::character::is_walking( *this ) ) {
         rval.emplace_back( body_state_.move_mode.str(), "" );
     }
     return rval;
@@ -295,7 +300,7 @@ std::vector<std::string> Character::extended_description() const
     tmp.emplace_back( string_format( _( "Wielding: %s" ), colorize( wielding, c_red ) ) );
     std::string wearing = _( "Wearing:" ) + std::string( " " );
 
-    const std::list<item_location> visible_worn_items = get_visible_worn_items();
+    const std::list<item_location> visible_worn_items = ccb::domains::character::get_visible_worn_items( *this );
     std::string worn_string = enumerate_as_string( visible_worn_items.begin(), visible_worn_items.end(),
     []( const item_location & it ) {
         return it.get_item()->tname();
@@ -304,7 +309,7 @@ std::vector<std::string> Character::extended_description() const
     tmp.emplace_back( wearing );
 
     int visibility_cap = get_player_character().get_mutation_visibility_cap( this );
-    const std::string trait_str = visible_mutations( visibility_cap );
+    const std::string trait_str = ccb::domains::character::visible_mutations( *this,  visibility_cap );
     if( !trait_str.empty() ) {
         tmp.emplace_back( string_format( _( "Traits: %s" ), trait_str ) );
     }
@@ -318,13 +323,13 @@ std::vector<std::string> Character::extended_description() const
     return ret;
 }
 
-social_modifiers Character::get_mutation_bionic_social_mods() const
+social_modifiers ccb::domains::character::get_mutation_bionic_social_mods( const Character &char_self )
 {
     social_modifiers mods;
-    for( const trait_id &mut : get_functioning_mutations() ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         mods += mut->social_mods;
     }
-    for( const bionic &bio : *body_state_.my_bionics ) {
+    for( const bionic &bio : *char_self.body_state().my_bionics ) {
         mods += bio.info().social_mods;
     }
     return mods;
@@ -345,50 +350,50 @@ void Character::set_fac_id( const std::string &my_fac_id )
 
 
 
-bool Character::is_visible_in_range( const Creature &critter, const int range ) const
+bool ccb::domains::character::is_visible_in_range( const Character &char_self,  const Creature &critter, const int range )
 {
     const map &here = get_map();
 
-    return sees( here, critter ) && rl_dist( pos_abs(), critter.pos_abs() ) <= range;
+    return char_self.sees( here, critter ) && rl_dist( char_self.pos_abs(), critter.pos_abs() ) <= range;
 }
 
-std::vector < Creature * > Character::get_visible_creatures( const int range ) const
+std::vector < Creature * > ccb::domains::character::get_visible_creatures( const Character &char_self,  const int range )
 {
     const map &here = get_map();
-    const tripoint_abs_ms origin = here.get_abs( here.observer_position( *this ) );
+    const tripoint_abs_ms origin = here.get_abs( here.observer_position( char_self ) );
 
-    return g->get_creatures_if( [this, range, &here, origin]( const Creature & critter ) -> bool {
-        return this != &critter && origin != critter.pos_abs() &&
-                rl_dist( origin, critter.pos_abs() ) <= range && sees( here, critter );
+    return g->get_creatures_if( [&char_self, range, &here, origin]( const Creature & critter ) -> bool {
+        return (&char_self) != &critter && origin != critter.pos_abs() &&
+                rl_dist( origin, critter.pos_abs() ) <= range && char_self.sees( here, critter );
     } );
 }
 
-std::vector < vehicle * > Character::get_visible_vehicles( const int range ) const
+std::vector < vehicle * > ccb::domains::character::get_visible_vehicles( const Character &char_self,  const int range )
 {
     const map &here = get_map();
-    const tripoint_abs_ms origin = here.get_abs( here.observer_position( *this ) );
+    const tripoint_abs_ms origin = here.get_abs( here.observer_position( char_self ) );
 
-    return g->get_vehicles_if( [this, range, &here, origin]( const vehicle & veh ) -> bool {
-        return rl_dist( origin, veh.pos_abs() ) <= range && sees( here, veh.pos_bub( here ) );
+    return g->get_vehicles_if( [&char_self, range, &here, origin]( const vehicle & veh ) -> bool {
+        return rl_dist( origin, veh.pos_abs() ) <= range && char_self.sees( here, veh.pos_bub( here ) );
     } );
 }
 
-std::vector < Creature * > Character::get_targetable_creatures( const int range, bool melee ) const
+std::vector < Creature * > ccb::domains::character::get_targetable_creatures( const Character &char_self,  const int range, bool melee )
 {
     map &here = get_map();
-    const tripoint_abs_ms origin = here.get_abs( here.observer_position( *this ) );
-    return g->get_creatures_if( [this, range, melee, &here,
+    const tripoint_abs_ms origin = here.get_abs( here.observer_position( char_self ) );
+    return g->get_creatures_if( [&char_self, range, melee, &here,
     origin]( const Creature & critter ) -> bool {
         //the call to map.sees is to make sure that even if we can see it through walls
         //via a mutation or cbm we only attack targets with a line of sight
-        bool can_see = ( ( sees( here, critter ) || sees_with_specials( critter ) ) && !here.find_clear_path( here.get_bub( origin ), critter.pos_bub( here ), true ).empty( ) );
+        bool can_see = ( ( char_self.sees( here, critter ) || ccb::domains::character::sees_with_specials( char_self,  critter ) ) && !here.find_clear_path( here.get_bub( origin ), critter.pos_bub( here ), true ).empty( ) );
         if( can_see && melee )  //handles the case where we can see something with glass in the way for melee attacks
         {
             std::vector < tripoint_bub_ms > path = here.find_clear_path( here.get_bub( origin ),
                 critter.pos_bub( here ) );
             for( const tripoint_bub_ms &point : path ) {
                 if( here.impassable( point ) &&
-                    !( inventory_.weapon.has_flag( flag_SPEAR ) && // Fences etc. Spears can stab through those
+                    !( char_self.inventory_state().weapon.has_flag( flag_SPEAR ) && // Fences etc. Spears can stab through those
                        here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE,
                                       point ) ) ) { //this mirrors melee.cpp function reach_attack
                     can_see = false;
@@ -397,13 +402,13 @@ std::vector < Creature * > Character::get_targetable_creatures( const int range,
             }
         }
         bool in_range = std::round( rl_dist_exact( origin, critter.pos_abs() ) ) <= range;
-        if( melee && !can_reach_attack( critter ) )
+        if( melee && !ccb::domains::character::can_reach_attack( char_self,  critter ) )
         {
             in_range = false;
         }
-        bool valid_target = this != &critter && origin != critter.pos_abs() &&
+        bool valid_target = (&char_self) != &critter && origin != critter.pos_abs() &&
 #ifdef MP_ENABLED
-                            attitude_to( critter ) != Creature::Attitude::FRIENDLY &&
+                            char_self.attitude_to( critter ) != Creature::Attitude::FRIENDLY &&
                             !( critter.as_npc() && cata_mp::is_partner_npc( critter.as_npc()->getID() ) );
 #else
                             attitude_to( critter ) != Creature::Attitude::FRIENDLY;
@@ -430,29 +435,29 @@ int Character::get_mutation_visibility_cap( const Character *observed ) const
     return visibility_cap;
 }
 
-std::vector < Creature * > Character::get_hostile_creatures( int range ) const
+std::vector < Creature * > ccb::domains::character::get_hostile_creatures( const Character &char_self,  int range )
 {
     const map &here = get_map();
 
-    return g->get_creatures_if( [this, range, &here]( const Creature & critter ) -> bool {
+    return g->get_creatures_if( [&char_self, range, &here]( const Creature & critter ) -> bool {
         // Fixes circular distance range for ranged attacks
-        float dist_to_creature = std::round( rl_dist_exact( pos_abs(), critter.pos_abs() ) );
-        return this != &critter && pos_abs() != critter.pos_abs() &&
-                dist_to_creature <= range && critter.attitude_to( *this ) == Creature::Attitude::HOSTILE
-                && sees( here, critter );
+        float dist_to_creature = std::round( rl_dist_exact( char_self.pos_abs(), critter.pos_abs() ) );
+        return (&char_self) != &critter && char_self.pos_abs() != critter.pos_abs() &&
+                dist_to_creature <= range && critter.attitude_to( char_self ) == Creature::Attitude::HOSTILE
+                && char_self.sees( here, critter );
     } );
 }
 
 
 
-std::vector < std::string > Character::short_description_parts() const
+std::vector < std::string > ccb::domains::character::short_description_parts( const Character &char_self )
 {
     std::vector < std::string > result;
 
-    if( is_armed() ) {
-        result.push_back( _( "Wielding: " ) + inventory_.weapon.tname() );
+    if( char_self.is_armed() ) {
+        result.push_back( _( "Wielding: " ) + char_self.inventory_state().weapon.tname() );
     }
-    const std::list < item_location > visible_worn_items = get_visible_worn_items();
+    const std::list < item_location > visible_worn_items = ccb::domains::character::get_visible_worn_items( char_self );
     const std::string worn_str = enumerate_as_string( visible_worn_items.begin(),
         visible_worn_items.end(),
     []( const item_location & it ) {
@@ -462,16 +467,16 @@ std::vector < std::string > Character::short_description_parts() const
         result.push_back( _( "Wearing: " ) + worn_str );
     }
     const int visibility_cap = 0; // no cap
-    const std::string trait_str = visible_mutations( visibility_cap );
+    const std::string trait_str = ccb::domains::character::visible_mutations( char_self,  visibility_cap );
     if( !trait_str.empty() ) {
         result.push_back( _( "Traits: " ) + trait_str );
     }
     return result;
 }
 
-std::string Character::short_description() const
+std::string ccb::domains::character::short_description( const Character &char_self )
 {
-    return string_join( short_description_parts(), ";   " );
+    return string_join( ccb::domains::character::short_description_parts( char_self ), ";   " );
 }
 
 
@@ -526,10 +531,10 @@ npc_attitude Character::get_attitude() const
 
 
 
-bool Character::add_faction_warning( const faction_id &id ) const
+bool ccb::domains::character::add_faction_warning( const Character &char_self,  const faction_id &id )
 {
-    const auto it = identity_.warning_record.find( id );
-    if( it != identity_.warning_record.end() ) {
+    const auto it = char_self.identity().warning_record.find( id );
+    if( it != char_self.identity().warning_record.end() ) {
         it->second.first += 1;
         if( it->second.second - calendar::turn > 5_minutes ) {
             it->second.first -= 1;
@@ -539,10 +544,10 @@ bool Character::add_faction_warning( const faction_id &id ) const
             return true;
         }
     } else {
-        identity_.warning_record[id] = std::make_pair( 1, calendar::turn );
+        char_self.identity().warning_record[id] = std::make_pair( 1, calendar::turn );
     }
     faction *fac = g->faction_manager_ptr->get( id );
-    if( fac != nullptr && is_avatar() && !fac->lone_wolf_faction ) {
+    if( fac != nullptr && char_self.is_avatar() && !fac->lone_wolf_faction ) {
         fac->likes_u -= 1;
         fac->respects_u -= 1;
         fac->trusts_u -= 1;
@@ -550,10 +555,10 @@ bool Character::add_faction_warning( const faction_id &id ) const
     return false;
 }
 
-int Character::current_warnings_fac( const faction_id &id )
+int ccb::domains::character::current_warnings_fac( Character &char_self,  const faction_id &id )
 {
-    const auto it = identity_.warning_record.find( id );
-    if( it != identity_.warning_record.end() ) {
+    const auto it = char_self.identity().warning_record.find( id );
+    if( it != char_self.identity().warning_record.end() ) {
         if( it->second.second - calendar::turn > 5_minutes ) {
             it->second.first = std::max( 0,
                                          it->second.first - 1 );
@@ -563,10 +568,10 @@ int Character::current_warnings_fac( const faction_id &id )
     return 0;
 }
 
-bool Character::beyond_final_warning( const faction_id &id )
+bool ccb::domains::character::beyond_final_warning( Character &char_self,  const faction_id &id )
 {
-    const auto it = identity_.warning_record.find( id );
-    if( it != identity_.warning_record.end() ) {
+    const auto it = char_self.identity().warning_record.find( id );
+    if( it != char_self.identity().warning_record.end() ) {
         if( it->second.second - calendar::turn > 5_minutes ) {
             it->second.first = std::max( 0,
                                          it->second.first - 1 );

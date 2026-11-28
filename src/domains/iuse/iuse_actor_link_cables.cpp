@@ -115,6 +115,7 @@
 #include "weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_power_cord( "power_cord" );
 
@@ -451,7 +452,7 @@ std::optional<int> link_up_actor::extend_cable( Character &who, map &here, item_
     receiver->process( here, &who, who.pos_bub( here ) );
     if( lifetime && context ) {
         who.invalidate_inventory_validity_cache();
-        who.drop_invalid_inventory();
+        ccb::domains::character::drop_invalid_inventory( who );
         if( lifetime ) {
             who.mod_moves( -move_cost );
         }

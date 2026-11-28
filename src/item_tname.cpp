@@ -46,6 +46,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const flag_id json_flag_HINT_THE_LOCATION( "HINT_THE_LOCATION" );
 static const flag_id json_flag_LOCATION_PRECISE_CLOSEST_CITY( "LOCATION_PRECISE_CLOSEST_CITY" );
@@ -347,10 +348,10 @@ std::string food_traits( item const &it, unsigned int /* quantity */,
 {
     if( it.is_food() ) {
         if( it.has_flag( flag_HIDDEN_POISON ) &&
-            get_avatar().get_greater_skill_or_knowledge_level( skill_survival ) >= 3 ) {
+            ccb::domains::character::get_greater_skill_or_knowledge_level( get_avatar(),  skill_survival ) >= 3 ) {
             return _( " (poisonous)" );
         } else if( it.has_flag( flag_HIDDEN_HALLU ) &&
-                   get_avatar().get_greater_skill_or_knowledge_level( skill_survival ) >= 5 ) {
+                   ccb::domains::character::get_greater_skill_or_knowledge_level( get_avatar(),  skill_survival ) >= 5 ) {
             return _( " (hallucinogenic)" );
         }
     }

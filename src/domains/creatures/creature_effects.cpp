@@ -27,6 +27,7 @@
 #include "rng.h"
 #include "safe_reference.h"
 #include "type_id.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_knockdown( "knockdown" );
 static const efftype_id effect_ridden( "ridden" );
@@ -54,7 +55,7 @@ void Creature::add_effect( const effect_source &source, const efftype_id &eff_id
                                         has_effect( effect_riding ) ) ) {
         monster *mons = dynamic_cast<monster *>( this );
         if( mons && mons->mounted_player ) {
-            mons->mounted_player->forced_dismount();
+            ccb::domains::character::forced_dismount( *(mons->mounted_player) );
         }
     }
 

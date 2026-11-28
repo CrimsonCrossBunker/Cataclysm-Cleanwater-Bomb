@@ -30,6 +30,7 @@
 #include "type_id.h"
 #include "value_ptr.h"
 #include "weather.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
 
@@ -47,7 +48,7 @@ static const std::string var_PURCHASED_FIELD_1_FENCE =
 void talk_function::field_plant( npc &p, const std::string &place )
 {
     Character &player_character = get_player_character();
-    std::vector<item_location> seed_inv = player_character.cache_get_items_with( "is_seed",
+    std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( player_character,  "is_seed",
         &item::is_seed,
     []( const item_location & itm ) {
         return itm->typeId() != itype_marloss_seed && itm->typeId() != itype_fungal_seeds;

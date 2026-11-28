@@ -147,24 +147,27 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 
-std::vector<item_location> Character::nearby( const
-        std::function<bool( const item *, const item * )> &func, int radius ) const
+std::vector<item_location> ccb::domains::character::nearby( const Character &char_self,  const
+        std::function<bool( const item *, const item * )> &func, int radius )
 {
     map &here = get_map();
     std::vector<item_location> res;
 
-    visit_items( [&]( const item * e, const item * parent ) {
+    char_self.visit_items( [&]( const item * e, const item * parent ) {
         if( func( e, parent ) ) {
-            res.emplace_back( const_cast<Character &>( *this ), const_cast<item *>( e ) );
+            res.emplace_back( const_cast<Character &>( char_self ), const_cast<item *>( e ) );
         }
         return VisitResponse::NEXT;
     } );
 
-    for( const map_cursor &cur : map_selector( pos_bub( here ), radius ) ) {
+    for( const map_cursor &cur : map_selector( char_self.pos_bub( here ), radius ) ) {
         cur.visit_items( [&]( const item * e, const item * parent ) {
             if( func( e, parent ) ) {
                 res.emplace_back( cur, const_cast<item *>( e ) );
@@ -173,7 +176,7 @@ std::vector<item_location> Character::nearby( const
         } );
     }
 
-    for( const vehicle_cursor &cur : vehicle_selector( here, pos_bub( here ), radius ) ) {
+    for( const vehicle_cursor &cur : vehicle_selector( here, char_self.pos_bub( here ), radius ) ) {
         cur.visit_items( [&]( const item * e, const item * parent ) {
             if( func( e, parent ) ) {
                 res.emplace_back( cur, const_cast<item *>( e ) );
@@ -240,28 +243,28 @@ std::string Character::enumerate_unmet_requirements( const item &it, const item 
     return enumerate_as_string( unmet_reqs );
 }
 
-bool Character::meets_stat_requirements( const item &it ) const
+bool ccb::domains::character::meets_stat_requirements( const Character &char_self,  const item &it )
 {
-    return get_str() >= it.get_min_str() &&
-           get_dex() >= it.type->min_dex &&
-           get_int() >= it.type->min_int &&
-           get_per() >= it.type->min_per;
+    return char_self.get_str() >= it.get_min_str() &&
+           char_self.get_dex() >= it.type->min_dex &&
+           char_self.get_int() >= it.type->min_int &&
+           char_self.get_per() >= it.type->min_per;
 }
 
 bool Character::meets_requirements( const item &it, const item &context ) const
 {
     const item &ctx = !context.is_null() ? context : it;
-    return meets_stat_requirements( it ) && meets_skill_requirements( it.type->min_skills, ctx );
+    return ccb::domains::character::meets_stat_requirements( *this,  it ) && meets_skill_requirements( it.type->min_skills, ctx );
 }
 
-bool Character::pour_into( item_location &container, item &liquid, bool ignore_settings,
+bool ccb::domains::character::pour_into( Character &char_self,  item_location &container, item &liquid, bool ignore_settings,
                            bool silent )
 {
     if( !liquid.made_of( phase_id::LIQUID ) || liquid.charges <= 0 ) {
         return false;
     }
     rem_cap_return err = rem_cap_return::SUCCESS;
-    int max_remaining_capacity = container->get_remaining_capacity_for_liquid( liquid, *this, &err );
+    int max_remaining_capacity = container->get_remaining_capacity_for_liquid( liquid, char_self, &err );
     // amount of liquid that can be inserted
     int amount = container->all_pockets_rigid() ? max_remaining_capacity :
                  std::min( max_remaining_capacity, container.max_charges_by_parent_recursive( liquid ).value() );
@@ -271,29 +274,29 @@ bool Character::pour_into( item_location &container, item &liquid, bool ignore_s
     } );
 
     if( err == rem_cap_return::NO_SPACE && desired_liquid_is_in ) {
-        add_msg_if_player( _( "You filled %1$s to the brim with %2$s." ), container->tname(),
+        char_self.add_msg_if_player( _( "You filled %1$s to the brim with %2$s." ), container->tname(),
                            liquid.tname() );
         return false;
     }
 
     switch( err ) {
         case rem_cap_return::CANNOT_REFILL:
-            add_msg_if_player( m_bad, _( "That %s cannot be refilled." ), container->tname() );
+            char_self.add_msg_if_player( m_bad, _( "That %s cannot be refilled." ), container->tname() );
             return false;
         case rem_cap_return::BUCKET_FAIL:
-            add_msg_if_player( m_bad, _( "That %s must be on the ground or held to hold contents!" ),
+            char_self.add_msg_if_player( m_bad, _( "That %s must be on the ground or held to hold contents!" ),
                                container->tname() );
             return false;
         case rem_cap_return::ANOTHER_LIQUID_INSIDE:
-            add_msg_if_player( m_bad, _( "That %1$s won't hold %2$s." ),
+            char_self.add_msg_if_player( m_bad, _( "That %1$s won't hold %2$s." ),
                                container->tname(), liquid.tname() );
             return false;
         case rem_cap_return::NO_SPACE:
-            add_msg_if_player( m_bad, _( "Your %1$s can't hold any more %2$s." ),
+            char_self.add_msg_if_player( m_bad, _( "Your %1$s can't hold any more %2$s." ),
                                container->tname(), liquid.tname() );
             return false;
         case rem_cap_return::NO_SPACE_IN_PARENT:
-            add_msg_if_player( m_bad, _( "That %s doesn't have room to expand." ),
+            char_self.add_msg_if_player( m_bad, _( "That %s doesn't have room to expand." ),
                                container->tname() );
             return false;
         default:
@@ -301,7 +304,7 @@ bool Character::pour_into( item_location &container, item &liquid, bool ignore_s
     }
 
     if( amount <= 0 ) {
-        add_msg_if_player( _( "The %1$s can't expand to fit any more %2$s." ), container->tname(),
+        char_self.add_msg_if_player( _( "The %1$s can't expand to fit any more %2$s." ), container->tname(),
                            liquid.tname() );
         return false;
     }
@@ -319,33 +322,33 @@ bool Character::pour_into( item_location &container, item &liquid, bool ignore_s
     }
 
     if( !silent ) {
-        add_msg_if_player( _( "You pour %1$s into the %2$s." ), liquid.tname(), container->tname() );
+        char_self.add_msg_if_player( _( "You pour %1$s into the %2$s." ), liquid.tname(), container->tname() );
     }
 
     liquid.charges -= transferred;
-    inventory_.inv->unsort();
+    char_self.inventory_state().inv->unsort();
 
     if( liquid.charges > 0 && !silent ) {
-        add_msg_if_player( _( "There's some left over!" ) );
+        char_self.add_msg_if_player( _( "There's some left over!" ) );
     }
 
-    invalidate_weight_carried_cache();
+    char_self.invalidate_weight_carried_cache();
 
     return true;
 }
 
-bool Character::pour_into( const vpart_reference &vp, item &liquid ) const
+bool ccb::domains::character::pour_into( const Character &char_self,  const vpart_reference &vp, item &liquid )
 {
     if( !vp.part().fill_with( liquid ) ) {
         return false;
     }
 
     //~ $1 - vehicle name, $2 - part name, $3 - liquid type
-    add_msg_if_player( _( "You refill the %1$s's %2$s with %3$s." ),
+    char_self.add_msg_if_player( _( "You refill the %1$s's %2$s with %3$s." ),
                        vp.vehicle().name, vp.part().name(), liquid.type_name() );
 
     if( liquid.charges > 0 ) {
-        add_msg_if_player( _( "There's some left over!" ) );
+        char_self.add_msg_if_player( _( "There's some left over!" ) );
     }
     return true;
 }
@@ -486,7 +489,7 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
     return false;
 }
 
-bool Character::consume_charges( item &used, int qty )
+bool ccb::domains::character::consume_charges( Character &char_self,  item &used, int qty )
 {
     if( qty < 0 ) {
         debugmsg( "Tried to consume negative charges" );
@@ -512,7 +515,7 @@ bool Character::consume_charges( item &used, int qty )
     if( used.is_food() || used.is_medication() ) {
         used.charges -= qty;
         if( used.charges <= 0 ) {
-            i_rem( &used );
+            char_self.i_rem( &used );
             return true;
         }
         return false;
@@ -526,10 +529,10 @@ bool Character::consume_charges( item &used, int qty )
             used.charges -= qty;
             return false;
         }
-        if( has_item( used ) ) {
-            i_rem( &used );
+        if( char_self.has_item( used ) ) {
+            char_self.i_rem( &used );
         } else {
-            map_stack items = get_map().i_at( pos_bub() );
+            map_stack items = get_map().i_at( char_self.pos_bub() );
             for( item_stack::iterator iter = items.begin(); iter != items.end(); iter++ ) {
                 if( &( *iter ) == &used ) {
                     iter = items.erase( iter );
@@ -540,34 +543,34 @@ bool Character::consume_charges( item &used, int qty )
         return true;
     }
 
-    used.ammo_consume( qty, pos_bub(), this );
+    used.ammo_consume( qty, char_self.pos_bub(), (&char_self) );
     return false;
 }
 
-void Character::use_wielded()
+void ccb::domains::character::use_wielded( Character &char_self )
 {
-    if( avatar *you = as_avatar() ) {
-        item_location source = get_wielded_item();
+    if( avatar *you = char_self.as_avatar() ) {
+        item_location source = char_self.get_wielded_item();
         if( source && source->is_gun() && !source->is_gunmod() ) {
             avatar_action::use_item( *you, source );
             return;
         }
     }
-    if( is_avatar() && cata_mp::is_client_mode() ) {
-        item_location source = get_wielded_item();
+    if( char_self.is_avatar() && cata_mp::is_client_mode() ) {
+        item_location source = char_self.get_wielded_item();
         std::string method;
         if( source && cata_mp::client_activate_item( source, method ) ) {
             return;
         }
-        use( source, -1, method );
+        char_self.use( source, -1, method );
         return;
     }
-    use( -1 );
+    char_self.use( -1 );
 }
 
 void Character::use( int inventory_position )
 {
-    item &used = i_at( inventory_position );
+    item &used = ccb::domains::character::i_at( *this,  inventory_position );
     item_location loc = item_location( *this, &used );
 
     use( loc );
@@ -619,22 +622,22 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
     } else if( !used.is_craft() && ( used.is_medication() || ( !used.type->has_use() &&
             used.is_food() ) ) ) {
 
-        if( used.is_medication() && !can_use_heal_item( used ) ) {
+        if( used.is_medication() && !ccb::domains::character::can_use_heal_item( *this,  used ) ) {
             add_msg_if_player( m_bad, _( "Your biology is not compatible with that healing item." ) );
             set_moves( pre_obtain_moves );
             return;
         }
 
         if( avatar *u = as_avatar() ) {
-            if( !cata_mp::is_client_mode() && !u->will_eat( used, true ).success() ) {
+            if( !cata_mp::is_client_mode() && !ccb::domains::character::will_eat( *(u),  used, true ).success() ) {
                 set_moves( pre_obtain_moves );
                 return;
             }
             start_item_consumption( *u, loc );
         } else  {
-            const time_duration &consume_time = get_consume_time( used );
+            const time_duration &consume_time = ccb::domains::character::get_consume_time( *this,  used );
             mod_moves( -to_moves < int > ( consume_time ) );
-            consume( loc );
+            ccb::domains::character::consume( *this,  loc );
         }
     } else if( used.is_book() ) {
         // TODO: Handle this with dynamic dispatch.

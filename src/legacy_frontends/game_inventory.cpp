@@ -136,6 +136,13 @@
 #include "value_ptr.h"
 #include "view_action.h"
 #include "vitamin.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_painkiller( "bio_painkiller" );
 
@@ -339,7 +346,7 @@ void game_menus::inv::common()
                         _( "<color_yellow>%s</color> Wield  <color_yellow>%s</color> Wear  Item hotkeys assigned: <color_light_gray>%d</color>/<color_light_gray>%d</color>" ),
                         inv_s.key_desc( "WIELD" ),
                         inv_s.key_desc( "WEAR" ),
-                        you.allocated_invlets().count(), inv_chars.size() ) );
+                        ccb::domains::character::allocated_invlets( you ).count(), inv_chars.size() ) );
 
     int res = 0;
 
@@ -377,7 +384,7 @@ void game_menus::inv::common( item_location &loc )
     inv_s.set_title( string_format( _( "Inventory of %s" ), loc->tname() ) );
     inv_s.set_hint( string_format(
                         _( "Item hotkeys assigned: <color_light_gray>%d</color>/<color_light_gray>%d</color>" ),
-                        you.allocated_invlets().count(), inv_chars.size() ) );
+                        ccb::domains::character::allocated_invlets( you ).count(), inv_chars.size() ) );
 
     int res = 0;
 
@@ -643,9 +650,9 @@ class pickup_inventory_preset : public inventory_selector_preset
                         return _( "Can't pick up spilt liquids." );
                     }
                 } else if( loc->is_frozen_liquid() ) {
-                    ret_val<crush_tool_type> can_crush = you.can_crush_frozen_liquid( loc );
+                    ret_val<crush_tool_type> can_crush = ccb::domains::character::can_crush_frozen_liquid( you,  loc );
 
-                    if( you.can_pickVolume_partial( *loc, false, nullptr, false, true ) ) {
+                    if( ccb::domains::character::can_pickVolume_partial( you,  *loc, false, nullptr, false, true ) ) {
                         if( loc->has_flag( flag_SHREDDED ) ) {// NOLINT(bugprone-branch-clone)
                             return std::string();
                         } else if( !can_crush.success() ) {
@@ -655,7 +662,7 @@ class pickup_inventory_preset : public inventory_selector_preset
                         item item_copy( *loc );
                         item_copy.charges = 1;
                         item_copy.set_flag( flag_SHREDDED );
-                        std::pair<item_location, item_pocket *> pocke = const_cast<Character &>( you ).best_pocket(
+                        std::pair<item_location, item_pocket *> pocke = ccb::domains::character::best_pocket( const_cast<Character &>( you ), 
                                 item_copy, nullptr, false );
 
                         item_pocket *ip = pocke.second;
@@ -669,10 +676,10 @@ class pickup_inventory_preset : public inventory_selector_preset
                             return std::string();
                         }
                     }
-                } else if( !you.can_pickVolume_partial( *loc, false, nullptr, false, true ) &&
+                } else if( !ccb::domains::character::can_pickVolume_partial( you,  *loc, false, nullptr, false, true ) &&
                            ( skip_wield_check || you.has_wield_conflicts( *loc ) ) ) {
                     return _( "Does not fit in any pocket!" );
-                } else if( !you.can_pickWeight_partial( *loc, false ) ) {
+                } else if( !ccb::domains::character::can_pickWeight_partial( you,  *loc, false ) ) {
                     return _( "Too heavy to pick up!" );
                 }
             }
@@ -736,7 +743,7 @@ class disassemble_inventory_preset : public inventory_selector_preset
         }
 
         std::string get_denial( const item_location &loc ) const override {
-            const auto ret = you.can_disassemble( *loc, inv );
+            const auto ret = ccb::domains::character::can_disassemble( you,  *loc, inv );
             if( !ret.success() ) {
                 return ret.str();
             }
@@ -772,7 +779,7 @@ class comestible_inventory_preset : public inventory_selector_preset
             _collate_entries = true;
 
             append_cell( [&you]( const item_location & loc ) {
-                const nutrients nutr = you.compute_effective_nutrients( *loc );
+                const nutrients nutr = ccb::domains::character::compute_effective_nutrients( you,  *loc );
                 return good_bad_none( nutr.kcal() );
             }, _( "CALORIES" ) );
 
@@ -781,7 +788,7 @@ class comestible_inventory_preset : public inventory_selector_preset
             }, _( "QUENCH" ) );
 
             append_cell( [&you]( const item_location & loc ) {
-                int joy = you.fun_for( *loc ).first;
+                int joy = ccb::domains::character::fun_for( you,  *loc ).first;
                 std::string joy_str;
                 if( loc->has_flag( flag_MUSHY ) ) {
                     joy_str = highlight_good_bad_none( joy );
@@ -789,7 +796,7 @@ class comestible_inventory_preset : public inventory_selector_preset
                     joy_str = good_bad_none( joy );
                 }
 
-                int max_joy = you.fun_for( *loc, true ).first;
+                int max_joy = ccb::domains::character::fun_for( you,  *loc, true ).first;
                 // max_joy should be 3 wide for alignment of '/'
                 if( max_joy == 0 ) {
                     // this will not be an empty string when food's joy can go below 0 by consumption (very rare)
@@ -835,7 +842,7 @@ class comestible_inventory_preset : public inventory_selector_preset
                 if( !it.type->comestible ) {
                     return std::string();
                 }
-                const int calories_per_effective_volume = you.compute_calories_per_effective_volume( it );
+                const int calories_per_effective_volume = ccb::domains::character::compute_calories_per_effective_volume( you,  it );
                 // Show empty cell instead of 0.
                 if( calories_per_effective_volume == 0 ) {
                     return std::string();
@@ -845,7 +852,7 @@ class comestible_inventory_preset : public inventory_selector_preset
 
             Character &player_character = get_player_character();
             append_cell( [&player_character]( const item_location & loc ) {
-                time_duration time = player_character.get_consume_time( *loc );
+                time_duration time = ccb::domains::character::get_consume_time( player_character,  *loc );
                 return string_format( "%s", to_string( time, true ) );
             }, _( "CONSUME TIME" ) );
 
@@ -861,7 +868,7 @@ class comestible_inventory_preset : public inventory_selector_preset
                     }
                     temp = temp.parent_item();
                 }
-                if( player_character.can_estimate_rot() ) {
+                if( ccb::domains::character::can_estimate_rot( player_character ) ) {
                     if( loc->is_comestible() && loc->get_comestible()->spoils > 0_turns ) {
                         return sealed + ( sealed.empty() ? "" : " " ) + get_freshness( loc );
                     }
@@ -871,7 +878,7 @@ class comestible_inventory_preset : public inventory_selector_preset
             }, _( "FRESHNESS" ) );
 
             append_cell( [ this, &player_character ]( const item_location & loc ) {
-                if( player_character.can_estimate_rot() ) {
+                if( ccb::domains::character::can_estimate_rot( player_character ) ) {
                     if( loc->is_comestible() && loc->get_comestible()->spoils > 0_turns ) {
                         if( !loc->rotten() ) {
                             return get_time_left_rounded( loc );
@@ -885,7 +892,7 @@ class comestible_inventory_preset : public inventory_selector_preset
         }
 
         bool is_shown( const item_location &loc ) const override {
-            return ( loc->is_comestible() && you.can_consume_as_is( *loc ) ) || loc->is_medical_tool();
+            return ( loc->is_comestible() && ccb::domains::character::can_consume_as_is( you,  *loc ) ) || loc->is_medical_tool();
         }
 
         std::string get_denial( const item_location &loc ) const override {
@@ -905,13 +912,13 @@ class comestible_inventory_preset : public inventory_selector_preset
                 return _( "Can't consume spilt gasses." );
             }
 
-            if( med.is_medication() && !you.can_use_heal_item( med ) && !med.is_craft() ) {
+            if( med.is_medication() && !ccb::domains::character::can_use_heal_item( you,  med ) && !med.is_craft() ) {
                 return _( "Your biology is not compatible with that item." );
             }
 
             const item &it = *loc;
             const ret_val<edible_rating> res =
-                it.is_medical_tool() ? ret_val<edible_rating>::make_success() : you.can_eat( it );
+                it.is_medical_tool() ? ret_val<edible_rating>::make_success() : ccb::domains::character::can_eat( you,  it );
 
             if( !res.success() ) {
                 return res.str();
@@ -952,7 +959,7 @@ class comestible_inventory_preset : public inventory_selector_preset
         }
 
         const islot_comestible &get_edible_comestible( const item &it ) const {
-            if( it.is_comestible() && you.can_eat( it ).success() ) {
+            if( it.is_comestible() && ccb::domains::character::can_eat( you,  it ).success() ) {
                 // Ok since can_eat() returns false if is_craft() is true
                 return *it.type->comestible;
             }
@@ -1046,19 +1053,19 @@ static std::string get_consume_needs_hint( Character &you )
     if( kcal_ingested_today == 0 ) {
         //~ kcal_estimated_intake
         kcal_estimated_intake = _( "none " );
-    } else if( kcal_ingested_today < 0.2 * you.base_bmr() ) {
+    } else if( kcal_ingested_today < 0.2 * ccb::domains::character::base_bmr( you ) ) {
         //~ kcal_estimated_intake
         kcal_estimated_intake = _( "minimal " );
-    } else if( kcal_ingested_today < 0.5 * you.base_bmr() ) {
+    } else if( kcal_ingested_today < 0.5 * ccb::domains::character::base_bmr( you ) ) {
         //~ kcal_estimated_intake
         kcal_estimated_intake = _( "low " );
-    } else if( kcal_ingested_today < 1.0 * you.base_bmr() ) {
+    } else if( kcal_ingested_today < 1.0 * ccb::domains::character::base_bmr( you ) ) {
         //~ kcal_estimated_intake
         kcal_estimated_intake = _( "moderate " );
-    } else if( kcal_ingested_today < 1.5 * you.base_bmr() ) {
+    } else if( kcal_ingested_today < 1.5 * ccb::domains::character::base_bmr( you ) ) {
         //~ kcal_estimated_intake
         kcal_estimated_intake = _( "high " );
-    } else if( kcal_ingested_today < 2.0 * you.base_bmr() ) {
+    } else if( kcal_ingested_today < 2.0 * ccb::domains::character::base_bmr( you ) ) {
         //~ kcal_estimated_intake
         kcal_estimated_intake = _( "very high " );
     } else {
@@ -1096,7 +1103,7 @@ static std::string get_consume_needs_hint( Character &you )
         }
 
         const int &guessed_daily_vit_quantity = you.get_daily_vitamin( v.id, false );
-        const int &vit_percent = you.vitamin_RDA( v.id, guessed_daily_vit_quantity );
+        const int &vit_percent = ccb::domains::character::vitamin_RDA( you,  v.id, guessed_daily_vit_quantity );
 
         if( has_tracker ) {
             desc = std::make_pair( string_format( _( "%s: %d%%.  " ), v.name(), vit_percent ), c_white );
@@ -1250,7 +1257,7 @@ class activatable_inventory_preset : public pickup_inventory_preset
                 }
             }
 
-            if( it.is_medication() && !you.can_use_heal_item( it ) && !it.is_craft() ) {
+            if( it.is_medication() && !ccb::domains::character::can_use_heal_item( you,  it ) && !it.is_craft() ) {
                 return _( "Your biology is not compatible with that item." );
             }
 
@@ -1370,7 +1377,7 @@ class gunmod_inventory_preset : public inventory_selector_preset
     protected:
         /** @return Odds for successful installation (pair.first) and gunmod damage (pair.second) */
         std::pair<int, int> get_odds( const item_location &gun ) const {
-            return you.gunmod_installation_odds( gun, gunmod );
+            return ccb::domains::character::gunmod_installation_odds( you,  gun, gunmod );
         }
 
     private:
@@ -1506,7 +1513,7 @@ std::string game_menus::inv::read_chapter_time( const Character &you, const item
         const Character &reader )
 {
     const time_duration reading_work = you.time_to_read( book, reader );
-    const time_duration normal_work = book.type->book->time * reader.read_speed() / 100;
+    const time_duration normal_work = book.type->book->time * ccb::domains::character::read_speed( reader ) / 100;
     // ACT_READ consumes the activity owner's moves, even when someone else reads aloud.
     const time_duration estimate = time_duration::from_turns( divide_round_up(
             to_moves<int>( reading_work ), std::max( 1, you.get_speed() ) ) );
@@ -1559,7 +1566,7 @@ class read_inventory_preset: public pickup_inventory_preset
                 if( !is_known( loc ) ) {
                 return unknown;
             }
-            return good_bad_none( you.book_fun_for( *loc, you ) );
+            return good_bad_none( ccb::domains::character::book_fun_for( you,  *loc, you ) );
         }, _( "FUN" ), unknown );
 
             append_cell( [ this, &you, unknown ]( const item_location & loc ) -> std::string {
@@ -1568,7 +1575,7 @@ class read_inventory_preset: public pickup_inventory_preset
             }
             std::vector<std::string> dummy;
 
-            const Character *reader = you.get_book_reader( *loc, dummy );
+            const Character *reader = ccb::domains::character::get_book_reader( you,  *loc, dummy );
             if( reader == nullptr ) {
                 return std::string();  // Just to make sure
                 }
@@ -1584,7 +1591,7 @@ class read_inventory_preset: public pickup_inventory_preset
 
         std::string get_denial( const item_location &loc ) const override {
             std::vector<std::string> denials;
-            if( ( you.get_book_reader( *loc, denials ) == nullptr &&
+            if( ( ccb::domains::character::get_book_reader( you,  *loc, denials ) == nullptr &&
                   !denials.empty() &&
                   !loc->type->can_use( "learn_spell" ) ) ) {
                 return denials.front();
@@ -1679,7 +1686,7 @@ class ebookread_inventory_preset : public read_inventory_preset
         }
         std::string get_denial( const item_location &loc ) const override {
             std::vector<std::string> denials;
-            if( you.get_book_reader( *loc, denials ) == nullptr && !denials.empty() &&
+            if( ccb::domains::character::get_book_reader( you,  *loc, denials ) == nullptr && !denials.empty() &&
                 !loc->type->can_use( "learn_spell" ) ) {
                 return denials.front();
             }
@@ -2864,7 +2871,7 @@ void game_menus::inv::reassign_letter( item &it )
         if( invlet == KEY_ESCAPE ) {
             break;
         } else if( invlet == ' ' ) {
-            you.reassign_item( it, 0 );
+            ccb::domains::character::reassign_item( you,  it, 0 );
             const std::string auto_setting = get_option<std::string>( "AUTO_INV_ASSIGN" );
             if( auto_setting == "enabled" || ( auto_setting == "favorites" && it.is_favorite ) ) {
                 popup_getkey(
@@ -2873,7 +2880,7 @@ void game_menus::inv::reassign_letter( item &it )
             }
             break;
         } else if( inv_chars.valid( invlet ) ) {
-            you.reassign_item( it, invlet );
+            ccb::domains::character::reassign_item( you,  it, invlet );
             break;
         }
     }
@@ -2900,7 +2907,7 @@ void game_menus::inv::swap_letters()
         [ &you ]( const std::string::value_type & elem ) {
             if( you.inventory_state().inv->assigned_invlet.count( elem ) ) {
                 return c_yellow;
-            } else if( you.invlet_to_item( elem ) != nullptr ) {
+            } else if( ccb::domains::character::invlet_to_item( you,  elem ) != nullptr ) {
                 return c_white;
             } else {
                 return c_dark_gray;
@@ -3007,9 +3014,9 @@ class bionic_install_preset: public inventory_selector_preset
 
         std::string get_denial( const item_location &loc ) const override {
 
-            const ret_val<void> installable = pa.is_installable( loc.get_item(), true );
-            if( installable.success() && !you.has_enough_anesth( *loc.get_item()->type, pa ) ) {
-                const int weight = units::to_kilogram( pa.bodyweight() ) / 10;
+            const ret_val<void> installable = ccb::domains::character::is_installable( pa,  loc.get_item(), true );
+            if( installable.success() && !ccb::domains::character::has_enough_anesth( you,  *loc.get_item()->type, pa ) ) {
+                const int weight = units::to_kilogram( ccb::domains::character::bodyweight( pa ) ) / 10;
                 const int duration = loc.get_item()->type->bionic->difficulty * 2;
                 const requirement_data req_anesth = *requirement_data_anesthetic *
                                                     duration * weight;
@@ -3059,7 +3066,7 @@ class bionic_install_preset: public inventory_selector_preset
 
         std::string get_anesth_amount( const item_location &loc ) {
 
-            const int weight = units::to_kilogram( pa.bodyweight() ) / 10;
+            const int weight = units::to_kilogram( ccb::domains::character::bodyweight( pa ) ) / 10;
             const int duration = loc.get_item()->type->bionic->difficulty * 2;
             const requirement_data req_anesth = *requirement_data_anesthetic *
                                                 duration * weight;
@@ -3105,7 +3112,7 @@ class bionic_install_surgeon_preset : public inventory_selector_preset
                     return refused_text;
                 }
             }
-            const ret_val<void> installable = pa.is_installable( loc.get_item(), false );
+            const ret_val<void> installable = ccb::domains::character::is_installable( pa,  loc.get_item(), false );
             return installable.str();
         }
 
@@ -3204,7 +3211,7 @@ class unload_selector_preset : public inventory_selector_preset
         }
         bool is_shown( const item_location &location ) const override {
             return !location.is_invisible_installed_gunmod( ) &&
-                   you.rate_action_unload( *location ) == hint_rating::good;
+                   ccb::domains::character::rate_action_unload( you,  *location ) == hint_rating::good;
         }
     private:
         const Character &you;
@@ -4247,7 +4254,7 @@ hint_rating rate_action_change_side( const avatar &you, const item &it )
 
 hint_rating rate_action_disassemble( avatar &you, const item &it )
 {
-    if( you.can_disassemble( it, you.crafting_inventory() ).success() ) {
+    if( ccb::domains::character::can_disassemble( you,  it, you.crafting_inventory() ).success() ) {
         // Possible right now
         return hint_rating::good;
     } else if( it.is_disassemblable() ) {
@@ -4265,7 +4272,7 @@ hint_rating rate_action_view_recipe( avatar &you, const item &it )
         const recipe &craft_recipe = it.get_making();
         if( craft_recipe.is_null() || !craft_recipe.ident().is_valid() ) {
             return hint_rating::cant;
-        } else if( you.get_group_available_recipes().contains( &craft_recipe ) ) {
+        } else if( ccb::domains::character::get_group_available_recipes( you ).contains( &craft_recipe ) ) {
             return hint_rating::good;
         }
     } else {
@@ -4277,7 +4284,7 @@ hint_rating rate_action_view_recipe( avatar &you, const item &it )
             if( !r.obsolete && ( item == r.result() || r.in_byproducts( item ) ) ) {
                 is_byproduct = true;
                 // If a recipe exists, does my group know it?
-                if( you.get_group_available_recipes().contains( &r ) ) {
+                if( ccb::domains::character::get_group_available_recipes( you ).contains( &r ) ) {
                     can_craft = true;
                     break;
                 }
@@ -4298,11 +4305,11 @@ void view_recipe_crafting_menu( const item &it )
     std::string itname;
     if( it.is_craft() ) {
         recipe_id id = it.get_making().ident();
-        if( !you.get_group_available_recipes().contains( &id.obj() ) ) {
+        if( !ccb::domains::character::get_group_available_recipes( you ).contains( &id.obj() ) ) {
             add_msg( m_info, _( "You don't know how to craft the %s!" ), id->result_name() );
             return;
         }
-        you.craft( std::nullopt, id );
+        ccb::domains::character::craft( you,  std::nullopt, id );
         return;
     }
     itype_id item = it.typeId();
@@ -4315,7 +4322,7 @@ void view_recipe_crafting_menu( const item &it )
         if( !r.obsolete && ( item == r.result() || r.in_byproducts( item ) ) ) {
             is_byproduct = true;
             // If a recipe exists, does my group know it?
-            if( you.get_group_available_recipes().contains( &r ) ) {
+            if( ccb::domains::character::get_group_available_recipes( you ).contains( &r ) ) {
                 can_craft = true;
                 break;
             }
@@ -4330,7 +4337,7 @@ void view_recipe_crafting_menu( const item &it )
     }
 
     std::string filterstring = string_format( "r:%s", itname );
-    you.craft( std::nullopt, recipe_id(), filterstring );
+    ccb::domains::character::craft( you,  std::nullopt, recipe_id(), filterstring );
 }
 
 hint_rating rate_action_eat( const avatar &you, const item &it )
@@ -4338,8 +4345,8 @@ hint_rating rate_action_eat( const avatar &you, const item &it )
     if( it.is_container() ) {
         hint_rating best_rate = hint_rating::cant;
         it.visit_items( [&you, &best_rate]( item * node, item * ) {
-            if( you.can_consume_as_is( *node ) )  {
-                ret_val<edible_rating> rate = you.will_eat( *node );
+            if( ccb::domains::character::can_consume_as_is( you,  *node ) )  {
+                ret_val<edible_rating> rate = ccb::domains::character::will_eat( you,  *node );
                 if( rate.success() ) {
                     best_rate = hint_rating::good;
                     return VisitResponse::ABORT;
@@ -4352,11 +4359,11 @@ hint_rating rate_action_eat( const avatar &you, const item &it )
         return best_rate;
     }
 
-    if( !you.can_consume_as_is( it ) ) {
+    if( !ccb::domains::character::can_consume_as_is( you,  it ) ) {
         return hint_rating::cant;
     }
 
-    const auto rating = you.will_eat( it );
+    const auto rating = ccb::domains::character::will_eat( you,  it );
     if( rating.success() ) {
         return hint_rating::good;
     } else if( rating.value() == INEDIBLE || rating.value() == INEDIBLE_MUTATION ) {
@@ -4402,7 +4409,7 @@ hint_rating rate_action_read( const avatar &you, const item &it )
     }
 
     std::vector<std::string> dummy;
-    return you.get_book_reader( it, dummy ) ? hint_rating::good : hint_rating::iffy;
+    return ccb::domains::character::get_book_reader( you,  it, dummy ) ? hint_rating::good : hint_rating::iffy;
 }
 
 hint_rating rate_action_take_off( const avatar &you, const item &it )
@@ -4435,7 +4442,7 @@ hint_rating rate_action_use( const avatar &you, const item &it )
             return hint_rating::good;
         }
     } else if( it.is_food() || it.is_medication() || it.is_book() || it.is_armor() ) {
-        if( it.is_medication() && !you.can_use_heal_item( it ) ) {
+        if( it.is_medication() && !ccb::domains::character::can_use_heal_item( you,  it ) ) {
             return hint_rating::cant;
         }
         if( it.is_comestible() && it.is_frozen_liquid() ) {
@@ -4524,9 +4531,9 @@ int game::inventory_item_menu( item_location locThisItem,
             addentry( 'c', pgettext( "action", "change side" ), rate_action_change_side( u, oThisItem ) );
             addentry( 'T', pgettext( "action", "take off" ), rate_action_take_off( u, oThisItem ) );
             addentry( 'd', pgettext( "action", "drop" ), rate_drop_item );
-            addentry( 'U', pgettext( "action", "unload" ), u.rate_action_unload( oThisItem ) );
-            addentry( 'r', pgettext( "action", "reload" ), u.rate_action_reload( oThisItem ) );
-            addentry( 'p', pgettext( "action", "part reload" ), u.rate_action_reload( oThisItem ) );
+            addentry( 'U', pgettext( "action", "unload" ), ccb::domains::character::rate_action_unload( u,  oThisItem ) );
+            addentry( 'r', pgettext( "action", "reload" ), ccb::domains::character::rate_action_reload( u,  oThisItem ) );
+            addentry( 'p', pgettext( "action", "part reload" ), ccb::domains::character::rate_action_reload( u,  oThisItem ) );
             addentry( 'm', pgettext( "action", "mend" ), rate_action_mend( u, oThisItem ) );
             addentry( 'D', pgettext( "action", "disassemble" ), rate_action_disassemble( u, oThisItem ) );
             if( oThisItem.is_container() && !oThisItem.is_corpse() ) {
@@ -4622,7 +4629,7 @@ int game::inventory_item_menu( item_location locThisItem,
                     break;
                 }
                 case 'c':
-                    u.change_side( locThisItem );
+                    ccb::domains::character::change_side( u,  locThisItem );
                     break;
                 case 'T':
 #ifdef MP_ENABLED
@@ -4643,7 +4650,7 @@ int game::inventory_item_menu( item_location locThisItem,
                         break;
                     }
 #endif
-                    u.unload( locThisItem );
+                    ccb::domains::character::unload( u,  locThisItem );
                     break;
                 case 'r':
                     reload( locThisItem );
@@ -4658,7 +4665,7 @@ int game::inventory_item_menu( item_location locThisItem,
                     ccb::domains::character::read_book( u, locThisItem );
                     break;
                 case 'D':
-                    u.disassemble( locThisItem, false );
+                    ccb::domains::character::disassemble( u,  locThisItem, false );
                     break;
                 case 'f':
                     oThisItem.is_favorite = !oThisItem.is_favorite;
@@ -4924,7 +4931,7 @@ void game::item_action_menu( item_location loc )
     bool use_player_inventory = false;
     if( !loc ) {
         use_player_inventory = true;
-        std::vector<const item *> pseudo_items = get_player_character().get_pseudo_items();
+        std::vector<const item *> pseudo_items = ccb::domains::character::get_pseudo_items( get_player_character() );
         pseudos.reserve( pseudo_items.size() );
         for( const item *pseudo : pseudo_items ) {
             pseudos.push_back( const_cast<item *>( pseudo ) );
@@ -5081,7 +5088,7 @@ class reload_selector_preset : public inventory_selector_preset
         }
         bool is_shown( const item_location &location ) const override {
             return !location.is_invisible_installed_gunmod() &&
-                   you.rate_action_reload( *location ) == hint_rating::good;
+                   ccb::domains::character::rate_action_reload( you,  *location ) == hint_rating::good;
         }
     private:
         const Character &you;
@@ -5574,7 +5581,7 @@ look_around_result game::look_around(
                 add_msg( msg );
             } );
             if( try_route.has_value() ) {
-                u.set_destination( *try_route );
+                ccb::domains::character::set_destination( u,  *try_route );
                 continue;
             }
         } else if( action == "debug_hour_timer" ) {
@@ -5917,7 +5924,7 @@ int creature_ui::print_npc_info( const npc &n, const catacurses::window &w, int 
     }
 
     // Worn gear list on following lines.
-    const std::list<item_location> visible_worn_items = n.get_visible_worn_items();
+    const std::list<item_location> visible_worn_items = ccb::domains::character::get_visible_worn_items( n );
     const std::string worn_str = enumerate_as_string( visible_worn_items.begin(),
     visible_worn_items.end(), []( const item_location & it ) {
         return it.get_item()->tname();
@@ -5938,7 +5945,7 @@ int creature_ui::print_npc_info( const npc &n, const catacurses::window &w, int 
     }
 
     int visibility_cap = player_character.get_mutation_visibility_cap( &n );
-    const std::string trait_str = n.visible_mutations( visibility_cap );
+    const std::string trait_str = ccb::domains::character::visible_mutations( n,  visibility_cap );
     if( !trait_str.empty() ) {
         std::vector<std::string> trait_lines = foldstring( _( "Traits: " ) + trait_str, iWidth );
         int trait_numlines = trait_lines.size();
@@ -6194,7 +6201,7 @@ class exosuit_interact
                 const std::string menu_title = _( "What to do with the existing module?" );
                 const bool can_activate = ( mod_it->has_relic_activation() && mod_it->can_use_relic( c ) ) ||
                                           mod_it->type->has_use();
-                const bool can_reload_mod = mod_it->is_reloadable() && c.can_reload( *mod_it );
+                const bool can_reload_mod = mod_it->is_reloadable() && ccb::domains::character::can_reload( c,  *mod_it );
                 const bool can_unload_mod = !mod_it->is_container_empty();
                 const std::string opt0 = string_format( _( "Unload everything from this %s" ),
                                                         get_pocket_name( pkt ) );
@@ -6223,7 +6230,7 @@ class exosuit_interact
                 if( !!held && held->has_item( *mod_it ) ) {
                     loc_it = item_location( held, mod_it );
                 } else {
-                    for( const item_location &loc : c.top_items_loc() ) {
+                    for( const item_location &loc : ccb::domains::character::top_items_loc( c ) ) {
                         if( loc->has_item( *mod_it ) ) {
                             loc_it = item_location( loc, mod_it );
                             break;
@@ -6251,7 +6258,7 @@ class exosuit_interact
                     return 0;
                 } else if( ret == 4 ) {
                     if( !!loc_it ) {
-                        c.unload( loc_it );
+                        ccb::domains::character::unload( c,  loc_it );
                     }
                     return 0;
                 }

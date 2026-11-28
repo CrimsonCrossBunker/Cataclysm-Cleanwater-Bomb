@@ -116,6 +116,9 @@
 #include "weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const damage_type_id damage_acid( "acid" );
 static const damage_type_id damage_bash( "bash" );
@@ -146,7 +149,7 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
     if( p->is_npc() ) {
         return std::nullopt;
     }
-    if( p->cant_do_mounted() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
     if( p->cant_do_underwater() ) {
@@ -349,9 +352,9 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
                               mod.tname( 1, false ), startdurability, resultdurability );
         if( destroyed ) {
             p->add_msg_if_player( m_bad, _( "You destroy it!" ) );
-            p->i_rem_keep_contents( &mod );
+            ccb::domains::character::i_rem_keep_contents( *(p),  &mod );
             p->calc_encumbrance();
-            p->calc_discomfort();
+            ccb::domains::character::calc_discomfort( *(p) );
         }
         return thread_needed / 2;
     } else if( rn <= 10 ) {
@@ -366,7 +369,7 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
         mod.set_flag( the_mod );
         mod.update_clothing_mod_val();
         p->calc_encumbrance();
-        p->calc_discomfort();
+        ccb::domains::character::calc_discomfort( *(p) );
         return thread_needed;
     }
 
@@ -375,7 +378,7 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
     mod.update_clothing_mod_val();
     p->consume_items( comps, 1, is_crafting_component );
     p->calc_encumbrance();
-    p->calc_discomfort();
+    ccb::domains::character::calc_discomfort( *(p) );
     return thread_needed / 2;
 }
 

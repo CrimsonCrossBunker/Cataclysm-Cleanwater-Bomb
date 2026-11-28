@@ -109,6 +109,7 @@
 #endif
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 
@@ -120,7 +121,7 @@ using ccb::internal::crafting_split::step_buckets_for_fraction;
 using ccb::internal::crafting_split::tool_covered_by_binding;
 
 comp_selection < tool_comp >
-Character::select_tool_component( const std::vector < tool_comp > &tools, int batch,
+ccb::domains::character::select_tool_component( Character &char_self,  const std::vector < tool_comp > &tools, int batch,
                                   temp_crafting_inventory &map_inv, bool can_cancel, bool player_inv, bool npc_query,
                                   const std::function < int( int ) > &charges_required_modifier, bool automatic )
 {
@@ -141,7 +142,7 @@ Character::select_tool_component( const std::vector < tool_comp > &tools, int ba
         itype_id type = it->type;
         if( it->count > 0 ) {
             const int count = calc_charges( *it );
-            if( player_inv && crafting_inventory( pos_bub(), -1 ).has_charges( type, count ) ) {
+            if( player_inv && char_self.crafting_inventory( char_self.pos_bub(), -1 ).has_charges( type, count ) ) {
                 player_has.push_back( *it );
             }
             if( map_inv.has_charges( type, count ) ) {
@@ -150,10 +151,10 @@ Character::select_tool_component( const std::vector < tool_comp > &tools, int ba
             // Needed for tools that can have power in a different location, such as a UPS.
             // Will only populate if no other options were found.
             if( player_inv && player_has.size() + map_has.size() == 0 &&
-                crafting_inventory().has_charges( type, count ) ) {
+                char_self.crafting_inventory().has_charges( type, count ) ) {
                 both_has.push_back( *it );
             }
-        } else if( ( player_inv && has_amount( type, 1 ) ) || map_inv.has_tools( type, 1 ) ) {
+        } else if( ( player_inv && char_self.has_amount( type, 1 ) ) || map_inv.has_tools( type, 1 ) ) {
             selected.comp = *it;
             found_nocharge = true;
         }
@@ -164,7 +165,7 @@ Character::select_tool_component( const std::vector < tool_comp > &tools, int ba
     }
 
     if( ( both_has.size() + player_has.size() + map_has.size() == 1 ) || automatic ||
-        ( !npc_query && is_npc() ) ) {
+        ( !npc_query && char_self.is_npc() ) ) {
         if( !both_has.empty() ) {
             selected.use_from = usage_from::both;
             selected.comp = both_has[0];
@@ -202,7 +203,7 @@ Character::select_tool_component( const std::vector < tool_comp > &tools, int ba
             if( item::find_type( player_ha.type )->maximum_charges() > 1 ) {
                 tmpStr = string_format( _( "%s (%d/%d charges on person)" ),
                                         item::nname( player_ha.type ), calc_charges( player_ha, true ),
-                                        charges_of( player_ha.type ) );
+                                        char_self.charges_of( player_ha.type ) );
             } else {
                 tmpStr = item::nname( player_ha.type );
             }
@@ -213,7 +214,7 @@ Character::select_tool_component( const std::vector < tool_comp > &tools, int ba
             if( item::find_type( both_ha.type )->maximum_charges() > 1 ) {
                 tmpStr = string_format( _( "%s (%d/%d charges nearby or on person)" ),
                                         item::nname( both_ha.type ), calc_charges( both_ha, true ),
-                                        charges_of( both_ha.type ) );
+                                        char_self.charges_of( both_ha.type ) );
             } else {
                 tmpStr = item::nname( both_ha.type ) + _( " (at hand)" );
             }
@@ -261,13 +262,13 @@ Character::select_tool_component( const std::vector < tool_comp > &tools, int ba
     return selected;
 }
 
-bool Character::craft_consume_tools( item &craft, int multiplier, bool start_craft )
+bool ccb::domains::character::craft_consume_tools( Character &char_self,  item &craft, int multiplier, bool start_craft )
 {
     if( !craft.is_craft() ) {
         debugmsg( "craft_consume_tools() called on non-craft '%s.' Aborting.", craft.tname() );
         return false;
     }
-    if( has_trait( trait_DEBUG_HS ) ) {
+    if( char_self.has_trait( trait_DEBUG_HS ) ) {
         return true;
     }
 
@@ -303,7 +304,7 @@ bool Character::craft_consume_tools( item &craft, int multiplier, bool start_cra
     }
 
     temp_crafting_inventory map_inv;
-    map_inv.form_from_map( pos_bub(), pickup_range, this );
+    map_inv.form_from_map( char_self.pos_bub(), pickup_range, (&char_self) );
 
     for( const comp_selection < tool_comp > &tool_sel : cached_tool_selections ) {
         itype_id type = tool_sel.comp.type;
@@ -311,8 +312,8 @@ bool Character::craft_consume_tools( item &craft, int multiplier, bool start_cra
             const int count = calc_charges( tool_sel.comp.count );
             switch( tool_sel.use_from ) {
                 case usage_from::player:
-                    if( !has_charges( type, count ) ) {
-                        add_msg_player_or_npc(
+                    if( !char_self.has_charges( type, count ) ) {
+                        char_self.add_msg_player_or_npc(
                             _( "You have insufficient %s charges and can't continue crafting." ),
                             _( "<npcname> has insufficient %s charges and can't continue crafting." ),
                             item::nname( type ) );
@@ -322,7 +323,7 @@ bool Character::craft_consume_tools( item &craft, int multiplier, bool start_cra
                     break;
                 case usage_from::map:
                     if( !map_inv.has_charges( type, count ) ) {
-                        add_msg_player_or_npc(
+                        char_self.add_msg_player_or_npc(
                             _( "You have insufficient %s charges and can't continue crafting." ),
                             _( "<npcname> has insufficient %s charges and can't continue crafting." ),
                             item::nname( type ) );
@@ -331,8 +332,8 @@ bool Character::craft_consume_tools( item &craft, int multiplier, bool start_cra
                     }
                     break;
                 case usage_from::both:
-                    if( !crafting_inventory().has_charges( type, count ) ) {
-                        add_msg_player_or_npc(
+                    if( !char_self.crafting_inventory().has_charges( type, count ) ) {
+                        char_self.add_msg_player_or_npc(
                             _( "You have insufficient %s charges and can't continue crafting." ),
                             _( "<npcname> has insufficient %s charges and can't continue crafting." ),
                             item::nname( type ) );
@@ -345,9 +346,9 @@ bool Character::craft_consume_tools( item &craft, int multiplier, bool start_cra
                 case usage_from::num_usages_from:
                     break;
             }
-        } else if( ( type != itype_id::NULL_ID() ) && !has_amount( type, 1 ) &&
+        } else if( ( type != itype_id::NULL_ID() ) && !char_self.has_amount( type, 1 ) &&
                    !map_inv.has_tools( type, 1 ) ) {
-            add_msg_player_or_npc(
+            char_self.add_msg_player_or_npc(
                 _( "You no longer have a %s and can't continue crafting." ),
                 _( "<npcname> no longer has a %s and can't continue crafting." ),
                 item::nname( type ) );
@@ -360,12 +361,12 @@ bool Character::craft_consume_tools( item &craft, int multiplier, bool start_cra
     for( const comp_selection < tool_comp > &tool : cached_tool_selections ) {
         comp_selection < tool_comp > to_consume = tool;
         to_consume.comp.count = calc_charges( to_consume.comp.count );
-        consume_tools( to_consume, 1 );
+        ccb::domains::character::consume_tools( char_self,  to_consume, 1 );
     }
     return true;
 }
 
-bool Character::consume_step_tool_targets( item &craft, const std::vector < int > &targets,
+bool ccb::domains::character::consume_step_tool_targets( Character &char_self,  item &craft, const std::vector < int > &targets,
         const tripoint_bub_ms &origin, int radius, bool pin_to_map, bool report_shortfall )
 {
     const craft_reservation::scoped_own_claims own_claims( craft );
@@ -417,7 +418,7 @@ bool Character::consume_step_tool_targets( item &craft, const std::vector < int 
         if( !map_inv )
         {
             map_inv.emplace();
-            map_inv->form_from_map( origin, radius, this );
+            map_inv->form_from_map( origin, radius, (&char_self) );
         }
         return *map_inv;
     };
@@ -426,12 +427,12 @@ for( const std::pair < const itype_id, int > &n : need )
     {
         // The same filter the debit applies, or a reserved tool passes the check
         // and then supplies nothing while the bucket is recorded as paid.
-        bool ok = which == 0 ? has_charges( n.first, n.second, unreserved_filter )
+        bool ok = which == 0 ? char_self.has_charges( n.first, n.second, unreserved_filter )
             : which == 1 ? get_map_inv().has_charges( n.first, n.second )
-            : crafting_inventory().has_charges( n.first, n.second );
+            : char_self.crafting_inventory().has_charges( n.first, n.second );
             if( !ok ) {
                 if( report_shortfall ) {
-                    add_msg_player_or_npc(
+                    char_self.add_msg_player_or_npc(
                         _( "You have insufficient %s charges and can't continue crafting." ),
                         _( "<npcname> has insufficient %s charges and can't continue crafting." ),
                         item::nname( n.first ) );
@@ -446,10 +447,10 @@ for( const std::pair < const itype_id, int > &n : need )
         // Source the presence check the same way charges are: from the craft tile
         // when the crafter is out of reach, otherwise from the crafter.
         const bool present = pin_to_map ? get_map_inv().has_tools( p.type, 1 )
-                             : crafting_inventory().has_tools( p.type, 1 );
+                             : char_self.crafting_inventory().has_tools( p.type, 1 );
         if( !present ) {
             if( report_shortfall ) {
-                add_msg_player_or_npc(
+                char_self.add_msg_player_or_npc(
                     _( "You no longer have the %s and can't continue crafting." ),
                     _( "<npcname> no longer has the %s and can't continue crafting." ),
                     item::nname( p.type ) );
@@ -469,7 +470,7 @@ for( const std::pair < const itype_id, int > &n : need )
         comp_selection < tool_comp > to_consume = d.sel;
         to_consume.use_from = d.eff_use;
         to_consume.comp.count = d.units;
-        consume_tools( m, to_consume, 1, origin, radius );
+        ccb::domains::character::consume_tools( char_self,  m, to_consume, 1, origin, radius );
         allocs[d.step_idx][d.alloc_idx].consumed_buckets = d.new_count;
     }
     for( const pending_presence &p : presence ) {
@@ -479,11 +480,11 @@ for( const std::pair < const itype_id, int > &n : need )
     return true;
 }
 
-bool Character::verify_step_tools( item &craft, int step_idx,
+bool ccb::domains::character::verify_step_tools( Character &char_self,  item &craft, int step_idx,
                                    const tripoint_bub_ms &origin, int radius, bool pin_to_map,
                                    bool report_shortfall )
 {
-    if( has_trait( trait_DEBUG_HS ) ) {
+    if( char_self.has_trait( trait_DEBUG_HS ) ) {
         return true;
     }
     const std::vector < std::vector < step_tool_alloc>> &allocs = craft.get_step_tool_allocs();
@@ -495,7 +496,7 @@ bool Character::verify_step_tools( item &craft, int step_idx,
         if( !map_inv )
         {
             map_inv.emplace();
-            map_inv->form_from_map( origin, radius, this );
+            map_inv->form_from_map( origin, radius, (&char_self) );
         }
         return *map_inv;
     };
@@ -507,10 +508,10 @@ bool Character::verify_step_tools( item &craft, int step_idx,
             continue;
         }
         const bool present = pin_to_map ? get_map_inv().has_tools( alloc.sel.comp.type, 1 )
-                             : crafting_inventory().has_tools( alloc.sel.comp.type, 1 );
+                             : char_self.crafting_inventory().has_tools( alloc.sel.comp.type, 1 );
         if( !present ) {
             if( report_shortfall ) {
-                add_msg_player_or_npc(
+                char_self.add_msg_player_or_npc(
                     _( "You no longer have the %s and can't continue crafting." ),
                     _( "<npcname> no longer has the %s and can't continue crafting." ),
                     item::nname( alloc.sel.comp.type ) );

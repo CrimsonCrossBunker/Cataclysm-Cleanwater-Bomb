@@ -119,6 +119,7 @@
 #include "weakpoint.h"
 #include "weather.h"
 #include "zzip.h"
+#include "domains/character/char_progression_social_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -237,7 +238,7 @@ void game::on_witness_theft( const item &target, Character &p )
         elem->say( "<witnessed_thievery>", 7 );
     }
     if( !witnesses.empty() ) {
-        if( p.add_faction_warning( target.get_owner() ) ||
+        if( ccb::domains::character::add_faction_warning( p,  target.get_owner() ) ||
             target.get_owner() == faction_no_faction ) {
             for( npc *elem : witnesses ) {
                 elem->make_angry();
@@ -279,7 +280,7 @@ void game::reload_npcs()
 
 const kill_statistics &game::get_kill_tracker() const
 {
-    return u.get_kill_statistics();
+    return ccb::domains::character::get_kill_statistics( u );
 }
 
 void game::create_starting_npcs()

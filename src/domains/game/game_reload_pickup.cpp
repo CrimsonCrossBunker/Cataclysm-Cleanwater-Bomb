@@ -105,6 +105,7 @@
 #include "walking.h"
 #include "weakpoint.h"
 #include "weather.h"
+#include "domains/character/char_progression_social_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -242,7 +243,7 @@ void game::reload( item_location &loc, bool prompt, bool empty )
         return;
     }
 
-    switch( u.rate_action_reload( *loc ) ) {
+    switch( ccb::domains::character::rate_action_reload( u,  *loc ) ) {
         case hint_rating::iffy:
             // TODO(multimag): remaining_ammo_capacity() is a first-loaded-mag
             // fallback; multi-well items will report "already fully loaded"
@@ -306,7 +307,7 @@ void game::reload( item_location &loc, bool prompt, bool empty )
     }
 
     if( opt.ammo.get_item() == nullptr || ( opt.ammo.get_item()->is_frozen_liquid() &&
-                                            !u.crush_frozen_liquid( opt.ammo ) ) ) {
+                                            !ccb::domains::character::crush_frozen_liquid( u,  opt.ammo ) ) ) {
         return;
     }
 
@@ -341,7 +342,7 @@ void game::reload_weapon( bool try_everything )
     // Reload magazines that are compatible with the current gun.
     // Reload other guns in inventory.
     // Reload misc magazines in inventory.
-    std::vector<item_location> reloadables = u.find_reloadables();
+    std::vector<item_location> reloadables = ccb::domains::character::find_reloadables( u );
     std::sort( reloadables.begin(), reloadables.end(),
     [this]( const item_location & a, const item_location & b ) {
         // Non gun/magazines are sorted last and later ignored.

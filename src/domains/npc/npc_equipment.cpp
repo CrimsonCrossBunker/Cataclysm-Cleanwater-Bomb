@@ -1,4 +1,8 @@
 #include "npc_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_mending( "mending" );
 static const item_group_id Item_spawn_data_guns_pistol_common( "guns_pistol_common" );
@@ -144,7 +148,7 @@ void npc::starting_weapon( const npc_class_id &type )
                 debugmsg( "tried setting ammo for %s which has no magazine or ammo", weapon->typeId().c_str() );
             }
             //You should be able to wield your starting weapon
-            if( !meets_stat_requirements( *weapon ) ) {
+            if( !ccb::domains::character::meets_stat_requirements( *this,  *weapon ) ) {
                 if( weapon->get_min_str() > get_str() ) {
                     set_str_base( weapon->get_min_str() );
                 }
@@ -173,7 +177,7 @@ bool npc::can_read( const item &book, std::vector<std::string> &fail_reasons )
     if( !pl ) {
         return false;
     }
-    read_condition_result condition = check_read_condition( book );
+    read_condition_result condition = ccb::domains::character::check_read_condition( *this,  book );
     if( condition & read_condition_result::NOT_BOOK ) {
         fail_reasons.push_back( string_format( _( "This %s is not good reading material." ),
                                                book.tname() ) );
@@ -208,9 +212,9 @@ time_duration npc::time_to_read( const item &book, const Character &reader ) con
     const skill_id &skill = type->skill;
     // The reader's reading speed has an effect only if they're trying to understand the book as they read it
     // Reading speed is assumed to be how well you learn from books (as opposed to hands-on experience)
-    const bool try_understand = reader.fun_to_read( book ) ||
+    const bool try_understand = ccb::domains::character::fun_to_read( reader,  book ) ||
                                 reader.get_knowledge_level( skill ) < type->level;
-    int reading_speed = try_understand ? std::max( reader.read_speed(), read_speed() ) : read_speed();
+    int reading_speed = try_understand ? std::max( ccb::domains::character::read_speed( reader ), ccb::domains::character::read_speed( *this ) ) : ccb::domains::character::read_speed( *this );
 
     time_duration retval = type->time * reading_speed / 100;
     const bool ignore_light = book.has_flag( flag_CAN_USE_IN_DARK );
@@ -300,7 +304,7 @@ bool npc::wear_if_wanted( const item &it, std::string &reason, item_location *of
     const auto put_on = [&]() {
         return offered ? ( giver && *giver && *offered &&
                            ( *offered )->typeId() == it.typeId() &&
-                           ( *offered )->count() == it.count() && wear_transferred_item( *offered, *donor ) ) :
+                           ( *offered )->count() == it.count() && ccb::domains::character::wear_transferred_item( *this,  *offered, *donor ) ) :
                !!wear_item( it, false );
     };
 
@@ -365,7 +369,7 @@ void npc::stow_item( item &it )
 {
     map &here = get_map();
 
-    bool stow_bionic_weapon = is_using_bionic_weapon()
+    bool stow_bionic_weapon = ccb::domains::character::is_using_bionic_weapon( *this )
                               && get_wielded_item().get_item() == &it;
     if( stow_bionic_weapon ) {
         deactivate_or_discharge_bionic_weapon( true );
@@ -379,15 +383,15 @@ void npc::stow_item( item &it )
             add_msg_if_npc( m_info, _( "<npcname> wears the %s." ), it.tname() );
         }
         remove_item( it );
-        mod_moves( -item_wear_cost( it ) );
+        mod_moves( -ccb::domains::character::item_wear_cost( *this,  it ) );
         // Weapon cannot be worn or wearing was not successful. Store it in inventory if possible,
         // otherwise drop it.
-    } else if( can_stash( it ) ) {
+    } else if( ccb::domains::character::can_stash( *this,  it ) ) {
         item_location ret = i_add( remove_item( it ), true, nullptr, nullptr, true, false );
         if( avatar_sees ) {
             add_msg_if_npc( m_info, _( "<npcname> puts away the %s." ), ret->tname() );
         }
-        mod_moves( -item_handling_cost( it ) );
+        mod_moves( -ccb::domains::character::item_handling_cost( *this,  it ) );
     } else { // No room for weapon, so we drop it
         if( avatar_sees ) {
             add_msg_if_npc( m_info, _( "<npcname> drops the %s." ), it.tname() );
@@ -401,7 +405,7 @@ static void choose_best_MA_style( npc *you )
     // Evaluate either the weapon we have, or fake weapon(fists)
     item_location wpn_location = you->get_wielded_item();
     const item &weapon = wpn_location ? *wpn_location : null_item_reference();
-    double best_wpn_value = you->evaluate_weapon( weapon );
+    double best_wpn_value = ccb::domains::character::evaluate_weapon( *(you),  weapon );
 
     // And then see if switching style will improve our evaluation
     const pimpl<character_martial_arts> &MA_data = you->progression().martial_arts_data;
@@ -413,7 +417,7 @@ static void choose_best_MA_style( npc *you )
         MA_data->ma_static_effects( *you );
         // We need to reset weapon_value before each comparison or else it will return the same stale value
         you->mind().cached_info.erase( "weapon_value" );
-        const double compared_wpn_value = you->evaluate_weapon( weapon );
+        const double compared_wpn_value = ccb::domains::character::evaluate_weapon( *(you),  weapon );
         if( compared_wpn_value > best_wpn_value ) {
             best_wpn_value = compared_wpn_value;
             best_style = style;
@@ -451,7 +455,7 @@ bool npc::wield( item &it )
             // Compute retrieval cost while we still have the container
             // reference. Uses item_retrieve_cost for skill-scaled draw
             // speed, matching wield_contents semantics.
-            int retrieve_mv = item_retrieve_cost( it, *wielded );
+            int retrieve_mv = ccb::domains::character::item_retrieve_cost( *this,  it, *wielded );
             extracted = it;
             wielded->remove_item( it );
             stow_item( *get_wielded_item() );
@@ -459,7 +463,7 @@ bool npc::wield( item &it )
                 // can_wield passed above, so this should not happen.
                 // If it does, put the item into inventory or drop it.
                 map &here = get_map();
-                if( can_stash( extracted ) ) {
+                if( ccb::domains::character::can_stash( *this,  extracted ) ) {
                     i_add( extracted, true, nullptr, nullptr, true, false );
                 } else {
                     here.add_item_or_charges( pos_bub( here ), extracted );
@@ -520,17 +524,17 @@ bool npc::wield_offered_item( item_location &source, Character &donor )
             craft_reservation::contains_reserved_or_live_craft( *old ) ) {
             return false;
         }
-        if( is_using_bionic_weapon() ) {
+        if( ccb::domains::character::is_using_bionic_weapon( *this ) ) {
             deactivate_or_discharge_bionic_weapon( true );
         } else {
             // Use the NPC's usual wear, stash, then drop preference without a host menu.
-            const int wear_cost = item_wear_cost( *old );
-            if( wear_transferred_item( old, *this ) ) {
+            const int wear_cost = ccb::domains::character::item_wear_cost( *this,  *old );
+            if( ccb::domains::character::wear_transferred_item( *this,  old, *this ) ) {
                 if( receiver ) {
                     mod_moves( -wear_cost );
                 }
             } else {
-                const bool can_stash_old = can_stash( *old ) && !old->will_spill();
+                const bool can_stash_old = ccb::domains::character::can_stash( *this,  *old ) && !old->will_spill();
                 const item_disposition disposition{ can_stash_old ? "inventory" : "drop", 0, 0 };
                 if( !execute_item_disposition( *this, old, disposition ) ) {
                     return false;
@@ -539,7 +543,7 @@ bool npc::wield_offered_item( item_location &source, Character &donor )
         }
     }
     if( !receiver || !giver || !source || source->typeId() != offered_type ||
-        source->count() != offered_count || !wield_transferred_item( source, donor ) ) {
+        source->count() != offered_count || !ccb::domains::character::wield_transferred_item( *this,  source, donor ) ) {
         return false;
     }
     if( receiver ) {
@@ -570,7 +574,7 @@ void npc::invalidate_range_cache()
         confident_range_cache = 1;
     } else if( weapon->is_gun() ) {
         confident_range_cache = confident_shoot_range( *weapon,
-            most_accurate_aiming_method_limit( *weapon ) );
+            ccb::domains::character::most_accurate_aiming_method_limit( *this,  *weapon ) );
     } else {
         confident_range_cache = weapon->reach_range( *this ).first;
     }

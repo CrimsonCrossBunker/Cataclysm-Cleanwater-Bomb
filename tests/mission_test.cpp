@@ -33,6 +33,7 @@
 #include "player_helpers.h"
 #include "point.h"
 #include "type_id.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const itype_id itype_test_rock( "test_rock" );
 
@@ -81,7 +82,7 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
 {
     avatar &u = get_avatar();
     clear_character( u, true );
-    u.reset_all_missions();
+    ccb::domains::character::reset_all_missions( u );
     mission::clear_all();
     clear_npcs();
 
@@ -264,7 +265,7 @@ TEST_CASE( "automatic_find_item_mission_batch_processing", "[mission]" )
     avatar &dude = get_avatar();
     map &here = get_map();
     clear_character( dude, true );
-    dude.reset_all_missions();
+    ccb::domains::character::reset_all_missions( dude );
     mission::clear_all();
     clear_map();
 
@@ -303,7 +304,7 @@ TEST_CASE( "automatic_find_item_mission_batch_performance", "[.][performance][mi
 {
     avatar &dude = get_avatar();
     clear_character( dude, true );
-    dude.reset_all_missions();
+    ccb::domains::character::reset_all_missions( dude );
     mission::clear_all();
     clear_map();
 
@@ -322,33 +323,33 @@ TEST_CASE( "npc_characters_keep_independent_mission_ledgers", "[mission][multipl
 {
     clear_avatar();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
         mission::clear_all();
     } );
     npc remote;
-    remote.setID( character_id( 700010 ) );
+    ccb::domains::character::setID( remote,  character_id( 700010 ) );
     mission *host_task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     mission *remote_task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     host_task->set_assigned_player_id( host.getID() );
     remote_task->set_assigned_player_id( remote.getID() );
-    host.on_mission_assignment( *host_task );
-    remote.on_mission_assignment( *remote_task );
+    ccb::domains::character::on_mission_assignment( host,  *host_task );
+    ccb::domains::character::on_mission_assignment( remote,  *remote_task );
 
     // Duplicate or other-player notifications cannot add or remove entries.
-    remote.on_mission_assignment( *remote_task );
-    host.on_mission_assignment( *remote_task );
-    host.on_mission_finished( *remote_task );
+    ccb::domains::character::on_mission_assignment( remote,  *remote_task );
+    ccb::domains::character::on_mission_assignment( host,  *remote_task );
+    ccb::domains::character::on_mission_finished( host,  *remote_task );
     CHECK( host.get_active_missions() == std::vector<mission *> { host_task } );
     CHECK( remote.get_active_missions() == std::vector<mission *> { remote_task } );
     CHECK( host.get_completed_missions().empty() );
     CHECK( host.get_active_mission() == host_task );
     CHECK( remote.get_active_mission() == remote_task );
-    CHECK( remote.has_mission_id( mission_TEST_MISSION_GENERIC_REWARD ) );
+    CHECK( ccb::domains::character::has_mission_id( remote,  mission_TEST_MISSION_GENERIC_REWARD ) );
 
-    remote.reset_all_missions();
+    ccb::domains::character::reset_all_missions( remote );
     CHECK( remote.get_active_missions().empty() );
     CHECK( remote.get_active_mission() == nullptr );
     CHECK( host.get_active_mission() == host_task );
@@ -359,17 +360,17 @@ TEST_CASE( "remote_character_missions_round_trip_without_replaying_effects",
 {
     clear_avatar();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
         mission::clear_all();
     } );
     npc remote;
-    remote.setID( character_id( 700010 ) );
+    ccb::domains::character::setID( remote,  character_id( 700010 ) );
     mission *task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     task->set_assigned_player_id( remote.getID() );
-    remote.on_mission_assignment( *task );
+    ccb::domains::character::on_mission_assignment( remote,  *task );
     std::ostringstream saved;
     JsonOut out( saved );
     remote.serialize( out );
@@ -385,7 +386,7 @@ TEST_CASE( "remote_character_missions_round_trip_without_replaying_effects",
     CHECK( host.get_active_missions().empty() );
 
     // Reusing a native object for a different save must clear its old ledger.
-    remote.reset_all_missions();
+    ccb::domains::character::reset_all_missions( remote );
     std::ostringstream empty_save;
     JsonOut empty_out( empty_save );
     remote.serialize( empty_out );
@@ -398,20 +399,20 @@ TEST_CASE( "saved_character_reconciles_a_failed_mission_once", "[mission][save][
 {
     clear_avatar();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
         mission::clear_all();
     } );
     avatar owner;
     clear_character( owner, true );
-    owner.setID( character_id( 700010 ), true );
+    ccb::domains::character::setID( owner,  character_id( 700010 ), true );
     mission *task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     task->assign( owner );
     npc stored_owner;
-    stored_owner.setID( owner.getID() );
-    stored_owner.on_mission_assignment( *task );
+    ccb::domains::character::setID( stored_owner,  owner.getID() );
+    ccb::domains::character::on_mission_assignment( stored_owner,  *task );
     std::ostringstream saved;
     JsonOut out( saved );
     stored_owner.serialize( out );
@@ -421,7 +422,7 @@ TEST_CASE( "saved_character_reconciles_a_failed_mission_once", "[mission][save][
 
     npc restored;
     restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
-    restored.on_mission_finished( *task );
+    ccb::domains::character::on_mission_finished( restored,  *task );
     CHECK( restored.get_active_missions().empty() );
     CHECK( restored.get_active_mission() == nullptr );
     CHECK( restored.get_failed_missions() == std::vector<mission *> { task } );
@@ -435,24 +436,24 @@ TEST_CASE( "portable_character_import_cannot_replace_world_mission_ownership",
 {
     clear_avatar();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
         mission::clear_all();
     } );
     npc remote;
     clear_character( remote, true );
-    remote.setID( character_id( 700010 ) );
+    ccb::domains::character::setID( remote,  character_id( 700010 ) );
     mission *host_task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     mission *remote_task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     host_task->set_assigned_player_id( host.getID() );
     remote_task->set_assigned_player_id( remote.getID() );
-    host.on_mission_assignment( *host_task );
-    remote.on_mission_assignment( *remote_task );
+    ccb::domains::character::on_mission_assignment( host,  *host_task );
+    ccb::domains::character::on_mission_assignment( remote,  *remote_task );
     std::ostringstream imported;
     JsonOut out( imported );
-    host.store_player_state( out );
+    ccb::domains::character::store_player_state( host,  out );
     remote.load_player_state( json_loader::from_string( imported.str() ).get_object() );
     CHECK( remote.getID() != host.getID() );
     CHECK( remote.get_active_missions() == std::vector<mission *> { remote_task } );
@@ -466,13 +467,13 @@ TEST_CASE( "mission_goal_and_completion_effects_use_the_assigned_character",
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
-        remote.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
+        ccb::domains::character::reset_all_missions( remote );
         mission::clear_all();
         clear_npcs();
     } );
@@ -508,13 +509,13 @@ TEST_CASE( "offline_mission_failure_runs_the_saved_owner_phase_once_after_return
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
-        remote.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
+        ccb::domains::character::reset_all_missions( remote );
         mission::clear_all();
         clear_npcs();
     } );
@@ -573,14 +574,14 @@ TEST_CASE( "host_item_filter_does_not_hide_remote_mission_inputs", "[mission][mu
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     host.setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ) );
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
-        remote.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
+        ccb::domains::character::reset_all_missions( remote );
         mission::clear_all();
         clear_npcs();
     } );
@@ -601,13 +602,13 @@ TEST_CASE( "reentrant_mission_start_does_not_revive_or_reuse_a_finished_task",
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
-        remote.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
+        ccb::domains::character::reset_all_missions( remote );
         mission::clear_all();
         clear_npcs();
     } );
@@ -666,7 +667,7 @@ TEST_CASE( "character_death_releases_only_its_own_active_missions", "[mission][m
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     clear_character( remote, true );
@@ -674,8 +675,8 @@ TEST_CASE( "character_death_releases_only_its_own_active_missions", "[mission][m
     cata_mp::set_client_mode( false );
     const on_out_of_scope cleanup( [&]() {
         cata_mp::set_client_mode( original_client );
-        host.reset_all_missions();
-        remote.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
+        ccb::domains::character::reset_all_missions( remote );
         mission::clear_all();
         clear_npcs();
     } );
@@ -705,11 +706,11 @@ TEST_CASE( "npc_death_callbacks_cannot_fail_replacement_missions", "[mission][mu
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     npc &giver = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
         mission::clear_all();
         clear_npcs();
     } );
@@ -728,7 +729,7 @@ TEST_CASE( "npc_death_callbacks_cannot_fail_replacement_missions", "[mission][mu
     definition.fail = [&]( mission *, Character & who ) {
         CHECK( &who == &host );
         ++failures;
-        who.reset_all_missions();
+        ccb::domains::character::reset_all_missions( who );
         mission::clear_all();
         // Same IDs and potentially reused addresses are different incarnations.
         for( const mission &replacement : replacements ) {
@@ -751,10 +752,10 @@ TEST_CASE( "monster_mission_death_snapshot_survives_callback_removal", "[mission
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
         mission::clear_all();
     } );
     mission_type &definition = const_cast<mission_type &>( mission_TEST_MISSION_GENERIC_REWARD.obj() );
@@ -776,7 +777,7 @@ TEST_CASE( "monster_mission_death_snapshot_survives_callback_removal", "[mission
         REQUIRE( target );
         CHECK( target->mission_ids.size() == 2 );
         target->mission_ids.clear();
-        who.reset_all_missions();
+        ccb::domains::character::reset_all_missions( who );
         mission::clear_all();
         for( const mission &replacement : replacements ) {
             mission::add_existing( replacement );
@@ -801,12 +802,12 @@ TEST_CASE( "nemesis_hordes_persist_and_follow_their_own_quest_owner",
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
-        remote.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
+        ccb::domains::character::reset_all_missions( remote );
         mission::clear_all();
         clear_npcs();
     } );
@@ -883,13 +884,13 @@ TEST_CASE( "nemesis_materialization_and_death_keep_the_assigned_player", "[missi
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     const on_out_of_scope cleanup( [&]() {
         overmap_buffer.remove_nemesis( remote.getID() );
-        host.reset_all_missions();
-        remote.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
+        ccb::domains::character::reset_all_missions( remote );
         mission::clear_all();
         clear_npcs();
         clear_map();
@@ -988,14 +989,14 @@ TEST_CASE( "dead_mission_giver_still_runs_the_surviving_owners_failure_phase",
     clear_avatar();
     clear_map();
     avatar &host = get_avatar();
-    host.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
     mission::clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     npc &giver = spawn_npc( point_bub_ms( 28, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
-        host.reset_all_missions();
-        remote.reset_all_missions();
+        ccb::domains::character::reset_all_missions( host );
+        ccb::domains::character::reset_all_missions( remote );
         mission::clear_all();
         clear_npcs();
     } );

@@ -33,6 +33,10 @@
 #include "type_id.h"
 #include "units.h"
 #include "viewer.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 struct weakpoint;
 struct weakpoint_attack;
@@ -48,33 +52,33 @@ static const json_character_flag json_flag_BIONIC_ARMOR_INTERFACE( "BIONIC_ARMOR
 static const json_character_flag json_flag_INTANGIBLE_ARMOR( "INTANGIBLE_ARMOR" );
 static const json_character_flag json_flag_SEESLEEP( "SEESLEEP" );
 
-bool Character::can_interface_armor() const
+bool ccb::domains::character::can_interface_armor( const Character &char_self )
 {
-    bool okay = std::any_of( body_state_.my_bionics->begin(), body_state_.my_bionics->end(),
+    bool okay = std::any_of( char_self.body_state().my_bionics->begin(), char_self.body_state().my_bionics->end(),
     []( const bionic & b ) {
         return b.powered && b.info().has_flag( json_flag_BIONIC_ARMOR_INTERFACE );
     } );
     return okay;
 }
 
-resistances Character::mutation_armor( bodypart_id bp ) const
+resistances ccb::domains::character::mutation_armor( const Character &char_self,  bodypart_id bp )
 {
     resistances res;
-    for( const trait_id &iter : get_functioning_mutations() ) {
+    for( const trait_id &iter : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         res += iter->damage_resistance( bp );
     }
 
     return res;
 }
 
-float Character::mutation_armor( bodypart_id bp, const damage_type_id &dt ) const
+float ccb::domains::character::mutation_armor( const Character &char_self,  bodypart_id bp, const damage_type_id &dt )
 {
-    return mutation_armor( bp ).type_resist( dt );
+    return ccb::domains::character::mutation_armor( char_self,  bp ).type_resist( dt );
 }
 
-float Character::mutation_armor( bodypart_id bp, const damage_unit &du ) const
+float ccb::domains::character::mutation_armor( const Character &char_self,  bodypart_id bp, const damage_unit &du )
 {
-    return mutation_armor( bp ).get_effective_resist( du );
+    return ccb::domains::character::mutation_armor( char_self,  bp ).get_effective_resist( du );
 }
 
 int Character::get_armor_type( const damage_type_id &dt, bodypart_id bp ) const
@@ -87,20 +91,20 @@ int Character::get_armor_type( const damage_type_id &dt, bodypart_id bp ) const
     if( bonus != armor_bonus.end() ) {
         ret += bonus->second;
     }
-    for( const bionic_id &bid : get_bionics() ) {
+    for( const bionic_id &bid : ccb::domains::character::get_bionics( *this ) ) {
         const auto prot = bid->protec.find( bp.id() );
         if( prot != bid->protec.end() ) {
             ret += prot->second.type_resist( dt );
         }
     }
-    return ret + mutation_armor( bp, dt ) + bp->damage_resistance( dt );
+    return ret + ccb::domains::character::mutation_armor( *this,  bp, dt ) + bp->damage_resistance( dt );
 }
 
-std::map<bodypart_id, int> Character::get_all_armor_type( const damage_type_id &dt ) const
+std::map<bodypart_id, int> ccb::domains::character::get_all_armor_type( const Character &char_self,  const damage_type_id &dt )
 {
     std::map<bodypart_id, int> ret;
-    for( const bodypart_id &bp : get_all_body_parts() ) {
-        ret.emplace( bp, get_armor_type( dt, bp ) );
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
+        ret.emplace( bp, char_self.get_armor_type( dt, bp ) );
     }
     return ret;
 }
@@ -109,7 +113,7 @@ int Character::get_env_resist( bodypart_id bp ) const
 {
     float ret = inventory_.worn.get_env_resist( bp );
 
-    for( const bionic_id &bid : get_bionics() ) {
+    for( const bionic_id &bid : ccb::domains::character::get_bionics( *this ) ) {
         const auto EP = bid->env_protec.find( bp.id() );
         if( EP != bid->env_protec.end() ) {
             ret += EP->second;
@@ -143,7 +147,7 @@ void destroyed_armor_msg( Character &who, const std::string &pre_damage_name )
 const weakpoint *Character::absorb_hit( const weakpoint_attack &, const bodypart_id &bp,
                                         damage_instance &dam, const weakpoint & )
 {
-    absorb_damage( bp, std::nullopt, dam );
+    ccb::domains::character::absorb_damage( *this,  bp, std::nullopt, dam );
     return nullptr;
 }
 
@@ -153,17 +157,17 @@ const weakpoint *Character::absorb_hit( const weakpoint_attack &attack, const bo
 {
     ( void )attack;
     ( void )wp;
-    absorb_damage( bp, std::nullopt, dam, damage_armor );
+    ccb::domains::character::absorb_damage( *this,  bp, std::nullopt, dam, damage_armor );
     return nullptr;
 }
 
 void Character::absorb_hit( const sub_bodypart_id &sbp, damage_instance &dam,
                             bool damage_armor )
 {
-    absorb_damage( sbp->parent.id(), sbp, dam, damage_armor );
+    ccb::domains::character::absorb_damage( *this,  sbp->parent.id(), sbp, dam, damage_armor );
 }
 
-void Character::absorb_damage( const bodypart_id &bp, const std::optional<sub_bodypart_id> &sbp,
+void ccb::domains::character::absorb_damage( Character &char_self,  const bodypart_id &bp, const std::optional<sub_bodypart_id> &sbp,
                                damage_instance &dam, bool damage_armor )
 {
     std::list<item> worn_remains;
@@ -171,10 +175,10 @@ void Character::absorb_damage( const bodypart_id &bp, const std::optional<sub_bo
 
     bool damage_mitigated = false;
 
-    double forcefield = enchantment_cache->modify_value( enchant_vals::mod::FORCEFIELD, 0.0 );
+    double forcefield = char_self.enchantment_cache->modify_value( enchant_vals::mod::FORCEFIELD, 0.0 );
 
     if( rng( 0, 99 ) < forcefield * 100.0 ) {
-        add_msg_if_player( m_good,
+        char_self.add_msg_if_player( m_good,
                            _( "The incoming attack was made ineffective." ) );
         damage_mitigated = true;
     }
@@ -191,9 +195,9 @@ void Character::absorb_damage( const bodypart_id &bp, const std::optional<sub_bo
         }
 
         // The bio_ads CBM absorbs damage before hitting armor
-        if( has_active_bionic( bio_ads ) ) {
+        if( ccb::domains::character::has_active_bionic( char_self,  bio_ads ) ) {
             bool absorbed = false;
-            if( elem.amount > 0 && get_power_level() > bio_ads->power_trigger ) {
+            if( elem.amount > 0 && char_self.get_power_level() > bio_ads->power_trigger ) {
                 if( elem.type == damage_bash ) {
                     elem.amount -= rng( 1, 4 );
                     absorbed = true;
@@ -205,8 +209,8 @@ void Character::absorb_damage( const bodypart_id &bp, const std::optional<sub_bo
                     absorbed = true;
                 }
                 if( absorbed ) {
-                    mod_power_level( -bio_ads->power_trigger );
-                    add_msg_if_player( m_good,
+                    ccb::domains::character::mod_power_level( char_self,  -bio_ads->power_trigger );
+                    char_self.add_msg_if_player( m_good,
                                        _( "The defensive forcefield surrounding you ripples as it reduces the velocity of the incoming attack." ) );
                 }
             }
@@ -215,38 +219,38 @@ void Character::absorb_damage( const bodypart_id &bp, const std::optional<sub_bo
             }
         }
 
-        adjust_taken_damage_by_enchantments( elem );
+        char_self.adjust_taken_damage_by_enchantments( elem );
 
-        inventory_.worn.absorb_damage( *this, elem, bp, worn_remains, armor_destroyed, sbp,
+        char_self.inventory_state().worn.absorb_damage( char_self, elem, bp, worn_remains, armor_destroyed, sbp,
                             damage_armor );
 
-        passive_absorb_hit( bp, elem );
+        ccb::domains::character::passive_absorb_hit( char_self,  bp, elem );
 
-        adjust_taken_damage_by_enchantments_post_absorbed( elem );
+        char_self.adjust_taken_damage_by_enchantments_post_absorbed( elem );
         elem.amount = std::max( elem.amount, 0.0f );
     }
     map &here = get_map();
     for( item &remain : worn_remains ) {
-        here.add_item_or_charges( pos_bub(), remain );
+        here.add_item_or_charges( char_self.pos_bub(), remain );
     }
     if( armor_destroyed ) {
-        drop_invalid_inventory();
+        ccb::domains::character::drop_invalid_inventory( char_self );
     }
 }
 
-void Character::armor_use_power_when_hit( damage_unit &du, item &armor )
+void ccb::domains::character::armor_use_power_when_hit( Character &char_self,  damage_unit &du, item &armor )
 {
     const auto amount = units::from_kilojoule( du.amount );
-    if( amount > armor.energy_remaining( this ) ) {
-        armor.deactivate( this, false );
-        add_msg_if_player( _( "Your %s doesn't have enough power to absorb the blow and shuts down!" ),
+    if( amount > armor.energy_remaining( (&char_self) ) ) {
+        armor.deactivate( (&char_self), false );
+        char_self.add_msg_if_player( _( "Your %s doesn't have enough power to absorb the blow and shuts down!" ),
                            armor.tname() );
     } else {
-        armor.energy_consume( amount, pos_bub(), this );
+        armor.energy_consume( amount, char_self.pos_bub(), (&char_self) );
     }
 }
 
-bool Character::armor_absorb( damage_unit &du, item &armor, const bodypart_id &bp,
+bool ccb::domains::character::armor_absorb( Character &char_self,  damage_unit &du, item &armor, const bodypart_id &bp,
                               const sub_bodypart_id &sbp, int roll, bool damage_armor )
 {
     item::cover_type ctype = item::get_cover_type( du.type );
@@ -262,7 +266,7 @@ bool Character::armor_absorb( damage_unit &du, item &armor, const bodypart_id &b
     }
 
     if( armor.has_flag( flag_USE_POWER_WHEN_HIT ) ) {
-        armor_use_power_when_hit( du, armor );
+        ccb::domains::character::armor_use_power_when_hit( char_self,  du, armor );
     }
 
     // We copy the damage unit here since it will be mutated by mitigate_damage()
@@ -273,20 +277,20 @@ bool Character::armor_absorb( damage_unit &du, item &armor, const bodypart_id &b
     armor.mitigate_damage( du, sbp, -1 );
 
     // check if the armor was damaged - damage_armor=false still mitigates but does not degrade durability
-    const double dmg_mult = damage_armor ? calculate_by_enchantment( 1,
+    const double dmg_mult = damage_armor ? char_self.calculate_by_enchantment( 1,
                             enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ) : 0.0;
     item::armor_status damaged = armor.damage_armor_durability( du, pre_mitigation, bp, dmg_mult,
-                                 this );
+                                 (&char_self) );
 
     // describe what happened if the armor took damage
     if( damaged == item::armor_status::DAMAGED || damaged == item::armor_status::DESTROYED ) {
-        describe_damage( du, armor );
+        ccb::domains::character::describe_damage( char_self,  du, armor );
     }
 
     return damaged == item::armor_status::DESTROYED;
 }
 
-bool Character::armor_absorb( damage_unit &du, item &armor, const bodypart_id &bp, int roll,
+bool ccb::domains::character::armor_absorb( Character &char_self,  damage_unit &du, item &armor, const bodypart_id &bp, int roll,
                               bool damage_armor )
 {
     item::cover_type ctype = item::get_cover_type( du.type );
@@ -301,7 +305,7 @@ bool Character::armor_absorb( damage_unit &du, item &armor, const bodypart_id &b
     }
 
     if( armor.has_flag( flag_USE_POWER_WHEN_HIT ) ) {
-        armor_use_power_when_hit( du, armor );
+        ccb::domains::character::armor_use_power_when_hit( char_self,  du, armor );
     }
 
     // We copy the damage unit here since it will be mutated by mitigate_damage()
@@ -312,26 +316,26 @@ bool Character::armor_absorb( damage_unit &du, item &armor, const bodypart_id &b
     armor.mitigate_damage( du, bp, -1 );
 
     // check if the armor was damaged - damage_armor=false still mitigates but does not degrade durability
-    const double dmg_mult = damage_armor ? calculate_by_enchantment( 1,
+    const double dmg_mult = damage_armor ? char_self.calculate_by_enchantment( 1,
                             enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ) : 0.0;
     item::armor_status damaged = armor.damage_armor_durability( du, pre_mitigation, bp, dmg_mult,
-                                 this );
+                                 (&char_self) );
 
     // describe what happened if the armor took damage
     if( damaged == item::armor_status::DAMAGED || damaged == item::armor_status::DESTROYED ) {
-        describe_damage( du, armor );
+        ccb::domains::character::describe_damage( char_self,  du, armor );
     }
 
     return damaged == item::armor_status::DESTROYED;
 }
 
-bool Character::ablative_armor_absorb( damage_unit &du, item &armor, const sub_bodypart_id &bp,
+bool ccb::domains::character::ablative_armor_absorb( Character &char_self,  damage_unit &du, item &armor, const sub_bodypart_id &bp,
                                        int roll, bool damage_armor )
 {
     const map &here = get_map();
 
     item::cover_type ctype = item::get_cover_type( du.type );
-    const double dmg_mult = damage_armor ? calculate_by_enchantment( 1,
+    const double dmg_mult = damage_armor ? char_self.calculate_by_enchantment( 1,
                             enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ) : 0.0;
 
     for( item_pocket *const pocket : armor.get_ablative_pockets() ) {
@@ -358,7 +362,7 @@ bool Character::ablative_armor_absorb( damage_unit &du, item &armor, const sub_b
                 } else {
                     damaged = ablative_armor.damage_armor_durability( du, pre_mitigation, bp->parent,
                               dmg_mult,
-                              this );
+                              (&char_self) );
                 }
 
                 if( damaged == item::armor_status::TRANSFORMED ) {
@@ -371,10 +375,10 @@ bool Character::ablative_armor_absorb( damage_unit &du, item &armor, const sub_b
                     if( !ablative_armor.find_armor_data()->damage_verb.empty() ) {
                         damage_verb = ablative_armor.find_armor_data()->damage_verb.translated();
                     }
-                    add_msg_if_player( m_bad, format_string, pre_damage_name, damage_verb );
+                    char_self.add_msg_if_player( m_bad, format_string, pre_damage_name, damage_verb );
 
-                    if( is_avatar() ) {
-                        SCT.add( pos_bub( here ).xy().raw(), direction::NORTH, remove_color_tags( pre_damage_name ),
+                    if( char_self.is_avatar() ) {
+                        SCT.add( char_self.pos_bub( here ).xy().raw(), direction::NORTH, remove_color_tags( pre_damage_name ),
                                  m_neutral,
                                  damage_verb,
                                  m_info );
@@ -382,7 +386,7 @@ bool Character::ablative_armor_absorb( damage_unit &du, item &armor, const sub_b
 
                     // delete the now destroyed item
                     itype_id replacement = ablative_armor.find_armor_data()->non_functional;
-                    remove_item( ablative_armor );
+                    char_self.remove_item( ablative_armor );
 
                     // replace it with its destroyed version
                     pocket->add( item( replacement ) );
@@ -392,21 +396,21 @@ bool Character::ablative_armor_absorb( damage_unit &du, item &armor, const sub_b
 
                 if( damaged == item::armor_status::DAMAGED ) {
                     //the plate is damaged like normal armor
-                    describe_damage( du, ablative_armor );
+                    ccb::domains::character::describe_damage( char_self,  du, ablative_armor );
 
                     return false;
                 }
 
                 if( damaged == item::armor_status::DESTROYED ) {
                     //the plate is damaged like normal armor but also ends up destroyed
-                    describe_damage( du, ablative_armor );
-                    if( get_player_view().sees( here, *this ) ) {
-                        SCT.add( pos_bub( here ).xy().raw(), direction::NORTH, remove_color_tags( ablative_armor.tname() ),
+                    ccb::domains::character::describe_damage( char_self,  du, ablative_armor );
+                    if( get_player_view().sees( here, char_self ) ) {
+                        SCT.add( char_self.pos_bub( here ).xy().raw(), direction::NORTH, remove_color_tags( ablative_armor.tname() ),
                                  m_neutral, _( "destroyed" ), m_info );
                     }
-                    destroyed_armor_msg( *this, ablative_armor.tname() );
+                    destroyed_armor_msg( char_self, ablative_armor.tname() );
 
-                    remove_item( ablative_armor );
+                    char_self.remove_item( ablative_armor );
 
                     return true;
                 }
@@ -422,7 +426,7 @@ bool Character::ablative_armor_absorb( damage_unit &du, item &armor, const sub_b
 
 }
 
-void Character::describe_damage( damage_unit &du, item &armor ) const
+void ccb::domains::character::describe_damage( const Character &char_self,  damage_unit &du, item &armor )
 {
     const map &here = get_map();
 
@@ -438,10 +442,10 @@ void Character::describe_damage( damage_unit &du, item &armor ) const
     std::string format_string = ( pre_damage_adj == damage_verb ) ?
                                 //~ %1$s is your armor name, %2$s is a damage verb
                                 _( "Your %1$s is %2$s further!" ) : _( "Your %1$s is %2$s!" );
-    add_msg_if_player( m_bad, format_string, pre_damage_name, damage_verb );
+    char_self.add_msg_if_player( m_bad, format_string, pre_damage_name, damage_verb );
     //item is damaged
-    if( is_avatar() ) {
-        SCT.add( pos_bub( here ).xy().raw(), direction::NORTH, remove_color_tags( pre_damage_name ),
+    if( char_self.is_avatar() ) {
+        SCT.add( char_self.pos_bub( here ).xy().raw(), direction::NORTH, remove_color_tags( pre_damage_name ),
                  m_neutral,
                  damage_verb,
                  m_info );

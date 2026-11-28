@@ -21,6 +21,7 @@
 #include "ret_val.h"
 #include "submap.h"
 #include "type_id.h"
+#include "domains/character/char_movement_ops.h"
 
 static const itype_id itype_blindfold( "blindfold" );
 static const itype_id itype_medium_battery_cell( "medium_battery_cell" );
@@ -129,7 +130,7 @@ void set_time( const time_point &time )
     g->reset_light_level();
     Character &you = get_player_character();
     int z = you.posz();
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
     map &here = get_map();
     here.invalidate_visibility_cache();
     here.update_visibility_cache( z );

@@ -20,6 +20,7 @@
 #include "string_formatter.h"
 #include "legacy_frontends/menus/trade_ui.h"
 #include "translations.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace cata_mp
 {
@@ -174,7 +175,7 @@ npc_trade_session::npc_trade_session( Character &player, npc &trader, const map 
     if( belongs_to( player, trader, here ) ) {
         trader.shop_restock();
         if( trader_ ) {
-            trader.drop_invalid_inventory();
+            ccb::domains::character::drop_invalid_inventory( trader );
         }
         if( belongs_to( player, trader, here ) ) {
             refresh( player, trader, here );

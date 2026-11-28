@@ -30,6 +30,7 @@
 #include "stomach.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_inventory_ops.h"
 
 // *INDENT-OFF*
 static const itype_id itype_avgas( "avgas" );
@@ -258,7 +259,7 @@ TEST_CASE( "pouring_only_fills_the_selected_container", "[liquid][handler]" )
     liquid.charges = 10;
     REQUIRE( target->get_remaining_capacity_for_liquid( liquid, you ) > 0 );
 
-    REQUIRE( you.pour_into( target, liquid, true, true ) );
+    REQUIRE( ccb::domains::character::pour_into( you,  target, liquid, true, true ) );
     CHECK( liquid.charges == 0 );
     CHECK( nested->empty() );
     int directly_poured = 0;
@@ -291,7 +292,7 @@ TEST_CASE( "pouring_requires_actual_liquid_transfer", "[liquid][handler]" )
     }
     REQUIRE( target->get_remaining_capacity_for_liquid( gasoline, you ) > 0 );
     Messages::clear_messages();
-    CHECK_FALSE( you.pour_into( target, gasoline, false, false ) );
+    CHECK_FALSE( ccb::domains::character::pour_into( you,  target, gasoline, false, false ) );
     CHECK( gasoline.charges == 100 );
     CHECK( target->only_item().charges == 1 );
     CHECK( Messages::size() == 0 );
@@ -310,7 +311,7 @@ TEST_CASE( "frozen_fuel_cannot_be_poured_directly", "[liquid][handler]" )
     gasoline.charges = 100;
     gasoline.set_item_temperature( units::from_celsius( -80 ) );
     REQUIRE( gasoline.is_frozen_liquid() );
-    CHECK_FALSE( you.pour_into( target, gasoline, false, false ) );
+    CHECK_FALSE( ccb::domains::character::pour_into( you,  target, gasoline, false, false ) );
     CHECK( gasoline.charges == 100 );
     CHECK( target->empty() );
 }
@@ -340,9 +341,9 @@ TEST_CASE( "cold_gasoline_can_be_split_between_containers", "[liquid][handler]" 
     item_location first_loc( map_cursor( first_pos ), &here.i_at( first_pos ).only_item() );
     item_location second_loc( map_cursor( second_pos ), &here.i_at( second_pos ).only_item() );
 
-    REQUIRE( you.pour_into( first_loc, gasoline, true, true ) );
+    REQUIRE( ccb::domains::character::pour_into( you,  first_loc, gasoline, true, true ) );
     CHECK( first_loc->only_item().charges > first_fill );
-    REQUIRE( you.pour_into( second_loc, gasoline, true, true ) );
+    REQUIRE( ccb::domains::character::pour_into( you,  second_loc, gasoline, true, true ) );
     CHECK( second_loc->only_item().charges > 0 );
     CHECK( gasoline.charges + first_loc->only_item().charges +
            second_loc->only_item().charges == 15401 );

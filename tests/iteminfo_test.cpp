@@ -33,6 +33,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bodypart_str_id body_part_test_alt_arm_l( "test_alt_arm_l" );
 
@@ -2209,8 +2211,8 @@ TEST_CASE( "food_freshness_and_lifetime", "[iteminfo][food]" )
 
     Character &player_character = get_player_character();
     // Ensure test character has no skill estimating spoilage
-    player_character.empty_skills();
-    REQUIRE_FALSE( player_character.can_estimate_rot() );
+    ccb::domains::character::empty_skills( player_character );
+    REQUIRE_FALSE( ccb::domains::character::can_estimate_rot( player_character ) );
 
     item nuts( itype_test_pine_nuts );
     REQUIRE( nuts.goes_bad() );
@@ -2871,7 +2873,7 @@ TEST_CASE( "show_available_recipes_with_item_as_an_ingredient", "[iteminfo][reci
     GIVEN( "character has a potassium iodide tablet and no skill" ) {
         player_character.inventory_state().worn.wear_item( player_character, item( itype_backpack ), false, false );
         item_location iodine = player_character.i_add( item( itype_iodine ) );
-        player_character.empty_skills();
+        ccb::domains::character::empty_skills( player_character );
         REQUIRE( !player_character.knows_recipe( purtab ) );
 
         THEN( "nothing is craftable from it" ) {

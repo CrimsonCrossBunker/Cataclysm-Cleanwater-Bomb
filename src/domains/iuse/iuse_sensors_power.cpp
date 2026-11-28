@@ -144,6 +144,9 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 static const efftype_id effect_docile( "docile" );
@@ -195,14 +198,14 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
             const tripoint_bub_ms &pnt = *pnt_;
             if( pnt == p->pos_bub() ) {
                 p->add_msg_if_player( m_info, _( "Your radiation level: %d mSv (%d mSv from items)" ), p->get_rad(),
-                                      static_cast<int>( p->get_leak_level() ) );
+                                      static_cast<int>( ccb::domains::character::get_leak_level( *(p) ) ) );
                 break;
             }
             if( npc *const person_ = creatures.creature_at<npc>( pnt ) ) {
                 npc &person = *person_;
                 p->add_msg_if_player( m_info, _( "%s's radiation level: %d mSv (%d mSv from items)" ),
                                       person.get_name(), person.get_rad(),
-                                      static_cast<int>( person.get_leak_level() ) );
+                                      static_cast<int>( ccb::domains::character::get_leak_level( person ) ) );
             }
             break;
         }
@@ -245,7 +248,7 @@ std::optional<int> iuse::geiger_active( Character *, item *it, const tripoint_bu
     }
 
     sounds::sound( pos, 6, sounds::sound_t::alarm, description, true, "tool", sound_var );
-    if( !get_avatar().can_hear( pos, 6 ) ) {
+    if( !ccb::domains::character::can_hear( get_avatar(),  pos, 6 ) ) {
         // can not hear it, but may have alarmed other creatures
         return 0;
     }
@@ -274,12 +277,12 @@ std::optional<int> iuse::solarpack( Character *p, item *it, const tripoint_bub_m
                   it->typeId().str() );
         return std::nullopt;
     }
-    const bionic_id rem_bid = p->get_remote_fueled_bionic();
+    const bionic_id rem_bid = ccb::domains::character::get_remote_fueled_bionic( *(p) );
     if( rem_bid.is_empty() ) {  // Cable CBM required
         p->add_msg_if_player(
             _( "You have no cable charging system to plug it into, so you leave it alone." ) );
         return std::nullopt;
-    } else if( !p->has_active_bionic( rem_bid ) ) {  // when OFF it takes no effect
+    } else if( !ccb::domains::character::has_active_bionic( *(p),  rem_bid ) ) {  // when OFF it takes no effect
         p->add_msg_if_player( _( "Activate your cable charging system to take advantage of it." ) );
     }
 
@@ -337,7 +340,7 @@ std::optional<int> iuse::solarpack_off( Character *p, item *it, const tripoint_b
     // 3 = "_on"
     it->convert( itype_id( it->typeId().str().substr( 0,
             it->typeId().str().size() - 3 ) ), p ).active = false;
-    p->process_items( &here ); // Process carried items to disconnect any connected cables
+    ccb::domains::character::process_items( *(p),  &here ); // Process carried items to disconnect any connected cables
     return 0;
 }
 

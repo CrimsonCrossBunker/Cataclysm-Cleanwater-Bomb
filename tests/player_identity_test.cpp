@@ -12,6 +12,7 @@
 #include "json_loader.h"
 #include "player_identity.h"
 #include "rng.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -34,8 +35,8 @@ TEST_CASE( "local_player_identity_is_independent_of_character_and_filename",
     first.identity().name = second.identity().name = "Same name";
     first.set_save_id( "same-slot" );
     second.set_save_id( "same-slot" );
-    first.setID( character_id( 12020 ), true );
-    second.setID( first.getID(), true );
+    ccb::domains::character::setID( first,  character_id( 12020 ), true );
+    ccb::domains::character::setID( second,  first.getID(), true );
     const auto before = rng_get_engine();
     first.ensure_player_id();
     second.ensure_player_id();
@@ -46,7 +47,7 @@ TEST_CASE( "local_player_identity_is_independent_of_character_and_filename",
     const auto player = first.get_player_id();
     first.identity().name = "Renamed character";
     first.set_save_id( "moved-slot" );
-    first.setID( character_id( 12021 ), true );
+    ccb::domains::character::setID( first,  character_id( 12021 ), true );
     first.ensure_player_id();
     CHECK( first.get_player_id() == player );
     CHECK( rng_get_engine() == before );
@@ -57,7 +58,7 @@ TEST_CASE( "local_player_save_migration_preserves_simulation_rng_and_roundtrips"
 {
     avatar original;
     original.normalize();
-    original.setID( character_id( 12022 ), true );
+    ccb::domains::character::setID( original,  character_id( 12022 ), true );
     const std::string legacy = save_player( original );
     REQUIRE( legacy.find( "local_player_id" ) == std::string::npos );
     original.ensure_player_id();
@@ -128,7 +129,7 @@ TEST_CASE( "starting_a_new_player_does_not_reuse_an_imported_profile",
 {
     avatar original;
     original.normalize();
-    original.setID( character_id( 12023 ), true );
+    ccb::domains::character::setID( original,  character_id( 12023 ), true );
     original.ensure_player_id();
     avatar imported;
     imported.deserialize( json_loader::from_string( save_player( original ) ).get_object() );

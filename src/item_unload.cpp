@@ -29,6 +29,8 @@
 #include "translations.h"
 #include "vehicle.h"
 #include "vpart_range.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -306,7 +308,7 @@ bool receive_unloaded_item( Character &who, item &output, const item &target,
                             const item *original, const unload_liquid_choices &choices )
 {
     if( !choices || !output.made_of( phase_id::LIQUID ) ) {
-        return who.add_or_drop_with_msg( output, output.count_by_charges() && output.charges > 1,
+        return ccb::domains::character::add_or_drop_with_msg( who,  output, output.count_by_charges() && output.charges > 1,
                                          &target, original );
     }
     const int64_t identity = ( original ? original : &target )->uid().get_value();
@@ -382,7 +384,7 @@ bool unload_ammo_pocket( Character &who, item &target, item_pocket &pocket,
         // item_reload_cost clamps to the supplied stack's charges. The stack
         // passed to the receiver may now be empty or only a partial remainder.
         representative->charges = moved;
-        who.mod_moves( -who.item_reload_cost( target, *representative, moved ) / 2 );
+        who.mod_moves( -ccb::domains::character::item_reload_cost( who,  target, *representative, moved ) / 2 );
         pocket.on_contents_changed();
         target.on_contents_changed();
         who.invalidate_weight_carried_cache();
@@ -423,9 +425,9 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
             for( item *contained : it.all_items_top( ptype, true ) ) {
                 if( new_container == item_location::nowhere ) {
                     if( prev_contained && prev_contained->stacks_with( *contained ) ) {
-                        moves += std::max( who.item_handling_cost( *contained, true, 0, -1, true ), 1 );
+                        moves += std::max( ccb::domains::character::item_handling_cost( who,  *contained, true, 0, -1, true ), 1 );
                     } else {
-                        moves += who.item_handling_cost( *contained );
+                        moves += ccb::domains::character::item_handling_cost( who,  *contained );
                     }
                     prev_contained = contained;
                 } else {
@@ -493,7 +495,7 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
             int mv = 0;
             for( const item *content : target->all_items_top() ) {
                 // We use the same cost for both reloading and unloading
-                mv += who.item_reload_cost( it, *content, content->charges );
+                mv += ccb::domains::character::item_reload_cost( who,  it, *content, content->charges );
             }
             if( it.is_ammo_belt() ) {
                 // Disassembling ammo belts is easier than assembling them
@@ -515,7 +517,7 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
                 if( !receive( *magazine, magazine ) ) {
                     return false;
                 }
-                who.mod_moves( -who.item_reload_cost( *target, *magazine, -1 ) / 2 );
+                who.mod_moves( -ccb::domains::character::item_reload_cost( who,  *target, *magazine, -1 ) / 2 );
                 target->remove_items_with( [magazine]( const item & candidate ) {
                     return &candidate == magazine;
                 } );
@@ -549,7 +551,7 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
         }
 
         // If successful remove appropriate qty of ammo consuming half as much time as required to load it
-        who.mod_moves( -who.item_reload_cost( *target, ammo, qty ) / 2 );
+        who.mod_moves( -ccb::domains::character::item_reload_cost( who,  *target, ammo, qty ) / 2 );
 
         target->ammo_set( target->ammo_current(), target->ammo_remaining( ) - qty );
     } else if( target->has_flag( flag_BRASS_CATCHER ) ) {

@@ -14,6 +14,7 @@
 #include "player_helpers.h"
 #include "stomach.h"
 #include "string_formatter.h"
+#include "domains/character/char_health_ops.h"
 
 static const efftype_id effect_sleep( "sleep" );
 
@@ -45,7 +46,7 @@ void activity_schedule::do_turn( avatar &guy ) const
 void meal_schedule::setup( avatar &guy ) const
 {
     item eaten( food );
-    guy.consume( eaten );
+    ccb::domains::character::consume( guy,  eaten );
 }
 
 void meal_schedule::do_turn( avatar & ) const
@@ -101,7 +102,7 @@ weariness_events do_activity( tasklist tasks, bool do_clear_avatar )
     // How long we've been doing activities for
     time_duration spent = 0_seconds;
     // How weary we are starting
-    int weariness_lvl = guy.weariness_level();
+    int weariness_lvl = ccb::domains::character::weariness_level( guy );
     weariness_events activity_log;
     while( tasks.duration() > spent ) {
         // What we're working on now
@@ -123,13 +124,13 @@ weariness_events do_activity( tasklist tasks, bool do_clear_avatar )
         // Cancel our activity, now that we're done
         guy.cancel_activity();
         // How weary we are after ending this
-        int new_weariness = guy.weariness_level();
+        int new_weariness = ccb::domains::character::weariness_level( guy );
         spent += task.interval;
         tasks.advance( task.interval );
         // If we're more weary than we were when we started, report it
         if( new_weariness != weariness_lvl ) {
-            int new_weary = guy.weariness();
-            int new_thresh = guy.weary_threshold();
+            int new_weary = ccb::domains::character::weariness( guy );
+            int new_thresh = ccb::domains::character::weary_threshold( guy );
             int intake = guy.metabolism().activity_history.intake;
             int tracker = guy.metabolism().activity_history.tracker;
             activity_log.log( weariness_lvl, new_weariness, spent,

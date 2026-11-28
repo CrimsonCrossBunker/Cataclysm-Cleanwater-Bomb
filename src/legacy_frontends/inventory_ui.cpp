@@ -74,6 +74,7 @@
 #include "vehicle_selector.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_inventory_ops.h"
 
 #if defined(__ANDROID__)
     #include <SDL_keyboard.h>
@@ -2232,7 +2233,7 @@ void inventory_selector::add_character_items( Character &character, bool add_efi
                        &item_category_WEAPON_HELD.obj(),
                        hierarchy ? &item_category_WEAPON_HELD.obj() : nullptr, {}, 0, add_efiles );
     }
-    for( item_location &worn_item : character.top_items_loc() ) {
+    for( item_location &worn_item : ccb::domains::character::top_items_loc( character ) ) {
         item_category const *const custom_cat = wielded_worn_category( worn_item, u );
         add_entry_rec( own_gear_column, hierarchy ? own_gear_column : own_inv_column, worn_item,
                        custom_cat, hierarchy ? custom_cat : nullptr, {}, 0, add_efiles );
@@ -3134,11 +3135,11 @@ inventory_selector::header_stats inventory_selector::get_raw_stats() const
                && item_pocket::ok_for_solids( pocket )
                && !pocket.sealed();
     };
-    units::volume free_space = u.free_space( include_pocket_space, check_pocket_tree );
-    units::volume capacity = u.volume_capacity_recursive( include_pocket_capacity, check_pocket_tree );
+    units::volume free_space = ccb::domains::character::free_space( u,  include_pocket_space, check_pocket_tree );
+    units::volume capacity = ccb::domains::character::volume_capacity_recursive( u,  include_pocket_capacity, check_pocket_tree );
 
     // pockets we want to list as 'spaces'
-    std::vector<pocket_with_constraint> pockets = u.get_all_pockets_with_constraints(
+    std::vector<pocket_with_constraint> pockets = ccb::domains::character::get_all_pockets_with_constraints( u, 
     []( const item_pocket & pocket ) {
         return pocket.is_type( pocket_type::CONTAINER )
                && !pocket.sealed()
@@ -4890,7 +4891,7 @@ void inventory_multiselector::deselect_contained_items()
                    (
                        ( // Frozen liquids on the map are not selectable if they can't be crushed.
                            entry.locations.front().where() == item_location::type::map &&
-                           !get_player_character().can_crush_frozen_liquid( entry.locations.front() ).success() ) ||
+                           !ccb::domains::character::can_crush_frozen_liquid( get_player_character(),  entry.locations.front() ).success() ) ||
                        ( // Weapon in hand is selectable.
                            entry.locations.front().where() == item_location::type::character &&
                            !entry.locations.front().has_parent() &&
@@ -4898,7 +4899,7 @@ void inventory_multiselector::deselect_contained_items()
                        ( // Frozen liquids are unselectable if they don't have SHREDDED flag and can't be crushed in a container.
                            entry.locations.front().has_parent() &&
                            entry.locations.front().where() == item_location::type::container &&
-                           !get_player_character().can_crush_frozen_liquid( entry.locations.front() ).success() )
+                           !ccb::domains::character::can_crush_frozen_liquid( get_player_character(),  entry.locations.front() ).success() )
                    );
         } ) ) {
             set_chosen_count( *selected, 0 );

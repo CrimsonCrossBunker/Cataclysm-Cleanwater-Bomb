@@ -117,6 +117,7 @@
 #include "weather.h"
 #include "weather_type.h"
 #include "worldfactory.h"
+#include "domains/character/char_movement_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -500,7 +501,7 @@ point_rel_sm game::update_map( int &x, int &y, bool z_level_changed )
     // Shift monsters
     shift_monsters( { shift, 0 } );
     const point_rel_ms shift_ms = coords::project_to<coords::ms>( shift );
-    u.shift_destination( -shift_ms );
+    ccb::domains::character::shift_destination( u,  -shift_ms );
 
     // Shift NPCs
     for( auto it = critter_tracker->active_npc.begin(); it != critter_tracker->active_npc.end(); ) {
@@ -559,7 +560,7 @@ point_rel_sm game::update_map( int &x, int &y, bool z_level_changed )
 void game::update_overmap_seen()
 {
     const tripoint_abs_omt ompos = u.pos_abs_omt();
-    const int dist = u.overmap_modified_sight_range( light_level( u.posz() ) );
+    const int dist = ccb::domains::character::overmap_modified_sight_range( u,  light_level( u.posz() ) );
     const int dist_squared = dist * dist;
     overmapbuffer &omb = overmap_buffer;
     // We can always see where we're standing

@@ -49,6 +49,8 @@
 #include "veh_type.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #define dbg(x) DebugLog((x),D_MAP) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -1192,7 +1194,7 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
             }
 
             if( ph != nullptr ) {
-                ph->hitall( dam, 40, driver );
+                ccb::domains::character::hitall( *(ph),  dam, 40, driver );
             } else {
                 const int armor = vpi.has_flag( "SHARP" ) ?
                                   critter->get_armor_type( damage_cut, bodypart_id( "torso" ) ) :
@@ -1511,7 +1513,7 @@ void vehicle::handle_trap( map *here, const tripoint_bub_ms &p, vehicle_part &vp
             const trap &tr = here->tr_at( p );
             if( seen || known ) {
                 // known status has been reset by map::trap_set()
-                player_character.add_known_trap( p, tr );
+                ccb::domains::character::add_known_trap( player_character,  p, tr );
             }
             if( seen && !known ) {
                 // hard to miss!

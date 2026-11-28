@@ -22,6 +22,9 @@
 #include "trap.h"
 #include "vpart_range.h"
 #include "vehicle_selector.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const zone_type_id zone_type_LOOT_IGNORE_FAVORITES( "LOOT_IGNORE_FAVORITES" );
 static const zone_type_id zone_type_LOOT_UNSORTED( "LOOT_UNSORTED" );
@@ -343,7 +346,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
         thisitem_loc = item_location( vehicle_cursor( src_vp->vehicle(), src_vp->part_index() ),
                                       &thisitem );
         cargo_vehicle_id = src_vp->vehicle().uid().get_value();
-        cargo_grab_generation = you.grab_generation();
+        cargo_grab_generation = ccb::domains::character::grab_generation( you );
         activity_helpers::reserve_activity_item( you, thisitem_loc );
         virtual_pickup_active = true;
         you.mod_moves( -batch_handling_cost( you, thisitem ) );
@@ -362,7 +365,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
             if( drag_worst_tile ) {
                 units::mass projected = veh.total_mass( here ) + copy_thisitem.weight();
                 if( veh.drag_str_req_at( here, *drag_worst_tile, projected ) >
-                    you.get_arm_str() ) {
+                    ccb::domains::character::get_arm_str( you ) ) {
                     drag_ok = false;
                 }
             }
@@ -373,7 +376,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
                     thisitem_loc = item_location( vehicle_cursor( veh, ovp->part_index() ),
                                                   &*vehstack.value() );
                     cargo_vehicle_id = veh.uid().get_value();
-                    cargo_grab_generation = you.grab_generation();
+                    cargo_grab_generation = ccb::domains::character::grab_generation( you );
                     source.remove_item();
                 }
             } else {
@@ -397,7 +400,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
         // member state needed for the cost is read before acquisition events.
         const itype_id previous_batch = last_batch_itype;
         const int handling_cost = batch_handling_cost( you, copy_thisitem );
-        thisitem_loc = you.transfer_item_to_inventory( source, copy_thisitem );
+        thisitem_loc = ccb::domains::character::transfer_item_to_inventory( you,  source, copy_thisitem );
         if( lifetime && !source ) {
             you.mod_moves( -handling_cost );
         }

@@ -26,6 +26,7 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "harvest.h"
+#include "domains/character/char_bionics_ops.h"
 
 static const activity_id ACT_BLEED( "ACT_BLEED" );
 static const activity_id ACT_BUTCHER( "ACT_BUTCHER" );
@@ -208,11 +209,11 @@ bool pulp_activity_actor::punch_corpse_once( item &corpse, Character &you,
     }
 
     if( pd.stomps_only ) {
-        you.burn_energy_legs( -pd.pulp_effort );
+        ccb::domains::character::burn_energy_legs( you,  -pd.pulp_effort );
     } else if( pd.weapon_only ) {
-        you.burn_energy_arms( -pd.pulp_effort );
+        ccb::domains::character::burn_energy_arms( you,  -pd.pulp_effort );
     } else {
-        you.burn_energy_all( -pd.pulp_effort );
+        ccb::domains::character::burn_energy_all( you,  -pd.pulp_effort );
     }
 
     if( one_in( 128 ) ) {

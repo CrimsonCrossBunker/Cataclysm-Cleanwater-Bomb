@@ -95,6 +95,11 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "weather_gen.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const json_character_flag json_flag_BIONIC_GUN( "BIONIC_GUN" );
 static const json_character_flag json_flag_BIONIC_POWER_SOURCE( "BIONIC_POWER_SOURCE" );
@@ -174,10 +179,10 @@ std::string list_occupied_bps( const bionic_id &bio_id, const std::string &intro
     return desc;
 }
 
-std::vector<bionic_id> Character::get_bionics() const
+std::vector<bionic_id> ccb::domains::character::get_bionics( const Character &char_self )
 {
     std::vector<bionic_id> result;
-    for( const bionic &b : *body_state_.my_bionics ) {
+    for( const bionic &b : *char_self.body_state().my_bionics ) {
         result.push_back( b.id );
     }
     return result;
@@ -185,7 +190,7 @@ std::vector<bionic_id> Character::get_bionics() const
 
 bool Character::has_bionic( const bionic_id &b ) const
 {
-    for( const bionic_id &bid : get_bionics() ) {
+    for( const bionic_id &bid : ccb::domains::character::get_bionics( *this ) ) {
         if( bid == b ) {
             return true;
         }
@@ -193,12 +198,12 @@ bool Character::has_bionic( const bionic_id &b ) const
     return false;
 }
 
-bool Character::has_active_bionic( const bionic_id &b ) const
+bool ccb::domains::character::has_active_bionic( const Character &char_self,  const bionic_id &b )
 {
-    for( const bionic &i : *body_state_.my_bionics ) {
+    for( const bionic &i : *char_self.body_state().my_bionics ) {
         if( i.id == b ) {
             if( i.is_safe_fuel_on() &&
-                get_power_level() + 1_kJ > get_max_power_level() * std::min( 1.0f, i.get_safe_fuel_thresh() ) ) {
+                char_self.get_power_level() + 1_kJ > char_self.get_max_power_level() * std::min( 1.0f, i.get_safe_fuel_thresh() ) ) {
                 // Inactive due to fuel treshold
                 return false;
             }
@@ -209,15 +214,15 @@ bool Character::has_active_bionic( const bionic_id &b ) const
     return false;
 }
 
-bool Character::has_any_bionic() const
+bool ccb::domains::character::has_any_bionic( const Character &char_self )
 {
-    return !get_bionics().empty();
+    return !ccb::domains::character::get_bionics( char_self ).empty();
 }
 
-int Character::get_used_bionics_slots( const bodypart_id &bp ) const
+int ccb::domains::character::get_used_bionics_slots( const Character &char_self,  const bodypart_id &bp )
 {
     int used_slots = 0;
-    for( const bionic_id &bid : get_bionics() ) {
+    for( const bionic_id &bid : ccb::domains::character::get_bionics( char_self ) ) {
         auto search = bid->occupied_bodyparts.find( bp.id() );
         if( search != bid->occupied_bodyparts.end() ) {
             used_slots += search->second;
@@ -227,14 +232,14 @@ int Character::get_used_bionics_slots( const bodypart_id &bp ) const
     return used_slots;
 }
 
-std::map<bodypart_id, int> Character::bionic_installation_issues( const bionic_id &bioid ) const
+std::map<bodypart_id, int> ccb::domains::character::bionic_installation_issues( const Character &char_self,  const bionic_id &bioid )
 {
     std::map<bodypart_id, int> issues;
     if( !get_option < bool >( "CBM_SLOTS_ENABLED" ) ) {
         return issues;
     }
     for( const std::pair<const string_id<body_part_type>, size_t> &elem : bioid->occupied_bodyparts ) {
-        const int lacked_slots = elem.second - get_free_bionics_slots( elem.first );
+        const int lacked_slots = elem.second - ccb::domains::character::get_free_bionics_slots( char_self,  elem.first );
         if( lacked_slots > 0 ) {
             issues.emplace( elem.first, lacked_slots );
         }
@@ -242,19 +247,19 @@ std::map<bodypart_id, int> Character::bionic_installation_issues( const bionic_i
     return issues;
 }
 
-int Character::get_total_bionics_slots( const bodypart_id &bp ) const
+int ccb::domains::character::get_total_bionics_slots( const Character &char_self,  const bodypart_id &bp )
 {
     const bodypart_str_id &id = bp.id();
     int mut_bio_slots = 0;
-    for( const trait_id &mut : get_functioning_mutations() ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         mut_bio_slots += mut->bionic_slot_bonus( id );
     }
     return bp->bionic_slots() + mut_bio_slots;
 }
 
-int Character::get_free_bionics_slots( const bodypart_id &bp ) const
+int ccb::domains::character::get_free_bionics_slots( const Character &char_self,  const bodypart_id &bp )
 {
-    return get_total_bionics_slots( bp ) - get_used_bionics_slots( bp );
+    return ccb::domains::character::get_total_bionics_slots( char_self,  bp ) - ccb::domains::character::get_used_bionics_slots( char_self,  bp );
 }
 
 bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
@@ -276,7 +281,7 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
                            units::to_kilojoule( pow_up ) );
     }
 
-    bionic_uid bio_uid = generate_bionic_uid();
+    bionic_uid bio_uid = ccb::domains::character::generate_bionic_uid( *this );
     const auto still_installed = [&]() {
         Creature *live_creature = character_reference.get();
         Character *live_character = live_creature == nullptr ? nullptr :
@@ -313,7 +318,7 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
                 if( !still_installed() ) {
                     return 0;
                 }
-                on_mutation_gain( spell_class );
+                ccb::domains::character::on_mutation_gain( *this,  spell_class );
                 if( !still_installed() ) {
                     return 0;
                 }
@@ -353,11 +358,11 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
         }
     }
     body_state_.bio_flag_cache.clear();
-    invalidate_pseudo_items();
-    update_bionic_power_capacity();
+    ccb::domains::character::invalidate_pseudo_items( *this );
+    ccb::domains::character::update_bionic_power_capacity( *this );
 
     calc_encumbrance();
-    recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( *this );
     if( is_avatar() && has_flag( json_flag_ENHANCED_VISION ) ) {
         // enhanced vision counts as optics for overmap sight range.
         g->update_overmap_seen();
@@ -365,7 +370,7 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
     if( !bionic_type->enchantments.empty() ) {
         recalculate_enchantment_cache();
     }
-    notify_conditions_changed();
+    ccb::domains::character::notify_conditions_changed( *this );
     if( !still_installed() ) {
         return 0;
     }
@@ -443,7 +448,7 @@ void Character::remove_bionic( const bionic &bio )
     }
 
     for( const itype_id &popped_armor : removed_bionic.id->passive_pseudo_items ) {
-        remove_worn_items_with( [&]( item & armor ) {
+        ccb::domains::character::remove_worn_items_with( *this,  [&]( item & armor ) {
             return armor.typeId() == popped_armor;
         } );
         if( !character_reference ) {
@@ -453,17 +458,17 @@ void Character::remove_bionic( const bionic &bio )
 
     const bool has_enchantments = !removed_bionic.id->enchantments.empty();
     body_state_.bio_flag_cache.clear();
-    update_last_bionic_uid();
-    invalidate_pseudo_items();
-    update_bionic_power_capacity();
+    ccb::domains::character::update_last_bionic_uid( *this );
+    ccb::domains::character::invalidate_pseudo_items( *this );
+    ccb::domains::character::update_bionic_power_capacity( *this );
     calc_encumbrance();
-    recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( *this );
     if( has_enchantments ) {
         recalculate_enchantment_cache();
     }
     // clean up any changes from bionic limbs
     recalculate_bodyparts();
-    notify_conditions_changed();
+    ccb::domains::character::notify_conditions_changed( *this );
     if( !character_reference ) {
         return;
     }
@@ -474,16 +479,16 @@ int Character::num_bionics() const
     return body_state_.my_bionics->size();
 }
 
-bionic &Character::bionic_at_index( int i )
+bionic &ccb::domains::character::bionic_at_index( Character &char_self,  int i )
 {
-    return ( *body_state_.my_bionics )[i];
+    return ( *char_self.body_state().my_bionics )[i];
 }
 
-void Character::clear_bionics()
+void ccb::domains::character::clear_bionics( Character &char_self )
 {
-    set_max_power_level_modifier( 0_kJ );
-    while( !body_state_.my_bionics->empty() ) {
-        remove_bionic( body_state_.my_bionics->front() );
+    ccb::domains::character::set_max_power_level_modifier( char_self,  0_kJ );
+    while( !char_self.body_state().my_bionics->empty() ) {
+        char_self.remove_bionic( char_self.body_state().my_bionics->front() );
     }
 }
 
@@ -679,21 +684,21 @@ void bionic::set_parent_uid( bionic_uid new_uid )
     parent_uid = new_uid;
 }
 
-bionic_uid Character::generate_bionic_uid() const
+bionic_uid ccb::domains::character::generate_bionic_uid( const Character &char_self )
 {
-    if( !body_state_.next_bionic_uid ) {
-        update_last_bionic_uid();
+    if( !char_self.body_state().next_bionic_uid ) {
+        ccb::domains::character::update_last_bionic_uid( char_self );
     }
-    return body_state_.next_bionic_uid++;
+    return char_self.body_state().next_bionic_uid++;
 }
 
-void Character::update_last_bionic_uid() const
+void ccb::domains::character::update_last_bionic_uid( const Character &char_self )
 {
     // Activities and callbacks retain installed-instance identities. Removing
     // an implant must not let a later installation reuse its identity.
-    body_state_.next_bionic_uid = std::max( body_state_.next_bionic_uid, bionic_uid( 1 ) );
-    for( const bionic &bio : *body_state_.my_bionics ) {
-        body_state_.next_bionic_uid = std::max( body_state_.next_bionic_uid, bio.get_uid() + 1 );
+    char_self.body_state().next_bionic_uid = std::max( char_self.body_state().next_bionic_uid, bionic_uid( 1 ) );
+    for( const bionic &bio : *char_self.body_state().my_bionics ) {
+        char_self.body_state().next_bionic_uid = std::max( char_self.body_state().next_bionic_uid, bio.get_uid() + 1 );
     }
 }
 

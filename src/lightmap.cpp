@@ -55,6 +55,7 @@
 #include "vpart_range.h"
 #include "weather.h"
 #include "weather_type.h"
+#include "domains/character/char_movement_ops.h"
 
 static const dimension_id dimension_world_default( "default" );
 
@@ -374,7 +375,7 @@ void map::apply_character_light( Character &p )
         apply_light_source( p.pos_bub(), 4 );
     }
 
-    const float held_luminance = p.active_light();
+    const float held_luminance = ccb::domains::character::active_light( p );
     if( held_luminance > LIGHT_AMBIENT_LOW ) {
         apply_light_source( p.pos_bub(), held_luminance );
     }
@@ -1167,7 +1168,7 @@ bool map::pl_sees( const tripoint_bub_ms &t, const int max_range ) const
     const float light_at_player = get_map().ambient_light_at( get_map().observer_position(
                                       player_character ) );
     return !a.obstructed &&
-           ( a.apparent_light >= player_character.get_vision_threshold( light_at_player ) ||
+           ( a.apparent_light >= ccb::domains::character::get_vision_threshold( player_character,  light_at_player ) ||
              map_cache.sm[t.x()][t.y()] > 0.0 );
 }
 

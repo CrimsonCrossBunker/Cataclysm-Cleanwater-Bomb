@@ -43,6 +43,7 @@
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace pet_inventory_ui
 {
@@ -446,7 +447,7 @@ bool move_character_item_to_pet( Character &who, monster &pet, item_location sou
         return false;
     }
     source.remove_item();
-    who.flag_encumbrance();
+    ccb::domains::character::flag_encumbrance( who );
     who.mod_moves( -100 );
     return true;
 }
@@ -484,7 +485,7 @@ bool move_pet_item_to_character( Character &who, monster &pet, const pet_cargo_e
     }
     item moved = std::move( *extracted );
     who.i_add( moved );
-    who.flag_encumbrance();
+    ccb::domains::character::flag_encumbrance( who );
     who.mod_moves( -100 );
     return true;
 }
@@ -617,7 +618,7 @@ void show_equipment( monster &pet )
         }
 
         selected.remove_item();
-        player.flag_encumbrance();
+        ccb::domains::character::flag_encumbrance( player );
         player.mod_moves( -200 );
         const auto slot_iter = std::find( slots.begin(), slots.end(), slot_id );
         if( slot_iter != slots.end() ) {
@@ -639,7 +640,7 @@ void show_equipment( monster &pet )
             return false;
         }
         player.i_add( *removed );
-        player.flag_encumbrance();
+        ccb::domains::character::flag_encumbrance( player );
         player.mod_moves( -200 );
         return true;
     };

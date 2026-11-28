@@ -3,9 +3,11 @@
 #define CATA_SRC_DOMAINS_CHARACTER_CHARACTER_TYPES_H
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
+#include <utility>
 
 #include "calendar.h"
 #include "damage.h"
@@ -18,8 +20,10 @@
 
 class JsonObject;
 class JsonOut;
+class inventory;
 class item;
 class item_pocket;
+class pocket_constraint;
 template <typename E> struct enum_traits;
 
 using bionic_uid = unsigned int;
@@ -401,5 +405,39 @@ struct intrinsic_quality_source {
     int slot_index = -1;
     int level = 0;
 };
+
+namespace ccb::domains::character
+{
+
+struct CharacterHasMissionItemFilter {
+    int mission_id;
+    bool operator()( const item &it ) const;
+};
+
+struct CharacterItemTweaks {
+    CharacterItemTweaks() : without_items( nullptr ), replace_inv( nullptr ) {}
+    explicit CharacterItemTweaks( const std::map<const item *, int> &w ) :
+        without_items( &w ), replace_inv( nullptr ) {}
+    explicit CharacterItemTweaks( const inventory &r ) :
+        without_items( nullptr ), replace_inv( &r ) {}
+    const std::map<const item *, int> *const without_items;
+    const inventory *const replace_inv;
+};
+
+using CharacterPocketWithConstraints = std::pair<const item_pocket *, pocket_constraint>;
+
+struct CharacterSmashResult {
+    bool can_smash = false;
+    bool did_smash = false;
+    bool success = false;
+};
+
+struct CharacterCraftRollData {
+    float center;
+    float stddev;
+    float final_difficulty;
+};
+
+} // namespace ccb::domains::character
 
 #endif // CATA_SRC_DOMAINS_CHARACTER_CHARACTER_TYPES_H

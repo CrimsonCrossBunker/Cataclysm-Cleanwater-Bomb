@@ -23,11 +23,13 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "visitable.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const character_modifier_id character_modifier_reloading_move_mod( "reloading_move_mod" );
 static const skill_id skill_gun( "gun" );
 
-int Character::ammo_count_for( const item_location &gun ) const
+int ccb::domains::character::ammo_count_for( const Character &char_self,  const item_location &gun )
 {
     int ret = item::INFINITE_CHARGES;
     if( !gun || !gun->is_gun() ) {
@@ -42,7 +44,7 @@ int Character::ammo_count_for( const item_location &gun ) const
 
         bool has_mag = gun->magazine_integral();
 
-        const auto found_ammo = find_ammo( *gun, true, -1 );
+        const auto found_ammo = ccb::domains::character::find_ammo( char_self,  *gun, true, -1 );
         int loose_ammo = 0;
         for( const item_location &ammo : found_ammo ) {
             if( ammo->is_magazine() ) {
@@ -62,13 +64,13 @@ int Character::ammo_count_for( const item_location &gun ) const
 
     units::energy energy_drain = gun->get_gun_energy_drain();
     if( energy_drain > 0_kJ ) {
-        ret = std::min( ret, static_cast<int>( gun->energy_remaining( this ) / energy_drain ) );
+        ret = std::min( ret, static_cast<int>( gun->energy_remaining( (&char_self) ) / energy_drain ) );
     }
 
     return ret;
 }
 
-bool Character::can_reload( const item &it, const item *ammo ) const
+bool ccb::domains::character::can_reload( const Character &char_self,  const item &it, const item *ammo )
 {
     if( ammo && !it.can_reload_with( *ammo, false ) ) {
         return false;
@@ -76,7 +78,7 @@ bool Character::can_reload( const item &it, const item *ammo ) const
 
     if( it.is_ammo_belt() ) {
         const std::optional<itype_id> &linkage = it.type->magazine->linkage;
-        if( linkage && !has_charges( *linkage, 1 ) ) {
+        if( linkage && !char_self.has_charges( *linkage, 1 ) ) {
             return false;
         }
     }
@@ -142,7 +144,7 @@ bool Character::list_ammo( const item_location &base, std::vector<item::reload_o
                 ++idx;
             }
         }
-        for( item_location &ammo : find_ammo( *p, empty, ammo_search_range ) ) {
+        for( item_location &ammo : ccb::domains::character::find_ammo( *this,  *p, empty, ammo_search_range ) ) {
             const bool well_accepts = targeted_well != nullptr
                                       ? targeted_well->can_reload_with( *ammo, false )
                                       : p.can_reload_with( ammo, false );
@@ -158,7 +160,7 @@ bool Character::list_ammo( const item_location &base, std::vector<item::reload_o
             }
             const bool emit = targeted_well != nullptr
                               ? targeted_well->can_reload_with( *ammo, true )
-                              : can_reload( *p, ammo.get_item() );
+                              : ccb::domains::character::can_reload( *this,  *p, ammo.get_item() );
             if( emit ) {
                 ammo_list.emplace_back( this, p, std::move( ammo ), entry.pocket_index );
             }
@@ -167,7 +169,7 @@ bool Character::list_ammo( const item_location &base, std::vector<item::reload_o
     return ammo_match_found;
 }
 
-int Character::item_reload_cost( const item &it, const item &ammo, int qty ) const
+int ccb::domains::character::item_reload_cost( const Character &char_self,  const item &it, const item &ammo, int qty )
 {
     if( ammo.is_ammo() || ammo.is_frozen_liquid() || ammo.made_of_from_type( phase_id::LIQUID ) ) {
         qty = std::max( std::min( ammo.charges, qty ), 1 );
@@ -190,7 +192,7 @@ int Character::item_reload_cost( const item &it, const item &ammo, int qty ) con
 
     // No base cost for handling ammo - that's already included in obtain cost
     // We have the ammo in our hands right now
-    int mv = item_handling_cost( ammo, true, 0, qty );
+    int mv = ccb::domains::character::item_handling_cost( char_self,  ammo, true, 0, qty );
 
     if( ammo.has_flag( flag_MAG_BULKY ) ) {
         mv *= 1.5; // bulky magazines take longer to insert
@@ -217,42 +219,42 @@ int Character::item_reload_cost( const item &it, const item &ammo, int qty ) con
     }
 
     skill_id sk = it.is_gun() ? it.type->gun->skill_used : skill_gun;
-    mv += cost / ( 1.0f + std::min( get_skill_level( sk ) * 0.1f, 1.0f ) );
+    mv += cost / ( 1.0f + std::min( char_self.get_skill_level( sk ) * 0.1f, 1.0f ) );
 
     if( it.has_flag( flag_STR_RELOAD ) ) {
         /** @EFFECT_STR reduces reload time of some weapons */
-        mv -= get_str() * 20;
+        mv -= char_self.get_str() * 20;
     }
 
-    mv = std::max( static_cast<int>( std::round( mv * get_modifier(
+    mv = std::max( static_cast<int>( std::round( mv * ccb::domains::character::get_modifier( char_self, 
                                          character_modifier_reloading_move_mod ) ) ), 25 );
 
-    return calculate_by_enchantment( mv, enchant_vals::mod::RELOADING_SPEED );
+    return char_self.calculate_by_enchantment( mv, enchant_vals::mod::RELOADING_SPEED );
 }
 
-std::vector<item_location> Character::find_reloadables()
+std::vector<item_location> ccb::domains::character::find_reloadables( Character &char_self )
 {
     std::vector<item_location> reloadables;
 
-    visit_items( [this, &reloadables]( item * node, item * ) {
+    char_self.visit_items( [&char_self, &reloadables]( item * node, item * ) {
         if( node->is_reloadable() ) {
-            reloadables.emplace_back( *this, node );
+            reloadables.emplace_back( char_self, node );
         }
         return VisitResponse::NEXT;
     } );
     return reloadables;
 }
 
-hint_rating Character::rate_action_reload( const item &it ) const
+hint_rating ccb::domains::character::rate_action_reload( const Character &char_self,  const item &it )
 {
     if( !it.is_reloadable() ) {
         return hint_rating::cant;
     }
 
-    return can_reload( it ) ? hint_rating::good : hint_rating::iffy;
+    return ccb::domains::character::can_reload( char_self,  it ) ? hint_rating::good : hint_rating::iffy;
 }
 
-hint_rating Character::rate_action_unload( const item &it ) const
+hint_rating ccb::domains::character::rate_action_unload( const Character & /*char_self*/, const item &it )
 {
     if( it.is_container() && !it.empty() &&
         it.can_unload() ) {
@@ -287,10 +289,10 @@ hint_rating Character::rate_action_unload( const item &it ) const
     return hint_rating::iffy;
 }
 
-hint_rating Character::rate_action_insert( const item_location &loc ) const
+hint_rating ccb::domains::character::rate_action_insert( const Character &char_self,  const item_location &loc )
 {
     if( loc->will_spill_if_unsealed() && loc.where() != item_location::type::map  &&
-        !is_wielding( *loc ) ) {
+        !char_self.is_wielding( *loc ) ) {
         return hint_rating::cant;
     }
     return hint_rating::good;

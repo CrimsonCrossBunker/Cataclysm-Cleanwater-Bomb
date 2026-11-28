@@ -5,6 +5,7 @@
 #include "cata_catch.h"
 #include "item.h"
 #include "type_id.h"
+#include "domains/character/char_health_ops.h"
 
 static const itype_id itype_mustard( "mustard" );
 
@@ -19,7 +20,7 @@ TEST_CASE( "characters_with_no_mutations_take_at_least_1_second_to_consume_comes
         REQUIRE( mustard.is_comestible() );
 
         WHEN( "character wants to consume it" ) {
-            time_duration time_to_consume = character.get_consume_time( mustard );
+            time_duration time_to_consume = ccb::domains::character::get_consume_time( character,  mustard );
             THEN( "it should take the character at least 1 second to do so" ) {
                 CHECK( time_to_consume >= 1_seconds );
             }

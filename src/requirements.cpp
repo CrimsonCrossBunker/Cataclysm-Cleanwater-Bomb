@@ -47,6 +47,8 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "visitable.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const flag_id json_flag_UNRECOVERABLE( "UNRECOVERABLE" );
 
@@ -1237,7 +1239,7 @@ bool quality_requirement::has(
     // Intrinsic only: has_quality also walks the actor's items, which crafting_inv has
     // already filtered.  A disjunction rather than a sum of the two counts, since a pseudo
     // item is reachable from both sides and would be counted twice.
-    return ( actor != nullptr && actor->has_intrinsic_quality( type, level, count ) ) ||
+    return ( actor != nullptr && ccb::domains::character::has_intrinsic_quality( *(actor),  type, level, count ) ) ||
            crafting_inv.has_provider_quality( type, level, count, actor );
 }
 
@@ -2138,5 +2140,5 @@ const requirement_data *deduped_requirement_data::select_alternative(
 {
     const std::vector<const requirement_data *> all_reqs =
         feasible_alternatives( &crafter, inv, filter, batch, flags );
-    return crafter.select_requirements( all_reqs, 1, inv, filter );
+    return ccb::domains::character::select_requirements( crafter,  all_reqs, 1, inv, filter );
 }

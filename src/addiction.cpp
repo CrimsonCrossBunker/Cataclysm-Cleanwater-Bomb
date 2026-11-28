@@ -25,6 +25,8 @@
 #include "sim/stats/modifier_stack.h"
 #include "talker.h"
 #include "text_snippets.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
 
 static const efftype_id effect_hallu( "hallu" );
 static const efftype_id effect_nausea( "nausea" );
@@ -94,8 +96,8 @@ static bool alcohol_diazepam_add( Character &u, int in, bool is_alcohol )
     const morale_type morale_type = is_alcohol ? morale_craving_alcohol :
                                     morale_craving_diazepam;
     bool ret = false;
-    u.add_stat_modifier( ccb::sim::StatId::per, "suffer:addiction", "Addiction", -1 );
-    u.add_stat_modifier( ccb::sim::StatId::intel, "suffer:addiction", "Addiction", -1 );
+    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::per, "suffer:addiction", "Addiction", -1 );
+    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::intel, "suffer:addiction", "Addiction", -1 );
     if( x_in_y( in, to_turns<int>( 2_hours ) ) ) {
         u.mod_daily_health( -1, -in * 10 );
         ret = true;
@@ -168,8 +170,8 @@ static bool crack_coke_add( Character &u, int in, int stim, bool is_crack )
         }
     };
 
-    u.add_stat_modifier( ccb::sim::StatId::intel, "suffer:addiction", "Addiction", -1 );
-    u.add_stat_modifier( ccb::sim::StatId::per, "suffer:addiction", "Addiction", -1 );
+    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::intel, "suffer:addiction", "Addiction", -1 );
+    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::per, "suffer:addiction", "Addiction", -1 );
     if( one_in( 900 - 30 * in ) && ( !u.in_sleep_state() || !recent_dream ) ) {
         run_addict_eff( u, in, is_crack, cur_msg );
     }
@@ -248,7 +250,7 @@ static bool cannabis_effect( Character &u, addiction &add )
                              SNIPPET.random_from_category( msg ).value_or( translation() ).translated() );
         if( !u.in_sleep_state() ) {
             // Deeper sensory dulling (tolerance) hits withdrawal cravings harder.
-            const int sens_scale = 100 + std::max( 0, 100 - u.get_sensitive() );
+            const int sens_scale = 100 + std::max( 0, 100 - ccb::domains::character::get_sensitive( u ) );
             u.add_morale( morale_craving_cannabis, -5 * sens_scale / 100, -2 * in, 1_hours,
                           30_minutes, true );
         }
@@ -316,9 +318,9 @@ static bool opiate_effect( Character &u, addiction &add )
         u.remove_effect( effect_shakes );
         return false;
     }
-    u.add_stat_modifier( ccb::sim::StatId::str, "suffer:addiction", "Addiction", -1 );
-    u.add_stat_modifier( ccb::sim::StatId::per, "suffer:addiction", "Addiction", -1 );
-    u.add_stat_modifier( ccb::sim::StatId::dex, "suffer:addiction", "Addiction", -1 );
+    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::str, "suffer:addiction", "Addiction", -1 );
+    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::per, "suffer:addiction", "Addiction", -1 );
+    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::dex, "suffer:addiction", "Addiction", -1 );
     if( u.get_pain() < in * 2 ) {
         u.mod_pain( 1 );
     }
@@ -365,8 +367,8 @@ static bool amphetamine_effect( Character &u, addiction &add )
     const int in = std::min( 20, add.intensity );
     const int current_stim = u.get_stim();
     bool ret = false;
-    u.add_stat_modifier( ccb::sim::StatId::intel, "suffer:addiction", "Addiction", -1 );
-    u.add_stat_modifier( ccb::sim::StatId::str, "suffer:addiction", "Addiction", -1 );
+    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::intel, "suffer:addiction", "Addiction", -1 );
+    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::str, "suffer:addiction", "Addiction", -1 );
     if( current_stim > -100 && x_in_y( in, 20 ) ) {
         u.mod_stim( -1 );
         ret = true;

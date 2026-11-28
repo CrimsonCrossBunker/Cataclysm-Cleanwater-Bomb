@@ -134,6 +134,7 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const furn_str_id furn_f_arcfurnace_empty( "f_arcfurnace_empty" );
 static const furn_str_id furn_f_arcfurnace_full( "f_arcfurnace_full" );
@@ -218,7 +219,7 @@ void iexamine::arcfurnace_empty( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     //arc furnaces require a huge amount of current, so 1 full storage battery would work as a stand in
-    if( you.available_ups() < 1250_kJ ) {
+    if( ccb::domains::character::available_ups( you ) < 1250_kJ ) {
         add_msg( _( "This furnace is ready to be turned on, but you lack a UPS with sufficient power." ) );
         return;
     } else {
@@ -231,7 +232,7 @@ void iexamine::arcfurnace_empty( Character &you, const tripoint_bub_ms &examp )
         }
     }
 
-    you.consume_ups( 1250_kJ );
+    ccb::domains::character::consume_ups( you,  1250_kJ );
     here.i_clear( examp );
     here.furn_set( examp, next_arcfurnace_type );
     item result( itype_unfinished_cac2, calendar::turn );

@@ -42,6 +42,7 @@
 #include "legacy_frontends/menus/trade_ui.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const flag_id json_flag_NO_UNWIELD( "NO_UNWIELD" );
 static const skill_id skill_speech( "speech" );
@@ -167,7 +168,7 @@ void exchange_goods( Character &player, npc &trader,
     const bool allow_wield = player.is_avatar();
     for( item &entry : incoming.offered ) {
         if( entry.count_by_charges() ) {
-            player.i_add_or_fill( entry, true, nullptr, nullptr,
+            ccb::domains::character::i_add_or_fill( player,  entry, true, nullptr, nullptr,
                                   /*allow_drop=*/true, allow_wield, false );
         } else {
             player.i_add( std::move( entry ), true, nullptr, nullptr,
@@ -518,7 +519,7 @@ bool npc_trading::trade( npc &np, int cost, const std::string &deal )
     np.shop_restock();
     //np.drop_items( np.weight_carried() - np.weight_capacity(),
     //               np.volume_carried() - np.volume_capacity() );
-    np.drop_invalid_inventory();
+    ccb::domains::character::drop_invalid_inventory( np );
 
     std::unique_ptr<trade_ui> tradeui = std::make_unique<trade_ui>( get_avatar(), np, cost, deal );
     trade_ui::trade_result_t trade_result = tradeui->perform_trade();

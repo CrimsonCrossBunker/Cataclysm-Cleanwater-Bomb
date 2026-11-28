@@ -57,6 +57,7 @@
 #include "dialogue.h"
 
 #include "mtype.h"
+#include "domains/character/char_inventory_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -96,7 +97,7 @@ using npc_wardrobe = std::vector<std::tuple<int64_t, itype_id, side, int>>;
 static npc_wardrobe current_npc_wardrobe( npc &recipient )
 {
     npc_wardrobe clothes;
-    for( const item_location &loc : recipient.top_items_loc() ) {
+    for( const item_location &loc : ccb::domains::character::top_items_loc( recipient ) ) {
         if( loc && recipient.is_worn( *loc ) ) {
             clothes.emplace_back( loc->uid().get_value(), loc->typeId(), loc->get_side(), loc->damage() );
         }

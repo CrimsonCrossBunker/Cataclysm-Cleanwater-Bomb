@@ -141,6 +141,12 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static const efftype_id effect_masked_scent( "masked_scent" );
@@ -151,27 +157,27 @@ static const limb_score_id limb_score_lift( "lift" );
 static const limb_score_id limb_score_manip( "manip" );
 static const scenttype_id scent_sc_human( "sc_human" );
 
-bool Character::has_min_manipulators() const
+bool ccb::domains::character::has_min_manipulators( const Character &char_self )
 {
-    return get_limb_score( limb_score_manip ) > MIN_MANIPULATOR_SCORE;
+    return char_self.get_limb_score( limb_score_manip ) > MIN_MANIPULATOR_SCORE;
 }
 
 /** Returns true if the character has two functioning arms and two human-like hands */
-bool Character::has_two_arms_lifting() const
+bool ccb::domains::character::has_two_arms_lifting( const Character &char_self )
 {
     // Encumbrance slows handling, but does not remove an otherwise functional limb.
     // Keep wound penalties and the separate RESTRICT_HANDS check in can_wield.
-    return get_limb_score( limb_score_lift, bp_type::arm, 0 ) > 0.5f &&
-           get_limb_score( limb_score_grip, bp_type::hand, 0 ) > 0.5f;
+    return char_self.get_limb_score( limb_score_lift, bp_type::arm, 0 ) > 0.5f &&
+           char_self.get_limb_score( limb_score_grip, bp_type::hand, 0 ) > 0.5f;
 }
 
-std::set<matec_id> Character::get_limb_techs() const
+std::set<matec_id> ccb::domains::character::get_limb_techs( const Character &char_self )
 {
     std::set<matec_id> result;
-    for( const bodypart_id &part : get_all_body_parts() ) {
-        const bodypart *bp = get_part( part );
-        if( !bp->is_limb_overencumbered( *this ) && bp->get_hp_cur() > part->health_limit ) {
-            std::set<matec_id> part_tech = get_part( part )->get_limb_techs( *this );
+    for( const bodypart_id &part : char_self.get_all_body_parts() ) {
+        const bodypart *bp = char_self.get_part( part );
+        if( !bp->is_limb_overencumbered( char_self ) && bp->get_hp_cur() > part->health_limit ) {
+            std::set<matec_id> part_tech = char_self.get_part( part )->get_limb_techs( char_self );
             result.insert( part_tech.begin(), part_tech.end() );
         }
     }
@@ -194,14 +200,14 @@ int Character::get_working_arm_count() const
 }
 
 // working is defined here as not broken
-bool Character::enough_working_legs() const
+bool ccb::domains::character::enough_working_legs( const Character &char_self )
 {
     int limb_count = 0;
     int working_limb_count = 0;
-    for( const bodypart_id &part : get_all_body_parts() ) {
+    for( const bodypart_id &part : char_self.get_all_body_parts() ) {
         if( part->primary_limb_type() == bp_type::leg ) {
             limb_count++;
-            if( !is_limb_broken( part ) ) {
+            if( !char_self.is_limb_broken( part ) ) {
                 working_limb_count++;
             }
         }
@@ -232,33 +238,33 @@ bool Character::is_limb_broken( const bodypart_id &limb ) const
     return get_part_hp_cur( limb ) == 0;
 }
 
-int Character::mutation_height( const trait_id &mut ) const
+int ccb::domains::character::mutation_height( const Character &char_self,  const trait_id &mut )
 {
     const mutation_branch &mdata = mut.obj();
     int height_prereqs = 0;
     int height_prereqs2 = 0;
     for( const trait_id &prereq : mdata.prereqs ) {
-        height_prereqs = std::max( mutation_height( prereq ), height_prereqs );
+        height_prereqs = std::max( ccb::domains::character::mutation_height( char_self,  prereq ), height_prereqs );
     }
     for( const trait_id &prereq : mdata.prereqs2 ) {
-        height_prereqs2 = std::max( mutation_height( prereq ), height_prereqs2 );
+        height_prereqs2 = std::max( ccb::domains::character::mutation_height( char_self,  prereq ), height_prereqs2 );
     }
     return std::max( height_prereqs, height_prereqs2 ) + 1;
 }
 
-void Character::calc_mutation_levels()
+void ccb::domains::character::calc_mutation_levels( Character &char_self )
 {
-    body_state_.mutation_category_level.clear();
+    char_self.body_state().mutation_category_level.clear();
     // This intentionally counts multiple leads_to mutations
     // from the same root mutation as having full height
 
     // For each of our mutations...
-    for( const trait_id &mut : get_mutations( true, true ) ) {
+    for( const trait_id &mut : char_self.get_mutations( true, true ) ) {
         const mutation_branch &mdata = mut.obj();
         if( mdata.threshold ) {
             // Thresholds are worth 10, and technically support multiple categories
             for( const mutation_category_id &cat : mdata.category ) {
-                body_state_.mutation_category_level[cat] += 10;
+                char_self.body_state().mutation_category_level[cat] += 10;
             }
             continue;
         }
@@ -266,31 +272,31 @@ void Character::calc_mutation_levels()
         bool have_upgrade = false;
         for( const trait_id &upgrade : mdata.additions ) {
             const mutation_branch &upgradedata = upgrade.obj();
-            if( has_trait( upgrade ) && !upgradedata.flags.count( json_flag_NON_THRESH ) ) {
+            if( char_self.has_trait( upgrade ) && !upgradedata.flags.count( json_flag_NON_THRESH ) ) {
                 have_upgrade = true;
                 break;
             }
         }
         if( !have_upgrade && !mdata.flags.count( json_flag_NON_THRESH ) ) {
             // ... find the mutations distance from normalcy...
-            int mut_height = mutation_height( mut );
+            int mut_height = ccb::domains::character::mutation_height( char_self,  mut );
             // ... and for each category it falls in...
             for( const mutation_category_id &cat : mdata.category ) {
                 // ... add the height and a constant value
-                body_state_.mutation_category_level[cat] += mut_height + 2;
+                char_self.body_state().mutation_category_level[cat] += mut_height + 2;
             }
         }
     }
 }
 
-void Character::drench_mut_calc()
+void ccb::domains::character::drench_mut_calc( Character &char_self )
 {
-    for( const bodypart_id &bp : get_all_body_parts() ) {
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
         int ignored = 0;
         int neutral = 0;
         int good = 0;
 
-        for( const trait_id &iter : get_functioning_mutations() ) {
+        for( const trait_id &iter : ccb::domains::character::get_functioning_mutations( char_self ) ) {
             const mutation_branch &mdata = iter.obj();
             const auto wp_iter = mdata.protection.find( bp.id() );
             if( wp_iter != mdata.protection.end() ) {
@@ -299,9 +305,9 @@ void Character::drench_mut_calc()
                 good += wp_iter->second.z;
             }
         }
-        set_part_mut_drench( bp, { WT_GOOD, good } );
-        set_part_mut_drench( bp, { WT_NEUTRAL, neutral } );
-        set_part_mut_drench( bp, { WT_IGNORED, ignored } );
+        char_self.set_part_mut_drench( bp, { WT_GOOD, good } );
+        char_self.set_part_mut_drench( bp, { WT_NEUTRAL, neutral } );
+        char_self.set_part_mut_drench( bp, { WT_IGNORED, ignored } );
     }
 }
 
@@ -326,8 +332,8 @@ void Character::recalculate_bodyparts()
             body[bp] = bodypart( bp );
         }
     }
-    tally_organic_size();
-    recalc_limb_energy_usage();
+    ccb::domains::character::tally_organic_size( *this );
+    ccb::domains::character::recalc_limb_energy_usage( *this );
 
     add_msg_debug( debugmode::DF_ANATOMY_BP, "New healthy kcal %d",
                    get_healthy_kcal() );
@@ -335,14 +341,14 @@ void Character::recalculate_bodyparts()
     add_msg_debug( debugmode::DF_ANATOMY_BP, "New stored kcal %d",
                    get_stored_kcal() );
     add_msg_debug( debugmode::DF_ANATOMY_BP, "New organic size %.1f",
-                   get_cached_organic_size() );
+                   ccb::domains::character::get_cached_organic_size( *this ) );
 }
 
 void Character::recalculate_enchantment_cache( bool update_body )
 {
     enchantment_cache->clear();
 
-    cache_visit_items_with( "is_relic", &item::is_relic, [this]( const item_location & it ) {
+    ccb::domains::character::cache_visit_items_with( *this,  "is_relic", &item::is_relic, [this]( const item_location & it ) {
         for( const enchant_cache &ench : it->get_proc_enchantments() ) {
             if( ench.is_active( *this, *it ) ) {
                 enchantment_cache->force_add( ench );
@@ -390,7 +396,7 @@ void Character::recalculate_enchantment_cache( bool update_body )
     }
     if( update_body ) {
         body_state_.new_mutation_cache->mutations = enchantment_cache->mutations;
-        update_cached_mutations();
+        ccb::domains::character::update_cached_mutations( *this );
     }
     for( const std::pair < const trait_id, trait_data > &mut_map : body_state_.cached_mutations ) {
         if( mut_map.second.corrupted == 0 ) {
@@ -415,17 +421,17 @@ void Character::recalculate_enchantment_cache( bool update_body )
     if( get_stamina() > get_stamina_max() ) {
         set_stamina( get_stamina_max() );
     }
-    recalc_hp();
+    ccb::domains::character::recalc_hp( *this );
 }
 
-void Character::update_cached_mutations()
+void ccb::domains::character::update_cached_mutations( Character &char_self )
 {
-    const std::vector < trait_id > &new_muts = body_state_.new_mutation_cache->get_mutations();
-    const std::vector < trait_id > &old_muts = body_state_.old_mutation_cache->get_mutations();
-    if( body_state_.my_mutations_dirty.empty() ) {
-        if( body_state_.cached_mutations.empty() ) {
+    const std::vector < trait_id > &new_muts = char_self.body_state().new_mutation_cache->get_mutations();
+    const std::vector < trait_id > &old_muts = char_self.body_state().old_mutation_cache->get_mutations();
+    if( char_self.body_state().my_mutations_dirty.empty() ) {
+        if( char_self.body_state().cached_mutations.empty() ) {
             // migration from old save
-            body_state_.cached_mutations = body_state_.my_mutations;
+            char_self.body_state().cached_mutations = char_self.body_state().my_mutations;
         }
         if( new_muts.empty() && old_muts.empty() ) {
             // Quick bail out as no changes happened.
@@ -437,97 +443,97 @@ void Character::update_cached_mutations()
         for( const trait_id &it : old_muts ) {
             auto remains = find( new_muts.begin(), new_muts.end(), it );
             if( remains == new_muts.end() ) {
-                body_state_.mutations_to_remove.insert( it );
+                char_self.body_state().mutations_to_remove.insert( it );
             } else {
-                for( auto &iter : body_state_.my_mutations_dirty ) {
+                for( auto &iter : char_self.body_state().my_mutations_dirty ) {
                     if( are_opposite_traits( it, iter.first ) || b_is_lower_trait_of_a( it, iter.first )
                         || are_same_type_traits( it, iter.first ) ) {
                         ++iter.second.corrupted;
-                        if( body_state_.my_mutations.count( it ) ) {
-                            ++body_state_.my_mutations[it].corrupted;
+                        if( char_self.body_state().my_mutations.count( it ) ) {
+                            ++char_self.body_state().my_mutations[it].corrupted;
                         }
                     }
                 }
             }
         }
-        for( auto &iter : body_state_.my_mutations_dirty ) {
-            body_state_.cached_mutations.emplace( iter );
+        for( auto &iter : char_self.body_state().my_mutations_dirty ) {
+            char_self.body_state().cached_mutations.emplace( iter );
             if( iter.second.corrupted == 0 ) {
-                mutation_effect( iter.first, false );
-                do_mutation_updates();
+                ccb::domains::character::mutation_effect( char_self,  iter.first, false );
+                ccb::domains::character::do_mutation_updates( char_self );
             }
         }
         for( const trait_id &it : new_muts ) {
             auto exists = find( old_muts.begin(), old_muts.end(), it );
-            if( exists == old_muts.end() && !body_state_.cached_mutations.count( it ) ) {
-                body_state_.mutations_to_add.insert( it );
+            if( exists == old_muts.end() && !char_self.body_state().cached_mutations.count( it ) ) {
+                char_self.body_state().mutations_to_add.insert( it );
             }
         }
     } else {
-        for( auto &it : body_state_.my_mutations_dirty ) {
-            body_state_.cached_mutations.emplace( it );
-            mutation_effect( it.first, false );
-            do_mutation_updates();
+        for( auto &it : char_self.body_state().my_mutations_dirty ) {
+            char_self.body_state().cached_mutations.emplace( it );
+            ccb::domains::character::mutation_effect( char_self,  it.first, false );
+            ccb::domains::character::do_mutation_updates( char_self );
         }
         for( const trait_id &it : new_muts ) {
-            if( !body_state_.cached_mutations.count( it ) ) {
-                body_state_.mutations_to_add.insert( it );
+            if( !char_self.body_state().cached_mutations.count( it ) ) {
+                char_self.body_state().mutations_to_add.insert( it );
             }
         }
     }
-    body_state_.my_mutations_dirty.clear();
-    body_state_.old_mutation_cache = body_state_.new_mutation_cache;
-    body_state_.new_mutation_cache->clear();
-    if( body_state_.mutations_to_add.empty() && body_state_.mutations_to_remove.empty() ) {
+    char_self.body_state().my_mutations_dirty.clear();
+    char_self.body_state().old_mutation_cache = char_self.body_state().new_mutation_cache;
+    char_self.body_state().new_mutation_cache->clear();
+    if( char_self.body_state().mutations_to_add.empty() && char_self.body_state().mutations_to_remove.empty() ) {
         // Quick bail out as no changes happened.
         return;
     }
 
-    const std::vector < trait_id > &current_traits = get_mutations();
-    for( const trait_id &mut : body_state_.mutations_to_remove ) {
+    const std::vector < trait_id > &current_traits = char_self.get_mutations();
+    for( const trait_id &mut : char_self.body_state().mutations_to_remove ) {
         // check if the player still has a mutation
         // since a trait from an item might be provided by another item as well
         auto it = std::find( current_traits.begin(), current_traits.end(), mut );
         if( it == current_traits.end() ) {
-            for( auto &iter : body_state_.cached_mutations ) {
+            for( auto &iter : char_self.body_state().cached_mutations ) {
                 if( ( are_opposite_traits( iter.first, mut ) || b_is_higher_trait_of_a( iter.first, mut )
                       || are_same_type_traits( iter.first, mut ) ) && iter.second.corrupted > 0 ) {
                     --iter.second.corrupted;
-                    if( body_state_.my_mutations.count( iter.first ) ) {
-                        --body_state_.my_mutations[iter.first].corrupted;
+                    if( char_self.body_state().my_mutations.count( iter.first ) ) {
+                        --char_self.body_state().my_mutations[iter.first].corrupted;
                     }
                     if( iter.second.corrupted == 0 ) {
-                        mutation_effect( iter.first, false );
-                        do_mutation_updates();
+                        ccb::domains::character::mutation_effect( char_self,  iter.first, false );
+                        ccb::domains::character::do_mutation_updates( char_self );
                     }
                 }
             }
-            body_state_.cached_mutations.erase( mut );
-            mutation_loss_effect( mut );
-            do_mutation_updates();
+            char_self.body_state().cached_mutations.erase( mut );
+            ccb::domains::character::mutation_loss_effect( char_self,  mut );
+            ccb::domains::character::do_mutation_updates( char_self );
         }
     }
-    for( const trait_id &mut : body_state_.mutations_to_add ) {
-        for( auto &iter : body_state_.cached_mutations ) {
+    for( const trait_id &mut : char_self.body_state().mutations_to_add ) {
+        for( auto &iter : char_self.body_state().cached_mutations ) {
             if( are_opposite_traits( iter.first, mut ) || b_is_higher_trait_of_a( iter.first, mut )
                 || are_same_type_traits( iter.first, mut ) ) {
                 ++iter.second.corrupted;
-                if( body_state_.my_mutations.count( iter.first ) ) {
-                    ++body_state_.my_mutations[iter.first].corrupted;
+                if( char_self.body_state().my_mutations.count( iter.first ) ) {
+                    ++char_self.body_state().my_mutations[iter.first].corrupted;
                 }
                 if( iter.second.corrupted == 1 ) {
-                    mutation_loss_effect( iter.first );
-                    do_mutation_updates();
+                    ccb::domains::character::mutation_loss_effect( char_self,  iter.first );
+                    ccb::domains::character::do_mutation_updates( char_self );
                 }
             }
         }
-        body_state_.cached_mutations.emplace( mut, trait_data() );
-        mutation_effect( mut, true );
-        do_mutation_updates();
+        char_self.body_state().cached_mutations.emplace( mut, Character::trait_data() );
+        ccb::domains::character::mutation_effect( char_self,  mut, true );
+        ccb::domains::character::do_mutation_updates( char_self );
     }
-    body_state_.mutations_to_add.clear();
-    body_state_.mutations_to_remove.clear();
-    body_state_.trait_flag_cache.clear();
+    char_self.body_state().mutations_to_add.clear();
+    char_self.body_state().mutations_to_remove.clear();
+    char_self.body_state().trait_flag_cache.clear();
 }
 
 bool Character::crossed_threshold() const
@@ -540,9 +546,9 @@ bool Character::crossed_threshold() const
     return false;
 }
 
-mutation_category_id Character::get_threshold_category() const
+mutation_category_id ccb::domains::character::get_threshold_category( const Character &char_self )
 {
-    for( const trait_id &mut : get_functioning_mutations() ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         if( mut->threshold ) {
             const std::map < mutation_category_id, mutation_category_trait > &mutation_categories =
                 mutation_category_trait::get_all();
@@ -556,75 +562,75 @@ mutation_category_id Character::get_threshold_category() const
     return mutation_category_id::NULL_ID();
 }
 
-void Character::update_type_of_scent( bool init )
+void ccb::domains::character::update_type_of_scent( Character &char_self,  bool init )
 {
     scenttype_id new_scent = scent_sc_human;
-    for( const trait_id &mut : get_functioning_mutations() ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         if( mut.obj().scent_typeid ) {
             new_scent = mut.obj().scent_typeid.value();
         }
     }
 
-    if( !init && new_scent != get_type_of_scent() ) {
+    if( !init && new_scent != ccb::domains::character::get_type_of_scent( char_self ) ) {
         get_scent().reset();
     }
-    set_type_of_scent( new_scent );
+    ccb::domains::character::set_type_of_scent( char_self,  new_scent );
 }
 
-void Character::update_type_of_scent( const trait_id &mut, bool gain )
+void ccb::domains::character::update_type_of_scent( Character &char_self,  const trait_id &mut, bool gain )
 {
     const std::optional < scenttype_id > &mut_scent = mut->scent_typeid;
     if( mut_scent ) {
-        if( gain && mut_scent.value() != get_type_of_scent() ) {
-            set_type_of_scent( mut_scent.value() );
+        if( gain && mut_scent.value() != ccb::domains::character::get_type_of_scent( char_self ) ) {
+            ccb::domains::character::set_type_of_scent( char_self,  mut_scent.value() );
             get_scent().reset();
         } else {
-            update_type_of_scent();
+            ccb::domains::character::update_type_of_scent( char_self );
         }
     }
 }
 
-void Character::set_type_of_scent( const scenttype_id &id )
+void ccb::domains::character::set_type_of_scent( Character &char_self,  const scenttype_id &id )
 {
-    body_state_.type_of_scent = id;
+    char_self.body_state().type_of_scent = id;
 }
 
-scenttype_id Character::get_type_of_scent() const
+scenttype_id ccb::domains::character::get_type_of_scent( const Character &char_self )
 {
-    return body_state_.type_of_scent;
+    return char_self.body_state().type_of_scent;
 }
 
-void Character::restore_scent()
+void ccb::domains::character::restore_scent( Character &char_self )
 {
-    const std::string prev_scent = get_value( "prev_scent" ).str();
+    const std::string prev_scent = char_self.get_value( "prev_scent" ).str();
     if( !prev_scent.empty() ) {
-        remove_effect( effect_masked_scent );
-        set_type_of_scent( scenttype_id( prev_scent ) );
-        remove_value( "prev_scent" );
-        remove_value( "waterproof_scent" );
-        add_msg_if_player( m_info, _( "You smell like yourself again." ) );
+        char_self.remove_effect( effect_masked_scent );
+        ccb::domains::character::set_type_of_scent( char_self,  scenttype_id( prev_scent ) );
+        char_self.remove_value( "prev_scent" );
+        char_self.remove_value( "waterproof_scent" );
+        char_self.add_msg_if_player( m_info, _( "You smell like yourself again." ) );
     }
 }
 
-void Character::on_mutation_gain( const trait_id &mid )
+void ccb::domains::character::on_mutation_gain( Character &char_self,  const trait_id &mid )
 {
-    mind_.morale->on_mutation_gain( mid );
-    progression_.magic->on_mutation_gain( mid, *this );
-    update_type_of_scent( mid );
-    notify_conditions_changed();
-    if( is_avatar() ) {
-        as_avatar()->character_mood_face( true );
+    char_self.mind().morale->on_mutation_gain( mid );
+    char_self.progression().magic->on_mutation_gain( mid, char_self );
+    ccb::domains::character::update_type_of_scent( char_self,  mid );
+    ccb::domains::character::notify_conditions_changed( char_self );
+    if( char_self.is_avatar() ) {
+        char_self.as_avatar()->character_mood_face( true );
     }
 }
 
-void Character::on_mutation_loss( const trait_id &mid )
+void ccb::domains::character::on_mutation_loss( Character &char_self,  const trait_id &mid )
 {
-    mind_.morale->on_mutation_loss( mid );
-    progression_.magic->on_mutation_loss( mid, *this );
-    update_type_of_scent( mid, false );
-    notify_conditions_changed();
-    if( is_avatar() ) {
-        as_avatar()->character_mood_face( true );
+    char_self.mind().morale->on_mutation_loss( mid );
+    char_self.progression().magic->on_mutation_loss( mid, char_self );
+    ccb::domains::character::update_type_of_scent( char_self,  mid, false );
+    ccb::domains::character::notify_conditions_changed( char_self );
+    if( char_self.is_avatar() ) {
+        char_self.as_avatar()->character_mood_face( true );
     }
 }
 
@@ -633,20 +639,20 @@ void Character::on_stat_change( const std::string &stat, int value )
     mind_.morale->on_stat_change( stat, value );
 }
 
-bool Character::has_opposite_trait( const trait_id &flag ) const
+bool ccb::domains::character::has_opposite_trait( const Character &char_self,  const trait_id &flag )
 {
-    return !get_opposite_traits( flag ).empty();
+    return !ccb::domains::character::get_opposite_traits( char_self,  flag ).empty();
 }
 
-std::unordered_set < trait_id > Character::get_opposite_traits( const trait_id &flag ) const
+std::unordered_set < trait_id > ccb::domains::character::get_opposite_traits( const Character &char_self,  const trait_id &flag )
 {
     std::unordered_set < trait_id > traits;
     for( const trait_id &i : flag->cancels ) {
-        if( has_trait( i ) ) {
+        if( char_self.has_trait( i ) ) {
             traits.insert( i );
         }
     }
-    for( const std::pair < const trait_id, trait_data > &mut : body_state_.cached_mutations ) {
+    for( const std::pair < const trait_id, Character::trait_data > &mut : char_self.body_state().cached_mutations ) {
         for( const trait_id &canceled_trait : mut.first->cancels ) {
             if( canceled_trait == flag ) {
                 traits.insert( mut.first );

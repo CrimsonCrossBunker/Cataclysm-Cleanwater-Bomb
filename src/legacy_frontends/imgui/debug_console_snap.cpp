@@ -51,6 +51,9 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace debug_menu::snap
 {
@@ -85,7 +88,7 @@ std::function<std::string()> avatar_metabolism()
         return string_format( "hunger=%d thirst=%d kcal=%d/%d bmi=%.1f bmr=%d",
                               a.get_hunger(), a.get_thirst(),
                               a.get_stored_kcal(), a.get_healthy_kcal(),
-                              a.get_bmi_fat(), a.get_bmr() );
+                              a.get_bmi_fat(), ccb::domains::character::get_bmr( a ) );
     };
 }
 
@@ -130,7 +133,7 @@ std::function<std::string()> avatar_weight_volume()
                               units::to_gram( a.weight_carried() ),
                               units::to_gram( a.weight_capacity() ),
                               units::to_milliliter( a.volume_carried() ),
-                              units::to_milliliter( a.volume_capacity() ) );
+                              units::to_milliliter( ccb::domains::character::volume_capacity( a ) ) );
     };
 }
 
@@ -455,7 +458,7 @@ std::function<std::string()> char_metabolism( character_id id )
         return string_format( "hunger=%d thirst=%d kcal=%d/%d bmi=%.1f bmr=%d",
                               c->get_hunger(), c->get_thirst(),
                               c->get_stored_kcal(), c->get_healthy_kcal(),
-                              c->get_bmi_fat(), c->get_bmr() );
+                              c->get_bmi_fat(), ccb::domains::character::get_bmr( *(c) ) );
     };
 }
 
@@ -544,7 +547,7 @@ std::function<std::string()> bionic_state( bionic_id bid )
         return string_format( "%s installed=%d active=%d power=%dkJ/%dkJ",
                               bid.str(),
                               a.has_bionic( bid ) ? 1 : 0,
-                              a.has_active_bionic( bid ) ? 1 : 0,
+                              ccb::domains::character::has_active_bionic( a,  bid ) ? 1 : 0,
                               units::to_kilojoule( a.get_power_level() ),
                               units::to_kilojoule( a.get_max_power_level() ) );
     };

@@ -116,6 +116,8 @@
 #include "weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const fault_id fault_bionic_salvaged( "fault_bionic_salvaged" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
@@ -340,10 +342,10 @@ void molle_detach_actor::load( const JsonObject &jo, const std::string & )
 std::optional<int> install_bionic_actor::use( Character *p, item &it,
         map *, const tripoint_bub_ms & ) const
 {
-    if( p->can_install_bionics( *it.type, *p, false ) ) {
+    if( ccb::domains::character::can_install_bionics( *(p),  *it.type, *p, false ) ) {
         if( !p->has_trait( trait_DEBUG_BIONICS ) && !p->has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ) {
-            p->consume_installation_requirement( it.type->bionic->id );
-            p->consume_anesth_requirement( *it.type, *p );
+            ccb::domains::character::consume_installation_requirement( *(p),  it.type->bionic->id );
+            ccb::domains::character::consume_anesth_requirement( *(p),  *it.type, *p );
         }
         if( p->install_bionics( *it.type, *p, false, -1, it ) ) {
             return 1;
@@ -457,7 +459,7 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
         }
         if( confirmed ) {
             if( game_menus::inv::confirm_compare_items( it, gun_copy, _( "Remove modification?" ) ) ) {
-                p->gunmod_remove( it, *mods[mod_index] );
+                ccb::domains::character::gunmod_remove( *(p),  it, *mods[mod_index] );
                 return 0;
             }
         }

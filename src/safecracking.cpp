@@ -16,6 +16,7 @@
 #include "rng.h"
 #include "translations.h"
 #include "vpart_position.h"
+#include "domains/character/char_movement_ops.h"
 
 namespace
 {
@@ -27,7 +28,7 @@ const proficiency_id proficiency_prof_safecracking( "prof_safecracking" );
 
 bool safe_interaction::matches( const Character &who, const map &here ) const
 {
-    if( who.is_dead_state() || who.cant_do_mounted( false ) ||
+    if( who.is_dead_state() || ccb::domains::character::cant_do_mounted( who,  false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || who.pos_abs() != origin ||
         origin.z() != position.z() || !here.inbounds( position ) ||
         !here.inbounds( origin ) || square_dist( origin, position ) > 1 ) {

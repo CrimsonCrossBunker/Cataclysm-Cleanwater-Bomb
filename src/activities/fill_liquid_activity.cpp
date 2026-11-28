@@ -27,6 +27,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const activity_id ACT_FILL_LIQUID( "ACT_FILL_LIQUID" );
 
@@ -205,7 +206,7 @@ void fill_liquid_activity_actor::do_turn( player_activity &act, Character &who )
                         act.set_to_null();
                         return;
                     }
-                    who.pour_into( vpr, liquid );
+                    ccb::domains::character::pour_into( who,  vpr, liquid );
                 } else {
                     throw std::runtime_error( "could not find target vehicle for liquid transfer" );
                 }
@@ -215,7 +216,7 @@ void fill_liquid_activity_actor::do_turn( player_activity &act, Character &who )
                 if( !has_target_container ) {
                     throw std::runtime_error( "could not find target container for liquid transfer" );
                 }
-                who.pour_into( target_container, liquid, true, true );
+                ccb::domains::character::pour_into( who,  target_container, liquid, true, true );
                 break;
             case liquid_target_type::MAP:
                 if( iexamine::has_keg( here.get_bub( target_pos ) ) ) {

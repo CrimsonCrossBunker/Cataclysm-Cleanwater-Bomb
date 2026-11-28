@@ -144,6 +144,7 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const crafting_category_id crafting_category_CC_FOOD( "CC_FOOD" );
 static const efftype_id effect_contacts( "contacts" );
@@ -352,7 +353,7 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
         const std::string dish_name = dish.tname( dish.charges, false );
         const bool is_delicious = dish.has_flag( flag_HOT ) && dish.has_flag( flag_EATEN_HOT );
         if( dish.made_of( phase_id::LIQUID ) ) {
-            if( !p->check_eligible_containers_for_crafting( *recipe_id( it->get_var( "RECIPE" ) ), 1 ) ) {
+            if( !ccb::domains::character::check_eligible_containers_for_crafting( *(p),  *recipe_id( it->get_var( "RECIPE" ) ), 1 ) ) {
                 p->add_msg_if_player( m_info, _( "You don't have a suitable container to store your %s." ),
                                       dish_name );
 

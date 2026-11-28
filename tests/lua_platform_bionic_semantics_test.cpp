@@ -1,3 +1,5 @@
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <functional>
@@ -47,10 +49,10 @@ TEST_CASE( "lua_platform_bionic_semantics_match_legacy_character_operations",
     new_player.normalize();
     old_npc.normalize();
     new_npc.normalize();
-    old_player.setID( character_id( 4101 ), true );
-    new_player.setID( character_id( 4102 ), true );
-    old_npc.setID( character_id( 4103 ), true );
-    new_npc.setID( character_id( 4104 ), true );
+    ccb::domains::character::setID( old_player,  character_id( 4101 ), true );
+    ccb::domains::character::setID( new_player,  character_id( 4102 ), true );
+    ccb::domains::character::setID( old_npc,  character_id( 4103 ), true );
+    ccb::domains::character::setID( new_npc,  character_id( 4104 ), true );
     cata::lua_platform::register_npc_handle_identity( new_npc );
     const on_out_of_scope retire( [&]() {
         cata::lua_platform::retire_npc_handle_identity( new_npc );
@@ -101,8 +103,8 @@ TEST_CASE( "lua_platform_bionic_semantics_match_legacy_character_operations",
             CHECK( specific( old_dialogue ) == result["value"].get<bool>() );
         };
         query();
-        old_target.set_max_power_level( 10_kJ );
-        new_target.set_max_power_level( 10_kJ );
+        ccb::domains::character::set_max_power_level( old_target,  10_kJ );
+        ccb::domains::character::set_max_power_level( new_target,  10_kJ );
         REQUIRE( old_target.num_bionics() == 0 );
         REQUIRE( old_target.has_max_power() );
         query();

@@ -22,6 +22,7 @@
 #include "point.h"
 #include "proficiency.h"
 #include "type_id.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const item_group_id
 Item_spawn_data_cattle_sample_single( "cattle_sample_single" );
@@ -120,11 +121,11 @@ TEST_CASE( "zombie_corpses_do_not_trigger_butchery_empathy", "[harvest][butchery
     Character &u = get_player_character();
     clear_character( u, true );
 
-    REQUIRE( u.empathizes_with_monster( mon_civilian_panic ) );
+    REQUIRE( ccb::domains::character::empathizes_with_monster( u,  mon_civilian_panic ) );
     CHECK( character_has_butchery_empathy( u, mon_civilian_panic ) );
 
     // Keep general species empathy intact; only butchery exempts zombified corpses.
-    REQUIRE( u.empathizes_with_monster( mon_zombie ) );
+    REQUIRE( ccb::domains::character::empathizes_with_monster( u,  mon_zombie ) );
     CHECK_FALSE( character_has_butchery_empathy( u, mon_zombie ) );
 
     // NPC corpses use the null monster id and remain human for butchery purposes.
@@ -144,14 +145,14 @@ TEST_CASE( "human_autopsy_proficiency_from_dissection", "[harvest][butchery]" )
         clear_character( u, true );
         u.set_skill_level( skill_firstaid, 10 );
         u.set_skill_level( skill_survival, 10 );
-        u.set_focus( 100 );
+        ccb::domains::character::set_focus( u,  100 );
         item scalpel( itype_scalpel );
         REQUIRE( u.wield( scalpel ) );
         if( has_prerequisite ) {
             u.add_proficiency( proficiency_prof_physiology, false, true );
         }
         if( almost_learned ) {
-            u.set_proficiency_practice( proficiency_prof_dissect_humans,
+            ccb::domains::character::set_proficiency_practice( u,  proficiency_prof_dissect_humans,
                                         proficiency_prof_dissect_humans->time_to_learn() - 1_seconds );
         }
         REQUIRE_FALSE( u.has_proficiency( proficiency_prof_dissect_humans ) );

@@ -26,6 +26,8 @@
 #include "rng.h"
 #include "safe_reference.h"
 #include "translations.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 const heal_actor *healing_action( const item_location &source )
 {
@@ -55,8 +57,8 @@ bool healing_allowed( Character &healer, Character &patient, const item_location
     if( healer.is_dead_state() || patient.is_dead_state() || !source ||
         !healing_action( source ) || source->is_filthy() || source->is_broken() ||
         source->count() <= 0 || !source->ammo_sufficient( &healer, "heal" ) ||
-        healer.cant_do_underwater( false ) || healer.cant_do_mounted( false ) ||
-        !patient.can_use_heal_item( *source ) || !part.is_valid() || !patient.has_part( part ) ||
+        healer.cant_do_underwater( false ) || ccb::domains::character::cant_do_mounted( healer,  false ) ||
+        !ccb::domains::character::can_use_heal_item( patient,  *source ) || !part.is_valid() || !patient.has_part( part ) ||
         ( !source->is_owned_by( healer, true ) && !allow_theft ) ||
         ( source->is_container() && !source->is_container_empty() ) ) {
         return false;

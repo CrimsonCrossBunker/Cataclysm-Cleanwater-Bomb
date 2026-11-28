@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
 #include "cata_scope_helpers.h"
@@ -50,7 +51,7 @@ TEST_CASE( "lua_platform_faction_for_character_requires_exact_live_handle",
 
     avatar character;
     character.normalize();
-    character.setID( character_id( 7007 ), true );
+    ccb::domains::character::setID( character,  character_id( 7007 ), true );
     const cata::lua_platform::game_handle character_handle =
         cata::lua_platform::game_handle::from_creature(
             character, { "avatar", 7007, 0, 0, 0, {} }, runtime,

@@ -39,6 +39,8 @@
 #include "translations.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const character_modifier_id
 character_modifier_ranged_dispersion_manip_mod( "ranged_dispersion_manip_mod" );
@@ -183,7 +185,7 @@ static std::vector<firing_statistics> firing_test( const dispersion_sources &dis
 static dispersion_sources get_dispersion( npc &shooter, const int aim_time, int range )
 {
     item_location gun = shooter.get_wielded_item();
-    dispersion_sources dispersion = shooter.get_weapon_dispersion( *gun );
+    dispersion_sources dispersion = ccb::domains::character::get_weapon_dispersion( shooter,  *gun );
 
     shooter.set_moves( aim_time );
     shooter.body_state().recoil = MAX_RECOIL;
@@ -201,7 +203,7 @@ static void test_shooting_scenario( npc &shooter, const int min_quickdraw_range,
                                     const int min_good_range, const int max_good_range )
 {
     {
-        aim_mods_cache aim_cache = shooter.gen_aim_mods_cache( *shooter.get_wielded_item() );
+        aim_mods_cache aim_cache = ccb::domains::character::gen_aim_mods_cache( shooter,  *shooter.get_wielded_item() );
         const Target_attributes target;
         const dispersion_sources dispersion = get_dispersion( shooter, 0, min_quickdraw_range );
         std::vector<firing_statistics> minimum_stats = firing_test( dispersion, min_quickdraw_range, {
@@ -210,11 +212,11 @@ static void test_shooting_scenario( npc &shooter, const int min_quickdraw_range,
         } );
         INFO( dispersion );
         INFO( "Range: " << min_quickdraw_range );
-        INFO( "Max aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), MAX_RECOIL, target,
+        INFO( "Max aim speed: " << ccb::domains::character::aim_per_move( shooter,  *shooter.get_wielded_item(), MAX_RECOIL, target,
                 aim_cache ) );
-        INFO( "Min aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), shooter.body_state().recoil,
+        INFO( "Min aim speed: " << ccb::domains::character::aim_per_move( shooter,  *shooter.get_wielded_item(), shooter.body_state().recoil,
                 target, aim_cache ) );
-        CAPTURE( shooter.get_modifier( character_modifier_ranged_dispersion_manip_mod ) );
+        CAPTURE( ccb::domains::character::get_modifier( shooter,  character_modifier_ranged_dispersion_manip_mod ) );
         CAPTURE( minimum_stats[0].n() );
         CAPTURE( minimum_stats[0].margin_of_error() );
         CAPTURE( minimum_stats[1].n() );
@@ -225,35 +227,35 @@ static void test_shooting_scenario( npc &shooter, const int min_quickdraw_range,
         CHECK( minimum_stats[1].avg() < 0.12 );
     }
     {
-        aim_mods_cache aim_cache = shooter.gen_aim_mods_cache( *shooter.get_wielded_item() );
+        aim_mods_cache aim_cache = ccb::domains::character::gen_aim_mods_cache( shooter,  *shooter.get_wielded_item() );
         const Target_attributes target;
         const dispersion_sources dispersion = get_dispersion( shooter, 300, min_good_range );
         firing_statistics good_stats = firing_test( dispersion, min_good_range, Threshold( accuracy_goodhit,
             0.5 ) );
         INFO( dispersion );
         INFO( "Range: " << min_good_range );
-        INFO( "Max aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), MAX_RECOIL, target,
+        INFO( "Max aim speed: " << ccb::domains::character::aim_per_move( shooter,  *shooter.get_wielded_item(), MAX_RECOIL, target,
                 aim_cache ) );
-        INFO( "Min aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), shooter.body_state().recoil,
+        INFO( "Min aim speed: " << ccb::domains::character::aim_per_move( shooter,  *shooter.get_wielded_item(), shooter.body_state().recoil,
                 target, aim_cache ) );
-        CAPTURE( shooter.get_modifier( character_modifier_ranged_dispersion_manip_mod ) );
+        CAPTURE( ccb::domains::character::get_modifier( shooter,  character_modifier_ranged_dispersion_manip_mod ) );
         CAPTURE( good_stats.n() );
         CAPTURE( good_stats.margin_of_error() );
         CHECK( good_stats.avg() > 0.0 );
     }
     {
-        aim_mods_cache aim_cache = shooter.gen_aim_mods_cache( *shooter.get_wielded_item() );
+        aim_mods_cache aim_cache = ccb::domains::character::gen_aim_mods_cache( shooter,  *shooter.get_wielded_item() );
         const Target_attributes target;
         const dispersion_sources dispersion = get_dispersion( shooter, 500, max_good_range );
         firing_statistics good_stats = firing_test( dispersion, max_good_range, Threshold( accuracy_goodhit,
             0.1 ) );
         INFO( dispersion );
         INFO( "Range: " << max_good_range );
-        INFO( "Max aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), MAX_RECOIL, target,
+        INFO( "Max aim speed: " << ccb::domains::character::aim_per_move( shooter,  *shooter.get_wielded_item(), MAX_RECOIL, target,
                 aim_cache ) );
-        INFO( "Min aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), shooter.body_state().recoil,
+        INFO( "Min aim speed: " << ccb::domains::character::aim_per_move( shooter,  *shooter.get_wielded_item(), shooter.body_state().recoil,
                 target, aim_cache ) );
-        CAPTURE( shooter.get_modifier( character_modifier_ranged_dispersion_manip_mod ) );
+        CAPTURE( ccb::domains::character::get_modifier( shooter,  character_modifier_ranged_dispersion_manip_mod ) );
         CAPTURE( good_stats.n() );
         CAPTURE( good_stats.margin_of_error() );
         // Cleanwater Bomb deliberately improves long-range accuracy.  Keep a
@@ -266,7 +268,7 @@ static void test_shooting_scenario( npc &shooter, const int min_quickdraw_range,
 
 static void test_fast_shooting( npc &shooter, const int moves, float hit_rate )
 {
-    aim_mods_cache aim_cache = shooter.gen_aim_mods_cache( *shooter.get_wielded_item() );
+    aim_mods_cache aim_cache = ccb::domains::character::gen_aim_mods_cache( shooter,  *shooter.get_wielded_item() );
     const Target_attributes target;
     const int fast_shooting_range = 3;
     const dispersion_sources dispersion = get_dispersion( shooter, moves, fast_shooting_range );
@@ -274,11 +276,11 @@ static void test_fast_shooting( npc &shooter, const int moves, float hit_rate )
         Threshold( accuracy_standard, hit_rate ) );
     INFO( dispersion );
     INFO( "Range: " << fast_shooting_range );
-    INFO( "Max aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), MAX_RECOIL, target,
+    INFO( "Max aim speed: " << ccb::domains::character::aim_per_move( shooter,  *shooter.get_wielded_item(), MAX_RECOIL, target,
             aim_cache ) );
-    INFO( "Min aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), shooter.body_state().recoil,
+    INFO( "Min aim speed: " << ccb::domains::character::aim_per_move( shooter,  *shooter.get_wielded_item(), shooter.body_state().recoil,
             target, aim_cache ) );
-    CAPTURE( shooter.get_modifier( character_modifier_ranged_dispersion_manip_mod ) );
+    CAPTURE( ccb::domains::character::get_modifier( shooter,  character_modifier_ranged_dispersion_manip_mod ) );
     CAPTURE( shooter.get_wielded_item()->gun_skill().str() );
     CAPTURE( shooter.get_skill_level( shooter.get_wielded_item()->gun_skill() ) );
     CAPTURE( shooter.get_dex() );
@@ -294,7 +296,7 @@ static void assert_encumbrance( npc &shooter, int encumbrance )
 {
     for( const bodypart_id &bp : shooter.get_all_body_parts() ) {
         INFO( "Body Part: " << body_part_name( bp ) );
-        REQUIRE( shooter.encumb( bp ) == encumbrance );
+        REQUIRE( ccb::domains::character::encumb( shooter,  bp ) == encumbrance );
     }
 }
 

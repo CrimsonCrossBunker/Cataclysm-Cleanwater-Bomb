@@ -144,6 +144,7 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_blind( "blind" );
 static const efftype_id effect_ridden( "ridden" );
@@ -221,7 +222,7 @@ static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_m
                 } else {
                     pose = _( "stands" );
                 }
-                const std::vector<std::string> vec = guy->short_description_parts();
+                const std::vector<std::string> vec = ccb::domains::character::short_description_parts( *(guy) );
                 figure_appearance = string_join( vec, "\n\n" );
                 figure_name = guy->get_name();
                 pronoun_gender = guy->identity().male ? _( "He" ) : _( "She" );
@@ -441,7 +442,7 @@ static void item_save_monsters( Character &p, item &it, const std::vector<monste
         const size_t mon_str_pos = monster_photos.find( "," + mtype + "," );
 
         // monster gets recorded by the character, add to known types
-        p.set_knows_creature_type( monster_p->type->id );
+        ccb::domains::character::set_knows_creature_type( p,  monster_p->type->id );
 
         if( mon_str_pos == std::string::npos ) { // new monster
             monster_photos += string_format( "%s,%d,", mtype, photo_quality );

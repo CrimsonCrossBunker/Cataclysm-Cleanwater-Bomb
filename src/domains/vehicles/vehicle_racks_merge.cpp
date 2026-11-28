@@ -112,6 +112,7 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/character/char_progression_social_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -477,7 +478,7 @@ bool vehicle::merge_appliance_into_grid( map *here, vehicle &veh_target )
     };
     release_grab( get_avatar() );
     for( npc &who : g->all_npcs() ) {
-        if( who.is_player_controlled() ) {
+        if( ccb::domains::character::is_player_controlled( who ) ) {
             release_grab( who );
         }
     }

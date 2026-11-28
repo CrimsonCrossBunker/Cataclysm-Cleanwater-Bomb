@@ -34,6 +34,8 @@
 #include "ret_val.h"
 #include "rng.h"
 #include "type_id.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_MEND_ITEM( "ACT_MEND_ITEM" );
 static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
@@ -106,7 +108,7 @@ TEST_CASE( "item_repair_menu_starts_ordinary_damage_repair", "[item][repair][rep
     REQUIRE( target->damage() == 2000 );
     REQUIRE( target->degradation() == 0 );
     REQUIRE( target->faults.empty() );
-    you.mend_item( item_location( target ), false );
+    ccb::domains::character::mend_item( you,  item_location( target ), false );
     REQUIRE( you.mind().activity.id() == ACT_REPAIR_ITEM );
     const auto *repair = dynamic_cast<const repair_activity_actor *>( you.mind().activity.actor.get() );
     REQUIRE( repair );
@@ -187,7 +189,7 @@ TEST_CASE( "item_repair_tools_preserve_tool_and_material_requirements",
         }
     }
     if( !discoverable || !available ) {
-        you.mend_item( item_location( target ), false );
+        ccb::domains::character::mend_item( you,  item_location( target ), false );
         CHECK( you.mind().activity.is_null() );
         CHECK( target->damage() == 2000 );
     }
@@ -204,7 +206,7 @@ TEST_CASE( "item_repair_fault_mending_remains_available", "[item][repair][repair
     you.i_add( welding_kit() );
     target->set_fault( fault_spearhead_bent_socket, true, nullptr, true );
     REQUIRE( target->has_fault( fault_spearhead_bent_socket ) );
-    you.mend_item( item_location( target ), false );
+    ccb::domains::character::mend_item( you,  item_location( target ), false );
     CHECK( you.mind().activity.id() == ACT_MEND_ITEM );
 }
 
@@ -240,7 +242,7 @@ TEST_CASE( "item_repair_restores_faultless_combat_wear_to_full", "[item][repair]
         if( cycle > 0 ) {
             // Accelerate wear attempts, without changing the actual fault selection rules.
             for( int attempt = 0; attempt < 30 && target->damage() == 0; ++attempt ) {
-                you.handle_melee_wear( target, 100000.0f );
+                ccb::domains::character::handle_melee_wear( you,  target, 100000.0f );
                 REQUIRE( target );
                 if( !target->faults.empty() ) {
                     // Discard faulted samples to exercise ordinary damage specifically.
@@ -259,7 +261,7 @@ TEST_CASE( "item_repair_restores_faultless_combat_wear_to_full", "[item][repair]
         you.set_moves( 100 );
         REQUIRE( actor->can_use_tool( you, *tool, false ) );
         REQUIRE( actor->can_repair_target( you, *target, false, true ) );
-        you.mend_item( item_location( target ), false );
+        ccb::domains::character::mend_item( you,  item_location( target ), false );
         REQUIRE( you.mind().activity.id() == ACT_REPAIR_ITEM );
         auto *repair = dynamic_cast<repair_activity_actor *>( you.mind().activity.actor.get() );
         REQUIRE( repair );

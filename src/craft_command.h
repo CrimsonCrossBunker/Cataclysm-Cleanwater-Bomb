@@ -100,6 +100,13 @@ std::vector < std::vector < step_tool_alloc>> select_step_tool_allocs(
             bool &cancelled, int reselect_step = -1,
             std::vector < comp_selection < tool_comp>> *choices = nullptr );
 
+class craft_resume_selection;
+
+namespace ccb::domains::character
+{
+struct craft_resume_access;
+} // namespace ccb::domains::character
+
 /** Choices for repairing a craft or replacing its tools, without advancing it. */
 class craft_resume_selection
 {
@@ -112,6 +119,7 @@ class craft_resume_selection
 
     private:
         friend class Character;
+        friend struct ccb::domains::character::craft_resume_access;
         explicit craft_resume_selection( const item &craft );
         static std::vector < std::vector < step_tool_alloc>> retain_paid_tools(
                     const item &craft, std::vector < std::vector < step_tool_alloc>> fresh );

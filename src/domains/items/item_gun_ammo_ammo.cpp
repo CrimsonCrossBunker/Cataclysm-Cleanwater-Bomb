@@ -81,6 +81,8 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "item_core_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
@@ -194,7 +196,7 @@ int item::ammo_remaining( const map &here, const std::set<ammotype> &ammo, const
             ret += units::to_kilojoule( carrier->get_power_level() );
         }
         if( has_flag( flag_USE_UPS ) ) {
-            ret += units::to_kilojoule( carrier->available_ups() );
+            ret += units::to_kilojoule( ccb::domains::character::available_ups( *(carrier) ) );
         }
     }
 
@@ -296,7 +298,7 @@ units::energy item::energy_remaining( const Character *carrier, bool ignoreExter
 
         // Extra power from UPS
         if( carrier != nullptr && has_flag( flag_USE_UPS ) ) {
-            ret += carrier->available_ups();
+            ret += ccb::domains::character::available_ups( *(carrier) );
         }
     };
 
@@ -580,12 +582,12 @@ int item::ammo_consume( int qty, map &here, const tripoint_bub_ms &pos, Characte
         units::energy wanted_energy = units::from_kilojoule( static_cast<std::int64_t>( qty ) );
 
         if( has_flag( flag_USE_UPS ) ) {
-            wanted_energy -= carrier->consume_ups( wanted_energy );
+            wanted_energy -= ccb::domains::character::consume_ups( *(carrier),  wanted_energy );
         }
 
         if( has_flag( flag_USES_BIONIC_POWER ) ) {
             units::energy bio_used = std::min( carrier->get_power_level(), wanted_energy );
-            carrier->mod_power_level( -bio_used );
+            ccb::domains::character::mod_power_level( *(carrier),  -bio_used );
             wanted_energy -= bio_used;
         }
 
@@ -648,13 +650,13 @@ units::energy item::energy_consume( units::energy qty, map *here, const tripoint
 
     // Consume UPS energy from various sources
     if( carrier != nullptr && has_flag( flag_USE_UPS ) ) {
-        qty -= carrier->consume_ups( qty );
+        qty -= ccb::domains::character::consume_ups( *(carrier),  qty );
     }
 
     // Consume bio energy
     if( carrier != nullptr && has_flag( flag_USES_BIONIC_POWER ) ) {
         units::energy bio_used = std::min( carrier->get_power_level(), qty );
-        carrier->mod_power_level( -bio_used );
+        ccb::domains::character::mod_power_level( *(carrier),  -bio_used );
         qty -= bio_used;
     }
 

@@ -68,6 +68,8 @@
 #include "vehicle_control.h"
 #include "vpart_range.h"
 #include "weather_type.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 reload_activity_actor::reload_activity_actor( item::reload_option &&opt, int extra_moves,
         bool owned ) : server_owned( owned )
@@ -112,7 +114,7 @@ bool reload_activity_actor::prepare_owned_turn( Character &who )
     }
     // Move the original item only after finding a pocket that fits its loaded
     // form. Ammunition remains untouched until the native activity advances.
-    auto destination = who.best_pocket( *loaded, target_loc.get_item(), false );
+    auto destination = ccb::domains::character::best_pocket( who,  *loaded, target_loc.get_item(), false );
     if( !destination.second ) {
         return false;
     }
@@ -361,7 +363,7 @@ void reload_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
     const std::vector<item_location> candidates =
-        who.find_ammo( *target_loc, /*empty=*/false, /*radius=*/ -1 );
+        ccb::domains::character::find_ammo( who,  *target_loc, /*empty=*/false, /*radius=*/ -1 );
     if( candidates.empty() ) {
         return;
     }

@@ -28,6 +28,7 @@
 #include "ret_val.h"
 #include "type_id.h"
 #include "value_ptr.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
 
@@ -674,7 +675,7 @@ TEST_CASE( "refit_item_inside_spillable_container", "[item][repair][container]" 
     // Setup starting equipment
     item_location tailorkit = setup_tailorkit( u );
     REQUIRE( u.wear_item( item( itype_backpack ) ) );
-    item_location backpack = u.top_items_loc().front();
+    item_location backpack = ccb::domains::character::top_items_loc( u ).front();
     item canvas_patch( itype_canvas_patch );
     u.i_add_or_drop( canvas_patch, 100 );
 

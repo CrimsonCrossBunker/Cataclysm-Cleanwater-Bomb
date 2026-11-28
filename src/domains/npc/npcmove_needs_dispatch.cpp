@@ -1,4 +1,5 @@
 #include "npc_internal.h"
+#include "domains/character/char_health_ops.h"
 
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const bionic_id bio_nanobots( "bio_nanobots" );
@@ -168,7 +169,7 @@ npc_action npc::address_needs( float danger )
     }
 
     // Extreme thirst or hunger, bypass safety check.
-    if( needs_food() && ( get_thirst() > 80 ||
+    if( ccb::domains::character::needs_food( *this ) && ( get_thirst() > 80 ||
                           get_stored_kcal() + metabolism_.stomach.get_calories() < get_healthy_kcal() * 0.75 ) ) {
         if( consume_food_from_camp() ) {
             return npc_noop;
@@ -218,7 +219,7 @@ npc_action npc::address_needs( float danger )
     // Extreme food/water pathing: the pre-gate block only consumed adjacent
     // resources. If extreme need persists and we passed the danger gate,
     // path to distant ground food or water deterministically.
-    if( needs_food() && ( get_thirst() > 80 ||
+    if( ccb::domains::character::needs_food( *this ) && ( get_thirst() > 80 ||
                           get_stored_kcal() + metabolism_.stomach.get_calories() < get_healthy_kcal() * 0.75 ) ) {
         for( scored_item &c : find_nearby_food() ) {
             if( square_dist( pos_bub(), c.loc.pos_bub( here ) ) <= 1 ) {
@@ -255,7 +256,7 @@ npc_action npc::address_needs( float danger )
 
     // Normal food/drink: camp -> inventory -> ground food -> terrain water.
     // All under the same random gate so ground never outranks camp/inventory.
-    if( needs_food() && one_in( 3 ) && ( get_thirst() > ccb::internal::npc_split::NPC_THIRST_CONSUME ||
+    if( ccb::domains::character::needs_food( *this ) && one_in( 3 ) && ( get_thirst() > ccb::internal::npc_split::NPC_THIRST_CONSUME ||
                                          get_hunger() > ccb::internal::npc_split::NPC_HUNGER_CONSUME ) ) {
         if( consume_food_from_camp() ) {
             return npc_noop;

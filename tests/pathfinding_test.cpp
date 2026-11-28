@@ -22,6 +22,8 @@
 #include "units.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const itype_id itype_test_heavy_boulder( "test_heavy_boulder" );
 
@@ -58,7 +60,7 @@ static vehicle *setup_grabbed_cart( avatar &dummy, map &here,
                                     const tripoint_rel_ms &grab_dir )
 {
     dummy.setpos( here, player_pos );
-    dummy.clear_destination();
+    ccb::domains::character::clear_destination( dummy );
 
     const tripoint_bub_ms cart_pos = player_pos + grab_dir;
     vehicle *cart = here.add_vehicle( vehicle_prototype_test_shopping_cart,
@@ -162,7 +164,7 @@ TEST_CASE( "grab_aware_routing_integration",
 
     SECTION( "without grab, normal routing" ) {
         dummy.setpos( here, start_pos );
-        dummy.clear_destination();
+        ccb::domains::character::clear_destination( dummy );
         dummy.grab( object_type::NONE );
 
         auto result = here.route( dummy.pos_bub(),
@@ -383,8 +385,8 @@ TEST_CASE( "route_with_grab_accounts_for_broken_wheels",
     // Set strength between healthy and broken requirements
     dummy.set_str_base( healthy_req + 1 );
     dummy.set_str_bonus( 0 );
-    REQUIRE( dummy.get_arm_str() >= healthy_req );
-    REQUIRE( dummy.get_arm_str() < broken_req );
+    REQUIRE( ccb::domains::character::get_arm_str( dummy ) >= healthy_req );
+    REQUIRE( ccb::domains::character::get_arm_str( dummy ) < broken_req );
 
     auto route = route_with_grab( here, dummy,
                                   pathfinding_target::adjacent( dest_pos ) );

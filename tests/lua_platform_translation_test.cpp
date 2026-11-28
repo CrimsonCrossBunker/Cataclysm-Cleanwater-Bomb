@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "avatar.h"
 #include "dialogue.h"
@@ -267,8 +268,8 @@ TEST_CASE( "lua_platform_dialogue_text_preserves_raw_bytes_context_and_native_rn
     npc beta;
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 4851 ), true );
-    beta.setID( character_id( 4852 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 4851 ), true );
+    ccb::domains::character::setID( beta,  character_id( 4852 ), true );
     platform::register_npc_handle_identity( beta );
     const on_out_of_scope retire_beta( [&]() {
         platform::retire_npc_handle_identity( beta );
@@ -537,8 +538,8 @@ TEST_CASE( "lua_platform_text_missing_participants_match_native_avatar_fallback"
     npc local_beta;
     local_alpha.normalize();
     local_beta.normalize();
-    local_alpha.setID( character_id( 4861 ), true );
-    local_beta.setID( character_id( 4862 ), true );
+    ccb::domains::character::setID( local_alpha,  character_id( 4861 ), true );
+    ccb::domains::character::setID( local_beta,  character_id( 4862 ), true );
     local_alpha.set_value( key, "local alpha" );
     local_beta.set_value( key, "local NPC" );
     platform::register_npc_handle_identity( local_beta );

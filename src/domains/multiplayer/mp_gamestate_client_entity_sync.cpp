@@ -56,6 +56,7 @@
 #include "mp_log.h"
 #include "memory_fast.h"
 #include "type_id.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -111,7 +112,7 @@ void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &
     if( !mp_session().client_host_spawned ) {
         shared_ptr_fast<npc> host_npc = make_shared_fast<npc>();
         host_npc->normalize();
-        host_npc->setID( g->assign_npc_id() );
+        ccb::domains::character::setID( *(host_npc),  g->assign_npc_id() );
         host_npc->set_value( "mp_proxy", std::string( "1" ) );
         host_npc->identity().name = name.empty() ? "host" : name;
         host_npc->spawn_at_precise( abs_pos );

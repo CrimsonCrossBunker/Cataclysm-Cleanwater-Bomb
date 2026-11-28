@@ -47,6 +47,7 @@
 #include "type_id.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "widget.h"
+#include "domains/character/char_movement_ops.h"
 
 //TODO: Use these variables again later to enhance the limb health widget.
 //static const efftype_id effect_got_checked( "got_checked" );
@@ -184,7 +185,7 @@ void overmap_ui::draw_overmap_chunk( const catacurses::window &w_minimap, const 
     const int start_x = start_input.x;
     const point mid( width / 2, height / 2 );
     map &here = get_map();
-    const int sight_points = you.overmap_modified_sight_range( g->light_level( you.posz() ) );
+    const int sight_points = ccb::domains::character::overmap_modified_sight_range( you,  g->light_level( you.posz() ) );
 
     oter_display_options opts( global_omt, sight_points );
     if( !targ.is_invalid() ) {
@@ -237,7 +238,7 @@ void overmap_ui::draw_overmap_chunk_imgui( const avatar &you, const tripoint_abs
     // Map is centered on curs - typically player's global_omt_location
     const tripoint_abs_omt targ = you.get_active_mission_target();
     bool drew_mission = targ.is_invalid();
-    const int sight_points = you.overmap_sight_range( g->light_level( you.posz() ) );
+    const int sight_points = ccb::domains::character::overmap_sight_range( you,  g->light_level( you.posz() ) );
 
     // i scans across width, with 0 in the middle(ish)
     //     -(w/2) ... w-(w/2)-1
@@ -297,7 +298,7 @@ void overmap_ui::draw_overmap_chunk_imgui( const avatar &you, const tripoint_abs
             bool show_hordes = i < -1 || i > 1 || j < -1 || j > 1;
             int horde_size = overmap_buffer.get_horde_size( omp );
             if( show_hordes && horde_size >= HORDE_VISIBILITY_SIZE &&
-                seen && you.overmap_los( omp, sight_points ) ) {
+                seen && ccb::domains::character::overmap_los( you,  omp, sight_points ) ) {
                 const char *horde = horde_size > HORDE_VISIBILITY_SIZE * 2 ? "Z" : "z";
                 ImGui::TextColored( c_green, "%s", horde );
                 ImGui::SameLine( 0, 0 );

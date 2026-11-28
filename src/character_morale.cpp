@@ -24,6 +24,8 @@
 #include "point.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 struct itype;
 
@@ -46,19 +48,19 @@ static const trait_id trait_NOMAD3( "NOMAD3" );
 static const trait_id trait_PROF_FOODP( "PROF_FOODP" );
 static const trait_id trait_THRESH_SPECIES_RAVENFOLK( "THRESH_SPECIES_RAVENFOLK" );
 
-void Character::update_morale()
+void ccb::domains::character::update_morale( Character &char_self )
 {
-    mind_.morale->decay( 1_minutes );
-    apply_persistent_morale();
+    char_self.mind().morale->decay( 1_minutes );
+    ccb::domains::character::apply_persistent_morale( char_self );
 }
 
-void Character::hoarder_morale_penalty()
+void ccb::domains::character::hoarder_morale_penalty( Character &char_self )
 {
     units::volume no_penalty_volume = 8000_ml;
     units::volume total_volume = 0_ml;
 
-    std::vector<item_pocket *> top_pockets = inventory_.weapon.get_container_pockets();
-    for( item &it : inventory_.worn.worn ) {
+    std::vector<item_pocket *> top_pockets = char_self.inventory_state().weapon.get_container_pockets();
+    for( item &it : char_self.inventory_state().worn.worn_items() ) {
         std::vector<item_pocket *> worn_pockets = it.get_container_pockets();
         top_pockets.insert( top_pockets.end(), worn_pockets.begin(), worn_pockets.end() );
     }
@@ -81,27 +83,27 @@ void Character::hoarder_morale_penalty()
         pen = pen - 20 ;
     }
 
-    if( has_effect( effect_took_xanax ) ) {
+    if( char_self.has_effect( effect_took_xanax ) ) {
         pen = pen / 7;
-    } else if( has_trait( trait_THRESH_SPECIES_RAVENFOLK ) ) {
+    } else if( char_self.has_trait( trait_THRESH_SPECIES_RAVENFOLK ) ) {
         pen = pen / 4;
-    } else if( has_effect( effect_took_prozac ) ) {
+    } else if( char_self.has_effect( effect_took_prozac ) ) {
         pen = pen / 2;
     }
     if( pen > 0 ) {
-        add_morale( morale_perm_hoarder, -pen, -pen, 1_minutes, 1_minutes, true );
+        char_self.add_morale( morale_perm_hoarder, -pen, -pen, 1_minutes, 1_minutes, true );
     }
 }
 
-void Character::apply_persistent_morale()
+void ccb::domains::character::apply_persistent_morale( Character &char_self )
 {
     // Hoarders get a morale penalty if they're not carrying a full inventory.
-    if( has_trait( trait_HOARDER ) ) {
-        hoarder_morale_penalty();
+    if( char_self.has_trait( trait_HOARDER ) ) {
+        ccb::domains::character::hoarder_morale_penalty( char_self );
     }
     // Nomads get a morale penalty if they stay near the same overmap tiles too long.
-    if( has_trait( trait_NOMAD ) || has_trait( trait_NOMAD2 ) || has_trait( trait_NOMAD3 ) ) {
-        const tripoint_abs_omt ompos = pos_abs_omt();
+    if( char_self.has_trait( trait_NOMAD ) || char_self.has_trait( trait_NOMAD2 ) || char_self.has_trait( trait_NOMAD3 ) ) {
+        const tripoint_abs_omt ompos = char_self.pos_abs_omt();
         float total_time = 0.0f;
         // Check how long we've stayed in any overmap tile within 5 of us.
         const int max_dist = 5;
@@ -110,8 +112,8 @@ void Character::apply_persistent_morale()
             if( dist > max_dist ) {
                 continue;
             }
-            const auto iter = progression_.overmap_time.find( pos.xy() );
-            if( iter == progression_.overmap_time.end() ) {
+            const auto iter = char_self.progression().overmap_time.find( pos.xy() );
+            if( iter == char_self.progression().overmap_time.end() ) {
                 continue;
             }
             // Count time in own tile fully, tiles one away as 4/5, tiles two away as 3/5, etc.
@@ -121,11 +123,11 @@ void Character::apply_persistent_morale()
         int max_unhappiness;
         float min_time;
         float max_time;
-        if( has_trait( trait_NOMAD ) ) {
+        if( char_self.has_trait( trait_NOMAD ) ) {
             max_unhappiness = 20;
             min_time = to_moves<float>( 12_hours );
             max_time = to_moves<float>( 1_days );
-        } else if( has_trait( trait_NOMAD2 ) ) {
+        } else if( char_self.has_trait( trait_NOMAD2 ) ) {
             max_unhappiness = 40;
             min_time = to_moves<float>( 4_hours );
             max_time = to_moves<float>( 8_hours );
@@ -138,24 +140,24 @@ void Character::apply_persistent_morale()
         const float t = ( total_time - min_time ) / ( max_time - min_time );
         const int pen = std::ceil( lerp_clamped( 0, max_unhappiness, t ) );
         if( pen > 0 ) {
-            add_morale( morale_perm_nomad, -pen, -pen, 1_minutes, 1_minutes, true );
+            char_self.add_morale( morale_perm_nomad, -pen, -pen, 1_minutes, 1_minutes, true );
         }
     }
 
-    if( has_trait( trait_PROF_FOODP ) ) {
+    if( char_self.has_trait( trait_PROF_FOODP ) ) {
         // Losing your face is distressing
-        if( !( is_wearing( itype_foodperson_mask ) ||
-               is_wearing( itype_foodperson_mask_on ) ) ) {
-            add_morale( morale_perm_noface, -20, -20, 1_minutes, 1_minutes, true );
-        } else if( is_wearing( itype_foodperson_mask ) ||
-                   is_wearing( itype_foodperson_mask_on ) ) {
-            rem_morale( morale_perm_noface );
+        if( !( char_self.is_wearing( itype_foodperson_mask ) ||
+               char_self.is_wearing( itype_foodperson_mask_on ) ) ) {
+            char_self.add_morale( morale_perm_noface, -20, -20, 1_minutes, 1_minutes, true );
+        } else if( char_self.is_wearing( itype_foodperson_mask ) ||
+                   char_self.is_wearing( itype_foodperson_mask_on ) ) {
+            char_self.rem_morale( morale_perm_noface );
         }
 
-        if( is_wearing( itype_foodperson_mask_on ) ) {
-            add_morale( morale_perm_fpmode_on, 10, 10, 1_minutes, 1_minutes, true );
+        if( char_self.is_wearing( itype_foodperson_mask_on ) ) {
+            char_self.add_morale( morale_perm_fpmode_on, 10, 10, 1_minutes, 1_minutes, true );
         } else {
-            rem_morale( morale_perm_fpmode_on );
+            char_self.rem_morale( morale_perm_fpmode_on );
         }
     }
 }
@@ -187,9 +189,9 @@ void Character::clear_morale()
     mind_.morale->clear();
 }
 
-bool Character::has_morale_to_read() const
+bool ccb::domains::character::has_morale_to_read( const Character &char_self )
 {
-    return get_morale_level() >= -40;
+    return char_self.get_morale_level() >= -40;
 }
 
 void outfit::check_and_recover_morale( player_morale &test_morale ) const
@@ -205,7 +207,7 @@ void Character::check_and_recover_morale()
 
     inventory_.worn.check_and_recover_morale( test_morale );
 
-    for( const trait_id &mut : get_functioning_mutations() ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
         test_morale.on_mutation_gain( mut );
     }
 
@@ -224,7 +226,7 @@ void Character::check_and_recover_morale()
     test_morale.on_stat_change( "perceived_pain", get_perceived_pain() );
     test_morale.on_stat_change( "radiation", get_rad() );
 
-    apply_persistent_morale();
+    ccb::domains::character::apply_persistent_morale( *this );
 
     if( !mind_.morale->consistent_with( test_morale ) ) {
 
@@ -237,12 +239,12 @@ void Character::check_and_recover_morale()
     }
 }
 
-void Character::disp_morale()
+void ccb::domains::character::disp_morale( Character &char_self )
 {
-    int equilibrium = calc_focus_equilibrium();
+    int equilibrium = ccb::domains::character::calc_focus_equilibrium( char_self );
 
     int sleepiness_penalty = 0;
-    const int sleepiness_cap = focus_equilibrium_sleepiness_cap( equilibrium );
+    const int sleepiness_cap = ccb::domains::character::focus_equilibrium_sleepiness_cap( char_self,  equilibrium );
 
     if( sleepiness_cap < equilibrium ) {
         sleepiness_penalty = equilibrium - sleepiness_cap;
@@ -250,9 +252,9 @@ void Character::disp_morale()
     }
 
     int pain_penalty = 0;
-    if( get_perceived_pain() && !has_trait( trait_CENOBITE ) ) {
-        pain_penalty = calc_focus_equilibrium( true ) - equilibrium - sleepiness_penalty;
+    if( char_self.get_perceived_pain() && !char_self.has_trait( trait_CENOBITE ) ) {
+        pain_penalty = ccb::domains::character::calc_focus_equilibrium( char_self,  true ) - equilibrium - sleepiness_penalty;
     }
 
-    mind_.morale->display( equilibrium, pain_penalty, sleepiness_penalty );
+    char_self.mind().morale->display( equilibrium, pain_penalty, sleepiness_penalty );
 }

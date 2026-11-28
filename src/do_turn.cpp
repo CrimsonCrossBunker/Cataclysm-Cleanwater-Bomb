@@ -94,6 +94,11 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 class Creature;
 
@@ -334,7 +339,7 @@ void handle_key_blocking_activity( int timeout )
             if( u.mind().activity.is_interruptible_with_kb() ) {
                 if( cata_mp::is_client_mode() ) {
                     u.cancel_activity();
-                    u.abort_automove();
+                    ccb::domains::character::abort_automove( u );
                     u.resume_backlog_activity();
                 } else {
                     g->cancel_activity_query( _( "Confirm:" ) );
@@ -351,7 +356,7 @@ void handle_key_blocking_activity( int timeout )
         } else if( action == "player_data" ) {
             u.disp_info( true );
         } else if( action == "morale" ) {
-            u.disp_morale();
+            ccb::domains::character::disp_morale( u );
         } else if( action == "messages" ) {
             Messages::display_messages();
         } else if( action == "help" ) {
@@ -410,15 +415,15 @@ void process_npc_sounds( game &owner, avatar &host )
 
 void update_character_environment( Character &u )
 {
-    u.update_bodytemp();
+    ccb::domains::character::update_bodytemp( u );
     {
         weather_manager &weather = get_weather();
-        u.update_body_wetness( *weather.weather_precise );
-        u.apply_wetness_morale( weather.temperature );
+        ccb::domains::character::update_body_wetness( u,  *weather.weather_precise );
+        ccb::domains::character::apply_wetness_morale( u,  weather.temperature );
     }
 
     if( calendar::once_every( 1_minutes ) ) {
-        u.update_morale();
+        ccb::domains::character::update_morale( u );
     }
 }
 
@@ -573,8 +578,8 @@ static void monmove( game &g_inst, avatar &u )
         if( !critter.is_dead() && !critter.is_hallucination() &&
             rl_dist( u.pos_abs(), critter.pos_abs() ) < u.enchantment_cache->modify_value(
                 enchant_vals::mod::MOTION_ALARM, 0 ) ) {
-            if( u.has_active_bionic( bio_alarm ) ) {
-                u.mod_power_level( -bio_alarm->power_trigger );
+            if( ccb::domains::character::has_active_bionic( u,  bio_alarm ) ) {
+                ccb::domains::character::mod_power_level( u,  -bio_alarm->power_trigger );
                 add_msg( m_warning, _( "Your motion alarm goes off!" ) );
                 g_inst.cancel_activity_or_ignore_query( distraction_type::motion_alarm,
                                                         _( "Your motion alarm goes off!" ) );
@@ -657,7 +662,7 @@ static void monmove( game &g_inst, avatar &u )
         int real_count = 0;
         const int count_limit = std::max( 10, guy.get_moves() / 64 );
         if( guy.is_mounted() ) {
-            guy.check_mount_is_spooked();
+            ccb::domains::character::check_mount_is_spooked( guy );
         }
         m.creature_in_field( guy );
         if( player_controlled ) {
@@ -1030,7 +1035,7 @@ void game::simulate_turn_prefix()
     mission::process_all();
     map &m = get_map();
     if( calendar::once_every( 1_days ) && !u.in_sleep_state() ) {
-        u.maybe_gain_insensitivity();
+        ccb::domains::character::maybe_gain_insensitivity( u );
     }
     // If controlling a vehicle that is owned by someone else
     if( calendar::once_every( 1_minutes ) ) {
@@ -1047,12 +1052,12 @@ void game::simulate_turn_prefix()
     if( !cata_mp::is_client_mode() &&
         ( m.impassable( u.pos_bub() ) && !m.impassable_field_at( u.pos_bub() ) ) &&
         !m.has_flag( ter_furn_flag::TFLAG_CLIMBABLE, u.pos_bub() ) ) {
-        u.stagger();
+        ccb::domains::character::stagger( u );
     }
 
     // If riding a horse - chance to spook
     if( u.is_mounted() ) {
-        u.check_mount_is_spooked();
+        ccb::domains::character::check_mount_is_spooked( u );
     }
     overmapbuffer &omb = overmap_buffer;
     if( calendar::once_every( 1_days ) ) {
@@ -1154,7 +1159,7 @@ bool game::do_avatar_action_loop()
                 explosion_handler::process_explosions();
                 sounds::process_sound_markers( &u );
                 if( !u.mind().activity && uquit != QUIT_WATCH
-                    && ( !u.has_distant_destination() || calendar::once_every( 10_seconds ) ) ) {
+                    && ( !ccb::domains::character::has_distant_destination( u ) || calendar::once_every( 10_seconds ) ) ) {
                     render_mid_step( u, m, last_memorized_pos );
                 }
 
@@ -1167,7 +1172,7 @@ bool game::do_avatar_action_loop()
                     save_pending_dimension_checkpoint();
                     if( handle_action() ) {
                         ++moves_since_last_save;
-                        u.action_taken();
+                        ccb::domains::character::action_taken( u );
                         if( cata_mp::is_hosting() ) {
                             cata_mp::host_broadcast_post_action();
                         }
@@ -1292,7 +1297,7 @@ void game::simulate_turn_suffix()
     overmapbuffer &omb = overmap_buffer;
     // No-scent debug mutation has to be processed here or else it takes time to start working
     if( !u.has_flag( json_flag_NO_SCENT ) ) {
-        scent.set( u.pos_bub(), u.body_state().scent, u.get_type_of_scent() );
+        scent.set( u.pos_bub(), u.body_state().scent, ccb::domains::character::get_type_of_scent( u ) );
         omb.set_scent( u.pos_abs_omt(), u.body_state().scent );
     }
     scent.update( u.pos_bub(), m );
@@ -1322,7 +1327,7 @@ void game::simulate_turn_suffix()
                                              player_controls() ) ) {
                 const tripoint_bub_ms position = actor->pos_bub( terrain );
                 if( !actor->has_flag( json_flag_NO_SCENT ) ) {
-                    region.scent->set( position, actor->body_state().scent, actor->get_type_of_scent() );
+                    region.scent->set( position, actor->body_state().scent, ccb::domains::character::get_type_of_scent( *(actor) ) );
                     omb.set_scent( actor->pos_abs_omt(), actor->body_state().scent );
                 }
                 region.scent->update( position, terrain );
@@ -1392,7 +1397,7 @@ void game::simulate_turn_suffix()
             if( guy.has_native_player_control() ) {
                 continue; // Already advanced with the owned character above.
             }
-            guy.update_morale();
+            ccb::domains::character::update_morale( guy );
             guy.check_and_recover_morale();
         }
     }

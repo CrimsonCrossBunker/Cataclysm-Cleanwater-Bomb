@@ -1,4 +1,6 @@
 #include "npc_internal.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_lsd( "lsd" );
 static const itype_id itype_thorazine( "thorazine" );
@@ -50,7 +52,7 @@ void npc::find_item()
     }
     double best_value = is_player_ally() ? 0.0 : minimum_item_value();
     // Not perfect, but has to mirror pickup code
-    units::volume volume_allowed = free_space();
+    units::volume volume_allowed = ccb::domains::character::free_space( *this );
     units::mass   weight_allowed = weight_capacity() - weight_carried();
     // For some reason range limiting by vision doesn't work properly
     const int range = 6;
@@ -377,7 +379,7 @@ static std::list<item> npc_pickup_from_stack( npc &who, T &items )
             item part( it );
             if( part.count_by_charges() ) {
                 quantity = std::min( { quantity,
-                                       part.charges_per_volume( who.free_space() ),
+                                       part.charges_per_volume( ccb::domains::character::free_space( who ) ),
                                        part.charges_per_weight( who.weight_capacity() - who.weight_carried() ) } );
                 if( quantity <= 0 ) {
                     ++iter;
@@ -385,7 +387,8 @@ static std::list<item> npc_pickup_from_stack( npc &who, T &items )
                 }
                 part.charges = quantity;
             }
-            if( !who.can_stash( part ) || part.weight() > who.weight_capacity() - who.weight_carried() ) {
+            if( !ccb::domains::character::can_stash( who, part ) ||
+                part.weight() > who.weight_capacity() - who.weight_carried() ) {
                 ++iter;
                 continue;
             }
@@ -418,21 +421,21 @@ bool npc::can_take_that( const item &it )
     if( is_player_ally() && it.count_by_charges() ) {
         const int quantity = has_item_whitelist() && item_whitelisted( it ) ? it.charges :
                              autonomous_pickup_quantity( it );
-        const int fitting = std::min( { quantity, it.charges_per_volume( free_space() ),
+        const int fitting = std::min( { quantity, it.charges_per_volume( ccb::domains::character::free_space( *this ) ),
                                         it.charges_per_weight( weight_capacity() - weight_carried() ) } );
         if( fitting <= 0 || ( it.made_of_from_type( phase_id::LIQUID ) && !it.is_frozen_liquid() ) ) {
             return false;
         }
         item part( it );
         part.charges = fitting;
-        return can_stash( part );
+        return ccb::domains::character::can_stash( *this,  part );
     }
     bool good = false;
 
     auto weight_allowed = weight_capacity() - weight_carried();
 
     if( !it.made_of_from_type( phase_id::LIQUID ) && ( it.weight() <= weight_allowed ) &&
-        can_stash( it ) ) {
+        ccb::domains::character::can_stash( *this,  it ) ) {
         good = true;
     }
 
@@ -450,7 +453,7 @@ bool npc::wants_take_that( const item &it )
 
     item &weap = get_wielded_item() ? *get_wielded_item() : null_item_reference();
     if( ( ( !whitelisting && value( it ) > min_value ) || item_whitelisted( it ) ) ||
-        evaluate_weapon( it ) > evaluate_weapon( weap ) ) {
+        ccb::domains::character::evaluate_weapon( *this,  it ) > ccb::domains::character::evaluate_weapon( *this,  weap ) ) {
         good = true;
     }
 

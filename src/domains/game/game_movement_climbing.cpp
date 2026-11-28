@@ -107,6 +107,10 @@
 #include "walking.h"
 #include "weakpoint.h"
 #include "weather.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -215,7 +219,7 @@ float game::slip_down_chance( const Character &who, climb_maneuver, climbing_aid
     add_msg_debug( debugmode::DF_GAME, "Slip chance after stat modifiers %.0f%%", slip );
 
     // Apply limb score penalties - grip, arm strength and footing are all relevant
-    slip /= who.get_modifier( character_modifier_slip_prevent_mod );
+    slip /= ccb::domains::character::get_modifier( who,  character_modifier_slip_prevent_mod );
     add_msg_debug( debugmode::DF_GAME, "Slipping chance after limb scores %.0f%%", slip );
 
     // Being weighed down makes it easier for you to slip.
@@ -368,7 +372,7 @@ std::optional<std::string> game::climb_down_prompt( Character &you,
     const int effective_easy_climb_back_up =
         ccb::internal::game_split::effective_vehicle_ladder_climb_height( aid, conditions,
             aid.down.easy_climb_back_up );
-    int estimated_climb_cost = you.climbing_cost( tripoint_bub_ms( fall.pos_bottom() ), examp );
+    int estimated_climb_cost = ccb::domains::character::climbing_cost( you,  tripoint_bub_ms( fall.pos_bottom() ), examp );
     const float fall_mod = you.fall_damage_mod();
     add_msg_debug( debugmode::DF_IEXAMINE, "Climb cost %d", estimated_climb_cost );
     add_msg_debug( debugmode::DF_IEXAMINE, "Fall damage modifier %.2f", fall_mod );
@@ -547,8 +551,8 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     if( !at_origin() || !can_climb_down_using( you, examp, aid_id ) ) {
         return;
     }
-    you.set_activity_level( ACTIVE_EXERCISE );
-    float weary_mult = 1.0f / you.exertion_adjusted_move_multiplier( ACTIVE_EXERCISE );
+    ccb::domains::character::set_activity_level( you,  ACTIVE_EXERCISE );
+    float weary_mult = 1.0f / ccb::domains::character::exertion_adjusted_move_multiplier( you,  ACTIVE_EXERCISE );
 
     you.mod_moves( -to_moves<int>( 1_seconds + 1_seconds * fall_mod ) * weary_mult );
     you.setpos( here, examp, false );
@@ -678,7 +682,7 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
         if( you.has_flag( json_flag_WATERWALKING ) ) {
             you.add_msg_if_player( _( "You climb down and stand on the water's surface." ) );
         } else {
-            you.set_underwater( true );
+            ccb::domains::character::set_underwater( you,  true );
             water_affect_items( you );
             you.add_msg_if_player( _( "You climb down and dive underwater." ) );
         }

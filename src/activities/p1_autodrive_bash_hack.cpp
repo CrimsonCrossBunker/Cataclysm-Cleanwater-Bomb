@@ -51,6 +51,9 @@
 #include "vehicle_control.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
@@ -194,7 +197,7 @@ void bash_activity_actor::do_turn( player_activity &act, Character &who )
     while( who.get_moves() > 0 ) {
         tripoint_bub_ms position = owned ? here.get_bub( *owned_target ) : target;
         const int moves = who.get_moves();
-        const Character::smash_result result = who.smash( here, position, theft );
+        const Character::smash_result result = ccb::domains::character::smash( who,  here, position, theft );
         if( !actor || !context || who.mind().activity.identity_generation() != generation ) {
             return;
         }
@@ -350,7 +353,7 @@ static int hack_level( const Character &who, item_location &tool )
     // 4 int stat is worth 1 computer skill here
     ///\EFFECT_INT increases success chance of hacking
     // tool_quality_modifier may increase or reduce the success chance of hacking
-    return round( who.get_greater_skill_or_knowledge_level( skill_computer ) + tool_quality_modifier +
+    return round( ccb::domains::character::get_greater_skill_or_knowledge_level( who,  skill_computer ) + tool_quality_modifier +
                   static_cast<float>
                   ( who.get_int() ) / 2.0f - 8 );
 }
@@ -522,7 +525,7 @@ void bookbinder_copy_activity_actor::finish( player_activity &act, Character &p 
             writing_tools.emplace_back( tool->typeId(), 1 );
         }
 
-        p.consume_tools( writing_tools, pages );
+        ccb::domains::character::consume_tools( p,  writing_tools, pages );
         book_binder->put_in( item( itype_paper, calendar::turn, pages ),
                              pocket_type::MAGAZINE );
     } else {
@@ -608,7 +611,7 @@ void hotwire_car_activity_actor::finish( player_activity &act, Character &who )
     map &here = get_map();
     vehicle &veh = *found;
 
-    int skill = round( who.get_average_skill_level( skill_mechanics ) );
+    int skill = round( ccb::domains::character::get_average_skill_level( who,  skill_mechanics ) );
     if( skill > rng( 1, 6 ) ) {
         // Success
         who.add_msg_if_player( _( "You found the wire that starts the engine." ) );

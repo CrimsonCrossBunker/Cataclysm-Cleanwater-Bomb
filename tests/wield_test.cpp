@@ -25,6 +25,8 @@
 #include "point.h"
 #include "ret_val.h"
 #include "type_id.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const itype_id itype_aspirin( "aspirin" );
 static const itype_id itype_backpack( "backpack" );
@@ -45,7 +47,7 @@ static constexpr point_bub_ms player_pos{ 50, 50 };
 static void wield_check_from_inv( avatar &guy, const itype_id &item_name, const int expected_moves )
 {
     guy.remove_weapon();
-    guy.clear_worn();
+    ccb::domains::character::clear_worn( guy );
     item spawned_item( item_name, calendar::turn, 1 );
     item backpack( itype_backpack );
     REQUIRE( backpack.can_contain( spawned_item ).success() );
@@ -88,13 +90,13 @@ TEST_CASE( "wool_gloves_preserve_two_handed_wielding", "[wield]" )
          } ) {
         guy.set_part_hp_cur( hand, guy.get_part_hp_max( hand ) / 2 );
     }
-    REQUIRE( guy.has_two_arms_lifting() );
+    REQUIRE( ccb::domains::character::has_two_arms_lifting( guy ) );
     REQUIRE( guy.can_wield( tool ).success() );
     guy.wear_item( item( itype_gloves_wool ) );
-    CHECK( guy.has_two_arms_lifting() );
+    CHECK( ccb::domains::character::has_two_arms_lifting( guy ) );
     CHECK( guy.can_wield( tool ).success() );
     guy.set_part_hp_cur( bodypart_id( "arm_l" ), 0 );
-    CHECK_FALSE( guy.has_two_arms_lifting() );
+    CHECK_FALSE( ccb::domains::character::has_two_arms_lifting( guy ) );
     CHECK_FALSE( guy.can_wield( tool ).success() );
 }
 
@@ -114,7 +116,7 @@ TEST_CASE( "Wield_test", "[wield]" )
     avatar &player = get_avatar();
     player.setpos( here, {player_pos.x(), player_pos.y(), 0} );
     player.set_body();
-    player.clear_worn();
+    ccb::domains::character::clear_worn( player );
     player.remove_weapon();
 
     GIVEN( "A Player" ) {
@@ -384,7 +386,7 @@ TEST_CASE( "Wield_test", "[wield]" )
             }
 
             AND_WHEN( "trying and wield another item" ) {
-                REQUIRE_FALSE( guy.can_stash( *weapon ) );
+                REQUIRE_FALSE( ccb::domains::character::can_stash( guy,  *weapon ) );
                 REQUIRE( guy.wield( knife_combat ) );
                 THEN( "wield the other item" ) {
                     REQUIRE( guy.get_wielded_item() );

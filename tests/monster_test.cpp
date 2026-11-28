@@ -70,6 +70,8 @@
 #include "damage.h"
 #include "messages.h"
 #include "monster_local_cache.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 using move_statistics = statistics<int>;
 
@@ -243,7 +245,7 @@ static int can_catch_player( const std::string &monster_type, const tripoint &di
     REQUIRE( g->num_creatures() == 1 ); // the player
     Character &test_player = get_player_character();
     // Strip off any potentially encumbering clothing.
-    test_player.remove_worn_items_with( []( item & ) {
+    ccb::domains::character::remove_worn_items_with( test_player,  []( item & ) {
         return true;
     } );
 
@@ -738,8 +740,8 @@ TEST_CASE( "mounting_a_tied_mount_clears_its_leash_state", "[monster][mount]" )
     REQUIRE( horse.has_effect( effect_leashed ) );
     REQUIRE( horse.has_effect( effect_monster_saddled ) );
 
-    player.mount_creature( horse );
-    player.forced_dismount();
+    ccb::domains::character::mount_creature( player,  horse );
+    ccb::domains::character::forced_dismount( player );
 
     CHECK( player.has_amount( itype_rope_30, 1 ) );
     CHECK_FALSE( horse.tied_item );
@@ -924,11 +926,11 @@ TEST_CASE( "mech_mounting_does_not_require_animal_riding", "[monster][mount][rid
     REQUIRE_FALSE( mech.has_flag( mon_flag_PET_MOUNTABLE ) );
     player.set_skill_level( skill_swimming, 0 );
 
-    REQUIRE( player.try_mount_creature( mech ) );
+    REQUIRE( ccb::domains::character::try_mount_creature( player,  mech ) );
     CHECK( player.is_mounted() );
     CHECK( player.body_state().mounted_creature.get() == &mech );
     CHECK( player.get_skill_level( skill_swimming ) == 0 );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "unrestorable_pet_equipment_survives_loading", "[monster][pet_equipment][save]" )
@@ -1013,25 +1015,25 @@ TEST_CASE( "athletics_reduces_mounted_movement_cost", "[monster][mount][riding]"
     avatar &player = get_avatar();
     monster &horse = spawn_test_monster( "mon_horse", player.pos_bub() + tripoint::east );
     horse.friendly = -1;
-    player.mount_creature( horse );
+    ccb::domains::character::mount_creature( player,  horse );
 
     player.set_skill_level( skill_swimming, 0 );
     player.set_movement_mode( move_mode_walk );
-    CHECK( player.mount_speed() == Approx( 200.0 ).epsilon( 0.01 ) );
-    const double walk_kmh = 3.6 * player.mount_speed() / player.run_cost( 100, false );
+    CHECK( ccb::domains::character::mount_speed( player ) == Approx( 200.0 ).epsilon( 0.01 ) );
+    const double walk_kmh = 3.6 * ccb::domains::character::mount_speed( player ) / ccb::domains::character::run_cost( player,  100, false );
     CHECK( walk_kmh > 6.0 );
     CHECK( walk_kmh < 9.0 );
     player.set_movement_mode( move_mode_run );
-    CHECK( player.mount_speed() == Approx( 250.0 ).epsilon( 0.01 ) );
-    const double trot_kmh = 3.6 * player.mount_speed() / player.run_cost( 100, false );
+    CHECK( ccb::domains::character::mount_speed( player ) == Approx( 250.0 ).epsilon( 0.01 ) );
+    const double trot_kmh = 3.6 * ccb::domains::character::mount_speed( player ) / ccb::domains::character::run_cost( player,  100, false );
     CHECK( trot_kmh > 15.0 );
     CHECK( trot_kmh < 23.0 );
-    const int untrained_cost = player.run_cost( 100, false );
+    const int untrained_cost = ccb::domains::character::run_cost( player,  100, false );
     player.set_skill_level( skill_swimming, 10 );
-    const int expert_cost = player.run_cost( 100, false );
+    const int expert_cost = ccb::domains::character::run_cost( player,  100, false );
 
     CHECK( expert_cost < untrained_cost );
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "athletics_and_bridle_reduce_mount_spook_chance",
@@ -1044,20 +1046,20 @@ TEST_CASE( "athletics_and_bridle_reduce_mount_spook_chance",
     avatar &player = get_avatar();
     monster &horse = spawn_test_monster( "mon_horse", player.pos_bub() + tripoint::east );
     horse.friendly = -1;
-    player.mount_creature( horse );
+    ccb::domains::character::mount_creature( player,  horse );
     monster &threat = spawn_test_monster( "mon_zombie_hulk",
                                           player.pos_bub() + tripoint::east );
 
     player.set_skill_level( skill_swimming, 0 );
-    const double untrained_chance = player.mount_spook_chance( threat );
-    const double tamed_refusal_chance = player.mount_move_refusal_chance( threat );
+    const double untrained_chance = ccb::domains::character::mount_spook_chance( player,  threat );
+    const double tamed_refusal_chance = ccb::domains::character::mount_move_refusal_chance( player,  threat );
     REQUIRE( untrained_chance > 1.0 );
     CHECK( tamed_refusal_chance > 0.0 );
     CHECK( tamed_refusal_chance < 100.0 );
 
     horse.friendly = 0;
-    const double untamed_spook_chance = player.mount_spook_chance( threat );
-    const double untamed_refusal_chance = player.mount_move_refusal_chance( threat );
+    const double untamed_spook_chance = ccb::domains::character::mount_spook_chance( player,  threat );
+    const double untamed_refusal_chance = ccb::domains::character::mount_move_refusal_chance( player,  threat );
     CHECK( untrained_chance ==
            Approx( untamed_spook_chance * get_riding_config().tamed_mount_fear_multiplier ) );
     CHECK( tamed_refusal_chance ==
@@ -1066,19 +1068,19 @@ TEST_CASE( "athletics_and_bridle_reduce_mount_spook_chance",
 
     REQUIRE( horse.equip_pet_equipment( pet_slot_bridle,
                                         item( itype_horse_bridle ) ) );
-    const double bridled_chance = player.mount_spook_chance( threat );
-    const double bridled_refusal_chance = player.mount_move_refusal_chance( threat );
+    const double bridled_chance = ccb::domains::character::mount_spook_chance( player,  threat );
+    const double bridled_refusal_chance = ccb::domains::character::mount_move_refusal_chance( player,  threat );
     CHECK( bridled_chance < untrained_chance );
     CHECK( bridled_refusal_chance < tamed_refusal_chance );
 
     player.set_skill_level( skill_swimming, 10 );
-    const double skilled_bridled_chance = player.mount_spook_chance( threat );
-    const double skilled_refusal_chance = player.mount_move_refusal_chance( threat );
+    const double skilled_bridled_chance = ccb::domains::character::mount_spook_chance( player,  threat );
+    const double skilled_refusal_chance = ccb::domains::character::mount_move_refusal_chance( player,  threat );
     CHECK( skilled_bridled_chance < bridled_chance );
     CHECK( skilled_bridled_chance == Approx( 0.1 ) );
     CHECK( skilled_refusal_chance == Approx( 0.1 ) );
 
-    player.forced_dismount();
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "horseshoes_reduce_mounted_movement_cost", "[monster][mount][pet_equipment]" )
@@ -1091,17 +1093,17 @@ TEST_CASE( "horseshoes_reduce_mounted_movement_cost", "[monster][mount][pet_equi
     monster &horse = spawn_test_monster( "mon_horse", player.pos_bub() + tripoint::east );
     horse.friendly = -1;
     player.set_skill_level( skill_swimming, 0 );
-    player.mount_creature( horse );
-    const int bare_cost = player.run_cost( 100, false );
+    ccb::domains::character::mount_creature( player,  horse );
+    const int bare_cost = ccb::domains::character::run_cost( player,  100, false );
 
     REQUIRE( horse.equip_pet_equipment( pet_slot_horseshoes,
                                         item( itype_fitted_horseshoes ) ) );
-    const int shod_cost = player.run_cost( 100, false );
+    const int shod_cost = ccb::domains::character::run_cost( player,  100, false );
     CHECK( shod_cost < bare_cost );
 
     REQUIRE( horse.remove_pet_equipment( pet_slot_horseshoes ) );
-    CHECK( player.run_cost( 100, false ) == bare_cost );
-    player.forced_dismount();
+    CHECK( ccb::domains::character::run_cost( player,  100, false ) == bare_cost );
+    ccb::domains::character::forced_dismount( player );
 }
 
 TEST_CASE( "monster_broken_verify", "[monster]" )

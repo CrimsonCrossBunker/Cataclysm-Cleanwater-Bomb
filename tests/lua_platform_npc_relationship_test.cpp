@@ -1,3 +1,4 @@
+#include "domains/character/char_inventory_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <character.h>
@@ -248,7 +249,7 @@ TEST_CASE( "lua_platform_drop_stolen_items_matches_native_item_return",
     REQUIRE( contains_item( native_player, native_items.retained ) );
     subject.known_stolen_item = native_items.flat;
     subject.set_attitude( NPCATT_MUG );
-    native_player.start_hauling( {} );
+    ccb::domains::character::start_hauling( native_player,  {} );
     REQUIRE( native_player.is_hauling() );
     const tripoint_bub_ms native_position = native_player.pos_bub();
 
@@ -280,7 +281,7 @@ TEST_CASE( "lua_platform_drop_stolen_items_matches_native_item_return",
     REQUIRE( contains_item( platform_player, platform_items.retained ) );
     subject.known_stolen_item = platform_items.flat;
     subject.set_attitude( NPCATT_MUG );
-    platform_player.start_hauling( {} );
+    ccb::domains::character::start_hauling( platform_player,  {} );
     REQUIRE( platform_player.is_hauling() );
     const tripoint_bub_ms platform_position = platform_player.pos_bub();
 

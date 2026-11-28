@@ -114,6 +114,7 @@
 #include "walking.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_movement_ops.h"
 #if defined(__ANDROID__)
 #endif
 #ifdef MP_ENABLED
@@ -315,12 +316,12 @@ bool game::try_get_left_click_action( action_id &act, const tripoint_bub_ms &mou
         if( final_destination.xy() == mouse_target.xy() ) {
             // Second click
             new_destination = false;
-            u.set_destination( destination_preview );
+            ccb::domains::character::set_destination( u,  destination_preview );
             destination_preview.clear();
-            act = u.get_next_auto_move_direction();
+            act = ccb::domains::character::get_next_auto_move_direction( u );
             if( act == ACTION_NULL ) {
                 // Something went wrong
-                u.clear_destination();
+                ccb::domains::character::clear_destination( u );
                 return false;
             }
         }
@@ -380,7 +381,7 @@ bool game::queue_contextual_actions( const tripoint_bub_ms &target,
         return false;
     }
 
-    u.set_destination( *route, queued_action );
+    ccb::domains::character::set_destination( u,  *route, queued_action );
     add_msg( m_info, n_gettext( "Queued %d action at the selected tile.",
                                 "Queued %d actions at the selected tile.", actions.size() ),
              static_cast<int>( actions.size() ) );
@@ -392,7 +393,7 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
     map &here = get_map();
 
     const bool cleared_destination = !destination_preview.empty();
-    u.clear_destination();
+    ccb::domains::character::clear_destination( u );
     destination_preview.clear();
 
     if( cleared_destination ) {

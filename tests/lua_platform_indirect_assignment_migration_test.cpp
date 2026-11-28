@@ -1,3 +1,4 @@
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <coordinates.h>
@@ -350,8 +351,8 @@ TEST_CASE( "lua_platform_indirect_assignment_migration_matches_native_math",
     npc beta;
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 7921 ), true );
-    beta.setID( character_id( 7922 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 7921 ), true );
+    ccb::domains::character::setID( beta,  character_id( 7922 ), true );
     platform::register_npc_handle_identity( beta );
     const on_out_of_scope retire_beta( [&]() {
         platform::retire_npc_handle_identity( beta );

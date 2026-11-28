@@ -11,6 +11,7 @@
 #include "pocket_type.h"
 #include "ret_val.h"
 #include "type_id.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const itype_id itype_bookplate( "bookplate" );
 static const itype_id itype_bootsheath( "bootsheath" );
@@ -27,7 +28,7 @@ TEST_CASE( "item_sizing_display", "[item][iteminfo][display_name][sizing]" )
 {
     Character &player_character = get_player_character();
     GIVEN( "player is a normal size" ) {
-        player_character.clear_mutations();
+        ccb::domains::character::clear_mutations( player_character );
 
         WHEN( "the item is a normal size" ) {
             std::string name = item( itype_bookplate ).display_name();
@@ -62,7 +63,7 @@ TEST_CASE( "item_sizing_display", "[item][iteminfo][display_name][sizing]" )
     }
 
     GIVEN( "player is a huge size" ) {
-        player_character.clear_mutations();
+        ccb::domains::character::clear_mutations( player_character );
         player_character.toggle_trait( trait_HUGE_OK );
 
         WHEN( "the item is a normal size" ) {
@@ -98,7 +99,7 @@ TEST_CASE( "item_sizing_display", "[item][iteminfo][display_name][sizing]" )
     }
 
     GIVEN( "player is a small size" ) {
-        player_character.clear_mutations();
+        ccb::domains::character::clear_mutations( player_character );
         player_character.toggle_trait( trait_SMALL_OK );
 
         WHEN( "the item is a normal size" ) {

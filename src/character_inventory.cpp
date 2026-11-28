@@ -93,11 +93,13 @@
 #include "visitable.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 
-void Character::handle_contents_changed( const std::vector<item_location> &containers )
+void ccb::domains::character::handle_contents_changed( Character &char_self,  const std::vector<item_location> &containers )
 {
     if( containers.empty() ) {
         return;
@@ -151,7 +153,7 @@ void Character::handle_contents_changed( const std::vector<item_location> &conta
             continue;
         }
         loc->on_contents_changed();
-        const bool handle_drop = loc.where() != item_location::type::map && !is_wielding( *loc );
+        const bool handle_drop = loc.where() != item_location::type::map && !char_self.is_wielding( *loc );
         bool drop_unhandled = false;
         for( item_pocket *const pocket : loc->get_container_pockets() ) {
             if( pocket && !pocket->sealed() ) {
@@ -162,7 +164,7 @@ void Character::handle_contents_changed( const std::vector<item_location> &conta
             if( pocket && handle_drop && pocket->will_spill() ) {
                 // the pocket's contents (with a larger depth value) are not
                 // inside `sorted_containers` and can be safely disposed of.
-                pocket->handle_liquid_or_spill( *this, /*avoid=*/&*loc );
+                pocket->handle_liquid_or_spill( char_self, /*avoid=*/&*loc );
                 // drop the container instead if canceled.
                 if( !pocket->empty() ) {
                     // drop later since we still need to access the container item
@@ -194,15 +196,15 @@ void Character::handle_contents_changed( const std::vector<item_location> &conta
         if( drop_unhandled ) {
             // We can drop the unhandled container now since the container and
             // its contents (with a larger depth) are not inside `sorted_containers`.
-            add_msg_player_or_npc(
+            char_self.add_msg_player_or_npc(
                 _( "To avoid spilling its contents, you set your %1$s on the %2$s." ),
                 _( "To avoid spilling its contents, <npcname> sets their %1$s on the %2$s." ),
-                loc->display_name(), m.name( pos_bub() )
+                loc->display_name(), m.name( char_self.pos_bub() )
             );
             item it_copy( *loc );
             loc.remove_item();
             // target item of `loc` is invalidated and should not be used from now on
-            m.add_item_or_charges( pos_bub(), it_copy );
+            m.add_item_or_charges( char_self.pos_bub(), it_copy );
         }
     }
 }
@@ -223,7 +225,7 @@ void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,
     if( what.empty() ) {
         return;
     }
-    invalidate_leak_level_cache();
+    ccb::domains::character::invalidate_leak_level_cache( *this );
     const std::optional<vpart_reference> vp = here.veh_at( target ).cargo();
     if( rl_dist( pos_bub(), target ) > 1 || !( stash || here.can_put_items( target ) )
         || ( vp.has_value() && vp->part().is_cleaner_on() ) ) {
@@ -277,7 +279,7 @@ void Character::pick_up( const drop_locations &what, Pickup::pick_info &info )
     if( what.empty() ) {
         return;
     }
-    invalidate_leak_level_cache();
+    ccb::domains::character::invalidate_leak_level_cache( *this );
     //todo: refactor pickup_activity_actor to just use drop_locations, also rename drop_locations
     std::vector<item_location> items;
     std::vector<int> quantities;
@@ -292,11 +294,11 @@ void Character::pick_up( const drop_locations &what, Pickup::pick_info &info )
     assign_activity( pickup_activity_actor( items, quantities, pos_bub(), false, info ) );
 }
 
-invlets_bitset Character::allocated_invlets() const
+invlets_bitset ccb::domains::character::allocated_invlets( const Character &char_self )
 {
-    invlets_bitset invlets = inventory_.inv->allocated_invlets();
+    invlets_bitset invlets = char_self.inventory_state().inv->allocated_invlets();
 
-    visit_items( [&invlets]( item * i, item * ) -> VisitResponse {
+    char_self.visit_items( [&invlets]( item * i, item * ) -> VisitResponse {
         invlets.set( i->invlet );
         return VisitResponse::NEXT;
     } );
@@ -306,9 +308,9 @@ invlets_bitset Character::allocated_invlets() const
     return invlets;
 }
 
-bool Character::has_active_item( const itype_id &id ) const
+bool ccb::domains::character::has_active_item( const Character &char_self,  const itype_id &id )
 {
-    return has_item_with( [id]( const item & it ) {
+    return char_self.has_item_with( [id]( const item & it ) {
         return it.active && it.typeId() == id;
     } );
 }
@@ -321,33 +323,33 @@ ret_val<void> Character::can_drop( const item &it ) const
     return ret_val<void>::make_success();
 }
 
-void Character::drop_invalid_inventory()
+void ccb::domains::character::drop_invalid_inventory( Character &char_self )
 {
     map &here = get_map();
 
-    if( inventory_.cache_inventory_is_valid ) {
+    if( char_self.inventory_state().cache_inventory_is_valid ) {
         return;
     }
     bool dropped_liquid = false;
-    for( const std::list<item> *stack : inventory_.inv->const_slice() ) {
+    for( const std::list<item> *stack : char_self.inventory_state().inv->const_slice() ) {
         const item &it = stack->front();
         if( it.made_of( phase_id::LIQUID ) ) {
             dropped_liquid = true;
-            here.add_item_or_charges( pos_bub( here ), it );
+            here.add_item_or_charges( char_self.pos_bub( here ), it );
             // must be last
-            i_rem( &it );
+            char_self.i_rem( &it );
         }
     }
     if( dropped_liquid ) {
-        add_msg_if_player( m_bad, _( "Liquid from your inventory has leaked onto the ground." ) );
+        char_self.add_msg_if_player( m_bad, _( "Liquid from your inventory has leaked onto the ground." ) );
     }
 
-    item_location weap = get_wielded_item();
+    item_location weap = char_self.get_wielded_item();
     if( weap ) {
         weap.overflow( here );
     }
-    inventory_.worn.overflow( *this );
-    inventory_.cache_inventory_is_valid = true;
+    char_self.inventory_state().worn.overflow( char_self );
+    char_self.inventory_state().cache_inventory_is_valid = true;
 }
 
 namespace
@@ -373,7 +375,7 @@ static void append_holster_dispositions( std::vector<native_disposition> &opts,
         if( e.get_contents().has_additional_pockets() && e.can_contain( *obj ).success() ) {
             append_disposition( opts, item_disposition{ "container", e.uid().get_value(), 0 }, dispose_option{
                 string_format( _( "Store in %s" ), e.tname() ), true, e.invlet,
-                guy.item_store_cost( *obj, e, false, e.insert_cost( *obj ) ),
+                ccb::domains::character::item_store_cost( guy,  *obj, e, false, e.insert_cost( *obj ) ),
                 [&guy, &e, obj] {
                     item &it = *item_location( obj );
                     guy.store( e, it, false, e.insert_cost( it ), pocket_type::CONTAINER, true );
@@ -389,7 +391,7 @@ static void append_holster_dispositions( std::vector<native_disposition> &opts,
                 append_disposition( opts, item_disposition{ "pocket", e.uid().get_value(), it->uid().get_value() },
                 dispose_option{
                     string_format( "  >%s", it->tname() ), true, it->invlet,
-                    guy.item_store_cost( *obj, *it, false, it->insert_cost( *obj ) ),
+                    ccb::domains::character::item_store_cost( guy,  *obj, *it, false, it->insert_cost( *obj ) ),
                     [&guy, it, con, obj] {
                         item &i = *item_location( obj );
                         guy.store( con, i, false, it->insert_cost( i ) );
@@ -402,7 +404,7 @@ static void append_holster_dispositions( std::vector<native_disposition> &opts,
                                        ( e.type->get_use( "holster" )->get_actor_ptr() );
             append_disposition( opts, item_disposition{ "holster", e.uid().get_value(), 0 }, dispose_option{
                 string_format( _( "Store in %s" ), e.tname() ), true, e.invlet,
-                guy.item_store_cost( *obj, e, false, e.insert_cost( *obj ) ),
+                ccb::domains::character::item_store_cost( guy,  *obj, e, false, e.insert_cost( *obj ) ),
                 [&guy, ptr, &e, obj] {
                     // *obj by itself attempts to use the const version of the operator (in gcc9),
                     // so construct a new item_location which allows using the non-const version
@@ -425,15 +427,15 @@ std::vector<native_disposition> item_disposition_options( Character &who, item_l
 
     append_disposition( opts, item_disposition{ "inventory", 0, 0 }, dispose_option{
         bucket ? _( "Spill contents and store in inventory" ) : _( "Store in inventory" ),
-        owner->can_stash( *obj ), '1',
-        owner->item_handling_cost( *obj ),
+        ccb::domains::character::can_stash( *(owner),  *obj ), '1',
+        ccb::domains::character::item_handling_cost( *(owner),  *obj ),
         [owner, bucket, obj]() mutable {
             if( bucket && !obj->spill_open_pockets( *owner, obj.get_item() ) )
         {
             return false;
         }
 
-        owner->mod_moves( -owner->item_handling_cost( *obj ) );
+        owner->mod_moves( -ccb::domains::character::item_handling_cost( *(owner),  *obj ) );
         craft_relocated( owner->i_add( *obj, true, &*obj, &*obj ) );
         obj.remove_item();
         return true;
@@ -450,7 +452,7 @@ std::vector<native_disposition> item_disposition_options( Character &who, item_l
 
     append_disposition( opts, item_disposition{ "wear", 0, 0 }, dispose_option{
         bucket ? _( "Spill contents and wear item" ) : _( "Wear item" ),
-        owner->can_wear( *obj ).success(), '3', owner->item_wear_cost( *obj ),
+        owner->can_wear( *obj ).success(), '3', ccb::domains::character::item_wear_cost( *(owner),  *obj ),
         [owner, bucket, obj]() mutable {
             if( bucket && !obj->spill_contents( *owner ) )
         {
@@ -470,7 +472,7 @@ std::vector<native_disposition> item_disposition_options( Character &who, item_l
 
 
     std::vector<item *> worn_items;
-    for( item_location candidate : who.top_items_loc() ) {
+    for( item_location candidate : ccb::domains::character::top_items_loc( who ) ) {
         if( who.is_worn( *candidate ) ) {
             worn_items.push_back( candidate.get_item() );
         }
@@ -577,14 +579,14 @@ bool Character::dispose_item( item_location &&obj, const std::string &prompt )
 
 
 
-void Character::toolmod_add( item_location tool, item_location mod )
+void ccb::domains::character::toolmod_add( Character &char_self,  item_location tool, item_location mod )
 {
     if( !tool && !mod ) {
         debugmsg( "Tried toolmod installation but mod/tool not available" );
         return;
     }
     // first check at least the minimum requirements are met
-    if( !has_trait( trait_DEBUG_HS ) && !can_use( *mod, *tool ) ) {
+    if( !char_self.has_trait( trait_DEBUG_HS ) && !char_self.can_use( *mod, *tool ) ) {
         return;
     }
 
@@ -594,10 +596,10 @@ void Character::toolmod_add( item_location tool, item_location mod )
                 string_format( _( "Permanently install your %1$s in your %2$s?" ),
                                colorize( mod->tname(), mod->color_in_inventory() ),
                                colorize( tool->tname(), tool->color_in_inventory() ) ) ) ) {
-            add_msg_if_player( _( "Never mind." ) );
+            char_self.add_msg_if_player( _( "Never mind." ) );
             return; // player canceled installation
         }
     }
 
-    assign_activity( toolmod_add_activity_actor( 1_minutes, tool, mod ) );
+    char_self.assign_activity( toolmod_add_activity_actor( 1_minutes, tool, mod ) );
 }

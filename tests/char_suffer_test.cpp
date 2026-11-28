@@ -25,6 +25,10 @@
 #include "point.h"
 #include "type_id.h"
 #include "weather_type.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -56,7 +60,7 @@ static void test_suffer( Character &dummy, const time_duration &dur, bool update
 {
     const int num_turns = to_turns<int>( dur );
     for( int turn = 0; turn < num_turns; ++turn ) {
-        dummy.suffer();
+        ccb::domains::character::suffer( dummy );
         if( update_body ) {
             dummy.update_body( calendar::turn, calendar::turn + 1_turns );
         }
@@ -69,8 +73,8 @@ static int test_suffer_focus_lost( Character &dummy, const time_duration &dur )
     int focus_lost = 0;
     const int num_turns = to_turns<int>( dur );
     for( int turn = 0; turn < num_turns; ++turn ) {
-        dummy.set_focus( 100 );
-        dummy.suffer();
+        ccb::domains::character::set_focus( dummy,  100 );
+        ccb::domains::character::suffer( dummy );
         focus_lost += 100 - dummy.get_focus();
     }
     return focus_lost;
@@ -91,7 +95,7 @@ static std::map<bodypart_id, int> test_suffer_bodypart_hp_lost( Character &dummy
     const int num_turns = to_turns<int>( dur );
     for( int turn = 0; turn < num_turns; ++turn ) {
         dummy.healall( 100 );
-        dummy.suffer();
+        ccb::domains::character::suffer( dummy );
         for( const bodypart_id &bp : body_parts_with_hp ) {
             bp_hp_lost[bp] += dummy.get_part_hp_max( bp.id() ) - dummy.get_part_hp_cur( bp.id() );
         }
@@ -106,7 +110,7 @@ static int test_suffer_pain_felt( Character &dummy, const time_duration &dur )
     const int num_turns = to_turns<int>( dur );
     for( int turn = 0; turn < num_turns; ++turn ) {
         dummy.set_pain( 0 );
-        dummy.suffer();
+        ccb::domains::character::suffer( dummy );
         pain_felt += dummy.get_pain();
     }
     return pain_felt;
@@ -152,7 +156,7 @@ TEST_CASE( "suffering_from_albinism", "[char][suffer][albino]" )
         REQUIRE( dummy.has_trait( trait_ALBINO ) );
 
         WHEN( "totally naked and exposed" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
 
             // 60 times * 12 bodyparts * 0.25 chance for medium effect
             THEN( "they lose 80 to 280 focus per hour" ) {
@@ -185,7 +189,7 @@ TEST_CASE( "suffering_from_albinism", "[char][suffer][albino]" )
         }
 
         WHEN( "entire body is covered with clothing" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wear_item( zentai, false );
 
             // WHEN( "not wearing sunglasses" ) {
@@ -251,7 +255,7 @@ TEST_CASE( "suffering_from_sunburn", "[char][suffer][sunburn]" )
 
         std::map<bodypart_id, int> bp_hp_lost;
         WHEN( "totally naked and exposed, with sunglasses" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wear_item( shades, false );
             REQUIRE( dummy.worn_with_flag( flag_SUN_GLASSES ) );
 
@@ -274,7 +278,7 @@ TEST_CASE( "suffering_from_sunburn", "[char][suffer][sunburn]" )
         }
 
         WHEN( "naked and wielding an umbrella, with sunglasses" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wield( umbrella );
             REQUIRE( dummy.get_wielded_item()->has_flag( flag_RAIN_PROTECT ) );
             dummy.wear_item( shades, false );
@@ -295,7 +299,7 @@ TEST_CASE( "suffering_from_sunburn", "[char][suffer][sunburn]" )
         }
 
         WHEN( "wielding an umbrella, without sunglasses" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wield( umbrella );
             REQUIRE( dummy.get_wielded_item()->has_flag( flag_RAIN_PROTECT ) );
             REQUIRE_FALSE( dummy.worn_with_flag( flag_SUN_GLASSES ) );
@@ -320,7 +324,7 @@ TEST_CASE( "suffering_from_sunburn", "[char][suffer][sunburn]" )
         }
 
         WHEN( "torso and arms are 90% covered" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wear_item( longshirt, false );
 
             THEN( "damage to torso is 0 and halved for arms" ) {
@@ -346,7 +350,7 @@ TEST_CASE( "suffering_from_sunburn", "[char][suffer][sunburn]" )
         }
 
         WHEN( "entire body is covered" ) {
-            dummy.clear_worn();
+            ccb::domains::character::clear_worn( dummy );
             dummy.wear_item( zentai, false );
 
             WHEN( "not wearing sunglasses" ) {
@@ -395,7 +399,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
     clear_map_without_vision();
     clear_avatar();
     Character &dummy = get_player_character();
-    dummy.set_underwater( false );
+    ccb::domains::character::set_underwater( dummy,  false );
     dummy.metabolism().oxygen = dummy.get_oxygen_max();
     REQUIRE( dummy.metabolism().oxygen == 46 );
 
@@ -465,7 +469,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
     }
 
     GIVEN( "character is underwater" ) {
-        dummy.set_underwater( true );
+        ccb::domains::character::set_underwater( dummy,  true );
         REQUIRE( dummy.is_underwater() );
         REQUIRE( dummy.metabolism().oxygen == 46 );
         REQUIRE( dummy.get_stamina() == dummy.get_stamina_max() );

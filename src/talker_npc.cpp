@@ -51,6 +51,10 @@
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const efftype_id effect_narcosis( "narcosis" );
@@ -230,7 +234,7 @@ std::vector<std::string> talker_npc::get_topics( bool radio_contact ) const
             add_topics.emplace_back( "TALK_DEAF" );
         }
     }
-    if( interlocutor_char != nullptr && interlocutor_char->is_mute() ) {
+    if( interlocutor_char != nullptr && ccb::domains::character::is_mute( *(interlocutor_char) ) ) {
         if( add_topics.back() == me_npc->chatbin.talk_mug ||
             add_topics.back() == me_npc->chatbin.talk_stranger_aggressive ) {
             me_npc->make_angry();
@@ -339,9 +343,9 @@ int talker_npc_const::trial_chance_mod( const std::string &trial_type ) const
 {
     int chance = 0;
     if( trial_type == "lie" ) {
-        chance += - me_npc->lie_skill() + opinion().trust * 3;
+        chance += - ccb::domains::character::lie_skill( *(me_npc) ) + opinion().trust * 3;
     } else if( trial_type == "persuade" ) {
-        chance += - static_cast<int>( me_npc->persuade_skill() * 0.5 ) +
+        chance += - static_cast<int>( ccb::domains::character::persuade_skill( *(me_npc) ) * 0.5 ) +
                   opinion().trust * 2 + opinion().value;
     } else if( trial_type == "intimidate" ) {
         chance += - me_npc->intimidation() + opinion().fear * 2 -
@@ -446,7 +450,7 @@ static consumption_result try_consume( npc &p, Character &giver, item &it,
     const auto food = it.get_safe_reference();
     int amount_used = 1;
     if( to_eat.is_food() ) {
-        if( !p.can_consume_as_is( to_eat ) ) {
+        if( !ccb::domains::character::can_consume_as_is( p,  to_eat ) ) {
             reason = p.chat_snippets().snip_consume_cant_consume.translated();
             return REFUSED;
         } else {
@@ -456,12 +460,12 @@ static consumption_result try_consume( npc &p, Character &giver, item &it,
                 return REFUSED;
             }
 
-            const time_duration consume_time = p.get_consume_time( to_eat );
+            const time_duration consume_time = ccb::domains::character::get_consume_time( p,  to_eat );
             const std::string accepted = p.chat_snippets().snip_consume_eat.translated();
-            const int kcal = p.compute_effective_nutrients( to_eat ).kcal();
+            const int kcal = ccb::domains::character::compute_effective_nutrients( p,  to_eat ).kcal();
             const int quench = comest->quench;
-            const std::pair<int, int> fun = p.fun_for( to_eat );
-            const trinary consumed = p.consume( to_eat );
+            const std::pair<int, int> fun = ccb::domains::character::fun_for( p,  to_eat );
+            const trinary consumed = ccb::domains::character::consume( p,  to_eat );
             if( consumed == trinary::NONE ) {
                 return REFUSED;
             }
@@ -541,7 +545,7 @@ static consumption_result try_consume( npc &p, Character &giver, item &it,
             reason = p.chat_snippets().snip_consume_use_med.translated();
         }
 
-        p.consume_effects( to_eat );
+        ccb::domains::character::consume_effects( p,  to_eat );
         if( !food ) {
             return CONSUMED_ALL;
         }
@@ -646,13 +650,13 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
     };
     if( !to_use ) {
         const bool volume = me_npc->can_pickVolume( *loc );
-        const bool weight = me_npc->can_pickWeight( *loc );
+        const bool weight = ccb::domains::character::can_pickWeight( *(me_npc),  *loc );
         if( volume && weight ) {
             const std::string accepted = me_npc->chat_snippets().snip_give_carry.translated();
             item prepared = *loc;
             prepared.set_favorite( true );
             prepared.set_owner( *me_npc );
-            me_npc->transfer_item_to_inventory( loc, std::move( prepared ), false, donor );
+            ccb::domains::character::transfer_item_to_inventory( *(me_npc),  loc, std::move( prepared ), false, donor );
             if( !loc ) {
                 return take( accepted );
             }
@@ -662,7 +666,7 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
         }
         if( !volume || weight ) {
             reason += " " + me_npc->chat_snippets().snip_give_carry_cant.translated() + " ";
-            const units::volume free_space = me_npc->free_space();
+            const units::volume free_space = ccb::domains::character::free_space( *(me_npc) );
             if( free_space > 0_ml ) {
                 std::string tag = me_npc->chat_snippets().snip_give_carry_cant_few_space.translated();
                 parse_tags( tag, *donor, *me_npc );
@@ -698,8 +702,8 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
         }
 
         const item_location current = me_npc->get_wielded_item();
-        const double new_value = me_npc->evaluate_weapon( *loc );
-        const double old_value = me_npc->evaluate_weapon( current ? *current : null_item_reference() );
+        const double new_value = ccb::domains::character::evaluate_weapon( *(me_npc),  *loc );
+        const double old_value = ccb::domains::character::evaluate_weapon( *(me_npc),  current ? *current : null_item_reference() );
         if( new_value > old_value ) {
             const std::string accepted = me_npc->chat_snippets().snip_give_wield.translated();
             if( me_npc->wield_offered_item( loc, *donor ) ) {
@@ -1048,7 +1052,7 @@ std::string talker_npc_const::evaluation_by( const_talker const &alpha ) const
         int per_min = static_cast<int>( me_npc->get_per_base() / per_range ) * per_range;
         info += string_format( _( "  Per %d - %d" ), per_min, per_min + per_range );
     }
-    needs_rates rates = me_npc->calc_needs_rates();
+    needs_rates rates = ccb::domains::character::calc_needs_rates( *(me_npc) );
     if( ability >= 100 - ( get_sleepiness() / 10 ) ) {
         std::string how_tired;
         if( get_sleepiness() > sleepiness_levels::EXHAUSTED ) {

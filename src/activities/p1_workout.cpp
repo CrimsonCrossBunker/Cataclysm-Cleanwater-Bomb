@@ -42,6 +42,7 @@
 #include "veh_type.h"
 #include "veh_utils.h"
 #include "vpart_range.h"
+#include "domains/character/char_combat_ops.h"
 
 static const activity_id ACT_WORKOUT_ACTIVE( "ACT_WORKOUT_ACTIVE" );
 static const activity_id ACT_WORKOUT_HARD( "ACT_WORKOUT_HARD" );
@@ -197,7 +198,7 @@ void workout_activity_actor::do_turn( player_activity &act, Character &who )
             who.add_morale( morale_feeling_good, intensity_modifier, 20, 6_hours, 30_minutes );
         }
         if( calendar::once_every( 2_minutes ) ) {
-            add_msg_debug_if( who.is_avatar(), debugmode::DF_ACT_WORKOUT, who.activity_level_str() );
+            add_msg_debug_if( who.is_avatar(), debugmode::DF_ACT_WORKOUT, ccb::domains::character::activity_level_str( who ) );
             add_msg_debug_if( who.is_avatar(), debugmode::DF_ACT_WORKOUT, act.id().c_str() );
         }
     } else if( !rest_mode ) {

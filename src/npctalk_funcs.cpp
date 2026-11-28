@@ -5,6 +5,9 @@
 #include "legacy_frontends/menus/dialogue_prompts.h"
 #include "legacy_frontends/menus/trade_ui.h"
 #include "legacy_frontends/menus/veh_interact.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const std::string vehicle_part_service_status = "vehicle_part_service_status";
 
@@ -272,7 +275,7 @@ void talk_function::select_vehicle_part_service( npc &p )
     // Checkout performs these steps too.  Finish them before retaining item locations
     // so a restock cannot remove reserved stock while its trade-ignore flags are set.
     p.shop_restock();
-    p.drop_invalid_inventory();
+    ccb::domains::character::drop_invalid_inventory( p );
     const trade_ui::item_locations_t trade_items = trade_ui::get_item_locations( player_character, p );
     std::set<itype_id> available_base_items;
     for( const item_location &location : trade_items.you ) {
@@ -452,8 +455,8 @@ static void bionic_remove_common( npc &p, Character &patient )
     }
 
     //Makes the doctor awesome at uninstalling but not perfect
-    if( patient.can_uninstall_bionic( *bionics[bionic_index], p, false, 20 ) ) {
-        patient.uninstall_bionic( *bionics[bionic_index], p, false, 20 );
+    if( ccb::domains::character::can_uninstall_bionic( patient,  *bionics[bionic_index], p, false, 20 ) ) {
+        ccb::domains::character::uninstall_bionic( patient,  *bionics[bionic_index], p, false, 20 );
     }
 }
 
@@ -491,7 +494,7 @@ static void generic_barber( const std::string &mut_type )
     Character &player_character = get_player_character();
     trait_and_var cur_hair;
     for( const trait_and_var &elem : hair_muts ) {
-        if( player_character.has_trait_variant( elem ) ) {
+        if( ccb::domains::character::has_trait_variant( player_character,  elem ) ) {
             cur_hair = elem;
         }
         index += 1;
@@ -505,7 +508,7 @@ static void generic_barber( const std::string &mut_type )
         return;
     }
     if( player_character.has_trait( cur_hair.trait ) ) {
-        player_character.remove_mutation( cur_hair.trait, true );
+        ccb::domains::character::remove_mutation( player_character,  cur_hair.trait, true );
     }
     const trait_and_var &chosen = hair_muts[choice - 1];
     player_character.set_mutation( chosen.trait, chosen.trait->variant( chosen.variant ) );

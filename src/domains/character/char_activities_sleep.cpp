@@ -147,6 +147,11 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static const activity_id ACT_AUTODRIVE( "ACT_AUTODRIVE" );
@@ -182,89 +187,89 @@ static const trait_id trait_DOWN( "DOWN" );
 static const trait_id trait_HIBERNATE( "HIBERNATE" );
 static const trait_id trait_INSOMNIA( "INSOMNIA" );
 
-void Character::cancel_stashed_activity()
+void ccb::domains::character::cancel_stashed_activity( Character &char_self )
 {
-    mind_.stashed_outbounds_activity = player_activity();
-    mind_.stashed_outbounds_backlog = player_activity();
+    char_self.mind().stashed_outbounds_activity = player_activity();
+    char_self.mind().stashed_outbounds_backlog = player_activity();
 }
 
-player_activity Character::get_stashed_activity() const
+player_activity ccb::domains::character::get_stashed_activity( const Character &char_self )
 {
-    return mind_.stashed_outbounds_activity;
+    return char_self.mind().stashed_outbounds_activity;
 }
 
-void Character::set_stashed_activity( const player_activity &act, const player_activity &act_back )
+void ccb::domains::character::set_stashed_activity( Character &char_self,  const player_activity &act, const player_activity &act_back )
 {
-    mind_.stashed_outbounds_activity = act;
-    mind_.stashed_outbounds_backlog = act_back;
+    char_self.mind().stashed_outbounds_activity = act;
+    char_self.mind().stashed_outbounds_backlog = act_back;
 }
 
-bool Character::has_stashed_activity() const
+bool ccb::domains::character::has_stashed_activity( const Character &char_self )
 {
-    return static_cast<bool>( mind_.stashed_outbounds_activity );
+    return static_cast<bool>( char_self.mind().stashed_outbounds_activity );
 }
 
-void Character::assign_stashed_activity()
+void ccb::domains::character::assign_stashed_activity( Character &char_self )
 {
-    mind_.activity = mind_.stashed_outbounds_activity;
-    mind_.backlog.push_front( mind_.stashed_outbounds_backlog );
-    cancel_stashed_activity();
+    char_self.mind().activity = char_self.mind().stashed_outbounds_activity;
+    char_self.mind().backlog.push_front( char_self.mind().stashed_outbounds_backlog );
+    ccb::domains::character::cancel_stashed_activity( char_self );
 }
 
-bool Character::check_outbounds_activity( const player_activity &act, bool check_only )
+bool ccb::domains::character::check_outbounds_activity( Character &char_self,  const player_activity &act, bool check_only )
 {
     map &here = get_map();
     if( ( act.placement != tripoint_abs_ms() && act.placement != player_activity::invalid_place &&
           !here.inbounds( here.get_bub( act.placement ) ) ) || ( !act.coords.empty() &&
                   !here.inbounds( here.get_bub( act.coords.back() ) ) ) ) {
-        if( is_npc() && !check_only ) {
+        if( char_self.is_npc() && !check_only ) {
             // stash activity for when reloaded.
-            mind_.stashed_outbounds_activity = act;
-            if( !mind_.backlog.empty() ) {
-                mind_.stashed_outbounds_backlog = mind_.backlog.front();
+            char_self.mind().stashed_outbounds_activity = act;
+            if( !char_self.mind().backlog.empty() ) {
+                char_self.mind().stashed_outbounds_backlog = char_self.mind().backlog.front();
             }
-            mind_.activity = player_activity();
+            char_self.mind().activity = player_activity();
         }
         add_msg_debug( debugmode::DF_CHARACTER,
                        "npc %s at pos %s, activity target is not inbounds at %s therefore "
                        "activity was stashed",
-                       disp_name(), pos_bub().to_string_writable(),
+                       char_self.disp_name(), char_self.pos_bub().to_string_writable(),
                        act.placement.to_string_writable() );
         return true;
     }
     return false;
 }
 
-void Character::set_destination_activity( const player_activity &new_destination_activity )
+void ccb::domains::character::set_destination_activity( Character &char_self,  const player_activity &new_destination_activity )
 {
-    mind_.destination_activity = new_destination_activity;
+    char_self.mind().destination_activity = new_destination_activity;
 }
 
-void Character::clear_destination_activity()
+void ccb::domains::character::clear_destination_activity( Character &char_self )
 {
-    mind_.destination_activity = player_activity();
+    char_self.mind().destination_activity = player_activity();
 }
 
-player_activity Character::get_destination_activity() const
+player_activity ccb::domains::character::get_destination_activity( const Character &char_self )
 {
-    return mind_.destination_activity;
+    return char_self.mind().destination_activity;
 }
 
-const player_activity &Character::peek_destination_activity() const
+const player_activity &ccb::domains::character::peek_destination_activity( const Character &char_self )
 {
-    return mind_.destination_activity;
+    return char_self.mind().destination_activity;
 }
 
-void Character::temp_equalizer( const bodypart_id &bp1, const bodypart_id &bp2 )
+void ccb::domains::character::temp_equalizer( Character &char_self,  const bodypart_id &bp1, const bodypart_id &bp2 )
 {
-    if( has_flag( json_flag_CANNOT_CHANGE_TEMPERATURE ) ) {
+    if( char_self.has_flag( json_flag_CANNOT_CHANGE_TEMPERATURE ) ) {
         return;
     }
     // Body heat is moved around.
     // Shift in one direction only, will be shifted in the other direction separately.
-    const units::temperature_delta diff = ( get_part_temp_cur( bp2 ) - get_part_temp_cur( bp1 ) ) *
+    const units::temperature_delta diff = ( char_self.get_part_temp_cur( bp2 ) - char_self.get_part_temp_cur( bp1 ) ) *
                                           0.0001; // If bp1 is warmer, it will lose heat
-    mod_part_temp_cur( bp1, diff );
+    char_self.mod_part_temp_cur( bp1, diff );
 }
 
 
@@ -338,7 +343,7 @@ void Character::assign_activity( const player_activity &act )
 #endif
 
     if( is_npc() && mind_.activity ) {
-        cancel_stashed_activity();
+        ccb::domains::character::cancel_stashed_activity( *this );
         npc *guy = dynamic_cast < npc * >( this );
         guy->set_attitude( NPCATT_ACTIVITY );
         guy->set_mission( NPC_MISSION_ACTIVITY );
@@ -365,7 +370,7 @@ void Character::cancel_activity()
         return;
     }
     if( has_activity( ACT_MOVE_ITEMS ) && is_hauling() ) {
-        stop_hauling();
+        ccb::domains::character::stop_hauling( *this );
     }
     // Clear any backlog items that aren't auto-resume.
     for( auto backlog_item = mind_.backlog.begin(); backlog_item != mind_.backlog.end(); ) {
@@ -414,18 +419,18 @@ void Character::resume_backlog_activity()
     }
 }
 
-void Character::process_activity()
+void ccb::domains::character::process_activity( Character &char_self )
 {
-    const character_action_guard lifetime( *this );
-    while( lifetime && get_moves() > 0 && mind_.activity ) {
-        mind_.activity.do_turn( *this );
+    const character_action_guard lifetime( char_self );
+    while( lifetime && char_self.get_moves() > 0 && char_self.mind().activity ) {
+        char_self.mind().activity.do_turn( char_self );
     }
 }
 
 void Character::fall_asleep()
 {
     // Communicate to the player that he is using items on the floor
-    std::string item_name = is_snuggling();
+    std::string item_name = ccb::domains::character::is_snuggling( *this );
     if( item_name == "many" ) {
         if( one_in( 15 ) ) {
             add_msg_if_player( _( "You nestle into your pile of clothes for warmth." ) );
@@ -440,7 +445,7 @@ void Character::fall_asleep()
         }
     }
 
-    get_comfort_at( pos_bub() ).add_sleep_msgs( *this );
+    ccb::domains::character::get_comfort_at( *this,  pos_bub() ).add_sleep_msgs( *this );
 
     if( has_bionic( bio_sleep_shutdown ) ) {
         add_msg_if_player( _( "Sleep Mode activated.  Disabling sensory response." ) );
@@ -507,25 +512,25 @@ void Character::fall_asleep( const time_duration &duration )
     }
 }
 
-std::map < bodypart_id, int > Character::bonus_item_warmth() const
+std::map < bodypart_id, int > ccb::domains::character::bonus_item_warmth( const Character &char_self )
 {
-    const int pocket_warmth = inventory_.worn.pocket_warmth();
-    const int hood_warmth = inventory_.worn.hood_warmth();
-    const int collar_warmth = inventory_.worn.collar_warmth();
+    const int pocket_warmth = char_self.inventory_state().worn.pocket_warmth();
+    const int hood_warmth = char_self.inventory_state().worn.hood_warmth();
+    const int collar_warmth = char_self.inventory_state().worn.collar_warmth();
 
     std::map < bodypart_id, int > ret;
-    for( const bodypart_id &bp : get_all_body_parts() ) {
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
         ret.emplace( bp, 0 );
 
-        if( ( bp == body_part_hand_l || bp == body_part_hand_r ) && can_use_pockets() ) {
+        if( ( bp == body_part_hand_l || bp == body_part_hand_r ) && ccb::domains::character::can_use_pockets( char_self ) ) {
             ret[bp] += pocket_warmth;
         }
 
-        if( bp == body_part_head && can_use_hood() ) {
+        if( bp == body_part_head && ccb::domains::character::can_use_hood( char_self ) ) {
             ret[bp] += hood_warmth;
         }
 
-        if( bp == body_part_mouth && can_use_collar() ) {
+        if( bp == body_part_mouth && ccb::domains::character::can_use_collar( char_self ) ) {
             ret[bp] += collar_warmth;
         }
     }
@@ -533,26 +538,26 @@ std::map < bodypart_id, int > Character::bonus_item_warmth() const
     return ret;
 }
 
-bool Character::can_use_floor_warmth() const
+bool ccb::domains::character::can_use_floor_warmth( const Character &char_self )
 {
-    return in_sleep_state() ||
-           has_activity( ACT_WAIT ) ||
-           has_activity( ACT_WAIT_FOLLOWERS ) ||
-           has_activity( ACT_WAIT_NPC ) ||
-           has_activity( ACT_WAIT_STAMINA ) ||
-           has_activity( ACT_AUTODRIVE ) ||
-           has_activity( ACT_READ ) ||
-           has_activity( ACT_SOCIALIZE ) ||
-           has_activity( ACT_MEDITATE ) ||
-           has_activity( ACT_FISH ) ||
-           has_activity( ACT_GAME ) ||
-           has_activity( ACT_HAND_CRANK ) ||
-           has_activity( ACT_HEATING ) ||
-           has_activity( ACT_VIBE ) ||
-           has_activity( ACT_TRY_SLEEP ) ||
-           has_activity( ACT_OPERATION ) ||
-           has_activity( ACT_TREE_COMMUNION ) ||
-           has_activity( ACT_STUDY_SPELL );
+    return char_self.in_sleep_state() ||
+           char_self.has_activity( ACT_WAIT ) ||
+           char_self.has_activity( ACT_WAIT_FOLLOWERS ) ||
+           char_self.has_activity( ACT_WAIT_NPC ) ||
+           char_self.has_activity( ACT_WAIT_STAMINA ) ||
+           char_self.has_activity( ACT_AUTODRIVE ) ||
+           char_self.has_activity( ACT_READ ) ||
+           char_self.has_activity( ACT_SOCIALIZE ) ||
+           char_self.has_activity( ACT_MEDITATE ) ||
+           char_self.has_activity( ACT_FISH ) ||
+           char_self.has_activity( ACT_GAME ) ||
+           char_self.has_activity( ACT_HAND_CRANK ) ||
+           char_self.has_activity( ACT_HEATING ) ||
+           char_self.has_activity( ACT_VIBE ) ||
+           char_self.has_activity( ACT_TRY_SLEEP ) ||
+           char_self.has_activity( ACT_OPERATION ) ||
+           char_self.has_activity( ACT_TREE_COMMUNION ) ||
+           char_self.has_activity( ACT_STUDY_SPELL );
 }
 
 units::temperature_delta Character::floor_bedding_warmth( const tripoint_bub_ms &pos )
@@ -607,26 +612,26 @@ units::temperature_delta Character::floor_item_warmth( const tripoint_bub_ms &po
     return item_warmth;
 }
 
-units::temperature_delta Character::floor_warmth( const tripoint_bub_ms &pos ) const
+units::temperature_delta ccb::domains::character::floor_warmth( const Character &char_self,  const tripoint_bub_ms &pos )
 {
-    const units::temperature_delta item_warmth = floor_item_warmth( pos );
-    units::temperature_delta bedding_warmth = floor_bedding_warmth( pos );
+    const units::temperature_delta item_warmth = Character::floor_item_warmth( pos );
+    units::temperature_delta bedding_warmth = Character::floor_bedding_warmth( pos );
 
     // If the PC has fur, etc, that will apply too
-    const units::temperature_delta floor_mut_warmth = enchantment_cache->modify_value(
+    const units::temperature_delta floor_mut_warmth = char_self.enchantment_cache->modify_value(
             enchant_vals::mod::BODYTEMP_SLEEP, units::from_kelvin_delta( 0.0f ) );
     // DOWN does not provide floor insulation, though.
     // Better-than-light fur or being in one's shell does.
-    if( ( !has_trait( trait_DOWN ) ) && ( floor_mut_warmth >= 2_C_delta ) ) {
+    if( ( !char_self.has_trait( trait_DOWN ) ) && ( floor_mut_warmth >= 2_C_delta ) ) {
         bedding_warmth = std::max( 0_C_delta, bedding_warmth );
     }
     return item_warmth + bedding_warmth + floor_mut_warmth;
 }
 
-units::temperature_delta Character::bodytemp_modifier_traits( bool overheated ) const
+units::temperature_delta ccb::domains::character::bodytemp_modifier_traits( const Character &char_self,  bool overheated )
 {
     units::temperature_delta mod = 0_C_delta;
-    for( const trait_id &iter : get_functioning_mutations() ) {
+    for( const trait_id &iter : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         mod += overheated ? iter->bodytemp_min : iter->bodytemp_max;
     }
     return mod;
@@ -637,10 +642,10 @@ bool Character::in_sleep_state() const
     return Creature::in_sleep_state() || mind_.activity.id() == ACT_TRY_SLEEP;
 }
 
-bool Character::can_sleep()
+bool ccb::domains::character::can_sleep( Character &char_self )
 {
 
-    if( has_flag( json_flag_CANNOT_SLEEP ) ) {
+    if( char_self.has_flag( json_flag_CANNOT_SLEEP ) ) {
         // Sleep ain't happening
         return false;
     }
@@ -654,24 +659,24 @@ bool Character::can_sleep()
     // Also if player debug menu'd time backwards this breaks, just do the
     // check anyway, this will reset the timer if 'dur' is negative.
     const time_point now = calendar::turn;
-    const time_duration dur = now - metabolism_.last_sleep_check;
+    const time_duration dur = now - char_self.metabolism().last_sleep_check;
     if( dur >= 0_turns && dur < 30_minutes ) {
         return false;
     }
-    metabolism_.last_sleep_check = now;
+    char_self.metabolism().last_sleep_check = now;
 
-    int sleepy = get_comfort_at( pos_bub() ).comfort;
-    if( has_addiction( addiction_sleeping_pill ) ) {
+    int sleepy = ccb::domains::character::get_comfort_at( char_self,  char_self.pos_bub() ).comfort;
+    if( ccb::domains::character::has_addiction( char_self,  addiction_sleeping_pill ) ) {
         sleepy -= 4;
     }
-    if( addiction_level( addiction_cannabis ) > 5 && !has_effect( effect_weed_high ) ) {
+    if( ccb::domains::character::addiction_level( char_self,  addiction_cannabis ) > 5 && !char_self.has_effect( effect_weed_high ) ) {
         sleepy -= 1;
     }
-    sleepy = enchantment_cache->modify_value( enchant_vals::mod::SLEEPY, sleepy );
-    int sleepiness_for_sleep = get_sleepiness();
-    if( has_effect( effect_melatonin ) &&
-        ( get_sleep_deprivation() >= SLEEP_DEPRIVATION_HARMLESS ||
-          has_effect( effect_sleep_deprived ) ) ) {
+    sleepy = char_self.enchantment_cache->modify_value( enchant_vals::mod::SLEEPY, sleepy );
+    int sleepiness_for_sleep = char_self.get_sleepiness();
+    if( char_self.has_effect( effect_melatonin ) &&
+        ( char_self.get_sleep_deprivation() >= SLEEP_DEPRIVATION_HARMLESS ||
+          char_self.has_effect( effect_sleep_deprived ) ) ) {
         sleepiness_for_sleep = std::max( sleepiness_for_sleep, sleepiness_levels::TIRED + 1 );
     }
     if( sleepiness_for_sleep < sleepiness_levels::TIRED + 1 ) {
@@ -679,8 +684,8 @@ bool Character::can_sleep()
     } else {
         sleepy += int( ( sleepiness_for_sleep - sleepiness_levels::TIRED + 1 ) / 16 );
     }
-    const int current_stim = get_stim();
-    if( current_stim > 0 || !has_trait( trait_INSOMNIA ) ) {
+    const int current_stim = char_self.get_stim();
+    if( current_stim > 0 || !char_self.has_trait( trait_INSOMNIA ) ) {
         sleepy -= 2 * current_stim;
     } else {
         // Make it harder for insomniac to get around the trait
@@ -690,24 +695,24 @@ bool Character::can_sleep()
     sleepy += rng( -8, 8 );
     bool result = sleepy > 0;
 
-    if( has_active_bionic( bio_soporific ) ) {
-        if( metabolism_.bio_soporific_powered_at_last_sleep_check && !has_power() ) {
-            add_msg_if_player( m_bad, _( "Your soporific inducer runs out of power!" ) );
-        } else if( !metabolism_.bio_soporific_powered_at_last_sleep_check && has_power() ) {
-            add_msg_if_player( m_good, _( "Your soporific inducer starts back up." ) );
+    if( ccb::domains::character::has_active_bionic( char_self,  bio_soporific ) ) {
+        if( char_self.metabolism().bio_soporific_powered_at_last_sleep_check && !ccb::domains::character::has_power( char_self ) ) {
+            char_self.add_msg_if_player( m_bad, _( "Your soporific inducer runs out of power!" ) );
+        } else if( !char_self.metabolism().bio_soporific_powered_at_last_sleep_check && ccb::domains::character::has_power( char_self ) ) {
+            char_self.add_msg_if_player( m_good, _( "Your soporific inducer starts back up." ) );
         }
-        metabolism_.bio_soporific_powered_at_last_sleep_check = has_power();
+        char_self.metabolism().bio_soporific_powered_at_last_sleep_check = ccb::domains::character::has_power( char_self );
     }
 
     return result;
 }
 
-const comfort_data &Character::get_comfort_data_for( const tripoint_bub_ms &p ) const
+const comfort_data &ccb::domains::character::get_comfort_data_for( const Character &char_self,  const tripoint_bub_ms &p )
 {
     const comfort_data *worst = nullptr;
-    for( const trait_id trait : get_functioning_mutations() ) {
+    for( const trait_id trait : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         for( const comfort_data &data : trait->comfort ) {
-            if( data.are_conditions_true( *this, p ) ) {
+            if( data.are_conditions_true( char_self, p ) ) {
                 if( worst == nullptr || worst->base_comfort > data.base_comfort ) {
                     worst = &data;
                 }
@@ -718,10 +723,10 @@ const comfort_data &Character::get_comfort_data_for( const tripoint_bub_ms &p ) 
     return worst == nullptr ? comfort_data::human() : *worst;
 }
 
-const comfort_data::response &Character::get_comfort_at( const tripoint_bub_ms &p )
+const comfort_data::response &ccb::domains::character::get_comfort_at( Character &char_self,  const tripoint_bub_ms &p )
 {
-    if( metabolism_.comfort_cache.last_time == calendar::turn && metabolism_.comfort_cache.last_position == p ) {
-        return metabolism_.comfort_cache;
+    if( char_self.metabolism().comfort_cache.last_time == calendar::turn && char_self.metabolism().comfort_cache.last_position == p ) {
+        return char_self.metabolism().comfort_cache;
     }
-    return metabolism_.comfort_cache = get_comfort_data_for( p ).get_comfort_at( p );
+    return char_self.metabolism().comfort_cache = ccb::domains::character::get_comfort_data_for( char_self,  p ).get_comfort_at( p );
 }

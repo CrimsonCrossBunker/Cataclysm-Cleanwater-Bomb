@@ -1,3 +1,5 @@
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "ret_val.h"
@@ -56,7 +58,7 @@ struct platform_equipment_fixture {
         active_runtime( runtime ),
         active_world_generation( world_number ) {
         actor.normalize();
-        actor.setID( character_id( actor_number ), true );
+        ccb::domains::character::setID( actor,  character_id( actor_number ), true );
         actor_handle = cata::lua_platform::game_handle::from_creature(
                            actor,
         { "avatar", actor.getID().get_value(), 0, 0, 0, {} },
@@ -221,10 +223,10 @@ TEST_CASE( "lua_platform_equipment_stow_current_weapon_bionic_branch",
     fixture.actor.add_bionic( bio_power_storage );
     fixture.actor.set_power_level( fixture.actor.get_max_power_level() );
     fixture.actor.add_bionic( bio_blade );
-    bionic &weapon_bionic = fixture.actor.bionic_at_index(
-                                fixture.actor.get_bionics().size() - 1 );
+    bionic &weapon_bionic = ccb::domains::character::bionic_at_index( fixture.actor, 
+                                ccb::domains::character::get_bionics( fixture.actor ).size() - 1 );
     REQUIRE( fixture.actor.activate_bionic( weapon_bionic ) );
-    REQUIRE( fixture.actor.is_using_bionic_weapon() );
+    REQUIRE( ccb::domains::character::is_using_bionic_weapon( fixture.actor ) );
 
     const sol::protected_function stow_current_weapon =
         fixture.services["equipment"]["stow_current_weapon"];
@@ -238,7 +240,7 @@ TEST_CASE( "lua_platform_equipment_stow_current_weapon_bionic_branch",
     CHECK( value["path"].get<std::string>() == "weapon_bionic" );
     CHECK( value["bionic_deactivated"].get<bool>() );
     CHECK_FALSE( fixture.actor.has_weapon() );
-    CHECK_FALSE( fixture.actor.is_using_bionic_weapon() );
+    CHECK_FALSE( ccb::domains::character::is_using_bionic_weapon( fixture.actor ) );
 }
 
 TEST_CASE( "lua_platform_equipment_stow_current_weapon_failed_bionic_no_fallback",
@@ -249,8 +251,8 @@ TEST_CASE( "lua_platform_equipment_stow_current_weapon_failed_bionic_no_fallback
     fixture.actor.add_bionic( bio_power_storage );
     fixture.actor.set_power_level( fixture.actor.get_max_power_level() );
     fixture.actor.add_bionic( bio_blade );
-    bionic &weapon_bionic = fixture.actor.bionic_at_index(
-                                fixture.actor.get_bionics().size() - 1 );
+    bionic &weapon_bionic = ccb::domains::character::bionic_at_index( fixture.actor, 
+                                ccb::domains::character::get_bionics( fixture.actor ).size() - 1 );
     REQUIRE( fixture.actor.activate_bionic( weapon_bionic ) );
     weapon_bionic.incapacitated_time = 1_turns;
 
@@ -266,7 +268,7 @@ TEST_CASE( "lua_platform_equipment_stow_current_weapon_failed_bionic_no_fallback
     CHECK( value["path"].get<std::string>() == "weapon_bionic" );
     CHECK_FALSE( value["bionic_deactivated"].get<bool>() );
     CHECK( fixture.actor.has_weapon() );
-    CHECK( fixture.actor.is_using_bionic_weapon() );
+    CHECK( ccb::domains::character::is_using_bionic_weapon( fixture.actor ) );
 }
 
 TEST_CASE( "lua_platform_inventory_has_stolen_from_matches_native_condition",
@@ -275,7 +277,7 @@ TEST_CASE( "lua_platform_inventory_has_stolen_from_matches_native_condition",
     platform_equipment_fixture fixture( 211, 1, 6211 );
     npc owner;
     owner.normalize();
-    owner.setID( character_id( 6212 ), true );
+    ccb::domains::character::setID( owner,  character_id( 6212 ), true );
     owner.set_fac( faction_your_followers );
     REQUIRE( owner.get_faction() != nullptr );
     REQUIRE( owner.inv_dump().empty() );
@@ -575,7 +577,7 @@ TEST_CASE( "lua_platform_equipment_wrong_owner",
     platform_equipment_fixture fixture( 208, 1, 6208 );
     avatar owner;
     owner.normalize();
-    owner.setID( character_id( 7208 ), true );
+    ccb::domains::character::setID( owner,  character_id( 7208 ), true );
     item *foreign_item = &owner.inventory_state().inv->add_item(
                              item( itype_rock, calendar::turn_zero ),
                              false, false, false );
@@ -609,7 +611,7 @@ TEST_CASE( "lua_platform_equipment_participant_death",
     platform_equipment_fixture fixture( 209, 1, 6209 );
     npc dying;
     dying.normalize();
-    dying.setID( character_id( 7209 ), true );
+    ccb::domains::character::setID( dying,  character_id( 7209 ), true );
     cata::lua_platform::register_npc_handle_identity( dying );
     item *source_item = &dying.inventory_state().inv->add_item(
                             item( itype_rock, calendar::turn_zero ),

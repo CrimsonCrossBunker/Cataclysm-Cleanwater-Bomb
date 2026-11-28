@@ -1,4 +1,8 @@
 #include "npc_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_ads( "bio_ads" );
 static const bionic_id bio_blade( "bio_blade" );
@@ -46,7 +50,7 @@ static bool wants_to_reload( const npc &guy, const item &candidate )
         return false;
     }
 
-    if( !guy.can_reload( candidate ) ) {
+    if( !ccb::domains::character::can_reload( guy,  candidate ) ) {
         add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s doesn't think they can reload %s.", guy.identity().name,
                        candidate.tname() );
         return false;
@@ -120,7 +124,7 @@ bool npc::can_reload_current()
 
 item_location npc::find_usable_ammo( const item_location &weap )
 {
-    if( !can_reload( *weap ) ) {
+    if( !ccb::domains::character::can_reload( *this,  *weap ) ) {
         return item_location();
     }
 
@@ -273,12 +277,12 @@ bool npc::wants_to_recharge_cbm()
     const units::energy max_pow_allowed = get_max_power_level() * allowed_ratio;
 
     if( curr_power < max_pow_allowed ) {
-        for( const bionic_id &bid : get_fueled_bionics() ) {
-            if( !has_active_bionic( bid ) ) {
+        for( const bionic_id &bid : ccb::domains::character::get_fueled_bionics( *this ) ) {
+            if( !ccb::domains::character::has_active_bionic( *this,  bid ) ) {
                 return true;
             }
         }
-        return get_fueled_bionics().empty(); //NPC might have power CBM that doesn't use the json fuel_opts entry
+        return ccb::domains::character::get_fueled_bionics( *this ).empty(); //NPC might have power CBM that doesn't use the json fuel_opts entry
     }
     return false;
 }
@@ -311,16 +315,16 @@ bool npc::recharge_cbm()
 {
     // non-allied NPCs don't consume resources to recharge
     if( !is_player_ally() ) {
-        mod_power_level( get_max_power_level() );
+        ccb::domains::character::mod_power_level( *this,  get_max_power_level() );
         return true;
     }
 
-    for( bionic_id &bid : get_fueled_bionics() ) {
-        if( has_active_bionic( bid ) ) {
+    for( bionic_id &bid : ccb::domains::character::get_fueled_bionics( *this ) ) {
+        if( ccb::domains::character::has_active_bionic( *this,  bid ) ) {
             continue;
         }
 
-        if( !get_bionic_fuels( bid ).empty() ) {
+        if( !ccb::domains::character::get_bionic_fuels( *this,  bid ).empty() ) {
             use_bionic_by_id( bid );
             return true;
         }
@@ -341,7 +345,7 @@ void outfit::activate_combat_items( npc &guy )
             // Due to how UPS works, there can be no charges_needed for UPS items.
             // Energy consumption is thus not checked at activation.
             // To prevent "flickering", this is a hard check for UPS charges > 0.
-            if( transform->transform.target->has_flag( flag_USE_UPS ) && guy.available_ups() == 0_kJ ) {
+            if( transform->transform.target->has_flag( flag_USE_UPS ) && ccb::domains::character::available_ups( guy ) == 0_kJ ) {
                 continue;
             }
             if( transform->can_use( guy, candidate, &get_map(), tripoint_bub_ms::zero ).success() ) {
@@ -443,7 +447,7 @@ int npc::confident_gun_mode_range( const gun_mode &gun, int at_recoil ) const
     }
     // Same calculation as in @ref item::info
     // TODO: Extract into common method
-    double max_dispersion = get_weapon_dispersion( *weapon ).max() + at_recoil;
+    double max_dispersion = ccb::domains::character::get_weapon_dispersion( *this,  *weapon ).max() + at_recoil;
     double even_chance_range = range_with_even_chance_of_good_hit( max_dispersion );
     double confident_range = even_chance_range * confidence_mult();
     add_msg_debug( debugmode::DF_NPC, "%s: Even Chance Dist / Max Dispersion: %.1f / %.1f",
@@ -454,7 +458,7 @@ int npc::confident_gun_mode_range( const gun_mode &gun, int at_recoil ) const
 
 int npc::confident_throw_range( const item &thrown, Creature *target ) const
 {
-    double average_dispersion = throwing_dispersion( thrown, target ) / 2.0;
+    double average_dispersion = ccb::domains::character::throwing_dispersion( *this,  thrown, target ) / 2.0;
     double even_chance_range = ( target == nullptr ? 0.5 : target->ranged_target_size() ) /
                                average_dispersion;
     double confident_range = even_chance_range * confidence_mult();
@@ -478,8 +482,8 @@ bool npc::wont_hit_friend( const tripoint_bub_ms &tar, const item &it, bool thro
     std::vector<tripoint_bub_ms> trajectory = here.find_clear_path( pos_bub(), tar );
 
     units::angle target_angle = coord_to_angle( pos_bub(), tar );
-    double dispersion = throwing ? throwing_dispersion( it, nullptr ) : total_gun_dispersion( it,
-        recoil_total(), it.ammo_data()->ammo->shot_spread ).max();
+    double dispersion = throwing ? ccb::domains::character::throwing_dispersion( *this,  it, nullptr ) : ccb::domains::character::total_gun_dispersion( *this,  it,
+        ccb::domains::character::recoil_total( *this ), it.ammo_data()->ammo->shot_spread ).max();
     units::angle safe_angle = units::from_arcmin( dispersion );
 
     for( const auto &fr : ai_cache.friends ) {
@@ -517,7 +521,7 @@ bool npc::enough_time_to_reload( const item &gun ) const
     const map &here = get_map();
 
     const std::optional<ammotype> at = item::ammotype_of( gun.ammo_default() );
-    int rltime = item_reload_cost( gun, item( gun.ammo_default() ),
+    int rltime = ccb::domains::character::item_reload_cost( *this,  gun, item( gun.ammo_default() ),
                                    at ? gun.ammo_capacity( *at ) : 0 );
     const float turns_til_reloaded = static_cast<float>( rltime ) / get_speed();
 
@@ -553,11 +557,11 @@ bool npc::enough_time_to_reload( const item &gun ) const
 void npc::aim( const Target_attributes &target_attributes )
 {
     const item_location weapon = get_wielded_item();
-    const aim_mods_cache aim_cache = gen_aim_mods_cache( *weapon );
+    const aim_mods_cache aim_cache = ccb::domains::character::gen_aim_mods_cache( *this,  *weapon );
     int hold_moves = moves;
     double hold_recoil = body_state_.recoil;
     while( body_state_.recoil > 0 && moves > 0 ) {
-        const double aim_amount = aim_per_move( *weapon, body_state_.recoil, target_attributes, aim_cache );
+        const double aim_amount = ccb::domains::character::aim_per_move( *this,  *weapon, body_state_.recoil, target_attributes, aim_cache );
         if( aim_amount <= MIN_RECOIL_IMPROVEMENT ) {
             break;
         }

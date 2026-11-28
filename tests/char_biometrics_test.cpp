@@ -20,6 +20,9 @@
 #include "string_formatter.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const mtype_id mon_cow( "mon_cow" );
 static const mtype_id mon_dog_gpyrenees( "mon_dog_gpyrenees" );
@@ -70,7 +73,7 @@ static float true_bmi_at_kcal_ratio( Character &dummy, float kcal_percent )
 static int max_healthy_at_bmi( Character &dummy, float bmi )
 {
     set_player_bmi( dummy, bmi );
-    return dummy.get_max_healthy();
+    return ccb::domains::character::get_max_healthy( dummy );
 }
 
 // Return the player's `kcal_speed_penalty` value at the given body mass index
@@ -91,26 +94,26 @@ static std::string weight_string_at_bmi( Character &dummy, float bmi )
 static float bodyweight_kg_at_bmi( Character &dummy, float bmi )
 {
     set_player_bmi( dummy, bmi );
-    return to_kilogram( dummy.bodyweight() );
+    return to_kilogram( ccb::domains::character::bodyweight( dummy ) );
 }
 
 // Return player `metabolic_rate_base` with a given mutation
 static float metabolic_rate_with_mutation( Character &dummy, const std::string &trait_name )
 {
     set_single_trait( dummy, trait_name );
-    return dummy.metabolic_rate_base();
+    return ccb::domains::character::metabolic_rate_base( dummy );
 }
 
 // Return player `get_bmr` (basal metabolic rate) at the given activity level.
 static int bmr_at_act_level( Character &dummy, float activity_level )
 {
-    dummy.reset_activity_level();
+    ccb::domains::character::reset_activity_level( dummy );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     dummy.update_body( calendar::turn, calendar::turn );
     dummy.update_body( calendar::turn, calendar::turn + 10_minutes );
-    dummy.set_activity_level( activity_level );
+    ccb::domains::character::set_activity_level( dummy,  activity_level );
 
-    return dummy.get_bmr();
+    return ccb::domains::character::get_bmr( dummy );
 }
 
 using avatar_ptr = std::shared_ptr<avatar>;
@@ -139,7 +142,7 @@ static std::map<creature_size, avatar_ptr> create_dummies_of_all_sizes( int init
         }
         REQUIRE( dummy->get_size() == size );
 
-        dummy->mod_base_height( init_height - dummy->base_height() );
+        ccb::domains::character::mod_base_height( *(dummy),  init_height - dummy->base_height() );
         REQUIRE( dummy->base_height() == init_height );
 
         dummies[size] = dummy;
@@ -325,7 +328,7 @@ TEST_CASE( "default_character_175_cm_bodyweights_at_various_BMIs", "[biometrics]
     // varies based on body mass index (which in turn depends on the amount of stored calories and strength).
 
     GIVEN( "character height started at 175cm" ) {
-        dummy.mod_base_height( 175 - dummy.base_height() );
+        ccb::domains::character::mod_base_height( dummy,  175 - dummy.base_height() );
         REQUIRE( dummy.base_height() == 175 );
 
         WHEN( "character is normal-sized (medium)" ) {
@@ -359,7 +362,7 @@ TEST_CASE( "character_weight_should_increase_with_their_body_size_and_BMI",
         for_each_size_category( [&dummies]( creature_size size ) {
             if( size != creature_size::huge ) {
                 creature_size next_size = static_cast< creature_size >( static_cast< int >( size ) + 1 );
-                CHECK( dummies[size]->bodyweight() < dummies[next_size]->bodyweight() );
+                CHECK( ccb::domains::character::bodyweight( *(dummies[size]) ) < ccb::domains::character::bodyweight( *(dummies[next_size]) ) );
             }
             avatar_ptr &dummy = dummies[size];
             CHECK( bodyweight_kg_at_bmi( *dummy, 3.0f ) < bodyweight_kg_at_bmi( *dummy, 5.0f ) );
@@ -393,7 +396,7 @@ TEST_CASE( "riding_various_creatures_at_various_sizes", "[avatar][bodyweight]" )
 
     auto can_mount = []( const avatar_ptr & dummy, const monster & steed ) {
         dummy->set_stored_kcal( dummy->get_healthy_kcal() );
-        return dummy->bodyweight() <= steed.get_weight() * steed.get_mountable_weight_ratio();
+        return ccb::domains::character::bodyweight( *(dummy) ) <= steed.get_weight() * steed.get_mountable_weight_ratio();
     };
 
     SECTION( "default height character can ride all large steeds but not the small ones" ) {
@@ -444,7 +447,7 @@ static void test_activity_duration( avatar &dummy, const float at_level,
     // Pass time at this level, updating body each turn
     for( int turn = 0; turn < to_turns<int>( how_long ); ++turn ) {
         // Make sure activity level persists (otherwise may be reset after 5 minutes)
-        dummy.set_activity_level( at_level );
+        ccb::domains::character::set_activity_level( dummy,  at_level );
         calendar::turn += 1_turns;
         dummy.update_body();
     }
@@ -466,7 +469,7 @@ TEST_CASE( "activity_levels_and_calories_in_daily_diary", "[avatar][biometrics][
     }
 
     SECTION( "shows time at each activity level for the current day" ) {
-        dummy.reset_activity_level();
+        ccb::domains::character::reset_activity_level( dummy );
         test_activity_duration( dummy, NO_EXERCISE, 59_minutes );
         test_activity_duration( dummy, LIGHT_EXERCISE, 45_minutes );
         test_activity_duration( dummy, MODERATE_EXERCISE, 30_minutes );
@@ -495,8 +498,8 @@ TEST_CASE( "mutations_may_affect_character_metabolic_rate", "[biometrics][metabo
     // Metabolic base rate uses PLAYER_HUNGER_RATE from game_balance.json, described as "base hunger
     // rate per 5 minutes". With no metabolism-affecting mutations, metabolism should be this value.
     const float normal_metabolic_rate = get_option<float>( "PLAYER_HUNGER_RATE" );
-    dummy.clear_mutations();
-    CHECK( dummy.metabolic_rate_base() == normal_metabolic_rate );
+    ccb::domains::character::clear_mutations( dummy );
+    CHECK( ccb::domains::character::metabolic_rate_base( dummy ) == normal_metabolic_rate );
 
     // The remaining checks assume the configured base rate is 1.0; if this is ever changed in the
     // game balance JSON, the below tests are likely to fail and need adjustment.
@@ -534,7 +537,7 @@ TEST_CASE( "basal_metabolic_rate_with_various_size_and_metabolism", "[biometrics
 
     // Basal metabolic rate depends on size (height), bodyweight (BMI), and activity level
     // scaled by metabolic base rate. Assume default metabolic rate.
-    REQUIRE( dummy.metabolic_rate_base() == 1.0f );
+    REQUIRE( ccb::domains::character::metabolic_rate_base( dummy ) == 1.0f );
 
     // To keep things simple, use normal BMI for all tests
     set_player_bmi( dummy, 5.0f );
@@ -557,7 +560,7 @@ TEST_CASE( "basal_metabolic_rate_with_various_size_and_metabolism", "[biometrics
 
         SECTION( "very fast metabolism" ) {
             set_single_trait( dummy, "HUNGER2" );
-            REQUIRE( dummy.metabolic_rate_base() == 2.0f );
+            REQUIRE( ccb::domains::character::metabolic_rate_base( dummy ) == 2.0f );
 
             CHECK( 3232 == bmr_at_act_level( dummy, NO_EXERCISE ) );
             CHECK( 12928 == bmr_at_act_level( dummy, MODERATE_EXERCISE ) );
@@ -566,7 +569,7 @@ TEST_CASE( "basal_metabolic_rate_with_various_size_and_metabolism", "[biometrics
 
         SECTION( "very slow (cold-blooded) metabolism" ) {
             set_single_trait( dummy, "COLDBLOOD3" );
-            REQUIRE( dummy.metabolic_rate_base() == 0.5f );
+            REQUIRE( ccb::domains::character::metabolic_rate_base( dummy ) == 0.5f );
 
             CHECK( 808 == bmr_at_act_level( dummy, NO_EXERCISE ) );
             CHECK( 3232 == bmr_at_act_level( dummy, MODERATE_EXERCISE ) );

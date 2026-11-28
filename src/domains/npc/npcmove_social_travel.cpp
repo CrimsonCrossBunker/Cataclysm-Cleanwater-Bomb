@@ -1,4 +1,8 @@
 #include "npc_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 static const activity_id ACT_MULTIPLE_BUTCHER( "ACT_MULTIPLE_BUTCHER" );
@@ -60,7 +64,7 @@ bool npc::find_job_to_perform()
 
     auto tasks = job.get_prioritised_vector();
     const faction *fac = get_faction();
-    const bool food_shortage = needs_food() && fac && fac->food_supply().kcal() < get_bmr() * 3;
+    const bool food_shortage = ccb::domains::character::needs_food( *this ) && fac && fac->food_supply().kcal() < ccb::domains::character::get_bmr( *this ) * 3;
     const auto relevance = [food_shortage]( const activity_id & task ) {
         if( food_shortage && ( task == ACT_MULTIPLE_FARM || task == ACT_MULTIPLE_FISH ||
                                task == ACT_MULTIPLE_BUTCHER ) ) {
@@ -227,7 +231,7 @@ void npc::mug_player( Character &mark )
     }
     double best_value = minimum_item_value() * value_mod;
     item *to_steal = nullptr;
-    std::vector<const item *> pseudo_items = mark.get_pseudo_items();
+    std::vector<const item *> pseudo_items = ccb::domains::character::get_pseudo_items( mark );
     const auto inv_valuables = mark.items_with( [this, pseudo_items]( const item & itm ) {
         return std::find( pseudo_items.begin(), pseudo_items.end(), &itm ) == pseudo_items.end() &&
                !craft_reservation::contains_reserved( itm ) &&
@@ -237,7 +241,7 @@ void npc::mug_player( Character &mark )
         item &front_stack = *it; // is this safe?
         if( value( front_stack ) >= best_value &&
             can_pickVolume( front_stack, true ) &&
-            can_pickWeight( front_stack, true ) ) {
+            ccb::domains::character::can_pickWeight( *this,  front_stack, true ) ) {
             best_value = value( front_stack );
             to_steal = &front_stack;
         }
@@ -382,8 +386,8 @@ void npc::reach_omt_destination()
             Character &player_character = get_player_character();
             talk_function::assign_guard( *this );
             if( rl_dist( player_character.pos_bub(), pos_bub() ) > SEEX * 2 ) {
-                if( player_character.cache_has_item_with_flag( flag_TWO_WAY_RADIO, true ) &&
-                    cache_has_item_with_flag( flag_TWO_WAY_RADIO, true ) ) {
+                if( ccb::domains::character::cache_has_item_with_flag( player_character,  flag_TWO_WAY_RADIO, true ) &&
+                    ccb::domains::character::cache_has_item_with_flag( *this,  flag_TWO_WAY_RADIO, true ) ) {
                     add_msg_if_player_sees( pos_bub(), m_info, _( "From your two-way radio you hear %s reporting in, "
                                                                   "'I've arrived, boss!'" ), disp_name() );
                 }
@@ -624,8 +628,8 @@ Creature *npc::current_ally()
 
 void npc::set_movement_mode( const move_mode_id &new_mode )
 {
-    if( is_player_controlled() ) {
-        set_player_movement_mode( new_mode );
+    if( ccb::domains::character::is_player_controlled( *this ) ) {
+        ccb::domains::character::set_player_movement_mode( *this,  new_mode );
         return;
     }
     // Enchantments based on move modes can stack inappropriately without a recalc here

@@ -90,6 +90,8 @@
 #include "weather.h"
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
 static const flag_id json_flag_NO_AUTO_CONSUME( "NO_AUTO_CONSUME" );
@@ -283,7 +285,7 @@ int get_auto_consume_moves( Character &you, const bool food )
         }
 
         const auto visit = [&]( item_location & it ) {
-            if( !you.can_consume_as_is( *it ) ) {
+            if( !ccb::domains::character::can_consume_as_is( you,  *it ) ) {
                 return VisitResponse::NEXT;
             }
             if( it->has_flag( json_flag_NO_AUTO_CONSUME ) ) {
@@ -291,15 +293,15 @@ int get_auto_consume_moves( Character &you, const bool food )
                 return VisitResponse::NEXT;
             }
             if( it->is_null() || it->is_craft() || !it->is_food() ||
-                you.fun_for( *it ).first < -5 ) {
+                ccb::domains::character::fun_for( you,  *it ).first < -5 ) {
                 // not good eatings.
                 return VisitResponse::NEXT;
             }
-            if( food && you.compute_effective_nutrients( *it ).kcal() < 50 ) {
+            if( food && ccb::domains::character::compute_effective_nutrients( you,  *it ).kcal() < 50 ) {
                 // not filling enough
                 return VisitResponse::NEXT;
             }
-            if( !you.will_eat( *it, false ).success() ) {
+            if( !ccb::domains::character::will_eat( you,  *it, false ).success() ) {
                 // wont like it, cannibal meat etc
                 return VisitResponse::NEXT;
             }
@@ -321,7 +323,7 @@ int get_auto_consume_moves( Character &you, const bool food )
                 return VisitResponse::NEXT;
             }
             if( it->get_comestible()->addictions.count( addiction_alcohol ) &&
-                !you.has_addiction( addiction_alcohol ) ) {
+                !ccb::domains::character::has_addiction( you,  addiction_alcohol ) ) {
                 return VisitResponse::NEXT;
             }
 
@@ -362,11 +364,11 @@ int get_auto_consume_moves( Character &you, const bool food )
 
     if( best_comestible ) {
         //The moves it takes you to walk there and back.
-        int consume_moves = 2 * you.run_cost( 100, false ) * std::max( rl_dist( you.pos_abs(),
+        int consume_moves = 2 * ccb::domains::character::run_cost( you,  100, false ) * std::max( rl_dist( you.pos_abs(),
             best_comestible.pos_abs() ), 1 );
-        consume_moves += to_moves<int>( you.get_consume_time( *best_comestible ) );
+        consume_moves += to_moves<int>( ccb::domains::character::get_consume_time( you,  *best_comestible ) );
 
-        you.consume( best_comestible );
+        ccb::domains::character::consume( you,  best_comestible );
         // eat() may have removed the item, so check its still there.
         if( best_comestible.get_item() && best_comestible->is_container() ) {
             best_comestible->on_contents_changed();

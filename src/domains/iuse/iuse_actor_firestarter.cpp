@@ -116,6 +116,7 @@
 #include "weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/character/char_health_ops.h"
 
 static const itype_id itype_brazier( "brazier" );
 static const skill_id skill_survival( "survival" );
@@ -252,14 +253,14 @@ bool firestarter_actor::resolve_firestarter_use( Character *p, map *here,
     const auto context = here->get_context_reference();
     const bool started = firestarter_actor::resolve_start( p, here, pos, st );
     if( started && lifetime && context ) {
-        if( !p->has_unfulfilled_pyromania() ) {
+        if( !ccb::domains::character::has_unfulfilled_pyromania( *(p) ) ) {
             p->add_msg_if_player( _( "You successfully light a fire." ) );
         } else {
             if( one_in( 4 ) ) {
                 p->add_msg_if_player( m_mixed,
                                       _( "You light a fire, but it isn't enough.  You need to light more." ) );
             } else {
-                p->fulfill_pyromania_msg( _( "You happily light a fire." ), 5, 10, 6_hours, 4_hours );
+                ccb::domains::character::fulfill_pyromania_msg( *(p),  _( "You happily light a fire." ), 5, 10, 6_hours, 4_hours );
             }
         }
     }

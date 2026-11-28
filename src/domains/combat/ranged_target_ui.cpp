@@ -105,6 +105,7 @@
 #include "viewer.h"
 #include "vpart_position.h"
 #include "weakpoint.h"
+#include "domains/character/char_combat_ops.h"
 
 static constexpr int AIF_DURATION_LIMIT = 10;
 
@@ -118,7 +119,7 @@ target_handler::trajectory target_ui::run()
                                 casting->energy_string() );
     } else if( mode == TargetMode::Fire ) {
         update_ammo_range_from_gun_mode();
-        sight_dispersion = you->most_accurate_aiming_method_limit( *relevant );
+        sight_dispersion = ccb::domains::character::most_accurate_aiming_method_limit( *(you),  *relevant );
     }
 
     map &here = get_map();
@@ -482,7 +483,7 @@ void target_ui::init_window_and_input()
         ctxt.register_action( "LEVEL_DOWN" );
     }
     if( mode == TargetMode::Fire || mode == TargetMode::TurretManual || ( mode == TargetMode::Reach &&
-            ( relevant && relevant->is_gun() ) && you->get_aim_types( *relevant ).size() > 1 ) ) {
+            ( relevant && relevant->is_gun() ) && ccb::domains::character::get_aim_types( *(you),  *relevant ).size() > 1 ) ) {
         if( !sweeping ) {
             ctxt.register_action( "SWITCH_MODE" );
         }
@@ -494,7 +495,7 @@ void target_ui::init_window_and_input()
         ctxt.register_action( "AIM" );
         ctxt.register_action( "STOPAIM" );
 
-        aim_types = you->get_aim_types( *relevant );
+        aim_types = ccb::domains::character::get_aim_types( *(you),  *relevant );
         for( aim_type &type : aim_types ) {
             if( type.has_threshold ) {
                 ctxt.register_action( type.action );

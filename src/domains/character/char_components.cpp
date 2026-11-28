@@ -112,4 +112,11 @@ CharacterMind::~CharacterMind() = default;
 CharacterMind::CharacterMind( CharacterMind && ) noexcept( map_is_noexcept ) = default;
 CharacterMind &CharacterMind::operator=( CharacterMind && ) noexcept( list_is_noexcept ) = default;
 
+bool CharacterHasMissionItemFilter::operator()( const item &it ) const
+{
+    return it.mission_id == mission_id || it.has_any_with( [&]( const item & sub ) {
+        return sub.mission_id == mission_id;
+    }, pocket_type::E_FILE_STORAGE );
+}
+
 } // namespace ccb::domains::character

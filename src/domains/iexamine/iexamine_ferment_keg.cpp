@@ -134,6 +134,8 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace
 {
@@ -253,7 +255,7 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
         auto command = fermentation_vessel::capture( who, here, pos, operation::drain, &*source );
         const auto choice = query_liquid_destination( *source, &*source, command.batch, true );
         if( !still_there() || !source || choice.kind == LD_NULL ||
-            ( choice.kind == LD_CONSUME && !who.will_eat( *source, true ).success() ) ||
+            ( choice.kind == LD_CONSUME && !ccb::domains::character::will_eat( who,  *source, true ).success() ) ||
             !still_there() ) {
             return;
         }
@@ -268,8 +270,8 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
     auto command = fermentation_vessel::capture( who, here, pos, operation::deposit,
         input ? &*input : nullptr );
     std::map<itype_id, std::vector<item_source>> supplies;
-    const auto carried = compost ? who.cache_get_items_with( "is_compostable", &item::is_compostable ) :
-                         who.cache_get_items_with( "is_brewable", &item::is_brewable );
+    const auto carried = compost ? ccb::domains::character::cache_get_items_with( who,  "is_compostable", &item::is_compostable ) :
+                         ccb::domains::character::cache_get_items_with( who,  "is_brewable", &item::is_brewable );
     for( const item_location &candidate : carried ) {
         if( candidate && candidate.held_by( who ) && ( !input ||
                 candidate->typeId() == input->typeId() ) ) {
@@ -538,7 +540,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
             }
             if( you.is_avatar() && cata_mp::is_client_mode() ) {
                 const restore_on_out_of_scope restore_rng( rng_get_engine() );
-                if( !you.will_eat( *batch, true ).success() ) {
+                if( !ccb::domains::character::will_eat( you,  *batch, true ).success() ) {
                     break;
                 }
             }

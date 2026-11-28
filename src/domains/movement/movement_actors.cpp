@@ -26,6 +26,7 @@
 #include "units.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_movement_ops.h"
 
 namespace ccb::domains::movement
 {
@@ -44,7 +45,7 @@ const field_type_str_id field_fd_last_known( "fd_last_known" );
 void apply_npc_moved_effects( npc &who, map &here, const tripoint_bub_ms &p,
                               ccb::sim::WorldMutationLog *const log )
 {
-    who.make_footstep_noise();
+    ccb::domains::character::make_footstep_noise( who );
     const tripoint_bub_ms old_pos = who.pos_bub();
     const tripoint_abs_ms old_abs = here.get_abs( old_pos );
     if( who.body_state().in_vehicle ) {
@@ -179,15 +180,15 @@ bool MovementSystem::execute_npc_step( npc &who, map &here, const tripoint_bub_m
     } else if( here.passable_through( p ) && !here.has_flag( ter_furn_flag::TFLAG_DOOR, p ) ) {
         const bool diag = trigdist && pos.x() != p.x() && pos.y() != p.y();
         if( who.is_mounted() ) {
-            const double base_moves = who.run_cost( here.combined_movecost( pos, p ), diag, p ) *
-                                      100.0 / who.mount_speed();
+            const double base_moves = ccb::domains::character::run_cost( who,  here.combined_movecost( pos, p ), diag, p ) *
+                                      100.0 / ccb::domains::character::mount_speed( who );
             const double encumb_moves = who.get_weight() / 4800.0_gram;
             who.mod_moves( -static_cast<int>( std::ceil( base_moves + encumb_moves ) ) );
             if( who.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
                 who.body_state().mounted_creature->use_mech_power( 1_kJ );
             }
         } else {
-            who.mod_moves( -who.run_cost( here.combined_movecost( pos, p ), diag, p ) );
+            who.mod_moves( -ccb::domains::character::run_cost( who,  here.combined_movecost( pos, p ), diag, p ) );
         }
         moved = true;
     } else if( here.open_door( who, p, !here.is_outside( pos ), true ) ) {

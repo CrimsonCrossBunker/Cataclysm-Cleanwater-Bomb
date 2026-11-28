@@ -1,3 +1,5 @@
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <algorithm>
 #include <array>
@@ -161,7 +163,7 @@ TEST_CASE( "xedra_lua_consumables_apply_native_effects", "[.][mods][xedra_evolve
 
     SECTION( "ThirstTrouncer applies hydrating gout" ) {
         item drink( itype_water_thirsttrouncer, calendar::turn, 1 );
-        REQUIRE( player.consume( drink, true, true ) != trinary::NONE );
+        REQUIRE( ccb::domains::character::consume( player,  drink, true, true ) != trinary::NONE );
         const time_duration duration = player.get_effect_dur( effect_xe_hydrating_gout );
         CHECK( duration >= 8400_turns );
         CHECK( duration <= 16800_turns );
@@ -172,7 +174,7 @@ TEST_CASE( "xedra_lua_consumables_apply_native_effects", "[.][mods][xedra_evolve
             player.add_effect( effect_common_cold, 4_hours );
         }
         item tea( itype_item_hedge_cure_cold_or_flu, calendar::turn, 1 );
-        REQUIRE( player.consume( tea, true, true ) != trinary::NONE );
+        REQUIRE( ccb::domains::character::consume( player,  tea, true, true ) != trinary::NONE );
         CHECK( player.has_effect( effect_hedge_cure_cold_or_flu ) == has_cold );
     }
     SECTION( "mutagen limits further Homullus mutations" ) {
@@ -181,7 +183,7 @@ TEST_CASE( "xedra_lua_consumables_apply_native_effects", "[.][mods][xedra_evolve
             player.set_mutation( trait_HOMULLUS_EXPANDED_MUTATIONS );
         }
         item mutagen( itype_mutagen, calendar::turn );
-        REQUIRE( player.consume( mutagen, true, true ) != trinary::NONE );
+        REQUIRE( ccb::domains::character::consume( player,  mutagen, true, true ) != trinary::NONE );
         CHECK( player.has_trait( trait_HOMULLUS_NO_DOLL_MUTATIONS ) == has_expanded_mutations );
     }
 }
@@ -226,9 +228,9 @@ static void reload_xedra_avatar( avatar &player )
     JsonOut json( buffer );
     player.serialize( json );
     player.identity().lua_turn_tasks.clear();
-    player.setID( character_id(), true );
+    ccb::domains::character::setID( player,  character_id(), true );
     player.deserialize( json_loader::from_string( buffer.str() ).get_object() );
-    player.init_existing_character();
+    ccb::domains::character::init_existing_character( player );
 }
 
 TEST_CASE( "xedra_lua_vampire_diet_preserves_blood_effects", "[.][mods][xedra_evolved]" )
@@ -240,7 +242,7 @@ TEST_CASE( "xedra_lua_vampire_diet_preserves_blood_effects", "[.][mods][xedra_ev
 
     SECTION( "raw vampire blood infects an ordinary character" ) {
         item blood( itype_vampire_blood, calendar::turn, 1 );
-        REQUIRE( player.consume( blood, true, true ) != trinary::NONE );
+        REQUIRE( ccb::domains::character::consume( player,  blood, true, true ) != trinary::NONE );
         REQUIRE( player.has_effect( effect_vampire_virus ) );
         CHECK( player.get_effect_int( effect_vampire_virus ) == 1 );
         CHECK( player.get_effect( effect_vampire_virus ).is_permanent() );
@@ -265,7 +267,7 @@ TEST_CASE( "xedra_lua_vampire_diet_preserves_blood_effects", "[.][mods][xedra_ev
         const std::string counter = "counter_anathema_mind_chaos";
         player.set_value( counter, diag_value( nourishes ? 100.0 : -1.0 ) );
         item blood( itype_vampire_blood, calendar::turn, 1 );
-        REQUIRE( player.consume( blood, true, true ) != trinary::NONE );
+        REQUIRE( ccb::domains::character::consume( player,  blood, true, true ) != trinary::NONE );
         const int power = player.vitamin_get( vitamin_vampire_blood_vitamin );
         const int nourishment = player.vitamin_get( vitamin_human_blood_vitamin );
         CHECK( power >= 30 );
@@ -283,7 +285,7 @@ TEST_CASE( "xedra_lua_vampire_diet_preserves_blood_effects", "[.][mods][xedra_ev
         player.set_mutation( trait_VAMPIRE_WEAKNESS_NEED_HUMAN_BLOOD );
         player.vitamin_set( vitamin_human_blood_vitamin, 1000 );
         item blood( itype_demihuman_blood, calendar::turn, 1 );
-        REQUIRE( player.consume( blood, true, true ) != trinary::NONE );
+        REQUIRE( ccb::domains::character::consume( player,  blood, true, true ) != trinary::NONE );
         const int nourishment = player.vitamin_get( vitamin_human_blood_vitamin );
         CHECK( nourishment >= 1150 );
         CHECK( nourishment <= 1300 );
@@ -307,7 +309,7 @@ TEST_CASE( "xedra_lua_living_blood_through_item_and_dialogue", "[.][mods][xedra_
         player.set_value( feeding_count, diag_value( repeated ? 20000.0 : 0.0 ) );
         const int kcal_before = player.get_stored_kcal();
         item blood( itype_fae_blood, calendar::turn, 1 );
-        REQUIRE( player.consume( blood, true, true ) != trinary::NONE );
+        REQUIRE( ccb::domains::character::consume( player,  blood, true, true ) != trinary::NONE );
         const int gained_kcal = player.get_stored_kcal() - kcal_before;
         CHECK( gained_kcal >= 350 );
         CHECK( gained_kcal <= 500 );
@@ -322,7 +324,7 @@ TEST_CASE( "xedra_lua_living_blood_through_item_and_dialogue", "[.][mods][xedra_
         const bool friend_donor = GENERATE( false, true );
         npc donor;
         donor.normalize();
-        donor.setID( character_id( 2718 ), true );
+        ccb::domains::character::setID( donor,  character_id( 2718 ), true );
         donor.vitamin_set( vitamin_blood, 0 );
         donor.vitamin_set( vitamin_redcells, 0 );
         const int trust_before = donor.op_of_u.trust;
@@ -374,7 +376,7 @@ TEST_CASE( "xedra_vampire_ascension_uses_native_kill_and_dialogue", "[.][mods][x
     } );
     cata::lua_platform::runtime_world_ready( true );
     avatar &player = get_avatar();
-    player.reset_all_missions();
+    ccb::domains::character::reset_all_missions( player );
     mission::clear_all();
     const trait_id third( "VAMPIRE3" );
     const trait_id fourth( "VAMPIRE4" );
@@ -462,7 +464,7 @@ TEST_CASE( "xedra_vampire_ascension_uses_native_kill_and_dialogue", "[.][mods][x
         mission *components = create_mission( player, mission_type_id( "GET_COMPONENTS_FOR_TIER_5" ) );
         npc mentor;
         mentor.normalize();
-        mentor.setID( character_id( 2720 ), true );
+        ccb::domains::character::setID( mentor,  character_id( 2720 ), true );
         dialogue conversation( get_talker_for( player ), get_talker_for( mentor ) );
         cata::lua_platform::begin_dialogue_session( conversation );
         conversation.gen_responses( talk_topic( "TALK_VAMPIRE_MENTOR_MAKE_TIER_5" ) );
@@ -807,7 +809,7 @@ TEST_CASE( "xedra_lua_interrupts_the_queued_combat_blood_reward", "[.][mods][xed
     CHECK( player.has_effect( effect_vampire_blood_drinking ) == !interrupted );
 
     calendar::turn += 2_turns;
-    player.process_turn_tasks();
+    ccb::domains::character::process_turn_tasks( player );
     const int blood = player.vitamin_get( vitamin_human_blood_vitamin );
     CHECK( blood >= ( interrupted ? 0 : 400 ) );
     CHECK( blood <= ( interrupted ? 0 : 500 ) );
@@ -833,14 +835,14 @@ TEST_CASE( "xedra_lua_restores_a_saved_combat_blood_reward", "[.][mods][xedra_ev
     reload_xedra_avatar( player );
 
     calendar::turn = due - 1_turns;
-    player.process_turn_tasks();
+    ccb::domains::character::process_turn_tasks( player );
     CHECK( player.vitamin_get( vitamin_human_blood_vitamin ) == 0 );
     calendar::turn = due;
-    player.process_turn_tasks();
+    ccb::domains::character::process_turn_tasks( player );
     const int reward = player.vitamin_get( vitamin_human_blood_vitamin );
     CHECK( reward >= 400 );
     CHECK( reward <= 500 );
-    player.process_turn_tasks();
+    ccb::domains::character::process_turn_tasks( player );
     CHECK( player.vitamin_get( vitamin_human_blood_vitamin ) == reward );
 }
 
@@ -894,13 +896,13 @@ TEST_CASE( "xedra_anathema_sunlight_preserves_burn_and_sunrise_deadlines",
 {
     const restore_on_out_of_scope restore_time( calendar::turn );
     const on_out_of_scope cleanup( [] {
-        get_avatar().clear_turn_tasks();
+        ccb::domains::character::clear_turn_tasks( get_avatar() );
         clear_avatar();
     } );
     clear_avatar();
     clear_map();
     avatar &player = get_avatar();
-    player.clear_turn_tasks();
+    ccb::domains::character::clear_turn_tasks( player );
     cata::lua_platform::runtime_world_ready( true );
     map &here = get_map();
     const tripoint_bub_ms tile( 60, 60, 0 );
@@ -973,27 +975,27 @@ TEST_CASE( "xedra_anathema_sunlight_preserves_burn_and_sunrise_deadlines",
         CHECK_FALSE( player.has_effect( limiter ) );
         CHECK( burn_tick.due( player ) == calendar::turn + 1_turns );
         calendar::turn += 1_turns;
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         CHECK_FALSE( burn_tick.due( player ).has_value() );
     }
 
     SECTION( "sunrise requeues at the same deadline for the next pass without starting a burn" ) {
         const time_point at_sunrise = sunrise( calendar::turn );
         set_time( at_sunrise - 1_turns );
-        player.init_existing_character();
+        ccb::domains::character::init_existing_character( player );
         CHECK( daily.due( global_tasks ) == at_sunrise );
-        player.init_existing_character();
+        ccb::domains::character::init_existing_character( player );
         CHECK( daily.due( global_tasks ) == at_sunrise );
         daily.isolate( global_tasks );
         player.identity().lua_turn_tasks.clear();
 
         calendar::turn = at_sunrise;
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         CHECK_FALSE( player.has_effect( burning ) );
         CHECK_FALSE( burn_tick.due( player ).has_value() );
         CHECK( daily.due( global_tasks ) == at_sunrise );
         calendar::turn += 1_turns;
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         CHECK( daily.due( global_tasks ) == sunrise( calendar::turn ) + 1_days );
     }
 
@@ -1016,7 +1018,7 @@ TEST_CASE( "xedra_anathema_sunlight_preserves_burn_and_sunrise_deadlines",
 
         calendar::turn = next_burn;
         rng_set_engine_seed( 70731 );
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         CHECK( burn_tick.due( player ) == next_burn + 1_turns );
         CHECK( daily.due( global_tasks ) == saved_sunrise );
     }
@@ -1027,13 +1029,13 @@ TEST_CASE( "xedra_weakness_reshuffle_preserves_crafting_and_saved_attempts",
 {
     const restore_on_out_of_scope restore_time( calendar::turn );
     const on_out_of_scope cleanup( [] {
-        get_avatar().clear_turn_tasks();
+        ccb::domains::character::clear_turn_tasks( get_avatar() );
         clear_avatar();
     } );
     clear_avatar();
     clear_map();
     avatar &player = get_avatar();
-    player.clear_turn_tasks();
+    ccb::domains::character::clear_turn_tasks( player );
     cata::lua_platform::runtime_world_ready( true );
     player.setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ) );
     set_time( calendar::turn_zero + 12_hours );
@@ -1080,7 +1082,7 @@ TEST_CASE( "xedra_weakness_reshuffle_preserves_crafting_and_saved_attempts",
             CHECK_FALSE( player.has_effect( reshuffling ) );
             attempt.isolate( player );
             calendar::turn = *due;
-            player.process_turn_tasks();
+            ccb::domains::character::process_turn_tasks( player );
             CHECK_FALSE( attempt.due( player ).has_value() );
             CHECK_FALSE( player.has_effect( recently_reshuffled ) );
         }
@@ -1108,7 +1110,7 @@ TEST_CASE( "xedra_weakness_reshuffle_preserves_crafting_and_saved_attempts",
 
         calendar::turn = deadline;
         rng_set_engine_seed( seed );
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         CHECK( player.has_effect( reshuffling ) == !succeeds );
         CHECK( player.get_effect_dur( recently_reshuffled ) == ( succeeds ? 5_days : 0_turns ) );
         if( succeeds ) {
@@ -1135,13 +1137,13 @@ TEST_CASE( "xedra_anathema_catalyst_and_progression_preserve_native_outcomes",
 {
     const restore_on_out_of_scope restore_time( calendar::turn );
     const on_out_of_scope cleanup( [] {
-        get_avatar().clear_turn_tasks();
+        ccb::domains::character::clear_turn_tasks( get_avatar() );
         Messages::clear_messages();
         clear_avatar();
     } );
     clear_avatar();
     avatar &player = get_avatar();
-    player.clear_turn_tasks();
+    ccb::domains::character::clear_turn_tasks( player );
     cata::lua_platform::runtime_world_ready( true );
 
     const trait_id threshold( "THRESH_VAMPIRE_ANATHEMA" );
@@ -1183,7 +1185,7 @@ TEST_CASE( "xedra_anathema_catalyst_and_progression_preserve_native_outcomes",
         CHECK( catalyst.weight() == 235_gram );
         CHECK( catalyst.has_flag( flag_TRADER_AVOID ) );
         rng_set_engine_seed( 70731 );
-        REQUIRE( player.consume( catalyst, true, true ) != trinary::NONE );
+        REQUIRE( ccb::domains::character::consume( player,  catalyst, true, true ) != trinary::NONE );
         const auto weaknesses = matching( "VAMPIRE_WEAKNESS_" );
         const int next_draw = rng( 0, 1000000 );
         CAPTURE( state, weaknesses, next_draw );
@@ -1215,7 +1217,7 @@ TEST_CASE( "xedra_anathema_catalyst_and_progression_preserve_native_outcomes",
 
         rng_set_engine_seed( 70731 );
         calendar::turn = due;
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         const auto weaknesses = matching( "VAMPIRE_WEAKNESS_" );
         const auto curses = matching( "ANATHEMA_WEAKNESS_" );
         const auto mutations = player.get_mutations();
@@ -1239,13 +1241,13 @@ TEST_CASE( "xedra_vampire_infection_preserves_progression_and_saved_timers",
     const restore_on_out_of_scope restore_time( calendar::turn );
     const restore_on_out_of_scope restore_globals( get_globals().get_global_values() );
     const on_out_of_scope cleanup( [] {
-        get_avatar().clear_turn_tasks();
+        ccb::domains::character::clear_turn_tasks( get_avatar() );
         Messages::clear_messages();
         clear_avatar();
     } );
     clear_avatar();
     avatar &player = get_avatar();
-    player.clear_turn_tasks();
+    ccb::domains::character::clear_turn_tasks( player );
     cata::lua_platform::runtime_world_ready( true );
 
     const efftype_id sickness( "vampire_virus" );
@@ -1270,7 +1272,7 @@ TEST_CASE( "xedra_vampire_infection_preserves_progression_and_saved_timers",
 
         calendar::turn = due;
         rng_set_engine_seed( 70731 );
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         std::vector<std::string> granted;
         for( const trait_id &mutation : player.get_mutations() ) {
             if( mutation.str().find( "VAMPIRE_WEAKNESS_" ) == 0 ) {
@@ -1298,7 +1300,7 @@ TEST_CASE( "xedra_vampire_infection_preserves_progression_and_saved_timers",
         CHECK( change_intensity.due( player ) == due );
         change_intensity.isolate( player );
         calendar::turn = due;
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         CHECK( player.get_effect_int( sickness ) == 2 );
         CHECK_FALSE( change_intensity.due( player ).has_value() );
     }
@@ -1314,7 +1316,7 @@ TEST_CASE( "xedra_vampire_infection_preserves_progression_and_saved_timers",
         rng_set_engine_seed( 70731 );
         const int expected = rng( 0, 1000000 );
         rng_set_engine_seed( 70731 );
-        player.init_existing_character();
+        ccb::domains::character::init_existing_character( player );
         CHECK( rng( 0, 1000000 ) == expected );
         CHECK( avatar_infection.due( global ) == due );
         avatar_infection.isolate( global );
@@ -1322,7 +1324,7 @@ TEST_CASE( "xedra_vampire_infection_preserves_progression_and_saved_timers",
 
         calendar::turn = due;
         rng_set_engine_seed( 70731 );
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         CHECK( player.has_trait( stage_three ) );
         REQUIRE( avatar_infection.due( global ).has_value() );
         CHECK( *avatar_infection.due( global ) >= due + 10_minutes );
@@ -1341,7 +1343,7 @@ TEST_CASE( "xedra_vampire_infection_preserves_progression_and_saved_timers",
         Messages::clear_messages();
         calendar::turn = due;
         rng_set_engine_seed( 70731 );
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         const auto recent = Messages::recent_messages( 5 );
         const bool warned = std::any_of( recent.begin(), recent.end(), []( const auto & entry ) {
             return entry.second == "You need to consume human blood to stay alive.";
@@ -1358,13 +1360,13 @@ TEST_CASE( "xedra_recurring_timers_keep_saved_deadlines_and_reactivate",
 {
     const restore_on_out_of_scope restore_time( calendar::turn );
     const on_out_of_scope cleanup( [] {
-        get_avatar().clear_turn_tasks();
+        ccb::domains::character::clear_turn_tasks( get_avatar() );
         clear_npcs();
         clear_avatar();
     } );
     clear_avatar();
     avatar &player = get_avatar();
-    player.clear_turn_tasks();
+    ccb::domains::character::clear_turn_tasks( player );
     cata::lua_platform::runtime_world_ready( true );
 
     const xedra_timer inventor{ "inventor_recipe_due" };
@@ -1373,7 +1375,7 @@ TEST_CASE( "xedra_recurring_timers_keep_saved_deadlines_and_reactivate",
     const trait_id inventor_trait( "INVENTOR" );
 
     SECTION( "fresh characters enroll without an inventor trait" ) {
-        player.init_new_character();
+        ccb::domains::character::init_new_character( player );
         const std::optional<time_point> due = inventor.due( player );
         REQUIRE( due.has_value() );
         CHECK( *due >= calendar::turn + 20_hours );
@@ -1394,23 +1396,23 @@ TEST_CASE( "xedra_recurring_timers_keep_saved_deadlines_and_reactivate",
         CHECK( inventor.due( player ) == due );
         inventor.isolate( player );
         calendar::turn = due - 1_turns;
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         CHECK_FALSE( player.knows_recipe( &research.obj() ) );
         calendar::turn = due;
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         CHECK( player.knows_recipe( &research.obj() ) );
         const auto next = inventor.due( player );
         REQUIRE( next.has_value() );
         CHECK( *next >= due + 20_hours );
         CHECK( *next <= due + 28_hours );
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         CHECK( inventor.due( player ) == next );
     }
 
     SECTION( "dormant timers stay stopped until an inventor trait returns" ) {
         player.identity().lua_turn_tasks.push_back( { calendar::turn, "xedra_evolved", inventor.handler, {} } );
         inventor.isolate( player );
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         reload_xedra_avatar( player );
         CHECK_FALSE( inventor.due( player ).has_value() );
         player.set_mutation( inventor_trait );
@@ -1423,7 +1425,7 @@ TEST_CASE( "xedra_recurring_timers_keep_saved_deadlines_and_reactivate",
         CHECK( inventor.due( player ) == resumed );
         inventor.isolate( player );
         calendar::turn = *resumed;
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         CHECK_FALSE( inventor.due( player ).has_value() );
         reload_xedra_avatar( player );
         CHECK_FALSE( inventor.due( player ).has_value() );
@@ -1451,7 +1453,7 @@ TEST_CASE( "xedra_recurring_timers_keep_saved_deadlines_and_reactivate",
         CHECK( blood.due( player ) == due );
         blood.isolate( player );
         calendar::turn = due;
-        player.process_turn_tasks();
+        ccb::domains::character::process_turn_tasks( player );
         CHECK( player.get_value( "blood_amount_for_graph" ).dbl() == 14000.0 );
         CHECK( player.get_value( "max_blood_amount_for_graph" ).dbl() == capacity );
         CHECK( player.vitamin_get( vitamin_human_blood_vitamin ) == capacity );
@@ -1462,14 +1464,14 @@ TEST_CASE( "xedra_recurring_timers_keep_saved_deadlines_and_reactivate",
         clear_map();
         cata::lua_platform::runtime_world_load_started();
         npc &actor = spawn_npc( player.pos_bub().xy() + point::east, "test_talker" );
-        actor.init_existing_character();
+        ccb::domains::character::init_existing_character( actor );
         cata::lua_platform::runtime_world_ready( false );
         const auto due = inventor.due( actor );
         REQUIRE( due.has_value() );
         CHECK( *due >= calendar::turn + 20_hours );
         CHECK( *due <= calendar::turn + 28_hours );
         CHECK_FALSE( inventor.due( player ).has_value() );
-        actor.init_existing_character();
+        ccb::domains::character::init_existing_character( actor );
         CHECK( inventor.due( actor ) == due );
     }
 }

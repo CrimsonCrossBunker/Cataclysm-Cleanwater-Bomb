@@ -44,6 +44,7 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "units.h"
 #include "units_utility.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const flag_id json_flag_HIDDEN( "HIDDEN" );
 
@@ -1037,7 +1038,7 @@ void outfit::sort_armor( Character &guy )
                     query_yn( _( "Swap side for %s?" ),
                               colorize( tmp_worn[leftListIndex]->tname(),
                                         tmp_worn[leftListIndex]->color_in_inventory() ) ) ) {
-                    guy.change_side( *tmp_worn[leftListIndex] );
+                    ccb::domains::character::change_side( guy,  *tmp_worn[leftListIndex] );
                 }
             }
         } else if( action == "TOGGLE_CLOTH" ) {
@@ -1158,7 +1159,7 @@ void outfit::sort_armor( Character &guy )
                     item &w = *witer;
                     if( invlet == w.invlet ) {
                         ++witer;
-                    } else if( guy.invlet_to_item( invlet ) != nullptr ) {
+                    } else if( ccb::domains::character::invlet_to_item( guy,  invlet ) != nullptr ) {
                         ++iiter;
                     } else {
                         guy.inventory_state().inv->reassign_item( w, invlet );

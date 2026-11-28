@@ -1,4 +1,7 @@
 #include "npc_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const faction_id faction_no_faction( "no_faction" );
 static const item_group_id Item_spawn_data_npc_eyes( "npc_eyes" );
@@ -17,7 +20,7 @@ static void starting_inv_ammo( npc &who, std::list<item> &res, int multiplier );
 void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
 {
     if( !getID().is_valid() ) {
-        setID( g->assign_npc_id() );
+        ccb::domains::character::setID( *this,  g->assign_npc_id() );
     }
     if( type.is_null() || type == NC_NONE ) {
         Character::randomize( false );
@@ -31,9 +34,9 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
     moves = 100;
     mission = NPC_MISSION_NULL;
     identity_.male = one_in( 2 );
-    pick_name();
-    randomize_height();
-    set_base_age( rng( NPC_RAND_AGE_MIN, NPC_RAND_AGE_MAX ) );
+    ccb::domains::character::pick_name( *this );
+    ccb::domains::character::randomize_height( *this );
+    ccb::domains::character::set_base_age( *this,  rng( NPC_RAND_AGE_MIN, NPC_RAND_AGE_MAX ) );
     int str_base = dice( 4, 3 );
     int dex_base = dice( 4, 3 );
     int int_base = dice( 4, 3 );
@@ -63,7 +66,7 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
             set_base_height( tem.height.value() );
         }
         if( tem.age.has_value() ) {
-            set_base_age( tem.age.value() );
+            ccb::domains::character::set_base_age( *this,  tem.age.value() );
         }
     }
 
@@ -101,20 +104,20 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
 
     catchup_skills();
     set_body();
-    recalc_hp();
+    ccb::domains::character::recalc_hp( *this );
     int days_since_cata = to_days<int>( calendar::turn - calendar::start_of_cataclysm );
     double time_influence = days_since_cata >= 180 ? 3.0 : 6.0 - 3.0 * days_since_cata / 180.0;
     double weight_percent = std::clamp<double>( chi_squared_roll( time_influence ) / 5.0,
         0.2, 5.0 );
     set_stored_kcal( weight_percent * get_healthy_kcal() );
-    if( !needs_food() ) {
+    if( !ccb::domains::character::needs_food( *this ) ) {
         set_stored_kcal( get_healthy_kcal() );
     }
     starting_weapon( myclass );
     starting_clothes( *this, myclass, identity_.male );
     starting_inv( *this, myclass );
     has_new_items = true;
-    clear_mutations();
+    ccb::domains::character::clear_mutations( *this );
 
     // Add fixed traits
     for( const trait_and_var &cur : trait_group::traits_from( myclass->traits ) ) {
@@ -145,11 +148,11 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
         add_proficiency( prof, false, true );
     }
     if( myclass->is_common() ) {
-        add_default_background();
-        set_skills_from_hobbies( true ); // Only trains skills that are still at 0 at this point
-        set_proficiencies_from_hobbies();
-        set_recipes_from_hobbies();
-        set_bionics_from_hobbies(); // Just in case, for mods
+        ccb::domains::character::add_default_background( *this );
+        ccb::domains::character::set_skills_from_hobbies( *this,  true ); // Only trains skills that are still at 0 at this point
+        ccb::domains::character::set_proficiencies_from_hobbies( *this );
+        ccb::domains::character::set_recipes_from_hobbies( *this );
+        ccb::domains::character::set_bionics_from_hobbies( *this ); // Just in case, for mods
     }
 
     // Add martial arts
@@ -163,14 +166,14 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
         }
     }
 
-    init_new_character();
+    ccb::domains::character::init_new_character( *this );
 }
 
 void npc::catchup_skills()
 {
     const int cataclysm_days = to_days<int>( calendar::turn - calendar::start_of_cataclysm );
     const int level_cap = get_option<int>( "EXTRA_NPC_SKILL_LEVEL_CAP" );
-    const SkillLevelMap &skills_map = get_all_skills();
+    const SkillLevelMap &skills_map = ccb::domains::character::get_all_skills( *this );
     // Exp actually multiplied by 100 in Character::practice
     const int min_exp = get_option<int>( "MIN_CATCHUP_EXP_PER_POST_CATA_DAY" );
     const int max_exp = get_option<int>( "MAX_CATCHUP_EXP_PER_POST_CATA_DAY" );
@@ -181,7 +184,7 @@ void npc::catchup_skills()
 
         // This resets focus to equilibrium before every practice, so NPCs with bonus learning/focus
         // will have that reflected by the *actual* gained exp.
-        mod_focus( calc_focus_equilibrium( true ) - get_focus() );
+        mod_focus( ccb::domains::character::calc_focus_equilibrium( *this,  true ) - get_focus() );
 
         practice( pair.first, npc_exp_gained, level_cap, false, true );
     }
@@ -189,7 +192,7 @@ void npc::catchup_skills()
 
 void npc::clear_personality_traits()
 {
-    for( const trait_id &trait : get_functioning_mutations() ) {
+    for( const trait_id &trait : ccb::domains::character::get_functioning_mutations( *this ) ) {
         if( trait.obj().personality_score ) {
             unset_mutation( trait );
         }
@@ -227,7 +230,7 @@ void npc::randomize_personality()
 
 void npc::learn_ma_styles_from_traits()
 {
-    for( const trait_id &iter : get_functioning_mutations() ) {
+    for( const trait_id &iter : ccb::domains::character::get_functioning_mutations( *this ) ) {
         if( !iter->initial_ma_styles.empty() ) {
             std::vector<matype_id> shuffled_trait_styles = iter->initial_ma_styles;
             std::shuffle( shuffled_trait_styles.begin(), shuffled_trait_styles.end(), rng_get_engine() );
@@ -343,7 +346,7 @@ void starting_clothes( npc &who, const npc_class_id &type, bool male )
     }
 
     who.inventory_state().worn.on_takeoff( who );
-    who.clear_worn();
+    ccb::domains::character::clear_worn( who );
     for( item &it : ret ) {
         if( it.has_flag( flag_VARSIZE ) ) {
             it.set_flag( flag_FIT );
@@ -423,14 +426,14 @@ void starting_inv_ammo( npc &who, std::list<item> &res, int multiplier )
             for( int i = 0; i < ammo_quantity; ++i ) {
                 ammo = item( non_null_defaults[i % non_null_defaults.size()] );
                 ammo.ammo_set( ammo.ammo_default() );
-                if( !who.can_stash( ammo ) ) {
+                if( !ccb::domains::character::can_stash( who,  ammo ) ) {
                     break;
                 }
                 res.push_back( ammo );
             }
         } else if( !weapon->ammo_default().is_null() ) {
             ammo = item( weapon->ammo_default() );
-            while( ammo_quantity-- != 0 && who.can_stash( ammo ) ) {
+            while( ammo_quantity-- != 0 && ccb::domains::character::can_stash( who,  ammo ) ) {
                 res.push_back( ammo );
             }
         }
@@ -458,7 +461,7 @@ void npc::starting_inv_passtime()
         starting_inv_wear_item( this, storage );
     }
     //damage worn starting equipment
-    starting_inv_damage_worn( days_since_cata );
+    ccb::domains::character::starting_inv_damage_worn( *this,  days_since_cata );
     //replace equipment for basic coverage
     for( const bodypart_id &part : get_all_body_parts() ) {
         int cov = inventory_.worn.get_coverage( part );
@@ -511,7 +514,7 @@ void npc::starting_inv_passtime()
     do {
         item next_to_add = ccb::internal::npc_split::random_item_from( found_good_item( days_since_cata ),
             "extra" );
-        if( can_stash( next_to_add ) ) {
+        if( ccb::domains::character::can_stash( *this,  next_to_add ) ) {
             if( !next_to_add.has_flag( flag_TRADER_AVOID ) ) {
                 next_to_add.set_owner( *this );
                 try_add( next_to_add, nullptr, nullptr, false );

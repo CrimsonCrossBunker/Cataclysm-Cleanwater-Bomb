@@ -64,6 +64,8 @@
 #include "vehicle.h"
 #include "visitable.h"
 #include "vpart_position.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const faction_id faction_your_followers( "your_followers" );
 
@@ -386,7 +388,7 @@ unload_options::query_unload_result unload_options::query_unload()
 plot_options::query_seed_result plot_options::query_seed()
 {
     Character &player_character = get_player_character();
-    std::vector<item_location> seed_inv = player_character.cache_get_items_with( "is_seed",
+    std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( player_character,  "is_seed",
         &item::is_seed );
     zone_manager &mgr = zone_manager::get_manager();
     map &here = get_map();
@@ -1148,7 +1150,7 @@ bool start_owned_zone_sort( Character &who, zone_scope scope )
 zone_query_context zone_query_context::for_character( const Character &who,
         const tripoint_abs_ms &origin, zone_scope scope )
 {
-    return { who.getID(), origin, scope, who.is_avatar() || who.is_player_controlled(), who.is_avatar() };
+    return { who.getID(), origin, scope, who.is_avatar() || ccb::domains::character::is_player_controlled( who ), who.is_avatar() };
 }
 
 bool zone_data::matches_query( const zone_query_context &query ) const

@@ -40,13 +40,16 @@
 #include "rng.h"
 #include "sounds.h"
 #include "translations.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 int chopping_work_moves( Character &who, const item &tool )
 {
     const int quality = tool.get_quality( quality_id( "AXE" ) );
-    const int attr = tool.has_flag( flag_POWERED ) ? who.get_dex() : who.get_arm_str();
+    const int attr = tool.has_flag( flag_POWERED ) ? who.get_dex() : ccb::domains::character::get_arm_str( who );
     int moves = to_moves<int>( time_duration::from_minutes( 60 - attr ) / std::pow( 2, quality - 1 ) );
-    moves *= 1.0f - who.get_num_crafting_helpers( 3 ) / 10.0f;
+    moves *= 1.0f - ccb::domains::character::get_num_crafting_helpers( who,  3 ) / 10.0f;
     return moves;
 }
 
@@ -77,7 +80,7 @@ bool start_chopping_work( Character &who, const item_location &tool,
     }
     const int moves = chopping_work_moves( who, *tool );
     if( !automatic ) {
-        const auto helpers = who.get_crafting_helpers();
+        const auto helpers = ccb::domains::character::get_crafting_helpers( who );
         for( size_t i = 0; i < helpers.size() && i < 3; ++i ) {
             who.add_msg_if_player( m_info, _( "%s helps with this task…" ), helpers[i]->get_name() );
         }
@@ -271,7 +274,7 @@ void chop_tree_activity_actor::do_turn( player_activity &act, Character &who )
     if( direction ) {
         return;
     }
-    if( automatic || !who.is_player_controlled() ||
+    if( automatic || !ccb::domains::character::is_player_controlled( who ) ||
         ( !who.mind().backlog.empty() && who.mind().backlog.front().id() == activity_id( "ACT_MULTIPLE_CHOP_TREES" ) ) ) {
         direction = automatic_fall_direction( who, get_map().get_bub( source->target.position ) );
         return;

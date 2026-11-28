@@ -70,6 +70,8 @@
 #include "vehicle_control.h"
 #include "vpart_range.h"
 #include "weather.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_pet( "pet" );
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
@@ -129,7 +131,7 @@ static std::list<item> obtain_activity_items( std::vector<drop_or_stash_item_inf
             consumed_moves = loc.obtain_cost( who, it->count() );
         } else {
             // Pure cost to handling item excluding overhead.
-            consumed_moves = std::max( who.item_handling_cost( *loc, true, 0, it->count(), true ), 1 );
+            consumed_moves = std::max( ccb::domains::character::item_handling_cost( who,  *loc, true, 0, it->count(), true ), 1 );
         }
         if( !who.is_npc() && who.get_moves() <= 0 && consumed_moves > 0 ) {
             break;
@@ -153,7 +155,7 @@ static std::list<item> obtain_activity_items( std::vector<drop_or_stash_item_inf
         } else {
             // when parent's encumbrance cannot be marked as dirty,
             // mark character's encumbrance as dirty instead (correctness over performance)
-            who.set_check_encumbrance( true );
+            ccb::domains::character::set_check_encumbrance( who,  true );
         }
 
         // Take off the item or remove it from where it's been
@@ -168,7 +170,7 @@ static std::list<item> obtain_activity_items( std::vector<drop_or_stash_item_inf
         } else if( who.is_worn( *loc ) ) {
             who.takeoff( loc, &res );
         } else if( loc->count_by_charges() ) {
-            res.push_back( who.reduce_charges( &*loc, it->count() ) );
+            res.push_back( ccb::domains::character::reduce_charges( who,  &*loc, it->count() ) );
         } else {
             res.push_back( who.i_rem( &*loc ) );
         }

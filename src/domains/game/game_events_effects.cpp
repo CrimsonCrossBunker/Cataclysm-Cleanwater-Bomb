@@ -107,6 +107,7 @@
 #include "walking.h"
 #include "weakpoint.h"
 #include "weather.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_stunned( "stunned" );
@@ -373,7 +374,7 @@ void game::knockback( std::vector<tripoint_bub_ms> &traj, int stun, int dam_mult
                                  targ->get_name() );
                     }
                 } else if( pos.x() == traj_front.x() && pos.y() == traj_front.y() &&
-                           u.has_trait( trait_LEG_TENT_BRACE ) && u.is_barefoot() ) {
+                           u.has_trait( trait_LEG_TENT_BRACE ) && ccb::domains::character::is_barefoot( u ) ) {
                     add_msg( _( "%s collided with you, and barely dislodges your tentacles!" ), targ->get_name() );
                 } else if( pos.x() == traj_front.x() && pos.y() == traj_front.y() ) {
                     add_msg( m_bad, _( "%s collided with you and sent you flying!" ), targ->get_name() );

@@ -24,6 +24,8 @@
 #include "trap.h"
 #include "character_martial_arts.h"
 #include "martialarts.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_controlled( "controlled" );
 static const json_character_flag json_flag_NUMB( "NUMB" );
@@ -126,7 +128,7 @@ void find_mount_activity_actor::do_turn( player_activity &act, Character &who )
         if( who.can_mount( *mon ) ) {
             guy.revert_after_activity();
             guy.chosen_mount = weak_ptr_fast<monster>();
-            who.mount_creature( *mon );
+            ccb::domains::character::mount_creature( who,  *mon );
         } else {
             guy.revert_after_activity();
             return;
@@ -146,7 +148,7 @@ void find_mount_activity_actor::do_turn( player_activity &act, Character &who )
                 get_creature_tracker().find_by_uid( selected_uid ) != strong_monster ) {
                 return;
             }
-            who.set_destination( route,
+            ccb::domains::character::set_destination( who,  route,
                                  player_activity( find_mount_activity_actor( selected_uid ) ) );
         }
     }
@@ -303,7 +305,7 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
                                    tec_mounted_charge->activation_cooldown( who );
     Creature *const target = get_creature_tracker().creature_at( next, true );
     if( target != nullptr ) {
-        if( !player->try_break_relax_gas( _( "Your mount surges forward!" ),
+        if( !ccb::domains::character::try_break_relax_gas( *(player),  _( "Your mount surges forward!" ),
                                           _( "You are too pacified to charge." ) ) ) {
             stop( act );
             return;
@@ -326,10 +328,10 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
             }
         }
 
-        who.set_mounted_charge_damage_multiplier( damage_type_id( profile.damage_type ),
+        ccb::domains::character::set_mounted_charge_damage_multiplier( who,  damage_type_id( profile.damage_type ),
                 tec_mounted_charge->charge_damage_multiplier( who, profile, completed_steps ) );
         const bool attacked = who.melee_attack( *target, false, matec_id(), false );
-        who.clear_mounted_charge_stab_multiplier();
+        ccb::domains::character::clear_mounted_charge_stab_multiplier( who );
         if( attacked && !cooldown_started ) {
             who.progression().martial_arts_data->start_technique_cooldown( tec_mounted_charge, cooldown );
             cooldown_started = true;
@@ -396,13 +398,13 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
 
 void mounted_charge_activity_actor::finish( player_activity &act, Character &who )
 {
-    who.clear_mounted_charge_stab_multiplier();
+    ccb::domains::character::clear_mounted_charge_stab_multiplier( who );
     stop( act );
 }
 
 void mounted_charge_activity_actor::canceled( player_activity &, Character &who )
 {
-    who.clear_mounted_charge_stab_multiplier();
+    ccb::domains::character::clear_mounted_charge_stab_multiplier( who );
 }
 
 void mounted_charge_activity_actor::serialize( JsonOut &jsout ) const

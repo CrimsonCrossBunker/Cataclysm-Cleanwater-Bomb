@@ -28,6 +28,8 @@
 #include "legacy_frontends/menus/veh_interact.h"
 #include "vehicle.h"
 #include "vehicle_selector.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace item_repair
 {
@@ -97,7 +99,7 @@ void mending_selection::deserialize( const JsonObject &data )
 bool can_mend_fault( Character &who, const fault_fix &fix )
 {
     return std::all_of( fix.skills.begin(), fix.skills.end(), [&]( const auto & skill ) {
-        return who.get_greater_skill_or_knowledge_level( skill.first ) >= skill.second;
+        return ccb::domains::character::get_greater_skill_or_knowledge_level( who,  skill.first ) >= skill.second;
     } ) &&fix.get_requirements().can_make_with_inventory( &who, who.crafting_inventory(),
             is_crafting_component );
 }
@@ -284,7 +286,7 @@ std::vector<tool_option> tools_for( Character &you, const item_location &target 
         return result;
     }
     const std::set<itype_id> &supported = target->repaired_with();
-    const std::vector<item_location> tools = you.nearby( [&supported, &target]( const item * it,
+    const std::vector<item_location> tools = ccb::domains::character::nearby( you,  [&supported, &target]( const item * it,
     const item * ) {
         return it != target.get_item() && supported.count( it->typeId() ) > 0;
     } );

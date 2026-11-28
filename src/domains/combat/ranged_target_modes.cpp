@@ -98,6 +98,9 @@
 #include "viewer.h"
 #include "vpart_position.h"
 #include "weakpoint.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const trait_id trait_BRAWLER( "BRAWLER" );
@@ -154,7 +157,7 @@ target_handler::trajectory target_handler::mode_throw( avatar &you, item &releva
     ui.mode = blind_from ? target_ui::TargetMode::ThrowBlind : target_ui::TargetMode::Throw;
     ui.defer_target_effects = cata_mp::is_client_mode();
     ui.relevant = &relevant;
-    ui.range = you.throw_range( relevant );
+    ui.range = ccb::domains::character::throw_range( you,  relevant );
 
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     return ui.run();
@@ -167,7 +170,7 @@ target_handler::trajectory target_handler::mode_sling( avatar &you, item &ammo, 
     ui.mode = target_ui::TargetMode::Throw;
     ui.defer_target_effects = cata_mp::is_client_mode();
     ui.relevant = &ammo;
-    ui.range = you.throw_range( ammo );
+    ui.range = ccb::domains::character::throw_range( you,  ammo );
     ui.sling_moves = moves;
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     return ui.run();
@@ -341,7 +344,7 @@ bool gunmode_checks_common( Character &you, const map &m, std::vector < std::str
         result = false;
     }
 
-    if( gmode->has_flag( flag_FIRE_TWOHAND ) && ( !you.has_two_arms_lifting() ||
+    if( gmode->has_flag( flag_FIRE_TWOHAND ) && ( !ccb::domains::character::has_two_arms_lifting( you ) ||
             you.worn_with_flag( flag_RESTRICT_HANDS ) ) ) {
         messages.push_back( string_format( _( "You need two free hands to fire your %s." ),
                                            gmode->tname() ) );
@@ -387,7 +390,7 @@ bool gunmode_checks_weapon( Character &you, const map &m, std::vector < std::str
         if( gmode->uses_firing_requirements() ) {
             available_energy = 0_kJ;
             if( gmode->has_flag( flag_USE_UPS ) ) {
-                available_energy += you.available_ups();
+                available_energy += ccb::domains::character::available_ups( you );
             }
             if( gmode->has_flag( flag_USES_BIONIC_POWER ) ) {
                 available_energy += you.get_power_level();

@@ -101,6 +101,7 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "weighted_list.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static const skill_id skill_survival( "survival" );
@@ -531,7 +532,7 @@ bool is_preferred_component( const item &component )
 
 bool is_preferred_component( const item &component, const Character &crafter )
 {
-    const float survival = crafter.get_greater_skill_or_knowledge_level( skill_survival );
+    const float survival = ccb::domains::character::get_greater_skill_or_knowledge_level( crafter,  skill_survival );
     return component.is_container_empty() &&
            ( survival < 3 || !component.has_flag( flag_HIDDEN_POISON ) ) &&
            ( survival < 5 || !component.has_flag( flag_HIDDEN_HALLU ) );

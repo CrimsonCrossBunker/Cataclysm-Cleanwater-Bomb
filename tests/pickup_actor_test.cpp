@@ -35,13 +35,14 @@
 #include "vehicle_selector.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace
 {
 void prepare_pickup_actor( Character &who )
 {
     who.inventory_state().inv->clear();
-    who.clear_worn();
+    ccb::domains::character::clear_worn( who );
     who.remove_weapon();
     REQUIRE( who.wear_item( item( itype_id( "backpack" ) ), false ).has_value() );
     who.set_moves( 1000 );
@@ -60,7 +61,7 @@ std::string carried_snapshot( const Character &who )
 {
     std::ostringstream text;
     JsonOut out( text );
-    who.store_carried_items( out );
+    ccb::domains::character::store_carried_items( who,  out );
     return text.str();
 }
 
@@ -398,7 +399,7 @@ TEST_CASE( "carried_item_snapshot_preserves_identity_and_rejects_partial_input",
     const auto snapshot = [&]() {
         std::ostringstream text;
         JsonOut out( text );
-        who.store_carried_items( out );
+        ccb::domains::character::store_carried_items( who,  out );
         return text.str();
     };
     const std::string before = snapshot();
@@ -408,7 +409,7 @@ TEST_CASE( "carried_item_snapshot_preserves_identity_and_rejects_partial_input",
         item_location old_weapon = who.get_wielded_item();
         JsonValue value = json_loader::from_string( before );
         const auto rng_before = rng_get_engine(); // The listener reseeds at each SECTION.
-        who.load_carried_items( value.get_object() );
+        ccb::domains::character::load_carried_items( who,  value.get_object() );
         CHECK_FALSE( old_weapon );
         CHECK( snapshot() == before );
         CHECK( who.charges_of( itype_id( "nail" ) ) == 7 );
@@ -419,7 +420,7 @@ TEST_CASE( "carried_item_snapshot_preserves_identity_and_rejects_partial_input",
         JsonValue value = json_loader::from_string(
                               R"({"outfit":{"worn":[]},"inventory":[],"has_weapon":true})" );
         const auto rng_before = rng_get_engine();
-        CHECK_THROWS_AS( who.load_carried_items( value.get_object() ), JsonError );
+        CHECK_THROWS_AS( ccb::domains::character::load_carried_items( who,  value.get_object() ), JsonError );
         CHECK( snapshot() == before );
         CHECK( who.weight_carried() == weight );
         CHECK( rng_get_engine() == rng_before );
@@ -614,7 +615,7 @@ TEST_CASE( "mp_give_revalidates_owner_capacity_reach_and_inventory_version",
         receiver.setpos( get_map(), tripoint_bub_ms( 64, 60, 0 ) );
     }
     SECTION( "recipient cannot carry or wield it" ) {
-        receiver.clear_worn();
+        ccb::domains::character::clear_worn( receiver );
         receiver.inventory_state().inv->clear();
         receiver.set_wielded_item( item( itype_id( "hammer" ) ) );
     }

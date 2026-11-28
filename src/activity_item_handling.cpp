@@ -98,12 +98,15 @@
 #include "weather.h"
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace multi_activity_actor
 {
 void check_npc_revert( Character &you )
 {
-    if( you.is_npc() && !you.is_player_controlled() ) {
+    if( you.is_npc() && !ccb::domains::character::is_player_controlled( you ) ) {
         npc *guy = dynamic_cast<npc *>( &you );
         if( guy ) {
             guy->revert_after_activity();
@@ -187,7 +190,7 @@ static std::vector<item_location> try_to_put_into_vehicle( Character &c, item_dr
             add_msg( m_mixed, _( "Unable to fit %1$s in the %2$s's %3$s." ), it.tname(), veh.name, part_name );
             // Retain item in inventory if overflow not too large/heavy or wield if possible otherwise drop on the ground
             if( reason != item_drop_reason::deliberate &&
-                c.can_pickVolume( it ) && c.can_pickWeight( it, false ) ) {
+                c.can_pickVolume( it ) && ccb::domains::character::can_pickWeight( c,  it, false ) ) {
                 result.push_back( c.i_add( it ) );
                 craft_relocated( result.back() );
             } else if( reason != item_drop_reason::deliberate &&
@@ -473,7 +476,7 @@ int activity_helpers::move_cost_inv( const Character &who, const item &it,
     const int mc_per_tile = 100;
 
     // Only the operator's free inventory capacity affects their work cost.
-    const int inventory_capacity = units::to_milliliter( who.free_space() );
+    const int inventory_capacity = units::to_milliliter( ccb::domains::character::free_space( who ) );
 
     const int item_volume = units::to_milliliter( it.volume() );
 
@@ -574,7 +577,7 @@ void activity_helpers::reserve_activity_item( Character &you, item_location loc 
 void activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now(
     Character &you )
 {
-    if( you.is_player_controlled() && !you.mind().activity && !you.get_destination_activity() &&
+    if( ccb::domains::character::is_player_controlled( you ) && !you.mind().activity && !ccb::domains::character::get_destination_activity( you ) &&
         ( you.mind().backlog.empty() || !you.mind().backlog.front().auto_resume ) ) {
         clean_may_activity_occupancy_items_var( you );
     }

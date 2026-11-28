@@ -1,4 +1,8 @@
 #include "npc_internal.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_drunk( "drunk" );
 static const efftype_id effect_high( "high" );
@@ -91,7 +95,7 @@ npc_opinion npc::get_opinion_values( const Character &you ) const
         } else {
             npc_values.fear += 6;
         }
-    } else if( you.evaluate_weapon( *weapon ) > 20 ) {
+    } else if( ccb::domains::character::evaluate_weapon( you,  *weapon ) > 20 ) {
         npc_values.fear += 2;
     }
 
@@ -340,7 +344,7 @@ void npc::decide_needs()
         } else {
             const ammotype ammo_type = weapon->ammo_type();
             if( ammo_type != ammotype::NULL_ID() ) {
-                needrank[need_ammo] = get_ammo( ammo_type ).size();
+                needrank[need_ammo] = ccb::domains::character::get_ammo( *this,  ammo_type ).size();
             }
         }
         needrank[need_ammo] *= 5;
@@ -350,11 +354,11 @@ void npc::decide_needs()
     }
 
     const item &weap = weapon ? *weapon : null_item_reference();
-    needrank[need_weapon] = evaluate_weapon( weap );
+    needrank[need_weapon] = ccb::domains::character::evaluate_weapon( *this,  weap );
     needrank[need_food] = 15 - get_hunger();
     needrank[need_drink] = 15 - get_thirst();
-    cache_visit_items_with( "is_food", &item::is_food, [&]( const item_location & it ) {
-        needrank[ need_food ] += nutrition_for( *it ) / 4.0;
+    ccb::domains::character::cache_visit_items_with( *this,  "is_food", &item::is_food, [&]( const item_location & it ) {
+        needrank[ need_food ] += ccb::domains::character::nutrition_for( *this,  *it ) / 4.0;
         needrank[ need_drink ] += it->get_comestible()->quench / 4.0;
     } );
     needs.clear();
@@ -558,6 +562,6 @@ int npc::get_thirst() const
 {
     // The NPC planning estimate includes undigested water. A player-controlled
     // body uses the same physiological thirst value as a local avatar.
-    return Character::get_thirst() - ( is_player_controlled() ? 0 :
+    return Character::get_thirst() - ( ccb::domains::character::is_player_controlled( *this ) ? 0 :
                                        units::to_milliliter<int>( metabolism_.stomach.get_water() ) / 5 );
 }

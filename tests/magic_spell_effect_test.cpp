@@ -27,6 +27,7 @@
 #include "rng.h"
 #include "type_id.h"
 #include "worldfactory.h"
+#include "domains/character/char_movement_ops.h"
 
 static const spell_id spell_AO_CLOSE_TEAR( "AO_CLOSE_TEAR" );
 static const spell_id spell_test_line_spell( "test_line_spell" );
@@ -179,7 +180,7 @@ TEST_CASE( "remove_field_fd_fatigue", "[magic]" )
         m.update_visibility_cache( 0 );
         m.invalidate_map_cache( 0 );
         m.build_map_cache( 0 );
-        dummy.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( dummy );
 
         CHECK( m.get_abs( dummy.pos_bub() ) == player_initial_pos );
         CHECK( count_fields_near( p1, fd_fatigue ) == std::set<tripoint_abs_ms> { p1, p2, p3, p4 } );

@@ -38,6 +38,7 @@
 #include "talker.h"
 #include "translations.h"
 #include "type_id.h"
+#include "domains/character/char_health_ops.h"
 
 static const field_type_str_id field_fd_foamcrete( "fd_foamcrete" );
 
@@ -177,10 +178,10 @@ void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
                             here.add_field( pt, aoe.field_type, rng( aoe.intensity_min, aoe.intensity_max ), 0_turns,
                                             true, effect_source( source ) );
 
-                            if( player_character.has_unfulfilled_pyromania() ) {
+                            if( ccb::domains::character::has_unfulfilled_pyromania( player_character ) ) {
                                 for( const auto &fd : here.field_at( pt ) ) {
                                     if( fd.first->has_fire ) {
-                                        if( player_character.fulfill_pyromania_sees( here, pt, "" ) ) {
+                                        if( ccb::domains::character::fulfill_pyromania_sees( player_character,  here, pt, "" ) ) {
                                             break;
                                         }
                                     }

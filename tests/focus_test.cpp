@@ -8,6 +8,8 @@
 #include "player_helpers.h"
 #include "skill.h"
 #include "type_id.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const skill_id skill_fabrication( "fabrication" );
 static const skill_id skill_smg( "smg" );
@@ -19,39 +21,39 @@ TEST_CASE( "focus" )
     REQUIRE( you.get_morale_level() == 0 );
     int previous_focus = 0;
     SECTION( "equilibrium" ) {
-        you.set_focus( 100 );
+        ccb::domains::character::set_focus( you,  100 );
         for( int i = 0; i < 100; ++i ) {
-            you.update_mental_focus();
+            ccb::domains::character::update_mental_focus( you );
             CHECK( you.get_focus() == 100 );
         }
     }
     SECTION( "converges up" ) {
-        you.set_focus( 0 );
+        ccb::domains::character::set_focus( you,  0 );
         previous_focus = you.get_focus();
         for( int i = 0; i < 100; ++i ) {
-            you.update_mental_focus();
+            ccb::domains::character::update_mental_focus( you );
             CHECK( you.get_focus() >= previous_focus );
             previous_focus = you.get_focus();
         }
         CHECK( you.get_focus() > 50 );
     }
     SECTION( "converges down" ) {
-        you.set_focus( 200 );
+        ccb::domains::character::set_focus( you,  200 );
         previous_focus = you.get_focus();
         for( int i = 0; i < 100; ++i ) {
-            you.update_mental_focus();
+            ccb::domains::character::update_mental_focus( you );
             CHECK( you.get_focus() <= previous_focus );
             previous_focus = you.get_focus();
         }
         CHECK( you.get_focus() < 150 );
     }
     SECTION( "drains with practice" ) {
-        you.set_focus( 100 );
+        ccb::domains::character::set_focus( you,  100 );
         previous_focus = you.get_focus();
         for( int i = 0; i < 600; ++i ) {
             you.practice( skill_fabrication, 1, 10, true );
             if( i % 60 == 0 ) {
-                you.update_mental_focus();
+                ccb::domains::character::update_mental_focus( you );
             }
             CHECK( you.get_focus() <= previous_focus + 1 );
             previous_focus = you.get_focus();
@@ -59,7 +61,7 @@ TEST_CASE( "focus" )
         CHECK( you.get_focus() < 50 );
     }
     SECTION( "nominal time to drain focus" ) {
-        you.set_focus( 100 );
+        ccb::domains::character::set_focus( you,  100 );
         previous_focus = you.get_focus();
         int current_threshold = 0;
         std::array<int, 9> drain_thresholds = {{
@@ -70,7 +72,7 @@ TEST_CASE( "focus" )
         for( ; i < 5000 && previous_focus > 12; ++i ) {
             you.practice( skill_fabrication, 1, 10, true );
             if( i % 60 == 0 ) {
-                you.update_mental_focus();
+                ccb::domains::character::update_mental_focus( you );
             }
             previous_focus = you.get_focus();
             if( previous_focus <= ( 10 - current_threshold ) * 10 ) {
@@ -87,7 +89,7 @@ TEST_CASE( "focus" )
         CHECK( you.get_focus() < 10 );
     }
     SECTION( "large practice on combat skills drains focus to minimum" ) {
-        you.set_focus( 100 );
+        ccb::domains::character::set_focus( you,  100 );
         REQUIRE( you.get_focus() == 100 );
         REQUIRE( skill_smg->is_combat_skill() );
 
@@ -109,11 +111,11 @@ TEST_CASE( "focus" )
         };
         for( int lvl = 1; lvl <= 10; ++lvl ) {
             int turns = 0;
-            you.set_focus( 100 );
+            ccb::domains::character::set_focus( you,  100 );
             while( static_cast<int>( you.get_skill_level( skill_fabrication ) ) < lvl ) {
                 you.practice( skill_fabrication, 1, lvl, true );
                 if( turns % 60 == 0 ) {
-                    you.update_mental_focus();
+                    ccb::domains::character::update_mental_focus( you );
                 }
                 turns++;
             }

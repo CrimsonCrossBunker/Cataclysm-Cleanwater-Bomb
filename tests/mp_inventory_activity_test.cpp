@@ -167,6 +167,13 @@
 #include "submap.h"
 #include "weather.h"
 #include "weather_gen.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 namespace
@@ -1297,7 +1304,7 @@ struct consumption_fixture : reload_fixture {
     npc &remote() {
         npc &who = reload_fixture::remote();
         control.emplace( controls.claim( cata_mp::player_id( std::string( 32, '6' ) ), who ) );
-        REQUIRE( who.is_player_controlled() );
+        REQUIRE( ccb::domains::character::is_player_controlled( who ) );
         who.metabolism().stomach.empty();
         who.metabolism().guts.empty();
         who.set_hunger( 100 );
@@ -1370,7 +1377,7 @@ std::string needs_state( const Character &who )
 {
     std::ostringstream text;
     JsonOut out( text );
-    who.store_needs_state( out );
+    ccb::domains::character::store_needs_state( who,  out );
     return text.str();
 }
 } // namespace
@@ -1381,7 +1388,7 @@ TEST_CASE( "native_consumption_uses_the_activity_owner_not_the_global_avatar",
     consumption_fixture fixture;
     npc &who = fixture.remote();
     item_location source = drinking_source( who );
-    get_avatar().set_underwater( true );
+    ccb::domains::character::set_underwater( get_avatar(),  true );
     const std::string local_before = needs_state( get_avatar() );
     consumption_events events;
     who.assign_activity( consume_activity_actor( source ) );
@@ -1603,7 +1610,7 @@ TEST_CASE( "rejoining_player_restores_saved_inventory_and_needs_without_stale_ro
     cata_mp::set_client_mode( true );
     local.set_wielded_item( item( itype_id( "rock" ) ) );
     local.set_str_base( 8 );
-    REQUIRE_FALSE( local.has_trait_flag( json_character_flag( "CARNIVORE_DIET" ) ) );
+    REQUIRE_FALSE( ccb::domains::character::has_trait_flag( local,  json_character_flag( "CARNIVORE_DIET" ) ) );
     const auto identity = local.getID();
     const auto position = local.pos_abs();
     local.mind().activity = player_activity( activity_id( "ACT_WAIT" ), 400 );
@@ -1620,14 +1627,14 @@ TEST_CASE( "rejoining_player_restores_saved_inventory_and_needs_without_stale_ro
     CHECK( local.get_part_hp_max( bodypart_id( "arm_l" ) ) == 137 );
     CHECK( local.get_skill_level( skill_id( "mechanics" ) ) == 6 );
     CHECK( local.has_trait( trait_id( "QUICK" ) ) );
-    CHECK( local.has_trait_flag( json_character_flag( "CARNIVORE_DIET" ) ) );
+    CHECK( ccb::domains::character::has_trait_flag( local,  json_character_flag( "CARNIVORE_DIET" ) ) );
     CHECK( local.getID() == identity );
     CHECK( local.pos_abs() == position );
     CHECK( local.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     // Bad packets must not leave a half-replaced body or lose carried items.
     std::ostringstream before;
     JsonOut saved( before );
-    local.store_player_state( saved );
+    ccb::domains::character::store_player_state( local,  saved );
     std::string malformed = before.str();
     const auto body = malformed.find( "\"body\":" );
     REQUIRE( body != std::string::npos );
@@ -1701,7 +1708,7 @@ TEST_CASE( "authoritative_character_turn_frames_preserve_replica_ownership",
     replica.mind().activity = player_activity( activity_id( "ACT_WAIT" ), 400 );
     replica.set_moves( 37 );
     replica.add_effect( efftype_id( "poison" ), 10_minutes );
-    REQUIRE_FALSE( replica.has_trait_flag( json_character_flag( "CARNIVORE_DIET" ) ) );
+    REQUIRE_FALSE( ccb::domains::character::has_trait_flag( replica,  json_character_flag( "CARNIVORE_DIET" ) ) );
     const auto rng = rng_get_engine();
     REQUIRE( cata_mp::client_apply_message( first ) );
     CHECK( replica.get_part_hp_cur( bodypart_id( "arm_l" ) ) == 17 );
@@ -1718,7 +1725,7 @@ TEST_CASE( "authoritative_character_turn_frames_preserve_replica_ownership",
     CHECK( replica.get_effect( efftype_id( "bleed" ), bodypart_id( "arm_l" ) ).get_duration() ==
            10_minutes );
     CHECK_FALSE( replica.has_effect( efftype_id( "poison" ) ) );
-    CHECK( replica.has_trait_flag( json_character_flag( "CARNIVORE_DIET" ) ) );
+    CHECK( ccb::domains::character::has_trait_flag( replica,  json_character_flag( "CARNIVORE_DIET" ) ) );
     CHECK( replica.getID() == identity );
     CHECK( replica.pos_abs() == position );
     CHECK( replica.mind().activity.id() == activity_id( "ACT_WAIT" ) );
@@ -1848,7 +1855,7 @@ TEST_CASE( "native_item_turns_replicate_changes_and_preserve_surviving_locations
 
     const auto before = cata_mp::capture_inventory_turn( owner );
     CHECK_FALSE( cata_mp::make_inventory_turn_update( owner, before, fixture.inventory ) );
-    owner.process_items( &get_map() );
+    ccb::domains::character::process_items( owner,  &get_map() );
     source_ammo.front()->charges = 3;
     const auto first = cata_mp::make_inventory_turn_update( owner, before, fixture.inventory );
     REQUIRE( first );
@@ -1871,7 +1878,7 @@ TEST_CASE( "native_item_turns_replicate_changes_and_preserve_surviving_locations
     CHECK_FALSE( cata_mp::pickup_inventory_revision_matches( old_upload, fixture.inventory ) );
 
     const auto second_before = cata_mp::capture_inventory_turn( owner );
-    owner.process_items( &get_map() );
+    ccb::domains::character::process_items( owner,  &get_map() );
     source_ammo.front()->charges = 0;
     const auto second = cata_mp::make_inventory_turn_update( owner, second_before, fixture.inventory );
     REQUIRE( second );
@@ -2099,7 +2106,7 @@ std::string practice_state( const Character &who )
 {
     std::ostringstream text;
     JsonOut out( text );
-    who.store_practice_state( out );
+    ccb::domains::character::store_practice_state( who,  out );
     return text.str();
 }
 }
@@ -3465,9 +3472,9 @@ TEST_CASE( "automatic_mining_is_authoritative_and_only_completed_work_queues_mov
     auto controller = g->player_controls().claim(
                           cata_mp::player_id( std::string( 32, '9' ) ), remote );
     avatar &local = get_avatar();
-    local.clear_destination();
+    ccb::domains::character::clear_destination( local );
     const on_out_of_scope clear_route( [&local]() {
-        local.clear_destination();
+        ccb::domains::character::clear_destination( local );
     } );
     const tripoint_bub_ms target = remote.pos_bub() + tripoint::east;
     here.ter_set( target, ter_str_id( "t_rock" ) );
@@ -3553,7 +3560,7 @@ TEST_CASE( "automatic_mining_is_authoritative_and_only_completed_work_queues_mov
     CHECK_FALSE( local.mind().activity );
     CHECK( rng_get_engine() == rng_before_replica );
     if( finished ) {
-        CHECK( local.get_next_auto_move_direction() == ACTION_MOVE_RIGHT );
+        CHECK( ccb::domains::character::get_next_auto_move_direction( local ) == ACTION_MOVE_RIGHT );
         CHECK_FALSE( local.has_destination() );
     }
 }
@@ -3563,9 +3570,9 @@ TEST_CASE( "automatic_and_examine_tool_entries_only_create_client_views",
 {
     reload_fixture fixture;
     avatar &who = get_avatar();
-    who.clear_destination();
+    ccb::domains::character::clear_destination( who );
     const on_out_of_scope clear_route( [&who]() {
-        who.clear_destination();
+        ccb::domains::character::clear_destination( who );
     } );
     map &here = get_map();
     const tripoint_bub_ms target = who.pos_bub() + tripoint::east;
@@ -3646,7 +3653,7 @@ unsigned int prepare_targeted_bionic( Character &who, const bionic_id &id )
 {
     who.add_bionic( bionic_id( "bio_power_storage" ) );
     const unsigned int uid = who.add_bionic( id );
-    who.set_max_power_level( 200_kJ );
+    ccb::domains::character::set_max_power_level( who,  200_kJ );
     who.set_power_level( 200_kJ );
     who.set_moves( 100 );
     return uid;
@@ -3771,7 +3778,7 @@ TEST_CASE( "bionic_identity_is_not_recycled_after_character_restore", "[mp_bioni
     if( mode == "save" ) {
         who.serialize( out );
     } else if( mode == "player_state" ) {
-        who.store_player_state( out );
+        ccb::domains::character::store_player_state( who,  out );
     } else {
         who.store_turn_state( out );
     }
@@ -3928,9 +3935,9 @@ TEST_CASE( "bionic_switches_set_only_the_owning_players_native_state", "[mp_bion
     const auto before = remote.get_power_level();
     const std::string start = bionic_switch_request( fixture, remote, uid, id, true );
     fixture.run( remote, start );
-    CHECK( remote.has_active_bionic( id ) );
+    CHECK( ccb::domains::character::has_active_bionic( remote,  id ) );
     CHECK( remote.has_flag( json_character_flag( "NIGHT_VISION" ) ) );
-    CHECK_FALSE( host.has_active_bionic( id ) );
+    CHECK_FALSE( ccb::domains::character::has_active_bionic( host,  id ) );
     CHECK( host.get_power_level() == host_power );
     CHECK( remote.get_power_level() == before - id->power_activate );
     const auto after_start = rng_get_engine();
@@ -3940,7 +3947,7 @@ TEST_CASE( "bionic_switches_set_only_the_owning_players_native_state", "[mp_bion
 
     const std::string stop = bionic_switch_request( fixture, remote, uid, id, false );
     const std::string result = fixture.run( remote, stop );
-    CHECK_FALSE( remote.has_active_bionic( id ) );
+    CHECK_FALSE( ccb::domains::character::has_active_bionic( remote,  id ) );
     CHECK_FALSE( remote.has_flag( json_character_flag( "NIGHT_VISION" ) ) );
     CHECK( remote.get_power_level() == before - id->power_activate - id->power_deactivate );
     const auto after_stop = rng_get_engine();
@@ -3964,7 +3971,7 @@ TEST_CASE( "bionic_switches_set_only_the_owning_players_native_state", "[mp_bion
     REQUIRE( cata_mp::client_apply_message( result ) );
     cata_mp::client_update_inventory_activity_view();
     CHECK_FALSE( host.mind().activity );
-    CHECK_FALSE( host.has_active_bionic( id ) );
+    CHECK_FALSE( ccb::domains::character::has_active_bionic( host,  id ) );
     CHECK_FALSE( host.has_flag( json_character_flag( "NIGHT_VISION" ) ) );
     CHECK( host.get_power_level() == remote.get_power_level() );
     CHECK( rng_get_engine() == rng_before_reply );
@@ -3979,7 +3986,7 @@ TEST_CASE( "bionic_switches_preserve_exclusion_and_native_periodic_effects", "[m
         const bionic_id hearing( "bio_ears" );
         const unsigned int hearing_uid = prepare_targeted_bionic( remote, hearing );
         prepare_targeted_bionic( host, hearing );
-        if( !host.has_active_bionic( hearing ) ) {
+        if( !ccb::domains::character::has_active_bionic( host,  hearing ) ) {
             REQUIRE( host.activate_bionic( **host.find_bionic_by_type( hearing ) ) );
         }
         const bionic_id plugs( "bio_earplugs" );
@@ -3987,11 +3994,11 @@ TEST_CASE( "bionic_switches_preserve_exclusion_and_native_periodic_effects", "[m
         REQUIRE( plug );
         fixture.run( remote, bionic_switch_request( fixture, remote, ( *plug )->get_uid(), plugs, true ) );
         CHECK( remote.has_flag( json_character_flag( "DEAF" ) ) );
-        CHECK_FALSE( remote.has_active_bionic( hearing ) );
-        CHECK( host.has_active_bionic( hearing ) );
+        CHECK_FALSE( ccb::domains::character::has_active_bionic( remote,  hearing ) );
+        CHECK( ccb::domains::character::has_active_bionic( host,  hearing ) );
         fixture.run( remote, bionic_switch_request( fixture, remote, hearing_uid, hearing, true ) );
         CHECK_FALSE( remote.has_flag( json_character_flag( "DEAF" ) ) );
-        CHECK( remote.has_active_bionic( hearing ) );
+        CHECK( ccb::domains::character::has_active_bionic( remote,  hearing ) );
     }
     SECTION( "painkiller_tick" ) {
         const bionic_id id( "bio_painkiller" );
@@ -4001,7 +4008,7 @@ TEST_CASE( "bionic_switches_preserve_exclusion_and_native_periodic_effects", "[m
         remote.set_painkiller( 0 );
         host.set_painkiller( 0 );
         fixture.run( remote, bionic_switch_request( fixture, remote, uid, id, true ) );
-        REQUIRE( remote.has_active_bionic( id ) );
+        REQUIRE( ccb::domains::character::has_active_bionic( remote,  id ) );
         const auto before_tick = remote.get_power_level();
         remote.process_bionic( **remote.find_bionic_by_uid( uid ) );
         CHECK( remote.get_painkiller() == 1 );
@@ -4012,11 +4019,11 @@ TEST_CASE( "bionic_switches_preserve_exclusion_and_native_periodic_effects", "[m
         const bionic_id id( "bio_claws" );
         const unsigned int uid = prepare_targeted_bionic( remote, id );
         REQUIRE( remote.activate_bionic( **remote.find_bionic_by_uid( uid ) ) );
-        REQUIRE( remote.is_using_bionic_weapon() );
+        REQUIRE( ccb::domains::character::is_using_bionic_weapon( remote ) );
         host.set_wielded_item( item( itype_id( "hammer" ) ) );
         fixture.run( remote, bionic_switch_request( fixture, remote, uid, id, false ) );
-        CHECK_FALSE( remote.has_active_bionic( id ) );
-        CHECK_FALSE( remote.is_using_bionic_weapon() );
+        CHECK_FALSE( ccb::domains::character::has_active_bionic( remote,  id ) );
+        CHECK_FALSE( ccb::domains::character::is_using_bionic_weapon( remote ) );
         CHECK_FALSE( remote.get_wielded_item() );
         REQUIRE( host.get_wielded_item() );
         CHECK( host.get_wielded_item()->typeId() == itype_id( "hammer" ) );
@@ -4025,12 +4032,12 @@ TEST_CASE( "bionic_switches_preserve_exclusion_and_native_periodic_effects", "[m
         const bionic_id id( "bio_evap" );
         const unsigned int uid = prepare_targeted_bionic( remote, id );
         const bool underwater = GENERATE( true, false );
-        remote.set_underwater( underwater );
-        host.set_underwater( !underwater );
+        ccb::domains::character::set_underwater( remote,  underwater );
+        ccb::domains::character::set_underwater( host,  !underwater );
         const restore_on_out_of_scope humidity( get_weather().weather_precise->humidity );
         get_weather().weather_precise->humidity = 80;
         fixture.run( remote, bionic_switch_request( fixture, remote, uid, id, true ) );
-        CHECK( remote.has_active_bionic( id ) == !underwater );
+        CHECK( ccb::domains::character::has_active_bionic( remote,  id ) == !underwater );
     }
 }
 
@@ -4054,7 +4061,7 @@ TEST_CASE( "bionic_switch_client_entries_do_not_toggle_the_replica", "[mp_bionic
     } else {
         REQUIRE( who.deactivate_bionic( **who.find_bionic_by_uid( uid ) ) );
     }
-    CHECK( who.has_active_bionic( id ) == !enabled );
+    CHECK( ccb::domains::character::has_active_bionic( who,  id ) == !enabled );
     CHECK( who.get_power_level() == before_power );
     CHECK( rng_get_engine() == before_rng );
     CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
@@ -4070,7 +4077,7 @@ TEST_CASE( "bionic_switches_reject_missing_choices_and_invalid_stops", "[mp_bion
         const auto power = remote.get_power_level();
         const auto rng = rng_get_engine();
         fixture.run( remote, bionic_switch_request( fixture, remote, uid, id, true ) );
-        CHECK_FALSE( remote.has_active_bionic( id ) );
+        CHECK_FALSE( ccb::domains::character::has_active_bionic( remote,  id ) );
         CHECK( remote.get_power_level() == power );
         CHECK( rng_get_engine() == rng );
     }
@@ -4152,7 +4159,7 @@ ccb.runtime.hook("on_bionic_deactivated", "off")
     const auto before = remote.get_power_level();
     fixture.run( remote, bionic_switch_request( fixture, remote, uid, id, true ) );
     CHECK( remote.get_power_level() == before - id->power_activate );
-    CHECK( remote.has_active_bionic( id ) );
+    CHECK( ccb::domains::character::has_active_bionic( remote,  id ) );
     REQUIRE( remote.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     CHECK( remote.mind().activity.execution() == activity_execution::authoritative );
     CHECK( value( remote, "started" ) == 1 );
@@ -4161,7 +4168,7 @@ ccb.runtime.hook("on_bionic_deactivated", "off")
     remote.set_moves( 100 );
     const std::string stop = bionic_switch_request( fixture, remote, uid, id, false );
     fixture.run( remote, stop );
-    CHECK_FALSE( remote.has_active_bionic( id ) );
+    CHECK_FALSE( ccb::domains::character::has_active_bionic( remote,  id ) );
     CHECK( remote.find_bionic_by_uid( uid ).has_value() == !remove_on_stop );
     CHECK( value( remote, "stopped" ) == 1 );
     CHECK( value( get_avatar(), "stopped" ) == 0 );
@@ -4223,7 +4230,7 @@ TEST_CASE( "native_player_feedback_keeps_private_and_observer_messages_separate"
 
     // Tags and copied numeric IDs alone cannot route private messages.
     npc impostor;
-    impostor.setID( remote.getID() );
+    ccb::domains::character::setID( impostor,  remote.getID() );
     impostor.set_value( "mp_proxy", std::string( "1" ) );
     impostor.set_value( "mp_player_id", recipient.credentials.id.str() );
     const auto before = recipient.feedback.sequence;
@@ -4516,7 +4523,7 @@ TEST_CASE( "cqb_choice_uses_installed_styles_and_preserves_native_cancellation_c
     const auto before = remote.get_power_level();
     const auto styles = available_martial_styles( remote, uid );
     REQUIRE( std::find( styles.begin(), styles.end(), karate ) != styles.end() );
-    CHECK_FALSE( remote.has_active_bionic( id ) );
+    CHECK_FALSE( ccb::domains::character::has_active_bionic( remote,  id ) );
     CHECK_FALSE( remote.progression().martial_arts_data->has_martialart( karate ) );
     CHECK( remote.get_power_level() == before );
     const martial_style_action action = GENERATE( martial_style_action::select,
@@ -4524,7 +4531,7 @@ TEST_CASE( "cqb_choice_uses_installed_styles_and_preserves_native_cancellation_c
     const martial_style_choice choice{ action, action == martial_style_action::select ? karate : matype_id() };
     const std::string request = cqb_choice_request( fixture, remote, uid, choice );
     const std::string result = fixture.run( remote, request );
-    CHECK( remote.has_active_bionic( id ) == ( action != martial_style_action::cancel ) );
+    CHECK( ccb::domains::character::has_active_bionic( remote,  id ) == ( action != martial_style_action::cancel ) );
     CHECK( remote.get_power_level() == before - id->power_activate );
     CHECK_FALSE( remote.progression().martial_arts_data->has_martialart( karate ) );
     if( action == martial_style_action::select ) {
@@ -4545,13 +4552,13 @@ TEST_CASE( "cqb_choice_uses_installed_styles_and_preserves_native_cancellation_c
     input.martial_style = choice;
     cata_mp::set_client_mode( true );
     REQUIRE( host.activate_bionic( **host.find_bionic_by_uid( local_uid ), false, nullptr, &input ) );
-    CHECK_FALSE( host.has_active_bionic( id ) );
+    CHECK_FALSE( ccb::domains::character::has_active_bionic( host,  id ) );
     CHECK( host.get_power_level() == local_power );
     CHECK_FALSE( host.progression().martial_arts_data->keep_hands_free );
     g->multiplayer_session().client_inventory_activity.pending_request = fixture.sequence;
     REQUIRE( cata_mp::client_apply_message( result ) );
     cata_mp::client_update_inventory_activity_view();
-    CHECK( host.has_active_bionic( id ) == remote.has_active_bionic( id ) );
+    CHECK( ccb::domains::character::has_active_bionic( host,  id ) == ccb::domains::character::has_active_bionic( remote,  id ) );
     CHECK( host.get_power_level() == remote.get_power_level() );
     CHECK( host.progression().martial_arts_data->selected_style() == remote.progression().martial_arts_data->selected_style() );
     CHECK( host.progression().martial_arts_data->keep_hands_free == remote.progression().martial_arts_data->keep_hands_free );
@@ -4577,7 +4584,7 @@ TEST_CASE( "martial_and_cqb_choices_reject_unavailable_or_wrong_action_data", "[
     const auto power = remote.get_power_level();
     fixture.run( remote, cqb_choice_request( fixture, remote, uid,
     { martial_style_action::select, matype_id( "not_a_real_style" ) } ) );
-    CHECK_FALSE( remote.has_active_bionic( id ) );
+    CHECK_FALSE( ccb::domains::character::has_active_bionic( remote,  id ) );
     CHECK( remote.get_power_level() == power );
     bionic_activation_choices extra;
     extra.martial_style = choose;
@@ -4634,7 +4641,7 @@ TEST_CASE( "world_bionics_spare_the_activator_and_project_affected_players", "[m
     Character &activator = local ? static_cast<Character &>( host ) : remote;
     Character &bystander = local ? static_cast<Character &>( remote ) : host;
     const unsigned int uid = prepare_targeted_bionic( activator, id );
-    activator.set_max_power_level( 500_kJ );
+    ccb::domains::character::set_max_power_level( activator,  500_kJ );
     activator.set_power_level( 500_kJ );
     here.build_map_cache( 0 );
     const tripoint_abs_ms other_before = other.pos_abs();
@@ -4696,7 +4703,7 @@ TEST_CASE( "client_world_bionics_do_not_execute_area_effects_locally", "[mp_worl
     host.setpos( get_map(), tripoint_bub_ms( 62, 60, 0 ) );
     const bionic_id id( GENERATE( "bio_flashbang", "bio_shockwave", "bio_resonator", "bio_magnet" ) );
     const unsigned int uid = prepare_targeted_bionic( host, id );
-    host.set_max_power_level( 500_kJ );
+    ccb::domains::character::set_max_power_level( host,  500_kJ );
     host.set_power_level( 500_kJ );
     const auto position = other.pos_abs();
     const auto rng = rng_get_engine();
@@ -4723,7 +4730,7 @@ TEST_CASE( "world_bionic_requests_require_ownership_and_native_power", "[mp_worl
     const unsigned int uid = prepare_targeted_bionic( remote, id );
     const std::string failure = GENERATE( "unauthorized", "power", "wrong_uid" );
     CAPTURE( id, failure );
-    remote.set_max_power_level( 500_kJ );
+    ccb::domains::character::set_max_power_level( remote,  500_kJ );
     remote.set_power_level( failure == "power" ? 0_kJ : 500_kJ );
     const auto power = remote.get_power_level();
     const auto position = host.pos_abs();
@@ -4752,8 +4759,8 @@ TEST_CASE( "remote_player_bracing_protects_from_shockwave_like_local_bracing", "
     const trait_id brace( "LEG_TENT_BRACE" );
     remote.set_mutation( brace );
     host.set_mutation( brace );
-    REQUIRE( remote.is_barefoot() );
-    REQUIRE( host.is_barefoot() );
+    REQUIRE( ccb::domains::character::is_barefoot( remote ) );
+    REQUIRE( ccb::domains::character::is_barefoot( host ) );
     const auto host_position = host.pos_abs();
     const auto remote_position = remote.pos_abs();
     explosion_handler::shockwave( tripoint_bub_ms( 61, 60, 0 ), 3, 4, 2, 8 );
@@ -4939,8 +4946,8 @@ TEST_CASE( "magnetic_attraction_restores_unlaunched_items_when_a_hit_retires_the
     bind_feedback_player( remote, 'a', 701 );
     avatar &victim = get_avatar();
     victim.setpos( here, tripoint_bub_ms( 58, 60, 0 ) );
-    victim.set_dodges_left( 0 );
-    victim.set_free_dodges_left( 0 );
+    ccb::domains::character::set_dodges_left( victim,  0 );
+    ccb::domains::character::set_free_dodges_left( victim,  0 );
     victim.set_mutation( trait_id( "HUGE" ) );
     const bionic_id id( "bio_magnet" );
     const unsigned int uid = prepare_targeted_bionic( remote, id );
@@ -5027,7 +5034,7 @@ TEST_CASE( "water_extraction_keeps_one_activation_across_containers_and_save", "
     fixture.run( who, start );
     CHECK( who.get_power_level() == 180_kJ );
     save_reload_activity( who );
-    who.process_activity();
+    ccb::domains::character::process_activity( who );
     CHECK( who.get_moves() == 0 );
     CHECK( corpse->get_var( "remaining_water", -1 ) == 7 );
     who.set_moves( 100 );
@@ -6779,11 +6786,11 @@ TEST_CASE( "remote_cbm_control_and_deactivation_belong_to_operator", "[mp_bionic
     const auto request = bionic_radio_request( fixture, who, uid, "control", target.uid().get_value() );
     fixture.run( who, request );
     CHECK_FALSE( who.mind().activity );
-    CHECK( who.has_active_bionic( id ) );
+    CHECK( ccb::domains::character::has_active_bionic( who,  id ) );
     CHECK( resolve_remote_vehicle( who, get_map() ) == &target );
     CHECK( who.get_power_level() == power - 1_kJ );
     CHECK_FALSE( who.get_wielded_item() );
-    CHECK_FALSE( who.has_active_item( itype_id( "remotevehcontrol" ) ) );
+    CHECK_FALSE( ccb::domains::character::has_active_item( who,  itype_id( "remotevehcontrol" ) ) );
     CHECK_FALSE( resolve_remote_vehicle( get_avatar(), get_map() ) );
     CHECK( get_avatar().get_power_level() == host_power );
     const auto rng = rng_get_engine();
@@ -6791,7 +6798,7 @@ TEST_CASE( "remote_cbm_control_and_deactivation_belong_to_operator", "[mp_bionic
     CHECK( who.get_power_level() == power - 1_kJ );
     CHECK( rng_get_engine() == rng );
     fixture.run( who, bionic_switch_request( fixture, who, uid, id, false ) );
-    CHECK_FALSE( who.has_active_bionic( id ) );
+    CHECK_FALSE( ccb::domains::character::has_active_bionic( who,  id ) );
     CHECK_FALSE( resolve_remote_vehicle( who, get_map() ) );
     CHECK( who.get_power_level() == power - 1_kJ );
     CHECK( target.engine_on );
@@ -6819,7 +6826,7 @@ TEST_CASE( "remote_cbm_security_saves_owner_roll_and_bills_only_success", "[mp_b
     REQUIRE( actor->uses_bionic() );
     REQUIRE( actor->waiting_for_security() );
     CHECK( who.get_power_level() == power );
-    CHECK_FALSE( who.has_active_bionic( id ) );
+    CHECK_FALSE( ccb::domains::character::has_active_bionic( who,  id ) );
     const auto scanned = rng_get_engine();
     fixture.run( who, request );
     CHECK( rng_get_engine() == scanned );
@@ -6831,7 +6838,7 @@ TEST_CASE( "remote_cbm_security_saves_owner_roll_and_bills_only_success", "[mp_b
     } );
     fixture.run( who, answer );
     CHECK_FALSE( who.mind().activity );
-    CHECK( who.has_active_bionic( id ) == consent );
+    CHECK( ccb::domains::character::has_active_bionic( who,  id ) == consent );
     CHECK( who.get_power_level() == power - ( consent ? 1_kJ : 0_kJ ) );
     CHECK( target.is_locked == !consent );
     CHECK( ( resolve_remote_vehicle( who, get_map() ) == &target ) == consent );
@@ -6882,7 +6889,7 @@ TEST_CASE( "remote_cbm_one_action_keeps_installed_identity_through_engine_start"
         REQUIRE( who.mind().activity.id() == activity_id( "ACT_START_ENGINES" ) );
         CHECK( who.get_power_level() == power - 1_kJ );
         CHECK_FALSE( who.body_state().controlling_vehicle );
-        CHECK_FALSE( who.has_active_bionic( bionic_id( "bio_remote" ) ) );
+        CHECK_FALSE( ccb::domains::character::has_active_bionic( who,  bionic_id( "bio_remote" ) ) );
         save_reload_activity( who );
         const bool shorted = GENERATE( false, true );
         if( shorted ) {
@@ -6916,7 +6923,7 @@ TEST_CASE( "remote_cbm_radio_signals_spend_only_operators_time_and_power", "[mp_
     fixture.run( who, request );
     CHECK( who.get_power_level() == power - ( button < 4 ? 1_kJ : 0_kJ ) );
     CHECK( who.get_moves() == ( button < 4 ? 800 : 1000 ) );
-    CHECK_FALSE( who.has_active_bionic( bionic_id( "bio_remote" ) ) );
+    CHECK_FALSE( ccb::domains::character::has_active_bionic( who,  bionic_id( "bio_remote" ) ) );
     CHECK( get_avatar().get_power_level() == host_power );
     CHECK( get_avatar().get_moves() == host_moves );
     const auto rng = rng_get_engine();
@@ -7152,7 +7159,7 @@ TEST_CASE( "radio_car_cbm_binding_uses_installed_operator_and_deactivates_cleanl
     CHECK( who.get_power_level() == power - 1_kJ );
     fixture.run( who, bionic_switch_request( fixture, who, uid, type, false ) );
     CHECK_FALSE( has_radio_car_binding( who ) );
-    CHECK_FALSE( who.has_active_bionic( type ) );
+    CHECK_FALSE( ccb::domains::character::has_active_bionic( who,  type ) );
     CHECK( who.get_power_level() == power - 1_kJ );
 }
 
@@ -10318,7 +10325,7 @@ TEST_CASE( "owned_bionic_weapon_uses_the_operators_disposition_and_restores_its_
         out.end_object();
     } );
     const std::string reply = fixture.run( who, request );
-    REQUIRE( who.is_using_bionic_weapon() );
+    REQUIRE( ccb::domains::character::is_using_bionic_weapon( who ) );
     CHECK( who.get_weapon_bionic_uid() == uid );
     CHECK( who.get_power_level() == power - id->power_activate );
     REQUIRE( host.get_wielded_item() );
@@ -10347,22 +10354,22 @@ TEST_CASE( "owned_bionic_weapon_uses_the_operators_disposition_and_restores_its_
     view.pending_request = fixture.sequence;
     REQUIRE( cata_mp::client_apply_message( reply ) );
     cata_mp::client_update_inventory_activity_view();
-    REQUIRE( host.is_using_bionic_weapon() );
+    REQUIRE( ccb::domains::character::is_using_bionic_weapon( host ) );
     CHECK( host.get_weapon_bionic_uid() == uid );
     CHECK( rng_get_engine() == rng );
     cata_mp::set_client_mode( false );
 
     std::ostringstream encoded;
     JsonOut out( encoded );
-    who.store_player_state( out );
+    ccb::domains::character::store_player_state( who,  out );
     host.load_player_state( json_loader::from_string( encoded.str() ).get_object() );
-    CHECK( host.is_using_bionic_weapon() );
+    CHECK( ccb::domains::character::is_using_bionic_weapon( host ) );
     CHECK( host.get_weapon_bionic_uid() == uid );
     CHECK( rng_get_engine() == rng );
     REQUIRE( host.deactivate_bionic( **host.find_bionic_by_uid( uid ) ) );
     CHECK_FALSE( host.get_wielded_item() );
-    CHECK_FALSE( host.is_using_bionic_weapon() );
-    CHECK( who.is_using_bionic_weapon() );
+    CHECK_FALSE( ccb::domains::character::is_using_bionic_weapon( host ) );
+    CHECK( ccb::domains::character::is_using_bionic_weapon( who ) );
 }
 
 TEST_CASE( "owned_bionic_weapon_rejects_changed_hands_before_activation",
@@ -10385,7 +10392,7 @@ TEST_CASE( "owned_bionic_weapon_rejects_changed_hands_before_activation",
     const auto power = who.get_power_level();
     const auto rng = rng_get_engine();
     CHECK_FALSE( execute_owned_bionic_action( who, uid, id, choice ) );
-    CHECK_FALSE( who.has_active_bionic( id ) );
+    CHECK_FALSE( ccb::domains::character::has_active_bionic( who,  id ) );
     CHECK( who.get_power_level() == power );
     CHECK( rng_get_engine() == rng );
     REQUIRE( who.get_wielded_item() );
@@ -10399,7 +10406,7 @@ TEST_CASE( "owned_bionic_teleport_moves_only_its_operator_and_does_not_repeat",
     npc &who = fixture.remote();
     const bionic_id id( "bio_teleport" );
     const unsigned int uid = prepare_targeted_bionic( who, id );
-    who.set_max_power_level( id->power_activate + 100_kJ );
+    ccb::domains::character::set_max_power_level( who,  id->power_activate + 100_kJ );
     who.set_power_level( who.get_max_power_level() );
     const auto origin = who.pos_abs();
     const auto host_position = get_avatar().pos_abs();
@@ -11082,7 +11089,7 @@ TEST_CASE( "remote_sorting_uses_its_held_cart_without_sorting_transport_cargo",
     CHECK( here.i_at( source ).empty() );
     CHECK( here.i_at( destination ).size() == 1 );
     CHECK( cargo->items().size() == 1 );
-    CHECK( who.validate_grab( here ) );
+    CHECK( ccb::domains::character::validate_grab( who,  here ) );
 }
 
 TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
@@ -11139,7 +11146,7 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
     SECTION( "same saved batch" ) {}
     SECTION( "another body receives the old activity" ) {
         npc other;
-        other.setID( g->assign_npc_id() );
+        ccb::domains::character::setID( other,  g->assign_npc_id() );
         REQUIRE( other.getID() != who.getID() );
         other.mind().activity = who.mind().activity;
         other.mind().activity.actor->do_turn( other.mind().activity, other );
@@ -11168,13 +11175,13 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
     }
     SECTION( "the held cart already contains the batch at its destination" ) {
         deliver = false; // Finish in the cargo, without creating a ground copy.
-        REQUIRE( who.grab_matches( here ) );
+        REQUIRE( ccb::domains::character::grab_matches( who,  here ) );
         cart->precalc_mounts( 1, cart->face.dir(), cart->pivot_point( here ) );
         REQUIRE( here.displace_vehicle( *cart, tripoint_rel_ms( 4, 0, 0 ) ) );
         live_hold = destination;
         who.setpos( here, destination + tripoint::west, false );
-        who.rebind_grab( here, destination );
-        REQUIRE( who.grab_matches( here ) );
+        ccb::domains::character::rebind_grab( who,  here, destination );
+        REQUIRE( ccb::domains::character::grab_matches( who,  here ) );
         zones.cache_vzones();
     }
     if( who.mind().activity ) {
@@ -12372,7 +12379,7 @@ TEST_CASE( "remote_book_discovery_survives_save_and_authoritative_projection",
         get_avatar().identify( item( itype_id( "child_book" ) ) );
         std::ostringstream saved;
         JsonOut out( saved );
-        who.store_player_state( out );
+        ccb::domains::character::store_player_state( who,  out );
         const auto before = rng_get_engine();
         get_avatar().load_player_state( json_loader::from_string( saved.str() ).get_object() );
         CHECK( get_avatar().has_identified( book.typeId() ) );
@@ -12424,9 +12431,9 @@ TEST_CASE( "owned_reading_skims_then_learns_for_the_remote_player_only",
 
     std::ostringstream knowledge;
     JsonOut out( knowledge );
-    who.store_practice_state( out, true );
+    ccb::domains::character::store_practice_state( who,  out, true );
     const auto rng = rng_get_engine();
-    get_avatar().load_practice_state( json_loader::from_string( knowledge.str() ).get_object() );
+    ccb::domains::character::load_practice_state( get_avatar(),  json_loader::from_string( knowledge.str() ).get_object() );
     CHECK( get_avatar().has_identified( book->typeId() ) );
     CHECK( get_avatar().progression().book_chapters == who.progression().book_chapters );
     CHECK( get_avatar().get_skill_level_object( skill ).knowledgeExperience() ==
@@ -12654,7 +12661,7 @@ TEST_CASE( "grab_state_belongs_to_the_character_and_survives_save_and_projection
         CHECK( restored.body_state().grab_point == tripoint_rel_ms::east );
     } else {
         if( mode == "player_state" ) {
-            who.store_player_state( out );
+            ccb::domains::character::store_player_state( who,  out );
         } else {
             who.store_turn_state( out );
         }
@@ -12682,7 +12689,7 @@ TEST_CASE( "native_hauling_setup_and_completion_use_the_operator",
     map &here = get_map();
     const auto source = who.pos_bub();
     item_location load = here.add_item_or_charges_ret_loc( source, item( itype_id( "test_rock" ) ) );
-    who.start_hauling( { load } );
+    ccb::domains::character::start_hauling( who,  { load } );
     who.setpos( here, source + tripoint::east );
     who.mind().activity.set_execution( activity_execution::authoritative );
     g->start_hauling( who, source );
@@ -12924,7 +12931,7 @@ TEST_CASE( "hauling_preferences_and_turn_projection_do_not_toggle_native_gamepla
     npc &who = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
     map &here = get_map();
-    get_avatar().stop_hauling();
+    ccb::domains::character::stop_hauling( get_avatar() );
     get_avatar().setpos( here, who.pos_bub() );
     const item_location load = here.add_item_or_charges_ret_loc( who.pos_bub(),
         item( itype_id( "test_rock" ) ) );
@@ -12945,7 +12952,7 @@ TEST_CASE( "hauling_preferences_and_turn_projection_do_not_toggle_native_gamepla
     get_avatar().load_turn_state( json_loader::from_string( stream.str() ).get_object() );
     CHECK( rng_get_engine() == rng );
     CHECK( get_avatar().is_hauling() );
-    CHECK( get_avatar().is_autohauling() );
+    CHECK( ccb::domains::character::is_autohauling( get_avatar() ) );
     CHECK( get_avatar().inventory_state().hauling_filter == "rock" );
     REQUIRE( get_avatar().inventory_state().haul_list.size() == 1 );
     CHECK( get_avatar().inventory_state().haul_list.front() == load );
@@ -13011,9 +13018,9 @@ TEST_CASE( "continued_vehicle_drag_keeps_the_saved_vehicle_and_part_identity",
     };
     vehicle *veh = create();
     who.grab( object_type::VEHICLE, tripoint_rel_ms::east );
-    REQUIRE( who.validate_grab( here ) );
-    const auto generation = who.grab_generation();
-    const int held_part = who.grabbed_vehicle_part( here );
+    REQUIRE( ccb::domains::character::validate_grab( who,  here ) );
+    const auto generation = ccb::domains::character::grab_generation( who );
+    const int held_part = ccb::domains::character::grabbed_vehicle_part( who,  here );
     REQUIRE( held_part >= 0 );
     std::ostringstream stream;
     JsonOut out( stream );
@@ -13037,19 +13044,19 @@ TEST_CASE( "continued_vehicle_drag_keeps_the_saved_vehicle_and_part_identity",
     }
     npc restored;
     restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
-    CHECK( restored.grab_generation() == generation );
-    CHECK( restored.validate_grab( here ) == unchanged );
+    CHECK( ccb::domains::character::grab_generation( restored ) == generation );
+    CHECK( ccb::domains::character::validate_grab( restored,  here ) == unchanged );
     const auto rng = rng_get_engine();
     who.load_turn_state( json_loader::from_string( stream.str() ).get_object() );
     CHECK( rng_get_engine() == rng );
-    CHECK( who.grab_generation() == generation );
-    CHECK( who.validate_grab( here ) == unchanged );
+    CHECK( ccb::domains::character::grab_generation( who ) == generation );
+    CHECK( ccb::domains::character::validate_grab( who,  here ) == unchanged );
     const int moves = who.get_moves();
     REQUIRE_FALSE( grabbed_vehicle_test_access::move( *g, who, tripoint_rel_ms::west ) );
     if( unchanged ) {
         CHECK( veh->pos_bub( here ) == target + tripoint::west );
         who.setpos( here, who.pos_bub() + tripoint::west );
-        CHECK( who.validate_grab( here ) );
+        CHECK( ccb::domains::character::validate_grab( who,  here ) );
     } else {
         CHECK( veh->pos_bub( here ) == target );
         CHECK( who.get_grab_type() == object_type::NONE );
@@ -13088,10 +13095,10 @@ TEST_CASE( "moving_shared_furniture_invalidates_other_players_old_hold",
     first.mind().activity.actor->finish( first.mind().activity, first );
     REQUIRE( here.furn( target + tripoint::east ) == furn_str_id( "f_chair" ) );
     REQUIRE( first.pos_bub() == target );
-    REQUIRE( first.validate_grab( here ) );
+    REQUIRE( ccb::domains::character::validate_grab( first,  here ) );
     // Another chair arriving at the original cell must not revive the old job.
     here.furn_set( target, furn_str_id( "f_chair" ) );
-    CHECK_FALSE( second.validate_grab( here ) );
+    CHECK_FALSE( ccb::domains::character::validate_grab( second,  here ) );
     const auto rng = rng_get_engine();
     second.mind().activity.actor->finish( second.mind().activity, second );
     CHECK_FALSE( second.mind().activity );
@@ -13099,7 +13106,7 @@ TEST_CASE( "moving_shared_furniture_invalidates_other_players_old_hold",
     CHECK( second.pos_bub() == target + tripoint::north );
     CHECK( here.furn( target ) == furn_str_id( "f_chair" ) );
     CHECK_FALSE( here.has_furn( target + tripoint::south ) );
-    CHECK( first.validate_grab( here ) );
+    CHECK( ccb::domains::character::validate_grab( first,  here ) );
     CHECK( rng_get_engine() == rng );
 }
 
@@ -13121,14 +13128,14 @@ TEST_CASE( "saved_furniture_activity_does_not_take_over_a_new_grab",
     player_activity stale = who.mind().activity;
     who.cancel_activity();
     who.grab( object_type::FURNITURE, tripoint_rel_ms::east );
-    const auto generation = who.grab_generation();
+    const auto generation = ccb::domains::character::grab_generation( who );
     who.mind().activity = std::move( stale );
     const auto rng = rng_get_engine();
     who.mind().activity.actor->finish( who.mind().activity, who );
     CHECK_FALSE( who.mind().activity );
     CHECK( who.pos_bub() == origin );
-    CHECK( who.grab_generation() == generation );
-    CHECK( who.validate_grab( here ) );
+    CHECK( ccb::domains::character::grab_generation( who ) == generation );
+    CHECK( ccb::domains::character::validate_grab( who,  here ) );
     CHECK( here.furn( target ) == furn_str_id( "f_chair" ) );
     CHECK( rng_get_engine() == rng );
 }
@@ -13152,7 +13159,7 @@ TEST_CASE( "shared_native_walk_moves_and_bills_only_its_operator",
     const int host_moves = host.get_moves();
     const int host_stamina = host.get_stamina();
     who.set_moves( 1000 );
-    const int expected_cost = who.run_cost( here.combined_movecost( origin, destination ), false );
+    const int expected_cost = ccb::domains::character::run_cost( who,  here.combined_movecost( origin, destination ), false );
     const walk_move_choices choices;
     REQUIRE( g->walk_move( who, destination, false, false, &choices ) );
     CHECK( who.pos_bub() == destination );
@@ -13180,7 +13187,7 @@ TEST_CASE( "owned_furniture_finish_preserves_the_next_hauling_activity",
     here.ter_set( destination + tripoint::east, ter_id( "t_floor" ) );
     here.furn_set( destination, furn_str_id( "f_chair" ) );
     const auto load = here.add_item_or_charges_ret_loc( origin, item( itype_id( "test_rock" ) ) );
-    who.start_hauling( { load } );
+    ccb::domains::character::start_hauling( who,  { load } );
     who.grab( object_type::FURNITURE, tripoint_rel_ms::east );
     who.mind().activity.set_execution( activity_execution::authoritative );
     const walk_move_choices choices;
@@ -13284,7 +13291,7 @@ TEST_CASE( "vehicle_loaded_furniture_uses_the_same_saved_activity_and_operator",
     CHECK( here.furn( destination ) == furn_str_id( "f_chair" ) );
     CHECK_FALSE( veh->part( part ).get_base().has_var( "tied_down_furniture" ) );
     CHECK( who.get_grab_type() == object_type::FURNITURE );
-    CHECK( who.validate_grab( here ) );
+    CHECK( ccb::domains::character::validate_grab( who,  here ) );
     CHECK( get_avatar().pos_bub() == tripoint_bub_ms( 30, 30, 0 ) );
 }
 
@@ -13320,7 +13327,7 @@ TEST_CASE( "furniture_hold_follows_loading_and_unloading_across_consecutive_step
     who.mind().activity.actor->finish( who.mind().activity, who );
     REQUIRE( who.pos_bub() == target );
     REQUIRE( who.get_grab_type() == object_type::FURNITURE_ON_VEHICLE );
-    REQUIRE( who.validate_grab( here ) );
+    REQUIRE( ccb::domains::character::validate_grab( who,  here ) );
     CHECK( veh->part( trunk ).get_base().get_var( "tied_down_furniture" ) == "f_chair" );
     assign_authoritative_activity( who, move_furniture_activity_actor( tripoint_rel_ms::east, false,
             walk_move_choices{} ) );
@@ -13331,7 +13338,7 @@ TEST_CASE( "furniture_hold_follows_loading_and_unloading_across_consecutive_step
     who.mind().activity.actor->finish( who.mind().activity, who );
     CHECK( who.pos_bub() == deck );
     CHECK( who.get_grab_type() == object_type::FURNITURE );
-    CHECK( who.validate_grab( here ) );
+    CHECK( ccb::domains::character::validate_grab( who,  here ) );
     CHECK( here.furn( deck + tripoint::east ) == furn_str_id( "f_chair" ) );
     CHECK_FALSE( veh->part( trunk ).get_base().has_var( "tied_down_furniture" ) );
 }
@@ -13470,7 +13477,7 @@ TEST_CASE( "walking_intents_validate_authority_origin_and_unit_direction_before_
     const int stamina = who.get_stamina();
     const int host_moves = host.get_moves();
     const int host_stamina = host.get_stamina();
-    const int cost = who.run_cost( here.combined_movecost( who.pos_bub(), destination ), false );
+    const int cost = ccb::domains::character::run_cost( who,  here.combined_movecost( who.pos_bub(), destination ), false );
     walk_move_choices choices;
     choices.destination = here.get_abs( destination );
     const std::string wire = fixture.request( who, "start", [&]( JsonOut & out ) {
@@ -13634,7 +13641,7 @@ TEST_CASE( "walking_uses_native_injured_leg_and_player_mode_transition_rules",
     const move_mode_id old_mode = who.current_movement_mode();
     const move_mode_id movement_mode( requested_mode == "walk" ? "prone" : requested_mode );
     who.set_movement_mode( movement_mode );
-    const int walking_cost = who.run_cost( here.combined_movecost( origin, destination ), false );
+    const int walking_cost = ccb::domains::character::run_cost( who,  here.combined_movecost( origin, destination ), false );
     who.set_movement_mode( old_mode );
     who.set_moves( 1000 );
     fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
@@ -13652,7 +13659,7 @@ TEST_CASE( "walking_uses_native_injured_leg_and_player_mode_transition_rules",
     }
     CHECK( who.get_stamina() < stamina );
     CHECK( who.get_moves() == 1000 - switch_cost - walking_cost );
-    CHECK( get_avatar().is_walking() );
+    CHECK( ccb::domains::character::is_walking( get_avatar() ) );
 }
 
 TEST_CASE( "native_vertical_movement_uses_operator_height_without_recentring_host",
@@ -14279,7 +14286,7 @@ TEST_CASE( "glide_choice_preview_does_not_try_to_escape_restraints",
     here.ter_set( ledge + tripoint::below, ter_id( "t_floor" ) );
     who.setpos( here, origin, false );
     who.set_mutation( trait_id( "WINGS_BIRD" ) );
-    REQUIRE( who.can_glide() );
+    REQUIRE( ccb::domains::character::can_glide( who ) );
     who.add_effect( efftype_id( "beartrap" ), 1_hours, bodypart_id( "leg_l" ), true );
     const auto rng_before = rng_get_engine();
     const int moves = who.get_moves();
@@ -14315,7 +14322,7 @@ TEST_CASE( "saved_glide_belongs_to_its_operator_and_cancel_cleans_only_that_flig
     }
     who.setpos( here, origin, false );
     who.set_mutation( trait_id( "WINGS_BIRD" ) );
-    REQUIRE( who.can_glide() );
+    REQUIRE( ccb::domains::character::can_glide( who ) );
     who.set_moves( 1000 );
     vertical_move_selection choice;
     choice.origin = who.pos_abs();
@@ -14384,7 +14391,7 @@ TEST_CASE( "glide_start_callback_preserves_its_replacement_activity_and_removes_
     here.ter_set( bottom, ter_id( "t_floor" ) );
     who.setpos( here, origin, false );
     who.set_mutation( trait_id( "WINGS_BIRD" ) );
-    REQUIRE( who.can_glide() );
+    REQUIRE( ccb::domains::character::can_glide( who ) );
     who.set_moves( 1000 );
     class replace_on_start : public event_subscriber
     {
@@ -14849,7 +14856,7 @@ TEST_CASE( "peek_viewpoints_belong_to_the_map_and_never_restore_a_stale_characte
     const tripoint_bub_ms first( 62, 60, 0 );
     const tripoint_bub_ms second( 64, 60, 0 );
     who.setpos( here, origin, false );
-    who.activate_crouch_mode();
+    ccb::domains::character::activate_crouch_mode( who );
     struct isolated_map : map {
         isolated_map() : map( 1, true ) {}
     } separate;
@@ -14926,7 +14933,7 @@ TEST_CASE( "peek_visibility_and_target_range_follow_the_viewpoint_without_moving
         here.build_map_cache( 0 );
         CHECK( here.get_cache_ref( 0 ).seen_cache[target.x()][target.y()] > 0.0f );
         CHECK( who.sees( here, *critter ) );
-        const auto targets = who.get_targetable_creatures( 1, false );
+        const auto targets = ccb::domains::character::get_targetable_creatures( who,  1, false );
         CHECK( std::find( targets.begin(), targets.end(), critter ) != targets.end() );
         CHECK( who.pos_bub( here ) == origin );
     }
@@ -15192,14 +15199,14 @@ TEST_CASE( "peek_travel_is_deferred_and_starts_at_the_real_actor",
     }
     REQUIRE( g->apply_view_action( selection ) );
     REQUIRE( who.has_destination() );
-    const auto &route = who.get_auto_move_route();
+    const auto &route = ccb::domains::character::get_auto_move_route( who );
     CHECK( square_dist( origin, route.front() ) == 1 );
     CHECK( route.front() != viewpoint );
     CHECK( route.back() == target );
     CHECK( who.pos_bub( here ) == origin );
     CHECK( who.get_moves() == moves );
     CHECK( rng_get_engine() == rng );
-    who.clear_destination();
+    ccb::domains::character::clear_destination( who );
     who.setpos( here, origin + tripoint::south, false );
     CHECK_FALSE( g->apply_view_action( selection ) );
     CHECK_FALSE( who.has_destination() );
@@ -15317,8 +15324,8 @@ TEST_CASE( "authoritative_automove_result_retries_an_opened_door_but_not_a_block
     const auto goal = door + tripoint::east;
     who.setpos( here, origin, false );
     here.ter_set( door, ter_id( "t_door_c" ) );
-    who.set_destination( { door, goal } );
-    REQUIRE( who.get_next_auto_move_direction() != ACTION_NULL );
+    ccb::domains::character::set_destination( who,  { door, goal } );
+    REQUIRE( ccb::domains::character::get_next_auto_move_direction( who ) != ACTION_NULL );
     const auto pending = capture_automove_step( who, here, here.get_abs( door ) );
     REQUIRE( pending );
     const auto rng = rng_get_engine();
@@ -15326,9 +15333,9 @@ TEST_CASE( "authoritative_automove_result_retries_an_opened_door_but_not_a_block
     SECTION( "door_opened_without_moving_retries_that_same_step" ) {
         here.ter_set( door, ter_id( "t_door_o" ) );
         pending->finish( who, here, false );
-        REQUIRE( who.get_auto_move_route().size() == 2 );
-        CHECK( who.get_auto_move_route().front() == door );
-        CHECK( who.get_auto_move_route().back() == goal );
+        REQUIRE( ccb::domains::character::get_auto_move_route( who ).size() == 2 );
+        CHECK( ccb::domains::character::get_auto_move_route( who ).front() == door );
+        CHECK( ccb::domains::character::get_auto_move_route( who ).back() == goal );
     }
     SECTION( "blocked_action_does_not_skip_a_tile_or_start_destination_work" ) {
         pending->finish( who, here, false );
@@ -15336,7 +15343,7 @@ TEST_CASE( "authoritative_automove_result_retries_an_opened_door_but_not_a_block
         CHECK_FALSE( who.mind().destination_point );
     }
     SECTION( "a_canceled_route_cannot_be_resurrected" ) {
-        who.clear_destination();
+        ccb::domains::character::clear_destination( who );
         here.ter_set( door, ter_id( "t_door_o" ) );
         pending->finish( who, here, false );
         CHECK_FALSE( who.has_destination() );
@@ -15344,10 +15351,10 @@ TEST_CASE( "authoritative_automove_result_retries_an_opened_door_but_not_a_block
     SECTION( "a_new_route_to_the_same_goal_keeps_its_own_steps" ) {
         const std::vector<tripoint_bub_ms> replacement{ origin + tripoint::south,
                 door + tripoint::south, goal };
-        who.set_destination( replacement );
+        ccb::domains::character::set_destination( who,  replacement );
         here.ter_set( door, ter_id( "t_door_o" ) );
         pending->finish( who, here, false );
-        CHECK( who.get_auto_move_route() == replacement );
+        CHECK( ccb::domains::character::get_auto_move_route( who ) == replacement );
     }
     CHECK( who.pos_bub( here ) == origin );
     CHECK( who.get_moves() == moves );
@@ -15365,8 +15372,8 @@ TEST_CASE( "client_automove_continuation_waits_for_the_position_and_tile_ack",
     const auto goal = door + tripoint::east;
     who.setpos( here, origin, false );
     here.ter_set( door, ter_id( "t_door_c" ) );
-    who.set_destination( { door, goal } );
-    REQUIRE( who.get_next_auto_move_direction() != ACTION_NULL );
+    ccb::domains::character::set_destination( who,  { door, goal } );
+    REQUIRE( ccb::domains::character::get_next_auto_move_direction( who ) != ACTION_NULL );
     cata_mp::set_client_mode( true );
     who.set_moves( 100 );
     walk_move_choices choices;
@@ -15381,14 +15388,14 @@ TEST_CASE( "client_automove_continuation_waits_for_the_position_and_tile_ack",
     who.set_moves( 100 );
     cata_mp::client_update_inventory_activity_view();
     CHECK( view.active );
-    CHECK( who.get_auto_move_route().front() == goal );
+    CHECK( ccb::domains::character::get_auto_move_route( who ).front() == goal );
     // The following ordered player-state message delivers changed tiles and AP.
     here.ter_set( door, ter_id( "t_door_o" ) );
     session.client_turn.client_waiting_for_ack = false;
     cata_mp::client_update_inventory_activity_view();
     CHECK_FALSE( view.active );
-    REQUIRE( who.get_auto_move_route().size() == 2 );
-    CHECK( who.get_auto_move_route().front() == door );
+    REQUIRE( ccb::domains::character::get_auto_move_route( who ).size() == 2 );
+    CHECK( ccb::domains::character::get_auto_move_route( who ).front() == door );
     CHECK( who.pos_bub( here ) == origin );
     CHECK( who.get_moves() == 100 );
 }
@@ -15402,8 +15409,8 @@ TEST_CASE( "automove_arrival_requires_the_destination_tile_and_new_routes_reset_
     const tripoint_bub_ms origin( 60, 60, 0 );
     const auto destination = origin + tripoint::east;
     who.setpos( here, origin, false );
-    who.set_destination( { destination }, player_activity( activity_id( "ACT_WAIT" ), 100 ) );
-    REQUIRE( who.get_next_auto_move_direction() != ACTION_NULL );
+    ccb::domains::character::set_destination( who,  { destination }, player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+    REQUIRE( ccb::domains::character::get_next_auto_move_direction( who ) != ACTION_NULL );
     REQUIRE_FALSE( who.has_destination() );
 
     SECTION( "last_step_in_flight_is_not_arrival" ) {
@@ -15418,7 +15425,7 @@ TEST_CASE( "automove_arrival_requires_the_destination_tile_and_new_routes_reset_
     SECTION( "actual_arrival_starts_the_activity_once" ) {
         who.setpos( here, destination, false );
         REQUIRE( who.has_destination_activity() );
-        who.start_destination_activity();
+        ccb::domains::character::start_destination_activity( who );
         CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
         CHECK_FALSE( who.has_destination_activity() );
         CHECK_FALSE( who.is_auto_moving() );
@@ -15426,19 +15433,19 @@ TEST_CASE( "automove_arrival_requires_the_destination_tile_and_new_routes_reset_
     SECTION( "replacement_route_does_not_inherit_an_old_expected_position" ) {
         const auto relocated = origin + tripoint( 5, 5, 0 );
         who.setpos( here, relocated, false );
-        who.set_destination( { relocated + tripoint::east } );
-        CHECK( who.get_next_auto_move_direction() != ACTION_NULL );
+        ccb::domains::character::set_destination( who,  { relocated + tripoint::east } );
+        CHECK( ccb::domains::character::get_next_auto_move_direction( who ) != ACTION_NULL );
     }
     SECTION( "a_distant_xy_step_with_a_z_difference_is_not_a_stair_command" ) {
         const auto invalid = origin + tripoint( 2, 0, 1 );
-        who.set_destination( { invalid } );
-        CHECK( who.get_next_auto_move_direction() == ACTION_NULL );
-        REQUIRE( who.get_auto_move_route().size() == 1 );
-        CHECK( who.get_auto_move_route().front() == invalid );
+        ccb::domains::character::set_destination( who,  { invalid } );
+        CHECK( ccb::domains::character::get_next_auto_move_direction( who ) == ACTION_NULL );
+        REQUIRE( ccb::domains::character::get_auto_move_route( who ).size() == 1 );
+        CHECK( ccb::domains::character::get_auto_move_route( who ).front() == invalid );
     }
     SECTION( "an_adjacent_ramp_step_keeps_its_horizontal_direction" ) {
-        who.set_destination( { origin + tripoint( 1, 0, 1 ) } );
-        CHECK( who.get_next_auto_move_direction() ==
+        ccb::domains::character::set_destination( who,  { origin + tripoint( 1, 0, 1 ) } );
+        CHECK( ccb::domains::character::get_next_auto_move_direction( who ) ==
                get_movement_action_from_delta( tripoint_rel_ms::east, iso_rotate::yes ) );
     }
 }
@@ -15452,8 +15459,8 @@ TEST_CASE( "destination_activity_start_callbacks_keep_their_new_route",
     get_avatar().setpos( here, tripoint_bub_ms( 30, 30, 0 ), false );
     const auto arrived = who.pos_bub() + tripoint::east;
     const auto next = arrived + tripoint::south;
-    who.set_destination( { arrived }, player_activity( activity_id( "ACT_WAIT" ), 100 ) );
-    REQUIRE( who.get_next_auto_move_direction() != ACTION_NULL );
+    ccb::domains::character::set_destination( who,  { arrived }, player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+    REQUIRE( ccb::domains::character::get_next_auto_move_direction( who ) != ACTION_NULL );
     who.setpos( here, arrived, false );
     class route_on_start : public event_subscriber
     {
@@ -15471,15 +15478,15 @@ TEST_CASE( "destination_activity_start_callbacks_keep_their_new_route",
                     event.get<character_id>( "character" ) == who.getID() ) {
                     fired = true;
                     CHECK_FALSE( who.is_auto_moving() );
-                    who.set_destination( { target } );
+                    ccb::domains::character::set_destination( who,  { target } );
                 }
             }
     } events( who, next );
     REQUIRE( who.has_destination_activity() );
-    who.start_destination_activity();
+    ccb::domains::character::start_destination_activity( who );
     REQUIRE( events.fired );
-    REQUIRE( who.get_auto_move_route().size() == 1 );
-    CHECK( who.get_auto_move_route().front() == next );
+    REQUIRE( ccb::domains::character::get_auto_move_route( who ).size() == 1 );
+    CHECK( ccb::domains::character::get_auto_move_route( who ).front() == next );
     CHECK( who.mind().destination_point == here.get_abs( next ) );
     CHECK_FALSE( get_avatar().mind().activity );
 }
@@ -15509,8 +15516,8 @@ TEST_CASE( "native_automove_result_retries_doors_once_and_stops_at_collisions",
         blocked = true;
     }
     who.set_moves( 1000 );
-    who.set_destination( { target }, player_activity( activity_id( "ACT_WAIT" ), 100 ) );
-    REQUIRE( who.get_next_auto_move_direction() != ACTION_NULL );
+    ccb::domains::character::set_destination( who,  { target }, player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+    REQUIRE( ccb::domains::character::get_next_auto_move_direction( who ) != ACTION_NULL );
     const auto pending = capture_automove_step( who, here, here.get_abs( target ) );
     REQUIRE( pending );
     walk_move_choices choices;
@@ -15526,11 +15533,11 @@ TEST_CASE( "native_automove_result_retries_doors_once_and_stops_at_collisions",
     } else {
         REQUIRE( handled );
         REQUIRE( here.ter( target ) == ter_id( "t_door_o" ) );
-        REQUIRE( who.get_auto_move_route().size() == 1 );
-        CHECK( who.get_auto_move_route().front() == target );
+        REQUIRE( ccb::domains::character::get_auto_move_route( who ).size() == 1 );
+        CHECK( ccb::domains::character::get_auto_move_route( who ).front() == target );
         // The native door code already deferred the step. Reconciliation must
         // neither append a duplicate nor reject that existing retry.
-        REQUIRE( who.get_next_auto_move_direction() != ACTION_NULL );
+        REQUIRE( ccb::domains::character::get_next_auto_move_direction( who ) != ACTION_NULL );
         const auto retry = capture_automove_step( who, here, here.get_abs( target ) );
         REQUIRE( retry );
         const bool walked = avatar_action::move( who, here, tripoint_rel_ms::east, &choices );
@@ -15550,8 +15557,8 @@ TEST_CASE( "client_last_automove_step_waits_for_position_before_destination_work
     const tripoint_bub_ms origin( 60, 60, 0 );
     const auto target = origin + tripoint::east;
     who.setpos( here, origin, false );
-    who.set_destination( { target }, player_activity( activity_id( "ACT_WAIT" ), 100 ) );
-    REQUIRE( who.get_next_auto_move_direction() != ACTION_NULL );
+    ccb::domains::character::set_destination( who,  { target }, player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+    REQUIRE( ccb::domains::character::get_next_auto_move_direction( who ) != ACTION_NULL );
     cata_mp::set_client_mode( true );
     who.set_moves( 100 );
     walk_move_choices choices;
@@ -15589,28 +15596,28 @@ TEST_CASE( "native_deferred_work_preserves_the_retry_without_reviving_a_replaced
     get_avatar().setpos( here, tripoint_bub_ms( 30, 30, 0 ), false );
     const auto target = who.pos_bub() + tripoint::east;
     here.ter_set( target, ter_id( "t_rock" ) );
-    who.set_destination( { target } );
-    REQUIRE( who.get_next_auto_move_direction() != ACTION_NULL );
+    ccb::domains::character::set_destination( who,  { target } );
+    REQUIRE( ccb::domains::character::get_next_auto_move_direction( who ) != ACTION_NULL );
     const auto pending = capture_automove_step( who, here, here.get_abs( target ) );
     REQUIRE( pending );
     who.assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
-    REQUIRE( who.defer_move( target ) );
+    REQUIRE( ccb::domains::character::defer_move( who,  target ) );
     SECTION( "native_work_has_already_deferred_the_step" ) {
         pending->finish( who, here, false );
-        REQUIRE( who.get_auto_move_route().size() == 1 );
-        CHECK( who.get_auto_move_route().front() == target );
+        REQUIRE( ccb::domains::character::get_auto_move_route( who ).size() == 1 );
+        CHECK( ccb::domains::character::get_auto_move_route( who ).front() == target );
         CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
     }
     SECTION( "a_replacement_route_survives_an_old_failed_movement" ) {
         const auto replacement = who.pos_bub() + tripoint::south;
-        who.set_destination( { replacement } );
+        ccb::domains::character::set_destination( who,  { replacement } );
         pending->finish( who, here, true );
-        REQUIRE( who.get_auto_move_route().size() == 1 );
-        CHECK( who.get_auto_move_route().front() == replacement );
+        REQUIRE( ccb::domains::character::get_auto_move_route( who ).size() == 1 );
+        CHECK( ccb::domains::character::get_auto_move_route( who ).front() == replacement );
     }
     SECTION( "manual_deferred_mining_also_has_a_real_route" ) {
-        who.clear_destination();
-        REQUIRE( who.defer_move( target ) );
+        ccb::domains::character::clear_destination( who );
+        REQUIRE( ccb::domains::character::defer_move( who,  target ) );
         CHECK( who.is_auto_moving() );
         CHECK( who.mind().destination_point == here.get_abs( target ) );
         CHECK_FALSE( who.has_destination_activity() );
@@ -15682,7 +15689,7 @@ TEST_CASE( "owned_fire_start_keeps_its_operator_source_and_surface_across_save_l
         who.setpos( here, who.pos_bub() + tripoint( 0, 3, 0 ), false );
     }
     SECTION( "operator_underwater" ) {
-        who.set_underwater( true );
+        ccb::domains::character::set_underwater( who,  true );
     }
     SECTION( "activity_copied_to_another_player" ) {
         npc &other = spawn_npc( { 60, 61 }, "test_talker" );
@@ -16771,7 +16778,7 @@ TEST_CASE( "owned_kiln_checks_the_operator_and_completes_the_same_batch_once",
 
     const bionic_id lighter( "bio_lighter" );
     prepare_targeted_bionic( who, lighter );
-    REQUIRE( who.enough_power_for( lighter ) );
+    REQUIRE( ccb::domains::character::enough_power_for( who,  lighter ) );
     const auto starting_power = who.get_power_level();
     const auto host_power = get_avatar().get_power_level();
     auto stale_origin = ignite;
@@ -17985,7 +17992,7 @@ TEST_CASE( "client_disassembly_selects_without_wielding_consuming_or_claiming",
     cata_mp::set_client_mode( true );
     who.set_moves( 100 );
     const auto rng = rng_get_engine();
-    REQUIRE( who.disassemble( original, false, true ) );
+    REQUIRE( ccb::domains::character::disassemble( who,  original, false, true ) );
     CHECK( original );
     CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
     CHECK_FALSE( activity_helpers::activity_item_owned_by( *original, who ) );
@@ -18766,9 +18773,9 @@ TEST_CASE( "kill_statistics_projection_is_private_and_changes_only_when_needed",
     auto &first = bind_feedback_player( remote, 'a', 701 );
     auto &second = bind_feedback_player( other, 'b', 702 );
     const mtype_id killed( "mon_zombie" );
-    get_avatar().get_kill_statistics().reset( { { killed, 8 } }, {} );
-    remote.get_kill_statistics().reset( { { killed, 2 } }, {} );
-    other.get_kill_statistics().reset( { { killed, 5 } }, {} );
+    ccb::domains::character::get_kill_statistics( get_avatar() ).reset( { { killed, 8 } }, {} );
+    ccb::domains::character::get_kill_statistics( remote ).reset( { { killed, 2 } }, {} );
+    ccb::domains::character::get_kill_statistics( other ).reset( { { killed, 5 } }, {} );
     remote.identity().kill_xp = 33;
     const auto read_count = []( const JsonObject & frame ) {
         return frame.get_object( "kill_tracker" ).get_object( "kills" ).get_int( "mon_zombie" );
@@ -18785,14 +18792,14 @@ TEST_CASE( "kill_statistics_projection_is_private_and_changes_only_when_needed",
                                      cata_mp::serialize_remote_player_state( first ) ).get_object();
     CHECK_FALSE( unchanged.has_member( "kill_tracker" ) );
     CHECK( unchanged.get_object( "character_turn" ).get_int( "kill_xp" ) == 34 );
-    remote.get_kill_statistics().record_monster( killed );
+    ccb::domains::character::get_kill_statistics( remote ).record_monster( killed );
     const JsonObject changed = json_loader::from_string(
                                    cata_mp::serialize_remote_player_state( first ) ).get_object();
     CHECK( read_count( changed ) == 3 );
     const JsonObject other_unchanged = json_loader::from_string(
                                            cata_mp::serialize_remote_player_state( second ) ).get_object();
     CHECK_FALSE( other_unchanged.has_member( "kill_tracker" ) );
-    CHECK( get_avatar().get_kill_statistics().kill_count( killed ) == 8 );
+    CHECK( ccb::domains::character::get_kill_statistics( get_avatar() ).kill_count( killed ) == 8 );
 }
 
 TEST_CASE( "farming_requests_spend_the_operator_resources_and_reject_stale_or_replayed_choices",
@@ -18989,7 +18996,7 @@ TEST_CASE( "maple_requests_refresh_selected_supplies_and_sap_destination",
     REQUIRE( before.tap );
     choice.tap = capture_item_source( remote, before.tap );
     choice.container = capture_item_source( remote, selected );
-    const int handling_cost = remote.item_handling_cost( *selected );
+    const int handling_cost = ccb::domains::character::item_handling_cost( remote,  *selected );
     const std::string add = fixture.request( remote, "start", [&]( JsonOut & out ) {
         out.member( "kind", "farming" );
         out.member( "farm", choice );
@@ -19053,12 +19060,12 @@ TEST_CASE( "server_owned_dialogue_session_drives_mission_assignment_and_synchron
     npc &remote = fixture.remote();
     avatar &host = get_avatar();
     map &here = get_map();
-    host.reset_all_missions();
-    remote.reset_all_missions();
+    ccb::domains::character::reset_all_missions( host );
+    ccb::domains::character::reset_all_missions( remote );
     mission::clear_all();
     const on_out_of_scope cleanup_missions( [&]() {
-        remote.reset_all_missions();
-        host.reset_all_missions();
+        ccb::domains::character::reset_all_missions( remote );
+        ccb::domains::character::reset_all_missions( host );
         mission::clear_all();
     } );
 
@@ -20570,10 +20577,10 @@ TEST_CASE( "owned_handheld_cable_keeps_the_first_port_and_spends_only_the_origin
 
     std::ostringstream saved;
     JsonOut out( saved );
-    who.store_carried_items( out );
+    ccb::domains::character::store_carried_items( who,  out );
     const JsonValue saved_items = json_loader::from_string( saved.str() );
     const auto rng = rng_get_engine();
-    who.load_carried_items( saved_items.get_object() );
+    ccb::domains::character::load_carried_items( who,  saved_items.get_object() );
     CHECK( rng_get_engine() == rng );
     spool = who.get_wielded_item();
     REQUIRE( spool );
@@ -20701,7 +20708,7 @@ TEST_CASE( "owned_bionic_supply_draws_from_the_selected_ups",
     bind_feedback_player( who, 'a', 701 );
     REQUIRE( who.wear_item( item( itype_id( "backpack" ) ), false ) );
     who.add_bionic( bionic_id( "bio_cable" ) );
-    REQUIRE( who.get_remote_fueled_bionic() == bionic_id( "bio_cable" ) );
+    REQUIRE( ccb::domains::character::get_remote_fueled_bionic( who ) == bionic_id( "bio_cable" ) );
 
     item ups( itype_id( "UPS_off" ) );
     item battery( ups.magazine_default() );
@@ -20726,7 +20733,7 @@ TEST_CASE( "owned_bionic_supply_draws_from_the_selected_ups",
     fixture.run( who, cable_use_request( fixture, who, cord, identity, selection ) );
     REQUIRE( spool->link_has_states( link_state::ups, link_state::no_link ) );
     CHECK( spool->link().s_item_uid == device->uid().get_value() );
-    CHECK( who.get_cable_ups().empty() );
+    CHECK( ccb::domains::character::get_cable_ups( who ).empty() );
 
     selection.action = "bionic";
     selection.device.reset();
@@ -20735,7 +20742,7 @@ TEST_CASE( "owned_bionic_supply_draws_from_the_selected_ups",
     who.set_moves( 100 );
     fixture.run( who, cable_use_request( fixture, who, cord, identity, selection ) );
     REQUIRE( spool->link_has_states( link_state::ups, link_state::bio_cable ) );
-    const std::vector<item *> supplies = who.get_cable_ups();
+    const std::vector<item *> supplies = ccb::domains::character::get_cable_ups( who );
     REQUIRE( supplies.size() == 1 );
     CHECK( supplies.front() == device.get_item() );
     CHECK( other->ammo_remaining() == 50 );

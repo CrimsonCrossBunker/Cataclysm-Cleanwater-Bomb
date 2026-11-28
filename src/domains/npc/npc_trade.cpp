@@ -1,4 +1,7 @@
 #include "npc_internal.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_TRY_SLEEP( "ACT_TRY_SLEEP" );
 static const efftype_id effect_lying_down( "lying_down" );
@@ -323,11 +326,11 @@ void npc::reconcile_schedule()
         if( mind_.activity.id() == ACT_TRY_SLEEP ) {
             mind_.activity.set_to_null();
         }
-        if( !needs_food() ) {
+        if( !ccb::domains::character::needs_food( *this ) ) {
             set_sleepiness( 0 );
         }
         clear_committed_goal();
-    } else if( !on_shift && !in_sleep_state() && !needs_food() ) {
+    } else if( !on_shift && !in_sleep_state() && !ccb::domains::character::needs_food( *this ) ) {
         // NO_NPC_FOOD keeps NPCs perpetually rested; do not raise sleepiness to TIRED.
         set_sleepiness( 0 );
     }
@@ -340,7 +343,7 @@ void npc::reconcile_schedule_on_load()
     }
     reconcile_schedule();
 
-    if( needs_food() || myclass.is_null() ) {
+    if( ccb::domains::character::needs_food( *this ) || myclass.is_null() ) {
         return;
     }
     const auto &[shift_start, shift_end] = myclass.obj().get_work_hours();
@@ -404,18 +407,18 @@ double npc::value( const item &it, double market_price ) const
     float ret = 1;
     if( it.is_maybe_melee_weapon() || it.is_gun() ) {
         // todo: remove when weapon_value takes an item_location
-        double wield_val = weapon ? evaluate_weapon( *weapon ) : evaluate_weapon( null_item_reference() );
-        double weapon_val = evaluate_weapon( it ) - wield_val;
+        double wield_val = weapon ? ccb::domains::character::evaluate_weapon( *this,  *weapon ) : ccb::domains::character::evaluate_weapon( *this,  null_item_reference() );
+        double weapon_val = ccb::domains::character::evaluate_weapon( *this,  it ) - wield_val;
 
         if( weapon_val > 0 ) {
             ret += weapon_val * 0.0002;
         }
     }
 
-    if( it.is_food() && will_eat( it ).success() ) {
+    if( it.is_food() && ccb::domains::character::will_eat( *this,  it ).success() ) {
         int const kcal_need = get_healthy_kcal() - get_stored_kcal() + metabolism_.stomach.get_calories();
         int const quench_need = get_thirst();
-        if( kcal_need > compute_effective_nutrients( it ).kcal() * 2 ) {
+        if( kcal_need > ccb::domains::character::compute_effective_nutrients( *this,  it ).kcal() * 2 ) {
             ret += std::min( 3.0, 0.00005 * kcal_need );
         }
         if( quench_need > it.get_comestible()->quench * 2 ) {
@@ -424,7 +427,7 @@ double npc::value( const item &it, double market_price ) const
     } else if( it.is_ammo() ) {
         // TODO: magazines - don't count ammo as usable if the weapon isn't.
         if( ( weapon && weapon->is_gun() && weapon->ammo_types().count( it.ammo_type() ) ) ||
-            has_gun_for_ammo( it.ammo_type() ) ) {
+            ccb::domains::character::has_gun_for_ammo( *this,  it.ammo_type() ) ) {
             ret += 0.2;
         }
     } else if( it.is_book() ) {

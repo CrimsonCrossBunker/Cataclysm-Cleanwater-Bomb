@@ -49,6 +49,7 @@
 #include "vehicle_selector.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/character/char_health_ops.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -291,7 +292,7 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
     std::vector<std::function<void()>> actions;
     // Allow consuming freshly crafted liquids (no vehicle/map source), matching CBN;
     // still exclude liquids obtained from monsters.
-    if( allow_consume && player_character.can_consume_as_is( liquid ) && !source_mon ) {
+    if( allow_consume && ccb::domains::character::can_consume_as_is( player_character,  liquid ) && !source_mon ) {
         menu_opts.push_back( {
             static_cast<int>( menu_opts.size() ), "consume", _( "Consume it" ), true, 'e'
         } );
@@ -589,8 +590,8 @@ bool perform_liquid_transfer( item &liquid, const tripoint_bub_ms *const source_
             // This liquid is a temporary crafting result, not an item_location.
             // The caller keeps asking about the remainder synchronously.  Queuing
             // an activity here would overwrite every preceding drink activity.
-            const int moves = to_moves<int>( player_character.get_consume_time( liquid ) );
-            if( player_character.consume( liquid ) == trinary::NONE ) {
+            const int moves = to_moves<int>( ccb::domains::character::get_consume_time( player_character,  liquid ) );
+            if( ccb::domains::character::consume( player_character,  liquid ) == trinary::NONE ) {
                 return false;
             }
             player_character.mod_moves( -moves );

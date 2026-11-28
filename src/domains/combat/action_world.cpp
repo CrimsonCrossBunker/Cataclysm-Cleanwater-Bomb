@@ -120,6 +120,8 @@
 #include "mp_equipment.h"
 #include "mp_gamestate.h"
 #include "mp_melee.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 enum class direction : unsigned int;
 
@@ -208,7 +210,7 @@ void action_haul()
     Character &player_character = get_player_character();
 
     bool hauling = player_character.is_hauling();
-    bool autohaul = player_character.is_autohauling();
+    bool autohaul = ccb::domains::character::is_autohauling( player_character );
     std::vector<item_location> &haul_list = player_character.inventory_state().haul_list;
     std::vector<item_location> haulable_items = get_map().get_haulable_items(
             player_character.pos_bub() );
@@ -354,7 +356,7 @@ void action_smash( const std::optional<tripoint_bub_ms> &p )
     }
 
     avatar &player_character = get_avatar();
-    Character::smash_result res = player_character.smash( here, smashp );
+    Character::smash_result res = ccb::domains::character::smash( player_character,  here, smashp );
     if( res.did_smash && !res.success && res.can_smash ) {
         if( ccb::legacy_frontends::menus::confirm_combat_yn(
                 "handle_action", _( "Keep smashing until destroyed?" ) ) ) {

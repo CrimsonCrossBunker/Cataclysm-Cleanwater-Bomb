@@ -1,4 +1,5 @@
 #include "domains/npc/npc_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const efftype_id effect_npc_flee_player( "npc_flee_player" );
@@ -550,11 +551,11 @@ void npc::move()
     }
 
     if( action == npc_undecided && attitude == NPCATT_ACTIVITY && !has_flag( json_flag_CANNOT_MOVE ) ) {
-        if( has_stashed_activity() ) {
-            if( !check_outbounds_activity( get_stashed_activity(), true ) ) {
+        if( ccb::domains::character::has_stashed_activity( *this ) ) {
+            if( !ccb::domains::character::check_outbounds_activity( *this,  ccb::domains::character::get_stashed_activity( *this ), true ) ) {
                 add_msg_debug( debugmode::DF_NPC, "npc %s restored stashed activity, moves=%d",
                                get_name(), get_moves() );
-                assign_stashed_activity();
+                ccb::domains::character::assign_stashed_activity( *this );
             } else {
                 add_msg_debug( debugmode::DF_NPC, "npc %s stashed activity still out of bounds",
                                get_name() );
@@ -564,7 +565,7 @@ void npc::move()
             }
             return;
         }
-        std::vector<tripoint_bub_ms> activity_route = get_auto_move_route();
+        std::vector<tripoint_bub_ms> activity_route = ccb::domains::character::get_auto_move_route( *this );
         if( !activity_route.empty() && !has_destination_activity() ) {
             tripoint_bub_ms final_destination;
             if( mind_.destination_point ) {
@@ -579,7 +580,7 @@ void npc::move()
             }
         }
         if( has_destination_activity() ) {
-            start_destination_activity();
+            ccb::domains::character::start_destination_activity( *this );
             action = npc_player_activity;
         } else if( has_player_activity() ) {
             action = npc_player_activity;

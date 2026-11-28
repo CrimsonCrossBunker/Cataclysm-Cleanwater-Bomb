@@ -1,3 +1,5 @@
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <vector>
@@ -343,7 +345,7 @@ TEST_CASE( "lua_platform_grapple_execution_uses_plan_without_double_charging",
     avatar &attacker = get_avatar();
     const tripoint_bub_ms origin( 60, 60, 0 );
     attacker.setpos( get_map(), origin );
-    attacker.set_all_skills( 5 );
+    ccb::domains::character::set_all_skills( attacker,  5 );
     attacker.remove_weapon();
 
     attacker.progression().martial_arts_data->add_martialart( style_judo );
@@ -408,7 +410,7 @@ ccb.content.replace(technique)
     const int hitpoints = target.get_hp();
 
     REQUIRE_FALSE( debug_has_error_been_observed() );
-    const bool executed = attacker.use_active_technique( target, tec_grapple_hold );
+    const bool executed = ccb::domains::character::use_active_technique( attacker,  target, tec_grapple_hold );
     const bool expected_diagnostic = mode != "ok" && mode != "reject" && mode != "missing_runtime";
     CHECK( debug_has_error_been_observed() == expected_diagnostic );
     if( expected_diagnostic ) {
@@ -498,7 +500,7 @@ TEST_CASE( "lua_platform_target_policy_rechecks_non_hostile_targets_before_costs
     const tripoint_bub_ms origin( 60, 60, 0 );
     attacker.setpos( get_map(), origin );
     attacker.set_wielded_item( item( itype_test_weapon1 ) );
-    attacker.set_all_skills( 5 );
+    ccb::domains::character::set_all_skills( attacker,  5 );
 
     attacker.progression().martial_arts_data->add_martialart( test_style_ma1 );
     attacker.progression().martial_arts_data->set_style( test_style_ma1 );
@@ -555,7 +557,7 @@ ccb.content.replace(technique)
     const int moves = attacker.get_moves();
     const int hitpoints = target.get_hp();
     REQUIRE_FALSE( debug_has_error_been_observed() );
-    const bool executed = attacker.use_active_technique( target, test_active_strike );
+    const bool executed = ccb::domains::character::use_active_technique( attacker,  target, test_active_strike );
     const bool diagnostic = mode == "exception" || mode == "non_boolean";
     CHECK( debug_has_error_been_observed() == diagnostic );
     if( diagnostic ) {
@@ -693,7 +695,7 @@ TEST_CASE( "lua_core_position_techniques_execute_real_plans",
     const tripoint_bub_ms origin( 60, 60, 0 );
     const tripoint_bub_ms position = origin + tripoint::east;
     attacker.setpos( here, origin );
-    attacker.set_all_skills( 5 );
+    ccb::domains::character::set_all_skills( attacker,  5 );
 
     attacker.progression().martial_arts_data->add_martialart( style_brawling );
     attacker.progression().martial_arts_data->set_style( style_brawling );
@@ -706,21 +708,21 @@ TEST_CASE( "lua_core_position_techniques_execute_real_plans",
     REQUIRE( tec_rapid_window_break->targets_position() );
     SECTION( "ordinary_window_uses_native_bashing" ) {
         here.ter_set( position, ter_t_window_domestic );
-        REQUIRE( attacker.can_use_active_technique_at( position, tec_rapid_window_break ) );
+        REQUIRE( ccb::domains::character::can_use_active_technique_at( attacker,  position, tec_rapid_window_break ) );
         const int stamina = attacker.get_stamina();
-        REQUIRE( attacker.use_active_technique( position, tec_rapid_window_break ) );
+        REQUIRE( ccb::domains::character::use_active_technique( attacker,  position, tec_rapid_window_break ) );
         CHECK( here.ter( position ) != ter_t_window_domestic );
         CHECK( attacker.get_stamina() == stamina - 110 );
         CHECK( attacker.get_moves() == 930 );
-        CHECK( attacker.technique_cooldown_remaining( tec_rapid_window_break ) == 3_turns );
+        CHECK( ccb::domains::character::technique_cooldown_remaining( attacker,  tec_rapid_window_break ) == 3_turns );
     }
     SECTION( "reinforced_glass_is_not_force_destroyed" ) {
         here.ter_set( position, ter_t_reinforced_glass );
         const ter_id before = here.ter( position );
-        if( attacker.can_use_active_technique_at( position, tec_rapid_window_break ) ) {
-            REQUIRE( attacker.use_active_technique( position, tec_rapid_window_break ) );
+        if( ccb::domains::character::can_use_active_technique_at( attacker,  position, tec_rapid_window_break ) ) {
+            REQUIRE( ccb::domains::character::use_active_technique( attacker,  position, tec_rapid_window_break ) );
         } else {
-            CHECK_FALSE( attacker.use_active_technique( position, tec_rapid_window_break ) );
+            CHECK_FALSE( ccb::domains::character::use_active_technique( attacker,  position, tec_rapid_window_break ) );
             CHECK( attacker.get_moves() == 1000 );
         }
         CHECK( here.ter( position ) == before );
@@ -730,10 +732,10 @@ TEST_CASE( "lua_core_position_techniques_execute_real_plans",
         const ter_id before = here.ter( position );
         const int experience = attacker.get_skill_level_object( skill_unarmed ).exercise();
         const int stamina = attacker.get_stamina();
-        REQUIRE( attacker.can_use_active_technique_at( position, tec_shadow_combination ) );
+        REQUIRE( ccb::domains::character::can_use_active_technique_at( attacker,  position, tec_shadow_combination ) );
         CHECK( attacker.get_moves() == 1000 );
         CHECK( attacker.get_stamina() == stamina );
-        REQUIRE( attacker.use_active_technique( position, tec_shadow_combination ) );
+        REQUIRE( ccb::domains::character::use_active_technique( attacker,  position, tec_shadow_combination ) );
         CHECK( attacker.get_moves() == 915 );
         CHECK( attacker.get_stamina() == stamina - 70 );
         CHECK( here.ter( position ) == before );
@@ -741,37 +743,37 @@ TEST_CASE( "lua_core_position_techniques_execute_real_plans",
     }
     SECTION( "wrong_terrain_and_weapon_fail_without_cost" ) {
         here.ter_set( position, ter_t_pavement );
-        CHECK_FALSE( attacker.use_active_technique( position, tec_rapid_window_break ) );
-        CHECK_FALSE( attacker.use_active_technique( position, tec_weapon_breach ) );
+        CHECK_FALSE( ccb::domains::character::use_active_technique( attacker,  position, tec_rapid_window_break ) );
+        CHECK_FALSE( ccb::domains::character::use_active_technique( attacker,  position, tec_weapon_breach ) );
         CHECK( attacker.get_moves() == 1000 );
     }
     SECTION( "weapon_breach_requires_the_correct_weapon_and_charges_once" ) {
         attacker.set_wielded_item( item( itype_i_staff ) );
         here.ter_set( position, ter_t_window_domestic );
         const int stamina = attacker.get_stamina();
-        REQUIRE( attacker.can_use_active_technique_at( position, tec_weapon_breach ) );
+        REQUIRE( ccb::domains::character::can_use_active_technique_at( attacker,  position, tec_weapon_breach ) );
         CHECK( attacker.get_stamina() == stamina );
-        REQUIRE( attacker.use_active_technique( position, tec_weapon_breach ) );
+        REQUIRE( ccb::domains::character::use_active_technique( attacker,  position, tec_weapon_breach ) );
         CHECK( attacker.get_stamina() == stamina - 220 );
         CHECK( attacker.get_moves() == 850 );
         CHECK( here.ter( position ) != ter_t_window_domestic );
-        CHECK_FALSE( attacker.use_active_technique( position, tec_weapon_breach ) );
+        CHECK_FALSE( ccb::domains::character::use_active_technique( attacker,  position, tec_weapon_breach ) );
         CHECK( attacker.get_moves() == 850 );
     }
     SECTION( "vehicle_positions_are_excluded" ) {
         REQUIRE( here.add_vehicle( vehicle_prototype_bicycle, position, 0_degrees ) );
         REQUIRE( here.veh_at( position ) );
-        CHECK_FALSE( attacker.can_use_active_technique_at( position, tec_shadow_combination ) );
-        CHECK_FALSE( attacker.use_active_technique( position, tec_shadow_combination ) );
+        CHECK_FALSE( ccb::domains::character::can_use_active_technique_at( attacker,  position, tec_shadow_combination ) );
+        CHECK_FALSE( ccb::domains::character::use_active_technique( attacker,  position, tec_shadow_combination ) );
         CHECK( attacker.get_moves() == 1000 );
     }
     SECTION( "occupied_positions_and_creature_overload_are_rejected" ) {
         monster &target = spawn_test_monster( "mon_zombie", position );
         target.friendly = -1;
-        CHECK_FALSE( attacker.can_use_active_technique_at( position, tec_shadow_combination ) );
-        CHECK_FALSE( attacker.use_active_technique( position, tec_shadow_combination ) );
-        CHECK_FALSE( attacker.use_active_technique( target, tec_shadow_combination ) );
-        CHECK_FALSE( attacker.evaluate_technique( tec_shadow_combination, target, attacker.used_weapon(),
+        CHECK_FALSE( ccb::domains::character::can_use_active_technique_at( attacker,  position, tec_shadow_combination ) );
+        CHECK_FALSE( ccb::domains::character::use_active_technique( attacker,  position, tec_shadow_combination ) );
+        CHECK_FALSE( ccb::domains::character::use_active_technique( attacker,  target, tec_shadow_combination ) );
+        CHECK_FALSE( ccb::domains::character::evaluate_technique( attacker,  tec_shadow_combination, target, attacker.used_weapon(),
                      false, false, false, false ) );
         CHECK( attacker.get_moves() == 1000 );
     }
@@ -785,7 +787,7 @@ TEST_CASE( "lua_core_combat_library_has_distinct_bonuses_and_target_rules",
     cata::lua_platform::runtime_world_ready( true );
     avatar &attacker = get_avatar();
     attacker.setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ) );
-    attacker.set_all_skills( 5 );
+    ccb::domains::character::set_all_skills( attacker,  5 );
     attacker.set_stamina( attacker.get_stamina_max() );
 
     REQUIRE( tec_lua_boxing_double_jab.is_valid() );
@@ -842,15 +844,15 @@ TEST_CASE( "lua_core_combat_library_has_distinct_bonuses_and_target_rules",
     attacker.set_wielded_item( item( itype_test_weapon1 ) );
     CHECK_FALSE( tec_lua_staff_long_thrust->is_valid_character( attacker ) );
     attacker.remove_weapon();
-    CHECK( attacker.evaluate_technique( tec_lua_boxing_opening_cross, target, attacker.used_weapon(),
+    CHECK( ccb::domains::character::evaluate_technique( attacker,  tec_lua_boxing_opening_cross, target, attacker.used_weapon(),
                                         true, false, false, false ) );
-    CHECK_FALSE( attacker.evaluate_technique( tec_lua_boxing_opening_cross, target, attacker.used_weapon(),
+    CHECK_FALSE( ccb::domains::character::evaluate_technique( attacker,  tec_lua_boxing_opening_cross, target, attacker.used_weapon(),
                  false, false, false, false ) );
-    CHECK_FALSE( attacker.evaluate_technique( tec_lua_boxing_opening_cross, target, attacker.used_weapon(),
+    CHECK_FALSE( ccb::domains::character::evaluate_technique( attacker,  tec_lua_boxing_opening_cross, target, attacker.used_weapon(),
                  true, false, false, true ) );
     attacker.set_stamina( 0 );
     CHECK_FALSE( tec_lua_boxing_double_jab->activation_allowed( attacker, "target", &target ) );
-    CHECK_FALSE( attacker.evaluate_technique( tec_lua_boxing_opening_cross, target, attacker.used_weapon(),
+    CHECK_FALSE( ccb::domains::character::evaluate_technique( attacker,  tec_lua_boxing_opening_cross, target, attacker.used_weapon(),
                  true, false, false, false ) );
 }
 
@@ -893,7 +895,7 @@ TEST_CASE( "lua_position_plan_rejects_invalid_results_without_native_costs",
     const tripoint_bub_ms origin( 60, 60, 0 );
     attacker.setpos( here, origin );
     attacker.set_wielded_item( item( itype_test_weapon1 ) );
-    attacker.set_all_skills( 5 );
+    ccb::domains::character::set_all_skills( attacker,  5 );
 
     attacker.progression().martial_arts_data->add_martialart( test_style_ma1 );
     attacker.progression().martial_arts_data->set_style( test_style_ma1 );
@@ -951,7 +953,7 @@ ccb.content.replace(technique)
     } else if( mode == "occupied" ) {
         monster &target = spawn_test_monster( "mon_zombie", position );
         target.friendly = -1;
-        CHECK_FALSE( attacker.use_active_technique( target, test_active_strike ) );
+        CHECK_FALSE( ccb::domains::character::use_active_technique( attacker,  target, test_active_strike ) );
     } else if( mode == "self" ) {
         position = origin;
     } else if( mode == "range" ) {
@@ -963,13 +965,13 @@ ccb.content.replace(technique)
     const int moves = attacker.get_moves();
     const ter_id terrain = here.ter( position );
     if( mode == "changed" ) {
-        REQUIRE( attacker.can_use_active_technique_at( position, test_active_strike ) );
+        REQUIRE( ccb::domains::character::can_use_active_technique_at( attacker,  position, test_active_strike ) );
         CHECK( lua["last_phase"].get<std::string>() == "target" );
         CHECK( attacker.get_moves() == moves );
         CHECK( attacker.get_stamina() == stamina );
     }
     REQUIRE_FALSE( debug_has_error_been_observed() );
-    const bool executed = attacker.use_active_technique( position, test_active_strike );
+    const bool executed = ccb::domains::character::use_active_technique( attacker,  position, test_active_strike );
     const bool diagnostic = mode == "exception" || mode == "boolean" || mode == "missing" ||
                             mode == "fraction" || mode == "negative" || mode == "overflow" ||
                             mode == "nan" || mode == "metatable" || mode == "zero_moves";
@@ -981,10 +983,10 @@ ccb.content.replace(technique)
     CHECK( attacker.get_stamina() == stamina - ( executed ? 80 : 0 ) );
     CHECK( attacker.get_moves() == moves - ( executed ? 90 : 0 ) );
     CHECK( here.ter( position ) == terrain );
-    CHECK( attacker.technique_cooldown_remaining( test_active_strike ) == ( executed ? 3_turns : 0_turns ) );
+    CHECK( ccb::domains::character::technique_cooldown_remaining( attacker,  test_active_strike ) == ( executed ? 3_turns : 0_turns ) );
     if( executed ) {
         CHECK( lua["last_phase"].get<std::string>() == "execute" );
-        CHECK_FALSE( attacker.use_active_technique( position, test_active_strike ) );
+        CHECK_FALSE( ccb::domains::character::use_active_technique( attacker,  position, test_active_strike ) );
         CHECK( attacker.get_moves() == moves - 90 );
     }
 }

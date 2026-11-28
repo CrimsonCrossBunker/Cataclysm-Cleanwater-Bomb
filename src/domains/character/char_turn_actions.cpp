@@ -147,6 +147,12 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "worldfactory.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 static const efftype_id effect_bleed( "bleed" );
@@ -173,17 +179,17 @@ static const trait_id trait_SAVANT( "SAVANT" );
 static const trait_id trait_SHOUT2( "SHOUT2" );
 static const trait_id trait_SHOUT3( "SHOUT3" );
 
-void Character::action_taken()
+void ccb::domains::character::action_taken( Character &char_self )
 {
-    body_state_.nv_cached = false;
+    char_self.body_state().nv_cached = false;
 }
 
 void Character::process_turn()
 {
     map &here = get_map();
     // Has to happen before reset_stats
-    clear_miss_reasons();
-    migrate_items_to_storage( false );
+    ccb::domains::character::clear_miss_reasons( *this );
+    ccb::domains::character::migrate_items_to_storage( *this,  false );
 
     for( bionic &i : *body_state_.my_bionics ) {
         if( i.incapacitated_time > 0_turns ) {
@@ -194,8 +200,8 @@ void Character::process_turn()
         }
     }
 
-    for( const trait_id &mut : get_functioning_mutations() ) {
-        mutation_reflex_trigger( mut );
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
+        ccb::domains::character::mutation_reflex_trigger( *this,  mut );
     }
 
     //Creature::process_turn() cannot be used directly here because Character::speed has not yet been calculated
@@ -204,21 +210,21 @@ void Character::process_turn()
     // If we're actively handling something we can't just drop it on the ground
     // in the middle of handling it
     if( mind_.activity.targets.empty() && mind_.activity.do_drop_invalid_inventory() ) {
-        drop_invalid_inventory();
+        ccb::domains::character::drop_invalid_inventory( *this );
     }
     if( inventory_.leak_level_dirty ) {
-        calculate_leak_level();
+        ccb::domains::character::calculate_leak_level( *this );
     }
-    process_items( &here );
-    leak_items();
+    ccb::domains::character::process_items( *this,  &here );
+    ccb::domains::character::leak_items( *this );
     // Didn't just pick something up
     inventory_.last_item = itype_id::NULL_ID();
 
-    cache_visit_items_with( "is_relic", &item::is_relic, [this]( item_location & it ) {
+    ccb::domains::character::cache_visit_items_with( *this,  "is_relic", &item::is_relic, [this]( item_location & it ) {
         it->process_relic( this, pos_bub() );
     } );
 
-    suffer();
+    ccb::domains::character::suffer( *this );
     recalc_speed_bonus();
     //
     if( !has_effect( effect_ridden ) ) {
@@ -228,7 +234,7 @@ void Character::process_turn()
     // TODO: make use of NPC scent.
     if( !is_npc() ) {
         if( !has_effect( effect_masked_scent ) ) {
-            restore_scent();
+            ccb::domains::character::restore_scent( *this );
         }
         const int mask_intensity = get_effect_int( effect_masked_scent );
 
@@ -236,7 +242,7 @@ void Character::process_turn()
         int norm_scent = 500;
         int temp_norm_scent = INT_MIN;
         bool found_intensity = false;
-        for( const trait_id &mut : get_functioning_mutations() ) {
+        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
             const std::optional<int> &scent_intensity = mut->scent_intensity;
             if( scent_intensity ) {
                 found_intensity = true;
@@ -269,12 +275,12 @@ void Character::process_turn()
     // We can dodge again! Assuming we can actually move...
     if( in_sleep_state() ) {
         body_state_.blocks_left = 0;
-        set_dodges_left( 0 );
-        set_free_dodges_left( 0 );
+        ccb::domains::character::set_dodges_left( *this,  0 );
+        ccb::domains::character::set_free_dodges_left( *this,  0 );
     } else if( moves > 0 ) {
         body_state_.blocks_left = get_num_blocks();
-        set_dodges_left( get_num_dodges() );
-        set_free_dodges_left( get_num_free_dodges() );
+        ccb::domains::character::set_dodges_left( *this,  get_num_dodges() );
+        ccb::domains::character::set_free_dodges_left( *this,  get_num_free_dodges() );
     }
 
     // auto-learning. This is here because skill-increases happens all over the place:
@@ -284,7 +290,7 @@ void Character::process_turn()
     for( auto &style : autolearn_martialart_types() ) {
         const matype_id &ma( style );
 
-        if( !progression_.martial_arts_data->has_martialart( ma ) && can_autolearn( ma ) ) {
+        if( !progression_.martial_arts_data->has_martialart( ma ) && ccb::domains::character::can_autolearn( *this,  ma ) ) {
             progression_.martial_arts_data->add_martialart( ma );
             add_msg_if_player( m_info, _( "You have learned a new style: %s!" ), ma.obj().name );
         }
@@ -341,16 +347,16 @@ void Character::process_turn()
             ++it;
         }
     }
-    process_turn_tasks();
+    ccb::domains::character::process_turn_tasks( *this );
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     cata::lua_platform::runtime_process_character_recurring( *this );
 #endif
 }
 
-bool Character::practice_combat( const skill_id &id, int amount, double training_level )
+bool ccb::domains::character::practice_combat( Character &char_self,  const skill_id &id, int amount, double training_level )
 {
-    const double multiplier = combat_training_multiplier( get_skill_level( id ), training_level );
-    return practice( id, roll_remainder( amount * multiplier ), MAX_SKILL );
+    const double multiplier = combat_training_multiplier( char_self.get_skill_level( id ), training_level );
+    return char_self.practice( id, roll_remainder( amount * multiplier ), MAX_SKILL );
 }
 
 bool Character::practice( const skill_id &id, int amount, int cap, bool suppress_warning,
@@ -388,7 +394,7 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
     const bool isSavant = has_trait( trait_SAVANT );
     const skill_id savantSkill = isSavant ? highest_skill() : skill_id::NULL_ID();
 
-    amount = adjust_for_focus( std::min( 1000, amount ) ) * 100.0f;
+    amount = ccb::domains::character::adjust_for_focus( *this,  std::min( 1000, amount ) ) * 100.0f;
 
     if( has_trait( trait_PACIFIST ) && skill.is_combat_skill() ) {
         amount /= 3.0f;
@@ -405,7 +411,7 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
         static_cast<int>( get_skill_level( id ) ) > cap ) { //blunt grinding cap implementation for crafting
         amount = 0;
         if( !suppress_warning ) {
-            handle_skill_warning( id, false );
+            ccb::domains::character::handle_skill_warning( *this,  id, false );
         }
     }
     bool level_up = false;
@@ -447,7 +453,7 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
 
             // Low sensitivity speeds focus burnout by up to +50%,
             // high sensitivity slows it down to -50%.
-            const int s = get_sensitive();
+            const int s = ccb::domains::character::get_sensitive( *this );
             if( s < 50 ) {
                 focus_drain *= 1.0 + std::min( 0.5, ( 50 - s ) * 0.01 );
             } else if( s > 200 ) {
@@ -471,22 +477,22 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
 }
 
 
-int Character::get_shout_volume() const
+int ccb::domains::character::get_shout_volume( const Character &char_self )
 {
     int base = 10;
     int shout_multiplier = 2;
     int shout_multiplier_latter = 1;
-    int str = get_str();
+    int str = char_self.get_str();
 
-    base = enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE, base );
-    shout_multiplier = enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE_STR_MULT,
+    base = char_self.enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE, base );
+    shout_multiplier = char_self.enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE_STR_MULT,
         shout_multiplier );
-    shout_multiplier_latter = enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE_STR_MULT,
+    shout_multiplier_latter = char_self.enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE_STR_MULT,
         shout_multiplier_latter );
 
     // You can't shout without your face
-    if( has_trait( trait_PROF_FOODP ) && !( is_wearing( itype_foodperson_mask ) ||
-                                            is_wearing( itype_foodperson_mask_on ) ) ) {
+    if( char_self.has_trait( trait_PROF_FOODP ) && !( char_self.is_wearing( itype_foodperson_mask ) ||
+                                            char_self.is_wearing( itype_foodperson_mask_on ) ) ) {
         base = 0;
         shout_multiplier = 0;
         shout_multiplier_latter = 0;
@@ -497,7 +503,7 @@ int Character::get_shout_volume() const
     // and noise ~= 10 (door smashing) for wearing dust mask for character with strength = 8
     /** @EFFECT_STR increases shouting volume */
     int noise = ( base + str > 8 ? 8 * shout_multiplier + ( str - 8 ) * shout_multiplier_latter : str *
-                  shout_multiplier ) * get_limb_score( limb_score_breathing );
+                  shout_multiplier ) * char_self.get_limb_score( limb_score_breathing );
 
     // Minimum noise volume possible after all reductions.
     // Volume 1 can't be heard even by player
@@ -508,44 +514,44 @@ int Character::get_shout_volume() const
     }
 
     // Screaming underwater is not good for oxygen and harder to do overall
-    if( underwater ) {
+    if( char_self.underwater ) {
         noise = std::max( minimum_noise, noise / 2 );
     }
     return noise;
 }
 
-void Character::shout( std::string msg, bool order )
+void ccb::domains::character::shout( Character &char_self,  std::string msg, bool order )
 {
     int base = 10;
     std::string shout;
 
     // You can't shout without your face
-    if( has_trait( trait_PROF_FOODP ) && !( is_wearing( itype_foodperson_mask ) ||
-                                            is_wearing( itype_foodperson_mask_on ) ) ) {
-        add_msg_if_player( m_warning, _( "You try to shout, but you have no face!" ) );
+    if( char_self.has_trait( trait_PROF_FOODP ) && !( char_self.is_wearing( itype_foodperson_mask ) ||
+                                            char_self.is_wearing( itype_foodperson_mask_on ) ) ) {
+        char_self.add_msg_if_player( m_warning, _( "You try to shout, but you have no face!" ) );
         return;
     }
 
     // Mutations make shouting louder, they also define the default message
-    if( has_trait( trait_SHOUT3 ) ) {
+    if( char_self.has_trait( trait_SHOUT3 ) ) {
         base = 20;
         if( msg.empty() ) {
-            msg = is_avatar() ? _( "yourself let out a piercing howl!" ) : _( "a piercing howl!" );
+            msg = char_self.is_avatar() ? _( "yourself let out a piercing howl!" ) : _( "a piercing howl!" );
             shout = "howl";
         }
-    } else if( has_trait( trait_SHOUT2 ) ) {
+    } else if( char_self.has_trait( trait_SHOUT2 ) ) {
         base = 15;
         if( msg.empty() ) {
-            msg = is_avatar() ? _( "yourself scream loudly!" ) : _( "a loud scream!" );
+            msg = char_self.is_avatar() ? _( "yourself scream loudly!" ) : _( "a loud scream!" );
             shout = "scream";
         }
     }
 
     if( msg.empty() ) {
-        msg = is_avatar() ? _( "yourself shout loudly!" ) : _( "a loud shout!" );
+        msg = char_self.is_avatar() ? _( "yourself shout loudly!" ) : _( "a loud shout!" );
         shout = "default";
     }
-    int noise = get_shout_volume();
+    int noise = ccb::domains::character::get_shout_volume( char_self );
 
     // Minimum noise volume possible after all reductions.
     // Volume 1 can't be heard even by player
@@ -556,68 +562,68 @@ void Character::shout( std::string msg, bool order )
     }
 
     // Screaming underwater is not good for oxygen and harder to do overall
-    if( underwater ) {
-        if( !has_trait( trait_GILLS ) && !has_trait( trait_GILLS_CEPH ) ) {
-            mod_stat( "oxygen", -noise );
+    if( char_self.underwater ) {
+        if( !char_self.has_trait( trait_GILLS ) && !char_self.has_trait( trait_GILLS_CEPH ) ) {
+            char_self.mod_stat( "oxygen", -noise );
         }
     }
 
     // TODO: indistinct noise descriptions should be handled in the sounds code
     if( noise <= minimum_noise ) {
-        add_msg_if_player( m_warning,
+        char_self.add_msg_if_player( m_warning,
                            _( "The sound of your voice is almost completely muffled!" ) );
-        msg = is_avatar() ? _( "your muffled shout" ) : _( "an indistinct voice" );
-    } else if( get_limb_score( limb_score_breathing ) < 0.5f ) {
+        msg = char_self.is_avatar() ? _( "your muffled shout" ) : _( "an indistinct voice" );
+    } else if( char_self.get_limb_score( limb_score_breathing ) < 0.5f ) {
         // The shout's volume is 1/2 or lower of what it would be without the penalty
-        add_msg_if_player( m_warning, _( "The sound of your voice is significantly muffled!" ) );
+        char_self.add_msg_if_player( m_warning, _( "The sound of your voice is significantly muffled!" ) );
     }
 
-    sounds::sound( pos_bub(), noise, order ? sounds::sound_t::order : sounds::sound_t::alert, msg,
+    sounds::sound( char_self.pos_bub(), noise, order ? sounds::sound_t::order : sounds::sound_t::alert, msg,
                    false,
                    "shout", shout );
 }
 
-void Character::signal_nemesis()
+void ccb::domains::character::signal_nemesis( Character &char_self )
 {
 #ifdef MP_ENABLED
     if( cata_mp::is_client_mode() ) {
         return;
     }
 #endif
-    const tripoint_abs_omt ompos = pos_abs_omt();
+    const tripoint_abs_omt ompos = char_self.pos_abs_omt();
     const tripoint_abs_sm smpos = project_to < coords::sm > ( ompos );
-    overmap_buffer.signal_nemesis( smpos, getID() );
+    overmap_buffer.signal_nemesis( smpos, char_self.getID() );
 }
 
 
-void Character::pause()
+void ccb::domains::character::pause( Character &char_self )
 {
-    set_moves( 0 );
-    body_state_.recoil = MAX_RECOIL;
+    char_self.set_moves( 0 );
+    char_self.body_state().recoil = MAX_RECOIL;
     map &here = get_map();
 
     // effects of being partially/fully underwater
-    if( !body_state_.in_vehicle && !here.has_flag_furn( "BRIDGE", pos_bub( ) ) ) {
-        if( underwater ) {
+    if( !char_self.body_state().in_vehicle && !here.has_flag_furn( "BRIDGE", char_self.pos_bub( ) ) ) {
+        if( char_self.underwater ) {
             // TODO: gain "swimming" proficiency but not "athletics" skill
-            drench( 100, get_drenching_body_parts(), false );
-        } else if( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, pos_bub() ) ) {
+            ccb::domains::character::drench( char_self,  100, char_self.get_drenching_body_parts(), false );
+        } else if( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, char_self.pos_bub() ) ) {
             // TODO: gain "swimming" proficiency but not "athletics" skill
             // Same as above, except no head/eyes/mouth
-            drench( 100, get_drenching_body_parts( false ), false );
-        } else if( here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos_bub() ) ) {
-            drench( 80, get_drenching_body_parts( false, false ),
+            ccb::domains::character::drench( char_self,  100, char_self.get_drenching_body_parts( false ), false );
+        } else if( here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, char_self.pos_bub() ) ) {
+            ccb::domains::character::drench( char_self,  80, char_self.get_drenching_body_parts( false, false ),
                     false );
         }
     }
 
     // Try to put out clothing/hair fire
-    if( has_effect( effect_onfire ) ) {
+    if( char_self.has_effect( effect_onfire ) ) {
         time_duration total_removed = 0_turns;
         time_duration total_left = 0_turns;
-        bool on_ground = is_prone();
-        for( const bodypart_id &bp : get_all_body_parts() ) {
-            effect &eff = get_effect( effect_onfire, bp );
+        bool on_ground = char_self.is_prone();
+        for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
+            effect &eff = char_self.get_effect( effect_onfire, bp );
             if( eff.is_null() ) {
                 continue;
             }
@@ -631,79 +637,79 @@ void Character::pause()
         }
 
         // Don't drop on the ground when the ground is on fire
-        if( total_left > 1_minutes && !is_dangerous_fields( here.field_at( pos_bub() ) ) ) {
-            add_effect( effect_downed, 2_turns, false, 0, true );
-            add_msg_player_or_npc( m_warning,
+        if( total_left > 1_minutes && !char_self.is_dangerous_fields( here.field_at( char_self.pos_bub() ) ) ) {
+            char_self.add_effect( effect_downed, 2_turns, false, 0, true );
+            char_self.add_msg_player_or_npc( m_warning,
                                    _( "You roll on the ground, trying to smother the fire!" ),
                                    _( "<npcname> rolls on the ground!" ) );
         } else if( total_removed > 0_turns ) {
-            add_msg_player_or_npc( m_warning,
+            char_self.add_msg_player_or_npc( m_warning,
                                    _( "You attempt to put out the fire on you!" ),
                                    _( "<npcname> attempts to put out the fire on them!" ) );
         }
     }
 
     // put pressure on bleeding wound, prioritizing most severe bleeding that you can compress
-    if( !body_state_.controlling_vehicle && !is_armed() && has_effect( effect_bleed ) ) {
+    if( !char_self.body_state().controlling_vehicle && !char_self.is_armed() && char_self.has_effect( effect_bleed ) ) {
         int max = 0;
-        bodypart_id bp_id = most_staunchable_bp( max );
+        bodypart_id bp_id = ccb::domains::character::most_staunchable_bp( char_self,  max );
 
         // Don't warn about encumbrance if your arms are broken
-        int num_broken_arms = get_num_broken_body_parts_of_type( bp_type::arm );
+        int num_broken_arms = char_self.get_num_broken_body_parts_of_type( bp_type::arm );
         if( num_broken_arms ) {
-            add_msg_player_or_npc( m_warning,
+            char_self.add_msg_player_or_npc( m_warning,
                                    _( "Your broken limb significantly hampers your efforts to put pressure on a bleeding wound!" ),
                                    _( "<npcname>'s broken limb significantly hampers their effort to put pressure on a bleeding wound!" ) );
         } else if( max < 10 ) {
-            add_msg_player_or_npc( m_warning,
+            char_self.add_msg_player_or_npc( m_warning,
                                    _( "Your hands are too encumbered to effectively put pressure on a bleeding wound!" ),
                                    _( "<npcname>'s hands are too encumbered to effectively put pressure on a bleeding wound!" ) );
         }
 
         if( bp_id == bodypart_str_id::NULL_ID() ) {
             // We're bleeding, but couldn't find any bp we can staunch
-            add_msg_player_or_npc( m_warning,
+            char_self.add_msg_player_or_npc( m_warning,
                                    _( "Your bleeding is beyond staunching barehanded!  Bandaging it or using a tourniquet might help." ),
                                    _( "<npcname>'s bleeding is beyond staunching barehanded!" ) );
         } else {
             // 5 - 20 sec per turn (with standard hands)
             time_duration benefit = 5_turns + 1_turns * max;
-            effect &e = get_effect( effect_bleed, bp_id );
+            effect &e = char_self.get_effect( effect_bleed, bp_id );
             e.mod_duration( - benefit );
-            add_msg_player_or_npc( m_warning,
+            char_self.add_msg_player_or_npc( m_warning,
                                    _( "You put pressure on the bleeding wound…" ),
                                    _( "<npcname> puts pressure on the bleeding wound…" ) );
-            practice_proficiency( proficiency_prof_wound_care, 1_turns );
+            char_self.practice_proficiency( proficiency_prof_wound_care, 1_turns );
         }
     }
     // on-pause effects for martial arts
-    progression_.martial_arts_data->ma_onpause_effects( *this );
-    progression_.magic->channel_magic( *this );
+    char_self.progression().martial_arts_data->ma_onpause_effects( char_self );
+    char_self.progression().magic->channel_magic( char_self );
 
-    if( is_npc() ) {
+    if( char_self.is_npc() ) {
         // The stuff below doesn't apply to NPCs
         // search_surroundings should eventually do, though
         return;
     }
 
-    if( body_state_.in_vehicle && one_in( 8 ) ) {
+    if( char_self.body_state().in_vehicle && one_in( 8 ) ) {
         VehicleList vehs = here.get_vehicles();
         vehicle *veh = nullptr;
         for( wrapped_vehicle &v : vehs ) {
             veh = v.v;
-            if( veh && veh->is_moving() && veh->player_in_control( here, *this ) ) {
+            if( veh && veh->is_moving() && veh->player_in_control( here, char_self ) ) {
                 double exp_temp = 1 + veh->total_mass( here ) / 400.0_kilogram +
                                   std::abs( veh->velocity / 3200.0 );
                 int experience = static_cast < int >( exp_temp );
                 if( exp_temp - experience > 0 && x_in_y( exp_temp - experience, 1.0 ) ) {
                     experience++;
                 }
-                practice( skill_driving, experience );
+                char_self.practice( skill_driving, experience );
                 break;
             }
         }
     }
 
-    search_surroundings();
-    wait_effects();
+    ccb::domains::character::search_surroundings( char_self );
+    ccb::domains::character::wait_effects( char_self );
 }

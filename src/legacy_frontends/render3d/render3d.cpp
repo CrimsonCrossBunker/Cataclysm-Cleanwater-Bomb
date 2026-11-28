@@ -1,4 +1,5 @@
 #include "render3d.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #if defined(TILES)
 
@@ -2155,7 +2156,7 @@ std::optional<tripoint_bub_ms> tile_at_pixel( const point &logical_pixel )
 // the 3D visibility cache, so only the color transform is missing here.
 bool nv_tint_active()
 {
-    return get_avatar().get_vision_modes()[NV_GOGGLES] &&
+    return ccb::domains::character::get_vision_modes( get_avatar() )[NV_GOGGLES] &&
            get_option<bool>( "NV_GREEN_TOGGLE" );
 }
 
@@ -4638,7 +4639,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         } else if( const Character *ch = critter.as_character() ) {
             size_scale = CHARACTER_SIZE_SCALE;
             male = ch->identity().male;
-            const std::vector<trait_id> look_muts = ch->get_functioning_mutations( true, false,
+            const std::vector<trait_id> look_muts = ccb::domains::character::get_functioning_mutations( *(ch),  true, false,
             []( const mutation_branch & mut ) {
                 return mut.override_look.has_value();
             } );

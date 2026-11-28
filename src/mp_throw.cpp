@@ -17,6 +17,8 @@
 #include "safe_reference.h"
 #include "sling.h"
 #include "translations.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace cata_mp
 {
@@ -55,7 +57,7 @@ bool can_prepare_throw( Character &who, const item_location &source )
         who.has_active_mutation( trait_id( "SHELL3" ) ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) ||
         who.has_flag( json_character_flag( "CANNOT_ATTACK" ) ) ||
-        who.throw_range( *source ) <= 0 ||
+        ccb::domains::character::throw_range( who,  *source ) <= 0 ||
         ( who.is_wielding( *source ) && source->has_flag( flag_NO_UNWIELD ) ) ||
         ( who.is_worn( *source ) && !who.can_takeoff( *source ).success() ) ) {
         return false;
@@ -97,7 +99,7 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
         if( round.count_by_charges() ) {
             round.charges = 1;
         }
-        if( rl_dist( intent.origin, *intent.target ) > who.throw_range( round ) ) {
+        if( rl_dist( intent.origin, *intent.target ) > ccb::domains::character::throw_range( who,  round ) ) {
             return false;
         }
         const tripoint_bub_ms target = here.get_bub( *intent.target );
@@ -136,7 +138,7 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
     if( blind && !paid_peek ) {
         who.mod_moves( -who.get_speed() * 2 );
     }
-    if( !who.try_break_relax_gas( _( "You concentrate mightily, and your body obeys!" ),
+    if( !ccb::domains::character::try_break_relax_gas( who,  _( "You concentrate mightily, and your body obeys!" ),
                                   _( "You can't muster up the effort to throw anything…" ) ) ) {
         return false;
     }
@@ -145,7 +147,7 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
             if( wielded->has_item( *source ) ) {
                 return false;
             }
-            const bool disposed = wielded->has_flag( flag_NO_UNWIELD ) ? who.unwield() :
+            const bool disposed = wielded->has_flag( flag_NO_UNWIELD ) ? ccb::domains::character::unwield( who ) :
                                   intent.disposition && execute_item_disposition( who, wielded, *intent.disposition );
             if( !disposed || !actor ) {
                 return false;
@@ -170,7 +172,7 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
         return false;
     }
     if( rl_dist( intent.blind_from.value_or( intent.origin ), *intent.target ) >
-        who.throw_range( thrown ) ) {
+        ccb::domains::character::throw_range( who,  thrown ) ) {
         return false;
     }
     const tripoint_bub_ms target = here.get_bub( *intent.target );
