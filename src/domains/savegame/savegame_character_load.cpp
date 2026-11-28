@@ -115,10 +115,18 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     data.read( "int_max", int_max );
     data.read( "per_max", per_max );
 
-    data.read( "str_bonus", str_bonus );
-    data.read( "dex_bonus", dex_bonus );
-    data.read( "per_bonus", per_bonus );
-    data.read( "int_bonus", int_bonus );
+    int loaded_str_bonus = 0;
+    int loaded_dex_bonus = 0;
+    int loaded_per_bonus = 0;
+    int loaded_int_bonus = 0;
+    data.read( "str_bonus", loaded_str_bonus );
+    data.read( "dex_bonus", loaded_dex_bonus );
+    data.read( "per_bonus", loaded_per_bonus );
+    data.read( "int_bonus", loaded_int_bonus );
+    set_str_bonus( loaded_str_bonus );
+    set_dex_bonus( loaded_dex_bonus );
+    set_per_bonus( loaded_per_bonus );
+    set_int_bonus( loaded_int_bonus );
     data.read( "omt_path", omt_path );
 
     data.read( "name", name );
@@ -371,6 +379,9 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     set_wielded_item( item() );
     data.read( "weapon", weapon );
     data.read( "move_mode", move_mode );
+    if( !data.read( "desired_move_mode", desired_move_mode ) ) {
+        desired_move_mode = move_mode;
+    }
 
     if( has_effect( effect_riding ) ) {
         int temp_id;

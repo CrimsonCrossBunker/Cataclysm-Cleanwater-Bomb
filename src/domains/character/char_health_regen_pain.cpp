@@ -538,6 +538,43 @@ stat_mod Character::read_pain_penalty() const
     return ret;
 }
 
+void Character::add_pain_msg( int val, const bodypart_id &bp ) const
+{
+    if( has_flag( json_flag_PAIN_IMMUNE ) ) {
+        return;
+    }
+    if( bp == bodypart_str_id::NULL_ID() ) {
+        if( val > 20 ) {
+            add_msg_if_player( _( "Your body is wracked with excruciating pain!" ) );
+        } else if( val > 10 ) {
+            add_msg_if_player( _( "Your body is wracked with terrible pain!" ) );
+        } else if( val > 5 ) {
+            add_msg_if_player( _( "Your body is wracked with pain!" ) );
+        } else if( val > 1 ) {
+            add_msg_if_player( _( "Your body pains you!" ) );
+        } else {
+            add_msg_if_player( _( "Your body aches." ) );
+        }
+    } else {
+        if( val > 20 ) {
+            add_msg_if_player( _( "Your %s is wracked with excruciating pain!" ),
+                               body_part_name_accusative( bp ) );
+        } else if( val > 10 ) {
+            add_msg_if_player( _( "Your %s is wracked with terrible pain!" ),
+                               body_part_name_accusative( bp ) );
+        } else if( val > 5 ) {
+            add_msg_if_player( _( "Your %s is wracked with pain!" ),
+                               body_part_name_accusative( bp ) );
+        } else if( val > 1 ) {
+            add_msg_if_player( _( "Your %s pains you!" ),
+                               body_part_name_accusative( bp ) );
+        } else {
+            add_msg_if_player( _( "Your %s aches." ),
+                               body_part_name_accusative( bp ) );
+        }
+    }
+}
+
 int Character::get_pain() const
 {
     int p = 0;

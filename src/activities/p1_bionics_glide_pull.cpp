@@ -22,6 +22,7 @@
 #include "creature_tracker.h"
 #include "debug.h"
 #include "dialogue.h"
+#include "domains/character/character_actions.h"
 #include "enums.h"
 #include "event.h"
 #include "fault.h"
@@ -668,14 +669,7 @@ void pull_creature_activity_actor::start( player_activity &act, Character & )
 
 void pull_creature_activity_actor::finish( player_activity &act, Character &who )
 {
-    if( who.is_avatar() ) {
-        who.as_avatar()->longpull( who.mutation_name( mutation_pulling ) );
-    } else {
-        const std::optional<tripoint_abs_ms> &last_target = who.last_target_pos;
-        if( !!last_target ) {
-            who.longpull( who.mutation_name( mutation_pulling ), get_map().get_bub( *last_target ) );
-        }
-    }
+    ccb::domains::character::longpull_interactive( who, who.mutation_name( mutation_pulling ) );
     act.set_to_null();
 }
 

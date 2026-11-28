@@ -22,6 +22,7 @@
 #include "lua_platform_content.h"
 #include "lua_platform_runtime.h"
 #include "rng.h"
+#include "sim/stats/modifier_stack.h"
 #include "talker.h"
 #include "text_snippets.h"
 
@@ -93,8 +94,8 @@ static bool alcohol_diazepam_add( Character &u, int in, bool is_alcohol )
     const morale_type morale_type = is_alcohol ? morale_craving_alcohol :
                                     morale_craving_diazepam;
     bool ret = false;
-    u.mod_per_bonus( -1 );
-    u.mod_int_bonus( -1 );
+    u.add_stat_modifier( ccb::sim::StatId::per, "suffer:addiction", "Addiction", -1 );
+    u.add_stat_modifier( ccb::sim::StatId::intel, "suffer:addiction", "Addiction", -1 );
     if( x_in_y( in, to_turns<int>( 2_hours ) ) ) {
         u.mod_daily_health( -1, -in * 10 );
         ret = true;
@@ -167,8 +168,8 @@ static bool crack_coke_add( Character &u, int in, int stim, bool is_crack )
         }
     };
 
-    u.mod_int_bonus( -1 );
-    u.mod_per_bonus( -1 );
+    u.add_stat_modifier( ccb::sim::StatId::intel, "suffer:addiction", "Addiction", -1 );
+    u.add_stat_modifier( ccb::sim::StatId::per, "suffer:addiction", "Addiction", -1 );
     if( one_in( 900 - 30 * in ) && ( !u.in_sleep_state() || !recent_dream ) ) {
         run_addict_eff( u, in, is_crack, cur_msg );
     }
@@ -315,9 +316,9 @@ static bool opiate_effect( Character &u, addiction &add )
         u.remove_effect( effect_shakes );
         return false;
     }
-    u.mod_str_bonus( -1 );
-    u.mod_per_bonus( -1 );
-    u.mod_dex_bonus( -1 );
+    u.add_stat_modifier( ccb::sim::StatId::str, "suffer:addiction", "Addiction", -1 );
+    u.add_stat_modifier( ccb::sim::StatId::per, "suffer:addiction", "Addiction", -1 );
+    u.add_stat_modifier( ccb::sim::StatId::dex, "suffer:addiction", "Addiction", -1 );
     if( u.get_pain() < in * 2 ) {
         u.mod_pain( 1 );
     }
@@ -364,8 +365,8 @@ static bool amphetamine_effect( Character &u, addiction &add )
     const int in = std::min( 20, add.intensity );
     const int current_stim = u.get_stim();
     bool ret = false;
-    u.mod_int_bonus( -1 );
-    u.mod_str_bonus( -1 );
+    u.add_stat_modifier( ccb::sim::StatId::intel, "suffer:addiction", "Addiction", -1 );
+    u.add_stat_modifier( ccb::sim::StatId::str, "suffer:addiction", "Addiction", -1 );
     if( current_stim > -100 && x_in_y( in, 20 ) ) {
         u.mod_stim( -1 );
         ret = true;

@@ -21,14 +21,12 @@
 #include <utility>
 
 #include "action.h"
-#include "activity_actor_definitions.h"
 #include "avatar_action.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_path.h"
 #include "cata_utility.h"
 #include "catacharset.h"
-#include "character.h"
 #include "character_id.h"
 #include "character_martial_arts.h"
 #include "color.h"
@@ -40,19 +38,14 @@
 #include "event.h"
 #include "event_bus.h"
 #include "faction.h"
-#include "flag.h"
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
-#include "help.h"
 #include "input_replay.h"
-#include "inventory.h"
-#include "item.h"
 #include "item_location.h"
 #include "itype.h"
 #include "iuse.h"
-#include "json.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "level_cache.h"
 #include "lua_platform_hooks.h"
@@ -65,7 +58,6 @@
 #include "mission.h"
 #include "move_mode.h"
 #include "mp_actor_binding.h"
-#include "mp_inventory_activity.h"
 #include "npc.h"
 #include "npc_opinion.h"
 #include "output.h"
@@ -73,7 +65,6 @@
 #include "pimpl.h"
 #include "player_control.h"
 #include "point.h"
-#include "ranged.h"
 #include "ret_val.h"
 #include "safe_reference.h"
 #include "skill.h"
@@ -86,71 +77,28 @@
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
-#include "vehicle.h"
 #include "vpart_position.h"
 
 static const bionic_id bio_cloak( "bio_cloak" );
 
-static const efftype_id effect_alarm_clock( "alarm_clock" );
 static const efftype_id effect_boomered( "boomered" );
-static const efftype_id effect_depressants( "depressants" );
-static const efftype_id effect_happy( "happy" );
-static const efftype_id effect_irradiated( "irradiated" );
 static const efftype_id effect_onfire( "onfire" );
-static const efftype_id effect_pkill( "pkill" );
 static const efftype_id effect_psi_stunned( "psi_stunned" );
-static const efftype_id effect_sad( "sad" );
-static const efftype_id effect_sleep( "sleep" );
-static const efftype_id effect_sleep_deprived( "sleep_deprived" );
-static const efftype_id effect_slept_through_alarm( "slept_through_alarm" );
-static const efftype_id effect_stim( "stim" );
-static const efftype_id effect_stim_overdose( "stim_overdose" );
 static const efftype_id effect_stunned( "stunned" );
 
 static const faction_id faction_your_followers( "your_followers" );
 
-static const itype_id itype_guidebook( "guidebook" );
-static const itype_id itype_mut_longpull( "mut_longpull" );
-
-static const json_character_flag json_flag_ALARMCLOCK( "ALARMCLOCK" );
-static const json_character_flag json_flag_CANNOT_READ_SPELLBOOKS( "CANNOT_READ_SPELLBOOKS" );
-static const json_character_flag json_flag_PAIN_IMMUNE( "PAIN_IMMUNE" );
-static const json_character_flag json_flag_WEBBED_HANDS( "WEBBED_HANDS" );
-
 static const mfaction_str_id monfaction_player( "player" );
 
-static const morale_type morale_food_good( "morale_food_good" );
-static const morale_type morale_food_hot( "morale_food_hot" );
-static const morale_type morale_honey( "morale_honey" );
-static const morale_type morale_vomited( "morale_vomited" );
-
-static const move_mode_id move_mode_crouch( "crouch" );
-static const move_mode_id move_mode_prone( "prone" );
-static const move_mode_id move_mode_run( "run" );
-static const move_mode_id move_mode_walk( "walk" );
-
-static const trait_id trait_ARACHNID_ARMS( "ARACHNID_ARMS" );
-static const trait_id trait_ARACHNID_ARMS_OK( "ARACHNID_ARMS_OK" );
-static const trait_id trait_CHITIN2( "CHITIN2" );
-static const trait_id trait_CHITIN3( "CHITIN3" );
-static const trait_id trait_CHITIN_FUR3( "CHITIN_FUR3" );
 static const trait_id trait_DEBUG_CLOAK( "DEBUG_CLOAK" );
-static const trait_id trait_INSECT_ARMS( "INSECT_ARMS" );
-static const trait_id trait_INSECT_ARMS_OK( "INSECT_ARMS_OK" );
-static const trait_id trait_PROF_DICEMASTER( "PROF_DICEMASTER" );
 static const trait_id trait_SHELL2( "SHELL2" );
 static const trait_id trait_SHELL3( "SHELL3" );
-static const trait_id trait_STIMBOOST( "STIMBOOST" );
-static const trait_id trait_THICK_SCALES( "THICK_SCALES" );
-static const trait_id trait_WHISKERS( "WHISKERS" );
-static const trait_id trait_WHISKERS_RAT( "WHISKERS_RAT" );
 
 avatar::avatar()
 {
     player_map_memory = std::make_unique<map_memory>();
     calorie_diary.emplace_front( );
     a_diary = nullptr;
-    desired_move_mode = move_mode_walk;
 }
 
 avatar::~avatar() = default;
@@ -264,19 +212,6 @@ void avatar::control_npc_menu( const bool debug )
         return;
     }
     get_avatar().control_npc( *followers[choice], debug );
-}
-
-void avatar::longpull( const std::string &name )
-{
-    item wtmp( itype_mut_longpull );
-    g->temp_exit_fullscreen();
-    target_handler::trajectory traj = target_handler::mode_throw( *this, wtmp );
-    g->reenter_fullscreen();
-    if( traj.empty() ) {
-        return; // cancel
-    }
-
-    Creature::longpull( name, traj.back() );
 }
 
 bool avatar::is_map_memory_valid() const
@@ -470,298 +405,6 @@ diary *avatar::get_avatar_diary()
     return a_diary.get();
 }
 
-bool avatar::read( item_location &book, item_location ereader )
-{
-    if( !book ) {
-        add_msg( m_info, _( "Never mind." ) );
-        return false;
-    }
-
-    std::vector<std::string> fail_messages;
-    const Character *reader = get_book_reader( *book, fail_messages );
-    if( reader == nullptr ) {
-        // We can't read, and neither can our followers
-        for( const std::string &reason : fail_messages ) {
-            add_msg( m_bad, reason );
-        }
-        return false;
-    }
-
-    // spells are handled in a different place
-    // src/iuse_actor.cpp -> learn_spell_actor::use
-    if( book->get_use( "learn_spell" ) ) {
-        if( has_flag( json_flag_CANNOT_READ_SPELLBOOKS ) ) {
-            return false;
-        }
-
-        book->get_use( "learn_spell" )->call( this, *book, pos_bub() );
-        return true;
-    }
-    bool continuous = false;
-    const time_duration time_taken = time_to_read( *book, *reader );
-    add_msg_debug( debugmode::DF_ACT_READ, "avatar::read time_taken = %s",
-                   to_string_writable( time_taken ) );
-
-    // If the player hasn't read this book before, skim it to get an idea of what's in it.
-    if( !has_identified( book->typeId() ) ) {
-        if( reader != this ) {
-            add_msg( m_info, fail_messages[0] );
-            add_msg( m_info, _( "%s reads aloud…" ), reader->disp_name() );
-        }
-
-        if( !cata_mp::client_start_read( book, ereader ) ) {
-            assign_activity( read_activity_actor( time_taken, book, ereader, false ) );
-        }
-        return true;
-    }
-
-    if( book->typeId() == itype_guidebook ) {
-        if( cata_mp::client_start_read( book, ereader ) ) {
-            return true;
-        }
-        // special guidebook effect: print a misc. hint when read
-        if( reader != this ) {
-            add_msg( m_info, fail_messages[0] );
-            dynamic_cast<const npc &>( *reader ).say( get_hint() );
-        } else {
-            add_msg( m_info, get_hint() );
-        }
-        get_event_bus().send<event_type::reads_book>( getID(), book->typeId() );
-        mod_moves( -100 );
-        return false;
-    }
-
-    const cata::value_ptr<islot_book> &type = book->type->book;
-    const skill_id &skill = type->skill;
-    const std::string skill_name = skill ? skill.obj().name() : "";
-
-    // Find NPCs to join the study session:
-    std::map<Character *, std::string> learners;
-    //reading only for fun
-    std::map<Character *, std::string> fun_learners;
-    std::map<Character *, std::string> nonlearners;
-    for( Character *elem : get_crafting_helpers() ) {
-        const book_mastery mastery = elem->get_book_mastery( *book );
-        const bool morale_req = elem->fun_to_read( *book ) || elem->has_morale_to_read();
-
-        // Note that the reader cannot be a nonlearner
-        // since a reader should always have enough morale to read
-        // and at the very least be able to understand the book
-
-        if( elem->is_deaf() && elem != reader ) {
-            nonlearners.insert( { elem, _( " (deaf)" ) } );
-
-        } else if( mastery == book_mastery::MASTERED && elem->fun_to_read( *book ) ) {
-            fun_learners.insert( {elem, elem == reader ? _( " (reading aloud to you)" ) : "" } );
-
-        } else if( mastery == book_mastery::LEARNING && morale_req ) {
-            learners.insert( {elem, elem == reader ? _( " (reading aloud to you)" ) : ""} );
-        } else {
-            std::string reason = _( " (uninterested)" );
-
-            if( !morale_req ) {
-                reason = _( " (too sad)" );
-
-            } else if( mastery == book_mastery::CANT_UNDERSTAND ) {
-                reason = string_format( _( " (needs %d %s)" ), type->req, skill_name );
-
-            } else if( mastery == book_mastery::MASTERED ) {
-                reason = string_format( _( " (already has %d %s)" ), type->level, skill_name );
-
-            }
-            nonlearners.insert( { elem, reason } );
-        }
-    }
-
-    int learner_id = -1;
-    const bool is_martialarts = book->type->use_methods.count( "MA_MANUAL" );
-
-    //only show the menu if there's useful information or multiple options
-    if( ( skill || !nonlearners.empty() || !fun_learners.empty() ) && !is_martialarts ) {
-        const std::string title = !skill ? string_format( _( "Reading %s" ), book->type_name() ) :
-                                  //~ %1$s: book name, %2$s: skill name, %3$d and %4$d: skill levels
-                                  string_format( _( "Reading %1$s (can train %2$s from %3$d to %4$d)" ), book->type_name(),
-                                      skill_name, type->req, type->level );
-        const int lvl = get_knowledge_level( skill );
-        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
-        options.emplace_back( 0, "read_once", _( "Read once" ), true, '0' );
-        options.emplace_back(
-            2 + getID().get_value(),
-            "read_self_level",
-            string_format( _( "Read until you gain a level | current level: %d" ), lvl ),
-            lvl < type->level,
-            '1'
-        );
-        if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-            for( const std::pair<Character *const, std::string> &elem : learners ) {
-                const int elvl = elem.first->get_knowledge_level( skill );
-                const std::string lvl_text = skill ? string_format( _( " | current level: %d" ), elvl ) : "";
-                options.emplace_back(
-                    2 + elem.first->getID().get_value(),
-                    std::to_string( elem.first->getID().get_value() ),
-                    elem.first->disp_name() + elem.second + lvl_text,
-                    true
-                );
-            }
-        } else {
-            auto length = []( const std::pair<Character *, std::string> &elem ) {
-                return utf8_width( elem.first->disp_name() ) + utf8_width( elem.second );
-            };
-            auto max_length = [&length]( const std::map<Character *, std::string> &m ) {
-                auto max_ele = std::max_element( m.begin(),
-                                                 m.end(), [&length]( const std::pair<Character *, std::string> &left,
-                const std::pair<Character *, std::string> &right ) {
-                    return length( left ) < length( right );
-                } );
-                return max_ele == m.end() ? 0 : length( *max_ele );
-            };
-            auto get_text = [&]( const std::map<Character *, std::string> &m,
-                                 const std::pair<Character *, std::string> &elem
-            ) {
-                const int elvl = elem.first->get_knowledge_level( skill );
-                const std::string lvl_text = skill ? string_format( _( " | current level: %d" ), elvl ) : "";
-                const std::string name_text = elem.first->disp_name() + elem.second;
-                return string_format( "%s%s", left_justify( name_text, max_length( m ) ), lvl_text );
-            };
-            auto add_header = [&options]( const std::string & str ) {
-                options.emplace_back( -1, "", "", false, -1 );
-                options.emplace_back( -1, "", str, false, -1, "", "", false, true );
-            };
-            if( !learners.empty() ) {
-                add_header( _( "Read until this character gains a level:" ) );
-                for( const std::pair<Character *const, std::string> &elem : learners ) {
-                    options.emplace_back(
-                        2 + elem.first->getID().get_value(),
-                        std::to_string( elem.first->getID().get_value() ),
-                        get_text( learners, elem ),
-                        true
-                    );
-                }
-            }
-            if( !fun_learners.empty() ) {
-                add_header( _( "Reading for fun:" ) );
-                for( const std::pair<Character *const, std::string> &elem : fun_learners ) {
-                    options.emplace_back( -1, "", get_text( fun_learners, elem ), false );
-                }
-            }
-            if( !nonlearners.empty() ) {
-                add_header( _( "Not participating:" ) );
-                for( const std::pair<Character *const, std::string> &elem : nonlearners ) {
-                    options.emplace_back( -1, "", get_text( nonlearners, elem ), false );
-                }
-            }
-        }
-        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
-        cfg.title = title;
-        if( lvl < type->level ) {
-            cfg.initial_selected = 1;
-        }
-        const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
-                               "avatar::read_book", cfg, options );
-        if( choice < 0 || choice == ccb::legacy_frontends::menus::GAMEPLAY_PROMPT_CANCEL ) {
-            add_msg( m_info, _( "Never mind." ) );
-            return false;
-        } else if( choice >= 2 ) {
-            continuous = true;
-            learner_id = choice - 2;
-        }
-    }
-
-    if( is_martialarts ) {
-
-        if( martial_arts_data->has_martialart( martial_art_learned_from( *book->type ) ) ) {
-            add_msg_if_player( m_info, _( "You already know all this book has to teach." ) );
-            return false;
-        }
-
-        const std::string title = string_format( _( "Train %s from manual:" ),
-            martial_art_learned_from( *book->type )->name );
-        const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options = {
-            { 1, "train_once", _( "Train once" ), true, '1' },
-            { 2, "train_until_tired", _( "Train until tired or success" ), true, '0' }
-        };
-        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
-        cfg.title = title;
-        const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
-                               "avatar::read_martial_arts", cfg, options );
-        if( choice != 1 && choice != 2 ) {
-            add_msg( m_info, _( "Never mind." ) );
-            return false;
-        } else if( choice == 1 ) {
-            continuous = false;
-        } else {    // choice == 2
-            continuous = true;
-        }
-    }
-
-    add_msg( m_info, _( "Now reading %s, %s to stop early." ),
-             book->type_name(), press_x( ACTION_PAUSE ) );
-
-    // Print some informational messages
-    if( reader != this ) {
-        add_msg( m_info, fail_messages[0] );
-        add_msg( m_info, _( "%s reads aloud…" ), reader->disp_name() );
-    } else if( !learners.empty() || !fun_learners.empty() ) {
-        add_msg( m_info, _( "You read aloud…" ) );
-    }
-
-    if( learners.size() == 1 ) {
-        add_msg( m_info, _( "%s studies with you." ), learners.begin()->first->disp_name() );
-    } else if( !learners.empty() ) {
-        const std::string them = enumerate_as_string( learners.begin(),
-        learners.end(), [&]( const std::pair<Character *, std::string> &elem ) {
-            return elem.first->disp_name();
-        } );
-        add_msg( m_info, _( "%s study with you." ), them );
-    }
-
-    // Don't include the reader as it would be too redundant.
-    std::set<std::string> readers;
-    for( const std::pair<Character *const, std::string> &elem : fun_learners ) {
-        if( elem.first != reader ) {
-            readers.insert( elem.first->disp_name() );
-        }
-    }
-
-    if( readers.size() == 1 ) {
-        add_msg( m_info, _( "%s reads with you for fun." ), readers.begin()->c_str() );
-    } else if( !readers.empty() ) {
-        const std::string them = enumerate_as_string( readers );
-        add_msg( m_info, _( "%s read with you for fun." ), them );
-    }
-
-    const bool ignore_light = book->has_flag( flag_CAN_USE_IN_DARK );
-    if( std::min( fine_detail_vision_mod( tripoint_bub_ms::invalid, ignore_light ),
-                  reader->fine_detail_vision_mod( tripoint_bub_ms::invalid, ignore_light ) ) > 1.0 ) {
-        add_msg( m_warning,
-                 _( "It's difficult for %s to see fine details right now.  Reading will take longer than usual." ),
-                 reader->disp_name() );
-    }
-
-    const int intelligence = get_int();
-    const bool complex_penalty = type->intel > std::min( intelligence, reader->get_int() ) &&
-                                 !reader->has_trait( trait_PROF_DICEMASTER );
-    const Character *complex_player = reader->get_int() < intelligence ? reader : this;
-    if( complex_penalty ) {
-        add_msg( m_warning,
-                 _( "This book is too complex for %s to easily understand.  It will take longer to read." ),
-                 complex_player->disp_name() );
-    }
-
-    // push an identifier of martial art book to the action handling
-    if( is_martialarts &&
-        get_stamina() < get_stamina_max() / 10 )  {
-        add_msg( m_info, _( "You are too exhausted to train martial arts." ) );
-        return false;
-    }
-
-    if( !cata_mp::client_start_read( book, ereader, continuous, learner_id ) ) {
-        assign_activity( read_activity_actor( time_taken, book, ereader, continuous, learner_id ) );
-    }
-
-    return true;
-}
-
 void avatar::grab( object_type grab_type_new, const tripoint_rel_ms &grab_point_new )
 {
     refresh_grab_memory( false );
@@ -800,25 +443,7 @@ void avatar::clear_nutrition()
 {
     calorie_diary.clear();
     calorie_diary.emplace_front();
-    consumption_history.clear();
-}
-
-void avatar::wake_up()
-{
-    if( has_effect( effect_sleep ) ) {
-        // alarm was set and player hasn't slept through the alarm.
-        if( has_effect( effect_alarm_clock ) && !has_effect( effect_slept_through_alarm ) ) {
-            add_msg( _( "It looks like you woke up before your alarm." ) );
-            // effects will be removed in Character::wake_up.
-        } else if( has_effect( effect_slept_through_alarm ) ) {
-            if( has_flag( json_flag_ALARMCLOCK ) ) {
-                add_msg( m_warning, _( "It looks like you've slept through your internal alarm…" ) );
-            } else {
-                add_msg( m_warning, _( "It looks like you've slept through the alarm…" ) );
-            }
-        }
-    }
-    Character::wake_up();
+    Character::clear_nutrition();
 }
 
 void avatar::add_snippet( snippet_id snippet )
@@ -839,25 +464,6 @@ const std::set<snippet_id> &avatar::get_snippets()
 {
     return snippets_read;
 }
-
-void avatar::vomit()
-{
-    if( stomach.contains() != 0_ml ) {
-        // Remove all joy from previously eaten food and apply the penalty
-        rem_morale( morale_food_good );
-        rem_morale( morale_food_hot );
-        // bears must suffer too
-        rem_morale( morale_honey );
-        // 1.5 times longer
-        add_morale( morale_vomited, -2 * units::to_milliliter( stomach.contains() / 50 ), -40, 90_minutes,
-                    45_minutes, false );
-
-    } else {
-        add_msg( m_warning, _( "You retched, but your stomach is empty." ) );
-    }
-    Character::vomit();
-}
-
 
 nc_color avatar::basic_symbol_color() const
 {
@@ -900,167 +506,6 @@ std::string avatar::display_name( bool possessive, bool capitalize_first ) const
 mfaction_id avatar::get_monster_faction() const
 {
     return monfaction_player.id();
-}
-
-void avatar::reset_stats()
-{
-    const int current_stim = get_stim();
-
-    // Trait / mutation buffs
-    if( has_trait( trait_THICK_SCALES ) ) {
-        add_miss_reason( _( "Your thick scales get in the way." ), 2 );
-    }
-    if( has_trait( trait_CHITIN2 ) || has_trait( trait_CHITIN3 ) || has_trait( trait_CHITIN_FUR3 ) ) {
-        add_miss_reason( _( "Your chitin gets in the way." ), 1 );
-    }
-    if( has_trait( trait_INSECT_ARMS ) ) {
-        add_miss_reason( _( "Your insect limbs get in the way." ), 2 );
-    }
-    if( has_trait( trait_INSECT_ARMS_OK ) ) {
-        if( !wearing_fitting_on( bodypart_id( "torso" ) ) ) {
-            mod_dex_bonus( 1 );
-        } else {
-            add_miss_reason( _( "Your clothing restricts your insect arms." ), 1 );
-        }
-    }
-    if( has_flag( json_flag_WEBBED_HANDS ) ) {
-        add_miss_reason( _( "Your webbed hands get in the way." ), 1 );
-    }
-    if( has_trait( trait_ARACHNID_ARMS ) ) {
-        add_miss_reason( _( "Your arachnid limbs get in the way." ), 4 );
-    }
-    if( has_trait( trait_ARACHNID_ARMS_OK ) ) {
-        if( !wearing_fitting_on( bodypart_id( "torso" ) ) ) {
-            mod_dex_bonus( 2 );
-        } else {
-            add_miss_reason( _( "Your clothing constricts your arachnid limbs." ), 2 );
-        }
-    }
-    const auto set_fake_effect_dur = [this]( const efftype_id & type, const time_duration & dur ) {
-        effect &eff = get_effect( type );
-        if( eff.get_duration() == dur ) {
-            return;
-        }
-
-        if( eff.is_null() && dur > 0_turns ) {
-            add_effect( type, dur, true );
-        } else if( dur > 0_turns ) {
-            eff.set_duration( dur );
-        } else {
-            remove_effect( type );
-        }
-    };
-    // Painkiller
-    set_fake_effect_dur( effect_pkill, 1_turns * get_painkiller() );
-
-    // Pain
-    if( get_perceived_pain() > 0 ) {
-        const stat_mod ppen = get_pain_penalty();
-        ppen_str = ppen.strength;
-        ppen_dex = ppen.dexterity;
-        ppen_int = ppen.intelligence;
-        ppen_per = ppen.perception;
-        ppen_spd = ppen.speed;
-        mod_str_bonus( -ppen_str );
-        mod_dex_bonus( -ppen_dex );
-        mod_int_bonus( -ppen_int );
-        mod_per_bonus( -ppen_per );
-        if( ppen.dexterity > 0 ) {
-            add_miss_reason( _( "Your pain distracts you!" ), static_cast<unsigned>( ppen.dexterity ) );
-        }
-    }
-
-    // Radiation
-    set_fake_effect_dur( effect_irradiated, 1_turns * get_rad() );
-    // Morale
-    const int morale = get_morale_level();
-    set_fake_effect_dur( effect_happy, 1_turns * morale );
-    set_fake_effect_dur( effect_sad, 1_turns * -morale );
-
-    // Stimulants
-    set_fake_effect_dur( effect_stim, 1_turns * current_stim );
-    set_fake_effect_dur( effect_depressants, 1_turns * -current_stim );
-    if( has_trait( trait_STIMBOOST ) ) {
-        set_fake_effect_dur( effect_stim_overdose, 1_turns * ( current_stim - 60 ) );
-    } else {
-        set_fake_effect_dur( effect_stim_overdose, 1_turns * ( current_stim - 30 ) );
-    }
-    // Starvation
-    const float bmi = get_bmi_fat();
-    if( bmi < character_weight_category::normal ) {
-        const stat_mod wpen = get_weight_penalty();
-        add_miss_reason( _( "You're weak from hunger." ),
-                         static_cast<unsigned>( ( get_starvation() + 300 ) / 1000 ) );
-        mod_str_bonus( -wpen.strength );
-        mod_dex_bonus( -wpen.dexterity );
-        mod_int_bonus( -wpen.intelligence );
-    }
-    // Thirst
-    if( get_thirst() >= 200 ) {
-        // We die at 1200
-        const int dex_mod = -get_thirst() / 200;
-        add_miss_reason( _( "You're weak from thirst." ), static_cast<unsigned>( -dex_mod ) );
-        mod_str_bonus( -get_thirst() / 200 );
-        mod_dex_bonus( dex_mod );
-        mod_int_bonus( -get_thirst() / 200 );
-        mod_per_bonus( -get_thirst() / 200 );
-    }
-    if( get_sleep_deprivation() >= SLEEP_DEPRIVATION_HARMLESS ) {
-        set_fake_effect_dur( effect_sleep_deprived, 1_turns * get_sleep_deprivation() );
-    } else if( has_effect( effect_sleep_deprived ) ) {
-        remove_effect( effect_sleep_deprived );
-    }
-
-    // Dodge-related effects
-    mod_dodge_bonus( mabuff_dodge_bonus() );
-    // Whiskers don't work so well if they're covered
-    if( has_trait( trait_WHISKERS ) && !natural_attack_restricted_on( bodypart_id( "mouth" ) ) ) {
-        mod_dodge_bonus( 1 );
-    }
-    if( has_trait( trait_WHISKERS_RAT ) && !natural_attack_restricted_on( bodypart_id( "mouth" ) ) ) {
-        mod_dodge_bonus( 2 );
-    }
-    // depending on mounts size, attacks will hit the mount and use their dodge rating.
-    // if they hit the player, the player cannot dodge as effectively.
-    if( is_mounted() ) {
-        mod_dodge_bonus( -4 );
-    }
-    // Spider hair is basically a full-body set of whiskers, once you get the brain for it
-    if( has_trait( trait_CHITIN_FUR3 ) ) {
-        static const std::array<bodypart_str_id, 5> parts {
-            body_part_head, body_part_arm_r, body_part_arm_l,
-            body_part_leg_r, body_part_leg_l
-        };
-        for( const bodypart_str_id &bp : parts ) {
-            if( !wearing_something_on( bp ) ) {
-                mod_dodge_bonus( +1 );
-            }
-        }
-        // Torso handled separately, bigger bonus
-        if( !wearing_something_on( bodypart_id( "torso" ) ) ) {
-            mod_dodge_bonus( 4 );
-        }
-    }
-
-    // Apply static martial arts buffs
-    martial_arts_data->ma_static_effects( *this );
-
-    // Effects
-    for( const auto &maps : *effects ) {
-        for( const auto &i : maps.second ) {
-            const effect &it = i.second;
-            bool reduced = resists_effect( it );
-            mod_str_bonus( it.get_mod( "STR", reduced ) );
-            mod_dex_bonus( it.get_mod( "DEX", reduced ) );
-            mod_per_bonus( it.get_mod( "PER", reduced ) );
-            mod_int_bonus( it.get_mod( "INT", reduced ) );
-        }
-    }
-
-    Character::reset_stats();
-
-    recalc_sight_limits();
-
 }
 
 faction *avatar::get_faction() const
@@ -1170,125 +615,6 @@ void avatar::rebuild_aim_cache() const
 
     // set cache as no longer dirty
 }
-
-void avatar::set_movement_mode( const move_mode_id &new_mode )
-{
-    set_player_movement_mode( new_mode );
-}
-
-void avatar::activate_crouch_mode()
-{
-    if( !is_crouching() ) {
-        set_movement_mode( move_mode_crouch );
-    }
-}
-
-void avatar::reset_move_mode()
-{
-    if( !is_walking() ) {
-        set_movement_mode( move_mode_walk );
-    }
-}
-
-bool avatar::is_waiting_to_change_mode_mode()
-{
-    return move_mode != desired_move_mode;
-}
-
-void avatar::set_desired_movement_mode( const move_mode_id &new_mode )
-{
-    if( can_switch_to( new_mode ) ) {
-        add_msg( new_mode->prepare_message( get_steed_type() ) );
-        desired_move_mode = new_mode;
-    } else {
-        add_msg( new_mode->change_message( false, get_steed_type() ) );
-    }
-}
-
-move_mode_id avatar::get_desired_move_mode() const
-{
-    return this->desired_move_mode;
-}
-
-bool avatar::is_run_mode_desired() const
-{
-    return desired_move_mode->type() == move_mode_type::RUNNING;
-}
-
-void avatar::toggle_run_mode_desired()
-{
-    if( is_run_mode_desired() ) {
-        set_desired_movement_mode( move_mode_walk );
-    } else {
-        set_desired_movement_mode( move_mode_run );
-    }
-}
-
-bool avatar::is_crouch_mode_desired() const
-{
-    return get_desired_move_mode()->type() == move_mode_type::CROUCHING;
-}
-
-void avatar::toggle_crouch_mode_desired()
-{
-    if( is_crouching() ) {
-        set_desired_movement_mode( move_mode_walk );
-    } else {
-        set_desired_movement_mode( move_mode_crouch );
-    }
-}
-
-bool avatar::is_prone_mode_desired() const
-{
-    return get_desired_move_mode()->type() == move_mode_type::PRONE;
-}
-
-void avatar::toggle_prone_mode_desired()
-{
-    if( is_prone() ) {
-        set_desired_movement_mode( move_mode_walk );
-    } else {
-        set_desired_movement_mode( move_mode_prone );
-    }
-}
-
-
-bool avatar::is_walk_mode_desired() const
-{
-    return get_desired_move_mode()->type() == move_mode_type::WALKING;
-}
-
-void avatar::set_walk_mode_desired()
-{
-    if( !is_walk_mode_desired() ) {
-        set_desired_movement_mode( move_mode_walk );
-    }
-}
-
-void avatar::cycle_desired_move_mode()
-{
-    move_mode_id next = get_desired_move_mode()->cycle();
-    while( next != get_desired_move_mode() ) {
-        if( can_switch_to( next ) ) {
-            set_desired_movement_mode( next );
-            return;
-        }
-        next = next->cycle();
-    }
-}
-
-void avatar::cycle_desired_move_mode_reverse()
-{
-    move_mode_id prev = get_desired_move_mode()->cycle_reverse();
-    while( prev != get_desired_move_mode() ) {
-        if( can_switch_to( prev ) ) {
-            set_desired_movement_mode( prev );
-            return;
-        }
-        prev = prev->cycle_reverse();
-    }
-}
-
 
 bool avatar::wield( item &it )
 {
@@ -1684,92 +1010,6 @@ std::unique_ptr<talker> get_talker_for( avatar &me )
 std::unique_ptr<talker> get_talker_for( avatar *me )
 {
     return std::make_unique<talker_avatar>( me );
-}
-
-void avatar::reassign_item( item &it, int invlet )
-{
-    bool remove_old = true;
-    if( invlet ) {
-        item *prev = invlet_to_item( invlet );
-        if( prev != nullptr ) {
-            remove_old = it.typeId() != prev->typeId();
-            inv->reassign_item( *prev, it.invlet, remove_old );
-        }
-    }
-
-    if( !invlet || inv_chars.valid( invlet ) ) {
-        const auto iter = inv->assigned_invlet.find( it.invlet );
-        bool found = iter != inv->assigned_invlet.end();
-        if( found ) {
-            inv->assigned_invlet.erase( iter );
-        }
-        if( invlet && ( !found || it.invlet != invlet ) ) {
-            inv->assigned_invlet[invlet] = it.typeId();
-        }
-        inv->reassign_item( it, invlet, remove_old );
-    }
-}
-
-void avatar::add_pain_msg( int val, const bodypart_id &bp ) const
-{
-    if( has_flag( json_flag_PAIN_IMMUNE ) ) {
-        return;
-    }
-    if( bp == bodypart_str_id::NULL_ID() ) {
-        if( val > 20 ) {
-            add_msg_if_player( _( "Your body is wracked with excruciating pain!" ) );
-        } else if( val > 10 ) {
-            add_msg_if_player( _( "Your body is wracked with terrible pain!" ) );
-        } else if( val > 5 ) {
-            add_msg_if_player( _( "Your body is wracked with pain!" ) );
-        } else if( val > 1 ) {
-            add_msg_if_player( _( "Your body pains you!" ) );
-        } else {
-            add_msg_if_player( _( "Your body aches." ) );
-        }
-    } else {
-        if( val > 20 ) {
-            add_msg_if_player( _( "Your %s is wracked with excruciating pain!" ),
-                               body_part_name_accusative( bp ) );
-        } else if( val > 10 ) {
-            add_msg_if_player( _( "Your %s is wracked with terrible pain!" ),
-                               body_part_name_accusative( bp ) );
-        } else if( val > 5 ) {
-            add_msg_if_player( _( "Your %s is wracked with pain!" ),
-                               body_part_name_accusative( bp ) );
-        } else if( val > 1 ) {
-            add_msg_if_player( _( "Your %s pains you!" ),
-                               body_part_name_accusative( bp ) );
-        } else {
-            add_msg_if_player( _( "Your %s aches." ),
-                               body_part_name_accusative( bp ) );
-        }
-    }
-}
-
-bool avatar::wield_contents( item &container, item *internal_item, bool penalties, int base_cost )
-{
-    // if index not specified and container has multiple items then ask the player to choose one
-    if( internal_item == nullptr ) {
-        std::vector<std::string> opts;
-        std::list<item *> container_contents = container.all_items_top();
-        std::transform( container_contents.begin(), container_contents.end(),
-        std::back_inserter( opts ), []( const item * elem ) {
-            return elem->display_name();
-        } );
-        if( opts.size() > 1 ) {
-            const int pos = ccb::legacy_frontends::menus::choose_gameplay_label(
-                                "avatar::wield_contents", _( "Wield what?" ), opts );
-            if( pos < 0 || static_cast<size_t>( pos ) >= opts.size() ) {
-                return false;
-            }
-            internal_item = *std::next( container_contents.begin(), pos );
-        } else {
-            internal_item = container_contents.front();
-        }
-    }
-
-    return Character::wield_contents( container, internal_item, penalties, base_cost );
 }
 
 void avatar::set_pos_abs_only( const tripoint_abs_ms &loc )

@@ -39,7 +39,6 @@
 #include "cached_options.h"
 #include "calendar.h"
 #include "catacharset.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "character_attire.h"
 #include "character_martial_arts.h"
@@ -51,6 +50,7 @@
 #include "diary.h"
 #include "distraction_manager.h"
 #include "do_turn.h"
+#include "domains/character/character_actions.h"
 #include "event.h"
 #include "event_bus.h"
 #include "faction.h"
@@ -275,27 +275,27 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_CYCLE_MOVE:
-            player_character.cycle_desired_move_mode();
+            ccb::domains::character::cycle_desired_move_mode( player_character );
             break;
 
         case ACTION_CYCLE_MOVE_REVERSE:
-            player_character.cycle_desired_move_mode_reverse();
+            ccb::domains::character::cycle_desired_move_mode_reverse( player_character );
             break;
 
         case ACTION_RESET_MOVE:
-            player_character.set_walk_mode_desired();
+            ccb::domains::character::set_walk_mode_desired( player_character );
             break;
 
         case ACTION_TOGGLE_RUN:
-            player_character.toggle_run_mode_desired();
+            ccb::domains::character::toggle_run_mode_desired( player_character );
             break;
 
         case ACTION_TOGGLE_CROUCH:
-            player_character.toggle_crouch_mode_desired();
+            ccb::domains::character::toggle_crouch_mode_desired( player_character );
             break;
 
         case ACTION_TOGGLE_PRONE:
-            player_character.toggle_prone_mode_desired();
+            ccb::domains::character::toggle_prone_mode_desired( player_character );
             break;
 
         case ACTION_OPEN_MOVEMENT:

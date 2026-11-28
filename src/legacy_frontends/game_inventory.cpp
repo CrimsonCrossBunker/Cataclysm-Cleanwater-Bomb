@@ -37,7 +37,6 @@
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "character_id.h"
 #include "clzones.h"
 #include "color.h"
@@ -59,6 +58,7 @@
 #include "damage.h"
 #include "debug.h"
 #include "display.h"
+#include "domains/character/character_actions.h"
 #include "domains/game/game_internal.h"
 #include "domains/items/item_sub_internal.h"
 #include "enums.h"
@@ -4655,7 +4655,7 @@ int game::inventory_item_menu( item_location locThisItem,
                     avatar_action::mend( u, locThisItem );
                     break;
                 case 'R':
-                    u.read( locThisItem );
+                    ccb::domains::character::read_book( u, locThisItem );
                     break;
                 case 'D':
                     u.disassemble( locThisItem, false );

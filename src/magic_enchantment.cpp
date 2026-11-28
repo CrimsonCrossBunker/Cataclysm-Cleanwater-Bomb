@@ -30,6 +30,7 @@
 #include "mod_tracker.h"
 #include "monster.h"
 #include "rng.h"
+#include "sim/stats/modifier_stack.h"
 #include "talker.h"
 #include "units.h"
 #include "vehicle.h"
@@ -1801,17 +1802,21 @@ body_part_set enchantment::modify_bodyparts( const body_part_set &unmodified ) c
 void enchant_cache::activate_passive( Character &guy ) const
 {
     // since it's a modifier, need to remove original value from the math
-    guy.mod_str_bonus( modify_value( enchant_vals::mod::STRENGTH,
-                                     guy.get_str_base() ) - guy.get_str_base() );
+    guy.add_stat_modifier( ccb::sim::StatId::str, "enchantment:passive", "Enchantment",
+                           static_cast<int>( modify_value( enchant_vals::mod::STRENGTH,
+                                   guy.get_str_base() ) - guy.get_str_base() ) );
 
-    guy.mod_dex_bonus( modify_value( enchant_vals::mod::DEXTERITY,
-                                     guy.get_dex_base() ) - guy.get_dex_base() );
+    guy.add_stat_modifier( ccb::sim::StatId::dex, "enchantment:passive", "Enchantment",
+                           static_cast<int>( modify_value( enchant_vals::mod::DEXTERITY,
+                                   guy.get_dex_base() ) - guy.get_dex_base() ) );
 
-    guy.mod_per_bonus( modify_value( enchant_vals::mod::PERCEPTION,
-                                     guy.get_per_base() ) - guy.get_per_base() );
+    guy.add_stat_modifier( ccb::sim::StatId::per, "enchantment:passive", "Enchantment",
+                           static_cast<int>( modify_value( enchant_vals::mod::PERCEPTION,
+                                   guy.get_per_base() ) - guy.get_per_base() ) );
 
-    guy.mod_int_bonus( modify_value( enchant_vals::mod::INTELLIGENCE,
-                                     guy.get_int_base() ) - guy.get_int_base() );
+    guy.add_stat_modifier( ccb::sim::StatId::intel, "enchantment:passive", "Enchantment",
+                           static_cast<int>( modify_value( enchant_vals::mod::INTELLIGENCE,
+                                   guy.get_int_base() ) - guy.get_int_base() ) );
 
     guy.mod_num_dodges_bonus( modify_value( enchant_vals::mod::BONUS_DODGE,
                                             guy.get_num_dodges_base() ) - guy.get_num_dodges_base() );

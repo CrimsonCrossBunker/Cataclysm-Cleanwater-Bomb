@@ -161,6 +161,8 @@ static const json_character_flag json_flag_TOUGH_FEET( "TOUGH_FEET" );
 static const json_character_flag json_flag_WATERWALKING( "WATERWALKING" );
 static const json_character_flag json_flag_WINGS_2( "WINGS_2" );
 static const json_character_flag json_flag_WING_ARMS( "WING_ARMS" );
+static const move_mode_id move_mode_crouch( "crouch" );
+static const move_mode_id move_mode_walk( "walk" );
 static const proficiency_id proficiency_prof_parkour( "prof_parkour" );
 static const skill_id skill_swimming( "swimming" );
 static const trait_id trait_CHLOROMORPH( "CHLOROMORPH" );
@@ -306,6 +308,45 @@ void Character::set_player_movement_mode( const move_mode_id &new_mode )
     } else {
         add_msg_if_player( new_mode->change_message( false, get_steed_type() ) );
     }
+}
+
+void Character::set_movement_mode( const move_mode_id &new_mode )
+{
+    set_player_movement_mode( new_mode );
+}
+
+void Character::reset_move_mode()
+{
+    if( !is_walking() ) {
+        set_movement_mode( move_mode_walk );
+    }
+}
+
+void Character::activate_crouch_mode()
+{
+    if( !is_crouching() ) {
+        set_movement_mode( move_mode_crouch );
+    }
+}
+
+bool Character::is_waiting_to_change_mode_mode() const
+{
+    return move_mode != desired_move_mode;
+}
+
+void Character::set_desired_movement_mode( const move_mode_id &new_mode )
+{
+    if( can_switch_to( new_mode ) ) {
+        add_msg_if_player( new_mode->prepare_message( get_steed_type() ) );
+        desired_move_mode = new_mode;
+    } else {
+        add_msg_if_player( new_mode->change_message( false, get_steed_type() ) );
+    }
+}
+
+move_mode_id Character::get_desired_move_mode() const
+{
+    return desired_move_mode;
 }
 
 bool Character::can_switch_to( const move_mode_id &mode ) const

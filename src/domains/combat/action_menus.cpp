@@ -49,6 +49,7 @@
 #include "diary.h"
 #include "distraction_manager.h"
 #include "do_turn.h"
+#include "domains/character/character_actions.h"
 #include "event.h"
 #include "event_bus.h"
 #include "faction.h"
@@ -194,13 +195,13 @@ void action_read()
                     } );
                     loc = item_location( parent_loc, &*newit );
                 }
-                player_character.read( loc, parent_loc );
+                ccb::domains::character::read_book( player_character, loc, parent_loc );
             } else {
                 if( ( parent_loc && parent_loc->has_flag( json_flag_NO_UNLOAD ) ) || loc.is_efile() ) {
                     debugmsg( "tried to get an item you shouldn't obtain." );
                 }
                 loc = loc.obtain( player_character );
-                player_character.read( loc );
+                ccb::domains::character::read_book( player_character, loc );
             }
         }
     } else {
@@ -369,7 +370,7 @@ void action_open_movement_mode_menu()
 
     if( selected_ret != ccb::legacy_frontends::menus::COMBAT_PROMPT_CANCEL ) {
         if( selected_ret == cycle ) {
-            player_character.cycle_desired_move_mode();
+            ccb::domains::character::cycle_desired_move_mode( player_character );
         } else if( selected_ret >= 0 && static_cast<size_t>( selected_ret ) < modes.size() ) {
             player_character.set_desired_movement_mode( modes[selected_ret] );
         }

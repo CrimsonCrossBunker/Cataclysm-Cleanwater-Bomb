@@ -19,6 +19,7 @@
 #include "character.h"
 #include "color.h"
 #include "cursesdef.h"
+#include "domains/character/character_actions.h"
 #include "enums.h"
 #include "flat_set.h"
 #include "game.h"
@@ -183,21 +184,6 @@ std::string enum_to_string<bionic_ui_sort_mode>( bionic_ui_sort_mode mode )
 }
 } // namespace io
 
-bionic *avatar::bionic_by_invlet( const int ch )
-{
-    // space is a special case for unassigned
-    if( ch == ' ' ) {
-        return nullptr;
-    }
-
-    for( bionic &elem : *my_bionics ) {
-        if( elem.invlet == ch ) {
-            return &elem;
-        }
-    }
-    return nullptr;
-}
-
 static std::string action_bound_to_key( const input_context &ctxt, char key )
 {
     return ctxt.input_to_action( input_event( key, input_event_t::keyboard_char ) );
@@ -219,14 +205,14 @@ char get_free_invlet( Character &p )
         if( action_bound_to_key( ctxt, inv_char ) != "ERROR" ) {
             continue;
         }
-        if( p.as_avatar()->bionic_by_invlet( inv_char ) == nullptr ) {
+        if( p.bionic_by_invlet( inv_char ) == nullptr ) {
             return inv_char;
         }
     }
     return ' ';
 }
 
-static void draw_bionics_titlebar( const catacurses::window &window, avatar *p,
+static void draw_bionics_titlebar( const catacurses::window &window, Character *p,
                                    bionic_menu_mode mode )
 {
     map &here = get_map();
@@ -329,7 +315,7 @@ static void draw_bionics_titlebar( const catacurses::window &window, avatar *p,
 }
 
 //builds the power usage string of a given bionic
-static std::string build_bionic_poweronly_string( const bionic &bio, avatar *p )
+static std::string build_bionic_poweronly_string( const bionic &bio, Character *p )
 {
     const bionic_data &bio_data = bio.id.obj();
     std::vector<std::string> properties;
@@ -383,7 +369,7 @@ static std::string build_bionic_poweronly_string( const bionic &bio, avatar *p )
 }
 
 //generates the string that show how much power a bionic uses
-static std::string build_bionic_powerdesc_string( const bionic &bio, avatar *p )
+static std::string build_bionic_powerdesc_string( const bionic &bio, Character *p )
 {
     std::string power_desc;
     const std::string power_string = build_bionic_poweronly_string( bio, p );
@@ -419,7 +405,7 @@ static void draw_bionics_tabs( const catacurses::window &win, const size_t activ
 }
 
 static void draw_description( const catacurses::window &win, const bionic &bio,
-                              const int num_of_bp, avatar *p )
+                              const int num_of_bp, Character *p )
 {
     werase( win );
     const int width = getmaxx( win );
@@ -593,13 +579,13 @@ static nc_color get_bionic_text_color( const bionic &bio, const bool isHighlight
     return type;
 }
 
-void avatar::power_bionics()
+static void show_bionics_menu( Character &actor )
 {
     // Required because available power includes electricity via cables.
     const map &here = get_map();
 
-    sorted_bionics passive = filtered_bionics( *my_bionics, TAB_PASSIVE );
-    sorted_bionics active = filtered_bionics( *my_bionics, TAB_ACTIVE );
+    sorted_bionics passive = filtered_bionics( *actor.my_bionics, TAB_PASSIVE );
+    sorted_bionics active = filtered_bionics( *actor.my_bionics, TAB_ACTIVE );
     std::optional<bionic_uid> bio_last;
     bionic_tab_mode tab_mode = TAB_ACTIVE;
 
@@ -635,7 +621,7 @@ void avatar::power_bionics()
         HEIGHT = std::min( TERMY,
                            std::max( FULL_SCREEN_HEIGHT,
                                      TITLE_HEIGHT + TITLE_TAB_HEIGHT +
-                                     static_cast<int>( my_bionics->size() ) + 2 ) );
+                                     static_cast<int>( actor.my_bionics->size() ) + 2 ) );
         WIDTH = FULL_SCREEN_WIDTH + ( TERMX - FULL_SCREEN_WIDTH ) / 2;
         const point START( ( TERMX - WIDTH ) / 2, ( TERMY - HEIGHT ) / 2 );
         //wBio is the entire bionic window
@@ -706,11 +692,11 @@ void avatar::power_bionics()
         int max_width = 0;
         std::vector<std::string> bps;
         std::map<bodypart_str_id, size_t> bp_to_pos;
-        for( const bodypart_id &bp : get_all_body_parts() ) {
-            const int total = get_total_bionics_slots( bp );
+        for( const bodypart_id &bp : actor.get_all_body_parts() ) {
+            const int total = actor.get_total_bionics_slots( bp );
             const std::string s = string_format( "%s: %d/%d",
                                                  body_part_name_as_heading( bp, 1 ),
-                                                 total - get_free_bionics_slots( bp ), total );
+                                                 total - actor.get_free_bionics_slots( bp ), total );
             bps.push_back( s );
             bp_to_pos.emplace( bp.id(), bps.size() - 1 );
             max_width = std::max( max_width, utf8_width( s ) );
@@ -745,7 +731,7 @@ void avatar::power_bionics()
                                      is_highlighted );
                 const std::string desc = string_format( "%c %s", ( *current_bionic_list )[i]->invlet,
                                                         build_bionic_powerdesc_string(
-                                                                *( *current_bionic_list )[i], this ).c_str() );
+                                                                *( *current_bionic_list )[i], &actor ).c_str() );
                 trim_and_print( wBio, point( 2, list_start_y + i - scroll_position ), WIDTH - 3, col,
                                 desc );
                 if( is_highlighted && menu_mode != EXAMINING && get_option < bool >( "CBM_SLOTS_ENABLED" ) ) {
@@ -768,17 +754,17 @@ void avatar::power_bionics()
         wnoutrefresh( wBio );
         draw_bionics_tabs( w_tabs, active.size(), passive.size(), tab_mode );
 
-        draw_bionics_titlebar( w_title, this, menu_mode );
+        draw_bionics_titlebar( w_title, &actor, menu_mode );
         if( menu_mode == EXAMINING && !current_bionic_list->empty() ) {
-            draw_description( w_description, *( *current_bionic_list )[cursor], get_all_body_parts().size(),
-                              this );
+            draw_description( w_description, *( *current_bionic_list )[cursor],
+                              actor.get_all_body_parts().size(), &actor );
         }
     } );
 
     for( ;; ) {
         // Activation callbacks can add/remove implants or replace their storage.
-        active = filtered_bionics( *my_bionics, TAB_ACTIVE );
-        passive = filtered_bionics( *my_bionics, TAB_PASSIVE );
+        active = filtered_bionics( *actor.my_bionics, TAB_ACTIVE );
+        passive = filtered_bionics( *actor.my_bionics, TAB_PASSIVE );
 
         //track which list we are looking at
         ::sorted_bionics *current_bionic_list = tab_mode == TAB_ACTIVE ? &active : &passive;
@@ -791,7 +777,7 @@ void avatar::power_bionics()
         ctxt.get_registered_manual_keys().clear();
         for( size_t i = 0; i < current_bionic_list->size(); i++ ) {
             ctxt.register_manual_key( ( *current_bionic_list )[i]->invlet,
-                                      build_bionic_powerdesc_string( *( *current_bionic_list )[i], this ) );
+                                      build_bionic_powerdesc_string( *( *current_bionic_list )[i], &actor ) );
         }
 #endif
 
@@ -834,7 +820,7 @@ void avatar::power_bionics()
                 sorted_bionics &bio_list = tab_mode == TAB_ACTIVE ? active : passive;
                 tmp = bio_list[cursor];
             } else {
-                tmp = bionic_by_invlet( ch );
+                tmp = actor.bionic_by_invlet( ch );
             }
 
             if( tmp == nullptr ) {
@@ -846,21 +832,12 @@ void avatar::power_bionics()
             if( newch == ch || newch == KEY_ESCAPE ) {
                 continue;
             }
-            if( newch == ' ' ) {
-                tmp->invlet = ' ';
-                continue;
-            }
-            if( !bionic_chars.valid( newch ) ) {
+            if( newch != ' ' && !bionic_chars.valid( newch ) ) {
                 popup( _( "Invalid bionic letter.  Only those characters are valid:\n\n%s" ),
                        bionic_chars.get_allowed_chars() );
                 continue;
             }
-            bionic *otmp = bionic_by_invlet( newch );
-            if( otmp != nullptr ) {
-                std::swap( tmp->invlet, otmp->invlet );
-            } else {
-                tmp->invlet = newch;
-            }
+            ccb::domains::character::reassign_bionic_invlet( actor, *tmp, newch );
             // TODO: show a message like when reassigning a key to an item?
         } else if( action == "NEXT_TAB" ) {
             scroll_position = 0;
@@ -914,14 +891,14 @@ void avatar::power_bionics()
         } else if( action == "SORT" ) {
             uistate.bionic_sort_mode = pick_sort_mode();
             // FIXME: is there a better way to resort?
-            active = filtered_bionics( *my_bionics, TAB_ACTIVE );
-            passive = filtered_bionics( *my_bionics, TAB_PASSIVE );
+            active = filtered_bionics( *actor.my_bionics, TAB_ACTIVE );
+            passive = filtered_bionics( *actor.my_bionics, TAB_PASSIVE );
         } else if( action == "CONFIRM" || action == "ANY_INPUT" ) {
             sorted_bionics &bio_list = tab_mode == TAB_ACTIVE ? active : passive;
             if( action == "CONFIRM" && !current_bionic_list->empty() ) {
                 tmp = bio_list[cursor];
             } else {
-                tmp = bionic_by_invlet( ch );
+                tmp = actor.bionic_by_invlet( ch );
                 if( tmp && ( !bio_last || tmp->get_uid() != *bio_last ) ) {
                     // new bionic selected, update cursor and scroll position
                     int temp_cursor = 0;
@@ -952,13 +929,14 @@ void avatar::power_bionics()
             const bionic_data &bio_data = bio_id.obj();
             if( menu_mode == ACTIVATING ) {
                 if( bio_data.activated ) {
-                    int b = tmp - my_bionics->data();
-                    bionic &bio = ( *my_bionics )[b];
+                    int b = tmp - actor.my_bionics->data();
+                    bionic &bio = ( *actor.my_bionics )[b];
                     hide = true;
                     ui.mark_resize();
                     if( tmp->powered ) {
-                        deactivate_bionic( bio );
-                        if( bio_data.deactivated_close_ui || cata_mp::inventory_activity_view( activity ) ) {
+                        actor.deactivate_bionic( bio );
+                        if( bio_data.deactivated_close_ui ||
+                            cata_mp::inventory_activity_view( actor.activity ) ) {
                             ui.reset();
                             break;
                         }
@@ -984,7 +962,7 @@ void avatar::power_bionics()
                                 case 1:
                                     // TODO: Move to function, create activity and add tool requirements
                                     if( std::optional<item> weapon = bio.uninstall_weapon() ) {
-                                        i_add_or_drop( *weapon );
+                                        actor.i_add_or_drop( *weapon );
                                     }
                                     break;
                                 case 2: {
@@ -992,7 +970,7 @@ void avatar::power_bionics()
                                     uilist install_weapon_menu;
                                     install_weapon_menu.title = _( "Select weapon to install" );
                                     // TODO: Choose from items around, obtain items before installing
-                                    std::vector<item *> valid_weapons = items_with( [&bio]( const item & it ) {
+                                    std::vector<item *> valid_weapons = actor.items_with( [&bio]( const item & it ) {
                                         return it.has_any_flag( bio.id->installable_weapon_flags );
                                     } );
                                     for( size_t i = 0; i < valid_weapons.size(); i++ ) {
@@ -1006,7 +984,7 @@ void avatar::power_bionics()
                                             static_cast<size_t>( install_weapon_menu.ret ) < valid_weapons.size() ) {
                                             item &new_weapon = *valid_weapons[install_weapon_menu.ret];
                                             if( bio.can_install_weapon( new_weapon ) && bio.install_weapon( new_weapon ) ) {
-                                                item_location loc( *this, &new_weapon );
+                                                item_location loc( actor, &new_weapon );
                                                 loc.remove_item();
                                             } else {
                                                 popup( _( "Unable to install %s" ), new_weapon.tname() );
@@ -1024,15 +1002,15 @@ void avatar::power_bionics()
                             bool close_ui = false;
                             if( bio_data.activated_close_ui ) {
                                 ui.reset();
-                                activate_bionic( bio, false, &close_ui );
+                                actor.activate_bionic( bio, false, &close_ui );
                                 break;
                             } else {
                                 const bionic_uid uid = bio.get_uid();
-                                activate_bionic( bio, false, &close_ui );
-                                const auto current = find_bionic_by_uid( uid );
+                                actor.activate_bionic( bio, false, &close_ui );
+                                const auto current = actor.find_bionic_by_uid( uid );
                                 // Target selection and native hooks may invalidate tmp.
                                 if( close_ui && ( !current || !( *current )->has_weapon() ||
-                                                  ( *current )->get_weapon().shots_remaining( here, this ) > 0 ) ) {
+                                                  ( *current )->get_weapon().shots_remaining( here, &actor ) > 0 ) ) {
                                     break;
                                 }
                             }
@@ -1041,7 +1019,7 @@ void avatar::power_bionics()
                     hide = false;
                     ui.mark_resize();
                     g->invalidate_main_ui_adaptor();
-                    if( moves < 0 ) {
+                    if( actor.get_moves() < 0 ) {
                         return;
                     }
                     continue;
@@ -1085,4 +1063,9 @@ void avatar::power_bionics()
             break;
         }
     }
+}
+
+void avatar::power_bionics()
+{
+    show_bionics_menu( *this );
 }

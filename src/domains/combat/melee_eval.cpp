@@ -24,7 +24,6 @@
 
 #include "activity_actor_definitions.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "bionics.h"
 #include "body_part_set.h"
 #include "bodypart.h"
@@ -43,6 +42,7 @@
 #include "damage.h"
 #include "debug.h"
 #include "dialogue.h"
+#include "domains/character/character_actions.h"
 #include "effect.h"
 #include "effect_source.h"
 #include "enums.h"
@@ -254,24 +254,28 @@ double Character::unarmed_value() const
     return melee_value( item() );
 }
 
-void avatar::disarm( npc &target )
+namespace ccb::domains::character
+{
+
+void disarm_npc( Character &actor, npc &target )
 {
     if( !target.is_armed() ) {
         return;
     }
 
     if( target.is_hallucination() ) {
-        target.on_attacked( *this );
+        target.on_attacked( actor );
         return;
     }
 
     /** @ARM_STR increases chance to disarm, primary stat */
     /** @EFFECT_DEX increases chance to disarm, secondary stat */
     /** Grip strength modifies all disarm rolls */
-    int my_roll = dice( 3, get_limb_score( limb_score_grip ) * get_arm_str() + get_dex() );
+    int my_roll = dice( 3, actor.get_limb_score( limb_score_grip ) * actor.get_arm_str() +
+                        actor.get_dex() );
 
     /** @EFFECT_MELEE increases chance to disarm */
-    my_roll += dice( 3, round( get_skill_level( skill_melee ) ) );
+    my_roll += dice( 3, round( actor.get_skill_level( skill_melee ) ) );
 
     int their_roll = dice( 3, target.get_limb_score( limb_score_grip ) * target.get_arm_str() +
                            target.get_dex() );
@@ -279,68 +283,69 @@ void avatar::disarm( npc &target )
     their_roll += dice( 3, round( target.get_skill_level( skill_melee ) ) );
 
     item_location it = target.get_wielded_item();
-    const item_location weapon = get_wielded_item();
+    const item_location weapon = actor.get_wielded_item();
 
     if( it->has_flag( flag_INTEGRATED ) ) {
         return;
-    };
+    }
 
     // roll your melee and target's dodge skills to check if grab/smash attack succeeds
-    int hitspread = target.deal_melee_attack( this, hit_roll() );
+    int hitspread = target.deal_melee_attack( &actor, actor.hit_roll() );
     if( hitspread < 0 ) {
-        add_msg( _( "You lunge for the %s, but miss!" ), it->tname() );
-        item weap = get_wielded_item() ? *get_wielded_item() : null_item_reference();
-        mod_moves( -100 - stumble( *this, weapon ) - attack_speed( weap ) );
-        target.on_attacked( *this );
+        actor.add_msg_if_player( _( "You lunge for the %s, but miss!" ), it->tname() );
+        item weap = actor.get_wielded_item() ? *actor.get_wielded_item() : null_item_reference();
+        actor.mod_moves( -100 - stumble( actor, weapon ) - actor.attack_speed( weap ) );
+        target.on_attacked( actor );
         return;
     }
 
     map &here = get_map();
     // hitspread >= 0, which means we are going to disarm by grabbing target by their weapon
-    if( !is_armed() ) {
+    if( !actor.is_armed() ) {
         /** @EFFECT_UNARMED increases chance to disarm, bonus when nothing wielded */
-        my_roll += dice( 3, round( get_skill_level( skill_unarmed ) ) );
+        my_roll += dice( 3, round( actor.get_skill_level( skill_unarmed ) ) );
 
         if( my_roll >= their_roll ) {
             //~ %s: weapon name
-            add_msg( _( "You grab at %s and pull with all your force!" ), it->tname() );
+            actor.add_msg_if_player( _( "You grab at %s and pull with all your force!" ), it->tname() );
             //~ %1$s: weapon name, %2$s: NPC name
-            add_msg( _( "You forcefully take %1$s from %2$s!" ), it->tname(), target.get_name() );
+            actor.add_msg_if_player( _( "You forcefully take %1$s from %2$s!" ), it->tname(), target.get_name() );
             // wield() will deduce our moves, consider to deduce more/less moves for balance
-            wield( it );
+            actor.wield( it );
         } else if( my_roll >= their_roll / 2 ) {
-            add_msg( _( "You grab at %s and pull with all your force, but it drops nearby!" ),
-                     it->tname() );
+            actor.add_msg_if_player( _( "You grab at %s and pull with all your force, but it drops nearby!" ),
+                                     it->tname() );
             const tripoint_bub_ms tp = target.pos_bub() + tripoint( rng( -1, 1 ), rng( -1, 1 ), 0 );
             here.add_item_or_charges( tp, target.i_rem( &*it ) );
-            mod_moves( -100 );
+            actor.mod_moves( -100 );
         } else {
-            add_msg( _( "You grab at %s and pull with all your force, but in vain!" ), it->tname() );
-            mod_moves( -100 );
+            actor.add_msg_if_player( _( "You grab at %s and pull with all your force, but in vain!" ),
+                                     it->tname() );
+            actor.mod_moves( -100 );
         }
 
-        target.on_attacked( *this );
+        target.on_attacked( actor );
     } else {
         // Make their weapon fall on floor if we've rolled enough.
-        mod_moves( -100 - attack_speed( *get_wielded_item() ) );
+        actor.mod_moves( -100 - actor.attack_speed( *actor.get_wielded_item() ) );
         if( my_roll >= their_roll ) {
-            add_msg( _( "You smash %s with all your might forcing their %s to drop down nearby!" ),
-                     target.get_name(), it->tname() );
+            actor.add_msg_if_player( _( "You smash %s with all your might forcing their %s to drop down nearby!" ),
+                                     target.get_name(), it->tname() );
             const tripoint_bub_ms tp = target.pos_bub() + tripoint( rng( -1, 1 ), rng( -1, 1 ), 0 );
             here.add_item_or_charges( tp, target.i_rem( &*it ) );
         } else {
-            add_msg( _( "You smash %s with all your might but %s remains in their hands!" ),
-                     target.get_name(), it->tname() );
+            actor.add_msg_if_player( _( "You smash %s with all your might but %s remains in their hands!" ),
+                                     target.get_name(), it->tname() );
         }
 
-        target.on_attacked( *this );
+        target.on_attacked( actor );
     }
 }
 
-void avatar::steal( npc &target )
+void steal_from_npc( Character &actor, npc &target )
 {
     if( target.is_enemy() ) {
-        add_msg( _( "%s is hostile!" ), target.get_name() );
+        actor.add_msg_if_player( _( "%s is hostile!" ), target.get_name() );
         return;
     }
 
@@ -350,16 +355,16 @@ void avatar::steal( npc &target )
     }
 
     /** @EFFECT_DEX defines the chance to steal */
-    int my_roll = dice( 3, get_dex() );
+    int my_roll = dice( 3, actor.get_dex() );
 
     /** @EFFECT_UNARMED adds bonus to stealing when wielding nothing */
-    if( !is_armed() ) {
+    if( !actor.is_armed() ) {
         my_roll += dice( 4, 3 );
     }
-    if( has_trait( trait_DEFT ) ) {
+    if( actor.has_trait( trait_DEFT ) ) {
         my_roll += dice( 2, 6 );
     }
-    if( has_trait( trait_CLUMSY ) ) {
+    if( actor.has_trait( trait_CLUMSY ) ) {
         my_roll -= dice( 4, 6 );
     }
 
@@ -367,19 +372,21 @@ void avatar::steal( npc &target )
 
     const item *it = loc.get_item();
     if( my_roll >= their_roll && !target.is_hallucination() ) {
-        add_msg( _( "You sneakily steal %1$s from %2$s!" ),
-                 it->tname(), target.get_name() );
-        i_add( target.i_rem( it ) );
+        actor.add_msg_if_player( _( "You sneakily steal %1$s from %2$s!" ),
+                                 it->tname(), target.get_name() );
+        actor.i_add( target.i_rem( it ) );
     } else if( my_roll >= their_roll / 2 ) {
-        add_msg( _( "You failed to steal %1$s from %2$s, but did not attract attention." ),
-                 it->tname(), target.get_name() );
-    } else  {
-        add_msg( _( "You failed to steal %1$s from %2$s." ),
-                 it->tname(), target.get_name() );
-        target.on_attacked( *this );
+        actor.add_msg_if_player( _( "You failed to steal %1$s from %2$s, but did not attract attention." ),
+                                 it->tname(), target.get_name() );
+    } else {
+        actor.add_msg_if_player( _( "You failed to steal %1$s from %2$s." ),
+                                 it->tname(), target.get_name() );
+        target.on_attacked( actor );
     }
 
     // consider to deduce less/more moves for balance
-    mod_moves( -200 );
+    actor.mod_moves( -200 );
 }
+
+} // namespace ccb::domains::character
 

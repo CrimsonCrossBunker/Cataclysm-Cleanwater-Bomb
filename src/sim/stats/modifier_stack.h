@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace ccb::sim
@@ -61,13 +62,21 @@ class ModifierStack
 {
     public:
         ModifierStack();
+        ModifierStack( const ModifierStack & ) = default;
+        ModifierStack( ModifierStack && ) noexcept = default;
+        ModifierStack &operator=( const ModifierStack & ) = default;
+        ModifierStack &operator=( ModifierStack && ) noexcept = default;
 
         void set_base( StatId stat, double value );
         double base( StatId stat ) const noexcept;
 
         void add_source( ModifierEntry entry );
         void set_source( ModifierEntry entry );
+        void add_or_accumulate_flat( StatId stat, std::string_view source_id,
+                                     std::string_view label, double delta, int priority = 0 );
         bool remove_source( StatId stat, const std::string &source_id );
+        void remove_sources_by_prefix( StatId stat, std::string_view prefix );
+        void keep_only_sources_by_prefix( StatId stat, std::string_view prefix );
         void clear_stat( StatId stat );
         void clear_all();
 

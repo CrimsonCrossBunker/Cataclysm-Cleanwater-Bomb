@@ -17,6 +17,7 @@
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "cursesdef.h"
 #include "dialogue.h"
+#include "domains/character/character_actions.h"
 #include "domains/systems/systems_internal.h"
 #include "enums.h"
 #include "game_constants.h"
@@ -118,11 +119,12 @@ static void show_mutations_titlebar( const catacurses::window &window,
     wnoutrefresh( window );
 }
 
-void avatar::power_mutations()
+static void show_mutations_menu( Character &actor )
 {
+    ccb::domains::character::assign_missing_mutation_invlets( actor );
     std::vector<trait_id> passive;
     std::vector<trait_id> active;
-    for( std::pair<const trait_id, trait_data> &mut : cached_mutations ) {
+    for( const std::pair<const trait_id, Character::trait_data> &mut : actor.cached_mutations ) {
         if( mut.second.corrupted > 0 ) {
             continue;
         }
@@ -133,15 +135,6 @@ void avatar::power_mutations()
             passive.push_back( mut.first );
         } else {
             active.push_back( mut.first );
-        }
-        // New mutations are initialized with no key at all, so we have to do this here.
-        if( mut.second.key == ' ' ) {
-            for( const char &letter : mutation_chars ) {
-                if( trait_by_invlet( letter ).is_null() && mut.first->activated ) {
-                    mut.second.key = letter;
-                    break;
-                }
-            }
         }
     }
 
@@ -250,10 +243,10 @@ void avatar::power_mutations()
     ctxt.register_action( "QUIT" );
 #if defined(__ANDROID__)
     for( const auto &p : passive ) {
-        ctxt.register_manual_key( cached_mutations[p].key, p.obj().name() );
+        ctxt.register_manual_key( actor.cached_mutations[p].key, p.obj().name() );
     }
     for( const auto &a : active ) {
-        ctxt.register_manual_key( cached_mutations[a].key, a.obj().name() );
+        ctxt.register_manual_key( actor.cached_mutations[a].key, a.obj().name() );
     }
 #endif
 
@@ -283,18 +276,18 @@ void avatar::power_mutations()
         } else {
             for( int i = scroll_position; static_cast<size_t>( i ) < passive.size(); i++ ) {
                 const mutation_branch &md = passive[i].obj();
-                const trait_data &td = cached_mutations[passive[i]];
+                const Character::trait_data &td = actor.cached_mutations[passive[i]];
                 const bool is_highlighted = cursor == static_cast<int>( i );
                 if( i - scroll_position == list_height ) {
                     break;
                 }
                 if( is_highlighted && tab_mode == mutation_tab_mode::passive ) {
-                    type = has_base_trait( passive[i] ) ? c_cyan_yellow : c_light_cyan_yellow;
+                    type = actor.has_base_trait( passive[i] ) ? c_cyan_yellow : c_light_cyan_yellow;
                 } else {
-                    type = has_base_trait( passive[i] ) ? c_cyan : c_light_cyan;
+                    type = actor.has_base_trait( passive[i] ) ? c_cyan : c_light_cyan;
                 }
                 mvwprintz( wBio, point( 2, list_start_y + i - scroll_position ),
-                           type, "%c %s", td.key, mutation_name( md.id ) );
+                           type, "%c %s", td.key, actor.mutation_name( md.id ) );
                 if( !td.show_sprite ) {
                     //~ Hint: Letter to show which mutation is Hidden in the mutation menu
                     wprintz( wBio, c_cyan, _( " H" ) );
@@ -307,22 +300,22 @@ void avatar::power_mutations()
         } else {
             for( int i = scroll_position; static_cast<size_t>( i ) < active.size(); i++ ) {
                 const mutation_branch &md = active[i].obj();
-                const trait_data &td = cached_mutations[active[i]];
+                const Character::trait_data &td = actor.cached_mutations[active[i]];
                 const bool is_highlighted = cursor == static_cast<int>( i );
                 if( i - scroll_position == list_height ) {
                     break;
                 }
                 if( td.powered ) {
                     if( is_highlighted && tab_mode == mutation_tab_mode::active ) {
-                        type = has_base_trait( active[i] ) ? c_green_yellow : c_light_green_yellow;
+                        type = actor.has_base_trait( active[i] ) ? c_green_yellow : c_light_green_yellow;
                     } else {
-                        type = has_base_trait( active[i] ) ? c_green : c_light_green;
+                        type = actor.has_base_trait( active[i] ) ? c_green : c_light_green;
                     }
                 } else {
                     if( is_highlighted && tab_mode == mutation_tab_mode::active ) {
-                        type = has_base_trait( active[i] ) ? c_red_yellow : c_light_red_yellow;
+                        type = actor.has_base_trait( active[i] ) ? c_red_yellow : c_light_red_yellow;
                     } else {
-                        type = has_base_trait( active[i] ) ? c_red : c_light_red;
+                        type = actor.has_base_trait( active[i] ) ? c_red : c_light_red;
                     }
                 }
                 // TODO: track resource(s) used and specify
@@ -361,7 +354,7 @@ void avatar::power_mutations()
                     resource_unit += _( " mana" );
                     number_of_resource++;
                 }
-                mut_desc += mutation_name( md.id );
+                mut_desc += actor.mutation_name( md.id );
                 if( md.cost > 0 && md.cooldown > 0_turns ) {
                     mut_desc += string_format( _( " - %d%s / %s" ),
                                                md.cost, resource_unit, to_string_clipped( md.cooldown ) );
@@ -383,8 +376,8 @@ void avatar::power_mutations()
 
         if( menu_mode == mutation_menu_mode::examining && examine_id.has_value() ) {
             werase( w_description );
-            std::string description = mutation_desc( examine_id.value() );
-            if( !purifiable( examine_id.value() ) ) {
+            std::string description = actor.mutation_desc( examine_id.value() );
+            if( !actor.purifiable( examine_id.value() ) ) {
                 description +=
                     _( "\n<color_yellow>This trait is an intrinsic part of you now, purifier won't be able to remove it.</color>" );
             }
@@ -418,13 +411,13 @@ void avatar::power_mutations()
             if( ch == ' ' ) { //skip if space is pressed (space is used as an empty hotkey)
                 continue;
             }
-            const trait_id mut_id = trait_by_invlet( ch );
+            const trait_id mut_id = actor.trait_by_invlet( ch );
             if( !mut_id.is_null() ) {
                 const mutation_branch &mut_data = mut_id.obj();
                 switch( menu_mode ) {
                     case mutation_menu_mode::reassigning: {
                         query_popup pop;
-                        pop.message( _( "%s; enter new letter." ), mutation_name( mut_id ) )
+                        pop.message( _( "%s; enter new letter." ), actor.mutation_name( mut_id ) )
                            .preferred_keyboard_mode( keyboard_mode::keychar )
                            .context( "POPUP_WAIT" )
                            .allow_cancel( true )
@@ -437,12 +430,7 @@ void avatar::power_mutations()
                             if( ret.evt.type == input_event_t::keyboard_char && !ret.evt.sequence.empty() ) {
                                 const int newch = ret.evt.get_first_input();
                                 if( mutation_chars.valid( newch ) ) {
-                                    const trait_id other_mut_id = trait_by_invlet( newch );
-                                    if( !other_mut_id.is_null() ) {
-                                        std::swap( cached_mutations[mut_id].key, cached_mutations[other_mut_id].key );
-                                    } else {
-                                        cached_mutations[mut_id].key = newch;
-                                    }
+                                    ccb::domains::character::reassign_mutation_invlet( actor, mut_id, newch );
                                     pop_exit = true;
                                     pop_handled = true;
                                 }
@@ -465,32 +453,22 @@ void avatar::power_mutations()
                     }
                     case mutation_menu_mode::activating: {
                         if( mut_data.activated ) {
-                            if( cached_mutations[mut_id].powered ) {
-                                add_msg_if_player( m_neutral, _( "You stop using your %s." ), mutation_name( mut_data.id ) );
+                            if( actor.cached_mutations[mut_id].powered ||
+                                ccb::domains::character::can_activate_mutation_manually( actor, mut_id, true ) ) {
                                 // Reset menu in advance
                                 ui.reset();
-                                deactivate_mutation( mut_id );
-                                // Action done, leave screen
-                                exit = true;
-                            } else if( ( !mut_data.hunger || get_kcal_percent() >= 0.8f ) &&
-                                       ( !mut_data.thirst || get_thirst() <= 400 ) &&
-                                       ( !mut_data.sleepiness || get_sleepiness() <= 400 ) &&
-                                       ( !mut_data.mana || magic->available_mana() >= mut_data.cost ) &&
-                                       ( !mut_data.stamina || get_stamina() >= mut_data.cost ) ) {
-                                add_msg_if_player( m_neutral,
-                                                   string_format( mut_data.activation_msg.translated(), mutation_name( mut_data.id ) ) );
-                                // Reset menu in advance
-                                ui.reset();
-                                activate_mutation( mut_id );
+                                ccb::domains::character::toggle_mutation_power( actor, mut_id );
                                 // Action done, leave screen
                                 exit = true;
                             } else {
-                                popup( _( "You don't have enough in you to activate your %s!" ), mutation_name( mut_data.id ) );
+                                popup( _( "You don't have enough in you to activate your %s!" ),
+                                       actor.mutation_name( mut_data.id ) );
                             }
                         } else {
                             popup( _( "You cannot activate %1$s!  To read a description of "
                                       "%1$s, press '%2$s', then '%3$c'." ),
-                                   mutation_name( mut_data.id ), ctxt.get_desc( "TOGGLE_EXAMINE" ), cached_mutations[mut_id].key );
+                                   actor.mutation_name( mut_data.id ), ctxt.get_desc( "TOGGLE_EXAMINE" ),
+                                   actor.cached_mutations[mut_id].key );
                         }
                         break;
                     }
@@ -499,7 +477,7 @@ void avatar::power_mutations()
                         examine_id = mut_id;
                         break;
                     case mutation_menu_mode::hiding:
-                        cached_mutations[mut_id].show_sprite = !cached_mutations[mut_id].show_sprite;
+                        ccb::domains::character::toggle_mutation_sprite( actor, mut_id );
                         break;
                 }
                 handled = true;
@@ -596,7 +574,7 @@ void avatar::power_mutations()
                     switch( menu_mode ) {
                         case mutation_menu_mode::reassigning: {
                             query_popup pop;
-                            pop.message( _( "%s; enter new letter." ), mutation_name( mut_id ) )
+                            pop.message( _( "%s; enter new letter." ), actor.mutation_name( mut_id ) )
                                .preferred_keyboard_mode( keyboard_mode::keychar )
                                .context( "POPUP_WAIT" )
                                .allow_cancel( true )
@@ -608,17 +586,8 @@ void avatar::power_mutations()
                                 bool pop_handled = false;
                                 if( ret.evt.type == input_event_t::keyboard_char && !ret.evt.sequence.empty() ) {
                                     const int newch = ret.evt.get_first_input();
-                                    if( mutation_chars.valid( newch ) ) {
-                                        const trait_id other_mut_id = trait_by_invlet( newch );
-                                        if( !other_mut_id.is_null() ) {
-                                            std::swap( cached_mutations[mut_id].key, cached_mutations[other_mut_id].key );
-                                        } else {
-                                            cached_mutations[mut_id].key = newch;
-                                        }
-                                        pop_exit = true;
-                                        pop_handled = true;
-                                    } else if( newch == ' ' ) {
-                                        cached_mutations[mut_id].key = newch;
+                                    if( mutation_chars.valid( newch ) || newch == ' ' ) {
+                                        ccb::domains::character::reassign_mutation_invlet( actor, mut_id, newch );
                                         pop_exit = true;
                                         pop_handled = true;
                                     }
@@ -641,31 +610,21 @@ void avatar::power_mutations()
                         }
                         case mutation_menu_mode::activating: {
                             if( mut_data.activated ) {
-                                if( cached_mutations[mut_id].powered ) {
-                                    add_msg_if_player( m_neutral, _( "You stop using your %s." ), mutation_name( mut_data.id ) );
+                                if( actor.cached_mutations[mut_id].powered ||
+                                    ccb::domains::character::can_activate_mutation_manually( actor, mut_id, true ) ) {
                                     // Reset menu in advance
                                     ui.reset();
-                                    deactivate_mutation( mut_id );
-                                    // Action done, leave screen
-                                    exit = true;
-                                } else if( ( !mut_data.hunger || get_kcal_percent() >= 0.8f ) &&
-                                           ( !mut_data.thirst || get_thirst() <= 400 ) &&
-                                           ( !mut_data.sleepiness || get_sleepiness() <= 400 ) &&
-                                           ( !mut_data.mana || magic->available_mana() >= mut_data.cost ) ) {
-                                    add_msg_if_player( m_neutral,
-                                                       string_format( mut_data.activation_msg.translated(), mutation_name( mut_data.id ) ) );
-                                    // Reset menu in advance
-                                    ui.reset();
-                                    activate_mutation( mut_id );
+                                    ccb::domains::character::toggle_mutation_power( actor, mut_id );
                                     // Action done, leave screen
                                     exit = true;
                                 } else {
-                                    popup( _( "You don't have enough in you to activate your %s!" ), mutation_name( mut_data.id ) );
+                                    popup( _( "You don't have enough in you to activate your %s!" ),
+                                           actor.mutation_name( mut_data.id ) );
                                 }
                             } else {
                                 popup( _( "You cannot activate %1$s!  To read a description of "
                                           "%1$s, press '%2$s'." ),
-                                       mutation_name( mut_data.id ), ctxt.get_desc( "TOGGLE_EXAMINE" ) );
+                                       actor.mutation_name( mut_data.id ), ctxt.get_desc( "TOGGLE_EXAMINE" ) );
                             }
                             break;
                         }
@@ -674,7 +633,7 @@ void avatar::power_mutations()
                             examine_id = mut_id;
                             break;
                         case mutation_menu_mode::hiding:
-                            cached_mutations[mut_id].show_sprite = !cached_mutations[mut_id].show_sprite;
+                            ccb::domains::character::toggle_mutation_sprite( actor, mut_id );
                             break;
                     }
                 }
@@ -699,6 +658,11 @@ void avatar::power_mutations()
             }
         }
     }
+}
+
+void avatar::power_mutations()
+{
+    show_mutations_menu( *this );
 }
 
 static const trait_id trait_NONE( "NONE" );

@@ -48,6 +48,28 @@ void test_modifier_stack_pipeline_and_dirty_tracking()
     stack.clear_all();
     assert( stack.is_dirty( StatId::dodge ) );
     assert( stack.evaluate( StatId::dodge ) == 0.0 );
+
+    // add_or_accumulate_flat accumulates matching flat entries and drops zeroed ones.
+    stack.add_or_accumulate_flat( StatId::str, "manual", "Manual", 2.0 );
+    stack.add_or_accumulate_flat( StatId::str, "manual", "Manual", 3.0 );
+    assert( std::abs( stack.evaluate( StatId::str ) - 5.0 ) < 1e-9 );
+    stack.add_or_accumulate_flat( StatId::str, "manual", "Manual", -5.0 );
+    assert( stack.evaluate_detailed( StatId::str ).applied.empty() );
+
+    // Prefix removal and retention filters.
+    stack.set_source( { "hardcoded_effect:cold", "Cold", StatId::dex, ModifierOp::flat_add, -2.0, 0 } );
+    stack.set_source( { "hardcoded_effect:hallu", "Hallu", StatId::dex, ModifierOp::flat_add, -1.0, 0 } );
+    stack.set_source( { "reset_stats:pain", "Pain", StatId::dex, ModifierOp::flat_add, -3.0, 0 } );
+    stack.set_source( { "manual", "Manual", StatId::dex, ModifierOp::flat_add, 4.0, 0 } );
+    assert( std::abs( stack.evaluate( StatId::dex ) - ( -2.0 ) ) < 1e-9 );
+
+    stack.keep_only_sources_by_prefix( StatId::dex, "hardcoded_effect:" );
+    assert( std::abs( stack.evaluate( StatId::dex ) - ( -3.0 ) ) < 1e-9 );
+    assert( stack.evaluate_detailed( StatId::dex ).applied.size() == 2 );
+
+    stack.set_source( { "reset_stats:pain", "Pain", StatId::dex, ModifierOp::flat_add, -1.0, 0 } );
+    stack.remove_sources_by_prefix( StatId::dex, "hardcoded_effect:" );
+    assert( std::abs( stack.evaluate( StatId::dex ) - ( -1.0 ) ) < 1e-9 );
 }
 
 void test_speed_cap_and_capabilities()

@@ -632,4 +632,5 @@ void npc::set_movement_mode( const move_mode_id &new_mode )
     recalculate_enchantment_cache();
     mod_moves( -move_mode_switch_cost( move_mode, new_mode ) );
     move_mode = new_mode;
+    desired_move_mode = new_mode;
 }

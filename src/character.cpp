@@ -197,10 +197,6 @@ Character::Character() :
     // Character creation can still randomize it without changing constructor RNG.
     avg_nat_bpm = 80;
     blocks_left = 1;
-    str_bonus = 0;
-    dex_bonus = 0;
-    per_bonus = 0;
-    int_bonus = 0;
     ppen_str = 0;
     ppen_dex = 0;
     ppen_int = 0;
@@ -240,6 +236,7 @@ Character::Character() :
     *path_settings = pathfinding_settings{ {}, 1000, 1000, 0, true, true, true, true, false, true, creature_size::medium };
 
     move_mode = move_mode_walk;
+    desired_move_mode = move_mode_walk;
     next_expected_position = std::nullopt;
     invalidate_crafting_inventory();
 

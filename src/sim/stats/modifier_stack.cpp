@@ -131,6 +131,35 @@ void ModifierStack::set_source( ModifierEntry entry )
     slot.dirty = true;
 }
 
+void ModifierStack::add_or_accumulate_flat( const StatId stat, const std::string_view source_id,
+        const std::string_view label, const double delta, const int priority )
+{
+    if( delta == 0.0 ) {
+        return;
+    }
+    StatSlot &slot = slots_[index_of( stat )];
+    const auto it = std::find_if( slot.entries.begin(), slot.entries.end(),
+    [source_id, priority]( const StoredEntry & s ) {
+        return s.entry.op == ModifierOp::flat_add && s.entry.priority == priority &&
+               s.entry.source_id == source_id;
+    } );
+    if( it != slot.entries.end() ) {
+        it->entry.value += delta;
+        if( it->entry.value == 0.0 ) {
+            slot.entries.erase( it );
+        }
+    } else {
+        slot.entries.push_back( StoredEntry{
+            ModifierEntry{
+                std::string( source_id ), std::string( label ), stat,
+                ModifierOp::flat_add, delta, priority
+            },
+            next_order_++
+        } );
+    }
+    slot.dirty = true;
+}
+
 bool ModifierStack::remove_source( const StatId stat, const std::string &source_id )
 {
     StatSlot &slot = slots_[index_of( stat )];
@@ -145,6 +174,36 @@ bool ModifierStack::remove_source( const StatId stat, const std::string &source_
     slot.entries.erase( new_end, old_end );
     slot.dirty = true;
     return true;
+}
+
+void ModifierStack::remove_sources_by_prefix( const StatId stat, const std::string_view prefix )
+{
+    StatSlot &slot = slots_[index_of( stat )];
+    const auto old_end = slot.entries.end();
+    const auto new_end = std::remove_if( slot.entries.begin(), slot.entries.end(),
+    [prefix]( const StoredEntry & s ) {
+        return s.entry.source_id.size() >= prefix.size() &&
+               s.entry.source_id.compare( 0, prefix.size(), prefix ) == 0;
+    } );
+    if( new_end != old_end ) {
+        slot.entries.erase( new_end, old_end );
+        slot.dirty = true;
+    }
+}
+
+void ModifierStack::keep_only_sources_by_prefix( const StatId stat, const std::string_view prefix )
+{
+    StatSlot &slot = slots_[index_of( stat )];
+    const auto old_end = slot.entries.end();
+    const auto new_end = std::remove_if( slot.entries.begin(), slot.entries.end(),
+    [prefix]( const StoredEntry & s ) {
+        return s.entry.source_id.size() < prefix.size() ||
+               s.entry.source_id.compare( 0, prefix.size(), prefix ) != 0;
+    } );
+    if( new_end != old_end ) {
+        slot.entries.erase( new_end, old_end );
+        slot.dirty = true;
+    }
 }
 
 void ModifierStack::clear_stat( const StatId stat )

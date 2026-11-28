@@ -53,6 +53,7 @@
 #include "item_tname.h"
 #include "item_unload.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "itype.h"
 #include "iuse.h"
 #include "iuse_actor.h"
@@ -510,8 +511,27 @@ bool Character::wield_contents( item &container, item *internal_item, bool penal
 {
     // if index not specified and container has multiple items then ask the player to choose one
     if( internal_item == nullptr ) {
-        debugmsg( "No valid target for wield contents." );
-        return false;
+        std::list<item *> container_contents = container.all_items_top();
+        if( container_contents.empty() ) {
+            debugmsg( "No valid target for wield contents." );
+            return false;
+        }
+        std::vector<std::string> opts;
+        opts.reserve( container_contents.size() );
+        std::transform( container_contents.begin(), container_contents.end(),
+        std::back_inserter( opts ), []( const item * elem ) {
+            return elem->display_name();
+        } );
+        if( opts.size() > 1 ) {
+            const int pos = ccb::legacy_frontends::menus::choose_gameplay_label(
+                                "avatar::wield_contents", _( "Wield what?" ), opts );
+            if( pos < 0 || static_cast<size_t>( pos ) >= opts.size() ) {
+                return false;
+            }
+            internal_item = *std::next( container_contents.begin(), pos );
+        } else {
+            internal_item = container_contents.front();
+        }
     }
 
     if( !container.has_item( *internal_item ) ) {

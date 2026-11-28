@@ -1,0 +1,544 @@
+#include "domains/character/character_actions.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <iterator>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "activity_actor_definitions.h"
+#include "avatar.h"
+#include "bionics.h"
+#include "calendar.h"
+#include "cata_utility.h"
+#include "catacharset.h"
+#include "character.h"
+#include "character_martial_arts.h"
+#include "debug.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "flag.h"
+#include "game.h"
+#include "help.h"
+#include "item_location.h"
+#include "itype.h"
+#include "iuse.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "magic.h"
+#include "map.h"
+#include "martialarts.h"
+#include "move_mode.h"
+#include "mp_inventory_activity.h"
+#include "mutation.h"
+#include "npc.h"
+#include "output.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "point.h"
+#include "ranged.h"
+#include "ret_val.h"
+#include "skill.h"
+#include "string_formatter.h"
+#include "translations.h"
+#include "value_ptr.h"
+
+static const itype_id itype_guidebook( "guidebook" );
+static const itype_id itype_mut_longpull( "mut_longpull" );
+
+static const json_character_flag json_flag_CANNOT_READ_SPELLBOOKS( "CANNOT_READ_SPELLBOOKS" );
+
+static const move_mode_id move_mode_crouch( "crouch" );
+static const move_mode_id move_mode_prone( "prone" );
+static const move_mode_id move_mode_run( "run" );
+static const move_mode_id move_mode_walk( "walk" );
+
+static const trait_id trait_PROF_DICEMASTER( "PROF_DICEMASTER" );
+
+static constexpr std::string_view k_mutation_chars =
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\"#&()*+./:;@[\\]^_{|}";
+
+namespace ccb::domains::character
+{
+
+bool read_book( Character &actor, item_location &book )
+{
+    return read_book( actor, book, item_location{} );
+}
+
+bool read_book( Character &actor, item_location &book, item_location ereader )
+{
+    if( !book ) {
+        actor.add_msg_if_player( m_info, _( "Never mind." ) );
+        return false;
+    }
+
+    std::vector<std::string> fail_messages;
+    const Character *reader = actor.get_book_reader( *book, fail_messages );
+    if( reader == nullptr ) {
+        // We can't read, and neither can our followers
+        for( const std::string &reason : fail_messages ) {
+            actor.add_msg_if_player( m_bad, reason );
+        }
+        return false;
+    }
+
+    // spells are handled in a different place
+    // src/iuse_actor.cpp -> learn_spell_actor::use
+    if( book->get_use( "learn_spell" ) ) {
+        if( actor.has_flag( json_flag_CANNOT_READ_SPELLBOOKS ) ) {
+            return false;
+        }
+
+        book->get_use( "learn_spell" )->call( &actor, *book, actor.pos_bub() );
+        return true;
+    }
+    bool continuous = false;
+    const time_duration time_taken = actor.time_to_read( *book, *reader );
+    add_msg_debug( debugmode::DF_ACT_READ, "avatar::read time_taken = %s",
+                   to_string_writable( time_taken ) );
+
+    const bool is_local_avatar = actor.is_avatar();
+
+    // If the player hasn't read this book before, skim it to get an idea of what's in it.
+    if( !actor.has_identified( book->typeId() ) ) {
+        if( reader != &actor ) {
+            actor.add_msg_if_player( m_info, fail_messages[0] );
+            actor.add_msg_if_player( m_info, _( "%s reads aloud…" ), reader->disp_name() );
+        }
+
+        if( !( is_local_avatar && cata_mp::client_start_read( book, ereader ) ) ) {
+            actor.assign_activity( read_activity_actor( time_taken, book, ereader, false ) );
+        }
+        return true;
+    }
+
+    if( book->typeId() == itype_guidebook ) {
+        if( is_local_avatar && cata_mp::client_start_read( book, ereader ) ) {
+            return true;
+        }
+        // special guidebook effect: print a misc. hint when read
+        if( reader != &actor ) {
+            actor.add_msg_if_player( m_info, fail_messages[0] );
+            dynamic_cast<const npc &>( *reader ).say( get_hint() );
+        } else {
+            actor.add_msg_if_player( m_info, get_hint() );
+        }
+        get_event_bus().send<event_type::reads_book>( actor.getID(), book->typeId() );
+        actor.mod_moves( -100 );
+        return false;
+    }
+
+    const cata::value_ptr<islot_book> &type = book->type->book;
+    const skill_id &skill = type->skill;
+    const std::string skill_name = skill ? skill.obj().name() : "";
+
+    // Find NPCs to join the study session:
+    std::map<Character *, std::string> learners;
+    // reading only for fun
+    std::map<Character *, std::string> fun_learners;
+    std::map<Character *, std::string> nonlearners;
+    for( Character *elem : actor.get_crafting_helpers() ) {
+        const book_mastery mastery = elem->get_book_mastery( *book );
+        const bool morale_req = elem->fun_to_read( *book ) || elem->has_morale_to_read();
+
+        if( elem->is_deaf() && elem != reader ) {
+            nonlearners.insert( { elem, _( " (deaf)" ) } );
+
+        } else if( mastery == book_mastery::MASTERED && elem->fun_to_read( *book ) ) {
+            fun_learners.insert( { elem, elem == reader ? _( " (reading aloud to you)" ) : "" } );
+
+        } else if( mastery == book_mastery::LEARNING && morale_req ) {
+            learners.insert( { elem, elem == reader ? _( " (reading aloud to you)" ) : "" } );
+        } else {
+            std::string reason = _( " (uninterested)" );
+
+            if( !morale_req ) {
+                reason = _( " (too sad)" );
+
+            } else if( mastery == book_mastery::CANT_UNDERSTAND ) {
+                reason = string_format( _( " (needs %d %s)" ), type->req, skill_name );
+
+            } else if( mastery == book_mastery::MASTERED ) {
+                reason = string_format( _( " (already has %d %s)" ), type->level, skill_name );
+            }
+            nonlearners.insert( { elem, reason } );
+        }
+    }
+
+    int learner_id = -1;
+    const bool is_martialarts = book->type->use_methods.count( "MA_MANUAL" );
+
+    // only show the menu if there's useful information or multiple options
+    if( ( skill || !nonlearners.empty() || !fun_learners.empty() ) && !is_martialarts ) {
+        const std::string title = !skill ? string_format( _( "Reading %s" ), book->type_name() ) :
+                                  //~ %1$s: book name, %2$s: skill name, %3$d and %4$d: skill levels
+                                  string_format( _( "Reading %1$s (can train %2$s from %3$d to %4$d)" ), book->type_name(),
+                                      skill_name, type->req, type->level );
+        const int lvl = actor.get_knowledge_level( skill );
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+        options.emplace_back( 0, "read_once", _( "Read once" ), true, '0' );
+        options.emplace_back(
+            2 + actor.getID().get_value(),
+            "read_self_level",
+            string_format( _( "Read until you gain a level | current level: %d" ), lvl ),
+            lvl < type->level,
+            '1'
+        );
+        if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+            for( const std::pair<Character *const, std::string> &elem : learners ) {
+                const int elvl = elem.first->get_knowledge_level( skill );
+                const std::string lvl_text = skill ? string_format( _( " | current level: %d" ), elvl ) : "";
+                options.emplace_back(
+                    2 + elem.first->getID().get_value(),
+                    std::to_string( elem.first->getID().get_value() ),
+                    elem.first->disp_name() + elem.second + lvl_text,
+                    true
+                );
+            }
+        } else {
+            auto length = []( const std::pair<Character *, std::string> &elem ) {
+                return utf8_width( elem.first->disp_name() ) + utf8_width( elem.second );
+            };
+            auto max_length = [&length]( const std::map<Character *, std::string> &m ) {
+                auto max_ele = std::max_element( m.begin(),
+                                                 m.end(), [&length]( const std::pair<Character *, std::string> &left,
+                const std::pair<Character *, std::string> &right ) {
+                    return length( left ) < length( right );
+                } );
+                return max_ele == m.end() ? 0 : length( *max_ele );
+            };
+            auto get_text = [&]( const std::map<Character *, std::string> &m,
+                                 const std::pair<Character *, std::string> &elem
+            ) {
+                const int elvl = elem.first->get_knowledge_level( skill );
+                const std::string lvl_text = skill ? string_format( _( " | current level: %d" ), elvl ) : "";
+                const std::string name_text = elem.first->disp_name() + elem.second;
+                return string_format( "%s%s", left_justify( name_text, max_length( m ) ), lvl_text );
+            };
+            auto add_header = [&options]( const std::string & str ) {
+                options.emplace_back( -1, "", "", false, -1 );
+                options.emplace_back( -1, "", str, false, -1, "", "", false, true );
+            };
+            if( !learners.empty() ) {
+                add_header( _( "Read until this character gains a level:" ) );
+                for( const std::pair<Character *const, std::string> &elem : learners ) {
+                    options.emplace_back(
+                        2 + elem.first->getID().get_value(),
+                        std::to_string( elem.first->getID().get_value() ),
+                        get_text( learners, elem ),
+                        true
+                    );
+                }
+            }
+            if( !fun_learners.empty() ) {
+                add_header( _( "Reading for fun:" ) );
+                for( const std::pair<Character *const, std::string> &elem : fun_learners ) {
+                    options.emplace_back( -1, "", get_text( fun_learners, elem ), false );
+                }
+            }
+            if( !nonlearners.empty() ) {
+                add_header( _( "Not participating:" ) );
+                for( const std::pair<Character *const, std::string> &elem : nonlearners ) {
+                    options.emplace_back( -1, "", get_text( nonlearners, elem ), false );
+                }
+            }
+        }
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.title = title;
+        if( lvl < type->level ) {
+            cfg.initial_selected = 1;
+        }
+        const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                               "avatar::read_book", cfg, options );
+        if( choice < 0 || choice == ccb::legacy_frontends::menus::GAMEPLAY_PROMPT_CANCEL ) {
+            actor.add_msg_if_player( m_info, _( "Never mind." ) );
+            return false;
+        } else if( choice >= 2 ) {
+            continuous = true;
+            learner_id = choice - 2;
+        }
+    }
+
+    if( is_martialarts ) {
+        if( actor.martial_arts_data->has_martialart( martial_art_learned_from( *book->type ) ) ) {
+            actor.add_msg_if_player( m_info, _( "You already know all this book has to teach." ) );
+            return false;
+        }
+
+        const std::string title = string_format( _( "Train %s from manual:" ),
+            martial_art_learned_from( *book->type )->name );
+        const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options = {
+            { 1, "train_once", _( "Train once" ), true, '1' },
+            { 2, "train_until_tired", _( "Train until tired or success" ), true, '0' }
+        };
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.title = title;
+        const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                               "avatar::read_martial_arts", cfg, options );
+        if( choice != 1 && choice != 2 ) {
+            actor.add_msg_if_player( m_info, _( "Never mind." ) );
+            return false;
+        } else if( choice == 1 ) {
+            continuous = false;
+        } else {
+            continuous = true;
+        }
+    }
+
+    actor.add_msg_if_player( m_info, _( "Now reading %s, %s to stop early." ),
+                             book->type_name(), press_x( ACTION_PAUSE ) );
+
+    // Print some informational messages
+    if( reader != &actor ) {
+        actor.add_msg_if_player( m_info, fail_messages[0] );
+        actor.add_msg_if_player( m_info, _( "%s reads aloud…" ), reader->disp_name() );
+    } else if( !learners.empty() || !fun_learners.empty() ) {
+        actor.add_msg_if_player( m_info, _( "You read aloud…" ) );
+    }
+
+    if( learners.size() == 1 ) {
+        actor.add_msg_if_player( m_info, _( "%s studies with you." ), learners.begin()->first->disp_name() );
+    } else if( !learners.empty() ) {
+        const std::string them = enumerate_as_string( learners.begin(),
+        learners.end(), [&]( const std::pair<Character *, std::string> &elem ) {
+            return elem.first->disp_name();
+        } );
+        actor.add_msg_if_player( m_info, _( "%s study with you." ), them );
+    }
+
+    // Don't include the reader as it would be too redundant.
+    std::set<std::string> readers;
+    for( const std::pair<Character *const, std::string> &elem : fun_learners ) {
+        if( elem.first != reader ) {
+            readers.insert( elem.first->disp_name() );
+        }
+    }
+
+    if( readers.size() == 1 ) {
+        actor.add_msg_if_player( m_info, _( "%s reads with you for fun." ), readers.begin()->c_str() );
+    } else if( !readers.empty() ) {
+        const std::string them = enumerate_as_string( readers );
+        actor.add_msg_if_player( m_info, _( "%s read with you for fun." ), them );
+    }
+
+    const bool ignore_light = book->has_flag( flag_CAN_USE_IN_DARK );
+    if( std::min( actor.fine_detail_vision_mod( tripoint_bub_ms::invalid, ignore_light ),
+                  reader->fine_detail_vision_mod( tripoint_bub_ms::invalid, ignore_light ) ) > 1.0 ) {
+        actor.add_msg_if_player( m_warning,
+                                 _( "It's difficult for %s to see fine details right now.  Reading will take longer than usual." ),
+                                 reader->disp_name() );
+    }
+
+    const int intelligence = actor.get_int();
+    const bool complex_penalty = type->intel > std::min( intelligence, reader->get_int() ) &&
+                                 !reader->has_trait( trait_PROF_DICEMASTER );
+    const Character *complex_player = reader->get_int() < intelligence ? reader : &actor;
+    if( complex_penalty ) {
+        actor.add_msg_if_player( m_warning,
+                                 _( "This book is too complex for %s to easily understand.  It will take longer to read." ),
+                                 complex_player->disp_name() );
+    }
+
+    // push an identifier of martial art book to the action handling
+    if( is_martialarts &&
+        actor.get_stamina() < actor.get_stamina_max() / 10 ) {
+        actor.add_msg_if_player( m_info, _( "You are too exhausted to train martial arts." ) );
+        return false;
+    }
+
+    if( !( is_local_avatar && cata_mp::client_start_read( book, ereader, continuous, learner_id ) ) ) {
+        actor.assign_activity( read_activity_actor( time_taken, book, ereader, continuous, learner_id ) );
+    }
+
+    return true;
+}
+
+void longpull_interactive( Character &actor, const std::string &name )
+{
+    avatar *ava = actor.as_avatar();
+    if( ava == nullptr ) {
+        const std::optional<tripoint_abs_ms> &last_target = actor.last_target_pos;
+        if( last_target ) {
+            actor.longpull( name, get_map().get_bub( *last_target ) );
+        }
+        return;
+    }
+    item wtmp( itype_mut_longpull );
+    g->temp_exit_fullscreen();
+    target_handler::trajectory traj = target_handler::mode_throw( *ava, wtmp );
+    g->reenter_fullscreen();
+    if( traj.empty() ) {
+        return; // cancel
+    }
+
+    actor.longpull( name, traj.back() );
+}
+
+bool is_walk_mode_desired( const Character &actor )
+{
+    return actor.get_desired_move_mode()->type() == move_mode_type::WALKING;
+}
+
+void set_walk_mode_desired( Character &actor )
+{
+    if( !is_walk_mode_desired( actor ) ) {
+        actor.set_desired_movement_mode( move_mode_walk );
+    }
+}
+
+bool is_run_mode_desired( const Character &actor )
+{
+    return actor.get_desired_move_mode()->type() == move_mode_type::RUNNING;
+}
+
+void toggle_run_mode_desired( Character &actor )
+{
+    if( is_run_mode_desired( actor ) ) {
+        actor.set_desired_movement_mode( move_mode_walk );
+    } else {
+        actor.set_desired_movement_mode( move_mode_run );
+    }
+}
+
+bool is_crouch_mode_desired( const Character &actor )
+{
+    return actor.get_desired_move_mode()->type() == move_mode_type::CROUCHING;
+}
+
+void toggle_crouch_mode_desired( Character &actor )
+{
+    if( actor.is_crouching() ) {
+        actor.set_desired_movement_mode( move_mode_walk );
+    } else {
+        actor.set_desired_movement_mode( move_mode_crouch );
+    }
+}
+
+bool is_prone_mode_desired( const Character &actor )
+{
+    return actor.get_desired_move_mode()->type() == move_mode_type::PRONE;
+}
+
+void toggle_prone_mode_desired( Character &actor )
+{
+    if( actor.is_prone() ) {
+        actor.set_desired_movement_mode( move_mode_walk );
+    } else {
+        actor.set_desired_movement_mode( move_mode_prone );
+    }
+}
+
+void cycle_desired_move_mode( Character &actor )
+{
+    move_mode_id next = actor.get_desired_move_mode()->cycle();
+    while( next != actor.get_desired_move_mode() ) {
+        if( actor.can_switch_to( next ) ) {
+            actor.set_desired_movement_mode( next );
+            return;
+        }
+        next = next->cycle();
+    }
+}
+
+void cycle_desired_move_mode_reverse( Character &actor )
+{
+    move_mode_id prev = actor.get_desired_move_mode()->cycle_reverse();
+    while( prev != actor.get_desired_move_mode() ) {
+        if( actor.can_switch_to( prev ) ) {
+            actor.set_desired_movement_mode( prev );
+            return;
+        }
+        prev = prev->cycle_reverse();
+    }
+}
+
+void reassign_bionic_invlet( Character &actor, bionic &target, const int new_invlet )
+{
+    if( new_invlet == ' ' ) {
+        target.invlet = ' ';
+        return;
+    }
+    bionic *other = actor.bionic_by_invlet( new_invlet );
+    if( other != nullptr ) {
+        std::swap( target.invlet, other->invlet );
+    } else {
+        target.invlet = new_invlet;
+    }
+}
+
+void assign_missing_mutation_invlets( Character &actor )
+{
+    for( std::pair<const trait_id, Character::trait_data> &mut : actor.cached_mutations ) {
+        if( mut.second.corrupted > 0 || !mut.first->player_display || !mut.first->activated ) {
+            continue;
+        }
+        if( mut.second.key == ' ' ) {
+            for( const char letter : k_mutation_chars ) {
+                if( actor.trait_by_invlet( letter ).is_null() ) {
+                    mut.second.key = letter;
+                    break;
+                }
+            }
+        }
+    }
+}
+
+void reassign_mutation_invlet( Character &actor, const trait_id &mut_id, const char new_invlet )
+{
+    if( new_invlet == ' ' ) {
+        actor.cached_mutations[mut_id].key = ' ';
+        return;
+    }
+    const trait_id other_mut_id = actor.trait_by_invlet( new_invlet );
+    if( !other_mut_id.is_null() ) {
+        std::swap( actor.cached_mutations[mut_id].key, actor.cached_mutations[other_mut_id].key );
+    } else {
+        actor.cached_mutations[mut_id].key = new_invlet;
+    }
+}
+
+bool can_activate_mutation_manually( const Character &actor, const trait_id &mut_id,
+                                     const bool check_stamina )
+{
+    const mutation_branch &mut_data = mut_id.obj();
+    return ( !mut_data.hunger || actor.get_kcal_percent() >= 0.8f ) &&
+           ( !mut_data.thirst || actor.get_thirst() <= 400 ) &&
+           ( !mut_data.sleepiness || actor.get_sleepiness() <= 400 ) &&
+           ( !mut_data.mana || actor.magic->available_mana() >= mut_data.cost ) &&
+           ( !check_stamina || !mut_data.stamina || actor.get_stamina() >= mut_data.cost );
+}
+
+bool toggle_mutation_power( Character &actor, const trait_id &mut_id )
+{
+    const mutation_branch &mut_data = mut_id.obj();
+    if( !mut_data.activated ) {
+        return false;
+    }
+    if( actor.cached_mutations[mut_id].powered ) {
+        actor.add_msg_if_player( m_neutral, _( "You stop using your %s." ),
+                                 actor.mutation_name( mut_data.id ) );
+        actor.deactivate_mutation( mut_id );
+        return true;
+    }
+    if( !can_activate_mutation_manually( actor, mut_id, true ) ) {
+        return false;
+    }
+    actor.add_msg_if_player( m_neutral,
+                             string_format( mut_data.activation_msg.translated(),
+                                            actor.mutation_name( mut_data.id ) ) );
+    actor.activate_mutation( mut_id );
+    return true;
+}
+
+void toggle_mutation_sprite( Character &actor, const trait_id &mut_id )
+{
+    actor.cached_mutations[mut_id].show_sprite = !actor.cached_mutations[mut_id].show_sprite;
+}
+
+} // namespace ccb::domains::character

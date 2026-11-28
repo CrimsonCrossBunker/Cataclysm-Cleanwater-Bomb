@@ -42,6 +42,7 @@
 #include "point.h"
 #include "ret_val.h"
 #include "rng.h"
+#include "sim/stats/modifier_stack.h"
 #include "sounds.h"
 #include "stomach.h"
 #include "string_formatter.h"
@@ -467,11 +468,15 @@ static void eff_fun_hallu( Character &u, effect &it )
         u.add_effect( effect_visuals, time_duration::from_turns( peakTime - comedownTime ) );
     } else if( dur > comedownTime && dur < peakTime ) {
         // Full symptoms
-        u.mod_per_bonus( -2 );
-        u.mod_int_bonus( -1 );
-        u.mod_dex_bonus( -2 );
+        u.set_stat_modifier( ccb::sim::StatId::per, "hardcoded_effect:hallu",
+                             "Hallucination", -2 );
+        u.set_stat_modifier( ccb::sim::StatId::intel, "hardcoded_effect:hallu",
+                             "Hallucination", -1 );
+        u.set_stat_modifier( ccb::sim::StatId::dex, "hardcoded_effect:hallu",
+                             "Hallucination", -2 );
         u.add_miss_reason( _( "Dancing fractals distract you." ), 2 );
-        u.mod_str_bonus( -1 );
+        u.set_stat_modifier( ccb::sim::StatId::str, "hardcoded_effect:hallu",
+                             "Hallucination", -1 );
         if( u.is_avatar() && one_in( 50 ) ) {
             g->spawn_hallucination( u.pos_bub() + tripoint( rng( -10, 10 ), rng( -10, 10 ), 0 ) );
         }
@@ -501,19 +506,23 @@ struct temperature_effect {
         msg_chance( mc ), miss_msg( mm ) {
     }
 
-    void apply( Character &u ) const {
+    void apply( Character &u, const std::string &source_id, const std::string &label ) const {
         if( str_pen > 0 ) {
-            u.mod_str_bonus( -str_pen );
+            u.set_stat_modifier( ccb::sim::StatId::str, source_id, label,
+                                 static_cast<double>( -str_pen ) );
         }
         if( dex_pen > 0 ) {
-            u.mod_dex_bonus( -dex_pen );
+            u.set_stat_modifier( ccb::sim::StatId::dex, source_id, label,
+                                 static_cast<double>( -dex_pen ) );
             u.add_miss_reason( miss_msg.translated(), dex_pen );
         }
         if( int_pen > 0 ) {
-            u.mod_int_bonus( -int_pen );
+            u.set_stat_modifier( ccb::sim::StatId::intel, source_id, label,
+                                 static_cast<double>( -int_pen ) );
         }
         if( per_pen > 0 ) {
-            u.mod_per_bonus( -per_pen );
+            u.set_stat_modifier( ccb::sim::StatId::per, source_id, label,
+                                 static_cast<double>( -per_pen ) );
         }
         if( !msg.empty() && !u.has_effect( effect_sleep ) && one_in( msg_chance ) ) {
             u.add_msg_if_player( m_warning, "%s", msg.translated() );
@@ -552,7 +561,7 @@ static void eff_fun_cold( Character &u, effect &it )
     };
     const auto iter = effs.find( { it.get_bp().id(), it.get_intensity() } );
     if( iter != effs.end() ) {
-        iter->second.apply( u );
+        iter->second.apply( u, "hardcoded_effect:cold:" + it.get_bp().id().str(), it.disp_name() );
     }
 }
 
@@ -583,7 +592,7 @@ static void eff_fun_hot( Character &u, effect &it )
     const int intense = it.get_intensity();
     const auto iter = effs.find( { it.get_bp().id(), it.get_intensity() } );
     if( iter != effs.end() ) {
-        iter->second.apply( u );
+        iter->second.apply( u, "hardcoded_effect:hot:" + it.get_bp().id().str(), it.disp_name() );
     }
     // Hothead effects are a special snowflake
 
@@ -614,7 +623,8 @@ static void eff_fun_frostbite( Character &u, effect &it )
     };
     const auto iter = effs.find( { it.get_bp().id(), it.get_intensity() } );
     if( iter != effs.end() ) {
-        iter->second.apply( u );
+        iter->second.apply( u, "hardcoded_effect:frostbite:" + it.get_bp().id().str(),
+                            it.disp_name() );
     }
 }
 
@@ -1345,12 +1355,15 @@ void Character::hardcoded_effects( effect &it )
         }
     } else if( id == effect_evil ) {
         // Major effects, all bad.
-        mod_str_bonus( -( dur > 500_minutes ? 10.0 : dur / 50_minutes ) );
-        int dex_mod = -( dur > 600_minutes ? 10.0 : dur / 60_minutes );
-        mod_dex_bonus( dex_mod );
+        const int str_mod = static_cast<int>( -( dur > 500_minutes ? 10.0 : dur / 50_minutes ) );
+        const int dex_mod = static_cast<int>( -( dur > 600_minutes ? 10.0 : dur / 60_minutes ) );
+        const int int_mod = static_cast<int>( -( dur > 450_minutes ? 10.0 : dur / 45_minutes ) );
+        const int per_mod = static_cast<int>( -( dur > 400_minutes ? 10.0 : dur / 40_minutes ) );
+        set_stat_modifier( ccb::sim::StatId::str, "hardcoded_effect:evil", "Evil", str_mod );
+        set_stat_modifier( ccb::sim::StatId::dex, "hardcoded_effect:evil", "Evil", dex_mod );
         add_miss_reason( _( "Why waste your time on that insignificant speck?" ), -dex_mod );
-        mod_int_bonus( -( dur > 450_minutes ? 10.0 : dur / 45_minutes ) );
-        mod_per_bonus( -( dur > 400_minutes ? 10.0 : dur / 40_minutes ) );
+        set_stat_modifier( ccb::sim::StatId::intel, "hardcoded_effect:evil", "Evil", int_mod );
+        set_stat_modifier( ccb::sim::StatId::per, "hardcoded_effect:evil", "Evil", per_mod );
     } else if( id == effect_attention ) {
         if( to_turns<int>( dur ) != 0 && one_in( 100000 / to_turns<int>( dur ) ) &&
             one_in( 100000 / to_turns<int>( dur ) ) && one_in( 250 ) ) {
@@ -1747,7 +1760,8 @@ void Character::hardcoded_effects( effect &it )
                     add_msg_if_player( m_bad, string_format(
                                            _( "Your %s suddenly jerks in an unexpected direction!" ), _( limb ) ) );
                     if( limb == "arm" ) {
-                        mod_dex_bonus( -8 );
+                        add_stat_modifier( ccb::sim::StatId::dex,
+                                           "hardcoded_effect:teleglow_seizure", "Seizure", -8 );
                         recoil = MAX_RECOIL;
                     } else if( limb == "hand" ) {
                         if( is_armed() && can_drop( *get_wielded_item() ).success() ) {

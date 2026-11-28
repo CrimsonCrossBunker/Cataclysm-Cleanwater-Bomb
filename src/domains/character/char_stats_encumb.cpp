@@ -42,6 +42,7 @@
 #include <memory>
 #include <numeric>
 #include <optional>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -404,19 +405,19 @@ int Character::get_int_base() const
 
 int Character::get_str_bonus() const
 {
-    return str_bonus;
+    return static_cast<int>( stat_modifiers.evaluate( ccb::sim::StatId::str ) );
 }
 int Character::get_dex_bonus() const
 {
-    return dex_bonus;
+    return static_cast<int>( stat_modifiers.evaluate( ccb::sim::StatId::dex ) );
 }
 int Character::get_per_bonus() const
 {
-    return per_bonus;
+    return static_cast<int>( stat_modifiers.evaluate( ccb::sim::StatId::per ) );
 }
 int Character::get_int_bonus() const
 {
-    return int_bonus;
+    return static_cast<int>( stat_modifiers.evaluate( ccb::sim::StatId::intel ) );
 }
 
 int Character::get_primary_stat_value( const scaling_stat stat ) const
@@ -478,35 +479,68 @@ int Character::ranged_per_mod() const
 
 void Character::set_str_bonus( int nstr )
 {
-    str_bonus = nstr;
+    stat_modifiers.clear_stat( ccb::sim::StatId::str );
+    set_stat_modifier( ccb::sim::StatId::str, "manual", "Manual", static_cast<double>( nstr ) );
 }
 void Character::set_dex_bonus( int ndex )
 {
-    dex_bonus = ndex;
+    stat_modifiers.clear_stat( ccb::sim::StatId::dex );
+    set_stat_modifier( ccb::sim::StatId::dex, "manual", "Manual", static_cast<double>( ndex ) );
 }
 void Character::set_per_bonus( int nper )
 {
-    per_bonus = nper;
+    stat_modifiers.clear_stat( ccb::sim::StatId::per );
+    set_stat_modifier( ccb::sim::StatId::per, "manual", "Manual", static_cast<double>( nper ) );
 }
 void Character::set_int_bonus( int nint )
 {
-    int_bonus = nint;
+    stat_modifiers.clear_stat( ccb::sim::StatId::intel );
+    set_stat_modifier( ccb::sim::StatId::intel, "manual", "Manual", static_cast<double>( nint ) );
 }
 void Character::mod_str_bonus( int nstr )
 {
-    str_bonus += nstr;
+    add_stat_modifier( ccb::sim::StatId::str, "manual", "Manual", static_cast<double>( nstr ) );
 }
 void Character::mod_dex_bonus( int ndex )
 {
-    dex_bonus += ndex;
+    add_stat_modifier( ccb::sim::StatId::dex, "manual", "Manual", static_cast<double>( ndex ) );
 }
 void Character::mod_per_bonus( int nper )
 {
-    per_bonus += nper;
+    add_stat_modifier( ccb::sim::StatId::per, "manual", "Manual", static_cast<double>( nper ) );
 }
 void Character::mod_int_bonus( int nint )
 {
-    int_bonus += nint;
+    add_stat_modifier( ccb::sim::StatId::intel, "manual", "Manual", static_cast<double>( nint ) );
+}
+
+void Character::set_stat_modifier( ccb::sim::StatId stat, std::string_view source_id,
+                                   std::string_view label, double value, int priority )
+{
+    if( value == 0.0 ) {
+        stat_modifiers.remove_source( stat, std::string( source_id ) );
+        return;
+    }
+    stat_modifiers.set_source( ccb::sim::ModifierEntry{
+        std::string( source_id ), std::string( label ), stat,
+        ccb::sim::ModifierOp::flat_add, value, priority
+    } );
+}
+
+void Character::add_stat_modifier( ccb::sim::StatId stat, std::string_view source_id,
+                                   std::string_view label, double delta, int priority )
+{
+    stat_modifiers.add_or_accumulate_flat( stat, source_id, label, delta, priority );
+}
+
+void Character::clear_hardcoded_effect_stat_modifiers()
+{
+    for( const ccb::sim::StatId stat : {
+             ccb::sim::StatId::str, ccb::sim::StatId::dex,
+             ccb::sim::StatId::per, ccb::sim::StatId::intel
+         } ) {
+        stat_modifiers.remove_sources_by_prefix( stat, "hardcoded_effect:" );
+    }
 }
 
 void Character::set_str_base( int nstr )
@@ -576,12 +610,23 @@ std::string Character::activity_level_str( float level ) const
 
 void Character::reset_bonuses()
 {
-    // Reset all bonuses to 0 and multipliers to 1.0
-    set_str_bonus( 0 );
-    set_dex_bonus( 0 );
-    set_per_bonus( 0 );
-    set_int_bonus( 0 );
+    for( const ccb::sim::StatId stat : {
+             ccb::sim::StatId::str, ccb::sim::StatId::dex,
+             ccb::sim::StatId::per, ccb::sim::StatId::intel
+         } ) {
+        stat_modifiers.clear_stat( stat );
+    }
+    Creature::reset_bonuses();
+}
 
+void Character::reset_bonuses_preserving_hardcoded()
+{
+    for( const ccb::sim::StatId stat : {
+             ccb::sim::StatId::str, ccb::sim::StatId::dex,
+             ccb::sim::StatId::per, ccb::sim::StatId::intel
+         } ) {
+        stat_modifiers.keep_only_sources_by_prefix( stat, "hardcoded_effect:" );
+    }
     Creature::reset_bonuses();
 }
 
@@ -668,13 +713,14 @@ void Character::mod_speed_bonus( int nspeed, const std::string &desc )
 void Character::recalc_speed_bonus()
 {
     speed_bonus_effects.clear();
-    ccb::sim::ModifierStack stack;
+    stat_modifiers.clear_stat( ccb::sim::StatId::speed );
     const int base_speed = get_speed_base();
-    stack.set_base( ccb::sim::StatId::speed, static_cast<double>( base_speed + get_speed_bonus() ) );
+    stat_modifiers.set_base( ccb::sim::StatId::speed,
+                             static_cast<double>( base_speed + get_speed_bonus() ) );
     auto add_speed_mod = [&]( const std::string & id, const std::string & desc, const int delta ) {
         if( delta != 0 ) {
             speed_bonus_effects.push_back( speed_bonus_effect{ desc, delta } );
-            stack.add_source( ccb::sim::ModifierEntry{
+            stat_modifiers.add_source( ccb::sim::ModifierEntry{
                 id, desc, ccb::sim::StatId::speed, ccb::sim::ModifierOp::flat_add,
                 static_cast<double>( delta ), 0
             } );
@@ -707,19 +753,21 @@ void Character::recalc_speed_bonus()
         add_speed_mod( "sunlight_dependent", _( "Sunlight Dependent" ),
                        -( g->light_level( posz() ) >= 12 ? 5 : 10 ) );
     }
-    const int pre_enchant_speed = static_cast<int>( stack.evaluate( ccb::sim::StatId::speed ) );
+    const int pre_enchant_speed = static_cast<int>( stat_modifiers.evaluate(
+                                      ccb::sim::StatId::speed ) );
     const int prev_speed_bonus = pre_enchant_speed - base_speed;
     const int speed_bonus_with_enchant = std::round( enchantment_cache->modify_value(
             enchant_vals::mod::SPEED, pre_enchant_speed ) - base_speed );
     enchantment_speed_bonus = speed_bonus_with_enchant - prev_speed_bonus;
     add_speed_mod( "enchantments", _( "Bio/Mut/Etc Effects" ), enchantment_speed_bonus );
-    const int post_enchant_speed = static_cast<int>( stack.evaluate( ccb::sim::StatId::speed ) );
+    const int post_enchant_speed = static_cast<int>( stat_modifiers.evaluate(
+                                       ccb::sim::StatId::speed ) );
     const int min_speed_bonus = static_cast<int>( -0.75 * base_speed );
-    stack.add_source( ccb::sim::ModifierEntry{
+    stat_modifiers.add_source( ccb::sim::ModifierEntry{
         "penalty_cap", _( "Penalty Cap" ), ccb::sim::StatId::speed,
         ccb::sim::ModifierOp::min_clamp, static_cast<double>( base_speed + min_speed_bonus ), 100
     } );
-    const int final_speed = static_cast<int>( stack.evaluate( ccb::sim::StatId::speed ) );
+    const int final_speed = static_cast<int>( stat_modifiers.evaluate( ccb::sim::StatId::speed ) );
     if( final_speed > post_enchant_speed ) {
         speed_bonus_effects.push_back( speed_bonus_effect{
             _( "Penalty Cap" ), final_speed - post_enchant_speed

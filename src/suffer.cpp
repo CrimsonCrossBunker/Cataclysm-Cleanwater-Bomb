@@ -60,6 +60,7 @@
 #include "player_activity.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/stats/modifier_stack.h"
 #include "sounds.h"
 #include "stomach.h"
 #include "talker.h"
@@ -822,33 +823,33 @@ void suffer::in_sunlight( Character &you )
 
     if( ( you.has_trait( trait_TROGLO ) || you.has_trait( trait_TROGLO2 ) ) &&
         incident_sun_irradiance( get_weather().weather_id, calendar::turn ) > irradiance::moderate ) {
-        you.mod_str_bonus( -1 );
-        you.mod_dex_bonus( -1 );
+        you.add_stat_modifier( ccb::sim::StatId::str, "suffer:troglo", "Sunlight", -1 );
+        you.add_stat_modifier( ccb::sim::StatId::dex, "suffer:troglo", "Sunlight", -1 );
         you.add_miss_reason( _( "The sunlight distracts you." ), 1 );
-        you.mod_int_bonus( -1 );
-        you.mod_per_bonus( -1 );
+        you.add_stat_modifier( ccb::sim::StatId::intel, "suffer:troglo", "Sunlight", -1 );
+        you.add_stat_modifier( ccb::sim::StatId::per, "suffer:troglo", "Sunlight", -1 );
     }
     if( you.has_trait( trait_TROGLO2 ) &&
         incident_sun_irradiance( get_weather().weather_id, calendar::turn ) > irradiance::low ) {
-        you.mod_str_bonus( -1 );
-        you.mod_dex_bonus( -1 );
+        you.add_stat_modifier( ccb::sim::StatId::str, "suffer:troglo2", "Sunlight", -1 );
+        you.add_stat_modifier( ccb::sim::StatId::dex, "suffer:troglo2", "Sunlight", -1 );
         you.add_miss_reason( _( "The sunlight distracts you." ), 1 );
-        you.mod_int_bonus( -1 );
-        you.mod_per_bonus( -1 );
+        you.add_stat_modifier( ccb::sim::StatId::intel, "suffer:troglo2", "Sunlight", -1 );
+        you.add_stat_modifier( ccb::sim::StatId::per, "suffer:troglo2", "Sunlight", -1 );
     }
     if( you.has_flag( json_flag_DAYFEAR ) ) {
-        you.mod_str_bonus( -2 );
-        you.mod_dex_bonus( -2 );
+        you.add_stat_modifier( ccb::sim::StatId::str, "suffer:dayfear", "Sunlight", -2 );
+        you.add_stat_modifier( ccb::sim::StatId::dex, "suffer:dayfear", "Sunlight", -2 );
         you.add_miss_reason( _( "You fear the sunlight!" ), 2 );
-        you.mod_int_bonus( -2 );
-        you.mod_per_bonus( -2 );
+        you.add_stat_modifier( ccb::sim::StatId::intel, "suffer:dayfear", "Sunlight", -2 );
+        you.add_stat_modifier( ccb::sim::StatId::per, "suffer:dayfear", "Sunlight", -2 );
     }
     if( you.has_trait( trait_TROGLO3 ) ) {
-        you.mod_str_bonus( -4 );
-        you.mod_dex_bonus( -4 );
+        you.add_stat_modifier( ccb::sim::StatId::str, "suffer:troglo3", "Sunlight", -4 );
+        you.add_stat_modifier( ccb::sim::StatId::dex, "suffer:troglo3", "Sunlight", -4 );
         you.add_miss_reason( _( "You can't stand the sunlight!" ), 4 );
-        you.mod_int_bonus( -4 );
-        you.mod_per_bonus( -4 );
+        you.add_stat_modifier( ccb::sim::StatId::intel, "suffer:troglo3", "Sunlight", -4 );
+        you.add_stat_modifier( ccb::sim::StatId::per, "suffer:troglo3", "Sunlight", -4 );
     }
 }
 
@@ -1381,7 +1382,8 @@ void suffer::from_bad_bionics( Character &you )
     }
     if( you.has_bionic( bio_power_weakness ) && you.has_max_power() &&
         you.get_power_level() >= you.get_max_power_level() * .75 ) {
-        you.mod_str_bonus( -3 );
+        you.add_stat_modifier( ccb::sim::StatId::str, "suffer:bio_power_weakness",
+                               "Power Weakness", -3 );
     }
     if( you.has_bionic( bio_radleak ) && one_turn_in( 300_minutes ) ) {
         you.add_msg_if_player( m_bad, _( "You CBM leaks radiation." ) );

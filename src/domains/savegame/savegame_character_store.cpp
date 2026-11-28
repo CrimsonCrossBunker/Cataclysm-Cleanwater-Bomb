@@ -279,10 +279,10 @@ void Character::store( JsonOut &json ) const
     json.member( "int_max", int_max );
     json.member( "per_max", per_max );
 
-    json.member( "str_bonus", str_bonus );
-    json.member( "dex_bonus", dex_bonus );
-    json.member( "per_bonus", per_bonus );
-    json.member( "int_bonus", int_bonus );
+    json.member( "str_bonus", get_str_bonus() );
+    json.member( "dex_bonus", get_dex_bonus() );
+    json.member( "per_bonus", get_per_bonus() );
+    json.member( "int_bonus", get_int_bonus() );
 
     json.member( "name", name );
     json.member( "play_name", play_name );
@@ -370,6 +370,7 @@ void Character::store( JsonOut &json ) const
     json.member( "next_bionic_uid", next_bionic_uid );
 
     json.member_as_string( "move_mode",  move_mode );
+    json.member_as_string( "desired_move_mode",  desired_move_mode );
 
     // monsters recorded by the character
     json.member( "known_monsters", known_monsters );

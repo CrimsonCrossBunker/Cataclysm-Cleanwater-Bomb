@@ -17,6 +17,7 @@
 #include <queue>
 #include <set>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <unordered_map>
@@ -57,6 +58,7 @@
 #include "proficiency.h"
 #include "ranged.h"
 #include "ret_val.h"
+#include "sim/stats/modifier_stack.h"
 #include "sleep.h"
 #include "stomach.h"
 #include "string_formatter.h"
@@ -686,6 +688,15 @@ class Character : public Creature, public visitable
         void set_per_base( int nper );
         void set_int_base( int nint );
 
+        const ccb::sim::ModifierStack &get_stat_modifiers() const {
+            return stat_modifiers;
+        }
+        void set_stat_modifier( ccb::sim::StatId stat, std::string_view source_id,
+                                std::string_view label, double value, int priority = 0 );
+        void add_stat_modifier( ccb::sim::StatId stat, std::string_view source_id,
+                                std::string_view label, double delta, int priority = 0 );
+        void clear_hardcoded_effect_stat_modifiers();
+
         /** Setters for stats shared with other creatures */
         using Creature::mod_speed_bonus;
         void mod_speed_bonus( int nspeed, const std::string &desc );
@@ -1125,8 +1136,13 @@ class Character : public Creature, public visitable
         bool can_switch_to( const move_mode_id &mode ) const;
         int move_mode_switch_cost( const move_mode_id &old_mode, const move_mode_id &new_mode ) const;
         steed_type get_steed_type() const;
-        virtual void set_movement_mode( const move_mode_id &mode ) = 0;
+        virtual void set_movement_mode( const move_mode_id &mode );
         void set_player_movement_mode( const move_mode_id &mode );
+        void reset_move_mode();
+        void activate_crouch_mode();
+        bool is_waiting_to_change_mode_mode() const;
+        void set_desired_movement_mode( const move_mode_id &mode );
+        move_mode_id get_desired_move_mode() const;
 
         /**
         * Generates an integer based on how many times we've gained non-negative mutations.
@@ -1584,6 +1600,8 @@ class Character : public Creature, public visitable
         bool can_power_mutation( const trait_id &mut ) const;
         /** Generates and handles the UI for player interaction with installed bionics */
         virtual void power_bionics() {}
+        /** Returns the bionic with the given invlet, or NULL if no bionic has that invlet */
+        bionic *bionic_by_invlet( int ch );
         /**
         * Check whether player has a bionic power armor interface.
         * @return true if player has an active bionic capable of powering armor, false otherwise.
@@ -2642,6 +2660,8 @@ class Character : public Creature, public visitable
 
         // Standalone function to clear the inventory search cache
         void clear_inventory_search_cache();
+        /** Reassign letter. */
+        void reassign_item( item &it, int invlet );
 
         void drop_invalid_inventory();
         // this cache is for checking if items in the character's inventory can't actually fit into other items they are inside of
@@ -3110,6 +3130,8 @@ class Character : public Creature, public visitable
         stomach_contents stomach;
         stomach_contents guts;
         std::list < consumption_event > consumption_history;
+        /** Clears nutrition tracking state. */
+        virtual void clear_nutrition();
         ///\EFFECT_STR increases breath-holding capacity while sinking or suffocating
         int get_oxygen_max() const;
         // Whether the character can recover their oxygen level
@@ -4289,8 +4311,7 @@ class Character : public Creature, public visitable
         float maximum_exertion_level() const;
         std::string activity_level_str( float level ) const;
         std::string debug_weary_info() const;
-        // returns empty because this is avatar specific
-        void add_pain_msg( int, const bodypart_id & ) const {}
+        void add_pain_msg( int val, const bodypart_id &bp ) const;
         /** Returns the modifier value used for vomiting effects. */
         double vomit_mod();
         /** Checked each turn during "lying_down", returns true if the player falls asleep */
@@ -4400,16 +4421,8 @@ class Character : public Creature, public visitable
             explicit trait_data( const mutation_variant *chosen ) : variant( chosen ) {}
         };
 
-        /** Bonuses to stats, calculated each turn */
-        int str_bonus = 0;
-        int dex_bonus = 0;
-        int per_bonus = 0;
-        int int_bonus = 0;
-        /** Hardcoded stats bonus */
-        int str_bonus_hardcoded = 0;
-        int dex_bonus_hardcoded = 0;
-        int per_bonus_hardcoded = 0;
-        int int_bonus_hardcoded = 0;
+        /** Stat modifiers evaluated deterministically per StatId */
+        ccb::sim::ModifierStack stat_modifiers;
         // cached so the display knows how much your bonus is
         int enchantment_speed_bonus = 0;
 
@@ -4531,6 +4544,7 @@ class Character : public Creature, public visitable
         faction *my_fac = nullptr;
 
         move_mode_id move_mode;
+        move_mode_id desired_move_mode;
         /** Current deficiency/excess quantity for each vitamin */
         std::map < vitamin_id, int > vitamin_levels;
         /** Current quantity for each vitamin today first value is expected second value is actual (digested) in vitamin units*/
@@ -4549,6 +4563,7 @@ class Character : public Creature, public visitable
          */
         std::map < bodypart_id, float > bodypart_exposure();
     private:
+        void reset_bonuses_preserving_hardcoded();
         /**
          * Check whether the other creature is in range and can be seen by this creature.
          * @param critter Creature to check for visibility

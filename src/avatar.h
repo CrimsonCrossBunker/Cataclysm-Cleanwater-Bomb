@@ -18,7 +18,6 @@
 #include "character_id.h"
 #include "coordinates.h"
 #include "game_constants.h"
-#include "item.h"
 #include "item_location.h"
 #include "magic_teleporter_list.h"
 #include "mdarray.h"
@@ -183,8 +182,6 @@ class avatar : public Character
         nc_color basic_symbol_color() const override;
         std::string display_name( bool possessive = false, bool capitalize_first = false ) const;
 
-        /** Resets stats, and applies effects in an idempotent manner */
-        void reset_stats() override;
         std::vector<point_of_interest> get_points_of_interest() const;
         /**
          * Returns the point of interest that is currently active. Returns null if no mission is active.
@@ -222,62 +219,23 @@ class avatar : public Character
                                        const std::string &remote_name = "",
                                        bool force_debug_topic = true );
 
-        /**
-         * Try to disarm the NPC. May result in fail attempt, you receiving the weapon and instantly wielding it,
-         * or the weapon falling down on the floor nearby. NPC is always getting angry with you.
-         * @param target Target NPC to disarm
-         */
-        void disarm( npc &target );
-        /**
-         * Try to wield a contained item consuming moves proportional to weapon skill and volume.
-         * @param container Container containing the item to be wielded
-         * @param internal_item reference to contained item to wield.
-         * @param penalties Whether item volume and temporary effects (e.g. GRABBED, DOWNED) should be considered.
-         * @param base_cost Cost due to storage type.
-         */
-        bool wield_contents( item &container, item *internal_item = nullptr, bool penalties = true,
-                             int base_cost = INVENTORY_HANDLING_PENALTY );
         void set_pos_abs_only( const tripoint_abs_ms &loc );
-        /** Handles reading effects and returns true if activity started */
-        bool read( item_location &book, item_location ereader = {} );
         // clears nutrition related values e.g. calorie_diary, consumption_history...
-        void clear_nutrition();
+        void clear_nutrition() override;
 
         void add_snippet( snippet_id snippet );
         bool has_seen_snippet( const snippet_id &snippet ) const;
         const std::set<snippet_id> &get_snippets();
 
-        /**
-         * Opens the targeting menu to pull a nearby creature towards the character.
-         * @param name Name of the implement used to pull the creature. */
-        void longpull( const std::string &name );
-
-        void wake_up() override;
         // Grab furniture / vehicle
         void grab( object_type grab_type,
                    const tripoint_rel_ms &grab_point = tripoint_rel_ms::zero ) override;
         void refresh_grab_memory( bool erase = true );
-        /** Handles player vomiting effects */
-        void vomit();
-        void add_pain_msg( int val, const bodypart_id &bp ) const;
-        /**
-         * Try to steal an item from the NPC's inventory. May result in fail attempt, when NPC not notices you,
-         * notices your steal attempt and getting angry with you, and you successfully stealing the item.
-         * @param target Target NPC to steal from
-         */
-        void steal( npc &target );
-        /** Reassign letter. */
-        void reassign_item( item &it, int invlet );
 
         teleporter_list translocators;
 
-        void upgrade_stat_prompt( const character_stat &stat_name );
-        // how many points are available to upgrade via STK
-        int free_upgrade_points() const;
         void power_bionics() override;
         void power_mutations() override;
-        /** Returns the bionic with the given invlet, or NULL if no bionic has that invlet */
-        bionic *bionic_by_invlet( int ch );
 
         faction *get_faction() const override;
         bool is_ally( const Character &p ) const override;
@@ -296,32 +254,6 @@ class avatar : public Character
 
         // rebuilds the full aim cache for the character if it is dirty
         void rebuild_aim_cache() const;
-
-        // directly sets movement mode bypassing movecost of changing modes
-        void set_movement_mode( const move_mode_id &mode ) override;
-        void reset_move_mode();
-        void activate_crouch_mode();
-
-        // manages deferred move cost of changing move mods
-        // primarily used for player actions that change move mode
-        void set_desired_movement_mode( const move_mode_id &mode );
-        move_mode_id get_desired_move_mode() const;
-
-        void cycle_desired_move_mode();
-        void cycle_desired_move_mode_reverse();
-
-        bool is_walk_mode_desired() const;
-        void set_walk_mode_desired();
-
-        bool is_run_mode_desired() const;
-        void toggle_run_mode_desired();
-
-        bool is_crouch_mode_desired() const;
-        void toggle_crouch_mode_desired();
-
-        bool is_prone_mode_desired() const;
-        void toggle_prone_mode_desired();
-
 
         bool wield( item &it );
         bool wield( item_location loc, bool remove_old = true );
@@ -404,8 +336,6 @@ class avatar : public Character
 
         const mood_face_id &character_mood_face( bool clear_cache = false ) const;
 
-        bool is_waiting_to_change_mode_mode();
-
     private:
         uint64_t aim_cache_generation = 0;
         npc &get_shadow_npc();
@@ -447,8 +377,6 @@ class avatar : public Character
 
         // true when the space is still visible when aiming
         mutable cata::mdarray<bool, point_bub_ms> aim_cache;
-
-        move_mode_id desired_move_mode;
 };
 
 avatar &get_avatar();

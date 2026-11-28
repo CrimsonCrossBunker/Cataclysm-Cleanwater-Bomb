@@ -31,6 +31,7 @@
 #include "debug.h"
 #include "debug_capture.h"
 #include "dialogue.h"
+#include "domains/character/character_actions.h"
 #include "legacy_frontends/menus/editmap.h"
 #include "enums.h"
 #include "event_bus.h"
@@ -400,11 +401,11 @@ bool game::npc_menu( npc &who )
     } else if( choice == disarm ) {
         if( who.is_enemy() || ccb::internal::game_split::confirm_yn_or_headless( "game::npc_disarm",
                 _( "You may be attacked!  Proceed?" ) ) ) {
-            u.disarm( who );
+            ccb::domains::character::disarm_npc( u, who );
         }
     } else if( choice == steal && ccb::internal::game_split::confirm_yn_or_headless( "game::npc_steal",
             _( "You may be attacked!  Proceed?" ) ) ) {
-        u.steal( who );
+        ccb::domains::character::steal_from_npc( u, who );
     } else if( choice == trade ) {
         if( who.is_hallucination() ) {
             who.say( SNIPPET.random_from_category( "<hallu_dont_trade>" ).value_or(

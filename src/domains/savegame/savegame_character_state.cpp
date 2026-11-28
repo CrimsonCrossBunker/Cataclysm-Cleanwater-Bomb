@@ -147,10 +147,10 @@ void Character::store_turn_state( JsonOut &out ) const
     out.member( "dex_max", dex_max );
     out.member( "int_max", int_max );
     out.member( "per_max", per_max );
-    out.member( "str_bonus", str_bonus );
-    out.member( "dex_bonus", dex_bonus );
-    out.member( "int_bonus", int_bonus );
-    out.member( "per_bonus", per_bonus );
+    out.member( "str_bonus", get_str_bonus() );
+    out.member( "dex_bonus", get_dex_bonus() );
+    out.member( "int_bonus", get_int_bonus() );
+    out.member( "per_bonus", get_per_bonus() );
     out.member( "stamina", stamina );
     out.member( "cardio_acc", cardio_acc );
     out.member( "activity_history", activity_history );
@@ -199,6 +199,22 @@ void Character::store_turn_state( JsonOut &out ) const
     out.end_object();
 }
 
+static void load_stat_bonuses_from_json( const JsonObject &data, Character &target,
+        const char *missing_msg )
+{
+    const auto read_required = [&]( const char *member ) {
+        int value = 0;
+        if( !data.read( member, value, true ) ) {
+            data.throw_error_at( member, missing_msg );
+        }
+        return value;
+    };
+    target.set_str_bonus( read_required( "str_bonus" ) );
+    target.set_dex_bonus( read_required( "dex_bonus" ) );
+    target.set_int_bonus( read_required( "int_bonus" ) );
+    target.set_per_bonus( read_required( "per_bonus" ) );
+}
+
 void Character::load_turn_state( const JsonObject &snapshot )
 {
     if( snapshot.get_int( "schema" ) != 1 ) {
@@ -221,10 +237,7 @@ void Character::load_turn_state( const JsonObject &snapshot )
         read( "dex_max", dex_max );
         read( "int_max", int_max );
         read( "per_max", per_max );
-        read( "str_bonus", str_bonus );
-        read( "dex_bonus", dex_bonus );
-        read( "int_bonus", int_bonus );
-        read( "per_bonus", per_bonus );
+        load_stat_bonuses_from_json( data, *this, "Missing character turn state field" );
         read( "stamina", stamina );
         read( "cardio_acc", cardio_acc );
         read( "activity_history", activity_history );
@@ -381,10 +394,7 @@ void Character::load_player_state( const JsonObject &snapshot )
         read( "dex_max", dex_max );
         read( "int_max", int_max );
         read( "per_max", per_max );
-        read( "str_bonus", str_bonus );
-        read( "dex_bonus", dex_bonus );
-        read( "per_bonus", per_bonus );
-        read( "int_bonus", int_bonus );
+        load_stat_bonuses_from_json( data, *this, "Missing player character state field" );
         read( "name", name );
         read( "play_name", play_name );
         read( "base_age", init_age );

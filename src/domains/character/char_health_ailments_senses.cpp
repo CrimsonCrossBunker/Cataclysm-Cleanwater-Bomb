@@ -106,9 +106,14 @@ static const efftype_id effect_sleep( "sleep" );
 static const efftype_id effect_slept_through_alarm( "slept_through_alarm" );
 static const itype_id itype_foodperson_mask( "foodperson_mask" );
 static const itype_id itype_foodperson_mask_on( "foodperson_mask_on" );
+static const json_character_flag json_flag_ALARMCLOCK( "ALARMCLOCK" );
 static const json_character_flag json_flag_BLIND( "BLIND" );
 static const json_character_flag json_flag_DEAF( "DEAF" );
 static const limb_score_id limb_score_vision( "vision" );
+static const morale_type morale_food_good( "morale_food_good" );
+static const morale_type morale_food_hot( "morale_food_hot" );
+static const morale_type morale_honey( "morale_honey" );
+static const morale_type morale_vomited( "morale_vomited" );
 static const move_mode_id move_mode_prone( "prone" );
 static const move_mode_id move_mode_walk( "walk" );
 static const trait_id trait_CHLOROMORPH( "CHLOROMORPH" );
@@ -235,6 +240,20 @@ void Character::wake_up()
 
     const bool was_sleeping = has_effect( effect_sleep );
 
+    if( was_sleeping ) {
+        // alarm was set and player hasn't slept through the alarm.
+        if( has_effect( effect_alarm_clock ) && !has_effect( effect_slept_through_alarm ) ) {
+            add_msg_if_player( _( "It looks like you woke up before your alarm." ) );
+            // effects will be removed below.
+        } else if( has_effect( effect_slept_through_alarm ) ) {
+            if( has_flag( json_flag_ALARMCLOCK ) ) {
+                add_msg_if_player( m_warning, _( "It looks like you've slept through your internal alarm…" ) );
+            } else {
+                add_msg_if_player( m_warning, _( "It looks like you've slept through the alarm…" ) );
+            }
+        }
+    }
+
     // Do not remove effect_sleep or effect_alarm_clock now otherwise it invalidates an effect
     // iterator in player::process_effects().
     // We just set it for later removal (also happening in player::process_effects(), so no side
@@ -266,6 +285,18 @@ void Character::wake_up()
 void Character::vomit()
 {
     const units::volume stomach_contents_before_vomit = stomach.contains();
+    if( stomach_contents_before_vomit != 0_ml ) {
+        // Remove all joy from previously eaten food and apply the penalty
+        rem_morale( morale_food_good );
+        rem_morale( morale_food_hot );
+        // bears must suffer too
+        rem_morale( morale_honey );
+        // 1.5 times longer
+        add_morale( morale_vomited, -2 * units::to_milliliter( stomach_contents_before_vomit / 50 ), -40,
+                    90_minutes, 45_minutes, false );
+    } else {
+        add_msg_if_player( m_warning, _( "You retched, but your stomach is empty." ) );
+    }
     get_event_bus().send<event_type::throws_up>( getID() );
 
     if( stomach_contents_before_vomit != 0_ml ) {
@@ -303,6 +334,11 @@ void Character::vomit()
     if( stomach_contents_before_vomit > 0_ml ) {
         wake_up();
     }
+}
+
+void Character::clear_nutrition()
+{
+    consumption_history.clear();
 }
 
 /// Returns a weighted list of all mutation categories with current blood vitamin levels

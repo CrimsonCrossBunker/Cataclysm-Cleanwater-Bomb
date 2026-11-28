@@ -612,6 +612,21 @@ bool Character::has_flag( const json_character_flag &flag ) const
            has_mabuff_flag( flag );
 }
 
+bionic *Character::bionic_by_invlet( const int ch )
+{
+    // space is a special case for unassigned
+    if( ch == ' ' ) {
+        return nullptr;
+    }
+
+    for( bionic &elem : *my_bionics ) {
+        if( elem.invlet == ch ) {
+            return &elem;
+        }
+    }
+    return nullptr;
+}
+
 int Character::count_flag( const json_character_flag &flag ) const
 {
     // If this is a performance problem create a map of flags stored for a character and updated on trait, mutation, bionic add/remove, activate/deactivate, effect gain/loss
