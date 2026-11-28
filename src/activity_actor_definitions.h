@@ -1942,6 +1942,10 @@ class mine_activity_actor : public activity_actor
         JsonObject deserialize_base( JsonValue &jsin );
 
     protected:
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
+        void set_resume_values_internal( const activity_actor &other,
+                                         const Character &who ) override;
         item_location mining_tool;
         tripoint_abs_ms mined_location;
         time_duration mining_duration;
@@ -2098,8 +2102,23 @@ class consume_activity_actor : public activity_actor
          */
         bool can_resume_with_internal( const activity_actor &other, const Character & ) const override {
             const consume_activity_actor &c_actor = static_cast<const consume_activity_actor &>( other );
+            if( view_only || c_actor.view_only || server_owned != c_actor.server_owned ||
+                was_canceled != c_actor.was_canceled ) {
+                return false;
+            }
+            if( server_owned ) {
+                return consume_location == c_actor.consume_location &&
+                       allow_consequences == c_actor.allow_consequences &&
+                       allow_theft == c_actor.allow_theft &&
+                       vehicle_owner == c_actor.vehicle_owner &&
+                       owned_source.kind == c_actor.owned_source.kind &&
+                       owned_source.position == c_actor.owned_source.position &&
+                       owned_source.path == c_actor.owned_source.path &&
+                       owned_source.vehicle == c_actor.owned_source.vehicle &&
+                       owned_source.cargo == c_actor.owned_source.cargo;
+            }
             return consume_location == c_actor.consume_location &&
-                   was_canceled == c_actor.was_canceled && &consume_item == &c_actor.consume_item;
+                   ( consume_location || consume_item.same_snapshot( c_actor.consume_item ) );
         }
     public:
         explicit consume_activity_actor( const item_location &consume_location,
@@ -2550,13 +2569,7 @@ class harvest_activity_actor : public activity_actor
         bool auto_forage = false;
 
         bool can_resume_with_internal( const activity_actor &other,
-                                       const Character &/*who*/ ) const override {
-            const harvest_activity_actor &actor = static_cast<const harvest_activity_actor &>
-                                                  ( other );
-            return target == actor.target && auto_forage == actor.auto_forage &&
-                   operator_id == actor.operator_id && harvest == actor.harvest &&
-                   exam_furn == actor.exam_furn && nectar == actor.nectar;
-        }
+                                       const Character &who ) const override;
 };
 
 
@@ -3354,6 +3367,11 @@ class vehicle_activity_actor : public activity_actor
         //targets[0]
         item_location refill_location;
 
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
+        void set_resume_values_internal( const activity_actor &other,
+                                         const Character &who ) override;
+
 };
 
 
@@ -3880,7 +3898,9 @@ class chop_logs_activity_actor : public activity_actor
 {
     public:
         chop_logs_activity_actor() = default;
-        chop_logs_activity_actor( int moves, const item_location &tool ) : moves( moves ), tool( tool ) {}
+        chop_logs_activity_actor( int moves, const item_location &tool,
+                                  std::optional<owned_tool_activity_source> owned_source = std::nullopt ) :
+            moves( moves ), tool( tool ), source( std::move( owned_source ) ) {}
 
         const activity_id &get_type() const override {
             static const activity_id ACT_CHOP_LOGS( "ACT_CHOP_LOGS" );
@@ -3900,6 +3920,10 @@ class chop_logs_activity_actor : public activity_actor
 
     private:
         bool continue_work( player_activity &act, Character &who );
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
+        void set_resume_values_internal( const activity_actor &other,
+                                         const Character &who ) override;
         int moves = 0;
         item_location tool;
         std::optional<owned_tool_activity_source> source;
@@ -3941,8 +3965,9 @@ class chop_tree_activity_actor : public activity_actor
 {
     public:
         chop_tree_activity_actor() = default;
-        chop_tree_activity_actor( int moves, const item_location &tool, bool automatic = false ) :
-            moves( moves ), tool( tool ), automatic( automatic ) {}
+        chop_tree_activity_actor( int moves, const item_location &tool, bool automatic = false,
+                                  std::optional<owned_tool_activity_source> owned_source = std::nullopt ) :
+            moves( moves ), tool( tool ), source( std::move( owned_source ) ), automatic( automatic ) {}
 
         const activity_id &get_type() const override {
             static const activity_id ACT_CHOP_TREE( "ACT_CHOP_TREE" );
@@ -3970,6 +3995,10 @@ class chop_tree_activity_actor : public activity_actor
 
     private:
         bool continue_work( player_activity &act, Character &who );
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
+        void set_resume_values_internal( const activity_actor &other,
+                                         const Character &who ) override;
         int moves = 0;
         item_location tool;
         std::optional<owned_tool_activity_source> source;
@@ -3982,7 +4011,9 @@ class churn_activity_actor : public activity_actor
 {
     public:
         churn_activity_actor() = default;
-        churn_activity_actor( int moves, const item_location &tool ) : moves( moves ), tool( tool ) {}
+        churn_activity_actor( int moves, const item_location &tool,
+                              std::optional<owned_tool_activity_source> owned_source = std::nullopt ) :
+            moves( moves ), tool( tool ), source( std::move( owned_source ) ) {}
 
         const activity_id &get_type() const override {
             static const activity_id ACT_CHURN( "ACT_CHURN" );
@@ -4002,6 +4033,10 @@ class churn_activity_actor : public activity_actor
 
     private:
         bool continue_work( player_activity &act, Character &who );
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
+        void set_resume_values_internal( const activity_actor &other,
+                                         const Character &who ) override;
         int moves = 0;
         item_location tool;
         std::optional<owned_tool_activity_source> source;
@@ -4076,7 +4111,9 @@ class clear_rubble_activity_actor : public activity_actor
 {
     public:
         clear_rubble_activity_actor() = default;
-        explicit clear_rubble_activity_actor( int moves ) : moves( moves ) {}
+        explicit clear_rubble_activity_actor( int moves,
+                                              std::optional<tripoint_abs_ms> target = std::nullopt ) :
+            moves( moves ), target( target ) {}
 
         const activity_id &get_type() const override {
             static const activity_id ACT_CLEAR_RUBBLE( "ACT_CLEAR_RUBBLE" );
@@ -4095,7 +4132,10 @@ class clear_rubble_activity_actor : public activity_actor
         static std::unique_ptr<activity_actor> deserialize( JsonValue &jsin );
 
     private:
-        int moves;
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
+        int moves = 0;
+        std::optional<tripoint_abs_ms> target;
 };
 
 class disable_activity_actor : public activity_actor
@@ -4278,6 +4318,10 @@ class mend_item_activity_actor : public activity_actor
 
     private:
         mend_item_activity_actor() = default;
+        bool can_resume_with_internal( const activity_actor &other,
+                                       const Character &who ) const override;
+        void set_resume_values_internal( const activity_actor &other,
+                                         const Character &who ) override;
         time_duration initial_moves; // NOLINT(cata-serialize)
         item_location mended_item;
         fault_id mended_fault;

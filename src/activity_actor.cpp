@@ -9011,6 +9011,20 @@ void harvest_activity_actor::start( player_activity &act, Character &who )
     act.moves_left = act.moves_total;
 }
 
+bool harvest_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character &who ) const
+{
+    const harvest_activity_actor &actor = static_cast<const harvest_activity_actor &>( other );
+    return target == actor.target && auto_forage == actor.auto_forage &&
+           ( !operator_id.is_valid() || operator_id == who.getID() ) &&
+           ( !actor.operator_id.is_valid() || !operator_id.is_valid() ||
+             operator_id == actor.operator_id ) &&
+           ( !surface || surface->matches( get_map() ) ) &&
+           ( actor.harvest.is_null() ||
+             ( harvest == actor.harvest && exam_furn == actor.exam_furn &&
+               nectar == actor.nectar ) );
+}
+
 void harvest_activity_actor::do_turn( player_activity &act, Character &who )
 {
     continue_work( act, who );
@@ -12701,6 +12715,23 @@ void churn_activity_actor::start( player_activity &act, Character &who )
     continue_work( act, who );
 }
 
+bool churn_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character &who ) const
+{
+    const churn_activity_actor &next = static_cast<const churn_activity_actor &>( other );
+    return source && next.source && source->operator_id == who.getID() &&
+           source->target.position == next.source->target.position &&
+           source->target.matches( get_map() ) && tool == next.tool;
+}
+
+void churn_activity_actor::set_resume_values_internal( const activity_actor &other,
+        const Character & )
+{
+    const churn_activity_actor &next = static_cast<const churn_activity_actor &>( other );
+    tool = next.tool;
+    source = next.source;
+}
+
 void churn_activity_actor::do_turn( player_activity &act, Character &who )
 {
     continue_work( act, who );
@@ -13182,6 +13213,17 @@ void clear_rubble_activity_actor::start( player_activity &act, Character & )
 {
     act.moves_total = moves;
     act.moves_left = moves;
+    if( target ) {
+        act.placement = *target;
+    }
+}
+
+bool clear_rubble_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character & ) const
+{
+    const clear_rubble_activity_actor &next =
+        static_cast<const clear_rubble_activity_actor &>( other );
+    return target && next.target && *target == *next.target;
 }
 
 void clear_rubble_activity_actor::finish( player_activity &act, Character &who )
@@ -13201,6 +13243,7 @@ void clear_rubble_activity_actor::serialize( JsonOut &jsout ) const
     jsout.start_object();
 
     jsout.member( "moves", moves );
+    jsout.member( "target", target );
 
     jsout.end_object();
 }
@@ -13212,6 +13255,7 @@ std::unique_ptr<activity_actor> clear_rubble_activity_actor::deserialize( JsonVa
     JsonObject data = jsin.get_object();
 
     data.read( "moves", actor.moves );
+    data.read( "target", actor.target );
 
     return actor.clone();
 }
@@ -13665,6 +13709,30 @@ void mend_item_activity_actor::start( player_activity &act, Character & )
 {
     act.moves_total = to_moves<int>( initial_moves );
     act.moves_left = act.moves_total;
+}
+
+bool mend_item_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character &who ) const
+{
+    const mend_item_activity_actor &next = static_cast<const mend_item_activity_actor &>( other );
+    if( mended_fault != next.mended_fault || mending_method != next.mending_method ||
+        owned_mend.has_value() != next.owned_mend.has_value() ) {
+        return false;
+    }
+    if( owned_mend ) {
+        return operator_id == who.getID() && next.operator_id == who.getID() &&
+               owned_mend->debug_toggle == next.owned_mend->debug_toggle &&
+               owned_mend->target.matches( next.owned_mend->target.source );
+    }
+    return mended_item == next.mended_item;
+}
+
+void mend_item_activity_actor::set_resume_values_internal( const activity_actor &other,
+        const Character & )
+{
+    const mend_item_activity_actor &next = static_cast<const mend_item_activity_actor &>( other );
+    owned_mend = next.owned_mend;
+    mended_item = next.mended_item;
 }
 
 void mend_item_activity_actor::finish( player_activity &act, Character &who )
@@ -14229,6 +14297,30 @@ void mine_activity_actor::start( player_activity &act, Character &who )
     start_owned_tool_activity( act, who, mining_tool, mined_location, owned_target );
 }
 
+bool mine_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character & ) const
+{
+    const mine_activity_actor &next = static_cast<const mine_activity_actor &>( other );
+    return ( !owned_target || ( owned_target->matches( get_map() ) &&
+                                owned_target->position == next.mined_location ) ) &&
+           mined_location == next.mined_location && mining_tool == next.mining_tool &&
+           mining_duration == next.mining_duration;
+}
+
+void mine_activity_actor::set_resume_values_internal( const activity_actor &other,
+        const Character &who )
+{
+    const mine_activity_actor &next = static_cast<const mine_activity_actor &>( other );
+    mining_tool = next.mining_tool;
+    mining_duration = next.mining_duration;
+    if( owned_target ) {
+        owned_target->tool_source = mining_tool ?
+                                    std::make_optional( capture_item_source( who, mining_tool ) ) : std::nullopt;
+    } else {
+        owned_target = next.owned_target;
+    }
+}
+
 void mine_activity_actor::finish( player_activity &act, Character &who )
 {
     if( !continue_owned_tool_activity( act, who, mining_tool, owned_target ) ) {
@@ -14761,6 +14853,48 @@ void vehicle_activity_actor::start( player_activity &act, Character &who )
     act.moves_left = to_moves<int>( vehicle_act_duration );
     if( owned_work ) {
         act.moves_total = act.moves_left;
+    }
+}
+
+bool vehicle_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character &who ) const
+{
+    const vehicle_activity_actor &next = static_cast<const vehicle_activity_actor &>( other );
+    if( sub_activity != next.sub_activity ||
+        ( operator_id.is_valid() && operator_id != who.getID() ) ||
+        ( next.operator_id.is_valid() && next.operator_id != who.getID() ) ||
+        vehicle_uid != next.vehicle_uid ||
+        vp_location != next.vp_location ||
+        vp_mount_location != next.vp_mount_location ||
+        vp_mount_location_opp != next.vp_mount_location_opp ||
+        vp_id != next.vp_id ||
+        owned_work.has_value() != next.owned_work.has_value() ) {
+        return false;
+    }
+    if( sub_activity != VEHICLE_INSTALL && sub_activity != VEHICLE_UNPLUG &&
+        part_uid != next.part_uid ) {
+        return false;
+    }
+    if( sub_activity == VEHICLE_REFILL && refill_location != next.refill_location ) {
+        return false;
+    }
+    if( owned_work &&
+        ( owned_work->mount != next.owned_work->mount ||
+          owned_work->variant != next.owned_work->variant ||
+          owned_work->direction != next.owned_work->direction ) ) {
+        return false;
+    }
+    return true;
+}
+
+void vehicle_activity_actor::set_resume_values_internal( const activity_actor &other,
+        const Character & )
+{
+    const vehicle_activity_actor &next = static_cast<const vehicle_activity_actor &>( other );
+    vp_index = next.vp_index;
+    refill_location = next.refill_location;
+    if( next.owned_work ) {
+        owned_work = next.owned_work;
     }
 }
 

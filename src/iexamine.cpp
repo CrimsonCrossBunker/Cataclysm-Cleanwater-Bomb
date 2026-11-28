@@ -1684,7 +1684,7 @@ void iexamine::rubble( Character &you, const tripoint_bub_ms &examp )
         !query_yn( _( "Clear up that %s?" ), here.furnname( examp ) ) ) {
         return;
     }
-    you.assign_activity( clear_rubble_activity_actor( moves ) );
+    you.assign_activity( clear_rubble_activity_actor( moves, here.get_abs( examp ) ) );
     you.activity.placement = here.get_abs( examp );
 }
 

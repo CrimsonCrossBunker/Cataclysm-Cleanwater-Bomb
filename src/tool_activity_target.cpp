@@ -420,7 +420,7 @@ bool start_tilling_work( Character &who, const item_location &tool,
                !tool->type->can_use( "MAKEMOUND" ) || !tool->ammo_sufficient( &who, "MAKEMOUND" ) ) {
         return false;
     }
-    player_activity proposed( churn_activity_actor( 18000, tool ) );
+    player_activity proposed( churn_activity_actor( 18000, tool, source ) );
     proposed.placement = position;
     proposed.set_execution( activity_execution::authoritative );
     const character_action_guard lifetime( who );
