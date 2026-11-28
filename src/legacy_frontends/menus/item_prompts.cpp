@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "avatar.h"
 #include "character.h"
 #include "game_inventory.h"
 #include "legacy_frontends/ui_prompt_hook.h"
@@ -478,6 +479,11 @@ drop_locations prompt_item_multiselect_nearby(
         return {};
     }
     return inv_s.execute();
+}
+
+bool is_inventory_key_bound_for_avatar( const char ch )
+{
+    return inventory_selector( get_avatar() ).action_bound_to_key( ch ) != "ERROR";
 }
 
 } // namespace ccb::legacy_frontends::menus

@@ -336,7 +336,7 @@ static void decorate_panel( std::string_view name, const catacurses::window &w )
     const std::string_view title = name;
     static const char *title_suffix = " ";
     static const std::string full_title = string_format( "%s%s%s",
-                                          title_prefix, title, title_suffix );
+        title_prefix, title, title_suffix );
     const int start_pos = center_text_pos( full_title, 0, getmaxx( w ) - 1 );
     mvwprintz( w, point( start_pos, 0 ), c_white, title_prefix );
     wprintz( w, c_light_red, title );
@@ -596,7 +596,7 @@ void panel_manager::deserialize( const JsonArray &ja )
         auto &layout = cur_layout->second.panels();
         auto it = layout.begin();
         std::vector<std::pair<std::string, bool>>
-                                               saved_entries;
+        saved_entries;
 
         for( JsonObject joPanel : joLayout.get_array( "panels" ) ) {
             std::string id = joPanel.get_string( "name" );
@@ -725,14 +725,14 @@ static void draw_center_win( catacurses::window &w, int col_width, const input_c
     werase( w );
     // NOLINTNEXTLINE(cata-use-named-point-constants)
     mvwprintz( w, point( 1, 0 ), c_light_green, trunc_ellipse( ctxt.get_desc( "TOGGLE_PANEL" ),
-               col_width - 1 ) + ":" );
+            col_width - 1 ) + ":" );
     // NOLINTNEXTLINE(cata-use-named-point-constants)
     mvwprintz( w, point( 1, 1 ), c_white, _( "Toggle panels on/off" ) );
     mvwprintz( w, point( 1, 2 ), c_light_green, trunc_ellipse( ctxt.get_desc( "MOVE_PANEL" ),
-               col_width - 1 ) + ":" );
+            col_width - 1 ) + ":" );
     mvwprintz( w, point( 1, 3 ), c_white, _( "Change display order" ) );
     mvwprintz( w, point( 1, 4 ), c_light_green, trunc_ellipse( ctxt.get_desc( "QUIT" ),
-               col_width - 1 ) + ":" );
+            col_width - 1 ) + ":" );
     mvwprintz( w, point( 1, 5 ), c_white, _( "Exit" ) );
 
     if( left_panel ) {

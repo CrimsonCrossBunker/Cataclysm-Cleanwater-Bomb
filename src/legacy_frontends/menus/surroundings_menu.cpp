@@ -13,6 +13,13 @@
 #include <tuple>
 #include <utility>
 
+#include "action.h"
+#if defined(TILES)
+    #include "adaptive_imgui_dialog.h"
+#endif
+#if defined(__ANDROID__)
+    #include "android_ui_mode.h"
+#endif
 #include "avatar.h"
 #include "avatar_action.h"
 #include "cata_imgui.h"
@@ -26,11 +33,13 @@
 #include "debug.h"
 #include "enum_traits.h"
 #include "enums.h"
+#include "flag.h"
 #include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "game_ui.h"
 #include "input_context.h"
+#include "input_enums.h"
 #include "input_popup.h"
 #include "item.h"
 #include "item_contents.h"
@@ -39,17 +48,23 @@
 #include "map.h"
 #include "map_entity_stack.h"
 #include "mapdata.h"
+#include "memory_fast.h"
 #include "messages.h"
 #include "monster.h"
+#ifdef MP_ENABLED
+    #include "mp_gamestate.h"
+#endif
 #include "npc.h"
 #include "options.h"
 #include "output.h"
 #include "panels.h"
 #include "point.h"
+#include "popup.h"
 #if defined(TILES)
     #include "render3d.h"
 #endif
 #include "safemode_ui.h"
+#include "sling.h"
 #include "string_formatter.h"
 #include "text.h"
 #include "translation.h"
@@ -58,6 +73,7 @@
 #include "ui_extended_description.h"
 #include "ui_iteminfo.h"
 #include "ui_manager.h"
+#include "uilist.h"
 #include "uistate.h"
 
 static const trait_id trait_INATTENTIVE( "INATTENTIVE" );
@@ -164,7 +180,7 @@ static void move_selection( T &data, const int amount )
     if( amount > 0 && it == data.filtered_list.end() - 1 ) {
         data.selected_entry = *data.filtered_list.begin();
     } else if( ( amount < 0 && it == data.filtered_list.begin() ) || ( amount > 0 &&
-               amount > std::distance( it, data.filtered_list.end() - 1 ) ) ) {
+            amount > std::distance( it, data.filtered_list.end() - 1 ) ) ) {
         data.selected_entry = *data.filtered_list.rbegin();
     } else if( amount < 0 && amount < std::distance( it, data.filtered_list.begin() ) ) {
         data.selected_entry = *data.filtered_list.begin();
@@ -344,7 +360,7 @@ void item_tab_data::apply_filter()
     // then apply priorities
     priority_plus_end = list_filter_high_priority( filtered_list, uistate.list_item_priority );
     priority_minus_start = list_filter_low_priority( filtered_list, priority_plus_end + 1,
-                           uistate.list_item_downvote );
+        uistate.list_item_downvote );
 }
 
 int item_tab_data::get_max_entity_width()
@@ -762,8 +778,8 @@ cataimgui::bounds surroundings_menu::get_bounds()
 {
     // todo: calculate correct creature text width
     int wanted_width = dist_width + std::max( { item_data.get_max_entity_width(),
-                       monster_data.get_max_entity_width(),
-                       terfurn_data.get_max_entity_width() } );
+        monster_data.get_max_entity_width(),
+        terfurn_data.get_max_entity_width() } );
     width = clamp( wanted_width, min_width, TERMX / 3 );
     // hide info panel on small displays
     info_height = TERMY > 30 ? std::min( 25, TERMY / 2 ) : 0;
@@ -920,7 +936,7 @@ void surroundings_menu::draw_item_tab()
                     // FIXME: these width calculations somehow work for variable-width but not for fixed-width fonts
                     ImFont *font = ImGui::GetFont();
                     float newness_str_width = font->CalcTextSizeA( ImGui::GetFontSize(), FLT_MAX, 0.f,
-                                              newness_str.c_str() ).x + ImGui::GetStyle().ItemSpacing.x;
+                        newness_str.c_str() ).x + ImGui::GetStyle().ItemSpacing.x;
                     float wrap_width_subtrahend = ImGui::GetStyle().ItemSpacing.x;
                     if( highlight_new && !newness_str.empty() ) {
                         wrap_width_subtrahend += newness_str_width;
@@ -993,7 +1009,7 @@ void surroundings_menu::draw_monster_tab()
                             get_hotkey_buttons_height( &monster_data ) - total_menu_padding( info_height > 0 );
         const int num_cols = 5;
         if( ImGui::BeginTable( "monsters", num_cols, ImGuiTableFlags_ScrollY, ImVec2( 0.0f,
-                               list_height ) ) ) {
+                list_height ) ) ) {
             float sees_col_width = str_width_to_pixels( 1 );
             float health_col_width = str_width_to_pixels( 5 );
             float att_col_width = str_width_to_pixels( 12 );
@@ -1125,7 +1141,7 @@ void surroundings_menu::draw_terfurn_tab()
                             get_hotkey_buttons_height( &terfurn_data ) - total_menu_padding( info_height > 0 );
         const int num_cols = 2;
         if( ImGui::BeginTable( "terfurn", num_cols, ImGuiTableFlags_ScrollY, ImVec2( 0.0f,
-                               list_height ) ) ) {
+                list_height ) ) ) {
             float dir_col_width = str_width_to_pixels( dist_width );
             float name_col_width = ImGui::GetContentRegionAvail().x - dir_col_width -
                                    total_cell_padding( num_cols );
@@ -1515,7 +1531,7 @@ void surroundings_menu::change_selected_tab_sorting()
 
 // todo: better solution for this
 std::vector<std::unordered_set<std::string>> surroundings_menu::get_shown_hotkeys(
-            const tab_data *tab )
+    const tab_data *tab )
 {
     std::vector<std::unordered_set<std::string>> ret;
     for( const std::unordered_set<std::string> &group : tab->hotkey_groups ) {
@@ -1614,4 +1630,743 @@ float surroundings_menu::get_hotkey_buttons_height( const tab_data *tab )
                         ImGui::GetStyle().ItemSpacing.y;
 
     return lines * line_height;
+}
+
+action_id get_movement_action_from_delta( const tripoint_rel_ms &d, const iso_rotate rot )
+{
+    point_rel_ms xy = d.xy();
+    bool iso_mode = rot == iso_rotate::yes && g->is_tileset_isometric();
+#if defined(TILES)
+    if( rot == iso_rotate::yes ) {
+        if( render3d::camera_map_to_screen_delta( xy.x(), xy.y() ) ) {
+            iso_mode = false;
+        }
+    }
+#endif
+    if( xy == point_rel_ms::north ) {
+        return iso_mode ? ACTION_MOVE_FORTH_LEFT : ACTION_MOVE_FORTH;
+    } else if( xy == point_rel_ms::north_east ) {
+        return iso_mode ? ACTION_MOVE_FORTH : ACTION_MOVE_FORTH_RIGHT;
+    } else if( xy == point_rel_ms::east ) {
+        return iso_mode ? ACTION_MOVE_FORTH_RIGHT : ACTION_MOVE_RIGHT;
+    } else if( xy == point_rel_ms::south_east ) {
+        return iso_mode ? ACTION_MOVE_RIGHT : ACTION_MOVE_BACK_RIGHT;
+    } else if( xy == point_rel_ms::south ) {
+        return iso_mode ? ACTION_MOVE_BACK_RIGHT : ACTION_MOVE_BACK;
+    } else if( xy == point_rel_ms::south_west ) {
+        return iso_mode ? ACTION_MOVE_BACK : ACTION_MOVE_BACK_LEFT;
+    } else if( xy == point_rel_ms::west ) {
+        return iso_mode ? ACTION_MOVE_BACK_LEFT : ACTION_MOVE_LEFT;
+    } else if( xy == point_rel_ms::north_west ) {
+        return iso_mode ? ACTION_MOVE_LEFT : ACTION_MOVE_FORTH_LEFT;
+    }
+
+    if( d.z() == -1 ) {
+        return ACTION_MOVE_DOWN;
+    } else if( d.z() == 1 ) {
+        return ACTION_MOVE_UP;
+    }
+
+    return ACTION_NULL;
+}
+
+point_rel_ms get_delta_from_movement_action( const action_id act, const iso_rotate rot )
+{
+    point_rel_ms delta;
+    switch( act ) {
+        case ACTION_MOVE_FORTH:
+            delta = point_rel_ms::north;
+            break;
+        case ACTION_MOVE_FORTH_RIGHT:
+            delta = point_rel_ms::north_east;
+            break;
+        case ACTION_MOVE_RIGHT:
+            delta = point_rel_ms::east;
+            break;
+        case ACTION_MOVE_BACK_RIGHT:
+            delta = point_rel_ms::south_east;
+            break;
+        case ACTION_MOVE_BACK:
+            delta = point_rel_ms::south;
+            break;
+        case ACTION_MOVE_BACK_LEFT:
+            delta = point_rel_ms::south_west;
+            break;
+        case ACTION_MOVE_LEFT:
+            delta = point_rel_ms::west;
+            break;
+        case ACTION_MOVE_FORTH_LEFT:
+            delta = point_rel_ms::north_west;
+            break;
+        default:
+            return point_rel_ms::zero;
+    }
+    if( rot == iso_rotate::yes ) {
+#if defined(TILES)
+        if( render3d::camera_screen_to_map_delta( delta.x(), delta.y() ) ) {
+            return delta;
+        }
+#endif
+        if( g->is_tileset_isometric() ) {
+            switch( act ) {
+                case ACTION_MOVE_FORTH:
+                    return point_rel_ms::north_east;
+                case ACTION_MOVE_FORTH_RIGHT:
+                    return point_rel_ms::east;
+                case ACTION_MOVE_RIGHT:
+                    return point_rel_ms::south_east;
+                case ACTION_MOVE_BACK_RIGHT:
+                    return point_rel_ms::south;
+                case ACTION_MOVE_BACK:
+                    return point_rel_ms::south_west;
+                case ACTION_MOVE_BACK_LEFT:
+                    return point_rel_ms::west;
+                case ACTION_MOVE_LEFT:
+                    return point_rel_ms::north_west;
+                case ACTION_MOVE_FORTH_LEFT:
+                    return point_rel_ms::north;
+                default:
+                    break;
+            }
+        }
+    }
+    return delta;
+}
+
+#if defined(__ANDROID__)
+static bool dangerous_menu_action( const int action )
+{
+    return action == ACTION_QUICKLOAD || action == ACTION_QUIT_TO_SNAPSHOT ||
+           action == ACTION_SUICIDE;
+}
+#endif
+
+static int query_action_menu_entries( const std::string &title,
+                                      const std::vector<uilist_entry> &entries,
+                                      const std::string &hud_scene_id = std::string(),
+                                      const std::string &hud_scene_title = std::string() )
+{
+#if defined(__ANDROID__)
+    if( android_ui_mode::is_new_ui_build() ) {
+        std::vector<adaptive_imgui_dialog::entry> imgui_entries;
+        imgui_entries.reserve( entries.size() );
+        for( const uilist_entry &entry : entries ) {
+            imgui_entries.push_back( { entry.txt, entry.desc, entry.enabled,
+                                       dangerous_menu_action( entry.retval ) } );
+        }
+        const std::optional<int> selected = adaptive_imgui_dialog::select(
+                                                title, imgui_entries, std::string(), 0,
+                                                hud_scene_id, hud_scene_title );
+        return selected ? entries[*selected].retval : -1;
+    }
+#endif
+    ( void )hud_scene_id;
+    ( void )hud_scene_title;
+    uilist menu;
+    menu.settext( title );
+    menu.entries = entries;
+    menu.query();
+    return menu.ret;
+}
+
+action_id handle_interact( map &here, const tripoint_bub_ms &pos )
+{
+    const input_context ctxt = get_default_mode_input_context();
+
+    std::vector<action_id> valid_actions;
+    static const std::vector<action_id> check_actions = {
+        ACTION_EXAMINE,
+        ACTION_PICKUP,
+        ACTION_OPEN,
+        ACTION_CLOSE,
+        ACTION_BUTCHER,
+        ACTION_CHAT,
+        ACTION_MOVE_UP,
+        ACTION_MOVE_DOWN
+    };
+
+    for( action_id act : check_actions ) {
+        if( can_interact_at( act, here, pos ) ) {
+            valid_actions.push_back( act );
+        }
+    }
+
+    if( valid_actions.empty() ) {
+        return ACTION_NULL;
+    }
+
+    if( valid_actions.size() == 1 ) {
+        return valid_actions.front();
+    }
+
+    std::vector<uilist_entry> entries;
+    entries.reserve( valid_actions.size() );
+    for( action_id act : valid_actions ) {
+        entries.emplace_back( act, true, hotkey_for_action( act, 1 ),
+                              ctxt.get_action_name( action_ident( act ) ) );
+    }
+
+    const int selected = query_action_menu_entries(
+                             _( "Actions for this tile" ), entries,
+                             "gameplay.interact", _( "Actions for this tile" ) );
+    if( selected < 0 ) {
+        return ACTION_NULL;
+    }
+
+    return static_cast<action_id>( selected );
+}
+
+action_id handle_action_menu( map &here )
+{
+    const input_context ctxt = get_default_mode_input_context();
+    std::string catgname;
+    const auto category_name = []( const std::string & category_id ) -> std::string {
+        if( category_id == "look" )
+        {
+            return _( "Look" );
+        }
+        if( category_id == "interact" )
+        {
+            return _( "Interact" );
+        }
+        if( category_id == "inventory" )
+        {
+            return _( "Inventory" );
+        }
+        if( category_id == "combat" )
+        {
+            return _( "Combat" );
+        }
+        if( category_id == "craft" )
+        {
+            return _( "Craft" );
+        }
+        if( category_id == "info" )
+        {
+            return _( "Info" );
+        }
+        if( category_id == "misc" )
+        {
+            return _( "Misc" );
+        }
+        if( category_id == "debug" )
+        {
+            return _( "Debug" );
+        }
+        return category_id;
+    };
+
+#define REGISTER_ACTION( name ) entries.emplace_back( name, true, hotkey_for_action( name, 1 ), \
+        ctxt.get_action_name( action_ident( name ) ) );
+#define REGISTER_CATEGORY( id )  categories_by_int[last_category] = id; \
+    catgname = category_name( id ); \
+    catgname += "…"; \
+    entries.emplace_back( last_category, true, -1, catgname ); \
+    last_category++;
+
+    std::map<action_id, int> action_weightings;
+
+    Character &player_character = get_player_character();
+    if( !player_character.get_hostile_creatures( MAX_VIEW_DISTANCE ).empty() ) {
+        if( !player_character.controlling_vehicle ) {
+            action_weightings[ACTION_CYCLE_MOVE] = 400;
+            action_weightings[ACTION_CYCLE_MOVE_REVERSE] = 400;
+        }
+        const item_location weapon = player_character.get_wielded_item();
+        if( weapon && ( weapon->is_gun() || is_sling_launcher( *weapon ) ||
+                        weapon->has_flag( flag_REACH_ATTACK ) ) ) {
+            action_weightings[ACTION_FIRE] = 350;
+        }
+    }
+
+    if( player_character.is_running() ) {
+        action_weightings[ACTION_TOGGLE_RUN] = 300;
+    }
+    if( player_character.is_crouching() ) {
+        action_weightings[ACTION_TOGGLE_CROUCH] = 300;
+    }
+    if( player_character.is_prone() ) {
+        action_weightings[ACTION_TOGGLE_PRONE] = 300;
+    }
+
+    if( here.veh_at( player_character.pos_bub() ) ) {
+        action_weightings[ACTION_CONTROL_VEHICLE] = 300;
+    }
+
+    for( const tripoint_bub_ms &pos : here.points_in_radius( player_character.pos_bub(), 1 ) ) {
+        if( pos != player_character.pos_bub() ) {
+            if( can_interact_at( ACTION_OPEN, here, pos ) ) {
+                action_weightings[ACTION_OPEN] = 200;
+            }
+            if( can_interact_at( ACTION_CLOSE, here, pos ) ) {
+                action_weightings[ACTION_CLOSE] = 200;
+            }
+            if( can_interact_at( ACTION_EXAMINE, here, pos ) ) {
+                action_weightings[ACTION_EXAMINE] = 200;
+            }
+        } else {
+            if( can_interact_at( ACTION_BUTCHER, here, pos ) ) {
+                action_weightings[ACTION_BUTCHER] = 200;
+            }
+            if( can_interact_at( ACTION_MOVE_UP, here, pos ) ) {
+                action_weightings[ACTION_MOVE_UP] = 200;
+            }
+            if( can_interact_at( ACTION_MOVE_DOWN, here, pos ) ) {
+                action_weightings[ACTION_MOVE_DOWN] = 200;
+            }
+        }
+    }
+
+    if( player_character.hauling ) {
+        action_weightings[ACTION_HAUL_TOGGLE] = 300;
+    }
+
+    std::vector<std::pair<action_id, int>> sorted_pairs;
+    std::copy( action_weightings.begin(), action_weightings.end(),
+               std::back_inserter<std::vector<std::pair<action_id, int>>>( sorted_pairs ) );
+    std::reverse( sorted_pairs.begin(), sorted_pairs.end() );
+
+    std::string category = "back";
+
+    while( true ) {
+        std::vector<uilist_entry> entries;
+        uilist_entry *entry;
+        std::map<int, std::string> categories_by_int;
+        int last_category = NUM_ACTIONS + 1;
+
+        if( category == "back" ) {
+            for( auto it = sorted_pairs.begin(); it != sorted_pairs.end(); ++it ) {
+                if( it->second >= 200 ) {
+                    REGISTER_ACTION( it->first );
+                }
+            }
+
+            std::set<std::string> registered_categories;
+            const auto register_category = [&]( const std::string & category_id ) {
+                if( registered_categories.insert( category_id ).second ) {
+                    REGISTER_CATEGORY( category_id );
+                }
+            };
+            register_category( "look" );
+            register_category( "interact" );
+            register_category( "inventory" );
+            register_category( "combat" );
+            register_category( "craft" );
+            register_category( "info" );
+            register_category( "misc" );
+            if( hotkey_for_action( ACTION_QUICKSAVE, 1 ).has_value() ) {
+                REGISTER_ACTION( ACTION_QUICKSAVE );
+            }
+            REGISTER_ACTION( ACTION_SAVE );
+            if( hotkey_for_action( ACTION_QUICKLOAD, 1 ).has_value() ) {
+                REGISTER_ACTION( ACTION_QUICKLOAD );
+            }
+            if( hotkey_for_action( ACTION_SUICIDE, 1 ).has_value() ) {
+                REGISTER_ACTION( ACTION_SUICIDE );
+            }
+            REGISTER_ACTION( ACTION_HELP );
+            if( ( entry = &entries.back() ) ) {
+                entry->txt += "…";
+            }
+            if( hotkey_for_action( ACTION_DEBUG, 1 ).has_value() ) {
+                register_category( "debug" );
+                if( ( entry = &entries.back() ) ) {
+                    entry->hotkey = hotkey_for_action( ACTION_DEBUG, 1 );
+                }
+            }
+        } else if( category == "look" ) {
+            REGISTER_ACTION( ACTION_LOOK );
+            REGISTER_ACTION( ACTION_PEEK );
+            REGISTER_ACTION( ACTION_LIST_ITEMS );
+            REGISTER_ACTION( ACTION_ZONES );
+            REGISTER_ACTION( ACTION_MAP );
+            REGISTER_ACTION( ACTION_SKY );
+        } else if( category == "inventory" ) {
+            REGISTER_ACTION( ACTION_INVENTORY );
+            REGISTER_ACTION( ACTION_ADVANCEDINV );
+            REGISTER_ACTION( ACTION_SORT_ARMOR );
+            REGISTER_ACTION( ACTION_DIR_DROP );
+            REGISTER_ACTION( ACTION_INSERT_ITEM );
+            REGISTER_ACTION( ACTION_UNLOAD_CONTAINER );
+            REGISTER_ACTION( ACTION_DROP );
+            REGISTER_ACTION( ACTION_COMPARE );
+            REGISTER_ACTION( ACTION_ORGANIZE );
+            REGISTER_ACTION( ACTION_USE );
+            REGISTER_ACTION( ACTION_WEAR );
+            REGISTER_ACTION( ACTION_TAKE_OFF );
+            REGISTER_ACTION( ACTION_EAT );
+            REGISTER_ACTION( ACTION_OPEN_CONSUME );
+            REGISTER_ACTION( ACTION_READ );
+            REGISTER_ACTION( ACTION_WIELD );
+            REGISTER_ACTION( ACTION_UNLOAD );
+        } else if( category == "debug" ) {
+            REGISTER_ACTION( ACTION_DEBUG );
+            if( ( entry = &entries.back() ) ) {
+                entry->txt += "…";
+            }
+#if !defined(TILES)
+            REGISTER_ACTION( ACTION_TOGGLE_FULLSCREEN );
+#endif
+#if defined(TILES)
+            REGISTER_ACTION( ACTION_TOGGLE_PIXEL_MINIMAP );
+            REGISTER_ACTION( ACTION_RELOAD_TILESET );
+            REGISTER_ACTION( ACTION_TOGGLE_PREVENT_OCCLUSION );
+#endif // TILES
+            REGISTER_ACTION( ACTION_TOGGLE_PANEL_ADM );
+            REGISTER_ACTION( ACTION_DISPLAY_SCENT );
+            REGISTER_ACTION( ACTION_DISPLAY_SCENT_TYPE );
+            REGISTER_ACTION( ACTION_DISPLAY_TEMPERATURE );
+            REGISTER_ACTION( ACTION_DISPLAY_SNOW_DEPTH );
+            REGISTER_ACTION( ACTION_DISPLAY_VEHICLE_AI );
+            REGISTER_ACTION( ACTION_DISPLAY_VISIBILITY );
+            REGISTER_ACTION( ACTION_DISPLAY_LIGHTING );
+            REGISTER_ACTION( ACTION_DISPLAY_TRANSPARENCY );
+            REGISTER_ACTION( ACTION_DISPLAY_RADIATION );
+            REGISTER_ACTION( ACTION_DISPLAY_NPC_ATTACK_POTENTIAL );
+            REGISTER_ACTION( ACTION_TOGGLE_DEBUG_MODE );
+        } else if( category == "interact" ) {
+            REGISTER_ACTION( ACTION_EXAMINE );
+            REGISTER_ACTION( ACTION_EXAMINE_AND_PICKUP );
+            REGISTER_ACTION( ACTION_SMASH );
+            REGISTER_ACTION( ACTION_MOVE_DOWN );
+            REGISTER_ACTION( ACTION_MOVE_UP );
+            REGISTER_ACTION( ACTION_OPEN );
+            REGISTER_ACTION( ACTION_CLOSE );
+            REGISTER_ACTION( ACTION_CHAT );
+            REGISTER_ACTION( ACTION_PICKUP );
+            REGISTER_ACTION( ACTION_PICKUP_ALL );
+            REGISTER_ACTION( ACTION_GRAB );
+            REGISTER_ACTION( ACTION_HAUL );
+            REGISTER_ACTION( ACTION_HAUL_TOGGLE );
+            REGISTER_ACTION( ACTION_BUTCHER );
+            REGISTER_ACTION( ACTION_LOOT );
+        } else if( category == "combat" ) {
+            REGISTER_ACTION( ACTION_CYCLE_MOVE );
+            REGISTER_ACTION( ACTION_RESET_MOVE );
+            REGISTER_ACTION( ACTION_TOGGLE_RUN );
+            REGISTER_ACTION( ACTION_TOGGLE_CROUCH );
+            REGISTER_ACTION( ACTION_TOGGLE_PRONE );
+            REGISTER_ACTION( ACTION_OPEN_MOVEMENT );
+            REGISTER_ACTION( ACTION_FIRE );
+            REGISTER_ACTION( ACTION_RELOAD_ITEM );
+            REGISTER_ACTION( ACTION_RELOAD_WEAPON );
+            REGISTER_ACTION( ACTION_RELOAD_WIELDED );
+            REGISTER_ACTION( ACTION_CAST_SPELL );
+            REGISTER_ACTION( ACTION_RECAST_SPELL );
+            REGISTER_ACTION( ACTION_SELECT_FIRE_MODE );
+            REGISTER_ACTION( ACTION_SELECT_DEFAULT_AMMO );
+            REGISTER_ACTION( ACTION_THROW );
+            REGISTER_ACTION( ACTION_THROW_WIELDED );
+            REGISTER_ACTION( ACTION_FIRE_BURST );
+            REGISTER_ACTION( ACTION_FIRE_SWEEP );
+            REGISTER_ACTION( ACTION_PICK_STYLE );
+            REGISTER_ACTION( ACTION_ACTIVE_TECHNIQUE );
+            REGISTER_ACTION( ACTION_TOGGLE_AUTO_TRAVEL_MODE );
+            REGISTER_ACTION( ACTION_TOGGLE_SAFEMODE );
+            REGISTER_ACTION( ACTION_TOGGLE_AUTOSAFE );
+            REGISTER_ACTION( ACTION_IGNORE_ENEMY );
+            REGISTER_ACTION( ACTION_TOGGLE_AUTO_FEATURES );
+            REGISTER_ACTION( ACTION_TOGGLE_AUTO_PULP_BUTCHER );
+            REGISTER_ACTION( ACTION_TOGGLE_AUTO_MINING );
+            REGISTER_ACTION( ACTION_TOGGLE_AUTO_FORAGING );
+        } else if( category == "craft" ) {
+            REGISTER_ACTION( ACTION_CRAFT );
+            REGISTER_ACTION( ACTION_RECRAFT );
+            REGISTER_ACTION( ACTION_LONGCRAFT );
+            REGISTER_ACTION( ACTION_CONSTRUCT );
+            REGISTER_ACTION( ACTION_DISASSEMBLE );
+        } else if( category == "info" ) {
+            REGISTER_ACTION( ACTION_PL_INFO );
+            REGISTER_ACTION( ACTION_MISSIONS );
+            REGISTER_ACTION( ACTION_FACTIONS );
+            REGISTER_ACTION( ACTION_MORALE );
+            REGISTER_ACTION( ACTION_MEDICAL );
+            REGISTER_ACTION( ACTION_BODYSTATUS );
+            REGISTER_ACTION( ACTION_MESSAGES );
+            REGISTER_ACTION( ACTION_DIARY );
+        } else if( category == "misc" ) {
+            REGISTER_ACTION( ACTION_WAIT );
+            REGISTER_ACTION( ACTION_SLEEP );
+            REGISTER_ACTION( ACTION_WORKOUT );
+            REGISTER_ACTION( ACTION_BIONICS );
+            REGISTER_ACTION( ACTION_MUTATIONS );
+            REGISTER_ACTION( ACTION_CONTROL_VEHICLE );
+            REGISTER_ACTION( ACTION_VEHICLE_TURNING_ASSIST );
+            REGISTER_ACTION( ACTION_VEHICLE_GUIDANCE );
+            REGISTER_ACTION( ACTION_ITEMACTION );
+            REGISTER_ACTION( ACTION_TOGGLE_THIEF_MODE );
+#if defined(TILES)
+            if( use_tiles ) {
+                REGISTER_ACTION( ACTION_ZOOM_OUT );
+                REGISTER_ACTION( ACTION_ZOOM_IN );
+            }
+#endif
+        }
+
+        if( category != "back" ) {
+            std::string msg = _( "Back" );
+            msg += "…";
+            entries.emplace_back( 2 * NUM_ACTIONS, true,
+                                  hotkey_for_action( ACTION_ACTIONMENU, 1 ), msg );
+        }
+
+        std::string title = _( "Actions" );
+        if( category != "back" ) {
+            catgname = uppercase_first_letter( category_name( category ) );
+            title += ": " + catgname;
+        }
+
+        const int selection = query_action_menu_entries(
+                                  title, entries, "gameplay.action_menu", _( "Actions" ) );
+
+        if( selection < 0 || selection == NUM_ACTIONS ) {
+            return ACTION_NULL;
+        } else if( selection == 2 * NUM_ACTIONS ) {
+            if( category != "back" ) {
+                category = "back";
+            } else {
+                return ACTION_NULL;
+            }
+        } else if( selection > NUM_ACTIONS ) {
+            category = categories_by_int[selection];
+        } else {
+            return static_cast<action_id>( selection );
+        }
+    }
+
+#undef REGISTER_ACTION
+#undef REGISTER_CATEGORY
+}
+
+action_id handle_main_menu()
+{
+    const input_context ctxt = get_default_mode_input_context();
+    std::vector<uilist_entry> entries;
+
+    const auto REGISTER_ACTION = [&]( action_id name, std::optional<char> kb = std::nullopt ) {
+        std::optional<input_event> hotkey = hotkey_for_action( name, 1 );
+        if( hotkey.has_value() || !kb.has_value() ) {
+            entries.emplace_back( name, true, hotkey, ctxt.get_action_name( action_ident( name ) ) );
+        } else {
+            entries.emplace_back( name, true, kb.value(), ctxt.get_action_name( action_ident( name ) ) );
+        }
+    };
+
+    REGISTER_ACTION( ACTION_HELP );
+
+    entries.emplace_back( ACTION_KEYBINDINGS, true, std::nullopt,
+                          ctxt.get_action_name( action_ident( ACTION_KEYBINDINGS ) ) );
+
+    REGISTER_ACTION( ACTION_OPTIONS );
+    REGISTER_ACTION( ACTION_TOGGLE_PANEL_ADM );
+    REGISTER_ACTION( ACTION_AUTOPICKUP );
+    REGISTER_ACTION( ACTION_AUTONOTES );
+    REGISTER_ACTION( ACTION_SAFEMODE );
+    REGISTER_ACTION( ACTION_DISTRACTION_MANAGER );
+    REGISTER_ACTION( ACTION_COLOR );
+    REGISTER_ACTION( ACTION_WORLD_MODS );
+#ifdef MP_ENABLED
+    if( !cata_mp::is_client_mode() && !cata_mp::is_server_mode() ) {
+        REGISTER_ACTION( ACTION_COOP_SESSION );
+    }
+#endif
+    REGISTER_ACTION( ACTION_ACTIONMENU );
+#if defined(__ANDROID__)
+    entries.emplace_back( ACTION_MANAGE_ANDROID_EXTRA_BUTTONS, true, std::nullopt,
+                          android_ui_mode::is_new_ui_build() ?
+                          _( "Customize Android HUD" ) : _( "Manage extra buttons" ) );
+#endif
+    REGISTER_ACTION( ACTION_QUICKSAVE );
+    REGISTER_ACTION( ACTION_SAVE );
+    REGISTER_ACTION( ACTION_SNAPSHOT_MENU );
+    REGISTER_ACTION( ACTION_QUIT_TO_SNAPSHOT );
+    if( hotkey_for_action( ACTION_DEBUG, 1, false ).has_value() ) {
+        REGISTER_ACTION( ACTION_DEBUG, 'D' );
+    }
+    REGISTER_ACTION( ACTION_QUICKLOAD );
+
+    entries.emplace_back( ACTION_EXPORT_BUG_REPORT_ARCHIVE, true, 'd',
+                          _( "Export save archive for github bug report" ) );
+
+    const int selection = query_action_menu_entries(
+                              _( "MAIN MENU" ), entries,
+                              "gameplay.main_menu", _( "MAIN MENU" ) );
+
+    if( selection < 0 || selection >= NUM_ACTIONS ) {
+        return ACTION_NULL;
+    } else {
+        return static_cast<action_id>( selection );
+    }
+}
+
+std::optional<tripoint_rel_ms> choose_direction( const std::string &message,
+        const bool allow_vertical, const bool allow_mouse, const int timeout,
+        const std::function<std::pair<bool, std::optional<tripoint_rel_ms>>(
+            const input_context &ctxt, const std::string &action )> &action_cb )
+{
+    input_context ctxt( "DEFAULTMODE", keyboard_mode::keycode );
+    if( timeout >= 0 ) {
+        ctxt.set_timeout( timeout );
+    }
+    ctxt.set_iso( true );
+    ctxt.register_directions();
+    ctxt.register_action( "pause" );
+    ctxt.register_action( "QUIT" );
+    ctxt.register_action( "HELP_KEYBINDINGS" );
+    if( allow_vertical ) {
+        ctxt.register_action( "LEVEL_UP" );
+        ctxt.register_action( "LEVEL_DOWN" );
+    }
+    if( allow_mouse ) {
+        ctxt.register_action( "COORDINATE" );
+        ctxt.register_action( "MOUSE_MOVE" );
+        ctxt.register_action( "SELECT" );
+    }
+
+    static_popup popup;
+    popup.message( allow_mouse
+                   ? _( "%s (Direction button or mouse)" )
+                   : _( "%s (Direction button)" ), message ).on_top( true );
+
+    temp_hide_advanced_inv();
+    std::string action;
+    bool done = false;
+    do {
+        ui_manager::redraw();
+        action = ctxt.handle_input();
+        if( std::optional<tripoint_rel_ms> vec = ctxt.get_direction_rel_ms( action ) ) {
+            FacingDirection &facing = get_player_character().facing;
+            if( vec->x() > 0 ) {
+                facing = FacingDirection::RIGHT;
+            } else if( vec->x() < 0 ) {
+                facing = FacingDirection::LEFT;
+            }
+            return vec;
+        } else if( action == "pause" ) {
+            return tripoint_rel_ms::zero;
+        } else if( action == "LEVEL_UP" ) {
+            return tripoint_rel_ms::above;
+        } else if( action == "LEVEL_DOWN" ) {
+            return tripoint_rel_ms::below;
+        } else if( action == "QUIT" ) {
+            done = true;
+        }
+        if( !done && action_cb ) {
+            const std::pair<bool, std::optional<tripoint_rel_ms>> ret = action_cb( ctxt, action );
+            done = ret.first;
+            if( done && ret.second.has_value()
+                && ret.second->x() <= 1 && ret.second->x() >= -1
+                && ret.second->y() <= 1 && ret.second->y() >= -1 && ( allow_vertical
+                        ? ret.second->z() <= 1 && ret.second->z() >= -1 : ret.second->z() == 0 ) ) {
+                return ret.second;
+            }
+        }
+    } while( !done );
+
+    add_msg( _( "Never mind." ) );
+    return std::nullopt;
+}
+
+std::optional<tripoint_bub_ms> choose_adjacent( const std::string &message,
+        const bool allow_vertical )
+{
+    return choose_adjacent( get_player_character().pos_bub(), message, allow_vertical );
+}
+
+std::optional<tripoint_bub_ms> choose_adjacent( const tripoint_bub_ms &pos,
+        const std::string &message, bool allow_vertical, int timeout,
+        const std::function<std::pair<bool, std::optional<tripoint_bub_ms>>(
+            const input_context &ctxt, const std::string &action )> &action_cb )
+{
+    const std::optional<tripoint_rel_ms> dir = choose_direction(
+            message, allow_vertical, true, timeout,
+    [&]( const input_context & ctxt, const std::string & action ) {
+        if( action == "SELECT" ) {
+            const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates(
+                    g->w_terrain, g->ter_view_p.raw().xy(), true );
+            if( mouse_pos ) {
+                const tripoint_rel_ms vec = *mouse_pos - pos;
+                if( vec.x() >= -1 && vec.x() <= 1
+                    && vec.y() >= -1 && vec.y() <= 1
+                    && ( allow_vertical ? vec.z() >= -1 && vec.y() <= 1 : vec.z() == 0 ) ) {
+                    return std::pair<bool, std::optional<tripoint_rel_ms>>( true, vec );
+                }
+            }
+        }
+        if( action_cb ) {
+            const std::pair<bool, std::optional<tripoint_bub_ms>> ret = action_cb( ctxt, action );
+            if( ret.second.has_value() ) {
+                return std::pair<bool, std::optional<tripoint_rel_ms>>( ret.first, *ret.second - pos );
+            } else {
+                return std::pair<bool, std::optional<tripoint_rel_ms>>( ret.first, std::nullopt );
+            }
+        }
+        return std::pair<bool, std::optional<tripoint_rel_ms>>( false, std::nullopt );
+    } );
+    if( dir ) {
+        return pos + *dir;
+    } else {
+        return std::nullopt;
+    }
+}
+
+std::optional<tripoint_bub_ms> choose_adjacent_highlight( map &here, const std::string &message,
+        const std::string &failure_message, const action_id action,
+        const bool allow_vertical, const bool allow_autoselect )
+{
+    const std::function<bool( const tripoint_bub_ms & )> f = [&action,
+        &here]( const tripoint_bub_ms & p ) {
+        return can_interact_at( action, here, p );
+    };
+    return choose_adjacent_highlight( here, message, failure_message, f, allow_vertical,
+                                      allow_autoselect );
+}
+
+std::optional<tripoint_bub_ms> choose_adjacent_highlight( map &here, const std::string &message,
+        const std::string &failure_message, const std::function<bool( const tripoint_bub_ms & )> &allowed,
+        const bool allow_vertical, const bool allow_autoselect )
+{
+    return choose_adjacent_highlight( here, get_avatar().pos_bub( here ), message, failure_message,
+                                      allowed,
+                                      allow_vertical, allow_autoselect );
+}
+
+std::optional<tripoint_bub_ms> choose_adjacent_highlight( map &here, const tripoint_bub_ms &pos,
+        const std::string &message,
+        const std::string &failure_message, const std::function<bool( const tripoint_bub_ms & )> &allowed,
+        bool allow_vertical, bool allow_autoselect )
+{
+    std::vector<tripoint_bub_ms> valid;
+    if( allowed ) {
+        for( const tripoint_bub_ms &pos : here.points_in_radius( pos, 1 ) ) {
+            if( allowed( pos ) ) {
+                valid.emplace_back( pos );
+            }
+        }
+    }
+
+    const bool auto_select = allow_autoselect && get_option<bool>( "AUTOSELECT_SINGLE_VALID_TARGET" );
+    if( valid.empty() && auto_select ) {
+        add_msg( failure_message );
+        return std::nullopt;
+    } else if( valid.size() == 1 && auto_select ) {
+        return valid.back();
+    }
+
+    shared_ptr_fast<game::draw_callback_t> hilite_cb;
+    if( !valid.empty() ) {
+        hilite_cb = make_shared_fast<game::draw_callback_t>( [&]() {
+            for( const tripoint_bub_ms &pos : valid ) {
+                here.drawsq( g->w_terrain, pos, drawsq_params().highlight( true ) );
+            }
+        } );
+        g->add_draw_callback( hilite_cb );
+    }
+
+    const std::optional<tripoint_bub_ms> chosen = choose_adjacent( pos, message, allow_vertical );
+    if( std::find( valid.begin(), valid.end(), chosen ) != valid.end() ) {
+        return chosen;
+    }
+
+    return std::nullopt;
 }

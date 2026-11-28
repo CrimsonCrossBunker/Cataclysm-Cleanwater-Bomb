@@ -47,10 +47,7 @@
 #include "vfx_emit.h"
 #include "viewer.h"
 #include "vpart_position.h"
-#if defined(TILES)
-    #include "cata_tiles.h" // for per-ammo bullet sprite lookup
-    #include "sdltiles.h"    // for tilecontext
-#endif
+#include "legacy_frontends/tileset_bridge.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );
@@ -430,38 +427,18 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
     // the generic '*'/'#'/'`' sprite when no per-item art exists. The source
     // weapon is available via wp_attack.weapon (set by both the gun and throw
     // paths), so no signature change is needed here.
-    std::string custom_bullet_sprite;
-#if defined(TILES)
-    if( tilecontext ) {
-        const bool is_thrown = wp_attack.is_thrown;
-        const auto set_sprite_from_lookup = [&]( const std::string & candidate,
-        const TILE_CATEGORY cat ) {
-            if( !custom_bullet_sprite.empty() ) {
-                return;
-            }
-            const std::string resolved = tilecontext->find_bullet_sprite_id( candidate, cat );
-            if( !resolved.empty() ) {
-                custom_bullet_sprite = resolved;
-            }
-        };
-
-        const item &drop = proj.get_drop();
-        if( !drop.is_null() ) {
-            const std::string id = drop.typeId().str();
-            set_sprite_from_lookup( "animation_bullet_" + id, TILE_CATEGORY::BULLET );
-            if( is_thrown ) {
-                set_sprite_from_lookup( id, TILE_CATEGORY::ITEM );
-            }
-        }
-
-        if( custom_bullet_sprite.empty() && wp_attack.weapon ) {
-            const itype_id ammo_type = wp_attack.weapon->ammo_current();
-            if( !ammo_type.is_null() ) {
-                set_sprite_from_lookup( "animation_bullet_" + ammo_type.str(), TILE_CATEGORY::BULLET );
-            }
+    const item &drop = proj.get_drop();
+    const std::string item_id = drop.is_null() ? std::string() : drop.typeId().str();
+    std::string ammo_id;
+    if( wp_attack.weapon ) {
+        const itype_id ammo_type = wp_attack.weapon->ammo_current();
+        if( !ammo_type.is_null() ) {
+            ammo_id = ammo_type.str();
         }
     }
-#endif // TILES
+    const std::string custom_bullet_sprite =
+        ccb::legacy_frontends::find_bullet_sprite_id_bridge(
+            item_id, wp_attack.is_thrown, ammo_id );
 
     // If we were targeting a tile rather than a monster, don't overshoot
     // Unless the target was a wall, then we are aiming high enough to overshoot

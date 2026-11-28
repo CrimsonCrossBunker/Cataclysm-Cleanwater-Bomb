@@ -1,12 +1,18 @@
 #include "legacy_frontends/menus/mp_prompts.h"
 
 #include <algorithm>
+#include <iterator>
 
+#include "color.h"
+#include "dialogue_win.h"
+#include "input_context.h"
+#include "input_enums.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "input_popup.h"
 #include "output.h"
 #include "popup.h"
 #include "string_input_popup.h"
+#include "ui_manager.h"
 #include "uilist.h"
 
 namespace ccb::legacy_frontends::menus
@@ -139,6 +145,121 @@ std::optional<std::string> prompt_mp_text_imgui(
         return std::nullopt;
     }
     return res;
+}
+
+mp_dialogue_prompt_result run_mp_dialogue_prompt_ui(
+    dialogue_window &d_win,
+    const std::string &speaker_name,
+    const std::vector<mp_dialogue_prompt_option> &options,
+    const std::function<bool()> &is_avatar_dead,
+    const std::function<bool( std::size_t )> &confirm_option_risk )
+{
+    mp_dialogue_prompt_result result;
+    ui_adaptor ui;
+    const auto resize_cb = [&]( ui_adaptor & ui ) {
+        d_win.resize( ui );
+    };
+    ui.on_screen_resize( resize_cb );
+    resize_cb( ui );
+
+    input_context ctxt( "DIALOGUE_CHOOSE_RESPONSE" );
+    d_win.set_up_scrolling( ctxt );
+    ctxt.register_action( "HELP_KEYBINDINGS" );
+    ctxt.register_action( "CONFIRM" );
+    ctxt.register_action( "ANY_INPUT" );
+    ctxt.register_action( "QUIT" );
+
+    std::vector<talk_data> response_lines;
+    std::vector<input_event> response_hotkeys;
+    const auto generate_response_lines = [&]() {
+#if defined(__ANDROID__)
+        ctxt.get_registered_manual_keys().clear();
+#endif
+        const hotkey_queue &queue = hotkey_queue::alphabets();
+        response_lines.clear();
+        response_hotkeys.clear();
+        input_event evt = ctxt.first_unassigned_hotkey( queue );
+        for( const mp_dialogue_prompt_option &opt : options ) {
+            talk_data td;
+            td.color = color_from_string( opt.color, report_color_error::no );
+            td.hotkey_desc = evt.short_description();
+            td.text = opt.text;
+            response_lines.push_back( td );
+            response_hotkeys.push_back( evt );
+#if defined(__ANDROID__)
+            ctxt.register_manual_key( evt.get_first_input(), td.text );
+#endif
+            evt = ctxt.next_unassigned_hotkey( queue, evt );
+        }
+        d_win.set_responses( response_lines );
+    };
+    generate_response_lines();
+
+    ui.on_redraw( [&]( const ui_adaptor & ) {
+        d_win.draw( speaker_name );
+    } );
+
+    const auto best_quit_response = [&]() -> std::size_t {
+        if( options.size() == 1 && options[0].selectable )
+        {
+            return 0;
+        }
+        for( std::size_t i = 0; i < options.size(); ++i )
+        {
+            if( options[i].selectable && options[i].quit_candidate ) {
+                return i;
+            }
+        }
+        return options.size();
+    };
+
+    std::size_t response_ind = response_hotkeys.size();
+    bool okay = false;
+    do {
+        std::string action;
+        do {
+            ui_manager::redraw();
+            action = ctxt.handle_input();
+            if( is_avatar_dead && is_avatar_dead() ) {
+                result.cancelled = true;
+                return result;
+            }
+            const input_event evt = ctxt.get_raw_input();
+            if( evt.type == input_event_t::error || evt.type == input_event_t::timeout ) {
+                continue;
+            }
+            d_win.handle_scrolling( action, ctxt );
+            if( !d_win.is_computer && !d_win.is_not_conversation && !d_win.is_remote &&
+                ( action == "LOOK_AT" || action == "SIZE_UP_STATS" ||
+                  action == "ASSESS_PERSONALITY" || action == "YELL" ||
+                  action == "CHECK_OPINION" ) ) {
+                result.special_action = action;
+                return result;
+            }
+            if( action == "HELP_KEYBINDINGS" ) {
+                generate_response_lines();
+            } else if( action == "CONFIRM" ) {
+                response_ind = d_win.sel_response;
+                if( response_ind >= options.size() || !options[response_ind].selectable ) {
+                    action = "NONE";
+                }
+            } else if( action == "ANY_INPUT" ) {
+                const auto hotkey_it = std::find( response_hotkeys.begin(),
+                                                  response_hotkeys.end(), evt );
+                response_ind = std::distance( response_hotkeys.begin(), hotkey_it );
+                if( response_ind >= options.size() || !options[response_ind].selectable ) {
+                    action = "NONE";
+                }
+            } else if( action == "QUIT" ) {
+                response_ind = best_quit_response();
+            }
+        } while( response_ind >= response_hotkeys.size() ||
+                 ( action != "ANY_INPUT" && action != "QUIT" && action != "CONFIRM" ) );
+        okay = !confirm_option_risk || confirm_option_risk( response_ind );
+    } while( !okay );
+
+    result.selected_index = response_ind;
+    return result;
 }
 
 } // namespace ccb::legacy_frontends::menus

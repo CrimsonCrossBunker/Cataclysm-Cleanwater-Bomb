@@ -251,9 +251,9 @@ auto_note_manager_gui::auto_note_manager_gui()
         }
 
         char_mapExtraCache.emplace( extra.id, std::make_pair( extra,
-                                    settings.has_auto_note_enabled( extra.id, true ) ) );
+                settings.has_auto_note_enabled( extra.id, true ) ) );
         global_mapExtraCache.emplace( extra.id, std::make_pair( extra,
-                                      settings.has_auto_note_enabled( extra.id, false ) ) );
+                settings.has_auto_note_enabled( extra.id, false ) ) );
 
         if( settings.was_discovered( extra.id ) ) {
             char_displayCache.push_back( extra.id );
@@ -378,7 +378,7 @@ void auto_note_manager_gui::show()
 
         // TODO: Show info about custom symbols (hotkey, hint, state)
         std::string header_info_custom_symbols = string_format( _( "<color_light_green>%1$s</color> %2$s" ),
-                ctxt.get_desc( "CHANGE_MAPEXTRA_CHARACTER" ), _( "Change a symbol for map extra" ) );
+            ctxt.get_desc( "CHANGE_MAPEXTRA_CHARACTER" ), _( "Change a symbol for map extra" ) );
         // NOLINTNEXTLINE(cata-use-named-point-constants)
         fold_and_print( w_header, point( 0, 1 ), FULL_SCREEN_WIDTH - 2, c_white,
                         header_info_custom_symbols );
@@ -398,7 +398,7 @@ void auto_note_manager_gui::show()
         shortcut_print( w_header, point( currentX, 1 ), c_white, c_light_green, _( "<S>witch " ) );
         currentX = 39;
         mvwprintz( w_header, point( currentX, 0 ), c_white, std::string( FULL_SCREEN_WIDTH - 2 - currentX,
-                   ' ' ) );
+                ' ' ) );
         shortcut_print( w_header, point( currentX, 0 ), c_white, c_light_green,
                         _( "<Tab> to change pages." ) );
 
@@ -430,7 +430,7 @@ void auto_note_manager_gui::show()
                 auto found_custom_symbol = ( bCharacter ? char_custom_symbol_cache :
                                              global_custom_symbol_cache ).find( displayCacheEntry );
                 const bool has_custom_symbol = ( found_custom_symbol != ( bCharacter ? char_custom_symbol_cache :
-                                                 global_custom_symbol_cache ).end() );
+                    global_custom_symbol_cache ).end() );
                 const nc_color charColor = has_custom_symbol ? found_custom_symbol->second.get_color() :
                                            cacheEntry.first.color;
                 const std::string displayChar = has_custom_symbol ? found_custom_symbol->second.get_symbol_string()
@@ -487,7 +487,7 @@ void auto_note_manager_gui::show()
         const map_extra_id &currentItem = ( bCharacter ? char_displayCache :
                                             global_displayCache )[currentLine];
         std::pair<const map_extra, bool> &entry = ( bCharacter ? char_mapExtraCache :
-                global_mapExtraCache )[currentItem];
+            global_mapExtraCache )[currentItem];
         const int scroll_rate = cacheSize > 20 ? 10 : 3;
 
         if( ccb::legacy_frontends::menus::navigate_gameplay_list(

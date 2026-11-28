@@ -501,7 +501,7 @@ endif ()
 
 # Build headless version if requested. Mirrors the curses build but links no
 # terminal/SDL backend: the in-memory ImTui text renderer (third-party imtui
-# headless variant) plus src/platform_headless.cpp supply the present layer.
+# headless variant) plus src/legacy_frontends/curses/platform_headless.cpp supply the present layer.
 if (HEADLESS)
     add_library(cataclysm-common OBJECT
             ${CATACLYSM_DDA_SOURCES}

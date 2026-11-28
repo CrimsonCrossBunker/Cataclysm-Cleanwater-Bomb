@@ -1,7 +1,5 @@
 #include "domains/dialogue/dialogue_internal.h"
 
-#include "game_inventory.h"
-#include "inventory_ui.h"
 #include "legacy_frontends/menus/dialogue_prompts.h"
 
 using namespace ccb::internal::dialogue_split;
@@ -12,26 +10,12 @@ void notify_or_popup( const std::string &source, const std::string &msg,
                       const PopupFlags flags = PF_NONE )
 {
     ccb::legacy_frontends::menus::notify_dialogue_popup( source.c_str(), msg,
-            static_cast<int>( flags ) );
+        static_cast<int>( flags ) );
 }
 
 bool confirm_yn_or_headless( const std::string &source, const std::string &msg )
 {
     return ccb::legacy_frontends::menus::confirm_dialogue_yn( source.c_str(), msg );
-}
-
-void add_map_items_in_radius( inventory_selector &inv_s, const tripoint_bub_ms &center,
-                              int min_radius, int max_radius, bool accessible )
-{
-    for( const tripoint_bub_ms &pos : get_map().points_in_radius( center, max_radius ) ) {
-        if( rl_dist( center, pos ) >= min_radius ) {
-            if( accessible ) {
-                inv_s.add_map_items( pos );
-            } else {
-                inv_s.add_inaccessible_map_items( pos );
-            }
-        }
-    }
 }
 } // namespace
 
@@ -476,21 +460,8 @@ item_location prompt_inv_pick_map_item( Character &guy, const std::string &title
                                         int max_radius, bool accessible,
                                         const item_location_filter &filter )
 {
-    inventory_filter_preset preset( filter );
-    inventory_pick_selector inv_s( guy, preset );
-    inv_s.set_title( title );
-    inv_s.set_display_stats( false );
-    inv_s.clear_items();
-    add_map_items_in_radius( inv_s, center, min_radius, max_radius, accessible );
-    if( inv_s.empty() ) {
-        notify_or_popup( "npctalk::run_inv_eocs",
-                         _( "You don't have the necessary item at hand." ), PF_GET_KEY );
-        return item_location();
-    }
-    if( ccb::legacy_frontends::menus::is_dialogue_prompt_headless() ) {
-        return item_location();
-    }
-    return inv_s.execute();
+    return ccb::legacy_frontends::menus::pick_dialogue_map_item(
+               guy, title, center, min_radius, max_radius, accessible, filter );
 }
 
 drop_locations prompt_inv_multipick_map_items( Character &guy, const std::string &title,
@@ -498,21 +469,8 @@ drop_locations prompt_inv_multipick_map_items( Character &guy, const std::string
         int max_radius, bool accessible,
         const item_location_filter &filter )
 {
-    inventory_filter_preset preset( filter );
-    inventory_multiselector inv_s( guy, preset );
-    inv_s.set_title( title );
-    inv_s.set_display_stats( false );
-    inv_s.clear_items();
-    add_map_items_in_radius( inv_s, center, min_radius, max_radius, accessible );
-    if( inv_s.empty() ) {
-        notify_or_popup( "npctalk::run_inv_eocs",
-                         _( "You don't have the necessary item at hand." ), PF_GET_KEY );
-        return drop_locations();
-    }
-    if( ccb::legacy_frontends::menus::is_dialogue_prompt_headless() ) {
-        return drop_locations();
-    }
-    return inv_s.execute();
+    return ccb::legacy_frontends::menus::multipick_dialogue_map_items(
+               guy, title, center, min_radius, max_radius, accessible, filter );
 }
 
 } // namespace ccb::internal::dialogue_split

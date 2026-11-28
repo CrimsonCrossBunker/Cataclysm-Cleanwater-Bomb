@@ -1,0 +1,2235 @@
+#include <algorithm>
+#include <array>
+#include <bitset>
+#include <clocale>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <exception>
+#include <iterator>
+#include <list>
+#include <map>
+#include <memory>
+#include <optional>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#if defined(__ANDROID__)
+    #include "android_hud.h"
+    #include "android_ui_mode.h"
+#endif
+#include "ascii_art.h"
+#include "avatar.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_assert.h"
+#include "cata_imgui.h"
+#include "cata_path.h"
+#include "cata_utility.h"
+#include "catacharset.h"
+#include "color.h"
+#include "construction.h"
+#include "construction_group.h"
+#include "coordinates.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "cuboid_rectangle.h"
+#include "cursesdef.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "dialogue_helpers.h"
+#include "domains/game/game_internal.h"
+#include "domains/map/map_internal.h"
+#include "drawing_primitives.h"
+#include "enums.h"
+#include "field.h"
+#include "field_type.h"
+#include "filesystem.h"
+#include "flag.h"
+#include "game.h"
+#include "game_constants.h"
+#include "game_ui.h"
+#include "iexamine.h"
+#include "imgui/imgui.h"
+#include "input_context.h"
+#include "item.h"
+#include "item_factory.h"
+#include "iteminfo_query.h"
+#include "itype.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "lightmap.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_memory.h"
+#include "map_scale_constants.h"
+#include "map_viewpoint.h"
+#include "mapdata.h"
+#include "messages.h"
+#include "mod_manager.h"
+#include "monattack.h"
+#include "monster.h"
+#include "mp_world_session.h"
+#include "mtype.h"
+#include "npc.h"
+#include "omdata.h"
+#include "options.h"
+#include "output.h"
+#include "overmapbuffer.h"
+#include "panels.h"
+#include "path_info.h"
+#include "pimpl.h"
+#include "point.h"
+#include "rng.h"
+#include "scent_map.h"
+#include "sdltiles.h"
+#include "sounds.h"
+#include "speed_description.h"
+#include "string_formatter.h"
+#include "talker.h"
+#include "timed_event.h"
+#include "translation.h"
+#include "translations.h"
+#include "trap.h"
+#include "type_id.h"
+#include "ui_manager.h"
+#include "uistate.h"
+#include "value_ptr.h"
+#include "vehicle.h"
+#include "vpart_position.h"
+#if defined(TILES)
+    #include "cata_tiles.h"
+    #include "legacy_frontends/sdl/sdl_utils.h"
+#endif
+
+enum class om_vision_level : int8_t;
+
+static const efftype_id effect_ridden_ui( "ridden" );
+static const flag_id json_flag_CANNOT_MOVE_ui( "CANNOT_MOVE" );
+static const json_character_flag json_flag_BLIND( "BLIND" );
+
+static const ter_str_id ter_t_grave_new( "t_grave_new" );
+static const ter_str_id ter_t_pit( "t_pit" );
+static const ter_str_id ter_t_pit_shallow( "t_pit_shallow" );
+
+static const trap_str_id tr_unfinished_construction_ui( "tr_unfinished_construction" );
+
+static const trait_id trait_ILLITERATE( "ILLITERATE" );
+static const trait_id trait_INATTENTIVE_ui( "INATTENTIVE" );
+
+static const std::map<creature_size, translation> monster_size_names_ui {
+    { creature_size::tiny, to_translation( "size adj", "tiny" ) },
+    { creature_size::small, to_translation( "size adj", "small" ) },
+    { creature_size::medium, to_translation( "size adj", "medium" ) },
+    { creature_size::large, to_translation( "size adj", "large" ) },
+    { creature_size::huge, to_translation( "size adj", "huge" ) }
+};
+
+void game::print_all_tile_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
+                                const std::string_view area_name, int column,
+                                int &line,
+                                const int last_line,
+                                const visibility_variables &cache )
+{
+    map &here = get_map();
+
+    visibility_type visibility = visibility_type::HIDDEN;
+    const bool inbounds = here.inbounds( lp );
+    if( inbounds ) {
+        visibility = here.get_visibility( here.apparent_light_at( lp, cache ), cache );
+    }
+    const Creature *creature = get_creature_tracker().creature_at( lp, true );
+    switch( visibility ) {
+        case visibility_type::CLEAR: {
+            const optional_vpart_position vp = here.veh_at( lp );
+            print_terrain_info( lp, w_look, area_name, column, line, true );
+            print_fields_info( lp, w_look, column, line );
+            print_trap_info( lp, w_look, column, line );
+            print_part_con_info( lp, w_look, column, line );
+            print_creature_info( creature, w_look, column, line, last_line );
+            print_vehicle_info( veh_pointer_or_null( vp ), vp ? vp->part_index() : -1, w_look, column, line,
+                                last_line );
+            print_items_info( lp, w_look, column, line, last_line );
+            print_graffiti_info( lp, w_look, column, line, last_line );
+        }
+        break;
+        case visibility_type::BOOMER:
+        case visibility_type::BOOMER_DARK:
+        case visibility_type::DARK:
+        case visibility_type::LIT:
+        case visibility_type::HIDDEN:
+            print_terrain_info( lp, w_look, area_name, column, line, false );
+            print_visibility_info( w_look, column, line, visibility );
+
+            static std::string raw_description;
+            static std::string parsed_description;
+            if( creature != nullptr ) {
+                const_dialogue d( get_const_talker_for( u ), get_const_talker_for( *creature ) );
+                const enchant_cache::special_vision sees_with_special = u.enchantment_cache->get_vision( d );
+                if( !sees_with_special.is_empty() ) {
+                    // handling against re-evaluation and snippet replacement on redraw
+                    if( raw_description.empty() ) {
+                        const enchant_cache::special_vision_descriptions special_vis_desc =
+                            u.enchantment_cache->get_vision_description_struct( sees_with_special, d );
+                        raw_description = special_vis_desc.description.translated();
+                        parse_tags( raw_description, *u.as_character(), *creature );
+                        parsed_description = raw_description;
+                    }
+                    mvwprintw( w_look, point( 1, ++line ), parsed_description );
+                }
+            } else {
+                raw_description.clear();
+            }
+            break;
+    }
+    print_debug_info( lp, w_look, column, line );
+    if( !inbounds ) {
+        return;
+    }
+    const int max_width = getmaxx( w_look ) - column - 1;
+
+    std::string this_sound = sounds::sound_at( lp );
+    if( !this_sound.empty() ) {
+        const int lines = fold_and_print( w_look, point( 1, ++line ), max_width, c_light_gray,
+                                          _( "From here you heard %s" ),
+                                          this_sound );
+        line += lines - 1;
+    } else {
+        // Check other z-levels
+        tripoint_bub_ms tmp = lp;
+        for( tmp.z() = -OVERMAP_DEPTH; tmp.z() <= OVERMAP_HEIGHT; tmp.z()++ ) {
+            if( tmp.z() == lp.z() ) {
+                continue;
+            }
+
+            std::string zlev_sound = sounds::sound_at( tmp );
+            if( !zlev_sound.empty() ) {
+                const int lines = fold_and_print( w_look, point( 1, ++line ), max_width, c_light_gray,
+                                                  tmp.z() > lp.z() ?
+                                                  _( "From above you heard %s" ) : _( "From below you heard %s" ), zlev_sound );
+                line += lines - 1;
+            }
+        }
+    }
+}
+
+void game::print_visibility_info( const catacurses::window &w_look, int column, int &line,
+                                  visibility_type visibility )
+{
+    const char *visibility_message = nullptr;
+    switch( visibility ) {
+        case visibility_type::CLEAR:
+            visibility_message = _( "Clearly visible." );
+            break;
+        case visibility_type::BOOMER:
+            visibility_message = _( "A bright pink blur." );
+            break;
+        case visibility_type::BOOMER_DARK:
+            visibility_message = _( "A pink blur." );
+            break;
+        case visibility_type::DARK:
+            visibility_message = _( "Darkness." );
+            break;
+        case visibility_type::LIT:
+            visibility_message = _( "Bright light." );
+            break;
+        case visibility_type::HIDDEN:
+            visibility_message = _( "Unseen." );
+            break;
+    }
+
+    mvwprintz( w_look, point( column, line ), c_light_gray, visibility_message );
+    line += 2;
+}
+
+void game::print_terrain_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
+                               const std::string_view area_name, int column, int &line, bool visible )
+{
+    map &here = get_map();
+
+    if( !visible && !get_avatar().has_memory_at( here.get_abs( lp ) ) ) {
+        return;
+    }
+
+    const int max_width = getmaxx( w_look ) - column - 1;
+
+    const ter_t &terrain = visible
+                           ? here.ter( lp ).obj()
+                           : ter_str_id( get_avatar().get_memorized_tile( here.get_abs( lp ) ).get_ter_id() ).id().obj();
+    // Print OMT type and terrain type on first two lines
+    // if can't fit in one line.
+    const std::string tile = uppercase_first_letter( terrain.name() );
+    std::string area = uppercase_first_letter( area_name );
+    if( visible ) {
+        if( const timed_event *e = get_timed_events().get( timed_event_type::OVERRIDE_PLACE ) ) {
+            area = e->string_id;
+        }
+    }
+    mvwprintz( w_look, point( column, line++ ), c_yellow, area );
+    mvwprintz( w_look, point( column, line++ ), c_light_blue, _( "-----TERRAIN-----" ) );
+    mvwprintz( w_look, point( column, line++ ), c_white, tile );
+    std::string desc = string_format( terrain.description.translated() );
+    std::vector<std::string> lines = foldstring( desc, max_width );
+    int numlines = lines.size();
+    wattron( w_look, c_light_gray );
+    for( int i = 0; i < numlines; i++ ) {
+        mvwprintw( w_look, point( column, line++ ), lines[i] );
+    }
+    wattroff( w_look, c_light_gray );
+
+    // Furniture, if any
+    print_furniture_info( lp, w_look, column, line, visible );
+    if( !visible ) {
+        // separate visibility_message
+        ++line;
+        return;
+    }
+
+    // Cover percentage from terrain and furniture next.
+    fold_and_print( w_look, point( column, ++line ), max_width, c_light_gray, _( "Concealment: %d%%" ),
+                    here.coverage( lp ) );
+
+    if( here.has_flag( ter_furn_flag::TFLAG_TREE, lp ) ) {
+        const int lines = fold_and_print( w_look, point( column, ++line ), max_width, c_light_gray,
+                                          _( "Can be <color_green>cut down</color> with the right tools." ) );
+        line += lines - 1;
+    }
+
+    // Terrain and furniture flags next. These can be several lines for some combinations of
+    // furnitures and terrains.
+    lines = foldstring( here.features( lp ), max_width );
+    numlines = lines.size();
+    wattron( w_look, c_light_gray );
+    for( int i = 0; i < numlines; i++ ) {
+        mvwprintw( w_look, point( column, ++line ), lines[i] );
+    }
+    wattroff( w_look, c_light_gray );
+
+    // Move cost from terrain and furniture and vehicle parts.
+    // Vehicle part information is printed in a different function.
+    if( here.impassable( lp ) ) {
+        mvwprintz( w_look, point( column, ++line ), c_light_red, _( "Impassable" ) );
+    } else {
+        mvwprintz( w_look, point( column, ++line ), c_light_gray, _( "Move cost: %d" ),
+                   here.move_cost( lp ) * 50 );
+    }
+
+    // Next print the string on any SIGN flagged furniture if any.
+    std::string signage = here.get_signage( lp );
+    if( !signage.empty() ) {
+        std::string sign_string = u.has_trait( trait_ILLITERATE ) ? "???" : signage;
+        const int lines = fold_and_print( w_look, point( column, ++line ), max_width, c_light_gray,
+                                          _( "Sign: %s" ), sign_string );
+        line += lines - 1;
+    }
+
+    // Print light level on the selected tile.
+    std::pair<std::string, nc_color> ll = get_light_level( std::max( 1.0,
+        LIGHT_AMBIENT_LIT - here.ambient_light_at( lp ) + 1.0 ) );
+    mvwprintz( w_look, point( column, ++line ), c_light_gray, _( "Lighting: " ) );
+    mvwprintz( w_look, point( column + utf8_width( _( "Lighting: " ) ), line ), ll.second, ll.first );
+
+    // Print the terrain and any furntiure on the tile below and whether it is walkable.
+    if( lp.z() > -OVERMAP_DEPTH && !here.has_floor( lp ) ) {
+        tripoint_bub_ms below( lp + tripoint::below );
+        std::string tile_below = here.tername( below );
+        if( here.has_furn( below ) ) {
+            tile_below += ", " + here.furnname( below );
+        }
+
+        if( !here.has_floor_or_support( lp ) ) {
+            fold_and_print( w_look, point( column, ++line ), max_width, c_dark_gray,
+                            _( "Below: %s; No support" ), tile_below );
+        } else {
+            fold_and_print( w_look, point( column, ++line ), max_width, c_dark_gray, _( "Below: %s; Walkable" ),
+                            tile_below );
+        }
+    }
+
+    ++line;
+}
+
+void game::print_furniture_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
+                                 int column,
+                                 int &line, bool visible )
+{
+    map &here = get_map();
+
+    const furn_str_id &f_memory = furn_str_id( get_avatar().get_memorized_tile( here.get_abs( lp ) )
+        .get_dec_id() );
+    // Do nothing if there is no furniture here
+    if( ( visible && !here.has_furn( lp ) ) || ( !visible && !f_memory.is_valid() ) ) {
+        return;
+    }
+    const int max_width = getmaxx( w_look ) - column - 1;
+
+    // Print an empty line as padding IF and only if we're going to print any furniture info.
+    mvwprintw( w_look, point( column, line++ ), "" );
+
+    mvwprintz( w_look, point( column, line++ ), c_light_blue, _( "-----FURNITURE-----" ) );
+
+    const furn_id &f = visible ? here.furn( lp ) : f_memory.id();
+    // Print furniture name in white
+    std::string desc = uppercase_first_letter( visible ? here.furnname( lp ) : f.obj().name() );
+    mvwprintz( w_look, point( column, line++ ), c_white, desc );
+
+    // Print each line of furniture description in gray
+    desc = string_format( f.obj().description.translated() );
+    std::vector<std::string> lines = foldstring( desc, max_width );
+    int numlines = lines.size();
+    wattron( w_look, c_light_gray );
+    for( int i = 0; i < numlines; i++ ) {
+        mvwprintw( w_look, point( column, line++ ), lines[i] );
+    }
+    wattroff( w_look, c_light_gray );
+
+    // If this furniture has a crafting pseudo item, check for tool qualities and print them
+    if( !f->crafting_pseudo_item.is_empty() ) {
+        // Make a pseudo item instance so we can use qualities_info later
+        const item pseudo( f->crafting_pseudo_item );
+        // Set up iteminfo query to show qualities
+        std::vector<iteminfo_parts> quality_part = { iteminfo_parts::QUALITIES };
+        const iteminfo_query quality_query( quality_part );
+        // Render info into info_vec
+        std::vector<iteminfo> info_vec;
+        pseudo.qualities_info( info_vec, &quality_query, 1, false );
+        // Get a newline-separated string of quality info, then parse and print each line
+        std::string quality_string = format_item_info( info_vec, {} );
+        size_t strpos = 0;
+        while( ( strpos = quality_string.find( '\n' ) ) != std::string::npos ) {
+            trim_and_print( w_look, point( column, line++ ), max_width, c_light_gray,
+                            quality_string.substr( 0, strpos + 1 ) );
+            // Delete used token
+            quality_string.erase( 0, strpos + 1 );
+        }
+    }
+
+    // Show plant age and irrigation status for plantable furniture.
+    if( f->plant ) {
+        here.grow_plant( lp );
+
+        const std::string water_desc = iexamine::plant_water_description( here, lp );
+        if( !water_desc.empty() ) {
+            // Irrigated planters already include age inside the water description.
+            for( const std::string &water_line : string_split( water_desc, '\n' ) ) {
+                fold_and_print( w_look, point( column, ++line ), max_width, c_light_gray,
+                                water_line );
+            }
+        } else {
+            // Non-irrigated farm plots have no water info, so print age on its own.
+            item *seed = iexamine::get_seed_at( here, lp );
+            if( seed != nullptr ) {
+                const std::string age_desc = iexamine::plant_age_description( *seed,
+                    f->plant->growth_multiplier );
+                fold_and_print( w_look, point( column, ++line ), max_width, c_light_gray,
+                                age_desc );
+            }
+        }
+    }
+}
+
+void game::print_fields_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
+                              int column,
+                              int &line )
+{
+    map &here = get_map();
+
+    const field &tmpfield = here.field_at( lp );
+    int size = std::distance( tmpfield.begin(), tmpfield.end() );
+    if( size == 0 ) {
+        return;
+    }
+
+    // Header.
+    mvwprintz( w_look, point( column, ++line ), c_light_blue, _( "-----FIELDS-----" ) );
+    for( const auto &fld : tmpfield ) {
+        const field_entry &cur = fld.second;
+        if( fld.first.obj().has_fire && ( here.has_flag( ter_furn_flag::TFLAG_FIRE_CONTAINER, lp ) ||
+                                          here.ter( lp ) == ter_t_pit_shallow || here.ter( lp ) == ter_t_pit ) ) {
+            const int max_width = getmaxx( w_look ) - column - 2;
+            int lines = fold_and_print( w_look, point( column, ++line ), max_width, cur.color(),
+                                        get_fire_fuel_string( lp ) ) - 1;
+            line += lines;
+        } else {
+            mvwprintz( w_look, point( column, ++line ), cur.color(), cur.name() );
+        }
+    }
+
+    // Padding for whatever comes afterwards. Not sure why it needs to be in this function!
+    mvwprintz( w_look, point( column, ++line ), c_white, "\n" );
+}
+
+void game::print_trap_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
+                            const int column,
+                            int &line )
+{
+    map &here = get_map();
+
+    const trap &tr = here.tr_at( lp );
+    if( tr.is_null() ) {
+        return; // Nothing here!
+    }
+
+    if( tr.can_see( lp, u ) ) {
+        // Header. Only printed if we actually know there's a trap there. ;)
+        mvwprintz( w_look, point( column, ++line ), c_light_blue, _( "-----TRAP-----" ) );
+
+        mvwprintz( w_look, point( column, ++line ), tr.color, tr.name() );
+
+        // Padding for whatever comes afterwards. Not sure why it needs to be in this function!
+        ++line;
+    }
+}
+
+void game::print_part_con_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
+                                const int column,
+                                int &line )
+{
+    map &here = get_map();
+
+    partial_con *pc = here.partial_con_at( lp );
+    std::string tr_name;
+    if( pc != nullptr ) {
+        const construction &built = pc->id.obj();
+        tr_name = string_format( _( "Unfinished task: %s, %d%% complete" ), built.group->name(),
+                                 pc->counter / 100000 );
+
+        int const width = getmaxx( w_look ) - column - 2;
+        fold_and_print( w_look, point( column, ++line ), width, c_white, tr_name );
+
+        ++line;
+    }
+}
+
+void game::print_creature_info( const Creature *creature, const catacurses::window &w_look,
+                                const int column, int &line, const int last_line )
+{
+    const map &here = get_map();
+
+    int vLines = last_line - line;
+    if( creature != nullptr && ( u.sees( here,  *creature ) || creature == &u ) ) {
+        line = creature->print_info( w_look, ++line, vLines, column );
+    }
+}
+
+void game::print_vehicle_info( const vehicle *veh, int veh_part, const catacurses::window &w_look,
+                               const int column, int &line, const int last_line )
+{
+    if( veh ) {
+        // Print the name of the vehicle.
+        if( veh->is_appliance() ) {
+            mvwprintz( w_look, point( column, ++line ), c_light_blue, _( "-----APPLIANCE-----" ) );
+        } else {
+            mvwprintz( w_look, point( column, ++line ), c_light_blue, _( "-----VEHICLE-----" ) );
+        }
+        mvwprintz( w_look, point( column, ++line ), c_white, "%s", veh->name );
+        // Then the list of parts on that tile.
+        line = veh->print_part_list( w_look, ++line, last_line, getmaxx( w_look ), veh_part );
+    }
+}
+
+static void add_visible_items_recursive( std::map<std::string, std::pair<int, nc_color>>
+        &item_names, const item &it )
+{
+    ++item_names[it.tname()].first;
+    item_names[it.tname()].second = it.color_in_inventory();
+
+    for( const item *content : it.all_known_contents() ) {
+        add_visible_items_recursive( item_names, *content );
+    }
+}
+
+void game::print_items_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
+                             const int column,
+                             int &line,
+                             const int last_line )
+{
+    map &here = get_map();
+
+    if( !here.sees_some_items( lp, u ) ) {
+        return;
+    } else if( here.has_flag( ter_furn_flag::TFLAG_CONTAINER, lp ) && !here.could_see_items( lp, u ) ) {
+        mvwprintw( w_look, point( column, ++line ), _( "You cannot see what is inside of it." ) );
+    } else if( u.has_effect_with_flag( json_flag_BLIND ) || u.worn_with_flag( flag_BLIND ) ) {
+        mvwprintz( w_look, point( column, ++line ), c_yellow,
+                   _( "There's something there, but you can't see what it is." ) );
+        return;
+    } else {
+        std::map<std::string, std::pair<int, nc_color>> item_names;
+        // This should probably use a map_entity_stack!
+        for( const item &it : here.i_at( lp ) ) {
+            add_visible_items_recursive( item_names, it );
+        }
+
+        const int max_width = getmaxx( w_look ) - column - 1;
+        for( auto it = item_names.begin(); it != item_names.end(); ++it ) {
+            // last line but not last item
+            if( line + 1 >= last_line && std::next( it ) != item_names.end() ) {
+                mvwprintz( w_look, point( column, ++line ), c_yellow, _( "More items here…" ) );
+                break;
+            }
+
+            if( it->second.first > 1 ) {
+                trim_and_print( w_look, point( column, ++line ), max_width, it->second.second,
+                                pgettext( "%s is the name of the item.  %d is the quantity of that item.", "%s [%d]" ),
+                                it->first.c_str(), it->second.first );
+            } else {
+                trim_and_print( w_look, point( column, ++line ), max_width, it->second.second, it->first );
+            }
+        }
+    }
+}
+
+void game::print_graffiti_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
+                                const int column, int &line,
+                                const int last_line )
+{
+    map &here = get_map();
+
+    if( line > last_line ) {
+        return;
+    }
+
+    const int max_width = getmaxx( w_look ) - column - 2;
+    if( here.has_graffiti_at( lp ) ) {
+        const int lines = fold_and_print( w_look, point( column, ++line ), max_width, c_light_gray,
+                                          here.ter( lp ) == ter_t_grave_new ? _( "Graffiti: %s" ) : _( "Inscription: %s" ),
+                                          here.graffiti_at( lp ) );
+        line += lines - 1;
+    }
+}
+
+void game::print_debug_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
+                             const int column, int &line )
+{
+    if( debug_mode ) {
+        const map &here = get_map();
+
+        mvwprintz( w_look, point( column, ++line ), c_white, "tripoint_bub_ms: %s",
+                   lp.to_string_writable() );
+        mvwprintz( w_look, point( column, ++line ), c_white, "tripoint_abs_ms: %s",
+                   here.get_abs( lp ).to_string_writable() );
+
+        for( const std::pair<const field_type_id, field_entry> &fd : here.field_at( lp ) ) {
+            mvwprintz( w_look, point( column, ++line ), c_white, "field: " );
+            mvwprintz( w_look, point( column + utf8_width( "field: " ), line ), c_yellow, "%s",
+                       fd.first.id().c_str() );
+            mvwprintz( w_look, point( column, ++line ), c_white, "age: %s (%d seconds)",
+                       to_string( fd.second.get_field_age() ), to_seconds<int>( fd.second.get_field_age() ) );
+            mvwprintz( w_look, point( column, ++line ), c_white, "intensity: %d",
+                       fd.second.get_field_intensity() );
+            mvwprintz( w_look, point( column, ++line ), c_white, "causer: %s",
+                       fd.second.get_causer() == nullptr ? "none" : fd.second.get_causer()->disp_name() );
+            mvwprintz( w_look, point( column, ++line ), c_white, "\n" );
+        }
+    }
+}
+
+void game::pre_print_all_tile_info( const tripoint_bub_ms &lp, const catacurses::window &w_info,
+                                    int &first_line, const int last_line,
+                                    const visibility_variables &cache )
+{
+    map &here = get_map();
+
+    // get global area info according to look_around caret position
+    tripoint_abs_omt omp( coords::project_to<coords::omt>( here.get_abs( lp ) ) );
+    const oter_id &cur_ter_m = overmap_buffer.ter( omp );
+    om_vision_level vision = overmap_buffer.seen( omp );
+    // we only need the area name and then pass it to print_all_tile_info() function below
+    const std::string area_name = cur_ter_m->get_name( vision );
+    print_all_tile_info( lp, w_info, area_name, 1, first_line, last_line, cache );
+}
+
+namespace ccb::legacy_frontends::menus
+{
+
+point gameplay_terrain_window_dims()
+{
+    return point( getmaxx( g->w_terrain ), getmaxy( g->w_terrain ) );
+}
+
+bool has_gameplay_pixel_minimap()
+{
+    return static_cast<bool>( g->w_pixel_minimap );
+}
+
+void refresh_gameplay_pixel_minimap( const bool clear_before_refresh )
+{
+    if( clear_before_refresh ) {
+        werase( g->w_pixel_minimap );
+    }
+    wnoutrefresh( g->w_pixel_minimap );
+}
+
+void init_curses_interface_bridge()
+{
+    catacurses::init_interface();
+}
+
+void shutdown_curses_interface_bridge()
+{
+    catacurses::endwin();
+}
+
+void set_curses_cursor_visibility_bridge( const int visibility )
+{
+    catacurses::curs_set( visibility );
+}
+
+void refresh_frontend_invalidated_bridge()
+{
+    ui_manager::redraw_invalidated();
+    catacurses::doupdate();
+}
+
+void initialize_imgui_frontend_bridge()
+{
+    cataimgui::init_colors();
+    ImGui::GetPlatformIO().Platform_LocaleDecimalPoint =
+        static_cast<unsigned char>( *localeconv()->decimal_point );
+}
+
+void reset_imgui_client_bridge()
+{
+    imclient.reset();
+}
+
+void prime_imgui_frame_bridge()
+{
+    if( imclient ) {
+        imclient->new_frame();
+        imclient->end_frame();
+    }
+}
+
+struct scoped_main_ui_bridge::impl {
+    shared_ptr_fast<ui_adaptor> ui;
+};
+
+scoped_main_ui_bridge::scoped_main_ui_bridge()
+    : pimpl_( std::make_unique<impl>( impl{ g->create_or_get_main_ui_adaptor() } ) )
+{
+}
+
+scoped_main_ui_bridge::~scoped_main_ui_bridge() = default;
+
+} // namespace ccb::legacy_frontends::menus
+
+namespace
+{
+
+nc_color scent_severity_color( const size_t level )
+{
+    static const std::array<nc_color, 22> colors = { {
+            c_cyan,
+            c_light_cyan,
+            c_light_blue,
+            c_blue,
+            c_light_green,
+            c_green,
+            c_yellow,
+            c_pink,
+            c_light_red,
+            c_red,
+            c_magenta,
+            c_brown,
+            c_cyan_red,
+            c_light_cyan_red,
+            c_light_blue_red,
+            c_blue_red,
+            c_light_green_red,
+            c_green_red,
+            c_yellow_red,
+            c_pink_red,
+            c_magenta_red,
+            c_brown_red,
+        }
+    };
+    return level < colors.size() ? colors[level] : c_dark_gray;
+}
+
+std::optional<char32_t> get_map_memory_symbol_at( const tripoint_bub_ms &p )
+{
+    const memorized_tile &mt = get_avatar().get_memorized_tile( get_map().get_abs( p ) );
+    if( mt.symbol != 0 ) {
+        return mt.symbol;
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+void scent_map::draw( const catacurses::window &win, const int div,
+                      const tripoint_bub_ms &center ) const
+{
+    cata_assert( div != 0 );
+    const point max( getmaxx( win ), getmaxy( win ) );
+    for( int x = 0; x < max.x; ++x ) {
+        for( int y = 0; y < max.y; ++y ) {
+            const int sn = get( center + point( -max.x / 2 + x, -max.y / 2 + y ) ) / div;
+            mvwprintz( win, point( x, y ), scent_severity_color( sn / 10 ), "%d", sn % 10 );
+        }
+    }
+}
+
+void map::update_map_memory( avatar &you )
+{
+    CATA_PROFILE_SCOPE();
+    map &here = *this;
+    const int z = you.posz();
+
+    // Map memory must use visibility from the avatar's current position.  The
+    // final step of ordinary movement and activity-driven vehicle movement can
+    // both happen without an intervening render, leaving this cache at the
+    // previous position.  Refresh it here so simulation-side memory never
+    // depends on whether a frame happened to be drawn.
+    here.build_map_cache( z );
+    // Sight/light rebuilds notify visibility; the query also checks perception changes.
+    here.update_visibility_cache( z );
+    // Refreshed memory must reach presentation even when visibility is reused.
+    here.set_draw_points_cache_dirty();
+
+    const visibility_variables &cache = here.get_visibility_variables_cache();
+    const tripoint_bub_ms you_pos = you.pos_bub( here );
+    // Limit the update area to the maximum view range, matching the render-path
+    // memorise loop: a (MAPSIZE-1)*SEE square anchored on the player's submap.
+    const point min_visible( you_pos.x() % SEEX, you_pos.y() % SEEY );
+    const point max_visible( ( you_pos.x() % SEEX ) + ( MAPSIZE - 1 ) * SEEX,
+                             ( you_pos.y() % SEEY ) + ( MAPSIZE - 1 ) * SEEY );
+    const level_cache &ch = here.access_cache( z );
+
+    // Ensure the player's map-memory cache covers the window this pass is about
+    // to memorize. The render paths (map::draw for curses, cata_tiles for tiles)
+    // prepare this region before memorizing, but Stage 1 moved the memorize into
+    // this sim pass without bringing the prepare along. Without it, set_tile_*
+    // silently no-ops for any tile whose memory submap is not yet allocated
+    // (region edge / freshly entered area), and the dirty flag is still cleared
+    // afterwards — so non-connecting terrain such as grass, which is memorized
+    // exactly once and never re-dirtied, is lost permanently and renders black.
+    you.prepare_map_memory_region(
+        here.get_abs( tripoint_bub_ms( min_visible.x, min_visible.y, z ) ),
+        here.get_abs( tripoint_bub_ms( max_visible.x, max_visible.y, z ) ) );
+
+    // Mirrors cata_tiles::apply_visible: a neighbour is "invisible" for
+    // orientation purposes if it falls outside the view window or fails the
+    // visibility test (anything other than a CLEAR view).
+    const auto neighbour_invisible = [&]( const tripoint_bub_ms & np ) -> bool {
+        return np.y() < min_visible.y || np.y() > max_visible.y ||
+        np.x() < min_visible.x || np.x() > max_visible.x ||
+        here.get_visibility( ch.visibility_cache[np.x()][np.y()], cache ) !=
+            visibility_type::CLEAR;
+    };
+
+    // Memorize everything the character can currently see, even if it was not
+    // displayed this frame.
+    for( int mem_y = min_visible.y; mem_y <= max_visible.y; mem_y++ ) {
+        for( int mem_x = min_visible.x; mem_x <= max_visible.x; mem_x++ ) {
+            const tripoint_bub_ms p( mem_x, mem_y, z );
+            const lit_level lighting = ch.visibility_cache[p.x()][p.y()];
+            // Skip tiles that would have vision effects applied (i.e. not a
+            // CLEAR view); those are never memorized.
+            if( here.get_visibility( lighting, cache ) != visibility_type::CLEAR ) {
+                continue;
+            }
+            std::array<bool, 5> invisible;
+            invisible[0] = false;
+            for( int i = 0; i < 4; i++ ) {
+                invisible[1 + i] = neighbour_invisible( p + neighborhood[i] );
+            }
+            // ASCII drawing may have already consumed the terrain dirty flag.
+            // Decoration refresh clears the composite glyph, so refresh both
+            // kinds of memory together.  Also repair visible missing glyphs.
+            if( !is_draw_tiles_mode() &&
+                ( here.memory_cache_dec_is_dirty( p ) ||
+                  ( you.should_show_map_memory() &&
+                    you.get_memorized_tile( here.get_abs( p ) ).symbol == 0 ) ) ) {
+                here.memory_cache_ter_set_dirty( p, true );
+            }
+            // Bypass the decoration cache check for terrain in case we learn
+            // something new about the terrain's connections.
+            ccb::internal::map_split::memorize_terrain_at( here, you, p, invisible );
+            if( here.memory_cache_dec_is_dirty( p ) ) {
+                you.memorize_clear_decoration( here.get_abs( p ), "" );
+                ccb::internal::map_split::memorize_furniture_at( here, you, p, invisible );
+                ccb::internal::map_split::memorize_trap_at( here, you, p, invisible );
+                ccb::internal::map_split::memorize_part_con_at( here, you, p, invisible );
+                ccb::internal::map_split::memorize_vpart_at( here, you, p, invisible );
+                here.memory_cache_dec_set_dirty( p, false );
+            }
+            if( is_draw_tiles_mode() ) {
+                here.memory_cache_ter_set_dirty( p, false );
+            } else if( here.memory_cache_ter_is_dirty( p ) ) {
+                const const_maptile tile = here.maptile_at_internal( p );
+                here.draw_maptile( catacurses::window(), p, tile,
+                                   drawsq_params().memorize( true ).output( false ).show_items( false ) );
+            }
+        }
+    }
+}
+
+void map::draw( const catacurses::window &w, const tripoint_bub_ms &center )
+{
+    if( is_draw_tiles_mode() ) {
+        return;
+    }
+
+    g->reset_light_level();
+
+    update_visibility_cache( center.z() );
+    const visibility_variables &cache = get_visibility_variables_cache();
+
+    const auto &visibility_cache = get_cache_ref( center.z() ).visibility_cache;
+
+    int wnd_h = getmaxy( w );
+    int wnd_w = getmaxx( w );
+    const tripoint_bub_ms offs = center - tripoint_rel_ms( wnd_w / 2, wnd_h / 2, 0 );
+
+    const point_bub_ms min_mm_reg{
+        std::min( 0, offs.x() ),
+        std::min( 0, offs.y() )
+    };
+    const point_bub_ms max_mm_reg{
+        std::max( MAPSIZE_X, offs.x() + wnd_w ),
+        std::max( MAPSIZE_Y, offs.y() + wnd_h )
+    };
+    avatar &player_character = get_avatar();
+    player_character.prepare_map_memory_region(
+        get_abs( { min_mm_reg, center.z() } ),
+        get_abs( { max_mm_reg, center.z() } ) );
+
+    const auto draw_background = [&]( const tripoint_bub_ms & p ) {
+        int sym = ' ';
+        nc_color col = c_black;
+        if( const std::optional<char32_t> memorized_symbol = get_map_memory_symbol_at( p ) ) {
+            sym = *memorized_symbol;
+            col = c_brown;
+        }
+        wputch( w, col, sym );
+    };
+
+    const auto draw_vision_effect = [&]( const visibility_type vis ) -> bool {
+        int sym = '#';
+        nc_color col;
+        switch( vis )
+        {
+            case visibility_type::LIT:
+                col = c_light_gray;
+                break;
+            case visibility_type::BOOMER:
+                col = c_pink;
+                break;
+            case visibility_type::BOOMER_DARK:
+                col = c_magenta;
+                break;
+            default:
+                return false;
+        }
+        wputch( w, col, sym );
+        return true;
+    };
+
+    drawsq_params params = drawsq_params().memorize( true );
+    for( int wy = 0; wy < wnd_h; wy++ ) {
+        for( int wx = 0; wx < wnd_w; wx++ ) {
+            wmove( w, point( wx, wy ) );
+            const tripoint_bub_ms p = offs + tripoint_rel_ms( wx, wy, 0 );
+            if( !inbounds( p ) ) {
+                draw_background( p );
+                continue;
+            }
+
+            const lit_level lighting = visibility_cache[p.x()][p.y()];
+            const visibility_type vis = get_visibility( lighting, cache );
+
+            if( draw_vision_effect( vis ) ) {
+                continue;
+            }
+
+            if( vis == visibility_type::HIDDEN || vis == visibility_type::DARK ) {
+                draw_background( p );
+                continue;
+            }
+
+            const const_maptile curr_maptile = maptile_at_internal( p );
+            params
+            .low_light( lighting == lit_level::LOW )
+            .bright_light( lighting == lit_level::BRIGHT );
+            if( draw_maptile( w, p, curr_maptile, params ) ) {
+                continue;
+            }
+            const maptile tile_below = maptile_at_internal( p + tripoint::below );
+            draw_from_above( w, p + tripoint::below, tile_below, params );
+        }
+    }
+
+    half_open_rectangle<point_bub_ms> display( offs.xy(), offs.xy() + point( wnd_w, wnd_h ) );
+    drawsq_params mm_params = drawsq_params().memorize( true ).output( false );
+    for( int y = 0; y < MAPSIZE_Y; y++ ) {
+        for( int x = 0; x < MAPSIZE_X; x++ ) {
+            const tripoint_bub_ms p( x, y, center.z() );
+            if( display.contains( p.xy() ) ) {
+                continue;
+            }
+
+            const lit_level lighting = visibility_cache[p.x()][p.y()];
+            const visibility_type vis = get_visibility( lighting, cache );
+
+            if( vis != visibility_type::CLEAR ) {
+                continue;
+            }
+
+            const maptile curr_maptile = maptile_at_internal( p );
+            mm_params
+            .low_light( lighting == lit_level::LOW )
+            .bright_light( lighting == lit_level::BRIGHT );
+
+            draw_maptile( w, p, curr_maptile, mm_params );
+        }
+    }
+}
+
+void map::drawsq( const catacurses::window &w, const tripoint_bub_ms &p,
+                  const drawsq_params &params ) const
+{
+    if( is_draw_tiles_mode() ) {
+        if( params.highlight() ) {
+            g->draw_highlight( p );
+        }
+        return;
+    }
+
+    if( !inbounds( p ) ) {
+        return;
+    }
+
+    const tripoint_bub_ms view_center = params.center();
+    const int k = p.x() + getmaxx( w ) / 2 - view_center.x();
+    const int j = p.y() + getmaxy( w ) / 2 - view_center.y();
+    if( k < 0 || k >= getmaxx( w ) || j < 0 || j >= getmaxy( w ) ) {
+        return;
+    }
+    wmove( w, point( k, j ) );
+
+    const const_maptile tile = maptile_at( p );
+    if( draw_maptile( w, p, tile, params ) ) {
+        return;
+    }
+
+    tripoint_bub_ms below( p + tripoint::below );
+    const const_maptile tile_below = maptile_at( below );
+    draw_from_above( w, below, tile_below, params );
+}
+
+bool map::draw_maptile( const catacurses::window &w, const tripoint_bub_ms &p,
+                        const const_maptile &curr_maptile, const drawsq_params &params ) const
+{
+    drawsq_params param = params;
+    nc_color tercol;
+    const ter_t &curr_ter = params.terrain_override().is_null()
+                            ? curr_maptile.get_ter_t() : params.terrain_override().obj();
+    const furn_id actual_furn = curr_maptile.get_furn();
+    const std::optional<furn_id> vehicle_ladder_furn =
+        params.furniture_override().is_null() && !actual_furn ?
+        vehicle_ladder_furniture_at( p ) : std::nullopt;
+    const furn_t *curr_furn = &curr_maptile.get_furn_t();
+    if( !params.furniture_override().is_null() ) {
+        curr_furn = &params.furniture_override().obj();
+    } else if( vehicle_ladder_furn ) {
+        curr_furn = &vehicle_ladder_furn->obj();
+    }
+    const trap &curr_trap = curr_maptile.get_trap().obj();
+    const field &curr_field = curr_maptile.get_field();
+    int sym;
+    int memory_sym;
+    bool hi = false;
+    bool graf = false;
+    bool draw_item_sym = false;
+
+    if( curr_ter.has_flag( ter_furn_flag::TFLAG_AUTO_WALL_SYMBOL ) ) {
+        memory_sym = sym = determine_wall_corner( p );
+        tercol = curr_ter.color();
+    } else {
+        memory_sym = sym = curr_ter.symbol();
+        tercol = curr_ter.color();
+    }
+
+    avatar &player_character = get_avatar();
+    if( curr_furn->id ) {
+        sym = curr_furn->symbol();
+        tercol = curr_furn->color();
+        if( !vehicle_ladder_furn && !( player_character.get_grab_type() == object_type::FURNITURE
+                                       && p == player_character.pos_bub() + player_character.grab_point ) ) {
+            memory_sym = sym;
+        }
+    }
+    if( curr_ter.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) &&
+        curr_ter.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) &&
+        !player_character.is_underwater() ) {
+        param.show_items( false );
+    }
+    if( curr_trap.can_see( p, player_character ) ) {
+        tercol = curr_trap.color;
+        if( curr_trap.sym == '%' ) {
+            switch( rng( 1, 5 ) ) {
+                case 1:
+                    memory_sym = sym = '*';
+                    break;
+                case 2:
+                    memory_sym = sym = '0';
+                    break;
+                case 3:
+                    memory_sym = sym = '8';
+                    break;
+                case 4:
+                    memory_sym = sym = '&';
+                    break;
+                case 5:
+                    memory_sym = sym = '+';
+                    break;
+            }
+        } else {
+            memory_sym = sym = curr_trap.sym;
+        }
+    }
+    if( const_cast<map *>( this )->partial_con_at( p ) != nullptr ) {
+        tercol = tr_unfinished_construction_ui->color;
+        memory_sym = sym = tr_unfinished_construction_ui->sym;
+    }
+    if( curr_field.field_count() > 0 ) {
+        const field_type_id &fid = curr_field.displayed_field_type();
+        const field_entry *fe = curr_field.find_field( fid );
+        const std::string field_symbol = fid->get_symbol();
+        if( field_symbol == "&" || fe == nullptr ) {
+            // invisible field
+        } else if( field_symbol == "*" ) {
+            switch( rng( 1, 5 ) ) {
+                case 1:
+                    memory_sym = sym = '*';
+                    break;
+                case 2:
+                    memory_sym = sym = '0';
+                    break;
+                case 3:
+                    memory_sym = sym = '8';
+                    break;
+                case 4:
+                    memory_sym = sym = '&';
+                    break;
+                case 5:
+                    memory_sym = sym = '+';
+                    break;
+            }
+        } else {
+            draw_item_sym = ( field_symbol == "%" );
+            if( ( field_symbol != "%" && fid.obj().priority > 1 ) || ( field_symbol != "%" &&
+                    sym == '.' ) )  {
+                memory_sym = sym = static_cast<uint8_t>( field_symbol[0] );
+            }
+            tercol = fe->color();
+        }
+    }
+
+    std::string item_sym;
+
+    if( param.show_items() && curr_maptile.get_item_count() > 0 &&
+        sees_some_items( p, player_character ) ) {
+        if( sym != '.' && sym != '%' && !draw_item_sym ) {
+            hi = true;
+        } else {
+            item_sym = curr_maptile.get_uppermost_item().symbol();
+            if( !draw_item_sym ) {
+                tercol = curr_maptile.get_uppermost_item().color();
+            }
+            if( curr_maptile.get_item_count() > 1 ) {
+                param.highlight( !param.highlight() );
+            }
+        }
+    }
+
+    int veh_part = 0;
+    const vehicle *veh = veh_at_internal( p, veh_part );
+    if( veh != nullptr ) {
+        const vpart_display vd = veh->get_display_of_tile( veh->part( veh_part ).mount_pos3() );
+        sym = vd.symbol_curses;
+        tercol = vd.color;
+        item_sym.clear();
+
+        if( !veh->forward_velocity() && !veh->player_in_control( *this, player_character )
+            && !( player_character.get_grab_type() == object_type::VEHICLE
+                  && veh->get_points().count( ( player_character.pos_abs() +
+                                                player_character.grab_point ) ) ) ) {
+            memory_sym = sym;
+        }
+        if( !vd.carried_furn.empty() ) {
+            furn_str_id furn( vd.carried_furn );
+            sym = furn->symbol();
+            tercol = furn->color();
+        }
+    }
+
+    if( param.memorize() && memory_cache_ter_is_dirty( p ) ) {
+        player_character.memorize_symbol( get_abs( p ), memory_sym );
+        memory_cache_ter_set_dirty( p, false );
+    }
+
+    if( curr_maptile.has_graffiti() ) {
+        graf = true;
+    }
+
+    const auto u_vision = player_character.get_vision_modes();
+    if( u_vision[BOOMERED] ) {
+        tercol = c_magenta;
+    } else if( u_vision[NV_GOGGLES] ) {
+        tercol = param.bright_light() ? c_white : c_light_green;
+    } else if( param.low_light() || u_vision[DARKNESS] ) {
+        tercol = c_dark_gray;
+    }
+
+    if( param.highlight() ) {
+        tercol = invert_color( tercol );
+    } else if( hi ) {
+        tercol = hilite( tercol );
+    } else if( graf ) {
+        tercol = red_background( tercol );
+    }
+
+    if( item_sym.empty() && sym == ' ' ) {
+        if( !zlevels || p.z() <= -OVERMAP_DEPTH || !curr_ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
+            tercol = c_black;
+        } else {
+            return false;
+        }
+    }
+
+    if( params.output() ) {
+        if( item_sym.empty() ) {
+            wputch( w, tercol, sym );
+        } else {
+            wprintz( w, tercol, item_sym );
+        }
+    }
+    return true;
+}
+
+void map::draw_from_above( const catacurses::window &w, const tripoint_bub_ms &p,
+                           const const_maptile &curr_tile, const drawsq_params &params ) const
+{
+    static const int AUTO_WALL_PLACEHOLDER = 2;
+
+    nc_color tercol = c_dark_gray;
+    int sym = ' ';
+
+    const ter_t &curr_ter = curr_tile.get_ter_t();
+    const furn_id actual_furn = curr_tile.get_furn();
+    const std::optional<furn_id> vehicle_ladder_furn = !actual_furn ?
+        vehicle_ladder_furniture_at( p ) : std::nullopt;
+    const furn_t *curr_furn = vehicle_ladder_furn ? &vehicle_ladder_furn->obj() :
+                              &curr_tile.get_furn_t();
+    int part_below;
+    const vehicle *veh;
+    if( curr_furn->has_flag( ter_furn_flag::TFLAG_SEEN_FROM_ABOVE ) ) {
+        sym = curr_furn->symbol();
+        tercol = curr_furn->color();
+    } else if( curr_furn->movecost < 0 ) {
+        sym = '.';
+        tercol = curr_furn->color();
+    } else if( ( veh = veh_at_internal( p, part_below ) ) != nullptr ) {
+        const vpart_position vpp( const_cast<vehicle &>( *veh ), part_below );
+        const vpart_display vd = veh->get_display_of_tile( vpp.mount_pos3(), true, true, true );
+        const int roof = veh->roof_at_part( part_below );
+        sym = vd.symbol_curses;
+        tercol = roof >= 0 || vpp.obstacle_at_part() ? c_light_gray : c_light_gray_cyan;
+    } else if( curr_ter.has_flag( ter_furn_flag::TFLAG_SEEN_FROM_ABOVE ) ) {
+        if( curr_ter.has_flag( ter_furn_flag::TFLAG_AUTO_WALL_SYMBOL ) ) {
+            sym = AUTO_WALL_PLACEHOLDER;
+        } else if( curr_ter.has_flag( ter_furn_flag::TFLAG_RAMP ) ) {
+            sym = '>';
+        } else {
+            sym = curr_ter.symbol();
+        }
+        tercol = curr_ter.color();
+    } else if( curr_ter.movecost == 0 ) {
+        sym = '.';
+        tercol = curr_ter.color();
+    } else if( !curr_ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
+        sym = '.';
+        if( curr_ter.color() != c_cyan ) {
+            tercol = cyan_background( curr_ter.color() );
+        } else {
+            tercol = c_black_cyan;
+        }
+    } else {
+        sym = curr_ter.symbol();
+        tercol = curr_ter.color();
+    }
+
+    if( sym == AUTO_WALL_PLACEHOLDER ) {
+        sym = determine_wall_corner( p );
+    }
+
+    const std::bitset<NUM_VISION_MODES> &u_vision = get_player_character().get_vision_modes();
+    if( u_vision[BOOMERED] ) {
+        tercol = c_magenta;
+    } else if( u_vision[NV_GOGGLES] ) {
+        tercol = params.bright_light() ? c_white : c_light_green;
+    } else if( params.low_light() || u_vision[DARKNESS] ) {
+        tercol = c_dark_gray;
+    }
+
+    if( params.highlight() ) {
+        tercol = invert_color( tercol );
+    }
+
+    if( params.output() ) {
+        wputch( w, tercol, sym );
+    }
+}
+
+int monster::print_info( const catacurses::window &w, int vStart, int vLines, int column ) const
+{
+    const map &here = get_map();
+
+    const int vEnd = vStart + vLines;
+    const int max_width = getmaxx( w ) - column - 1;
+    std::ostringstream oss;
+
+    mvwprintz( w, point( column, vStart++ ), c_light_blue, _( "-----CREATURE-----" ) );
+
+    if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
+        oss << get_tag_from_color( c_white ) << get_origin( type->src ) << "</color>" << "\n";
+    }
+
+    if( debug_mode ) {
+        oss << colorize( type->id.str(), c_white );
+    }
+    oss << "\n";
+
+    nc_color bar_color = c_white;
+    std::string bar_str;
+    get_HP_Bar( bar_color, bar_str );
+    oss << get_tag_from_color( bar_color ) << bar_str << "</color>";
+    oss << "<color_white>" << std::string( 5 - utf8_width( bar_str ), '.' ) << "</color> ";
+    oss << get_tag_from_color( basic_symbol_color() ) << name() << "</color> ";
+    oss << "<color_h_white>" << get_effect_status() << "</color>";
+    vStart += fold_and_print( w, point( column, vStart ), max_width, c_white, oss.str() );
+
+    Character &pc = get_player_character();
+    bool sees_player = sees( here, pc );
+    const bool player_knows = !pc.has_trait( trait_INATTENTIVE_ui );
+
+    std::pair<std::string, nc_color> att = get_attitude();
+    if( player_knows ) {
+        mvwprintz( w, point( column, vStart++ ), att.second, att.first );
+    }
+
+    const std::string difficulty_str = debug_mode ?
+                                       _( "Difficulty " ) + std::to_string( type->get_total_difficulty() ) :
+                                       type->get_difficulty_description();
+    vStart += fold_and_print( w, point( column, vStart ), max_width, c_white, difficulty_str );
+
+    std::string senses_str = sees_player ? _( "Can see to your current location" ) :
+                             _( "Can't see to your current location" );
+
+    if( player_knows ) {
+        vStart += fold_and_print( w, point( column, vStart ), max_width, player_knows &&
+                                  sees_player ? c_red : c_green,
+                                  senses_str );
+    }
+
+    const std::string speed_desc = speed_description(
+                                       speed_rating(),
+                                       has_flag( mon_flag_IMMOBILE ) || has_flag( json_flag_CANNOT_MOVE_ui ),
+                                       type->speed_desc );
+    vStart += fold_and_print( w, point( column, vStart ), max_width, c_white, speed_desc );
+
+    std::vector<std::string> lines = foldstring( type->get_description(), max_width );
+    int numlines = lines.size();
+    wattron( w, c_light_gray );
+    for( int i = 0; i < numlines && vStart < vEnd; i++ ) {
+        mvwprintw( w, point( column, vStart++ ), lines[i] );
+    }
+
+    if( !mission_fused.empty() ) {
+        const std::string fused_desc = string_format( _( "Parts of %s protrude from its body." ),
+            enumerate_as_string( mission_fused ) );
+        lines = foldstring( fused_desc, max_width );
+        numlines = lines.size();
+        for( int i = 0; i < numlines && vStart < vEnd; i++ ) {
+            mvwprintw( w, point( column, ++vStart ), lines[i] );
+        }
+    }
+    wattroff( w, c_light_gray );
+
+    if( !type->petfood.food.empty() ) {
+        vStart += fold_and_print( w, point( column, vStart ), max_width, c_light_blue,
+                                  _( "Seems to be familiar with people and could be tamed with:" ) );
+
+        for( std::string food_category : type->petfood.food ) {
+            std::vector<const itype *> food_items = Item_factory::find( [&]( const itype & t ) {
+                return t.use_methods.count( "PETFOOD" ) && t.comestible &&
+                       t.comestible->petfood.count( food_category );
+            } );
+            for( const itype *food_item_type : food_items ) {
+                mvwprintz( w, point( column, ++vStart ), c_white, food_item_type->nname( 1 ) );
+            }
+        }
+    }
+
+    if( has_effect( effect_ridden_ui ) && mounted_player ) {
+        mvwprintz( w, point( column, ++vStart ), c_white, _( "Rider: %s" ), mounted_player->disp_name() );
+    }
+
+    if( size_bonus > 0 ) {
+        mvwprintz( w, point( column, ++vStart ), c_light_gray, _( " It is %s." ),
+                   monster_size_names_ui.at( get_size() ) );
+    }
+
+    if( get_option<bool>( "ENABLE_ASCII_ART" ) ) {
+        const ascii_art_id art = type->get_picture_id();
+        if( art.is_valid() ) {
+            for( const std::string &line : art->picture ) {
+                fold_and_print( w, point( column, ++vStart ), max_width, c_white, line );
+            }
+        }
+    }
+    return ++vStart;
+}
+
+void monster::print_info_imgui() const
+{
+    const map &here = get_map();
+
+    if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
+        ImGui::TextUnformatted( get_origin( type->src ).c_str() );
+    }
+    if( debug_mode ) {
+        ImGui::TextUnformatted( type->id.c_str() );
+    }
+    ImGui::NewLine();
+
+    nc_color bar_color = c_white;
+    std::string bar_str;
+    get_HP_Bar( bar_color, bar_str );
+    ImGui::TextColored( bar_color, "%s", bar_str.c_str() );
+    std::string unbar_str = std::string( 5 - utf8_width( bar_str ), '.' );
+    ImGui::SameLine( 0, 0 );
+    ImGui::TextColored( c_white, "%s", unbar_str.c_str() );
+    nc_color symbol_color = basic_symbol_color();
+    ImGui::SameLine();
+    ImGui::TextColored( symbol_color, "%s %s", name().c_str(),
+                        get_effect_status().c_str() );
+
+    if( debug_mode ) {
+        dialogue d( get_talker_for( const_cast<monster *>( this ) ), get_talker_for( get_avatar() ) );
+        for( const std::pair<const std::string, mtype_special_attack> &attack : type->special_attacks ) {
+            ImGui::Text( "%s: %g", attack.first.c_str(), attack.second->cooldown.evaluate( d ) );
+        }
+    }
+
+    Character &pc = get_player_character();
+    bool sees_player = sees( here, pc );
+    const bool player_knows = !pc.has_trait( trait_INATTENTIVE_ui );
+
+    std::pair<std::string, nc_color> att = get_attitude();
+    if( player_knows ) {
+        ImGui::TextColored( att.second, "%s", att.first.c_str() );
+    }
+
+    std::string senses_str = sees_player ? _( "Can see to your current location" ) :
+                             _( "Can't see to your current location" );
+
+    if( player_knows ) {
+        cataimgui::draw_colored_text( senses_str, ( player_knows && sees_player ) ? c_red : c_green );
+    }
+
+    const std::string speed_desc = speed_description(
+                                       speed_rating(),
+                                       has_flag( mon_flag_IMMOBILE ) || has_flag( json_flag_CANNOT_MOVE_ui ),
+                                       type->speed_desc );
+    cataimgui::draw_colored_text( speed_desc, c_white );
+
+    ImGui::NewLine();
+    ImGui::TextWrapped( "%s", type->get_description().c_str() );
+    ImGui::NewLine();
+
+    if( !mission_fused.empty() ) {
+        const std::string fused_desc = string_format( _( "Parts of %s protrude from its body." ),
+            enumerate_as_string( mission_fused ) );
+        ImGui::TextWrapped( "%s", fused_desc.c_str() );
+    }
+
+    if( has_effect( effect_ridden_ui ) && mounted_player ) {
+        ImGui::Text( _( "Rider: %s" ), mounted_player->disp_name().c_str() );
+    }
+
+    if( size_bonus > 0 ) {
+        ImGui::Text( _( " It is %s." ), monster_size_names_ui.at( get_size() ).translated().c_str() );
+    }
+
+    if( get_option<bool>( "ENABLE_ASCII_ART" ) ) {
+        const ascii_art_id art = type->get_picture_id();
+        if( art.is_valid() ) {
+            cataimgui::PushMonoFont();
+            for( const std::string &line : art->picture ) {
+                cataimgui::draw_colored_text( line, c_white );
+            }
+            ImGui::PopFont();
+        }
+    }
+}
+
+bool is_valid_in_w_terrain( const point_rel_ms &p )
+{
+    return p.x() >= 0 && p.x() < TERRAIN_WINDOW_WIDTH && p.y() >= 0 && p.y() < TERRAIN_WINDOW_HEIGHT;
+}
+#if defined(TUI)
+    extern void check_encoding(); // NOLINT
+    extern void ensure_term_size(); // NOLINT
+#endif
+
+void game_ui::init_ui()
+{
+    static bool first_init = true;
+
+    if( first_init ) {
+#if defined(TUI)
+        check_encoding();
+#endif
+
+        first_init = false;
+
+#if defined(TILES)
+        pixel_minimap_option = get_option<bool>( "PIXEL_MINIMAP" );
+        if( get_option<std::string>( "PIXEL_MINIMAP_BG" ) == "theme" ) {
+            SDL_Color pixel_minimap_color = curses_color_to_SDL( c_black );
+            pixel_minimap_r = pixel_minimap_color.r;
+            pixel_minimap_g = pixel_minimap_color.g;
+            pixel_minimap_b = pixel_minimap_color.b;
+            pixel_minimap_a = pixel_minimap_color.a;
+        } else {
+            pixel_minimap_r = 0x00;
+            pixel_minimap_g = 0x00;
+            pixel_minimap_b = 0x00;
+            pixel_minimap_a = 0xFF;
+        }
+#endif // TILES
+    }
+
+#if !defined(TUI)
+    TERMX = get_terminal_width();
+    TERMY = get_terminal_height();
+
+    get_options().get_option( "TERMINAL_X" ).setValue( TERMX * get_scaling_factor() );
+    get_options().get_option( "TERMINAL_Y" ).setValue( TERMY * get_scaling_factor() );
+    get_options().save();
+#else
+    TERMY = getmaxy( catacurses::stdscr );
+    TERMX = getmaxx( catacurses::stdscr );
+
+    ensure_term_size();
+
+    if( TERMY % 2 ) {
+        FULL_SCREEN_HEIGHT = EVEN_MINIMUM_TERM_HEIGHT + 1;
+    } else {
+        FULL_SCREEN_HEIGHT = EVEN_MINIMUM_TERM_HEIGHT;
+    }
+#endif
+}
+
+void game::toggle_fullscreen()
+{
+#if !defined(TILES)
+    fullscreen = !fullscreen;
+    mark_main_ui_adaptor_resize();
+#else
+    toggle_fullscreen_window();
+#endif
+}
+
+void game::toggle_pixel_minimap() const
+{
+#if defined(TILES)
+    if( pixel_minimap_option ) {
+        clear_window_area( w_pixel_minimap );
+    }
+    pixel_minimap_option = !pixel_minimap_option;
+    mark_main_ui_adaptor_resize();
+#endif // TILES
+}
+
+bool game::is_tileset_isometric() const
+{
+#if defined(TILES)
+    return use_tiles && tilecontext && tilecontext->is_isometric();
+#else
+    return false;
+#endif
+}
+
+void game::reload_tileset()
+{
+#if defined(TILES)
+    ui_adaptor ui( ui_adaptor::disable_uis_below {} );
+    try {
+        closetilecontext->reinit();
+        closetilecontext->load_tileset( get_option<std::string>( "TILES" ),
+                                        false, true, true, false );
+        closetilecontext->do_tile_loading_report();
+
+        tilecontext = closetilecontext;
+    } catch( const std::exception &err ) {
+        const std::string msg = string_format( _( "Loading the tileset failed: %s" ), err.what() );
+        if( ccb::internal::game_split::notify_popup_or_headless( "game::reload_tileset", msg ) ) {
+            add_msg( m_bad, "%s", msg );
+        }
+    }
+    if( use_far_tiles ) {
+        try {
+            if( fartilecontext->is_valid() ) {
+                fartilecontext->reinit();
+            }
+            fartilecontext->load_tileset( get_option<std::string>( "DISTANT_TILES" ),
+                                          false, true, true, false );
+            fartilecontext->do_tile_loading_report();
+        } catch( const std::exception &err ) {
+            const std::string msg = string_format( _( "Loading the zoomed out tileset failed: %s" ),
+                                                   err.what() );
+            if( ccb::internal::game_split::notify_popup_or_headless( "game::reload_tileset_far", msg ) ) {
+                add_msg( m_bad, "%s", msg );
+            }
+        }
+    }
+    try {
+        overmap_tilecontext->reinit();
+        overmap_tilecontext->load_tileset( get_option<std::string>( "OVERMAP_TILES" ),
+                                           false, true, true, true );
+        overmap_tilecontext->do_tile_loading_report();
+    } catch( const std::exception &err ) {
+        const std::string msg = string_format( _( "Loading the overmap tileset failed: %s" ), err.what() );
+        if( ccb::internal::game_split::notify_popup_or_headless( "game::reload_tileset_overmap", msg ) ) {
+            add_msg( m_bad, "%s", msg );
+        }
+    }
+    g->reset_zoom();
+    g->mark_main_ui_adaptor_resize();
+#endif // TILES
+}
+
+void game::temp_exit_fullscreen()
+{
+    if( fullscreen ) {
+        was_fullscreen = true;
+        toggle_fullscreen();
+    } else {
+        was_fullscreen = false;
+    }
+}
+
+void game::reenter_fullscreen()
+{
+    if( was_fullscreen ) {
+        if( !fullscreen ) {
+            toggle_fullscreen();
+        }
+    }
+}
+
+shared_ptr_fast<ui_adaptor> game::create_or_get_main_ui_adaptor()
+{
+    shared_ptr_fast<ui_adaptor> ui = main_ui_adaptor.lock();
+    if( !ui ) {
+        main_ui_adaptor = ui = make_shared_fast<ui_adaptor>();
+        ui->on_redraw( []( ui_adaptor & ui ) {
+            g->draw( ui );
+        } );
+        ui->on_screen_resize( [this]( ui_adaptor & ui ) {
+            const int sidebar_left = panel_manager::get_manager().get_width_left();
+            const int sidebar_right = panel_manager::get_manager().get_width_right();
+
+            TERRAIN_WINDOW_HEIGHT = TERMY;
+            TERRAIN_WINDOW_WIDTH = TERMX - ( sidebar_left + sidebar_right );
+            TERRAIN_WINDOW_TERM_WIDTH = TERRAIN_WINDOW_WIDTH;
+            TERRAIN_WINDOW_TERM_HEIGHT = TERRAIN_WINDOW_HEIGHT;
+
+            to_map_font_dimension( TERRAIN_WINDOW_WIDTH, TERRAIN_WINDOW_HEIGHT );
+
+            POSX = TERRAIN_WINDOW_WIDTH / 2;
+            POSY = TERRAIN_WINDOW_HEIGHT / 2;
+
+            w_terrain = w_terrain_ptr = catacurses::newwin( TERRAIN_WINDOW_HEIGHT, TERRAIN_WINDOW_WIDTH,
+                point( sidebar_left, 0 ) );
+
+            w_minimap = w_minimap_ptr = catacurses::newwin( MINIMAP_HEIGHT, MINIMAP_WIDTH, point::zero );
+
+            w_pixel_minimap = catacurses::newwin( 1, 1, point::zero );
+
+            ui.position_from_window( catacurses::stdscr );
+        } );
+        ui->mark_resize();
+    }
+    return ui;
+}
+
+void game::invalidate_main_ui_adaptor() const
+{
+    shared_ptr_fast<ui_adaptor> ui = main_ui_adaptor.lock();
+    if( ui ) {
+        ui->invalidate_ui();
+    }
+}
+
+void game::mark_main_ui_adaptor_resize() const
+{
+    shared_ptr_fast<ui_adaptor> ui = main_ui_adaptor.lock();
+    if( ui ) {
+        ui->mark_resize();
+    }
+}
+
+game::draw_callback_t::draw_callback_t( const std::function<void()> &cb )
+    : cb( cb )
+{
+}
+
+game::draw_callback_t::~draw_callback_t()
+{
+    if( added ) {
+        g->invalidate_main_ui_adaptor();
+    }
+}
+
+void game::draw_callback_t::operator()()
+{
+    if( cb ) {
+        cb();
+    }
+}
+
+void game::add_draw_callback( const shared_ptr_fast<draw_callback_t> &cb )
+{
+    draw_callbacks.erase(
+        std::remove_if( draw_callbacks.begin(), draw_callbacks.end(),
+    []( const weak_ptr_fast<draw_callback_t> &cbw ) {
+        return cbw.expired();
+    } ),
+    draw_callbacks.end()
+    );
+    draw_callbacks.emplace_back( cb );
+    cb->added = true;
+    invalidate_main_ui_adaptor();
+}
+
+void game::draw( ui_adaptor &ui )
+{
+    if( !should_draw ) {
+        return;
+    }
+
+    map &here = get_map();
+
+    if( test_mode ) {
+        return;
+    }
+
+    try_activate_zone_sort_viewport();
+
+    const tripoint_rel_ms real_offset = u.view_offset;
+    if( u.zone_sort_viewport.active ) {
+        u.view_offset = here.get_bub( u.zone_sort_viewport.center ) - u.pos_bub( here );
+    }
+
+    ter_view_p.z() = ( u.pos_bub() + u.view_offset ).z();
+    here.build_map_cache( ter_view_p.z() );
+    here.update_visibility_cache( ter_view_p.z() );
+
+    werase( w_terrain );
+    void_blink_curses();
+    draw_ter();
+    draw_vehicle_guidance();
+    for( auto it = draw_callbacks.begin(); it != draw_callbacks.end(); ) {
+        shared_ptr_fast<draw_callback_t> cb = it->lock();
+        if( cb ) {
+            ( *cb )();
+            ++it;
+        } else {
+            it = draw_callbacks.erase( it );
+        }
+    }
+    draw_async_anim_curses();
+    if( blink_active_phase ) {
+        draw_blink_curses();
+    }
+    wnoutrefresh( w_terrain );
+
+#if defined(__ANDROID__)
+    if( android_ui_mode::is_new_ui_build() ) {
+        android_hud::publish_snapshot( u, static_cast<int>( safe_mode ) );
+    } else {
+        draw_panels( true );
+    }
+#else
+    draw_panels( true );
+#endif
+
+    ui.set_cursor( w_terrain, -u.view_offset.xy().raw() + point( POSX, POSY ) );
+
+    u.view_offset = real_offset;
+}
+
+void game::draw_pixel_minimap( const catacurses::window &w )
+{
+    w_pixel_minimap = w;
+}
+
+bool game::is_in_viewport( const tripoint_bub_ms &p, int margin ) const
+{
+    map &here = get_map();
+
+    const tripoint_rel_ms diff( u.pos_bub( here ) + u.view_offset - p );
+
+    return ( std::abs( diff.x() ) <= getmaxx( w_terrain ) / 2 - margin ) &&
+           ( std::abs( diff.y() ) <= getmaxy( w_terrain ) / 2 - margin );
+}
+
+#if defined(TILES)
+    static constexpr int MAXIMUM_ZOOM_LEVEL = 4;
+#endif
+
+void game::zoom_out()
+{
+#if defined(TILES)
+    if( uistate.tileset_zoom > MAXIMUM_ZOOM_LEVEL ) {
+        uistate.tileset_zoom = uistate.tileset_zoom / 2;
+    } else {
+        uistate.tileset_zoom = 64;
+    }
+    rescale_tileset( uistate.tileset_zoom );
+#endif
+}
+
+void game::zoom_out_overmap()
+{
+#if defined(TILES)
+    if( uistate.overmap_tileset_zoom > MAXIMUM_ZOOM_LEVEL ) {
+        uistate.overmap_tileset_zoom /= 2;
+    } else {
+        uistate.overmap_tileset_zoom = 64;
+    }
+    overmap_tilecontext->set_draw_scale( uistate.overmap_tileset_zoom );
+#endif
+}
+
+void game::zoom_in()
+{
+#if defined(TILES)
+    if( uistate.tileset_zoom == 64 ) {
+        uistate.tileset_zoom = MAXIMUM_ZOOM_LEVEL;
+    } else {
+        uistate.tileset_zoom = uistate.tileset_zoom * 2;
+    }
+    rescale_tileset( uistate.tileset_zoom );
+#endif
+}
+
+void game::zoom_in_overmap()
+{
+#if defined(TILES)
+    if( uistate.overmap_tileset_zoom == 64 ) {
+        uistate.overmap_tileset_zoom = MAXIMUM_ZOOM_LEVEL;
+    } else {
+        uistate.overmap_tileset_zoom *= 2;
+    }
+    overmap_tilecontext->set_draw_scale( uistate.overmap_tileset_zoom );
+#endif
+}
+
+void game::reset_zoom()
+{
+#if defined(TILES)
+    uistate.tileset_zoom = DEFAULT_TILESET_ZOOM;
+    rescale_tileset( uistate.tileset_zoom );
+#endif // TILES
+}
+
+void game::set_zoom( const int level )
+{
+#if defined(TILES)
+    const int safe_level = level > 0 ? level : DEFAULT_TILESET_ZOOM;
+    if( uistate.tileset_zoom != safe_level ) {
+        uistate.tileset_zoom = safe_level;
+        rescale_tileset( uistate.tileset_zoom );
+    }
+#else
+    static_cast<void>( level );
+#endif // TILES
+}
+
+void game::set_overmap_zoom( const int level )
+{
+#if defined(TILES)
+    const int safe_level = level > 0 ? level : DEFAULT_TILESET_ZOOM;
+    if( uistate.overmap_tileset_zoom != safe_level ) {
+        uistate.overmap_tileset_zoom = safe_level;
+        overmap_tilecontext->set_draw_scale( uistate.overmap_tileset_zoom );
+    }
+#else
+    static_cast<void>( level );
+#endif // TILES
+}
+
+int game::get_zoom() const
+{
+#if defined(TILES)
+    return uistate.tileset_zoom;
+#else
+    return DEFAULT_TILESET_ZOOM;
+#endif
+}
+
+#if defined(TILES)
+bool game::take_screenshot( std::string_view path ) const
+{
+    return save_screenshot( std::string( path ) );
+}
+
+bool game::take_screenshot() const
+{
+    cata_path map_directory = PATH_INFO::world_base_save_path() / "screenshots";
+    assure_dir_exist( map_directory );
+
+    // NOLINTNEXTLINE(cata-translate-string-literal)
+    const std::string tmp_file_name = string_format( "[%s]_%s.png", get_player_character().get_name(),
+        timestamp_now() );
+
+    std::string file_name = ensure_valid_file_name( tmp_file_name );
+    cata_path current_file_path = map_directory / file_name;
+
+    if( take_screenshot( current_file_path.generic_u8string() ) ) {
+        const std::string msg = string_format( _( "Successfully saved your screenshot to: %s" ),
+                                               map_directory );
+        if( ccb::internal::game_split::notify_popup_or_headless( "game::take_screenshot_ok", msg ) ) {
+            add_msg( m_info, "%s", msg );
+        }
+        return true;
+    } else {
+        const std::string msg = _( "An error occurred while trying to save the screenshot." );
+        if( ccb::internal::game_split::notify_popup_or_headless( "game::take_screenshot_err", msg ) ) {
+            add_msg( m_bad, "%s", msg );
+        }
+        return false;
+    }
+}
+#else
+bool game::take_screenshot( std::string_view /*path*/ ) const
+{
+    return false;
+}
+
+bool game::take_screenshot() const
+{
+    const std::string msg = _( "This binary was not compiled with tiles support." );
+    if( ccb::internal::game_split::notify_popup_or_headless( "game::take_screenshot_no_tiles", msg ) ) {
+        add_msg( m_info, "%s", msg );
+    }
+    return false;
+}
+#endif
+
+namespace ccb::internal::game_split
+{
+
+void mark_tileset_draw_cache_dirty()
+{
+#if defined(TILES)
+    tilecontext->set_draw_cache_dirty();
+#endif
+}
+
+float calc_imgui_text_width( const char *text )
+{
+    return ImGui::CalcTextSize( text ).x;
+}
+
+float calc_imgui_menu_padding_width()
+{
+    return ImGui::CalcTextSize( " [X] " ).x + 2 * ( ImGui::GetStyle().WindowPadding.x +
+            ImGui::GetStyle().WindowBorderSize );
+}
+
+float calc_imgui_viewport_width()
+{
+    return ImGui::GetMainViewport()->Size.x;
+}
+
+} // namespace ccb::internal::game_split
+
+namespace
+{
+const itype_id itype_cash_card_ui( "cash_card" );
+} // namespace
+
+/**
+ * Generates vending machine UI and allows players to purchase contained items with a cash card.
+ */
+void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
+{
+    map &here = get_map();
+
+    constexpr int moves_cost = to_moves<int>( 5_seconds );
+    int money = you.charges_of( itype_cash_card_ui );
+    map_stack vend_items = here.i_at( examp );
+
+    bool use_bank = here.has_flag_furn( "BANK_NETWORKED", examp );
+
+    if( use_bank ) {
+        money = you.cash + you.charges_of( itype_cash_card_ui );
+    }
+
+    if( vend_items.empty() ) {
+        add_msg( m_info, _( "The vending machine is empty." ) );
+        return;
+    }
+
+    if( !money ) {
+        const std::string msg = _( "You need some money on a cash card to buy things." );
+        ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::vending_no_money", msg );
+    }
+
+    bool used_machine = false;
+
+    // Collate identical items.
+    // First, build a map {item::tname} => {item_it, item_it, item_it...}
+    using iterator_t = decltype( std::begin( vend_items ) ); // map_stack::iterator doesn't exist.
+
+    std::map<std::string, std::vector<iterator_t>> item_map;
+    for( auto it = std::begin( vend_items ); it != std::end( vend_items ); ++it ) {
+        // |# {name}|
+        // 123      4
+        std::string suffix = it->count() > 1 ? string_format( " (%d)", it->count() ) : "";
+        item_map[it->tname() + suffix].push_back( it );
+    }
+
+    // Next, put pointers to the pairs in the map in a vector to allow indexing.
+    std::vector<std::map<std::string, std::vector<iterator_t>>::value_type *> item_list;
+    item_list.reserve( item_map.size() );
+    for( auto &pair : item_map ) {
+        item_list.emplace_back( &pair );
+    }
+
+    if( ccb::legacy_frontends::menus::is_iexamine_prompt_headless() ) {
+        while( !item_list.empty() ) {
+            std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+            options.reserve( item_list.size() );
+            for( size_t i = 0; i < item_list.size(); ++i ) {
+                const auto &elem = item_list[i];
+                const int iprice = elem->second.back()->price( false );
+                const std::string label = string_format( "%d x %s (%s)",
+                    static_cast<int>( elem->second.size() ),
+                    elem->first, format_money( iprice ) );
+                options.emplace_back(
+                    static_cast<int>( i ),
+                    elem->second.back()->typeId().str(),
+                    label,
+                    iprice <= money );
+            }
+            const std::string title = string_format( _( "Money left: %s" ), format_money( money ) );
+            const std::optional<int> chosen =
+                ccb::legacy_frontends::menus::try_choose_headless_iexamine_menu(
+                    "iexamine::vending", title, options, true );
+            if( !chosen || *chosen < 0 || static_cast<size_t>( *chosen ) >= item_list.size() ) {
+                break;
+            }
+            const int idx = *chosen;
+            auto &cur_items = item_list[static_cast<size_t>( idx )]->second;
+            auto &cur_item = cur_items.back();
+            const int iprice = cur_item->price( false );
+            if( iprice > money ) {
+                const std::string msg = _( "You can't afford that item." );
+                ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::vending_cant_afford", msg );
+                break;
+            }
+
+            if( !used_machine ) {
+                used_machine = true;
+                you.mod_moves( -moves_cost );
+            }
+
+            money -= iprice;
+            if( iprice < you.charges_of( itype_cash_card_ui ) ) {
+                you.use_charges( itype_cash_card_ui, iprice );
+            } else if( use_bank ) {
+                you.cash -= iprice;
+            }
+            you.i_add_or_drop( *cur_item );
+
+            vend_items.erase( cur_item );
+            cur_items.pop_back();
+            if( !cur_items.empty() ) {
+                continue;
+            }
+
+            item_list.erase( std::begin( item_list ) + idx );
+            if( item_list.empty() ) {
+                add_msg( _( "With a beep, the empty vending machine shuts down." ) );
+                return;
+            }
+        }
+        return;
+    }
+
+    int w_items_w = 0;
+    int w_info_w = 0;
+    int list_lines = 0;
+    int lines_above = 0;
+    int lines_below = 0;
+    constexpr int first_item_offset = 3; // header size
+
+    catacurses::window w;
+    catacurses::window w_item_info;
+
+    ui_adaptor ui;
+    ui.on_screen_resize( [&]( ui_adaptor & ui ) {
+        const point padding( std::max( 0, TERMX - FULL_SCREEN_WIDTH ) / 4, std::max( 0,
+                TERMY - FULL_SCREEN_HEIGHT ) / 6 );
+        const int window_h   = FULL_SCREEN_HEIGHT + std::max( 0, TERMY - FULL_SCREEN_HEIGHT ) * 2 / 3;
+        const int window_w   = FULL_SCREEN_WIDTH + std::max( 0, TERMX - FULL_SCREEN_WIDTH ) / 2;
+        w_items_w  = window_w / 2;
+        w_info_w   = window_w - w_items_w;
+        list_lines = window_h - 4; // minus for header and footer
+
+        lines_above = list_lines / 2;                  // lines above the selector
+        lines_below = list_lines / 2 + list_lines % 2; // lines below the selector
+
+        w = catacurses::newwin( window_h, w_items_w,
+                                padding );
+        w_item_info = catacurses::newwin( window_h, w_info_w,
+                                          padding + point( w_items_w, 0 ) );
+
+        ui.position( padding, point( window_w, window_h ) );
+    } );
+    ui.mark_resize();
+
+    input_context ctxt( "VENDING_MACHINE" );
+    ctxt.register_navigate_ui_list();
+    ctxt.register_action( "SCROLL_ITEM_INFO_UP" );
+    ctxt.register_action( "SCROLL_ITEM_INFO_DOWN" );
+    ctxt.register_action( "CONFIRM" );
+    ctxt.register_action( "QUIT" );
+    ctxt.register_action( "HELP_KEYBINDINGS" );
+
+    int cur_pos = 0;
+    int item_info_scroll_pos = 0;
+    const int &item_info_scroll_delta = list_lines;
+
+    ui.on_redraw( [&]( const ui_adaptor & ) {
+        const int num_items = item_list.size();
+        const int page_size = std::min( num_items, list_lines );
+
+        werase( w );
+        draw_border( w );
+        wattron( w, BORDER_COLOR );
+        mvwhline( w, point( 1, first_item_offset - 1 ), LINE_OXOX, w_items_w - 2 );
+        mvwaddch( w, point( 0, first_item_offset - 1 ), LINE_XXXO ); // |-
+        mvwaddch( w, point( w_items_w - 1, first_item_offset - 1 ), LINE_XOXX ); // -|
+        wattroff( w, BORDER_COLOR );
+
+        trim_and_print( w, point( 2, 1 ), w_items_w - 3, c_light_gray,
+                        _( "Money left: %s" ), format_money( money ) );
+
+        // Keep the item selector centered in the page.
+        int page_beg;
+        if( cur_pos < num_items - cur_pos ) {
+            page_beg = std::max( 0, cur_pos - lines_above );
+        } else {
+            int page_end = std::min( num_items, cur_pos + lines_below );
+            page_beg = std::max( 0, page_end - list_lines );
+        }
+
+        for( int line = 0; line < page_size; ++line ) {
+            const int i = page_beg + line;
+            const nc_color color = ( i == cur_pos ) ? h_light_gray : c_light_gray;
+            const auto &elem = item_list[i];
+            const int count = elem->second.size();
+            const char c = ( count < 10 ) ? ( '0' + count ) : '*';
+            trim_and_print( w, point( 1, first_item_offset + line ), w_items_w - 3, color, "%c %s", c,
+                            elem->first.c_str() );
+        }
+
+        draw_scrollbar( w, cur_pos, list_lines, num_items, point( 0, first_item_offset ) );
+        wnoutrefresh( w );
+
+        // Item info
+        auto &cur_items = item_list[static_cast<size_t>( cur_pos )]->second;
+        auto &cur_item  = cur_items.back();
+
+        std::vector<iteminfo> cur_item_info;
+        cur_item->info( true, cur_item_info );
+
+        item_info_data data( cur_item->display_name(), "", cur_item_info, {}, item_info_scroll_pos );
+        data.without_getch = true;
+        draw_item_info( w_item_info, data );
+    } );
+
+    for( ;; ) {
+        ui_manager::redraw();
+
+        const int num_items = item_list.size();
+
+        // Item info
+        auto &cur_items = item_list[static_cast<size_t>( cur_pos )]->second;
+        auto &cur_item  = cur_items.back();
+
+        const std::string &action = ctxt.handle_input();
+        if( navigate_ui_list( action, cur_pos, 3, num_items, true ) ) {
+            item_info_scroll_pos = 0;
+        } else if( action == "SCROLL_ITEM_INFO_UP" ) {
+            // clamping to min/max is done in draw_item_info
+            item_info_scroll_pos -= item_info_scroll_delta;
+        } else if( action == "SCROLL_ITEM_INFO_DOWN" ) {
+            item_info_scroll_pos += item_info_scroll_delta;
+        } else if( action == "CONFIRM" ) {
+            const int iprice = cur_item->price( false );
+
+            if( iprice > money ) {
+                const std::string msg = _( "You can't afford that item." );
+                ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::vending_cant_afford", msg );
+                continue;
+            }
+
+            if( !used_machine ) {
+                used_machine = true;
+                you.mod_moves( -moves_cost );
+            }
+
+            money -= iprice;
+
+            if( iprice < you.charges_of( itype_cash_card_ui ) ) {
+                // necessary to check just your cash card charges here because aftershock charges your cards first then your bank
+                you.use_charges( itype_cash_card_ui, iprice );
+            } else if( use_bank ) {
+                you.cash -= iprice;
+            }
+            you.i_add_or_drop( *cur_item );
+
+            vend_items.erase( cur_item );
+            cur_items.pop_back();
+            if( !cur_items.empty() ) {
+                continue;
+            }
+
+            item_info_scroll_pos = 0;
+            item_list.erase( std::begin( item_list ) + cur_pos );
+            if( item_list.empty() ) {
+                add_msg( _( "With a beep, the empty vending machine shuts down." ) );
+                return;
+            } else if( cur_pos == num_items - 1 ) {
+                cur_pos--;
+            }
+        } else if( action == "QUIT" ) {
+            break;
+        }
+    }
+}

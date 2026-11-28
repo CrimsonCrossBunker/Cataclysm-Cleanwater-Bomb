@@ -31,7 +31,6 @@
 #include "color.h"
 #include "coordinates.h"
 #include "creature.h"
-#include "cursesdef.h"
 #include "damage.h"
 #include "debug.h"
 #include "disease.h"
@@ -79,8 +78,8 @@
 #include "text_snippets.h"
 #include "translation.h"
 #include "translations.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "type_id.h"
-#include "ui_manager.h"
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
@@ -326,43 +325,7 @@ void Character::conduct_blood_analysis()
         return;
     }
 
-    const int win_w = 46;
-    size_t win_h = 0;
-    catacurses::window w;
-    ui_adaptor ui;
-    ui.on_screen_resize( [&]( ui_adaptor & ui ) {
-        win_h = std::min( static_cast<size_t>( TERMY ),
-                          std::max<size_t>( 1, effect_descriptions.size() ) + 2 );
-        w = catacurses::newwin( win_h, win_w,
-                                point( ( TERMX - win_w ) / 2, ( TERMY - win_h ) / 2 ) );
-        ui.position_from_window( w );
-    } );
-    ui.mark_resize();
-    ui.on_redraw( [&]( const ui_adaptor & ) {
-        draw_border( w, c_red, string_format( " %s ", _( "Blood Test Results" ) ) );
-        if( effect_descriptions.empty() ) {
-            trim_and_print( w, point( 2, 1 ), win_w - 3, c_white, _( "No effects." ) );
-        } else {
-            for( size_t line = 1; line < ( win_h - 1 ) && line <= effect_descriptions.size(); ++line ) {
-                trim_and_print( w, point( 2, line ), win_w - 3, colors[line - 1], effect_descriptions[line - 1] );
-            }
-        }
-        wnoutrefresh( w );
-    } );
-    input_context ctxt( "BLOOD_TEST_RESULTS" );
-    ctxt.register_action( "CONFIRM" );
-    ctxt.register_action( "QUIT" );
-    ctxt.register_action( "HELP_KEYBINDINGS" );
-    bool stop = false;
-    // Display new messages
-    g->invalidate_main_ui_adaptor();
-    while( !stop ) {
-        ui_manager::redraw();
-        const std::string action = ctxt.handle_input();
-        if( action == "CONFIRM" || action == "QUIT" ) {
-            stop = true;
-        }
-    }
+    ccb::legacy_frontends::menus::show_blood_test_results( effect_descriptions, colors );
 }
 
 int Character::get_standard_stamina_cost( const item *thrown_item ) const

@@ -29,7 +29,6 @@
 #include "game.h"
 #include "game_inventory.h"
 #include "generic_factory.h"
-#include "inventory_ui.h"
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
@@ -38,6 +37,7 @@
 #include "lua_platform_hooks.h"
 #include "lua_platform_runtime.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
@@ -474,33 +474,10 @@ void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) 
         return;
     }
 
-    std::vector<ammotype> expected_ammo_types = ammo_type;
-    inventory_filter_preset preset( [expected_ammo_types]( const item_location & loc ) {
-        for( ammotype desired_ammo : expected_ammo_types ) {
-            if( desired_ammo == loc->ammo_type() ) {
-                return true;
-            };
-        }
-        return false;
-    } );
-    inventory_pick_selector inv_s( you, preset );
-    inv_s.add_nearby_items( pickup_range );
-    inv_s.add_character_items( you );
-    inv_s.set_title( _( "Pick a projectile to be used." ) );
-
-    if( inv_s.empty() ) {
-        add_msg( _( "You have no rounds to use the mortar." ) );
+    item_location loc = ccb::legacy_frontends::menus::pick_mortar_projectile(
+                            you, pickup_range, ammo_type );
+    if( !loc ) {
         return;
-    }
-
-    item_location loc;
-    if( inv_s.item_entry_count() == 0 ) {
-        add_msg( _( "You have no rounds to use the mortar." ) );
-        return;
-    } else if( inv_s.item_entry_count() == 1 ) {
-        loc = inv_s.get_only_choice().first;
-    } else {
-        loc = inv_s.execute();
     }
 
     if( loc == item_location::nowhere ) {

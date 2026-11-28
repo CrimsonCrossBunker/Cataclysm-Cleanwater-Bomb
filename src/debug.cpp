@@ -33,12 +33,10 @@
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
 #include "color.h"
-#include "cursesdef.h"
 #include "dev_bridge.h"
 #include "filesystem.h"
 #include "get_version.h"
-#include "input.h"
-#include "loading_ui.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "mod_manager.h"
 #include "mp_gamestate.h"
 #include "options.h"
@@ -48,7 +46,6 @@
 #include "thread_pool.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
 #include "worldfactory.h"
 
 #if !defined(_MSC_VER)
@@ -306,7 +303,7 @@ std::set<std::string> ignored_messages;
 
 } // namespace
 
-// debugmsg prompts that could not be shown immediately are buffered and replayed when catacurses::stdscr is available
+// debugmsg prompts that could not be shown immediately are buffered and replayed when stdscr is available
 // need to use method here to ensure `buffered_prompts` vector is initialized single time
 static std::vector<buffered_prompt_info> &buffered_prompts()
 {
@@ -321,7 +318,7 @@ static void debug_error_prompt(
     const char *text,
     bool force )
 {
-    cata_assert( catacurses::stdscr );
+    cata_assert( ccb::legacy_frontends::menus::has_curses_screen_bridge() );
     cata_assert( filename != nullptr );
     cata_assert( line != nullptr );
     cata_assert( funcname != nullptr );
@@ -333,8 +330,6 @@ static void debug_error_prompt(
     if( !force && ignored_messages.count( msg_key ) > 0 ) {
         return;
     }
-    // gui loading screen might be drawing an image, we need to clean it up
-    loading_ui::done();
 
     std::string formatted_report =
         string_format( // developer-facing error report. INTENTIONALLY UNTRANSLATED!
@@ -381,56 +376,15 @@ static void debug_error_prompt(
                                          , _( "Press <color_white>C</color> (or <color_white>c</color>) to copy this message to the clipboard." )
 #endif // TILES
                                      );
-    std::string message = error_message + instructions;
-
-    // Create a special debug message UI that does various things to ensure
-    // the graphics are correct when the debug message is displayed during a
-    // redraw callback.
-    ui_adaptor ui( ui_adaptor::debug_message_ui{} );
-    const auto init_window = []( ui_adaptor & ui ) {
-        ui.position_from_window( catacurses::stdscr );
-    };
-    init_window( ui );
-    ui.on_screen_resize( init_window );
-
-    ui.on_redraw( [&]( const ui_adaptor & ) {
-        catacurses::erase();
-        fold_and_print( catacurses::stdscr, point::zero, getmaxx( catacurses::stdscr ), c_light_red,
-                        "%s", message );
-        wnoutrefresh( catacurses::stdscr );
-    } );
-
-#if defined(__ANDROID__)
-    input_context ctxt( "DEBUG_MSG", keyboard_mode::keycode );
-    ctxt.register_manual_key( 'C' );
-    ctxt.register_manual_key( 'I' );
-    ctxt.register_manual_key( ' ' );
-#endif
-    for( bool stop = false; !stop; ) {
-        ui_manager::redraw();
-        switch( inp_mngr.get_input_event().get_first_input() ) {
-#if defined(TILES)
-            case 'c':
-            case 'C':
-                SetClipboardText( formatted_report );
-                break;
-#endif // TILES
-            case 'i':
-            case 'I':
-                ignored_messages.insert( msg_key );
-                [[fallthrough]];
-            case ' ':
-                stop = true;
-                message = error_message;
-                ui_manager::redraw();
-                break;
-        }
+    if( ccb::legacy_frontends::menus::show_debug_error_prompt_ui(
+            formatted_report, error_message, instructions ) ) {
+        ignored_messages.insert( msg_key );
     }
 }
 
 void replay_buffered_debugmsg_prompts()
 {
-    if( buffered_prompts().empty() || !catacurses::stdscr ) {
+    if( buffered_prompts().empty() || !ccb::legacy_frontends::menus::has_curses_screen_bridge() ) {
         return;
     }
     for( const buffered_prompt_info &prompt : buffered_prompts() ) {
@@ -660,7 +614,7 @@ void realDebugmsg( const char *filename, const char *line, const char *funcname,
     // Show excessive repetition prompt once per excessive set
     bool excess_repetition = rep_folder.repeat_count == repetition_folder::repetition_threshold;
 
-    if( !catacurses::stdscr ) {
+    if( !ccb::legacy_frontends::menus::has_curses_screen_bridge() ) {
         buffered_prompts().push_back( {filename, line, funcname, contextual_text, false } );
         if( excess_repetition ) {
             // prepend excessive error repetition to original text then prompt

@@ -20,12 +20,11 @@
 #include "json_loader.h"
 #include "memorial_logger.h"
 #include "output.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "path_info.h"
-#include "popup.h"
 #include "stats_tracker.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "ui_manager.h"
 
 static void no_op( const achievement *, bool ) {}
 
@@ -112,10 +111,8 @@ void past_games_info::ensure_loaded( bool show_popup )
 
     // TODO: Had to guard UI refresh because it corrupted imgui window stack
     if( show_popup ) {
-        static_popup popup;
-        popup.message( "%s", _( "Please wait while past game data loads…" ) );
-        ui_manager::redraw();
-        refresh_display();
+        ccb::legacy_frontends::menus::scoped_gameplay_status_popup status_popup;
+        status_popup.update( _( "Please wait while past game data loads…" ) );
     }
 
     const cata_path &memorial_dir = PATH_INFO::memorialdir_path();

@@ -358,7 +358,7 @@ static void draw_explosion_light( const std::map<tripoint_bub_ms, nc_color> &all
     // shape from its origin rather than blooming from the middle of the tiles.
     avatar &player_character = get_avatar();
     const tripoint_rel_ms view_center = relative_view_pos( player_character,
-                                        player_character.pos_bub() );
+        player_character.pos_bub() );
 
     std::map<tripoint_bub_ms, float> radial;
     double sx = 0.0;
@@ -530,7 +530,7 @@ void explosion_handler::draw_custom_explosion(
     } else {
         // In tiles mode, the coordinates have to be absolute
         const tripoint_rel_ms view_center = relative_view_pos( player_character,
-                                            player_character.pos_bub() );
+            player_character.pos_bub() );
         for( const auto &pr : all_area ) {
             // Relative point is only used for z level check
             const tripoint_rel_ms relative_point = relative_view_pos( player_character, pr.first );
@@ -1259,7 +1259,7 @@ void draw_sct_curses( const game &g )
 {
     avatar &player_character = get_avatar();
     const tripoint_rel_ms off = relative_view_pos( player_character,
-                                tripoint_bub_ms::zero );
+        tripoint_bub_ms::zero );
 
     for( const scrollingcombattext::cSCT &text : SCT.vSCT ) {
         const int dy = off.y() + text.getPosY();

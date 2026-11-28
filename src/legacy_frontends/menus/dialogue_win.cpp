@@ -38,9 +38,9 @@ void dialogue_window::resize( ui_adaptor &ui )
     d_win = catacurses::newwin( maxy, maxx, point( win_beginx, win_beginy ) );
     ui.position_from_window( d_win );
     history_win = catacurses::newwin( maxy - 1 - RESPONSES_LINES - 2 - 1, maxx - 1, point( win_beginx,
-                                      win_beginy + 2 ) );
+        win_beginy + 2 ) );
     resp_win = catacurses::newwin( RESPONSES_LINES - 1, maxx / 2, point( win_beginx,
-                                   win_beginy + maxy - RESPONSES_LINES ) );
+        win_beginy + maxy - RESPONSES_LINES ) );
 
     // Reset size-dependant state
     update_history_view = true;
@@ -66,7 +66,7 @@ void dialogue_window::draw( const std::string &npc_name )
     } else {
         if( !is_computer && !is_not_conversation && !is_remote ) {
             std::string formatted_text = formatted_hotkey( ctxt.get_desc( "LOOK_AT", 1 ),
-                                         cur_color ).append( _( "Look at" ) );
+                cur_color ).append( _( "Look at" ) );
             print_colored_text( d_win, point( actions_xoffset, ycurrent ), cur_color, c_magenta,
                                 formatted_text );
             ++ycurrent;

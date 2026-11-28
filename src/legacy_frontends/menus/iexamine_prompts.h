@@ -8,6 +8,10 @@
 #include <vector>
 
 #include "coordinates.h"
+#include "item_location.h"
+#include "type_id.h"
+
+class Character;
 
 namespace ccb::legacy_frontends::menus
 {
@@ -71,6 +75,9 @@ std::optional<int> prompt_iexamine_query_int(
 std::optional<std::string> prompt_iexamine_text_imgui(
     const char *source, int width, const std::string &default_val,
     const std::string &label, const std::string &identifier = {} );
+
+item_location pick_mortar_projectile(
+    Character &you, int pickup_range, const std::vector<ammotype> &ammo_types );
 
 } // namespace ccb::legacy_frontends::menus
 

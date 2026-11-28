@@ -81,17 +81,14 @@
 #include "perf.h"
 #include "pimpl.h"
 #include "requirements.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/tileset_bridge.h"
 #include "safemode_ui.h"
 #include "save_snapshot.h"
-#if defined(TILES)
-    #include "cata_tiles.h"
-    #include "sdltiles.h"
-#endif
 #include "stats_tracker.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
 #include "uistate.h"
 #include "vehicle.h"
 #include "vpart_position.h"
@@ -635,11 +632,9 @@ bool game::load( const save_t &name )
 
                     set_zoom( uistate.tileset_zoom );
                     set_overmap_zoom( uistate.overmap_tileset_zoom );
-#if defined(TILES)
                     // Ensure tileset display is synced with loaded zoom level
-                    rescale_tileset( uistate.tileset_zoom );
-                    overmap_tilecontext->set_draw_scale( uistate.overmap_tileset_zoom );
-#endif
+                    ccb::legacy_frontends::sync_tileset_zoom_bridge(
+                        uistate.tileset_zoom, uistate.overmap_tileset_zoom );
 
                 }
             },
@@ -1231,7 +1226,7 @@ void game::quicksave( bool automatic )
     ccb::legacy_frontends::menus::with_gameplay_static_popup(
         _( "Saving game, this may take a while." ),
     [&]() {
-        ui_manager::redraw();
+        ccb::legacy_frontends::menus::redraw_gameplay_ui();
         refresh_display();
         saved = save();
     } );

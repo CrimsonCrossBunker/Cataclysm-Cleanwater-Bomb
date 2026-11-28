@@ -33,7 +33,6 @@
 #include "character_martial_arts.h"
 #include "color.h"
 #include "creature.h"
-#include "cursesdef.h"
 #include "debug.h"
 #include "diary.h"
 #include "effect.h"
@@ -887,13 +886,6 @@ nc_color avatar::basic_symbol_color() const
         return c_dark_gray;
     }
     return move_mode->symbol_color();
-}
-
-int avatar::print_info( const catacurses::window &w, int vStart, int, int column ) const
-{
-    return vStart + fold_and_print( w, point( column, vStart ), getmaxx( w ) - column - 1, c_dark_gray,
-                                    _( "You (%s)" ),
-                                    get_name() ) - 1;
 }
 
 std::string avatar::display_name( bool possessive, bool capitalize_first ) const

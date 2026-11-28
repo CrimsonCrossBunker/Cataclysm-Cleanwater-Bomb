@@ -7,6 +7,8 @@
 #include <utility>
 #include <vector>
 
+#include "type_id.h"
+
 class Character;
 class recipe;
 class temp_crafting_inventory;
@@ -82,6 +84,12 @@ const recipe *select_camp_crafting_recipe(
     int &batch_size_out,
     Character *crafter,
     temp_crafting_inventory *inventory_override );
+
+std::pair<Character *, const recipe *> select_crafting_recipe(
+    int &batch_size_out,
+    const recipe_id &goto_recipe,
+    Character *crafter,
+    const std::string &filterstring = "" );
 
 } // namespace ccb::legacy_frontends::menus
 

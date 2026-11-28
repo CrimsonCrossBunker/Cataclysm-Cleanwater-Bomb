@@ -69,7 +69,7 @@ bool query_int_or_headless( const char *source, int &result, bool /*show_default
                             const std::string &text )
 {
     if( const std::optional<int> val = ccb::legacy_frontends::menus::prompt_gameplay_int(
-            source, text, result ) ) {
+                                           source, text, result ) ) {
         result = *val;
         return true;
     }

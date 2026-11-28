@@ -62,8 +62,8 @@
 #include "sounds.h"
 #include "talker.h"
 #include "tileray.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "translations.h"
-#include "ui_manager.h"
 #include "units.h"
 #include "veh_type.h"
 #include "vehicle.h"
@@ -728,7 +728,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
             if( animate ) {
                 g->invalidate_main_ui_adaptor();
                 inp_mngr.pump_events();
-                ui_manager::redraw_invalidated();
+                ccb::legacy_frontends::menus::redraw_invalidated_gameplay_ui();
                 refresh_display();
             }
         }
@@ -835,7 +835,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
                 if( animate ) {
                     g->invalidate_main_ui_adaptor();
                     inp_mngr.pump_events();
-                    ui_manager::redraw_invalidated();
+                    ccb::legacy_frontends::menus::redraw_invalidated_gameplay_ui();
                     refresh_display();
                 }
             } else {

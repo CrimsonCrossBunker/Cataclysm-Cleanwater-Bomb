@@ -16,9 +16,7 @@
 #include <string>
 #include <typeinfo>
 
-#if !(defined(WIN32) || defined(TILES) || defined(CYGWIN)) && !defined(HEADLESS)
-    #include <curses.h>
-#endif
+#include "legacy_frontends/tileset_bridge.h"
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/sdl_wrappers.h"
@@ -140,9 +138,7 @@ extern "C" {
             default:
                 return;
         }
-#if !(defined(WIN32) || defined(TILES)) && !defined(CYGWIN) && !defined(HEADLESS)
-        endwin();
-#endif
+        ccb::legacy_frontends::shutdown_curses_on_crash();
         if( !isDebuggerActive() ) {
             log_crash( "Signal", msg );
         }

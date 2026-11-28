@@ -158,7 +158,7 @@ void follower_rules_ui_impl::print_hotkey( input_event &hotkey )
     // TODO: Just reimplement everything as a table...? Would avoid this sort of thing.
     // But surely not *everything* needs to be a table...
     cataimgui::draw_colored_text( string_format( "  %c  ",
-                                  static_cast<char>( hotkey.sequence.front() ) ),
+            static_cast<char>( hotkey.sequence.front() ) ),
                                   c_green );
     ImGui::SameLine();
 }
@@ -168,12 +168,12 @@ void follower_rules_ui_impl::rules_transfer_popup( bool &exporting_rules, bool &
     std::string toggle_label;
     if( exporting_rules ) {
         cataimgui::draw_colored_text( string_format( _( "Exporting rules from <color_white>%s</color>" ),
-                                      guy->disp_name() ), c_blue );
+                guy->disp_name() ), c_blue );
         //~Label for a button used to copy NPC follower rules to another NPC
         toggle_label = _( "Export" );
     } else {
         cataimgui::draw_colored_text( string_format( _( "Importing rules to <color_white>%s</color>" ),
-                                      guy->disp_name() ), c_yellow );
+                guy->disp_name() ), c_yellow );
         //~Label for a button used to copy NPC follower rules from another NPC
         toggle_label = _( "Import" );
     }
@@ -228,7 +228,7 @@ void follower_rules_ui_impl::rules_transfer_popup( bool &exporting_rules, bool &
                 cataimgui::draw_colored_text( role_model.disp_name() );
                 /*Flags and overrides*/
                 do_flags_overrides = setup_table_button( button_number, toggle_label,
-                                     role_model.rules.flags == guy->rules.flags );
+                    role_model.rules.flags == guy->rules.flags );
                 /*Aim rule*/
                 do_aim = setup_table_button( button_number, toggle_label,
                                              role_model.rules.aim == guy->rules.aim );
@@ -392,7 +392,7 @@ void follower_rules_ui_impl::draw_controls()
     input_event pressed_key = input_ptr->get_raw_input();
 
     cataimgui::draw_colored_text( string_format( _( "Rules for your follower, %s" ),
-                                  guy->disp_name() ) );
+            guy->disp_name() ) );
     ImGui::Separator();
 
     if( ImGui::Button( _( "Import settings from follower" ) ) ) {

@@ -181,4 +181,14 @@ const recipe *select_camp_crafting_recipe(
                batch_size_out, recipe_id(), crafter, "", true, inventory_override ).second;
 }
 
+std::pair<Character *, const recipe *> select_crafting_recipe(
+    int &batch_size_out,
+    const recipe_id &goto_recipe,
+    Character *crafter,
+    const std::string &filterstring )
+{
+    return select_crafter_and_crafting_recipe(
+               batch_size_out, goto_recipe, crafter, filterstring );
+}
+
 } // namespace ccb::legacy_frontends::menus

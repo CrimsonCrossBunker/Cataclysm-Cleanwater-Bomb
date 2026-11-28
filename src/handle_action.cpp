@@ -23,7 +23,6 @@
 #include "character.h"
 #include "color.h"
 #include "creature_tracker.h"
-#include "cursesdef.h"
 #include "debug.h"
 #include "do_turn.h"
 #include "game_constants.h"
@@ -31,6 +30,8 @@
 #include "gamemode.h"
 #include "input_context.h"
 #include "input_enums.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/tileset_bridge.h"
 #include "level_cache.h"
 #include "live_view.h"
 #include "magic.h"
@@ -40,20 +41,15 @@
 #include "output.h"
 #include "player_activity.h"
 #include "point.h"
-#include "popup.h"
 #include "profiling.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "ui_manager.h"
 #include "uistate.h"
 #include "weather.h"
 #include "weather_type.h"
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/sdl_gamepad.h"
-    #include "cata_tiles.h"
-    #include "screen_shake.h"
-    #include "sdltiles.h"
 #endif
 
 #define MP_ENABLED
@@ -135,10 +131,8 @@ input_context game::get_player_input( std::string &action )
     const visibility_variables &cache = here.get_visibility_variables_cache();
     const level_cache &map_cache = here.get_cache_ref( pos.z() );
     const auto &visibility_cache = map_cache.visibility_cache;
-#if defined(TILES)
     // Mark cata_tiles draw caches as dirty
-    tilecontext->set_draw_cache_dirty();
-#endif
+    ccb::legacy_frontends::mark_tileset_draw_cache_dirty_bridge();
 
     ccb::internal::combat_split::user_turn current_turn;
 
@@ -163,8 +157,9 @@ input_context game::get_player_input( std::string &action )
 
         //x% of the Viewport, only shown on visible areas
         const weather_animation_t weather_info = weather.weather_id->weather_animation;
-        point offset( u.view_offset.xy().raw() + point( -getmaxx( w_terrain ) / 2 + pos.x(),
-                -getmaxy( w_terrain ) / 2 + pos.y() ) );
+        const point terrain_dims = ccb::legacy_frontends::menus::gameplay_terrain_window_dims();
+        point offset( u.view_offset.xy().raw() + point( -terrain_dims.x / 2 + pos.x(),
+                -terrain_dims.y / 2 + pos.y() ) );
 
 #if defined(TILES)
         if( g->is_tileset_isometric() ) {
@@ -220,14 +215,7 @@ input_context game::get_player_input( std::string &action )
         std::chrono::steady_clock::time_point last_discrete_step =
             std::chrono::steady_clock::now();
         do {
-#if defined(TILES)
-            const bool gliding = tilecontext &&
-                                 ( tilecontext->has_creature_anim() ||
-                                   tilecontext->has_explosion_light_anim() ||
-                                   screen_shake_active() );
-#else
-            const bool gliding = false;
-#endif
+            const bool gliding = ccb::legacy_frontends::has_gliding_or_shake_anim_bridge();
             // While a creature is gliding, an explosion light is playing, or the
             // screen is shaking, redraw at the configured framerate so the motion
             // looks smooth instead of stepping at 8 FPS.
@@ -288,49 +276,40 @@ input_context game::get_player_input( std::string &action )
                 ccb::internal::combat_split::advance_sct_animations( here, creatures, u );
             }
 
-            if( pixel_minimap_option && g->w_pixel_minimap ) {
+            if( pixel_minimap_option && ccb::legacy_frontends::menus::has_gameplay_pixel_minimap() ) {
                 if( liveview.is_enabled() ) {
                     // Mouse View overlaps the minimap; a direct wnoutrefresh
                     // ignores ui_adaptor z-order and paints over it.
                     invalidate_main_ui_adaptor();
                 } else {
-#if defined(TILES)
                     // Mark minimap dirty so beacon colors keep cycling
-                    if( tilecontext->has_blinking_minimap() ) {
-                        werase( g->w_pixel_minimap );
-                    }
-#endif
-                    wnoutrefresh( g->w_pixel_minimap );
+                    ccb::legacy_frontends::menus::refresh_gameplay_pixel_minimap(
+                        ccb::legacy_frontends::has_blinking_minimap_bridge() );
                 }
             }
 
-            std::unique_ptr<static_popup> deathcam_msg_popup;
+            std::optional<ccb::legacy_frontends::menus::scoped_gameplay_deathcam_popup> deathcam_msg_popup;
             if( uquit == QUIT_WATCH ) {
-                deathcam_msg_popup = std::make_unique<static_popup>();
-                deathcam_msg_popup
-                ->wait_message( c_red, _( "Press %s to accept your fate…" ), ctxt.get_desc( "QUIT" ) )
-                .on_top( true );
+                deathcam_msg_popup.emplace(
+                    string_format( _( "Press %s to accept your fate…" ), ctxt.get_desc( "QUIT" ) ) );
             }
 
             // Remove asynchronous animations after animation delay if no input
             if( current_turn.async_anim_timeout() ) {
                 bool cleared = g->void_async_anim_curses();
-#if defined(TILES)
-                cleared |= tilecontext->void_async_anim();
-#endif
+                cleared |= ccb::legacy_frontends::void_tileset_async_anim_bridge();
                 if( cleared ) {
                     invalidate_main_ui_adaptor();
                 }
             }
 
-#if defined(TILES)
             // Expire stale hit-animation overlays between draws
-            if( tilecontext->expire_hit_animations() ) {
+            if( ccb::legacy_frontends::expire_tileset_hit_animations_bridge() ) {
                 invalidate_main_ui_adaptor();
             }
 
             // Animated tiles need periodic redraws to cycle frames
-            if( tilecontext->has_animated_tiles() ) {
+            if( ccb::legacy_frontends::has_animated_tiles_bridge() ) {
                 invalidate_main_ui_adaptor();
             }
             // A gliding creature must keep redrawing even when its sprite is
@@ -338,7 +317,6 @@ input_context game::get_player_input( std::string &action )
             if( gliding ) {
                 invalidate_main_ui_adaptor();
             }
-#endif
 
             if( g->has_blink_curses() && current_turn.blink_timeout() ) {
                 // Toggle blink phase and redraw
@@ -368,7 +346,7 @@ input_context game::get_player_input( std::string &action )
 
             {
                 CATA_PROFILE_SCOPE_NAMED( "game.input_redraw" );
-                ui_manager::redraw_invalidated();
+                ccb::legacy_frontends::menus::redraw_invalidated_gameplay_ui();
             }
 #ifdef MP_ENABLED
             // Client: when the avatar has an active multi-turn activity,
@@ -499,12 +477,12 @@ bool game::handle_action()
     // Remove asynchronous animations if any action taken before the input timeout
     // Otherwise repeated input can cause animations to accumulate as the timeout is never reached
     g->void_async_anim_curses();
-#if defined(TILES)
-    tilecontext->void_async_anim();
-#else
-    // Curses does not redraw itself so do it here
-    g->invalidate_main_ui_adaptor();
-#endif
+    if( ccb::legacy_frontends::is_tileset_build_enabled() ) {
+        ccb::legacy_frontends::void_tileset_async_anim_bridge();
+    } else {
+        // Curses does not redraw itself so do it here
+        g->invalidate_main_ui_adaptor();
+    }
 
     bool veh_ctrl = ccb::internal::combat_split::has_vehicle_control( player_character );
 

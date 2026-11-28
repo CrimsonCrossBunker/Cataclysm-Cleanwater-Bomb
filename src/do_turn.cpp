@@ -36,9 +36,6 @@
 #include "player_control.h"
 #include "lua_platform_hooks.h"
 #include "lua_platform_loader.h"
-#ifdef TILES
-    #include "cata_imgui.h"
-#endif
 #include "cata_variant.h"
 #include "craft_reservation.h"
 #include "clzones.h"
@@ -91,7 +88,6 @@
 #include "timed_event.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
 #include "uistate.h"
 #include "units.h"
 #include "vehicle.h"
@@ -368,7 +364,7 @@ void handle_key_blocking_activity( int timeout )
             refresh = false;
         }
         if( refresh ) {
-            ui_manager::redraw();
+            ccb::legacy_frontends::menus::redraw_gameplay_ui();
             refresh_display();
         }
     } else {
@@ -854,22 +850,17 @@ void game::handle_progress_ui()
                               calendar::once_every( std::min( 1_minutes, wait_refresh_rate ) ) ) ) ) {
             if( ff_redraw_due || first_redraw_since_waiting_started ||
                 calendar::once_every( wait_refresh_rate ) ) {
-                ui_manager::redraw();
+                ccb::legacy_frontends::menus::redraw_gameplay_ui();
             }
 
             // Avoid redrawing the main UI every time due to invalidation
-#ifdef TILES
             // If an ImGui window just closed and cleared the buffer, do a full
             // redraw now before blocking UIs below.
-            if( cataimgui::clear_pending() ) {
-                ui_manager::redraw();
+            if( ccb::legacy_frontends::menus::is_imgui_clear_pending() ) {
+                ccb::legacy_frontends::menus::redraw_gameplay_ui();
             }
-#endif
-            ui_adaptor dummy( ui_adaptor::disable_uis_below {} );
-            ccb::legacy_frontends::menus::show_gameplay_progress_popup(
+            ccb::legacy_frontends::menus::show_gameplay_wait_overlay(
                 wait_popup, wait_message );
-            ui_manager::redraw();
-            refresh_display();
             first_redraw_since_waiting_started = false;
         }
     } else {
@@ -1420,7 +1411,7 @@ void game::present_turn()
     avatar &u = get_avatar();
 
     if( u.get_moves() < 0 && get_option<bool>( "FORCE_REDRAW" ) ) {
-        ui_manager::redraw();
+        ccb::legacy_frontends::menus::redraw_gameplay_ui();
         refresh_display();
     }
 
@@ -1467,7 +1458,7 @@ void game::render_mid_step( avatar &u, map &m, tripoint_bub_ms &last_memorized_p
         if( input_owns_redraw && !queue_screenshot ) {
             invalidate_main_ui_adaptor();
         } else {
-            ui_manager::redraw();
+            ccb::legacy_frontends::menus::redraw_gameplay_ui();
         }
     }
 

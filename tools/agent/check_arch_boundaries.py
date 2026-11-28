@@ -29,8 +29,7 @@ ROOT_MONOLITH_MAX_LINES = 3000
 RENDER3D_MAX_LINES = 5580
 
 RENDER3D_ALLOWED_CALLERS = frozenset({
-    "src/action.cpp",
-    "src/input_context.cpp",
+    "src/legacy_frontends/input/input_context.cpp",
     "src/legacy_frontends/cata_tiles.cpp",
     "src/legacy_frontends/menus/surroundings_menu.cpp",
     "src/legacy_frontends/render3d/render3d.cpp",

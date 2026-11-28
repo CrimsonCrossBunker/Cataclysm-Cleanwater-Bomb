@@ -15,7 +15,24 @@ class JsonObject;
 class JsonOut;
 class item;
 struct itype;
-struct morale_mult;
+struct morale_mult {
+    morale_mult(): good( 1.0 ), bad( 1.0 ) {}
+    morale_mult( double good, double bad ): good( good ), bad( bad ) {}
+    explicit morale_mult( double both ): good( both ), bad( both ) {}
+
+    double good;    // For good morale
+    double bad;     // For bad morale
+
+    morale_mult operator * ( const morale_mult &rhs ) const {
+        return morale_mult( *this ) *= rhs;
+    }
+
+    morale_mult &operator *= ( const morale_mult &rhs ) {
+        good *= rhs.good;
+        bad *= rhs.bad;
+        return *this;
+    }
+};
 
 class player_morale
 {

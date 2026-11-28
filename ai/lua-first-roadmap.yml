@@ -515,7 +515,7 @@ capabilities:
     status: complete
     target_surface: Explicit Platform camp creation/removal and stable expansion identity, lifecycle, persistence, and bounded domain operations.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_camps.cpp, src/lua_platform_camps.h, src/basecamp.cpp, src/basecamp.h, src/savegame_json.cpp, src/overmap.cpp, src/faction_camp.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/scripting/lua_platform/lua_platform_camps.cpp, src/lua_platform_camps.h, src/basecamp.cpp, src/basecamp.h, src/savegame_json.cpp, src/overmap.cpp, src/legacy_frontends/menus/faction_camp_ui.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: camp-basecamp-workflows

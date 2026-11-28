@@ -10,47 +10,15 @@
 #include "cata_assert.h"
 #include "color.h"
 #include "cuboid_rectangle.h"
-#include "cursesdef.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
 #include "lua_platform_content.h"
 #include "map.h"
-#include "output.h"
 #include "point.h"
 #include "profiling.h"
 
 static constexpr int SCENT_RADIUS = 40;
-
-static nc_color sev( const size_t level )
-{
-    static const std::array<nc_color, 22> colors = { {
-            c_cyan,
-            c_light_cyan,
-            c_light_blue,
-            c_blue,
-            c_light_green,
-            c_green,
-            c_yellow,
-            c_pink,
-            c_light_red,
-            c_red,
-            c_magenta,
-            c_brown,
-            c_cyan_red,
-            c_light_cyan_red,
-            c_light_blue_red,
-            c_blue_red,
-            c_light_green_red,
-            c_green_red,
-            c_yellow_red,
-            c_pink_red,
-            c_magenta_red,
-            c_brown_red,
-        }
-    };
-    return level < colors.size() ? colors[level] : c_dark_gray;
-}
 
 void scent_map::reset()
 {
@@ -67,19 +35,6 @@ void scent_map::decay()
     for( auto &elem : grscent ) {
         for( int &val : elem ) {
             val = std::max( 0, val - 1 );
-        }
-    }
-}
-
-void scent_map::draw( const catacurses::window &win, const int div,
-                      const tripoint_bub_ms &center ) const
-{
-    cata_assert( div != 0 );
-    const point max( getmaxx( win ), getmaxy( win ) );
-    for( int x = 0; x < max.x; ++x ) {
-        for( int y = 0; y < max.y; ++y ) {
-            const int sn = get( center + point( -max.x / 2 + x, -max.y / 2 + y ) ) / div;
-            mvwprintz( win, point( x, y ), sev( sn / 10 ), "%d", sn % 10 );
         }
     }
 }
@@ -154,7 +109,7 @@ bool scent_map::inbounds( const tripoint_bub_ms &p ) const
     const int levz = here.get_abs_sub().z();
     const bool scent_map_z_level_inbounds = ( p.z() == levz ) ||
                                             ( std::abs( p.z() - levz ) == SCENT_MAP_Z_REACH &&
-                                                    here.valid_move( p, tripoint_bub_ms( p.xy(), levz ), false, true ) );
+                                                here.valid_move( p, tripoint_bub_ms( p.xy(), levz ), false, true ) );
     if( !scent_map_z_level_inbounds ) {
         return false;
     }

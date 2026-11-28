@@ -2,13 +2,16 @@
 #ifndef CATA_SRC_LEGACY_FRONTENDS_MENUS_DIALOGUE_PROMPTS_H
 #define CATA_SRC_LEGACY_FRONTENDS_MENUS_DIALOGUE_PROMPTS_H
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "coordinates.h"
+#include "item_location.h"
 
+class Character;
 class npc;
 
 namespace ccb::legacy_frontends::menus
@@ -77,6 +80,24 @@ std::optional<tripoint_abs_omt> prompt_dialogue_omt_point(
     const std::string &message, const tripoint_abs_omt &target_pos, int distance );
 
 void show_dialogue_npc_om_path( npc &p );
+
+item_location pick_dialogue_map_item(
+    Character &guy,
+    const std::string &title,
+    const tripoint_bub_ms &center,
+    int min_radius,
+    int max_radius,
+    bool accessible,
+    const std::function<bool( const item_location & )> &filter );
+
+drop_locations multipick_dialogue_map_items(
+    Character &guy,
+    const std::string &title,
+    const tripoint_bub_ms &center,
+    int min_radius,
+    int max_radius,
+    bool accessible,
+    const std::function<bool( const item_location & )> &filter );
 
 } // namespace ccb::legacy_frontends::menus
 

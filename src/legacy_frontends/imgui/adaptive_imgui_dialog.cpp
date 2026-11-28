@@ -294,22 +294,22 @@ class compact_dialog_window : public cataimgui::window
             const float panel_width_max = std::max(
                                               1.0F,
                                               std::min( profile.width_wide * 2.3F,
-                                                      window_size.x -
-                                                      profile.frame_padding_x * 2.0F ) );
+                                                  window_size.x -
+                                                  profile.frame_padding_x * 2.0F ) );
             const float panel_width_min = std::min( profile.width_wide,
                                                     panel_width_max );
             const float panel_width = std::clamp(
                                           window_size.x * 0.68F,
                                           panel_width_min, panel_width_max );
             const float text_height = ImGui::CalcTextSize( message_.c_str(), nullptr, false,
-                                      std::max( 1.0F, panel_width -
-                                                profile.frame_padding_x * 4.0F ) ).y;
+                std::max( 1.0F, panel_width -
+                          profile.frame_padding_x * 4.0F ) ).y;
             const float panel_height_max = std::max(
                                                1.0F,
                                                window_size.y -
                                                profile.frame_padding_y * 2.0F );
             const float panel_height_min = std::min( profile.panel_normal,
-                                           panel_height_max );
+                panel_height_max );
             const float panel_height = std::clamp(
                                            text_height + profile.row_wide +
                                            profile.frame_padding_y * 4.0F,
@@ -533,7 +533,7 @@ bool confirm( const std::string &title, const std::string &message,
         { cancel_label, std::string(), true, false }
     };
     const std::optional<int> result = run_compact_dialog( title, message, entries,
-                                      danger ? 1 : 0 );
+        danger ? 1 : 0 );
     return result && *result == 0;
 }
 

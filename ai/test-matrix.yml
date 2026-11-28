@@ -90,7 +90,7 @@ entries:
       - src/legacy_frontends/menus/input_popup.cpp
       - src/do_turn.cpp
       - src/melee.cpp
-      - src/ranged.cpp
+      - src/legacy_frontends/menus/ranged_target_ui.cpp
       - src/crafting.cpp
       - src/npctalk.cpp
       - src/npctalk_funcs.cpp

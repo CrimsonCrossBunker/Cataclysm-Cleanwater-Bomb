@@ -13,6 +13,7 @@
 #include "item_location.h"
 
 class Character;
+class item;
 
 namespace ccb::legacy_frontends::menus
 {
@@ -127,6 +128,9 @@ drop_locations prompt_item_multiselect_nearby(
     const char *empty_hook_source,
     const std::string &empty_msg,
     int radius );
+
+bool is_inventory_key_bound_for_avatar( char ch );
+int run_exosuit_interact_ui( item *it );
 
 } // namespace ccb::legacy_frontends::menus
 

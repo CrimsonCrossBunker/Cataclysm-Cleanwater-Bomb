@@ -224,7 +224,7 @@ static void TextEx( std::string_view str, float wrap_width, uint32_t color )
     do {
         float widthRemaining = ImGui::CalcWrapWidthForPos( ImGui::GetCursorScreenPos(), wrap_width );
         const char *drawEnd = Font->CalcWordWrapPosition( ImGui::GetFontSize(), textStart, textEnd,
-                              widthRemaining );
+            widthRemaining );
         if( textStart == drawEnd ) {
             ImGui::NewLine();
             // NewLine assumes that we are done with one item and are

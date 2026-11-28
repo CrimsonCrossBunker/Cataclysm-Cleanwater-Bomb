@@ -55,7 +55,6 @@
 #include "coordinates.h"
 #include "crash.h"
 #include "creature_tracker.h"
-#include "cursesdef.h"
 #include "debug.h"
 #include "dev_bridge.h"
 #include "do_turn.h"
@@ -83,12 +82,10 @@
 #include "system_locale.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
 #define MP_ENABLED
 #include "mp_server.h"
 #include "mp_gamestate.h"
 #include "mp_client_conn.h"
-#include "cata_imgui.h"
 #if defined(MACOSX) || defined(__CYGWIN__)
     #include <unistd.h> // getpid()
 #endif
@@ -102,14 +99,8 @@
     #include "prefix.h"
 #endif
 
-class ui_adaptor;
-
 #if defined(TILES) || defined(SDL_SOUND)
     #include "legacy_frontends/sdl/sdl_version_wrappers.h"
-#endif
-
-#if defined(TILES)
-    #include "sdltiles.h"
 #endif
 
 #if defined(__ANDROID__)
@@ -188,7 +179,7 @@ namespace
 
     g.reset();
 
-    catacurses::endwin();
+    ccb::legacy_frontends::menus::shutdown_curses_interface_bridge();
 
 #if defined(__ANDROID__)
     // Avoid capturing SIGABRT on exit on Android in crash report
@@ -196,7 +187,7 @@ namespace
     signal( SIGABRT, SIG_DFL );
 #endif
 
-    imclient.reset();
+    ccb::legacy_frontends::menus::reset_imgui_client_bridge();
     exit( exit_status );
 }
 
@@ -214,8 +205,7 @@ void exit_handler( int s )
         close_game( EXIT_SUCCESS );
     }
     inp_mngr.set_timeout( old_timeout );
-    ui_manager::redraw_invalidated();
-    catacurses::doupdate();
+    ccb::legacy_frontends::menus::refresh_frontend_invalidated_bridge();
 }
 
 struct arg_handler {
@@ -992,7 +982,7 @@ bool initialize_interface( const cli_opts &cli )
             // set minimum FULL_SCREEN sizes
             FULL_SCREEN_WIDTH = EVEN_MINIMUM_TERM_WIDTH;
             FULL_SCREEN_HEIGHT = EVEN_MINIMUM_TERM_HEIGHT;
-            catacurses::init_interface();
+            ccb::legacy_frontends::menus::init_curses_interface_bridge();
         } catch( const std::exception &err ) {
             // can't use any curses function as it has not been initialized
             std::cerr << "Error while initializing the interface: " << err.what() << std::endl;
@@ -1032,13 +1022,7 @@ void load_static_game_data( const cli_opts &cli )
 
 void initialize_imgui()
 {
-    // Load the colors of ImGui to match the colors set by the user.
-    cataimgui::init_colors();
-
-    // set decimal point for float input widgets
-    // uses system locale, because that's what imgui uses to parse and display floats
-    ImGui::GetPlatformIO().Platform_LocaleDecimalPoint =
-        static_cast<unsigned char>( *localeconv()->decimal_point );
+    ccb::legacy_frontends::menus::initialize_imgui_frontend_bridge();
 }
 
 void apply_runtime_cli_overrides( const cli_opts &cli )
@@ -1057,11 +1041,12 @@ void apply_runtime_cli_overrides( const cli_opts &cli )
 void configure_curses_cursor()
 {
 #if defined(DEBUG_CURSES_CURSOR)
-    catacurses::curs_set( 2 );
+    ccb::legacy_frontends::menus::set_curses_cursor_visibility_bridge( 2 );
 #else
     // I have no clue what this comment is on about
     // Any value works well enough for debugging at least
-    catacurses::curs_set( 0 ); // Invisible cursor here, because MAPBUFFER.load() is crash-prone
+    // Invisible cursor here, because MAPBUFFER.load() is crash-prone
+    ccb::legacy_frontends::menus::set_curses_cursor_visibility_bridge( 0 );
 #endif
 }
 
@@ -1084,8 +1069,7 @@ void select_initial_language()
         display_buffer_draw_scope draw_scope;
         if( !display_buffer_scope_is_invalid() ) {
 #endif
-            imclient->new_frame(); // we have to prime the pump, because of reasons
-            imclient->end_frame();
+            ccb::legacy_frontends::menus::prime_imgui_frame_bridge();
             const std::string lang = select_language();
             get_options().get_option( "USE_LANG" ).setValue( lang );
             set_language_from_options();
@@ -1189,7 +1173,7 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
             break;
         }
 
-        shared_ptr_fast<ui_adaptor> ui = g->create_or_get_main_ui_adaptor();
+        ccb::legacy_frontends::menus::scoped_main_ui_bridge ui;
         dev_bridge::scoped_in_world bridge_world_guard;
         get_event_bus().send<event_type::game_begin>( getVersionString() );
         if( input_replay::is_replaying() ) {

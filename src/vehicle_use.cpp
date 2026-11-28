@@ -82,7 +82,6 @@
 #include "string_formatter.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
-#include "uilist.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_interact.h"
@@ -2099,7 +2098,7 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
         menu.add( string_format( _( "Activate  %s" ), vp.part().name() ) )
         .on_submit( [this, &part] {
             cata::lua_platform::invoke_vehicle_part_activation_handler(
-                part.info().id.str(), *this, part, get_player_character() );
+            part.info().id.str(), *this, part, get_player_character() );
         } );
     }
 

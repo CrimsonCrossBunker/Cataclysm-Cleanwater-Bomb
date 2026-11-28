@@ -9,14 +9,22 @@
 #include <utility>
 #include <vector>
 
+#include "color.h"
 #include "coordinates.h"
 #include "item_location.h"
+#include "point.h"
 #include "units.h"
 
 class basecamp;
 class Character;
+class map;
 class static_popup;
 class tinymap;
+
+namespace catacurses
+{
+class window;
+} // namespace catacurses
 
 namespace ccb::legacy_frontends::menus
 {
@@ -152,6 +160,100 @@ void reset_gameplay_wait_popup( std::unique_ptr<static_popup> &wait_popup );
 
 void redraw_gameplay_ui();
 void redraw_invalidated_gameplay_ui();
+int gameplay_ui_stack_depth();
+void copy_text_to_clipboard( const std::string &text );
+bool is_imgui_clear_pending();
+void show_gameplay_wait_overlay(
+    std::unique_ptr<static_popup> &wait_popup, const std::string &wait_message );
+
+point gameplay_terrain_window_dims();
+bool has_gameplay_pixel_minimap();
+void refresh_gameplay_pixel_minimap( bool clear_before_refresh );
+
+void init_curses_interface_bridge();
+void shutdown_curses_interface_bridge();
+void set_curses_cursor_visibility_bridge( int visibility );
+void refresh_frontend_invalidated_bridge();
+void initialize_imgui_frontend_bridge();
+bool has_curses_screen_bridge();
+bool show_debug_error_prompt_ui( const std::string &formatted_report,
+                                 const std::string &error_message,
+                                 const std::string &instructions );
+bool supports_256_colors_bridge();
+void init_curses_color_pairs_bridge();
+
+struct gameplay_message_entry {
+    std::string text_with_count;
+    std::string elapsed_clipped;
+    nc_color color;
+    int type = 0;
+    bool is_recent = false;
+    bool in_cooldown = false;
+};
+
+void show_messages_dialog_ui(
+    const std::vector<gameplay_message_entry> &history_newest_first,
+    const std::vector<std::pair<int, const char *>> &msg_types,
+    bool log_from_top );
+
+void draw_messages_window_ui(
+    const catacurses::window &ipk_target, int left, int top, int right, int bottom,
+    const std::vector<gameplay_message_entry> &entries_newest_first,
+    bool log_from_top );
+
+class scoped_main_ui_bridge
+{
+    public:
+        scoped_main_ui_bridge();
+        ~scoped_main_ui_bridge();
+        scoped_main_ui_bridge( const scoped_main_ui_bridge & ) = delete;
+        scoped_main_ui_bridge &operator=( const scoped_main_ui_bridge & ) = delete;
+
+    private:
+        struct impl;
+        std::unique_ptr<impl> pimpl_;
+};
+
+enum class autodrive_overlay_color {
+    red = 0,
+    green,
+    yellow,
+    bright_yellow,
+    cyan,
+    white,
+};
+
+int autodrive_overlay_color_code( autodrive_overlay_color c );
+void show_blood_test_results( const std::vector<std::string> &effect_descriptions,
+                              const std::vector<nc_color> &colors );
+
+class scoped_gameplay_status_popup
+{
+    public:
+        scoped_gameplay_status_popup();
+        ~scoped_gameplay_status_popup();
+        scoped_gameplay_status_popup( const scoped_gameplay_status_popup & ) = delete;
+        scoped_gameplay_status_popup &operator=( const scoped_gameplay_status_popup & ) = delete;
+
+        void update( const std::string &msg, bool pump_events = false );
+
+    private:
+        struct impl;
+        std::unique_ptr<impl> pimpl_;
+};
+
+class scoped_gameplay_deathcam_popup
+{
+    public:
+        explicit scoped_gameplay_deathcam_popup( const std::string &msg );
+        ~scoped_gameplay_deathcam_popup();
+        scoped_gameplay_deathcam_popup( const scoped_gameplay_deathcam_popup & ) = delete;
+        scoped_gameplay_deathcam_popup &operator=( const scoped_gameplay_deathcam_popup & ) = delete;
+
+    private:
+        struct impl;
+        std::unique_ptr<impl> pimpl_;
+};
 
 class scoped_gameplay_world_gen_wait
 {
@@ -194,6 +296,28 @@ drop_locations select_get_basecamp_equipment(
     const std::string &title,
     units::volume &total_volume,
     units::mass &total_mass );
+
+void show_auto_pickup_rule_matches_ui(
+    const std::string &rule_str,
+    const std::vector<std::string> &matching_items );
+
+class scoped_computer_terminal_ui
+{
+    public:
+        scoped_computer_terminal_ui(
+            catacurses::window &win, std::function<void()> on_redraw );
+        ~scoped_computer_terminal_ui();
+        scoped_computer_terminal_ui( const scoped_computer_terminal_ui & ) = delete;
+        scoped_computer_terminal_ui &operator=( const scoped_computer_terminal_ui & ) = delete;
+
+    private:
+        struct impl;
+        std::unique_ptr<impl> pimpl_;
+};
+
+void set_imgui_alloced_pair_count_bridge( int count );
+void reset_imgui_client_bridge();
+void prime_imgui_frame_bridge();
 
 } // namespace ccb::legacy_frontends::menus
 

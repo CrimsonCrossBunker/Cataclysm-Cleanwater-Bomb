@@ -46,7 +46,7 @@
 #include "construction.h"
 #include "construction_category.h"
 #include "construction_group.h"
-#include "crafting_gui.h"
+#include "recipe_categories.h"
 #include "creature.h"
 #include "damage.h"
 #include "debug.h"
@@ -154,9 +154,7 @@
 #include "worldfactory.h"
 #include "wound.h"
 
-#if defined(TILES)
-    #include "sdltiles.h"
-#endif
+#include "legacy_frontends/tileset_bridge.h"
 
 namespace
 {
@@ -1250,7 +1248,7 @@ void DynamicDataLoader::finalize_loaded_data()
             { _( "Wound Fixes" ), &wound_fix::finalize_all },
             { _( "Zone Types" ), &zone_type::finalize_all },
 #if defined(TILES)
-            { _( "Tileset" ), &load_tileset },
+            { _( "Tileset" ), &ccb::legacy_frontends::load_tileset_bridge },
 #endif
             { _( "Math expressions" ), &finalize_conditions },
         }

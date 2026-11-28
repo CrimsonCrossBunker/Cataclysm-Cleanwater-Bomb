@@ -5,11 +5,13 @@
 #include <coordinates.h>
 #include <imgui/imgui.h>
 #include <algorithm>
+#include <array>
 #include <bitset>
 #include <climits>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <iterator>
 #include <list>
@@ -22,7 +24,9 @@
 
 #include "activity_actor_definitions.h"
 #if defined(__ANDROID__)
+    #include "android_native_ui.h"
     #include "android_ui_mode.h"
+    #include "ui_profile.h" // IWYU pragma: keep
 #endif
 #include "auto_pickup.h"
 #include "avatar.h"
@@ -38,8 +42,14 @@
 #include "clzones.h"
 #include "color.h"
 #include "contents_change_handler.h"
+#include "creature.h"
 #include "creature_tracker.h"
+#include "cuboid_rectangle.h"
+#include "cursesdef.h"
+#include "legacy_frontends/menus/dialogue_prompts.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "damage.h"
 #include "debug.h"
@@ -51,6 +61,7 @@
 #include "flat_set.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "game_constants.h"
 #include "gunmod_ui.h"
 #include "input.h"
 #include "input_context.h"
@@ -71,6 +82,7 @@
 #include "iuse_actor.h"
 #include "json.h"
 #include "map.h"
+#include "map_selector.h"
 #include "mapdata.h"
 #include "messages.h"
 #include "monster.h"
@@ -79,6 +91,7 @@
 #include "mp_gamestate.h"
 #include "mp_inventory_activity.h"
 #include "mp_unload.h"
+#include "mtype.h"
 #include "npc.h"
 #include "npctrade.h"
 #include "options.h"
@@ -5753,3 +5766,1383 @@ void game::draw_ter( const tripoint_bub_ms &center, const bool looking, const bo
         draw_veh_dir_indicator( true );
     }
 }
+
+namespace ccb::legacy_frontends::menus
+{
+
+item_location pick_mortar_projectile(
+    Character &you, const int pickup_range, const std::vector<ammotype> &ammo_types )
+{
+    inventory_filter_preset preset( [ammo_types]( const item_location & loc ) {
+        for( const ammotype &desired_ammo : ammo_types ) {
+            if( desired_ammo == loc->ammo_type() ) {
+                return true;
+            }
+        }
+        return false;
+    } );
+    inventory_pick_selector inv_s( you, preset );
+    inv_s.add_nearby_items( pickup_range );
+    inv_s.add_character_items( you );
+    inv_s.set_title( _( "Pick a projectile to be used." ) );
+
+    if( inv_s.empty() || inv_s.item_entry_count() == 0 ) {
+        add_msg( _( "You have no rounds to use the mortar." ) );
+        return {};
+    }
+    if( inv_s.item_entry_count() == 1 ) {
+        return inv_s.get_only_choice().first;
+    }
+    return inv_s.execute();
+}
+
+} // namespace ccb::legacy_frontends::menus
+
+void Creature::draw( const catacurses::window &w, const point_bub_ms &origin, bool inverted ) const
+{
+    draw( w, tripoint_bub_ms( origin, posz() ), inverted );
+}
+
+void Creature::draw( const catacurses::window &w, const tripoint_bub_ms &origin,
+                     bool inverted ) const
+{
+    map &here = get_map();
+    const tripoint_bub_ms pos = pos_bub( here );
+
+    if( is_draw_tiles_mode() ) {
+        return;
+    }
+
+    point draw( point( getmaxx( w ) / 2 + pos.x(), getmaxy( w ) / 2 + pos.y() ) - origin.xy().raw() );
+    if( inverted ) {
+        mvwputch_inv( w, draw, basic_symbol_color(), symbol() );
+    } else if( is_symbol_highlighted() ) {
+        mvwputch_hi( w, draw, basic_symbol_color(), symbol() );
+    } else {
+        mvwputch( w, draw, symbol_color(), symbol() );
+    }
+}
+
+int avatar::print_info( const catacurses::window &w, int vStart, int, int column ) const
+{
+    return vStart + fold_and_print( w, point( column, vStart ), getmaxx( w ) - column - 1, c_dark_gray,
+                                    _( "You (%s)" ),
+                                    get_name() ) - 1;
+}
+
+int npc::print_info( const catacurses::window &w, int line, int vLines, int column ) const
+{
+    const map &here = get_map();
+
+    const int last_line = line + vLines;
+    const int iWidth = getmaxx( w ) - 1 - column;
+
+    // Header.
+    mvwprintz( w, point( column, line++ ), c_light_blue, _( "-----CHARACTER-----" ) );
+
+    // Print health bar and NPC name on the first line.
+    std::pair<std::string, nc_color> bar = get_hp_bar( hp_percentage(), 100 );
+    mvwprintz( w, point( column, line ), bar.second, bar.first );
+    const int bar_max_width = 5;
+    const int bar_width = utf8_width( bar.first );
+    mvwhline( w, point( column + 3, line ), c_white, '.', bar_max_width - bar_width );
+    line += fold_and_print( w, point( column + bar_max_width + 1, line ),
+                            iWidth - bar_max_width - 1, basic_symbol_color(), get_name() );
+
+    Character &player_character = get_player_character();
+    // Hostility and current attitude indicator on the second line.
+    Attitude att = attitude_to( player_character );
+    const std::pair<translation, nc_color> res = Creature::get_attitude_ui_data( att );
+    mvwprintz( w, point( column, line++ ), res.second, res.first.translated() );
+    wprintz( w, c_light_gray, ";" );
+    wprintz( w, symbol_color(), " %s", npc_attitude_name( get_attitude() ) );
+
+    // Awareness indicator on the third line.
+    std::string senses_str = sees( here, player_character ) ? _( "Aware of your presence" ) :
+                             _( "Unaware of you" );
+    line += fold_and_print( w, point( column, line ), iWidth,
+                            sees( here, player_character ) ? c_yellow : c_green,
+                            senses_str );
+
+    // Print what item the NPC is holding if any on the fourth line.
+    if( is_armed() ) {
+        line += fold_and_print( w, point( column, line ), iWidth, c_red,
+                                std::string( "<color_light_gray>" ) + _( "Wielding: " ) + std::string( "</color>" ) +
+                                get_wielded_item()->tname() );
+    }
+
+    // Worn gear list on following lines.
+    const std::list<item_location> visible_worn_items = get_visible_worn_items();
+    const std::string worn_str = enumerate_as_string( visible_worn_items.begin(),
+    visible_worn_items.end(), []( const item_location & it ) {
+        return it.get_item()->tname();
+    } );
+    if( !worn_str.empty() ) {
+        std::vector<std::string> worn_lines = foldstring( _( "Wearing: " ) + worn_str, iWidth );
+        int worn_numlines = worn_lines.size();
+        for( int i = 0; i < worn_numlines && line < last_line; i++ ) {
+            if( line + 1 == last_line ) {
+                worn_lines[i].append( "…" );
+            }
+            trim_and_print( w, point( column, line++ ), iWidth, c_light_gray, worn_lines[i] );
+        }
+    }
+
+    if( line == last_line ) {
+        return line;
+    }
+
+    int visibility_cap = player_character.get_mutation_visibility_cap( this );
+    const std::string trait_str = visible_mutations( visibility_cap );
+    if( !trait_str.empty() ) {
+        std::vector<std::string> trait_lines = foldstring( _( "Traits: " ) + trait_str, iWidth );
+        int trait_numlines = trait_lines.size();
+        for( int i = 0; i < trait_numlines && line < last_line; i++ ) {
+            if( line + 1 == last_line ) {
+                trait_lines[i].append( "…" );
+            }
+            trim_and_print( w, point( column, line++ ), iWidth, c_light_gray, trait_lines[i] );
+        }
+    }
+
+    return line;
+}
+
+namespace
+{
+
+void add_dialogue_map_items_in_radius( inventory_selector &inv_s, const tripoint_bub_ms &center,
+                                       int min_radius, int max_radius, bool accessible )
+{
+    for( const tripoint_bub_ms &pos : get_map().points_in_radius( center, max_radius ) ) {
+        if( rl_dist( center, pos ) >= min_radius ) {
+            if( accessible ) {
+                inv_s.add_map_items( pos );
+            } else {
+                inv_s.add_inaccessible_map_items( pos );
+            }
+        }
+    }
+}
+
+} // namespace
+
+class exosuit_interact
+{
+    public:
+        static int run( item *it ) {
+            exosuit_interact menu( it );
+            menu.interact_loop();
+            return menu.moves;
+        }
+
+    private:
+        explicit exosuit_interact( item *it ) : suit( it ), ctxt( "", keyboard_mode::keycode ) {
+            ctxt.register_navigate_ui_list();
+            ctxt.register_leftright();
+            ctxt.register_action( "SCROLL_INFOBOX_UP" );
+            ctxt.register_action( "SCROLL_INFOBOX_DOWN" );
+            ctxt.register_action( "CONFIRM" );
+            ctxt.register_action( "QUIT" );
+            // mouse selection
+            ctxt.register_action( "SELECT" );
+            ctxt.register_action( "SEC_SELECT" );
+            ctxt.register_action( "MOUSE_MOVE" );
+            ctxt.register_action( "SCROLL_UP" );
+            ctxt.register_action( "SCROLL_DOWN" );
+            pocket_count = it->get_container_pockets().size();
+            height = std::max( pocket_count, height_default ) + 2;
+            width_menu = 30;
+            for( const item_pocket *pkt : it->get_container_pockets() ) {
+                int tmp = utf8_width( get_pocket_name( pkt ) );
+                if( tmp > width_menu ) {
+                    width_menu = tmp;
+                }
+            }
+            width_menu = std::min( width_menu, 50 );
+            width_info = 80 - width_menu;
+            moves = 0;
+        }
+        ~exosuit_interact() = default;
+
+        item *suit;
+        weak_ptr_fast<ui_adaptor> ui;
+        input_context ctxt;
+        catacurses::window w_border;
+        catacurses::window w_info;
+        catacurses::window w_menu;
+        std::map<int, inclusive_rectangle<point>> pkt_map;
+        int moves = 0;
+        int pocket_count = 0;
+        int cur_pocket = 0;
+        int scroll_pos = 0;
+        int height = 0;
+        const int height_default = 20;
+        int width_info = 30;
+        int width_menu = 30;
+        int sel_frame = 0;
+
+        static std::string get_pocket_name( const item_pocket *pkt ) {
+            if( !pkt->get_pocket_data()->pocket_name.empty() ) {
+                return pkt->get_pocket_data()->pocket_name.translated();
+            }
+            const pocket_data::FlagsSetType &flags = pkt->get_pocket_data()->get_flag_restrictions();
+            return enumerate_as_string( flags, []( const flag_id & fid ) {
+                if( fid->name().empty() ) {
+                    return fid.str();
+                }
+                return fid->name();
+            } );
+        }
+
+        void init_windows() {
+            const point topleft( TERMX / 2 - ( width_info + width_menu + 3 ) / 2, TERMY / 2 - height / 2 );
+            //NOLINTNEXTLINE(cata-use-named-point-constants)
+            w_menu = catacurses::newwin( height - 2, width_menu, topleft + point( 1, 1 ) );
+            w_info = catacurses::newwin( height - 2, width_info, topleft + point( 2 + width_menu, 1 ) );
+            w_border = catacurses::newwin( height, width_info + width_menu + 3, topleft );
+        }
+
+        void draw_menu() {
+            pkt_map.clear();
+            // info box
+            pkt_map.emplace( -1, inclusive_rectangle<point>( point( 2 + width_menu, 1 ),
+                    point( 2 + width_menu + width_info, height - 2 ) ) );
+            werase( w_menu );
+            int row = 0;
+            for( const item_pocket *pkt : suit->get_container_pockets() ) {
+                nc_color colr = row == cur_pocket ? h_white : c_white;
+                std::string txt = get_pocket_name( pkt );
+                int remaining = width_menu - utf8_width( txt, true );
+                if( remaining > 0 ) {
+                    txt.append( remaining, ' ' );
+                }
+                trim_and_print( w_menu, point( 0, row ), width_menu, colr, txt );
+                pkt_map.emplace( row, inclusive_rectangle<point>( point( 0, row ), point( width_menu, row ) ) );
+                row++;
+            }
+            wnoutrefresh( w_menu );
+        }
+
+        void draw_iteminfo() {
+            std::vector<iteminfo> dummy;
+            std::vector<iteminfo> suitinfo;
+            item_pocket *pkt = suit->get_container_pockets()[cur_pocket];
+            pkt->general_info( suitinfo, cur_pocket, true );
+            pkt->contents_info( suitinfo, cur_pocket, true );
+            item_info_data data( suit->tname(), suit->type_name(), suitinfo, dummy, scroll_pos );
+            data.without_getch = true;
+            data.without_border = true;
+            data.scrollbar_left = false;
+            data.use_full_win = true;
+            data.padding = 0;
+            draw_item_info( w_info, data );
+        }
+
+        shared_ptr_fast<ui_adaptor> create_or_get_ui_adaptor() {
+            shared_ptr_fast<ui_adaptor> current_ui = ui.lock();
+            if( !current_ui ) {
+                ui = current_ui = make_shared_fast<ui_adaptor>();
+                current_ui->on_screen_resize( [this]( ui_adaptor & cui ) {
+                    init_windows();
+                    cui.position_from_window( w_border );
+                } );
+                current_ui->mark_resize();
+                current_ui->on_redraw( [this]( const ui_adaptor & ) {
+                    draw_border( w_border, c_white, suit->tname(), c_light_green );
+                    wattron( w_border, c_white );
+                    mvwvline( w_border, point( width_menu + 1, 1 ), LINE_XOXO, height - 2 );
+                    mvwaddch( w_border, point( width_menu + 1, height - 1 ), LINE_XXOX );
+                    wattroff( w_border, c_white );
+                    wnoutrefresh( w_border );
+                    draw_menu();
+                    draw_iteminfo();
+                } );
+            }
+            return current_ui;
+        }
+
+        void interact_loop() {
+            bool done = false;
+            shared_ptr_fast<ui_adaptor> current_ui = create_or_get_ui_adaptor();
+            while( !done ) {
+                ui_manager::redraw();
+                std::string action = ctxt.handle_input();
+                if( action == "MOUSE_MOVE" || action == "SELECT" ) {
+                    std::optional<point> coord = ctxt.get_coordinates_text( w_border );
+                    if( !!coord ) {
+                        int tmp_frame = 0;
+                        run_for_point_in<int, point>( pkt_map, *coord,
+                        [&tmp_frame]( const std::pair<int, inclusive_rectangle<point>> &p ) {
+                            if( p.first == -1 ) {
+                                tmp_frame = 1;
+                            }
+                        } );
+                        sel_frame = tmp_frame;
+                    }
+                    coord = ctxt.get_coordinates_text( w_menu );
+                    if( !!coord ) {
+                        int tmp_pocket = cur_pocket;
+                        run_for_point_in<int, point>( pkt_map, *coord,
+                        [&tmp_pocket, &action]( const std::pair<int, inclusive_rectangle<point>> &p ) {
+                            if( p.first >= 0 ) {
+                                tmp_pocket = p.first;
+                                if( action == "SELECT" ) {
+                                    action = "CONFIRM";
+                                }
+                            }
+                        } );
+                        cur_pocket = tmp_pocket;
+                    }
+                } else if( action == "SCROLL_UP" || action == "SCROLL_DOWN" ) {
+                    if( sel_frame == 0 ) {
+                        action = action == "SCROLL_UP" ? "UP" : "DOWN";
+                    } else {
+                        action = action == "SCROLL_UP" ? "SCROLL_INFOBOX_UP" : "SCROLL_INFOBOX_DOWN";
+                    }
+                }
+                if( action == "QUIT" || action == "SEC_SELECT" ) {
+                    scroll_pos = 0;
+                    done = true;
+                } else if( action == "CONFIRM" ) {
+                    scroll_pos = 0;
+                    int nmoves = insert_replace_activate_mod(
+                                     suit->get_container_pockets()[cur_pocket], suit );
+                    moves = moves > nmoves ? moves : nmoves;
+                    if( !get_player_character().activity.is_null() ) {
+                        done = true;
+                    }
+                } else if( navigate_ui_list( action, cur_pocket, 5, pocket_count, true ) ) {
+                    scroll_pos = 0;
+                    sel_frame = 0;
+                } else if( action == "SCROLL_INFOBOX_UP" ) {
+                    scroll_pos--;
+                    sel_frame = 1;
+                } else if( action == "SCROLL_INFOBOX_DOWN" ) {
+                    scroll_pos++;
+                    sel_frame = 1;
+                }
+            }
+        }
+
+        int insert_replace_activate_mod( item_pocket *pkt, item *it ) {
+            Character &c = get_player_character();
+            map &here = get_map();
+            const pocket_data::FlagsSetType &flags = pkt->get_pocket_data()->get_flag_restrictions();
+            if( flags.empty() ) {
+                //~ Modular exoskeletons require pocket restrictions to insert modules. %s = pocket name.
+                const std::string msg = string_format( _( "%s doesn't define any restrictions for modules!" ),
+                                                       get_pocket_name( pkt ) );
+                if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                        "iuse::exosuit_no_restrictions", msg ) ) {
+                    add_msg( m_info, msg );
+                }
+                return 0;
+            }
+
+            // If pocket already contains a module, ask to unload or replace
+            const bool not_empty = !pkt->empty();
+            if( not_empty ) {
+                item *mod_it = pkt->all_items_top().front();
+                std::string mod_name = mod_it->tname();
+                //~ Prompt the player to handle the module inside the modular exoskeleton
+                const std::string menu_title = _( "What to do with the existing module?" );
+                const bool can_activate = ( mod_it->has_relic_activation() && mod_it->can_use_relic( c ) ) ||
+                                          mod_it->type->has_use();
+                const bool can_reload_mod = mod_it->is_reloadable() && c.can_reload( *mod_it );
+                const bool can_unload_mod = !mod_it->is_container_empty();
+                const std::string opt0 = string_format( _( "Unload everything from this %s" ),
+                                                        get_pocket_name( pkt ) );
+                const std::string opt1 = string_format( _( "Replace the %s" ), mod_name );
+                const std::string opt2 = string_format(
+                                             mod_it->active ? _( "Deactivate the %s" ) : _( "Activate the %s" ), mod_name );
+                const std::string opt3 = string_format( _( "Reload the %s" ), mod_name );
+                const std::string opt4 = string_format( _( "Unload the %s" ), mod_name );
+                ccb::legacy_frontends::menus::item_menu_config cfg;
+                cfg.title = menu_title;
+                cfg.desc = menu_title;
+                const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+                    { 0, "unload_all", opt0, true, -1, {}, {}, {} },
+                    { 1, "replace", opt1, true, -1, {}, {}, {} },
+                    { 2, "toggle_activate", opt2, can_activate, -1, {}, {}, {} },
+                    { 3, "reload", opt3, can_reload_mod, -1, {}, {}, {} },
+                    { 4, "unload_mod", opt4, can_unload_mod, -1, {}, {}, {} },
+                };
+                int ret = ccb::legacy_frontends::menus::choose_item_menu(
+                              "iuse::exosuit_existing_mod", cfg, options );
+                if( ret >= 0 && ( ret >= static_cast<int>( options.size() ) || !options[ret].enabled ) ) {
+                    ret = ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL;
+                }
+                item_location loc_it;
+                item_location held = c.get_wielded_item();
+                if( !!held && held->has_item( *mod_it ) ) {
+                    loc_it = item_location( held, mod_it );
+                } else {
+                    for( const item_location &loc : c.top_items_loc() ) {
+                        if( loc->has_item( *mod_it ) ) {
+                            loc_it = item_location( loc, mod_it );
+                            break;
+                        }
+                    }
+                }
+                if( ret < 0 || ret > 4 ) {
+                    return 0;
+                } else if( ret == 0 ) {
+                    // Unload existing module
+                    pkt->remove_items_if( [&c, &here]( const item & i ) {
+                        here.add_item_or_charges( c.pos_bub(), i );
+                        return true;
+                    } );
+                    return to_moves<int>( 5_seconds );
+                } else if( ret == 2 ) {
+                    if( !!loc_it ) {
+                        avatar_action::use_item( get_avatar(), loc_it );
+                    }
+                    return 0;
+                } else if( ret == 3 ) {
+                    if( !!loc_it ) {
+                        g->reload( loc_it );
+                    }
+                    return 0;
+                } else if( ret == 4 ) {
+                    if( !!loc_it ) {
+                        c.unload( loc_it );
+                    }
+                    return 0;
+                }
+            }
+
+            const item_filter filter = [&flags, pkt, it]( const item & i ) {
+                return i.has_any_flag( flags ) && ( pkt->empty() || !it->has_item( i ) ) &&
+                       pkt->can_contain( i ).success();
+            };
+
+            std::vector<item_location> candidates;
+            for( item *i : c.items_with( filter ) ) {
+                candidates.emplace_back( c, i );
+            }
+            for( const tripoint_bub_ms &p : here.points_in_radius( c.pos_bub(),
+                    pickup_range ) ) {
+                for( item &i : here.i_at( p ) ) {
+                    if( filter( i ) ) {
+                        candidates.emplace_back( map_cursor( p ), &i );
+                    }
+                }
+            }
+            if( candidates.empty() ) {
+                //~ The player has nothing that fits in the modular exoskeleton's pocket
+                const std::string msg = _( "You don't have anything compatible with this module!" );
+                if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                        "iuse::exosuit_no_compatible_modules", msg ) ) {
+                    add_msg( m_info, msg );
+                }
+                return 0;
+            }
+
+            //~ Prompt the player to select an item to attach to the modular exoskeleton's pocket (%s)
+            const std::string attach_title = string_format( _( "Which module to attach to the %s?" ),
+                get_pocket_name( pkt ) );
+            std::vector<std::string> candidate_labels;
+            candidate_labels.reserve( candidates.size() );
+            for( const item_location &i : candidates ) {
+                candidate_labels.push_back( i->tname() );
+            }
+            const int ret = ccb::legacy_frontends::menus::choose_item_label(
+                                "iuse::exosuit_attach_module", attach_title, candidate_labels, true );
+            if( ret < 0 || static_cast<size_t>( ret ) >= candidates.size() ) {
+                // Cancelled
+                return 0;
+            }
+
+            int moves = 0;
+
+            // Unload existing module
+            if( not_empty ) {
+                pkt->remove_items_if( [&c, &here]( const item & i ) {
+                    here.add_item_or_charges( c.pos_bub(), i );
+                    return true;
+                } );
+                moves += to_moves<int>( 5_seconds );
+            }
+            ret_val<item *> rval = pkt->insert_item( *candidates[ret] );
+            if( rval.success() ) {
+                candidates[ret].remove_item();
+                moves += to_moves<int>( 5_seconds );
+                return moves;
+            }
+            debugmsg( "Could not insert item \"%s\" into pocket \"%s\": %s",
+                      candidates[ret]->type_name(), get_pocket_name( pkt ), rval.str() );
+            return moves;
+        }
+};
+
+namespace
+{
+
+#if defined(__ANDROID__)
+struct adaptive_auto_pickup_row {
+    int index = 0;
+    std::string rule;
+    bool active = true;
+    bool exclude = false;
+};
+
+struct adaptive_auto_pickup_snapshot {
+    std::string title;
+    std::vector<std::string> tabs;
+    std::vector<adaptive_auto_pickup_row> rows;
+    int selected_tab = 0;
+    int selected_row = 0;
+    bool enabled = false;
+    bool can_swap = false;
+};
+
+enum class adaptive_auto_pickup_action_type : int {
+    select_tab,
+    select_row,
+    toggle_enabled,
+    toggle_active,
+    toggle_exclude,
+    add,
+    edit,
+    remove,
+    copy,
+    move_up,
+    move_down,
+    swap_tab,
+    close,
+};
+
+struct adaptive_auto_pickup_action {
+    adaptive_auto_pickup_action_type type;
+    int index = 0;
+};
+
+class adaptive_auto_pickup_ui : public cataimgui::window
+{
+    public:
+        adaptive_auto_pickup_ui() : cataimgui::window(
+                "Adaptive auto pickup",
+                ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse |
+                ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                ImGuiWindowFlags_NoSavedSettings ) {}
+
+        void set_snapshot( adaptive_auto_pickup_snapshot next ) {
+            snapshot = std::move( next );
+        }
+
+        std::optional<adaptive_auto_pickup_action> take_action() {
+            if( actions.empty() ) {
+                return std::nullopt;
+            }
+            adaptive_auto_pickup_action result = actions.front();
+            actions.pop_front();
+            return result;
+        }
+
+    protected:
+        cataimgui::bounds get_bounds() override {
+            const cata::ui::profile profile = cata::ui::current_profile();
+            return profile.is_touch() ? cataimgui::bounds{ 0.0F, 0.0F, 1.0F, 1.0F } :
+                   cataimgui::bounds{ -1.0F, -1.0F, profile.page_width, profile.page_height };
+        }
+
+        void draw_controls() override {
+            const ImVec2 window_pos = ImGui::GetWindowPos();
+            const ImVec2 window_size = ImGui::GetWindowSize();
+            const cata::ui::profile profile = cata::ui::current_profile();
+            const float edge_padding = std::max( profile.frame_padding_x,
+                                                 profile.item_spacing_x * 1.5F );
+            const float footer_height = profile.row_wide;
+            ImGui::GetWindowDrawList()->AddRectFilled(
+                window_pos, ImVec2( window_pos.x + window_size.x, window_pos.y + window_size.y ),
+                IM_COL32( 6, 9, 12, 255 ) );
+            const bool scaled_font = profile.text_scale != 1.0F;
+            if( scaled_font ) {
+                cataimgui::PushGuiFontScaled( profile.text_scale );
+            }
+            ImGui::PushStyleVar( ImGuiStyleVar_FrameRounding, profile.corner_radius );
+            ImGui::PushStyleVar(
+                ImGuiStyleVar_FramePadding,
+                ImVec2( profile.frame_padding_x, profile.frame_padding_y ) );
+            ImGui::PushStyleVar(
+                ImGuiStyleVar_ItemSpacing,
+                ImVec2( profile.item_spacing_x, profile.item_spacing_y ) );
+            ImGui::PushStyleVar(
+                ImGuiStyleVar_WindowPadding,
+                ImVec2( edge_padding, profile.frame_padding_y * 1.5F ) );
+            ImGui::PushStyleColor( ImGuiCol_ChildBg, ImVec4( 0.035F, 0.050F, 0.062F, 1.0F ) );
+            ImGui::PushStyleColor( ImGuiCol_Border, ImVec4( 0.22F, 0.36F, 0.40F, 0.78F ) );
+            ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0.065F, 0.085F, 0.105F, 1.0F ) );
+            ImGui::PushStyleColor( ImGuiCol_ButtonHovered, ImVec4( 0.10F, 0.28F, 0.31F, 1.0F ) );
+            ImGui::PushStyleColor( ImGuiCol_ButtonActive, ImVec4( 0.13F, 0.39F, 0.42F, 1.0F ) );
+            ImGui::PushStyleColor( ImGuiCol_Text, ImVec4( 0.90F, 0.94F, 0.95F, 1.0F ) );
+
+            ImGui::TextUnformatted( snapshot.title.c_str() );
+            ImGui::SameLine();
+            const char *enabled_text = snapshot.enabled ? _( "Enabled" ) : _( "Disabled" );
+            if( ImGui::Button( enabled_text,
+                               ImVec2( profile.width_compact, profile.row_compact ) ) ) {
+                actions.push_back( { adaptive_auto_pickup_action_type::toggle_enabled, 0 } );
+            }
+            draw_tabs();
+            ImGui::Separator();
+            draw_rows( footer_height );
+            ImGui::Separator();
+            draw_toolbar();
+
+            ImGui::PopStyleColor( 6 );
+            ImGui::PopStyleVar( 4 );
+            if( scaled_font ) {
+                cataimgui::PopGuiFontScaled();
+            }
+        }
+
+    private:
+        adaptive_auto_pickup_snapshot snapshot;
+        std::deque<adaptive_auto_pickup_action> actions;
+        bool dragging = false;
+        ImVec2 drag_start;
+
+        void draw_tabs() {
+            const cata::ui::profile profile = cata::ui::current_profile();
+            for( size_t index = 0; index < snapshot.tabs.size(); ++index ) {
+                if( index > 0 ) {
+                    ImGui::SameLine();
+                }
+                const bool selected = static_cast<int>( index ) == snapshot.selected_tab;
+                if( selected ) {
+                    ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0.08F, 0.30F, 0.34F, 1.0F ) );
+                    ImGui::PushStyleColor( ImGuiCol_Border, ImVec4( 0.32F, 0.72F, 0.75F, 1.0F ) );
+                }
+                const std::string label = remove_color_tags( snapshot.tabs[index] ) +
+                                          "###adaptive_auto_tab_" + std::to_string( index );
+                if( ImGui::Button(
+                        label.c_str(),
+                        ImVec2( profile.width_normal, profile.row_compact ) ) && !selected ) {
+                    actions.push_back( { adaptive_auto_pickup_action_type::select_tab,
+                                         static_cast<int>( index ) } );
+                }
+                if( selected ) {
+                    ImGui::PopStyleColor( 2 );
+                }
+            }
+        }
+
+        bool handle_drag() {
+            const cata::ui::profile profile = cata::ui::current_profile();
+            if( !profile.allow_swipe ) {
+                return false;
+            }
+            ImGuiIO &io = ImGui::GetIO();
+            if( ImGui::IsWindowHovered( ImGuiHoveredFlags_AllowWhenBlockedByActiveItem ) &&
+                ImGui::IsMouseClicked( ImGuiMouseButton_Left ) ) {
+                dragging = true;
+                drag_start = io.MousePos;
+            }
+            if( !dragging ) {
+                return false;
+            }
+            const ImVec2 distance( io.MousePos.x - drag_start.x, io.MousePos.y - drag_start.y );
+            const bool moved = std::hypot( distance.x, distance.y ) >
+                               profile.frame_padding_x;
+            if( ImGui::IsMouseDown( ImGuiMouseButton_Left ) &&
+                std::abs( distance.y ) > std::abs( distance.x ) ) {
+                ImGui::SetScrollY( ImGui::GetScrollY() - io.MouseDelta.y );
+            }
+            if( ImGui::IsMouseReleased( ImGuiMouseButton_Left ) ) {
+                dragging = false;
+            }
+            return moved;
+        }
+
+        void draw_rows( float footer_height ) {
+            const cata::ui::profile profile = cata::ui::current_profile();
+            if( ImGui::BeginChild( "##adaptive_auto_rows", ImVec2( 0.0F, -footer_height ),
+                                   ImGuiChildFlags_Borders,
+                                   ImGuiWindowFlags_AlwaysVerticalScrollbar ) ) {
+                const bool suppress_click = handle_drag();
+                if( ImGui::BeginTable( "##adaptive_auto_table", 4,
+                                       ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
+                                       ImGuiTableFlags_SizingStretchProp ) ) {
+                    ImGui::TableSetupColumn( "#", ImGuiTableColumnFlags_WidthFixed,
+                                             profile.minimum_target );
+                    ImGui::TableSetupColumn( _( "Rules" ), ImGuiTableColumnFlags_WidthStretch, 0.62F );
+                    ImGui::TableSetupColumn( _( "Active" ), ImGuiTableColumnFlags_WidthStretch, 0.18F );
+                    ImGui::TableSetupColumn( _( "Inc/Exc" ), ImGuiTableColumnFlags_WidthStretch, 0.20F );
+                    ImGui::TableHeadersRow();
+                    for( const adaptive_auto_pickup_row &row : snapshot.rows ) {
+                        ImGui::PushID( row.index );
+                        ImGui::TableNextRow( ImGuiTableRowFlags_None, profile.row_normal );
+                        ImGui::TableSetColumnIndex( 0 );
+                        ImGui::Text( "%d", row.index + 1 );
+                        ImGui::TableSetColumnIndex( 1 );
+                        const bool selected = row.index == snapshot.selected_row;
+                        const std::string rule_label = ( row.rule.empty() ? _( "<empty rule>" ) : row.rule ) +
+                                                       "###adaptive_auto_rule";
+                        if( ImGui::Selectable( rule_label.c_str(), selected,
+                                               ImGuiSelectableFlags_None,
+                                               ImVec2( 0.0F, profile.row_compact ) ) &&
+                            !suppress_click ) {
+                            actions.push_back( { adaptive_auto_pickup_action_type::select_row, row.index } );
+                        }
+                        ImGui::TableSetColumnIndex( 2 );
+                        if( ImGui::Button( row.active ? _( "Enabled" ) : _( "Disabled" ),
+                                           ImVec2( -1.0F, profile.row_compact ) ) &&
+                            !suppress_click ) {
+                            actions.push_back( { adaptive_auto_pickup_action_type::toggle_active, row.index } );
+                        }
+                        ImGui::TableSetColumnIndex( 3 );
+                        if( ImGui::Button( row.exclude ? _( "Exclude" ) : _( "Include" ),
+                                           ImVec2( -1.0F, profile.row_compact ) ) &&
+                            !suppress_click ) {
+                            actions.push_back( { adaptive_auto_pickup_action_type::toggle_exclude, row.index } );
+                        }
+                        ImGui::PopID();
+                    }
+                    ImGui::EndTable();
+                }
+            }
+            ImGui::EndChild();
+        }
+
+        void draw_toolbar() {
+            const cata::ui::profile profile = cata::ui::current_profile();
+            const std::array<std::pair<adaptive_auto_pickup_action_type, const char *>, 8> buttons = {{
+                    { adaptive_auto_pickup_action_type::add, _( "Add" ) },
+                    { adaptive_auto_pickup_action_type::edit, _( "Edit" ) },
+                    { adaptive_auto_pickup_action_type::remove, _( "Remove" ) },
+                    { adaptive_auto_pickup_action_type::copy, _( "Copy" ) },
+                    { adaptive_auto_pickup_action_type::move_up, _( "Up" ) },
+                    { adaptive_auto_pickup_action_type::move_down, _( "Down" ) },
+                    { adaptive_auto_pickup_action_type::swap_tab, _( "Move" ) },
+                    { adaptive_auto_pickup_action_type::close, _( "Back" ) },
+                }
+            };
+            const float width = std::max(
+                                    1.0F,
+                                    ( ImGui::GetContentRegionAvail().x -
+                                      profile.item_spacing_x * ( buttons.size() - 1 ) ) /
+                                    buttons.size() );
+            for( size_t index = 0; index < buttons.size(); ++index ) {
+                if( index > 0 ) {
+                    ImGui::SameLine();
+                }
+                const bool disabled = snapshot.rows.empty() &&
+                                      buttons[index].first != adaptive_auto_pickup_action_type::add &&
+                                      buttons[index].first != adaptive_auto_pickup_action_type::close;
+                if( disabled || ( buttons[index].first == adaptive_auto_pickup_action_type::swap_tab &&
+                                  !snapshot.can_swap ) ) {
+                    ImGui::BeginDisabled();
+                }
+                if( ImGui::Button( buttons[index].second,
+                                   ImVec2( width, profile.row_normal ) ) ) {
+                    actions.push_back( { buttons[index].first, snapshot.selected_row } );
+                }
+                if( disabled || ( buttons[index].first == adaptive_auto_pickup_action_type::swap_tab &&
+                                  !snapshot.can_swap ) ) {
+                    ImGui::EndDisabled();
+                }
+            }
+        }
+};
+#endif
+
+} // namespace
+
+namespace ccb::legacy_frontends::menus
+{
+
+item_location pick_dialogue_map_item(
+    Character &guy,
+    const std::string &title,
+    const tripoint_bub_ms &center,
+    int min_radius,
+    int max_radius,
+    bool accessible,
+    const std::function<bool( const item_location & )> &filter )
+{
+    inventory_filter_preset preset( filter );
+    inventory_pick_selector inv_s( guy, preset );
+    inv_s.set_title( title );
+    inv_s.set_display_stats( false );
+    inv_s.clear_items();
+    add_dialogue_map_items_in_radius( inv_s, center, min_radius, max_radius, accessible );
+    if( inv_s.empty() ) {
+        notify_dialogue_popup( "npctalk::run_inv_eocs",
+                               _( "You don't have the necessary item at hand." ), PF_GET_KEY );
+        return item_location();
+    }
+    if( is_dialogue_prompt_headless() ) {
+        return item_location();
+    }
+    return inv_s.execute();
+}
+
+drop_locations multipick_dialogue_map_items(
+    Character &guy,
+    const std::string &title,
+    const tripoint_bub_ms &center,
+    int min_radius,
+    int max_radius,
+    bool accessible,
+    const std::function<bool( const item_location & )> &filter )
+{
+    inventory_filter_preset preset( filter );
+    inventory_multiselector inv_s( guy, preset );
+    inv_s.set_title( title );
+    inv_s.set_display_stats( false );
+    inv_s.clear_items();
+    add_dialogue_map_items_in_radius( inv_s, center, min_radius, max_radius, accessible );
+    if( inv_s.empty() ) {
+        notify_dialogue_popup( "npctalk::run_inv_eocs",
+                               _( "You don't have the necessary item at hand." ), PF_GET_KEY );
+        return drop_locations();
+    }
+    if( is_dialogue_prompt_headless() ) {
+        return drop_locations();
+    }
+    return inv_s.execute();
+}
+
+int run_exosuit_interact_ui( item *it )
+{
+    return exosuit_interact::run( it );
+}
+
+void show_auto_pickup_rule_matches_ui(
+    const std::string &rule_str,
+    const std::vector<std::string> &matching_items )
+{
+    int iStartPos = 0;
+    int iContentHeight = 0;
+    int iContentWidth = 0;
+
+    catacurses::window w_test_rule_border;
+    catacurses::window w_test_rule_content;
+
+    ui_adaptor ui;
+
+    const auto init_windows = [&]( ui_adaptor & ui ) {
+        const point iOffset( 15 + ( TERMX > FULL_SCREEN_WIDTH ? ( TERMX - FULL_SCREEN_WIDTH ) / 2 : 0 ),
+                             5 + ( TERMY > FULL_SCREEN_HEIGHT ? ( TERMY - FULL_SCREEN_HEIGHT ) / 2 :
+                                   0 ) );
+        iContentHeight = FULL_SCREEN_HEIGHT - 8;
+        iContentWidth = FULL_SCREEN_WIDTH - 30;
+
+        w_test_rule_border = catacurses::newwin( iContentHeight + 2, iContentWidth,
+            iOffset );
+        w_test_rule_content = catacurses::newwin( iContentHeight,
+            iContentWidth - 2,
+            iOffset + point::south_east );
+
+        ui.position_from_window( w_test_rule_border );
+    };
+    init_windows( ui );
+    ui.on_screen_resize( init_windows );
+
+    int nmatch = matching_items.size();
+    const std::string buf = string_format( n_gettext( "%1$d item matches: %2$s",
+        "%1$d items match: %2$s",
+        nmatch ), nmatch, rule_str );
+
+    int iLine = 0;
+
+    input_context ctxt( "AUTO_PICKUP_TEST" );
+    ctxt.register_navigate_ui_list();
+    ctxt.register_action( "QUIT" );
+    ctxt.register_action( "HELP_KEYBINDINGS" );
+
+    ui.on_redraw( [&]( const ui_adaptor & ) {
+        draw_border( w_test_rule_border, BORDER_COLOR, buf, hilite( c_white ) );
+        center_print( w_test_rule_border, iContentHeight + 1, red_background( c_white ),
+                      _( "Won't display content or suffix matches" ) );
+        wnoutrefresh( w_test_rule_border );
+
+        // Clear the lines
+        mvwrectf( w_test_rule_content, point::zero, c_black, ' ', 79, iContentHeight );
+
+        calcStartPos( iStartPos, iLine, iContentHeight, matching_items.size() );
+
+        // display auto pickup
+        for( int i = iStartPos; i < static_cast<int>( matching_items.size() ); i++ ) {
+            if( i >= iStartPos &&
+                i < iStartPos + std::min<int>( iContentHeight, matching_items.size() ) ) {
+                nc_color cLineColor = c_white;
+
+                mvwprintz( w_test_rule_content, point( 0, i - iStartPos ), cLineColor, "%d", i + 1 );
+                mvwprintz( w_test_rule_content, point( 4, i - iStartPos ), cLineColor, "" );
+
+                if( iLine == i ) {
+                    wprintz( w_test_rule_content, c_yellow, ">> " );
+                } else {
+                    wprintz( w_test_rule_content, c_yellow, "   " );
+                }
+
+                wprintz( w_test_rule_content, iLine == i ? hilite( cLineColor ) : cLineColor, matching_items[i] );
+            }
+        }
+
+        wnoutrefresh( w_test_rule_content );
+    } );
+
+    while( true ) {
+        ui_manager::redraw();
+
+        const int recmax = static_cast<int>( matching_items.size() );
+        const int scroll_rate = recmax > 20 ? 10 : 3;
+        const std::string action = ctxt.handle_input();
+        if( navigate_ui_list( action, iLine, scroll_rate, recmax, true ) ) {
+        } else if( action == "QUIT" ) {
+            break;
+        }
+    }
+}
+
+} // namespace ccb::legacy_frontends::menus
+
+namespace auto_pickup
+{
+
+void user_interface::show()
+{
+    if( tabs.empty() ) {
+        return;
+    }
+
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+        ccb::legacy_frontends::menus::notify_gameplay_popup( "auto_pickup::user_interface", title );
+        return;
+    }
+
+#if defined(__ANDROID__)
+    if( android_ui_mode::is_new_ui_build() ) {
+        show_imgui();
+        return;
+    }
+#endif
+
+    const int iHeaderHeight = 4;
+    int iContentHeight = 0;
+
+    catacurses::window w_border;
+    catacurses::window w_header;
+    catacurses::window w;
+
+    ui_adaptor ui;
+
+    const auto init_windows = [&]( ui_adaptor & ui ) {
+        ui_helpers::full_screen_window( ui, &w, &w_border, &w_header, nullptr,
+                                        &iContentHeight, 1, iHeaderHeight, 0 );
+    };
+    init_windows( ui );
+    ui.on_screen_resize( init_windows );
+
+    size_t iTab = 0;
+    int iLine = 0;
+    bool bLeftColumn = true;
+    int iStartPos = 0;
+    Character &player_character = get_player_character();
+    bStuffChanged = false;
+    input_context ctxt( "AUTO_PICKUP" );
+    ctxt.register_navigate_ui_list();
+    ctxt.register_leftright();
+    ctxt.register_action( "CONFIRM" );
+    ctxt.register_action( "QUIT" );
+    if( tabs.size() > 1 ) {
+        ctxt.register_action( "NEXT_TAB" );
+        ctxt.register_action( "PREV_TAB" );
+    }
+    ctxt.register_action( "ADD_RULE" );
+    ctxt.register_action( "REMOVE_RULE" );
+    ctxt.register_action( "COPY_RULE" );
+    ctxt.register_action( "ENABLE_RULE" );
+    ctxt.register_action( "DISABLE_RULE" );
+    ctxt.register_action( "MOVE_RULE_UP" );
+    ctxt.register_action( "MOVE_RULE_DOWN" );
+    ctxt.register_action( "TEST_RULE" );
+    ctxt.register_action( "HELP_KEYBINDINGS" );
+    ctxt.register_action( "SWITCH_AUTO_PICKUP_OPTION" );
+    const bool allow_swapping = tabs.size() == 2;
+    if( allow_swapping ) {
+        ctxt.register_action( "SWAP_RULE_GLOBAL_CHAR" );
+    }
+
+    ui.on_redraw( [&]( const ui_adaptor & ) {
+        // Redraw the border
+        draw_border( w_border, BORDER_COLOR, title );
+
+        wattron( w, c_light_gray );
+        // |-
+        mvwaddch( w_border, point( 0, 3 ), LINE_XXXO );
+        // -|
+        mvwaddch( w_border, point( 79, 3 ), LINE_XOXX );
+        // _|_
+        mvwaddch( w_border, point( 5, FULL_SCREEN_HEIGHT - 1 ), LINE_XXOX );
+        mvwaddch( w_border, point( 51, FULL_SCREEN_HEIGHT - 1 ), LINE_XXOX );
+        mvwaddch( w_border, point( 61, FULL_SCREEN_HEIGHT - 1 ), LINE_XXOX );
+        wattroff( w, c_light_gray );
+        wnoutrefresh( w_border );
+
+        // Redraw the header
+        // NOLINTNEXTLINE(cata-use-named-point-constants)
+        mvwhline( w_header, point( 0, 0 ), ' ', FULL_SCREEN_WIDTH - 2 );  // clear the line
+        const bool enabled = get_option<bool>( "AUTO_PICKUP" );
+        nc_color color = c_white;
+        // NOLINTNEXTLINE(cata-use-named-point-constants)
+        print_colored_text( w_header, point( 1, 0 ), color, c_white, string_format( "%s %s",
+                ctxt.get_desc( "SWITCH_AUTO_PICKUP_OPTION", _( "Auto pickup enabled:" ) ),
+                colorize( enabled ? _( "True" ) : _( "False" ),
+                          enabled ? c_light_green : c_light_red ) ) );
+        // NOLINTNEXTLINE(cata-use-named-point-constants)
+        print_colored_text( w_header, point( 1, 1 ), color, c_white,
+                            ctxt.get_desc( "HELP_KEYBINDINGS", _( "Display keybindings" ) ) );
+
+        wattron( w_header, c_light_gray );
+        mvwhline( w_header, point( 0,  2 ), LINE_OXOX, 78 );
+        for( int x : {
+                 4, 50, 60
+             } ) {
+            mvwaddch( w_header, point( x, 2 ), LINE_OXXX );
+            mvwaddch( w_header, point( x, 3 ), LINE_XOXO );
+        }
+        wattroff( w_header, c_light_gray );
+        mvwprintz( w_header, point( 1, 3 ), c_white, "#" );
+        mvwprintz( w_header, point( 8, 3 ), c_white, _( "Rules" ) );
+        mvwprintz( w_header, point( 52, 3 ), c_white, _( "Inc/Exc" ) );
+
+        rule_list &cur_rules = tabs[iTab].new_rules;
+        int locx = 17;
+        for( size_t i = 0; i < tabs.size(); i++ ) {
+            const nc_color color = iTab == i ? hilite( c_white ) : c_white;
+            locx += shortcut_print( w_header, point( locx, 2 ), c_white, color, tabs[i].title ) + 1;
+        }
+
+        wnoutrefresh( w_header );
+
+        // Clear the lines
+        mvwrectf( w, point::zero, c_black, ' ', 79, iContentHeight );
+        for( int x : {
+                 4, 50, 60
+             } ) {
+            mvwvline( w, point( x, 0 ), c_light_gray, LINE_XOXO, iContentHeight );
+        }
+
+        draw_scrollbar( w_border, iLine, iContentHeight, cur_rules.size(), point( 0, 5 ) );
+        wnoutrefresh( w_border );
+
+        calcStartPos( iStartPos, iLine, iContentHeight, cur_rules.size() );
+
+        // display auto pickup
+        for( int i = iStartPos; i < static_cast<int>( cur_rules.size() ); i++ ) {
+            if( i >= iStartPos &&
+                i < iStartPos + std::min<int>( iContentHeight, cur_rules.size() ) ) {
+                nc_color cLineColor = cur_rules[i].bActive ? c_white : c_light_gray;
+
+                mvwprintz( w, point( 1, i - iStartPos ), cLineColor, "%d", i + 1 );
+                mvwprintz( w, point( 5, i - iStartPos ), cLineColor, "" );
+
+                if( iLine == i ) {
+                    wprintz( w, c_yellow, ">> " );
+                } else {
+                    wprintz( w, c_yellow, "   " );
+                }
+
+                wprintz( w, iLine == i && bLeftColumn ? hilite( cLineColor ) : cLineColor, "%s",
+                         cur_rules[i].sRule.empty() ? _( "<empty rule>" ) : cur_rules[i].sRule );
+
+                mvwprintz( w, point( 52, i - iStartPos ), iLine == i && !bLeftColumn ?
+                           hilite( cLineColor ) : cLineColor, "%s",
+                           cur_rules[i].bExclude ? _( "Exclude" ) :  _( "Include" ) );
+            }
+        }
+
+        wnoutrefresh( w );
+    } );
+
+    while( true ) {
+        rule_list &cur_rules = tabs[iTab].new_rules;
+
+        const bool currentPageNonEmpty = !cur_rules.empty();
+
+        ui_manager::redraw();
+
+        const int recmax = static_cast<int>( cur_rules.size() );
+        const int scroll_rate = recmax > 20 ? 10 : 3;
+        const std::string action = ctxt.handle_input();
+
+        if( action == "NEXT_TAB" || action == "PREV_TAB" ) {
+            iTab = inc_clamp_wrap( iTab, action == "NEXT_TAB", tabs.size() );
+            iLine = 0;
+        } else if( action == "QUIT" ) {
+            break;
+        } else if( navigate_ui_list( action, iLine, scroll_rate, recmax, true ) ) {
+        } else if( action == "REMOVE_RULE" && currentPageNonEmpty ) {
+            bStuffChanged = true;
+            cur_rules.erase( cur_rules.begin() + iLine );
+            // after erase, recmax - 2 is the last valid index
+            iLine = std::clamp( iLine, 0, recmax - 2 );
+        } else if( action == "COPY_RULE" && currentPageNonEmpty ) {
+            bStuffChanged = true;
+            cur_rules.push_back( cur_rules[iLine] );
+            iLine = cur_rules.size() - 1;
+        } else if( allow_swapping && action == "SWAP_RULE_GLOBAL_CHAR" && currentPageNonEmpty ) {
+            const size_t other_iTab = ( iTab + 1 ) % 2;
+            rule_list &other_rules = tabs[other_iTab].new_rules;
+            bStuffChanged = true;
+            //copy over
+            other_rules.push_back( cur_rules[iLine] );
+            //remove old
+            cur_rules.erase( cur_rules.begin() + iLine );
+            iTab = other_iTab;
+            iLine = other_rules.size() - 1;
+        } else if( action == "ADD_RULE" || ( action == "CONFIRM" && currentPageNonEmpty ) ) {
+            const int old_iLine = iLine;
+            if( action == "ADD_RULE" ) {
+                cur_rules.push_back( rule( "", true, false ) );
+                iLine = cur_rules.size() - 1;
+            }
+            ui_manager::redraw();
+
+            if( bLeftColumn || action == "ADD_RULE" ) {
+                std::string r;
+                const std::string description = _(
+                                                    "* is used as a Wildcard.  A few Examples:\n"
+                                                    "\n"
+                                                    "wooden arrow    matches the itemname exactly\n"
+                                                    "wooden ar*      matches items beginning with wood ar\n"
+                                                    "*rrow           matches items ending with rrow\n"
+                                                    "*avy fle*fi*arrow     multiple * are allowed\n"
+                                                    "heAVY*woOD*arrOW      case insensitive search\n"
+                                                    "\n"
+                                                    "Pickup based on item materials:\n"
+                                                    "m:kevlar        matches items made of Kevlar\n"
+                                                    "M:copper        matches items made purely of copper\n"
+                                                    "M:steel,iron    multiple materials allowed (OR search)"
+                                                );
+                if( const std::optional<std::string> input =
+                        ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+                            "auto_pickup::edit_rule", 60, cur_rules[iLine].sRule,
+                            _( "Pickup Rule:" ), description, {}, 0, false, true ) ) {
+                    r = *input;
+                }
+                // If r is empty, then either (1) The player ESC'ed from the window (changed their mind), or
+                // (2) Explicitly entered an empty rule- which isn't allowed since "*" should be used
+                // to include/exclude everything
+                if( !r.empty() ) {
+                    cur_rules[iLine].sRule = wildcard_trim_rule( r );
+                    bStuffChanged = true;
+                } else if( action == "ADD_RULE" ) {
+                    cur_rules.pop_back();
+                    iLine = old_iLine;
+                }
+            } else if( !bLeftColumn ) {
+                bStuffChanged = true;
+                cur_rules[iLine].bExclude = !cur_rules[iLine].bExclude;
+            }
+        } else if( action == "ENABLE_RULE" && currentPageNonEmpty ) {
+            bStuffChanged = true;
+            cur_rules[iLine].bActive = true;
+        } else if( action == "DISABLE_RULE" && currentPageNonEmpty ) {
+            bStuffChanged = true;
+            cur_rules[iLine].bActive = false;
+        } else if( action == "LEFT" || action == "RIGHT" ) {
+            bLeftColumn = !bLeftColumn;
+        } else if( action == "MOVE_RULE_UP" && currentPageNonEmpty ) {
+            bStuffChanged = true;
+            if( iLine < recmax - 1 ) {
+                std::swap( cur_rules[iLine], cur_rules[iLine + 1] );
+                iLine++;
+            }
+        } else if( action == "MOVE_RULE_DOWN" && currentPageNonEmpty ) {
+            bStuffChanged = true;
+            if( iLine > 0 ) {
+                std::swap( cur_rules[iLine], cur_rules[iLine - 1] );
+                iLine--;
+            }
+        } else if( action == "TEST_RULE" && currentPageNonEmpty && !player_character.name.empty() ) {
+            cur_rules[iLine].test_pattern();
+        } else if( action == "SWITCH_AUTO_PICKUP_OPTION" ) {
+            get_options().get_option( "AUTO_PICKUP" ).setNext();
+            get_options().save();
+        }
+    }
+
+    if( !bStuffChanged ) {
+        return;
+    }
+
+    const std::string save_msg = _( "Save changes?" );
+    if( !ccb::legacy_frontends::menus::confirm_gameplay_yn( "auto_pickup::save_changes", save_msg ) ) {
+        return;
+    }
+
+    for( tab &t : tabs ) {
+        t.rules.get() = t.new_rules;
+    }
+}
+
+#if defined(__ANDROID__)
+void user_interface::show_imgui()
+{
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+        ccb::legacy_frontends::menus::notify_gameplay_popup(
+            "auto_pickup::user_interface_imgui", title );
+        return;
+    }
+    size_t selected_tab = 0;
+    int selected_row = 0;
+    bStuffChanged = false;
+    adaptive_auto_pickup_ui viewer;
+    input_context ctxt( "AUTO_PICKUP" );
+    ctxt.register_action( "QUIT" );
+    ctxt.register_action( "SELECT" );
+    ctxt.register_action( "MOUSE_MOVE" );
+
+    const auto edit_rule = [&]( rule & target ) {
+        std::optional<std::string> value;
+        if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+            value = ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+                        "auto_pickup::edit_rule_imgui", 60, target.sRule,
+                        _( "Pickup Rule:" ), {}, {}, 120 );
+        } else {
+            value = android_native_ui::text_input(
+                        _( "Pickup Rule:" ), target.sRule, 120 );
+        }
+        if( value && !value->empty() ) {
+            target.sRule = wildcard_trim_rule( *value );
+            bStuffChanged = true;
+        }
+    };
+
+    while( true ) {
+        rule_list &rules = tabs[selected_tab].new_rules;
+        if( rules.empty() ) {
+            selected_row = 0;
+        } else {
+            selected_row = std::clamp( selected_row, 0, static_cast<int>( rules.size() ) - 1 );
+        }
+
+        adaptive_auto_pickup_snapshot snapshot;
+        snapshot.title = title;
+        snapshot.selected_tab = static_cast<int>( selected_tab );
+        snapshot.selected_row = selected_row;
+        snapshot.enabled = get_option<bool>( "AUTO_PICKUP" );
+        snapshot.can_swap = tabs.size() == 2 && !rules.empty();
+        for( const tab &entry : tabs ) {
+            snapshot.tabs.push_back( entry.title );
+        }
+        for( size_t index = 0; index < rules.size(); ++index ) {
+            snapshot.rows.push_back( { static_cast<int>( index ), rules[index].sRule,
+                                       rules[index].bActive, rules[index].bExclude } );
+        }
+        viewer.set_snapshot( std::move( snapshot ) );
+        ui_manager::redraw();
+
+        const std::optional<adaptive_auto_pickup_action> ui_action = viewer.take_action();
+        if( !ui_action ) {
+            if( ctxt.handle_input() == "QUIT" ) {
+                break;
+            }
+            continue;
+        }
+
+        switch( ui_action->type ) {
+            case adaptive_auto_pickup_action_type::select_tab:
+                selected_tab = std::clamp( ui_action->index, 0,
+                                           static_cast<int>( tabs.size() ) - 1 );
+                selected_row = 0;
+                break;
+            case adaptive_auto_pickup_action_type::select_row:
+                selected_row = ui_action->index;
+                break;
+            case adaptive_auto_pickup_action_type::toggle_enabled:
+                get_options().get_option( "AUTO_PICKUP" ).setNext();
+                get_options().save();
+                break;
+            case adaptive_auto_pickup_action_type::toggle_active:
+                if( ui_action->index >= 0 && ui_action->index < static_cast<int>( rules.size() ) ) {
+                    rules[ui_action->index].bActive = !rules[ui_action->index].bActive;
+                    bStuffChanged = true;
+                }
+                break;
+            case adaptive_auto_pickup_action_type::toggle_exclude:
+                if( ui_action->index >= 0 && ui_action->index < static_cast<int>( rules.size() ) ) {
+                    rules[ui_action->index].bExclude = !rules[ui_action->index].bExclude;
+                    bStuffChanged = true;
+                }
+                break;
+            case adaptive_auto_pickup_action_type::add: {
+                rule new_rule( "", true, false );
+                edit_rule( new_rule );
+                if( !new_rule.sRule.empty() ) {
+                    rules.push_back( std::move( new_rule ) );
+                    selected_row = static_cast<int>( rules.size() ) - 1;
+                }
+                break;
+            }
+            case adaptive_auto_pickup_action_type::edit:
+                if( !rules.empty() ) {
+                    edit_rule( rules[selected_row] );
+                }
+                break;
+            case adaptive_auto_pickup_action_type::remove:
+                if( !rules.empty() ) {
+                    rules.erase( rules.begin() + selected_row );
+                    selected_row = std::max( 0, selected_row - 1 );
+                    bStuffChanged = true;
+                }
+                break;
+            case adaptive_auto_pickup_action_type::copy:
+                if( !rules.empty() ) {
+                    rules.push_back( rules[selected_row] );
+                    selected_row = static_cast<int>( rules.size() ) - 1;
+                    bStuffChanged = true;
+                }
+                break;
+            case adaptive_auto_pickup_action_type::move_up:
+                if( selected_row > 0 ) {
+                    std::swap( rules[selected_row], rules[selected_row - 1] );
+                    --selected_row;
+                    bStuffChanged = true;
+                }
+                break;
+            case adaptive_auto_pickup_action_type::move_down:
+                if( selected_row + 1 < static_cast<int>( rules.size() ) ) {
+                    std::swap( rules[selected_row], rules[selected_row + 1] );
+                    ++selected_row;
+                    bStuffChanged = true;
+                }
+                break;
+            case adaptive_auto_pickup_action_type::swap_tab:
+                if( tabs.size() == 2 && !rules.empty() ) {
+                    const size_t destination = ( selected_tab + 1 ) % 2;
+                    tabs[destination].new_rules.push_back( rules[selected_row] );
+                    rules.erase( rules.begin() + selected_row );
+                    selected_tab = destination;
+                    selected_row = static_cast<int>( tabs[selected_tab].new_rules.size() ) - 1;
+                    bStuffChanged = true;
+                }
+                break;
+            case adaptive_auto_pickup_action_type::close:
+                goto finish;
+        }
+    }
+
+finish:
+    if( !bStuffChanged ) {
+        return;
+    }
+    const std::string save_msg = _( "Save changes?" );
+    if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            "auto_pickup::save_changes_imgui", save_msg ) ) {
+        bStuffChanged = false;
+        return;
+    }
+    for( tab &entry : tabs ) {
+        entry.rules.get() = entry.new_rules;
+    }
+}
+#endif
+
+} // namespace auto_pickup

@@ -35,8 +35,8 @@
 #include "overmap_types.h"
 #include "overmapbuffer.h"
 #include "path_info.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "point.h"
-#include "popup.h"
 #include "profiling.h"
 #include "std_hash_fs_path.h"
 #include "string_formatter.h"
@@ -44,7 +44,6 @@
 #include "submap_prefetch.h"
 #include "translations.h"
 #include "type_id.h"
-#include "ui_manager.h"
 #include "vehicle.h"
 #include "worldfactory.h"
 #include "zzip.h"
@@ -103,7 +102,7 @@ const map_storage_context &mapbuffer::storage()
         }
         const WORLD &world = *world_generator->active_world;
         storage_ = std::make_unique<const map_storage_context>( world.identity(),
-                   g->get_dimension_prefix(), world.folder_path(), world.has_compression_enabled() );
+            g->get_dimension_prefix(), world.folder_path(), world.has_compression_enabled() );
     }
     return *storage_;
 }
@@ -315,7 +314,7 @@ void mapbuffer::save( bool delete_after_save,
     int num_saved_submaps = 0;
     int num_total_submaps = submaps.size();
 
-    static_popup popup;
+    ccb::legacy_frontends::menus::scoped_gameplay_status_popup status_popup;
 
     // A set of already-saved submaps, in global overmap coordinates.
     std::set<tripoint_abs_omt> saved_submaps;
@@ -326,11 +325,10 @@ void mapbuffer::save( bool delete_after_save,
     for( auto &elem : submaps ) {
         std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
         if( last_update + update_interval < now ) {
-            popup.message( _( "Please wait as the map saves [%d/%d]" ),
-                           num_saved_submaps, num_total_submaps );
-            ui_manager::redraw();
-            refresh_display();
-            inp_mngr.pump_events();
+            status_popup.update(
+                string_format( _( "Please wait as the map saves [%d/%d]" ),
+                               num_saved_submaps, num_total_submaps ),
+                true );
             last_update = now;
         }
         // Whatever the coordinates of the current submap are,

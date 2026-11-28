@@ -18,7 +18,7 @@
 #include "debug.h"
 #include "enums.h"
 #include "flag.h"
-#include "inventory_ui.h" // auto inventory blocking
+#include "legacy_frontends/menus/item_prompts.h"
 #include "item_components.h"
 #include "item_contents.h"
 #include "item_stack.h"
@@ -954,16 +954,12 @@ void inventory::assign_empty_invlet( item &it, const Character &p, const bool fo
         }
     }
     if( cur_inv.count() < inv_chars.size() ) {
-        // XXX YUCK I don't know how else to get the keybindings
-        // FIXME: Find a better way to get bound keys
-        inventory_selector selector( get_avatar() );
-
         for( const char &inv_char : inv_chars ) {
             if( assigned_invlet.count( inv_char ) ) {
                 // don't overwrite assigned keys
                 continue;
             }
-            if( selector.action_bound_to_key( inv_char ) != "ERROR" ) {
+            if( ccb::legacy_frontends::menus::is_inventory_key_bound_for_avatar( inv_char ) ) {
                 // don't auto-assign bound keys
                 continue;
             }

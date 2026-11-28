@@ -5,7 +5,13 @@
 #include <cstddef>
 
 #include "avatar.h"
+#if defined(TILES)
+    #include "cata_imgui.h"
+#endif
 #include "color.h"
+#include "cursesdef.h"
+#include "game.h"
+#include "imgui/imgui.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "input.h"
 #include "input_context.h"
@@ -635,6 +641,128 @@ void redraw_gameplay_ui()
 void redraw_invalidated_gameplay_ui()
 {
     ui_manager::redraw_invalidated();
+}
+
+int gameplay_ui_stack_depth()
+{
+    return static_cast<int>( ui_adaptor::ui_stack_size() );
+}
+
+void copy_text_to_clipboard( const std::string &text )
+{
+    ImGui::SetClipboardText( text.c_str() );
+}
+
+bool is_imgui_clear_pending()
+{
+#if defined(TILES)
+    return cataimgui::clear_pending();
+#else
+    return false;
+#endif
+}
+
+void show_gameplay_wait_overlay(
+    std::unique_ptr<static_popup> &wait_popup, const std::string &wait_message )
+{
+    ui_adaptor dummy( ui_adaptor::disable_uis_below {} );
+    show_gameplay_progress_popup( wait_popup, wait_message );
+    ui_manager::redraw();
+    refresh_display();
+}
+
+struct scoped_gameplay_status_popup::impl {
+    static_popup popup;
+};
+
+scoped_gameplay_status_popup::scoped_gameplay_status_popup()
+    : pimpl_( std::make_unique<impl>() )
+{
+}
+
+scoped_gameplay_status_popup::~scoped_gameplay_status_popup() = default;
+
+void scoped_gameplay_status_popup::update( const std::string &msg, const bool pump_events )
+{
+    pimpl_->popup.message( "%s", msg );
+    ui_manager::redraw();
+    refresh_display();
+    if( pump_events ) {
+        inp_mngr.pump_events();
+    }
+}
+
+struct scoped_gameplay_deathcam_popup::impl {
+    static_popup popup;
+};
+
+scoped_gameplay_deathcam_popup::scoped_gameplay_deathcam_popup( const std::string &msg )
+    : pimpl_( std::make_unique<impl>() )
+{
+    pimpl_->popup.wait_message( c_red, "%s", msg ).on_top( true );
+}
+
+scoped_gameplay_deathcam_popup::~scoped_gameplay_deathcam_popup() = default;
+
+int autodrive_overlay_color_code( const autodrive_overlay_color c )
+{
+    switch( c ) {
+        case autodrive_overlay_color::red:
+            return catacurses::red;
+        case autodrive_overlay_color::green:
+            return catacurses::green;
+        case autodrive_overlay_color::yellow:
+            return catacurses::yellow;
+        case autodrive_overlay_color::bright_yellow:
+            return 8 + catacurses::yellow;
+        case autodrive_overlay_color::cyan:
+            return catacurses::cyan;
+        case autodrive_overlay_color::white:
+            return catacurses::white;
+    }
+    return catacurses::white;
+}
+
+void show_blood_test_results( const std::vector<std::string> &effect_descriptions,
+                              const std::vector<nc_color> &colors )
+{
+    const int win_w = 46;
+    size_t win_h = 0;
+    catacurses::window w;
+    ui_adaptor ui;
+    ui.on_screen_resize( [&]( ui_adaptor & ui ) {
+        win_h = std::min( static_cast<size_t>( TERMY ),
+                          std::max<size_t>( 1, effect_descriptions.size() ) + 2 );
+        w = catacurses::newwin( win_h, win_w,
+                                point( ( TERMX - win_w ) / 2, ( TERMY - win_h ) / 2 ) );
+        ui.position_from_window( w );
+    } );
+    ui.mark_resize();
+    ui.on_redraw( [&]( const ui_adaptor & ) {
+        draw_border( w, c_red, string_format( " %s ", _( "Blood Test Results" ) ) );
+        if( effect_descriptions.empty() ) {
+            trim_and_print( w, point( 2, 1 ), win_w - 3, c_white, _( "No effects." ) );
+        } else {
+            for( size_t line = 1; line < ( win_h - 1 ) && line <= effect_descriptions.size(); ++line ) {
+                trim_and_print( w, point( 2, line ), win_w - 3, colors[line - 1], effect_descriptions[line - 1] );
+            }
+        }
+        wnoutrefresh( w );
+    } );
+    input_context ctxt( "BLOOD_TEST_RESULTS" );
+    ctxt.register_action( "CONFIRM" );
+    ctxt.register_action( "QUIT" );
+    ctxt.register_action( "HELP_KEYBINDINGS" );
+    bool stop = false;
+    // Display new messages
+    g->invalidate_main_ui_adaptor();
+    while( !stop ) {
+        ui_manager::redraw();
+        const std::string action = ctxt.handle_input();
+        if( action == "CONFIRM" || action == "QUIT" ) {
+            stop = true;
+        }
+    }
 }
 
 struct scoped_gameplay_world_gen_wait::impl {

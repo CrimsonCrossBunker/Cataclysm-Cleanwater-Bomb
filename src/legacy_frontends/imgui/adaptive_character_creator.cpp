@@ -142,8 +142,8 @@ void adaptive_character_creator_ui::draw_age_input( const char *id, const float 
 {
     ImGui::SetNextItemWidth( width );
     const bool submitted = ImGui::InputText( id, &age_input_,
-                           ImGuiInputTextFlags_CharsDecimal |
-                           ImGuiInputTextFlags_EnterReturnsTrue );
+        ImGuiInputTextFlags_CharsDecimal |
+        ImGuiInputTextFlags_EnterReturnsTrue );
     const bool deactivated = ImGui::IsItemDeactivatedAfterEdit();
     editing_age_ = ImGui::IsItemActive();
     if( ( submitted || deactivated ) && age_input_ != std::to_string( snapshot_.age ) ) {
@@ -155,8 +155,8 @@ void adaptive_character_creator_ui::draw_height_input( const char *id, const flo
 {
     ImGui::SetNextItemWidth( width );
     const bool submitted = ImGui::InputText( id, &height_input_,
-                           ImGuiInputTextFlags_CharsDecimal |
-                           ImGuiInputTextFlags_EnterReturnsTrue );
+        ImGuiInputTextFlags_CharsDecimal |
+        ImGuiInputTextFlags_EnterReturnsTrue );
     const bool deactivated = ImGui::IsItemDeactivatedAfterEdit();
     editing_height_ = ImGui::IsItemActive();
     if( ( submitted || deactivated ) && height_input_ != std::to_string( snapshot_.height ) ) {
@@ -403,7 +403,7 @@ void adaptive_character_creator_ui::draw_selection_page(
     const float list_width_max = std::max(
                                      1.0F,
                                      std::min( profile.panel_wide,
-                                             content_width - reserved_width ) );
+                                         content_width - reserved_width ) );
     const float list_width_min = std::min( profile.panel_normal, list_width_max );
     const float list_width = std::clamp(
                                  content_width * list_fraction,

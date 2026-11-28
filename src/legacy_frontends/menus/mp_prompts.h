@@ -2,10 +2,14 @@
 #ifndef CATA_SRC_LEGACY_FRONTENDS_MENUS_MP_PROMPTS_H
 #define CATA_SRC_LEGACY_FRONTENDS_MENUS_MP_PROMPTS_H
 
+#include <cstddef>
+#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+class dialogue_window;
 
 namespace ccb::legacy_frontends::menus
 {
@@ -64,6 +68,26 @@ std::optional<std::string> prompt_mp_text(
 std::optional<std::string> prompt_mp_text_imgui(
     const char *source, int width, const std::string &title,
     const std::string &default_val = {}, const std::string &desc = {} );
+
+struct mp_dialogue_prompt_option {
+    std::string text;
+    std::string color;
+    bool selectable = true;
+    bool quit_candidate = false;
+};
+
+struct mp_dialogue_prompt_result {
+    bool cancelled = false;
+    std::size_t selected_index = 0;
+    std::string special_action;
+};
+
+mp_dialogue_prompt_result run_mp_dialogue_prompt_ui(
+    dialogue_window &d_win,
+    const std::string &speaker_name,
+    const std::vector<mp_dialogue_prompt_option> &options,
+    const std::function<bool()> &is_avatar_dead,
+    const std::function<bool( std::size_t )> &confirm_option_risk );
 
 } // namespace ccb::legacy_frontends::menus
 

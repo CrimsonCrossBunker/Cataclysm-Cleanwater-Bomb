@@ -1,5 +1,4 @@
 #include "domains/npc/npc_internal.h"
-#include "cursesdef.h"
 
 nc_color npc::basic_symbol_color() const
 {
@@ -15,88 +14,6 @@ nc_color npc::basic_symbol_color() const
         return c_red;
     }
     return c_pink;
-}
-
-int npc::print_info( const catacurses::window &w, int line, int vLines, int column ) const
-{
-    const map &here = get_map();
-
-    const int last_line = line + vLines;
-    const int iWidth = getmaxx( w ) - 1 - column;
-    // First line of w is the border; the next 4 are terrain info, and after that
-    // is a blank line. w is 13 characters tall, and we can't use the last one
-    // because it's a border as well; so we have lines 6 through 11.
-    // w is also 53 characters wide - 2 characters for border = 51 characters for us
-
-    // Header.
-    mvwprintz( w, point( column, line++ ), c_light_blue, _( "-----CHARACTER-----" ) );
-
-    // Print health bar and NPC name on the first line.
-    std::pair<std::string, nc_color> bar = get_hp_bar( hp_percentage(), 100 );
-    mvwprintz( w, point( column, line ), bar.second, bar.first );
-    const int bar_max_width = 5;
-    const int bar_width = utf8_width( bar.first );
-    mvwhline( w, point( column + 3, line ), c_white, '.', bar_max_width - bar_width );
-    line += fold_and_print( w, point( column + bar_max_width + 1, line ),
-                            iWidth - bar_max_width - 1, basic_symbol_color(), get_name() );
-
-    Character &player_character = get_player_character();
-    // Hostility and current attitude indicator on the second line.
-    Attitude att = attitude_to( player_character );
-    const std::pair<translation, nc_color> res = Creature::get_attitude_ui_data( att );
-    mvwprintz( w, point( column, line++ ), res.second, res.first.translated() );
-    wprintz( w, c_light_gray, ";" );
-    wprintz( w, symbol_color(), " %s", npc_attitude_name( get_attitude() ) );
-
-    // Awareness indicator on the third line.
-    std::string senses_str = sees( here, player_character ) ? _( "Aware of your presence" ) :
-                             _( "Unaware of you" );
-    line += fold_and_print( w, point( column, line ), iWidth,
-                            sees( here, player_character ) ? c_yellow : c_green,
-                            senses_str );
-
-    // Print what item the NPC is holding if any on the fourth line.
-    if( is_armed() ) {
-        line += fold_and_print( w, point( column, line ), iWidth, c_red,
-                                std::string( "<color_light_gray>" ) + _( "Wielding: " ) + std::string( "</color>" ) +
-                                get_wielded_item()->tname() );
-    }
-
-    // Worn gear list on following lines.
-    const std::list<item_location> visible_worn_items = get_visible_worn_items();
-    const std::string worn_str = enumerate_as_string( visible_worn_items.begin(),
-    visible_worn_items.end(), []( const item_location & it ) {
-        return it.get_item()->tname();
-    } );
-    if( !worn_str.empty() ) {
-        std::vector<std::string> worn_lines = foldstring( _( "Wearing: " ) + worn_str, iWidth );
-        int worn_numlines = worn_lines.size();
-        for( int i = 0; i < worn_numlines && line < last_line; i++ ) {
-            if( line + 1 == last_line ) {
-                worn_lines[i].append( "…" );
-            }
-            trim_and_print( w, point( column, line++ ), iWidth, c_light_gray, worn_lines[i] );
-        }
-    }
-
-    if( line == last_line ) {
-        return line;
-    }
-
-    int visibility_cap = player_character.get_mutation_visibility_cap( this );
-    const std::string trait_str = visible_mutations( visibility_cap );
-    if( !trait_str.empty() ) {
-        std::vector<std::string> trait_lines = foldstring( _( "Traits: " ) + trait_str, iWidth );
-        int trait_numlines = trait_lines.size();
-        for( int i = 0; i < trait_numlines && line < last_line; i++ ) {
-            if( line + 1 == last_line ) {
-                trait_lines[i].append( "…" );
-            }
-            trim_and_print( w, point( column, line++ ), iWidth, c_light_gray, trait_lines[i] );
-        }
-    }
-
-    return line;
 }
 
 std::vector<std::string> npc::extended_description() const

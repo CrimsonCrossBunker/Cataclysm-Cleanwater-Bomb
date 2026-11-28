@@ -108,7 +108,7 @@ void distraction_manager_gui::show()
         mvwvline( w, point( 60, 0 ), c_light_gray, LINE_XOXO, iContentHeight ) ;
 
         draw_scrollbar( w_border, currentLine, iContentHeight, number_of_distractions, point( 0,
-                        iHeaderHeight + 1 ) );
+                iHeaderHeight + 1 ) );
 
         calcStartPos( startPosition, currentLine, iContentHeight, number_of_distractions );
 

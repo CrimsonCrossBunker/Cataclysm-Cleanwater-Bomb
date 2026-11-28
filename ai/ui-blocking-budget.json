@@ -206,10 +206,6 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/construction.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
     "src/crafting.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -2050,10 +2046,6 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/faction_camp.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
     "src/game.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -2090,15 +2082,7 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/mission_companion.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
     "src/monexamine.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/mp_gamestate.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2119,10 +2103,6 @@
       "min_headless_guards": 0
     },
     "src/player_activity.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/ranged.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },

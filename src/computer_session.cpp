@@ -63,7 +63,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "ui_manager.h"
 #include "units.h"
 
 static const efftype_id effect_amigara( "amigara" );
@@ -135,32 +134,10 @@ static const ter_str_id ter_t_water_pool( "t_water_pool" );
 
 static const trap_str_id tr_portal( "tr_portal" );
 
-static catacurses::window init_window()
-{
-    const int width = FULL_SCREEN_WIDTH;
-    const int height = FULL_SCREEN_HEIGHT;
-    const point p( std::max( 0, ( TERMX - width ) / 2 ), std::max( 0, ( TERMY - height ) / 2 ) );
-    return catacurses::newwin( height, width, p );
-}
-
-computer_session::computer_session( computer &comp ) : comp( comp ),
-    win( init_window() ), left( 1 ), top( 1 ), width( getmaxx( win ) - 2 ),
-    height( getmaxy( win ) - 2 )
-{
-}
-
 void computer_session::use()
 {
-    ui_adaptor ui;
-    ui.on_screen_resize( [this]( ui_adaptor & ui ) {
-        const int width = getmaxx( win );
-        const int height = getmaxy( win );
-        const point p( std::max( 0, ( TERMX - width ) / 2 ), std::max( 0, ( TERMY - height ) / 2 ) );
-        win = catacurses::newwin( height, width, p );
-        ui.position_from_window( win );
-    } );
-    ui.mark_resize();
-    ui.on_redraw( [this]( const ui_adaptor & ) {
+    ccb::legacy_frontends::menus::scoped_computer_terminal_ui ui_guard(
+    win, [this]() {
         refresh();
     } );
 
@@ -1800,17 +1777,17 @@ bool computer_session::query_any( const std::string &text, Args &&... args )
     const std::string msg = string_format( text, std::forward<Args>( args )... );
     print_indented_line( 0, width, "%s", msg );
     return ccb::legacy_frontends::menus::wait_terminal_any_key(
-               "computer_session::query_any", msg, [this]() {
-                   ui_manager::redraw();
-               } );
+    "computer_session::query_any", msg, []() {
+        ccb::legacy_frontends::menus::redraw_gameplay_ui();
+    } );
 }
 
 bool computer_session::query_any()
 {
     return ccb::legacy_frontends::menus::wait_terminal_any_key(
-               "computer_session::query_any", "", [this]() {
-                   ui_manager::redraw();
-               } );
+    "computer_session::query_any", "", []() {
+        ccb::legacy_frontends::menus::redraw_gameplay_ui();
+    } );
 }
 
 template<typename ...Args>
@@ -1819,12 +1796,12 @@ computer_session::ynq computer_session::prompt_ynq( const std::string &text, Arg
     const std::string formatted_text = string_format( text, std::forward<Args>( args )... );
     const int res = ccb::legacy_frontends::menus::prompt_terminal_ynq(
                         "computer_session::prompt_ynq", formatted_text,
-                        [this]( const std::string &line ) {
-                            print_indented_line( 0, width, "%s", line );
-                        },
-                        [this]() {
-                            ui_manager::redraw();
-                        } );
+    [this]( const std::string & line ) {
+        print_indented_line( 0, width, "%s", line );
+    },
+    []() {
+        ccb::legacy_frontends::menus::redraw_gameplay_ui();
+    } );
     if( res == 0 ) {
         return ynq::yes;
     }
@@ -1832,18 +1809,6 @@ computer_session::ynq computer_session::prompt_ynq( const std::string &text, Arg
         return ynq::no;
     }
     return ynq::quit;
-}
-
-void computer_session::refresh()
-{
-    werase( win );
-    draw_border( win );
-    for( size_t i = 0; i < lines.size(); ++i ) {
-        nc_color dummy = c_green;
-        print_colored_text( win, point( left + lines[i].first, top + static_cast<int>( i ) ),
-                            dummy, dummy, lines[i].second );
-    }
-    wnoutrefresh( win );
 }
 
 template<typename ...Args>

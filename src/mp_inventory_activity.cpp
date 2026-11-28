@@ -33,7 +33,6 @@
 #include "rng.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "ui_manager.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -180,115 +179,37 @@ void query_client_dialogue_prompt( dialogue_window &d_win,
         return;
     }
 
-    ui_adaptor ui;
-    const auto resize_cb = [&]( ui_adaptor & ui ) {
-        d_win.resize( ui );
-    };
-    ui.on_screen_resize( resize_cb );
-    resize_cb( ui );
-
-    input_context ctxt( "DIALOGUE_CHOOSE_RESPONSE" );
-    d_win.set_up_scrolling( ctxt );
-    ctxt.register_action( "HELP_KEYBINDINGS" );
-    ctxt.register_action( "CONFIRM" );
-    ctxt.register_action( "ANY_INPUT" );
-    ctxt.register_action( "QUIT" );
-
-    std::vector<talk_data> response_lines;
-    std::vector<input_event> response_hotkeys;
-    const auto generate_response_lines = [&]() {
-#if defined(__ANDROID__)
-        ctxt.get_registered_manual_keys().clear();
-#endif
-        const hotkey_queue &queue = hotkey_queue::alphabets();
-        response_lines.clear();
-        response_hotkeys.clear();
-        input_event evt = ctxt.first_unassigned_hotkey( queue );
-        for( const dialogue_view_option &opt : prompt.options ) {
-            talk_data td;
-            td.color = color_from_string( opt.color, report_color_error::no );
-            td.hotkey_desc = evt.short_description();
-            td.text = opt.text;
-            response_lines.push_back( td );
-            response_hotkeys.push_back( evt );
-#if defined(__ANDROID__)
-            ctxt.register_manual_key( evt.get_first_input(), td.text );
-#endif
-            evt = ctxt.next_unassigned_hotkey( queue, evt );
-        }
-        d_win.set_responses( response_lines );
-    };
-    generate_response_lines();
-
-    ui.on_redraw( [&]( const ui_adaptor & ) {
-        d_win.draw( prompt.speaker_name );
+    std::vector<ccb::legacy_frontends::menus::mp_dialogue_prompt_option> ui_options;
+    ui_options.reserve( prompt.options.size() );
+    for( const dialogue_view_option &opt : prompt.options ) {
+        ui_options.push_back( { opt.text, opt.color, opt.selectable, opt.quit_candidate } );
+    }
+    const ccb::legacy_frontends::menus::mp_dialogue_prompt_result res =
+        ccb::legacy_frontends::menus::run_mp_dialogue_prompt_ui(
+            d_win,
+            prompt.speaker_name,
+            ui_options,
+    []() {
+        return get_avatar().is_dead_state();
+    },
+    [&prompt]( const std::size_t idx ) {
+        return confirm_dialogue_option_risk( prompt.options[idx] );
     } );
+    if( res.cancelled ) {
+        inventory_activity_client_state &view =
+            g->multiplayer_session().client_inventory_activity;
+        view.cancel_requested = true;
+        send_inventory_activity( "cancel" );
+        return;
+    }
+    if( !res.special_action.empty() ) {
+        client_dialogue_special_action( prompt.session_id, prompt.response_revision,
+                                        res.special_action );
+        return;
+    }
 
-    const auto best_quit_response = [&]() -> std::size_t {
-        if( prompt.options.size() == 1 && prompt.options[0].selectable )
-        {
-            return 0;
-        }
-        for( std::size_t i = 0; i < prompt.options.size(); ++i )
-        {
-            if( prompt.options[i].selectable && prompt.options[i].quit_candidate ) {
-                return i;
-            }
-        }
-        return prompt.options.size();
-    };
-
-    std::size_t response_ind = response_hotkeys.size();
-    bool okay = false;
-    do {
-        std::string action;
-        do {
-            ui_manager::redraw();
-            action = ctxt.handle_input();
-            if( get_avatar().is_dead_state() ) {
-                inventory_activity_client_state &view =
-                    g->multiplayer_session().client_inventory_activity;
-                view.cancel_requested = true;
-                send_inventory_activity( "cancel" );
-                return;
-            }
-            const input_event evt = ctxt.get_raw_input();
-            if( evt.type == input_event_t::error || evt.type == input_event_t::timeout ) {
-                continue;
-            }
-            d_win.handle_scrolling( action, ctxt );
-            if( !d_win.is_computer && !d_win.is_not_conversation && !d_win.is_remote &&
-                ( action == "LOOK_AT" || action == "SIZE_UP_STATS" ||
-                  action == "ASSESS_PERSONALITY" || action == "YELL" ||
-                  action == "CHECK_OPINION" ) ) {
-                client_dialogue_special_action( prompt.session_id, prompt.response_revision, action );
-                return;
-            }
-            if( action == "HELP_KEYBINDINGS" ) {
-                generate_response_lines();
-            } else if( action == "CONFIRM" ) {
-                response_ind = d_win.sel_response;
-                if( response_ind >= prompt.options.size() ||
-                    !prompt.options[response_ind].selectable ) {
-                    action = "NONE";
-                }
-            } else if( action == "ANY_INPUT" ) {
-                const auto hotkey_it = std::find( response_hotkeys.begin(),
-                                                  response_hotkeys.end(), evt );
-                response_ind = std::distance( response_hotkeys.begin(), hotkey_it );
-                if( response_ind >= prompt.options.size() ||
-                    !prompt.options[response_ind].selectable ) {
-                    action = "NONE";
-                }
-            } else if( action == "QUIT" ) {
-                response_ind = best_quit_response();
-            }
-        } while( response_ind >= response_hotkeys.size() ||
-                 ( action != "ANY_INPUT" && action != "QUIT" && action != "CONFIRM" ) );
-        okay = confirm_dialogue_option_risk( prompt.options[response_ind] );
-    } while( !okay );
-
-    client_choose_dialogue_response( prompt.session_id, prompt.response_revision, response_ind );
+    client_choose_dialogue_response( prompt.session_id, prompt.response_revision,
+                                     res.selected_index );
 }
 
 } // namespace ccb::internal::mp_split

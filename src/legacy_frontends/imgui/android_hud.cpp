@@ -243,7 +243,7 @@ hud_rich_text parse_formatted_text( const std::string &formatted )
         }
         if( segment.front() == '<' ) {
             const color_tag_parse_result::tag_type tag = update_color_stack(
-                        colors, segment, report_color_error::no );
+                    colors, segment, report_color_error::no );
             if( tag != color_tag_parse_result::non_color_tag ) {
                 segment = rm_prefix( std::move( segment ) );
             }
@@ -530,7 +530,7 @@ std::vector<hud_info_source> make_source_catalog()
     // separators and W_DISABLED_BY_DEFAULT entries without maintaining a
     // second hard-coded Android list.
     std::unordered_map<std::string, std::vector<sidebar_context>>
-            direct_contexts;
+    direct_contexts;
     int sidebar_order = 0;
     for( const widget &sidebar : widget::get_all() ) {
         if( sidebar._style != "sidebar" ) {

@@ -10,7 +10,6 @@
 
 #include "character.h"
 #include "coordinates.h"
-#include "cursesdef.h"
 #include "debug.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
@@ -31,11 +30,6 @@
 #include "veh_type.h"
 #include "vehicle.h"
 #include "vpart_position.h"
-
-#if defined(TILES)
-    #include "cata_tiles.h"
-    #include "sdltiles.h"
-#endif
 
 static const efftype_id effect_ridden( "ridden" );
 static const material_id material_cotton( "cotton" );
@@ -306,34 +300,6 @@ void Creature::process_turn()
     // add an appropriate number of moves
     if( !has_effect( effect_ridden ) ) {
         moves += get_speed();
-    }
-}
-
-/*
- * Drawing-related functions
- */
-void Creature::draw( const catacurses::window &w, const point_bub_ms &origin, bool inverted ) const
-{
-    draw( w, tripoint_bub_ms( origin, posz() ), inverted );
-}
-
-void Creature::draw( const catacurses::window &w, const tripoint_bub_ms &origin,
-                     bool inverted ) const
-{
-    map &here = get_map();
-    const tripoint_bub_ms pos = pos_bub( here );
-
-    if( is_draw_tiles_mode() ) {
-        return;
-    }
-
-    point draw( point( getmaxx( w ) / 2 + pos.x(), getmaxy( w ) / 2 + pos.y() ) - origin.xy().raw() );
-    if( inverted ) {
-        mvwputch_inv( w, draw, basic_symbol_color(), symbol() );
-    } else if( is_symbol_highlighted() ) {
-        mvwputch_hi( w, draw, basic_symbol_color(), symbol() );
-    } else {
-        mvwputch( w, draw, symbol_color(), symbol() );
     }
 }
 

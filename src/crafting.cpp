@@ -40,7 +40,6 @@
 #include "craft_reservation.h"
 #include "craft_reservation_search.h"
 #include "crafting_enums.h"
-#include "crafting_gui.h"
 #include "creature.h"
 #include "debug.h"
 #include "disassembly.h"
@@ -90,6 +89,7 @@
 #include "safe_reference.h"
 #include "item_unload.h"
 #include "mp_inventory_activity.h"
+#include "recipe_categories.h"
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
@@ -413,8 +413,8 @@ void Character::craft( const std::optional<tripoint_bub_ms> &loc, const recipe_i
                        const std::string &filterstring )
 {
     int batch_size = 0;
-    const auto [crafter, rec] = select_crafter_and_crafting_recipe( batch_size, goto_recipe, this,
-        filterstring );
+    const auto [crafter, rec] = ccb::legacy_frontends::menus::select_crafting_recipe(
+                                    batch_size, goto_recipe, this, filterstring );
     if( rec ) {
         std::string reason;
         if( is_npc() && !rec->npc_can_craft( reason ) ) {
@@ -441,7 +441,8 @@ void Character::long_craft( const std::optional<tripoint_bub_ms> &loc,
                             const recipe_id &goto_recipe )
 {
     int batch_size = 0;
-    const auto [crafter, rec] = select_crafter_and_crafting_recipe( batch_size, goto_recipe, this );
+    const auto [crafter, rec] = ccb::legacy_frontends::menus::select_crafting_recipe(
+                                    batch_size, goto_recipe, this );
     if( rec ) {
         if( crafting_allowed( *crafter, *rec ) ) {
             crafter->make_all_craft( rec->ident(), batch_size, loc );

@@ -491,7 +491,7 @@ IMPLEMENTED_JSON = {
         "target": "content.help-topics",
         "evidence": [
             "src/scripting/lua_platform/lua_platform_runtime.cpp",
-            "src/help.cpp",
+            "src/legacy_frontends/menus/help.cpp",
             "data/lua/types/ccb_platform_v1.d.lua",
             "tests/lua_platform_test.cpp",
             "tools/migrate_lua_first.py",
@@ -1982,7 +1982,7 @@ BOUNDED_IMPLEMENTED_JSON.update({
         "target": "content.body-graphs",
         "evidence": [
             "src/scripting/lua_platform/lua_platform_runtime.cpp",
-            "src/bodygraph.cpp",
+            "src/legacy_frontends/menus/bodygraph.cpp",
             "data/lua/types/ccb_platform_v1.d.lua",
             "tests/lua_platform_test.cpp",
             "tools/migrate_lua_first.py",
@@ -2194,7 +2194,7 @@ BOUNDED_IMPLEMENTED_JSON.update({
         "target": "content.end-screens",
         "evidence": [
             "src/scripting/lua_platform/lua_platform_runtime.cpp",
-            "src/end_screen.cpp",
+            "src/legacy_frontends/menus/end_screen.cpp",
             "data/lua/types/ccb_platform_v1.d.lua",
             "tests/lua_platform_test.cpp",
             "tools/migrate_lua_first.py",

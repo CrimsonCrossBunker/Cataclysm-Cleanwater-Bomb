@@ -632,11 +632,11 @@ void input_manager::init_keycode_mapping()
     add_gamepad_keycode_pair( JOY_LS_DOWN,      translate_marker_context( "key name", "LS_DOWN" ) );
     add_gamepad_keycode_pair( JOY_LS_UP_LEFT,    translate_marker_context( "key name", "LS_UP_LEFT" ) );
     add_gamepad_keycode_pair( JOY_LS_DOWN_LEFT,  translate_marker_context( "key name",
-                              "LS_DOWN_LEFT" ) );
+            "LS_DOWN_LEFT" ) );
     add_gamepad_keycode_pair( JOY_LS_UP_RIGHT,   translate_marker_context( "key name",
-                              "LS_UP_RIGHT" ) );
+            "LS_UP_RIGHT" ) );
     add_gamepad_keycode_pair( JOY_LS_DOWN_RIGHT, translate_marker_context( "key name",
-                              "LS_DOWN_RIGHT" ) );
+            "LS_DOWN_RIGHT" ) );
 
     add_gamepad_keycode_pair( JOY_RS_LEFT,      translate_marker_context( "key name", "RS_LEFT" ) );
     add_gamepad_keycode_pair( JOY_RS_RIGHT,     translate_marker_context( "key name", "RS_RIGHT" ) );
@@ -644,11 +644,11 @@ void input_manager::init_keycode_mapping()
     add_gamepad_keycode_pair( JOY_RS_DOWN,      translate_marker_context( "key name", "RS_DOWN" ) );
     add_gamepad_keycode_pair( JOY_RS_UP_LEFT,    translate_marker_context( "key name", "RS_UP_LEFT" ) );
     add_gamepad_keycode_pair( JOY_RS_DOWN_LEFT,  translate_marker_context( "key name",
-                              "RS_DOWN_LEFT" ) );
+            "RS_DOWN_LEFT" ) );
     add_gamepad_keycode_pair( JOY_RS_UP_RIGHT,   translate_marker_context( "key name",
-                              "RS_UP_RIGHT" ) );
+            "RS_UP_RIGHT" ) );
     add_gamepad_keycode_pair( JOY_RS_DOWN_RIGHT, translate_marker_context( "key name",
-                              "RS_DOWN_RIGHT" ) );
+            "RS_DOWN_RIGHT" ) );
     // Named gamepad buttons
     add_gamepad_keycode_pair( JOY_A,         translate_marker_context( "key name", "A" ) );
     add_gamepad_keycode_pair( JOY_B,         translate_marker_context( "key name", "B" ) );
@@ -664,7 +664,7 @@ void input_manager::init_keycode_mapping()
     add_gamepad_keycode_pair( JOY_DOWN, translate_marker_context( "key name", "DOWN" ) );
     add_gamepad_keycode_pair( JOY_LEFT, translate_marker_context( "key name", "LEFT" ) );
     add_gamepad_keycode_pair( JOY_RIGHT, translate_marker_context( "key name",
-                              "RIGHT" ) );
+            "RIGHT" ) );
     add_gamepad_keycode_pair( JOY_START,     translate_marker_context( "key name", "START" ) );
     add_gamepad_keycode_pair( JOY_BACK,      translate_marker_context( "key name", "BACK" ) );
 
@@ -679,51 +679,51 @@ void input_manager::init_keycode_mapping()
     add_gamepad_keycode_pair( JOY_ALT_LS,    translate_marker_context( "key name", "ALT_LS" ) );
     add_gamepad_keycode_pair( JOY_ALT_RS,    translate_marker_context( "key name", "ALT_RS" ) );
     add_gamepad_keycode_pair( JOY_ALT_UP, translate_marker_context( "key name",
-                              "ALT_UP" ) );
+            "ALT_UP" ) );
     add_gamepad_keycode_pair( JOY_ALT_DOWN, translate_marker_context( "key name",
-                              "ALT_DOWN" ) );
+            "ALT_DOWN" ) );
     add_gamepad_keycode_pair( JOY_ALT_LEFT, translate_marker_context( "key name",
-                              "ALT_LEFT" ) );
+            "ALT_LEFT" ) );
     add_gamepad_keycode_pair( JOY_ALT_RIGHT, translate_marker_context( "key name",
-                              "ALT_RIGHT" ) );
+            "ALT_RIGHT" ) );
     add_gamepad_keycode_pair( JOY_ALT_START, translate_marker_context( "key name", "ALT_START" ) );
     add_gamepad_keycode_pair( JOY_ALT_BACK,  translate_marker_context( "key name", "ALT_BACK" ) );
 
     // Left radial menu
     add_gamepad_keycode_pair( JOY_L_RADIAL_N,  translate_marker_context( "key name",
-                              "L_RADIAL_N" ) );
+            "L_RADIAL_N" ) );
     add_gamepad_keycode_pair( JOY_L_RADIAL_NE, translate_marker_context( "key name",
-                              "L_RADIAL_NE" ) );
+            "L_RADIAL_NE" ) );
     add_gamepad_keycode_pair( JOY_L_RADIAL_E,  translate_marker_context( "key name",
-                              "L_RADIAL_E" ) );
+            "L_RADIAL_E" ) );
     add_gamepad_keycode_pair( JOY_L_RADIAL_SE, translate_marker_context( "key name",
-                              "L_RADIAL_SE" ) );
+            "L_RADIAL_SE" ) );
     add_gamepad_keycode_pair( JOY_L_RADIAL_S,  translate_marker_context( "key name",
-                              "L_RADIAL_S" ) );
+            "L_RADIAL_S" ) );
     add_gamepad_keycode_pair( JOY_L_RADIAL_SW, translate_marker_context( "key name",
-                              "L_RADIAL_SW" ) );
+            "L_RADIAL_SW" ) );
     add_gamepad_keycode_pair( JOY_L_RADIAL_W,  translate_marker_context( "key name",
-                              "L_RADIAL_W" ) );
+            "L_RADIAL_W" ) );
     add_gamepad_keycode_pair( JOY_L_RADIAL_NW, translate_marker_context( "key name",
-                              "L_RADIAL_NW" ) );
+            "L_RADIAL_NW" ) );
 
     // Right radial menu
     add_gamepad_keycode_pair( JOY_R_RADIAL_N,  translate_marker_context( "key name",
-                              "R_RADIAL_N" ) );
+            "R_RADIAL_N" ) );
     add_gamepad_keycode_pair( JOY_R_RADIAL_NE, translate_marker_context( "key name",
-                              "R_RADIAL_NE" ) );
+            "R_RADIAL_NE" ) );
     add_gamepad_keycode_pair( JOY_R_RADIAL_E,  translate_marker_context( "key name",
-                              "R_RADIAL_E" ) );
+            "R_RADIAL_E" ) );
     add_gamepad_keycode_pair( JOY_R_RADIAL_SE, translate_marker_context( "key name",
-                              "R_RADIAL_SE" ) );
+            "R_RADIAL_SE" ) );
     add_gamepad_keycode_pair( JOY_R_RADIAL_S,  translate_marker_context( "key name",
-                              "R_RADIAL_S" ) );
+            "R_RADIAL_S" ) );
     add_gamepad_keycode_pair( JOY_R_RADIAL_SW, translate_marker_context( "key name",
-                              "R_RADIAL_SW" ) );
+            "R_RADIAL_SW" ) );
     add_gamepad_keycode_pair( JOY_R_RADIAL_W,  translate_marker_context( "key name",
-                              "R_RADIAL_W" ) );
+            "R_RADIAL_W" ) );
     add_gamepad_keycode_pair( JOY_R_RADIAL_NW, translate_marker_context( "key name",
-                              "R_RADIAL_NW" ) );
+            "R_RADIAL_NW" ) );
 
     add_mouse_keycode_pair( MouseInput::LeftButtonPressed,
                             translate_marker_context( "key name", "MOUSE_LEFT_PRESSED" ) );
@@ -861,7 +861,7 @@ const std::vector<input_event> &input_manager::get_input_for_action( const std::
         &action_descriptor, const std::string &context, bool *overwrites_default )
 {
     const action_attributes &attributes = get_action_attributes( action_descriptor, context,
-                                          overwrites_default );
+        overwrites_default );
     return attributes.input_events;
 }
 
@@ -879,8 +879,8 @@ const action_attributes &input_manager::get_action_attributes(
     bool use_basic_action_contexts )
 {
     t_action_contexts &action_contexts_ref = use_basic_action_contexts
-            ? basic_action_contexts
-            : action_contexts;
+        ? basic_action_contexts
+        : action_contexts;
 
     if( context != default_context_id ) {
         // Check if the action exists in the provided context
@@ -916,7 +916,7 @@ const action_attributes &input_manager::get_action_attributes(
 translation input_manager::get_default_action_name( const std::string &action_id ) const
 {
     const t_action_contexts::const_iterator default_action_context = action_contexts.find(
-                default_context_id );
+            default_context_id );
     if( default_action_context == action_contexts.end() ) {
         return no_translation( action_id );
     }
