@@ -383,9 +383,9 @@ void Character::update_body( const time_point &from, const time_point &to )
         ccb::domains::character::update_circulation( *this );
     }
 
-    if( is_avatar() && ticks_between( from, to, 24_hours ) > 0 ) {
-        as_avatar()->update_cardio_acc();
-        as_avatar()->advance_daily_calories();
+    if( ticks_between( from, to, 24_hours ) > 0 ) {
+        update_cardio_acc();
+        advance_daily_calories();
     }
 
     if( calendar::once_every( 24_hours ) ) {
@@ -1213,7 +1213,7 @@ bodypart_id ccb::domains::character::body_window( const Character &char_self,  c
 
     // If this is an NPC, the player is the one examining them and so the fact
     // that they can't self-diagnose effectively doesn't matter
-    bool no_feeling = char_self.is_avatar() && char_self.has_flag( json_flag_PAIN_IMMUNE );
+    bool no_feeling = char_self.capabilities().requires_prompts && char_self.has_flag( json_flag_PAIN_IMMUNE );
 
     for( size_t i = 0; i < parts.size(); i++ ) {
         const healable_bp &e = parts[i];

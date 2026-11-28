@@ -209,7 +209,7 @@ bool salvage_actor::confirm_salvage_choices( Character &who, const item &tool,
 std::optional<int> salvage_actor::use( Character *p, item &cutter, map *here,
                                        const tripoint_bub_ms &position ) const
 {
-    if( !p || !p->is_avatar() || !here ) {
+    if( !p || !p->capabilities().requires_prompts || !here ) {
         return std::nullopt;
     }
     const auto source = cutter.get_safe_reference();

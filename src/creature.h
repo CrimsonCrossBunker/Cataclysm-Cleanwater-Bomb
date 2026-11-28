@@ -30,6 +30,7 @@
 #include "math_parser_diag_value.h"
 #include "pimpl.h"
 #include "safe_reference.h"
+#include "sim/actors/actor_capabilities.h"
 #include "string_formatter.h"
 #include "translation.h"
 #include "type_id.h"
@@ -40,7 +41,6 @@
 class Character;
 class JsonObject;
 class JsonOut;
-class avatar;
 class body_part_set;
 class const_talker;
 class effect;
@@ -267,9 +267,11 @@ class Creature : public viewer
 
         virtual std::vector<std::string> get_grammatical_genders() const;
 
-        virtual bool is_avatar() const {
-            return false;
-        }
+        virtual ccb::sim::ActorCapabilities capabilities() const;
+        virtual std::unique_ptr<talker> make_talker();
+        virtual std::unique_ptr<const_talker> make_const_talker() const;
+        virtual void translocate( const std::set<tripoint_bub_ms> &targets );
+
         virtual bool is_npc() const {
             return false;
         }
@@ -280,12 +282,6 @@ class Creature : public viewer
             return nullptr;
         }
         virtual const Character *as_character() const {
-            return nullptr;
-        }
-        virtual avatar *as_avatar() {
-            return nullptr;
-        }
-        virtual const avatar *as_avatar() const {
             return nullptr;
         }
         virtual npc *as_npc() {

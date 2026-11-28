@@ -427,16 +427,16 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
         if( new_practical_level > old_practical_level ) {
             get_event_bus().send<event_type::gains_skill_level>( getID(), id, new_practical_level );
         }
-        if( is_avatar() && new_practical_level > old_practical_level ) {
+        if( capabilities().requires_prompts && new_practical_level > old_practical_level ) {
             add_msg( m_good, _( "Your practical skill in %s has increased to %d!" ), skill_name,
                      new_practical_level );
             level_up = true;
         }
-        if( is_avatar() && new_theoretical_level > old_theoretical_level ) {
+        if( capabilities().requires_prompts && new_theoretical_level > old_theoretical_level ) {
             add_msg( m_good, _( "Your theoretical understanding of %s has increased to %d!" ), skill_name,
                      new_theoretical_level );
         }
-        if( is_avatar() && new_practical_level > cap ) {
+        if( capabilities().requires_prompts && new_practical_level > cap ) {
             //inform player immediately that the current recipe can't be used to train further
             add_msg( m_info, _( "You feel that %s tasks of this level are becoming trivial." ),
                      skill_name );
@@ -536,19 +536,19 @@ void ccb::domains::character::shout( Character &char_self,  std::string msg, boo
     if( char_self.has_trait( trait_SHOUT3 ) ) {
         base = 20;
         if( msg.empty() ) {
-            msg = char_self.is_avatar() ? _( "yourself let out a piercing howl!" ) : _( "a piercing howl!" );
+            msg = char_self.capabilities().requires_prompts ? _( "yourself let out a piercing howl!" ) : _( "a piercing howl!" );
             shout = "howl";
         }
     } else if( char_self.has_trait( trait_SHOUT2 ) ) {
         base = 15;
         if( msg.empty() ) {
-            msg = char_self.is_avatar() ? _( "yourself scream loudly!" ) : _( "a loud scream!" );
+            msg = char_self.capabilities().requires_prompts ? _( "yourself scream loudly!" ) : _( "a loud scream!" );
             shout = "scream";
         }
     }
 
     if( msg.empty() ) {
-        msg = char_self.is_avatar() ? _( "yourself shout loudly!" ) : _( "a loud shout!" );
+        msg = char_self.capabilities().requires_prompts ? _( "yourself shout loudly!" ) : _( "a loud shout!" );
         shout = "default";
     }
     int noise = ccb::domains::character::get_shout_volume( char_self );
@@ -572,7 +572,7 @@ void ccb::domains::character::shout( Character &char_self,  std::string msg, boo
     if( noise <= minimum_noise ) {
         char_self.add_msg_if_player( m_warning,
                            _( "The sound of your voice is almost completely muffled!" ) );
-        msg = char_self.is_avatar() ? _( "your muffled shout" ) : _( "an indistinct voice" );
+        msg = char_self.capabilities().requires_prompts ? _( "your muffled shout" ) : _( "an indistinct voice" );
     } else if( char_self.get_limb_score( limb_score_breathing ) < 0.5f ) {
         // The shout's volume is 1/2 or lower of what it would be without the penalty
         char_self.add_msg_if_player( m_warning, _( "The sound of your voice is significantly muffled!" ) );

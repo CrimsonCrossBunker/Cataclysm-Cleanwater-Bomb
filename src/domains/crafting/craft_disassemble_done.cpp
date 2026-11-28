@@ -170,7 +170,7 @@ std::vector < item_location > ccb::domains::character::complete_disassemble( Cha
         temp_crafting_inventory nearby;
         nearby.form_from_map( char_self.pos_bub(), pickup_range, (&char_self) );
         for( const auto &group : dis_requirements.get_tools() ) {
-            const auto choice = ccb::domains::character::select_tool_component( char_self,  group, 1, nearby, true, true, char_self.is_avatar() );
+            const auto choice = ccb::domains::character::select_tool_component( char_self,  group, 1, nearby, true, true, char_self.capabilities().requires_prompts );
             if( choice.use_from == usage_from::cancel ) {
                 return {};
             }
@@ -339,7 +339,7 @@ std::vector < item_location > ccb::domains::character::complete_disassemble( Cha
     if( !continuing() ) {
         return liquids;
     }
-    if( char_self.is_avatar() ) {
+    if( char_self.capabilities().requires_prompts ) {
         add_msg( _( "You disassemble the %s into its components." ), dis_item.tname() );
     } else {
         add_msg_if_player_sees( char_self, _( "%1s disassembles the %2s into its components." ),
@@ -350,7 +350,7 @@ std::vector < item_location > ccb::domains::character::complete_disassemble( Cha
     for( std::pair < itype_id, int > destroyed : destroy_tally ) {
         // Get name of item, pluralized for its quantity
         const std::string it_name = item( destroyed.first ).type_name( destroyed.second );
-        if( char_self.is_avatar() ) {
+        if( char_self.capabilities().requires_prompts ) {
             //~ %1$d: quantity destroyed, %2$s: pluralized name of destroyed item
             add_msg( m_bad, _( "You fail to recover %1$d %2$s." ), destroyed.second, it_name );
         } else {
@@ -365,7 +365,7 @@ std::vector < item_location > ccb::domains::character::complete_disassemble( Cha
         // Get name of item, pluralized for its quantity
         const std::string it_name = item( recovered.first ).type_name( recovered.second );
         // Recovery successful; inform player
-        if( char_self.is_avatar() ) {
+        if( char_self.capabilities().requires_prompts ) {
             //~ %1$d: quantity recovered, %2$s: pluralized name of recovered item
             add_msg( m_good, _( "You recover %1$d %2$s." ), recovered.second, it_name );
         } else {

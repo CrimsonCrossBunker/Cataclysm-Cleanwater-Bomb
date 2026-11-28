@@ -499,13 +499,13 @@ std::optional<int> iuse::fitness_check( Character *p, item *it, const tripoint_b
         msg.append( "\n" );
         msg.append( "-> " );
         msg.append( string_format( _( "You consumed %d kcal today and %d kcal yesterday." ),
-                                   p->as_avatar()->get_daily_ingested_kcal( false ),
-                                   p->as_avatar()->get_daily_ingested_kcal( true ) ) );
+                                   p->get_daily_ingested_kcal( false ),
+                                   p->get_daily_ingested_kcal( true ) ) );
         msg.append( "\n" );
         msg.append( "-> " );
         msg.append( string_format( _( "You burned %d kcal today and %d kcal yesterday." ),
-                                   p->as_avatar()->get_daily_spent_kcal( false ),
-                                   p->as_avatar()->get_daily_spent_kcal( true ) ) );
+                                   p->get_daily_spent_kcal( false ),
+                                   p->get_daily_spent_kcal( true ) ) );
         //TODO add whatever else makes sense (steps, sleep quality, health level approximation?)
         p->add_msg_if_player( m_neutral, msg );
         ccb::legacy_frontends::menus::notify_item_popup( "iuse::fitness_check", msg );

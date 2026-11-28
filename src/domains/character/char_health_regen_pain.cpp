@@ -283,7 +283,7 @@ float ccb::domains::character::healing_rate( const Character &char_self,  float 
 {
     float const rest = clamp( at_rest_quality, 0.0f, 1.0f );
     // TODO: Cache
-    float const base_heal_rate = char_self.is_avatar() ? get_option<float>( "PLAYER_HEALING_RATE" )
+    float const base_heal_rate = char_self.capabilities().requires_prompts ? get_option<float>( "PLAYER_HEALING_RATE" )
                                  : get_option<float>( "NPC_HEALING_RATE" );
     float const heal_rate = char_self.enchantment_cache->modify_value( enchant_vals::mod::REGEN_HP,
         base_heal_rate );

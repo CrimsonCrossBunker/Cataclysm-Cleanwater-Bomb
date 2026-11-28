@@ -503,7 +503,7 @@ void target_ui::init_window_and_input()
         }
         aim_mode = aim_types.begin();
         for( auto it = aim_types.begin(); it != aim_types.end(); ++it ) {
-            if( you->preferred_aiming_mode == it->action ) {
+            if( you->get_preferred_aiming_mode() == it->action ) {
                 aim_mode = it; // default to persisted mode if possible
             }
         }

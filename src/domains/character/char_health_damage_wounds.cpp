@@ -400,7 +400,7 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
         const float frac = max_hp > 0 ? static_cast<float>( dam ) / max_hp : 1.0f;
         g->draw_hit_player( *this, dam, frac, source );
 
-        if( is_avatar() && source ) {
+        if( capabilities().requires_prompts && source ) {
             const tripoint_bub_ms source_pos = source->pos_bub( here );
 
             //monster hits player melee
@@ -426,7 +426,7 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
     if( source && has_flag( json_flag_ACIDBLOOD ) && !bp->has_flag( json_flag_BIONIC_LIMB ) &&
         !one_in( 3 ) &&
         ( dam >= 4 || cut_dam > 0 ) && ( rl_dist( player_character.pos_abs(), source->pos_abs() ) <= 1 ) ) {
-        if( is_avatar() ) {
+        if( capabilities().requires_prompts ) {
             add_msg( m_good, _( "Your acidic blood splashes %s in mid-attack!" ),
                      source->disp_name() );
         } else if( u_see ) {

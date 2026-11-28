@@ -269,7 +269,7 @@ bool target_ui::action_switch_mode()
         // aiming mode select
         aim_mode = aim_types.begin();
         std::advance( aim_mode, selected_ret - aim_modes_range.first );
-        you->preferred_aiming_mode = aim_mode->action;
+        you->set_preferred_aiming_mode( aim_mode->action );
     } // else - just refresh
 
     if( mode == TargetMode::TurretManual ) {

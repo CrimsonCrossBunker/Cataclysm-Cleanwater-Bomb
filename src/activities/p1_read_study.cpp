@@ -569,7 +569,7 @@ void read_activity_actor::finish( player_activity &act, Character &who )
     const auto activity_current = [&]() {
         return lifetime && who.mind().activity.actor.get() == this;
     };
-    const bool player_reader = who.is_avatar() || ccb::domains::character::is_player_controlled( who );
+    const bool player_reader = who.capabilities().controllable_by_player;
     const bool is_mabook = book->type->use_methods.count( "MA_MANUAL" ) != 0;
     if( player_reader ) {
         get_event_bus().send<event_type::reads_book>( who.getID(), book->typeId() );

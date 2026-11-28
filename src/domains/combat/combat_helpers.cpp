@@ -332,7 +332,7 @@ void player_hit_message( Character *attacker, const std::string &message,
         }
     }
 
-    if( dam > 0 && attacker->is_avatar() ) {
+    if( dam > 0 && attacker->capabilities().requires_prompts ) {
         //player hits monster melee
         SCT.add( t_pos.xy().raw(),
                  direction_from( point::zero, point( t_pos.x() - pos.x(), t_pos.y() - pos.y() ) ),

@@ -280,7 +280,7 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     if( !lifetime ) {
         return false;
     }
-    if( !eff_only && is_avatar() ) {
+    if( !eff_only && capabilities().requires_prompts ) {
         if( const auto client = cata_mp::client_deactivate_bionic( initial_bio ) ) {
             return *client;
         }

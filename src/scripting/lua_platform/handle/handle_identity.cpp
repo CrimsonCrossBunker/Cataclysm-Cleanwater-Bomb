@@ -259,7 +259,7 @@ game_handle game_handle::from_creature(
         result.npc_stable_id_ = npc_value->getID().get_value();
         result.locator_.stable_id = *result.npc_stable_id_;
     } else if( Character *character = value.as_character();
-               character != nullptr && character->is_avatar() ) {
+               character != nullptr && character->capabilities().requires_prompts ) {
         result.avatar_stable_id_ = character->getID().get_value();
         result.locator_.stable_id = *result.avatar_stable_id_;
     } else if( monster *monster_value = value.as_monster() ) {

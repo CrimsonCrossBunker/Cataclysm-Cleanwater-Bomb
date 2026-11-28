@@ -155,7 +155,7 @@ static const ter_str_id ter_t_grave_new( "t_grave_new" );
 
 std::optional<int> iuse::manage_exosuit( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !p->is_avatar() ) {
+    if( !p->capabilities().requires_prompts ) {
         return std::nullopt;
     }
     if( it->get_container_pockets().empty() ) {

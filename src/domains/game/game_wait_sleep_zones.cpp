@@ -249,7 +249,7 @@ void game::try_activate_zone_sort_viewport()
     if( u.zone_sort_viewport.active ) {
         return;  // already active
     }
-    if( !u.is_avatar() ) {
+    if( !u.capabilities().requires_prompts ) {
         return;
     }
 
@@ -350,7 +350,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
         const vertical_move_choices *choices )
 {
     const bool is_actor = who.pos_bub( mp ) == pos;
-    const bool local_input = who.is_avatar() && !choices;
+    const bool local_input = who.capabilities().requires_prompts && !choices;
     const tripoint_abs_ms origin = who.pos_abs();
     const character_action_guard lifetime( who );
     if( !lifetime || !mp.inbounds_z( z_after ) ) {
@@ -376,7 +376,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
             npc *guy = dynamic_cast<npc *>( blocking_creature );
             monster *mon = dynamic_cast<monster *>( blocking_creature );
             const Character *other = blocking_creature->as_character();
-            if( other && other != &who && ( other->is_avatar() || ccb::domains::character::is_player_controlled( *(other) ) ) ) {
+            if( other && other != &who && other->capabilities().controllable_by_player ) {
                 who.add_msg_if_player( _( "Another player is blocking the stairs." ) );
                 return std::nullopt;
             }

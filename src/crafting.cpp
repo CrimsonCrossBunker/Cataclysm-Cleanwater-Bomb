@@ -134,7 +134,7 @@ static const std::string flag_NO_MANIP( "NO_MANIP" );
 bool crafting_allowed( const Character &p, const recipe &rec )
 {
     if( ccb::domains::character::morale_crafting_speed_multiplier( p,  rec ) <= 0.0f ) {
-        if( p.is_avatar() ) {
+        if( p.capabilities().requires_prompts ) {
             add_msg( m_info, _( "Your morale is too low to craft such a difficult thing…" ) );
         } else {
             add_msg_if_player_sees( p.pos_bub(), m_info,
@@ -145,7 +145,7 @@ bool crafting_allowed( const Character &p, const recipe &rec )
     }
 
     if( ccb::domains::character::lighting_craft_speed_multiplier( p,  rec ) <= 0.0f ) {
-        if( p.is_avatar() ) {
+        if( p.capabilities().requires_prompts ) {
             add_msg( m_info, _( "You can't see to craft!" ) );
         } else {
             add_msg_if_player_sees( p.pos_bub(), m_info, _( "%s can't see to craft!" ),
@@ -460,7 +460,7 @@ bool ccb::domains::character::making_would_work( const Character &char_self,  co
     }
 
     if( !char_self.can_make( &making, batch_size ) ) {
-        if( char_self.is_avatar() ) {
+        if( char_self.capabilities().requires_prompts ) {
             std::string buffer = _( "You can no longer make that craft!" );
             buffer += "\n";
             buffer += making.simple_requirements().list_missing();

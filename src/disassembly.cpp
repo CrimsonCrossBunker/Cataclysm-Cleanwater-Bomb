@@ -159,7 +159,7 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
     }
     disassembly_selection selected = capture_disassembly( who, target,
         target->count_by_charges() ? target->charges : 1 );
-    const bool player = who.is_avatar();
+    const bool player = who.capabilities().requires_prompts;
     if( target->is_favorite && ( !player ||
                                  !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
                                      who, "disassembly::favorite",
@@ -225,7 +225,7 @@ std::optional<disassembly_preparation> query_disassembly_preparation( Character 
     disassembly_preparation choice;
     choice.source = target->uid().get_value();
     const item preview = preview_disassembly( *target, selected.quantity );
-    if( who.is_avatar() ) {
+    if( who.capabilities().requires_prompts ) {
         const auto placement = query_craft_placement( who, preview, std::nullopt, false );
         if( !placement ) {
             return std::nullopt;
@@ -247,7 +247,7 @@ std::optional<disassembly_preparation> query_disassembly_preparation( Character 
     const requirement_data requirements = uncraft_recipe( *target ).disassembly_requirements();
     for( const auto &group : requirements.get_tools() ) {
         choice.tools.push_back( ccb::domains::character::select_tool_component( who,  group, 1, nearby, true, true,
-                who.is_avatar() ) );
+                who.capabilities().requires_prompts ) );
     }
     return validate_disassembly_preparation( who, selected, choice ) ?
            std::make_optional( choice ) : std::nullopt;

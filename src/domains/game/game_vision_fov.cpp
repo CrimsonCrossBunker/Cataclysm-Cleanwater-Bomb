@@ -393,7 +393,7 @@ void game::display_visibility()
             labels.emplace_back( _( "You" ) );
             locations.emplace_back( u.pos_bub() ); // add player first.
             for( const Creature &critter : all_creatures() ) {
-                if( critter.is_avatar() ) {
+                if( critter.capabilities().requires_prompts ) {
                     continue;
                 }
                 labels.emplace_back( critter.disp_name() );

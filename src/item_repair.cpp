@@ -326,7 +326,7 @@ bool start( Character &you, const item_location &target, const tool_option &opti
         return false;
     }
 #ifdef MP_ENABLED
-    if( you.is_avatar() && cata_mp::is_client_mode() ) {
+    if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
         return cata_mp::client_start_selected_repair( option.tool, option.method, selected );
     }
 #endif

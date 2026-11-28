@@ -164,7 +164,7 @@ bool npc::is_ally( const Character &p ) const
     if( p.getID() == getID() ) {
         return true;
     }
-    if( p.is_avatar() ) {
+    if( p.capabilities().requires_prompts ) {
         if( identity_.my_fac && identity_.my_fac->id == faction_your_followers ) {
             return true;
         }
@@ -203,7 +203,7 @@ bool npc::is_player_ally() const
 
 bool npc::is_friendly( const Character &p ) const
 {
-    return is_ally( p ) || ( p.is_avatar() && ( is_walking_with() || is_player_ally() ) );
+    return is_ally( p ) || ( p.capabilities().requires_prompts && ( is_walking_with() || is_player_ally() ) );
 }
 
 bool npc::is_minion() const
@@ -248,7 +248,7 @@ int npc::desired_follow_radius() const
 
 bool npc::is_obeying( const Character &p ) const
 {
-    return is_ally( p ) && ( ( p.is_avatar() && is_walking_with() ) || is_stationary( true ) );
+    return is_ally( p ) && ( ( p.capabilities().requires_prompts && is_walking_with() ) || is_stationary( true ) );
 }
 
 bool npc::is_following() const
@@ -317,7 +317,7 @@ Creature::Attitude npc::attitude_to( const Creature &other ) const
         }
     }
 
-    if( other.is_npc() || other.is_avatar() ) {
+    if( other.is_npc() || other.capabilities().requires_prompts ) {
         const Character &guy = dynamic_cast<const Character &>( other );
         // check faction relationships first
         if( has_faction_relationship( guy, npc_factions::relationship::kill_on_sight ) ) {
@@ -340,7 +340,7 @@ Creature::Attitude npc::attitude_to( const Creature &other ) const
         }
 
         return Attitude::NEUTRAL;
-    } else if( other.is_avatar() ) {
+    } else if( other.capabilities().requires_prompts ) {
         // For now, make it symmetric.
         return other.attitude_to( *this );
     }

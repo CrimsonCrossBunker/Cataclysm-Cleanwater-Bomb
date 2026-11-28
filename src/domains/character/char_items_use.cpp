@@ -549,14 +549,14 @@ bool ccb::domains::character::consume_charges( Character &char_self,  item &used
 
 void ccb::domains::character::use_wielded( Character &char_self )
 {
-    if( avatar *you = char_self.as_avatar() ) {
+    if( char_self.capabilities().requires_prompts ) {
         item_location source = char_self.get_wielded_item();
         if( source && source->is_gun() && !source->is_gunmod() ) {
-            avatar_action::use_item( *you, source );
+            avatar_action::use_item( char_self, source );
             return;
         }
     }
-    if( char_self.is_avatar() && cata_mp::is_client_mode() ) {
+    if( char_self.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
         item_location source = char_self.get_wielded_item();
         std::string method;
         if( source && cata_mp::client_activate_item( source, method ) ) {
@@ -598,7 +598,7 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
     item &used = *loc;
     inventory_.last_item = used.typeId();
 
-    if( is_avatar() && used.is_gun() && !used.is_gunmod() && method.empty() &&
+    if( capabilities().requires_prompts && used.is_gun() && !used.is_gunmod() && method.empty() &&
         !used.type->has_use() && !used.has_relic_activation() ) {
         const int menu_moves = get_moves();
         gunmod_ui::show( *this, loc );
@@ -628,12 +628,12 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
             return;
         }
 
-        if( avatar *u = as_avatar() ) {
-            if( !cata_mp::is_client_mode() && !ccb::domains::character::will_eat( *(u),  used, true ).success() ) {
+        if( capabilities().requires_prompts ) {
+            if( !cata_mp::is_client_mode() && !ccb::domains::character::will_eat( *this, used, true ).success() ) {
                 set_moves( pre_obtain_moves );
                 return;
             }
-            start_item_consumption( *u, loc );
+            start_item_consumption( *this, loc );
         } else  {
             const time_duration &consume_time = ccb::domains::character::get_consume_time( *this,  used );
             mod_moves( -to_moves < int > ( consume_time ) );
@@ -641,7 +641,7 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
         }
     } else if( used.is_book() ) {
         // TODO: Handle this with dynamic dispatch.
-        if( is_avatar() ) {
+        if( capabilities().requires_prompts ) {
             if( loc.is_efile() ) {
                 ccb::domains::character::read_book( *this, loc, loc.parent_item() );
             } else {

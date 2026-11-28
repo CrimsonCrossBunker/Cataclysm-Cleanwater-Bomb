@@ -261,7 +261,7 @@ sol::table pick_character_body_part(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    if( interactive && !character->is_avatar() ) {
+    if( interactive && !character->capabilities().requires_prompts ) {
         return make_game_error_result( state, {
             "wrong_target",
             "services.characters.choose_body_part requires the avatar"

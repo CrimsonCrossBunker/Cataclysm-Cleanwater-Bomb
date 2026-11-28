@@ -273,7 +273,7 @@ bool craft_command::select_components( bool only_cache_comps )
     }
 
     plans.clear();
-    if( rec->has_attention_steps() && crafter->is_avatar() ) {
+    if( rec->has_attention_steps() && crafter->capabilities().requires_prompts ) {
         std::optional<std::vector<attention_plan>> chosen =
                 show_craft_planning_modal( *rec, *crafter, batch_size, /*from_step=*/0, {} );
         if( !chosen ) {
@@ -380,7 +380,7 @@ bool craft_command::validate_owned_start() const
 
 void craft_command::execute( bool only_cache_comps )
 {
-    if( crafter && crafter->is_avatar() && cata_mp::is_client_mode() ) {
+    if( crafter && crafter->capabilities().requires_prompts && cata_mp::is_client_mode() ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
         if( select_components( only_cache_comps ) && !only_cache_comps && prepare_owned_start() ) {
             cata_mp::client_start_craft( *this );
@@ -410,7 +410,7 @@ void craft_command::record_selection()
     crafter->inventory_state().last_batch = batch_size;
     crafter->inventory_state().lastrecipe = rec->ident();
 
-    if( !crafter->is_avatar() ) {
+    if( !crafter->capabilities().requires_prompts ) {
         return;
     }
 
@@ -1260,7 +1260,7 @@ item craft_command::create_in_progress_craft()
 
     const auto filter = rec->get_component_filter( flags );
 
-    if( !placement && crafter->is_avatar() &&
+    if( !placement && crafter->capabilities().requires_prompts &&
         !continue_prompt_liquids( filter ) ) {
         // player cancelled when prompted to unload liquid
         return item();
@@ -1302,7 +1302,7 @@ item craft_command::create_in_progress_craft()
         return item();
     }
     if( const char *warning = spoilage_warning( preview ) ) {
-        if( placement ? !allow_spoilage : crafter->is_avatar() &&
+        if( placement ? !allow_spoilage : crafter->capabilities().requires_prompts &&
             !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
                 *crafter, "craft_command::spoilage_after", warning ) ) {
             return item();

@@ -181,8 +181,8 @@ bool medical_ui::execute()
         }
 
         if( last_action == "APPLY" ) {
-            if( you->is_avatar() ) {
-                avatar_action::use_item( *you->as_avatar() );
+            if( you->capabilities().requires_prompts ) {
+                avatar_action::use_item( *you );
             } else {
                 popup( _( "Applying not implemented for NPCs." ) );
             }

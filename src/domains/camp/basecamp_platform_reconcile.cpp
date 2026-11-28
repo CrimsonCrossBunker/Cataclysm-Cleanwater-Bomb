@@ -111,7 +111,7 @@ bool basecamp::platform_reconcile_task_reservations(
             task.awaiting_reconciliation = true;
             continue;
         }
-        if( !manager->is_avatar() && manager->as_npc() == nullptr ) {
+        if( !manager->capabilities().requires_prompts && manager->as_npc() == nullptr ) {
             retire_invalid( task, "manager has an unsupported Character subtype" );
             continue;
         }

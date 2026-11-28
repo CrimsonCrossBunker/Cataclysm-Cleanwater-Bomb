@@ -118,7 +118,7 @@ void appliance_convert_examine_actor::call( Character &you, const tripoint_bub_m
         choice.direction = units::to_degrees( query_vehicle_part_direction( here, examp, part.obj(),
             0_degrees ) );
     }
-    if( still_there() && ( !you.is_avatar() || !cata_mp::client_appliance_conversion( choice ) ) ) {
+    if( still_there() && ( !you.capabilities().requires_prompts || !cata_mp::client_appliance_conversion( choice ) ) ) {
         execute( you, here, choice );
     }
 }

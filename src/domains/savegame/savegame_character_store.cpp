@@ -438,7 +438,7 @@ void Character::store( JsonOut &json ) const
     json.member( "book_chapters", progression_.book_chapters );
     ccb::domains::character::store_grab_state( *this,  json );
     ccb::domains::character::store_mission_state( *this,  json );
-    if( is_avatar() || !identity_.faction_representatives.empty() ) {
+    if( capabilities().requires_prompts || !identity_.faction_representatives.empty() ) {
         json.member( "faction_representatives", identity_.faction_representatives );
     }
     json.member( "kill_tracker", identity_.kill_statistics_ );

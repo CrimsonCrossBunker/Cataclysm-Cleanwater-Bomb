@@ -108,7 +108,7 @@ bool start_owned_healing( Character &healer, Character &patient, const item_loca
 void select_client_healing( Character &healer, const item_location &source,
                             Character *patient, bool reprompt )
 {
-    if( !healer.is_avatar() || !cata_mp::is_client_mode() ||
+    if( !healer.capabilities().requires_prompts || !cata_mp::is_client_mode() ||
         cata_mp::is_client_waiting_for_ack() || healer.get_moves() <= 0 ) {
         return;
     }

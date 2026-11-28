@@ -535,7 +535,7 @@ bool npc::enough_time_to_reload( const item &gun ) const
     const int distance = rl_dist( pos_bub(), target->pos_bub() );
     const float target_speed = target->speed_rating();
     const float turns_til_reached = distance / target_speed;
-    if( target->is_avatar() || target->is_npc() ) {
+    if( target->capabilities().requires_prompts || target->is_npc() ) {
         const Character &foe = dynamic_cast<const Character &>( *target );
         const item_location weapon = foe.get_wielded_item();
         // TODO: Allow reloading if the player has a low accuracy gun

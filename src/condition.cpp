@@ -277,7 +277,7 @@ conditional_t::func f_query( const JsonObject &jo, std::string_view member, bool
     bool default_val = jo.get_bool( "default" );
     return [message, default_val, is_npc]( const_dialogue const & d ) {
         const_talker const *actor = d.const_actor( is_npc );
-        if( actor->get_const_character() && actor->get_const_character()->is_avatar() ) {
+        if( actor->get_const_character() && actor->get_const_character()->capabilities().requires_prompts ) {
             std::string translated_message = message.evaluate( d ).translated();
             return ccb::legacy_frontends::menus::confirm_gameplay_yn(
                        "condition::query", translated_message );

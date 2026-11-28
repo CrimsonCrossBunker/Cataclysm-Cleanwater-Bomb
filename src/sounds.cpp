@@ -611,7 +611,7 @@ static bool describe_sound( sounds::sound_t category, bool from_player_position 
 
 void sounds::process_sound_markers( Character *you )
 {
-    const bool client_view = you->is_avatar() && cata_mp::is_client_mode();
+    const bool client_view = you->capabilities().requires_prompts && cata_mp::is_client_mode();
     if( client_view && you->in_sleep_state() ) {
         // The host resolves sleep and alarm sounds. Local audio must not wake
         // the replica or expire its alarm before the next authoritative state.
@@ -830,7 +830,7 @@ void sounds::process_sound_markers( Character *you )
             sound_markers.emplace( random_entry( unseen_points ), sound );
         }
     }
-    if( you->is_avatar() ) {
+    if( you->capabilities().requires_prompts ) {
         sounds_since_last_turn.clear();
     }
 }

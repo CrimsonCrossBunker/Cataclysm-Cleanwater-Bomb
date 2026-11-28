@@ -848,7 +848,7 @@ static void field_processor_fd_push_items( const tripoint_bub_ms &p, field_entry
                 pd.here.add_item_or_charges( newp, tmp );
                 const tripoint_abs_ms impact = pd.here.get_abs( newp );
                 if( Character *const target = creatures.creature_at<Character>( impact ) ) {
-                    if( target->is_avatar() ) {
+                    if( target->capabilities().requires_prompts ) {
                         add_msg( m_bad, _( "A %s hits you!" ), tmp.tname() );
                     } else {
                         add_msg_if_player_sees( newp, _( "A %1$s hits %2$s!" ), tmp.tname(),
@@ -1488,7 +1488,7 @@ static void field_processor_fd_last_known( const tripoint_bub_ms &p, field_entry
     ( void )pd;
     Creature *const loc_creature = get_creature_tracker().creature_at( p, false );
     // Remove field when duration expires or non-player creature enters
-    if( cur.get_field_age() > 5_seconds || ( loc_creature != nullptr && !loc_creature->is_avatar() ) ) {
+    if( cur.get_field_age() > 5_seconds || ( loc_creature != nullptr && !loc_creature->capabilities().requires_prompts ) ) {
         cur.set_field_intensity( 0 );
     }
 }
@@ -1753,7 +1753,7 @@ void map::player_in_field( Character &you )
             // Assume the rift is on the ground for now to prevent issues with the player being unable access vehicle controls on the same tile due to teleportation.
             if( !you.body_state().in_vehicle ) {
                 // Teleports you... somewhere.
-                if( rng( 0, 2 ) < cur.get_field_intensity() && you.is_avatar() ) {
+                if( rng( 0, 2 ) < cur.get_field_intensity() && you.capabilities().requires_prompts ) {
                     add_msg( m_bad, _( "You're violently teleported!" ) );
                     you.hurtall( cur.get_field_intensity(), nullptr );
                     teleport::teleport_creature( you );

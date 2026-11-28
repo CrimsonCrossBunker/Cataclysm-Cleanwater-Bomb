@@ -18,7 +18,7 @@ static sol::table snapshot_character(
     result["creature"] = snapshot_creature( lua, character );
     result["id"] = character.getID().get_value();
     result["name"] = character.get_name();
-    result["avatar"] = character.is_avatar();
+    result["avatar"] = character.capabilities().requires_prompts;
     result["npc"] = character.is_npc();
     result["male"] = character.identity().male;
     result["cash"] = character.identity().cash;

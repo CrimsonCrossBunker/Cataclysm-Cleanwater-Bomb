@@ -76,8 +76,8 @@ std::optional<game_handle_error> prepare_trade_settlement(
     }
     if( options.settlement_strategy == "npc_debt" &&
         ( ( seller_npc == nullptr ) == ( buyer_npc == nullptr ) ||
-          ( seller_npc == nullptr && !seller.is_avatar() ) ||
-          ( buyer_npc == nullptr && !buyer.is_avatar() ) ) ) {
+          ( seller_npc == nullptr && !seller.capabilities().requires_prompts ) ||
+          ( buyer_npc == nullptr && !buyer.capabilities().requires_prompts ) ) ) {
         return game_handle_error{
             "unsupported_settlement",
             "npc_debt requires exactly one explicit NPC and one explicit avatar"

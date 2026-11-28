@@ -269,7 +269,7 @@ static bool check_anger_empathetic_npcs_with_cannibalism( const Character &you,
                                   you, "butchery::empathy", prompt ) ) ) {
         return false;
     }
-    if( !you.is_avatar() ) {
+    if( !you.capabilities().requires_prompts ) {
         // Per-player NPC relationships are migrated with the dialogue domain;
         // never apply another player's deed to the host's op_of_u in the interim.
         return true;
@@ -461,7 +461,7 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
             popup_output += str + '\n';
         }
 
-        if( you.is_avatar() ) {
+        if( you.capabilities().requires_prompts ) {
             ccb::legacy_frontends::menus::notify_crafting_popup( "butchery::missing_tools", popup_output );
         } else {
             you.add_msg_if_player( m_info, "%s", popup_output );

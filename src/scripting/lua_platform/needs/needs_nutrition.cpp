@@ -385,15 +385,14 @@ sol::table get_daily_calories(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    avatar *player = character->as_avatar();
-    if( player == nullptr ) {
+    if( !character->has_calorie_diary() ) {
         return make_game_error_result(
         state, {
             "wrong_subtype",
             "Calorie diary history exists only for the avatar"
         } );
     }
-    const int amount = player->get_daily_calories(
+    const int amount = character->get_daily_calories(
                            static_cast<unsigned>( day ), type );
     sol::table value = state.create_table();
     value["day"] = day;

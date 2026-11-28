@@ -253,7 +253,6 @@ std::optional<bool> invoke_technique_condition_handler(
     }
 
 
-    const avatar *const player = character.as_avatar();
     const item_location weapon = character.used_weapon();
     std::string mount_kind = "none";
     if( character.get_steed_type() == steed_type::ANIMAL ) {
@@ -274,8 +273,8 @@ std::optional<bool> invoke_technique_condition_handler(
     payload["activity_active"] = !character.mind().activity.is_null();
     payload["activity_id"] = character.mind().activity.is_null() ? std::string() :
                              character.mind().activity.id().str();
-    payload["grabbed"] = player != nullptr &&
-                         player->get_grab_type() != object_type::NONE;
+    payload["grabbed"] = character.capabilities().requires_prompts &&
+                         character.get_grab_type() != object_type::NONE;
     payload["auto_moving"] = character.is_auto_moving();
     payload["hauling"] = character.is_hauling();
     payload["in_vehicle"] = character.body_state().in_vehicle;

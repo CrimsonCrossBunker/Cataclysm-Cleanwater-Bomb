@@ -543,7 +543,7 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
                                     std::abs( d.y() ) > 1 || d == tripoint_rel_ms::zero ) ) ) {
         return false;
     }
-    const bool local_input = you.is_avatar() && !choices;
+    const bool local_input = you.capabilities().requires_prompts && !choices;
     const tripoint_abs_ms origin = you.pos_abs();
     const uint64_t route_generation = ccb::domains::character::destination_generation( you );
     const auto movement_context = m.get_context_reference();

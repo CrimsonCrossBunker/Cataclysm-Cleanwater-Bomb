@@ -25,7 +25,7 @@ void eat( avatar &you, item_location &loc );
 
 // special rules for eating: grazing etc
 // returns false if no rules are needed
-bool eat_here( avatar &you );
+bool eat_here( Character &you );
 void eat_or_use( avatar &you, item_location loc );
 
 // Standard movement; handles attacks, traps, &c. Returns false if auto move
@@ -63,7 +63,7 @@ void fire_wielded_weapon( avatar &you, bool sweeping = false );
 void fire_ranged_mutation( Character &you, const item &fake_gun );
 
 /** Stores fake gun specified by the bionic and starts interactive aiming */
-void fire_ranged_bionic( avatar &you, const item &fake_gun, unsigned int uid );
+void fire_ranged_bionic( Character &you, const item &fake_gun, unsigned int uid );
 
 /**
  * Checks if the player can manually (with their 2 hands, not via vehicle controls)
@@ -88,8 +88,8 @@ void plthrow_wielded( avatar &you,
 void unload( avatar &you );
 
 // Use item; also tries E,R,W  'a'
-void use_item( avatar &you, item_location &loc, std::string const &method = {} );
-void use_item( avatar &you );
+void use_item( Character &you, item_location &loc, std::string const &method = {} );
+void use_item( Character &you );
 
 /** Check if avatar is stealing a weapon. */
 bool check_stealing( Character &who, item &weapon );

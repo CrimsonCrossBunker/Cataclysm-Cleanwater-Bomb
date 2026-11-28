@@ -106,7 +106,7 @@ void ccb::domains::character::try_remove_bear_trap( Character &char_self )
        As such we are currently making it a bit easier for players and NPCs to get out of bear traps.
     */
     // If is riding, then despite the character having the effect, it is the mounted creature that escapes.
-    if( char_self.is_avatar() && char_self.is_mounted() ) {
+    if( char_self.capabilities().requires_prompts && char_self.is_mounted() ) {
         auto *mon = char_self.body_state().mounted_creature.get();
         if( mon->type->melee_dice * mon->type->melee_sides >= 18 ) {
             if( x_in_y( mon->type->melee_dice * mon->type->melee_sides, 200 ) ) {
@@ -283,7 +283,7 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
                     char_self.add_msg_player_or_npc( m_bad,
                                            _( "As you struggle to escape the grab something comes loose and falls to the ground!" ),
                                            _( "As <npcname> struggles to escape the grab something comes loose and falls to the ground!" ) );
-                    if( char_self.is_avatar() ) {
+                    if( char_self.capabilities().requires_prompts ) {
                         ccb::legacy_frontends::menus::notify_gameplay_popup(
                             "character_escape::torn_pocket",
                             _( "As you struggle to escape the grab something comes loose and falls to the ground!" ) );

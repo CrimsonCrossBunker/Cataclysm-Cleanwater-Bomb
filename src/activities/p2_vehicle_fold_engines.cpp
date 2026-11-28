@@ -333,7 +333,7 @@ bool vehicle_unfolding_activity_actor::unfold_vehicle( Character &p, bool check_
     veh->name = it.get_var( "vehicle_name" );
     veh->set_owner( p );
     here.add_vehicle_to_cache( veh );
-    if( p.is_avatar() && it.get_var( "tracking", 0 ) == 1 ) {
+    if( p.capabilities().requires_prompts && it.get_var( "tracking", 0 ) == 1 ) {
         veh->toggle_tracking(); // restore position tracking state
     }
 

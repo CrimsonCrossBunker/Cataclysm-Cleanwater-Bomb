@@ -177,7 +177,7 @@ bool mattack::formblob( monster *z )
             continue;
         }
 
-        if( critter->is_avatar() || critter->is_npc() ) {
+        if( critter->capabilities().requires_prompts || critter->is_npc() ) {
             // If we hit the player or some NPC, cover them with slime
             didit = true;
             // TODO: Add some sort of a resistance/dodge roll

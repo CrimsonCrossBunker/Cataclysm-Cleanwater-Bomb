@@ -753,7 +753,7 @@ bool game::can_pulp_corpse( const pulp_data &pd )
 
 bool game::can_pulp_acid_corpse( const Character &you, const mtype &corpse_mtype )
 {
-    if( you.is_avatar() && !get_option<bool>( "ACID_DANGER_WARNING" ) ) {
+    if( you.capabilities().requires_prompts && !get_option<bool>( "ACID_DANGER_WARNING" ) ) {
         return true;
     }
     const bool acid_immune = you.is_immune_damage( damage_acid ) ||

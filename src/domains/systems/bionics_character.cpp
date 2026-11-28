@@ -363,7 +363,7 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
 
     calc_encumbrance();
     ccb::domains::character::recalc_sight_limits( *this );
-    if( is_avatar() && has_flag( json_flag_ENHANCED_VISION ) ) {
+    if( capabilities().requires_prompts && has_flag( json_flag_ENHANCED_VISION ) ) {
         // enhanced vision counts as optics for overmap sight range.
         g->update_overmap_seen();
     }

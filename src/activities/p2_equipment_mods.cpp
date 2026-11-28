@@ -169,7 +169,7 @@ void haircut_activity_actor::finish( player_activity &act, Character &who )
 {
     who.add_msg_if_player( _( "You give your hair a trim." ) );
     who.add_morale( morale_haircut, 3, 3, 480_minutes, 3_minutes );
-    if( who.is_avatar() ) {
+    if( who.capabilities().requires_prompts ) {
         const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
             { 0, "hair", _( "Change hairstyle" ), true, -1, {}, {} },
             { 1, "facial_hair", _( "Change facial hairstyle" ), true, -1, {}, {} },

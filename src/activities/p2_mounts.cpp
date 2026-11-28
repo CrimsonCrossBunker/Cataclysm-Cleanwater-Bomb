@@ -74,7 +74,7 @@ std::unique_ptr<activity_actor> play_with_pet_activity_actor::deserialize( JsonV
 
 void find_mount_activity_actor::start( player_activity &, Character &who )
 {
-    if( target_monster_uid > 0 || who.is_avatar() ) {
+    if( target_monster_uid > 0 || who.capabilities().requires_prompts ) {
         return;
     }
     npc &guy = dynamic_cast<npc &>( who );
@@ -86,7 +86,7 @@ void find_mount_activity_actor::start( player_activity &, Character &who )
 void find_mount_activity_actor::do_turn( player_activity &act, Character &who )
 {
     //npc only activity
-    if( who.is_avatar() ) {
+    if( who.capabilities().requires_prompts ) {
         act.set_to_null();
         return;
     }
@@ -189,7 +189,7 @@ bool mounted_charge_activity_actor::valid_state( Character &who, const item *&we
         charge_item_type.is_null() ) {
         return false;
     }
-    if( !who.is_avatar() || !who.is_mounted() || !who.body_state().mounted_creature ||
+    if( !who.capabilities().requires_prompts || !who.is_mounted() || !who.body_state().mounted_creature ||
         who.body_state().mounted_creature->uid().get_value() != mount_uid ) {
         return false;
     }
@@ -279,8 +279,7 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
         return;
     }
 
-    avatar *const player = who.as_avatar();
-    if( player == nullptr ) {
+    if( !who.capabilities().requires_prompts ) {
         stop( act );
         return;
     }
@@ -305,7 +304,7 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
                                    tec_mounted_charge->activation_cooldown( who );
     Creature *const target = get_creature_tracker().creature_at( next, true );
     if( target != nullptr ) {
-        if( !ccb::domains::character::try_break_relax_gas( *(player),  _( "Your mount surges forward!" ),
+        if( !ccb::domains::character::try_break_relax_gas( who, _( "Your mount surges forward!" ),
                                           _( "You are too pacified to charge." ) ) ) {
             stop( act );
             return;
@@ -366,7 +365,7 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
     const tripoint_abs_ms before = who.pos_abs();
     const int moves_before = who.get_moves();
     const tripoint_rel_ms direction = next - current;
-    avatar_action::move( *player, here, direction );
+    avatar_action::move( who, here, direction, nullptr );
     if( !cooldown_started && ( who.pos_abs() != before || who.get_moves() < moves_before ) ) {
         who.progression().martial_arts_data->start_technique_cooldown( tec_mounted_charge, cooldown );
         cooldown_started = true;

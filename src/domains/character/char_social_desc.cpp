@@ -248,7 +248,7 @@ std::vector<std::string> Character::extended_description() const
 {
     std::vector<std::string> tmp;
     std::string name_str = colorize( get_name(), basic_symbol_color() );
-    if( is_avatar() ) {
+    if( capabilities().requires_prompts ) {
         // <bad>This is me, <player_name>.</bad>
         tmp.emplace_back( string_format( _( "This is you - %s." ), name_str ) );
     } else {
@@ -547,7 +547,7 @@ bool ccb::domains::character::add_faction_warning( const Character &char_self,  
         char_self.identity().warning_record[id] = std::make_pair( 1, calendar::turn );
     }
     faction *fac = g->faction_manager_ptr->get( id );
-    if( fac != nullptr && char_self.is_avatar() && !fac->lone_wolf_faction ) {
+    if( fac != nullptr && char_self.capabilities().requires_prompts && !fac->lone_wolf_faction ) {
         fac->likes_u -= 1;
         fac->respects_u -= 1;
         fac->trusts_u -= 1;

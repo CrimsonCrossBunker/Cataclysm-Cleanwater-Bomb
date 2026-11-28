@@ -124,7 +124,7 @@ static void HandlePassengers( vehicle &veh, map &here, const tripoint_abs_ms &dp
                 complete = false;
                 continue;
             }
-            if( psg->is_avatar() ) {
+            if( psg->capabilities().requires_prompts ) {
                 // If passenger is you, we need to update the map
                 need_update = true;
                 z_change = psgp.z() - part_pos.z();
@@ -185,7 +185,7 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
         return false;
     }
     Character *const p = critter.as_character();
-    const bool c_is_u = p != nullptr && p->is_avatar();
+    const bool c_is_u = p != nullptr && p->capabilities().requires_prompts;
     map &here = get_map();
     tripoint_abs_ms abs_ms( here.get_abs( target ) );
     if( abs_ms.z() > OVERMAP_HEIGHT || abs_ms.z() < -OVERMAP_DEPTH ) {
@@ -335,7 +335,7 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
                 return false;
             } else if( !collision ) {
                 //we passed all the conditions needed for a teleport accident, so handle messages for teleport accidents here
-                const bool poor_soul_is_u = poor_soul->is_avatar();
+                const bool poor_soul_is_u = poor_soul->capabilities().requires_prompts;
                 if( poor_soul_is_u && display_message ) {
                     add_msg( m_bad, _( "You're blasted with strange energy!" ) );
                 }

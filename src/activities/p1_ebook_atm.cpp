@@ -139,7 +139,7 @@ void ebooksave_activity_actor::completed_scanning_current_book( player_activity 
 
         ereader->put_in( *scanned_book, pocket_type::E_FILE_STORAGE );
 
-        if( who.is_avatar() ) {
+        if( who.capabilities().requires_prompts ) {
             if( scanned_book->is_identifiable() && !who.has_identified( scanned_book->typeId() ) ) {
                 who.identify( *scanned_book );
             }
@@ -159,7 +159,7 @@ void ebooksave_activity_actor::finish( player_activity &act, Character &who )
         // We can end up here with books left if the player has speed>100
         completed_scanning_current_book( act, who );
     }
-    if( who.is_avatar() ) {
+    if( who.capabilities().requires_prompts ) {
         add_msg( m_info, _( "You scan %d %s into your device." ), handled_books,
                  n_gettext( "book", "books", handled_books ) );
     } else { // who.is_npc()
@@ -171,7 +171,7 @@ void ebooksave_activity_actor::finish( player_activity &act, Character &who )
 
 void ebooksave_activity_actor::canceled( player_activity &act, Character &who )
 {
-    if( who.is_avatar() ) {
+    if( who.capabilities().requires_prompts ) {
         add_msg( m_info, _( "You stop scanning the remaining books." ) );
     } else { // who.is_npc()
         add_msg_if_player_sees( who, _( "%s stops scanning books." ),

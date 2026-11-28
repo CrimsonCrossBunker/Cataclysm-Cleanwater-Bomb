@@ -265,7 +265,7 @@ float npc::evaluate_character( const Character &candidate, bool my_gun, bool ene
                        "<color_red>%s is bleeeeeeding…</color>, intensity %i", candidate.disp_name(), bleed_intensity );
     }
     if( !enemy ) {
-        if( candidate_gun || ( is_player_ally() && candidate.is_avatar() ) ) {
+        if( candidate_gun || ( is_player_ally() && candidate.capabilities().requires_prompts ) ) {
             // later we should evaluate if the NPC trusts the player enough to stick to them so reliably
             int dist = rl_dist( pos_bub(), candidate.pos_bub() );
             if( dist > mem_combat.formation_distance ) {

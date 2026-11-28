@@ -309,10 +309,14 @@ creature_size Character::get_size() const
     return body_state_.size_class;
 }
 
+std::string Character::display_name( bool possessive, bool /*capitalize_first*/ ) const
+{
+    return possessive ? string_format( _( "%1$s's" ), get_name() ) : get_name();
+}
+
 std::string Character::disp_name( bool possessive, bool capitalize_first ) const
 {
-    return is_avatar() ? as_avatar()->display_name( possessive,
-            capitalize_first ) : as_npc()->display_name( possessive );
+    return display_name( possessive, capitalize_first );
 }
 
 std::string ccb::domains::character::disp_profession( const Character &char_self )

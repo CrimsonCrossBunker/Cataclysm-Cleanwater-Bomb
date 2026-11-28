@@ -350,7 +350,7 @@ void timed_event::actualize()
         break;
 
         case timed_event_type::EXPLOSION: {
-            explosion_handler::explosion( player_character.as_avatar(), here.get_bub( map_square ),
+            explosion_handler::explosion( &player_character, here.get_bub( map_square ),
                                           expl_data );
         }
         break;

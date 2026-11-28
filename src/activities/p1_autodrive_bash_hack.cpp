@@ -182,7 +182,7 @@ void bash_activity_actor::do_turn( player_activity &act, Character &who )
 {
     map &here = get_map();
     const bool owned = owned_target.has_value();
-    if( ( owned && !can_smash_at( who, here ) ) || ( !owned && !who.is_avatar() ) ) {
+    if( ( owned && !can_smash_at( who, here ) ) || ( !owned && !who.capabilities().requires_prompts ) ) {
         who.cancel_activity();
         return;
     }

@@ -58,13 +58,13 @@ bool confirm_item_yn( const char *const source, const std::string &msg )
 bool confirm_actor_item_yn( const Character &actor, const char *const source,
                             const std::string &msg )
 {
-    return !actor.is_avatar() || confirm_item_yn( source, msg );
+    return !actor.capabilities().requires_prompts || confirm_item_yn( source, msg );
 }
 
 bool confirm_actor_yn_or_decline( const Character &actor, const char *const source,
                                   const std::string &msg )
 {
-    return actor.is_avatar() && confirm_item_yn( source, msg );
+    return actor.capabilities().requires_prompts && confirm_item_yn( source, msg );
 }
 
 bool notify_item_popup_or_headless( const char *const source, const std::string &msg,

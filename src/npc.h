@@ -879,9 +879,9 @@ class npc : public Character
         npc &operator=( npc && ) noexcept( list_is_noexcept );
         ~npc() override;
 
-        bool is_avatar() const override {
-            return false;
-        }
+        ccb::sim::ActorCapabilities capabilities() const override;
+        std::unique_ptr<talker> make_talker() override;
+        std::unique_ptr<const_talker> make_const_talker() const override;
         bool is_npc() const override {
             return true;
         }
@@ -965,7 +965,7 @@ class npc : public Character
         std::string opinion_text() const;
         std::string opinion_text( character_id who ) const;
         std::string describe_mission() const;
-        std::string display_name( bool possessive = false ) const;
+        std::string display_name( bool possessive = false, bool capitalize_first = false ) const override;
         std::string name_and_activity() const;
         std::string name_and_maybe_activity() const override;
         /// Returns current status (Sleeping, Guarding, In Combat, etc.), or current activity

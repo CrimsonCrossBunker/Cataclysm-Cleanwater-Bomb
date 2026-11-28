@@ -320,7 +320,7 @@ bool reachable_crop( const Character &who, map &here, const tripoint_bub_ms &pos
 void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
-    if( you.is_avatar() && cata_mp::is_client_mode() ) {
+    if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
         cata_mp::client_farming_command( capture_farming_command( you, here,
                 here.get_abs( examp ), farming_action::clear ) );
         return;
@@ -352,7 +352,7 @@ void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
 void iexamine::harvest_plant_ex( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
-    if( you.is_avatar() && cata_mp::is_client_mode() ) {
+    if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
         cata_mp::client_farming_command( capture_farming_command( you, here,
                 here.get_abs( examp ), farming_action::harvest ) );
         return;

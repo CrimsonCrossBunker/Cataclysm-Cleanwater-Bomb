@@ -97,14 +97,7 @@ class avatar : public Character
 
         // Zone sort viewport lock state -- ephemeral, not serialized.
         // Visual lock only; zoom restoration is on the activity actor.
-        struct zone_sort_viewport_t {
-            bool active = false;
-            tripoint_abs_ms center;
-            int target_zoom = 0;
-            int saved_zoom = 0;
-            tripoint_abs_ms bbox_min;
-            tripoint_abs_ms bbox_max;
-        };
+        using zone_sort_viewport_t = ccb::domains::character::zone_sort_viewport_t;
         zone_sort_viewport_t zone_sort_viewport; // NOLINT(cata-serialize)
 
         void store( JsonOut &json ) const;
@@ -127,15 +120,10 @@ class avatar : public Character
         void save_template( const std::string &name, pool_type );
         void character_to_template( const std::string &name );
 
-        bool is_avatar() const override {
-            return true;
-        }
-        avatar *as_avatar() override {
-            return this;
-        }
-        const avatar *as_avatar() const override {
-            return this;
-        }
+        ccb::sim::ActorCapabilities capabilities() const override;
+        std::unique_ptr<talker> make_talker() override;
+        std::unique_ptr<const_talker> make_const_talker() const override;
+        void translocate( const std::set<tripoint_bub_ms> &targets ) override;
 
         mfaction_id get_monster_faction() const override;
 
@@ -165,11 +153,12 @@ class avatar : public Character
         void control_npc_menu( bool debug = false );
 
         //! @copydoc map_memory::is_valid() const
-        bool is_map_memory_valid() const;
+        bool is_map_memory_valid() const override;
         bool should_show_map_memory() const;
         void prepare_map_memory_region( const tripoint_abs_ms &p1, const tripoint_abs_ms &p2 );
         const memorized_tile &get_memorized_tile( const tripoint_abs_ms &p ) const;
-        bool has_memory_at( const tripoint_abs_ms &p ) const;
+        bool has_memory_at( const tripoint_abs_ms &p ) const override;
+        bool is_tile_memorized( const tripoint_abs_ms &p ) const override;
         bool has_map_memory_in_region( const tripoint_abs_ms &p1,
                                        const tripoint_abs_ms &p2 ) const;
         void memorize_terrain( const tripoint_abs_ms &p, std::string_view id,
@@ -180,7 +169,7 @@ class avatar : public Character
         void memorize_clear_decoration( const tripoint_abs_ms &p, std::string_view prefix = "" );
 
         nc_color basic_symbol_color() const override;
-        std::string display_name( bool possessive = false, bool capitalize_first = false ) const;
+        std::string display_name( bool possessive = false, bool capitalize_first = false ) const override;
 
         std::vector<point_of_interest> get_points_of_interest() const;
         /**
@@ -224,8 +213,30 @@ class avatar : public Character
         void clear_nutrition() override;
 
         void add_snippet( snippet_id snippet );
+        void record_seen_snippet( const snippet_id &snippet ) override {
+            add_snippet( snippet );
+        }
         bool has_seen_snippet( const snippet_id &snippet ) const;
         const std::set<snippet_id> &get_snippets();
+
+        void register_follower( const character_id &id ) override {
+            follower_ids.insert( id );
+        }
+        zone_sort_viewport_t *zone_sort_viewport_ptr() override {
+            return &zone_sort_viewport;
+        }
+        const zone_sort_viewport_t *zone_sort_viewport_ptr() const override {
+            return &zone_sort_viewport;
+        }
+        const std::string &get_preferred_aiming_mode() const override {
+            return preferred_aiming_mode;
+        }
+        void set_preferred_aiming_mode( const std::string &mode ) override {
+            preferred_aiming_mode = mode;
+        }
+        void reset_for_chargen() override {
+            *this = avatar();
+        }
 
         // Grab furniture / vehicle
         void grab( object_type grab_type,
@@ -250,7 +261,7 @@ class avatar : public Character
         std::string preferred_aiming_mode;
 
         // checks if the point is blocked based on characters current aiming state
-        bool cant_see( const tripoint_bub_ms &p ) const;
+        bool cant_see( const tripoint_bub_ms &p ) const override;
 
         // rebuilds the full aim cache for the character if it is dirty
         void rebuild_aim_cache() const;
@@ -280,6 +291,12 @@ class avatar : public Character
         const monster_visible_info &get_mon_visible() const {
             return mon_visible;
         }
+        monster_visible_info *get_mon_visible_ptr() override {
+            return &mon_visible;
+        }
+        const monster_visible_info *get_mon_visible_ptr() const override {
+            return &mon_visible;
+        }
 
         struct daily_calories {
             int spent = 0;
@@ -301,14 +318,17 @@ class avatar : public Character
 
         // called once a day; adds a new daily_calories to the
         // front of the list and pops off the back if there are more than 30
-        void advance_daily_calories();
-        int get_daily_spent_kcal( bool yesterday ) const;
-        int get_daily_ingested_kcal( bool yesterday ) const;
+        void advance_daily_calories() override;
+        int get_daily_spent_kcal( bool yesterday ) const override;
+        int get_daily_ingested_kcal( bool yesterday ) const override;
         void add_ingested_kcal( int kcal );
         void update_cardio_acc() override;
         void add_spent_calories( int cal ) override;
         void add_gained_calories( int cal ) override;
-        int get_daily_calories( unsigned days_ago, std::string const &type ) const;
+        int get_daily_calories( unsigned days_ago, std::string const &type ) const override;
+        bool has_calorie_diary() const override {
+            return true;
+        }
         void log_activity_level( float level ) override;
         std::string total_daily_calories_string() const;
         //set 0-3 random hobbies, with 1 and 2 being twice as likely as 0 and 3
@@ -328,13 +348,16 @@ class avatar : public Character
 
         mutable bool aim_cache_dirty = true;
         // dirty the aim cache and record that the aim cone may have changed
-        void mark_aim_cache_dirty();
+        void mark_aim_cache_dirty() override;
         // changes each time mark_aim_cache_dirty runs
         uint64_t aim_generation() const {
             return aim_cache_generation;
         }
 
         const mood_face_id &character_mood_face( bool clear_cache = false ) const;
+        void invalidate_mood_face_cache() const override {
+            character_mood_face( true );
+        }
 
     private:
         uint64_t aim_cache_generation = 0;

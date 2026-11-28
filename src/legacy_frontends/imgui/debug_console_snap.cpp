@@ -191,7 +191,7 @@ std::function<std::string()> world_creature_count()
                 mons++;
             } else if( cc.is_npc() ) {
                 npcs++;
-            } else if( cc.is_avatar() ) {
+            } else if( cc.capabilities().requires_prompts ) {
                 avs++;
             }
         }

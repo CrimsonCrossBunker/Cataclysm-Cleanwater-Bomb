@@ -153,21 +153,21 @@ namespace ccb::internal::iexamine_split
 void submit_terrain_examine( Character &who, map &here,
                              const terrain_examine_selection &choice )
 {
-    if( !who.is_avatar() || !cata_mp::client_terrain_examine( choice ) ) {
+    if( !who.capabilities().requires_prompts || !cata_mp::client_terrain_examine( choice ) ) {
         execute_terrain_examine( who, here, choice );
     }
 }
 
 void submit_safe_interaction( Character &who, map &here, const safe_interaction &choice )
 {
-    if( !who.is_avatar() || !cata_mp::client_safe_interaction( choice ) ) {
+    if( !who.capabilities().requires_prompts || !cata_mp::client_safe_interaction( choice ) ) {
         execute_safe_interaction( who, here, choice, activity_execution::local );
     }
 }
 
 void submit_farming_choice( Character &who, const farming_command &command )
 {
-    if( who.is_avatar() && cata_mp::client_farming_command( command ) ) {
+    if( who.capabilities().requires_prompts && cata_mp::client_farming_command( command ) ) {
         return;
     }
     execute_farming_command( who, command );
@@ -175,7 +175,7 @@ void submit_farming_choice( Character &who, const farming_command &command )
 
 bool query_pick( Character &who, const tripoint_bub_ms &target )
 {
-    if( !who.is_avatar() ) {
+    if( !who.capabilities().requires_prompts ) {
         // NPCs already decided to harvest via address_needs.
         return true;
     }
@@ -196,7 +196,7 @@ bool query_pick( Character &who, const tripoint_bub_ms &target )
         query_string = string_format( _( "Pick %1$s?" ), here.tername( target ) );
     }
 
-    if( who.is_avatar() ) {
+    if( who.capabilities().requires_prompts ) {
         if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
                 "iexamine::query_pick", query_string ) ) {
             iexamine::none( who, target );
@@ -222,7 +222,7 @@ void add_firestarter( item *it, std::multimap<int, safe_reference<item>> &firest
 void submit_smoking_rack_choice( Character &who, map &here,
                                  const smoking_rack::command &command )
 {
-    if( !who.is_avatar() || !cata_mp::client_smoking_rack_command( command ) ) {
+    if( !who.capabilities().requires_prompts || !cata_mp::client_smoking_rack_command( command ) ) {
         smoking_rack::execute( who, here, command );
     }
 }
@@ -296,7 +296,7 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
             const ret_val<void> can_use = actor->can_use( you, *it, &get_map(), examp );
             if( can_use.success() ) {
                 std::string method = "firestarter";
-                if( you.is_avatar() && cata_mp::is_client_mode() ) {
+                if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
                     cata_mp::client_activate_item( locate_cutting_tool( you, *it ), method, observed.position );
                     return;
                 }
@@ -309,7 +309,7 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
     } else if( st == firestarter_actor::start_type::KILN ) {
         const auto command = charcoal_kiln::capture( you, here, examp,
             charcoal_kiln::operation::fire_bionic );
-        if( !you.is_avatar() || !cata_mp::client_kiln_command( command ) ) {
+        if( !you.capabilities().requires_prompts || !cata_mp::client_kiln_command( command ) ) {
             charcoal_kiln::execute( you, here, command );
         }
     } else {

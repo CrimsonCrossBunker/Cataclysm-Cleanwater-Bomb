@@ -650,7 +650,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
         return -1;
     }
     // Handle some messaging in-grab
-    game_message_type msg_type = target->is_avatar() ? m_warning : m_info;
+    game_message_type msg_type = target->capabilities().requires_prompts ? m_warning : m_info;
     const std::string mon_name = get_player_character().sees( here, monster_pos ) ?
                                  z.disp_name( false, true ) : _( "Something" );
     Character *foe = target->as_character();
@@ -745,7 +745,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
         // update_map sets the avatar's position and checks gravity. Doing that
         // mid-pull can cause a fall, then restore the old height while the map
         // remains on the landing level. Finish the pull and fall first.
-        if( target->is_avatar() ) {
+        if( target->capabilities().requires_prompts ) {
             g->update_map( *foe );
         }
         monster_pos = z.pos_bub( here );
@@ -809,7 +809,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
                 if( !g->is_empty( zpt ) ) { //Cancel the grab if the space is occupied by something
                     return 0;
                 }
-                if( target->is_avatar() && ( zpt.x() < HALF_MAPSIZE_X ||
+                if( target->capabilities().requires_prompts && ( zpt.x() < HALF_MAPSIZE_X ||
                                              zpt.y() < HALF_MAPSIZE_Y ||
                                              zpt.x() >= HALF_MAPSIZE_X + SEEX || zpt.y() >= HALF_MAPSIZE_Y + SEEY ) ) {
                     g->update_map( zpt.x(), zpt.y() );
@@ -952,7 +952,7 @@ bool melee_actor::call( monster &z ) const
         return false;
     }
 
-    game_message_type msg_type = target->is_avatar() ? m_warning : m_info;
+    game_message_type msg_type = target->capabilities().requires_prompts ? m_warning : m_info;
 
     add_msg_debug( debugmode::DF_MATTACK, "Accuracy %d, hitspread %d, dodgeable %s", acc, hitspread,
                    dodgeable ? "true" : "false" );
@@ -962,7 +962,7 @@ bool melee_actor::call( monster &z ) const
     }
 
     if( uncanny_dodgeable && target->uncanny_dodge() ) {
-        game_message_type msg_type = target->is_avatar() ? m_warning : m_info;
+        game_message_type msg_type = target->capabilities().requires_prompts ? m_warning : m_info;
         sfx::play_variant_sound( "mon_bite", "bite_miss", sfx::get_heard_volume( z.pos_bub() ),
                                  sfx::get_heard_angle( z.pos_bub() ) );
         target->add_msg_player_or_npc( msg_type, miss_msg_u,
@@ -1173,7 +1173,7 @@ bool melee_actor::call( monster &z ) const
             // Items strapped to you may fall off as you hit the ground
             // when you break out of a grab you have a chance to lose some things from your pockets
             // that are hanging off your character
-            if( target->is_avatar() ) {
+            if( target->capabilities().requires_prompts ) {
                 std::vector<item_pocket *> pd = target->as_character()->inventory_state().worn.grab_drop_pockets();
                 // if we have items that can be pulled off
                 if( !pd.empty() ) {
@@ -1215,7 +1215,7 @@ void melee_actor::on_damage( monster &z, Creature &target, dealt_damage_instance
 {
     const map &here = get_map();
 
-    if( target.is_avatar() ) {
+    if( target.capabilities().requires_prompts ) {
         sfx::play_variant_sound( "mon_bite", "bite_hit", sfx::get_heard_volume( z.pos_bub() ),
                                  sfx::get_heard_angle( z.pos_bub() ) );
         sfx::do_player_death_hurt( dynamic_cast<Character &>( target ), false );
@@ -1477,7 +1477,7 @@ bool gun_actor::try_target( monster &z, Creature &target ) const
         return false;
     }
 
-    const bool require_targeting = ( require_targeting_player && target.is_avatar() ) ||
+    const bool require_targeting = ( require_targeting_player && target.capabilities().requires_prompts ) ||
                                    ( require_targeting_npc && target.is_npc() ) ||
                                    ( require_targeting_monster && target.is_monster() );
     const bool not_targeted = require_targeting && !z.has_effect( effect_targeted );

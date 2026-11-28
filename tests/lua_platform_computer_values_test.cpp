@@ -233,10 +233,10 @@ TEST_CASE( "lua_platform_computer_character_handles_preserve_native_subtype_and_
         std::optional<platform::game_handle_error> error;
         const platform::game_handle_runtime runtime = fixture.owner->handle_runtime();
         const std::size_t world_generation = platform::runtime_world_generation();
-        if( actor.is_avatar() ) {
+        if( actor.capabilities().requires_prompts ) {
             CHECK( handle.subtype_name() == "avatar" );
             CHECK( platform::resolve_exact_avatar(
-                       handle, runtime, world_generation, error ) == actor.as_avatar() );
+                       handle, runtime, world_generation, error ) == &get_avatar() );
             CHECK_FALSE( error );
             CHECK( platform::resolve_exact_npc(
                        handle, runtime, world_generation, error ) == nullptr );

@@ -58,9 +58,7 @@ bool mattack::nurse_check_up( monster *z )
             sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
                            string_format(
                                _( "a soft robotic voice say, \"Here we go.  Just hold still.\"" ) ) );
-            if( target->is_avatar() ) {
-                add_msg( m_good, _( "You get a medical check-up." ) );
-            }
+            target->add_msg_if_player( m_good, _( "You get a medical check-up." ) );
             target->add_effect( effect_got_checked, 10_turns );
             z->remove_effect( effect_countdown );
         }

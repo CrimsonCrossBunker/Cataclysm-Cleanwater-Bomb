@@ -28,6 +28,22 @@ ActorCapabilities ActorCapabilities::for_humanoid_character() noexcept
     return caps;
 }
 
+ActorCapabilities ActorCapabilities::for_remote_player() noexcept
+{
+    ActorCapabilities caps = for_humanoid_character();
+    caps.controllable_by_player = true;
+    caps.requires_prompts = false;
+    return caps;
+}
+
+ActorCapabilities ActorCapabilities::for_autonomous_npc() noexcept
+{
+    ActorCapabilities caps = for_humanoid_character();
+    caps.controllable_by_player = false;
+    caps.requires_prompts = false;
+    return caps;
+}
+
 ActorCapabilities ActorCapabilities::for_monster( const bool opens_doors,
         const bool climbs,
         const bool swims,

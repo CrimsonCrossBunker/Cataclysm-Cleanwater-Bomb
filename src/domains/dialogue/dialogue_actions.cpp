@@ -355,7 +355,7 @@ std::function<bool( const dialogue & )> dialogue_action::open_conversation( str_
     return [topic = std::move( topic )]( const dialogue & d ) {
         const std::string actual_topic = topic.evaluate( d );
         Character *speaker = d.actor( false )->get_character();
-        if( !speaker || !speaker->is_avatar() ) {
+        if( !speaker || !speaker->capabilities().requires_prompts ) {
             return false;
         }
         if( actual_topic.empty() ) {

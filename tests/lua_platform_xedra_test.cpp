@@ -403,7 +403,7 @@ TEST_CASE( "xedra_vampire_ascension_uses_native_kill_and_dialogue", "[.][mods][x
         npc &other = spawn_npc( player.pos_bub().xy() + point::east, "test_talker" );
         REQUIRE( g->find_npc( other.getID() ) == &other );
         Character &owner = GENERATE( false, true ) ? static_cast<Character &>( other ) : player;
-        CAPTURE( owner.is_avatar() );
+        CAPTURE( owner.capabilities().requires_prompts );
         const mission_type_id mission_type( "KILL_YOUR_BEST_FRIEND" );
         mission *first = create_mission( owner, mission_type );
         mission *second = create_mission( owner, mission_type );
@@ -884,7 +884,7 @@ struct xedra_timer {
 
     void isolate( Character &character ) const {
         isolate( character.identity().lua_turn_tasks );
-        if( character.is_avatar() ) {
+        if( character.capabilities().requires_prompts ) {
             g->lua_avatar_turn_tasks.clear();
         }
     }

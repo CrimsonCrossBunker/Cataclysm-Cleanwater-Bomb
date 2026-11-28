@@ -388,7 +388,7 @@ bool doors::check_mon_blocking_door( const Creature &who, const tripoint_abs_ms 
 {
     const Creature *const mon = get_creature_tracker().creature_at( p );
     if( mon ) {
-        if( mon->is_avatar() ) {
+        if( mon->capabilities().requires_prompts ) {
             who.add_msg_if_player( m_info, _( "There's some buffoon in the way!" ) );
         } else if( mon->is_monster() ) {
             // TODO: Houseflies, mosquitoes, etc shouldn't count
@@ -431,7 +431,7 @@ bool doors::forced_door_closing( const tripoint_bub_ms &p,
         }
         if( npc_or_player->is_npc() && can_see ) {
             add_msg( _( "The %1$s hits the %2$s." ), door_name, npc_or_player->get_name() );
-        } else if( npc_or_player->is_avatar() ) {
+        } else if( npc_or_player->capabilities().requires_prompts ) {
             add_msg( m_bad, _( "The %s hits you." ), door_name );
         }
         if( npc_or_player->mind().activity ) {
@@ -615,7 +615,7 @@ bool doors::unlock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
             const bool reaches_in = !inside_vehicle && has_broken_window();
             veh->unlock( unlockable );
             if( reaches_in ) {
-                if( who.as_avatar() ) {
+                if( who.capabilities().requires_prompts ) {
                     add_msg( _( "You reach in through the broken glass and unlock the %1$s's %2$s." ), veh->name,
                              veh->part( unlockable ).name() );
                 } else {
@@ -623,7 +623,7 @@ bool doors::unlock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
                              who.disp_name(), veh->name, veh->part( unlockable ).name() );
                 }
             } else {
-                if( who.as_avatar() ) {
+                if( who.capabilities().requires_prompts ) {
                     add_msg( _( "You unlock the %1$s's %2$s." ), veh->name, veh->part( unlockable ).name() );
                 } else {
                     add_msg( _( "%1$s unlocks the %2$s's %3$s." ), who.disp_name(), veh->name,

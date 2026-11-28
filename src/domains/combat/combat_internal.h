@@ -106,7 +106,7 @@ class target_ui
             SelectOnly
         };
 
-        avatar *you = nullptr;
+        Character *you = nullptr;
         TargetMode mode = TargetMode::Fire;
         item *relevant = nullptr;
         bool defer_target_effects = false;

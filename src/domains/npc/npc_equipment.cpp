@@ -619,7 +619,7 @@ bool npc::will_accept_from_player( const item &it, const Character &donor ) cons
         return false;
     }
 
-    const bool trusted = donor.is_avatar() ? is_minion() :
+    const bool trusted = donor.capabilities().requires_prompts ? is_minion() :
                          is_player_ally() && opinion_of( donor.getID() ).trust >= 5;
     if( trusted || donor.has_trait( trait_DEBUG_MIND_CONTROL ) ||
         it.has_flag( flag_NPC_SAFE ) ) {

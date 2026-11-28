@@ -607,7 +607,7 @@ void glide_activity_actor::do_turn( player_activity &act, Character &who )
     }
     who.mod_moves( -who.get_speed() * 0.5 );
     here.set_seen_cache_dirty( who.posz() );
-    if( who.is_avatar() ) {
+    if( who.capabilities().requires_prompts ) {
         g->update_map( who );
     }
 }
@@ -649,7 +649,7 @@ void glide_activity_actor::finish( player_activity &act, Character &who )
     who.add_msg_player_or_npc( m_good, _( "You come to a gentle landing." ),
                                _( "<npcname> comes to a gentle landing." ) );
     finish_gliding( act, who );
-    if( lifetime && who.is_avatar() ) {
+    if( lifetime && who.capabilities().requires_prompts ) {
         g->update_map( who );
     }
 }

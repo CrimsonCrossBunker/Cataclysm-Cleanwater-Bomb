@@ -196,7 +196,7 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
         for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
             const mutation_branch &branch = mut.obj();
             if( branch.conflicts_with_item( it ) ) {
-                return ret_val<void>::make_failure( is_avatar() ?
+                return ret_val<void>::make_failure( capabilities().requires_prompts ?
                                                     _( "Your %s mutation prevents you from wearing your %s." ) :
                                                     _( "My %s mutation prevents me from wearing this %s." ), mutation_name( mut ),
                                                     it.type_name() );
@@ -225,7 +225,7 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
             }
         }
         if( !need_splint ) {
-            return ret_val<void>::make_failure( is_avatar() ?
+            return ret_val<void>::make_failure( capabilities().requires_prompts ?
                                                 _( "You don't have any broken limbs this could help." )
                                                 : _( "%s doesn't have any broken limbs this could help." ), get_name() );
         }
@@ -246,7 +246,7 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
         }
         if( !need_tourniquet ) {
             std::string msg;
-            if( is_avatar() ) {
+            if( capabilities().requires_prompts ) {
                 msg = _( "You don't need a tourniquet to stop the bleeding." );
             } else {
                 msg = string_format( _( "%s doesn't need a tourniquet to stop the bleeding." ), get_name() );
@@ -256,7 +256,7 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
     }
 
     if( it.has_flag( flag_RESTRICT_HANDS ) && !ccb::domains::character::has_min_manipulators( *this ) ) {
-        return ret_val<void>::make_failure( ( is_avatar() ? _( "You don't have enough arms to wear that." )
+        return ret_val<void>::make_failure( ( capabilities().requires_prompts ? _( "You don't have enough arms to wear that." )
                                               : string_format( _( "%s doesn't have enough arms to wear that." ), get_name() ) ) );
     }
 
@@ -275,7 +275,7 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
     // Check if we don't have both hands available before wearing a briefcase, shield, etc. Also occurs if we're already wearing one.
     if( it.has_flag( flag_RESTRICT_HANDS ) && ( worn_with_flag( flag_RESTRICT_HANDS ) ||
             inventory_.weapon.is_two_handed( *this ) ) ) {
-        return ret_val<void>::make_failure( ( is_avatar() ? _( "You don't have a hand free to wear that." )
+        return ret_val<void>::make_failure( ( capabilities().requires_prompts ? _( "You don't have a hand free to wear that." )
                                               : string_format( _( "%s doesn't have a hand free to wear that." ), get_name() ) ) );
     }
 
@@ -301,7 +301,7 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
 
     if( it.has_flag( flag_ROBOFAC_LENS_ACCESSORY ) &&
         ( !worn_with_flag( flag_ROBOFAC_LENS_HELMET ) ) ) {
-        return ret_val<void>::make_failure( ( is_avatar() ?
+        return ret_val<void>::make_failure( ( capabilities().requires_prompts ?
                                               _( "You can't wear that without a LENS helmet." )
                                               : string_format( _( "%s can't wear that without a LENS helmet." ), get_name() ) ) );
     }

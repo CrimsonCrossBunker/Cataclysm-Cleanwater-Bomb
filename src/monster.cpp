@@ -1,5 +1,6 @@
 #include "domains/creatures/mon_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "talker_monster.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_downed( "downed" );
@@ -471,4 +472,24 @@ nc_color monster::color_with_effects() const
         ret = red_background( ret );
     }
     return ret;
+}
+
+ccb::sim::ActorCapabilities monster::capabilities() const
+{
+    return ccb::sim::ActorCapabilities::for_monster(
+               has_flag( mon_flag_CAN_OPEN_DOORS ),
+               has_flag( mon_flag_CLIMBS ),
+               has_flag( mon_flag_SWIMS ) || has_flag( mon_flag_AQUATIC ),
+               has_flag( mon_flag_BASHES ),
+               has_flag( mon_flag_FLIES ) );
+}
+
+std::unique_ptr<talker> monster::make_talker()
+{
+    return std::make_unique<talker_monster>( this );
+}
+
+std::unique_ptr<const_talker> monster::make_const_talker() const
+{
+    return std::make_unique<talker_monster_const>( this );
 }

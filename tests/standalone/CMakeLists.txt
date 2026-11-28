@@ -94,6 +94,7 @@ add_test(NAME sim_world_act COMMAND sim_world_act_test)
 
 add_executable(sim_creatures_test
     sim_creatures_test.cpp
+    "${CCB_ROOT}/src/sim/actors/actor_capabilities.cpp"
     "${CCB_ROOT}/src/sim/creatures/ai_orders.cpp"
     "${CCB_ROOT}/src/sim/creatures/dialogue_ops.cpp"
     "${CCB_ROOT}/src/sim/vehicles/vehicle_ops.cpp")

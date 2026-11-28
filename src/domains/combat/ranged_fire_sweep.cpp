@@ -397,9 +397,7 @@ int ccb::domains::character::fire_gun_sweep( Character &char_self,  map &here, c
         if( fired > 0 ) {
             char_self.mind().last_target_pos = here.get_abs( targets[fired - 1] );
             char_self.mind().last_target.reset();
-            if( char_self.is_avatar() ) {
-                char_self.as_avatar()->mark_aim_cache_dirty();
-            }
+            char_self.mark_aim_cache_dirty();
             char_self.add_msg_if_player( n_gettext( "You sweep with %d round.", "You sweep with %d rounds.", fired ),
                                fired );
         }
@@ -745,9 +743,7 @@ int ccb::domains::character::fire_gun_impl( Character &char_self,  map &here, co
         char_self.body_state().recoil = std::min( MAX_RECOIL, char_self.body_state().recoil );
     }
 
-    if( char_self.is_avatar() ) {
-        char_self.as_avatar()->mark_aim_cache_dirty();
-    }
+    char_self.mark_aim_cache_dirty();
 
     return curshot;
 }

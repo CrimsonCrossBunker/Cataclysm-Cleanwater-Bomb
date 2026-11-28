@@ -201,7 +201,7 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
         }
         ret = holster.parents_can_contain_recursive( &it );
         if( !ret.success() ) {
-            if( carrier != nullptr && carrier->is_avatar() ) {
+            if( carrier != nullptr && carrier->capabilities().requires_prompts ) {
                 const std::string prompt_msg = string_format(
                                                    _( "The parent container does not have enough space to fit more items.  Would you like to first wield %s to fit more?" ),
                                                    holster->tname() );
@@ -286,7 +286,7 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
     ret_val<int> max_parent_charges = holster.max_charges_by_parent_recursive( it );
     if( !max_parent_charges.success() ) {
         return ret_val<void>::make_failure( max_parent_charges.str() );
-    } else if( carrier != nullptr && carrier->is_avatar() &&
+    } else if( carrier != nullptr && carrier->capabilities().requires_prompts &&
                max_parent_charges.value() < holstered_item.second ) {
         // if you cannot fit all items because parent container is too small
         const std::string prompt_msg = string_format(
@@ -392,7 +392,7 @@ void insert_item_activity_actor::finish( player_activity &act, Character &who )
     }
 
     drop_locations items_remain;
-    if( who.is_avatar() && !server_owned && reopen_menu && !success ) {
+    if( who.capabilities().requires_prompts && !server_owned && reopen_menu && !success ) {
         items_remain.insert( items_remain.end(), items.begin(), items.end() );
     }
 

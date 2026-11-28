@@ -108,7 +108,7 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
     add_msg_debug( debugmode::DF_ACT_READ, "avatar::read time_taken = %s",
                    to_string_writable( time_taken ) );
 
-    const bool is_local_avatar = actor.is_avatar();
+    const bool is_local_avatar = actor.capabilities().requires_prompts;
 
     // If the player hasn't read this book before, skim it to get an idea of what's in it.
     if( !actor.has_identified( book->typeId() ) ) {
@@ -366,8 +366,7 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
 
 void longpull_interactive( Character &actor, const std::string &name )
 {
-    avatar *ava = actor.as_avatar();
-    if( ava == nullptr ) {
+    if( !actor.capabilities().requires_prompts ) {
         const std::optional<tripoint_abs_ms> &last_target = actor.mind().last_target_pos;
         if( last_target ) {
             actor.longpull( name, get_map().get_bub( *last_target ) );
@@ -376,7 +375,7 @@ void longpull_interactive( Character &actor, const std::string &name )
     }
     item wtmp( itype_mut_longpull );
     g->temp_exit_fullscreen();
-    target_handler::trajectory traj = target_handler::mode_throw( *ava, wtmp );
+    target_handler::trajectory traj = target_handler::mode_throw( actor, wtmp );
     g->reenter_fullscreen();
     if( traj.empty() ) {
         return; // cancel

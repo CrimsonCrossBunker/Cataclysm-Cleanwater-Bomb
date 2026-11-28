@@ -182,7 +182,7 @@ std::optional<vertical_move_selection> vertical_move_prompt::query( Character &w
     const auto unchanged = [&]() {
         return lifetime && who.pos_abs() == origin;
     };
-    if( !unchanged() || !who.is_avatar() ) {
+    if( !unchanged() || !who.capabilities().requires_prompts ) {
         return std::nullopt;
     }
     if( options.empty() ) {
@@ -785,7 +785,7 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
 std::optional<vertical_move_selection> query_vertical_move( Character &who, map &here,
         int direction )
 {
-    if( !who.is_avatar() || !g->check_safe_mode_allowed() ) {
+    if( !who.capabilities().requires_prompts || !g->check_safe_mode_allowed() ) {
         return std::nullopt;
     }
     return make_vertical_move_prompt( who, here, direction ).query( who );

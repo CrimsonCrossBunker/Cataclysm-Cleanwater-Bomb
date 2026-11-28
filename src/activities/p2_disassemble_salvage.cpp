@@ -259,7 +259,8 @@ void disassemble_activity_actor::do_turn( player_activity &act, Character &who )
     if( const auto selected = pending_preparation( who ) ) {
         if( !resolve_disassembly( who, *selected ) ) {
             who.cancel_activity();
-        } else if( !ccb::domains::character::is_player_controlled( who ) || ( who.is_avatar() && !cata_mp::is_client_mode() ) ) {
+        } else if( who.capabilities().is_ai_controlled() ||
+                   ( who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) ) {
             const auto choice = query_disassembly_preparation( who, *selected );
             if( choice ) {
                 apply_preparation( who, *choice );

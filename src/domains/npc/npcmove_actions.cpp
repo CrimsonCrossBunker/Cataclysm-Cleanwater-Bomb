@@ -189,7 +189,7 @@ void npc::execute_action( npc_action action )
                     // "you try to sleep but can't" feedback. Without direct
                     // fall_asleep(), NPC sleepiness keeps incrementing while
                     // they lie awake (recovery only runs while asleep).
-                    if( !is_avatar() && ccb::domains::character::can_sleep( *this ) ) {
+                    if( !capabilities().requires_prompts && ccb::domains::character::can_sleep( *this ) ) {
                         fall_asleep();
                     } else {
                         add_effect( effect_lying_down, 30_minutes, false, 1 );

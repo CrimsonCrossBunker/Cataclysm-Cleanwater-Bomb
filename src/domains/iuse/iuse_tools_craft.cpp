@@ -221,7 +221,7 @@ std::optional<int> iuse::pack_item( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::lumber( Character *who, item *tool, const tripoint_bub_ms & )
 {
-    if( !who || !tool || !who->is_avatar() || ccb::domains::character::cant_do_mounted( *(who) ) ) {
+    if( !who || !tool || !who->capabilities().requires_prompts || ccb::domains::character::cant_do_mounted( *(who) ) ) {
         return std::nullopt;
     }
     const auto reference = tool->get_safe_reference();
@@ -241,7 +241,7 @@ static std::optional<int> use_chopping_tool( Character *who, item *tool,
     }
     map &here = get_map();
     const bool authority = who->mind().activity.execution() == activity_execution::authoritative;
-    if( !authority && !who->is_avatar() ) {
+    if( !authority && !who->capabilities().requires_prompts ) {
         return std::nullopt;
     }
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
@@ -276,7 +276,7 @@ std::optional<int> iuse::oxytorch( Character *p, item *it, const tripoint_bub_ms
     }
     map &here = get_map();
     const bool authority = p->mind().activity.execution() == activity_execution::authoritative;
-    if( !authority && !p->is_avatar() ) {
+    if( !authority && !p->capabilities().requires_prompts ) {
         return std::nullopt;
     }
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
@@ -314,7 +314,7 @@ std::optional<int> iuse::boltcutters( Character *p, item *it, const tripoint_bub
     }
     map &here = get_map();
     const bool authority = p->mind().activity.execution() == activity_execution::authoritative;
-    if( !authority && !p->is_avatar() ) {
+    if( !authority && !p->capabilities().requires_prompts ) {
         return std::nullopt;
     }
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
@@ -543,7 +543,7 @@ static item *wield_before_use( Character *const p, item *const it, const std::st
 
 std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->is_avatar() && cata_mp::is_client_mode() ) {
+    if( p->capabilities().requires_prompts && cata_mp::is_client_mode() ) {
         for( const item_location &source : p->all_items_loc() ) {
             if( source.get_item() == it ) {
                 cata_mp::client_resume_craft( source );
@@ -586,7 +586,7 @@ std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & 
     }
     const recipe &rec = it->get_making();
     std::optional<std::vector<attention_plan>> chosen;
-    if( rec.has_remaining_attention_steps( it->get_current_step() ) && p->is_avatar() ) {
+    if( rec.has_remaining_attention_steps( it->get_current_step() ) && p->capabilities().requires_prompts ) {
         chosen = show_craft_planning_modal( rec, *p, it->get_making_batch_size(),
                                             it->get_current_step(),
                                             it->get_step_plans(), it );

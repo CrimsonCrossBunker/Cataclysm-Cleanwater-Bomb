@@ -418,7 +418,7 @@ bool is_client_host_at( const tripoint_abs_ms &abs )
 
 bool client_suppress_self_gravity( const Character &who )
 {
-    if( !is_client_mode() || !who.is_avatar() ) {
+    if( !is_client_mode() || !who.capabilities().requires_prompts ) {
         return false;
     }
     // The host already validated this z-transition on the proxy NPC (e.g. proxy

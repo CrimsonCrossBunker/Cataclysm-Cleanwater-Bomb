@@ -618,9 +618,7 @@ void ccb::domains::character::on_mutation_gain( Character &char_self,  const tra
     char_self.progression().magic->on_mutation_gain( mid, char_self );
     ccb::domains::character::update_type_of_scent( char_self,  mid );
     ccb::domains::character::notify_conditions_changed( char_self );
-    if( char_self.is_avatar() ) {
-        char_self.as_avatar()->character_mood_face( true );
-    }
+    char_self.invalidate_mood_face_cache();
 }
 
 void ccb::domains::character::on_mutation_loss( Character &char_self,  const trait_id &mid )
@@ -629,9 +627,7 @@ void ccb::domains::character::on_mutation_loss( Character &char_self,  const tra
     char_self.progression().magic->on_mutation_loss( mid, char_self );
     ccb::domains::character::update_type_of_scent( char_self,  mid, false );
     ccb::domains::character::notify_conditions_changed( char_self );
-    if( char_self.is_avatar() ) {
-        char_self.as_avatar()->character_mood_face( true );
-    }
+    char_self.invalidate_mood_face_cache();
 }
 
 void Character::on_stat_change( const std::string &stat, int value )

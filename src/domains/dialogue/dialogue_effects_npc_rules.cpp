@@ -264,7 +264,7 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
                     sid = SNIPPET.random_id_from_category( snip_id.evaluate( d ) ).c_str();
                     target_talker->set_value( snip_id.evaluate( d ) + "_snippet_id", sid );
                     if( store_in_lore ) {
-                        target->as_avatar()->add_snippet( snippet_id( sid ) );
+                        target->record_seen_snippet( snippet_id( sid ) );
                     }
                 }
                 translated_message = SNIPPET.expand( SNIPPET.get_snippet_by_id( snippet_id( sid ) ).value_or(
@@ -272,7 +272,7 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
             } else {
                 if( store_in_lore ) {
                     sid = SNIPPET.random_id_from_category( snip_id.evaluate( d ) ).c_str();
-                    target->as_avatar()->add_snippet( snippet_id( sid ) );
+                    target->record_seen_snippet( snippet_id( sid ) );
                     translated_message = SNIPPET.expand( SNIPPET.get_snippet_by_id( snippet_id( sid ) ).value_or(
                             translation() ).translated() );
                 } else {
@@ -384,7 +384,7 @@ talk_effect_fun_t::func f_take_control( const JsonObject &jo, std::string_view,
     std::vector < effect_on_condition_id > true_eocs = load_eoc_vector( jo, "true_eocs", src );
     std::vector < effect_on_condition_id > false_eocs = load_eoc_vector( jo, "false_eocs", src );
     return [true_eocs, false_eocs]( dialogue const & d ) {
-        if( !d.actor( false )->get_character()->is_avatar() ) { //only take control if the avatar is alpha
+        if( !d.actor( false )->get_character()->capabilities().requires_prompts ) { //only take control if the avatar is alpha
             run_eoc_vector( false_eocs, d );
             return;
         } else if( d.actor( true )->get_npc() != nullptr ) {

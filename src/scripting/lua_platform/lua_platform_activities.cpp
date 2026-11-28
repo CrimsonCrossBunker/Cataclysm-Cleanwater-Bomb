@@ -493,7 +493,7 @@ void install_activity_api(
         if( partner == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        if( !character->is_avatar() ) {
+        if( !character->capabilities().requires_prompts ) {
             return make_game_error_result( state, {
                 "wrong_target",
                 "Native socializing currently requires the avatar as the acting character"

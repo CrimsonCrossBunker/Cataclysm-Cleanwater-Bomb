@@ -243,7 +243,7 @@ void known_magic::learn_spell( const spell_type *sp, Character &guy, bool force 
             const std::string learn_msg = string_format(
                                               _( "Learning this spell will make you a\n\n%s: %s\n\nand lock you out of\n\n%s\n\nContinue?" ),
                                               sp->spell_class->name(), guy.mutation_desc( sp->spell_class ), trait_cancel );
-            if( !guy.is_avatar() ||
+            if( !guy.capabilities().requires_prompts ||
                 ccb::internal::magic_split::confirm_yn_or_headless( "magic::learn_spell", learn_msg ) ) {
                 guy.set_mutation( sp->spell_class );
                 ccb::domains::character::on_mutation_gain( guy,  sp->spell_class );
@@ -314,7 +314,7 @@ void known_magic::set_spell_exp( const spell_id &sp, int new_exp, const Characte
             spell &temp_sp = get_spell( sp );
             int old_level = temp_sp.get_level();
             temp_sp.set_exp( new_exp );
-            if( guy->is_avatar() && old_level != temp_sp.get_level() ) {
+            if( guy->capabilities().requires_prompts && old_level != temp_sp.get_level() ) {
                 get_event_bus().send<event_type::player_levels_spell>( guy->getID(), sp->id, temp_sp.get_level(),
                         sp->spell_class );
             }

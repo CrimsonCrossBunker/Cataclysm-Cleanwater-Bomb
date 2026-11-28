@@ -117,7 +117,7 @@ bool process_activity_liquids( Character &who, std::vector<item_location> &pendi
         item_location source = pending.back();
         pending.pop_back();
         liquid_handler::handle_npc_liquid( source, who );
-    } else if( who.is_avatar() && !cata_mp::is_client_mode() ) {
+    } else if( who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) {
         const character_action_guard lifetime( who );
         const auto context = get_map().get_context_reference();
         const auto generation = who.mind().activity.identity_generation();

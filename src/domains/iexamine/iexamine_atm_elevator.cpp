@@ -544,9 +544,9 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
         v->precalc_mounts( 0, v->turn_dir, v->pivot_anchor[0] );
     }
     here.rebuild_vehicle_level_caches();
-    if( you.is_avatar() ) {
+    if( you.capabilities().requires_prompts ) {
         g->vertical_shift( movez );
         g->update_map( you, true );
-        cata_event_dispatch::avatar_moves( old_abs_pos, *you.as_avatar(), here );
+        cata_event_dispatch::avatar_moves( old_abs_pos, you, here );
     }
 }

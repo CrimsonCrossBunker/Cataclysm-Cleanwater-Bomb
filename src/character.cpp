@@ -317,7 +317,7 @@ void ccb::domains::character::mend_item( Character &char_self,  item_location &&
         return;
     }
 #ifdef MP_ENABLED
-    const bool remote = char_self.is_avatar() && cata_mp::is_client_mode();
+    const bool remote = char_self.capabilities().requires_prompts && cata_mp::is_client_mode();
 #endif
     if( char_self.has_trait( trait_DEBUG_HS ) ) {
         std::vector < std::pair < fault_id, bool>> opts;
@@ -765,6 +765,17 @@ void Character::add_spent_calories( int /* cal */ ) {}
 void Character::add_gained_calories( int /* gained */ ) {}
 
 void Character::log_activity_level( float /* level */ ) {}
+
+ccb::sim::ActorCapabilities Character::capabilities() const
+{
+    return ccb::sim::ActorCapabilities::for_autonomous_npc();
+}
+
+const std::string &Character::get_preferred_aiming_mode() const
+{
+    static const std::string empty;
+    return empty;
+}
 
 bool ccb::domains::character::get_check_encumbrance( const Character &char_self )
 {

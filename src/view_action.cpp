@@ -44,7 +44,7 @@ bool view_action::visible_to( Character &who, map &here ) const
         const scoped_map_viewpoint view( here, who, observation->position,
                                          observation->standing, observation->z_range );
         here.build_map_cache( observation->position.z() );
-        if( who.is_avatar() ) {
+        if( who.capabilities().requires_prompts ) {
             here.update_visibility_cache( observation->position.z() );
         }
         return visible();

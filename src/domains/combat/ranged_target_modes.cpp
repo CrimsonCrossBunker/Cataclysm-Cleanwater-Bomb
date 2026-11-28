@@ -108,7 +108,7 @@ static const trait_id trait_GUNSHY( "GUNSHY" );
 
 using ccb::internal::combat_split::target_ui;
 
-target_handler::trajectory target_handler::mode_select_only( avatar &you, int range )
+target_handler::trajectory target_handler::mode_select_only( Character &you, int range )
 {
     target_ui ui = target_ui();
     ui.you = &you;
@@ -139,7 +139,7 @@ target_handler::trajectory target_handler::mode_fire( avatar &you, aim_activity_
     return ui.run();
 }
 
-target_handler::trajectory target_handler::mode_throw( avatar &you, item &relevant,
+target_handler::trajectory target_handler::mode_throw( Character &you, item &relevant,
         const std::optional<tripoint_bub_ms> &blind_from, int z_range )
 {
     map &here = get_map();
@@ -254,7 +254,7 @@ target_handler::trajectory target_handler::mode_turrets( avatar &you, vehicle &v
     return ui.run();
 }
 
-target_handler::trajectory target_handler::mode_spell( avatar &you, spell &casting, bool no_fail,
+target_handler::trajectory target_handler::mode_spell( Character &you, spell &casting, bool no_fail,
         bool no_mana )
 {
     target_ui ui = target_ui();

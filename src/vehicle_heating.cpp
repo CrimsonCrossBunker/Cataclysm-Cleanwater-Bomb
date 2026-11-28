@@ -193,7 +193,7 @@ class vehicle_heating_activity_actor : public activity_actor
             if( heated ) {
                 act.moves_left = 1;
                 who.set_moves( 0 );
-                if( who.is_avatar() && !cata_mp::is_client_mode() ) {
+                if( who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) {
                     local_liquids( who );
                 }
             } else if( !resolve( who ) ) {
@@ -261,7 +261,7 @@ class vehicle_heating_activity_actor : public activity_actor
             }
             if( pending.empty() ) {
                 act.set_to_null();
-            } else if( who.is_avatar() && !cata_mp::is_client_mode() ) {
+            } else if( who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) {
                 local_liquids( who );
             }
         }

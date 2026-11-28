@@ -429,7 +429,7 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
     /** @EFFECT_PER increases morale bonus when playing an instrument */
     const int morale_effect = fun + fun_bonus * p->get_per();
     if( morale_effect >= 0 && calendar::once_every( description_frequency ) ) {
-        if( !player_descriptions.empty() && p->is_avatar() ) {
+        if( !player_descriptions.empty() && p->capabilities().requires_prompts ) {
             desc = random_entry( player_descriptions ).translated();
         } else if( !npc_descriptions.empty() && p->is_npc() ) {
             //~ %1$s: npc name, %2$s: npc action description
@@ -438,7 +438,7 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
         }
     } else if( morale_effect < 0 && calendar::once_every( 1_minutes ) ) {
         // No musical skills = possible morale penalty
-        if( p->is_avatar() ) {
+        if( p->capabilities().requires_prompts ) {
             desc = _( "You produce an annoying sound." );
         } else {
             desc = string_format( _( "%s produces an annoying sound." ), p->disp_name( false ) );
@@ -653,7 +653,7 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
         }
 
     } else {
-        if( you->as_avatar() == nullptr ) {
+        if( !you->capabilities().requires_prompts ) {
             return std::nullopt;
         }
 

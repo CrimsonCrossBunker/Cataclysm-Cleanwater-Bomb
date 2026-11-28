@@ -460,7 +460,7 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
     you.setpos( here, examp );
     if( examp.x() < HALF_MAPSIZE_X || examp.y() < HALF_MAPSIZE_Y ||
         examp.x() >= HALF_MAPSIZE_X + SEEX || examp.y() >= HALF_MAPSIZE_Y + SEEY ) {
-        if( you.is_avatar() ) {
+        if( you.capabilities().requires_prompts ) {
             g->update_map( you );
         }
     }
@@ -501,7 +501,7 @@ void iexamine::deployed_furniture( Character &you, const tripoint_bub_ms &pos )
 
     const deployed_furniture_selection choice{ you.pos_abs(), here.get_abs( pos ), here.furn( pos ).id() };
     const character_action_guard lifetime( you );
-    if( !you.is_avatar() || !can_take_down_deployed_furniture( you, here, choice ) ) {
+    if( !you.capabilities().requires_prompts || !can_take_down_deployed_furniture( you, here, choice ) ) {
         return;
     }
     const std::string name = choice.furniture.obj().name();

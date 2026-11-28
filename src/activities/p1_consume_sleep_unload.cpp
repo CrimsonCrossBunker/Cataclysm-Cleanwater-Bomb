@@ -117,13 +117,13 @@ void consume_activity_actor::start( player_activity &act, Character &who )
                          !consume_item.is_null() ? &consume_item : nullptr;
     const bool allowed = target && ( server_owned ||
                                      ( ground_continuation && allow_consequences ? ccb::domains::character::can_eat( who,  *target ) :
-                                       ccb::domains::character::will_eat( who,  *target, who.is_avatar() && !ground_continuation ) ).success() );
+                                       ccb::domains::character::will_eat( who,  *target, who.capabilities().requires_prompts && !ground_continuation ) ).success() );
     if( !allowed ) {
         was_canceled = true;
         if( !target ) {
             reprompt_consume_menu = false;
         }
-        if( who.is_avatar() ) {
+        if( who.capabilities().requires_prompts ) {
             uistate.consume_uistate.clear();
         }
     }
@@ -174,14 +174,13 @@ void consume_activity_actor::finish( player_activity &act, Character &who )
     if( ground ) {
         return;
     }
-    avatar *local = who.as_avatar();
-    if( !local || owned ) {
+    if( !who.capabilities().requires_prompts || owned ) {
         return;
     }
     if( act.id() == ACT_FIRSTAID && location ) {
         uistate.consume_uistate.consume_menu_selected_items = { location };
     }
-    if( !avatar_action::eat_here( *local ) && reprompt ) {
+    if( !avatar_action::eat_here( who ) && reprompt ) {
         uistate.open_menu = []() {
             avatar_action::eat_or_use( get_avatar(),
                                        game_menus::inv::consume( uistate.consume_uistate.consume_menu_comestype ) );
@@ -194,7 +193,7 @@ void consume_activity_actor::canceled( player_activity &, Character &who )
     if( view_only ) {
         cata_mp::client_cancel_inventory_activity();
     }
-    if( who.is_avatar() ) {
+    if( who.capabilities().requires_prompts ) {
         uistate.consume_uistate.clear();
     }
 }
@@ -318,7 +317,7 @@ void try_sleep_activity_actor::canceled( player_activity &, Character &who )
 
 void try_sleep_activity_actor::query_keep_trying( player_activity &act, Character &who )
 {
-    if( disable_query || !who.is_avatar() ) {
+    if( disable_query || !who.capabilities().requires_prompts ) {
         return;
     }
 

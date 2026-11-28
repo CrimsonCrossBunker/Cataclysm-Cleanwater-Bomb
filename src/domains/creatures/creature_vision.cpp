@@ -174,7 +174,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
     }
 
     if( critter.has_flag( mon_flag_ALWAYS_VISIBLE ) || ( ( has_flag( mon_flag_ALWAYS_SEES_YOU ) ||
-            has_effect( effect_monster_locked_on ) ) && critter.is_avatar() ) ) {
+            has_effect( effect_monster_locked_on ) ) && critter.capabilities().requires_prompts ) ) {
         return true;
     }
 
@@ -199,7 +199,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
         }
     }
 
-    if( critter.is_hallucination() && !is_avatar() ) {
+    if( critter.is_hallucination() && !capabilities().requires_prompts ) {
         // hallucinations are imaginations of the player character, npcs or monsters don't hallucinate.
         return false;
     }
@@ -214,7 +214,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
 
     // Creature has stumbled into an invisible player and is now aware of them
     if( has_effect( effect_stumbled_into_invisible ) &&
-        here.has_field_at( critter_pos, field_fd_last_known ) && critter.is_avatar() ) {
+        here.has_field_at( critter_pos, field_fd_last_known ) && critter.capabilities().requires_prompts ) {
         return true;
     }
 
@@ -252,7 +252,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
     }
 
     // If we cannot see without any of the penalties below, bail now.
-    if( !sees( here, critter_pos, critter.is_avatar() ) ) {
+    if( !sees( here, critter_pos, critter.capabilities().requires_prompts ) ) {
         return false;
     }
 

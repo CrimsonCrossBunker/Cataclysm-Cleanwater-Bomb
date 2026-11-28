@@ -313,14 +313,13 @@ bool link_up_actor::compatible_extension( const item &cable, const item &selecte
 item_location link_up_actor::query_cable_extension( Character &who,
         const item_location &cable ) const
 {
-    avatar *you = who.as_avatar();
-    if( !you || !cable ) {
+    if( !who.capabilities().requires_prompts || !cable ) {
         return {};
     }
     const bool spool = cable->has_flag( flag_CABLE_SPOOL );
     return game_menus::inv::titled_filter_menu( [&]( const item & candidate ) {
         return cable && compatible_extension( *cable, candidate );
-    }, *you, spool ? _( "Extend which cable?" ) : _( "Extend with which cable?" ), -1,
+    }, who, spool ? _( "Extend which cable?" ) : _( "Extend with which cable?" ), -1,
     _( "You don't have a compatible cable." ) );
 }
 

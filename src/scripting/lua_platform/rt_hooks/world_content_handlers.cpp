@@ -359,7 +359,7 @@ void invoke_character_start_handler(
     payload["kind"] = std::string( kind );
     payload["definition_id"] = std::string( definition_id );
     payload["character"] = platform_creature_handle( *owner, character );
-    payload["is_avatar"] = character.is_avatar();
+    payload["is_avatar"] = character.capabilities().requires_prompts;
     if( const profession *selected = character.get_profession() ) {
         payload["profession_id"] = selected->ident().str();
     } else {

@@ -287,7 +287,7 @@ bool target_practice_activity_actor::get_round_qty()
 bool target_practice_activity_actor::get_trajectory( Character &who )
 {
     const int range = gun_loc->gun_range();
-    target_handler::trajectory traj = target_handler::mode_select_only( *who.as_avatar(), range );
+    target_handler::trajectory traj = target_handler::mode_select_only( who, range );
 
     if( traj.empty() ) {
         return false;

@@ -79,7 +79,7 @@ bool valid_insert_item( Character &who, item_location destination, item_location
 void start_item_insert( Character &who, const item_location &destination,
                         const drop_locations &items, bool reopen_menu, bool allow_nested, bool server_owned )
 {
-    if( who.is_avatar() && cata_mp::is_client_mode() && !server_owned ) {
+    if( who.capabilities().requires_prompts && cata_mp::is_client_mode() && !server_owned ) {
         cata_mp::client_start_insert( capture_insert_selection( who, destination, items, allow_nested ) );
         return;
     }

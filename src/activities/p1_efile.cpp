@@ -514,7 +514,7 @@ time_duration efile_activity_actor::charge_time( efile_action action_type )
 
 void efile_activity_actor::canceled( player_activity &act, Character &who )
 {
-    if( who.is_avatar() ) {
+    if( who.capabilities().requires_prompts ) {
         add_msg( m_info, _( "You stop processing the remaining devices." ) );
     } else {
         add_msg_if_player_sees( who, _( "%s stops processing devices." ),

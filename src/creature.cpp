@@ -23,9 +23,6 @@
 #include "point.h"
 #include "safe_reference.h"
 #include "talker.h"
-#include "talker_avatar.h"
-#include "talker_monster.h"
-#include "talker_npc.h"
 #include "type_id.h"
 #include "units.h"
 #include "veh_type.h"
@@ -214,7 +211,29 @@ void Creature::on_move( const tripoint_abs_ms &old_pos )
 {
     // Register a sprite glide from the old tile to the new one. Cheap and a no-op
     // when the option is off or in non-tiles builds; non-planar/teleport moves are filtered inside.
-    ccb::legacy_frontends::start_creature_move_anim_bridge( old_pos, pos_abs(), is_avatar() );
+    ccb::legacy_frontends::start_creature_move_anim_bridge(
+        old_pos, pos_abs(), capabilities().requires_prompts );
+}
+
+ccb::sim::ActorCapabilities Creature::capabilities() const
+{
+    return ccb::sim::ActorCapabilities::for_observer();
+}
+
+std::unique_ptr<talker> Creature::make_talker()
+{
+    debugmsg( "Invalid creature type %s.", get_name() );
+    return std::make_unique<talker>();
+}
+
+std::unique_ptr<const_talker> Creature::make_const_talker() const
+{
+    debugmsg( "Invalid creature type %s.", get_name() );
+    return std::make_unique<talker>();
+}
+
+void Creature::translocate( const std::set<tripoint_bub_ms> & )
+{
 }
 
 std::vector<std::string> Creature::get_grammatical_genders() const
@@ -372,29 +391,12 @@ tripoint_abs_omt Creature::pos_abs_omt() const
 
 std::unique_ptr<talker> get_talker_for( Creature &me )
 {
-    if( me.is_monster() ) {
-        return std::make_unique<talker_monster>( me.as_monster() );
-    } else if( me.is_npc() ) {
-        return std::make_unique<talker_npc>( me.as_npc() );
-    } else if( me.is_avatar() ) {
-        return std::make_unique<talker_avatar>( me.as_avatar() );
-    }
-    debugmsg( "Invalid creature type %s.", me.get_name() );
-    return std::make_unique<talker>();
+    return me.make_talker();
 }
 
 std::unique_ptr<const_talker> get_const_talker_for( const Creature &me )
 {
-    if( me.is_monster() ) {
-        return std::make_unique<talker_monster_const>( me.as_monster() );
-    } else if( me.is_npc() ) {
-        return std::make_unique<talker_npc_const>( me.as_npc() );
-    } else if( me.is_avatar() ) {
-        return std::make_unique<talker_avatar_const>( me.as_avatar() );
-    }
-
-    debugmsg( "Invalid creature type %s.", me.get_name() );
-    return std::make_unique<talker>();
+    return me.make_const_talker();
 }
 
 std::unique_ptr<talker> get_talker_for( Creature *me )

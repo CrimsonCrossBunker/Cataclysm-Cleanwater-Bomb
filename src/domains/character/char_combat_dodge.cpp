@@ -340,7 +340,7 @@ bool Character::uncanny_dodge()
 {
     map &here = get_map();
 
-    bool is_u = is_avatar();
+    bool is_u = capabilities().requires_prompts;
     bool seen = get_player_view().sees( here, *this );
 
     const units::energy trigger_cost = bio_uncanny_dodge->power_trigger;
@@ -507,7 +507,7 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
     }
 
     // Creature attacking an invisible player will remain aware of their location as long as they keep hitting something
-    if( is_avatar() && source->is_monster() && source->has_effect( effect_stumbled_into_invisible ) ) {
+    if( capabilities().requires_prompts && source->is_monster() && source->has_effect( effect_stumbled_into_invisible ) ) {
         source->as_monster()->stumble_invis( *this, false );
     }
 
@@ -518,7 +518,7 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
     bool u_see = get_player_view().sees( *here, *this );
     const units::energy trigger_cost_base = bio_ods->power_trigger;
     if( ccb::domains::character::has_active_bionic( *this,  bio_ods ) && get_power_level() > ( 5 * trigger_cost_base ) ) {
-        if( is_avatar() ) {
+        if( capabilities().requires_prompts ) {
             add_msg( m_good, _( "Your offensive defense system shocks %s in mid-attack!" ),
                      source->disp_name() );
         } else if( u_see ) {
@@ -537,7 +537,7 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
     if( !ccb::domains::character::wearing_something_on( *this,  bp_hit ) &&
         ( has_trait( trait_SPINES ) || has_trait( trait_QUILLS ) ) ) {
         int spine = rng( 1, has_trait( trait_QUILLS ) ? 20 : 8 );
-        if( !is_avatar() ) {
+        if( !capabilities().requires_prompts ) {
             if( u_see ) {
                 add_msg( _( "%1$s's %2$s puncture %3$s in mid-attack!" ), get_name(),
                          ( has_trait( trait_QUILLS ) ? _( "quills" ) : _( "spines" ) ),
@@ -555,7 +555,7 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
     }
     if( ( !ccb::domains::character::wearing_something_on( *this,  bp_hit ) ) && has_trait( trait_THORNS ) &&
         ( !source->has_weapon() ) ) {
-        if( !is_avatar() ) {
+        if( !capabilities().requires_prompts ) {
             if( u_see ) {
                 add_msg( _( "%1$s's %2$s scrape %3$s in mid-attack!" ), get_name(),
                          _( "thorns" ), source->disp_name() );
@@ -572,7 +572,7 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
         source->deal_damage( this, body_part_torso, thorn_damage );
     }
     if( ( !ccb::domains::character::wearing_something_on( *this,  bp_hit ) ) && has_trait( trait_CF_HAIR ) ) {
-        if( !is_avatar() ) {
+        if( !capabilities().requires_prompts ) {
             if( u_see ) {
                 add_msg( _( "%1$s gets a load of %2$s's %3$s stuck in!" ), source->disp_name(),
                          get_name(), _( "hair" ) );
@@ -605,7 +605,7 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
         }
 
         if( stability_roll() < dice( rolls, 10 ) ) {
-            if( !is_avatar() ) {
+            if( !capabilities().requires_prompts ) {
                 if( u_see ) {
                     add_msg( _( "%1$s loses their balance while being hit!" ), get_name() );
                 }

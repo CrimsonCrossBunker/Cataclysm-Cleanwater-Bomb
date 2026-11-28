@@ -165,7 +165,7 @@ bool trapfunc::thin_ice( const tripoint_bub_ms &p, Creature *c, item * )
         return false;
     }
 
-    if( !c->is_avatar() ) {
+    if( !c->capabilities().requires_prompts ) {
         monster *mon = dynamic_cast<monster *>( c );
         if( mon && ( mon->has_flag( mon_flag_AQUATIC ) || mon->has_flag( mon_flag_FLIES ) ) ) {
             return false;
@@ -211,7 +211,7 @@ bool trapfunc::thick_ice( const tripoint_bub_ms &, Creature *c, item * )
         return false;
     }
 
-    if( !c->is_avatar() ) {
+    if( !c->capabilities().requires_prompts ) {
         monster *mon = dynamic_cast<monster *>( c );
         if( mon && ( mon->has_flag( mon_flag_AQUATIC ) || mon->has_flag( mon_flag_FLIES ) ) ) {
             return false;
@@ -333,7 +333,7 @@ static void mount_step_on_trap_make_slow_give_msg( monster *z, const tripoint_bu
     if( !rider ) {
         rider = &get_player_character();
     }
-    if( rider->is_avatar() ) {
+    if( rider->capabilities().requires_prompts ) {
         //~Player with an animal mount. e.g. "Your horse stepped on a spiked board!"
         add_msg( m_warning, _( "Your %s stepped on a %s!" ), z->get_name(), here.tr_at( p ).name() );
     } else {
@@ -382,7 +382,7 @@ bool trapfunc::board( const tripoint_bub_ms &p, Creature *c, item * )
     if( x_in_y( c->get_weight() / 1_kilogram, 100 ) ) {
         // destroy trap
         here.remove_trap( p );
-        if( !c->is_avatar() ) {
+        if( !c->capabilities().requires_prompts ) {
             add_msg_if_player_sees( p, _( "%s destroys a %s as they move over it!" ),
                                     c->disp_name( false, true ), trap_name );
         } else {
@@ -423,7 +423,7 @@ bool trapfunc::caltrops( const tripoint_bub_ms &p, Creature *c, item * )
     if( x_in_y( c->get_weight() / 1_kilogram, 200 ) ) {
         // destroy trap
         here.remove_trap( p );
-        if( !c->is_avatar() ) {
+        if( !c->capabilities().requires_prompts ) {
             add_msg_if_player_sees( p, _( "%s destroys a %s as they move over it!" ),
                                     c->disp_name( false, true ), trap_name );
         } else {
@@ -525,7 +525,7 @@ bool trapfunc::tripwire( const tripoint_bub_ms &p, Creature *c, item * )
             you->setpos( here, random_entry( valid ) );
         }
         you->mod_moves( -you->get_speed() * 1.5 );
-        if( c->is_avatar() ) {
+        if( c->capabilities().requires_prompts ) {
             g->update_map( player_character );
         }
         if( !you->is_mounted() ) {
@@ -877,7 +877,7 @@ bool trapfunc::snare_species( const tripoint_bub_ms &p, Creature *critter, item 
         if( critter->has_effect( effect_ridden ) ) {
             add_msg( m_warning, _( "Your %1$s is caught by a %2$s!" ), critter->get_name(), laid_trap.name() );
         }
-        if( !critter->is_avatar() ) {
+        if( !critter->capabilities().requires_prompts ) {
             add_msg_if_player_sees( p, _( "%1$s is caught by a %2$s!" ), critter->get_name(),
                                     laid_trap.name() );
         }
@@ -1310,7 +1310,7 @@ bool trapfunc::lava( const tripoint_bub_ms &p, Creature *c, item * )
 static bool query_for_item( const Character *pl, const itype_id &itemname, const char *que )
 {
     return pl->has_amount( itemname, 1 ) &&
-           ( !pl->is_avatar() || ccb::legacy_frontends::menus::confirm_gameplay_yn(
+           ( !pl->capabilities().requires_prompts || ccb::legacy_frontends::menus::confirm_gameplay_yn(
                  "trapfunc::query_for_item", que ) );
 }
 
@@ -1353,7 +1353,7 @@ static bool sinkhole_safety_roll( Character &you, const itype_id &itemname, cons
         you.add_msg_player_or_npc( m_good, _( "You pull yourself to safety!" ),
                                    _( "<npcname> steps on a sinkhole, but manages to pull themselves to safety." ) );
         you.setpos( here, random_entry( safe ) );
-        if( you.is_avatar() ) {
+        if( you.capabilities().requires_prompts ) {
             g->update_map( you );
         }
 
@@ -1413,7 +1413,7 @@ bool trapfunc::temple_flood( const tripoint_bub_ms &p, Creature *c, item * )
         return false;
     }
     // Monsters and npcs are completely ignored here, should they?
-    if( c->is_avatar() ) {
+    if( c->capabilities().requires_prompts ) {
         add_msg( m_warning, _( "You step on a loose tile, and water starts to flood the room!" ) );
         tripoint_bub_ms tmp = p;
         int &i = tmp.x();
@@ -1438,7 +1438,7 @@ bool trapfunc::temple_toggle( const tripoint_bub_ms &p, Creature *c, item * )
         return false;
     }
     // Monsters and npcs are completely ignored here, should they?
-    if( c->is_avatar() ) {
+    if( c->capabilities().requires_prompts ) {
         add_msg( _( "You hear the grinding of shifting rock." ) );
         map &here = get_map();
         const ter_id &type = here.ter( p );
@@ -1568,7 +1568,7 @@ bool trapfunc::hum( const tripoint_bub_ms &p, Creature *, item * )
 
 bool trapfunc::shadow( const tripoint_bub_ms &p, Creature *c, item * )
 {
-    if( c == nullptr || !c->is_avatar() ) {
+    if( c == nullptr || !c->capabilities().requires_prompts ) {
         return false;
     }
     map &here = get_map();

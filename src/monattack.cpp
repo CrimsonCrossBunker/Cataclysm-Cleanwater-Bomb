@@ -208,7 +208,7 @@ bool mattack::riotbot( monster *z )
     const int dist = rl_dist( z_pos, target_pos );
 
     // We need empty hands to arrest
-    if( foe && foe->is_avatar() && !foe->is_armed() ) {
+    if( foe && foe->capabilities().requires_prompts && !foe->is_armed() ) {
 
         sounds::sound( z_pos, 15, sounds::sound_t::electronic_speech,
                        _( "Please stay in place, citizen, do not make any movements!" ), false, "speech",

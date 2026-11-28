@@ -663,7 +663,7 @@ std::optional<tripoint_bub_ms> game::point_selection_menu( const std::vector<tri
 }
 namespace cata_event_dispatch
 {
-void avatar_moves( const tripoint_abs_ms &old_abs_pos, avatar &u, const map &m )
+void avatar_moves( const tripoint_abs_ms &old_abs_pos, Character &u, const map &m )
 {
     character_moves( old_abs_pos, u, m );
 }
@@ -677,7 +677,7 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
     if( who.is_mounted() ) {
         mount_type = who.body_state().mounted_creature->type->id;
     }
-    if( who.is_avatar() ) {
+    if( who.capabilities().requires_prompts ) {
         get_event_bus().send<event_type::avatar_moves>( mount_type, m.ter( new_pos ).id(),
                 who.current_movement_mode(), who.is_underwater(), new_pos.z() );
     }
@@ -693,7 +693,7 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
         overmapbuffer &omb = overmap_buffer;
         const oter_id &cur_ter = omb.ter( new_abs_omt );
         const oter_id &past_ter = omb.ter( old_abs_omt );
-        if( who.is_avatar() ) {
+        if( who.capabilities().requires_prompts ) {
             get_event_bus().send<event_type::avatar_enters_omt>( new_abs_omt.raw(), cur_ter );
             omb.add_extra_note( new_abs_omt );
         }

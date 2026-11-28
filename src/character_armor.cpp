@@ -132,7 +132,7 @@ int Character::get_env_resist( bodypart_id bp ) const
 
 void destroyed_armor_msg( Character &who, const std::string &pre_damage_name )
 {
-    if( who.is_avatar() ) {
+    if( who.capabilities().requires_prompts ) {
         get_memorial().add(
             //~ %s is armor name
             pgettext( "memorial_male", "Worn %s was completely destroyed." ),
@@ -377,7 +377,7 @@ bool ccb::domains::character::ablative_armor_absorb( Character &char_self,  dama
                     }
                     char_self.add_msg_if_player( m_bad, format_string, pre_damage_name, damage_verb );
 
-                    if( char_self.is_avatar() ) {
+                    if( char_self.capabilities().requires_prompts ) {
                         SCT.add( char_self.pos_bub( here ).xy().raw(), direction::NORTH, remove_color_tags( pre_damage_name ),
                                  m_neutral,
                                  damage_verb,
@@ -444,7 +444,7 @@ void ccb::domains::character::describe_damage( const Character &char_self,  dama
                                 _( "Your %1$s is %2$s further!" ) : _( "Your %1$s is %2$s!" );
     char_self.add_msg_if_player( m_bad, format_string, pre_damage_name, damage_verb );
     //item is damaged
-    if( char_self.is_avatar() ) {
+    if( char_self.capabilities().requires_prompts ) {
         SCT.add( char_self.pos_bub( here ).xy().raw(), direction::NORTH, remove_color_tags( pre_damage_name ),
                  m_neutral,
                  damage_verb,

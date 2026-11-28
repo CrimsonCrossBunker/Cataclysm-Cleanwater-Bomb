@@ -348,6 +348,7 @@ class game
         void draw_ter( const tripoint_bub_ms &center, bool looking = false, bool draw_sounds = true );
         // Lazy (re)activation of zone sort viewport lock after load or initial setup.
         void try_activate_zone_sort_viewport();
+        bool is_primary_player( const Creature &c ) const;
 
         class draw_callback_t
         {
@@ -1551,7 +1552,7 @@ namespace cata_event_dispatch
 // @param p The point the avatar moved from in absolute coordinates
 // @param u The avatar (should have already moved to the new pos)
 // @param m The map the avatar is moving on
-void avatar_moves( const tripoint_abs_ms &old_abs_pos, avatar &u, const map &m );
+void avatar_moves( const tripoint_abs_ms &old_abs_pos, Character &u, const map &m );
 void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const map &m );
 } // namespace cata_event_dispatch
 

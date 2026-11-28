@@ -111,7 +111,7 @@ void hash_trade_faction_inputs( std::uint64_t &value, const Character &party )
 void hash_trade_npc_inputs( std::uint64_t &value, const Character &party )
 {
     hash_trade_part( value, party.is_npc() ? "npc" :
-                     party.is_avatar() ? "avatar" : "character" );
+                     party.capabilities().requires_prompts ? "avatar" : "character" );
     hash_trade_integer( value, party.get_int() );
     hash_trade_integer( value, party.get_skill_level( skill_speech ) );
     if( const npc *entry = party.as_npc() ) {
@@ -292,7 +292,7 @@ std::optional<game_handle_error> resolve_trade_participant(
             "trade participants require an exact avatar, Character, or NPC handle"
         };
     }
-    if( subtype == "avatar" && result->as_avatar() == nullptr ) {
+    if( subtype == "avatar" && !result->capabilities().requires_prompts ) {
         return game_handle_error{
             "wrong_subtype", "The trade participant is not the exact avatar subtype"
         };
@@ -302,7 +302,7 @@ std::optional<game_handle_error> resolve_trade_participant(
             "wrong_subtype", "The trade participant is not the exact NPC subtype"
         };
     }
-    if( subtype == "character" && ( result->is_avatar() || result->is_npc() ) ) {
+    if( subtype == "character" && result->capabilities().is_character_archetype() ) {
         return game_handle_error{
             "wrong_subtype", "The trade participant is not the exact Character subtype"
         };

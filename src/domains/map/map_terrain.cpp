@@ -444,7 +444,7 @@ void map::refresh_terrain_cache( const tripoint_bub_ms &p, const ter_t &old_t,
 void map::kill_creature( const tripoint_bub_ms &p, bool remove_corpse )
 {
     Creature *tmp_critter = get_creature_tracker().creature_at( get_abs( p ), true );
-    if( tmp_critter && !tmp_critter->is_avatar() ) {
+    if( tmp_critter && !tmp_critter->capabilities().requires_prompts ) {
         if( remove_corpse ) {
             if( monster *mon = tmp_critter->as_monster(); mon != nullptr ) {
                 mon->death_drops = false;

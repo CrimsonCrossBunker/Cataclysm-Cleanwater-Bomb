@@ -257,7 +257,7 @@ void ccb::domains::character::update_needs( Character &char_self,  int rate_mult
         }
     }
 
-    if( char_self.is_avatar() && wasnt_sleepinessd && char_self.get_sleepiness() > sleepiness_levels::DEAD_TIRED &&
+    if( char_self.capabilities().requires_prompts && wasnt_sleepinessd && char_self.get_sleepiness() > sleepiness_levels::DEAD_TIRED &&
         !lying ) {
         if( !char_self.mind().activity ) {
             char_self.add_msg_if_player( m_warning, _( "You're feeling tired.  %s to lie down for sleep." ),
@@ -306,7 +306,7 @@ needs_rates ccb::domains::character::calc_needs_rates( const Character &char_sel
 
     rates.kcal = ccb::domains::character::get_bmr( char_self );
 
-    add_msg_debug_if( char_self.is_avatar(), debugmode::DF_CHAR_CALORIES, "Metabolic rate: %.2f", rates.hunger );
+    add_msg_debug_if( char_self.capabilities().requires_prompts, debugmode::DF_CHAR_CALORIES, "Metabolic rate: %.2f", rates.hunger );
 
     static const std::string player_thirst_rate( "PLAYER_THIRST_RATE" );
     rates.thirst = get_option< float >( player_thirst_rate );

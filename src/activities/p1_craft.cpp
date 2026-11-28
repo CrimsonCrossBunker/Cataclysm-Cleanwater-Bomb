@@ -568,7 +568,7 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
             return;
         }
         if( rec.is_practice() && !is_long && craft.get_making_batch_size() == 1 ) {
-            if( crafter.is_avatar() ) {
+            if( crafter.capabilities().requires_prompts ) {
                 const std::string prompt_msg = _( "Keep practicing until proficiency increases?" );
                 if( ccb::legacy_frontends::menus::confirm_item_yn(
                         "p1_craft::keep_practicing", prompt_msg ) ) {
@@ -593,7 +593,7 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
             if( server_owned ) {
                 input_needed = "practice_stop";
                 return;
-            } else if( crafter.is_avatar() ) {
+            } else if( crafter.capabilities().requires_prompts ) {
                 const std::string prompt_msg = _( "Your proficiency has increased.  Stop practicing?" );
                 if( ccb::legacy_frontends::menus::confirm_item_yn(
                         "p1_craft::stop_practicing", prompt_msg ) ) {

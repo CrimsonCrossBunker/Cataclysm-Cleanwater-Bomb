@@ -545,7 +545,7 @@ void handle_weather_effects( const weather_type_id &w )
             }
             const swap_map context( *terrain );
             if( Character *player = actor.as_character();
-                player && ( player->is_avatar() || g->player_controls().is_claimed( *player ) ) ) {
+                player && ( player->capabilities().requires_prompts || g->player_controls().is_claimed( *player ) ) ) {
                 apply_weather_to_player( *terrain, w, *player );
             }
             terrain->maybe_apply_field_effect( w->passive_effect, actor );

@@ -286,7 +286,7 @@ void map::maybe_trigger_prox_trap( const tripoint_bub_ms &pos, Creature &c,
         return;
     }
 
-    if( tr.has_flag( json_flag_AVATAR_ONLY ) && !c.is_avatar() ) {
+    if( tr.has_flag( json_flag_AVATAR_ONLY ) && !c.capabilities().requires_prompts ) {
         return;
     }
 
@@ -319,7 +319,7 @@ void map::maybe_trigger_trap( const tripoint_bub_ms &pos, Creature &c, const boo
         return;
     }
 
-    if( tr.has_flag( json_flag_AVATAR_ONLY ) && !c.is_avatar() ) {
+    if( tr.has_flag( json_flag_AVATAR_ONLY ) && !c.capabilities().requires_prompts ) {
         return;
     }
 

@@ -1544,11 +1544,7 @@ void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
 
 void spell_effect::translocate( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    avatar *you = caster.as_avatar();
-    if( you == nullptr ) {
-        return;
-    }
-    you->translocators.translocate( spell_effect_area( sp, target, caster ) );
+    caster.translocate( spell_effect_area( sp, target, caster ) );
 }
 
 void spell_effect::none( const spell &sp, Creature &, const tripoint_bub_ms & )
@@ -1610,7 +1606,7 @@ void spell_effect::explosion( const spell &sp, Creature &caster, const tripoint_
 
 void spell_effect::flashbang( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    explosion_handler::flashbang( target, caster.is_avatar() &&
+    explosion_handler::flashbang( target, caster.capabilities().requires_prompts &&
                                   !sp.is_valid_target( spell_target::self ) ? &caster : nullptr, sp.aoe( caster ) );
 }
 
@@ -1633,12 +1629,11 @@ void spell_effect::mod_moves( const spell &sp, Creature &caster, const tripoint_
 
 void spell_effect::map( const spell &sp, Creature &caster, const tripoint_bub_ms & )
 {
-    const avatar *you = caster.as_avatar();
-    if( !you ) {
+    if( !caster.capabilities().requires_prompts ) {
         // revealing the map only makes sense for the avatar
         return;
     }
-    const tripoint_abs_omt center = you->pos_abs_omt();
+    const tripoint_abs_omt center = caster.pos_abs_omt();
     overmap_buffer.reveal( center.xy(), sp.aoe( caster ), center.z() );
 }
 
@@ -1952,13 +1947,13 @@ void spell_effect::dash( const spell &sp, Creature &caster, const tripoint_bub_m
     for( const tripoint_bub_ms &local_point : trajectory_local ) {
         trajectory.push_back( here.get_abs( local_point ) );
     }
-    avatar *caster_you = caster.as_avatar();
+    const bool is_local_player = caster.capabilities().requires_prompts;
     tripoint_abs_ms last_reached = source_abs;
     // save the amount of moves the caster has so we can restore them after the dash
     const int cur_moves = caster.get_moves();
     creature_tracker &creatures = get_creature_tracker();
     for( const tripoint_abs_ms &step : trajectory ) {
-        if( caster_you != nullptr ) {
+        if( is_local_player ) {
             const tripoint_bub_ms next = here.get_bub( step );
             if( !here.inbounds( next ) ||
                 !here.valid_move( here.get_bub( last_reached ), next, false, true ) ||
@@ -1970,7 +1965,7 @@ void spell_effect::dash( const spell &sp, Creature &caster, const tripoint_bub_m
         }
         last_reached = step;
     }
-    if( caster_you != nullptr && last_reached != source_abs ) {
+    if( is_local_player && last_reached != source_abs ) {
         // A leap crosses unsupported tiles in flight. Walking each tile opens
         // the ledge menu, whose climb action can move the caster off the path
         // before the remaining steps run. Apply gravity and landing effects
@@ -1982,7 +1977,7 @@ void spell_effect::dash( const spell &sp, Creature &caster, const tripoint_bub_m
 
     tripoint_bub_ms far_target;
     calc_ray_end( direction, sp.aoe( caster ),
-                  caster_you != nullptr ? caster.pos_bub() : here.get_bub( last_reached ),
+                  is_local_player ? caster.pos_bub() : here.get_bub( last_reached ),
                   far_target );
 
     spell_effect::override_parameters params( sp, caster );

@@ -38,9 +38,21 @@ struct ActorCapabilities {
     bool requires_prompts = false;
 
     static ActorCapabilities for_humanoid_character() noexcept;
+    static ActorCapabilities for_remote_player() noexcept;
+    static ActorCapabilities for_autonomous_npc() noexcept;
     static ActorCapabilities for_monster( bool opens_doors, bool climbs,
                                           bool swims, bool bashes, bool flies ) noexcept;
     static ActorCapabilities for_observer() noexcept;
+
+    constexpr bool is_character_archetype() const noexcept {
+        return archetype == ActorArchetype::character;
+    }
+    constexpr bool is_monster_archetype() const noexcept {
+        return archetype == ActorArchetype::monster;
+    }
+    constexpr bool is_ai_controlled() const noexcept {
+        return !controllable_by_player;
+    }
 
     bool operator==( const ActorCapabilities &other ) const noexcept;
     bool operator!=( const ActorCapabilities &other ) const noexcept;

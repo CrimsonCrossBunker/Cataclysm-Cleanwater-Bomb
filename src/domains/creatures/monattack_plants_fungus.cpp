@@ -523,7 +523,7 @@ bool mattack::fungus_bristle( monster *z )
         return false;
     }
 
-    game_message_type msg_type = target->is_avatar() ? m_warning : m_neutral;
+    game_message_type msg_type = target->capabilities().requires_prompts ? m_warning : m_neutral;
 
     add_msg_if_player_sees( *z, msg_type, _( "The %1$s swipes at %2$s with a barbed tendril!" ),
                             z->name(), target->disp_name() );

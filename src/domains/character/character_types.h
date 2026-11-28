@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "calendar.h"
+#include "coordinates.h"
 #include "damage.h"
 #include "enums.h"
 #include "global_vars.h"
@@ -436,6 +437,15 @@ struct CharacterCraftRollData {
     float center;
     float stddev;
     float final_difficulty;
+};
+
+struct zone_sort_viewport_t {
+    bool active = false;
+    tripoint_abs_ms center;
+    int target_zoom = 0;
+    int saved_zoom = 0;
+    tripoint_abs_ms bbox_min;
+    tripoint_abs_ms bbox_max;
 };
 
 } // namespace ccb::domains::character

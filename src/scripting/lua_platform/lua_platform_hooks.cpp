@@ -123,7 +123,7 @@ native_callback_talker snapshot_native_callback_talker( const const_talker &valu
     result.pos = value.pos_abs();
     if( const Creature *creature = value.get_const_creature() ) {
         result.entity = native_callback_entity( creature );
-        result.kind = creature->is_avatar() ? "avatar" :
+        result.kind = creature->capabilities().requires_prompts ? "avatar" :
                       creature->is_npc() ? "npc" :
                       creature->is_monster() ? "monster" : "creature";
         if( const Character *character = creature->as_character() ) {

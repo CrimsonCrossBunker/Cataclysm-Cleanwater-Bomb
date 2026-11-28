@@ -409,7 +409,7 @@ void repair_activity_actor::do_turn( player_activity &act, Character &who )
 {
     if( waiting ) {
         act.moves_left = 1;
-        if( who.is_avatar() && !cata_mp::is_client_mode() ) {
+        if( who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) {
             run_local( who );
         } else {
             who.set_moves( 0 );
@@ -529,7 +529,7 @@ void repair_activity_actor::finish( player_activity &act, Character &who )
         preferred_target.reset();
     }
     act.moves_left = waiting ? 1 : tool->action->move_cost;
-    if( waiting && who.is_avatar() && !cata_mp::is_client_mode() ) {
+    if( waiting && who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) {
         run_local( who );
     }
 }
@@ -764,7 +764,7 @@ std::optional<vehicle_control_selection> query_vehicle_repair( Character &who, m
 bool query_mounted_repair( Character &who, const item &tool, const tripoint_bub_ms &position,
                            const std::string &method )
 {
-    if( !who.is_avatar() ) {
+    if( !who.capabilities().requires_prompts ) {
         return false;
     }
     map &here = get_map();

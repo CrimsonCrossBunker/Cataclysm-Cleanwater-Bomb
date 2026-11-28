@@ -157,7 +157,7 @@ void register_character_query_services(
         if( !character ) {
             return make_game_error_result( state, *error );
         }
-        const bool opened = character->is_avatar();
+        const bool opened = character->capabilities().requires_prompts;
         if( opened ) {
             get_avatar().talk_to( get_talker_for( std::vector<std::string> { topic } ),
                                   false, false, true );
@@ -413,7 +413,7 @@ void register_character_query_services(
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        const bool is_avatar = character->is_avatar();
+        const bool is_avatar = character->capabilities().requires_prompts;
         if( is_avatar ) {
             get_memorial().add( male, female );
         }

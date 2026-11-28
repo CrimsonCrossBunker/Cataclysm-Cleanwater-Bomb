@@ -106,10 +106,10 @@ void Creature::add_effect( const effect_source &source, const efftype_id &eff_id
             if( e.get_int_dur_factor() > 0_turns ) {
                 // Set intensity if value is given
             } else if( intensity > 0 ) {
-                e.set_intensity( intensity, is_avatar() );
+                e.set_intensity( intensity, capabilities().requires_prompts );
                 // Else intensity uses the type'd step size if it already exists
             } else if( e.get_int_add_val() != 0 ) {
-                e.mod_intensity( e.get_int_add_val(), is_avatar() );
+                e.mod_intensity( e.get_int_add_val(), capabilities().requires_prompts );
             }
             // Bound new effect intensity by [1, max intensity]
             e.clamp_intensity();
@@ -135,7 +135,7 @@ void Creature::add_effect( const effect_source &source, const efftype_id &eff_id
         ( *effects )[eff_id][bp] = e;
         if( Character *ch = as_character() ) {
             get_event_bus().send<event_type::character_gains_effect>( ch->getID(), bp.id(), eff_id, intensity );
-            if( is_avatar() ) {
+            if( capabilities().requires_prompts ) {
                 eff_id->add_apply_msg( e.get_intensity() );
             }
         }
@@ -227,7 +227,7 @@ bool Creature::remove_effect( const efftype_id &eff_id, const bodypart_id &bp )
     const effect_type &type = eff_id.obj();
 
     if( Character *ch = as_character() ) {
-        if( is_avatar() ) {
+        if( capabilities().requires_prompts ) {
             if( !type.get_remove_message().empty() ) {
                 add_msg( type.lose_game_message_type( get_effect( eff_id, bp.id() ).get_intensity() ),
                          type.get_remove_message() );
@@ -470,7 +470,7 @@ void Creature::process_effects()
             effect &e = _it.second;
             const int prev_int = e.get_intensity();
             // Run decay effects, marking effects for removal as necessary.
-            e.decay( rem_ids, rem_bps, calendar::turn, is_avatar(), *effects );
+            e.decay( rem_ids, rem_bps, calendar::turn, capabilities().requires_prompts, *effects );
 
             if( e.get_intensity() != prev_int && e.get_duration() > 0_turns ) {
                 on_effect_int_change( e.get_id(), e.get_intensity(), e.get_bp() );
@@ -479,7 +479,7 @@ void Creature::process_effects()
             const bool reduced = resists_effect( e );
             if( e.kill_roll( reduced, is_monster() ) ) {
                 add_msg_if_player( m_bad, e.get_death_message() );
-                if( const auto event = e.death_event(); is_avatar() && event ) {
+                if( const auto event = e.death_event(); capabilities().requires_prompts && event ) {
                     std::map<std::string, cata_variant> event_data;
                     std::pair<std::string, cata_variant> data_obj( "character",
                             cata_variant::make<cata_variant_type::character_id>( as_character()->getID() ) );

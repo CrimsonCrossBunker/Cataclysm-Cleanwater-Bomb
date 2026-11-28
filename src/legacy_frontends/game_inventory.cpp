@@ -1040,10 +1040,10 @@ static std::string get_consume_needs_hint( Character &you )
     hint.append( string_format( "%s %s", _( "Weight:" ), display::weight_string( you ) ) );
     hint.append( string_format( " %s ", LINE_XOXO_S ) );
 
-    int kcal_ingested_today = you.as_avatar()->get_daily_ingested_kcal( false );
-    int kcal_ingested_yesterday = you.as_avatar()->get_daily_ingested_kcal( true );
-    int kcal_spent_today = you.as_avatar()->get_daily_spent_kcal( false );
-    int kcal_spent_yesterday = you.as_avatar()->get_daily_spent_kcal( true );
+    int kcal_ingested_today = you.get_daily_ingested_kcal( false );
+    int kcal_ingested_yesterday = you.get_daily_ingested_kcal( true );
+    int kcal_spent_today = you.get_daily_spent_kcal( false );
+    int kcal_spent_yesterday = you.get_daily_spent_kcal( true );
     bool has_fitness_band =  you.cache_has_item_with( json_flag_CALORIE_BURN ) ||
                              you.has_flag( json_flag_CALORIE_BURN );
     bool has_tracker = has_fitness_band || you.cache_has_item_with( json_flag_CALORIES_INTAKE ) ||
@@ -1697,7 +1697,7 @@ class ebookread_inventory_preset : public read_inventory_preset
 
 item_location game_menus::inv::read( Character &you )
 {
-    const std::string msg = you.is_avatar() ?
+    const std::string msg = you.capabilities().requires_prompts ?
                             string_format( _( "%1$s have nothing to read." ), you.disp_name( false, true ) ) :
                             string_format( _( "%1$s has nothing to read." ), you.disp_name( false, true ) );
     return inv_internal( you, read_inventory_preset( you ), _( "Read" ), 1, msg, "", item_location(),
@@ -1707,7 +1707,7 @@ item_location game_menus::inv::read( Character &you )
 item_location game_menus::inv::ebookread( Character &you, item_location &ereader )
 {
     const std::string none_message =
-        you.is_avatar() ?
+        you.capabilities().requires_prompts ?
         string_format( _( "%1$s have nothing to read." ), you.disp_name( false, true ) ) :
         string_format( _( "%1$s has nothing to read." ), you.disp_name( false, true ) );
 
@@ -5861,8 +5861,10 @@ void creature_ui::draw( const Creature &c, const catacurses::window &w,
 int creature_ui::print_info( const Creature &c, const catacurses::window &w, int vStart,
                              int vLines, int column )
 {
-    if( const avatar *a = c.as_avatar() ) {
-        return print_avatar_info( *a, w, vStart, vLines, column );
+    if( const Character *ch = c.as_character() ) {
+        if( ch->capabilities().requires_prompts ) {
+            return print_avatar_info( *ch, w, vStart, vLines, column );
+        }
     }
     if( const npc *n = c.as_npc() ) {
         return print_npc_info( *n, w, vStart, vLines, column );
@@ -5873,7 +5875,7 @@ int creature_ui::print_info( const Creature &c, const catacurses::window &w, int
     return vStart;
 }
 
-int creature_ui::print_avatar_info( const avatar &a, const catacurses::window &w, int vStart, int,
+int creature_ui::print_avatar_info( const Character &a, const catacurses::window &w, int vStart, int,
                                     int column )
 {
     return vStart + fold_and_print( w, point( column, vStart ), getmaxx( w ) - column - 1, c_dark_gray,

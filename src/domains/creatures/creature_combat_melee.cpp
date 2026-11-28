@@ -367,9 +367,7 @@ void Creature::longpull( const std::string &name, const tripoint_bub_ms &p )
     if( one_in( clamp<int>( odds * odds, 1, 1000 ) ) ) {
         add_msg_if_player( m_good, _( "You pull %1$s towards you with your %2$s!" ), c->disp_name(),
                            name );
-        if( c->is_avatar() ) {
-            add_msg( m_warning, _( "%1$s pulls you in with their %2$s!" ), disp_name( false, true ), name );
-        }
+        c->add_msg_if_player( m_warning, _( "%1$s pulls you in with their %2$s!" ), disp_name( false, true ), name );
         c->move_to( tripoint_abs_ms( line_to( pos_abs().raw(), c->pos_abs().raw(), 0,
                                               0 ).front() ) );
         c->add_effect( effect_stunned, 1_seconds );
@@ -377,9 +375,7 @@ void Creature::longpull( const std::string &name, const tripoint_bub_ms &p )
     } else {
         add_msg_if_player( m_bad, _( "%s weight makes it difficult to pull towards you." ),
                            c->disp_name( true, true ) );
-        if( c->is_avatar() ) {
-            add_msg( m_info, _( "%1s tries to pull you in, but you resist!" ), disp_name( false, true ) );
-        }
+        c->add_msg_if_player( m_info, _( "%1s tries to pull you in, but you resist!" ), disp_name( false, true ) );
     }
 }
 

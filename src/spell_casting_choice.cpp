@@ -77,7 +77,7 @@ bool valid_spell_casting_choice( Character &who, const spell &selected,
 
 std::optional<spell_casting_choice> spell_casting_prompt::query( Character &who ) const
 {
-    if( !who.is_avatar() || !preview.id().is_valid() ) {
+    if( !who.capabilities().requires_prompts || !preview.id().is_valid() ) {
         return std::nullopt;
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );

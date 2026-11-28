@@ -676,7 +676,7 @@ bool can_examine_at( map &here, const tripoint_bub_ms &p, bool with_pickup )
     }
 
     Creature *c = get_creature_tracker().creature_at( p );
-    if( c != nullptr && !c->is_avatar() ) {
+    if( c != nullptr && !c->capabilities().requires_prompts ) {
         return true;
     }
 
@@ -727,7 +727,7 @@ bool can_interact_at( action_id action, map &here, const tripoint_bub_ms &p )
             return here.is_bashable( p );
         case ACTION_CHAT: {
             Creature *c = get_creature_tracker().creature_at( p );
-            return c != nullptr && !c->is_avatar() && get_avatar().sees( here, p );
+            return c != nullptr && !c->capabilities().requires_prompts && get_avatar().sees( here, p );
         }
         default:
             return false;

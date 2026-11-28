@@ -118,7 +118,7 @@ bool character_martial_arts::pick_style( Character &you )
     if( !lifetime || !choice || !valid_martial_style_choice( you, *choice ) ) {
         return false;
     }
-    if( you.is_avatar() && cata_mp::is_client_mode() ) {
+    if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
         return cata_mp::client_select_martial_style( *choice );
     }
     return execute_martial_style_choice( you, *choice );

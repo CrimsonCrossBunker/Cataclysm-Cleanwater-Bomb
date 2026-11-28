@@ -336,7 +336,7 @@ void Character::assign_activity( const player_activity &act )
     }
 
 #ifdef MP_ENABLED
-    if( is_avatar() && cata_mp::is_client_mode() && mind_.activity ) {
+    if( capabilities().requires_prompts && cata_mp::is_client_mode() && mind_.activity ) {
         cata_mp::set_client_turn_activity( mind_.activity.id().str() );
         cata_mp::client_send_activity_start( mind_.activity.id().str() );
     }
@@ -452,7 +452,7 @@ void Character::fall_asleep()
     }
     if( has_active_mutation( trait_HIBERNATE ) &&
         get_kcal_percent() > 0.8f ) {
-        if( is_avatar() ) {
+        if( capabilities().requires_prompts ) {
             get_memorial().add( pgettext( "memorial_male", "Entered hibernation." ),
                                 pgettext( "memorial_female", "Entered hibernation." ) );
         }

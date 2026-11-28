@@ -102,7 +102,7 @@ void move_items_activity_actor::do_turn( player_activity &act, Character &who )
         item newit = leftovers;
 
         if( newit.is_owned_by( who, true ) ||
-            ( ( who.is_avatar() || ccb::domains::character::is_player_controlled( who ) ) &&
+            ( who.capabilities().controllable_by_player &&
               who.get_value( "THIEF_MODE" ).str() == "THIEF_STEAL" ) ) {
             // There are two distinct reasons we could get here:
             //
@@ -239,7 +239,7 @@ void pickup_activity_actor::do_turn( player_activity &, Character &who )
 
     // False indicates that the player canceled pickup when met with some prompt
     const bool keep_going = Pickup::do_pickup( who, target_items, quantities, autopickup,
-        stash_successful, info, who.is_avatar() ? Pickup::interaction::interactive :
+        stash_successful, info, who.capabilities().requires_prompts ? Pickup::interaction::interactive :
         Pickup::interaction::unattended );
 
     // If there are items left we ran out of moves, so continue the activity
@@ -251,7 +251,7 @@ void pickup_activity_actor::do_turn( player_activity &, Character &who )
 
         cancel_pickup( who );
 
-        if( !keep_going && who.is_avatar() ) {
+        if( !keep_going && who.capabilities().requires_prompts ) {
             // The user canceled the activity, so we're done
             // AIM might have more pickup activities pending, also cancel them.
             // TODO: Move this to advanced inventory instead of hacking it in here

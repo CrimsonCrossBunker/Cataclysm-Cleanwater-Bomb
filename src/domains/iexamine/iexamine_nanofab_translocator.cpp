@@ -405,11 +405,10 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
 
         switch( ret ) {
             case TELEPORT: {
-                avatar *av = you.as_avatar();
-                if( av == nullptr ) {
+                if( !you.capabilities().requires_prompts ) {
                     return;
                 }
-                av->translocators.translocate( { you.pos_bub() } );
+                you.translocate( { you.pos_bub() } );
                 break;
             }
             case ADJUST_ACTIVATION: {

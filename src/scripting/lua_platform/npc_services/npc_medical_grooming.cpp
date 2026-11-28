@@ -74,7 +74,7 @@ bool owns_dialogue_service( ::dialogue *conversation, const Character &owner )
     if( conversation && mission_dialogue::resolve_dialogue_character( *conversation ) != &owner ) {
         return false;
     }
-    return owner.is_avatar() || ( conversation && owner.has_native_player_control() );
+    return owner.capabilities().requires_prompts || ( conversation && owner.has_native_player_control() );
 }
 
 mission *selected_service_mission( const npc &provider, const ::dialogue *conversation )
@@ -136,7 +136,7 @@ sol::table character_service_state(
     sol::table result = lua.create_table();
     result["id"] = character.getID().get_value();
     result["name"] = character.get_name();
-    result["avatar"] = character.is_avatar();
+    result["avatar"] = character.capabilities().requires_prompts;
     result["hp"] = hp;
     result["maximum_hp"] = maximum_hp;
     result["bionics"] = character.num_bionics();
@@ -225,7 +225,7 @@ sol::table provide_medical_aid(
     if( patient_target == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    avatar &patient = *patient_target->as_avatar();
+    Character &patient = *patient_target;
     sol::table patient_before = character_service_state(
                                     state, patient );
     sol::table provider_before = provider_service_state(
@@ -323,7 +323,7 @@ sol::table repair_bionic_limbs_with_provider(
     if( patient_target == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    avatar &patient = *patient_target->as_avatar();
+    Character &patient = *patient_target;
     sol::table patient_before = character_service_state(
                                     state, patient );
     sol::table provider_before = provider_service_state(
@@ -365,7 +365,7 @@ sol::table open_grooming_style(
     if( client_target == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    avatar &client = *client_target->as_avatar();
+    Character &client = *client_target;
     const std::size_t mutations_before =
         client.get_mutations().size();
     if( area == "hair" ) {
@@ -408,7 +408,7 @@ sol::table provide_grooming(
     if( client_target == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    avatar &client = *client_target->as_avatar();
+    Character &client = *client_target;
     sol::table before = character_service_state(
                             state, client );
     if( service == "haircut" ) {

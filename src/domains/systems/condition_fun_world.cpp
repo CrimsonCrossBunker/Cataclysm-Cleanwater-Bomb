@@ -239,7 +239,7 @@ conditional_t::func f_is_avatar( bool is_npc )
 {
     return [is_npc]( const_dialogue const & d ) {
         return d.const_actor( is_npc )->get_const_character() &&
-               d.const_actor( is_npc )->get_const_character()->is_avatar();
+               d.const_actor( is_npc )->get_const_character()->capabilities().requires_prompts;
     };
 }
 

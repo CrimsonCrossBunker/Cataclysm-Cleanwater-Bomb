@@ -286,8 +286,7 @@ int ccb::domains::character::active_technique_range( const Character &char_self,
 static bool use_grapple_technique( Character &attacker, Creature &target,
                                    const ma_technique &technique )
 {
-    if( const avatar *const player = attacker.as_avatar();
-        player && player->get_grab_type() != object_type::NONE ) {
+    if( attacker.capabilities().requires_prompts && attacker.get_grab_type() != object_type::NONE ) {
         attacker.add_msg_if_player( m_info, _( "Release the object you are dragging before grappling." ) );
         return false;
     }
@@ -442,14 +441,14 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
         attacker.add_msg_player_or_npc( _( "You throw %s to the ground!" ),
                                         _( "<npcname> throws %s to the ground!" ), victim->disp_name() );
     }
-    if( attacker.is_avatar() ) {
+    if( attacker.capabilities().requires_prompts ) {
         victim->add_effect( effect_hit_by_player, 1_minutes );
     }
     attacker.practice( skill_unarmed, 3 );
     if( technique.grapple_action == "drag" ) {
-        if( avatar *const player = attacker.as_avatar() ) {
-            g->update_map( *player );
-            cata_event_dispatch::avatar_moves( previous_absolute, *player, here );
+        if( attacker.capabilities().requires_prompts ) {
+            g->update_map( attacker );
+            cata_event_dispatch::avatar_moves( previous_absolute, attacker, here );
         }
     }
     return true;

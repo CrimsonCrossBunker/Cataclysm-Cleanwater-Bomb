@@ -147,7 +147,7 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
     const safe_reference<item> tool_lifetime = used_tool->get_safe_reference();
 
     // Capture pre-heal state so we can reward the player for helping NPCs.
-    npc *patient_npc = ( who.is_avatar() && patient->is_npc() ) ?
+    npc *patient_npc = ( who.capabilities().requires_prompts && patient->is_npc() ) ?
                        dynamic_cast<npc *>( patient ) : nullptr;
     const int pre_hp = patient_npc ? patient->get_part_hp_cur( healed ) : 0;
     const int pre_pain = patient_npc ? patient->get_pain() : 0;
@@ -255,7 +255,7 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
     who.mind().activity.set_to_null();
     who.mind().activity.values.clear();
 
-    if( !owned && who.is_avatar() && patient->is_avatar() ) {
+    if( !owned && who.capabilities().requires_prompts && patient->capabilities().requires_prompts ) {
         uistate.open_menu = []() {
             avatar_action::eat_or_use( get_avatar(),
                                        game_menus::inv::consume( uistate.consume_uistate.consume_menu_comestype ) );
@@ -268,7 +268,7 @@ void firstaid_activity_actor::canceled( player_activity &, Character &who )
     if( view_only ) {
         cata_mp::client_cancel_inventory_activity();
     }
-    if( who.is_avatar() ) {
+    if( who.capabilities().requires_prompts ) {
         uistate.consume_uistate.clear();
     }
 }

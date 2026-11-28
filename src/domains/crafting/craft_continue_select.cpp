@@ -152,7 +152,7 @@ struct ccb::domains::character::craft_resume_access {
             const int batch_size = 1;
 
             if( !continue_reqs.can_make_with_inventory( (&char_self), char_self.crafting_inventory(), std_filter, batch_size ) ) {
-                if( char_self.is_avatar() ) {
+                if( char_self.capabilities().requires_prompts ) {
                     std::string buffer = _( "You don't have the required components to continue crafting!" );
                     buffer += "\n";
                     buffer += continue_reqs.list_missing();
@@ -213,7 +213,7 @@ struct ccb::domains::character::craft_resume_access {
                     if( !prepared ) {
                         char_self.cancel_activity();
                     }
-                    if( char_self.is_avatar() ) {
+                    if( char_self.capabilities().requires_prompts ) {
                         add_msg( _( "You stop crafting." ) );
                     } else {
                         add_msg_if_player_sees( char_self.pos_bub(), _( "%s stops crafting." ), char_self.get_name() );
@@ -269,7 +269,7 @@ struct ccb::domains::character::craft_resume_access {
 
             if( !tool_continue_reqs.can_make_with_inventory( (&char_self), char_self.crafting_inventory(),
                     return_true < item > ) ) {
-                if( char_self.is_avatar() ) {
+                if( char_self.capabilities().requires_prompts ) {
                     std::string buffer = _( "You don't have the necessary tools to continue crafting!" );
                     buffer += "\n";
                     buffer += tool_continue_reqs.list_missing();
@@ -348,7 +348,7 @@ const requirement_data *ccb::domains::character::select_requirements( const Char
     const std::function < bool( const item & ) > &filter )
 {
     cata_assert( !alternatives.empty() );
-    if( alternatives.size() == 1 || !char_self.is_avatar() ) {
+    if( alternatives.size() == 1 || !char_self.capabilities().requires_prompts ) {
         return alternatives.front();
     }
 

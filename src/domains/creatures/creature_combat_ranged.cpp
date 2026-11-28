@@ -110,7 +110,7 @@ void projectile::apply_effects_damage( Creature &target, Creature *source,
                 add_msg_debug( debugmode::DF_CREATURE,
                                "projectile with TANGLE effect, but no drop item specified" );
             }
-        } else if( ( target.is_npc() || target.is_avatar() ) &&
+        } else if( ( target.is_npc() || target.capabilities().requires_prompts ) &&
                    !target.is_immune_effect( effect_downed ) ) {
             // no tied up effect for people yet, just down them and stun them, its close enough to the desired effect.
             // we can assume a person knows how to untangle their legs eventually and not panic like an animal.
@@ -148,7 +148,7 @@ void projectile::apply_effects_damage( Creature &target, Creature *source,
             time_duration duration = rng( 6_turns, 8_turns );
             target.add_effect( effect_source( source ), effect_stunned, duration );
             target.add_effect( effect_source( source ), effect_sensor_stun, duration );
-            add_msg( source->is_avatar() ?
+            add_msg( source->capabilities().requires_prompts ?
                      _( "You land a clean shot on the %1$s sensors, stunning it." ) :
                      _( "The %1$s is stunned!" ),
                      target.disp_name( true ) );
@@ -307,7 +307,7 @@ void Creature::messaging_projectile_attack( const Creature *source,
     if( u_see_this ) {
         if( hit_selection.damage_mult == 0 ) {
             if( source != nullptr ) {
-                add_msg( m_bad, source->is_avatar() ? _( "You miss!" ) : _( "The shot misses!" ) );
+                add_msg( m_bad, source->capabilities().requires_prompts ? _( "You miss!" ) : _( "The shot misses!" ) );
             }
         } else if( total_damage == 0 ) {
             if( hit_selection.wp_hit.empty() ) {
@@ -321,7 +321,7 @@ void Creature::messaging_projectile_attack( const Creature *source,
                 add_msg( m_bad, _( "The shot hits %1$s in %2$s but deals no damage." ),
                          disp_name(), hit_selection.wp_hit );
             }
-        } else if( is_avatar() ) {
+        } else if( capabilities().requires_prompts ) {
             //monster hits player ranged
             if( has_flag( json_flag_DISTRIBUTED_DAMAGE ) ) {
                 //~ Hit message. 2$d is damage value.
@@ -333,7 +333,7 @@ void Creature::messaging_projectile_attack( const Creature *source,
                                    total_damage );
             }
         } else if( source != nullptr ) {
-            if( source->is_avatar() ) {
+            if( source->capabilities().requires_prompts ) {
                 //player hits monster ranged
                 SCT.add( pos.xy().raw(),
                          direction_from( point::zero, point( pos.x() - source_pos.x(), pos.y() - source_pos.y() ) ),

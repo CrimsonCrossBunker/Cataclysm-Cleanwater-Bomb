@@ -539,8 +539,8 @@ std::optional<int> iuse::calories_intake_tracker( Character *p, item *it, const 
         msg.append( "  ***\n\n" );
         msg.append( "-> " );
         msg.append( string_format( _( "You consumed %d kcal today and %d kcal yesterday." ),
-                                   p->as_avatar()->get_daily_ingested_kcal( false ),
-                                   p->as_avatar()->get_daily_ingested_kcal( true ) ) );
+                                   p->get_daily_ingested_kcal( false ),
+                                   p->get_daily_ingested_kcal( true ) ) );
         p->add_msg_if_player( m_neutral, msg );
         ccb::legacy_frontends::menus::notify_item_popup( "iuse::calorie_check", msg );
     }

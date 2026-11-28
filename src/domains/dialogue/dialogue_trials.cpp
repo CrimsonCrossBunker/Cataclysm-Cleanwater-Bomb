@@ -11,7 +11,7 @@ namespace ccb::internal::dialogue_split
 
 bool friendly_teacher( const Character &student, const Character &teacher )
 {
-    return ( student.is_npc() && teacher.is_avatar() ) ||
+    return ( student.is_npc() && teacher.capabilities().requires_prompts ) ||
            ( teacher.is_npc() && teacher.as_npc()->is_player_ally() );
 }
 

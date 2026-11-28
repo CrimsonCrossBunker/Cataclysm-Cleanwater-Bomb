@@ -74,7 +74,7 @@ npc::need_result npc::execute_go_to_sleep()
                             chat_snippets().snip_warn_sleep.translated() );
         }
         activate_bionic_by_id( bio_soporific );
-        if( !is_avatar() && ccb::domains::character::can_sleep( *this ) ) {
+        if( !capabilities().requires_prompts && ccb::domains::character::can_sleep( *this ) ) {
             if( !player_character.in_sleep_state() ) {
                 add_msg_if_player_sees( *this, _( "%s lies down to sleep." ),
                                         get_name() );

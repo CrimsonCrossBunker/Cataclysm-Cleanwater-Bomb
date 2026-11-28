@@ -5,7 +5,7 @@
 #include "coordinates.h"
 
 class Creature;
-class avatar;
+class Character;
 class monster;
 class npc;
 
@@ -21,7 +21,7 @@ struct creature_ui {
                       const tripoint_bub_ms &origin, bool inverted );
     static int print_info( const Creature &c, const catacurses::window &w,
                            int vStart, int vLines, int column );
-    static int print_avatar_info( const avatar &a, const catacurses::window &w,
+    static int print_avatar_info( const Character &a, const catacurses::window &w,
                                   int vStart, int vLines, int column );
     static int print_npc_info( const npc &n, const catacurses::window &w,
                                int line, int vLines, int column );

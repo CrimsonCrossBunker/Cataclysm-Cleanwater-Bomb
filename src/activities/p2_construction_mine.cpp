@@ -393,7 +393,7 @@ void jackhammer_activity_actor::do_turn( player_activity &act, Character &who )
 
 void pickaxe_activity_actor::mining_strain( Character &who )
 {
-    if( who.is_avatar() || ccb::domains::character::is_player_controlled( who ) ) {
+    if( who.capabilities().controllable_by_player ) {
         map &here = get_map();
         const tripoint_bub_ms mined_location_bub = here.get_bub( mined_location );
         const int helpersize = ccb::domains::character::get_num_crafting_helpers( who,  3 );

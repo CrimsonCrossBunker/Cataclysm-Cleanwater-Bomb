@@ -243,7 +243,7 @@ bool start_sleep( Character &who, map &here, const sleep_selection &choice,
         return false;
     }
     if( choice.save_before_sleep ) {
-        if( who.is_avatar() ) {
+        if( who.capabilities().requires_prompts ) {
             g->quicksave( true );
         } else if( !g->save() ) {
             if( lifetime ) {

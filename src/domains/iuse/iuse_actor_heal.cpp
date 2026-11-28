@@ -209,7 +209,7 @@ std::optional<int> heal_actor::use( Character *p, item &it, map *here,
     }
 
     Character &patient = get_patient( *p, here, pos );
-    if( p->is_avatar() && cata_mp::is_client_mode() ) {
+    if( p->capabilities().requires_prompts && cata_mp::is_client_mode() ) {
         for( const item_location &source : p->all_items_loc() ) {
             if( source.get_item() == &it ) {
                 select_client_healing( *p, source, &patient );
@@ -340,9 +340,9 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
     }
 
     Character &player_character = get_player_character();
-    const bool u_see = healer.is_avatar() || patient.is_avatar() ||
+    const bool u_see = healer.capabilities().requires_prompts || patient.capabilities().requires_prompts ||
                        player_character.sees( here, healer ) || player_character.sees( here,  patient );
-    const bool player_healing_player = healer.is_avatar() && patient.is_avatar();
+    const bool player_healing_player = healer.capabilities().requires_prompts && patient.capabilities().requires_prompts;
     // Need a helper here - messages are from healer's point of view
     // but it would be cool if NPCs could use this function too
     const auto heal_msg = [&]( game_message_type msg_type,
@@ -408,7 +408,7 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
 
     healer.add_msg_if_player( _( "You finish using the %s." ), it.tname() );
 
-    if( u_see && !healer.is_avatar() ) {
+    if( u_see && !healer.capabilities().requires_prompts ) {
         //~ Healing complete message. %1$s is healer name, %2$s is item name.
         add_msg( _( "%1$s finishes using the %2$s." ), healer.disp_name(), it.tname() );
     }
@@ -583,7 +583,7 @@ bodypart_id heal_actor::use_healing_item( Character &healer, Character &patient,
                 healed = part_id;
             }
         }
-    } else if( patient.is_avatar() ) {
+    } else if( patient.capabilities().requires_prompts ) {
         // Player healing self - let player select
         if( healer.mind().activity.id() != ACT_FIRSTAID ) {
             const std::string menu_header = _( "Select a body part for: " ) + it.tname();

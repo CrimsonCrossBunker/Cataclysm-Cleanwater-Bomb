@@ -361,7 +361,7 @@ bool game::prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_lo
     }
 
     if( !harmful_stuff->empty() && !skip_confirmation &&
-        ( !who.is_avatar() || !ccb::legacy_frontends::menus::confirm_movement_yn(
+        ( !who.capabilities().requires_prompts || !ccb::legacy_frontends::menus::confirm_movement_yn(
               "game::prompt_dangerous_tile",
               string_format( _( "Really step into %s?" ),
                              enumerate_as_string( *harmful_stuff ) ) ) ) ) {
@@ -565,7 +565,7 @@ void game::on_move_effects( Character &who )
     // apply martial art move bonuses
     who.progression().martial_arts_data->ma_onmove_effects( who );
 
-    if( lifetime && who.is_avatar() ) {
+    if( lifetime && who.capabilities().requires_prompts ) {
         sfx::do_ambient();
     }
 }
@@ -728,9 +728,11 @@ autopeek_outcome evaluate_avatar_autopeek( Character &you, map &here,
         return autopeek_outcome::revert_move;
     }
     you.add_msg_if_player( m_info, _( "Ignoring enemy!" ) );
-    for( auto &elem : you.as_avatar()->get_mon_visible().new_seen_mon ) {
-        monster &critter = *elem;
-        critter.ignoring = rl_dist( you.pos_bub(), critter.pos_bub() );
+    if( const monster_visible_info *mvi = you.get_mon_visible_ptr() ) {
+        for( const auto &elem : mvi->new_seen_mon ) {
+            monster &critter = *elem;
+            critter.ignoring = rl_dist( you.pos_bub(), critter.pos_bub() );
+        }
     }
     g->set_safe_mode( SAFE_MODE_ON );
     return autopeek_outcome::ignored_enemy;

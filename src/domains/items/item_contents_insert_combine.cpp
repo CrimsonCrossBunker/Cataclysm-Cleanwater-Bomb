@@ -462,7 +462,7 @@ std::pair<item_location, item_pocket *> item_contents::best_pocket( const item &
             valid_pockets.emplace_back( &pocket );
         }
         if( !ignore_settings && ( !pocket.settings.accepts_item( it ) ||
-                                  ( carrier && carrier->is_avatar() && pocket.settings.is_disabled() ) ) ) {
+                                  ( carrier && carrier->capabilities().requires_prompts && pocket.settings.is_disabled() ) ) ) {
             // Item forbidden by whitelist / blacklist
             continue;
         }

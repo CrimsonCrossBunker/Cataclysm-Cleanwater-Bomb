@@ -203,7 +203,7 @@ bool start_automatic_reading( Character &you, item_location book )
         return false;
     }
     item_location ereader = book.is_efile() ? book.parent_item() : item_location();
-    if( you.is_avatar() &&
+    if( you.capabilities().requires_prompts &&
         cata_mp::client_start_read( book, ereader, true, you.getID().get_value() ) ) {
         return true;
     }

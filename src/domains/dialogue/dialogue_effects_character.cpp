@@ -333,7 +333,7 @@ talk_effect_fun_t::func f_pick_bodypart( const JsonObject &jo, std::string_view 
         }
 
         // pick_random, or list contain only 1 bodypart, or talker is not avatar
-        if( pick_random || final_bp.size() == 1 || !d.actor( is_npc )->get_character()->is_avatar() ) {
+        if( pick_random || final_bp.size() == 1 || !d.actor( is_npc )->get_character()->capabilities().requires_prompts ) {
             const bodypart_id picked_bp = random_entry( final_bp );
             write_var_value( var.type, var.name, &d, picked_bp.id().str() );
             return;
@@ -568,7 +568,7 @@ talk_effect_fun_t::func f_add_memorial( const JsonObject &jo, std::string_view m
     optional( jo, false, "female", female );
     return [is_npc, male, female]( dialogue & d ) {
         Character *target = d.actor( is_npc )->get_character();
-        if( target && target->is_avatar() ) {
+        if( target && target->capabilities().requires_prompts ) {
             get_memorial().add( male.evaluate( d ).translated(), female.evaluate( d ).translated() );
         }
     };

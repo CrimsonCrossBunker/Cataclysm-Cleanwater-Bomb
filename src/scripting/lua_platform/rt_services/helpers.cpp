@@ -129,7 +129,7 @@ game_handle make_use_context_item_handle( item &used_item,
         switch( used_item_location.where_recursive() ) {
             case item_location::type::character: {
                 Character *carrier = used_item_location.carrier();
-                locator.scope = carrier != nullptr && carrier->is_avatar() ?
+                locator.scope = carrier != nullptr && carrier->capabilities().requires_prompts ?
                                 "avatar_item" : "character_item";
                 break;
             }

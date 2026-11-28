@@ -126,7 +126,7 @@ static bool target_ignores_projectile_attacker( const Creature &target, const Cr
     }
 
     if( const npc *target_npc = target.as_npc() ) {
-        if( attacker.is_avatar() ) {
+        if( attacker.capabilities().requires_prompts ) {
             switch( target_npc->get_attitude() ) {
                 case NPCATT_KILL:
                 case NPCATT_FLEE:

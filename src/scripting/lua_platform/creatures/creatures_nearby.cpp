@@ -49,7 +49,7 @@ bool nearby_character_attitude_matches(
         case nearby_character_attitude::hostile:
             return candidate.attitude_to( observer ) ==
                    Creature::Attitude::HOSTILE ||
-                   ( observer.is_avatar() && candidate.is_npc() &&
+                   ( observer.capabilities().requires_prompts && candidate.is_npc() &&
                      candidate.as_npc()->guaranteed_hostile() );
     }
     return false;
@@ -479,7 +479,7 @@ sol::table nearby_characters(
         characters = g->get_characters_if(
         [&]( const Character & candidate ) {
             if( candidate.is_dead_state() ||
-                ( !options.include_avatar && candidate.is_avatar() ) ||
+                ( !options.include_avatar && candidate.capabilities().requires_prompts ) ||
                 ( !options.include_hallucinations &&
                   candidate.is_hallucination() ) ||
                 rl_dist( player->pos_bub(), candidate.pos_bub( here ) ) >

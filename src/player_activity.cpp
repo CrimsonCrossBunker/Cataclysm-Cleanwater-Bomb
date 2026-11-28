@@ -83,7 +83,7 @@ static const efftype_id effect_nausea( "nausea" );
 static bool client_firearm_view( const Character &who, const activity_id &type )
 {
     return cata_mp::inventory_activity_view( who.mind().activity ) ||
-           ( who.is_avatar() && type == ACT_AIM && cata_mp::is_client_mode() &&
+           ( who.capabilities().requires_prompts && type == ACT_AIM && cata_mp::is_client_mode() &&
              cata_mp::client_firearm_phase() != cata_mp::firearm_view_phase::inactive );
 }
 
@@ -175,7 +175,7 @@ std::string player_activity::get_str_value( size_t index, std::string_view def )
     return std::string( index < str_values.size() ? str_values[index] : def );
 }
 
-std::optional<std::string> player_activity::get_progress_message( const avatar &u ) const
+std::optional<std::string> player_activity::get_progress_message( const Character &u ) const
 {
     if( execution_ == activity_execution::presentation ) {
         return g->multiplayer_session().client_inventory_activity.item_use_progress;
@@ -416,7 +416,7 @@ void player_activity::do_turn( Character &you )
         }
 
         auto_resume = true;
-        if( you.is_avatar() && !ignoreQuery ) {
+        if( you.capabilities().requires_prompts && !ignoreQuery ) {
             ccb::legacy_frontends::menus::item_menu_config cfg;
             cfg.title = _( "You struggle to continue.  Keep trying?" );
             cfg.desc = _( "You struggle to continue.  Keep trying?" );

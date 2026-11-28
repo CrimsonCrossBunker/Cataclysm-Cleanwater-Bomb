@@ -86,7 +86,7 @@ static bool query_kind_matches(
         return candidate.as_character() != nullptr;
     }
     if( kind == "avatar" ) {
-        return candidate.is_avatar();
+        return candidate.capabilities().requires_prompts;
     }
     if( kind == "npc" ) {
         return candidate.is_npc();
@@ -96,7 +96,7 @@ static bool query_kind_matches(
 
 std::string creature_kind( const Creature &creature )
 {
-    if( creature.is_avatar() ) {
+    if( creature.capabilities().requires_prompts ) {
         return "avatar";
     }
     if( creature.is_npc() ) {
@@ -399,8 +399,8 @@ sol::table visible_monsters_by_direction(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const avatar *player = character->as_avatar();
-    if( player == nullptr ) {
+    const monster_visible_info *visible_ptr = character->get_mon_visible_ptr();
+    if( visible_ptr == nullptr ) {
         return make_game_error_result( state, {
             "wrong_subtype", "visible_monsters requires an avatar handle"
         } );
@@ -413,8 +413,7 @@ sol::table visible_monsters_by_direction(
             "N, NE, E, SE, S, SW, W, NW, or L" );
     }
     const std::size_t index = static_cast<std::size_t>( *parsed );
-    const monster_visible_info &visible =
-        player->get_mon_visible();
+    const monster_visible_info &visible = *visible_ptr;
     int total = 0;
     for( const auto &entry : visible.unique_mons[index] ) {
         total += std::max( entry.second, 0 );
@@ -452,7 +451,7 @@ sol::table nearby_creatures(
         creatures = g->get_creatures_if(
         [&]( const Creature & candidate ) {
             if( candidate.is_dead_state() ||
-                ( !options.include_avatar && candidate.is_avatar() ) ||
+                ( !options.include_avatar && candidate.capabilities().requires_prompts ) ||
                 ( !options.include_hallucinations &&
                   candidate.is_hallucination() ) ||
                 !query_kind_matches( candidate, options.kind ) ) {

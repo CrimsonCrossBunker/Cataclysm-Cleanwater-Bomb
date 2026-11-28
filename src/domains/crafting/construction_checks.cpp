@@ -320,7 +320,7 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
                         ( who.mind().activity.actor.get() );
     const bool owned = actor && actor->is_server_owned();
     // Only run once at the start of construction
-    if( here.partial_con_at( p )->counter == 0 && ( who.is_avatar() || owned ) &&
+    if( here.partial_con_at( p )->counter == 0 && ( who.capabilities().requires_prompts || owned ) &&
         get_option<bool>( "QUERY_DECONSTRUCT" ) ) {
         bool cancel_construction = false;
 

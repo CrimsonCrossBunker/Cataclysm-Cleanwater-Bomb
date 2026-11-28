@@ -5563,7 +5563,7 @@ void cata_tiles::init_draw_hit( const Creature &critter, float damage_fraction,
     // another creature (e.g. the player) steps onto the tile within its lifetime.
     if( !dead ) {
         start_creature_hit_anim( critter.pos_abs(), damage_fraction, dir_tiles,
-                                 critter.is_avatar() );
+                                 critter.capabilities().requires_prompts );
     }
 }
 

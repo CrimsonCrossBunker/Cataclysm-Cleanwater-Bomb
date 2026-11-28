@@ -592,7 +592,7 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
     const int grabbed_part = ccb::domains::character::grabbed_vehicle_part( who,  here );
     const int64_t part_id = grabbed_vehicle->part( grabbed_part ).get_base().uid().get_value();
     if( !grabbed_vehicle->handle_potential_theft( who, false,
-            !ccb::domains::character::is_player_controlled( who ) || who.is_avatar() ) || !lifetime ) {
+            who.capabilities().is_ai_controlled() || who.capabilities().requires_prompts ) || !lifetime ) {
         return true;
     }
     if( who.pos_abs() != operator_position || ccb::domains::character::grab_generation( who ) != generation ) {

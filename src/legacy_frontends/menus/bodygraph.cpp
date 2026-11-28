@@ -692,7 +692,7 @@ std::vector<std::string> get_bodygraph_lines( const Character &u,
 
     // Bodypart not present on character
     if( !!id->parent_bp && !u.has_part( *id->parent_bp, body_part_filter::equivalent ) ) {
-        std::string txt = string_format( u.is_avatar() ?
+        std::string txt = string_format( u.capabilities().requires_prompts ?
                                          //~ 1$ = 2nd person pronoun (You), 2$ = body part (left arm)
                                          _( "%1$s do not have a %2$s." ) :
                                          //~ 1$ = name of character, 2$ = body part (left arm)

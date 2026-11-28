@@ -488,7 +488,7 @@ bool map::displace_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const bool 
                 complete = false;
                 continue;
             }
-            if( psg->is_avatar() ) {
+            if( psg->capabilities().requires_prompts ) {
                 // If passenger is you, we need to update the map
                 need_update = true;
                 z_change = psgp.z() - part_pos.z();

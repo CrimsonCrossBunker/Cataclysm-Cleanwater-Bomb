@@ -271,7 +271,7 @@ void spell::gain_exp( const Character &guy, int nxp )
 {
     int oldLevel = get_level();
     experience += nxp;
-    if( ( guy.is_avatar() || ccb::domains::character::is_player_controlled( guy ) ) && oldLevel != get_level() ) {
+    if( guy.capabilities().controllable_by_player && oldLevel != get_level() ) {
         get_event_bus().send<event_type::player_levels_spell>( guy.getID(), id(), get_level(),
                 spell_class() );
     }

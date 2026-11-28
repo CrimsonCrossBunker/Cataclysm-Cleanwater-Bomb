@@ -1068,7 +1068,7 @@ ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_
     // Break this out into its own function?
     for( const vitamin &v : vitamin::all() ) {
         if( v.type() == vitamin_type::TOXIN ) {
-            if( food.has_vitamin( v.id ) && ( !char_self.is_avatar() || uistate.distraction_toxin_food ) ) {
+            if( food.has_vitamin( v.id ) && ( !char_self.capabilities().requires_prompts || uistate.distraction_toxin_food ) ) {
                 // NOTE: Purely visual information. Nausea is not actually a symptom of consuming mutant toxin.
                 add_consequence( _( "This is disgusting!" ), NAUSEA );
             }
@@ -1169,7 +1169,7 @@ static bool eat( item &food, Character &you, bool force )
         return false;
     }
 
-    const auto ret = force ? ccb::domains::character::can_eat( you,  food ) : ccb::domains::character::will_eat( you,  food, you.is_avatar() );
+    const auto ret = force ? ccb::domains::character::can_eat( you,  food ) : ccb::domains::character::will_eat( you,  food, you.capabilities().requires_prompts );
     if( !ret.success() ) {
         return false;
     }
@@ -1243,7 +1243,7 @@ static bool eat( item &food, Character &you, bool force )
         you.add_msg_player_or_npc( _( "You assimilate your %s." ), _( "<npcname> assimilates a %s." ),
                                    food.tname() );
     } else if( drinkable ) {
-        if( you.is_avatar() && ccb::domains::character::schizo_symptoms( you,  50 ) && !spoiled && food.goes_bad() &&
+        if( you.capabilities().requires_prompts && ccb::domains::character::schizo_symptoms( you,  50 ) && !spoiled && food.goes_bad() &&
             !you.has_trait( trait_SAPROVORE ) ) {
             const std::string tname = food.tname( 1,
                                                   tname::segment_bitset( tname::default_tname_bits & ~( 1ULL << static_cast<size_t>
@@ -1256,7 +1256,7 @@ static bool eat( item &food, Character &you, bool force )
                                        food.tname() );
         }
     } else if( chew ) {
-        if( you.is_avatar() && ccb::domains::character::schizo_symptoms( you,  50 ) && !spoiled && food.goes_bad() &&
+        if( you.capabilities().requires_prompts && ccb::domains::character::schizo_symptoms( you,  50 ) && !spoiled && food.goes_bad() &&
             !you.has_trait( trait_SAPROVORE ) ) {
             const std::string tname = food.tname( 1,
                                                   tname::segment_bitset( tname::default_tname_bits & ~( 1ULL << static_cast<size_t>
@@ -1844,7 +1844,7 @@ bool ccb::domains::character::consume_effects( Character &char_self,  item &food
     }
 
     // update speculative values
-    if( char_self.is_avatar() ) {
+    if( char_self.capabilities().requires_prompts ) {
         get_avatar().add_ingested_kcal( ingested.nutr.calories / 1000 );
     }
     for( const auto &v : ingested.nutr.vitamins() ) {
@@ -2072,13 +2072,13 @@ trinary ccb::domains::character::consume( Character &char_self,  item &target, b
         }
         return trinary::NONE;
     }
-    if( char_self.is_avatar() && !ownership_confirmed && !query_consumption_ownership( target, char_self ) ) {
+    if( char_self.capabilities().requires_prompts && !ownership_confirmed && !query_consumption_ownership( target, char_self ) ) {
         return trinary::NONE;
     }
     if( !lifetime || !target_lifetime ) {
         return trinary::NONE;
     }
-    if( ( char_self.is_avatar() || ownership_confirmed ) && !target.is_owned_by( char_self, true ) ) {
+    if( ( char_self.capabilities().requires_prompts || ownership_confirmed ) && !target.is_owned_by( char_self, true ) ) {
         g->on_witness_theft( target, char_self );
     }
     if( !lifetime || !target_lifetime ) {

@@ -710,13 +710,13 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                             proj.impact.mult_damage( it );
                         }
                     }
-                    if( origin != nullptr && origin->is_avatar() ) {
-                        add_msg( m_info, _( "Your shot is blocked by the surface." ) );
+                    if( origin != nullptr ) {
+                        origin->add_msg_if_player( m_info, _( "Your shot is blocked by the surface." ) );
                     }
                     continue;
                 }
                 if( in_veh != nullptr && veh_pointer_or_null( here->veh_at( tp ) ) == in_veh &&
-                    critter->is_avatar() ) {
+                    critter->capabilities().requires_prompts ) {
                     // Turret either was aimed by the player (who is now ducking) and shoots from above
                     // Or was just IFFing, giving lots of warnings and time to get out of the line of fire
                     continue;

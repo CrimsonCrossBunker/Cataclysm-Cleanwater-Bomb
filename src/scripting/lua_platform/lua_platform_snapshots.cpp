@@ -240,19 +240,19 @@ sol::table missions_snapshot( sol::this_state lua, const Character &player,
 {
     const int limit = bounded_limit( requested_limit, default_mission_snapshot_limit,
                                      maximum_snapshot_limit, "services.missions_snapshot" );
-    const avatar *avatar_player = player.as_avatar();
-    const std::vector<mission *> active = avatar_player != nullptr ?
-                                          avatar_player->get_active_missions() :
+    const bool track_missions = player.capabilities().requires_prompts;
+    const std::vector<mission *> active = track_missions ?
+                                          player.get_active_missions() :
                                           std::vector<mission *>();
-    const std::vector<mission *> completed = avatar_player != nullptr ?
-        avatar_player->get_completed_missions() :
+    const std::vector<mission *> completed = track_missions ?
+        player.get_completed_missions() :
         std::vector<mission *>();
-    const std::vector<mission *> failed = avatar_player != nullptr ?
-                                          avatar_player->get_failed_missions() :
+    const std::vector<mission *> failed = track_missions ?
+                                          player.get_failed_missions() :
                                           std::vector<mission *>();
     const std::size_t total = active.size() + completed.size() + failed.size();
-    const mission *selected = avatar_player != nullptr ?
-                              avatar_player->get_active_mission() : nullptr;
+    const mission *selected = track_missions ?
+                              player.get_active_mission() : nullptr;
     sol::state_view state( lua );
     sol::table items = state.create_table();
     std::size_t returned = 0;
@@ -290,9 +290,8 @@ sol::table snapshot_activity( sol::state_view &state, const Character &player,
     snapshot["interruptible"] = activity.is_interruptible();
     snapshot["interruptible_with_keyboard"] = activity.is_interruptible_with_kb();
     snapshot["auto_resume"] = activity.auto_resume;
-    const avatar *avatar_player = player.as_avatar();
-    const std::optional<std::string> progress = avatar_player != nullptr ?
-        activity.get_progress_message( *avatar_player ) : std::nullopt;
+    const std::optional<std::string> progress = player.capabilities().requires_prompts ?
+        activity.get_progress_message( player ) : std::nullopt;
     snapshot["progress_message"] = progress.value_or( std::string() );
     if( activity.moves_total > 0 && activity.moves_left >= 0 ) {
         snapshot["progress"] = std::clamp(

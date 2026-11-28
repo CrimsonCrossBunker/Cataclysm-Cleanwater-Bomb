@@ -424,7 +424,7 @@ void install_crafting_api(
         if( character == nullptr ) {
             return make_game_error_result( lua_state, *error );
         }
-        if( !character->is_avatar() ) {
+        if( !character->capabilities().requires_prompts ) {
             return make_game_error_result( lua_state, {
                 "wrong_target",
                 "services.crafting.start requires the avatar; use the native NPC craft "

@@ -281,7 +281,7 @@ void Character::wake_up()
         set_movement_mode( move_mode_walk );
     }
 
-    if( was_sleeping && is_avatar() ) {
+    if( was_sleeping && capabilities().requires_prompts ) {
         ccb::domains::character::maybe_gain_insensitivity( *this );
     }
 }
@@ -405,14 +405,14 @@ void ccb::domains::character::update_vitamins( Character &char_self,  const vita
     }
     if( lvl > 0 ) {
         if( char_self.has_effect( def ) ) {
-            char_self.get_effect( def ).set_intensity( lvl, char_self.is_avatar() );
+            char_self.get_effect( def ).set_intensity( lvl, char_self.capabilities().requires_prompts );
         } else {
             char_self.add_effect( def, 1_turns, true, lvl );
         }
     }
     if( lvl < 0 ) {
         if( char_self.has_effect( exc ) ) {
-            char_self.get_effect( exc ).set_intensity( -lvl, char_self.is_avatar() );
+            char_self.get_effect( exc ).set_intensity( -lvl, char_self.capabilities().requires_prompts );
         } else {
             char_self.add_effect( exc, 1_turns, true, -lvl );
         }

@@ -167,7 +167,7 @@ class player_activity
         /**
          * Helper that returns an activity specific progress message.
          */
-        std::optional<std::string> get_progress_message( const avatar &u ) const;
+        std::optional<std::string> get_progress_message( const Character &u ) const;
 
         /**
          * If this returns true, the action can be continued without

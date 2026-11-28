@@ -143,7 +143,7 @@ using fermentation_vessel::operation;
 
 void submit_vessel_command( Character &who, map &here, const fermentation_vessel::command &command )
 {
-    if( !who.is_avatar() || !cata_mp::client_fermentation_command( command ) ) {
+    if( !who.capabilities().requires_prompts || !cata_mp::client_fermentation_command( command ) ) {
         fermentation_vessel::execute( who, here, command );
     }
 }
@@ -403,7 +403,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
         return lifetime && context && you.pos_abs() == choice.origin && choice.target.matches( here );
     };
     const auto submit = [&]() {
-        if( still_there() && ( !you.is_avatar() || !cata_mp::client_keg_command( choice ) ) ) {
+        if( still_there() && ( !you.capabilities().requires_prompts || !cata_mp::client_keg_command( choice ) ) ) {
             ::keg::execute( you, here, choice, false );
         }
     };
@@ -538,7 +538,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
             if( !batch ) {
                 break;
             }
-            if( you.is_avatar() && cata_mp::is_client_mode() ) {
+            if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
                 const restore_on_out_of_scope restore_rng( rng_get_engine() );
                 if( !ccb::domains::character::will_eat( you,  *batch, true ).success() ) {
                     break;

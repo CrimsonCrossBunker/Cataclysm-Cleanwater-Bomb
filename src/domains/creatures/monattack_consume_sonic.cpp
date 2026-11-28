@@ -501,7 +501,7 @@ bool mattack::parrot_at_danger( monster *parrot )
     Creature *other = get_creature_tracker().find_reachable( *parrot, [parrot,
     &here]( Creature * creature ) {
         if( !creature->is_hallucination() && one_in( 20 ) ) {
-            if( creature->is_avatar() || creature->is_npc() ) {
+            if( creature->capabilities().requires_prompts || creature->is_npc() ) {
                 Character *character = creature->as_character();
                 return character->attitude_to( *parrot ) == Creature::Attitude::HOSTILE &&
                        parrot->sees( here, *character );

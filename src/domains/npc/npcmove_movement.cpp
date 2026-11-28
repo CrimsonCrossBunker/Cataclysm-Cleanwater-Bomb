@@ -195,7 +195,7 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
             return;
         }
 
-        if( critter->is_avatar() ) {
+        if( critter->capabilities().requires_prompts ) {
             if( sees( here, *critter ) ) {
                 say( chat_snippets().snip_let_me_pass.translated() );
             } else {

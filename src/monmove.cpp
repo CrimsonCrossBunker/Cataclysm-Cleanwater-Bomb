@@ -486,7 +486,7 @@ void monster::anger_hostile_seen( const monster_plan &mon_plan )
     const monster_planning_reaction reaction = react_to_hostile_sighting( { anger, morale },
             mon_plan.angers_hostile_seen, mon_plan.fleeing );
     if( reaction.draw_aggro && x_in_y( reaction.values.anger, reaction.denominator ) ) {
-        if( mon_plan.target->is_avatar() ) {
+        if( mon_plan.target->capabilities().requires_prompts ) {
             add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by seeing you", name() );
         } else {
             add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by seeing %s", name(),
@@ -1354,7 +1354,7 @@ void monster::move()
 
             const Creature *target = creatures.creature_at( candidate, is_hallucination() );
             if( target != nullptr ) {
-                if( is_hallucination() != target->is_hallucination() && !target->is_avatar() ) {
+                if( is_hallucination() != target->is_hallucination() && !target->capabilities().requires_prompts ) {
                     // Hallucinations should only be capable of targeting the player or other hallucinations.
                     continue;
                 }
@@ -1365,7 +1365,7 @@ void monster::move()
                     consider( { candidate_abs, monster_step_kind::attack } );
                     break;
                 }
-                if( att == Attitude::FRIENDLY && ( target->is_avatar() || target->is_npc() ||
+                if( att == Attitude::FRIENDLY && ( target->capabilities().requires_prompts || target->is_npc() ||
                                                    target->has_flag( mon_flag_QUEEN ) ) ) {
                     // Friendly firing the player or an NPC is illegal for gameplay reasons.
                     // Monsters should instinctively avoid attacking queens that regenerate their own population.

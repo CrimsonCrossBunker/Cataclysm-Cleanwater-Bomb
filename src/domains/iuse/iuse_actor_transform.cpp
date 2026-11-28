@@ -317,7 +317,7 @@ std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *,
     int timer_time = 0;
     bool got_timer_value = false;
 
-    if( set_timer && ( choices || p->is_avatar() ) ) {
+    if( set_timer && ( choices || p->capabilities().requires_prompts ) ) {
         item_activation_choices selected;
         got_timer_value = choices ? valid_activation_choices( *choices ) :
                           query_activation_choices( selected );

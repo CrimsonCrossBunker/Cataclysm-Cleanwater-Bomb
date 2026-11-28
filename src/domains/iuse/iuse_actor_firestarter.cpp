@@ -208,7 +208,7 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
                 continue;
             }
             // Skip positions we've never seen
-            if( p.is_avatar() && !p.as_avatar()->has_memory_at( here->get_abs( query ) ) ) {
+            if( p.capabilities().requires_prompts && !p.has_memory_at( here->get_abs( query ) ) ) {
                 continue;
             }
             if( here->has_flag_ter_or_furn( "FIRE_CONTAINER", query ) ) {
@@ -401,7 +401,7 @@ bool firestarter_actor::query_fire_choices( Character &who, const item &tool, ma
 std::optional<int> firestarter_actor::use( Character *p, item &it, map *here,
         const tripoint_bub_ms &spos ) const
 {
-    if( !p || !p->is_avatar() || !here ) {
+    if( !p || !p->capabilities().requires_prompts || !here ) {
         return std::nullopt;
     }
     const auto source = it.get_safe_reference();

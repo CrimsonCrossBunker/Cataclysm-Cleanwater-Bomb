@@ -78,7 +78,7 @@ namespace target_handler
 using trajectory = std::vector<tripoint_bub_ms>;
 
 /** Generic target select without fire something */
-trajectory mode_select_only( avatar &you, int range );
+trajectory mode_select_only( Character &you, int range );
 
 /**
  * Firing ranged weapon. This mode allows spending moves on aiming.
@@ -86,7 +86,7 @@ trajectory mode_select_only( avatar &you, int range );
 trajectory mode_fire( avatar &you, aim_activity_actor &activity );
 
 /** Throwing item */
-trajectory mode_throw( avatar &you, item &relevant,
+trajectory mode_throw( Character &you, item &relevant,
                        const std::optional<tripoint_bub_ms> &blind_from = std::nullopt, int z_range = -1 );
 
 
@@ -104,7 +104,7 @@ trajectory mode_turret_manual( avatar &you, turret_data &turret, item &preview,
 trajectory mode_turrets( avatar &you, vehicle &veh, const std::vector<vehicle_part *> &turrets );
 
 /** Casting a spell */
-trajectory mode_spell( avatar &you, spell &casting, bool no_fail, bool no_mana );
+trajectory mode_spell( Character &you, spell &casting, bool no_fail, bool no_mana );
 } // namespace target_handler
 
 void practice_archery_proficiency( Character &p, const item &relevant );

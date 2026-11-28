@@ -73,8 +73,8 @@ std::optional<creature_render_view> capture_creature_render_view( const map &her
     if( !visible_branch || !you.sees( here, *critter ) ) {
         const_dialogue d( get_const_talker_for( you ), get_const_talker_for( *critter ) );
         const enchant_cache::special_vision vision = you.enchantment_cache->get_vision( d );
-        if( vision.is_empty() || ( !visible_branch && you.is_avatar() &&
-                                   ( you.as_avatar()->cant_see( p ) || vision.ignores_aiming_cone ) ) ) {
+        if( vision.is_empty() || ( !visible_branch && you.capabilities().requires_prompts &&
+                                   ( you.cant_see( p ) || vision.ignores_aiming_cone ) ) ) {
             return std::nullopt;
         }
         view.special = true;
@@ -134,7 +134,7 @@ std::string capture_creature_disposition( const map &here, Character &you, const
         attitude = mon->attitude_to( you );
     }
     if( const Character *ch = dynamic_cast<const Character *>( &actor ) ) {
-        player = ch->is_avatar();
+        player = ch->capabilities().requires_prompts;
         if( !player ) {
             sees = ch->sees( here, you );
             attitude = ch->attitude_to( you );

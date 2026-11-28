@@ -300,7 +300,7 @@ talk_effect_fun_t::func f_query_tile( const JsonObject &jo, std::string_view mem
         }
 
 
-        loc = prompt_query_tile( ch && ch->as_avatar(), type, center, message,
+        loc = prompt_query_tile( ch && ch->capabilities().requires_prompts, type, center, message,
                                  range.evaluate( d ), z_level );
 
         if( loc.has_value() ) {
@@ -337,7 +337,7 @@ talk_effect_fun_t::func f_query_omt( const JsonObject &jo, std::string_view memb
         }
         const int distance = distance_limit.evaluate( d );
         const std::optional<tripoint_abs_omt> pick = prompt_query_omt(
-                ch && ch->as_avatar(), message.evaluate( d ).translated(), target_pos, distance );
+                ch && ch->capabilities().requires_prompts, message.evaluate( d ).translated(), target_pos, distance );
         if( pick.has_value() ) {
             tripoint_abs_ms abs_pos_ms = project_to<coords::ms>( *pick );
             abs_pos_ms.x() += rng_float( 12 - spread.evaluate( d ), 12 + spread.evaluate( d ) );

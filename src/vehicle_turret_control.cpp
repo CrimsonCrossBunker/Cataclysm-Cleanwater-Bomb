@@ -197,7 +197,7 @@ bool valid_vehicle_turret_control( Character &who, map &here, vehicle &target,
         who.pos_abs() != choice.operator_position || choice.turrets.empty() ||
         ( !aim && choice.operation != "targeting" && choice.operation != "mode" ) ||
         ( aim != choice.target.has_value() ) ||
-        ( choice.sweep_end && ( !direct || !who.is_avatar() || !here.inbounds( *choice.sweep_end ) ) ) ||
+        ( choice.sweep_end && ( !direct || !who.capabilities().requires_prompts || !here.inbounds( *choice.sweep_end ) ) ) ||
         ( !choice.sweep_end && choice.sweep_speed != 0 ) ||
         ( ( direct || choice.operation == "aim_single" ) && choice.turrets.size() != 1 ) ||
         ( aim && ( !can_aim( who, direct ) || !here.inbounds( *choice.target ) ||
@@ -339,7 +339,7 @@ bool execute_vehicle_turret_control( Character &who, map &here, vehicle &target,
         if( live ) {
             if( vehicle_part *remaining = find_turret( *live, selected ) ) {
                 remaining->reset_target( live->abs_part_pos( *remaining ) );
-                if( direct && shots > 0 && !choice.sweep_end && lifetime && who.is_avatar() &&
+                if( direct && shots > 0 && !choice.sweep_end && lifetime && who.capabilities().requires_prompts &&
                     !who.mind().activity && !cata_mp::is_client_mode() &&
                     get_option<bool>( "AIM_AFTER_FIRING" ) && who.pos_abs() == selected.position &&
                     live->turret_query( *remaining ).query() == turret_data::status::ready ) {
@@ -355,7 +355,7 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
         vehicle &target, const tripoint_abs_ms &position, const std::string &operation,
         const item_location *remote_source, bool sweeping, bool reaiming )
 {
-    if( !who.is_avatar() || ( sweeping && cata_mp::is_client_mode() ) ) {
+    if( !who.capabilities().requires_prompts || ( sweeping && cata_mp::is_client_mode() ) ) {
         return std::nullopt;
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );

@@ -537,7 +537,7 @@ void item::handle_pickup_ownership( Character &c )
     if( owner.is_null() ) {
         set_owner( c );
     } else {
-        if( !is_owned_by( c ) && c.is_avatar() ) {
+        if( !is_owned_by( c ) && c.capabilities().requires_prompts ) {
             const auto sees_stealing = [&c, this, &here]( const Creature & cr ) {
                 const npc *const as_npc = cr.as_npc();
                 const monster *const as_monster = cr.as_monster();

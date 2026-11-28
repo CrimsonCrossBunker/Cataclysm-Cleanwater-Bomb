@@ -181,7 +181,7 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
 
     // note: if !p->is_npc() then p is avatar
     item_location loc = game_menus::inv::titled_filter_menu(
-                            filter, *p->as_avatar(), _( "Modify what?" ) );
+                            filter, *p, _( "Modify what?" ) );
 
     if( !loc ) {
         p->add_msg_if_player( _( "You don't have that item!" ) );

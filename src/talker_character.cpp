@@ -1523,7 +1523,7 @@ bool talker_character::buy_monster( talker &seller, const mtype_id &mtype, int c
     if( !is_valid() ) {
         return false;
     }
-    const bool local_avatar = me_chr->is_avatar();
+    const bool local_avatar = me_chr->capabilities().requires_prompts;
     npc *seller_guy = seller.get_npc();
     if( !seller_guy ) {
         if( local_avatar ) {

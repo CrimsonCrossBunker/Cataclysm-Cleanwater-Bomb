@@ -280,6 +280,11 @@ bool avatar::has_memory_at( const tripoint_abs_ms &p ) const
     return !mt.get_ter_id().empty() || !mt.get_dec_id().empty();
 }
 
+bool avatar::is_tile_memorized( const tripoint_abs_ms &p ) const
+{
+    return get_memorized_tile( p ) != mm_submap::default_tile;
+}
+
 bool avatar::has_map_memory_in_region( const tripoint_abs_ms &p1,
                                        const tripoint_abs_ms &p2 ) const
 {
@@ -1005,6 +1010,26 @@ std::set<character_id> avatar::get_followers() const
 std::set<character_id> avatar::get_known_faction_representatives() const
 {
     return identity_.faction_representatives;
+}
+
+ccb::sim::ActorCapabilities avatar::capabilities() const
+{
+    return ccb::sim::ActorCapabilities::for_humanoid_character();
+}
+
+std::unique_ptr<talker> avatar::make_talker()
+{
+    return std::make_unique<talker_avatar>( this );
+}
+
+std::unique_ptr<const_talker> avatar::make_const_talker() const
+{
+    return std::make_unique<talker_avatar_const>( this );
+}
+
+void avatar::translocate( const std::set<tripoint_bub_ms> &targets )
+{
+    translocators.translocate( targets );
 }
 
 std::unique_ptr<talker> get_talker_for( avatar &me )

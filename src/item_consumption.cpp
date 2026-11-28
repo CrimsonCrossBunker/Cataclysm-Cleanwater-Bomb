@@ -256,7 +256,7 @@ bool owned_consumption_allowed( Character &who, item_location source,
 
 void start_item_consumption( Character &who, const item_location &source, bool reprompt )
 {
-    if( who.is_avatar() && cata_mp::is_client_mode() ) {
+    if( who.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
         if( !source || cata_mp::is_client_waiting_for_ack() || who.get_moves() <= 0 ) {
             return;
         }

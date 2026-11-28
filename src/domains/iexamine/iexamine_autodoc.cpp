@@ -208,7 +208,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
             }
             ctx.arm_splint_count = static_cast<int>( arm_splints.size() );
             ctx.leg_splint_count = static_cast<int>( leg_splints.size() );
-            ctx.patient_is_avatar = patient.is_avatar();
+            ctx.patient_is_avatar = patient.capabilities().requires_prompts;
             ctx.patient_disp_name = patient.disp_name();
             for( const bionic &bio : *patient.body_state().my_bionics ) {
                 if( item::type_is_defined( bio.info().itype() ) ) {
@@ -425,7 +425,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                 }
             }
             if( broken_limbs_count == 0 ) {
-                const std::string notice = patient.is_avatar()
+                const std::string notice = patient.capabilities().requires_prompts
                                            ? _( "You have no limbs that require splinting." )
                                            : patient.replace_with_npc_name( _( "<npcname> doesn't have limbs that require splinting." ) );
                 ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::autodoc_notice", notice );

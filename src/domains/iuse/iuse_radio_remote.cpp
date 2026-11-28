@@ -189,12 +189,11 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
 
         if( bomb_it == nullptr ) { //arming car with bomb
 
-            avatar *you = p->as_avatar();
             item_location loc;
-            if( you != nullptr ) {
+            if( p->capabilities().requires_prompts ) {
                 loc = game_menus::inv::titled_filter_menu( []( const item & it ) {
                     return it.has_flag( flag_RADIOCARITEM );
-                }, *you, _( "Arm what?" ) );
+                }, *p, _( "Arm what?" ) );
             }
             if( !loc ) {
                 p->add_msg_if_player( m_info, _( "You don't have that item!" ) );

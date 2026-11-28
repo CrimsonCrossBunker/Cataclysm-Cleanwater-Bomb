@@ -141,7 +141,7 @@ static const trait_id trait_THICKSKIN( "THICKSKIN" );
 static const trait_id trait_WAYFARER( "WAYFARER" );
 static const zone_type_id zone_type_NO_AUTO_PICKUP( "NO_AUTO_PICKUP" );
 
-static void autopulp_or_butcher( avatar &u )
+static void autopulp_or_butcher( Character &u )
 {
 
     const std::string pulp_butcher = get_option<std::string>( "AUTO_PULP_BUTCHER" );
@@ -499,7 +499,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
     // Move the player
     // Start with z-level, to make it less likely that old functions (2D ones) freak out
     bool z_level_changed = false;
-    if( who.is_avatar() && dest_loc.z() != here.get_abs_sub().z() ) {
+    if( who.capabilities().requires_prompts && dest_loc.z() != here.get_abs_sub().z() ) {
         z_level_changed = vertical_shift( dest_loc.z() );
     }
 
@@ -507,7 +507,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
                               here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, dest_loc ) ||
                               vp1 ) ) {
         // returns false if not automoving in the first place
-        if( who.is_avatar() &&
+        if( who.capabilities().requires_prompts &&
             ccb::internal::game_split::cancel_auto_move( who, _( "You're about to stop hauling!" ) ) ) {
             return point_rel_sm::zero;
         } else {
@@ -527,8 +527,8 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
     if( !lifetime ) {
         return point_rel_sm::zero;
     }
-    const point_rel_sm submap_shift = who.is_avatar() ?
-                                      update_map( *who.as_avatar(), z_level_changed ) : point_rel_sm::zero;
+    const point_rel_sm submap_shift = is_primary_player( who ) ?
+                                      update_map( who, z_level_changed ) : point_rel_sm::zero;
     // Important: don't use dest_loc after this line. `update_map` may have shifted the map
     // and dest_loc was not adjusted and therefore is still in the un-shifted system and probably wrong.
     // If you must use it you can calculate the position in the new, shifted system with
@@ -538,7 +538,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         return point_rel_sm::zero;
     }
     //Auto pulp or butcher and Auto foraging
-    if( who.is_avatar() && !quick && get_option<bool>( "AUTO_FEATURES" )  && mostseen == 0 &&
+    if( is_primary_player( who ) && !quick && get_option<bool>( "AUTO_FEATURES" )  && mostseen == 0 &&
         !who.is_mounted() ) {
         static constexpr std::array<direction, 8> adjacentDir = {
             direction::NORTH, direction::NORTHEAST, direction::EAST, direction::SOUTHEAST,
@@ -578,17 +578,18 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
             }
         }
 
-        autopulp_or_butcher( *who.as_avatar() );
+        autopulp_or_butcher( who );
     }
 
     if( !lifetime ) {
         return point_rel_sm::zero;
     }
     // Auto pickup
-    if( who.is_avatar() && !quick && !who.is_mounted() && get_option<bool>( "AUTO_PICKUP" ) &&
+    const monster_visible_info *mvi = who.get_mon_visible_ptr();
+    if( is_primary_player( who ) && !quick && !who.is_mounted() && get_option<bool>( "AUTO_PICKUP" ) &&
         !who.is_hauling() &&
         ( !get_option<bool>( "AUTO_PICKUP_SAFEMODE" ) ||
-          !who.as_avatar()->get_mon_visible().has_dangerous_creature_in_proximity ) &&
+          !mvi || !mvi->has_dangerous_creature_in_proximity ) &&
         ( here.has_items( who.pos_bub() ) || get_option<bool>( "AUTO_PICKUP_ADJACENT" ) ) ) {
         Pickup::autopickup( who.pos_bub() );
     }
@@ -627,7 +628,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         return point_rel_sm::zero;
     }
     // List items here
-    if( who.is_avatar() && !quick && !here.has_flag( ter_furn_flag::TFLAG_SEALED, who.pos_bub() ) ) {
+    if( who.capabilities().requires_prompts && !quick && !here.has_flag( ter_furn_flag::TFLAG_SEALED, who.pos_bub() ) ) {
         if( get_option<bool>( "NO_AUTO_PICKUP_ZONES_LIST_ITEMS" ) ||
             !check_zone( zone_type_NO_AUTO_PICKUP, who.pos_bub() ) ) {
             const map_stack &ms = here.i_at( who.pos_bub() );

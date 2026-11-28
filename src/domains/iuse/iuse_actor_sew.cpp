@@ -167,7 +167,7 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
     };
     // note: if !p.is_npc() then p is avatar.
     item_location loc = game_menus::inv::titled_filter_menu(
-                            filter, *p->as_avatar(), _( "Enhance which clothing?" ) );
+                            filter, *p, _( "Enhance which clothing?" ) );
     if( !loc ) {
         p->add_msg_if_player( m_info, _( "You don't have that item!" ) );
         return std::nullopt;

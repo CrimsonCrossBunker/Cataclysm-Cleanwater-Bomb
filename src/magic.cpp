@@ -91,16 +91,16 @@ std::optional<tripoint_bub_ms> spell::select_target( Creature *source )
     bool target_is_valid = false;
     if( range( *source ) > 0 && !is_valid_target( spell_target::none ) &&
         !has_flag( spell_flag::RANDOM_TARGET ) ) {
-        if( source->is_avatar() ) {
+        if( Character *source_char = source->as_character();
+            source_char != nullptr && source_char->capabilities().requires_prompts ) {
             int headless_tries = 0;
             do {
-                avatar &source_avatar = *source->as_avatar();
-                std::vector<tripoint_bub_ms> trajectory = target_handler::mode_spell( source_avatar, *this, true,
+                std::vector<tripoint_bub_ms> trajectory = target_handler::mode_spell( *source_char, *this, true,
                     true );
                 if( !trajectory.empty() ) {
                     target = trajectory.back();
-                    target_is_valid = is_valid_target( source_avatar, target );
-                    if( !( is_valid_target( spell_target::ground ) || source_avatar.sees( here, target ) ) ) {
+                    target_is_valid = is_valid_target( *source_char, target );
+                    if( !( is_valid_target( spell_target::ground ) || source_char->sees( here, target ) ) ) {
                         target_is_valid = false;
                     }
                 } else {

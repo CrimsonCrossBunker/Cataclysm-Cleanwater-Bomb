@@ -250,7 +250,7 @@ std::optional<int> iuse::makemound( Character *who, item *tool, const tripoint_b
     }
     map &here = get_map();
     const bool authority = who->mind().activity.execution() == activity_execution::authoritative;
-    if( !authority && !who->is_avatar() ) {
+    if( !authority && !who->capabilities().requires_prompts ) {
         return std::nullopt;
     }
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
@@ -497,7 +497,7 @@ std::optional<int> iuse::pick_lock( Character *p, item *it, const tripoint_bub_m
     map &here = get_map();
     std::optional<tripoint_bub_ms> target = pos;
     if( pos == p->pos_bub() ) {
-        if( !p->is_avatar() || p->mind().activity.execution() == activity_execution::authoritative ) {
+        if( !p->capabilities().requires_prompts || p->mind().activity.execution() == activity_execution::authoritative ) {
             return std::nullopt;
         }
         target = lockpick_activity_actor::select_location( static_cast<avatar &>( *p ) );

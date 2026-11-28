@@ -170,7 +170,7 @@ static basecamp_platform_recipe_holder read_recipe_holder_descriptor(
         throw std::invalid_argument( std::string( api_name ) + " holder.character: " +
                                      ( error ? error->message : "handle is not live" ) );
     }
-    if( !character->is_avatar() && character->as_npc() == nullptr ) {
+    if( !character->capabilities().requires_prompts && character->as_npc() == nullptr ) {
         throw std::invalid_argument( std::string( api_name ) +
                                      " holder.character has an unsupported subtype" );
     }

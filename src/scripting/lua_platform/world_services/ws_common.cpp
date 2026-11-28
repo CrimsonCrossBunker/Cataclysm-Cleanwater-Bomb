@@ -186,7 +186,7 @@ tripoint_bub_ms require_loaded_position(
 
 std::string creature_scope( const Creature &creature )
 {
-    if( creature.is_avatar() ) {
+    if( creature.capabilities().requires_prompts ) {
         return "avatar";
     }
     if( creature.is_npc() ) {

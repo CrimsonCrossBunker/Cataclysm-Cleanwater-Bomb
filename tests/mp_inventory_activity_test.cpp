@@ -10429,7 +10429,7 @@ namespace
 {
 spell &prepare_owned_test_spell( Character &who, const spell_id &id )
 {
-    if( !who.is_avatar() && who.pos_abs() == get_avatar().pos_abs() ) {
+    if( !who.capabilities().requires_prompts && who.pos_abs() == get_avatar().pos_abs() ) {
         get_avatar().setpos( get_map(), who.pos_bub() + tripoint( 5, 0, 0 ) );
     }
     who.progression().magic->learn_spell( id, who, true );

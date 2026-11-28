@@ -673,7 +673,7 @@ void deliver_immediate_disassembly_liquids( Character &who, std::vector < item_l
     const auto generation = who.mind().activity.identity_generation();
     while( lifetime && context && who.mind().activity.identity_generation() == generation &&
            !liquids.empty() ) {
-        if( ccb::domains::character::is_player_controlled( who ) && ( !who.is_avatar() || cata_mp::is_client_mode() ) ) {
+        if( ccb::domains::character::is_player_controlled( who ) && ( !who.capabilities().requires_prompts || cata_mp::is_client_mode() ) ) {
             return; // Only the operator's frontend may choose a destination.
         }
         if( !activity_liquid_handling::process_activity_liquids( who, liquids ) ) {

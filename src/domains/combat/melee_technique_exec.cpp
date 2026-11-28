@@ -573,7 +573,7 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
 
     if( technique.take_weapon && !has_weapon() && you != nullptr && you->is_armed() &&
         !you->is_hallucination() ) {
-        if( you->is_avatar() ) {
+        if( you->capabilities().requires_prompts ) {
             add_msg_if_npc( _( "<npcname> disarms you and takes your weapon!" ) );
         } else {
             add_msg_player_or_npc( _( "You disarm %s and take their weapon!" ),
@@ -586,7 +586,7 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
     if( technique.disarms && you != nullptr && you->is_armed() && !you->is_hallucination() ) {
         item weap = you->remove_weapon();
         here.add_item_or_charges( you->pos_bub(), weap );
-        if( you->is_avatar() ) {
+        if( you->capabilities().requires_prompts ) {
             add_msg_if_npc( _( "<npcname> disarms you!" ) );
         } else {
             add_msg_player_or_npc( _( "You disarm %s!" ),

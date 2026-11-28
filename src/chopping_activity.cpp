@@ -280,7 +280,7 @@ void chop_tree_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     waiting_for_direction = true;
-    if( who.is_avatar() && !cata_mp::is_client_mode() ) {
+    if( who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) {
         const character_action_guard lifetime( who );
         const auto context = get_map().get_context_reference();
         const auto generation = act.identity_generation();
@@ -371,8 +371,7 @@ bool available_plank_tool( Character &who, const item_location &tool, bool autom
 bool query_lumber_choices( Character &who, item_activation_choices &choices )
 {
     choices = {};
-    avatar *player = who.as_avatar();
-    if( !player || who.is_mounted() ) {
+    if( !who.capabilities().requires_prompts || who.is_mounted() ) {
         return false;
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
@@ -391,7 +390,7 @@ bool query_lumber_choices( Character &who, item_activation_choices &choices )
     if( !selected ) {
         selected = game_menus::inv::titled_filter_menu( []( const item & value ) {
             return value.typeId() == itype_id( "log" );
-        }, *player, _( "Cut up what?" ) );
+        }, who, _( "Cut up what?" ) );
     }
     if( !lifetime || !context || !available_log( who, selected ) ||
         !query_consumption_ownership( *selected, who ) || !lifetime || !context ||

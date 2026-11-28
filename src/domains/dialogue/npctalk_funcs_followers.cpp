@@ -191,9 +191,7 @@ void talk_function::follow( npc &p, Character &u )
 {
     g->add_npc_follower( p.getID() );
     p.set_follower_leader( u.getID() );
-    if( avatar *av = u.as_avatar() ) {
-        av->follower_ids.insert( p.getID() );
-    }
+    u.register_follower( p.getID() );
     p.set_attitude( NPCATT_FOLLOW );
     p.set_fac( faction_your_followers );
     p.set_mission( NPC_MISSION_NULL );

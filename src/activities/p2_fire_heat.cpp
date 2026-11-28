@@ -307,7 +307,7 @@ void fire_start_activity_actor::do_turn( player_activity &act, Character &who )
 
     const item *tool = fire_starter->get_usable_item( "firestarter" );
     if( tool->has_flag( flag_REQUIRES_TINDER ) && !used_tinder ) {
-        if( !tinder_source && !selected_tinder && who.is_avatar() &&
+        if( !tinder_source && !selected_tinder && who.capabilities().requires_prompts &&
             act.execution() != activity_execution::authoritative ) {
             // Compatibility for an old single-player save that had not yet
             // displayed its tinder picker. New activities select before start.

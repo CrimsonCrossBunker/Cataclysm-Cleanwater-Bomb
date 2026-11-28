@@ -203,9 +203,8 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
 
     item_location used_edevice( *p, it );
     auto read_edevice = [&p, &used_edevice]( bool edevice_selection ) {
-        avatar *a = p->as_avatar();
         item_location edevice = used_edevice;
-        if( a ) {
+        if( p->capabilities().requires_prompts ) {
             if( edevice_selection ) {
                 drop_locations edevices = game_menus::inv::edevice_select( *p, used_edevice, true, false, true,
                     efile_action::EF_READ );
@@ -218,7 +217,7 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
                 efile_action::EF_READ, false );
             if( !efiles.empty() ) {
                 item_location current_efile = efiles.back().first;
-                a->use( current_efile );
+                p->use( current_efile );
             } else {
                 const std::string msg = _( "This device has no files!" );
                 if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
@@ -232,12 +231,11 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
     };
 
     auto read_all_map_caches = [&p, &used_edevice]() {
-        avatar *a = p->as_avatar();
-        if( a ) {
+        if( p->capabilities().requires_prompts ) {
             const std::vector<item *> efiles_snapshot = used_edevice->efiles();
             for( item *efile : efiles_snapshot ) {
                 if( efile->typeId() == itype_efile_map && efile->get_var( "map_cache" ) != "read" ) {
-                    a->use( item_location( used_edevice, efile ) );
+                    p->use( item_location( used_edevice, efile ) );
                 }
             }
         } else {

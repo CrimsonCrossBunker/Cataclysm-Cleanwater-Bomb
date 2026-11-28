@@ -578,7 +578,7 @@ void ccb::domains::character::on_item_takeoff( Character &char_self,  const item
 
 void ccb::domains::character::on_item_acquire( Character &char_self,  const item &it )
 {
-    bool check_for_zoom = char_self.is_avatar();
+    bool check_for_zoom = char_self.capabilities().requires_prompts;
     bool update_overmap_seen = false;
 
     it.visit_items( [&char_self, &check_for_zoom, &update_overmap_seen]( item * cont_it, item * ) {

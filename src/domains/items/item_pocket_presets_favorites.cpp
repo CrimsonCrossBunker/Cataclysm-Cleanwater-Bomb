@@ -12,7 +12,7 @@ std::pair<item_location, item_pocket *> item_pocket::best_pocket_in_contents(
     // try the nested pocket regardless of whether it's soft or rigid.
     const bool ignore_rigidity =
         !settings.accepts_item( it ) ||
-        ( !ignore_settings && carrier && carrier->is_avatar() && settings.is_disabled() ) ||
+        ( !ignore_settings && carrier && carrier->capabilities().requires_prompts && settings.is_disabled() ) ||
         !get_pocket_data()->get_flag_restrictions().empty() ||
         settings.priority() > 0 || is_holster();
     // item_contents::best_pocket only ever picks CONTAINER pockets, or E_FILE_STORAGE pockets

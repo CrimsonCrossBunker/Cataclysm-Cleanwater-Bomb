@@ -476,9 +476,8 @@ void map::board_vehicle( const tripoint_bub_ms &pos, Character *p )
     const std::optional<vpart_reference> vp = veh_at( pos ).part_with_feature( VPFLAG_BOARDABLE,
         true );
     if( !vp ) {
-        avatar *player_character = p->as_avatar();
-        if( player_character != nullptr &&
-            player_character->body_state().grab_point.x() == 0 && player_character->body_state().grab_point.y() == 0 ) {
+        if( p != nullptr && p->capabilities().requires_prompts &&
+            p->body_state().grab_point.x() == 0 && p->body_state().grab_point.y() == 0 ) {
             debugmsg( "map::board_vehicle: vehicle with unbroken and BOARDABLE part not found" );
         }
         return;
@@ -500,8 +499,8 @@ void map::board_vehicle( const tripoint_bub_ms &pos, Character *p )
 
     p->body_state().in_vehicle = true;
     p->setpos( *this, pos );
-    if( p->is_avatar() ) {
-        g->update_map( *p->as_avatar() );
+    if( p->capabilities().requires_prompts ) {
+        g->update_map( *p );
     }
 }
 

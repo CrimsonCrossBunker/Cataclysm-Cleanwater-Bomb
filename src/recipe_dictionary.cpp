@@ -359,7 +359,7 @@ std::vector<const recipe *> recipe_subset::search(
 
                 return std::any_of( knowing_helpers.begin(), knowing_helpers.end(),
                 [&txt]( const Character * helper ) {
-                    return lcmatch( helper->is_avatar() ? _( "You" ) : helper->get_name(), txt );
+                    return lcmatch( helper->capabilities().requires_prompts ? _( "You" ) : helper->get_name(), txt );
                 } );
             }
 

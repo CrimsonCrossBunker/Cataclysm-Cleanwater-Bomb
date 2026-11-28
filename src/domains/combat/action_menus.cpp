@@ -433,7 +433,7 @@ void action_cast_spell( bool recast_spell )
 bool Character::cast_spell( spell &sp, bool fake_spell,
                             const std::optional<tripoint_bub_ms> &target = std::nullopt )
 {
-    if( is_avatar() && !fake_spell ) {
+    if( capabilities().requires_prompts && !fake_spell ) {
         const auto handled = cata_mp::client_cast_spell( sp.id(),
             target ? std::make_optional( get_map().get_abs( *target ) ) : std::nullopt );
         if( handled ) {
@@ -507,7 +507,7 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
 // this is here because it shares some things in common with cast_spell
 bool bionic::activate_spell( Character &caster ) const
 {
-    if( ( !caster.is_avatar() && caster.mind().activity.execution() != activity_execution::authoritative ) ||
+    if( ( !caster.capabilities().requires_prompts && caster.mind().activity.execution() != activity_execution::authoritative ) ||
         !id->spell_on_activate ) {
         // the return value tells us if the spell fails. if it has no spell it can't fail
         return true;

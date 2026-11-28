@@ -278,7 +278,7 @@ class training_group
             }
             const auto assign = []( Character & participant, const training_activity_actor & actor ) {
                 player_activity activity( actor );
-                if( !participant.is_avatar() && participant.has_native_player_control() ) {
+                if( !participant.capabilities().requires_prompts && participant.has_native_player_control() ) {
                     activity.set_execution( activity_execution::authoritative );
                 }
                 participant.assign_activity( activity );
@@ -324,12 +324,13 @@ bool start_training_request( Character &teacher, const std::vector<Character *> 
     }
     const auto avatar_student = std::find_if( students.begin(),
     students.end(), []( const Character * student ) {
-        return student->is_avatar();
+        return student->capabilities().requires_prompts;
     } );
     Character &payer = explicit_patron ? *explicit_patron :
                        avatar_student != students.end() ? **avatar_student : *students.front();
     const character_action_guard patron( payer );
-    const bool remote = conversation && payer.has_native_player_control() && !payer.is_avatar();
+    const bool remote = conversation && payer.has_native_player_control() &&
+                        !payer.capabilities().requires_prompts;
     if( remote && !group->matches_offer( patron, *terms ) ) {
         return false;
     }

@@ -428,7 +428,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     if( !lifetime ) {
         return;
     }
-    const bool local_input = who.is_avatar() && !choices;
+    const bool local_input = who.capabilities().requires_prompts && !choices;
     const tripoint_abs_ms origin = who.pos_abs();
     const auto mount = who.body_state().mounted_creature;
     const auto at_origin = [&]() {
@@ -559,7 +559,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         return;
     }
     if( const Character *other = creatures.creature_at<Character>( stairs ) ) {
-        if( other != &who && ( other->is_avatar() || ccb::domains::character::is_player_controlled( *(other) ) ) ) {
+        if( other != &who && other->capabilities().controllable_by_player ) {
             who.add_msg_if_player( _( "Another player is blocking the stairs." ) );
             return;
         }
@@ -601,7 +601,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         return;
     }
     const tripoint_abs_ms destination = here.get_abs( stairs );
-    const bool z_level_changed = who.is_avatar()
+    const bool z_level_changed = who.capabilities().requires_prompts
                                  ? ccb::internal::game_split::vertical_shift( destination.z() )
                                  : destination.z() != origin.z();
     who.setpos( destination, false );
@@ -609,7 +609,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         return;
     }
     detail::record_move_mutation( log, who, old_abs_pos, who.pos_abs() );
-    if( who.is_avatar() && !force ) {
+    if( who.capabilities().requires_prompts && !force ) {
         ccb::internal::game_split::update_map( who, z_level_changed );
     }
     finalize_vertical_landing( who, here, creatures, old_abs_pos, destination, movez, local_input,

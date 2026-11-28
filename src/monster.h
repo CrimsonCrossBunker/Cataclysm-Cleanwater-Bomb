@@ -95,6 +95,9 @@ class monster : public Creature
         monster &operator=( const monster & );
         monster &operator=( monster && ) noexcept( string_is_noexcept );
 
+        ccb::sim::ActorCapabilities capabilities() const override;
+        std::unique_ptr<talker> make_talker() override;
+        std::unique_ptr<const_talker> make_const_talker() const override;
         bool is_monster() const override {
             return true;
         }

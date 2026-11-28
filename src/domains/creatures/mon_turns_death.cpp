@@ -305,7 +305,7 @@ void monster::die( map *here, Creature *nkiller )
         type->mdeath_effect.lua_platform_handler, *this, killer, pos_abs() );
 
     // scale overkill damage by enchantments
-    if( nkiller && ( nkiller->is_npc() || nkiller->is_avatar() ) ) {
+    if( nkiller && ( nkiller->is_npc() || nkiller->capabilities().requires_prompts ) ) {
         int current_hp = get_hp();
         current_hp = nkiller->as_character()->enchantment_cache->modify_value(
                          enchant_vals::mod::OVERKILL_DAMAGE, current_hp );

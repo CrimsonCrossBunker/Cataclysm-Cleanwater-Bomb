@@ -1150,7 +1150,8 @@ bool start_owned_zone_sort( Character &who, zone_scope scope )
 zone_query_context zone_query_context::for_character( const Character &who,
         const tripoint_abs_ms &origin, zone_scope scope )
 {
-    return { who.getID(), origin, scope, who.is_avatar() || ccb::domains::character::is_player_controlled( who ), who.is_avatar() };
+    return { who.getID(), origin, scope, who.capabilities().controllable_by_player,
+             who.capabilities().requires_prompts };
 }
 
 bool zone_data::matches_query( const zone_query_context &query ) const

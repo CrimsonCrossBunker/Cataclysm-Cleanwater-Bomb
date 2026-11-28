@@ -211,7 +211,7 @@ monster_attitude monster::attitude( const Character *u ) const
             return MATT_FPASSIVE;
         }
         if( u != nullptr ) {
-            if( u->is_avatar() ) {
+            if( u->capabilities().requires_prompts ) {
                 return MATT_FRIEND;
             }
             if( u->is_npc() ) {

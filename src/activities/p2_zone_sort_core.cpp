@@ -148,17 +148,17 @@ void zone_sort_activity_actor::do_turn( player_activity &act, Character &you )
     // True completion: activity nulled AND no auto-move destination pending.
     // route_to_destination sets destination before nulling; true end does not.
     // vp_active catches same-turn completion where had_viewport is stale.
-    avatar *const av = you.as_avatar();
-    const bool vp_active = av != nullptr && av->zone_sort_viewport.active;
+    ccb::domains::character::zone_sort_viewport_t *const vp = you.zone_sort_viewport_ptr();
+    const bool vp_active = vp != nullptr && vp->active;
     if( act.is_null() && !you.has_destination() ) {
         if( ( had_viewport || vp_active ) && !test_mode ) {
             const int restore_zoom = vp_active ?
-                                     av->zone_sort_viewport.saved_zoom : saved_zoom;
+                                     vp->saved_zoom : saved_zoom;
             g->set_zoom( restore_zoom );
             g->mark_main_ui_adaptor_resize();
         }
         if( vp_active ) {
-            av->zone_sort_viewport = {};
+            *vp = {};
         }
     }
 }
@@ -171,14 +171,16 @@ void zone_sort_activity_actor::canceled( player_activity &, Character &you )
 
 void zone_sort_activity_actor::restore_viewport( Character &you )
 {
-    if( !viewport_was_active || !you.is_avatar() ) {
+    if( !viewport_was_active || !you.capabilities().requires_prompts ) {
         return;
     }
     if( !test_mode ) {
         g->set_zoom( viewport_saved_zoom );
         g->mark_main_ui_adaptor_resize();
     }
-    you.as_avatar()->zone_sort_viewport = {};
+    if( ccb::domains::character::zone_sort_viewport_t *vp = you.zone_sort_viewport_ptr() ) {
+        *vp = {};
+    }
     viewport_was_active = false;
 }
 
@@ -197,7 +199,8 @@ void zone_sort_activity_actor::stage_init( player_activity &, Character &you )
         coord_set.insert( p );
     }
 
-    if( you.is_avatar() && !coord_set.empty() ) {
+    if( ccb::domains::character::zone_sort_viewport_t *vp = you.zone_sort_viewport_ptr();
+        vp != nullptr && !coord_set.empty() ) {
         viewport_was_active = true;
         viewport_saved_zoom = g->get_zoom();
 
@@ -207,13 +210,12 @@ void zone_sort_activity_actor::stage_init( player_activity &, Character &you )
                          TERRAIN_WINDOW_WIDTH, TERRAIN_WINDOW_HEIGHT,
                          viewport_saved_zoom, viewport_saved_zoom );
 
-        avatar::zone_sort_viewport_t &vp = you.as_avatar()->zone_sort_viewport;
-        vp.active = true;
-        vp.center = bbox.centroid;
-        vp.target_zoom = target;
-        vp.saved_zoom = viewport_saved_zoom;
-        vp.bbox_min = bbox.min_corner;
-        vp.bbox_max = bbox.max_corner;
+        vp->active = true;
+        vp->center = bbox.centroid;
+        vp->target_zoom = target;
+        vp->saved_zoom = viewport_saved_zoom;
+        vp->bbox_min = bbox.min_corner;
+        vp->bbox_max = bbox.max_corner;
         if( !test_mode ) {
             g->set_zoom( target );
             g->mark_main_ui_adaptor_resize();
@@ -480,23 +482,23 @@ bool zone_sort_activity_actor::rebuild_dropoff_coords( Character &you,
     }
 
     // Expand viewport bbox to include newly discovered destinations.
-    if( you.is_avatar() && you.as_avatar()->zone_sort_viewport.active ) {
-        avatar::zone_sort_viewport_t &vp = you.as_avatar()->zone_sort_viewport;
+    if( ccb::domains::character::zone_sort_viewport_t *vp = you.zone_sort_viewport_ptr();
+        vp != nullptr && vp->active ) {
         bool grew = false;
         for( const tripoint_abs_ms &d : dropoff_coords ) {
-            grew |= zone_sorting::expand_bbox_raw( vp.bbox_min, vp.bbox_max, d );
+            grew |= zone_sorting::expand_bbox_raw( vp->bbox_min, vp->bbox_max, d );
         }
         if( grew ) {
-            const int bbox_w = vp.bbox_max.x() - vp.bbox_min.x();
-            const int bbox_h = vp.bbox_max.y() - vp.bbox_min.y();
-            vp.center.x() = ( vp.bbox_min.x() + vp.bbox_max.x() ) / 2;
-            vp.center.y() = ( vp.bbox_min.y() + vp.bbox_max.y() ) / 2;
-            vp.target_zoom = zone_sorting::calc_target_zoom(
-                                 bbox_w, bbox_h,
-                                 TERRAIN_WINDOW_WIDTH, TERRAIN_WINDOW_HEIGHT,
-                                 g->get_zoom(), viewport_saved_zoom );
+            const int bbox_w = vp->bbox_max.x() - vp->bbox_min.x();
+            const int bbox_h = vp->bbox_max.y() - vp->bbox_min.y();
+            vp->center.x() = ( vp->bbox_min.x() + vp->bbox_max.x() ) / 2;
+            vp->center.y() = ( vp->bbox_min.y() + vp->bbox_max.y() ) / 2;
+            vp->target_zoom = zone_sorting::calc_target_zoom(
+                                  bbox_w, bbox_h,
+                                  TERRAIN_WINDOW_WIDTH, TERRAIN_WINDOW_HEIGHT,
+                                  g->get_zoom(), viewport_saved_zoom );
             if( !test_mode ) {
-                g->set_zoom( vp.target_zoom );
+                g->set_zoom( vp->target_zoom );
                 g->mark_main_ui_adaptor_resize();
             }
         }

@@ -347,7 +347,7 @@ static void level_out( const vproto_id &veh_id, const bool drop_pos )
         creatures.creature_at<Creature>( map_starting_point );
     if( existing_creature ) {
         CAPTURE( existing_creature->as_character() );
-        CAPTURE( existing_creature->as_avatar() );
+        CAPTURE( existing_creature->capabilities().requires_prompts );
         CAPTURE( existing_creature->is_monster() );
         REQUIRE( !existing_creature );
     }

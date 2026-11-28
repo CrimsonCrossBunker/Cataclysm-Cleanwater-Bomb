@@ -69,8 +69,7 @@ namespace
 {
 bool fungal_player( const Character &who )
 {
-    const npc *proxy = who.as_npc();
-    return who.is_avatar() || ( proxy && cata_mp::is_player_proxy( *proxy ) );
+    return who.capabilities().controllable_by_player;
 }
 } // namespace
 

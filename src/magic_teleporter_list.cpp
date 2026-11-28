@@ -95,7 +95,7 @@ void teleporter_list::translocate( const std::set<tripoint_bub_ms> &targets )
     for( const tripoint_bub_ms &pt : targets ) {
         Character *you = get_creature_tracker().creature_at<Character>( pt );
 
-        if( you && you->is_avatar() ) {
+        if( you && you->capabilities().requires_prompts ) {
             valid_targets = true;
             if( !place_avatar_overmap( *you, *omt_dest ) ) {
                 add_msg( _( "Failed to teleport.  Teleporter obstructed or destroyed." ) );

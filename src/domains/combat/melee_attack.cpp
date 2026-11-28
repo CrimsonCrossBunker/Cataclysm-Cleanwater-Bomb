@@ -281,7 +281,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
     if( t.is_underwater() ) {
         const tripoint_bub_ms tpos = t.pos_bub( here );
         if( here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, tpos ) ) {
-            if( char_self.is_avatar() ) {
+            if( char_self.capabilities().requires_prompts ) {
                 char_self.add_msg_if_player( m_info, _( "You can't reach that through the solid surface." ) );
             }
             return false;
@@ -308,7 +308,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
     int hit_spread = t.deal_melee_attack( (&char_self), attack_roll );
     // Optional visual lunge of the attacker toward the target (tiles build only).
     g->draw_creature_attack( char_self, t );
-    if( !t.is_avatar() ) {
+    if( !t.capabilities().requires_prompts ) {
         // TODO: Per-NPC tracking? Right now monster hit by either npc or player will draw aggro...
         t.add_effect( effect_hit_by_player, 10_minutes ); // Flag as attacked by us for AI
     }
@@ -345,7 +345,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
         return false;
     }
 
-    if( char_self.is_avatar() && move_cost > 300 && calendar::turn > char_self.mind().melee_warning_turn ) {
+    if( char_self.capabilities().requires_prompts && move_cost > 300 && calendar::turn > char_self.mind().melee_warning_turn ) {
         const std::string prompt = string_format(
                                        _( "<color_light_red>Attacking with your %1$s will take a long time.  "
                                           "Are you sure you want to continue?</color>" ),
@@ -391,7 +391,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
 
         const ma_technique miss_recovery = char_self.progression().martial_arts_data->get_miss_recovery( char_self );
 
-        if( char_self.is_avatar() ) { // Only display messages if this is the player
+        if( char_self.capabilities().requires_prompts ) { // Only display messages if this is the player
 
             if( one_in( 2 ) ) {
                 const std::string reason_for_miss = ccb::domains::character::get_miss_reason( char_self );
@@ -530,7 +530,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
             // Enhanced Memory Banks bionic doubles chance to learn martial art
             const int learn_boost = char_self.has_flag( json_flag_CBQ_LEARN_BONUS ) ? 2 : 1;
             if( one_in( ( 1400 - ( char_self.get_int() * 50 ) ) / learn_boost ) ) {
-                char_self.progression().martial_arts_data->learn_current_style_CQB( char_self.is_avatar() );
+                char_self.progression().martial_arts_data->learn_current_style_CQB( char_self.capabilities().requires_prompts );
             }
         }
 

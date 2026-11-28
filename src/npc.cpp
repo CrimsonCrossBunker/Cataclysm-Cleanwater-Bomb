@@ -1,5 +1,6 @@
 #include "domains/npc/npc_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "mp_actor_binding.h"
 
 nc_color npc::basic_symbol_color() const
 {
@@ -123,7 +124,7 @@ std::string npc::describe_mission() const
     } // switch (mission)
 }
 
-std::string npc::display_name( bool possessive ) const
+std::string npc::display_name( bool possessive, bool /*capitalize_first*/ ) const
 {
     const std::string profession = ccb::domains::character::disp_profession( *this );
     if( profession.empty() ) {
@@ -185,6 +186,25 @@ const dialogue_chatbin_snippets &npc::chat_snippets() const
         return dummy;
     }
     return idz->snippets;
+}
+
+ccb::sim::ActorCapabilities npc::capabilities() const
+{
+    const bool remote_player = ccb::domains::character::is_player_controlled( *this ) ||
+                               cata_mp::is_player_proxy( *this );
+    return remote_player ?
+           ccb::sim::ActorCapabilities::for_remote_player() :
+           ccb::sim::ActorCapabilities::for_autonomous_npc();
+}
+
+std::unique_ptr<talker> npc::make_talker()
+{
+    return std::make_unique<talker_npc>( this );
+}
+
+std::unique_ptr<const_talker> npc::make_const_talker() const
+{
+    return std::make_unique<talker_npc_const>( this );
 }
 
 std::unique_ptr<talker> get_talker_for( npc &guy )

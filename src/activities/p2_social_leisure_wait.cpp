@@ -175,7 +175,7 @@ void socialize_activity_actor::start( player_activity &act, Character & )
 
 void socialize_activity_actor::finish( player_activity &act, Character &who )
 {
-    if( who.is_avatar() ) {
+    if( who.capabilities().requires_prompts ) {
         npc *valid_socialize_partner = g->critter_by_id<npc>( socialize_partner );
         if( valid_socialize_partner ) {
             if( one_in( 3 ) ) {
@@ -315,13 +315,11 @@ void training_activity_actor::train_skill( Character &who, skill_id trained_skil
     who.practice( trained_skill, teaching_effectiveness, old_skill_level + 2 );
     int new_skill_level = who.get_knowledge_level( trained_skill );
     if( old_skill_level != new_skill_level ) {
-        if( who.is_avatar() ) {
-            add_msg( m_good, _( "You finish training %s to level %d." ),
-                     skill_name, new_skill_level );
-        }
+        who.add_msg_if_player( m_good, _( "You finish training %s to level %d." ),
+                               skill_name, new_skill_level );
         get_event_bus().send<event_type::gains_skill_level>( who.getID(), trained_skill, new_skill_level );
-    } else if( who.is_avatar() ) {
-        add_msg( m_good, _( "You get some training in %s." ), skill_name );
+    } else {
+        who.add_msg_if_player( m_good, _( "You get some training in %s." ), skill_name );
     }
 }
 
@@ -329,15 +327,13 @@ void training_activity_actor::train_proficiency( Character &who,
         proficiency_id trained_proficiency )
 {
     who.practice_proficiency( trained_proficiency, 15_minutes );
-    if( who.is_avatar() ) {
-        add_msg( m_good, _( "You get some training in %s." ), trained_proficiency->name() );
-    }
+    who.add_msg_if_player( m_good, _( "You get some training in %s." ), trained_proficiency->name() );
 }
 
 void training_activity_actor::train_martial_art( Character &who, matype_id trained_martial_art )
 {
     get_event_bus().send<event_type::learns_martial_art>( who.getID(), trained_martial_art );
-    who.progression().martial_arts_data->learn_style( trained_martial_art, who.is_avatar() );
+    who.progression().martial_arts_data->learn_style( trained_martial_art, who.capabilities().requires_prompts );
 }
 
 void training_activity_actor::train_spell( Character &who, spell_id trained_spell )
@@ -422,7 +418,7 @@ void training_activity_actor::finish( player_activity &act, Character &who )
         }
     } else {
         const std::string subject_name = subject.to_string();
-        if( who.is_avatar() ) {
+        if( who.capabilities().requires_prompts ) {
             add_msg( m_good, _( "You finish teaching %s." ), subject_name );
         } else {
             add_msg( m_good, _( "%s finishes teaching %s." ), who.disp_name(), subject_name );
@@ -470,9 +466,7 @@ void generic_entertainment_activity_actor::do_turn( player_activity &act, Charac
                                   tripoint_bub_ms::zero, &who ) == 0;
             if( fail ) {
                 act.moves_left = 0;
-                if( who.is_avatar() ) {
-                    add_msg( m_info, _( "The %s runs out of batteries." ), game_item.tname() );
-                }
+                who.add_msg_if_player( m_info, _( "The %s runs out of batteries." ), game_item.tname() );
                 return;
             }
         }
@@ -507,9 +501,7 @@ void generic_entertainment_activity_actor::finish( player_activity &act, Charact
             acc *= acc;
         }
         if( winner_character != nullptr ) {
-            if( who.is_avatar() ) {
-                add_msg( m_good, _( "%s won!" ), winner_character->disp_name() );
-            }
+            who.add_msg_if_player( m_good, _( "%s won!" ), winner_character->disp_name() );
             // Extra for the winning player
             if( winner_character->getID() == who.getID() ) {
                 mod *= 1.5f;

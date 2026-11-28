@@ -227,7 +227,7 @@ void item_move_selection::deserialize( const JsonObject &data )
 bool submit_client_item_move( Character &who, const drop_locations &items,
                               const tripoint_bub_ms &target, item_move_destination mode, bool dropping )
 {
-    if( !who.is_avatar() || !cata_mp::is_client_mode() ) {
+    if( !who.capabilities().requires_prompts || !cata_mp::is_client_mode() ) {
         return false;
     }
     map &here = get_map();

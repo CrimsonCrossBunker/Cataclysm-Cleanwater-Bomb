@@ -472,7 +472,7 @@ std::vector<std::string> folded_lines( const std::vector<std::string> &lines, in
 
 void show( Character &who, item_location gun, bool resume )
 {
-    if( !who.is_avatar() || !gun || !gun->is_gun() || gun->is_gunmod() ) {
+    if( !who.capabilities().requires_prompts || !gun || !gun->is_gun() || gun->is_gunmod() ) {
         return;
     }
     // Local management must not overlap an authoritative client action.

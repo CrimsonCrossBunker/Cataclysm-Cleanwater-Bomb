@@ -200,7 +200,7 @@ std::optional<game_handle_error> game_handle::validation_error(
             }
             if( avatar_stable_id_ ) {
                 const Character *character = creature_->as_character();
-                if( character == nullptr || !character->is_avatar() ||
+                if( character == nullptr || !character->capabilities().requires_prompts ||
                     character->getID().get_value() != *avatar_stable_id_ ) {
                     return game_handle_error{
                         "stale_avatar_identity",
@@ -518,7 +518,8 @@ avatar *resolve_exact_avatar(
         return nullptr;
     }
     Character *character = resolved.value->as_character();
-    avatar *value = character == nullptr ? nullptr : character->as_avatar();
+    avatar &primary = get_avatar();
+    avatar *value = character == &primary ? &primary : nullptr;
     if( value == nullptr ) {
         error = game_handle_error{
             "wrong_subtype",

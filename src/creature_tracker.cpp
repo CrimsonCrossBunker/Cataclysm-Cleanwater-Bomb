@@ -394,7 +394,7 @@ bool creature_tracker::is_present( const Creature *creature ) const
                 return !iter->second->is_dead();
             }
         }
-    } else if( creature->is_avatar() ) {
+    } else if( creature->capabilities().requires_prompts ) {
         return true;
     } else if( creature->is_npc() ) {
         for( const shared_ptr_fast<npc> &cur_npc : active_npc ) {

@@ -359,7 +359,7 @@ void ccb::domains::character::recalc_sight_limits( Character &char_self )
                     char_self.has_active_mutation( trait_SHELL3 );
 
     // Set sight_max.
-    if( char_self.is_blind() || ( char_self.in_sleep_state() && !char_self.has_flag( json_flag_SEESLEEP ) && char_self.is_avatar() ) ||
+    if( char_self.is_blind() || ( char_self.in_sleep_state() && !char_self.has_flag( json_flag_SEESLEEP ) && char_self.capabilities().requires_prompts ) ||
         char_self.has_effect( effect_narcosis ) ) {
         char_self.body_state().sight_max = 0;
     } else if( char_self.has_effect( effect_boomered ) && ( !char_self.has_trait( trait_PER_SLIME_OK ) ) ) {
@@ -491,7 +491,7 @@ float Character::fine_detail_vision_mod( const tripoint_bub_ms &p, bool ignore_l
     float ambient_light{};
     tripoint_bub_ms const check_p = p.is_invalid() ? pos_bub() : p;
     tripoint_bub_ms const avatar_p = get_avatar().pos_bub();
-    if( is_avatar() || check_p.z() == avatar_p.z() ) {
+    if( capabilities().requires_prompts || check_p.z() == avatar_p.z() ) {
         ambient_light = std::max( 1.0f,
                                   LIGHT_AMBIENT_LIT - get_map().ambient_light_at( check_p ) + 1.0f );
     } else {
@@ -597,7 +597,7 @@ bool Character::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
                       int range_mod ) const
 {
     const int wanted_range = rl_dist( here.observer_position( *this ), t );
-    bool can_see = this->is_avatar() ? here.pl_sees( t, std::min( body_state_.sight_max, wanted_range ) ) :
+    bool can_see = this->capabilities().requires_prompts ? here.pl_sees( t, std::min( body_state_.sight_max, wanted_range ) ) :
                    Creature::sees( here, t, is_avatar, range_mod );
     // Clairvoyance is now pretty cheap, so we can check it early
     if( wanted_range < MAX_CLAIRVOYANCE && wanted_range < ccb::domains::character::clairvoyance( *this ) ) {
@@ -619,7 +619,7 @@ bool Character::sees( const map &here, const Creature &critter ) const
         return true;
     }
     // Only players can spot creatures through clairvoyance fields
-    if( is_avatar() && field_fd_clairvoyant.is_valid() &&
+    if( capabilities().requires_prompts && field_fd_clairvoyant.is_valid() &&
         here.get_field( critter.pos_bub( here ), field_fd_clairvoyant ) ) {
         return true;
     }

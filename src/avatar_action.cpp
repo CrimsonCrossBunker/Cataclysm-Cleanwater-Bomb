@@ -372,7 +372,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
             !choices->permits_theft( vp->vehicle() ) ) {
             return;
         }
-        if( !vp->vehicle().handle_potential_theft( you, false, you.is_avatar() && !choices ) ||
+        if( !vp->vehicle().handle_potential_theft( you, false, you.capabilities().requires_prompts && !choices ) ||
             !at_origin() ) {
             return;
         }
@@ -385,8 +385,8 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     if( !lifetime ) {
         return;
     }
-    if( you.is_avatar() ) {
-        g->update_map( *you.as_avatar() );
+    if( you.capabilities().requires_prompts ) {
+        g->update_map( you );
     }
     cata_event_dispatch::character_moves( old_abs_pos, you, m );
     if( !lifetime ) {
@@ -738,7 +738,7 @@ void avatar_action::fire_ranged_mutation( Character &you, const item &fake_gun )
     you.assign_activity( aim_activity_actor::use_mutation( fake_gun ) );
 }
 
-void avatar_action::fire_ranged_bionic( avatar &you, const item &fake_gun, unsigned int uid )
+void avatar_action::fire_ranged_bionic( Character &you, const item &fake_gun, unsigned int uid )
 {
     you.assign_activity( aim_activity_actor::use_bionic( fake_gun, uid ) );
 }
@@ -772,7 +772,7 @@ void avatar_action::mend( avatar &you, item_location loc )
     }
 }
 
-bool avatar_action::eat_here( avatar &you )
+bool avatar_action::eat_here( Character &you )
 {
     map &here = get_map();
     return cata_mp::is_client_mode() ? select_client_ground_food( you, here ) :
@@ -1014,13 +1014,13 @@ static void update_lum( item_location loc, bool add )
     }
 }
 
-void avatar_action::use_item( avatar &you )
+void avatar_action::use_item( Character &you )
 {
     item_location loc;
     avatar_action::use_item( you, loc );
 }
 
-void avatar_action::use_item( avatar &you, item_location &loc, std::string const &method )
+void avatar_action::use_item( Character &you, item_location &loc, std::string const &method )
 {
     map &here = get_map();
     std::string selected_method = method;

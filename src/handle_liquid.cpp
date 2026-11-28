@@ -201,7 +201,7 @@ void handle_npc_liquid( item_location liquid, Character &who )
 
 void handle_all_or_npc_liquid( Character &p, item &newit, int radius, const item *avoid )
 {
-    if( p.is_avatar() ) {
+    if( p.capabilities().requires_prompts ) {
         liquid_handler::handle_all_liquid( newit, radius, avoid );
     } else {
         liquid_handler::handle_npc_liquid( newit, p );

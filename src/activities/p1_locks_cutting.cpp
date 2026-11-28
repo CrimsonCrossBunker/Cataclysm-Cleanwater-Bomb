@@ -70,7 +70,7 @@ static const ter_str_id ter_t_door_locked_alarm( "t_door_locked_alarm" );
 
 static void tool_out_of_charges( Character &who, const std::string &tool_name )
 {
-    if( who.is_avatar() ) {
+    if( who.capabilities().requires_prompts ) {
         who.add_msg_if_player( m_bad, _( "Your %1$s ran out of charges." ), tool_name );
     } else { // who.is_npc()
         add_msg_if_player_sees( who.pos_bub(), _( "%1$s %2$s ran out of charges." ), who.disp_name( false,
@@ -528,7 +528,7 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
         who.add_msg_if_player( m_bad, _( "The lock stumps your efforts to pick it." ) );
     }
 
-    if( who.is_avatar() || ccb::domains::character::is_player_controlled( who ) ) {
+    if( who.capabilities().controllable_by_player ) {
         // Gives another boost to XP, reduced by your skill level.
         // Higher skill levels require more difficult locks to gain a meaningful amount of xp.
         // Again, we're using randomized lock_roll until a defined lock difficulty is implemented.

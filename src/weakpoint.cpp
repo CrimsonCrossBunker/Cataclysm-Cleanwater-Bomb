@@ -336,7 +336,7 @@ void weakpoint_effect::apply_to( Creature &target, int total_damage,
         target.die( &get_map(), attack.source == nullptr ? nullptr : attack.source );
     }
 
-    if( !get_message().empty() && attack.source != nullptr && attack.source->is_avatar() ) {
+    if( !get_message().empty() && attack.source != nullptr && attack.source->capabilities().requires_prompts ) {
         add_msg_if_player_sees( target, m_good, get_message(), target.get_name() );
     }
     add_msg_debug( debugmode::DF_WEAKPOINTS, "applying effect: %s", effect.str() );

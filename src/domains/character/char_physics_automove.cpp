@@ -302,7 +302,7 @@ void ccb::domains::character::stagger( Character &char_self )
         if( here.passable( dest ) && !blocked &&
             ( creatures.creature_at( dest, char_self.is_hallucination() ) == nullptr ) ) {
             avatar &player_avatar = get_avatar();
-            if( char_self.is_avatar() && player_avatar.get_grab_type() != object_type::NONE ) {
+            if( char_self.capabilities().requires_prompts && player_avatar.get_grab_type() != object_type::NONE ) {
                 player_avatar.grab( object_type::NONE );
             }
             char_self.add_msg_player_or_npc( m_warning,
@@ -360,7 +360,8 @@ void ccb::domains::character::abort_automove( Character &char_self )
 {
     // Restore zone sort viewport lock state before clearing destination.
     // The actor in destination_activity has the authoritative saved_zoom.
-    const bool had_visual_lock = char_self.is_avatar() && char_self.as_avatar()->zone_sort_viewport.active;
+    ccb::domains::character::zone_sort_viewport_t *const vp = char_self.zone_sort_viewport_ptr();
+    const bool had_visual_lock = vp != nullptr && vp->active;
     const player_activity &dest = ccb::domains::character::peek_destination_activity( char_self );
     if( !dest.is_null() && dest.id() == ACT_MOVE_LOOT ) {
         if( const auto *a = dynamic_cast < const zone_sort_activity_actor * >(
@@ -374,11 +375,11 @@ void ccb::domains::character::abort_automove( Character &char_self )
         }
     }
     if( had_visual_lock ) {
-        char_self.as_avatar()->zone_sort_viewport = {};
+        *vp = {};
     }
 
     ccb::domains::character::clear_destination( char_self );
-    if( g->overmap_data.overmap_only_auto_travel && char_self.is_avatar() ) {
+    if( g->overmap_data.overmap_only_auto_travel && char_self.capabilities().requires_prompts ) {
         ui::omap::force_quit();
     }
 }
@@ -665,11 +666,11 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
         }
     }
 
-    if( total_dealt > 0 && is_avatar() ) {
+    if( total_dealt > 0 && capabilities().requires_prompts ) {
         // "You slam against the dirt" is fine
         add_msg( m_bad, _( "You are slammed against %1$s for %2$d damage." ),
                  target_name, total_dealt );
-    } else if( is_avatar() && shock_absorbers ) {
+    } else if( capabilities().requires_prompts && shock_absorbers ) {
         add_msg( m_bad, _( "You are slammed against %s!" ),
                  target_name, total_dealt );
         add_msg( m_good, _( "…but your shock absorbers negate the damage!" ) );

@@ -928,7 +928,7 @@ bool _friend_match_filter_character( Character const & beta, Character const & g
             return !guy.is_ally( beta );
         case character_filter::hostile:
             return guy.attitude_to( beta ) == Creature::Attitude::HOSTILE ||
-                   ( beta.is_avatar() && guy.is_npc() && guy.as_npc()->guaranteed_hostile() );
+                   ( beta.capabilities().requires_prompts && guy.is_npc() && guy.as_npc()->guaranteed_hostile() );
         case character_filter::any:
             return true;
     }

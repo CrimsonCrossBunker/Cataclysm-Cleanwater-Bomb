@@ -228,7 +228,7 @@ sol::table event_to_lua( runtime &owner, const cata::event &event,
         }
         sol::table snapshot = owner.lua->create_table();
         const monster *mon = creature->as_monster();
-        snapshot["kind"] = creature->is_avatar() ? "avatar" :
+        snapshot["kind"] = creature->capabilities().requires_prompts ? "avatar" :
                            creature->is_npc() ? "npc" : mon != nullptr ? "monster" : "creature";
         snapshot["dead"] = creature->is_dead_state();
         snapshot["position"] = script_tripoint_coord::from_native(
@@ -334,7 +334,7 @@ cata::lua_platform::game_handle platform_creature_handle( const runtime &owner,
     Creature &mutable_creature = const_cast<Creature &>( creature );
     const tripoint_abs_ms position = creature.pos_abs();
     cata::lua_platform::game_handle_locator locator;
-    locator.scope = creature.is_avatar() ? "avatar" :
+    locator.scope = creature.capabilities().requires_prompts ? "avatar" :
                     creature.is_npc() ? "npc" :
                     creature.as_character() != nullptr ? "character" : "monster";
     locator.x = position.x();
@@ -388,7 +388,7 @@ cata::lua_platform::game_handle platform_item_handle(
     switch( location.where_recursive() ) {
         case item_location::type::character: {
             Character *carrier = location.carrier();
-            locator.scope = carrier != nullptr && carrier->is_avatar() ?
+            locator.scope = carrier != nullptr && carrier->capabilities().requires_prompts ?
                             "avatar_item" : "character_item";
             break;
         }

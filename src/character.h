@@ -67,6 +67,7 @@ class ma_technique;
 class map;
 class mission;
 struct item_activation_choices;
+struct monster_visible_info;
 namespace debug_menu
 {
 class mission_debug;
@@ -258,6 +259,28 @@ class Character : public Creature, public visitable
         bool takeoff( item_location loc, std::list<item> *res = nullptr );
         bool takeoff( int pos );
         bool has_native_player_control() const;
+        ccb::sim::ActorCapabilities capabilities() const override;
+        virtual std::string display_name( bool possessive = false, bool capitalize_first = false ) const;
+        virtual void advance_daily_calories() {}
+        virtual int get_daily_ingested_kcal( bool /*yesterday*/ ) const { return 0; }
+        virtual int get_daily_spent_kcal( bool /*yesterday*/ ) const { return 0; }
+        virtual int get_daily_calories( unsigned /*days_ago*/, const std::string &/*type*/ ) const { return 0; }
+        virtual bool has_calorie_diary() const { return false; }
+        virtual void invalidate_mood_face_cache() const {}
+        virtual void mark_aim_cache_dirty() {}
+        virtual bool cant_see( const tripoint_bub_ms &/*p*/ ) const { return false; }
+        virtual void record_seen_snippet( const snippet_id &/*snippet*/ ) {}
+        virtual bool is_map_memory_valid() const { return false; }
+        virtual bool has_memory_at( const tripoint_abs_ms &/*p*/ ) const { return false; }
+        virtual bool is_tile_memorized( const tripoint_abs_ms &/*p*/ ) const { return false; }
+        virtual void register_follower( const character_id &/*id*/ ) {}
+        virtual monster_visible_info *get_mon_visible_ptr() { return nullptr; }
+        virtual const monster_visible_info *get_mon_visible_ptr() const { return nullptr; }
+        virtual ccb::domains::character::zone_sort_viewport_t *zone_sort_viewport_ptr() { return nullptr; }
+        virtual const ccb::domains::character::zone_sort_viewport_t *zone_sort_viewport_ptr() const { return nullptr; }
+        virtual const std::string &get_preferred_aiming_mode() const;
+        virtual void set_preferred_aiming_mode( const std::string &/*mode*/ ) {}
+        virtual void reset_for_chargen() {}
         virtual void update_health();
         void update_body();
         void update_body( const time_point &from, const time_point &to );

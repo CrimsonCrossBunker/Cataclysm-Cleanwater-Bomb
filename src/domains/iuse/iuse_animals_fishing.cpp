@@ -445,7 +445,7 @@ std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub
 {
     const map &here = get_map();
 
-    if( !p->is_avatar() ) {
+    if( !p->capabilities().requires_prompts ) {
         return std::nullopt;
     }
     if( p->cant_do_underwater() ) {

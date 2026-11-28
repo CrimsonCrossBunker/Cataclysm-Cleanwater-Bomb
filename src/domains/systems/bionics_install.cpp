@@ -331,7 +331,7 @@ bool ccb::domains::character::can_install_bionics( const Character &char_self,  
     const int difficult = type.bionic->difficulty;
 
     // if we're doing self install
-    if( !autodoc && installer.is_avatar() ) {
+    if( !autodoc && installer.capabilities().requires_prompts ) {
         return ccb::domains::character::has_enough_anesth( installer,  type ) &&
                ccb::domains::character::has_installation_requirement( installer,  bioid );
     }

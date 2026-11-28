@@ -324,7 +324,7 @@ talk_effect_fun_t::func f_bulk_trade_accept( const JsonObject &jo, std::string_v
             return VisitResponse::NEXT;
         } );
 
-        if( seller->get_character()->is_avatar() ) {
+        if( seller->get_character()->capabilities().requires_prompts ) {
             std::string warning = _( "Really continue?  You will hand over the following items:" );
             int num_warnings = 0;
             for( item *checked_item : items_to_transfer ) {

@@ -780,15 +780,14 @@ bool vehicle::autodrive_controller::check_drivable( map &here, const tripoint_bu
     if( pt_omt == data.current_omt ) {
         // driver must see the tile or have seen it before in order to plan a route over it
         if( !driver.sees( here, pt ) ) {
-            if( !driver.is_avatar() ) {
+            if( !driver.capabilities().requires_prompts ) {
                 return false;
             }
-            const avatar &avatar = *driver.as_avatar();
-            if( !avatar.is_map_memory_valid() ) {
+            if( !driver.is_map_memory_valid() ) {
                 debugmsg( "autodrive querying uninitialized map memory at %s", pt_abs.to_string() );
                 return false;
             }
-            if( avatar.get_memorized_tile( pt_abs ) == mm_submap::default_tile ) {
+            if( !driver.is_tile_memorized( pt_abs ) ) {
                 // Some air-drivable tiles don't get memorized, so pretend they are visible
                 // or flying vehicles can't plan through open air or treetops.
                 if( !( data.air_ok && air_autodrive_allows( here, pt ) ) ) {

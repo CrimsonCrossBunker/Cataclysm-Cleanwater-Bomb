@@ -524,7 +524,7 @@ bool item::set_fault( const fault_id &f_id, bool force, const Character *holder,
         remove_fault( f_blocked );
     }
 
-    if( holder != nullptr && holder->is_avatar() && holder->has_item( *this ) ) {
+    if( holder != nullptr && holder->capabilities().requires_prompts && holder->has_item( *this ) ) {
         const std::string raw = f_id.obj().message();
         if( !raw.empty() ) {
             holder->add_msg_if_player( m_bad, string_format( raw, tname() ) );

@@ -241,7 +241,7 @@ void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,
     const tripoint_rel_ms placement = target - pos_bub();
     std::vector<drop_or_stash_item_info> items;
     for( drop_location item_pair : what ) {
-        if( is_avatar() && vp.has_value() && item_pair.first->is_bucket_nonempty() &&
+        if( capabilities().requires_prompts && vp.has_value() && item_pair.first->is_bucket_nonempty() &&
             !ccb::legacy_frontends::menus::confirm_gameplay_yn(
                 "character_inventory::spill_contents",
                 string_format( _( "The %s would spill if stored there.  Remove its contents first?" ),
@@ -261,7 +261,7 @@ void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,
 
 void Character::pick_up( const drop_locations &what )
 {
-    if( is_avatar() && cata_mp::is_client_mode() ) {
+    if( capabilities().requires_prompts && cata_mp::is_client_mode() ) {
         Pickup::selection selection;
         for( const auto &[location, quantity] : what ) {
             selection.targets.push_back( location );

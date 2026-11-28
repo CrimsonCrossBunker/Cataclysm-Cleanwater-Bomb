@@ -437,18 +437,17 @@ std::optional<int> link_up_actor::use( Character *p, item &it, map *here,
 
 item_location link_up_actor::query_supply_device( Character &who, link_state supply ) const
 {
-    avatar *you = who.as_avatar();
-    if( !you ) {
+    if( !who.capabilities().requires_prompts ) {
         return {};
     }
     if( supply == link_state::ups ) {
         return game_menus::inv::titled_filter_menu( []( const item & device ) {
             return device.has_flag( flag_IS_UPS );
-        }, *you, _( "Choose UPS:" ), -1, _( "You need an active UPS." ) );
+        }, who, _( "Choose UPS:" ), -1, _( "You need an active UPS." ) );
     }
     return game_menus::inv::titled_filter_menu( [&who]( const item & device ) {
         return device.has_flag( flag_SOLARPACK_ON ) && who.is_worn( device );
-    }, *you, _( "Choose solar pack:" ), -1, _( "You need an unfolded solar pack." ) );
+    }, who, _( "Choose solar pack:" ), -1, _( "You need an unfolded solar pack." ) );
 }
 
 bool link_up_actor::can_attach_supply( Character &who, const item &cable, link_state supply,

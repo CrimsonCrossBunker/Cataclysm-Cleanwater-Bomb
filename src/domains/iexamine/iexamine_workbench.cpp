@@ -163,7 +163,7 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
     };
 
     map &here = get_map();
-    if( !you.is_avatar() || cata_mp::client_query_ledge_move( here.get_abs( examp ) ) ) {
+    if( !you.capabilities().requires_prompts || cata_mp::client_query_ledge_move( here.get_abs( examp ) ) ) {
         return;
     }
     const character_action_guard lifetime( you );
@@ -442,7 +442,7 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
                 const recipe &rec = selected_craft->get_making();
                 std::optional<std::vector<attention_plan>> chosen;
                 if( rec.has_remaining_attention_steps( selected_craft->get_current_step() )
-                    && you.is_avatar() ) {
+                    && you.capabilities().requires_prompts ) {
                     chosen = show_craft_planning_modal( rec, you,
                                                         selected_craft->get_making_batch_size(),
                                                         selected_craft->get_current_step(),

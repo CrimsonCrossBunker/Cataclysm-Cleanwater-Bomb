@@ -540,7 +540,7 @@ std::vector<std::string> recipe_info(
         if( !knowing_helpers.empty() ) {
             const std::string enumerated_helpers = enumerate_as_string( knowing_helpers,
             []( const Character * helper ) {
-                return colorize( helper->is_avatar() ? _( "You" ) : helper->get_name(), c_cyan );
+                return colorize( helper->capabilities().requires_prompts ? _( "You" ) : helper->get_name(), c_cyan );
             } );
             oss << string_format( _( "Known by: %s\n" ), enumerated_helpers );
         }

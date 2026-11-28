@@ -202,7 +202,7 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
 
     bool u_see = char_self.sees( here, patient );
 
-    if( u_see || patient.is_avatar() ) {
+    if( u_see || patient.capabilities().requires_prompts ) {
         if( fail_type <= 0 ) {
             add_msg( m_neutral, _( "The removal fails without incident." ) );
             return;
@@ -675,7 +675,7 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
         installer.add_effect( effect_operating, duration + 5_turns );
     }
 
-    if( patient.is_avatar() ) {
+    if( patient.capabilities().requires_prompts ) {
         add_msg( m_bad,
                  _( "You feel a tiny pricking sensation in your right arm, and lose all sensation before abruptly blacking out." ) );
     } else {
@@ -689,7 +689,7 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
     patient.add_effect( effect_narcosis, duration );
     patient.add_effect( effect_sleep, duration );
 
-    if( patient.is_avatar() ) {
+    if( patient.capabilities().requires_prompts ) {
         add_msg( _( "You fall asleep and %1$s starts operating." ), installer.disp_name() );
     } else {
         add_msg_if_player_sees( patient, _( "%1$s falls asleep and %2$s starts operating." ),
@@ -698,7 +698,7 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
 
     if( success > 0 ) {
 
-        if( patient.is_avatar() ) {
+        if( patient.capabilities().requires_prompts ) {
             add_msg( m_neutral, _( "Your parts are jiggled back into their familiar places." ) );
             add_msg( m_mixed, _( "Successfully removed %s." ), bio.info().name );
         } else if( patient.is_npc() && player_view.sees( here, patient ) ) {

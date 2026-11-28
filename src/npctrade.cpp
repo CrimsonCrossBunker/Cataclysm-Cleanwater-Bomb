@@ -165,7 +165,7 @@ void exchange_goods( Character &player, npc &trader,
     for( item &entry : incoming.excluded_contents ) {
         trader.i_add_or_drop( entry );
     }
-    const bool allow_wield = player.is_avatar();
+    const bool allow_wield = player.capabilities().requires_prompts;
     for( item &entry : incoming.offered ) {
         if( entry.count_by_charges() ) {
             ccb::domains::character::i_add_or_fill( player,  entry, true, nullptr, nullptr,
@@ -429,7 +429,7 @@ std::optional<npc_trading::trade_terms> npc_trading::quote_trade(
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     if( &player == &trader || !player.getID().is_valid() ||
-        ( !player.is_avatar() && !player.has_native_player_control() ) ||
+        ( !player.capabilities().requires_prompts && !player.has_native_player_control() ) ||
         player.is_dead_state() || trader.is_dead_state() || !merchant( trader ) ||
         !valid_selection( sales, purchases ) ||
         ( !trader.is_shopkeeper() && !npc_can_fit_items( trader, sales ) ) ) {

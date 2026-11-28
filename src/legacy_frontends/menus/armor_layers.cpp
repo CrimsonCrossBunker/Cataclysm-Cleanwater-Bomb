@@ -929,7 +929,7 @@ void outfit::sort_armor( Character &guy )
 
     bool exit = false;
     while( !exit ) {
-        if( guy.is_avatar() ) {
+        if( guy.capabilities().requires_prompts ) {
             // Totally hoisted this from advanced_inv
             if( player_character.get_moves() < 0 ) {
                 do_return_entry();
@@ -1034,7 +1034,7 @@ void outfit::sort_armor( Character &guy )
         } else if( action == "CHANGE_SIDE" ) {
             mid_pane.offset = 0;
             if( leftListIndex < leftListSize && tmp_worn[leftListIndex]->is_sided() ) {
-                if( player_character.is_avatar() &&
+                if( player_character.capabilities().requires_prompts &&
                     query_yn( _( "Swap side for %s?" ),
                               colorize( tmp_worn[leftListIndex]->tname(),
                                         tmp_worn[leftListIndex]->color_in_inventory() ) ) ) {
@@ -1131,7 +1131,7 @@ void outfit::sort_armor( Character &guy )
             mid_pane.offset = 0;
             // query (for now)
             if( leftListIndex < leftListSize ) {
-                if( player_character.is_avatar() && query_yn( _( "Remove selected armor?" ) ) ) {
+                if( player_character.capabilities().requires_prompts && query_yn( _( "Remove selected armor?" ) ) ) {
                     do_return_entry();
 
                     //create an item_location for player::takeoff to handle.

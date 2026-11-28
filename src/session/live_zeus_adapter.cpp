@@ -184,7 +184,7 @@ bool resolve_target_creature( const world_target &target, resolved_creature &out
     if( !ch || !ch->getID().is_valid() ) {
         return fail_b( err, "Character has invalid id" );
     }
-    if( !ch->is_avatar() ) {
+    if( !ch->capabilities().requires_prompts ) {
         out.keep_npc = overmap_buffer.find_npc( ch->getID() );
     }
     out.creature = out.character = ch;
@@ -306,7 +306,7 @@ bool live_zeus_adapter::inspect_target( const world_target &target,
         return true;
     }
 
-    out_snapshot.type_id = rc.character->is_avatar() ? "avatar" : "npc";
+    out_snapshot.type_id = rc.character->capabilities().requires_prompts ? "avatar" : "npc";
     out_snapshot.display_name = rc.character->disp_name();
     out_snapshot.fields = {
         { "name", "Name", "identity", rc.character->identity().name, true },

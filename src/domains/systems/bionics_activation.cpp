@@ -132,7 +132,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
     if( !lifetime ) {
         return false;
     }
-    if( !eff_only && is_avatar() ) {
+    if( !eff_only && capabilities().requires_prompts ) {
         const auto client = cata_mp::client_activate_bionic( initial_bio, choices );
         if( client ) {
             if( *client && close_bionics_ui ) {
@@ -146,8 +146,8 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
     }
     if( !choices && ( bionic_requires_adjacent_target( initial_bio.id ) ||
                       initial_bio.id == bio_water_extractor ||
-                      ( is_avatar() && initial_bio.info().has_flag( json_flag_BIONIC_WEAPON ) ) ) ) {
-        if( !is_avatar() ) {
+                      ( capabilities().requires_prompts && initial_bio.info().has_flag( json_flag_BIONIC_WEAPON ) ) ) ) {
+        if( !capabilities().requires_prompts ) {
             return false;
         }
         const bionic_uid uid = initial_bio.get_uid();
@@ -334,10 +334,10 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             // The owned firearm session supplies targeting and retains the fake gun.
             return finish_activation();
         }
-        if( !is_avatar() ) {
+        if( !capabilities().requires_prompts ) {
             return false;
         }
-        avatar_action::fire_ranged_bionic( *as_avatar(), bio.get_weapon(), activation_uid );
+        avatar_action::fire_ranged_bionic( *this, bio.get_weapon(), activation_uid );
     } else if( bio.info().has_flag( json_flag_BIONIC_WEAPON ) ) {
         if( !bio.has_weapon() ) {
             debugmsg( "tried to activate weapon bionic \"%s\" without fake_weapon",
@@ -461,7 +461,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
     } else if( bio.id == bio_cqb ) {
         add_msg_activate();
         const bool selected = choices ? execute_martial_style_choice( *this, *choices->martial_style ) :
-                              !is_avatar() || progression_.martial_arts_data->pick_style( *this );
+                              !capabilities().requires_prompts || progression_.martial_arts_data->pick_style( *this );
         if( !lifetime ) {
             return false;
         }
@@ -575,7 +575,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
     } else if( bio.id == bio_lockpick ) {
         const std::optional<tripoint_bub_ms> target = choices ?
             std::make_optional( here.get_bub( *choices->target ) ) :
-            is_avatar() ? lockpick_activity_actor::select_location( player_character ) : std::nullopt;
+            capabilities().requires_prompts ? lockpick_activity_actor::select_location( player_character ) : std::nullopt;
         if( target.has_value() ) {
             add_msg_activate();
             assign_activity( lockpick_activity_actor::use_bionic( here.get_abs( *target ), activation_uid ) );

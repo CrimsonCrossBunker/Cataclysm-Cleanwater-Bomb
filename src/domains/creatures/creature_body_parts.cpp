@@ -230,9 +230,9 @@ float Creature::get_part_wetness_percentage( const bodypart_id &id ) const
 
 void Creature::set_part_hp_cur( const bodypart_id &id, int set )
 {
-    bool was_broken = is_avatar() && as_character()->is_limb_broken( id );
+    bool was_broken = capabilities().requires_prompts && as_character()->is_limb_broken( id );
     set_part_helper( *this, id, &bodypart::set_hp_cur, set );
-    if( !was_broken && is_avatar() && as_character()->is_limb_broken( id ) ) {
+    if( !was_broken && capabilities().requires_prompts && as_character()->is_limb_broken( id ) ) {
         get_event_bus().send<event_type::broken_bone>( as_character()->getID(), id );
     }
 }
@@ -289,9 +289,9 @@ void Creature::set_part_mut_drench( const bodypart_id &id, std::pair<water_toler
 
 void Creature::mod_part_hp_cur( const bodypart_id &id, int mod )
 {
-    bool was_broken = is_avatar() && as_character()->is_limb_broken( id );
+    bool was_broken = capabilities().requires_prompts && as_character()->is_limb_broken( id );
     set_part_helper( *this, id, &bodypart::mod_hp_cur, mod );
-    if( !was_broken && is_avatar() && as_character()->is_limb_broken( id ) ) {
+    if( !was_broken && capabilities().requires_prompts && as_character()->is_limb_broken( id ) ) {
         get_event_bus().send<event_type::broken_bone>( as_character()->getID(), id );
     }
 }

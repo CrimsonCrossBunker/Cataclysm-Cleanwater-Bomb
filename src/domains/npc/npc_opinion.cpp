@@ -295,7 +295,7 @@ void npc::on_attacked( const Creature &attacker, const bool intentional )
 
     hallucination_die( &here, nullptr );
 
-    if( attacker.is_avatar() && !is_enemy() && !is_dead() && !guaranteed_hostile() ) {
+    if( attacker.capabilities().requires_prompts && !is_enemy() && !is_dead() && !guaranteed_hostile() ) {
         if( is_player_ally() ) {
             // Allies give the player some leeway for stray fire, but deliberate
             // attacks or repeated mistakes wear down their loyalty.

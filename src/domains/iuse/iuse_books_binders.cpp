@@ -164,7 +164,7 @@ std::optional<int> iuse::ma_manual( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    p->progression().martial_arts_data->learn_style( style_to_learn, p->is_avatar() );
+    p->progression().martial_arts_data->learn_style( style_to_learn, p->capabilities().requires_prompts );
 
     return 1;
 }

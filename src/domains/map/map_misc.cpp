@@ -26,7 +26,9 @@ bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool ins
                            "open_door", ter.id.str() );
             ter_set( p, ter.open );
 
-            if( u.is_avatar() && ccb::domains::character::schizo_symptoms( *(u.as_avatar()),  50 ) &&
+            if( const Character *ch = u.as_character();
+                ch != nullptr && ch->capabilities().requires_prompts &&
+                ccb::domains::character::schizo_symptoms( *ch, 50 ) &&
                 !ter.has_flag( ter_furn_flag::TFLAG_TRANSPARENT ) ) {
                 tripoint_bub_ms mp = p + point_rel_ms( -2 * u.pos_bub().xy().raw() ) + tripoint_rel_ms{ 2 * p.x(), 2 * p.y(), p.z() };
                 g->spawn_hallucination( mp );
@@ -54,7 +56,7 @@ bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool ins
         const int openable = vp->vehicle().next_part_to_open( vp->part_index(), creature_outside );
         if( openable >= 0 ) {
             if( !check_only ) {
-                if( ( u.is_npc() || u.is_avatar() ) &&
+                if( ( u.is_npc() || u.capabilities().requires_prompts ) &&
                     !vp->vehicle().handle_potential_theft( *u.as_character() ) ) {
                     return false;
                 }
