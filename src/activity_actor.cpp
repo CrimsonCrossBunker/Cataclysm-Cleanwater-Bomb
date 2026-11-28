@@ -1313,6 +1313,7 @@ enum class hack_type : int {
     SAFE,
     DOOR,
     GAS,
+    VEHICLE,
     NONE
 };
 } // namespace
@@ -1363,6 +1364,11 @@ static hack_type get_hack_type( const tripoint_bub_ms &examp )
 {
     hack_type type = hack_type::NONE;
     map &here = get_map();
+    if( const optional_vpart_position vp = here.veh_at( examp ) ) {
+        if( vp->vehicle().has_locked_electronic_part_at( here, examp ) ) {
+            return hack_type::VEHICLE;
+        }
+    }
     const furn_t &xfurn_t = here.furn( examp ).obj();
     const ter_t &xter_t = here.ter( examp ).obj();
     if( xter_t.has_examine( iexamine::pay_gas ) || xfurn_t.has_examine( iexamine::pay_gas ) ) {
@@ -1379,7 +1385,8 @@ static hack_type get_hack_type( const tripoint_bub_ms &examp )
 
 void hacking_activity_actor::finish( player_activity &act, Character &who )
 {
-    tripoint_bub_ms examp = get_map().get_bub( act.placement );
+    map &here = get_map();
+    tripoint_bub_ms examp = here.get_bub( act.placement );
     hack_type type = get_hack_type( examp );
     switch( hack_attempt( who, tool ) ) {
         case hack_result::UNABLE:
@@ -1388,6 +1395,11 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
         case hack_result::FAIL:
             // currently all things that can be hacked have equivalent alarm failure states.
             // this may not always be the case with new hackable things.
+            if( type == hack_type::VEHICLE ) {
+                if( const optional_vpart_position vp = here.veh_at( examp ) ) {
+                    vp->vehicle().is_alarm_on = vp->vehicle().has_security_working( here );
+                }
+            }
             get_event_bus().send<event_type::triggers_alarm>( who.getID() );
             sounds::sound( who.pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::music, _( "an alarm sound!" ),
                            true,
@@ -1397,7 +1409,6 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
             who.add_msg_if_player( _( "You fail the hack, but no alarms are triggered." ) );
             break;
         case hack_result::SUCCESS:
-            map &here = get_map();
             if( type == hack_type::GAS ) {
                 int tankUnits;
                 fuel_station_fuel_type fuelType;
@@ -1428,6 +1439,16 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
                         here.ter_set( tmp, ter_t_door_metal_c );
                     }
                 }
+            } else if( type == hack_type::VEHICLE ) {
+                if( const optional_vpart_position vp = here.veh_at( examp ) ) {
+                    vehicle &veh = vp->vehicle();
+                    veh.unlock();
+                    sounds::sound( examp, 6, sounds::sound_t::electronic_speech, _( "Beep-beep!" ),
+                                   true, "tool", "lockpick_success" );
+                    who.add_msg_if_player( m_good,
+                                           _( "You bypass the %s's electronic security system, unlocking it!" ),
+                                           veh.name );
+                }
             }
             break;
     }
@@ -1436,7 +1457,9 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
 
 void hacking_activity_actor::serialize( JsonOut &jsout ) const
 {
-    jsout.write_null();
+    jsout.start_object();
+    jsout.member( "tool", tool );
+    jsout.end_object();
 }
 
 std::unique_ptr<activity_actor> hacking_activity_actor::deserialize( JsonValue &jsin )
@@ -6993,17 +7016,22 @@ void close_tile_activity_actor::start( player_activity &act, Character &who )
         return;
     }
 
-    if( doors::check_mon_blocking_door( who, here.get_abs( closep ) ) ) {
-        act.set_to_null();
-        return;
-    }
-
-    if( optional_vpart_position vp = here.veh_at( closep ) ) {
-        // There is a vehicle part here; see if it has anything that can be closed
-        vehicle *const veh = &vp->vehicle();
-        const int vpart = vp->part_index();
-        closed_vehicle_part = veh->next_part_to_close( vpart,
-                              veh_pointer_or_null( here.veh_at( who.pos_bub() ) ) != veh );
+    const optional_vpart_position vp = here.veh_at( closep );
+    const optional_vpart_position vp_who = here.veh_at( who.pos_bub() );
+    if( vp || ( vp_who && vp_who->vehicle().is_subtile() &&
+                vp_who->vehicle().find_directional_door_part(
+                    who, closep.xy() - who.pos_bub().xy(), false ) >= 0 ) ) {
+        // There is a vehicle part here (or an adjacent directional sub-tile door); see if it has anything that can be closed
+        vehicle *const veh = vp ? &vp->vehicle() : &vp_who->vehicle();
+        const int vpart = vp ? vp->part_index() : vp_who->part_index();
+        const bool outside = veh_pointer_or_null( here.veh_at( who.pos_bub() ) ) != veh;
+        if( !outside && veh->is_subtile() ) {
+            closed_vehicle_part = veh->find_directional_door_part(
+                                      who, closep.xy() - who.pos_bub().xy(), false );
+        }
+        if( closed_vehicle_part < 0 && vp ) {
+            closed_vehicle_part = veh->next_part_to_close( vpart, outside );
+        }
         const int inside_closable = veh->next_part_to_close( vpart );
         const int openable = veh->next_part_to_open( vpart );
         if( closed_vehicle_part >= 0 ) {
@@ -7027,6 +7055,9 @@ void close_tile_activity_actor::start( player_activity &act, Character &who )
         } else {
             who.add_msg_if_player( m_info, _( "You cannot close the %s." ), veh->part( vpart ).name() );
         }
+        act.set_to_null();
+        return;
+    } else if( doors::check_mon_blocking_door( who, here.get_abs( closep ) ) ) {
         act.set_to_null();
         return;
     } else if( here.furn( closep ) == furn_f_crate_o ) {
@@ -7092,6 +7123,9 @@ void close_tile_activity_actor::finish( player_activity &act, Character &who )
 
     if( close_success == close_tile_result::CLOSE_VEHICLE ) {
         optional_vpart_position vp = here.veh_at( closep );
+        if( !vp || vp->vehicle().uid().get_value() != vehicle_uid ) {
+            vp = here.veh_at( who.pos_bub() );
+        }
         if( !vp || vehicle_uid <= 0 || part_uid <= 0 ||
             vp->vehicle().uid().get_value() != vehicle_uid ) {
             act.set_to_null();
@@ -7107,7 +7141,10 @@ void close_tile_activity_actor::finish( player_activity &act, Character &who )
             }
         }
         const bool outside = veh_pointer_or_null( here.veh_at( who.pos_bub() ) ) != veh;
-        const int closing_part = veh->next_part_to_close( vp->part_index(), outside );
+        int closing_part = target_part;
+        if( !veh->is_subtile() ) {
+            closing_part = veh->next_part_to_close( vp->part_index(), outside );
+        }
         if( target_part < 0 || closing_part < 0 ||
             veh->get_non_fake_part( closing_part ) != target_part || !veh->can_close( closing_part, who ) ) {
             act.set_to_null();

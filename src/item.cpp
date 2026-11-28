@@ -2004,7 +2004,13 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
         }
     }
 
-    return string_format( "%s%s%s%s", name, sidetxt, amt, cable );
+    std::string key_hint;
+    const std::string veh_key_name = get_var( "vehicle_key_name" );
+    if( !veh_key_name.empty() ) {
+        key_hint = string_format( " (%s)", veh_key_name );
+    }
+
+    return string_format( "%s%s%s%s%s", name, sidetxt, key_hint, amt, cable );
 }
 
 nc_color item::color() const

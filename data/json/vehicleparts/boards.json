@@ -5,6 +5,8 @@
     "location": "center",
     "categories": [ "hull" ],
     "flags": [ "OBSTACLE", "NO_ROOF_NEEDED" ],
+    "sub_size": [ 5, 5 ],
+    "hardness": 20,
     "variants": [
       { "id": "horizontal", "label": "Horizontal", "symbols": "──│───│─", "symbols_broken": "#" },
       {
@@ -98,7 +100,9 @@
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "15 m", "using": [ [ "vehicle_weld_removal", 1 ] ] },
       "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "10 m", "using": [ [ "repair_welding_lc_steel", 5 ] ] }
     },
-    "damage_reduction": { "all": 7 }
+    "damage_reduction": { "all": 7 },
+    "sub_size": [ 5, 5 ],
+    "hardness": 20
   },
   {
     "id": "board",
@@ -106,6 +110,8 @@
     "copy-from": "board_abstract",
     "name": { "str": "board" },
     "description": "A metal wall.  Keeps zombies outside the vehicle and prevents people from seeing through it.",
+    "sub_size": [ 5, 5 ],
+    "hardness": 22,
     "extend": { "flags": [ "OPAQUE", "FULL_BOARD" ] }
   },
   {
@@ -115,7 +121,20 @@
     "name": { "str": "quarterpanel" },
     "description": "A half-height metal wall.  Keeps zombies outside the vehicle but allows people to see over it.",
     "proportional": { "durability": 0.8 },
+    "sub_size": [ 5, 5 ],
+    "hardness": 20,
     "extend": { "flags": [ "HALF_BOARD" ] }
+  },
+  {
+    "id": "hood",
+    "copy-from": "halfboard",
+    "type": "vehicle_part",
+    "looks_like": "halfboard",
+    "name": { "str": "hood" },
+    "description": "A hinged metal engine cover.  Open it to inspect and expose the engine bay, or close it to shield the engine and keep aerodynamics streamlined.",
+    "sub_size": [ 5, 5 ],
+    "hardness": 20,
+    "extend": { "flags": [ "OPENABLE", "ENGINE_HOOD", "LOCKABLE_DOOR", "SIMPLE_PART" ] }
   },
   {
     "abstract": "clothboard_abstract",
@@ -135,7 +154,9 @@
       "removal": { "skills": [ [ "fabrication", 2 ] ], "time": "1 m", "using": [ [ "vehicle_nail_removal", 1 ] ] },
       "repair": { "skills": [ [ "fabrication", 2 ] ], "time": "1 m", "using": [ [ "adhesive", 2 ] ] }
     },
-    "damage_reduction": { "all": 0, "bash": 3 }
+    "damage_reduction": { "all": 0, "bash": 3 },
+    "sub_size": [ 5, 5 ],
+    "hardness": 3
   },
   {
     "id": "clothboard",
@@ -143,6 +164,8 @@
     "type": "vehicle_part",
     "name": { "str": "cloth board" },
     "description": "A cloth wall.  Keeps zombies outside the vehicle and prevents people from seeing through it.",
+    "sub_size": [ 5, 5 ],
+    "hardness": 3,
     "extend": { "flags": [ "OPAQUE", "FULL_BOARD" ] }
   },
   {
@@ -152,6 +175,8 @@
     "name": { "str": "cloth quarterpanel" },
     "description": "A half-height cloth wall.  Keeps zombies outside the vehicle but allows people to see over it.",
     "proportional": { "durability": 0.8 },
+    "sub_size": [ 5, 5 ],
+    "hardness": 3,
     "extend": { "flags": [ "HALF_BOARD" ] }
   },
   {
@@ -174,6 +199,8 @@
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "15 m", "using": [ [ "vehicle_weld_removal", 1 ] ] },
       "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "10 m", "using": [ [ "repair_welding_lc_steel", 5 ] ] }
     },
+    "sub_size": [ 5, 5 ],
+    "hardness": 20,
     "extend": { "categories": [ "cargo" ], "flags": [ "OPAQUE", "CARGO", "COVERED", "FULL_BOARD", "LOCKABLE_CARGO" ] },
     "damage_reduction": { "all": 7 }
   },
@@ -186,7 +213,9 @@
     "color": "brown",
     "broken_color": "dark_gray",
     "proportional": { "durability": 4.15, "size": 0.76 },
-    "damage_reduction": { "all": 20 }
+    "damage_reduction": { "all": 20 },
+    "sub_size": [ 5, 5 ],
+    "hardness": 44
   },
   {
     "abstract": "hdboard_abstract",
@@ -207,13 +236,17 @@
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "24 m", "using": [ [ "vehicle_weld_removal", 1 ] ] },
       "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "10 m", "using": [ [ "repair_welding_lc_steel", 5 ] ] }
     },
-    "damage_reduction": { "all": 20 }
+    "damage_reduction": { "all": 20 },
+    "sub_size": [ 5, 5 ],
+    "hardness": 46
   },
   {
     "id": "hdboard",
     "type": "vehicle_part",
     "copy-from": "hdboard_abstract",
     "name": { "str": "heavy-duty board" },
+    "sub_size": [ 5, 5 ],
+    "hardness": 46,
     "extend": { "flags": [ "OPAQUE", "FULL_BOARD" ] }
   },
   {
@@ -223,7 +256,20 @@
     "name": { "str": "heavy-duty quarterpanel" },
     "description": "A half-height strong metal wall.  Keeps zombies outside the vehicle but allows people to see over it.",
     "proportional": { "durability": 0.8 },
+    "sub_size": [ 5, 5 ],
+    "hardness": 44,
     "extend": { "flags": [ "HALF_BOARD" ] }
+  },
+  {
+    "id": "hdhood",
+    "copy-from": "hdhalfboard",
+    "type": "vehicle_part",
+    "looks_like": "hdhalfboard",
+    "name": { "str": "heavy-duty hood" },
+    "description": "A heavy-duty hinged steel engine cover.  Open it to inspect and expose the engine bay, or close it to armor the engine compartment.",
+    "sub_size": [ 5, 5 ],
+    "hardness": 44,
+    "extend": { "flags": [ "OPENABLE", "ENGINE_HOOD", "LOCKABLE_DOOR", "SIMPLE_PART" ] }
   },
   {
     "abstract": "woodboard_abstract",
@@ -239,7 +285,9 @@
       "removal": { "skills": [ [ "fabrication", 2 ] ], "time": "15 m", "using": [ [ "vehicle_nail_removal", 1 ] ] },
       "repair": { "skills": [ [ "fabrication", 2 ] ], "time": "10 m", "using": [ [ "adhesive", 2 ] ] }
     },
-    "damage_reduction": { "all": 5 }
+    "damage_reduction": { "all": 5 },
+    "sub_size": [ 5, 5 ],
+    "hardness": 9
   },
   {
     "id": "woodboard",
@@ -247,6 +295,8 @@
     "copy-from": "woodboard_abstract",
     "name": { "str": "wooden board" },
     "description": "A wooden wall.  Keeps zombies outside the vehicle and prevents people from seeing through it.",
+    "sub_size": [ 5, 5 ],
+    "hardness": 10,
     "extend": { "flags": [ "OPAQUE", "FULL_BOARD" ] }
   },
   {
@@ -256,6 +306,8 @@
     "name": { "str": "wooden quarterpanel" },
     "description": "A half-height wooden wall.  Keeps zombies outside the vehicle but allows people to see over it.",
     "proportional": { "durability": 0.8 },
+    "sub_size": [ 5, 5 ],
+    "hardness": 9,
     "extend": { "flags": [ "HALF_BOARD" ] }
   },
   {
@@ -278,8 +330,21 @@
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "10 m", "using": [ [ "vehicle_weld_removal", 1 ] ] },
       "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "5 m", "using": [ [ "repair_welding_standard", 3 ] ] }
     },
+    "sub_size": [ 4, 4 ],
+    "hardness": 14,
     "extend": { "flags": [ "HALF_BOARD" ] },
     "damage_reduction": { "all": 5 }
+  },
+  {
+    "id": "xlhood",
+    "copy-from": "xlhalfboard",
+    "type": "vehicle_part",
+    "looks_like": "xlhalfboard",
+    "name": { "str": "extra-light hood" },
+    "description": "A hinged lightweight engine cover.  Open it to inspect and expose the engine bay, or close it to shield the engine and keep aerodynamics streamlined.",
+    "sub_size": [ 4, 4 ],
+    "hardness": 14,
+    "extend": { "flags": [ "OPENABLE", "ENGINE_HOOD", "LOCKABLE_DOOR", "SIMPLE_PART" ] }
   },
   {
     "id": "counterweight",
@@ -299,6 +364,8 @@
       "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "5 m", "using": [ [ "repair_welding_standard", 3 ] ] }
     },
     "damage_reduction": { "all": 20 },
+    "sub_size": [ 4, 4 ],
+    "hardness": 55,
     "extend": { "flags": [ "HALF_BOARD" ] }
   }
 ]

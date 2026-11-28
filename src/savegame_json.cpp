@@ -5029,6 +5029,10 @@ void vehicle::deserialize( const JsonObject &data )
     }
 
     data.read( "type", type );
+    grid_scale = std::clamp( data.get_int( "grid_scale", 1 ), 1, 8 );
+    chassis_ballast_mass = 0_gram;
+    data.read( "chassis_ballast_mass", chassis_ballast_mass );
+    initial_structure_count = data.get_int( "initial_structure_count", 0 );
     data.read( "posx", pos.x() );
     data.read( "posy", pos.y() );
     data.read( "om_id", om_id );
@@ -5064,6 +5068,9 @@ void vehicle::deserialize( const JsonObject &data )
     data.read( "skidding", skidding );
     data.read( "of_turn_carry", of_turn_carry );
     data.read( "is_locked", is_locked );
+    data.read( "lock_key_id", lock_key_id );
+    data.read( "has_electronic_lock", has_electronic_lock );
+    data.read( "key_spawn_pending", key_spawn_pending );
     data.read( "is_alarm_on", is_alarm_on );
     data.read( "camera_on", camera_on );
     data.read( "autopilot_on", autopilot_on );
@@ -5167,6 +5174,13 @@ void vehicle::serialize( JsonOut &json ) const
     json.start_object();
     json.member( "uid", uid_ );
     json.member( "type", type );
+    if( grid_scale != 1 ) {
+        json.member( "grid_scale", grid_scale );
+    }
+    if( chassis_ballast_mass > 0_gram ) {
+        json.member( "chassis_ballast_mass", chassis_ballast_mass );
+        json.member( "initial_structure_count", initial_structure_count );
+    }
     json.member( "posx", pos.x() );
     json.member( "posy", pos.y() );
     json.member( "om_id", om_id );
@@ -5220,6 +5234,15 @@ void vehicle::serialize( JsonOut &json ) const
     json.member( "other_tow_point", other_tow_temp_point );
 
     json.member( "is_locked", is_locked );
+    if( lock_key_id != 0 ) {
+        json.member( "lock_key_id", lock_key_id );
+    }
+    if( has_electronic_lock ) {
+        json.member( "has_electronic_lock", has_electronic_lock );
+    }
+    if( key_spawn_pending ) {
+        json.member( "key_spawn_pending", key_spawn_pending );
+    }
     json.member( "is_alarm_on", is_alarm_on );
     json.member( "camera_on", camera_on );
     json.member( "autopilot_on", autopilot_on );

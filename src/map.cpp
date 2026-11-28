@@ -247,6 +247,7 @@ static const itype_id itype_HEW_printout_data_vitrified( "HEW_printout_data_vitr
 static const itype_id
 itype_HEW_printout_data_void_spider_lair( "HEW_printout_data_void_spider_lair" );
 static const itype_id itype_battery( "battery" );
+static const itype_id itype_car_key_fob( "car_key_fob" );
 static const itype_id itype_maple_sap( "maple_sap" );
 static const itype_id itype_mws_monster_corpse_weather_data( "mws_monster_corpse_weather_data" );
 static const itype_id itype_mws_portal_storm_weather_data( "mws_portal_storm_weather_data" );
@@ -275,6 +276,7 @@ static const material_id material_mushroom( "mushroom" );
 static const mtype_id mon_zombie( "mon_zombie" );
 
 static const species_id species_FERAL( "FERAL" );
+static const species_id species_ZOMBIE( "ZOMBIE" );
 
 static const ter_str_id ter_t_bars( "t_bars" );
 static const ter_str_id ter_t_card_industrial( "t_card_industrial" );
@@ -361,12 +363,15 @@ void for_each_item_at( map &here, const tripoint_bub_ms &p, const Character *ch,
             }
         }
     }
-    if( const std::optional<vpart_reference> vp = here.veh_at( p ).cargo() ) {
-        for( const item &it : vp->items() ) {
-            if( filter_vehicle_ownership && ch && !it.is_owned_by( *ch, true ) ) {
-                continue;
+    if( const optional_vpart_position vpos = here.veh_at( p );
+        vpos && !vpos->vehicle().is_tile_cargo_locked_from( here, p, ch ) ) {
+        for( const vpart_reference &vp : vpos.cargo_parts( true, false ) ) {
+            for( const item &it : vp.items() ) {
+                if( filter_vehicle_ownership && ch && !it.is_owned_by( *ch, true ) ) {
+                    continue;
+                }
+                fn( it );
             }
-            fn( it );
         }
     }
 }
@@ -688,7 +693,9 @@ void memorize_vpart_at( map &here, avatar &you, const tripoint_bub_ms &p,
         return;
     }
     const vehicle &veh = ovp->vehicle();
-    const vpart_display vd = veh.get_display_of_tile( ovp->mount_pos3() );
+    const vpart_display vd = veh.is_subtile()
+                             ? veh.get_display_of_world_tile( veh.part( ovp->part_index() ).precalc[0] )
+                             : veh.get_display_of_tile( ovp->mount_pos3() );
     if( vd.id.is_null() ) {
         return;
     }
@@ -988,8 +995,10 @@ void map::add_vehicle_to_cache( vehicle *veh )
 void map::cache_vehicle_parts( vehicle &veh )
 {
     erase_cached_vehicle_ladders( cached_veh_ladders, &veh );
+    veh.rebuild_world_tile_parts();
 
     std::set<int> occupied_levels;
+    std::set<tripoint_bub_ms> cached_tiles;
     // Get parts
     for( const vpart_reference &vpr : veh.get_all_parts_with_fakes() ) {
         if( vpr.part().removed ) {
@@ -1000,11 +1009,20 @@ void map::cache_vehicle_parts( vehicle &veh )
             continue;
         }
         occupied_levels.insert( p.z() );
-        level_cache &ch = get_cache( p.z() );
-        ch.set_veh_cached_parts( p, veh, static_cast<int>( vpr.part_index() ) );
-        if( inbounds( p ) ) {
-            ch.set_veh_exists_at( p, true );
-            set_transparency_cache_dirty( p );
+        if( cached_tiles.insert( p ).second ) {
+            level_cache &ch = get_cache( p.z() );
+            int rep_idx = static_cast<int>( vpr.part_index() );
+            if( veh.is_subtile() ) {
+                const int disp_idx = veh.part_displayed_at_world_tile( vpr.part().precalc[0], true );
+                if( disp_idx >= 0 ) {
+                    rep_idx = disp_idx;
+                }
+            }
+            ch.set_veh_cached_parts( p, veh, rep_idx );
+            if( inbounds( p ) ) {
+                ch.set_veh_exists_at( p, true );
+                set_transparency_cache_dirty( p );
+            }
         }
         const int part = veh.avail_part_with_feature( static_cast<int>( vpr.part_index() ),
                          VPFLAG_LADDER );
@@ -1717,10 +1735,15 @@ vehicle *map::move_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const tiler
             if( coll.type != veh_coll_veh ) {
                 continue;
             }
+            vehicle *other_veh = static_cast<vehicle *>( coll.target );
+            if( other_veh != nullptr && ( veh.is_subtile() || other_veh->is_subtile() ) &&
+                !veh.subtile_overlaps_vehicle( *other_veh, dp1, *this ) ) {
+                continue;
+            }
 
             veh_veh_coll_flag = true;
             // Only collide with each vehicle once
-            veh_collisions[static_cast<vehicle *>( coll.target )].push_back( coll );
+            veh_collisions[other_veh].push_back( coll );
         }
 
         for( auto &pair : veh_collisions ) {
@@ -2100,18 +2123,31 @@ float map::vehicle_vehicle_collision( vehicle &veh, vehicle &veh2,
 
         int coll_parm = veh.part_with_feature( coll_part, VPFLAG_ARMOR, true );
         if( coll_parm < 0 ) {
+            coll_parm = veh.shell_covering_part( coll_part );
+        }
+        if( coll_parm < 0 ) {
             coll_parm = coll_part;
         }
         int target_parm = veh2.part_with_feature( target_part, VPFLAG_ARMOR, true );
         if( target_parm < 0 ) {
+            target_parm = veh2.shell_covering_part( target_part );
+        }
+        if( target_parm < 0 ) {
             target_parm = target_part;
         }
 
+        const int h1 = std::max( 1, veh.effective_part_hardness( coll_parm ) );
+        const int h2 = std::max( 1, veh2.effective_part_hardness( target_parm ) );
+        const float h_ratio_1 = std::clamp(
+                                    static_cast<float>( h2 ) / static_cast<float>( h1 + h2 ) * 2.0f,
+                                    0.35f, 1.65f );
+        const float h_ratio_2 = 2.0f - h_ratio_1;
+
         epicenter1 += veh.part( coll_parm ).mount;
-        veh.damage( *this, coll_parm, dmg1_part, damage_bash );
+        veh.damage( *this, coll_parm, dmg1_part * h_ratio_1, damage_bash );
 
         epicenter2 += veh2.part( target_parm ).mount;
-        veh2.damage( *this, target_parm, dmg2_part, damage_bash );
+        veh2.damage( *this, target_parm, dmg2_part * h_ratio_2, damage_bash );
     }
 
     epicenter2.x() /= coll_parts_cnt;
@@ -2351,6 +2387,59 @@ vehicle *map::veh_at_internal( const tripoint_bub_ms &p, int &part_num )
     return const_cast<vehicle *>( const_cast<const map *>( this )->veh_at_internal( p, part_num ) );
 }
 
+void map::board_vehicle_part( vehicle &veh, const int part_idx, Character *p )
+{
+    if( p == nullptr ) {
+        debugmsg( "map::board_vehicle_part: null player" );
+        return;
+    }
+    if( part_idx < 0 || part_idx >= veh.part_count() ) {
+        debugmsg( "map::board_vehicle_part: invalid part index %d", part_idx );
+        return;
+    }
+    vehicle_part &part = veh.part( part_idx );
+    if( part.removed || part.is_broken() || !part.info().has_flag( VPFLAG_BOARDABLE ) ) {
+        debugmsg( "map::board_vehicle_part: part %d is not an available BOARDABLE part", part_idx );
+        return;
+    }
+    const tripoint_bub_ms part_pos = veh.bub_part_pos( *this, part_idx );
+    if( part.has_flag( vp_flag::passenger_flag ) ) {
+        Character *psg = veh.get_passenger( part_idx );
+        if( psg == p && p->pos_abs() == veh.abs_part_pos( part_idx ) ) {
+            p->in_vehicle = true;
+            return;
+        }
+        if( psg != nullptr ) {
+            debugmsg( "map::board_vehicle_part: %s failed to board passenger (%s) is already there",
+                      p->get_name(), psg->get_name() );
+            unboard_vehicle( vpart_reference( veh, part_idx ), psg );
+        } else {
+            part.remove_flag( vp_flag::passenger_flag );
+            part.passenger_id = character_id();
+        }
+    }
+    for( int idx = 0; idx < veh.part_count(); ++idx ) {
+        if( idx == part_idx ) {
+            continue;
+        }
+        vehicle_part &other = veh.part( idx );
+        if( !other.removed && other.has_flag( vp_flag::passenger_flag ) &&
+            other.passenger_id == p->getID() ) {
+            other.remove_flag( vp_flag::passenger_flag );
+            other.passenger_id = character_id();
+        }
+    }
+    part.set_flag( vp_flag::passenger_flag );
+    part.passenger_id = p->getID();
+    veh.invalidate_mass();
+
+    p->in_vehicle = true;
+    p->setpos( *this, part_pos );
+    if( p->is_avatar() ) {
+        g->update_map( *p->as_avatar() );
+    }
+}
+
 void map::board_vehicle( const tripoint_bub_ms &pos, Character *p )
 {
     if( p == nullptr ) {
@@ -2358,8 +2447,35 @@ void map::board_vehicle( const tripoint_bub_ms &pos, Character *p )
         return;
     }
 
-    const std::optional<vpart_reference> vp = veh_at( pos ).part_with_feature( VPFLAG_BOARDABLE,
-            true );
+    const optional_vpart_position ovp = veh_at( pos );
+    if( ovp && ovp->vehicle().is_subtile() ) {
+        vehicle &veh = ovp->vehicle();
+        const int existing = veh.find_passenger_part( *p );
+        if( existing >= 0 && veh.bub_part_pos( *this, existing ) == pos ) {
+            board_vehicle_part( veh, existing, p );
+            return;
+        }
+        int best_idx = -1;
+        for( const int idx : veh.parts_at_world_tile( veh.part( ovp->part_index() ).precalc[0] ) ) {
+            const vehicle_part &cand = veh.part( idx );
+            if( cand.removed || cand.is_broken() || !cand.info().has_flag( VPFLAG_BOARDABLE ) ) {
+                continue;
+            }
+            if( !cand.has_flag( vp_flag::passenger_flag ) ) {
+                best_idx = idx;
+                break;
+            }
+            if( best_idx < 0 ) {
+                best_idx = idx;
+            }
+        }
+        if( best_idx >= 0 ) {
+            board_vehicle_part( veh, best_idx, p );
+            return;
+        }
+    }
+
+    const std::optional<vpart_reference> vp = ovp.part_with_feature( VPFLAG_BOARDABLE, true );
     if( !vp ) {
         avatar *player_character = p->as_avatar();
         if( player_character != nullptr &&
@@ -2368,26 +2484,7 @@ void map::board_vehicle( const tripoint_bub_ms &pos, Character *p )
         }
         return;
     }
-    if( vp->part().has_flag( vp_flag::passenger_flag ) ) {
-        Character *psg = vp->vehicle().get_passenger( vp->part_index() );
-        if( psg == p && p->pos_abs() == get_abs( pos ) ) {
-            p->in_vehicle = true;
-            return;
-        }
-        debugmsg( "map::board_vehicle: %s failed to board passenger (%s) is already there",
-                  p ? p->get_name() : "<null_boarder>",
-                  psg ? psg->get_name() : "<null_passenger>" );
-        unboard_vehicle( pos );
-    }
-    vp->part().set_flag( vp_flag::passenger_flag );
-    vp->part().passenger_id = p->getID();
-    vp->vehicle().invalidate_mass();
-
-    p->in_vehicle = true;
-    p->setpos( *this, pos );
-    if( p->is_avatar() ) {
-        g->update_map( *p->as_avatar() );
-    }
+    board_vehicle_part( vp->vehicle(), vp->part_index(), p );
 }
 
 void map::unboard_vehicle( const vpart_reference &vp, Character *passenger, bool dead_passenger )
@@ -2415,8 +2512,16 @@ void map::unboard_vehicle( const vpart_reference &vp, Character *passenger, bool
 
 void map::unboard_vehicle( const tripoint_bub_ms &p, bool dead_passenger )
 {
-    const std::optional<vpart_reference> vp = veh_at( p ).part_with_feature( VPFLAG_BOARDABLE, false );
+    const optional_vpart_position ovp = veh_at( p );
     Character *occupant = get_creature_tracker().creature_at<Character>( p );
+    if( ovp && occupant != nullptr ) {
+        const int psg_part = ovp->vehicle().find_passenger_part( *occupant );
+        if( psg_part >= 0 ) {
+            unboard_vehicle( vpart_reference( ovp->vehicle(), psg_part ), occupant, dead_passenger );
+            return;
+        }
+    }
+    const std::optional<vpart_reference> vp = ovp.part_with_feature( VPFLAG_BOARDABLE, false );
     if( !vp ) {
         if( occupant && occupant->in_vehicle ) {
             DebugLog( D_WARNING, D_MAP ) << "Clearing stale passenger state without a vehicle at " << p;
@@ -2568,10 +2673,22 @@ bool map::displace_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const bool 
 
             // Place passenger on the new part location
             tripoint_bub_ms psgp( dst + next_pos + tripoint( 0, 0, psg_offset_z ) );
-            // someone is in the way so try again
-            if( creatures.creature_at( psgp ) ) {
-                complete = false;
-                continue;
+            // Someone is in the way so try again (unless this is our own unchanged world tile
+            // or a final co-rider overlap on a 0.125-tile compact cabin)
+            Creature *blocking = creatures.creature_at( psgp );
+            if( blocking != nullptr && blocking != psg ) {
+                const bool blocking_is_rider = std::any_of( riders.begin(), riders.end(),
+                [blocking]( const rider_data & rd ) {
+                    return rd.psg == blocking && !rd.moved;
+                } );
+                const bool allow_colocated_char = veh.is_subtile() &&
+                                                  psg->as_character() != nullptr &&
+                                                  blocking->as_character() != nullptr &&
+                                                  ( !blocking_is_rider || i + 1 == riders.size() );
+                if( !allow_colocated_char ) {
+                    complete = false;
+                    continue;
+                }
             }
             if( psg->is_avatar() ) {
                 // If passenger is you, we need to update the map
@@ -5262,7 +5379,7 @@ bool map::is_roofed( const tripoint_bub_ms &p ) const
 
         // Fast path: use floor_cache when it exists and is clean
         if( cache && !cache->floor_cache_dirty ) {
-            if( cache->floor_cache[p.x()][p.y()] ) {
+            if( cache->floor_cache[p.x()][p.y()] || cache->vehicle_roof_cache[p.x()][p.y()] ) {
                 return true;
             }
             // Transparent floors (glass, ramps, grates) are marked as "no floor"
@@ -5587,7 +5704,10 @@ bool map::terrain_moppable( const tripoint_bub_ms &p )
     // Moppable vehicles ( blood splatter )
     if( const optional_vpart_position ovp = veh_at( p ) ) {
         vehicle *const veh = &ovp->vehicle();
-        for( const int elem : veh->parts_at_relative( ovp->mount_pos3(), true ) ) {
+        const std::vector<int> candidates = veh->is_subtile()
+                                            ? veh->parts_at_world_tile( veh->part( ovp->part_index() ).precalc[0] )
+                                            : veh->parts_at_relative( ovp->mount_pos3(), true );
+        for( const int elem : candidates ) {
             const vehicle_part &vp = veh->part( elem );
             if( vp.blood > 0 ) {
                 return true;
@@ -5632,7 +5752,10 @@ bool map::mop_spills( const tripoint_bub_ms &p )
 
     if( const optional_vpart_position ovp = veh_at( p ) ) {
         vehicle *const veh = &ovp->vehicle();
-        for( const int elem : veh->parts_at_relative( ovp->mount_pos3(), true ) ) {
+        const std::vector<int> candidates = veh->is_subtile()
+                                            ? veh->parts_at_world_tile( veh->part( ovp->part_index() ).precalc[0] )
+                                            : veh->parts_at_relative( ovp->mount_pos3(), true );
+        for( const int elem : candidates ) {
             vehicle_part &vp = veh->part( elem );
             if( vp.blood > 0 ) {
                 vp.blood = 0;
@@ -6917,7 +7040,7 @@ bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool ins
         const bool creature_outside = !creature_veh.has_value() ||
                                       &creature_veh->vehicle() != &veh_at( p )->vehicle();
 
-        const int openable = vp->vehicle().next_part_to_open( vp->part_index(), creature_outside );
+        const int openable = vp->vehicle().next_part_to_open( vp->part_index(), creature_outside, false );
         if( openable >= 0 ) {
             if( !check_only ) {
                 if( ( u.is_npc() || u.is_avatar() ) &&
@@ -8769,9 +8892,12 @@ std::list<item> map::use_amount_square( const tripoint_bub_ms &p, const itype_id
         return ret;
     }
 
-    if( const std::optional<vpart_reference> ovp = veh_at( p ).cargo() ) {
-        std::list<item> tmp = use_amount_stack( ovp->items(), type, quantity, filter );
-        ret.splice( ret.end(), tmp );
+    if( const optional_vpart_position vpos = veh_at( p );
+        vpos && !vpos->vehicle().is_tile_cargo_locked_from( *this, p ) ) {
+        for( const vpart_reference &ovp : vpos.cargo_parts( true, false ) ) {
+            std::list<item> tmp = use_amount_stack( ovp.items(), type, quantity, filter );
+            ret.splice( ret.end(), tmp );
+        }
     }
     std::list<item> tmp = use_amount_stack( i_at( p ), type, quantity, filter );
     ret.splice( ret.end(), tmp );
@@ -8782,10 +8908,13 @@ std::list<item_location> map::items_with( const tripoint_bub_ms &p,
         const std::function<bool( const item & )> &filter )
 {
     std::list<item_location> ret;
-    if( const std::optional<vpart_reference> vp = veh_at( p ).cargo() ) {
-        for( item &it : vp->items() ) {
-            if( filter( it ) ) {
-                ret.emplace_back( vehicle_cursor( vp->vehicle(), vp->part_index() ), &it );
+    if( const optional_vpart_position vpos = veh_at( p );
+        vpos && !vpos->vehicle().is_tile_cargo_locked_from( *this, p ) ) {
+        for( const vpart_reference &vp : vpos.cargo_parts( true, false ) ) {
+            for( item &it : vp.items() ) {
+                if( filter( it ) ) {
+                    ret.emplace_back( vehicle_cursor( vp.vehicle(), vp.part_index() ), &it );
+                }
             }
         }
     }
@@ -9588,7 +9717,9 @@ void map::add_splatter( const field_type_id &type, const tripoint_bub_ms &where,
         if( const optional_vpart_position vp = veh_at( where ) ) {
             vehicle *const veh = &vp->vehicle();
             // Might be -1 if all the vehicle's parts at where are marked for removal
-            const int part = veh->part_displayed_at( vp->mount_pos3(), true );
+            const int part = veh->is_subtile()
+                             ? veh->part_displayed_at_world_tile( veh->part( vp->part_index() ).precalc[0], true )
+                             : veh->part_displayed_at( vp->mount_pos3(), true );
             if( part != -1 ) {
                 veh->part( part ).blood += 200 * std::min( intensity, 3 ) / 3;
                 return;
@@ -10175,7 +10306,9 @@ bool map::draw_maptile( const catacurses::window &w, const tripoint_bub_ms &p,
     int veh_part = 0;
     const vehicle *veh = veh_at_internal( p, veh_part );
     if( veh != nullptr ) {
-        const vpart_display vd = veh->get_display_of_tile( veh->part( veh_part ).mount_pos3() );
+        const vpart_display vd = veh->is_subtile()
+                                 ? veh->get_display_of_world_tile( veh->part( veh_part ).precalc[0] )
+                                 : veh->get_display_of_tile( veh->part( veh_part ).mount_pos3() );
         sym = vd.symbol_curses;
         tercol = vd.color;
         item_sym.clear(); // clear the item symbol so `sym` is used instead.
@@ -10264,7 +10397,9 @@ void map::draw_from_above( const catacurses::window &w, const tripoint_bub_ms &p
         tercol = curr_furn->color();
     } else if( ( veh = veh_at_internal( p, part_below ) ) != nullptr ) {
         const vpart_position vpp( const_cast<vehicle &>( *veh ), part_below );
-        const vpart_display vd = veh->get_display_of_tile( vpp.mount_pos3(), true, true, true );
+        const vpart_display vd = veh->is_subtile()
+                                 ? veh->get_display_of_world_tile( veh->part( part_below ).precalc[0], true, true, true )
+                                 : veh->get_display_of_tile( vpp.mount_pos3(), true, true, true );
         const int roof = veh->roof_at_part( part_below );
         sym = vd.symbol_curses;
         tercol = roof >= 0 || vpp.obstacle_at_part() ? c_light_gray : c_light_gray_cyan;
@@ -12704,6 +12839,7 @@ void map::spawn_monsters_submap_group( const tripoint_rel_sm &gp, mongroup &grou
                                     local_pos );
             if( placed ) {
                 placed->on_load();
+                try_attach_paired_key_to_monster( *placed );
             }
             break;
         }
@@ -12788,8 +12924,11 @@ void map::spawn_monsters_submap( const tripoint_rel_sm &gp, bool ignore_sight, b
             // reality bubble reloaded them. Only run the evolution catch-up (not the whole
             // on_load()) and leave mission targets alone so MGOAL_KILL_MONSTERS still sees its
             // original target type.
-            if( placed != nullptr && i.mission_id <= 0 ) {
-                placed->try_upgrade( false );
+            if( placed != nullptr ) {
+                if( i.mission_id <= 0 ) {
+                    placed->try_upgrade( false );
+                }
+                try_attach_paired_key_to_monster( *placed );
             }
         }
     }
@@ -13347,7 +13486,11 @@ static void vehicle_caching_internal( level_cache &zch, const vpart_reference &v
     }
 
     if( vp.has_feature( VPFLAG_BOARDABLE ) && !vp.part().is_broken() ) {
-        floor_cache[part_pos.x()][part_pos.y()] = true;
+        if( v.is_subtile() ) {
+            zch.vehicle_roof_cache[part_pos.x()][part_pos.y()] = true;
+        } else {
+            floor_cache[part_pos.x()][part_pos.y()] = true;
+        }
     }
 }
 
@@ -13366,7 +13509,12 @@ void map::do_vehicle_caching( int z )
             vehicle_caching_internal( get_cache( part_pos.z() ), vp, *v, part_pos );
             if( part_pos.z() < max_z() &&
                 ( vp.has_feature( VPFLAG_ROOF ) || vp.has_feature( VPFLAG_OPAQUE ) ) ) {
-                get_cache( part_pos.z() + 1 ).floor_cache[part_pos.x()][part_pos.y()] = true;
+                level_cache &above = get_cache( part_pos.z() + 1 );
+                if( v->is_subtile() ) {
+                    above.vehicle_roof_cache[part_pos.x()][part_pos.y()] = true;
+                } else {
+                    above.floor_cache[part_pos.x()][part_pos.y()] = true;
+                }
             }
         }
     }
@@ -13412,6 +13560,9 @@ void map::build_map_cache( const int zlev, bool skip_lightmap )
     vehicle_overlay_versions_.resize( vehicle_index );
     // Reapply overlays after all terrain caches, including floors on adjacent levels.
     if( vehicle_overlay_dirty ) {
+        for( int z = minz; z <= maxz; z++ ) {
+            get_cache( z ).vehicle_roof_cache.fill( false );
+        }
         for( int z = minz; z <= maxz; z++ ) {
             do_vehicle_caching( z );
         }
@@ -14635,4 +14786,195 @@ const ter_str_id &drawsq_params::terrain_override() const
 const furn_str_id &drawsq_params::furniture_override() const
 {
     return furn_override;
+}
+
+namespace
+{
+bool is_residential_house_omt( const oter_id &om )
+{
+    if( !om ) {
+        return false;
+    }
+    const std::string &id = om.id().str();
+    const auto starts = [&id]( std::string_view prefix ) {
+        return id.rfind( prefix, 0 ) == 0;
+    };
+    return starts( "house" ) || starts( "bungalow" ) || starts( "rural_house" ) ||
+           starts( "duplex" ) || starts( "apart" ) || starts( "mansion" ) ||
+           starts( "trailer_residential" ) || starts( "mobile_home" ) ||
+           starts( "trailer_hub" ) || starts( "farm" );
+}
+
+bool is_preferred_key_surface( const furn_id &fid )
+{
+    static const std::array<furn_str_id, 8> surfaces = {
+        furn_str_id( "f_dresser" ), furn_str_id( "f_table" ), furn_str_id( "f_table_fancy" ),
+        furn_str_id( "f_coffee_table" ), furn_str_id( "f_desk" ), furn_str_id( "f_counter" ),
+        furn_str_id( "f_sofa" ), furn_str_id( "f_armchair" )
+    };
+    for( const furn_str_id &s : surfaces ) {
+        if( fid == s.id() ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+item make_paired_car_key( const vehicle &veh )
+{
+    item key( itype_car_key_fob, calendar::start_of_cataclysm );
+    key.set_var( "vehicle_lock_id", std::to_string( veh.lock_key_id ) );
+    key.set_var( "vehicle_key_name", veh.name );
+    return key;
+}
+
+bool place_key_in_house_bounds( map &m, const tripoint_bub_ms &bmin, const tripoint_bub_ms &bmax,
+                                const item &key )
+{
+    std::vector<tripoint_bub_ms> preferred;
+    std::vector<tripoint_bub_ms> fallback;
+    const int z = bmin.z();
+    for( int y = bmin.y(); y <= bmax.y(); ++y ) {
+        for( int x = bmin.x(); x <= bmax.x(); ++x ) {
+            const tripoint_bub_ms p( x, y, z );
+            if( !m.inbounds( p ) || m.veh_at( p ) || m.is_outside( p ) ||
+                !m.can_put_items_ter_furn( p ) ||
+                m.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NOITEM, p ) ) {
+                continue;
+            }
+            if( m.has_furn( p ) && is_preferred_key_surface( m.furn( p ) ) ) {
+                preferred.push_back( p );
+            } else if( m.passable( p ) ) {
+                fallback.push_back( p );
+            }
+        }
+    }
+    std::vector<tripoint_bub_ms> &pool = !preferred.empty() ? preferred : fallback;
+    if( pool.empty() ) {
+        return false;
+    }
+    const tripoint_bub_ms chosen = random_entry( pool );
+    m.add_item_or_charges( chosen, key );
+    return true;
+}
+
+bool monster_already_has_car_key( const monster &mon )
+{
+    return std::any_of( mon.inv.begin(), mon.inv.end(), []( const item & it ) {
+        return it.typeId() == itype_car_key_fob;
+    } );
+}
+} // namespace
+
+void map::try_place_paired_key_for_vehicle( vehicle &veh )
+{
+    if( !veh.has_electronic_lock || veh.lock_key_id == 0 || !veh.key_spawn_pending ) {
+        return;
+    }
+    const tripoint_bub_ms vpos = veh.pos_bub( *this );
+
+    std::vector<monster *> zombie_cands;
+    for( const shared_ptr_fast<monster> &mon_sp : get_creature_tracker().get_monsters_list() ) {
+        monster *mon = mon_sp.get();
+        if( mon == nullptr || mon->is_dead() || mon->is_hallucination() || !mon->death_drops ||
+            !mon->type->in_species( species_ZOMBIE ) || mon->posz() != vpos.z() ||
+            monster_already_has_car_key( *mon ) ) {
+            continue;
+        }
+        if( rl_dist( mon->pos_bub( *this ), vpos ) <= 48 ) {
+            zombie_cands.push_back( mon );
+        }
+    }
+
+    std::vector<tripoint_bub_ms> house_preferred;
+    std::vector<tripoint_bub_ms> house_fallback;
+    const int min_x = std::max( 0, vpos.x() - 36 );
+    const int max_x = std::min( my_MAPSIZE * SEEX - 1, vpos.x() + 36 );
+    const int min_y = std::max( 0, vpos.y() - 36 );
+    const int max_y = std::min( my_MAPSIZE * SEEY - 1, vpos.y() + 36 );
+    tripoint_abs_omt cached_omt;
+    bool cached_is_house = false;
+    bool has_cached = false;
+    for( int y = min_y; y <= max_y; ++y ) {
+        for( int x = min_x; x <= max_x; ++x ) {
+            const tripoint_bub_ms p( x, y, vpos.z() );
+            const tripoint_abs_omt omt = project_to<coords::omt>( get_abs( p ) );
+            if( !has_cached || omt != cached_omt ) {
+                cached_omt = omt;
+                cached_is_house = is_residential_house_omt( overmap_buffer.ter_existing( omt ) );
+                has_cached = true;
+            }
+            if( !cached_is_house || veh_at( p ) || is_outside( p ) ||
+                !can_put_items_ter_furn( p ) ||
+                has_flag_ter_or_furn( ter_furn_flag::TFLAG_NOITEM, p ) ) {
+                continue;
+            }
+            if( has_furn( p ) && is_preferred_key_surface( furn( p ) ) ) {
+                house_preferred.push_back( p );
+            } else if( passable( p ) ) {
+                house_fallback.push_back( p );
+            }
+        }
+    }
+    const bool has_house = !house_preferred.empty() || !house_fallback.empty();
+    const bool has_zombie = !zombie_cands.empty();
+    if( !has_house && !has_zombie ) {
+        return;
+    }
+
+    const bool choose_house = has_house && ( !has_zombie || one_in( 2 ) );
+    if( choose_house ) {
+        std::vector<tripoint_bub_ms> &pool = !house_preferred.empty() ? house_preferred : house_fallback;
+        add_item_or_charges( random_entry( pool ), make_paired_car_key( veh ) );
+        veh.key_spawn_pending = false;
+    } else if( has_zombie ) {
+        monster *chosen = random_entry( zombie_cands );
+        chosen->inv.push_back( make_paired_car_key( veh ) );
+        veh.key_spawn_pending = false;
+    }
+}
+
+void map::try_place_keys_for_house_area( const tripoint_abs_omt &omt_pos )
+{
+    if( !is_residential_house_omt( overmap_buffer.ter_existing( omt_pos ) ) ) {
+        return;
+    }
+    const tripoint_abs_ms abs_origin = project_to<coords::ms>( omt_pos );
+    const tripoint_bub_ms bmin = get_bub( abs_origin );
+    const tripoint_bub_ms bmax = bmin + point( SEEX * 2 - 1, SEEY * 2 - 1 );
+    if( !inbounds( bmin ) ) {
+        return;
+    }
+    const tripoint_bub_ms center = bmin + point( SEEX, SEEY );
+    for( const wrapped_vehicle &wv : get_vehicles() ) {
+        if( wv.v == nullptr || !wv.v->key_spawn_pending || wv.v->lock_key_id == 0 ||
+            wv.pos.z() != omt_pos.z() ) {
+            continue;
+        }
+        if( rl_dist( wv.pos, center ) <= 60 && x_in_y( 55, 100 ) ) {
+            if( place_key_in_house_bounds( *this, bmin, bmax, make_paired_car_key( *wv.v ) ) ) {
+                wv.v->key_spawn_pending = false;
+            }
+        }
+    }
+}
+
+void map::try_attach_paired_key_to_monster( monster &mon )
+{
+    if( !mon.type->in_species( species_ZOMBIE ) || mon.is_hallucination() ||
+        !mon.death_drops || monster_already_has_car_key( mon ) ) {
+        return;
+    }
+    const tripoint_bub_ms mpos = mon.pos_bub( *this );
+    for( const wrapped_vehicle &wv : get_vehicles() ) {
+        if( wv.v == nullptr || !wv.v->key_spawn_pending || wv.v->lock_key_id == 0 ||
+            wv.pos.z() != mpos.z() ) {
+            continue;
+        }
+        if( rl_dist( wv.pos, mpos ) <= 48 && one_in( 6 ) ) {
+            mon.inv.push_back( make_paired_car_key( *wv.v ) );
+            wv.v->key_spawn_pending = false;
+            break;
+        }
+    }
 }

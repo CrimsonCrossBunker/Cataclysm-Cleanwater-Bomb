@@ -511,7 +511,8 @@
     ],
     "charges_per_use": 1,
     "qualities": [ [ "HACK", 2 ] ],
-    "tool_ammo": [ "battery" ]
+    "tool_ammo": [ "battery" ],
+    "use_action": [ "HACK" ]
   },
   {
     "id": "geiger_off",

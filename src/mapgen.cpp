@@ -3034,16 +3034,13 @@ class jmapgen_vehicle : public jmapgen_piece_with_has_vehicle_collision
                     for( const vproto_id &vp_id : vg_id->all_possible_results() ) {
                         point worst_min( INT_MAX, INT_MAX );
                         point worst_max( INT_MIN, INT_MIN );
-                        tileray tdir( rot );
                         for( const vehicle_prototype::part_def &part : vp_id->parts ) {
-                            tdir.clear_advance();
-                            tdir.advance( part.pos.x() );
-                            point d( tdir.dx() + tdir.ortho_dx( part.pos.y() ),
-                                     tdir.dy() + tdir.ortho_dy( part.pos.y() ) );
-                            worst_min.x = std::min( worst_min.x, d.x );
-                            worst_max.x = std::max( worst_max.x, d.x );
-                            worst_min.y = std::min( worst_min.y, d.y );
-                            worst_max.y = std::max( worst_max.y, d.y );
+                            const point_rel_ms d = vehicle::rotate_mount_to_tile(
+                                                       vp_id->grid_scale, rot, point_rel_ms::zero, part.pos );
+                            worst_min.x = std::min( worst_min.x, d.x() );
+                            worst_max.x = std::max( worst_max.x, d.x() );
+                            worst_min.y = std::min( worst_min.y, d.y() );
+                            worst_max.y = std::max( worst_max.y, d.y() );
                         }
                         point new_min = worst_min + point( x.val, y.val );
                         point new_max = worst_max + point( x.valmax, y.valmax );
@@ -7066,7 +7063,7 @@ std::optional<tripoint_bub_ms> install_atlas_hvac( mapgendata &dat, double econo
     }
 
     map &here = dat.m;
-    const auto clear = [&]( const tripoint_bub_ms &p ) {
+    const auto clear = [&]( const tripoint_bub_ms & p ) {
         return here.passable( p ) && !here.is_open_air( p ) &&
                !here.has_furn( p ) && !here.veh_at( p ) && here.i_at( p ).empty() &&
                !here.has_flag_ter( ter_furn_flag::TFLAG_SWIMMABLE, p ) &&
@@ -7083,7 +7080,9 @@ std::optional<tripoint_bub_ms> install_atlas_hvac( mapgendata &dat, double econo
             if( !is_hvac_indoors( here, in ) || !clear( in ) ) {
                 continue;
             }
-            for( const point &step : { point::north, point::east, point::south, point::west } ) {
+            for( const point &step : {
+                     point::north, point::east, point::south, point::west
+                 } ) {
                 const tripoint_bub_ms wall = in + step;
                 const tripoint_bub_ms out = wall + step;
                 if( ( !here.has_flag_ter( ter_furn_flag::TFLAG_WALL, wall ) &&
@@ -7273,6 +7272,7 @@ void map::draw_map( mapgendata &dat )
     north_america::grade_generated_surface( dat );
     north_america::connect_wide_road_driveways( dat );
     place_atlas_hvac( dat, function_key );
+    try_place_keys_for_house_area( dat.pos() );
     // End of draw_map
 }
 
@@ -7632,6 +7632,9 @@ vehicle *map::add_vehicle( const vproto_id &type, const tripoint_bub_ms &p,
         rebuild_vehicle_level_caches();
         set_pathfinding_cache_dirty( p.z() );
         placed_vehicle->place_zones( *this );
+        if( !force_status ) {
+            try_place_paired_key_for_vehicle( *placed_vehicle );
+        }
     }
     return placed_vehicle;
 }
@@ -7702,6 +7705,11 @@ std::unique_ptr<vehicle> map::add_vehicle_to_map(
              */
             std::unique_ptr<RemovePartHandler> handler_ptr;
             bool did_merge = false;
+            int parts_before_merge = 0;
+            for( const vpart_reference &vpr : veh_to_add->get_all_parts() ) {
+                ( void )vpr;
+                ++parts_before_merge;
+            }
             for( const tripoint_abs_ms &map_pos : first_veh->get_points( true ) ) {
                 std::vector<vehicle_part *> parts_to_move = veh_to_add->get_parts_at( map_pos, "",
                         part_status_flag::any );
@@ -7726,12 +7734,18 @@ std::unique_ptr<vehicle> map::add_vehicle_to_map(
                                   to_degrees( veh_to_add->turn_dir ),
                                   get_bub( map_pos ).to_string() );
                     }
-                    did_merge = true;
-                    const point_rel_ms target_point = first_veh_parts.front()->mount;
-                    const point_rel_ms source_point = parts_to_move.front()->mount;
+                    const tripoint_rel_ms target_point = first_veh_parts.front()->mount_pos3();
+                    std::vector<tripoint_rel_ms> source_points;
                     for( const vehicle_part *vp : parts_to_move ) {
+                        if( vp->removed || vp->is_fake ) {
+                            continue;
+                        }
+                        const tripoint_rel_ms src_pt = vp->mount_pos3();
+                        if( std::find( source_points.begin(), source_points.end(), src_pt ) ==
+                            source_points.end() ) {
+                            source_points.push_back( src_pt );
+                        }
                         const vpart_info &vpi = vp->info();
-                        // TODO: change mount points to be tripoint
                         const ret_val<void> valid_mount = first_veh->can_mount( target_point, vpi );
                         if( valid_mount.success() ) {
                             // make a copy so we don't interfere with veh_to_add->remove_part below
@@ -7749,25 +7763,41 @@ std::unique_ptr<vehicle> map::add_vehicle_to_map(
                             handler_ptr = std::make_unique<MapgenRemovePartHandler>( *this );
                         }
                     }
-                    // this could probably be done in a single loop with installing parts above
-                    std::vector<int> parts_in_square = veh_to_add->parts_at_relative( source_point, true );
+                    // Collect all parts across every overlapping sub-tile/deck mount on this map tile
+                    // so multi-deck or sub-tile parts cannot stall recursion by leaving parts behind.
                     std::set<int> parts_to_check;
-                    for( int index = parts_in_square.size() - 1; index >= 0; index-- ) {
-                        vehicle_part &vp = veh_to_add->part( parts_in_square[index] );
+                    for( const tripoint_rel_ms &source_point : source_points ) {
+                        for( const int idx : veh_to_add->parts_at_relative( source_point, true ) ) {
+                            parts_to_check.insert( idx );
+                        }
+                    }
+                    for( std::set<int>::const_reverse_iterator it = parts_to_check.rbegin();
+                         it != parts_to_check.rend(); ++it ) {
+                        vehicle_part &vp = veh_to_add->part( *it );
                         if( handler_ptr ) {
                             veh_to_add->remove_part( vp, *handler_ptr );
                         } else {
                             veh_to_add->remove_part( vp );
                         }
-                        parts_to_check.insert( parts_in_square[index] );
                     }
-                    veh_to_add->find_and_split_vehicles( *this, parts_to_check );
+                    if( !parts_to_check.empty() ) {
+                        did_merge = true;
+                        veh_to_add->find_and_split_vehicles( *this, parts_to_check );
+                    }
                 }
             }
 
             if( did_merge ) {
                 // TODO: more targeted damage around the impact site
                 first_veh->smash( *this );
+                int parts_after_merge = 0;
+                for( const vpart_reference &vpr : veh_to_add->get_all_parts() ) {
+                    ( void )vpr;
+                    ++parts_after_merge;
+                }
+                if( parts_after_merge == 0 || parts_after_merge >= parts_before_merge ) {
+                    return nullptr;
+                }
                 // TODO: entangle the old vehicle and the new vehicle somehow, perhaps with tow cables
                 // or something like them, to make them harder to separate
                 std::unique_ptr<vehicle> new_veh = add_vehicle_to_map( std::move( veh_to_add ), true );

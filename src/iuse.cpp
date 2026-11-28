@@ -286,6 +286,7 @@ static const itype_id itype_battery( "battery" );
 static const itype_id itype_blood( "blood" );
 static const itype_id itype_blood_acid( "blood_acid" );
 static const itype_id itype_canister_empty( "canister_empty" );
+static const itype_id itype_car_key_fob( "car_key_fob" );
 static const itype_id itype_cig( "cig" );
 static const itype_id itype_cig_lit( "cig_lit" );
 static const itype_id itype_cigar( "cigar" );
@@ -366,6 +367,7 @@ static const mtype_id mon_vortex( "mon_vortex" );
 static const mutation_category_id mutation_category_CATTLE( "CATTLE" );
 
 static const quality_id qual_GLARE( "GLARE" );
+static const quality_id qual_HACK( "HACK" );
 static const quality_id qual_HOTPLATE( "HOTPLATE" );
 static const quality_id qual_PRY( "PRY" );
 static const quality_id qual_SCREW_FINE( "SCREW_FINE" );
@@ -8898,6 +8900,97 @@ std::optional<int> use_function::call( Character *p, item &it,
     return use_function::call( p, it, &get_map(), pos );
 }
 
+std::optional<int> iuse::car_key( Character *p, item *it, const tripoint_bub_ms & )
+{
+    if( p == nullptr || it == nullptr ) {
+        return std::nullopt;
+    }
+    const std::string lock_id = it->get_var( "vehicle_lock_id" );
+    if( lock_id.empty() ) {
+        p->add_msg_if_player( m_info, _( "This key fob is unprogrammed and not paired with any vehicle." ) );
+        return 0;
+    }
+    map &here = get_map();
+    const tripoint_bub_ms ppos = p->pos_bub( here );
+    vehicle *paired_veh = nullptr;
+    tripoint_bub_ms veh_pos = ppos;
+    int best_dist = INT_MAX;
+    for( const wrapped_vehicle &wv : here.get_vehicles() ) {
+        if( wv.v == nullptr || std::to_string( wv.v->lock_key_id ) != lock_id ||
+            wv.pos.z() != ppos.z() ) {
+            continue;
+        }
+        const int dist = rl_dist( ppos, wv.pos );
+        if( dist <= 25 && dist < best_dist ) {
+            best_dist = dist;
+            paired_veh = wv.v;
+            veh_pos = wv.pos;
+        }
+    }
+    if( paired_veh == nullptr ) {
+        p->add_msg_if_player( m_info,
+                              _( "You press the %s button, but no paired vehicle is within range." ),
+                              it->tname() );
+        p->mod_moves( -20 );
+        return 0;
+    }
+    const bool any_locked = paired_veh->is_locked ||
+    std::any_of( paired_veh->get_all_parts().begin(), paired_veh->get_all_parts().end(),
+    []( const vpart_reference & vpr ) {
+        return vpr.part().locked;
+    } );
+    if( any_locked ) {
+        paired_veh->try_unlock_with_key( *p, &veh_pos );
+    } else if( paired_veh->handle_potential_theft( *p ) ) {
+        paired_veh->lock_all_closed();
+        sounds::sound( veh_pos, 4, sounds::sound_t::activity, _( "chirp-chirp!" ) );
+        p->add_msg_if_player( m_good, _( "You remotely lock the %s with your paired car key fob." ),
+                              paired_veh->name );
+    }
+    p->mod_moves( -20 );
+    return 0;
+}
+
+std::optional<int> iuse::hack_device( Character *p, item *it, const tripoint_bub_ms &pos )
+{
+    if( p == nullptr || it == nullptr ) {
+        return std::nullopt;
+    }
+    if( p->has_trait( trait_ILLITERATE ) ) {
+        p->add_msg_if_player( m_info, _( "You cannot read!" ) );
+        return std::nullopt;
+    }
+    if( !it->ammo_sufficient( p ) ) {
+        p->add_msg_if_player( m_info, _( "Your %s does not have enough charges!" ), it->tname() );
+        return std::nullopt;
+    }
+    map &here = get_map();
+    const auto is_hackable = [&here]( const tripoint_bub_ms & pnt ) {
+        if( const optional_vpart_position vp = here.veh_at( pnt ) ) {
+            if( vp->vehicle().has_locked_electronic_part_at( here, pnt ) ) {
+                return true;
+            }
+        }
+        const furn_t &xfurn_t = here.furn( pnt ).obj();
+        const ter_t &xter_t = here.ter( pnt ).obj();
+        return xter_t.has_examine( iexamine::pay_gas ) || xfurn_t.has_examine( iexamine::pay_gas ) ||
+               xter_t.has_examine( "cardreader" ) || xfurn_t.has_examine( "cardreader" ) ||
+               xter_t.has_examine( iexamine::gunsafe_el ) || xfurn_t.has_examine( iexamine::gunsafe_el );
+    };
+    const std::optional<tripoint_bub_ms> pnt_ = ( pos != p->pos_bub( here ) && is_hackable( pos ) ) ?
+            pos : choose_adjacent_highlight( here, _( "Hack what?" ),
+                    _( "There is no nearby electronic lock or terminal to hack." ),
+                    is_hackable, false );
+    if( !pnt_ ) {
+        return std::nullopt;
+    }
+    item_location tool_loc( *p, it );
+    it->consume_tool_uses( 1, here, p->pos_bub( here ), p );
+    p->assign_activity( hacking_activity_actor( tool_loc ) );
+    p->activity.placement = here.get_abs( *pnt_ );
+    return 0;
+}
+
 static bool is_owned_activation_iuse_type( const std::string &type )
 {
     return type == "INHALER" || type == "OXYGEN_BOTTLE" ||
@@ -8908,7 +9001,8 @@ static bool is_owned_activation_iuse_type( const std::string &type )
            type == "HAND_CRANK" || type == "SCBA_MASK_ACTIVATE" ||
            type == "SCBA_TANK_ACTIVATE" || type == "SOLARPACK" ||
            type == "SOLARPACK_OFF" || type == "GASMASK_ACTIVATE" ||
-           type == "PAPR_MASK_ACTIVATE" || type == "BREAK_STICK";
+           type == "PAPR_MASK_ACTIVATE" || type == "BREAK_STICK" ||
+           type == "CAR_KEY";
 }
 
 bool iuse_actor::query_activation_choices( item_activation_choices &choices ) const
