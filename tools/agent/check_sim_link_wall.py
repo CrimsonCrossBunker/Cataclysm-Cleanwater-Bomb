@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -280,11 +281,263 @@ def analyze_sim_link_wall(obj_dir: Path, limit: int = 30) -> dict[str, Any]:
     }
 
 
+UNDEF_REF_RE = re.compile(r"undefined reference to [`']([^`']+)[`']")
+NON_UI_THIRD_PARTY_DIRS = frozenset({"flatbuffers", "fmt", "zstd"})
+UI_THIRD_PARTY_DIRS = frozenset({"imgui", "imtui"})
+
+
+def _partition_probe_objects(
+    obj_dir: Path,
+) -> dict[str, list[Path]]:
+    """Partition build objects for full-SIM link probing without legacy_frontends or UI libs."""
+    resolved = obj_dir.resolve()
+    ensure_no_obj_lua(resolved)
+    if not resolved.is_dir():
+        raise FileNotFoundError(f"Object directory does not exist: {resolved}")
+
+    buckets: dict[str, list[Path]] = {
+        "sim": [],
+        "non_ui_support": [],
+        "legacy_frontends": [],
+        "ui_third_party": [],
+        "upper_scripting": [],
+        "upper_session": [],
+    }
+    for path in sorted(resolved.rglob("*.o")):
+        if "obj-lua" in path.parts:
+            raise ValueError(f"obj-lua is forbidden in link-wall checks: {path}")
+        parts = path.relative_to(resolved).parts
+        if len(parts) == 1:
+            if parts[0] not in SIM_ENTRY_OBJS:
+                buckets["sim"].append(path)
+        elif parts[0] == "legacy_frontends":
+            buckets["legacy_frontends"].append(path)
+        elif parts[0] == "scripting":
+            buckets["upper_scripting"].append(path)
+        elif parts[0] == "session":
+            buckets["upper_session"].append(path)
+        elif parts[0] == "third-party":
+            sub = parts[1] if len(parts) > 1 else ""
+            if sub in UI_THIRD_PARTY_DIRS:
+                buckets["ui_third_party"].append(path)
+            elif sub in NON_UI_THIRD_PARTY_DIRS:
+                buckets["non_ui_support"].append(path)
+        elif parts[0] == "lua":
+            buckets["non_ui_support"].append(path)
+        elif parts[0] not in SKIP_OBJ_TOP_DIRS:
+            buckets["sim"].append(path)
+    return buckets
+
+
+def _classify_probe_symbol(
+    mangled: str,
+    demangled: str,
+    provider: str,
+    ref_objs: list[str],
+) -> tuple[str, str]:
+    """Return (owner_subsystem, planned_wp) for an unresolved full-SIM link-probe symbol."""
+    low = demangled.lower()
+    if provider == "upper_scripting" or "lua_platform" in low:
+        return "lua_script_hooks", "WP5.6"
+    if provider == "upper_session" or "world_session" in low or "dev_bridge" in low:
+        return "session_bridge", "WP6.4 / WP7.1"
+    if provider == "external_ui_lib":
+        return "external_ui_lib", "WP4.H-B"
+    if provider == "legacy_frontends":
+        if any(tok in low for tok in (
+            "worldfactory", "options_manager", "copt", "uistatedata", "widget",
+            "bodygraph", "character::initialize", "character::randomize",
+            "add_profession_items", "pick_name", "debug_menu", "is_debug_character",
+            "do_debug_quick_setup", "export_save_archive",
+        )):
+            return "non_ui_reverse_logic", "WP4.H-B5"
+        if any(tok in low for tok in (
+            "legacy_frontends::menus", "popup", "query_", "uilist", "string_input",
+            "number_input", "prompt", "choose_", "confirm_", "notify_", "trade_ui",
+            "veh_interact", "gunmod", "computer_ui", "crafting_gui", "overmap_ui",
+            "game_inventory", "inv_ui", "item_action_menu", "dialogue_window",
+            "input_context",
+        )):
+            return "prompts_and_menus_ui", "WP4.H-B6"
+        if any(tok in low for tok in (
+            "cata_tiles", "sdltiles", "draw_", "pixel_minimap", "tileset",
+            "catacurses", "curses", "ui_adaptor", "ui_manager", "loading_ui",
+            "panel_manager", "live_view", "render3d", "sfx::", "sound", "fullscreen",
+            "animation", "weather_printable", "viewport",
+        )):
+            return "viewport_presentation_and_audio", "WP4.H-B6 / WP4.6"
+        if any(tok in low for tok in ("game::", "avatar_action::", "main_menu")):
+            return "game_shell", "WP4.6 / WP6.4"
+        return "legacy_frontends_misc", "WP4.H-B"
+    if any("mp_" in o for o in ref_objs):
+        return "multiplayer_runtime", "WP5.0 / WP7.1"
+    return "other_runtime", "WP7.1"
+
+
+def run_sim_link_probe(
+    obj_dir: Path,
+    limit: int = 50,
+) -> dict[str, Any]:
+    """Invoke g++ linker on all SIM objects + non-UI support libs without legacy_frontends/UI libs (§4.9 #5)."""
+    buckets = _partition_probe_objects(obj_dir)
+    sim_objs = buckets["sim"]
+    if not sim_objs:
+        return {
+            "available": False,
+            "obj_dir": str(obj_dir),
+            "linked_cleanly": False,
+            "missing_count": 0,
+            "by_provider": {},
+            "by_planned_wp": {},
+            "by_owner_subsystem": {},
+            "missing_symbols": [],
+        }
+
+    d_lf = _nm_symbols("--defined-only", buckets["legacy_frontends"])
+    d_ui_tp = _nm_symbols("--defined-only", buckets["ui_third_party"])
+    d_scr = _nm_symbols("--defined-only", buckets["upper_scripting"])
+    d_sess = _nm_symbols("--defined-only", buckets["upper_session"])
+
+    with tempfile.TemporaryDirectory(prefix="ccb_link_probe_") as tmp:
+        tmp_path = Path(tmp)
+        stub_cpp = tmp_path / "probe_main.cpp"
+        stub_obj = tmp_path / "probe_main.o"
+        probe_bin = tmp_path / "sim_probe_bin"
+        stub_cpp.write_text("int main() { return 0; }\n", encoding="utf-8")
+        subprocess.check_call(
+            ["g++", "-std=c++17", "-c", str(stub_cpp), "-o", str(stub_obj)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+        # Build SIM archive briefly to capture exact referencing .o files via nm -A -u.
+        sim_archive = tmp_path / "libccb_sim_probe.a"
+        sim_strs = [str(p) for p in sim_objs]
+        for i in range(0, len(sim_strs), 200):
+            subprocess.check_call(
+                ["ar", "qc", str(sim_archive), *sim_strs[i:i + 200]],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        _, ref_map = _nm_archive_undefined_by_object(sim_archive)
+
+        rsp_entries = [str(stub_obj), *sim_strs]
+        if buckets["non_ui_support"]:
+            sup_archive = tmp_path / "libccb_non_ui_support.a"
+            sup_strs = [str(p) for p in buckets["non_ui_support"]]
+            for i in range(0, len(sup_strs), 200):
+                subprocess.check_call(
+                    ["ar", "qc", str(sup_archive), *sup_strs[i:i + 200]],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            subprocess.check_call(
+                ["ranlib", str(sup_archive)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            rsp_entries.append(str(sup_archive))
+
+        rsp_file = tmp_path / "probe_inputs.rsp"
+        rsp_file.write_text("\n".join(rsp_entries) + "\n", encoding="utf-8")
+
+        link_cmd = [
+            "g++",
+            f"@{rsp_file}",
+            "-Wl,--no-demangle",
+            "-lz",
+            "-lpthread",
+            "-ldl",
+            "-lm",
+            "-o",
+            str(probe_bin),
+        ]
+        proc = subprocess.run(
+            link_cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            errors="replace",
+            check=False,
+        )
+
+    linked_cleanly = proc.returncode == 0
+    raw_missing: set[str] = set()
+    if not linked_cleanly:
+        for line in (proc.stderr + "\n" + proc.stdout).splitlines():
+            m = UNDEF_REF_RE.search(line)
+            if m:
+                raw_missing.add(m.group(1).strip())
+
+    sorted_missing = sorted(raw_missing)
+    demangled_map = _demangle_batch(sorted_missing)
+
+    by_provider: Counter[str] = Counter()
+    by_wp: Counter[str] = Counter()
+    by_owner: Counter[str] = Counter()
+    rows: list[dict[str, Any]] = []
+
+    for sym in sorted_missing:
+        dem = demangled_map.get(sym, sym)
+        if sym in d_lf:
+            provider = "legacy_frontends"
+        elif sym in d_ui_tp or is_external_ui_symbol(sym, dem):
+            provider = "external_ui_lib"
+        elif sym in d_scr:
+            provider = "upper_scripting"
+        elif sym in d_sess:
+            provider = "upper_session"
+        else:
+            provider = "other"
+        refs = ref_map.get(sym, [])
+        owner, planned_wp = _classify_probe_symbol(sym, dem, provider, refs)
+        by_provider[provider] += 1
+        by_wp[planned_wp] += 1
+        by_owner[owner] += 1
+        rows.append({
+            "mangled": sym,
+            "demangled": dem,
+            "provider": provider,
+            "owner_subsystem": owner,
+            "planned_wp": planned_wp,
+            "referencing_objects": refs,
+        })
+
+    rows.sort(key=lambda r: (r["provider"], r["planned_wp"], r["owner_subsystem"], r["demangled"]))
+    return {
+        "available": True,
+        "obj_dir": str(obj_dir),
+        "linked_cleanly": linked_cleanly,
+        "linker_returncode": proc.returncode,
+        "sim_object_count": len(sim_objs),
+        "non_ui_support_object_count": len(buckets["non_ui_support"]),
+        "excluded_legacy_frontend_object_count": len(buckets["legacy_frontends"]),
+        "excluded_ui_third_party_object_count": len(buckets["ui_third_party"]),
+        "missing_count": len(rows),
+        "by_provider": dict(sorted(by_provider.items())),
+        "by_planned_wp": dict(sorted(by_wp.items())),
+        "by_owner_subsystem": dict(sorted(by_owner.items())),
+        "missing_symbols": rows[:limit] if limit > 0 else rows,
+        "all_missing_symbols_count": len(rows),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=REPO_ROOT)
     parser.add_argument("--obj-dir", type=Path, default=None)
     parser.add_argument("--limit", type=int, default=30)
+    parser.add_argument(
+        "--link-probe",
+        action="store_true",
+        help="Invoke g++ linker on all SIM objects + non-UI support libs without legacy_frontends/UI libs (§4.9 #5).",
+    )
+    parser.add_argument(
+        "--write-probe-inventory",
+        type=Path,
+        default=None,
+        help="Write complete JSON inventory from --link-probe (all missing symbols, untruncated) to PATH.",
+    )
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
@@ -294,6 +547,34 @@ def main(argv: list[str] | None = None) -> int:
     if not obj_dir.is_dir():
         print(f"Object directory not found: {obj_dir}", file=sys.stderr)
         return 2
+
+    if args.link_probe or args.write_probe_inventory is not None:
+        full_probe = run_sim_link_probe(obj_dir, limit=0)
+        if args.write_probe_inventory is not None:
+            inv_path = args.write_probe_inventory.resolve()
+            inv_path.parent.mkdir(parents=True, exist_ok=True)
+            inv_path.write_text(json.dumps(full_probe, indent=2) + "\n", encoding="utf-8")
+        res = dict(full_probe)
+        if args.limit > 0:
+            res["missing_symbols"] = full_probe["missing_symbols"][:args.limit]
+        if args.json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(
+                f"SIM Full Link Probe (§4.9 #5): linked_cleanly={res['linked_cleanly']}, "
+                f"missing={res['missing_count']} "
+                f"(sim_objs={res['sim_object_count']}, excluded_lf={res['excluded_legacy_frontend_object_count']})"
+            )
+            print(f"  by_provider: {res['by_provider']}")
+            print(f"  by_planned_wp: {res['by_planned_wp']}")
+            print(f"  by_owner_subsystem: {res['by_owner_subsystem']}")
+            for row in res["missing_symbols"]:
+                objs = ", ".join(row["referencing_objects"][:3])
+                print(
+                    f"  [{row['provider']} | {row['owner_subsystem']} | {row['planned_wp']}] "
+                    f"{row['demangled']} <- {objs}"
+                )
+        return 0
 
     res = analyze_sim_link_wall(obj_dir, limit=args.limit)
     if args.json:

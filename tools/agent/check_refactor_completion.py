@@ -68,6 +68,7 @@ SIM_ENTRY_FILES = function_metrics.SIM_ENTRY_FILES
 SOURCE_SUFFIXES = function_metrics.SOURCE_SUFFIXES
 
 H1_HEADERS = ("character.h", "map.h", "item.h", "vehicle.h", "npc.h")
+TRANSFERRED_DEBT_METRICS = ("G1", "G2", "G3", "G4", "T1", "T2", "F1", "F2")
 PHASE_4_HEADER_LIMITS = {
     "src/character.h": 800,
     "src/item.h": 800,
@@ -647,6 +648,116 @@ def _evaluate_d4_d5_b1_b2_q(
     }
 
 
+def compute_frontend_to_sim_line_transfer(
+    root: Path,
+    base_rev: str,
+) -> dict[str, Any]:
+    """Verify §4.9 #2 condition: lf_net_deleted >= ceil(0.8 * sim_net_added) and sim_net_added > 0."""
+    resolved_root = root.resolve()
+    ensure_no_obj_lua(resolved_root)
+
+    proc = subprocess.run(
+        ["git", "diff", "--numstat", "--no-renames", base_rev, "--", "src/"],
+        cwd=resolved_root,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
+        check=False,
+    )
+    if proc.returncode != 0:
+        return {
+            "base_rev": base_rev,
+            "eligible": False,
+            "error": proc.stderr.strip() or f"git diff --numstat failed for {base_rev}",
+            "sim_added": 0,
+            "sim_deleted": 0,
+            "sim_net_added": 0,
+            "lf_added": 0,
+            "lf_deleted": 0,
+            "lf_net_deleted": 0,
+            "required_lf_net_deleted": 0,
+        }
+
+    def is_sim_rel(rel: str) -> bool:
+        p = Path(rel)
+        parts = p.parts
+        if len(parts) < 2 or parts[0] != "src":
+            return False
+        if parts[1] in SIM_SKIP_DIRS:
+            return False
+        if p.suffix not in SOURCE_SUFFIXES:
+            return False
+        return rel not in SIM_ENTRY_FILES
+
+    def is_lf_rel(rel: str) -> bool:
+        p = Path(rel)
+        return rel.startswith("src/legacy_frontends/") and p.suffix in SOURCE_SUFFIXES
+
+    sim_added = 0
+    sim_deleted = 0
+    lf_added = 0
+    lf_deleted = 0
+
+    for line in proc.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) < 3:
+            continue
+        add_s, del_s, rel = parts[0].strip(), parts[1].strip(), parts[2].strip()
+        if add_s == "-" or del_s == "-" or "obj-lua" in rel:
+            continue
+        add_n = int(add_s)
+        del_n = int(del_s)
+        if is_sim_rel(rel):
+            sim_added += add_n
+            sim_deleted += del_n
+        elif is_lf_rel(rel):
+            lf_added += add_n
+            lf_deleted += del_n
+
+    # When comparing a base commit against working tree, also count untracked new src/ files.
+    if ".." not in base_rev:
+        uproc = subprocess.run(
+            ["git", "ls-files", "--others", "--exclude-standard", "--", "src/"],
+            cwd=resolved_root,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            errors="replace",
+            check=False,
+        )
+        if uproc.returncode == 0:
+            for raw in uproc.stdout.splitlines():
+                rel = raw.strip()
+                if not rel or "obj-lua" in rel:
+                    continue
+                fpath = resolved_root / rel
+                if not fpath.is_file():
+                    continue
+                n_lines = len(fpath.read_text(encoding="utf-8", errors="replace").splitlines())
+                if is_sim_rel(rel):
+                    sim_added += n_lines
+                elif is_lf_rel(rel):
+                    lf_added += n_lines
+
+    sim_net_added = sim_added - sim_deleted
+    lf_net_deleted = lf_deleted - lf_added
+    required_lf_net_deleted = math.ceil(0.8 * sim_net_added - 1e-9) if sim_net_added > 0 else 0
+    eligible = sim_net_added > 0 and lf_net_deleted >= required_lf_net_deleted
+    return {
+        "base_rev": base_rev,
+        "eligible": eligible,
+        "error": "",
+        "sim_added": sim_added,
+        "sim_deleted": sim_deleted,
+        "sim_net_added": sim_net_added,
+        "lf_added": lf_added,
+        "lf_deleted": lf_deleted,
+        "lf_net_deleted": lf_net_deleted,
+        "required_lf_net_deleted": required_lf_net_deleted,
+    }
+
+
 def collect_metrics(
     root: Path,
     compile_commands: Path | None = None,
@@ -656,8 +767,10 @@ def collect_metrics(
     run_slow_meta: bool = True,
     obj_dir: Path | None = None,
     files: list[Path] | None = None,
+    wp_base: str | None = None,
+    ratchet_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Scan repository (or selected files) and compute raw v2.1 metrics dictionary."""
+    """Scan repository (or selected files) and compute raw v2.2 metrics dictionary."""
     resolved_root = root.resolve()
     ensure_no_obj_lua(resolved_root)
 
@@ -749,6 +862,10 @@ def collect_metrics(
     u4_by_file: Counter[str] = Counter()
     u4_mp_by_file: Counter[str] = Counter()
     u4_calls_filtered: list[dict[str, Any]] = []
+    u5_by_file: Counter[str] = Counter()
+    u5_calls_filtered: list[dict[str, Any]] = []
+    v1_by_file: Counter[str] = Counter()
+    v1_calls_filtered: list[dict[str, Any]] = []
     sim_paths_scanned = {r["rel_posix"] for r in file_results if r["in_sim"]}
     for call in func_res.u4_calls:
         fpath = call["path"]
@@ -758,11 +875,25 @@ def collect_metrics(
         u4_by_file[fpath] += 1
         if _is_mp_reachable_sim_path(fpath):
             u4_mp_by_file[fpath] += 1
+    for call in func_res.u5_calls:
+        fpath = call["path"]
+        if files is not None and fpath not in sim_paths_scanned:
+            continue
+        u5_calls_filtered.append(call)
+        u5_by_file[fpath] += 1
+    for call in func_res.v1_calls:
+        fpath = call["path"]
+        if files is not None and fpath not in sim_paths_scanned:
+            continue
+        v1_calls_filtered.append(call)
+        v1_by_file[fpath] += 1
 
     for r in file_results:
         if not r["in_sim"]:
             r["u1"] = 0
             r["u4"] = 0
+            r["u5"] = 0
+            r["v1"] = 0
             continue
         rel = r["rel_posix"]
         reg_lines: dict[int, int] = r["u1_legacy_lines"]
@@ -776,6 +907,36 @@ def collect_metrics(
             merged_u1 = sum(reg_lines.values())
         r["u1"] = merged_u1
         r["u4"] = int(u4_by_file.get(rel, 0))
+        r["u5"] = int(u5_by_file.get(rel, 0))
+        r["v1"] = int(v1_by_file.get(rel, 0))
+
+    r1_res: dict[str, Any] = {
+        "available": False,
+        "R1": 0,
+        "wp_base": None,
+        "diff_range": None,
+        "violations": [],
+    }
+    if files is None and (resolved_root / ".git").exists():
+        try:
+            try:
+                from check_rename_evasion import check_wp_rename_evasion
+            except ImportError:  # pragma: no cover
+                from tools.agent.check_rename_evasion import check_wp_rename_evasion
+            r1_raw = check_wp_rename_evasion(
+                resolved_root,
+                wp_base=wp_base,
+                ratchet_path=ratchet_path,
+            )
+            r1_res = {
+                "available": True,
+                "R1": int(r1_raw.get("R1", 0)),
+                "wp_base": r1_raw.get("wp_base"),
+                "diff_range": r1_raw.get("diff_range"),
+                "violations": r1_raw.get("violations", []),
+            }
+        except (OSError, subprocess.CalledProcessError):
+            pass
 
     effective_obj_dir: Path | None = None
     if obj_dir is not None:
@@ -851,6 +1012,9 @@ def collect_metrics(
     u3_val = sum(r["u3"] for r in file_results)
     u4_val = len(u4_calls_filtered)
     u4_mp_val = sum(u4_mp_by_file.values())
+    u5_val = len(u5_calls_filtered)
+    v1_val = len(v1_calls_filtered)
+    r1_val = int(r1_res.get("R1", 0))
     t1_val = sum(r["t1"] for r in file_results)
     t1_legacy_val = sum(r["t1_legacy"] for r in file_results)
     t2_val = sum(r["t2"] for r in file_results)
@@ -884,6 +1048,8 @@ def collect_metrics(
             "U2": u2_val,
             "U3": u3_val,
             "U4": u4_val,
+            "U5": u5_val,
+            "V1": v1_val,
             "T1": t1_val,
             "T2": t2_val,
             "T3_item_methods": t3_item_methods,
@@ -904,6 +1070,7 @@ def collect_metrics(
             "B1": len(extra["b1_violations"]),
             "B2": extra["arch_errors"] + extra["arch_warnings"] + extra["ui_errors"] + (0 if extra["meta_ok"] else 1),
             "K1": k1_val,
+            "R1": r1_val,
             "Q4_lua_classes": extra["lua_classes"],
             "Q4_lua_functions": extra["lua_functions"],
         },
@@ -914,6 +1081,12 @@ def collect_metrics(
             "T1_legacy": t1_legacy_val,
             "T2_legacy": t2_legacy_val,
             "U4_mp_reachable": u4_mp_val,
+            "U5_calls": u5_val,
+            "V1_calls": v1_val,
+            "lf_registered_sim_headers": list(func_res.lf_registered_sim_headers),
+            "R1_available": bool(r1_res.get("available", False)),
+            "R1_wp_base": r1_res.get("wp_base"),
+            "R1_diff_range": r1_res.get("diff_range"),
             "B0_available": bool(b0_res.get("available", False)),
             "B0_lf_only_count": int(b0_res.get("lf_only_count", 0)),
             "B0_external_ui_count": int(b0_res.get("external_ui_count", 0)),
@@ -965,6 +1138,9 @@ def collect_metrics(
             "U2": top_offenders("u2"),
             "U3": top_offenders("u3"),
             "U4": top_offenders("u4"),
+            "U5": top_offenders("u5"),
+            "V1": top_offenders("v1"),
+            "R1": r1_res.get("violations", [])[:20],
             "U4_mp_reachable": sorted(
                 [{"file": f, "count": c} for f, c in u4_mp_by_file.items()],
                 key=lambda x: (-x["count"], x["file"]),
@@ -1062,10 +1238,12 @@ def build_phase_thresholds(
             "G1": math.floor(g1_base * 0.85),
         },
         "4": {
-            "description": "P4 (v2.1): U1=U2=U3=0, T1<=WP4.H baseline & T1_legacy=0, T2<=40% baseline, T3=done, core headers <=800/600, B0<=WP4.H baseline",
+            "description": "P4 (v2.2): U1=U2=U3=U5=0, R1=0, T1<=WP4.H baseline+xfer_debt & T1_legacy=0, T2<=40% baseline, T3=done, core headers <=800/600, B0<=WP4.H baseline",
             "U1": 0,
             "U2": 0,
             "U3": 0,
+            "U5": 0,
+            "R1": 0,
             "T1_legacy": 0,
             "T1": t1_p4_max,
             "T2": math.floor(t2_base * 0.40),
@@ -1076,10 +1254,12 @@ def build_phase_thresholds(
             "phase4_header_limits": PHASE_4_HEADER_LIMITS,
         },
         "5": {
-            "description": "P5: F1=0, F2<=40, T2<=15% baseline, domains lua_platform*=0, K1 wiring + U4_mp_reachable=0",
+            "description": "P5: F1=0, F2<=40, T2<=15% baseline, U5=0, R1=0, domains lua_platform*=0, K1 wiring + U4_mp_reachable=0",
             "F1": 0,
             "F2": 40,
             "T2": math.floor(t2_base * 0.15),
+            "U5": 0,
+            "R1": 0,
             "domains_lua_platform_includes": 0,
             "U4_mp_reachable": 0,
             "K1_min": k1_min,
@@ -1088,18 +1268,20 @@ def build_phase_thresholds(
             "B0": b0_p4_max,
         },
         "6": {
-            "description": "P6: G1=G2=G3=G4=0, T1=0, 100% domains & activities promoted to L1",
+            "description": "P6: G1=G2=G3=G4=0, T1=0, U5=0, R1=0, 100% domains & activities promoted to L1",
             "G1": 0,
             "G2": 0,
             "G3": 0,
             "G4": 0,
             "T1": 0,
+            "U5": 0,
+            "R1": 0,
             "require_all_l1_promoted": True,
             "U4_mp_reachable": 0,
             "B0": b0_p4_max,
         },
         "7": {
-            "description": "P7 / Final: All R-Plan v2.1 §2.2 hard targets (including B0=0, U4<=30% post-inversion)",
+            "description": "P7 / Final: All R-Plan v2.2 §2.2 & §4.9 hard targets (including B0=0, U5=0, R1=0, U4<=30% post-inversion)",
             "final": True,
         },
     }
@@ -1110,6 +1292,7 @@ def evaluate_report(
     ratchet: dict[str, Any],
     mode: str,
     phase: int | None = None,
+    allow_transferred_debt: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compare snapshot against baseline, last ratchet, phase target, and final target."""
     baseline = ratchet.get("baseline") or snapshot
@@ -1119,6 +1302,7 @@ def evaluate_report(
     lm = last.get("metrics", {})
     v21m = v21.get("metrics", {})
     v21d = v21.get("details", {})
+    td_totals = (ratchet.get("transferred_debt") or {}).get("totals") or {}
     cm = snapshot["metrics"]
     cd = snapshot["details"]
     bd = baseline.get("details", {})
@@ -1126,9 +1310,15 @@ def evaluate_report(
     t2_15 = math.floor(int(bm.get("T2", cm["T2"])) * 0.15)
     t2_40 = math.floor(int(bm.get("T2", cm["T2"])) * 0.40)
     g1_85 = math.floor(int(bm.get("G1", cm["G1"])) * 0.85)
-    t1_p4_max = int(v21m.get("T1", bm.get("T1", cm["T1"])))
+    t1_p4_max = int(v21m.get("T1", bm.get("T1", cm["T1"]))) + int(td_totals.get("T1", 0))
     b0_p4_max = int(v21m.get("B0", lm.get("B0", bm.get("B0", cm["B0"]))))
-    u4_base = int(v21d.get("u4_post_inversion_baseline", v21m.get("U4", bm.get("U4", 0))))
+    u4_locked = ("u4_post_inversion_baseline" in v21d) or ("u4_post_inversion_baseline" in ratchet)
+    u4_base = int(
+        ratchet.get(
+            "u4_post_inversion_baseline",
+            v21d.get("u4_post_inversion_baseline", v21m.get("U4", bm.get("U4", 0))),
+        )
+    )
     u4_final_limit = math.floor(u4_base * 0.30)
     k1_min = int(bm.get("K1", 0))
     q4_cls_min = max(1387, int(bm.get("Q4_lua_classes", 1387)))
@@ -1146,6 +1336,8 @@ def evaluate_report(
         "U2": ("le", 0),
         "U3": ("le", 0),
         "U4": ("le", u4_final_limit),
+        "U5": ("le", 0),
+        "V1": ("record", None),
         "T1": ("le", 0),
         "T2": ("le", t2_15),
         "T3_item_methods": ("le", 150),
@@ -1166,6 +1358,7 @@ def evaluate_report(
         "B1": ("le", 0),
         "B2": ("le", 0),
         "K1": ("ge", k1_min),
+        "R1": ("le", 0),
         "Q4_lua_classes": ("ge", q4_cls_min),
         "Q4_lua_functions": ("ge", q4_fn_min),
     }
@@ -1200,6 +1393,8 @@ def evaluate_report(
                 "U1": ("le", 0),
                 "U2": ("le", 0),
                 "U3": ("le", 0),
+                "U5": ("le", 0),
+                "R1": ("le", 0),
                 "T1": ("le", t1_p4_max),
                 "T2": ("le", t2_40),
                 "T3_item_methods": ("le", 150),
@@ -1213,6 +1408,8 @@ def evaluate_report(
                 "F1": ("le", 0),
                 "F2": ("le", 40),
                 "T2": ("le", t2_15),
+                "U5": ("le", 0),
+                "R1": ("le", 0),
                 "K1": ("ge", k1_min),
             }
             if cd.get("B0_available", False):
@@ -1224,6 +1421,8 @@ def evaluate_report(
                 "G3": ("le", 0),
                 "G4": ("le", 0),
                 "T1": ("le", 0),
+                "U5": ("le", 0),
+                "R1": ("le", 0),
                 "K1": ("ge", k1_min),
             }
             if cd.get("B0_available", False):
@@ -1231,33 +1430,93 @@ def evaluate_report(
 
     evaluations: list[MetricEvaluation] = []
     overall_passed = True
+    extra_failures: list[str] = []
+    transferred_debt_deltas: dict[str, int] = {}
+    transferred_debt_rejected_noted = False
 
     for metric_id, (op, fin_val) in final_limits.items():
         cur_val = cm[metric_id]
         base_val = bm.get(metric_id)
         last_val = lm.get(metric_id)
 
-        fin_str = f"<= {fin_val}" if op == "le" else f">= {fin_val}"
-        if mode == "files":
+        if op == "record":
+            fin_str = "record-only"
+        else:
+            fin_str = f"<= {fin_val}" if op == "le" else f">= {fin_val}"
+
+        if op == "record":
+            p_passed = True
+            pt_str = "record-only"
+        elif mode == "files":
             p_passed = True
             pt_str = "files-only"
         elif mode == "wp":
             if metric_id == "B0" and not cd.get("B0_available", False):
                 p_passed = True
                 pt_str = "no-obj-dir"
+            elif metric_id == "R1":
+                p_passed = cur_val <= 0
+                pt_str = "<= 0 (cum-wp)"
+            elif metric_id == "U5":
+                u5_lim = 0 if last_val is None else int(last_val)
+                p_passed = cur_val <= u5_lim
+                pt_str = f"<= {u5_lim} (ratchet)"
+            elif metric_id == "U4" and not u4_locked:
+                if last_val is None or cur_val <= last_val:
+                    p_passed = True
+                    pt_str = f"<= {last_val} (cutover)" if last_val is not None else "cutover"
+                else:
+                    delta_u4 = cur_val - int(last_val)
+                    last_u12 = int(lm.get("U1", cm["U1"])) + int(lm.get("U2", cm["U2"]))
+                    cur_u12 = int(cm["U1"]) + int(cm["U2"])
+                    drop_u12 = last_u12 - cur_u12
+                    p_passed = drop_u12 >= delta_u4
+                    pt_str = f"cutover +{delta_u4}<=d12:{drop_u12}"
             elif last_val is None:
                 p_passed = True
                 pt_str = "no-ratchet"
             elif op == "le":
-                p_passed = cur_val <= last_val
-                pt_str = f"<= {last_val} (ratchet)"
+                if cur_val <= last_val:
+                    p_passed = True
+                    pt_str = f"<= {last_val} (ratchet)"
+                elif (
+                    allow_transferred_debt is not None
+                    and metric_id in TRANSFERRED_DEBT_METRICS
+                ):
+                    if allow_transferred_debt.get("eligible", False):
+                        delta = cur_val - int(last_val)
+                        transferred_debt_deltas[metric_id] = delta
+                        p_passed = True
+                        pt_str = f"<= {last_val} (+{delta} xfer)"
+                    else:
+                        p_passed = False
+                        pt_str = f"<= {last_val} (xfer-denied)"
+                        if not transferred_debt_rejected_noted:
+                            transferred_debt_rejected_noted = True
+                            err = allow_transferred_debt.get("error")
+                            if err:
+                                extra_failures.append(f"transferred_debt denied: {err}")
+                            else:
+                                extra_failures.append(
+                                    "transferred_debt denied: "
+                                    f"sim_net_added={allow_transferred_debt.get('sim_net_added', 0)}, "
+                                    f"lf_net_deleted={allow_transferred_debt.get('lf_net_deleted', 0)} "
+                                    f"< required {allow_transferred_debt.get('required_lf_net_deleted', 0)} (80%)"
+                                )
+                else:
+                    p_passed = False
+                    pt_str = f"<= {last_val} (ratchet)"
             else:
                 p_passed = cur_val >= last_val
                 pt_str = f">= {last_val} (ratchet)"
         elif metric_id in phase_limits:
             pop, pval = phase_limits[metric_id]
-            pt_str = f"<= {pval}" if pop == "le" else f">= {pval}"
-            p_passed = cur_val <= pval if pop == "le" else cur_val >= pval
+            if pop == "record":
+                pt_str = "record-only"
+                p_passed = True
+            else:
+                pt_str = f"<= {pval}" if pop == "le" else f">= {pval}"
+                p_passed = cur_val <= pval if pop == "le" else cur_val >= pval
         else:
             pt_str = "-"
             p_passed = True
@@ -1298,7 +1557,6 @@ def evaluate_report(
         )
 
     # Phase-specific non-scalar structural gates
-    extra_failures: list[str] = []
     if mode == "phase" and phase == 0:
         if cd["arch_errors"] > 0:
             extra_failures.append(f"arch_boundaries errors={cd['arch_errors']} (expected 0)")
@@ -1359,6 +1617,8 @@ def evaluate_report(
         "function_metrics_mode": snapshot["function_metrics_mode"],
         "passed": overall_passed,
         "extra_failures": extra_failures,
+        "transferred_debt_deltas": transferred_debt_deltas,
+        "transferred_debt_transfer": allow_transferred_debt,
         "details": cd,
         "evaluations": [
             {
@@ -1432,7 +1692,7 @@ def _bootstrap_v21_ratchet(
         },
     }
     base_metrics = existing_base.setdefault("metrics", {})
-    for new_key in ("U4", "B0", "K1"):
+    for new_key in ("U4", "U5", "V1", "B0", "K1", "R1"):
         base_metrics.setdefault(new_key, snapshot["metrics"][new_key])
 
     v21_baseline = {
@@ -1490,6 +1750,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--compile-commands", type=Path, default=None)
     parser.add_argument("--obj-dir", type=Path, default=None)
     parser.add_argument("--files", nargs="+", type=Path, default=None)
+    parser.add_argument("--wp-base", default=None, help="Explicit WP start commit for cumulative R1 check.")
+    parser.add_argument(
+        "--allow-transferred-debt",
+        default=None,
+        metavar="BASE_REV",
+        help="Allow G1-G4/T1/T2/F1/F2 transferred debt from legacy_frontends->SIM moves when LF net deletions >= 80%% of SIM net additions.",
+    )
+    parser.add_argument(
+        "--record-u4-post-inversion-baseline",
+        action="store_true",
+        help="Lock u4_post_inversion_baseline in ratchet.json at WP4.H-B exit (requires --update-ratchet).",
+    )
     parser.add_argument("--update-ratchet", action="store_true")
     parser.add_argument("--bootstrap-v21-ratchet", action="store_true")
     parser.add_argument("--workers", type=int, default=None)
@@ -1504,11 +1776,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.files is not None and (
         args.update_ratchet
         or args.bootstrap_v21_ratchet
+        or args.record_u4_post_inversion_baseline
+        or args.allow_transferred_debt is not None
         or args.final
         or args.phase is not None
     ):
         print(
-            "--files fast mode cannot be combined with --phase, --final, --update-ratchet, or --bootstrap-v21-ratchet",
+            "--files fast mode cannot be combined with --phase, --final, --update-ratchet, --bootstrap-v21-ratchet, --allow-transferred-debt, or --record-u4-post-inversion-baseline",
             file=sys.stderr,
         )
         return 2
@@ -1540,6 +1814,12 @@ def main(argv: list[str] | None = None) -> int:
     if ratchet_path.is_file():
         ratchet = json.loads(ratchet_path.read_text(encoding="utf-8"))
 
+    transfer_info: dict[str, Any] | None = None
+    if args.allow_transferred_debt is not None:
+        transfer_info = compute_frontend_to_sim_line_transfer(
+            resolved_root, args.allow_transferred_debt
+        )
+
     snapshot = collect_metrics(
         resolved_root,
         compile_commands=cc_path,
@@ -1549,8 +1829,16 @@ def main(argv: list[str] | None = None) -> int:
         run_slow_meta=not args.skip_slow_meta,
         obj_dir=obj_dir_path,
         files=file_paths,
+        wp_base=args.wp_base,
+        ratchet_path=ratchet_path,
     )
-    report = evaluate_report(snapshot, ratchet, mode=mode, phase=phase)
+    report = evaluate_report(
+        snapshot,
+        ratchet,
+        mode=mode,
+        phase=phase,
+        allow_transferred_debt=transfer_info,
+    )
 
     if args.check_include_cleaner:
         ih_cmd = [
@@ -1576,11 +1864,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.bootstrap_v21_ratchet:
         updated_ratchet = _bootstrap_v21_ratchet(resolved_root, ratchet, snapshot)
+        updated_ratchet.setdefault("transferred_debt", {"totals": {}, "entries": []})
         ratchet_path.parent.mkdir(parents=True, exist_ok=True)
         ratchet_path.write_text(json.dumps(updated_ratchet, indent=2) + "\n", encoding="utf-8")
     elif args.update_ratchet and report["passed"]:
         if "baseline" not in ratchet or (mode == "phase" and phase == 0):
-            ratchet["schema_version"] = ratchet.get("schema_version", 1)
+            ratchet["schema_version"] = ratchet.get("schema_version", 2)
             ratchet["baseline"] = {
                 "function_metrics_mode": snapshot["function_metrics_mode"],
                 "metrics": snapshot["metrics"],
@@ -1590,6 +1879,36 @@ def main(argv: list[str] | None = None) -> int:
                     "domains_lua_platform_includes": snapshot["details"]["domains_lua_platform_includes"],
                 },
             }
+            ratchet["phase_thresholds"] = build_phase_thresholds(
+                ratchet["baseline"], ratchet.get("v2_1_wp4h_baseline")
+            )
+        if report.get("transferred_debt_deltas"):
+            td = ratchet.setdefault("transferred_debt", {"totals": {}, "entries": []})
+            totals = td.setdefault("totals", {})
+            entries = td.setdefault("entries", [])
+            for mid, dval in report["transferred_debt_deltas"].items():
+                totals[mid] = int(totals.get(mid, 0)) + int(dval)
+            try:
+                head_sha = subprocess.check_output(
+                    ["git", "rev-parse", "--short", "HEAD"],
+                    cwd=resolved_root,
+                    text=True,
+                    stderr=subprocess.DEVNULL,
+                ).strip()
+            except (OSError, subprocess.CalledProcessError):
+                head_sha = "unknown"
+            entries.append({
+                "base_rev": args.allow_transferred_debt,
+                "head_rev": head_sha,
+                "sim_net_added": int((transfer_info or {}).get("sim_net_added", 0)),
+                "lf_net_deleted": int((transfer_info or {}).get("lf_net_deleted", 0)),
+                "deltas": dict(report["transferred_debt_deltas"]),
+            })
+        if args.record_u4_post_inversion_baseline:
+            v21_entry = ratchet.setdefault("v2_1_wp4h_baseline", {"metrics": {}, "details": {}})
+            v21_entry.setdefault("details", {})["u4_post_inversion_baseline"] = int(
+                snapshot["metrics"]["U4"]
+            )
             ratchet["phase_thresholds"] = build_phase_thresholds(
                 ratchet["baseline"], ratchet.get("v2_1_wp4h_baseline")
             )
@@ -1603,6 +1922,9 @@ def main(argv: list[str] | None = None) -> int:
                 "T1_legacy": snapshot["details"]["T1_legacy"],
                 "T2_legacy": snapshot["details"]["T2_legacy"],
                 "U4_mp_reachable": snapshot["details"]["U4_mp_reachable"],
+                "U5_calls": snapshot["details"]["U5_calls"],
+                "V1_calls": snapshot["details"]["V1_calls"],
+                "R1_wp_base": snapshot["details"]["R1_wp_base"],
                 "K1_by_symbol": snapshot["details"]["K1_by_symbol"],
             },
         }

@@ -627,5 +627,141 @@ class RefactorCompletionV21RuleTests(unittest.TestCase):
             self.assertEqual(rc_good, 0)
 
 
+class RefactorCompletionV22ScoringRuleTests(unittest.TestCase):
+    def test_u4_cutover_rule_before_and_after_baseline_lock(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_crc_u4cut_") as tmp:
+            base = Path(tmp)
+            make_clean_repo(base)
+            snap0 = crc.collect_metrics(base, workers=1, run_slow_meta=False)
+            snap0["metrics"]["U1"] = 100
+            snap0["metrics"]["U2"] = 50
+            snap0["metrics"]["U4"] = 10
+
+            ratchet = {
+                "schema_version": 2,
+                "baseline": snap0,
+                "v2_1_wp4h_baseline": {"metrics": dict(snap0["metrics"]), "details": {}},
+                "last": snap0,
+            }
+
+            # Cutover period (no u4_post_inversion_baseline yet): dU4=+5 <= d(U1+U2)=6 -> PASS.
+            snap_ok = json.loads(json.dumps(snap0))
+            snap_ok["metrics"]["U1"] = 96
+            snap_ok["metrics"]["U2"] = 48
+            snap_ok["metrics"]["U4"] = 15
+            rep_ok = crc.evaluate_report(snap_ok, ratchet, mode="wp")
+            self.assertTrue(rep_ok["passed"], msg=rep_ok)
+
+            # Cutover period: dU4=+5 > d(U1+U2)=4 -> FAIL.
+            snap_bad = json.loads(json.dumps(snap0))
+            snap_bad["metrics"]["U1"] = 98
+            snap_bad["metrics"]["U2"] = 48
+            snap_bad["metrics"]["U4"] = 15
+            rep_bad = crc.evaluate_report(snap_bad, ratchet, mode="wp")
+            self.assertFalse(rep_bad["passed"])
+            u4_ev = next(e for e in rep_bad["evaluations"] if e["id"] == "U4")
+            self.assertFalse(u4_ev["passed"])
+
+            # After u4_post_inversion_baseline is recorded: any U4 rise FAILS even if U1+U2 drops by 10.
+            ratchet_locked = json.loads(json.dumps(ratchet))
+            ratchet_locked["v2_1_wp4h_baseline"]["details"]["u4_post_inversion_baseline"] = 10
+            snap_locked = json.loads(json.dumps(snap0))
+            snap_locked["metrics"]["U1"] = 90
+            snap_locked["metrics"]["U4"] = 11
+            rep_locked = crc.evaluate_report(snap_locked, ratchet_locked, mode="wp")
+            self.assertFalse(rep_locked["passed"])
+            u4_ev_locked = next(e for e in rep_locked["evaluations"] if e["id"] == "U4")
+            self.assertFalse(u4_ev_locked["passed"])
+
+    def test_u5_fails_when_nonzero_and_v1_is_record_only(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_crc_u5v1_") as tmp:
+            base = Path(tmp)
+            make_clean_repo(base)
+            snap = crc.collect_metrics(base, workers=1, run_slow_meta=False)
+            ratchet = {"schema_version": 2, "baseline": snap, "last": snap}
+
+            # V1 rise never fails --wp, --phase 4, or --final.
+            snap_v1 = json.loads(json.dumps(snap))
+            snap_v1["metrics"]["V1"] = 42
+            self.assertTrue(crc.evaluate_report(snap_v1, ratchet, mode="wp")["passed"])
+            self.assertTrue(crc.evaluate_report(snap_v1, ratchet, mode="phase", phase=4)["passed"])
+            self.assertTrue(crc.evaluate_report(snap_v1, ratchet, mode="final", phase=7)["passed"])
+
+            # U5 > 0 fails --wp, --phase 4, and --final.
+            snap_u5 = json.loads(json.dumps(snap))
+            snap_u5["metrics"]["U5"] = 1
+            self.assertFalse(crc.evaluate_report(snap_u5, ratchet, mode="wp")["passed"])
+            self.assertFalse(crc.evaluate_report(snap_u5, ratchet, mode="phase", phase=4)["passed"])
+            self.assertFalse(crc.evaluate_report(snap_u5, ratchet, mode="final", phase=7)["passed"])
+
+    def test_transferred_debt_condition_ledger_and_phase_boundaries(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_crc_xfer_") as tmp:
+            base = Path(tmp)
+            make_clean_repo(base)
+            subprocess.check_call(["git", "init", "-q"], cwd=base)
+            subprocess.check_call(["git", "config", "user.email", "t@example.com"], cwd=base)
+            subprocess.check_call(["git", "config", "user.name", "Test"], cwd=base)
+            lf_body = "\n".join(f"int lf_line_{i}() {{ return g->v + {i}; }}" for i in range(10)) + "\n"
+            write_file(base, "src/legacy_frontends/logic.cpp", lf_body)
+            subprocess.check_call(["git", "add", "."], cwd=base)
+            subprocess.check_call(["git", "commit", "-q", "-m", "[R4.H-A2] init"], cwd=base)
+
+            snap0 = crc.collect_metrics(base, workers=1, run_slow_meta=False)
+            ratchet_path = base / "ai/refactor/ratchet.json"
+            ratchet_obj = {
+                "schema_version": 2,
+                "baseline": snap0,
+                "v2_1_wp4h_baseline": {"metrics": dict(snap0["metrics"]), "details": {}},
+                "last": snap0,
+                "transferred_debt": {"totals": {}, "entries": []},
+            }
+            ratchet_path.write_text(json.dumps(ratchet_obj), encoding="utf-8")
+
+            # Move 10 lines into an unpromoted SIM domain, delete only 5 lines in LF (50% < 80%) -> DENIED.
+            write_file(base, "src/domains/worldgen/moved.cpp", lf_body)
+            write_file(base, "src/legacy_frontends/logic.cpp", "\n".join(lf_body.splitlines()[:5]) + "\n")
+            xfer_low = crc.compute_frontend_to_sim_line_transfer(base, "HEAD")
+            self.assertFalse(xfer_low["eligible"])
+            snap1 = crc.collect_metrics(base, workers=1, run_slow_meta=False)
+            self.assertEqual(snap1["metrics"]["G1"], 10)
+            rep_no_flag = crc.evaluate_report(snap1, ratchet_obj, mode="wp")
+            self.assertFalse(rep_no_flag["passed"])
+            rep_low = crc.evaluate_report(snap1, ratchet_obj, mode="wp", allow_transferred_debt=xfer_low)
+            self.assertFalse(rep_low["passed"])
+            self.assertTrue(any("transferred_debt denied" in m for m in rep_low["extra_failures"]))
+
+            # Delete 8 lines in LF (80% >= 80%) -> ELIGIBLE, passes --wp and records ledger on --update-ratchet.
+            write_file(base, "src/legacy_frontends/logic.cpp", "\n".join(lf_body.splitlines()[:2]) + "\n")
+            xfer_ok = crc.compute_frontend_to_sim_line_transfer(base, "HEAD")
+            self.assertTrue(xfer_ok["eligible"])
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = crc.main([
+                    "--root", str(base),
+                    "--wp",
+                    "--allow-transferred-debt", "HEAD",
+                    "--update-ratchet",
+                    "--workers", "1",
+                    "--skip-slow-meta",
+                    "--json",
+                ])
+            self.assertEqual(rc, 0, msg=buf.getvalue())
+            saved = json.loads(ratchet_path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["transferred_debt"]["totals"].get("G1"), 10)
+            self.assertEqual(len(saved["transferred_debt"]["entries"]), 1)
+
+            # Phase 6 MUST still fail G1=10 (transferred debt must be paid down in Phase 6).
+            rep_p6 = crc.evaluate_report(snap1, saved, mode="phase", phase=6)
+            self.assertFalse(rep_p6["passed"])
+            # Phase 4 allows T1 up to v2_1 baseline + transferred_debt.totals["T1"].
+            saved_t1 = json.loads(json.dumps(saved))
+            saved_t1["transferred_debt"]["totals"]["T1"] = 3
+            snap_t1 = json.loads(json.dumps(snap0))
+            snap_t1["metrics"]["T1"] = snap0["metrics"]["T1"] + 3
+            rep_p4_t1 = crc.evaluate_report(snap_t1, saved_t1, mode="phase", phase=4)
+            t1_ev = next(e for e in rep_p4_t1["evaluations"] if e["id"] == "T1")
+            self.assertTrue(t1_ev["passed"])
+
+
 if __name__ == "__main__":
     unittest.main()

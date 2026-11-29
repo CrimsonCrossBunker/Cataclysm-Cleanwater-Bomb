@@ -31,8 +31,11 @@
       "Q4_lua_classes": 1387,
       "Q4_lua_functions": 1804,
       "U4": 0,
+      "U5": 0,
+      "V1": 0,
       "B0": 596,
-      "K1": 9
+      "K1": 9,
+      "R1": 0
     },
     "details": {
       "H1_per_header": {
@@ -58,6 +61,8 @@
       "U2": 384,
       "U3": 579,
       "U4": 0,
+      "U5": 0,
+      "V1": 0,
       "T1": 673,
       "T2": 504,
       "T3_item_methods": 135,
@@ -78,6 +83,7 @@
       "B1": 2,
       "B2": 0,
       "K1": 9,
+      "R1": 0,
       "Q4_lua_classes": 1387,
       "Q4_lua_functions": 1804
     },
@@ -146,10 +152,12 @@
       "G1": 4753
     },
     "4": {
-      "description": "P4 (v2.1): U1=U2=U3=0, T1<=WP4.H baseline & T1_legacy=0, T2<=40% baseline, T3=done, core headers <=800/600, B0<=WP4.H baseline",
+      "description": "P4 (v2.2): U1=U2=U3=U5=0, R1=0, T1<=WP4.H baseline+xfer_debt & T1_legacy=0, T2<=40% baseline, T3=done, core headers <=800/600, B0<=WP4.H baseline",
       "U1": 0,
       "U2": 0,
       "U3": 0,
+      "U5": 0,
+      "R1": 0,
       "T1_legacy": 0,
       "T1": 673,
       "T2": 449,
@@ -166,10 +174,12 @@
       }
     },
     "5": {
-      "description": "P5: F1=0, F2<=40, T2<=15% baseline, domains lua_platform*=0, K1 wiring + U4_mp_reachable=0",
+      "description": "P5: F1=0, F2<=40, T2<=15% baseline, U5=0, R1=0, domains lua_platform*=0, K1 wiring + U4_mp_reachable=0",
       "F1": 0,
       "F2": 40,
       "T2": 168,
+      "U5": 0,
+      "R1": 0,
       "domains_lua_platform_includes": 0,
       "U4_mp_reachable": 0,
       "K1_min": 9,
@@ -178,20 +188,26 @@
       "B0": 596
     },
     "6": {
-      "description": "P6: G1=G2=G3=G4=0, T1=0, 100% domains & activities promoted to L1",
+      "description": "P6: G1=G2=G3=G4=0, T1=0, U5=0, R1=0, 100% domains & activities promoted to L1",
       "G1": 0,
       "G2": 0,
       "G3": 0,
       "G4": 0,
       "T1": 0,
+      "U5": 0,
+      "R1": 0,
       "require_all_l1_promoted": true,
       "U4_mp_reachable": 0,
       "B0": 596
     },
     "7": {
-      "description": "P7 / Final: All R-Plan v2.1 \u00a72.2 hard targets (including B0=0, U4<=30% post-inversion)",
+      "description": "P7 / Final: All R-Plan v2.2 \u00a72.2 & \u00a74.9 hard targets (including B0=0, U5=0, R1=0, U4<=30% post-inversion)",
       "final": true
     }
+  },
+  "transferred_debt": {
+    "totals": {},
+    "entries": []
   },
   "last": {
     "function_metrics_mode": "libclang",
@@ -204,6 +220,8 @@
       "U2": 384,
       "U3": 304,
       "U4": 0,
+      "U5": 0,
+      "V1": 5,
       "T1": 673,
       "T2": 504,
       "T3_item_methods": 135,
@@ -224,6 +242,7 @@
       "B1": 2,
       "B2": 0,
       "K1": 9,
+      "R1": 0,
       "Q4_lua_classes": 1387,
       "Q4_lua_functions": 1804
     },
@@ -240,6 +259,9 @@
       "T1_legacy": 0,
       "T2_legacy": 391,
       "U4_mp_reachable": 0,
+      "U5_calls": 0,
+      "V1_calls": 5,
+      "R1_wp_base": "aa2034e0086e3212ab2cd3e255e0d9f0bb489127",
       "K1_by_symbol": {
         "CommandDispatcher": 0,
         "ChoiceSpec": 0,

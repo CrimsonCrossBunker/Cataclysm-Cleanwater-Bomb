@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -121,6 +122,50 @@ class RenameEvasionTests(unittest.TestCase):
         self.assertTrue(
             any(v["replacement_identifier"] == "ask_user_sneaky" for v in res_del["violations"])
         )
+
+
+    def test_cumulative_wp_r1_catches_split_commits_missed_by_adjacent_diff(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_r1_cum_") as tmp:
+            base = Path(tmp)
+            subprocess.check_call(["git", "init", "-q"], cwd=base)
+            subprocess.check_call(["git", "config", "user.email", "t@example.com"], cwd=base)
+            subprocess.check_call(["git", "config", "user.name", "Test"], cwd=base)
+            sim_file = base / "src/domains/sample.cpp"
+            sim_file.parent.mkdir(parents=True, exist_ok=True)
+            lines = [f'query_yn("q{i}");' for i in range(24)]
+            sim_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            subprocess.check_call(["git", "add", "."], cwd=base)
+            subprocess.check_call(["git", "commit", "-q", "-m", "[R4.5] prev wp"], cwd=base)
+            wp_start_sha = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=base, text=True
+            ).strip()
+
+            # Sub-commit 1: rename 11 lines (< 20 threshold individually).
+            lines_c1 = [f'sneaky_ask("q{i}");' for i in range(11)] + lines[11:]
+            sim_file.write_text("\n".join(lines_c1) + "\n", encoding="utf-8")
+            subprocess.check_call(["git", "add", "."], cwd=base)
+            subprocess.check_call(["git", "commit", "-q", "-m", "[R4.H-B1] part 1"], cwd=base)
+
+            # Sub-commit 2: rename 11 more lines (< 20 individually, 22 cumulatively from [R4.5]).
+            lines_c2 = [f'sneaky_ask("q{i}");' for i in range(22)] + lines[22:]
+            sim_file.write_text("\n".join(lines_c2) + "\n", encoding="utf-8")
+            subprocess.check_call(["git", "add", "."], cwd=base)
+            subprocess.check_call(["git", "commit", "-q", "-m", "[R4.H-B2] part 2"], cwd=base)
+
+            # Adjacent diff HEAD~1..HEAD sees only 11 deletions and passes.
+            res_adj = cre.check_wp_rename_evasion(base, diff_spec="HEAD~1..HEAD")
+            self.assertTrue(res_adj["passed"])
+            self.assertEqual(res_adj["R1"], 0)
+
+            # Cumulative WP default resolves wp_base to [R4.5] and catches all 22 renames!
+            resolved = cre.resolve_wp_base_commit(base)
+            self.assertEqual(resolved, wp_start_sha)
+            res_cum = cre.check_wp_rename_evasion(base)
+            self.assertFalse(res_cum["passed"])
+            self.assertGreaterEqual(res_cum["R1"], 1)
+            self.assertTrue(
+                any(v["replacement_identifier"] == "sneaky_ask" for v in res_cum["violations"])
+            )
 
 
 if __name__ == "__main__":

@@ -205,3 +205,37 @@ add_executable(sim_session_ports_test
     "${CCB_ROOT}/src/sim/session/legacy_runtime_bridge.cpp")
 target_include_directories(sim_session_ports_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME sim_session_ports COMMAND sim_session_ports_test)
+
+# R-Plan v2.2 §4.9 #5 link probe: links ALL pure L0/L1 core/protocol/sim sources
+# and non-popup defaults with ZERO src/legacy_frontends/ files and ZERO UI libs.
+file(GLOB_RECURSE CCB_STANDALONE_CORE_SOURCES CONFIGURE_DEPENDS
+    "${CCB_ROOT}/src/core/*.cpp")
+file(GLOB_RECURSE CCB_STANDALONE_PROTOCOL_SOURCES CONFIGURE_DEPENDS
+    "${CCB_ROOT}/src/protocol/*.cpp")
+file(GLOB_RECURSE CCB_STANDALONE_SIM_SOURCES CONFIGURE_DEPENDS
+    "${CCB_ROOT}/src/sim/*.cpp")
+add_executable(sim_link_probe_test
+    sim_link_probe_test.cpp
+    ${CCB_STANDALONE_CORE_SOURCES}
+    ${CCB_STANDALONE_PROTOCOL_SOURCES}
+    ${CCB_STANDALONE_SIM_SOURCES})
+target_include_directories(sim_link_probe_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME sim_link_probe COMMAND sim_link_probe_test)
+
+# Phase 7 full-SIM probe switch (domains + activities + root SIM, zero legacy_frontends).
+option(CCB_STANDALONE_FULL_SIM_PROBE
+    "Attempt linking all SIM domains/activities into sim_full_link_probe without legacy_frontends"
+    OFF)
+if(CCB_STANDALONE_FULL_SIM_PROBE)
+    file(GLOB_RECURSE CCB_STANDALONE_DOMAIN_SOURCES CONFIGURE_DEPENDS
+        "${CCB_ROOT}/src/domains/*.cpp"
+        "${CCB_ROOT}/src/activities/*.cpp")
+    add_executable(sim_full_link_probe EXCLUDE_FROM_ALL
+        sim_link_probe_test.cpp
+        ${CCB_STANDALONE_CORE_SOURCES}
+        ${CCB_STANDALONE_PROTOCOL_SOURCES}
+        ${CCB_STANDALONE_SIM_SOURCES}
+        ${CCB_STANDALONE_DOMAIN_SOURCES})
+    target_include_directories(sim_full_link_probe PRIVATE "${CCB_ROOT}/src")
+    target_include_directories(sim_full_link_probe SYSTEM PRIVATE "${CCB_ROOT}/src/third-party")
+endif()

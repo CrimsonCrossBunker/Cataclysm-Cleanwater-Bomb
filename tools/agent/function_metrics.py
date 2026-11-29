@@ -130,9 +130,138 @@ FUNC_NAME_RE = re.compile(
 IF_START_RE = re.compile(r"\bif\s*\(")
 ELSE_IF_RE = re.compile(r"^\s*else\s+if\s*\(")
 
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 LEGACY_FRONTENDS_PREFIX = "src/legacy_frontends/"
+SIM_PREFIX = "src/sim/"
 SIM_PROMPT_PORT_PREFIX = "src/sim/prompts/"
+SIM_VIEWPORT_PRESENTATION_HEADER = "src/sim/session/viewport_presentation_port.h"
+SIM_LEGACY_RUNTIME_BRIDGE_HEADER = "src/sim/session/legacy_runtime_bridge.h"
+SIM_GAMEPLAY_BRIDGE_HEADER = "src/sim/prompts/gameplay_bridge_port.h"
+
+# Platform-only services (e.g. Android JNI) explicitly allowed on bridge per R-Plan v2.2 WP4.H.
+PLATFORM_SERVICE_EXEMPT_NAMES = frozenset({
+    "android_get_jni_env",
+    "android_get_activity",
+    "android_handle_extra_buttons",
+})
+
+# Port registration/lifecycle infrastructure (not gameplay calls).
+PORT_INFRA_EXEMPT_RE = re.compile(
+    r"^(?:(?:un)?register_.*(?:port|bridge|driver)|"
+    r"reset_(?:all_)?(?:prompt_)?ports?|"
+    r"(?:[a-z0-9_]+_)?(?:prompt_port|presentation_port|runtime_bridge_port)|"
+    r"set_scripted_prompt_driver|active_scripted_prompt_driver|"
+    r"~?ScopedScriptedPromptDriver)$"
+)
+
+# Non-UI reverse helpers currently declared on prompt ports -> classified as U5 (target 0).
+U5_PROMPT_REVERSE_HELPER_NAMES = frozenset({
+    "reserved_spell_invlets",
+    "update_avatar_map_memory",
+    "collect_trade_item_locations",
+})
+
+# Blocking dialog on viewport presentation port -> classified as U4 (interactive).
+U4_VIEWPORT_BLOCKING_NAMES = frozenset({
+    "show_crash_error_dialog",
+})
+
+# Passive display/window/curses/imgui/terrain-render notifications on gameplay_bridge_port.h -> V1.
+V1_GAMEPLAY_BRIDGE_NAMES = frozenset({
+    "show_gameplay_progress_popup",
+    "reset_gameplay_wait_popup",
+    "show_gameplay_wait_overlay",
+    "is_imgui_clear_pending",
+    "gameplay_terrain_window_dims",
+    "has_gameplay_pixel_minimap",
+    "refresh_gameplay_pixel_minimap",
+    "init_curses_interface_bridge",
+    "shutdown_curses_interface_bridge",
+    "set_curses_cursor_visibility_bridge",
+    "refresh_frontend_invalidated_bridge",
+    "initialize_imgui_frontend_bridge",
+    "has_curses_screen_bridge",
+    "supports_256_colors_bridge",
+    "init_curses_color_pairs_bridge",
+    "set_imgui_alloced_pair_count_bridge",
+    "reset_imgui_client_bridge",
+    "prime_imgui_frame_bridge",
+    "autodrive_overlay_color_code",
+    "ScopedMainUiBridge",
+    "~ScopedMainUiBridge",
+    "ScopedComputerTerminalUi",
+    "~ScopedComputerTerminalUi",
+    "make_main_ui_bridge",
+    "make_computer_terminal_ui",
+    "create_game_frontend_windows",
+    "destroy_game_frontend_windows",
+    "draw_scent_map_on_terrain",
+    "draw_terrain_printz",
+    "draw_terrain_putch",
+    "draw_terrain_creature_2d",
+    "draw_terrain_creature_3d",
+    "draw_terrain_highlight_tile",
+})
+
+SCOPED_UI_GUARD_NAMES = frozenset({
+    "ScopedMainUiBridge",
+    "~ScopedMainUiBridge",
+    "ScopedComputerTerminalUi",
+    "~ScopedComputerTerminalUi",
+})
+
+
+def classify_sim_port_call(
+    target_header: str,
+    fn_name: str,
+    lf_port_headers: frozenset[str],
+    is_ctor_or_dtor: bool = False,
+) -> str | None:
+    """Classify a SIM call to a frontend-registered src/sim/** port by dependency nature (§4.9 #3).
+
+    Returns:
+      - "U4": interactive player-input prompt call
+      - "U5": non-interactive reverse frontend logic (target 0; fail-closed default)
+      - "V1": passive presentation/display/animation/zoom/screenshot notification (record-only)
+      - None: exempt platform service / port registration infrastructure / value-type ctor
+    """
+    if not target_header:
+        return None
+    if target_header not in lf_port_headers and not target_header.startswith(SIM_PROMPT_PORT_PREFIX):
+        return None
+    short_name = fn_name.rsplit("::", 1)[-1]
+    if not short_name:
+        return None
+    if is_ctor_or_dtor and short_name not in SCOPED_UI_GUARD_NAMES:
+        return None
+    if short_name in PLATFORM_SERVICE_EXEMPT_NAMES or PORT_INFRA_EXEMPT_RE.match(short_name):
+        return None
+    if short_name in U5_PROMPT_REVERSE_HELPER_NAMES:
+        return "U5"
+    if target_header == SIM_VIEWPORT_PRESENTATION_HEADER:
+        if short_name in U4_VIEWPORT_BLOCKING_NAMES:
+            return "U4"
+        return "V1"
+    if target_header == SIM_GAMEPLAY_BRIDGE_HEADER:
+        if short_name in V1_GAMEPLAY_BRIDGE_NAMES:
+            return "V1"
+        return "U4"
+    if target_header == SIM_LEGACY_RUNTIME_BRIDGE_HEADER:
+        return "U5"
+    if target_header.startswith(SIM_PROMPT_PORT_PREFIX):
+        return "U4"
+    # Fail-closed default: any other frontend-registered src/sim/** port counts as U5.
+    return "U5"
+
+
+def _is_port_impl_file(rel_posix: str, lf_port_headers: frozenset[str]) -> bool:
+    if rel_posix.startswith(SIM_PROMPT_PORT_PREFIX):
+        return True
+    if rel_posix in lf_port_headers:
+        return True
+    if rel_posix.endswith(".cpp") and (rel_posix[:-4] + ".h") in lf_port_headers:
+        return True
+    return False
 
 
 @dataclass
@@ -185,6 +314,9 @@ class MetricsResult:
     files_scanned: int = 0
     u1_calls: list[dict[str, Any]] = field(default_factory=list)
     u4_calls: list[dict[str, Any]] = field(default_factory=list)
+    u5_calls: list[dict[str, Any]] = field(default_factory=list)
+    v1_calls: list[dict[str, Any]] = field(default_factory=list)
+    lf_registered_sim_headers: list[str] = field(default_factory=list)
 
 
 def is_sim_path(root: Path, path: Path) -> bool:
@@ -866,11 +998,16 @@ def _extract_if_chains_from_subtree(
 
 _WORKER_INDEX: Any = None
 _WORKER_LF_USRS: frozenset[str] = frozenset()
+_WORKER_LF_PORT_HEADERS: frozenset[str] = frozenset()
 
 
-def _init_sim_worker(lf_usrs: frozenset[str]) -> None:
-    global _WORKER_LF_USRS
+def _init_sim_worker(
+    lf_usrs: frozenset[str],
+    lf_port_headers: frozenset[str] = frozenset(),
+) -> None:
+    global _WORKER_LF_USRS, _WORKER_LF_PORT_HEADERS
     _WORKER_LF_USRS = lf_usrs
+    _WORKER_LF_PORT_HEADERS = lf_port_headers
 
 
 def _make_rel_lookup(root: Path):
@@ -1039,10 +1176,15 @@ def _extract_calls_from_subtree(
     fn_kinds: set[Any],
     method_or_ctor_kinds: set[Any],
     lf_usrs: frozenset[str],
+    lf_port_headers: frozenset[str],
+    enclosing_is_port_impl: bool,
     seen_calls: set[tuple[str, int, int, str]],
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     u1_hits: list[dict[str, Any]] = []
     u4_hits: list[dict[str, Any]] = []
+    u5_hits: list[dict[str, Any]] = []
+    v1_hits: list[dict[str, Any]] = []
+    ctor_dtor_kinds = {ci.CursorKind.CONSTRUCTOR, ci.CursorKind.DESTRUCTOR}
     stack = [root_cursor]
     while stack:
         node = stack.pop()
@@ -1059,15 +1201,25 @@ def _extract_calls_from_subtree(
                         is_u1 = (usr in lf_usrs) or (
                             def_rel is not None and def_rel.startswith(LEGACY_FRONTENDS_PREFIX)
                         )
-                        is_u4 = (
-                            not is_u1
-                            and not call_rel.startswith(SIM_PROMPT_PORT_PREFIX)
-                            and (
-                                (def_rel is not None and def_rel.startswith(SIM_PROMPT_PORT_PREFIX))
-                                or (ref_rel is not None and ref_rel.startswith(SIM_PROMPT_PORT_PREFIX))
-                            )
-                        )
-                        if is_u1 or is_u4:
+                        port_cat: str | None = None
+                        target_hdr = ""
+                        if not is_u1 and not enclosing_is_port_impl and not _is_port_impl_file(call_rel, lf_port_headers):
+                            if ref_rel is not None and (
+                                ref_rel in lf_port_headers or ref_rel.startswith(SIM_PROMPT_PORT_PREFIX)
+                            ):
+                                target_hdr = ref_rel
+                            elif def_rel is not None and (
+                                def_rel in lf_port_headers or def_rel.startswith(SIM_PROMPT_PORT_PREFIX)
+                            ):
+                                target_hdr = def_rel
+                            if target_hdr:
+                                port_cat = classify_sim_port_call(
+                                    target_hdr,
+                                    ref.spelling or "",
+                                    lf_port_headers,
+                                    is_ctor_or_dtor=(ref.kind in ctor_dtor_kinds),
+                                )
+                        if is_u1 or port_cat is not None:
                             line = int(node.location.line)
                             col = int(node.location.column)
                             callee = _qualified_name(ref) or ref.spelling or ""
@@ -1080,18 +1232,22 @@ def _extract_calls_from_subtree(
                                     "col": col,
                                     "callee": callee,
                                     "usr": usr,
-                                    "target_file": def_rel or ref_rel or "",
+                                    "target_file": target_hdr or def_rel or ref_rel or "",
                                 }
                                 if is_u1:
                                     u1_hits.append(rec)
-                                else:
+                                elif port_cat == "U4":
                                     u4_hits.append(rec)
+                                elif port_cat == "U5":
+                                    u5_hits.append(rec)
+                                elif port_cat == "V1":
+                                    v1_hits.append(rec)
         stack.extend(node.get_children())
-    return u1_hits, u4_hits
+    return u1_hits, u4_hits, u5_hits, v1_hits
 
 
 def _parse_lf_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
-    """Pass 1 worker: collect defined function/method USRs inside src/legacy_frontends/**."""
+    """Pass 1 worker: collect defined USRs and frontend-registered src/sim/** port headers."""
     import clang.cindex as ci
 
     root_str, file_str, rel_posix, args, pch_path_str, assigned_rels = task
@@ -1123,11 +1279,48 @@ def _parse_lf_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
 
     defined_usrs: list[str] = []
     seen_usrs: set[str] = set()
+    registered_sim_headers: set[str] = set()
+
+    def scan_subtree_for_port_registrations(root_node: Any) -> None:
+        sub_stack = list(root_node.get_children())
+        while sub_stack:
+            node = sub_stack.pop()
+            _, nrel = loc_rel(node.location.file)
+            if nrel is not None and not nrel.startswith(LEGACY_FRONTENDS_PREFIX):
+                continue
+            if node.kind == ci.CursorKind.CXX_BASE_SPECIFIER:
+                base_ref = node.referenced
+                if base_ref is None:
+                    base_ref = node.type.get_declaration()
+                if base_ref is not None:
+                    _, brel = loc_rel(base_ref.location.file)
+                    if brel is not None and brel.startswith(SIM_PREFIX):
+                        registered_sim_headers.add(brel)
+            elif node.kind == ci.CursorKind.CALL_EXPR:
+                ref = node.referenced
+                if ref is not None and (ref.spelling or "").startswith(("register_", "set_")):
+                    _, rrel = loc_rel(ref.location.file)
+                    defn = ref.get_definition()
+                    drel = loc_rel(defn.location.file)[1] if defn is not None else None
+                    for cand in (rrel, drel):
+                        if cand is not None and cand.startswith(SIM_PREFIX):
+                            registered_sim_headers.add(cand)
+            sub_stack.extend(node.get_children())
+
     stack = list(tu.cursor.get_children())
     while stack:
         cursor = stack.pop()
         _, frel = loc_rel(cursor.location.file)
         if frel is None or (frel not in assigned_set and not frel.startswith(LEGACY_FRONTENDS_PREFIX)):
+            continue
+        if cursor.kind == ci.CursorKind.CXX_BASE_SPECIFIER:
+            base_ref = cursor.referenced
+            if base_ref is None:
+                base_ref = cursor.type.get_declaration()
+            if base_ref is not None:
+                _, brel = loc_rel(base_ref.location.file)
+                if brel is not None and brel.startswith(SIM_PREFIX):
+                    registered_sim_headers.add(brel)
             continue
         if cursor.kind in fn_kinds and cursor.is_definition():
             if not (cursor.kind in method_or_ctor_kinds and cursor.is_default_method()):
@@ -1136,6 +1329,11 @@ def _parse_lf_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
                     if usr and usr not in seen_usrs:
                         seen_usrs.add(usr)
                         defined_usrs.append(usr)
+                    scan_subtree_for_port_registrations(cursor)
+            continue
+        if cursor.kind in (ci.CursorKind.VAR_DECL, ci.CursorKind.FIELD_DECL):
+            if frel in assigned_set:
+                scan_subtree_for_port_registrations(cursor)
             continue
         if cursor.kind in container_kinds:
             stack.extend(cursor.get_children())
@@ -1146,6 +1344,7 @@ def _parse_lf_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
         "source_stat": [src_st.st_mtime_ns, src_st.st_size],
         "includes": _collect_includes_meta(tu),
         "defined_usrs": defined_usrs,
+        "registered_sim_headers": sorted(registered_sim_headers),
     }
 
 
@@ -1167,6 +1366,7 @@ def _parse_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
     tu = _open_tu(file_str, args, pch_path_str, ci)
     assigned_set = frozenset(assigned_rels)
     lf_usrs = _WORKER_LF_USRS
+    lf_port_headers = _WORKER_LF_PORT_HEADERS
 
     diags = sum(1 for d in tu.diagnostics if d.severity >= 3)
     fn_kinds = {
@@ -1194,6 +1394,8 @@ def _parse_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
     chains: list[DispatchChain] = []
     u1_calls: list[dict[str, Any]] = []
     u4_calls: list[dict[str, Any]] = []
+    u5_calls: list[dict[str, Any]] = []
+    v1_calls: list[dict[str, Any]] = []
     seen_fn: set[tuple[str, int, int, str]] = set()
     seen_calls: set[tuple[str, int, int, str]] = set()
     file_text_cache: dict[str, str] = {}
@@ -1241,7 +1443,10 @@ def _parse_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
                         )
                     )
             if not (cursor.kind in method_or_ctor_kinds and cursor.is_default_method()):
-                c_u1, c_u4 = _extract_calls_from_subtree(
+                canon = cursor.canonical
+                canon_rel = loc_rel(canon.location.file)[1] if canon is not None else None
+                enclosing_is_port_impl = bool(canon_rel and canon_rel in lf_port_headers)
+                c_u1, c_u4, c_u5, c_v1 = _extract_calls_from_subtree(
                     cursor,
                     assigned_set,
                     loc_rel,
@@ -1249,13 +1454,17 @@ def _parse_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
                     fn_kinds,
                     method_or_ctor_kinds,
                     lf_usrs,
+                    lf_port_headers,
+                    enclosing_is_port_impl,
                     seen_calls,
                 )
                 u1_calls.extend(c_u1)
                 u4_calls.extend(c_u4)
+                u5_calls.extend(c_u5)
+                v1_calls.extend(c_v1)
             continue
         if cursor.kind in (ci.CursorKind.VAR_DECL, ci.CursorKind.FIELD_DECL):
-            c_u1, c_u4 = _extract_calls_from_subtree(
+            c_u1, c_u4, c_u5, c_v1 = _extract_calls_from_subtree(
                 cursor,
                 assigned_set,
                 loc_rel,
@@ -1263,10 +1472,14 @@ def _parse_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
                 fn_kinds,
                 method_or_ctor_kinds,
                 lf_usrs,
+                lf_port_headers,
+                False,
                 seen_calls,
             )
             u1_calls.extend(c_u1)
             u4_calls.extend(c_u4)
+            u5_calls.extend(c_u5)
+            v1_calls.extend(c_v1)
             continue
         if cursor.kind in container_kinds:
             stack.extend(cursor.get_children())
@@ -1286,6 +1499,8 @@ def _parse_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
         "dispatch_chains": [asdict(c) for c in chains],
         "u1_calls": u1_calls,
         "u4_calls": u4_calls,
+        "u5_calls": u5_calls,
+        "v1_calls": v1_calls,
         "item_class": item_class_dict,
         "diagnostics": diags,
     }
@@ -1361,55 +1576,91 @@ def _load_src_compile_commands_entries(
 def _heuristic_ui_and_prompt_calls(
     root: Path,
     target_files: list[Path],
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Heuristic fallback for U1/U4 calls when compile_commands.json is absent."""
-    def collect_decl_names(base_dir: Path) -> dict[str, str]:
-        names: dict[str, str] = {}
-        if not base_dir.is_dir():
-            return names
-        decl_re = re.compile(
-            r"\b(?:bool|void|int|long|unsigned|size_t|auto|std::[A-Za-z0-9_:<>]+)\s+"
-            r"([A-Za-z_][A-Za-z0-9_]*)\s*\("
-        )
-        for p in sorted(base_dir.rglob("*")):
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Heuristic fallback for U1/U4/U5/V1 calls when compile_commands.json is absent."""
+    decl_re = re.compile(
+        r"\b(?:bool|void|int|long|unsigned|size_t|auto|RgbaColor4|ScreenDims2D|WORLD\s*\*|"
+        r"computer_terminal_window\s*\*|game_frontend_windows\s*\*|"
+        r"(?:const\s+)?std::[A-Za-z0-9_:<>]+\s*(?:&|\*)?)\s+"
+        r"([A-Za-z_][A-Za-z0-9_]*)\s*\("
+    )
+    port_headers: set[str] = set()
+    prompts_dir = root / "src/sim/prompts"
+    if prompts_dir.is_dir():
+        for p in sorted(prompts_dir.rglob("*.h")):
+            if p.is_file():
+                port_headers.add(p.relative_to(root).as_posix())
+    for extra_hdr in (SIM_VIEWPORT_PRESENTATION_HEADER, SIM_LEGACY_RUNTIME_BRIDGE_HEADER):
+        if (root / extra_hdr).is_file():
+            port_headers.add(extra_hdr)
+
+    # Also detect any src/sim/**/*.h included by src/legacy_frontends/** with register_ or inheritance.
+    lf_dir = root / "src/legacy_frontends"
+    if lf_dir.is_dir():
+        sim_inc_re = re.compile(r'^\s*#\s*include\s*"(sim/[^"]+\.h)"', re.MULTILINE)
+        for p in sorted(lf_dir.rglob("*")):
             if not p.is_file() or p.suffix not in SOURCE_SUFFIXES:
                 continue
-            rel = p.relative_to(root).as_posix()
-            stripped = strip_comments_and_strings(p.read_text(encoding="utf-8", errors="replace"))
-            for m in decl_re.finditer(stripped):
-                names.setdefault(m.group(1), rel)
-        return names
+            txt = p.read_text(encoding="utf-8", errors="replace")
+            for m in sim_inc_re.finditer(txt):
+                cand = "src/" + m.group(1)
+                if (root / cand).is_file():
+                    port_headers.add(cand)
 
-    prompt_names = collect_decl_names(root / "src/sim/prompts")
-    if not prompt_names:
-        return [], []
-    prompt_re = re.compile(
-        r"\b(" + "|".join(re.escape(n) for n in sorted(prompt_names)) + r")\s*\("
+    lf_port_headers = frozenset(port_headers)
+    fn_to_hdr: dict[str, str] = {}
+    for hdr_rel in sorted(lf_port_headers):
+        hp = root / hdr_rel
+        if not hp.is_file():
+            continue
+        stripped = strip_comments_and_strings(hp.read_text(encoding="utf-8", errors="replace"))
+        for m in decl_re.finditer(stripped):
+            fn = m.group(1)
+            if classify_sim_port_call(hdr_rel, fn, lf_port_headers) is not None:
+                fn_to_hdr.setdefault(fn, hdr_rel)
+
+    if not fn_to_hdr:
+        return [], [], [], []
+
+    port_re = re.compile(
+        r"\b(" + "|".join(re.escape(n) for n in sorted(fn_to_hdr)) + r")\s*\("
     )
     u4_calls: list[dict[str, Any]] = []
+    u5_calls: list[dict[str, Any]] = []
+    v1_calls: list[dict[str, Any]] = []
     for path in target_files:
         try:
             rel = path.relative_to(root).as_posix()
         except ValueError:
             rel = path.as_posix()
-        if rel.startswith(SIM_PROMPT_PORT_PREFIX):
+        if _is_port_impl_file(rel, lf_port_headers):
             continue
         raw = path.read_text(encoding="utf-8", errors="replace")
         stripped = strip_comments_and_strings(raw)
         for idx, (raw_ln, code_ln) in enumerate(zip(raw.splitlines(), stripped.splitlines()), start=1):
             if INCLUDE_RE.match(raw_ln):
                 continue
-            for m in prompt_re.finditer(code_ln):
+            for m in port_re.finditer(code_ln):
                 fn = m.group(1)
-                u4_calls.append({
+                hdr_rel = fn_to_hdr[fn]
+                cat = classify_sim_port_call(hdr_rel, fn, lf_port_headers)
+                if cat is None:
+                    continue
+                rec = {
                     "path": rel,
                     "line": idx,
                     "col": m.start() + 1,
                     "callee": fn,
                     "usr": "",
-                    "target_file": prompt_names[fn],
-                })
-    return [], u4_calls
+                    "target_file": hdr_rel,
+                }
+                if cat == "U4":
+                    u4_calls.append(rec)
+                elif cat == "U5":
+                    u5_calls.append(rec)
+                elif cat == "V1":
+                    v1_calls.append(rec)
+    return [], u4_calls, u5_calls, v1_calls
 
 
 def measure_repository(
@@ -1419,7 +1670,7 @@ def measure_repository(
     use_cache: bool = True,
     workers: int | None = None,
 ) -> MetricsResult:
-    """Measure function metrics and U1/U4 callgraphs across SIM scope."""
+    """Measure function metrics and U1/U4/U5/V1 callgraphs across SIM scope."""
     resolved_root = root.resolve()
     ensure_no_obj_lua(resolved_root)
 
@@ -1445,7 +1696,9 @@ def measure_repository(
             fns, chs = measure_file_heuristic(path, rel)
             all_funcs.extend(fns)
             all_chains.extend(chs)
-        u1_calls, u4_calls = _heuristic_ui_and_prompt_calls(resolved_root, target_files)
+        u1_calls, u4_calls, u5_calls, v1_calls = _heuristic_ui_and_prompt_calls(
+            resolved_root, target_files
+        )
         item_metrics = count_item_methods_heuristic(resolved_root / "src" / "item.h")
         all_funcs.sort(key=lambda f: (-f.body_lines, f.path, f.start_line))
         all_chains.sort(key=lambda c: (-c.branches, c.path, c.start_line))
@@ -1458,6 +1711,8 @@ def measure_repository(
             files_scanned=len(target_files),
             u1_calls=u1_calls,
             u4_calls=u4_calls,
+            u5_calls=u5_calls,
+            v1_calls=v1_calls,
         )
 
     lf_entries, sim_entries = _load_src_compile_commands_entries(resolved_root, compile_commands)
@@ -1482,7 +1737,7 @@ def measure_repository(
 
     cache_dirty = False
 
-    # Pass 1: collect all defined USRs under src/legacy_frontends/**
+    # Pass 1: collect all defined USRs and frontend-registered src/sim/** port headers.
     cached_lf: dict[str, Any] = cache_data["lf_entries"]
     lf_pending: list[tuple[str, str, list[str], str, str, tuple[str, ...]]] = []
     lf_results: list[dict[str, Any]] = []
@@ -1528,10 +1783,17 @@ def measure_repository(
         cache_dirty = True
 
     lf_usr_set: set[str] = set()
+    lf_reg_sim_set: set[str] = set()
     for lres in lf_results:
         lf_usr_set.update(lres.get("defined_usrs", []))
+        lf_reg_sim_set.update(lres.get("registered_sim_headers", []))
     lf_defined_usrs = frozenset(lf_usr_set)
-    lf_usrs_hash = hashlib.sha256("\0".join(sorted(lf_defined_usrs)).encode("utf-8")).hexdigest()[:16]
+    # Union AST-discovered frontend-registered src/sim/** headers with src/sim/prompts/*.h floor.
+    prompt_hdr_floor = {h for h in sim_headers if h.startswith(SIM_PROMPT_PORT_PREFIX)}
+    lf_port_headers = frozenset(lf_reg_sim_set | prompt_hdr_floor)
+    lf_usrs_hash = hashlib.sha256(
+        ("\0".join(sorted(lf_defined_usrs)) + "\nPORTS\n" + "\0".join(sorted(lf_port_headers))).encode("utf-8")
+    ).hexdigest()[:16]
 
     # Select target SIM entries (full repo vs --files subset).
     req_rel_set: set[str] | None = None
@@ -1615,14 +1877,14 @@ def measure_repository(
         ]
         n_workers = workers or min(2, os.cpu_count() or 2, len(worker_tasks))
         if n_workers <= 1 or len(worker_tasks) == 1:
-            _init_sim_worker(lf_defined_usrs)
+            _init_sim_worker(lf_defined_usrs, lf_port_headers)
             new_results = [_parse_tu_worker(t) for t in worker_tasks]
         else:
             ctx = mp.get_context("spawn")
             with ctx.Pool(
                 processes=n_workers,
                 initializer=_init_sim_worker,
-                initargs=(lf_defined_usrs,),
+                initargs=(lf_defined_usrs, lf_port_headers),
             ) as pool:
                 new_results = pool.map(_parse_tu_worker, worker_tasks)
         for (_, rel_posix, _, args_hash, extra_sig, _, can_cache), res in zip(pending, new_results):
@@ -1646,6 +1908,8 @@ def measure_repository(
     chain_map: dict[tuple[str, int, int], DispatchChain] = {}
     u1_map: dict[tuple[str, int, int, str], dict[str, Any]] = {}
     u4_map: dict[tuple[str, int, int, str], dict[str, Any]] = {}
+    u5_map: dict[tuple[str, int, int, str], dict[str, Any]] = {}
+    v1_map: dict[tuple[str, int, int, str], dict[str, Any]] = {}
     item_class: ItemClassMetrics | None = None
     total_diags = 0
 
@@ -1680,6 +1944,18 @@ def measure_repository(
             ukey = (call["path"], int(call["line"]), int(call["col"]), call.get("usr") or call["callee"])
             if ukey not in u4_map:
                 u4_map[ukey] = call
+        for call in res.get("u5_calls", []):
+            if req_rel_set is not None and call["path"] not in req_rel_set:
+                continue
+            ukey = (call["path"], int(call["line"]), int(call["col"]), call.get("usr") or call["callee"])
+            if ukey not in u5_map:
+                u5_map[ukey] = call
+        for call in res.get("v1_calls", []):
+            if req_rel_set is not None and call["path"] not in req_rel_set:
+                continue
+            ukey = (call["path"], int(call["line"]), int(call["col"]), call.get("usr") or call["callee"])
+            if ukey not in v1_map:
+                v1_map[ukey] = call
         if item_class is None and isinstance(res.get("item_class"), dict):
             item_class = ItemClassMetrics(**res["item_class"])
 
@@ -1696,6 +1972,8 @@ def measure_repository(
     )
     u1_calls = sorted(u1_map.values(), key=lambda c: (c["path"], c["line"], c["col"]))
     u4_calls = sorted(u4_map.values(), key=lambda c: (c["path"], c["line"], c["col"]))
+    u5_calls = sorted(u5_map.values(), key=lambda c: (c["path"], c["line"], c["col"]))
+    v1_calls = sorted(v1_map.values(), key=lambda c: (c["path"], c["line"], c["col"]))
     scanned_count = len(req_rel_set) if req_rel_set is not None else len(active_sim_entries) + len(synthetic_sim_entries)
     return MetricsResult(
         mode="libclang",
@@ -1706,6 +1984,9 @@ def measure_repository(
         files_scanned=scanned_count,
         u1_calls=u1_calls,
         u4_calls=u4_calls,
+        u5_calls=u5_calls,
+        v1_calls=v1_calls,
+        lf_registered_sim_headers=sorted(lf_reg_sim_set),
     )
 
 
@@ -1728,6 +2009,8 @@ def result_to_dict(res: MetricsResult) -> dict[str, Any]:
             "item_type_dispatch_chains_ge_4": len(res.dispatch_chains),
             "u1_calls_count": len(res.u1_calls),
             "u4_calls_count": len(res.u4_calls),
+            "u5_calls_count": len(res.u5_calls),
+            "v1_calls_count": len(res.v1_calls),
         },
         "item_class": {
             "method_count": res.item_class.method_count,
@@ -1740,6 +2023,9 @@ def result_to_dict(res: MetricsResult) -> dict[str, Any]:
         "dispatch_chains": [asdict(c) for c in res.dispatch_chains[:20]],
         "u1_calls": res.u1_calls[:50],
         "u4_calls": res.u4_calls[:50],
+        "u5_calls": res.u5_calls[:50],
+        "v1_calls": res.v1_calls[:50],
+        "lf_registered_sim_headers": res.lf_registered_sim_headers,
     }
 
 

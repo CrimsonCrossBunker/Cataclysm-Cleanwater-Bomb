@@ -67,6 +67,8 @@ except ImportError:  # pragma: no cover
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_APPROVED_FILE = Path("ai/refactor/behavior-changes.md")
+DEFAULT_RATCHET_FILE = Path("ai/refactor/ratchet.json")
+WP_COMMIT_RE = re.compile(r"^\[(R\d+\.(?:H|\d+))([^\]]*)\]")
 
 IDENT_RE = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
 HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
@@ -323,11 +325,112 @@ def extract_changed_sim_code_from_patch(
     return minus_by_file, plus_by_file
 
 
+def resolve_wp_base_commit(
+    root: Path,
+    explicit_wp_base: str | None = None,
+    ratchet_path: Path | None = None,
+) -> str:
+    """Resolve the cumulative WP start commit per R-Plan v2.2 §4.9 #4."""
+    if explicit_wp_base:
+        return explicit_wp_base
+
+    rpath = ratchet_path if ratchet_path is not None else (root / DEFAULT_RATCHET_FILE)
+    if rpath.is_file():
+        try:
+            rdata = json.loads(rpath.read_text(encoding="utf-8"))
+            pinned = rdata.get("wp_base_commit")
+            if isinstance(pinned, str) and pinned.strip():
+                return pinned.strip()
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    proc = subprocess.run(
+        ["git", "log", "--format=%H%x09%s", "-n", "200", "HEAD"],
+        cwd=root,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        errors="replace",
+        check=False,
+    )
+    if proc.returncode != 0:
+        return "HEAD~1"
+
+    commits: list[tuple[str, str]] = []
+    for raw in proc.stdout.splitlines():
+        if "\t" in raw:
+            sha, subj = raw.split("\t", 1)
+            commits.append((sha.strip(), subj.strip()))
+    if not commits:
+        return "HEAD~1"
+
+    head_sha, head_subj = commits[0]
+    hm = WP_COMMIT_RE.match(head_subj)
+    if not hm:
+        return commits[1][0] if len(commits) > 1 else head_sha
+
+    wp_family = hm.group(1)
+    wp_suffix = hm.group(2).strip()
+    if wp_suffix:
+        # Ongoing multi-commit WP (e.g. [R4.H-B4c], [R4.2a]): walk back past all commits in wp_family.
+        prefix = f"[{wp_family}"
+        for sha, subj in commits[1:]:
+            if not subj.startswith(prefix):
+                return sha
+        return commits[-1][0]
+
+    # Whole-WP commit (e.g. [R4.5]): if src/ working tree is dirty, next WP starts at HEAD;
+    # otherwise evaluate the just-committed WP against HEAD~1.
+    st_proc = subprocess.run(
+        ["git", "status", "--porcelain", "--", "src/"],
+        cwd=root,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        errors="replace",
+        check=False,
+    )
+    dirty_lines = [
+        ln for ln in st_proc.stdout.splitlines()
+        if ln.strip() and "obj-lua" not in ln
+    ]
+    if dirty_lines:
+        return head_sha
+    return commits[1][0] if len(commits) > 1 else head_sha
+
+
+def _collect_untracked_sim_plus_lines(root: Path) -> dict[str, list[str]]:
+    """Collect stripped non-include code lines for untracked SIM files under src/."""
+    proc = subprocess.run(
+        ["git", "ls-files", "--others", "--exclude-standard", "--", "src/"],
+        cwd=root,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        errors="replace",
+        check=False,
+    )
+    if proc.returncode != 0:
+        return {}
+    out: dict[str, list[str]] = {}
+    for raw in proc.stdout.splitlines():
+        rel = raw.strip()
+        if not rel or "obj-lua" in rel or not _is_sim_rel(rel):
+            continue
+        lines = _git_show_lines(root, None, rel)
+        if lines:
+            non_empty = [ln for ln in lines if ln.strip()]
+            if non_empty:
+                out[rel] = non_empty
+    return out
+
+
 def analyze_rename_evasion(
     patch_text: str,
     *,
     root: Path | None = None,
     rev_pair: tuple[str, str | None] | None = None,
+    extra_plus_by_file: dict[str, list[str]] | None = None,
     approved_identifiers: set[str] | None = None,
     min_deletions: int = 20,
     ratio: float = 0.6,
@@ -337,6 +440,12 @@ def analyze_rename_evasion(
     minus_by_file, plus_by_file = extract_changed_sim_code_from_patch(
         patch_text, root=root, rev_pair=rev_pair
     )
+    if extra_plus_by_file:
+        for fpath, lines in extra_plus_by_file.items():
+            if fpath not in plus_by_file:
+                plus_by_file[fpath] = list(lines)
+            else:
+                plus_by_file[fpath] = [*plus_by_file[fpath], *lines]
     all_minus = "\n".join(ln for lines in minus_by_file.values() for ln in lines)
     all_plus = "\n".join(ln for lines in plus_by_file.values() for ln in lines)
 
@@ -415,10 +524,88 @@ def analyze_rename_evasion(
     }
 
 
+def check_wp_rename_evasion(
+    root: Path,
+    *,
+    wp_base: str | None = None,
+    diff_spec: str | None = None,
+    ratchet_path: Path | None = None,
+    approved_path: Path | None = None,
+    min_deletions: int = 20,
+    ratio: float = 0.6,
+) -> dict[str, Any]:
+    """Run cumulative WP R1 check against working tree (or explicit --diff range)."""
+    resolved_root = root.resolve()
+    ensure_no_obj_lua(resolved_root)
+    appr_path = approved_path if approved_path is not None else (resolved_root / DEFAULT_APPROVED_FILE)
+    approved = load_approved_identifiers(appr_path)
+
+    include_untracked = False
+    if diff_spec is not None:
+        if "..." in diff_spec:
+            left, right = diff_spec.split("...", 1)
+            merge_base = subprocess.check_output(
+                ["git", "merge-base", left or "HEAD", right or "HEAD"],
+                cwd=resolved_root,
+                text=True,
+                errors="replace",
+            ).strip()
+            rev_pair: tuple[str, str | None] = (merge_base, right or None)
+            effective_base = merge_base
+        elif ".." in diff_spec:
+            parts = diff_spec.split("..", 1)
+            rev_pair = (parts[0] or "HEAD", parts[1] or None)
+            effective_base = parts[0] or "HEAD"
+        else:
+            rev_pair = (diff_spec, None)
+            effective_base = diff_spec
+            include_untracked = True
+        diff_arg = diff_spec
+    else:
+        effective_base = resolve_wp_base_commit(
+            resolved_root,
+            explicit_wp_base=wp_base,
+            ratchet_path=ratchet_path,
+        )
+        rev_pair = (effective_base, None)
+        diff_arg = effective_base
+        include_untracked = True
+
+    patch_text = subprocess.check_output(
+        ["git", "diff", "--no-renames", "-U0", diff_arg, "--", "src/"],
+        cwd=resolved_root,
+        text=True,
+        errors="replace",
+    )
+    extra_plus = _collect_untracked_sim_plus_lines(resolved_root) if include_untracked else None
+    res = analyze_rename_evasion(
+        patch_text,
+        root=resolved_root,
+        rev_pair=rev_pair,
+        extra_plus_by_file=extra_plus,
+        approved_identifiers=approved,
+        min_deletions=min_deletions,
+        ratio=ratio,
+    )
+    res["wp_base"] = effective_base
+    res["diff_range"] = diff_arg if diff_spec is not None else f"{effective_base}..WORKTREE"
+    return res
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=REPO_ROOT)
-    parser.add_argument("--diff", default="HEAD~1..HEAD", help="Git revision range, e.g. A..B")
+    parser.add_argument(
+        "--diff",
+        default=None,
+        help="Explicit git revision range (e.g. A..B). Omit to use cumulative WP base..worktree (§4.9 #4).",
+    )
+    parser.add_argument(
+        "--wp-base",
+        default=None,
+        help="Explicit WP start commit for cumulative R1 detection against working tree.",
+    )
+    parser.add_argument("--ratchet", type=Path, default=None)
     parser.add_argument("--patch-file", type=Path, default=None)
     parser.add_argument("--approved-file", type=Path, default=None)
     parser.add_argument("--min-deletions", type=int, default=20)
@@ -433,46 +620,38 @@ def main(argv: list[str] | None = None) -> int:
         if args.approved_file is not None
         else (root / DEFAULT_APPROVED_FILE)
     )
-    approved = load_approved_identifiers(approved_path)
 
-    rev_pair: tuple[str, str | None] | None = None
     if args.patch_file is not None:
+        approved = load_approved_identifiers(approved_path)
         patch_text = args.patch_file.read_text(encoding="utf-8", errors="replace")
-    else:
-        if "..." in args.diff:
-            left, right = args.diff.split("...", 1)
-            merge_base = subprocess.check_output(
-                ["git", "merge-base", left or "HEAD", right or "HEAD"],
-                cwd=root,
-                text=True,
-                errors="replace",
-            ).strip()
-            rev_pair = (merge_base, right or None)
-        elif ".." in args.diff:
-            parts = args.diff.split("..", 1)
-            rev_pair = (parts[0] or "HEAD", parts[1] or None)
-        else:
-            rev_pair = (args.diff, None)
-        patch_text = subprocess.check_output(
-            ["git", "diff", "--no-renames", "-U0", args.diff, "--", "src/"],
-            cwd=root,
-            text=True,
-            errors="replace",
+        res = analyze_rename_evasion(
+            patch_text,
+            root=None,
+            rev_pair=None,
+            approved_identifiers=approved,
+            min_deletions=args.min_deletions,
+            ratio=args.ratio,
         )
-
-    res = analyze_rename_evasion(
-        patch_text,
-        root=root if args.patch_file is None else None,
-        rev_pair=rev_pair,
-        approved_identifiers=approved,
-        min_deletions=args.min_deletions,
-        ratio=args.ratio,
-    )
+        res["wp_base"] = None
+        res["diff_range"] = str(args.patch_file)
+    else:
+        res = check_wp_rename_evasion(
+            root,
+            wp_base=args.wp_base,
+            diff_spec=args.diff,
+            ratchet_path=args.ratchet.resolve() if args.ratchet is not None else None,
+            approved_path=approved_path,
+            min_deletions=args.min_deletions,
+            ratio=args.ratio,
+        )
 
     if args.json:
         print(json.dumps(res, indent=2))
     else:
-        print(f"R1 Rename Evasion Gate: {'PASSED' if res['passed'] else 'FAILED'} (R1={res['R1']})")
+        print(
+            f"R1 Rename Evasion Gate: {'PASSED' if res['passed'] else 'FAILED'} "
+            f"(R1={res['R1']}, range={res.get('diff_range')})"
+        )
         for v in res["violations"]:
             print(
                 f"  [{v['group']}] {v['deleted_pattern']} net_del={v['net_deleted']} "
