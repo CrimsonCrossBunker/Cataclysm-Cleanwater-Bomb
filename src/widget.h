@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "bodypart.h"
+#include "catacharset.h"
 #include "color.h"
 #include "dialogue_helpers.h"
 #include "output.h"
@@ -312,7 +313,6 @@ class widget
             std::vector<widget_id> remove;
         };
 
-        void append_sidebar_children( const std::string &source, const std::vector<widget_id> &children );
         std::vector<child_list_edit> child_list_edits;
 
         widget_id id;
@@ -410,6 +410,7 @@ class widget
         using reading = std::function<double( const const_dialogue & )>;
         static reading make_reading( const std::string &name, const std::optional<std::string> &argument );
         void set_platform_custom_handler( const std::string &owner, const std::string &handler );
+        void append_sidebar_children( const std::string &source, const std::vector<widget_id> &children );
 
         // Load JSON data for a widget (uses generic factory widget_factory)
         static void load_widget( const JsonObject &jo, const std::string &src );
@@ -506,12 +507,5 @@ class widget
         // Return the graph part of this widget, rendered with "bucket" or "pool" fill
         std::string graph( int value ) const;
 };
-
-/************************************ Widget-adjacent functions ************************************/
-
-// Split legend keys into X lines, where X = height.
-// Lines use the provided width. This effectively limits the text to a 'width'x'height' box.
-std::string format_widget_multiline( const std::vector<std::string> &keys, int max_height,
-                                     int width, int &height, bool join = false );
 
 #endif // CATA_SRC_WIDGET_H

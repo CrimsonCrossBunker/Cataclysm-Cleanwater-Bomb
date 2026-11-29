@@ -967,10 +967,13 @@ void register_legacy_prompt_ports() noexcept
     sp::register_gameplay_prompt_port( &gameplay_port_instance );
     register_legacy_prompt_ports_ext();
     register_legacy_prompt_ports_inv_veh();
+    register_legacy_prompt_ports_session();
+    register_legacy_viewport_presentation();
 }
 
 void unregister_legacy_prompt_ports() noexcept
 {
+    unregister_legacy_viewport_presentation();
     sp::reset_all_prompt_ports();
 }
 

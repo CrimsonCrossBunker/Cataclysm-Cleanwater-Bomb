@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <cstdlib>
 
 #include "cata_assert.h"
@@ -599,4 +600,41 @@ std::string utf8_wrapper::shorten( size_t maxlength ) const
     }
     // 2026 is the utf8 for …
     return substr_display( 0, maxlength - 1 ).str() + "\u2026";
+}
+
+std::string format_widget_multiline( const std::vector<std::string> &keys, int max_height,
+                                     int width, int &height, bool join )
+{
+    std::string ret;
+    height = 0;
+    // For single-line text, just lay everything on the same line
+    if( width <= 0 && max_height == 1 ) {
+        width = INT_MAX;
+    }
+    const int h_max = max_height == 0 ? INT_MAX : max_height;
+    const int nsize = keys.size();
+    for( int row = 0, nidx = 0; row < h_max && nidx < nsize; row++ ) {
+        int wavail = width;
+        int nwidth = utf8_width( keys[nidx], true );
+        bool startofline = true;
+        while( nidx < nsize && ( wavail > nwidth || startofline ) ) {
+            startofline = false;
+            wavail -= nwidth;
+            ret += keys[nidx];
+            nidx++;
+            if( nidx < nsize ) {
+                nwidth = utf8_width( keys[nidx], true );
+                if( wavail > nwidth ) {
+                    ret += join ? ", " : "  ";
+                    wavail -= 2;
+                }
+            }
+        }
+        // Newline, if not the last row
+        if( row < h_max - 1 ) {
+            ret += "\n";
+        }
+        height++;
+    }
+    return ret;
 }

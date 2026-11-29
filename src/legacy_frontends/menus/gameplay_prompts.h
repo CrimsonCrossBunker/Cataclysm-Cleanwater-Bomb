@@ -3,6 +3,7 @@
 #define CATA_SRC_LEGACY_FRONTENDS_MENUS_GAMEPLAY_PROMPTS_H
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -15,6 +16,7 @@
 #include "point.h"
 #include "units.h"
 
+class avatar;
 class basecamp;
 class Character;
 struct computer_terminal_window;
@@ -321,6 +323,14 @@ class scoped_computer_terminal_ui
 game_frontend_windows *create_game_frontend_windows();
 void destroy_game_frontend_windows( game_frontend_windows *win );
 
+computer_terminal_window *create_computer_terminal_window();
+void destroy_computer_terminal_window( computer_terminal_window *win );
+int computer_terminal_window_width( const computer_terminal_window *win );
+int computer_terminal_window_height( const computer_terminal_window *win );
+void refresh_computer_terminal_window(
+    computer_terminal_window *win, int left, int top,
+    const std::vector<std::pair<int, std::string>> &lines );
+
 void display_messages_in_window(
     const catacurses::window &ipk_target, int left, int top, int right, int bottom );
 
@@ -345,6 +355,9 @@ std::optional<tripoint_bub_ms> get_terrain_mouse_coordinates(
 void set_imgui_alloced_pair_count_bridge( int count );
 void reset_imgui_client_bridge();
 void prime_imgui_frame_bridge();
+void open_item_action_menu( avatar &u, item_location loc = item_location() );
+std::optional<tripoint_abs_omt> choose_teleport_location_from_map(
+    const std::map<tripoint_abs_omt, std::string> &known_teleporters );
 
 } // namespace ccb::legacy_frontends::menus
 

@@ -50,6 +50,7 @@
 #include "horde_map.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "input_enums.h"
 #include "json.h"
 #include "line.h"
@@ -3121,7 +3122,8 @@ class teleporter_callback : public uilist_callback
 };
 } // namespace
 
-std::optional<tripoint_abs_omt> teleporter_list::choose_teleport_location()
+std::optional<tripoint_abs_omt> ccb::legacy_frontends::menus::choose_teleport_location_from_map(
+    const std::map<tripoint_abs_omt, std::string> &known_teleporters )
 {
     std::optional<tripoint_abs_omt> ret = std::nullopt;
 
@@ -3150,4 +3152,9 @@ std::optional<tripoint_abs_omt> teleporter_list::choose_teleport_location()
         ret = index_pairs[teleport_selector.ret];
     }
     return ret;
+}
+
+std::optional<tripoint_abs_omt> teleporter_list::choose_teleport_location()
+{
+    return ccb::legacy_frontends::menus::choose_teleport_location_from_map( known_teleporters );
 }

@@ -16,12 +16,9 @@
 #include "lua_platform_content.h"
 #include "debug.h"
 #include "rng.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "string_formatter.h"
 #include "translations.h"
-
-#if defined(TILES)
-    #include "legacy_frontends/sdl/sdl_utils.h"
-#endif
 
 static std::unordered_map<RGBColor, std::string> named_colors = {};
 static std::unordered_map<RGBColor, std::string> similar_name_cache = {};
@@ -166,12 +163,13 @@ std::string RGBColor::friendly_name() const
 
 auto curses_color_to_RGB( const nc_color &color ) -> RGBColor
 {
-#if defined(TILES)
-    return RGBColor( curses_color_to_SDL( color ) );
-#else
-    ( void )color;
-    return RGBColor{ 255, 255, 255, 255 };
-#endif
+    const ccb::sim::session::RgbaColor4 rgba = ccb::sim::session::curses_color_to_rgba(
+        ccb::sim::session::PresentationColorAttr{
+            color.to_color_pair_index(),
+            color.is_bold(),
+            color.is_blink()
+        } );
+    return RGBColor{ rgba.r, rgba.g, rgba.b, rgba.a };
 }
 
 static uint8_t median( const uint8_t a, const uint8_t b, const uint8_t c )

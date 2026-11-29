@@ -87,7 +87,8 @@ const texture *tileset::get_tinted_tile( const SDL_Renderer_Ptr &renderer, const
             if( pix->a == 0x00 ) {
                 continue;
             }
-            *pix = static_cast<SDL_Color>( tint_blend( RGBColor( *pix ), color ) );
+            const RGBColor tinted = tint_blend( RGBColor( pix->r, pix->g, pix->b, pix->a ), color );
+            *pix = SDL_Color{ tinted.r, tinted.g, tinted.b, tinted.a };
         }
     }
 

@@ -23,6 +23,7 @@ ICampMissionPromptPort *g_camp_mission_port = nullptr;
 IScriptingPromptPort *g_scripting_port = nullptr;
 IInventoryPromptPort *g_inventory_port = nullptr;
 IVehicleMapPromptPort *g_vehicle_map_port = nullptr;
+ISessionPromptPort *g_session_port = nullptr;
 
 ScriptedPromptDecision build_cancel_decision()
 {
@@ -312,6 +313,16 @@ IVehicleMapPromptPort *vehicle_map_prompt_port() noexcept
     return g_vehicle_map_port;
 }
 
+void register_session_prompt_port( ISessionPromptPort *port ) noexcept
+{
+    g_session_port = port;
+}
+
+ISessionPromptPort *session_prompt_port() noexcept
+{
+    return g_session_port;
+}
+
 void reset_all_prompt_ports() noexcept
 {
     g_combat_port = nullptr;
@@ -326,6 +337,7 @@ void reset_all_prompt_ports() noexcept
     g_scripting_port = nullptr;
     g_inventory_port = nullptr;
     g_vehicle_map_port = nullptr;
+    g_session_port = nullptr;
 }
 
 bool has_interactive_prompt_ports() noexcept
@@ -341,7 +353,8 @@ bool has_interactive_prompt_ports() noexcept
            g_camp_mission_port != nullptr ||
            g_scripting_port != nullptr ||
            g_inventory_port != nullptr ||
-           g_vehicle_map_port != nullptr;
+           g_vehicle_map_port != nullptr ||
+           g_session_port != nullptr;
 }
 
 namespace detail

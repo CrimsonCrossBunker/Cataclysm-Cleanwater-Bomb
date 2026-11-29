@@ -23,11 +23,68 @@
 #include "generic_factory.h"
 #include "lang_stats.h"
 #include "lua_platform_content.h"
+#include "mapsharing.h"
 #include "output.h"
 #include "path_info.h"
+#include "ret_val.h"
 #include "string_formatter.h"
 #include "translation.h"
 #include "translations.h"
+#include "try_parse_integer.h"
+
+options_manager::options_manager()
+{
+    pages_.emplace_back( "general", to_translation( "General" ) );
+    pages_.emplace_back( "interface", to_translation( "Interface" ) );
+    pages_.emplace_back( "graphics", to_translation( "Graphics" ) );
+    pages_.emplace_back( "performance", to_translation( "Performance" ) );
+    // when sharing maps only admin is allowed to change these.
+    if( !MAP_SHARING::isCompetitive() || MAP_SHARING::isAdmin() ) {
+        pages_.emplace_back( "world_default", to_translation( "World Defaults" ) );
+        pages_.emplace_back( "debug", to_translation( "Debug" ) );
+    }
+
+#if defined(__ANDROID__)
+    pages_.emplace_back( "android", to_translation( "Android" ) );
+#endif
+
+    enable_json( "DEFAULT_REGION" );
+}
+
+static const std::string blank_value( 1, 001 ); // because "" might be valid
+
+void options_manager::enable_json( const std::string &lvar )
+{
+    post_json_verify[ lvar ] = blank_value;
+}
+
+void options_manager::add_retry( const std::string &lvar, const std::string &lval )
+{
+    std::map<std::string, std::string>::const_iterator it = post_json_verify.find( lvar );
+    if( it != post_json_verify.end() && it->second == blank_value ) {
+        post_json_verify[ lvar ] = lval;
+    }
+}
+
+void options_manager::add_value( const std::string &lvar, const std::string &lval,
+                                 const translation &lvalname )
+{
+    std::map<std::string, std::string>::const_iterator it = post_json_verify.find( lvar );
+    if( it != post_json_verify.end() ) {
+        auto ot = options.find( lvar );
+        if( ot != options.end() && ot->second.sType == "string_select" ) {
+            for( auto &vItem : ot->second.vItems ) {
+                if( vItem.first == lval ) {
+                    return;
+                }
+            }
+            ot->second.vItems.emplace_back( lval, lvalname );
+            if( it->second == lval ) {
+                options[ lvar ].setValue( lval );
+            }
+        }
+    }
+}
 
 options_manager &get_options()
 {
@@ -631,4 +688,89 @@ bool option_slider::option_slider_level::remove( const std::string &opt )
     }
     _opts.erase( iter );
     return true;
+}
+
+void option_slider::option_slider_level::apply_opts( options_manager::options_container &OPTIONS )
+const
+{
+    for( const opt_slider_option &opt : _opts ) {
+        auto iter = OPTIONS.find( opt._opt );
+        if( iter != OPTIONS.end() ) {
+            iter->second.setValue( opt._val );
+        }
+    }
+}
+
+void options_manager::cOpt::setValue( float fSetIn )
+{
+    if( sType != "float" ) {
+        debugmsg( "tried to set a float value to a %s option", sType );
+        return;
+    }
+    fSet = fSetIn;
+    if( fSet < fMin || fSet > fMax ) {
+        fSet = fDefault;
+    }
+}
+
+void options_manager::cOpt::setValue( int iSetIn )
+{
+    if( sType != "int" ) {
+        debugmsg( "tried to set an int value to a %s option", sType );
+        return;
+    }
+    iSet = iSetIn;
+    if( iSet < iMin || iSet > iMax ) {
+        iSet = iDefault;
+    }
+}
+
+void options_manager::cOpt::setValue( const std::string &sSetIn )
+{
+    if( sType == "string_select" ) {
+        if( getItemPos( sSetIn ) != -1 ) {
+            sSet = sSetIn;
+        }
+    } else if( sType == "string_input" ) {
+        sSet = iMaxLength > 0 ? sSetIn.substr( 0, iMaxLength ) : sSetIn;
+    } else if( sType == "bool" ) {
+        bSet = sSetIn == "True" || sSetIn == "true" || sSetIn == "T" || sSetIn == "t";
+    } else if( sType == "int" ) {
+        std::string without_percent = sSetIn;
+        if( string_ends_with( without_percent, "%" ) ) {
+            without_percent.erase( without_percent.end() - 1 );
+        }
+        ret_val<int> val = try_parse_integer<int>( without_percent, false );
+        if( val.success() ) {
+            iSet = val.value();
+            if( iSet < iMin || iSet > iMax ) {
+                iSet = iDefault;
+            }
+        } else {
+            debugmsg( "Error parsing option as integer: %s", val.str() );
+            iSet = iDefault;
+        }
+    } else if( sType == "int_map" ) {
+        ret_val<int> val = try_parse_integer<int>( sSetIn, false );
+        if( val.success() ) {
+            iSet = val.value();
+            auto item = findInt( iSet );
+            if( !item ) {
+                iSet = iDefault;
+            }
+        } else {
+            debugmsg( "Error parsing option as integer: %s", val.str() );
+            iSet = iDefault;
+        }
+    } else if( sType == "float" ) {
+        std::istringstream ssTemp( sSetIn );
+        ssTemp.imbue( std::locale::classic() );
+        float tmpFloat;
+        ssTemp >> tmpFloat;
+        if( ssTemp ) {
+            setValue( tmpFloat );
+        } else {
+            debugmsg( "invalid floating point option: %s", sSetIn );
+        }
+    }
 }

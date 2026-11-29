@@ -1214,6 +1214,7 @@ int main( int argc, const char *argv[] )
 #endif
 
     initialize_runtime();
+    ccb::legacy_frontends::menus::register_legacy_runtime_bridge();
 
 #if defined(EMSCRIPTEN)
     mount_idbfs();

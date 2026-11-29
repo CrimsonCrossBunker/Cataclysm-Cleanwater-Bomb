@@ -1,0 +1,500 @@
+#include "legacy_frontends/menus/legacy_prompt_ports.h"
+
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "auto_note.h"
+#include "auto_pickup.h"
+#include "avatar.h"
+#include "bodygraph.h"
+#include "color.h"
+#include "coordinates.h"
+#include "debug_menu.h"
+#include "dialogue.h"
+#include "diary.h"
+#include "distraction_manager.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/combat/combat_internal.h"
+#include "domains/multiplayer/mp_internal.h"
+#include "end_screen.h"
+#include "faction.h"
+#include "game.h"
+#include "help.h"
+#include "item_location.h"
+#include "iuse_software.h"
+#include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/dialogue_win.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/panels.h"
+#include "legacy_frontends/worldfactory_ui.h"
+#include "magic.h"
+#include "martial_style_selection.h"
+#include "messages.h"
+#include "morale.h"
+#include "mp_gamestate.h"
+#include "mp_inventory_activity.h"
+#include "npctalk_rules.h"
+#include "options.h"
+#include "point.h"
+#include "ranged.h"
+#include "safemode_ui.h"
+#include "scores_ui.h"
+#include "sim/prompts/prompt_port_registry.h"
+#include "sim/prompts/session_prompt_port.h"
+#include "translations.h"
+#include "type_id.h"
+#include "view_action.h"
+#include "worldfactory.h"
+
+#if defined(TILES)
+    #include "legacy_frontends/sdl/sdl_gamepad.h"
+#endif
+
+namespace ccb::legacy_frontends::menus
+{
+namespace
+{
+
+namespace sp = ccb::sim::prompts;
+using ccb::protocol::world_coord;
+
+tripoint_bub_ms to_bub( const world_coord &wc )
+{
+    return tripoint_bub_ms( wc.x, wc.y, wc.z );
+}
+
+template<typename PointT>
+world_coord to_wc( const PointT &pt )
+{
+    return world_coord{ pt.x(), pt.y(), pt.z() };
+}
+
+class LegacySessionPromptPort final : public sp::ISessionPromptPort
+{
+    public:
+        std::shared_ptr<input_context> create_turn_input_context(
+            const bool deathcam_mode ) override {
+            if( deathcam_mode ) {
+                auto ctxt = std::make_shared<input_context>(
+                                "DEFAULTMODE", keyboard_mode::keycode );
+                ctxt->set_iso( true );
+                ccb::internal::combat_split::register_deathcam_actions( *ctxt );
+                return ctxt;
+            }
+            return std::make_shared<input_context>( get_default_mode_input_context() );
+        }
+
+        void set_turn_input_timeout( input_context &ctxt, const int timeout_ms ) override {
+            ctxt.set_timeout( timeout_ms );
+        }
+
+        void reset_turn_input_timeout( input_context &ctxt ) override {
+            ctxt.reset_timeout();
+        }
+
+        std::string get_turn_input_category( input_context &ctxt ) override {
+#if defined(__ANDROID__)
+            return ctxt.get_category();
+#else
+            ( void )ctxt;
+            return {};
+#endif
+        }
+
+        std::string get_turn_input_desc(
+            input_context &ctxt, const std::string &action_id_str ) override {
+            return ctxt.get_desc( action_id_str );
+        }
+
+        action_id display_turn_keybindings_menu(
+            input_context &ctxt, const bool permit_execute_action ) override {
+            return ctxt.display_menu( permit_execute_action );
+        }
+
+        std::optional<world_coord> get_turn_terrain_mouse_coord(
+            const game &g_inst,
+            const input_context &ctxt,
+            const int offset_x,
+            const int offset_y,
+            const bool center_cursor ) override {
+            const std::optional<tripoint_bub_ms> res = get_terrain_mouse_coordinates(
+                        g_inst, ctxt, point( offset_x, offset_y ), center_cursor );
+            if( !res.has_value() ) {
+                return std::nullopt;
+            }
+            return to_wc( *res );
+        }
+
+        void log_turn_unknown_command( input_context &ctxt ) override {
+            ccb::internal::combat_split::log_unknown_command( ctxt );
+        }
+
+        std::optional<world_coord> get_active_gamepad_stick_delta() override {
+#if defined(TILES)
+            if( gamepad::is_active() ) {
+                const gamepad::direction dir = gamepad::get_left_stick_direction();
+                if( dir != gamepad::direction::NONE ) {
+                    const tripoint offset = gamepad::direction_to_offset( dir );
+                    return world_coord{ offset.x, offset.y, 0 };
+                }
+            }
+#endif
+            return std::nullopt;
+        }
+
+        std::string poll_default_mode_action( const int timeout_ms ) override {
+            input_context ctxt = get_default_mode_input_context();
+            return ctxt.handle_input( timeout_ms );
+        }
+
+        action_id display_keybindings_menu( const bool permit_execute_action ) override {
+            input_context ctxt = get_default_mode_input_context();
+            return ctxt.display_menu( permit_execute_action );
+        }
+
+        void inv_map_splice_item_into(
+            const std::function<bool( const item & )> &filter,
+            const std::string &title,
+            const int radius,
+            const std::string &none_message,
+            item_location &out_selected ) override {
+            out_selected = g ? g->inv_map_splice( filter, title, radius, none_message ) :
+                           item_location();
+        }
+
+        void inv_map_splice_loc_into(
+            const std::function<bool( const item_location & )> &filter,
+            const std::string &title,
+            const int radius,
+            const std::string &none_message,
+            item_location &out_selected ) override {
+            out_selected = g ? g->inv_map_splice( filter, title, radius, none_message ) :
+                           item_location();
+        }
+
+        void reload_item_menu() override {
+            if( g ) {
+                g->reload_item();
+            }
+        }
+
+        void item_action_menu_default() override {
+            if( g ) {
+                open_item_action_menu( get_avatar() );
+            }
+        }
+
+        void item_action_menu_for( const item_location &loc ) override {
+            if( g ) {
+                open_item_action_menu( get_avatar(), loc );
+            }
+        }
+
+        std::vector<world_coord> run_target_ui( const sp::TargetUiRequest &req ) override {
+            ccb::internal::combat_split::target_ui ui;
+            ui.you = req.you;
+            ui.mode = static_cast<ccb::internal::combat_split::target_ui::TargetMode>( req.mode );
+            ui.targeting_Mode =
+                static_cast<ccb::internal::combat_split::target_ui::LegalTargets>(
+                    req.legal_targets );
+            ui.relevant = req.relevant;
+            ui.defer_target_effects = req.defer_target_effects;
+            ui.abort_if_no_targets = req.abort_if_no_targets;
+            ui.range = req.range;
+            ui.sling_moves = req.sling_moves;
+            ui.ammo = req.ammo;
+            ui.turret = req.turret;
+            ui.vturrets = req.vturrets;
+            ui.veh = req.veh;
+            ui.casting = req.casting;
+            ui.no_fail = req.no_fail;
+            ui.no_mana = req.no_mana;
+            ui.activity = req.activity;
+            ui.sweeping = req.sweeping;
+            const target_handler::trajectory traj = ui.run();
+            if( req.out_selected_sweep != nullptr ) {
+                *req.out_selected_sweep = ui.selected_sweep;
+            }
+            std::vector<world_coord> out;
+            out.reserve( traj.size() );
+            for( const tripoint_bub_ms &pt : traj ) {
+                out.push_back( to_wc( pt ) );
+            }
+            return out;
+        }
+
+        std::optional<world_coord> look_around_simple() override {
+            if( !g ) {
+                return std::nullopt;
+            }
+            const std::optional<tripoint_bub_ms> res = g->look_around();
+            if( !res.has_value() ) {
+                return std::nullopt;
+            }
+            return to_wc( *res );
+        }
+
+        void look_around_ext_into(
+            sp::LookAroundRequest &req,
+            sp::LookAroundResponse &out_res,
+            std::optional<view_action> *const out_selection ) override {
+            out_res = sp::LookAroundResponse{};
+            if( !g ) {
+                return;
+            }
+            tripoint_bub_ms center = to_bub( req.center_bub );
+            const look_around_result res = g->look_around(
+                req.show_window,
+                center,
+                to_bub( req.start_point_bub ),
+                req.has_first_point,
+                req.select_zone,
+                req.peeking,
+                req.is_moving_zone,
+                to_bub( req.end_point_bub ),
+                req.change_lv );
+            req.center_bub = to_wc( center );
+            if( res.position.has_value() ) {
+                out_res.position_bub = to_wc( *res.position );
+            }
+            out_res.peek_action = res.peek_action;
+            if( out_selection != nullptr ) {
+                *out_selection = res.selection;
+            }
+        }
+
+        void run_dialogue_conversation_loop(
+            dialogue &d, const sp::DialogueSessionUiConfig &cfg ) override {
+            dialogue_window d_win;
+            d_win.is_computer = cfg.is_computer;
+            d_win.is_not_conversation = cfg.is_not_conversation;
+            if( !cfg.remote_name.empty() ) {
+                d_win.is_remote = true;
+                d_win.remote_name = cfg.remote_name;
+            }
+            while( !d.done && d.prepare_topic() ) {
+                const talk_topic next = d.opt( d_win, d.topic_stack.back() );
+                if( !d.advance_conversation( next ) ) {
+                    break;
+                }
+            }
+        }
+
+        void run_dialogue_opt_into(
+            dialogue &d,
+            dialogue_window &d_win,
+            const talk_topic &topic,
+            talk_topic &out_next ) override {
+            out_next = d.opt( d_win, topic );
+        }
+
+        std::shared_ptr<dialogue_window> create_mp_dialogue_window(
+            const bool is_computer,
+            const bool is_not_conversation,
+            const std::string &remote_name ) override {
+            return ccb::internal::mp_split::create_owned_dialogue_window(
+                       is_computer, is_not_conversation, remote_name );
+        }
+
+        void update_mp_dialogue_window(
+            std::shared_ptr<dialogue_window> &ui,
+            const bool reset,
+            const cata_mp::dialogue_view_prompt &prompt ) override {
+            ccb::internal::mp_split::update_client_dialogue_window( ui, reset, prompt );
+        }
+
+        void query_mp_client_dialogue_prompt(
+            dialogue_window &d_win,
+            const cata_mp::dialogue_view_prompt &prompt ) override {
+            ccb::internal::mp_split::query_client_dialogue_prompt( d_win, prompt );
+        }
+
+        spell *select_known_spell_ptr( known_magic &km, Character &guy ) override {
+            return &km.select_spell( guy );
+        }
+
+        std::optional<sp::MartialStyleChoiceDto> query_martial_style_choice_dto(
+            const Character &who, const std::optional<unsigned int> activating_bionic ) override {
+            const std::optional<martial_style_choice> choice =
+                ::query_martial_style_choice( who, activating_bionic );
+            if( !choice.has_value() ) {
+                return std::nullopt;
+            }
+            return sp::MartialStyleChoiceDto{
+                static_cast<int>( choice->action ),
+                choice->style.str()
+            };
+        }
+
+        std::optional<world_coord> choose_teleport_location(
+            const std::vector<std::pair<world_coord, std::string>> &known_teleporters ) override {
+            std::map<tripoint_abs_omt, std::string> mapped;
+            for( const auto &entry : known_teleporters ) {
+                mapped.emplace(
+                    tripoint_abs_omt( entry.first.x, entry.first.y, entry.first.z ),
+                    entry.second );
+            }
+            const std::optional<tripoint_abs_omt> dest =
+                choose_teleport_location_from_map( mapped );
+            if( !dest.has_value() ) {
+                return std::nullopt;
+            }
+            return to_wc( *dest );
+        }
+
+        bool play_videogame_ui(
+            const std::string &function_name,
+            std::map<std::string, std::string> &game_data,
+            int &score ) override {
+            return ::play_videogame( function_name, game_data, score );
+        }
+
+        void show_character_info( Character &who, const bool customize_character ) override {
+            who.disp_info( customize_character );
+        }
+
+        bool show_medical_menu( Character &who ) override {
+            return ccb::domains::character::disp_medical( who );
+        }
+
+        void show_power_bionics( Character &who ) override {
+            who.power_bionics();
+        }
+
+        void show_power_mutations( Character &who ) override {
+            who.power_mutations();
+        }
+
+        void show_missions_list() override {
+            if( g ) {
+                g->list_missions();
+            }
+        }
+
+        void show_morale_ui(
+            player_morale &morale,
+            const int focus_eq,
+            const int pain_penalty,
+            const int sleepiness_penalty ) override {
+            morale.display( focus_eq, pain_penalty, sleepiness_penalty );
+        }
+
+        void show_factions_ui( const faction_manager &mgr ) override {
+            mgr.display();
+        }
+
+        void show_diary_ui( diary *const d ) override {
+            diary::show_diary_ui( d );
+        }
+
+        void show_help_ui( const help &h ) override {
+            h.display_help();
+        }
+
+        void show_scores_ui() override {
+            ::show_scores_ui();
+        }
+
+        void show_end_screen_ui( end_screen_data &es, const bool actually_dead ) override {
+            es.draw_end_screen_ui( actually_dead );
+        }
+
+        void show_bodygraph( const Character &u, const std::string &bg_id ) override {
+            ::display_bodygraph(
+                u, bg_id.empty() ? bodygraph_id::NULL_ID() : bodygraph_id( bg_id ) );
+        }
+
+        void show_follower_rules_ui( npc *const guy ) override {
+            follower_rules_ui ui;
+            ui.draw_follower_rules_ui( guy );
+        }
+
+        void show_safemode_ui( safemode &sm ) override {
+            sm.show();
+        }
+
+        void show_safemode_custom_ui(
+            safemode &sm, const std::string &custom_name, const bool is_safemode ) override {
+            sm.show( custom_name, is_safemode );
+        }
+
+        void show_auto_pickup_player_ui() override {
+            get_auto_pickup().show();
+        }
+
+        void show_auto_pickup_npc_ui(
+            auto_pickup::npc_settings &settings, const std::string &name ) override {
+            settings.show( name );
+        }
+
+        void show_auto_note_ui() override {
+            get_auto_notes_settings().show_gui();
+        }
+
+        void show_color_manager_ui( color_manager &cm ) override {
+            cm.show_gui();
+        }
+
+        void show_distraction_manager_ui() override {
+            get_distraction_manager().show();
+        }
+
+        void show_panel_adm_ui() override {
+            panel_manager::get_manager().show_adm();
+        }
+
+        std::string show_options_ui(
+            options_manager &mgr,
+            const bool ingame,
+            const bool world_options_only,
+            const bool with_tabs ) override {
+            return mgr.show( ingame, world_options_only, with_tabs );
+        }
+
+        void show_active_world_mods_ui(
+            worldfactory &wf, const std::vector<std::string> &mod_ids ) override {
+            std::vector<mod_id> converted;
+            converted.reserve( mod_ids.size() );
+            for( const std::string &id : mod_ids ) {
+                converted.emplace_back( id );
+            }
+            worldfactory_ui::show_active_world_mods( wf, converted );
+        }
+
+        void show_debug_menu() override {
+            debug_menu::debug();
+        }
+
+        void open_mp_chat() override {
+            cata_mp::mp_open_chat();
+        }
+
+        void open_mp_session_menu() override {
+            cata_mp::mp_open_session_menu();
+        }
+
+        void cycle_option_next_by_name( const std::string &option_name ) override {
+            options_manager &opts = get_options();
+            options_manager::cOpt &opt = opts.get_option( option_name );
+            opt.setNext();
+            opts.save();
+            add_msg( _( "Set %s to %s." ), opt.getMenuText(), opt.getValueName() );
+        }
+};
+
+LegacySessionPromptPort session_port_instance;
+
+} // namespace
+
+void register_legacy_prompt_ports_session() noexcept
+{
+    sp::register_session_prompt_port( &session_port_instance );
+}
+
+} // namespace ccb::legacy_frontends::menus

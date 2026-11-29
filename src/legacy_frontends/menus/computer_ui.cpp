@@ -29,22 +29,38 @@ catacurses::window init_computer_window()
     return catacurses::newwin( height, width, p );
 }
 
-void destroy_computer_terminal_window( computer_terminal_window *ptr )
+} // namespace
+
+namespace ccb::legacy_frontends::menus
+{
+
+computer_terminal_window *create_computer_terminal_window()
+{
+    return new computer_terminal_window{ init_computer_window() };
+}
+
+void destroy_computer_terminal_window( computer_terminal_window *const ptr )
 {
     delete ptr;
 }
 
-} // namespace
-
-computer_session::computer_session( computer &comp ) : comp( comp ),
-    win( new computer_terminal_window{ init_computer_window() }, &destroy_computer_terminal_window ),
-    left( 1 ), top( 1 ), width( getmaxx( win->w ) - 2 ),
-    height( getmaxy( win->w ) - 2 )
+int computer_terminal_window_width( const computer_terminal_window *const win )
 {
+    return win != nullptr ? getmaxx( win->w ) - 2 : 78;
 }
 
-void computer_session::refresh()
+int computer_terminal_window_height( const computer_terminal_window *const win )
 {
+    return win != nullptr ? getmaxy( win->w ) - 2 : 22;
+}
+
+void refresh_computer_terminal_window(
+    computer_terminal_window *const win, const int left, const int top,
+    const std::vector<std::pair<int, std::string>> &lines )
+{
+    if( win == nullptr ) {
+        return;
+    }
     werase( win->w );
     draw_border( win->w );
     for( size_t i = 0; i < lines.size(); ++i ) {
@@ -54,9 +70,6 @@ void computer_session::refresh()
     }
     wnoutrefresh( win->w );
 }
-
-namespace ccb::legacy_frontends::menus
-{
 
 struct scoped_computer_terminal_ui::impl {
     ui_adaptor ui;

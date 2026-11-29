@@ -4931,7 +4931,7 @@ class actmenu_cb : public uilist_callback
 };
 } // namespace
 
-void game::item_action_menu( item_location loc )
+void ccb::legacy_frontends::menus::open_item_action_menu( avatar &u, item_location loc )
 {
     const item_action_generator &gen = item_action_generator::generator();
     const action_map &item_actions = gen.get_item_action_map();
@@ -5055,6 +5055,11 @@ void game::item_action_menu( item_location loc )
 
     u.inventory_state().inv->restack( u );
     u.inventory_state().inv->unsort();
+}
+
+void game::item_action_menu( item_location loc )
+{
+    ccb::legacy_frontends::menus::open_item_action_menu( u, std::move( loc ) );
 }
 
 namespace

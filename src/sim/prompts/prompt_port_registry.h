@@ -13,6 +13,7 @@
 #include "sim/prompts/item_prompt_port.h"
 #include "sim/prompts/movement_prompt_port.h"
 #include "sim/prompts/scripting_prompt_port.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 
 namespace ccb::sim::prompts
@@ -53,6 +54,9 @@ IInventoryPromptPort *inventory_prompt_port() noexcept;
 
 void register_vehicle_map_prompt_port( IVehicleMapPromptPort *port ) noexcept;
 IVehicleMapPromptPort *vehicle_map_prompt_port() noexcept;
+
+void register_session_prompt_port( ISessionPromptPort *port ) noexcept;
+ISessionPromptPort *session_prompt_port() noexcept;
 
 void reset_all_prompt_ports() noexcept;
 bool has_interactive_prompt_ports() noexcept;

@@ -28,6 +28,7 @@
 #include "generic_factory.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/input_popup.h"
+#include "legacy_frontends/menus/legacy_prompt_ports.h"
 #include "json.h"
 #include "lang_stats.h"
 #include "line.h"
@@ -463,17 +464,6 @@ class options_imgui_page : public cataimgui::window
 
 } // namespace
 
-void option_slider::option_slider_level::apply_opts( options_manager::options_container &OPTIONS )
-const
-{
-    for( const opt_slider_option &opt : _opts ) {
-        auto iter = OPTIONS.find( opt._opt );
-        if( iter != OPTIONS.end() ) {
-            iter->second.setValue( opt._val );
-        }
-    }
-}
-
 int option_slider::random_level() const
 {
     return rng( 0, _levels.size() - 1 );
@@ -490,67 +480,6 @@ static const std::map<std::string, std::pair<std::string, std::map<std::string, 
         {"MONSTER_UPGRADE_FACTOR", { "EVOLUTION_INVERSE_MULTIPLIER", {} }} //TODO: Remove after stable after world option reserialising is added, value migration done in migrateOptionValue instead
     };
     return opt;
-}
-
-options_manager::options_manager()
-{
-    pages_.emplace_back( "general", to_translation( "General" ) );
-    pages_.emplace_back( "interface", to_translation( "Interface" ) );
-    pages_.emplace_back( "graphics", to_translation( "Graphics" ) );
-    pages_.emplace_back( "performance", to_translation( "Performance" ) );
-    // when sharing maps only admin is allowed to change these.
-    if( !MAP_SHARING::isCompetitive() || MAP_SHARING::isAdmin() ) {
-        pages_.emplace_back( "world_default", to_translation( "World Defaults" ) );
-        pages_.emplace_back( "debug", to_translation( "Debug" ) );
-    }
-
-#if defined(__ANDROID__)
-    pages_.emplace_back( "android", to_translation( "Android" ) );
-#endif
-
-    enable_json( "DEFAULT_REGION" );
-    // to allow class based init_data functions to add values to a 'string' type option, add:
-    //   enable_json("OPTION_KEY_THAT_GETS_STRING_ENTRIES_ADDED_VIA_JSON");
-    // then, in the my_class::load_json (or post-json setup) method:
-    //   get_options().add_value("OPTION_KEY_THAT_GETS_STRING_ENTRIES_ADDED_VIA_JSON", "thisvalue");
-}
-
-static const std::string blank_value( 1, 001 ); // because "" might be valid
-
-void options_manager::enable_json( const std::string &lvar )
-{
-    post_json_verify[ lvar ] = blank_value;
-}
-
-void options_manager::add_retry( const std::string &lvar, const::std::string &lval )
-{
-    std::map<std::string, std::string>::const_iterator it = post_json_verify.find( lvar );
-    if( it != post_json_verify.end() && it->second == blank_value ) {
-        // initialized with impossible value: valid
-        post_json_verify[ lvar ] = lval;
-    }
-}
-
-void options_manager::add_value( const std::string &lvar, const std::string &lval,
-                                 const translation &lvalname )
-{
-    std::map<std::string, std::string>::const_iterator it = post_json_verify.find( lvar );
-    if( it != post_json_verify.end() ) {
-        auto ot = options.find( lvar );
-        if( ot != options.end() && ot->second.sType == "string_select" ) {
-            for( auto &vItem : ot->second.vItems ) {
-                if( vItem.first == lval ) { // already in
-                    return;
-                }
-            }
-            ot->second.vItems.emplace_back( lval, lvalname );
-            // our value was saved, then set to default, so set it again.
-            if( it->second == lval ) {
-                options[ lvar ].setValue( lval );
-            }
-        }
-
-    }
 }
 
 void options_manager::addOptionToPage( const std::string &name, const std::string &page )
@@ -1015,93 +944,6 @@ void options_manager::cOpt::setPrev()
         fSet -= fStep;
         if( fSet < fMin ) {
             fSet = fMax;
-        }
-    }
-}
-
-//set value
-void options_manager::cOpt::setValue( float fSetIn )
-{
-    if( sType != "float" ) {
-        debugmsg( "tried to set a float value to a %s option", sType );
-        return;
-    }
-    fSet = fSetIn;
-    if( fSet < fMin || fSet > fMax ) {
-        fSet = fDefault;
-    }
-}
-
-//set value
-void options_manager::cOpt::setValue( int iSetIn )
-{
-    if( sType != "int" ) {
-        debugmsg( "tried to set an int value to a %s option", sType );
-        return;
-    }
-    iSet = iSetIn;
-    if( iSet < iMin || iSet > iMax ) {
-        iSet = iDefault;
-    }
-}
-
-//set value
-void options_manager::cOpt::setValue( const std::string &sSetIn )
-{
-    if( sType == "string_select" ) {
-        if( getItemPos( sSetIn ) != -1 ) {
-            sSet = sSetIn;
-        }
-
-    } else if( sType == "string_input" ) {
-        sSet = iMaxLength > 0 ? sSetIn.substr( 0, iMaxLength ) : sSetIn;
-
-    } else if( sType == "bool" ) {
-        bSet = sSetIn == "True" || sSetIn == "true" || sSetIn == "T" || sSetIn == "t";
-
-    } else if( sType == "int" ) {
-        // Some integer values are stored with a '%', e.g. "100%".
-        std::string without_percent = sSetIn;
-        if( string_ends_with( without_percent, "%" ) ) {
-            without_percent.erase( without_percent.end() - 1 );
-        }
-        ret_val<int> val = try_parse_integer<int>( without_percent, false );
-
-        if( val.success() ) {
-            iSet = val.value();
-
-            if( iSet < iMin || iSet > iMax ) {
-                iSet = iDefault;
-            }
-        } else {
-            debugmsg( "Error parsing option as integer: %s", val.str() );
-            iSet = iDefault;
-        }
-
-    } else if( sType == "int_map" ) {
-        ret_val<int> val = try_parse_integer<int>( sSetIn, false );
-
-        if( val.success() ) {
-            iSet = val.value();
-
-            auto item = findInt( iSet );
-            if( !item ) {
-                iSet = iDefault;
-            }
-        } else {
-            debugmsg( "Error parsing option as integer: %s", val.str() );
-            iSet = iDefault;
-        }
-
-    } else if( sType == "float" ) {
-        std::istringstream ssTemp( sSetIn );
-        ssTemp.imbue( std::locale::classic() );
-        float tmpFloat;
-        ssTemp >> tmpFloat;
-        if( ssTemp ) {
-            setValue( tmpFloat );
-        } else {
-            debugmsg( "invalid floating point option: %s", sSetIn );
         }
     }
 }
@@ -4837,3 +4679,13 @@ void options_manager::update_global_locale()
     DebugLog( D_INFO, DC_ALL ) << "[options] C locale set to " << setlocale( LC_ALL, nullptr );
     DebugLog( D_INFO, DC_ALL ) << "[options] C++ locale set to " << std::locale().name();
 }
+
+namespace
+{
+struct legacy_runtime_bridge_auto_registrar {
+    legacy_runtime_bridge_auto_registrar() noexcept {
+        ccb::legacy_frontends::menus::register_legacy_runtime_bridge();
+    }
+};
+legacy_runtime_bridge_auto_registrar legacy_runtime_bridge_auto_registrar_instance;
+} // namespace

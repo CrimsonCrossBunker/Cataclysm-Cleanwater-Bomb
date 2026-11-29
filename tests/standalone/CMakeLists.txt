@@ -192,6 +192,16 @@ add_executable(sim_prompts_test
     "${CCB_ROOT}/src/sim/prompts/camp_mission_prompt_dispatch.cpp"
     "${CCB_ROOT}/src/sim/prompts/scripting_prompt_dispatch.cpp"
     "${CCB_ROOT}/src/sim/prompts/inventory_prompt_dispatch.cpp"
-    "${CCB_ROOT}/src/sim/prompts/vehicle_map_prompt_dispatch.cpp")
+    "${CCB_ROOT}/src/sim/prompts/vehicle_map_prompt_dispatch.cpp"
+    "${CCB_ROOT}/src/sim/prompts/session_prompt_dispatch.cpp")
 target_include_directories(sim_prompts_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME sim_prompts COMMAND sim_prompts_test)
+
+add_executable(sim_session_ports_test
+    sim_session_ports_test.cpp
+    "${CCB_ROOT}/src/sim/prompts/prompt_port_registry.cpp"
+    "${CCB_ROOT}/src/sim/prompts/session_prompt_dispatch.cpp"
+    "${CCB_ROOT}/src/sim/session/viewport_presentation_port.cpp"
+    "${CCB_ROOT}/src/sim/session/legacy_runtime_bridge.cpp")
+target_include_directories(sim_session_ports_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME sim_session_ports COMMAND sim_session_ports_test)

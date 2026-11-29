@@ -247,4 +247,8 @@ class utf8_view
         }
 };
 
+// Split legend keys into formatted multiline text clamped to a 'width'x'height' box.
+std::string format_widget_multiline( const std::vector<std::string> &keys, int max_height,
+                                     int width, int &height, bool join = false );
+
 #endif // CATA_SRC_CATACHARSET_H
