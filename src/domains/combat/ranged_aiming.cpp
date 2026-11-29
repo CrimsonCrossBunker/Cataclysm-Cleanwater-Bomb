@@ -76,7 +76,6 @@
 #include "mtype.h"
 #include "options.h"
 #include "output.h"
-#include "legacy_frontends/menus/panels.h"
 #include "pimpl.h"
 #include "pocket_type.h"
 #include "point.h"

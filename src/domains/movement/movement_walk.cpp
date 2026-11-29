@@ -24,7 +24,6 @@
 #include "game_constants.h"
 #include "gates.h"
 #include "iexamine.h"
-#include "legacy_frontends/menus/movement_prompts.h"
 #include "lua_platform_hooks.h"
 #include "map.h"
 #include "mapdata.h"

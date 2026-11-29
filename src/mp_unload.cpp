@@ -16,7 +16,6 @@
 #include "mp_inventory_activity.h"
 #include "rng.h"
 #include "translations.h"
-#include "legacy_frontends/menus/veh_interact.h"
 #include "vehicle.h"
 #include "vpart_position.h"
 

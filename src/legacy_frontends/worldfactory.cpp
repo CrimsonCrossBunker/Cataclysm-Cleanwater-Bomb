@@ -839,28 +839,6 @@ class adaptive_mod_imgui : public cataimgui::window
 } // namespace
 #endif
 
-save_t::save_t( const std::string &name ): name( name ) {}
-
-std::string save_t::decoded_name() const
-{
-    return name;
-}
-
-std::string save_t::base_path() const
-{
-    return base64_encode( name );
-}
-
-save_t save_t::from_save_id( const std::string &save_id )
-{
-    return save_t( save_id );
-}
-
-save_t save_t::from_base_path( const std::string_view base_path )
-{
-    return save_t( base64_decode( base_path ) );
-}
-
 static std::string get_next_valid_worldname()
 {
     return SNIPPET.expand( "<world_name>" );
@@ -891,33 +869,6 @@ void WORLD::COPY_WORLD( const WORLD *world_to_copy )
     WORLD_OPTIONS = world_to_copy->WORLD_OPTIONS;
     active_mod_order = world_to_copy->active_mod_order;
     is_compressed = world_to_copy->is_compressed;
-}
-
-cata_path WORLD::folder_path() const
-{
-    return PATH_INFO::savedir_path() / world_name;
-}
-
-bool WORLD::save_exists( const save_t &name ) const
-{
-    return std::find( world_saves.begin(), world_saves.end(), name ) != world_saves.end();
-}
-
-void WORLD::add_save( const save_t &name )
-{
-    if( !save_exists( name ) ) {
-        // One character per world is enforced at the UI layer (main_menu blocks
-        // creating a second character, and the snapshot system treats one world
-        // as one save slot). This is just a low-level backstop: silently refuse
-        // a second, different save id rather than debugmsg — a modal error here
-        // would fire on every save after a debug "rename save" and is the wrong
-        // altitude for a policy decision. (Re-saving the same character hits
-        // save_exists() above and returns, so this only blocks genuinely new ids.)
-        if( !world_saves.empty() ) {
-            return;
-        }
-        world_saves.push_back( name );
-    }
 }
 
 worldfactory::worldfactory()
@@ -1219,14 +1170,6 @@ bool WORLD::save() const
     return true;
 }
 
-const world_id &WORLD::identity() const
-{
-    if( !identity_.valid() ) {
-        identity_ = load_or_create_world_identity( folder_path() );
-    }
-    return identity_;
-}
-
 void worldfactory::init()
 {
     load_last_world_info();
@@ -1296,16 +1239,6 @@ void worldfactory::init()
         }
         add_existing_world( dir );
     }
-}
-
-bool worldfactory::has_world( const std::string &name ) const
-{
-    return all_worlds.count( name ) > 0;
-}
-
-const std::map<std::string, std::unique_ptr<WORLD>> &worldfactory::get_all_worlds() const
-{
-    return all_worlds;
 }
 
 std::vector<std::string> worldfactory::all_worldnames() const
@@ -3416,23 +3349,6 @@ void load_external_option( const JsonObject &jo )
     options_manager::update_options_cache();
 }
 
-bool WORLD::has_compression_enabled() const
-{
-    if( !is_compressed.has_value() ) {
-        cata_path world_folder_path = folder_path();
-        is_compressed.emplace(
-            std::filesystem::exists( ( world_folder_path / "maps.dict" ).get_unrelative_path() ) ||
-            std::filesystem::exists( ( world_folder_path / "mmr.dict" ).get_unrelative_path() ) ||
-            std::filesystem::exists( ( world_folder_path / "overmaps.dict" ).get_unrelative_path() ) );
-    }
-    return is_compressed.value();
-}
-
-void WORLD::invalidate_compression_cache()
-{
-    is_compressed.reset();
-}
-
 bool WORLD::set_compression_enabled( bool enabled )
 {
     // Return immediately if we're already in the desired state.
@@ -3734,21 +3650,6 @@ bool WORLD::set_compression_enabled( bool enabled )
     }
     is_compressed = enabled;
     return true;
-}
-
-mod_manager &worldfactory::get_mod_manager()
-{
-    return *mman;
-}
-
-WORLD *worldfactory::get_world( const std::string &name )
-{
-    const auto iter = all_worlds.find( name );
-    if( iter == all_worlds.end() ) {
-        debugmsg( "Requested non-existing world %s, prepare for crash", name );
-        return nullptr;
-    }
-    return iter->second.get();
 }
 
 std::string worldfactory::get_world_name( const size_t index )

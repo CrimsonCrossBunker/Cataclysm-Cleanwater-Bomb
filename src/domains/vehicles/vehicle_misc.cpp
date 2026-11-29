@@ -270,3 +270,8 @@ bool vehicle::has_tag( const std::string &tag ) const
 {
     return tags.count( tag ) > 0;
 }
+
+std::string vehicle::disp_name() const
+{
+    return string_format( _( "the %s" ), name );
+}

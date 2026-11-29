@@ -154,7 +154,6 @@
 #include "worldfactory.h"
 #include "wound.h"
 
-#include "legacy_frontends/tileset_bridge.h"
 
 namespace
 {

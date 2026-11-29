@@ -55,7 +55,6 @@
 #include "north_america_soil.h"
 #include "options.h"
 #include "output.h"
-#include "legacy_frontends/menus/panels.h"
 #include "player_activity.h"
 #include "point.h"
 #include "requirements.h"

@@ -52,7 +52,6 @@
 #include "npc_lifetime.h"
 #include "options.h"
 #include "output.h"
-#include "legacy_frontends/menus/panels.h"
 #include "past_achievements_info.h"
 #include "path_info.h"
 #include "player_control.h"

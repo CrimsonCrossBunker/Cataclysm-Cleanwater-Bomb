@@ -48,7 +48,6 @@
 #include "safe_reference.h"
 #include "type_id.h"
 #include "uistate.h"
-#include "legacy_frontends/menus/veh_interact.h"
 #include "veh_utils.h"
 #include "vehicle_control.h"
 #include "vehicle_water.h"

@@ -26,7 +26,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "legacy_frontends/menus/advanced_inv.h"
 #include "android_ui_mode.h" // IWYU pragma: keep
 #include "auto_note.h"
 #include "auto_pickup.h"
@@ -67,7 +66,6 @@
 #include "legacy_frontends/menus/combat_prompts.h"
 #include "legacy_frontends/menus/item_prompts.h"
 #include "level_cache.h"
-#include "legacy_frontends/menus/live_view.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "magic_type.h"
@@ -87,7 +85,6 @@
 #include "options.h"
 #include "output.h"
 #include "overmap_ui.h"
-#include "legacy_frontends/menus/panels.h"
 #include "pathfinding.h"
 #include "player_activity.h"
 #include "ret_val.h"
@@ -160,11 +157,11 @@ void action_close( const std::optional<tripoint_bub_ms> &p )
 
 void action_set_next_option( const std::string &option )
 {
-    get_options().get_option( option ).setNext();
-    get_options().save();
-    add_msg( _( "Set %s to %s." ),
-             get_options().get_option( option ).getMenuText(),
-             get_options().get_option( option ).getValueName() );
+    options_manager &opts = get_options();
+    options_manager::cOpt &opt = opts.get_option( option );
+    opt.setNext();
+    opts.save();
+    add_msg( _( "Set %s to %s." ), opt.getMenuText(), opt.getValueName() );
 }
 
 void action_auto_features_warn()

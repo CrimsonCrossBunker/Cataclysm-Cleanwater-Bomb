@@ -336,22 +336,6 @@ class recipe_result_info_cache
 };
 } // namespace
 
-std::pair<std::vector<const recipe *>, bool> recipes_from_cat( const recipe_subset
-        &available_recipes, const crafting_category_id &cat, const std::string &subcat )
-{
-    if( subcat == "CSC_*_FAVORITE" ) {
-        return std::make_pair( available_recipes.favorite(), false );
-    } else if( subcat == "CSC_*_RECENT" ) {
-        return std::make_pair( available_recipes.recent(), false );
-    } else if( subcat == "CSC_*_HIDDEN" ) {
-        return std::make_pair( available_recipes.hidden(), true );
-    } else {
-        return std::make_pair( available_recipes.in_category( cat, subcat != "CSC_ALL" ? subcat : "" ),
-                               false );
-    }
-}
-
-
 static void nested_toggle( recipe_id rec, bool &recalc, bool &keepline )
 {
     auto loc = uistate.expanded_recipes.find( rec );

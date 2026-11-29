@@ -26,7 +26,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "legacy_frontends/menus/advanced_inv.h"
 #include "android_ui_mode.h" // IWYU pragma: keep
 #include "auto_note.h"
 #include "auto_pickup.h"
@@ -65,7 +64,6 @@
 #include "itype.h"
 #include "iuse.h"
 #include "level_cache.h"
-#include "legacy_frontends/menus/live_view.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "magic_type.h"
@@ -85,7 +83,6 @@
 #include "options.h"
 #include "output.h"
 #include "overmap_ui.h"
-#include "legacy_frontends/menus/panels.h"
 #include "pathfinding.h"
 #include "player_activity.h"
 #include "ret_val.h"

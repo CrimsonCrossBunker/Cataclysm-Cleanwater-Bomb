@@ -18,7 +18,6 @@
 #include "legacy_frontends/menus/dialogue_win.h"
 #include "game.h"
 #include "game_inventory.h"
-#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "item_location.h"
 #include "json.h"

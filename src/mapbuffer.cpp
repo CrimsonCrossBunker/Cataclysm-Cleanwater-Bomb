@@ -25,7 +25,6 @@
 #include "filesystem.h"
 #include "flexbuffer_json.h"
 #include "game.h"
-#include "legacy_frontends/input/input.h"
 #include "json.h"
 #include "json_loader.h"
 #include "json_loader_buffer.h"

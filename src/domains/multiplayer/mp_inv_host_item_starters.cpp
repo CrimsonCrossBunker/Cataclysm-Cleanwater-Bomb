@@ -51,7 +51,6 @@
 #include "mp_item_source.h"
 #include "remote_vehicle_activity.h"
 #include "spell_casting_choice.h"
-#include "legacy_frontends/menus/veh_interact.h"
 #include "cata_scope_helpers.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"

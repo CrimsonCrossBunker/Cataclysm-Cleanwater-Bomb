@@ -28,8 +28,6 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "game_constants.h"
-#include "legacy_frontends/input/input.h"
-#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "item.h"
 #include "item_contents.h"

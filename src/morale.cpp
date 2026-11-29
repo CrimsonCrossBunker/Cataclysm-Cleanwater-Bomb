@@ -16,7 +16,6 @@
 #include "color.h"
 #include "debug.h"
 #include "enums.h"
-#include "legacy_frontends/input/input_context.h"
 #include "item.h"
 #include "localized_comparator.h"
 #include "messages.h"

@@ -67,7 +67,6 @@
 #include "handle_liquid.h"
 #include "harvest.h"
 #include "iexamine.h"
-#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
 #include "item_components.h"

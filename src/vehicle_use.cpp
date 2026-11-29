@@ -84,7 +84,6 @@
 #include "translations.h"
 #include "units.h"
 #include "value_ptr.h"
-#include "legacy_frontends/menus/veh_interact.h"
 #include "veh_type.h"
 #include "veh_utils.h"
 #include "vehicle_selector.h"

@@ -81,6 +81,7 @@
 #include "point.h"
 #include "proficiency.h"
 #include "recipe.h"
+#include "recipe_categories.h"
 #include "safe_reference.h"
 #include "item_unload.h"
 #include "mp_inventory_activity.h"
@@ -366,3 +367,18 @@ item_location place_craft_or_disassembly(
 }
 
 } // namespace ccb::internal::crafting_split
+
+std::pair<std::vector<const recipe *>, bool> recipes_from_cat( const recipe_subset
+        &available_recipes, const crafting_category_id &cat, const std::string &subcat )
+{
+    if( subcat == "CSC_*_FAVORITE" ) {
+        return std::make_pair( available_recipes.favorite(), false );
+    } else if( subcat == "CSC_*_RECENT" ) {
+        return std::make_pair( available_recipes.recent(), false );
+    } else if( subcat == "CSC_*_HIDDEN" ) {
+        return std::make_pair( available_recipes.hidden(), true );
+    } else {
+        return std::make_pair( available_recipes.in_category( cat, subcat != "CSC_ALL" ? subcat : "" ),
+                               false );
+    }
+}

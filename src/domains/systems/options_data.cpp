@@ -1,0 +1,482 @@
+#include "options.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <ios>
+#include <iterator>
+#include <locale>
+#include <optional>
+#include <sstream>
+#include <string>
+#include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "cata_utility.h"
+#include "debug.h"
+#include "filesystem.h"
+#include "lang_stats.h"
+#include "output.h"
+#include "path_info.h"
+#include "string_formatter.h"
+#include "translation.h"
+#include "translations.h"
+
+options_manager &get_options()
+{
+    static options_manager single_instance;
+    return single_instance;
+}
+
+options_manager::cOpt::cOpt()
+{
+    sType = "VOID";
+    eType = CVT_VOID;
+    hide = COPT_NO_HIDE;
+}
+
+bool options_manager::cOpt::is_hidden() const
+{
+    switch( hide ) {
+        case COPT_NO_HIDE: // NOLINT(bugprone-branch-clone)
+            return false;
+
+        case COPT_SDL_HIDE:
+#if defined(TILES)
+            return true;
+#else
+            return false;
+#endif
+
+        case COPT_CURSES_HIDE: // NOLINT(bugprone-branch-clone)
+#if !defined(TILES) // If not defined, it's the curses interface.
+            return true;
+#else
+            return false;
+#endif
+
+        case COPT_POSIX_CURSES_HIDE:
+            // Check if we on windows and using wincurses.
+#if defined(TILES) || defined(_WIN32)
+            return false;
+#else
+            return true;
+#endif
+
+        case COPT_NO_SOUND_HIDE:
+#if !defined(SDL_SOUND) // If not defined, we have no sound support.
+            return true;
+#else
+            return false;
+#endif
+
+        case COPT_ALWAYS_HIDE:
+            return true;
+    }
+    // Make compiler happy, this is unreachable.
+    return false;
+}
+
+std::string options_manager::cOpt::getName() const
+{
+    return sName;
+}
+
+std::string options_manager::cOpt::getPage() const
+{
+    return sPage;
+}
+
+std::string options_manager::cOpt::getMenuText() const
+{
+    return sMenuText.translated();
+}
+
+std::string options_manager::cOpt::getTooltip() const
+{
+    return sTooltip.translated();
+}
+
+std::string options_manager::cOpt::getType() const
+{
+    return sType;
+}
+
+bool options_manager::cOpt::operator==( const cOpt &rhs ) const
+{
+    if( sType != rhs.sType ) {
+        return false;
+    } else if( sType == "string_select" || sType == "string_input" ) {
+        return sSet == rhs.sSet;
+    } else if( sType == "bool" ) {
+        return bSet == rhs.bSet;
+    } else if( sType == "int" || sType == "int_map" ) {
+        return iSet == rhs.iSet;
+    } else if( sType == "float" ) {
+        return fSet == rhs.fSet;
+    } else if( sType == "VOID" ) {
+        return true;
+    } else {
+        debugmsg( "unknown option type %s", sType );
+        return false;
+    }
+}
+
+std::string options_manager::cOpt::getValue( bool classis_locale ) const
+{
+    if( sType == "string_select" || sType == "string_input" ) {
+        return sSet;
+
+    } else if( sType == "bool" ) {
+        return bSet ? "true" : "false";
+
+    } else if( sType == "int" || sType == "int_map" ) {
+        return string_format( format, iSet );
+
+    } else if( sType == "float" ) {
+        std::ostringstream ssTemp;
+        ssTemp.imbue( classis_locale ? std::locale::classic() : std::locale() );
+        ssTemp.precision( 2 );
+        ssTemp.setf( std::ios::fixed, std::ios::floatfield );
+        ssTemp << fSet;
+        return ssTemp.str();
+    }
+
+    return "";
+}
+
+template<typename T>
+std::optional<T> options_manager::cOpt::_convert() const
+{
+    if constexpr( std::is_same_v<T, std::string> ) {
+        return getValue( true );
+    } else {
+        if( eType == CVT_BOOL ) {
+            return static_cast<T>( bSet );
+        } else if( eType == CVT_FLOAT ) {
+            return static_cast<T>( fSet );
+        } else if( eType == CVT_INT ) {
+            return static_cast<T>( iSet );
+        }
+    }
+    return std::nullopt;
+}
+
+template<>
+std::string options_manager::cOpt::value_as<std::string>( bool convert ) const
+{
+    if( std::optional<std::string> ret = _convert<std::string>(); convert && ret ) {
+        return *ret;
+    }
+    if( eType != CVT_STRING ) {
+        debugmsg( "%s tried to get string value from option of type %s", sName, sType );
+    }
+    return sSet;
+}
+
+template<>
+bool options_manager::cOpt::value_as<bool>( bool convert ) const
+{
+    if( std::optional<bool> ret = _convert<bool>(); convert && ret ) {
+        return *ret;
+    }
+    if( eType != CVT_BOOL ) {
+        debugmsg( "%s tried to get boolean value from option of type %s", sName, sType );
+    }
+    return bSet;
+}
+
+template<>
+float options_manager::cOpt::value_as<float>( bool convert ) const
+{
+    if( std::optional<float> ret = _convert<float>(); convert && ret ) {
+        return *ret;
+    }
+    if( eType != CVT_FLOAT ) {
+        debugmsg( "%s tried to get float value from option of type %s", sName, sType );
+    }
+    return fSet;
+}
+
+template<>
+int options_manager::cOpt::value_as<int>( bool convert ) const
+{
+    if( std::optional<int> ret = _convert<int>(); convert && ret ) {
+        return *ret;
+    }
+    if( eType != CVT_INT ) {
+        debugmsg( "%s tried to get integer value from option of type %s", sName, sType );
+    }
+    return iSet;
+}
+
+std::string options_manager::cOpt::getValueName() const
+{
+    if( sType == "string_select" ) {
+        const auto iter = std::find_if( vItems.begin(),
+        vItems.end(), [&]( const id_and_option & e ) {
+            return e.first == sSet;
+        } );
+        if( iter != vItems.end() ) {
+            return iter->second.translated();
+        }
+
+    } else if( sType == "bool" ) {
+        return bSet ? _( "True" ) : _( "False" );
+
+    } else if( sType == "int_map" ) {
+        const std::optional<int_and_option> opt = findInt( iSet );
+        if( opt ) {
+            if( verbose ) {
+                return string_format( _( "%d: %s" ), iSet, opt->second );
+            } else {
+                return opt->second.translated();
+            }
+        }
+    }
+
+    return getValue();
+}
+
+std::string options_manager::cOpt::getDefaultText( const bool bTranslated ) const
+{
+    if( sType == "string_select" ) {
+        const auto iter = std::find_if( vItems.begin(), vItems.end(),
+        [this]( const id_and_option & elem ) {
+            return elem.first == sDefault;
+        } );
+        const std::string defaultName = iter == vItems.end() ? std::string() :
+                                        bTranslated ? iter->second.translated() : iter->first;
+        const std::string &sItems = enumerate_as_string( vItems.begin(), vItems.end(),
+        [bTranslated]( const id_and_option & elem ) {
+            return bTranslated ? elem.second.translated() : elem.first;
+        }, enumeration_conjunction::none );
+        return string_format( _( "Default: %s - Values: %s" ), defaultName, sItems );
+
+    } else if( sType == "string_input" ) {
+        return string_format( _( "Default: %s" ), sDefault );
+
+    } else if( sType == "bool" ) {
+        return bDefault ? _( "Default: True" ) : _( "Default: False" );
+
+    } else if( sType == "int" ) {
+        return string_format( _( "Default: %d - Min: %d, Max: %d" ), iDefault, iMin, iMax );
+
+    } else if( sType == "int_map" ) {
+        const std::optional<int_and_option> opt = findInt( iDefault );
+        if( opt ) {
+            if( verbose ) {
+                return string_format( _( "Default: %d: %s" ), iDefault, opt->second );
+            } else {
+                return string_format( _( "Default: %s" ), opt->second );
+            }
+        }
+
+    } else if( sType == "float" ) {
+        return string_format( _( "Default: %.2f - Min: %.2f, Max: %.2f" ), fDefault, fMin, fMax );
+    }
+
+    return "";
+}
+
+int options_manager::cOpt::getItemPos( const std::string &sSearch ) const
+{
+    if( sType == "string_select" ) {
+        for( size_t i = 0; i < vItems.size(); i++ ) {
+            if( vItems[i].first == sSearch ) {
+                return i;
+            }
+        }
+    }
+
+    return -1;
+}
+
+std::vector<options_manager::id_and_option> options_manager::cOpt::getItems() const
+{
+    return vItems;
+}
+
+int options_manager::cOpt::getIntPos( const int iSearch ) const
+{
+    if( sType == "int_map" ) {
+        for( size_t i = 0; i < mIntValues.size(); i++ ) {
+            if( mIntValues[i].first == iSearch ) {
+                return i;
+            }
+        }
+    }
+
+    return -1;
+}
+
+std::optional<options_manager::int_and_option> options_manager::cOpt::findInt(
+    const int iSearch ) const
+{
+    int i = static_cast<int>( getIntPos( iSearch ) );
+    if( i == -1 ) {
+        return std::nullopt;
+    }
+    return mIntValues[i];
+}
+
+int options_manager::cOpt::getMaxLength() const
+{
+    if( sType == "string_input" ) {
+        return iMaxLength;
+    }
+
+    return 0;
+}
+
+std::unordered_set<std::string> options_manager::get_langs_with_translation_files()
+{
+#if defined(LOCALIZE)
+    std::unordered_set<std::string> lang_list;
+    const auto add_langs_from = [&lang_list]( const std::string & start_str ) {
+        if( start_str.empty() || !dir_exist( start_str ) ) {
+            return;
+        }
+        std::vector<std::string> lang_dirs =
+            get_directories_with( PATH_INFO::lang_file(), start_str, true );
+        for( const std::string &dir : lang_dirs ) {
+            const std::size_t end = dir.rfind( "/LC_MESSAGES" );
+            if( end == std::string::npos ) {
+                continue;
+            }
+            const std::size_t sep = dir.rfind( '/', end - 1 );
+            if( sep == std::string::npos ) {
+                continue;
+            }
+            lang_list.emplace( dir.substr( sep + 1, end - sep - 1 ) );
+        }
+    };
+
+    add_langs_from( locale_dir() );
+    add_langs_from( PATH_INFO::langdir() );
+    return lang_list;
+#else // !LOCALIZE
+    return std::unordered_set<std::string>();
+#endif // LOCALIZE
+}
+
+std::vector<options_manager::id_and_option> options_manager::get_lang_options()
+{
+    std::vector<id_and_option> lang_options = {
+        { "", to_translation( "System language" ) },
+    };
+
+    constexpr std::array<std::pair<const char *, const char *>, 26> language_names = {{
+            // Note: language names are in their own language and are *not* translated at all.
+            // Note: Somewhere in Github PR was better link to msdn.microsoft.com with language names.
+            // http://en.wikipedia.org/wiki/List_of_language_names
+            { "en", R"(English)" },
+            { "ar", R"(العربية)" },
+            { "cs", R"(Český Jazyk)" },
+            { "da", R"(Dansk)" },
+            { "de", R"(Deutsch)" },
+            { "el", R"(Ελληνικά)" },
+            { "es_AR", R"(Español (Argentina))" },
+            { "es_ES", R"(Español (España))" },
+            { "fr", R"(Français)" },
+            { "hu", R"(Magyar)" },
+            { "id", R"(Bahasa Indonesia)" },
+            { "is", R"(Íslenska)" },
+            { "it_IT", R"(Italiano)" },
+            { "ja", R"(日本語)" },
+            { "ko", R"(한국어)" },
+            { "nb", R"(Norsk)" },
+            { "nl", R"(Nederlands)" },
+            { "pl", R"(Polski)" },
+            { "pt", R"(Português (Portugal))" },
+            { "pt_BR", R"(Português (Brasil))" },
+            { "ru", R"(Русский)" },
+            { "sr", R"(Српски)" },
+            { "tr", R"(Türkçe)" },
+            { "uk_UA", R"(Українська)" },
+            { "zh_CN", R"(中文 (中国))" },
+            { "zh_TW", R"(中文 (台灣))" },
+        }
+    };
+
+    for( const auto& [lang_id, lang_name] : language_names ) {
+        std::string name = lang_name;
+        if( const lang_stats *stats = lang_stats_for( lang_id ) ) {
+            name += string_format( _( " <color_dark_gray>(%.1f%%)</color>" ),
+                                   stats->percent_translated() );
+        }
+        lang_options.emplace_back( lang_id, no_translation( name ) );
+    }
+
+    std::unordered_set<std::string> lang_list = get_langs_with_translation_files();
+
+    std::vector<id_and_option> options;
+
+    lang_list.insert( "" ); // for System language option
+    lang_list.insert( "en" ); // for English option
+
+    std::copy_if( lang_options.begin(), lang_options.end(), std::back_inserter( options ),
+    [&lang_list]( const options_manager::id_and_option & pair ) {
+        return lang_list.count( pair.first );
+    } );
+    return options;
+}
+
+bool options_manager::has_option( const std::string &name ) const
+{
+    return options.count( name );
+}
+
+options_manager::cOpt &options_manager::get_option( const std::string &name )
+{
+    std::unordered_map<std::string, cOpt>::iterator opt = options.find( name );
+    if( opt == options.end() ) {
+        debugmsg( "requested non-existing option %s", name );
+        static cOpt nullopt;
+        return nullopt;
+    }
+    if( !world_options.has_value() ) {
+        // Global options contains the default for new worlds, which is good enough here.
+        return opt->second;
+    }
+    std::unordered_map<std::string, cOpt>::iterator wopt = ( *world_options )->find( name );
+    if( wopt == ( *world_options )->end() ) {
+        if( opt->second.getPage() != "world_default" ) {
+            // Requested a non-world option, deliver it.
+            return opt->second;
+        }
+        // May be a new option and an old world - import default from global options.
+        cOpt &new_world_option = ( **world_options )[name];
+        new_world_option = opt->second;
+        return new_world_option;
+    }
+    return wopt->second;
+}
+
+options_manager::options_container options_manager::get_raw_options()
+{
+    return options;
+}
+
+options_manager::options_container options_manager::get_world_defaults() const
+{
+    std::unordered_map<std::string, cOpt> result;
+    for( const auto &elem : options ) {
+        if( elem.second.getPage() == "world_default" ) {
+            result.insert( elem );
+        }
+    }
+    return result;
+}
+
+void options_manager::set_world_options( options_container *options )
+{
+    if( options == nullptr ) {
+        world_options.reset();
+    } else {
+        world_options = options;
+    }
+}

@@ -47,11 +47,6 @@ static const itype_id itype_battery( "battery" );
 
 static const vpart_location_id vpart_location_structure( "structure" );
 
-std::string vehicle::disp_name() const
-{
-    return string_format( _( "the %s" ), name );
-}
-
 vpart_display::vpart_display()
     : id( vpart_id::NULL_ID() )
     , variant( vpart_id::NULL_ID()->variants.begin()->second ) {}

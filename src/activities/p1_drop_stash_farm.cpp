@@ -66,7 +66,6 @@
 #include "string_formatter.h"
 #include "type_id.h"
 #include "units.h"
-#include "legacy_frontends/menus/veh_interact.h"
 #include "vehicle_control.h"
 #include "vpart_range.h"
 #include "weather.h"
