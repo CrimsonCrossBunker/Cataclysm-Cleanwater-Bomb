@@ -167,6 +167,97 @@ class RenameEvasionTests(unittest.TestCase):
                 any(v["replacement_identifier"] == "sneaky_ask" for v in res_cum["violations"])
             )
 
+    def test_scoped_u4_port_cutover_and_untracked_or_t1_evasion(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_r1_scope_") as tmp:
+            base = Path(tmp)
+            subprocess.check_call(["git", "init", "-q"], cwd=base)
+            subprocess.check_call(["git", "config", "user.email", "t@example.com"], cwd=base)
+            subprocess.check_call(["git", "config", "user.name", "Test"], cwd=base)
+
+            # Seed pre-existing vocabulary (`Character`, `title`, `options_manager`) at wp_base.
+            vocab_file = base / "src/domains/vocab.cpp"
+            vocab_file.parent.mkdir(parents=True, exist_ok=True)
+            vocab_file.write_text(
+                "\n".join(
+                    f"void f_{i}( Character &c, const std::string &title, options_manager &om ) {{}}"
+                    for i in range(30)
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            caller = base / "src/domains/caller.cpp"
+            caller.write_text(
+                "\n".join(f'notify_popup_or_headless("s", "m{i}");' for i in range(25)) + "\n",
+                encoding="utf-8",
+            )
+            subprocess.check_call(["git", "add", "."], cwd=base)
+            subprocess.check_call(["git", "commit", "-q", "-m", "[R4.5] prev wp"], cwd=base)
+
+            # Add U4-tracked port header + unrelated relocated file, and cut caller over to port.
+            port_h = base / "src/sim/prompts/gameplay_prompt_port.h"
+            port_h.parent.mkdir(parents=True, exist_ok=True)
+            port_h.write_text(
+                "namespace ccb::sim::prompts {\n"
+                "void notify_gameplay_popup( const char *source, const std::string &msg );\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            relocated = base / "src/domains/widget_data.cpp"
+            relocated.write_text(
+                "\n".join(f"int widget_var_item_{i} = widget_var_helper( title );" for i in range(40))
+                + "\n",
+                encoding="utf-8",
+            )
+            caller.write_text(
+                "\n".join(
+                    f'ccb::sim::prompts::notify_gameplay_popup("s", "m{i}");' for i in range(25)
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            res_port = cre.check_wp_rename_evasion(base)
+            self.assertTrue(res_port["passed"], msg=str(res_port["violations"]))
+            self.assertEqual(res_port["R1"], 0)
+
+            # Negative 1: replacing U2 with an UNTRACKED domains helper MUST fail R1.
+            caller.write_text(
+                "\n".join(f'my_sneaky_domain_popup("s", "m{i}");' for i in range(25)) + "\n",
+                encoding="utf-8",
+            )
+            res_untracked = cre.check_wp_rename_evasion(base)
+            self.assertFalse(res_untracked["passed"])
+            self.assertTrue(
+                any(
+                    v["replacement_identifier"] == "my_sneaky_domain_popup"
+                    for v in res_untracked["violations"]
+                )
+            )
+
+            # Negative 2: replacing T1 (is_avatar) with a sim/prompts symbol MUST still fail R1!
+            t1_file = base / "src/domains/t1_caller.cpp"
+            t1_file.write_text(
+                "\n".join(f"if( c_{i}.is_avatar() ) {{}}" for i in range(24)) + "\n",
+                encoding="utf-8",
+            )
+            subprocess.check_call(["git", "add", "src/domains/t1_caller.cpp"], cwd=base)
+            subprocess.check_call(["git", "commit", "-q", "-m", "[R4.5] add t1"], cwd=base)
+            t1_file.write_text(
+                "\n".join(
+                    f'if( ccb::sim::prompts::notify_gameplay_popup("s", "m{i}") ) {{}}'
+                    for i in range(24)
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            res_t1_port = cre.check_wp_rename_evasion(base, wp_base="HEAD")
+            self.assertFalse(res_t1_port["passed"])
+            self.assertTrue(
+                any(
+                    v["group"] == "T1" and v["replacement_identifier"] == "notify_gameplay_popup"
+                    for v in res_t1_port["violations"]
+                )
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import io
 import json
 import math
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tarfile
 from typing import Any
 
 try:
@@ -146,6 +148,97 @@ MONITORED_GROUP_PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("T2", "T2_legacy(total)", T2_LEGACY_RE),
     ("T2", "T2(total)", T2_RE),
 ]
+
+_MONITORED_TOKENS: frozenset[str] = frozenset(
+    tok
+    for _, _, pat in MONITORED_SINGLE_PATTERNS
+    for tok in IDENT_RE.findall(pat.pattern)
+    if len(tok) >= 3
+)
+
+_PREEXISTING_VOCAB_CACHE: dict[tuple[str, str, int], frozenset[str]] = {}
+_PORT_NAMESPACE_TOKENS: frozenset[str] = frozenset({"ccb", "sim", "prompts", "session", "protocol"})
+
+
+def _load_preexisting_vocab(root: Path, base_rev: str, min_count: int = 25) -> frozenset[str]:
+    """Identifiers occurring >= min_count times in src/ at base_rev (excluding monitored tokens)."""
+    if not base_rev:
+        return frozenset()
+    cache_key = (str(root), base_rev, min_count)
+    cached = _PREEXISTING_VOCAB_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    proc = subprocess.run(
+        ["git", "archive", "--format=tar", base_rev, "--", "src/"],
+        cwd=root,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if proc.returncode != 0 or not proc.stdout:
+        _PREEXISTING_VOCAB_CACHE[cache_key] = frozenset()
+        return frozenset()
+    counts: Counter[str] = Counter()
+    try:
+        with tarfile.open(fileobj=io.BytesIO(proc.stdout), mode="r:") as tf:
+            for member in tf.getmembers():
+                if not member.isfile():
+                    continue
+                mp = Path(member.name)
+                if mp.suffix not in SOURCE_SUFFIXES:
+                    continue
+                if "third-party" in mp.parts or "obj-lua" in mp.parts:
+                    continue
+                fobj = tf.extractfile(member)
+                if fobj is None:
+                    continue
+                raw = fobj.read().decode("utf-8", errors="replace")
+                counts.update(IDENT_RE.findall(raw))
+    except tarfile.TarError:
+        _PREEXISTING_VOCAB_CACHE[cache_key] = frozenset()
+        return frozenset()
+    vocab = frozenset(
+        ident
+        for ident, cnt in counts.items()
+        if cnt >= min_count and ident not in _MONITORED_TOKENS
+    )
+    _PREEXISTING_VOCAB_CACHE[cache_key] = vocab
+    return vocab
+
+
+def _load_tracked_port_identifiers(root: Path) -> frozenset[str]:
+    """Identifiers declared in L1 sim/prompts & sim/session headers (already AST-counted in U4/U5/V1)."""
+    idents: set[str] = set(_PORT_NAMESPACE_TOKENS)
+    for rel_dir in ("src/sim/prompts", "src/sim/session"):
+        hdir = root / rel_dir
+        if not hdir.is_dir():
+            continue
+        for hp in hdir.glob("*.h"):
+            try:
+                txt = strip_comments_and_strings(hp.read_text(encoding="utf-8", errors="replace"))
+            except OSError:
+                continue
+            for tok in IDENT_RE.findall(txt):
+                if len(tok) >= 3 and tok not in _MONITORED_TOKENS and tok not in CPP_NON_NEW_TOKENS:
+                    idents.add(tok)
+    return frozenset(idents)
+
+
+def _extract_deleted_sim_files_from_patch(patch_text: str) -> set[str]:
+    """Return SIM relative paths deleted (+++ /dev/null) in a unified diff patch."""
+    deleted: set[str] = set()
+    old_file: str | None = None
+    for line in patch_text.splitlines():
+        if line.startswith("diff --git "):
+            old_file = None
+        elif line.startswith("--- "):
+            old_file = _strip_diff_path(line[4:])
+        elif line.startswith("+++ "):
+            new_file = _strip_diff_path(line[4:])
+            if old_file and new_file is None and _is_sim_rel(old_file):
+                deleted.add(old_file)
+            old_file = None
+    return deleted
 
 
 def _is_sim_rel(rel_posix: str) -> bool:
@@ -448,18 +541,13 @@ def analyze_rename_evasion(
                 plus_by_file[fpath] = [*plus_by_file[fpath], *lines]
     all_minus = "\n".join(ln for lines in minus_by_file.values() for ln in lines)
     all_plus = "\n".join(ln for lines in plus_by_file.values() for ln in lines)
-
-    # Count net identifier deltas (added - removed) across SIM hunks.
-    plus_idents = Counter(IDENT_RE.findall(all_plus))
-    minus_idents = Counter(IDENT_RE.findall(all_minus))
-    candidate_new_idents: dict[str, tuple[int, int, int]] = {}
-    for ident, p_cnt in plus_idents.items():
-        if ident in CPP_NON_NEW_TOKENS or ident in approved or len(ident) < 3:
-            continue
-        m_cnt = minus_idents.get(ident, 0)
-        net_add = p_cnt - m_cnt
-        if net_add > 0:
-            candidate_new_idents[ident] = (net_add, p_cnt, m_cnt)
+    deleted_sim_files = _extract_deleted_sim_files_from_patch(patch_text)
+    preexisting_vocab = (
+        _load_preexisting_vocab(root, rev_pair[0])
+        if (root is not None and rev_pair is not None and rev_pair[0])
+        else frozenset()
+    )
+    tracked_port_idents = _load_tracked_port_identifiers(root) if root is not None else frozenset()
 
     # Top files contributing to each identifier.
     def top_files_for_pattern(pat: re.Pattern[str], source_map: dict[str, list[str]]) -> list[dict[str, Any]]:
@@ -489,12 +577,43 @@ def analyze_rename_evasion(
                 "net_deleted": net_del,
                 "new_ident_threshold": threshold,
             })
-            # Check all newly net-added identifiers >= threshold.
-            matches = [
-                (ident, net_add, plus_c, minus_c)
-                for ident, (net_add, plus_c, minus_c) in candidate_new_idents.items()
-                if net_add >= threshold
+            # Scope candidate replacement identifiers to SIM files that actually deleted `pat`
+            # (plus newly added non-port SIM files if any SIM file deleting `pat` was deleted).
+            del_files = [
+                f for f, mlines in minus_by_file.items()
+                if len(pat.findall("\n".join(mlines))) > len(pat.findall("\n".join(plus_by_file.get(f, []))))
             ]
+            scoped_plus_files = [f for f in del_files if f in plus_by_file]
+            if any(f in deleted_sim_files for f in del_files):
+                scoped_plus_files.extend(
+                    f for f in plus_by_file
+                    if f not in minus_by_file
+                    and not f.startswith(("src/sim/prompts/", "src/sim/session/"))
+                )
+            scoped_plus_map = {f: plus_by_file[f] for f in scoped_plus_files}
+            scoped_minus_map = {f: minus_by_file[f] for f in del_files}
+            sub_plus_idents = Counter(
+                IDENT_RE.findall("\n".join(ln for lines in scoped_plus_map.values() for ln in lines))
+            )
+            sub_minus_idents = Counter(
+                IDENT_RE.findall("\n".join(ln for lines in scoped_minus_map.values() for ln in lines))
+            )
+            # Check all newly net-added identifiers >= threshold.
+            matches: list[tuple[str, int, int, int]] = []
+            for ident, plus_c in sub_plus_idents.items():
+                if (
+                    ident in CPP_NON_NEW_TOKENS
+                    or ident in approved
+                    or ident in preexisting_vocab
+                    or len(ident) < 3
+                ):
+                    continue
+                if group in ("U1", "U2") and ident in tracked_port_idents:
+                    continue
+                minus_c = sub_minus_idents.get(ident, 0)
+                net_add = plus_c - minus_c
+                if net_add >= threshold:
+                    matches.append((ident, net_add, plus_c, minus_c))
             matches.sort(key=lambda x: (-x[1], x[0]))
             for ident, net_add, plus_c, minus_c in matches[:10]:
                 if (group, ident) in seen_group_ident:
@@ -512,8 +631,8 @@ def analyze_rename_evasion(
                     "plus_count": plus_c,
                     "minus_count": minus_c,
                     "threshold": threshold,
-                    "top_deleted_files": top_files_for_pattern(pat, minus_by_file),
-                    "top_added_files": top_files_for_pattern(ident_pat, plus_by_file),
+                    "top_deleted_files": top_files_for_pattern(pat, scoped_minus_map),
+                    "top_added_files": top_files_for_pattern(ident_pat, scoped_plus_map),
                 })
 
     return {
