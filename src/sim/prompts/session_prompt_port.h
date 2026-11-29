@@ -123,6 +123,13 @@ struct MartialStyleChoiceDto {
     std::string style_id;
 };
 
+struct WorldgenPromptData {
+    std::string world_name;
+    bool advanced_mode = false;
+    std::vector<std::string> active_mod_ids;
+    std::map<std::string, std::string> world_option_values;
+};
+
 /**
  * Pure-L1 session, targeting, dialogue-window, turn-input, and modal-screen
  * prompt port. Registered when interactive legacy menus are active; unregistered
@@ -239,6 +246,7 @@ class ISessionPromptPort
         virtual void open_mp_chat() = 0;
         virtual void open_mp_session_menu() = 0;
         virtual void cycle_option_next_by_name( const std::string &option_name ) = 0;
+        virtual bool prompt_worldgen_setup( WorldgenPromptData &data ) = 0;
 };
 
 std::shared_ptr<input_context> create_turn_input_context( bool deathcam_mode );
@@ -336,6 +344,7 @@ void show_debug_menu();
 void open_mp_chat();
 void open_mp_session_menu();
 void cycle_option_next_by_name( const std::string &option_name );
+bool prompt_worldgen_setup( WorldgenPromptData &data );
 
 } // namespace ccb::sim::prompts
 

@@ -524,9 +524,4 @@ int get_terminal_height()
     return get_option<int>( "TERMINAL_Y" );
 }
 #   endif
-
-bool is_draw_tiles_mode()
-{
-    return false;
-}
 #endif

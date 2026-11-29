@@ -475,4 +475,12 @@ void cycle_option_next_by_name( const std::string &option_name )
     }
 }
 
+bool prompt_worldgen_setup( WorldgenPromptData &data )
+{
+    if( ISessionPromptPort *const port = session_prompt_port() ) {
+        return port->prompt_worldgen_setup( data );
+    }
+    return false;
+}
+
 } // namespace ccb::sim::prompts

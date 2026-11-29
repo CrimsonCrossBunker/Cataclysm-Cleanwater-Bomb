@@ -785,15 +785,8 @@ class spellcasting_callback : public uilist_callback
 };
 } // namespace
 
-const std::set<int> spellcasting_callback::reserved_invlets { 'I', '=', '*' };
-
-namespace ccb::internal::magic_split
-{
-const std::set<int> &reserved_spell_invlets()
-{
-    return spellcasting_callback::reserved_invlets;
-}
-} // namespace ccb::internal::magic_split
+const std::set<int> spellcasting_callback::reserved_invlets =
+    ccb::internal::magic_split::reserved_spell_invlets();
 
 void spellcasting_callback::display_spell_info( size_t index )
 {

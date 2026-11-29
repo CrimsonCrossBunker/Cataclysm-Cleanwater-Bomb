@@ -432,7 +432,7 @@ void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_char
         vehicle &veh, const std::string &vehicle_snapshot, int part_index );
 void execute_vehicle_part_install_service( map &here, npc &p, avatar &player_character,
         vehicle &veh, const std::string &vehicle_snapshot,
-        const trade_ui::item_locations_t &trade_items, const vpart_id &part_id, bool batch,
+        const trade_item_locations &trade_items, const vpart_id &part_id, bool batch,
         const point_rel_ms &mount, const std::vector<point_rel_ms> &batch_mounts,
         int mount_level );
 

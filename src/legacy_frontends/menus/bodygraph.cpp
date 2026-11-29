@@ -225,16 +225,6 @@ void bodygraph_display::draw_partlist()
     wnoutrefresh( w_partlist );
 }
 
-static const bodygraph_id &get_bg_rows( const bodygraph_id &bgid )
-{
-    if( !!bgid->mirror ) {
-        return get_bg_rows( bgid->mirror.value() );
-    }
-    // bodygraph_id is a string_id with stable storage; callers do not pass temporaries.
-    // NOLINTNEXTLINE(bugprone-return-const-ref-from-parameter)
-    return bgid;
-}
-
 void bodygraph_display::draw_graph()
 {
     werase( w_graph );
@@ -486,79 +476,4 @@ void display_bodygraph( const Character &u, const bodygraph_id &id )
 {
     bodygraph_display bgd( &u, id );
     bgd.display();
-}
-
-std::vector<std::string> get_bodygraph_lines( const Character &u,
-        const bodygraph_callback &fragment_cb, const bodygraph_id &id, int width, int height,
-        std::string_view label )
-{
-    width = ( width <= 0 || width > BPGRAPH_MAXCOLS ) ? BPGRAPH_MAXCOLS : width;
-    height = ( height <= 0 || height > BPGRAPH_MAXROWS ) ? BPGRAPH_MAXROWS : height;
-
-    std::vector<std::string> ret;
-
-    // Bodypart not present on character
-    if( !!id->parent_bp && !u.has_part( *id->parent_bp, body_part_filter::equivalent ) ) {
-        std::string txt = string_format( u.capabilities().requires_prompts ?
-                                         //~ 1$ = 2nd person pronoun (You), 2$ = body part (left arm)
-                                         _( "%1$s do not have a %2$s." ) :
-                                         //~ 1$ = name of character, 2$ = body part (left arm)
-                                         _( "%1$s does not have a %2$s." ), u.disp_name( false, true ),
-                                         id->parent_bp->obj().name.translated() );
-        for( int y = 0; y < height; y++ ) {
-            if( y == height / 2 ) {
-                txt.insert( txt.begin(), center_text_pos( txt, 0, width ), ' ' );
-                ret.emplace_back( colorize( txt, c_light_red ) );
-            } else {
-                ret.emplace_back( width, ' ' );
-            }
-        }
-        return ret;
-    }
-
-    const bool hflip = !!id->mirror;
-    const bodygraph_id &rid = get_bg_rows( id );
-    for( int i = 0; static_cast<size_t>( i ) < rid->rows.size() && i < height; i++ ) {
-        std::string ret_row;
-        int j = hflip ? rid->rows[i].size() - 1 : 0;
-        size_t label_i = 0;
-        for( int x = 0 ; x < width && j < BPGRAPH_MAXCOLS && j >= 0; hflip ? j-- : j++, x++ ) {
-            std::string sym = " ";
-            const std::string &r = rid->rows[i][j];
-            bool label_sym = false;
-            if( !id->fill_rows.empty() && id->label_fill == id->fill_rows[i][j] ) {
-                if( label_i < label.length() ) {
-                    label_sym = true;
-                    sym = label[label_i++];
-                }
-            } else {
-                sym = id->fill_sym.empty() ? r : id->fill_sym;
-            }
-            auto iter = id->parts.find( r );
-            const bodygraph_part *bgp = nullptr;
-            if( iter != id->parts.end() ) {
-                bgp = &iter->second;
-                bool missing_section = true;
-                for( const bodypart_id &bp : iter->second.bodyparts ) {
-                    if( u.has_part( bp, body_part_filter::equivalent ) ) {
-                        missing_section = false;
-                    }
-                }
-                for( const sub_bodypart_id &sp : iter->second.sub_bodyparts ) {
-                    if( u.has_part( sp->parent, body_part_filter::equivalent ) ) {
-                        missing_section = false;
-                    }
-                }
-                if( !label_sym ) {
-                    sym = missing_section ? " " : ( id->fill_rows.empty() ? iter->second.sym : id->fill_rows[i][j] );
-                }
-            }
-            if( rid->rows[i][j] == " " ) {
-                sym = " ";
-            }
-            ret_row.append( fragment_cb( bgp, sym ) );
-        }
-        ret.emplace_back( ret_row );
-    }
-    return ret;
 }

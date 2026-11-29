@@ -31,8 +31,6 @@ class ui_adaptor;
 class uilist;
 class vehicle;
 
-constexpr int SELECTABLE_ACTIONS = 8;
-
 class editmap_ui : public cataimgui::window
 {
         input_context ictxt;

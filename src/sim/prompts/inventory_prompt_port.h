@@ -180,8 +180,6 @@ class IInventoryPromptPort
 
         virtual void show_gunmod_ui(
             Character &who, const item_location &gun, bool resume ) = 0;
-        virtual void collect_trade_item_locations(
-            Character &you, npc &trader, trade_item_locations &out_locations ) = 0;
         virtual void run_trade_ui(
             Character &you,
             npc &trader,
@@ -198,7 +196,6 @@ class IInventoryPromptPort
         virtual void show_pet_equipment( monster &pet ) = 0;
         virtual void show_pet_transfer( monster &pet ) = 0;
         virtual char get_free_bionic_invlet( Character &p ) = 0;
-        virtual const std::set<int> &reserved_spell_invlets() = 0;
 };
 
 void inv_titled_menu_into(
@@ -343,8 +340,6 @@ void inv_select_ammo_into(
 
 void show_gunmod_ui(
     Character &who, const item_location &gun, bool resume = false );
-void collect_trade_item_locations(
-    Character &you, npc &trader, trade_item_locations &out_locations );
 void run_trade_ui(
     Character &you,
     npc &trader,
@@ -361,7 +356,6 @@ void cancel_aim_processing();
 void show_pet_equipment( monster &pet );
 void show_pet_transfer( monster &pet );
 char get_free_bionic_invlet( Character &p );
-const std::set<int> &reserved_spell_invlets();
 
 } // namespace ccb::sim::prompts
 

@@ -494,22 +494,6 @@ cataimgui::bounds overmap_sidebar::get_bounds()
            };
 }
 
-void overmap_sidebar_uistate::serialize( JsonOut &json ) const
-{
-    json.start_object();
-    json.member( "overmap_sidebar_quickref", quickref_header );
-    json.member( "overmap_sidebar_layers", layers_header );
-    json.member( "overmap_sidebar_debug", debug_header );
-    json.end_object();
-}
-
-void overmap_sidebar_uistate::deserialize( const JsonObject &jo )
-{
-    mandatory( jo, false, "overmap_sidebar_quickref", quickref_header );
-    mandatory( jo, false, "overmap_sidebar_layers", layers_header );
-    mandatory( jo, false, "overmap_sidebar_debug", debug_header );
-}
-
 namespace overmap_ui
 {
 // returns true if a note was created or edited, false otherwise

@@ -566,14 +566,6 @@ void show_gunmod_ui(
     }
 }
 
-void collect_trade_item_locations(
-    Character &you, npc &trader, trade_item_locations &out_locations )
-{
-    if( IInventoryPromptPort *const port = inventory_prompt_port() ) {
-        port->collect_trade_item_locations( you, trader, out_locations );
-    }
-}
-
 void run_trade_ui(
     Character &you,
     npc &trader,
@@ -664,15 +656,6 @@ char get_free_bionic_invlet( Character &p )
         return port->get_free_bionic_invlet( p );
     }
     return ' ';
-}
-
-const std::set<int> &reserved_spell_invlets()
-{
-    if( IInventoryPromptPort *const port = inventory_prompt_port() ) {
-        return port->reserved_spell_invlets();
-    }
-    static const std::set<int> empty_reserved;
-    return empty_reserved;
 }
 
 } // namespace ccb::sim::prompts

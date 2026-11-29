@@ -173,7 +173,6 @@ class IVehicleMapPromptPort
         virtual std::string query_blended_omt_colorized_name(
             ccb::protocol::world_coord omp,
             om_vision_level vision ) = 0;
-        virtual void update_avatar_map_memory( map &here, avatar &you ) = 0;
 
         virtual void place_construction_ui( const std::vector<std::string> &group_ids ) = 0;
         virtual std::optional<std::string> construction_menu_ui( bool blueprint ) = 0;
@@ -319,7 +318,6 @@ std::string query_oter_colorized_symbol(
 std::string query_blended_omt_colorized_name(
     ccb::protocol::world_coord omp,
     om_vision_level vision );
-void update_avatar_map_memory( map &here, avatar &you );
 
 void place_construction_ui( const std::vector<std::string> &group_ids );
 std::optional<std::string> construction_menu_ui( bool blueprint );

@@ -34,6 +34,7 @@
 #include "pocket_type.h"
 #include "point.h"
 #include "translations.h"
+#include "uistate.h"
 #include "units.h"
 
 class Character;
@@ -942,11 +943,7 @@ class inventory_selector
         void set_active_column( size_t index );
         void toggle_skip_unselectable();
 
-        enum class uimode : int {
-            categories = 0,
-            hierarchy,
-            last,
-        };
+        using uimode = inventory_uimode;
 
     protected:
         size_t get_columns_width( const std::vector<inventory_column *> &columns ) const;
@@ -1017,11 +1014,6 @@ class inventory_selector
 
     public:
         std::string action_bound_to_key( char key ) const;
-};
-
-template <>
-struct enum_traits<inventory_selector::uimode> {
-    static constexpr inventory_selector::uimode last = inventory_selector::uimode::last;
 };
 
 inventory_selector::stat display_stat( const std::string &caption, int cur_value, int max_value,
@@ -1317,16 +1309,5 @@ class inventory_examiner : public inventory_selector
 };
 
 bool is_worn_ablative( item_location const &container, item_location const &child );
-
-struct inventory_selector_save_state {
-    public:
-        inventory_selector::uimode uimode = inventory_selector::uimode::categories;
-
-        void serialize( JsonOut &json ) const;
-        void deserialize( JsonObject const &jo );
-};
-extern inventory_selector_save_state inventory_ui_default_state;
-extern inventory_selector_save_state pickup_sel_default_state;
-extern inventory_selector_save_state pickup_ui_default_state;
 
 #endif // CATA_SRC_INVENTORY_UI_H

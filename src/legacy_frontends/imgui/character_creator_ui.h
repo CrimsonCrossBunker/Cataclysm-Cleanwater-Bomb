@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "avatar.h"
+#include "domains/character/char_chargen_ops.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "legacy_frontends/input/input_context.h"
 #include "player_difficulty.h"
@@ -14,7 +15,6 @@
 
 const int CHARACTER_CREATOR_TAB_COUNT = 8;
 const int CHARACTER_CREATOR_SUMMARY_LINES = 5;
-const int CHARACTER_CREATOR_LEGACY_STAT_MAX = 14;
 const ImGuiTableFlags_ CHARACTER_CREATOR_TABLE_FLAGS = ImGuiTableFlags_ScrollY;
 const translation CHARACTER_CREATOR_UILIST_ALL = to_translation( "ALL" );
 const translation CHARACTER_CREATOR_TRAITS_COSMETIC = to_translation( "COSMETIC" );
@@ -41,39 +41,6 @@ struct enum_traits<character_creator_tab> {
     static constexpr character_creator_tab first = character_creator_tab::CHARCREATOR_POINTS;
     static constexpr character_creator_tab last = character_creator_tab::character_creator_tab_LAST;
 };
-
-enum class point_pool_error : int {
-    NONE,
-    TOTAL,
-    TRAIT,
-    STAT
-};
-
-struct point_pool_status {
-    int pure_stat_points;
-    int pure_trait_points;
-    int pure_skill_points;
-    int stat_points_left;
-    int trait_points_left;
-    int skill_points_left;
-
-    explicit point_pool_status( const Character &u );
-
-    int one_pool_points_left() const;
-    int spendable_points( pool_type pool ) const;
-    bool has_unspent_points() const;
-    point_pool_error get_error( pool_type pool ) const;
-    bool is_valid( pool_type pool ) const;
-};
-
-std::vector<pool_type> allowed_point_pools( const std::string &world_option );
-int character_creation_stat_cost( int stat );
-int character_creation_skill_cost( int level );
-int character_creation_stat_max( pool_type pool );
-int character_creation_adjust_skill( pool_type pool, int level, int change );
-int character_creation_normalize_skill( pool_type pool, int level );
-bool character_creation_trait_limit_allows( int selected_points, int added_points,
-        int maximum );
 
 // only for handling additional inputs, draws nothing
 class character_creator_callback : public uilist_callback

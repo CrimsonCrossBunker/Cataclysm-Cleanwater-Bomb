@@ -56,8 +56,11 @@
 #include "zzip.h"
 #include "zzip_stack.h"
 
-// single instance of world generator
-std::unique_ptr<worldfactory> world_generator;
+// Helper to build a lightweight stateless mod_ui over worldfactory's mod_manager.
+static mod_ui make_mod_ui( worldfactory &wf )
+{
+    return mod_ui( wf.get_mod_manager() );
+}
 
 /**
   * Max utf-8 character worldname length.
@@ -839,119 +842,6 @@ class adaptive_mod_imgui : public cataimgui::window
 } // namespace
 #endif
 
-static std::string get_next_valid_worldname()
-{
-    return SNIPPET.expand( "<world_name>" );
-}
-
-WORLD::WORLD()
-{
-    world_name = get_next_valid_worldname();
-    WORLD_OPTIONS = get_options().get_world_defaults();
-
-    world_saves.clear();
-    active_mod_order = world_generator->get_mod_manager().get_default_mods();
-}
-
-WORLD::WORLD( const std::string &name )
-{
-    world_name = name;
-    WORLD_OPTIONS = get_options().get_world_defaults();
-
-    world_saves.clear();
-    active_mod_order = world_generator->get_mod_manager().get_default_mods();
-}
-
-void WORLD::COPY_WORLD( const WORLD *world_to_copy )
-{
-    identity_ = {};
-    world_name = world_to_copy->world_name + "_copy";
-    WORLD_OPTIONS = world_to_copy->WORLD_OPTIONS;
-    active_mod_order = world_to_copy->active_mod_order;
-    is_compressed = world_to_copy->is_compressed;
-}
-
-worldfactory::worldfactory()
-    : active_world( nullptr )
-    , mman_ui( *mman )
-{
-}
-
-worldfactory::~worldfactory() = default;
-
-WORLD *worldfactory::add_world( std::unique_ptr<WORLD> retworld )
-{
-    if( !retworld->save() ) {
-        return nullptr;
-    }
-    if( get_option<bool>( "WORLD_COMPRESSION2" ) ) {
-        cata_path dictionary_folder = PATH_INFO::compression_folder_path();
-        cata_path maps_dict = dictionary_folder / "maps.dict";
-        cata_path mmr_dict = dictionary_folder / "mmr.dict";
-        cata_path overmaps_dict = dictionary_folder / "overmaps.dict";
-
-        if( !copy_file( maps_dict, retworld->folder_path() / "maps.dict" ) ||
-            !copy_file( mmr_dict, retworld->folder_path() / "mmr.dict" ) ||
-            !copy_file( overmaps_dict, retworld->folder_path() / "overmaps.dict" ) ) {
-            return nullptr;
-        }
-    }
-    return ( all_worlds[ retworld->world_name ] = std::move( retworld ) ).get();
-}
-
-WORLD *worldfactory::make_new_world( const std::vector<mod_id> &mods )
-{
-    std::unique_ptr<WORLD> retworld = std::make_unique<WORLD>();
-    retworld->active_mod_order = mods;
-    retworld->create_timestamp();
-    return add_world( std::move( retworld ) );
-}
-
-WORLD *worldfactory::make_new_world( const std::string &name, const std::vector<mod_id> &mods )
-{
-    if( !is_lexically_valid( std::filesystem::u8path( name ) ) ) {
-        return nullptr;
-    }
-    std::unique_ptr<WORLD> retworld = std::make_unique<WORLD>( name );
-    retworld->active_mod_order = mods;
-    retworld->create_timestamp();
-    return add_world( std::move( retworld ) );
-}
-
-WORLD *worldfactory::make_new_world( bool show_prompt, const std::string &world_to_copy )
-{
-    // World to return after generating
-    std::unique_ptr<WORLD> retworld = std::make_unique<WORLD>();
-
-    if( !world_to_copy.empty() ) {
-        retworld->COPY_WORLD( world_generator->get_world( world_to_copy ) );
-    }
-
-    if( show_prompt ) {
-        if( world_to_copy.empty() ) {
-            if( worldfactory_ui::show_worldgen_basic( *this, retworld.get() ) < 0 ) {
-                return nullptr;
-            }
-        } else if( worldfactory_ui::show_worldgen_advanced( *this, retworld.get() ) < 0 ) {
-            return nullptr;
-        }
-    }
-
-    for( const mod_id &checked_mod : retworld->active_mod_order ) {
-        std::optional<mod_id> conflict = mman_ui->find_mod_conflict( checked_mod,
-            retworld->active_mod_order );
-        if( conflict ) {
-            popup( _( "Unable to create new world: %s conflicts with %s." ),
-                   checked_mod->name(), ( *conflict )->name() );
-            return nullptr;
-        }
-    }
-
-    retworld->create_timestamp();
-
-    return add_world( std::move( retworld ) );
-}
-
 static std::optional<std::string> prompt_world_name( const std::string &title,
         const std::string &cur_worldname )
 {
@@ -965,7 +855,7 @@ static std::optional<std::string> prompt_world_name( const std::string &title,
                                ctxt.get_desc( "PICK_RANDOM_WORLDNAME", 1U ) ) );
 
     popup.add_callback( callback_input{ "PICK_RANDOM_WORLDNAME" }, [&popup]() {
-        popup.set_text( get_next_valid_worldname() );
+        popup.set_text( SNIPPET.expand( "<world_name>" ) );
         return true;
     } );
     std::string message = popup.query();
@@ -1074,181 +964,6 @@ int worldfactory_ui::show_worldgen_advanced( worldfactory &wf, WORLD *world )
         }
     }
     return curtab;
-}
-
-WORLD *worldfactory::make_new_world( special_game_type special_type )
-{
-    std::string worldname;
-    switch( special_type ) {
-        case special_game_type::TUTORIAL:
-            worldname = "TUTORIAL";
-            break;
-        default:
-            return nullptr;
-    }
-
-    // Look through all worlds and see if a world named worldname already exists. If so, then just return it instead of
-    // making a new world.
-    if( has_world( worldname ) ) {
-        return all_worlds[worldname].get();
-    }
-
-    std::unique_ptr<WORLD> special_world = std::make_unique<WORLD>();
-    special_world->world_name = worldname;
-
-    special_world->WORLD_OPTIONS["WORLD_END"].setValue( "delete" );
-
-    special_world->create_timestamp();
-
-    if( !special_world->save() ) {
-        return nullptr;
-    }
-
-    return ( all_worlds[worldname] = std::move( special_world ) ).get();
-}
-
-void worldfactory::set_active_world( WORLD *world )
-{
-    if( world_generator->active_world != world ) {
-        get_options().restore_mod_world_options();
-    }
-    world_generator->active_world = world;
-    if( world ) {
-        get_options().set_world_options( &world->WORLD_OPTIONS );
-    } else {
-        get_options().set_world_options( nullptr );
-    }
-}
-
-bool WORLD::save() const
-{
-    if( !assure_dir_exist( folder_path() ) ) {
-        debugmsg( "Unable to create or open world[%s] directory for saving", world_name );
-        DebugLog( D_ERROR, DC_ALL ) << "Unable to create or open world[" << world_name <<
-                                       "] directory for saving";
-        return false;
-    }
-
-    try {
-        identity();
-    } catch( const std::exception &error ) {
-        debugmsg( "Unable to persist world identity: %s", error.what() );
-        return false;
-    }
-
-    if( !save_timestamp() ) {
-        return false;
-    }
-
-    const cata_path savefile = folder_path() / PATH_INFO::worldoptions();
-    const bool saved = write_to_file( savefile, [&]( std::ostream & fout ) {
-        JsonOut jout( fout );
-
-        jout.start_array();
-
-        for( const auto &elem : WORLD_OPTIONS ) {
-            // Skip hidden option because it is set by mod and should not be saved
-            if( !elem.second.getDefaultText().empty() ) {
-                jout.start_object();
-
-                jout.member( "info", elem.second.getTooltip() );
-                jout.member( "default", elem.second.getDefaultText( false ) );
-                jout.member( "name", elem.first );
-                jout.member( "value", elem.second.getValue( true ) );
-
-                jout.end_object();
-            }
-        }
-
-        jout.end_array();
-    }, _( "world data" ) );
-    if( !saved ) {
-        return false;
-    }
-
-    world_generator->get_mod_manager().save_mods_list( this );
-    return true;
-}
-
-void worldfactory::init()
-{
-    load_last_world_info();
-
-    all_worlds.clear();
-
-    // The validity of a world is determined by the existence of any
-    // option files or the master save file.
-    static const auto is_save_dir = []( const std::string & maybe_save_dir ) {
-        return file_exist( maybe_save_dir + "/" + PATH_INFO::worldoptions() ) ||
-               file_exist( maybe_save_dir + "/" + SAVE_MASTER );
-    };
-
-    const auto add_existing_world = [&]( const std::string & world_dir ) {
-        // get the save files
-        auto world_sav_files = get_files_from_path( SAVE_EXTENSION, world_dir, false );
-        // split the save file names between the directory and the extension
-        for( auto &world_sav_file : world_sav_files ) {
-            const size_t start_of_file = world_dir.size() + 1;
-            size_t save_index = world_sav_file.find( SAVE_EXTENSION, start_of_file );
-            world_sav_file = world_sav_file.substr( start_of_file,
-                                                    save_index - start_of_file );
-        }
-
-        // the directory name is the name of the world
-        std::string worldname;
-        size_t name_index = world_dir.find_last_of( "/\\" );
-        worldname = world_dir.substr( name_index + 1 );
-
-        // create and store the world
-        all_worlds[worldname] = std::make_unique<WORLD>();
-        // give the world a name
-        all_worlds[worldname]->world_name = worldname;
-
-        bool save = false;
-
-        // load timestamp or create for legacy world
-        if( !all_worlds[worldname]->load_timestamp() ) {
-            all_worlds[worldname]->create_timestamp();
-            save = true;
-        }
-
-        // add sav files
-        for( auto &world_sav_file : world_sav_files ) {
-            all_worlds[worldname]->world_saves.push_back( save_t::from_base_path( world_sav_file ) );
-        }
-        mman->load_mods_list( all_worlds[worldname].get() );
-
-        // load options into the world
-        if( !all_worlds[worldname]->load_options() ) {
-            all_worlds[worldname]->WORLD_OPTIONS = get_options().get_world_defaults();
-            all_worlds[worldname]->WORLD_OPTIONS["WORLD_END"].setValue( "delete" );
-            save = true;
-        }
-
-        if( save ) {
-            all_worlds[worldname]->save();
-        }
-    };
-
-    // This returns files as well, but they are going to be discarded later as
-    // we look for files *within* these dirs. If it's a file, there won't be
-    // any files inside it and is_save_dir will return false.
-    for( const std::string &dir : get_files_from_path( "", PATH_INFO::savedir(), false ) ) {
-        if( !is_save_dir( dir ) ) {
-            continue;
-        }
-        add_existing_world( dir );
-    }
-}
-
-std::vector<std::string> worldfactory::all_worldnames() const
-{
-    std::vector<std::string> result;
-    result.reserve( all_worlds.size() );
-    for( const auto &elem : all_worlds ) {
-        result.push_back( elem.first );
-    }
-    return result;
 }
 
 WORLD *worldfactory::pick_world( bool show_prompt, bool empty_only )
@@ -1514,55 +1229,6 @@ WORLD *worldfactory::pick_world( bool show_prompt, bool empty_only )
     return nullptr;
 }
 
-void worldfactory::remove_world( const std::string &worldname )
-{
-    auto it = all_worlds.find( worldname );
-    if( it != all_worlds.end() ) {
-        WORLD *wptr = it->second.get();
-        if( active_world == wptr ) {
-            get_options().set_world_options( nullptr );
-            active_world = nullptr;
-        }
-        all_worlds.erase( it );
-    }
-}
-
-void worldfactory::load_last_world_info()
-{
-    cata_path lastworld_path = PATH_INFO::lastworld();
-    if( !file_exist( lastworld_path ) ) {
-        return;
-    }
-
-    try {
-        JsonValue jsin = json_loader::from_path( lastworld_path );
-        JsonObject data = jsin.get_object();
-        last_world_name = data.get_string( "world_name" );
-        last_character_name = data.get_string( "character_name" );
-    } catch( std::exception const &e ) {
-        DebugLog( D_INFO, DC_ALL ) <<  e.what();
-        last_world_name = std::string{};
-        last_character_name = std::string{};
-    }
-}
-
-void worldfactory::save_last_world_info() const
-{
-    write_to_file( PATH_INFO::lastworld(), [&]( std::ostream & file ) {
-        JsonOut jsout( file, true );
-        jsout.start_object();
-        jsout.member( "world_name", last_world_name );
-        jsout.member( "character_name", last_character_name );
-        jsout.end_object();
-    }, _( "last world info" ) );
-}
-
-std::string worldfactory::pick_random_name()
-{
-    // TODO: add some random worldname parameters to name generator
-    return get_next_valid_worldname();
-}
-
 int worldfactory_ui::show_worldgen_tab_options( const catacurses::window &, WORLD *world,
         bool with_tabs )
 {
@@ -1674,7 +1340,7 @@ std::map<int, inclusive_rectangle<point>> worldfactory_ui::draw_mod_list(
 
                     }
                     mod_entry_name += string_format( _( " [%s]" ), mod_entry_id.str() );
-                    std::optional<mod_id> conflict = wf.mman_ui->find_mod_conflict( mod_entry_id,
+                    std::optional<mod_id> conflict = make_mod_ui( wf ).find_mod_conflict( mod_entry_id,
                         potential_conflicts );
                     if( conflict ) {
                         mod_entry_name += string_format( _( " --- conflicts with %s" ),
@@ -1690,13 +1356,13 @@ std::map<int, inclusive_rectangle<point>> worldfactory_ui::draw_mod_list(
                         std::string shift_display;
                         const size_t iPos = std::distance( mods.begin(), iter );
 
-                        if( wf.mman_ui->can_shift_up( iPos, mods ) ) {
+                        if( make_mod_ui( wf ).can_shift_up( iPos, mods ) ) {
                             shift_display += "<color_blue>+</color> ";
                         } else {
                             shift_display += "<color_dark_gray>+</color> ";
                         }
 
-                        if( wf.mman_ui->can_shift_down( iPos, mods ) ) {
+                        if( make_mod_ui( wf ).can_shift_down( iPos, mods ) ) {
                             shift_display += "<color_blue>-</color>";
                         } else {
                             shift_display += "<color_dark_gray>-</color>";
@@ -1760,7 +1426,7 @@ void worldfactory_ui::show_active_world_mods( worldfactory &wf,
             }
             if( selected >= 0 && world_mods[selected].is_valid() ) {
                 snapshot.description = remove_color_tags(
-                                           wf.mman_ui->get_information( &world_mods[selected].obj() ) );
+                                           make_mod_ui( wf ).get_information( &world_mods[selected].obj() ) );
             }
             viewer.set_snapshot( std::move( snapshot ) );
             ui_manager::redraw();
@@ -1859,7 +1525,7 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
         // that changes (like changing dependencies) get updated
         tmp_mod_order.swap( active_mod_order );
         for( auto &elem : tmp_mod_order ) {
-            wf.mman_ui->try_add( elem, active_mod_order );
+            make_mod_ui( wf ).try_add( elem, active_mod_order );
         }
     }
 
@@ -1958,7 +1624,7 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
                 entry.category = mod->category.second.translated();
                 entry.active = std::find( active_mod_order.begin(), active_mod_order.end(), mod ) !=
                                active_mod_order.end();
-                entry.warning = wf.mman_ui->find_mod_conflict( mod, active_mod_order ).has_value();
+                entry.warning = make_mod_ui( wf ).find_mod_conflict( mod, active_mod_order ).has_value();
                 snapshot.available.push_back( std::move( entry ) );
             }
             for( size_t index = 0; index < active_mod_order.size(); ++index ) {
@@ -1967,8 +1633,8 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
                 entry.name = mod.is_valid() ? mod->name() : mod.c_str();
                 entry.category = mod.is_valid() ? mod->category.second.translated() : _( "Missing mod" );
                 entry.warning = !mod.is_valid();
-                entry.can_move_up = wf.mman_ui->can_shift_up( index, active_mod_order );
-                entry.can_move_down = wf.mman_ui->can_shift_down( index, active_mod_order );
+                entry.can_move_up = make_mod_ui( wf ).can_shift_up( index, active_mod_order );
+                entry.can_move_down = make_mod_ui( wf ).can_shift_down( index, active_mod_order );
                 snapshot.active.push_back( std::move( entry ) );
             }
             const MOD_INFORMATION *selected_mod = nullptr;
@@ -1981,7 +1647,7 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
                 selected_mod = &visible_mods[selected_available].obj();
             }
             if( selected_mod ) {
-                snapshot.description = remove_color_tags( wf.mman_ui->get_information( selected_mod ) );
+                snapshot.description = remove_color_tags( make_mod_ui( wf ).get_information( selected_mod ) );
             }
             viewer.set_snapshot( std::move( snapshot ) );
             ui_manager::redraw();
@@ -2012,7 +1678,7 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
                         static_cast<size_t>( selected_available ) < visible_mods.size() ) {
                         const mod_id selected = visible_mods[selected_available];
                         const std::optional<mod_id> conflict =
-                            wf.mman_ui->find_mod_conflict( selected, active_mod_order );
+                            make_mod_ui( wf ).find_mod_conflict( selected, active_mod_order );
                         if( conflict ) {
                             show_message( _( "Mod conflict" ),
                                           string_format( _( "Unable to add %s. It conflicts with %s." ),
@@ -2020,7 +1686,7 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
                             break;
                         }
                         const size_t previous_size = active_mod_order.size();
-                        wf.mman_ui->try_add( selected, active_mod_order, true );
+                        make_mod_ui( wf ).try_add( selected, active_mod_order, true );
                         const auto active_it = std::find( active_mod_order.begin(), active_mod_order.end(), selected );
                         if( active_it != active_mod_order.end() ) {
                             selected_active = static_cast<int>( std::distance( active_mod_order.begin(), active_it ) );
@@ -2033,7 +1699,7 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
                     break;
                 case adaptive_mod_action_type::remove:
                     if( selected_active >= 0 ) {
-                        wf.mman_ui->try_rem( static_cast<size_t>( selected_active ), active_mod_order );
+                        make_mod_ui( wf ).try_rem( static_cast<size_t>( selected_active ), active_mod_order );
                         if( active_mod_order.empty() ) {
                             selected_active = -1;
                             active_pane = false;
@@ -2047,7 +1713,7 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
                 case adaptive_mod_action_type::move_down:
                     if( selected_active >= 0 ) {
                         size_t selection = static_cast<size_t>( selected_active );
-                        wf.mman_ui->try_shift( ui_action->type == adaptive_mod_action_type::move_up ? '-' : '+',
+                        make_mod_ui( wf ).try_shift( ui_action->type == adaptive_mod_action_type::move_up ? '-' : '+',
                                                selection, active_mod_order );
                         selected_active = static_cast<int>( selection );
                         active_pane = true;
@@ -2295,7 +1961,7 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
             // NOLINTNEXTLINE(cata-use-named-point-constants)
             int num_lines = fold_and_print( w_description, point( 1, 0 ),
                                             getmaxx( w_description ) - 1,
-                                            c_white, wf.mman_ui->get_information( selmod ) );
+                                            c_white, make_mod_ui( wf ).get_information( selmod ) );
             int window_height = catacurses::getmaxy( w_description );
             int window_width = catacurses::getmaxx( w_description );
             if( num_lines > window_height ) {
@@ -2470,10 +2136,10 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
             const std::vector<mod_id> &current_tab_mods = all_tabs[iCurrentTab].mods;
             if( active_header == 0 && !current_tab_mods.empty() ) {
                 // try-add
-                wf.mman_ui->try_add( current_tab_mods[cursel[0]], active_mod_order, true );
+                make_mod_ui( wf ).try_add( current_tab_mods[cursel[0]], active_mod_order, true );
             } else if( active_header == 1 && !active_mod_order.empty() ) {
                 // try-rem
-                wf.mman_ui->try_rem( cursel[1], active_mod_order );
+                make_mod_ui( wf ).try_rem( cursel[1], active_mod_order );
                 if( active_mod_order.empty() ) {
                     // switch back to other list, we can't change
                     // anything in the empty active mods list.
@@ -2482,12 +2148,12 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
             }
         } else if( action == "MOVE_MOD_DOWN" ) {
             if( active_header == 1 && active_mod_order.size() > 1 ) {
-                wf.mman_ui->try_shift( '+', cursel[1], active_mod_order );
+                make_mod_ui( wf ).try_shift( '+', cursel[1], active_mod_order );
             }
             recalc_start = true;
         } else if( action == "MOVE_MOD_UP" ) {
             if( active_header == 1 && active_mod_order.size() > 1 ) {
-                wf.mman_ui->try_shift( '-', cursel[1], active_mod_order );
+                make_mod_ui( wf ).try_shift( '-', cursel[1], active_mod_order );
             }
             recalc_start = true;
         } else if( action == "NEXT_CATEGORY_TAB" ) {
@@ -2522,7 +2188,7 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
             }
         } else if( action == "VIEW_MOD_DESCRIPTION" ) {
             if( const MOD_INFORMATION *selmod = get_selected_mod() ) {
-                popup( "%s", wf.mman_ui->get_information( selmod ) );
+                popup( "%s", make_mod_ui( wf ).get_information( selmod ) );
             }
         } else if( action == "QUIT" ) {
             tab_output = -999;
@@ -3178,177 +2844,6 @@ std::map<size_t, inclusive_rectangle<point>> worldfactory_ui::draw_worldgen_tabs
     return tab_map;
 }
 
-bool worldfactory::valid_worldname( const std::string &name, bool automated ) const
-{
-    std::string msg;
-
-    if( name.empty() ) {
-        msg = _( "World name cannot be empty!" );
-    } else if( name == "save" || name == "TUTORIAL" || name == "DEFENSE" ) {
-        msg = string_format( _( "%s is a reserved name!" ), name );
-    } else if( has_world( name ) ) {
-        msg = string_format( _( "A world named %s already exists!" ), name );
-    } else {
-        // just check the raw bytes because unicode characters are always acceptable
-        bool allowed = true;
-        for( const char ch : name ) {
-            // Convert to unsigned char because `std::isprint` is undefined for
-            // values unrepresentable by unsigned char which is not EOF.
-            const unsigned char uc = static_cast<unsigned char>( ch );
-            if( !is_char_allowed( uc ) ) {
-                if( std::isprint( uc ) ) {
-                    msg = string_format( _( "World name contains invalid character: '%c'" ), uc );
-                } else {
-                    msg = string_format( _( "World name contains invalid character: 0x%x" ), uc );
-                }
-                allowed = false;
-                break;
-            }
-        }
-        if( allowed ) {
-            return true;
-        }
-    }
-    if( !automated ) {
-        popup( msg, PF_GET_KEY );
-    }
-    return false;
-}
-
-bool WORLD::create_timestamp()
-{
-#if defined( TIME_UTC ) && !defined( MACOSX ) && !defined(__ANDROID__)
-    std::timespec t;
-    if( std::timespec_get( &t, TIME_UTC ) != TIME_UTC ) {
-        return false;
-    }
-#else
-    // MinGW-w64 with pthread, MacOS, Android, etc
-    timespec t;
-    if( clock_gettime( CLOCK_REALTIME, &t ) != 0 ) {
-        return false;
-    }
-#endif
-
-    std::array<char, sizeof( "yyyymmddHHMMSS" )> ts;
-    // Using UTC time instead of local time with time zone offset, because %z
-    // returns the localized time zone name instead of the time zone offset on
-    // MinGW-w64, which does not conform to the standard.
-    const std::size_t ts_len = strftime( ts.data(), ts.size(), "%Y%m%d%H%M%S",
-                                         std::gmtime( &t.tv_sec ) );
-    if( !ts_len ) {
-        return false;
-    }
-
-    std::ostringstream str;
-    str.imbue( std::locale::classic() );
-    str << std::string_view( ts.data(), ts_len );
-    str << std::setw( 9 ) << std::setfill( '0' ) << t.tv_nsec;
-    timestamp = str.str();
-    return true;
-}
-
-bool WORLD::save_timestamp() const
-{
-    if( timestamp.empty() ) {
-        return true;
-    }
-
-    const cata_path path = folder_path() / PATH_INFO::world_timestamp();
-    return write_to_file( path, [this]( std::ostream & file ) {
-        JsonOut jsout( file );
-        jsout.write( timestamp );
-    }, _( "world timestamp" ) );
-}
-
-bool WORLD::load_timestamp()
-{
-    const cata_path path = folder_path() / PATH_INFO::world_timestamp();
-    return read_from_file_optional_json( path, [this]( const JsonValue & jv ) {
-        const std::string ts = jv.get_string();
-        // Sanitize the string since it is used in paths
-        for( const char ch : ts ) {
-            if( ch < '0' || ch > '9' ) {
-                jv.throw_error( "Invalid character encountered in world timestamp." );
-            }
-        }
-        timestamp = ts;
-    } );
-}
-
-void WORLD::load_options( const JsonArray &options_json )
-{
-    options_manager &opts = get_options();
-
-    for( JsonObject jo : options_json ) {
-        jo.allow_omitted_members();
-        const std::string name = opts.migrateOptionName( jo.get_string( "name" ) );
-        const std::string value = opts.migrateOptionValue( jo.get_string( "name" ),
-            jo.get_string( "value" ) );
-
-        if( opts.has_option( name ) && opts.get_option( name ).getPage() == "world_default" ) {
-            WORLD_OPTIONS[ name ].setValue( value );
-        }
-    }
-}
-
-bool WORLD::load_options()
-{
-    WORLD_OPTIONS = get_options().get_world_defaults();
-
-    const cata_path path = folder_path() / PATH_INFO::worldoptions();
-    return read_from_file_optional_json( path, [this]( const JsonValue & jsin ) {
-        this->load_options( jsin );
-    } );
-}
-
-void load_world_option( const JsonObject &jo )
-{
-    JsonArray arr = jo.get_array( "options" );
-    if( arr.empty() ) {
-        jo.throw_error_at( "options", "no options specified" );
-    }
-    for( const std::string line : arr ) {
-        get_options().get_option( line ).setValue( "true" );
-    }
-}
-
-//load external option from json
-void load_external_option( const JsonObject &jo )
-{
-    std::string name = jo.get_string( "name" );
-    std::string stype = jo.get_string( "stype" );
-    bool stub = jo.get_bool( "stub", false );
-    // This is a hack to aid in migrating options to external without overriding already-set options.
-    // See doc/JSON/OPTIONS.md for more information.
-    if( stub ) {
-        jo.allow_omitted_members();
-        return;
-    }
-    options_manager &opts = get_options();
-    if( !opts.has_option( name ) ) {
-        opts.add_external( name, "external_options", stype );
-    }
-    options_manager::cOpt &opt = opts.get_option( name );
-    // TODO: Hook up to cata_variant instead?
-    if( stype == "float" ) {
-        opt.setValue( static_cast<float>( jo.get_float( "value" ) ) );
-    } else if( stype == "int" ) {
-        opt.setValue( jo.get_int( "value" ) );
-    } else if( stype == "bool" ) {
-        if( jo.get_bool( "value" ) ) {
-            opt.setValue( "true" );
-        } else {
-            opt.setValue( "false" );
-        }
-    } else if( stype == "string" || stype == "string_input" ) {
-        opt.setValue( jo.get_string( "value" ) );
-    } else {
-        jo.throw_error_at( "stype", "Unknown or unsupported stype for external option" );
-    }
-    options_manager::update_options_cache();
-}
-
 bool WORLD::set_compression_enabled( bool enabled )
 {
     // Return immediately if we're already in the desired state.
@@ -3649,155 +3144,5 @@ bool WORLD::set_compression_enabled( bool enabled )
         }
     }
     is_compressed = enabled;
-    return true;
-}
-
-std::string worldfactory::get_world_name( const size_t index )
-{
-    size_t i = 0;
-    for( const auto &elem : all_worlds ) {
-        if( i == index ) {
-            return elem.first;
-        }
-        i++;
-    }
-    return "";
-}
-
-size_t worldfactory::get_world_index( const std::string &name )
-{
-    size_t i = 0;
-    for( const auto &elem : all_worlds ) {
-        if( elem.first == name ) {
-            return i;
-        }
-        i++;
-    }
-    return 0;
-}
-
-// Helper predicate to exclude files from deletion when resetting a world directory.
-static bool isForbidden( const cata_path &candidate )
-{
-    std::filesystem::path candidate_path = candidate.get_unrelative_path();
-    std::string filename = candidate_path.filename().generic_u8string();
-    return filename == PATH_INFO::worldoptions()
-           || filename == "mods.json"
-           || candidate_path.extension().generic_u8string() == ".dict";
-}
-
-static void make_world_tree_writable( const std::filesystem::path &worldpath )
-{
-    std::error_code ec;
-    std::filesystem::permissions( worldpath, std::filesystem::perms::owner_all,
-                                  std::filesystem::perm_options::add, ec );
-
-    std::filesystem::recursive_directory_iterator iter(
-        worldpath, std::filesystem::directory_options::skip_permission_denied, ec );
-    const std::filesystem::recursive_directory_iterator end;
-    while( iter != end ) {
-        const std::filesystem::path entry_path = iter->path();
-        std::error_code status_ec;
-        const std::filesystem::file_status status = iter->symlink_status( status_ec );
-        if( !status_ec && !std::filesystem::is_symlink( status ) ) {
-            const std::filesystem::perms permissions = std::filesystem::is_directory( status ) ?
-                std::filesystem::perms::owner_all : std::filesystem::perms::owner_write;
-            std::error_code permissions_ec;
-            std::filesystem::permissions( entry_path, permissions,
-                                          std::filesystem::perm_options::add, permissions_ec );
-        }
-        iter.increment( ec );
-        if( ec ) {
-            ec.clear();
-        }
-    }
-}
-
-static bool remove_world_directory( const std::filesystem::path &worldpath,
-                                    std::error_code &result_error )
-{
-    std::error_code remove_error;
-    const std::filesystem::path native_path = native_file_path( worldpath, true );
-    std::filesystem::remove_all( native_path, remove_error );
-
-    std::error_code exists_error;
-    bool directory_remains = std::filesystem::exists( native_path, exists_error );
-    if( !directory_remains && !exists_error ) {
-        return true;
-    }
-
-    // Windows refuses to delete read-only files.  A failed remove_all may also
-    // leave only the now-empty world directory behind, so make any remaining
-    // entries writable and retry the complete operation.
-    make_world_tree_writable( native_path );
-    remove_error.clear();
-    std::filesystem::remove_all( native_path, remove_error );
-
-    exists_error.clear();
-    directory_remains = std::filesystem::exists( native_path, exists_error );
-    if( !directory_remains && !exists_error ) {
-        return true;
-    }
-
-    if( exists_error ) {
-        result_error = exists_error;
-    } else if( remove_error ) {
-        result_error = remove_error;
-    } else {
-        result_error = std::make_error_code( std::errc::directory_not_empty );
-    }
-    return false;
-}
-
-bool worldfactory::delete_world( const std::string &worldname, const bool delete_folder )
-{
-    if( !has_world( worldname ) ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Unable to delete unknown world '" << worldname << "'";
-        return false;
-    }
-
-    cata_path worldpath = get_world( worldname )->folder_path();
-    std::set<std::filesystem::path> directory_paths;
-
-    if( delete_folder ) {
-        const std::filesystem::path unrelative_worldpath = worldpath.get_unrelative_path();
-        std::error_code ec;
-        if( !remove_world_directory( unrelative_worldpath, ec ) ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Unable to delete world directory ['"
-                                        << unrelative_worldpath.generic_u8string() << "']: "
-                                        << ec.message();
-            return false;
-        }
-        remove_world( worldname );
-        return true;
-    }
-
-    // Clear out everything except options and mods and compression dictionaries.
-    // It would be easier to delete and recreate the world, but some people,
-    // like the author of this code, use symlinks to have world contents located
-    // 'elsewhere', and doing so would break such use cases.
-    auto file_paths = get_files_from_path( "", worldpath, true, true );
-    auto end = std::remove_if( file_paths.begin(), file_paths.end(), isForbidden );
-    file_paths.erase( end, file_paths.end() );
-
-    for( cata_path &file_path : file_paths ) {
-        std::filesystem::path folder_path = file_path.get_unrelative_path().parent_path();
-        while( folder_path.filename() != std::filesystem::u8path( worldname ) ) {
-            directory_paths.insert( folder_path );
-            folder_path = folder_path.parent_path();
-        }
-    }
-
-    for( cata_path &file : file_paths ) {
-        remove_file( file );
-    }
-
-    // Trying to remove a non-empty parent directory before a child
-    // directory will fail.  Removing directories in reverse order
-    // will prevent this situation from arising.
-    for( auto it = directory_paths.rbegin(); it != directory_paths.rend(); ++it ) {
-        remove_directory( *it );
-    }
-    get_world( worldname )->world_saves.clear();
     return true;
 }

@@ -93,23 +93,7 @@ std::string mod_ui::get_information( const MOD_INFORMATION *mod )
 std::optional<mod_id> mod_ui::find_mod_conflict( const mod_id &checked_mod,
         const std::vector<mod_id> &active_list )
 {
-    for( const mod_id &some_active_mod : active_list ) {
-        for( const mod_id &conflict_mod_id : some_active_mod->conflicts ) {
-            if( conflict_mod_id == checked_mod ) {
-                return some_active_mod;
-            }
-        }
-    }
-    if( checked_mod.is_valid() ) {
-        for( const mod_id &conflict_mod_id : checked_mod->conflicts ) {
-            std::vector<mod_id>::const_iterator it = std::find( active_list.begin(),
-                    active_list.end(), conflict_mod_id );
-            if( it != active_list.end() ) {
-                return *it;
-            }
-        }
-    }
-    return std::nullopt;
+    return mod_manager::find_mod_conflict( checked_mod, active_list );
 }
 
 void mod_ui::try_add( const mod_id &mod_to_add,

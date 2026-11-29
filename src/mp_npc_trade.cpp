@@ -5,8 +5,6 @@
 #include <unordered_set>
 
 #include "cata_scope_helpers.h"
-#include "character.h"
-#include "item.h"
 #include "item_location.h"
 #include "item_uid.h"
 #include "json.h"
@@ -18,7 +16,6 @@
 #include "point.h"
 #include "rng.h"
 #include "string_formatter.h"
-#include "legacy_frontends/menus/trade_ui.h"
 #include "translations.h"
 #include "domains/character/char_inventory_ops.h"
 
@@ -121,10 +118,10 @@ namespace
 constexpr std::size_t page_size = 48;
 constexpr std::size_t max_order_lines = 256;
 
-trade_ui::item_locations_t live_trade_locations( Character &player, npc &trader, const map &here )
+trade_item_locations live_trade_locations( Character &player, npc &trader, const map &here )
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    trade_ui::item_locations_t stock = trade_ui::get_item_locations( player, trader );
+    trade_item_locations stock = npc_trading::get_trade_item_locations( player, trader );
     const auto filter = [&]( std::vector<item_location> &locations, const Character & seller,
     bool require_player_reach ) {
         std::unordered_set<int64_t> seen;
@@ -194,7 +191,7 @@ bool npc_trade_session::belongs_to( const Character &player, const npc &trader,
 void npc_trade_session::refresh( Character &player, npc &trader, const map &here )
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    const trade_ui::item_locations_t stock = live_trade_locations( player, trader, here );
+    const trade_item_locations stock = live_trade_locations( player, trader, here );
     bank_available_ = get_option<bool>( "CAPITALISM" ) && !trader.will_exchange_items_freely();
     use_bank_ = use_bank_ && bank_available_;
     const auto collect = [&]( const Character & buyer, const Character & seller,
@@ -267,11 +264,11 @@ npc_trade_prompt npc_trade_session::prompt() const
 }
 
 std::optional<npc_trade_session::quote> npc_trade_session::price_order(
-    Character &player, npc &trader, const map &here, trade_selector::select_t &sales,
-    trade_selector::select_t &purchases ) const
+    Character &player, npc &trader, const map &here, trade_select_t &sales,
+    trade_select_t &purchases ) const
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    const trade_ui::item_locations_t stock = live_trade_locations( player, trader, here );
+    const trade_item_locations stock = live_trade_locations( player, trader, here );
     quote result;
     for( const auto &[key, quantity] : basket_ ) {
         const bool sale = key.first;
@@ -312,8 +309,8 @@ bool npc_trade_session::apply( Character &player, npc &trader, const map &here,
         if( choice.action == "confirm" ) {
             const quote confirmed = *std::exchange( quote_, std::nullopt );
             ++revision_;
-            trade_selector::select_t sales;
-            trade_selector::select_t purchases;
+            trade_select_t sales;
+            trade_select_t purchases;
             const auto current = price_order( player, trader, here, sales, purchases );
             if( request_.can_fulfill && !request_.can_fulfill() ) {
                 status_ = _( "The service is no longer available." );
@@ -383,8 +380,8 @@ bool npc_trade_session::apply( Character &player, npc &trader, const map &here,
             ++revision_;
             return true;
         }
-        trade_selector::select_t sales;
-        trade_selector::select_t purchases;
+        trade_select_t sales;
+        trade_select_t purchases;
         quote_ = price_order( player, trader, here, sales, purchases );
         if( !quote_ ) {
             refresh( player, trader, here );

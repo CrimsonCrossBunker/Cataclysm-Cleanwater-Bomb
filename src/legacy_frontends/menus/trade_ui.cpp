@@ -11,14 +11,12 @@
 
 #include "avatar.h"
 #include "cached_options.h"
-#include "character.h"
 #include "clzones.h"
 #include "color.h"
 #include "craft_reservation.h"
 #include "enums.h"
 #include "game_constants.h"
 #include "legacy_frontends/menus/inventory_ui.h"
-#include "item.h"
 #include "item_category.h"
 #include "map.h"
 #include "npc.h"
@@ -56,18 +54,6 @@ point _pane_orig( int side )
 point _pane_size()
 {
     return { TERMX / 2, TERMY - _pane_orig( 0 ).y };
-}
-
-// Check whether an NPC's shopkeeper whitelist/blacklist allows this item.
-bool _npc_passes_trade_filter( npc const &np, item const &it, const Character &seller )
-{
-    if( np.will_exchange_items_freely() ) {
-        return true;
-    }
-    if( np.myclass->has_whitelist() ) {
-        return np.myclass->get_shopkeeper_whitelist().matches( it, np, seller ) != nullptr;
-    }
-    return np.myclass->get_shopkeeper_blacklist().matches( it, np, seller ) == nullptr;
 }
 
 void populate_trade_selectors( Character &you, npc &trader, trade_selector &you_pane,
@@ -120,50 +106,16 @@ trade_preset::trade_preset( Character const &you, Character const &trader )
 
 bool trade_preset::is_shown( item_location const &loc ) const
 {
-    if( !loc->has_var( VAR_TRADE_IGNORE ) && inventory_selector_preset::is_shown( loc ) &&
-        loc->is_owned_by( _u ) && loc->made_of( phase_id::SOLID ) && !ccb::domains::items::is_frozen_liquid( *(loc) ) &&
-        !craft_reservation::contains_reserved_or_live_craft( *loc ) &&
-        ( !_u.is_wielding( *loc ) || !loc->has_flag( json_flag_NO_UNWIELD ) ) ) {
-        const npc *buyer = npc_trading::merchant( _trader );
-        if( buyer && !npc_trading::merchant( _u ) ) {
-            return _npc_passes_trade_filter( *buyer, *loc, _u );
-        }
-        return true;
-    }
-    return false;
+    return inventory_selector_preset::is_shown( loc ) &&
+           npc_trading::is_item_shown_in_trade( _u, _trader, loc );
 }
 
 std::string trade_preset::get_denial( const item_location &loc ) const
 {
-    int const price = npc_trading::trading_price( _trader, _u, { loc, 1 } );
-
-    if( const npc *seller = npc_trading::merchant( _u ) ) {
-        ret_val<void> const ret = seller->wants_to_sell( loc, price, _trader );
-        if( !ret.success() ) {
-            std::string refused_text = ret.str();
-            if( refused_text.empty() ) {
-                return string_format( _( "%s does not want to sell this" ), seller->get_name() );
-            }
-            parse_tags( refused_text, _trader, _u );
-            return refused_text;
-        }
-    } else if( const npc *buyer = npc_trading::merchant( _trader ) ) {
-        ret_val<void> const ret = buyer->wants_to_buy( *loc, price, _u );
-        if( !ret.success() ) {
-            if( ret.str().empty() ) {
-                return string_format( _( "%s does not want to buy this" ), buyer->get_name() );
-            }
-            return buyer->replace_with_npc_name( ret.str() );
-        }
+    std::string denial = npc_trading::get_trade_item_denial( _u, _trader, loc );
+    if( !denial.empty() ) {
+        return denial;
     }
-
-    if( _u.is_worn( *loc ) ) {
-        ret_val<void> const ret = const_cast<Character &>( _u ).can_takeoff( *loc );
-        if( !ret.success() ) {
-            return _u.replace_with_npc_name( ret.str() );
-        }
-    }
-
     return inventory_selector_preset::get_denial( loc );
 }
 
@@ -215,12 +167,7 @@ trade_ui::trade_ui( party_t &you, npc &trader, currency_t cost, std::string titl
 
 trade_ui::item_locations_t trade_ui::get_item_locations( party_t &you, npc &trader )
 {
-    trade_preset you_preset( you, trader );
-    trade_preset trader_preset( trader, you );
-    trade_selector you_pane( nullptr, you, you_preset );
-    trade_selector trader_pane( nullptr, trader, trader_preset );
-    populate_trade_selectors( you, trader, you_pane, trader_pane );
-    return { you_pane.get_item_locations(), trader_pane.get_item_locations() };
+    return npc_trading::get_trade_item_locations( you, trader );
 }
 
 void trade_ui::pushevent( event const &ev )

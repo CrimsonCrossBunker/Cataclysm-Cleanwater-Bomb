@@ -622,4 +622,11 @@ void refresh_computer_terminal_window(
     }
 }
 
+void sync_music_volume()
+{
+    if( g_viewport_presentation_port != nullptr ) {
+        g_viewport_presentation_port->sync_music_volume();
+    }
+}
+
 } // namespace ccb::sim::session

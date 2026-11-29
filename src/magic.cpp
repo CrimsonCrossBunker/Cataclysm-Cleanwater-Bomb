@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,6 +28,12 @@
 
 namespace ccb::internal::magic_split
 {
+const std::set<int> &reserved_spell_invlets()
+{
+    static const std::set<int> reserved = { 'I', '=', '*' };
+    return reserved;
+}
+
 bool confirm_yn_or_headless( const char *source, const std::string &msg )
 {
     return ccb::legacy_frontends::menus::confirm_gameplay_yn( source, msg );

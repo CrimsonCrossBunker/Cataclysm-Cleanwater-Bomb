@@ -4224,28 +4224,6 @@ void pocket_management_menu( const std::string &title,
     pocket_selector.query();
 }
 
-void consume_menu_uistate::serialize( JsonOut &json ) const
-{
-    json.start_object();
-    json.member( "consume_menu_selections", consume_menu_selections );
-    json.member( "consume_menu_filter", consume_menu_filter );
-    json.member( "collated", collated );
-    json.member( "consume_menu_comestype", consume_menu_comestype );
-    json.end_object();
-}
-
-void consume_menu_uistate::deserialize( const JsonObject &jo )
-{
-    jo.read( "consume_menu_selections", consume_menu_selections );
-    consume_menu_selected_items.clear();
-    if( jo.has_member( "consume_menu_selected_items" ) ) {
-        static_cast<void>( jo.get_member( "consume_menu_selected_items" ) );
-    }
-    jo.read( "consume_menu_filter", consume_menu_filter );
-    jo.read( "collated", collated );
-    jo.read( "consume_menu_comestype", consume_menu_comestype );
-}
-
 namespace
 {
 

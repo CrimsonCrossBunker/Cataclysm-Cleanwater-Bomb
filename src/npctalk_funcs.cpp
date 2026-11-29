@@ -3,7 +3,6 @@
 #include "domains/dialogue/dialogue_internal.h"
 
 #include "legacy_frontends/menus/dialogue_prompts.h"
-#include "legacy_frontends/menus/trade_ui.h"
 #include "legacy_frontends/menus/veh_interact.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -278,7 +277,7 @@ void talk_function::select_vehicle_part_service( npc &p )
     // so a restock cannot remove reserved stock while its trade-ignore flags are set.
     p.shop_restock();
     ccb::domains::character::drop_invalid_inventory( p );
-    const trade_ui::item_locations_t trade_items = trade_ui::get_item_locations( player_character, p );
+    const trade_item_locations trade_items = npc_trading::get_trade_item_locations( player_character, p );
     std::set<itype_id> available_base_items;
     for( const item_location &location : trade_items.you ) {
         if( location ) {

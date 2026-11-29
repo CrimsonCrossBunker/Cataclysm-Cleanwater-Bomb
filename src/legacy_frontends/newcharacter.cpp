@@ -38,7 +38,6 @@
 #include "cata_path.h"
 #include "cata_utility.h"
 #include "catacharset.h"
-#include "character.h"
 #include "legacy_frontends/imgui/character_creator_ui.h"
 #include "character_martial_arts.h"
 #include "city.h"
@@ -70,7 +69,6 @@
 #include "monster.h"
 #include "mutation.h"
 #include "north_america.h"
-#include "npc.h"
 #include "options.h"
 #include "output.h"
 #include "legacy_frontends/output_ui.h"
@@ -144,7 +142,7 @@ static const trait_id trait_XXXL( "XXXL" );
 static character_creator_uistate cc_uistate;
 
 // Whether or not use Outfit (M) at character creation
-static bool outfit = true;
+static bool &outfit = ccb::domains::character::chargen_outfit_gender();
 
 static constexpr int RANDOM_START_LOC_ENTRY = INT_MIN;
 
@@ -164,8 +162,7 @@ static void draw_colored_text_wrap( const std::string &original_text, nc_color c
 
 static bool cities_enabled()
 {
-    options_manager::options_container &wopts = world_generator->active_world->WORLD_OPTIONS;
-    return wopts["CITY_SIZE"].getValue() != "0";
+    return ccb::domains::character::chargen_cities_enabled();
 }
 
 static void draw_spacer()
@@ -346,149 +343,6 @@ static void set_stat_base( avatar &u, character_stat stat, int amt )
     }
 }
 
-static int stat_point_pool()
-{
-    return 4 * 8 + get_option<int>( "INITIAL_STAT_POINTS" );
-}
-
-int character_creation_stat_cost( int stat )
-{
-    return stat + std::max( 0, stat - HIGH_STAT );
-}
-
-static int stat_points_used( const Character &u )
-{
-    int used = 0;
-    for( int stat : {
-             u.get_str_base(), u.get_dex_base(), u.get_int_base(), u.get_per_base()
-         } ) {
-        used += character_creation_stat_cost( stat );
-    }
-    return used;
-}
-
-static int trait_point_pool()
-{
-    return get_option<int>( "INITIAL_TRAIT_POINTS" );
-}
-static int trait_points_used( const Character &u )
-{
-    int used = 0;
-    for( trait_id cur_trait : u.get_mutations( true ) ) {
-        bool locked = get_scenario()->is_locked_trait( cur_trait )
-                      || u.identity().prof->is_locked_trait( cur_trait );
-        for( const profession *hobby : u.identity().hobbies ) {
-            locked = locked || hobby->is_locked_trait( cur_trait );
-        }
-        if( locked ) {
-            // The starting traits granted by scenarios, professions and hobbies cost nothing
-            continue;
-        }
-        const mutation_branch &mdata = cur_trait.obj();
-        used += mdata.points;
-    }
-    return used;
-}
-
-static int skill_point_pool()
-{
-    return get_option<int>( "INITIAL_SKILL_POINTS" );
-}
-
-int character_creation_skill_cost( int level )
-{
-    static constexpr std::array < int, 1 + MAX_SKILL > costs = {
-        0, 1, 1, 2, 4, 6, 9, 12, 16, 20, 25
-    };
-    return costs.at( std::clamp( level, 0, MAX_SKILL ) );
-}
-
-static int skill_points_used( const Character &u )
-{
-    int scenario = get_scenario()->point_cost();
-    int profession_points = u.identity().prof->point_cost();
-    int hobbies = 0;
-    for( const profession *hobby : u.identity().hobbies ) {
-        hobbies += hobby->point_cost();
-    }
-    int skills = 0;
-    for( const Skill &sk : Skill::skills ) {
-        int skill_level = u.get_skill_level( sk.ident() );
-        skills += character_creation_skill_cost( skill_level );
-    }
-    return scenario + profession_points + hobbies + skills;
-}
-
-point_pool_status::point_pool_status( const Character &u ):
-    pure_stat_points( stat_point_pool() - stat_points_used( u ) ),
-    pure_trait_points( trait_point_pool() - trait_points_used( u ) ),
-    pure_skill_points( skill_point_pool() - skill_points_used( u ) ),
-    stat_points_left( pure_stat_points + std::min( 0, pure_trait_points + std::min( 0,
-            pure_skill_points ) ) ),
-    trait_points_left( pure_stat_points + pure_trait_points + std::min( 0, pure_skill_points ) ),
-    skill_points_left( pure_stat_points + pure_trait_points + pure_skill_points )
-{
-}
-
-int point_pool_status::one_pool_points_left() const
-{
-    return pure_stat_points + pure_trait_points + pure_skill_points;
-}
-
-int point_pool_status::spendable_points( pool_type pool ) const
-{
-    switch( pool ) {
-        case pool_type::ONE_POOL:
-            return one_pool_points_left();
-        case pool_type::MULTI_POOL:
-            return skill_points_left;
-        case pool_type::FREEFORM:
-        case pool_type::TRANSFER:
-            return 0;
-    }
-    return 0;
-}
-
-bool point_pool_status::has_unspent_points() const
-{
-    return one_pool_points_left() > 0;
-}
-
-point_pool_error point_pool_status::get_error( pool_type pool ) const
-{
-    if( pool == pool_type::ONE_POOL ) {
-        return one_pool_points_left() < 0 ? point_pool_error::TOTAL : point_pool_error::NONE;
-    }
-    if( pool == pool_type::MULTI_POOL ) {
-        if( skill_points_left < 0 ) {
-            return point_pool_error::TOTAL;
-        }
-        if( trait_points_left < 0 ) {
-            return point_pool_error::TRAIT;
-        }
-        if( stat_points_left < 0 ) {
-            return point_pool_error::STAT;
-        }
-    }
-    return point_pool_error::NONE;
-}
-
-bool point_pool_status::is_valid( pool_type pool ) const
-{
-    return get_error( pool ) == point_pool_error::NONE;
-}
-
-std::vector<pool_type> allowed_point_pools( const std::string &world_option )
-{
-    if( world_option == "any" ) {
-        return { pool_type::FREEFORM, pool_type::MULTI_POOL, pool_type::ONE_POOL };
-    }
-    if( world_option == "multi_pool" ) {
-        return { pool_type::MULTI_POOL };
-    }
-    return { pool_type::FREEFORM };
-}
-
 static std::string point_pool_name( pool_type pool )
 {
     switch( pool ) {
@@ -545,43 +399,6 @@ static std::string point_pool_status_text( const Character &u, pool_type pool )
     return std::string();
 }
 
-static bool legacy_point_pool( pool_type pool )
-{
-    return pool == pool_type::ONE_POOL || pool == pool_type::MULTI_POOL;
-}
-
-int character_creation_stat_max( pool_type pool )
-{
-    return legacy_point_pool( pool ) ? CHARACTER_CREATOR_LEGACY_STAT_MAX : CHARACTER_STAT_MAX;
-}
-
-int character_creation_adjust_skill( pool_type pool, int level, int change )
-{
-    if( change == 0 ) {
-        return level;
-    }
-    int result = level + ( change > 0 ? 1 : -1 );
-    if( legacy_point_pool( pool ) ) {
-        if( change > 0 && level == 0 ) {
-            result = 2;
-        } else if( change < 0 && level == 2 ) {
-            result = 0;
-        }
-    }
-    return std::clamp( result, MIN_SKILL, MAX_SKILL );
-}
-
-int character_creation_normalize_skill( pool_type pool, int level )
-{
-    const int clamped = std::clamp( level, MIN_SKILL, MAX_SKILL );
-    return legacy_point_pool( pool ) && clamped == 1 ? 2 : clamped;
-}
-
-bool character_creation_trait_limit_allows( int selected_points, int added_points, int maximum )
-{
-    return selected_points + added_points <= maximum;
-}
-
 static std::pair<int, int> selected_trait_points( const Character &u )
 {
     int positive = 0;
@@ -603,32 +420,6 @@ static std::pair<int, int> selected_trait_points( const Character &u )
     return { positive, negative };
 }
 
-// Toggle this trait and all prereqs, removing upgrades on removal
-void ccb::domains::character::toggle_trait_deps( Character &char_self,  const trait_id &tr, const std::string &variant )
-{
-    static const int depth_max = 10;
-    const mutation_branch &mdata = tr.obj();
-    if( mdata.category.empty() || mdata.startingtrait ) {
-        char_self.toggle_trait( tr, variant );
-    } else if( !char_self.has_trait( tr ) ) {
-        int rc = 0;
-        while( !char_self.has_trait( tr ) && rc < depth_max ) {
-            const mutation_variant *chosen_var = variant.empty() ? nullptr : tr->variant( variant );
-            char_self.mutate_towards( tr, chosen_var );
-            rc++;
-        }
-    } else if( char_self.has_trait( tr ) ) {
-        for( const auto &addition : ccb::domains::character::get_addition_traits( char_self,  tr ) ) {
-            char_self.unset_mutation( addition );
-        }
-        for( const auto &lower : ccb::domains::character::get_lower_traits( char_self,  tr ) ) {
-            char_self.unset_mutation( lower );
-        }
-        char_self.unset_mutation( tr );
-    }
-    ccb::domains::character::calc_mutation_levels( char_self );
-}
-
 static std::optional<std::string> query_for_template_name();
 static void reset_scenario( avatar &u, const scenario *scen );
 
@@ -647,15 +438,6 @@ class ma_style_callback : public uilist_callback
         bool key( const input_context &ctxt, const input_event &event, int entnum, uilist *menu ) override;
         ~ma_style_callback() override = default;
 };
-
-void ccb::domains::character::pick_name( Character &char_self,  bool bUseDefault )
-{
-    if( bUseDefault && !get_option<std::string>( "DEF_CHAR_NAME" ).empty() && char_self.capabilities().requires_prompts ) {
-        char_self.identity().name = get_option<std::string>( "DEF_CHAR_NAME" );
-    } else {
-        char_self.identity().name = SNIPPET.expand( char_self.identity().male ? "<male_full_name>" : "<female_full_name>" );
-    }
-}
 
 static matype_id choose_ma_style( const character_type type, const std::vector<matype_id> &styles,
                                   const avatar &u )
@@ -694,336 +476,6 @@ static matype_id choose_ma_style( const character_type type, const std::vector<m
         if( query_yn( string_format( _( "Use the %s style?" ), selected.obj().name ) ) ) {
             return selected;
         }
-    }
-}
-
-void Character::randomize( const bool random_scenario, bool play_now )
-{
-    const int max_trait_points = get_option<int>( "MAX_TRAIT_POINTS" );
-    // Reset everything to the defaults to have a clean state.
-    reset_for_chargen();
-
-    bool gender_selection = one_in( 2 );
-    identity_.male = gender_selection;
-    if( one_in( 10 ) ) {
-        outfit = !gender_selection;
-    } else {
-        outfit = gender_selection;
-    }
-    if( !MAP_SHARING::isSharing() ) {
-        play_now ? ccb::domains::character::pick_name( *this ) : ccb::domains::character::pick_name( *this,  true );
-    } else {
-        identity_.name = MAP_SHARING::getUsername();
-    }
-    ccb::domains::character::randomize_height( *this );
-    ccb::domains::character::randomize_blood( *this );
-    ccb::domains::character::randomize_heartrate( *this );
-    // NOTE: do not query overmap settings here: the overmap must only be
-    // generated after the world seed is set (see main_menu::new_character_tab).
-    // Use the same world-option check as the rest of the character UI.
-    bool cities_on = cities_enabled();
-    if( random_scenario ) {
-        std::vector<const scenario *> scenarios;
-        for( const scenario &scen : scenario::get_all() ) {
-            if( !scen.has_flag( flag_CHALLENGE ) && !scen.scen_is_blacklisted() &&
-                ( !scen.has_flag( flag_CITY_START ) || cities_on ) && scen.can_pick().success() ) {
-                scenarios.emplace_back( &scen );
-            }
-        }
-        const scenario *selected_scenario = random_entry( scenarios );
-        if( selected_scenario ) {
-            set_scenario( selected_scenario );
-        } else {
-            debugmsg( "Failed randomizing scenario - no entries matching requirements." );
-        }
-    }
-
-    const scenario *scenario_from = capabilities().requires_prompts ? get_scenario() : scenario::generic();
-    identity_.prof = scenario_from->weighted_random_profession( is_npc() );
-    identity_.play_name_suffix = identity_.prof->gender_appropriate_name( identity_.male );
-    ccb::domains::character::zero_all_skills( *this );
-
-    identity_.init_age = rng( this->identity().prof->age_lower, this->identity().prof->age_upper );
-    // random NPCs have a special minimum age
-    if( identity_.init_age < NPC_RAND_AGE_MIN ) {
-        identity_.init_age = NPC_RAND_AGE_MIN ;
-    }
-
-
-    identity_.start_outskirts = true;
-    identity_.starting_city = std::nullopt;
-    identity_.world_origin = std::nullopt;
-    identity_.random_start_location = true;
-
-    set_str_base( rng( 6, HIGH_STAT - 2 ) );
-    set_dex_base( rng( 6, HIGH_STAT - 2 ) );
-    set_int_base( rng( 6, HIGH_STAT - 2 ) );
-    set_per_base( rng( 6, HIGH_STAT - 2 ) );
-
-    set_body();
-    ccb::domains::character::randomize_hobbies( *this );
-    if( is_npc() ) {
-        const trait_id background = identity_.prof->pick_background();
-        if( !background.is_empty() ) {
-            set_mutation( background );
-        }
-    }
-
-    int num_gtraits = 0;
-    int num_btraits = 0;
-    int tries = 0;
-    ccb::domains::character::add_traits( *this ); // adds mandatory profession/scenario traits.
-    for( const trait_id &mut : get_mutations() ) {
-        const mutation_branch &mut_info = mut.obj();
-        if( mut_info.profession ) {
-            continue;
-        }
-        // Scenario/profession traits do not cost any points, but they are counted toward
-        // the limit (MAX_TRAIT_POINTS)
-        if( mut_info.points >= 0 ) {
-            num_gtraits += mut_info.points;
-        } else {
-            num_btraits -= mut_info.points;
-        }
-    }
-
-    /* The loops variable is used to prevent the algorithm running in an infinite loop */
-    for( int loops = 0; loops <= 100000; loops++ ) {
-        point_pool_status p( *this );
-        bool is_valid = p.stat_points_left >= 0 && p.trait_points_left >= 0 && p.skill_points_left >= 0;
-        if( is_valid && rng( -3, 20 ) <= p.skill_points_left ) {
-            break;
-        }
-        trait_id rn;
-        if( num_btraits < max_trait_points && one_in( 3 ) ) {
-            tries = 0;
-            do {
-                rn = ccb::domains::character::random_bad_trait( *this );
-                tries++;
-            } while( ( has_trait( rn ) || num_btraits - rn->points > max_trait_points ) &&
-                     tries < 5 );
-
-            if( tries < 5 && !ccb::domains::character::has_conflicting_trait( *this,  rn ) ) {
-                ccb::domains::character::toggle_trait_deps( *this,  rn );
-                num_btraits -= rn->points;
-            }
-        } else {
-            switch( rng( 1, 4 ) ) {
-                case 1:
-                    if( get_str_base() > 5 ) {
-                        set_str_base( get_str_base() - 1 );
-                    }
-                    break;
-                case 2:
-                    if( get_dex_base() > 5 ) {
-                        set_dex_base( get_dex_base() - 1 );
-                    }
-                    break;
-                case 3:
-                    if( get_int_base() > 5 ) {
-                        set_int_base( get_int_base() - 1 );
-                    }
-                    break;
-                case 4:
-                    if( get_per_base() > 5 ) {
-                        set_per_base( get_per_base() - 1 );
-                    }
-                    break;
-            }
-        }
-    }
-
-    for( int loops = 0;
-         point_pool_status( *this ).has_unspent_points() && loops <= 100000;
-         loops++ ) {
-        point_pool_status p( *this );
-        const bool allow_stats = p.stat_points_left > 0;
-        const bool allow_traits = p.trait_points_left > 0 && num_gtraits < max_trait_points;
-        int r = rng( 1, 9 );
-        trait_id rn;
-        switch( r ) {
-            case 1:
-            case 2:
-            case 3:
-            case 4:
-                if( allow_traits ) {
-                    rn = ccb::domains::character::random_good_trait( *this );
-                    const mutation_branch &mdata = rn.obj();
-                    if( !has_trait( rn ) && p.trait_points_left >= mdata.points &&
-                        num_gtraits + mdata.points <= max_trait_points && !ccb::domains::character::has_conflicting_trait( *this,  rn ) ) {
-                        ccb::domains::character::toggle_trait_deps( *this,  rn );
-                        num_gtraits += mdata.points;
-                    }
-                    break;
-                }
-                [[fallthrough]];
-            case 5:
-                if( allow_stats ) {
-                    switch( rng( 1, 4 ) ) {
-                        case 1:
-                            set_str_base( get_str_base() + 1 );
-                            break;
-                        case 2:
-                            set_dex_base( get_dex_base() + 1 );
-                            break;
-                        case 3:
-                            set_int_base( get_int_base() + 1 );
-                            break;
-                        case 4:
-                            set_per_base( get_per_base() + 1 );
-                            break;
-                    }
-                    break;
-                }
-                [[fallthrough]];
-            case 6:
-            case 7:
-            case 8:
-            case 9:
-                const skill_id aSkill = Skill::random_skill();
-                const int level = get_skill_level( aSkill );
-
-                if( level < p.skill_points_left && level < MAX_SKILL && loops > 10000 ) {
-                    // For balance reasons, increasing a skill from level 0 gives you 1 extra level for free
-                    set_skill_level( aSkill, ( level == 0 ? 2 : level + 1 ) );
-                }
-                break;
-        }
-    }
-
-    ccb::domains::character::randomize_cosmetics( *this );
-
-    // Restart cardio accumulator
-    ccb::domains::character::reset_cardio_acc( *this );
-
-    if( is_npc() ) {
-        for( const trait_and_var &cur : trait_group::traits_from( Trait_group_NPC_starting_traits ) ) {
-            if( !ccb::domains::character::has_conflicting_trait( *this,  cur.trait ) ) {
-                set_mutation( cur.trait, cur.trait->variant( cur.variant ) );
-            }
-        }
-        as_npc()->randomize_personality();
-        as_npc()->generate_personality_traits();
-        initialize();
-        ccb::domains::character::add_profession_items( *this );
-        as_npc()->catchup_skills();
-    }
-}
-
-void ccb::domains::character::add_profession_items( Character &char_self,  bool identify_books )
-{
-    // Our profession should not be a hobby
-    if( char_self.identity().prof->is_hobby() ) {
-        return;
-    }
-
-    std::list<item> prof_items = char_self.identity().prof->items( outfit, char_self.get_mutations() );
-    std::list<item> try_adding_again;
-
-    auto attempt_add_items = [&char_self, identify_books]( std::list<item> &prof_items,
-    std::list<item> &failed_to_add ) {
-        for( item &it : prof_items ) {
-            if( it.has_flag( json_flag_WET ) ) {
-                it.active = true;
-                it.item_counter = 450; // Give it some time to dry off
-            }
-
-            item_location success;
-            item *wield_or_wear = nullptr;
-            // TODO: debugmsg if food that isn't a seed is inedible
-            if( it.has_flag( json_flag_no_auto_equip ) ) {
-                it.unset_flag( json_flag_no_auto_equip );
-                success = char_self.try_add( it, nullptr, nullptr, false );
-            } else if( it.has_flag( json_flag_auto_wield ) ) {
-                it.unset_flag( json_flag_auto_wield );
-                if( !char_self.has_wield_conflicts( it ) ) {
-                    char_self.wield( it );
-                    wield_or_wear = &it;
-                    success = item_location( char_self, wield_or_wear );
-                } else {
-                    success = char_self.try_add( it, nullptr, nullptr, false );
-                }
-            } else if( it.is_armor() ) {
-                if( char_self.can_wear( it ).success() ) {
-                    char_self.wear_item( it, false, false );
-                    wield_or_wear = &it;
-                    success = item_location( char_self, wield_or_wear );
-                } else {
-                    success = char_self.try_add( it, nullptr, nullptr, false );
-                }
-            } else {
-                success = char_self.try_add( it, nullptr, nullptr, false );
-            }
-
-            if( it.is_book() && identify_books && char_self.capabilities().requires_prompts ) {
-                char_self.identify( it );
-            }
-
-            if( !success ) {
-                failed_to_add.emplace_back( it );
-            }
-        }
-    };
-
-    //storage items may not be added first, so a second attempt is needed
-    attempt_add_items( prof_items, try_adding_again );
-    if( !try_adding_again.empty() ) {
-        prof_items.clear();
-        attempt_add_items( try_adding_again, prof_items );
-        //if there's one item left that still can't be added, attempt to wield it
-        if( prof_items.size() == 1 ) {
-            item last_item = prof_items.front();
-            if( !char_self.has_wield_conflicts( last_item ) ) {
-                bool success_wield = char_self.wield( last_item );
-                if( success_wield ) {
-                    prof_items.pop_front();
-                }
-            }
-        }
-    }
-
-    ccb::domains::character::recalc_sight_limits( char_self );
-    char_self.calc_encumbrance();
-}
-
-void ccb::domains::character::randomize_hobbies( Character &char_self )
-{
-    char_self.identity().hobbies.clear();
-    std::vector<profession_id> choices = get_scenario()->permitted_hobbies( char_self.is_npc() );
-    choices.erase( std::remove_if( choices.begin(), choices.end(),
-    [&char_self]( const string_id<profession> &hobby ) {
-        return !char_self.identity().prof->allows_hobby( hobby );
-    } ), choices.end() );
-    if( choices.empty() ) {
-        debugmsg( "Why would you blacklist all hobbies?" );
-        choices = profession::get_all_hobbies();
-    };
-
-    int random = rng( 0, 5 );
-
-    if( random >= 1 ) {
-        ccb::domains::character::add_random_hobby( char_self,  choices );
-    }
-    if( random >= 3 ) {
-        ccb::domains::character::add_random_hobby( char_self,  choices );
-    }
-    if( random >= 5 ) {
-        ccb::domains::character::add_random_hobby( char_self,  choices );
-    }
-}
-
-void ccb::domains::character::add_random_hobby( Character &char_self,  std::vector<profession_id> &choices )
-{
-    if( choices.empty() ) {
-        return;
-    }
-
-    const profession_id hobby = random_entry_removed( choices );
-    char_self.identity().hobbies.insert( &*hobby );
-
-    // Add or remove traits from hobby
-    for( const trait_and_var &cur : hobby->get_locked_traits() ) {
-        char_self.toggle_trait( cur.trait );
     }
 }
 
@@ -1119,113 +571,6 @@ bool avatar::create( character_type type, const std::string &tempname )
     initialize( type );
 
     return true;
-}
-
-void Character::initialize( bool learn_recipes )
-{
-    ccb::domains::character::recalc_hp( *this );
-
-    if( has_trait( trait_SMELLY ) ) {
-        body_state_.scent = 800;
-    }
-    if( has_trait( trait_WEAKSCENT ) ) {
-        body_state_.scent = 300;
-    }
-
-    set_wielded_item( item() );
-
-    // Grab skills from profession and increment level
-    // We want to do this before the recipes
-    for( const profession::StartingSkill &e : identity_.prof->skills() ) {
-        ccb::domains::character::mod_skill_level( *this,  e.first, e.second );
-    }
-
-    ccb::domains::character::set_skills_from_hobbies( *this );
-
-    // setup staring bank money
-    identity_.cash = identity_.prof->starting_cash().value_or( rng( -200000, 200000 ) );
-
-    ccb::domains::character::randomize_heartrate( *this );
-
-    //set stored kcal to a normal amount for your height
-    set_stored_kcal( get_healthy_kcal() );
-    if( has_trait( trait_XS ) ) {
-        set_stored_kcal( std::floor( get_stored_kcal() / 5 ) );
-    }
-    if( has_trait( trait_XXXL ) ) {
-        set_stored_kcal( std::floor( get_stored_kcal() * 5 ) );
-    }
-
-    if( learn_recipes ) {
-        for( const auto &e : recipe_dict ) {
-            const recipe &r = e.second;
-            if( !r.is_practice() && !r.has_flag( flag_SECRET ) && !knows_recipe( &r ) &&
-                has_recipe_requirements( r ) ) {
-                learn_recipe( &r );
-            }
-        }
-    }
-
-    std::vector<addiction> prof_addictions = identity_.prof->addictions();
-    for( const addiction &iter : prof_addictions ) {
-        metabolism_.addictions.push_back( iter );
-    }
-
-    for( const profession *profession : identity_.hobbies ) {
-        std::vector<addiction> hobby_addictions = profession->addictions();
-        for( const addiction &iter : hobby_addictions ) {
-            metabolism_.addictions.push_back( iter );
-        }
-    }
-
-    for( const bionic_id &bio : identity_.prof->CBMs() ) {
-        add_bionic( bio );
-    }
-
-    ccb::domains::character::set_bionics_from_hobbies( *this );
-    // Adjust current energy level to maximum
-    set_power_level( get_max_power_level() );
-
-    // Add profession proficiencies
-    for( const proficiency_id &pri : identity_.prof->proficiencies() ) {
-        add_proficiency( pri );
-    }
-
-    // Add profession recipes
-    for( const recipe_id &id : identity_.prof->recipes() ) {
-        const recipe &r = recipe_dictionary::get_craft( id->result() );
-        learn_recipe( &r );
-    }
-
-    identity_.prof->learn_spells( *this );
-
-    // Also learn spells from hobbies
-    for( const profession *profession : identity_.hobbies ) {
-        profession->learn_spells( *this );
-    }
-
-    // Add hobby proficiencies
-    ccb::domains::character::set_proficiencies_from_hobbies( *this );
-
-    // Add hobby recipes
-    ccb::domains::character::set_recipes_from_hobbies( *this );
-
-    // Activate some mutations right from the start.
-    for( const trait_id &mut : get_mutations() ) {
-        const mutation_branch &branch = mut.obj();
-        if( branch.starts_active ) {
-            body_state_.cached_mutations[mut].powered = true;
-        }
-    }
-    body_state_.trait_flag_cache.clear();
-
-    // Ensure that persistent morale effects (e.g. Optimist) are present at the start.
-    ccb::domains::character::apply_persistent_morale( *this );
-
-    // Restart cardio accumulator
-    ccb::domains::character::reset_cardio_acc( *this );
-
-    recalc_speed_bonus();
 }
 
 void avatar::initialize( character_type type )
@@ -2397,56 +1742,6 @@ void draw_starting_city( const avatar &you )
 }
 
 } // namespace char_creation
-
-std::vector<trait_id> ccb::domains::character::get_base_traits( const Character &char_self )
-{
-    return std::vector<trait_id>( char_self.body_state().my_traits.begin(), char_self.body_state().my_traits.end() );
-}
-
-void ccb::domains::character::add_traits( Character &char_self )
-{
-    {
-        for( const trait_and_var &tr : char_self.identity().prof->get_locked_traits() ) {
-            if( !char_self.has_trait( tr.trait ) ) {
-                ccb::domains::character::toggle_trait_deps( char_self,  tr.trait );
-            }
-        }
-        for( const trait_id &tr : get_scenario()->get_locked_traits() ) {
-            if( !char_self.has_trait( tr ) ) {
-                ccb::domains::character::toggle_trait_deps( char_self,  tr );
-            }
-        }
-    }
-}
-
-trait_id ccb::domains::character::random_good_trait( Character &char_self )
-{
-    return ccb::domains::character::get_random_trait( char_self,  [&char_self]( const mutation_branch & mb ) {
-        return mb.points > 0 && ( mb.chargen_allow_npc || char_self.capabilities().requires_prompts );
-    } );
-}
-
-trait_id ccb::domains::character::random_bad_trait( Character &char_self )
-{
-    return ccb::domains::character::get_random_trait( char_self,  [&char_self]( const mutation_branch & mb ) {
-        return mb.points < 0 &&
-               ( ( !char_self.capabilities().requires_prompts && mb.chargen_allow_npc ) ||
-                 ( char_self.capabilities().requires_prompts && mb.random_start_allowed ) );
-    } );
-}
-
-trait_id ccb::domains::character::get_random_trait( Character & /*char_self*/, const std::function<bool( const mutation_branch & )> &func )
-{
-    std::vector<trait_id> vTraits;
-
-    for( const mutation_branch &traits_iter : mutation_branch::get_all() ) {
-        if( func( traits_iter ) && get_scenario()->traitquery( traits_iter.id ) ) {
-            vTraits.push_back( traits_iter.id );
-        }
-    }
-
-    return random_entry( vTraits );
-}
 
 std::optional<std::string> query_for_template_name()
 {

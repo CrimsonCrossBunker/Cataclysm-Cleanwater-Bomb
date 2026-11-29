@@ -9,8 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "domains/dialogue/trade_types.h"
 #include "item_location.h"
-#include "legacy_frontends/menus/trade_ui.h"
 #include "units.h"
 
 constexpr char const *VAR_TRADE_IGNORE = "trade_ignore";
@@ -57,12 +57,18 @@ bool pay_npc( npc &np, Character &payer, int cost );
 int bionic_install_price( Character &installer, Character &patient, item_location const &bionic );
 int adjusted_price( item const *it, int amount, Character const &buyer, Character const &seller );
 int trading_price( Character const &buyer, Character const &seller,
-                   trade_selector::entry_t const &it );
+                   trade_entry_t const &it );
 int trading_price_for_order( Character const &buyer, Character const &seller,
                              item const &it, int count );
 int calc_npc_owes_you( const npc &np, int your_balance );
 bool npc_will_accept_trade( npc const &np, int your_balance );
-bool npc_can_fit_items( npc const &np, trade_selector::select_t const &to_trade );
+bool npc_can_fit_items( npc const &np, trade_select_t const &to_trade );
+bool npc_passes_trade_filter( const npc &np, const item &it, const Character &seller );
+bool is_item_shown_in_trade( const Character &owner, const Character &counterparty,
+                             const item_location &loc );
+std::string get_trade_item_denial( const Character &owner, const Character &counterparty,
+                                   const item_location &loc );
+trade_item_locations get_trade_item_locations( Character &you, npc &trader );
 void update_npc_owed( npc &np, int your_balance, int your_sale_value );
 int cash_to_favor( const npc &, int cash );
 
@@ -83,11 +89,11 @@ struct trade_terms {
 // Callers supply locations from the merchant's and player's current trade
 // lists. The engine checks the exact quantities, prices and account.
 std::optional<trade_terms> quote_trade( const Character &player, const npc &trader,
-                                        const trade_selector::select_t &sales,
-                                        const trade_selector::select_t &purchases,
+                                        const trade_select_t &sales,
+                                        const trade_select_t &purchases,
                                         int service_cost, bool use_bank );
-bool commit_trade( Character &player, npc &trader, const trade_selector::select_t &sales,
-                   const trade_selector::select_t &purchases, int service_cost, bool use_bank,
+bool commit_trade( Character &player, npc &trader, const trade_select_t &sales,
+                   const trade_select_t &purchases, int service_cost, bool use_bank,
                    const trade_terms &confirmed,
                    std::vector<tripoint_abs_ms> *changed_tiles = nullptr,
                    const std::function<void()> &after_settlement = {} );

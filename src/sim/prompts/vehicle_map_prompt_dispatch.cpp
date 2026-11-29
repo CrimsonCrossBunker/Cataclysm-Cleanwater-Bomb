@@ -443,13 +443,6 @@ std::string query_blended_omt_colorized_name(
     return {};
 }
 
-void update_avatar_map_memory( map &here, avatar &you )
-{
-    if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->update_avatar_map_memory( here, you );
-    }
-}
-
 void place_construction_ui( const std::vector<std::string> &group_ids )
 {
     if( active_scripted_prompt_driver() != nullptr ) {

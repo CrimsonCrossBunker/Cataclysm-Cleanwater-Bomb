@@ -372,7 +372,7 @@ static int vehicle_part_service_labor_cost( const std::map<skill_id, int> &skill
 
 static std::vector<vehicle_part_install_candidate> vehicle_part_sources(
     avatar &player_character, npc &mechanic, const vpart_info &part,
-    const time_duration &install_time, const trade_ui::item_locations_t &trade_items )
+    const time_duration &install_time, const trade_item_locations &trade_items )
 {
     std::vector<vehicle_part_install_candidate> candidates;
     const int labor_cost = vehicle_part_service_labor_cost(
@@ -574,7 +574,7 @@ void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_char
 
 void execute_vehicle_part_install_service( map &here, npc &p, avatar &player_character,
         vehicle &veh, const std::string &vehicle_snapshot,
-        const trade_ui::item_locations_t &trade_items, const vpart_id &part_id, bool batch,
+        const trade_item_locations &trade_items, const vpart_id &part_id, bool batch,
         const point_rel_ms &mount, const std::vector<point_rel_ms> &batch_mounts,
         int mount_level )
 {

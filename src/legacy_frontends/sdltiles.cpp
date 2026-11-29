@@ -120,7 +120,6 @@ std::unique_ptr<cataimgui::client> imclient;
     #include "android_imgui_touch.h"
     #include "input_context_actions.h"
     #include "inventory.h"
-    #include "map.h"
     #include "vehicle.h"
     #include "vpart_position.h"
     #include "worldfactory.h"
@@ -8688,11 +8687,6 @@ void to_overmap_font_dimension( int &w, int &h )
     }
     w = ( w * fontwidth ) / divisor_w;
     h = ( h * fontheight ) / divisor_h;
-}
-
-bool is_draw_tiles_mode()
-{
-    return use_tiles;
 }
 
 bool catacurses::supports_256_colors()

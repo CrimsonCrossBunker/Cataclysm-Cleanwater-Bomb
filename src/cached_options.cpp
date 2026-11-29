@@ -1,4 +1,5 @@
 #include "cached_options.h"
+#include "output.h"
 #include "units.h"
 
 bool keycode_mode;
@@ -35,6 +36,15 @@ namespace cata::options
 std::vector<std::string> damage_indicators;
 mouse_t mouse;
 } // namespace cata::options
+
+bool is_draw_tiles_mode()
+{
+#if defined(TILES)
+    return use_tiles;
+#else
+    return false;
+#endif
+}
 
 #ifndef CATA_IN_TOOL
     error_log_format_t error_log_format = error_log_format_t::human_readable;

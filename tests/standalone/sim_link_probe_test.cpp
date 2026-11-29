@@ -94,9 +94,11 @@ void verify_non_popup_defaults_without_frontends()
     assert( ccb::sim::session::computer_terminal_window_width( nullptr ) == 78 );
     assert( ccb::sim::session::computer_terminal_window_height( nullptr ) == 22 );
 
-    // Unregistered runtime bridge defaults: non-blocking safe fallbacks.
-    assert( !ccb::sim::session::is_debug_character() );
-    assert( !ccb::sim::session::widget_id_is_valid( "probe_widget" ) );
+    // Unregistered platform runtime bridge defaults: non-blocking safe fallbacks.
+    ccb::sim::session::sync_music_volume();
+    assert( ccb::sim::session::android_get_jni_env() == nullptr );
+    assert( ccb::sim::session::android_get_activity() == nullptr );
+    ccb::sim::session::android_handle_extra_buttons();
 }
 
 } // namespace

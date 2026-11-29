@@ -243,6 +243,10 @@ class mod_manager
         std::vector<mod_id> usable_mods;
 
         void set_usable_mods();
+
+    public:
+        static std::optional<mod_id> find_mod_conflict( const mod_id &checked_mod,
+                const std::vector<mod_id> &active_list );
 };
 
 class mod_ui

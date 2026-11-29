@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "legacy_frontends/menus/editmap.h"
+#include "domains/map/editmap_types.h"
 #include "enums.h"
 #include "flat_set.h"
 #include "item_location.h"
@@ -19,6 +19,31 @@
 constexpr int DEFAULT_TILESET_ZOOM = 16;
 
 class item;
+class tinymap;
+
+enum class inventory_uimode : int {
+    categories = 0,
+    hierarchy,
+    last,
+};
+
+template<>
+struct enum_traits<inventory_uimode> {
+    static constexpr inventory_uimode last = inventory_uimode::last;
+};
+
+struct inventory_selector_save_state {
+    public:
+        inventory_uimode uimode = inventory_uimode::categories;
+
+        void serialize( JsonOut &json ) const;
+        void deserialize( JsonObject const &jo );
+};
+
+extern inventory_selector_save_state inventory_sel_default_state;
+extern inventory_selector_save_state inventory_ui_default_state;
+extern inventory_selector_save_state pickup_sel_default_state;
+extern inventory_selector_save_state pickup_ui_default_state;
 
 struct advanced_inv_pane_save_state {
     public:

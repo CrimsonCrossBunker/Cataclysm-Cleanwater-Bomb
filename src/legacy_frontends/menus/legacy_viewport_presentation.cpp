@@ -28,6 +28,7 @@
 #include "monster.h"
 #include "mp_gamestate.h"
 #include "output.h"
+#include "sdlsound.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "string_formatter.h"
 #include "translations.h"
@@ -476,6 +477,9 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             computer_terminal_window *const win, const int left, const int top,
             const std::vector<std::pair<int, std::string>> &lines ) override {
             menus::refresh_computer_terminal_window( win, left, top, lines );
+        }
+        void sync_music_volume() override {
+            ::update_music_volume();
         }
 };
 

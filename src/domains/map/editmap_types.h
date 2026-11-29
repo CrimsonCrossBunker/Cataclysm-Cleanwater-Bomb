@@ -12,6 +12,8 @@
 class JsonObject;
 class JsonOut;
 
+constexpr int SELECTABLE_ACTIONS = 8;
+
 enum editmap_shapetype {
     editmap_point, editmap_rect, editmap_rect_filled, editmap_line, editmap_circle, editmap_shapetype_LAST
 };

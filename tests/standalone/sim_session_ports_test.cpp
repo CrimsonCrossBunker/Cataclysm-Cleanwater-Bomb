@@ -350,6 +350,11 @@ class MockSessionPromptPort final : public sp::ISessionPromptPort
             ++calls;
             last_option_cycled = option_name;
         }
+        bool prompt_worldgen_setup( sp::WorldgenPromptData &data ) override {
+            ++calls;
+            data.world_name = "mock_world";
+            return true;
+        }
 };
 
 class MockViewportPresentationPort final : public ss::IViewportPresentationPort
@@ -533,79 +538,29 @@ class MockViewportPresentationPort final : public ss::IViewportPresentationPort
             const std::vector<std::pair<int, std::string>> & ) override {
             ++draw_calls;
         }
+        void sync_music_volume() override {
+            ++draw_calls;
+        }
 };
 
 class MockLegacyRuntimeBridge final : public ss::ILegacyRuntimeBridgePort
 {
     public:
         int calls = 0;
-        WORLD dummy_world;
+        int dummy_env = 1;
+        int dummy_activity = 2;
 
-        void wf_init( worldfactory & /*wf*/ ) override {
-            ++calls;
-        }
-        WORLD *wf_make_new_world_prompt( worldfactory &, bool, const std::string & ) override { return &dummy_world; }
-        WORLD *wf_make_new_world_special( worldfactory &, int ) override { return &dummy_world; }
-        WORLD *wf_make_new_world_named(
-            worldfactory &, const std::string &, const std::vector<std::string> & ) override { return &dummy_world; }
-        WORLD *wf_make_new_world_mods(
-            worldfactory &, const std::vector<std::string> & ) override { return &dummy_world; }
-        void wf_set_active_world( worldfactory &, WORLD * ) override {}
-        void wf_save_last_world_info( const worldfactory & ) override {}
-        bool wf_delete_world( worldfactory &, const std::string &, bool ) override { return true; }
-        bool opt_save( const options_manager & ) override {
-            ++calls;
-            return true;
-        }
-        void opt_apply_mod_world_options( options_manager &, std::string_view, const void * ) override {}
-        void opt_restore_mod_world_options( options_manager & ) override {}
-        bool opt_copt_check_prerequisite( const void * ) override { return false; }
-        std::string opt_copt_get_group_name( const void * ) override { return "debug_group"; }
-        void opt_copt_set_prerequisites( void *, const std::string &, const std::vector<std::string> & ) override {}
-        void uistate_serialize( const uistatedata &, JsonOut & ) override {}
-        void uistate_deserialize( uistatedata &, const JsonObject & ) override {}
-        void character_initialize( Character &, bool ) override {}
-        void character_randomize( Character &, bool, bool ) override {}
-        void character_add_profession_items( Character &, bool ) override {}
-        std::string character_get_random_trait_id(
-            Character &, const std::function<bool( const mutation_branch & )> & ) override { return "TRAIT_MOCK"; }
-        void character_pick_name( Character &, bool ) override {}
-        generic_factory<widget> *widget_registry_ptr() override { return nullptr; }
-        bool widget_id_is_valid( const std::string &id ) override { return id == "w_ok"; }
-        const widget *widget_id_obj_ptr( const std::string & ) override { return nullptr; }
-        void widget_reset() override {}
-        const std::vector<widget> *widget_get_all_ptr() override { return nullptr; }
-        std::string widget_get_id_str( const widget & ) override { return "w_ok"; }
-        std::size_t widget_stage_condition( std::function<bool( const const_dialogue & )> ) override { return 9; }
-        void widget_make_reading_into(
-            const std::string &, const std::optional<std::string> &,
-            std::function<double( const const_dialogue & )> & ) override {}
-        void widget_set_platform_custom_handler( widget &, const std::string &, const std::string & ) override {}
-        void widget_append_sidebar_children(
-            widget &, const std::string &, const std::vector<std::string> & ) override {
-            ++calls;
-        }
-        std::vector<std::string> get_bodygraph_lines_bridged(
-            const Character &, const std::function<std::string( const bodygraph_part *, std::string )> &,
-            const std::string &, int, int, std::string_view ) override {
-            return { "head", "torso" };
-        }
-        bool is_debug_character() override {
-            return true;
-        }
-        void do_debug_quick_setup() override {
-            ++calls;
-        }
-        void export_save_archive_and_game_report() override {
-            ++calls;
-        }
         void *android_get_jni_env() override {
-            return nullptr;
+            ++calls;
+            return &dummy_env;
         }
         void *android_get_activity() override {
-            return nullptr;
+            ++calls;
+            return &dummy_activity;
         }
-        void android_handle_extra_buttons() override {}
+        void android_handle_extra_buttons() override {
+            ++calls;
+        }
 };
 
 void test_session_port_unregistered_and_scripted()
@@ -734,9 +689,10 @@ void test_presentation_and_runtime_bridge_ports()
     CHECK( ss::create_computer_terminal_window() == nullptr );
     CHECK( ss::computer_terminal_window_width( nullptr ) == 78 );
     CHECK( ss::computer_terminal_window_height( nullptr ) == 22 );
-    CHECK( !ss::opt_save( *static_cast<options_manager *>( nullptr ) ) );
-    CHECK( ss::opt_copt_check_prerequisite( nullptr ) );
-    CHECK( !ss::is_debug_character() );
+    ss::sync_music_volume();
+    CHECK( ss::android_get_jni_env() == nullptr );
+    CHECK( ss::android_get_activity() == nullptr );
+    ss::android_handle_extra_buttons();
 
     MockViewportPresentationPort vp;
     ss::register_viewport_presentation_port( &vp );
@@ -750,25 +706,17 @@ void test_presentation_and_runtime_bridge_ports()
     CHECK( ss::computer_terminal_window_width( term ) == 80 );
     CHECK( ss::computer_terminal_window_height( term ) == 25 );
     ss::destroy_computer_terminal_window( term );
+    ss::sync_music_volume();
+    CHECK( vp.draw_calls >= 2 );
     ss::register_viewport_presentation_port( nullptr );
     CHECK( ss::viewport_presentation_port() == nullptr );
 
     MockLegacyRuntimeBridge bridge;
     ss::register_legacy_runtime_bridge_port( &bridge );
-    worldfactory wf;
-    ss::wf_init( wf );
-    CHECK( ss::wf_make_new_world_named( wf, "w", { "dda" } ) == &bridge.dummy_world );
-    options_manager opts;
-    CHECK( ss::opt_save( opts ) );
-    CHECK( !ss::opt_copt_check_prerequisite( &opts ) );
-    CHECK( ss::opt_copt_get_group_name( &opts ) == "debug_group" );
-    widget w;
-    ss::widget_append_sidebar_children( w, "lua", { "c1" } );
-    avatar av;
-    CHECK( ss::get_bodygraph_lines_bridged( av, {} ).size() == 2 );
-    CHECK( ss::is_debug_character() );
-    ss::export_save_archive_and_game_report();
-    CHECK( bridge.calls == 4 );
+    CHECK( ss::android_get_jni_env() == &bridge.dummy_env );
+    CHECK( ss::android_get_activity() == &bridge.dummy_activity );
+    ss::android_handle_extra_buttons();
+    CHECK( bridge.calls == 3 );
     ss::register_legacy_runtime_bridge_port( nullptr );
     CHECK( ss::legacy_runtime_bridge_port() == nullptr );
 }

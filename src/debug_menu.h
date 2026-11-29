@@ -6,9 +6,11 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "coordinates.h"  // IWYU pragma: keep
 #include "debug_menu_types.h"  // IWYU pragma: export
+#include "type_id.h"
 
 class Character;
 class Creature;
@@ -42,6 +44,9 @@ void execute_action( debug_menu_index action );
 void open_console();
 
 void export_save_archive_and_game_report();
+void show_game_report();
+void normalize_body( Character &u );
+const std::vector<trait_id> &get_setup_traits();
 
 void do_debug_quick_setup();
 

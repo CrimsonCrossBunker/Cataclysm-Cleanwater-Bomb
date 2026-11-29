@@ -182,6 +182,7 @@ class IViewportPresentationPort
         virtual void refresh_computer_terminal_window(
             computer_terminal_window *win, int left, int top,
             const std::vector<std::pair<int, std::string>> &lines ) = 0;
+        virtual void sync_music_volume() = 0;
 };
 
 void register_viewport_presentation_port( IViewportPresentationPort *port ) noexcept;
@@ -299,6 +300,7 @@ int computer_terminal_window_height( const computer_terminal_window *win );
 void refresh_computer_terminal_window(
     computer_terminal_window *win, int left, int top,
     const std::vector<std::pair<int, std::string>> &lines );
+void sync_music_volume();
 
 } // namespace ccb::sim::session
 

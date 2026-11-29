@@ -18,7 +18,6 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "colony.h"
 #include "coordinates.h"
 #include "creature.h"
@@ -38,7 +37,6 @@
 #include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/creature_ui.h"
 #include "legacy_frontends/menus/input_popup.h"
-#include "item.h"
 #include "level_cache.h"
 #include "line.h"
 #include "map.h"
@@ -1625,66 +1623,6 @@ void editmap_ui::draw_select_menu()
             editmap_state.selected[i] = true;
         }
     }
-}
-
-void editmap_brush::serialize( JsonOut &json ) const
-{
-    json.start_object();
-    json.member( "origin", origin );
-    json.member( "target", target );
-    json.member( "selected_terrain", selected_terrain );
-    json.member( "selected_furniture", selected_furniture );
-    json.member( "selected_trap", selected_trap );
-    json.member( "selected_field", selected_field );
-    json.member( "selected_radiation", selected_radiation );
-    json.member( "drawing_terrain", drawing_terrain );
-    json.member( "drawing_furniture", drawing_furniture );
-    json.member( "drawing_trap", drawing_trap );
-    json.member( "drawing_field", drawing_field );
-    json.member( "drawing_radiation", drawing_radiation );
-    json.member( "selected_field_intensity", selected_field_intensity );
-    json.member( "shape_basic_brush", shape_basic_brush );
-    json.end_object();
-}
-
-void editmap_brush::deserialize( const JsonObject &jo )
-{
-    jo.read( "origin", origin );
-    jo.read( "target", target );
-    jo.read( "selected_terrain", selected_terrain );
-    jo.read( "selected_furniture", selected_furniture );
-    jo.read( "selected_trap", selected_trap );
-    jo.read( "selected_field", selected_field );
-    jo.read( "selected_radiation", selected_radiation );
-    jo.read( "drawing_terrain", drawing_terrain );
-    jo.read( "drawing_furniture", drawing_furniture );
-    jo.read( "drawing_trap", drawing_trap );
-    jo.read( "drawing_field", drawing_field );
-    jo.read( "drawing_radiation", drawing_radiation );
-    jo.read( "selected_field_intensity", selected_field_intensity );
-    jo.read( "shape_basic_brush", shape_basic_brush );
-}
-
-void editmap_uistate::serialize( JsonOut &json ) const
-{
-    json.start_object();
-    json.member( "brush", brush );
-    json.member( "mode", mode );
-    json.member( "advanced_info_toggle", advanced_info_toggle );
-    json.member( "blink", blink );
-    json.member( "run_post_process", run_post_process );
-    json.member( "fast_scroll", fast_scroll );
-    json.end_object();
-}
-
-void editmap_uistate::deserialize( const JsonObject &jo )
-{
-    jo.read( "brush", brush );
-    jo.read( "mode", mode );
-    jo.read( "advanced_info_toggle", advanced_info_toggle );
-    jo.read( "blink", blink );
-    jo.read( "run_post_process", run_post_process );
-    jo.read( "fast_scroll", fast_scroll );
 }
 
 void editmap_ui::draw_symbol_and_info( nc_color symbol_color, int symbol,

@@ -109,8 +109,8 @@ class npc_trade_session
 
         void refresh( Character &player, npc &trader, const map &here );
         std::optional<quote> price_order( Character &player, npc &trader, const map &here,
-                                          trade_selector::select_t &sales,
-                                          trade_selector::select_t &purchases ) const;
+                                          trade_select_t &sales,
+                                          trade_select_t &purchases ) const;
 };
 
 } // namespace cata_mp

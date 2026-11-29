@@ -24,6 +24,8 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
+#include "character.h"
+#include "game.h"
 #include "lua_platform_hooks.h"
 #include "character_attire.h"
 #include "character_action_guard.h"

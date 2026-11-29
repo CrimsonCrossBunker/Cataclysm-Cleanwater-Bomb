@@ -486,6 +486,41 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
             opts.save();
             add_msg( _( "Set %s to %s." ), opt.getMenuText(), opt.getValueName() );
         }
+
+        bool prompt_worldgen_setup( sp::WorldgenPromptData &data ) override {
+            if( !world_generator ) {
+                return false;
+            }
+            WORLD draft( data.world_name );
+            draft.active_mod_order.clear();
+            draft.active_mod_order.reserve( data.active_mod_ids.size() );
+            for( const std::string &mod_str : data.active_mod_ids ) {
+                draft.active_mod_order.emplace_back( mod_str );
+            }
+            for( const auto &[opt_name, opt_val] : data.world_option_values ) {
+                auto it = draft.WORLD_OPTIONS.find( opt_name );
+                if( it != draft.WORLD_OPTIONS.end() ) {
+                    it->second.setValue( opt_val );
+                }
+            }
+            const int rc = data.advanced_mode
+                           ? worldfactory_ui::show_worldgen_advanced( *world_generator, &draft )
+                           : worldfactory_ui::show_worldgen_basic( *world_generator, &draft );
+            if( rc < 0 ) {
+                return false;
+            }
+            data.world_name = draft.world_name;
+            data.active_mod_ids.clear();
+            data.active_mod_ids.reserve( draft.active_mod_order.size() );
+            for( const mod_id &mid : draft.active_mod_order ) {
+                data.active_mod_ids.push_back( mid.str() );
+            }
+            data.world_option_values.clear();
+            for( const auto &[opt_name, opt_obj] : draft.WORLD_OPTIONS ) {
+                data.world_option_values[opt_name] = opt_obj.getValue( true );
+            }
+            return true;
+        }
 };
 
 LegacySessionPromptPort session_port_instance;

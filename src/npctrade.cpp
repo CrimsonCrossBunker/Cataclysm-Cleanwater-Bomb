@@ -17,37 +17,52 @@
 #include <vector>
 
 #include "avatar.h"
+#include "cached_options.h"
 #include "cata_scope_helpers.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "character_attire.h"
+#include "clzones.h"
 #include "craft_reservation.h"
+#include "current_map.h"
 #include "debug.h"
 #include "enums.h"
 #include "faction.h"
-#include "item.h"
 #include "item_category.h" // IWYU pragma: keep
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
+#include "map.h"
+#include "map_iterator.h"
 #include "map_selector.h"
 #include "npc.h"
+#include "npc_class.h"
 #include "npc_opinion.h"
 #include "npctrade_utils.h"
 #include "options.h"
+#include "output.h"
 #include "pocket_type.h"
 #include "ret_val.h"
 #include "rng.h"
+#include "shop_cons_rate.h"
 #include "skill.h"
+#include "string_formatter.h"
 #include "legacy_frontends/menus/trade_ui.h"
+#include "translations.h"
 #include "type_id.h"
 #include "units.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "vpart_position.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
+static const faction_id faction_your_followers( "your_followers" );
+static const flag_id json_flag_NO_UNLOAD( "NO_UNLOAD" );
 static const flag_id json_flag_NO_UNWIELD( "NO_UNWIELD" );
 static const skill_id skill_speech( "speech" );
+static const trait_id trait_TRADE_BACKEND( "TRADE_BACKEND" );
 
 const npc *npc_trading::merchant( const Character &who )
 {
@@ -56,8 +71,8 @@ const npc *npc_trading::merchant( const Character &who )
 
 namespace
 {
-bool valid_selection( const trade_selector::select_t &sales,
-                      const trade_selector::select_t &purchases )
+bool valid_selection( const trade_select_t &sales,
+                      const trade_select_t &purchases )
 {
     std::unordered_set<const item *> selected;
     for( const auto *side : {
@@ -93,7 +108,7 @@ struct trade_goods {
     std::list<item> excluded_contents;
 };
 
-trade_goods prepare_trade_goods( const trade_selector::select_t &selection,
+trade_goods prepare_trade_goods( const trade_select_t &selection,
                                  const Character &giver, const Character &receiver )
 {
     trade_goods result;
@@ -121,7 +136,7 @@ trade_goods prepare_trade_goods( const trade_selector::select_t &selection,
     return result;
 }
 
-void remove_trade_goods( const trade_selector::select_t &selection )
+void remove_trade_goods( const trade_select_t &selection )
 {
     for( auto [loc, count] : selection ) {
         if( loc->count_by_charges() && count < loc->charges ) {
@@ -137,8 +152,8 @@ void remove_trade_goods( const trade_selector::select_t &selection )
 }
 
 void exchange_goods( Character &player, npc &trader,
-                     const trade_selector::select_t &sales,
-                     const trade_selector::select_t &purchases,
+                     const trade_select_t &sales,
+                     const trade_select_t &purchases,
                      std::vector<tripoint_abs_ms> *changed_tiles = nullptr )
 {
     // Prepare both sides before touching their sources. Remove every selected
@@ -317,7 +332,7 @@ int _trading_price( Character const &buyer, Character const &seller, item_locati
 } // namespace
 
 int npc_trading::trading_price( Character const &buyer, Character const &seller,
-                                trade_selector::entry_t const &it )
+                                trade_entry_t const &it )
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     return _trading_price( buyer, seller, it.first, it.second );
@@ -336,7 +351,7 @@ int npc_trading::trading_price_for_order( Character const &buyer, Character cons
         quote_item.charges = count;
     }
 
-    trade_selector::entry_t entry{ item_location{ map_cursor{ tripoint_bub_ms::zero },
+    trade_entry_t entry{ item_location{ map_cursor{ tripoint_bub_ms::zero },
                                    &quote_item },
                                    quote_item.count_by_charges() ? count : 1 };
     const int price = npc_trading::trading_price( buyer, seller, entry );
@@ -382,7 +397,7 @@ int remembered_balance( const npc &trader, const npc_opinion &account, int balan
 }
 
 std::optional<int> trade_side_value( const Character &buyer, const Character &seller,
-                                     const trade_selector::select_t &lines )
+                                     const trade_select_t &lines )
 {
     const npc *merchant_buyer = npc_trading::merchant( buyer );
     const npc *merchant_seller = npc_trading::merchant( seller );
@@ -426,8 +441,8 @@ bool npc_trading::trade_terms::operator==( const trade_terms &rhs ) const
 }
 
 std::optional<npc_trading::trade_terms> npc_trading::quote_trade(
-    const Character &player, const npc &trader, const trade_selector::select_t &sales,
-    const trade_selector::select_t &purchases, int service_cost, bool use_bank )
+    const Character &player, const npc &trader, const trade_select_t &sales,
+    const trade_select_t &purchases, int service_cost, bool use_bank )
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     if( &player == &trader || !player.getID().is_valid() ||
@@ -477,8 +492,8 @@ std::optional<npc_trading::trade_terms> npc_trading::quote_trade(
 }
 
 bool npc_trading::commit_trade( Character &player, npc &trader,
-                                const trade_selector::select_t &sales,
-                                const trade_selector::select_t &purchases,
+                                const trade_select_t &sales,
+                                const trade_select_t &purchases,
                                 int service_cost, bool use_bank, const trade_terms &confirmed,
                                 std::vector<tripoint_abs_ms> *changed_tiles,
                                 const std::function<void()> &after_settlement )
@@ -547,14 +562,14 @@ bool npc_trading::npc_will_accept_trade( npc const &np, int your_balance )
 {
     return np.will_exchange_items_freely() || your_balance >= -np.max_credit_extended();
 }
-bool npc_trading::npc_can_fit_items( npc const &np, trade_selector::select_t const &to_trade )
+bool npc_trading::npc_can_fit_items( npc const &np, trade_select_t const &to_trade )
 {
     std::vector<item> avail_pockets = np.inventory_state().worn.available_pockets();
 
     if( !to_trade.empty() && avail_pockets.empty() ) {
         return false;
     }
-    for( trade_selector::entry_t const &it : to_trade ) {
+    for( trade_entry_t const &it : to_trade ) {
         bool item_stored = false;
         item i = *it.first;
         if( i.count_by_charges() ) {
@@ -573,4 +588,191 @@ bool npc_trading::npc_can_fit_items( npc const &np, trade_selector::select_t con
         }
     }
     return true;
+}
+
+bool npc_trading::npc_passes_trade_filter( const npc &np, const item &it, const Character &seller )
+{
+    if( np.will_exchange_items_freely() ) {
+        return true;
+    }
+    if( np.myclass->has_whitelist() ) {
+        return np.myclass->get_shopkeeper_whitelist().matches( it, np, seller ) != nullptr;
+    }
+    return np.myclass->get_shopkeeper_blacklist().matches( it, np, seller ) == nullptr;
+}
+
+bool npc_trading::is_item_shown_in_trade( const Character &owner, const Character &counterparty,
+        const item_location &loc )
+{
+    if( !loc->has_var( VAR_TRADE_IGNORE ) &&
+        loc->is_owned_by( owner ) && loc->made_of( phase_id::SOLID ) &&
+        !ccb::domains::items::is_frozen_liquid( *loc ) &&
+        !craft_reservation::contains_reserved_or_live_craft( *loc ) &&
+        ( !owner.is_wielding( *loc ) || !loc->has_flag( json_flag_NO_UNWIELD ) ) ) {
+        const npc *buyer = npc_trading::merchant( counterparty );
+        if( buyer && !npc_trading::merchant( owner ) ) {
+            return npc_passes_trade_filter( *buyer, *loc, owner );
+        }
+        return true;
+    }
+    return false;
+}
+
+std::string npc_trading::get_trade_item_denial( const Character &owner,
+        const Character &counterparty, const item_location &loc )
+{
+    const int price = npc_trading::trading_price( counterparty, owner, { loc, 1 } );
+
+    if( const npc *seller = npc_trading::merchant( owner ) ) {
+        const ret_val<void> ret = seller->wants_to_sell( loc, price, counterparty );
+        if( !ret.success() ) {
+            std::string refused_text = ret.str();
+            if( refused_text.empty() ) {
+                return string_format( _( "%s does not want to sell this" ), seller->get_name() );
+            }
+            parse_tags( refused_text, counterparty, owner );
+            return refused_text;
+        }
+    } else if( const npc *buyer = npc_trading::merchant( counterparty ) ) {
+        const ret_val<void> ret = buyer->wants_to_buy( *loc, price, owner );
+        if( !ret.success() ) {
+            if( ret.str().empty() ) {
+                return string_format( _( "%s does not want to buy this" ), buyer->get_name() );
+            }
+            return buyer->replace_with_npc_name( ret.str() );
+        }
+    }
+
+    if( owner.is_worn( *loc ) ) {
+        const ret_val<void> ret = const_cast<Character &>( owner ).can_takeoff( *loc );
+        if( !ret.success() ) {
+            return owner.replace_with_npc_name( ret.str() );
+        }
+    }
+
+    return std::string();
+}
+
+namespace
+{
+
+void collect_trade_item_rec( const Character &owner, const Character &counterparty,
+                             item_location &loc,
+                             std::unordered_set<const item *> &seen,
+                             std::vector<item_location> &out )
+{
+    if( !loc ) {
+        return;
+    }
+    const bool shown = npc_trading::is_item_shown_in_trade( owner, counterparty, loc );
+    if( shown && npc_trading::get_trade_item_denial( owner, counterparty, loc ).empty() ) {
+        if( seen.insert( loc.get_item() ).second ) {
+            out.push_back( loc );
+        }
+    }
+    if( !loc->has_flag( json_flag_NO_UNLOAD ) ) {
+        for( item *child : loc->all_items_top( pocket_type::CONTAINER ) ) {
+            item_location child_loc( loc, child );
+            collect_trade_item_rec( owner, counterparty, child_loc, seen, out );
+        }
+    }
+}
+
+void collect_trade_character_items( Character &owner, const Character &counterparty,
+                                    std::unordered_set<const item *> &seen,
+                                    std::vector<item_location> &out )
+{
+    item_location weapon = owner.get_wielded_item();
+    if( weapon ) {
+        collect_trade_item_rec( owner, counterparty, weapon, seen, out );
+    }
+    for( item_location &worn_item : ccb::domains::character::top_items_loc( owner ) ) {
+        collect_trade_item_rec( owner, counterparty, worn_item, seen, out );
+    }
+}
+
+void collect_trade_map_items( map &here, const tripoint_bub_ms &target,
+                              const Character &owner, const Character &counterparty,
+                              std::unordered_set<const item *> &seen,
+                              std::vector<item_location> &out )
+{
+    if( !ccb::domains::maps::accessible_items( here, target ) ) {
+        return;
+    }
+    for( item &it : here.i_at( target ) ) {
+        item_location loc( map_cursor( target ), &it );
+        collect_trade_item_rec( owner, counterparty, loc, seen, out );
+    }
+}
+
+void collect_trade_vehicle_items( map &here, const tripoint_bub_ms &target,
+                                  const Character &owner, const Character &counterparty,
+                                  std::unordered_set<const item *> &seen,
+                                  std::vector<item_location> &out )
+{
+    const std::optional<vpart_reference> ovp = here.veh_at( target ).cargo();
+    if( !ovp ) {
+        return;
+    }
+    const vehicle_cursor cursor( ovp->vehicle(), ovp->part_index() );
+    for( item &it : ovp->items() ) {
+        item_location loc( cursor, &it );
+        collect_trade_item_rec( owner, counterparty, loc, seen, out );
+    }
+}
+
+void collect_trade_nearby_items( map &here, const Character &owner, const Character &counterparty,
+                                 const int radius, std::unordered_set<const item *> &seen,
+                                 std::vector<item_location> &out )
+{
+    if( radius < 0 ) {
+        return;
+    }
+    const tripoint_bub_ms origin = owner.pos_bub();
+    for( const tripoint_bub_ms &pos : closest_points_first( origin, radius ) ) {
+        if( origin != pos && !here.clear_path( origin, pos, rl_dist( origin, pos ), 1, 100 ) ) {
+            continue;
+        }
+        collect_trade_map_items( here, pos, owner, counterparty, seen, out );
+        collect_trade_vehicle_items( here, pos, owner, counterparty, seen, out );
+    }
+}
+
+} // namespace
+
+trade_item_locations npc_trading::get_trade_item_locations( Character &you, npc &trader )
+{
+    trade_item_locations result;
+    std::unordered_set<const item *> seen_you;
+    std::unordered_set<const item *> seen_trader;
+    map &here = get_map();
+
+    collect_trade_character_items( you, trader, seen_you, result.you );
+    collect_trade_nearby_items( here, you, trader, 1, seen_you, result.you );
+
+    if( !trader.has_trait( trait_TRADE_BACKEND ) ) {
+        collect_trade_character_items( trader, you, seen_trader, result.trader );
+    }
+    if( trader.is_shopkeeper() ) {
+        add_fallback_zone( trader );
+        zone_manager &zmgr = zone_manager::get_manager();
+        const std::unordered_set<tripoint_bub_ms> src =
+            zmgr.get_point_set_loot( trader.pos_abs(), pickup_range, trader.get_fac_id() );
+        for( const tripoint_bub_ms &pt : src ) {
+            collect_trade_map_items( here, pt, trader, you, seen_trader, result.trader );
+            collect_trade_vehicle_items( here, pt, trader, you, seen_trader, result.trader );
+        }
+    } else if( !trader.is_player_ally() ) {
+        collect_trade_nearby_items( here, trader, you, 1, seen_trader, result.trader );
+    }
+
+    for( const wrapped_vehicle &wv : here.get_vehicles() ) {
+        if( wv.v->owner == faction_your_followers ) {
+            for( const tripoint_abs_ms &veh_pt : wv.v->get_points() ) {
+                collect_trade_vehicle_items( here, here.get_bub( veh_pt ), you, trader,
+                                             seen_you, result.you );
+            }
+        }
+    }
+    return result;
 }

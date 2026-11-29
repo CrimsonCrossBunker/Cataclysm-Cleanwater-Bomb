@@ -100,7 +100,6 @@ struct WORLD {
 };
 
 class mod_manager;
-class mod_ui;
 struct worldfactory_ui;
 
 class worldfactory
@@ -166,7 +165,6 @@ class worldfactory
         WORLD *add_world( std::unique_ptr<WORLD> retworld );
 
         pimpl<mod_manager> mman;
-        pimpl<mod_ui> mman_ui;
 };
 
 void load_world_option( const JsonObject &jo );

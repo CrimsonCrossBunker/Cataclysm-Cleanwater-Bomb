@@ -12,7 +12,6 @@
 
 #include "action.h"
 #include "bionics.h"
-#include "character.h"
 #include "character_attire.h"
 #include "clzones.h"
 #include "color.h"
@@ -395,10 +394,6 @@ class LegacyInventoryPromptPort final : public sp::IInventoryPromptPort
             Character &who, const item_location &gun, const bool resume ) override {
             gunmod_ui::show( who, gun, resume );
         }
-        void collect_trade_item_locations(
-            Character &you, npc &trader, trade_item_locations &out_locations ) override {
-            out_locations = trade_ui::get_item_locations( you, trader );
-        }
         void run_trade_ui(
             Character &you,
             npc &trader,
@@ -436,9 +431,6 @@ class LegacyInventoryPromptPort final : public sp::IInventoryPromptPort
         }
         char get_free_bionic_invlet( Character &p ) override {
             return ::get_free_invlet( p );
-        }
-        const std::set<int> &reserved_spell_invlets() override {
-            return ccb::internal::magic_split::reserved_spell_invlets();
         }
 };
 
@@ -700,9 +692,6 @@ class LegacyVehicleMapPromptPort final : public sp::IVehicleMapPromptPort
             const oter_vision::blended_omt blended =
                 oter_vision::get_blended_omt_info( to_omt( omp ), vision );
             return colorize( blended.name, blended.color );
-        }
-        void update_avatar_map_memory( map &here, avatar &you ) override {
-            ccb::domains::maps::update_map_memory( here, you );
         }
         void place_construction_ui( const std::vector<std::string> &group_ids ) override {
             std::vector<construction_group_str_id> legacy_groups;

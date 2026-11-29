@@ -1,5 +1,7 @@
 #include "map_internal.h"
 #include "mp_gamestate.h"
+#include "output.h"
+#include "profile.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const trap_str_id tr_unfinished_construction( "tr_unfinished_construction" );
@@ -148,5 +150,145 @@ void memorize_vpart_at( map &here, avatar &you, const tripoint_bub_ms &p,
     }
 }
 
+namespace
+{
+
+void memorize_ascii_symbol_at( map &here, avatar &you, const tripoint_bub_ms &p,
+                               const const_maptile &curr_maptile )
+{
+    static constexpr std::array<int, 5> wild_syms = { '*', '0', '8', '&', '+' };
+    const ter_t &curr_ter = curr_maptile.get_ter_t();
+    const furn_id actual_furn = curr_maptile.get_furn();
+    const std::optional<furn_id> vehicle_ladder_furn =
+        !actual_furn ? ccb::domains::maps::vehicle_ladder_furniture_at( here, p ) : std::nullopt;
+    const furn_t *curr_furn = vehicle_ladder_furn
+                              ? &vehicle_ladder_furn->obj()
+                              : &curr_maptile.get_furn_t();
+    const trap &curr_trap = curr_maptile.get_trap().obj();
+    const field &curr_field = curr_maptile.get_field();
+
+    int sym = curr_ter.has_flag( ter_furn_flag::TFLAG_AUTO_WALL_SYMBOL )
+              ? ccb::domains::maps::determine_wall_corner( here, p )
+              : curr_ter.symbol();
+    int memory_sym = sym;
+
+    if( curr_furn->id ) {
+        sym = curr_furn->symbol();
+        if( !vehicle_ladder_furn &&
+            !( you.get_grab_type() == object_type::FURNITURE &&
+               p == you.pos_bub() + you.body_state().grab_point ) ) {
+            memory_sym = sym;
+        }
+    }
+    if( curr_trap.can_see( p, you ) ) {
+        if( curr_trap.sym == '%' ) {
+            memory_sym = sym = wild_syms[rng( 1, 5 ) - 1];
+        } else {
+            memory_sym = sym = curr_trap.sym;
+        }
+    }
+    if( ccb::domains::maps::partial_con_at( here, p ) != nullptr ) {
+        memory_sym = sym = tr_unfinished_construction->sym;
+    }
+    if( curr_field.field_count() > 0 ) {
+        const field_type_id &fid = curr_field.displayed_field_type();
+        const field_entry *fe = curr_field.find_field( fid );
+        const std::string field_symbol = fid->get_symbol();
+        if( field_symbol == "&" || fe == nullptr ) {
+            // invisible field
+        } else if( field_symbol == "*" ) {
+            memory_sym = sym = wild_syms[rng( 1, 5 ) - 1];
+        } else if( ( field_symbol != "%" && fid.obj().priority > 1 ) ||
+                   ( field_symbol != "%" && sym == '.' ) ) {
+            memory_sym = sym = static_cast<uint8_t>( field_symbol[0] );
+        }
+    }
+
+    int veh_part = 0;
+    const vehicle *veh = ccb::domains::maps::veh_at_internal( here, p, veh_part );
+    if( veh != nullptr ) {
+        const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile(
+                                     *veh, veh->part( veh_part ).mount_pos3() );
+        sym = vd.symbol_curses;
+        if( !veh->forward_velocity() && !veh->player_in_control( here, you ) &&
+            !( you.get_grab_type() == object_type::VEHICLE &&
+               veh->get_points().count( you.pos_abs() + you.body_state().grab_point ) ) ) {
+            memory_sym = sym;
+        }
+    }
+
+    if( ccb::domains::maps::memory_cache_ter_is_dirty( here, p ) ) {
+        you.memorize_symbol( here.get_abs( p ), memory_sym );
+        ccb::domains::maps::memory_cache_ter_set_dirty( here, p, false );
+    }
+}
+
+} // namespace
+
 } // namespace ccb::internal::map_split
+
+void ccb::domains::maps::update_map_memory( map &map_self, avatar &you )
+{
+    CATA_PROFILE_SCOPE();
+    map &here = map_self;
+    const int z = you.posz();
+
+    ccb::domains::maps::build_map_cache( here, z );
+    here.update_visibility_cache( z );
+    here.set_draw_points_cache_dirty();
+
+    const visibility_variables &cache = here.get_visibility_variables_cache();
+    const tripoint_bub_ms you_pos = you.pos_bub( here );
+    const point min_visible( you_pos.x() % SEEX, you_pos.y() % SEEY );
+    const point max_visible( ( you_pos.x() % SEEX ) + ( MAPSIZE - 1 ) * SEEX,
+                             ( you_pos.y() % SEEY ) + ( MAPSIZE - 1 ) * SEEY );
+    const level_cache &ch = here.access_cache( z );
+
+    you.prepare_map_memory_region(
+        here.get_abs( tripoint_bub_ms( min_visible.x, min_visible.y, z ) ),
+        here.get_abs( tripoint_bub_ms( max_visible.x, max_visible.y, z ) ) );
+
+    const auto neighbour_invisible = [&]( const tripoint_bub_ms & np ) -> bool {
+        return np.y() < min_visible.y || np.y() > max_visible.y ||
+               np.x() < min_visible.x || np.x() > max_visible.x ||
+               ccb::domains::maps::get_visibility( here, ch.visibility_cache[np.x()][np.y()], cache ) !=
+               visibility_type::CLEAR;
+    };
+
+    for( int mem_y = min_visible.y; mem_y <= max_visible.y; mem_y++ ) {
+        for( int mem_x = min_visible.x; mem_x <= max_visible.x; mem_x++ ) {
+            const tripoint_bub_ms p( mem_x, mem_y, z );
+            const lit_level lighting = ch.visibility_cache[p.x()][p.y()];
+            if( ccb::domains::maps::get_visibility( here, lighting, cache ) != visibility_type::CLEAR ) {
+                continue;
+            }
+            std::array<bool, 5> invisible;
+            invisible[0] = false;
+            for( int i = 0; i < 4; i++ ) {
+                invisible[1 + i] = neighbour_invisible( p + neighborhood[i] );
+            }
+            if( !is_draw_tiles_mode() &&
+                ( ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) ||
+                  ( you.should_show_map_memory() &&
+                    you.get_memorized_tile( here.get_abs( p ) ).symbol == 0 ) ) ) {
+                ccb::domains::maps::memory_cache_ter_set_dirty( here, p, true );
+            }
+            ccb::internal::map_split::memorize_terrain_at( here, you, p, invisible );
+            if( ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) ) {
+                you.memorize_clear_decoration( here.get_abs( p ), "" );
+                ccb::internal::map_split::memorize_furniture_at( here, you, p, invisible );
+                ccb::internal::map_split::memorize_trap_at( here, you, p, invisible );
+                ccb::internal::map_split::memorize_part_con_at( here, you, p, invisible );
+                ccb::internal::map_split::memorize_vpart_at( here, you, p, invisible );
+                ccb::domains::maps::memory_cache_dec_set_dirty( here, p, false );
+            }
+            if( is_draw_tiles_mode() ) {
+                ccb::domains::maps::memory_cache_ter_set_dirty( here, p, false );
+            } else if( ccb::domains::maps::memory_cache_ter_is_dirty( here, p ) ) {
+                const const_maptile tile = ccb::domains::maps::maptile_at_internal( here, p );
+                ccb::internal::map_split::memorize_ascii_symbol_at( here, you, p, tile );
+            }
+        }
+    }
+}
 

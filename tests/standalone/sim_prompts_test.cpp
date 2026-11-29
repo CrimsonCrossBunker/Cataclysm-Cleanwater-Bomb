@@ -602,8 +602,6 @@ class MockInventoryPromptPort final : public IInventoryPromptPort
             ccb::domains::items::ItemReloadOption & /*o*/ ) override {}
         void show_gunmod_ui(
             Character & /*w*/, const item_location & /*g*/, bool ) override {}
-        void collect_trade_item_locations(
-            Character & /*y*/, npc & /*t*/, trade_item_locations & /*o*/ ) override {}
         void run_trade_ui(
             Character & /*y*/, npc & /*t*/, int, const std::string & /*ti*/,
             trade_run_result & /*o*/ ) override {}
@@ -621,12 +619,6 @@ class MockInventoryPromptPort final : public IInventoryPromptPort
         char get_free_bionic_invlet( Character & /*p*/ ) override {
             return 'b';
         }
-        const std::set<int> &reserved_spell_invlets() override {
-            return reserved_;
-        }
-
-    private:
-        std::set<int> reserved_{ 'z' };
 };
 
 class MockVehicleMapPromptPort final : public IVehicleMapPromptPort
@@ -749,7 +741,6 @@ class MockVehicleMapPromptPort final : public IVehicleMapPromptPort
             world_coord, om_vision_level ) override {
             return "forest";
         }
-        void update_avatar_map_memory( map & /*h*/, avatar & /*y*/ ) override {}
         void place_construction_ui( const std::vector<std::string> & /*g*/ ) override {}
         std::optional<std::string> construction_menu_ui( bool ) override {
             return std::string( "constr_wall_wood" );
@@ -919,7 +910,6 @@ void test_non_interactive_defaults()
     vehicle dummy_veh;
     CHECK( !inv_confirm_compare_items( dummy_item_a, dummy_item_b, "Compare?" ) );
     CHECK( get_free_bionic_invlet( dummy_char ) == ' ' );
-    CHECK( reserved_spell_invlets().empty() );
     CHECK( !choose_adjacent_tile( "Adj?", false ).has_value() );
     CHECK( !choose_direction_delta( "Dir?", false, false ).has_value() );
     CHECK( !omap_choose_point( "OM?", false, 10 ).has_value() );
@@ -1217,7 +1207,6 @@ void test_inventory_and_vehicle_map_ports()
     sort_armor_ui( dummy_char );
     CHECK( mock_inv.sort_armor_calls == 1 );
     CHECK( get_free_bionic_invlet( dummy_char ) == 'b' );
-    CHECK( reserved_spell_invlets().count( 'z' ) == 1 );
 
     const std::optional<world_coord> adj = choose_adjacent_tile( "Adj?", false );
     CHECK( adj.has_value() && adj->x == 1 && adj->y == 2 && adj->z == 0 );
