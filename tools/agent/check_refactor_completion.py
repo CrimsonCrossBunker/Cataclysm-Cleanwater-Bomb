@@ -36,6 +36,7 @@ try:
     from check_ui_blocking import (
         check_repository as check_ui_blocking_repo,
     )
+    from check_sim_link_wall import analyze_sim_link_wall
     import check_include_hygiene
     import function_metrics
 except ImportError:  # pragma: no cover
@@ -50,6 +51,7 @@ except ImportError:  # pragma: no cover
     from tools.agent.check_ui_blocking import (
         check_repository as check_ui_blocking_repo,
     )
+    from tools.agent.check_sim_link_wall import analyze_sim_link_wall
     from tools.agent import check_include_hygiene
     from tools.agent import function_metrics
 
@@ -121,7 +123,7 @@ G4_PATTERNS: dict[str, re.Pattern[str]] = {
     ),
 }
 
-U1_RE = re.compile(
+U1_LEGACY_RE = re.compile(
     r"\b(?:string_input_popup_imgui|string_input_popup|number_input_popup)"
     r"(?:\s*<[^>\n]+>)?\s+popup\s*\("
     r"|\bquery_yn\s*\("
@@ -134,9 +136,20 @@ U1_RE = re.compile(
     r"|\bnumber_input_popup\b"
     r"|\bget_input_event\s*\("
 )
+U1_RE = U1_LEGACY_RE
 
-U2_RE = re.compile(
+U2_LEGACY_RE = re.compile(
     r"\btry_headless_[A-Za-z0-9_]+\b|\bhas_active_ui_prompt_hook\b"
+)
+U2_RE = re.compile(
+    r"\btry_headless_[A-Za-z0-9_]+\b"
+    r"|\btry_choose_headless_[A-Za-z0-9_]+\b"
+    r"|\bhas_active_ui_prompt_hook\b"
+    r"|\b[A-Za-z0-9_]*_or_headless(?:_[A-Za-z0-9_]+)?\b"
+    r"|\b(?:is|has|can|should|use|in|needs|allow|wants|check)_[A-Za-z0-9_]*headless[A-Za-z0-9_]*\s*\("
+    r"|\b(?!mon_headless_)[A-Za-z0-9_]*headless_(?:choose|menu|prompt|ui)[A-Za-z0-9_]*\s*\("
+    r"|\bg_in_headless_turn\b"
+    r"|\bis_headless\b"
 )
 
 U3_EXTRA_UI_HEADERS = frozenset({
@@ -146,10 +159,64 @@ U3_EXTRA_UI_HEADERS = frozenset({
 })
 U3_CATACURSES_RE = re.compile(r"\bcatacurses::")
 
-T1_RE = re.compile(r"\b(?:is_avatar|as_avatar)\s*\(")
-T2_RE = re.compile(
+T1_LEGACY_RE = re.compile(r"\b(?:is_avatar|as_avatar)\s*\(")
+T1_PLAYER_FLAG_RE = re.compile(r"\b(?:requires_prompts|controllable_by_player)\b")
+T1_RE = re.compile(
+    r"\b(?:is_avatar|as_avatar|is_player_controlled|is_primary_player)\s*\("
+    r"|\b(?:requires_prompts|controllable_by_player)\b"
+)
+
+T2_LEGACY_RE = re.compile(
     r"\b(?:is_npc|as_npc|is_monster|as_monster|as_character)\s*\("
     r"|\bdynamic_cast\s*<"
+)
+T2_ARCH_RE = re.compile(
+    r"\b(?:is_monster_archetype|is_character_archetype|is_ai_controlled)\s*\("
+    r"|\bActorArchetype::(?:monster|character)\b"
+)
+T2_RE = re.compile(
+    r"\b(?:is_npc|as_npc|is_monster|as_monster|as_character"
+    r"|is_monster_archetype|is_character_archetype|is_ai_controlled)\s*\("
+    r"|\bdynamic_cast\s*<"
+    r"|\bActorArchetype::(?:monster|character)\b"
+)
+
+K1_SYMBOL_PATTERNS: dict[str, re.Pattern[str]] = {
+    "CommandDispatcher": re.compile(r"\bCommandDispatcher\b"),
+    "ChoiceSpec": re.compile(r"\bChoiceSpec\b"),
+    "MessageSink": re.compile(r"\bMessageSink\b"),
+    "WorldRuntime": re.compile(r"\bWorldRuntime\b"),
+}
+K1_FWD_DECL_RE = re.compile(
+    r"^\s*(?:class|struct)\s+(?:CommandDispatcher|ChoiceSpec|MessageSink|WorldRuntime)\s*;\s*$"
+)
+
+ACTOR_CAPS_FILES = frozenset({
+    "src/sim/actors/actor_capabilities.h",
+    "src/sim/actors/actor_capabilities.cpp",
+})
+MP_REACHABLE_DOMAIN_PREFIXES = (
+    "src/domains/movement/",
+    "src/domains/combat/",
+    "src/domains/crafting/",
+    "src/domains/dialogue/",
+    "src/domains/items/",
+    "src/domains/iuse/",
+    "src/domains/character/",
+    "src/domains/multiplayer/",
+    "src/mp_",
+)
+MP_REACHABLE_ACTIVITY_FILES = frozenset({
+    "src/activities/p1_move_pickup.cpp",
+    "src/activities/p1_drop_stash_farm.cpp",
+    "src/activities/p1_reload.cpp",
+    "src/activities/p1_craft.cpp",
+    "src/activities/p1_aim_ranged.cpp",
+    "src/activities/p1_consume_sleep_unload.cpp",
+    "src/activities/p1_insert_item.cpp",
+})
+MP_REACHABLE_ROOT_RE = re.compile(
+    r"^src/(?:pickup|ranged.*|melee.*|ballistics|throw|npctalk.*|crafting.*|consume|avatar_action|handle_action.*)\.(?:h|cpp)$"
 )
 
 D1_RE = re.compile(r"\bactivity_handlers::")
@@ -221,10 +288,21 @@ def _is_forbidden_system_header(inc_path: str) -> bool:
 
 
 def _is_legacy_frontend_header(inc_path: str) -> bool:
+    norm = inc_path.replace("\\", "/").lstrip("./")
     return (
-        inc_path in LEGACY_FRONTEND_HEADERS
+        norm.startswith("legacy_frontends/")
+        or "/legacy_frontends/" in norm
+        or inc_path in LEGACY_FRONTEND_HEADERS
         or Path(inc_path).name in LEGACY_FRONTEND_HEADERS
         or inc_path.endswith("/imtui/imtui.h")
+    )
+
+
+def _is_mp_reachable_sim_path(rel_posix: str) -> bool:
+    return (
+        rel_posix.startswith(MP_REACHABLE_DOMAIN_PREFIXES)
+        or rel_posix in MP_REACHABLE_ACTIVITY_FILES
+        or bool(MP_REACHABLE_ROOT_RE.match(rel_posix))
     )
 
 
@@ -252,39 +330,47 @@ def _scan_one_file(task: tuple[str, str]) -> dict[str, Any]:
         or (len(parts) == 2 and parts[1].startswith("mp_") and path.suffix in SOURCE_SUFFIXES)
     )
     in_domains = len(parts) >= 2 and parts[1] == "domains"
+    in_k1_scope = not rel_posix.startswith(("src/sim/", "src/protocol/"))
 
     # H1 fanout applies to all non-vendored src/ files.
     h1_hits: list[str] = []
     domains_lua_inc = 0
     u3_hits = 0
     g3_hits = 0
+    non_include_lines: list[str] = []
+    k1_lines: list[str] = []
+    u1_legacy_lines: dict[int, int] = {}
 
-    for raw_ln, code_ln in zip(raw_lines, stripped_lines):
+    for idx, (raw_ln, code_ln) in enumerate(zip(raw_lines, stripped_lines), start=1):
         m = INCLUDE_RE.match(raw_ln)
-        if not m:
+        if m:
+            inc = m.group("path")
+            inc_name = Path(inc).name
+            if inc_name in H1_HEADERS:
+                h1_hits.append(inc_name)
+            if in_domains and inc_name.startswith("lua_platform"):
+                domains_lua_inc += 1
+            if in_sim:
+                if inc_name in ("game.h", "avatar.h"):
+                    g3_hits += 1
+                if (
+                    _is_legacy_frontend_header(inc)
+                    or _is_forbidden_system_header(inc)
+                    or inc_name in U3_EXTRA_UI_HEADERS
+                ):
+                    u3_hits += 1
             continue
-        inc = m.group("path")
-        inc_name = Path(inc).name
-        if inc_name in H1_HEADERS:
-            h1_hits.append(inc_name)
-        if in_domains and inc_name.startswith("lua_platform"):
-            domains_lua_inc += 1
-        if in_sim:
-            if inc_name in ("game.h", "avatar.h"):
-                g3_hits += 1
-            if (
-                _is_legacy_frontend_header(inc)
-                or _is_forbidden_system_header(inc)
-                or inc_name in U3_EXTRA_UI_HEADERS
-            ):
-                u3_hits += 1
 
-    # Exclude #include lines from code-level symbol matching.
-    non_include_code = "\n".join(
-        code_ln
-        for raw_ln, code_ln in zip(raw_lines, stripped_lines)
-        if not INCLUDE_RE.match(raw_ln)
-    )
+        non_include_lines.append(code_ln)
+        if in_sim:
+            u1_cnt = len(U1_LEGACY_RE.findall(code_ln))
+            if u1_cnt > 0:
+                u1_legacy_lines[idx] = u1_cnt
+        if in_k1_scope and not K1_FWD_DECL_RE.match(code_ln):
+            k1_lines.append(code_ln)
+
+    non_include_code = "\n".join(non_include_lines)
+    k1_code = "\n".join(k1_lines)
 
     res: dict[str, Any] = {
         "rel_posix": rel_posix,
@@ -298,10 +384,14 @@ def _scan_one_file(task: tuple[str, str]) -> dict[str, Any]:
         "g2": 0,
         "g3": g3_hits,
         "g4": 0,
-        "u1": 0,
+        "u1_legacy": sum(u1_legacy_lines.values()),
+        "u1_legacy_lines": u1_legacy_lines,
+        "u2_legacy": 0,
         "u2": 0,
         "u3": u3_hits,
+        "t1_legacy": 0,
         "t1": 0,
+        "t2_legacy": 0,
         "t2": 0,
         "d1": 0,
         "d2": 0,
@@ -310,6 +400,10 @@ def _scan_one_file(task: tuple[str, str]) -> dict[str, Any]:
         "d3_remote": 0,
         "d5_sess": 0,
         "d5_handle": 0,
+        "k1": 0,
+        "k1_sub": {},
+        "k1_mp_host_cmd": False,
+        "k1_mcp_cmd": False,
         "g1_sub": {},
         "g2_sub": {},
         "g4_sub": {},
@@ -325,16 +419,41 @@ def _scan_one_file(task: tuple[str, str]) -> dict[str, Any]:
         res["g1"] = sum(g1_sub.values())
         res["g2"] = sum(g2_sub.values())
         res["g4"] = sum(g4_sub.values())
-        res["u1"] = len(U1_RE.findall(non_include_code))
+        res["u2_legacy"] = len(U2_LEGACY_RE.findall(non_include_code))
         res["u2"] = len(U2_RE.findall(non_include_code))
         res["u3"] += len(U3_CATACURSES_RE.findall(non_include_code))
-        res["t1"] = len(T1_RE.findall(non_include_code))
-        res["t2"] = len(T2_RE.findall(non_include_code))
+        t1_leg = len(T1_LEGACY_RE.findall(non_include_code))
+        res["t1_legacy"] = t1_leg
+        res["t1"] = (
+            t1_leg
+            if rel_posix in ACTOR_CAPS_FILES
+            else len(T1_RE.findall(non_include_code))
+        )
+        t2_leg = len(T2_LEGACY_RE.findall(non_include_code))
+        res["t2_legacy"] = t2_leg
+        res["t2"] = (
+            t2_leg
+            if rel_posix in ACTOR_CAPS_FILES
+            else len(T2_RE.findall(non_include_code))
+        )
         res["d1"] = len(D1_RE.findall(non_include_code))
         res["d2"] = len(D2_RE.findall(non_include_code))
         res["d3_remote"] = len(D3_IS_REMOTE_PLAYER_RE.findall(non_include_code))
         res["d5_sess"] = len(D5_SESSION_CTRL_RE.findall(non_include_code))
         res["d5_handle"] = len(D5_ENTITY_HANDLE_RE.findall(non_include_code))
+
+    if in_k1_scope:
+        k1_sub = {k: len(p.findall(k1_code)) for k, p in K1_SYMBOL_PATTERNS.items()}
+        res["k1_sub"] = k1_sub
+        res["k1"] = sum(k1_sub.values())
+        has_cmd = k1_sub["CommandDispatcher"] > 0
+        if has_cmd and (
+            (rel_posix.startswith("src/domains/multiplayer/") and "host" in path.name)
+            or (len(parts) == 2 and parts[1].startswith("mp_") and "host" in path.name)
+        ):
+            res["k1_mp_host_cmd"] = True
+        if has_cmd and rel_posix in ("src/dev_bridge.cpp", "src/session/dev_bridge.cpp"):
+            res["k1_mcp_cmd"] = True
 
     if in_mp:
         res["d3_dyn"] = len(D3_MP_DYNAMIC_CAST_RE.findall(non_include_code))
@@ -535,8 +654,10 @@ def collect_metrics(
     l1_domains_path: Path | None = None,
     workers: int | None = None,
     run_slow_meta: bool = True,
+    obj_dir: Path | None = None,
+    files: list[Path] | None = None,
 ) -> dict[str, Any]:
-    """Scan repository and compute raw metrics dictionary."""
+    """Scan repository (or selected files) and compute raw v2.1 metrics dictionary."""
     resolved_root = root.resolve()
     ensure_no_obj_lua(resolved_root)
 
@@ -548,24 +669,40 @@ def collect_metrics(
     root_cpp_h_count = 0
     root_forbidden_ui_lua = 0
 
-    for path in sorted(src_dir.rglob("*")):
-        ensure_no_obj_lua(path)
-        if not path.is_file() or path.suffix not in SOURCE_SUFFIXES:
-            continue
-        rel_parts = path.relative_to(src_dir).parts
-        if rel_parts and rel_parts[0] in NON_VENDORED_SKIP_DIRS:
-            continue
-        rel_posix = path.relative_to(resolved_root).as_posix()
-        if len(rel_parts) == 1:
-            root_cpp_h_count += 1
-            if (
-                path.name in ROOT_FORBIDDEN_UI_FILES
-                or path.name.endswith("_ui.cpp")
-                or path.name.startswith("sdl_")
-                or (path.name.startswith("lua_platform") and path.suffix == ".cpp")
-            ):
-                root_forbidden_ui_lua += 1
-        scan_targets.append((str(path), rel_posix))
+    selected_paths: list[Path] | None = None
+    if files is not None:
+        selected_paths = []
+        selected_set: set[str] = set()
+        for fp in files:
+            rfp = fp.resolve()
+            ensure_no_obj_lua(rfp)
+            if not rfp.is_file():
+                continue
+            rel_posix = rfp.relative_to(resolved_root).as_posix()
+            if rel_posix in selected_set:
+                continue
+            selected_set.add(rel_posix)
+            selected_paths.append(rfp)
+            scan_targets.append((str(rfp), rel_posix))
+    else:
+        for path in sorted(src_dir.rglob("*")):
+            ensure_no_obj_lua(path)
+            if not path.is_file() or path.suffix not in SOURCE_SUFFIXES:
+                continue
+            rel_parts = path.relative_to(src_dir).parts
+            if rel_parts and rel_parts[0] in NON_VENDORED_SKIP_DIRS:
+                continue
+            rel_posix = path.relative_to(resolved_root).as_posix()
+            if len(rel_parts) == 1:
+                root_cpp_h_count += 1
+                if (
+                    path.name in ROOT_FORBIDDEN_UI_FILES
+                    or path.name.endswith("_ui.cpp")
+                    or path.name.startswith("sdl_")
+                    or (path.name.startswith("lua_platform") and path.suffix == ".cpp")
+                ):
+                    root_forbidden_ui_lua += 1
+            scan_targets.append((str(path), rel_posix))
 
     n_workers = workers or min(4, os.cpu_count() or 2, max(1, len(scan_targets)))
     if n_workers <= 1 or len(scan_targets) < 32:
@@ -578,6 +715,7 @@ def collect_metrics(
     func_res = function_metrics.measure_repository(
         resolved_root,
         compile_commands=compile_commands,
+        files=selected_paths,
         workers=workers,
     )
 
@@ -596,8 +734,68 @@ def collect_metrics(
         func_res,
         file_results,
         l1_domains,
-        run_slow_meta=run_slow_meta,
+        run_slow_meta=run_slow_meta and files is None,
     )
+
+    # Combine libclang U1 callgraph hits and U1_LEGACY_RE per (file, line) without double-counting.
+    u1_ast_by_file_line: dict[str, Counter[int]] = {}
+    u1_ast_by_file_total: Counter[str] = Counter()
+    for call in func_res.u1_calls:
+        fpath = call["path"]
+        ln = int(call["line"])
+        u1_ast_by_file_line.setdefault(fpath, Counter())[ln] += 1
+        u1_ast_by_file_total[fpath] += 1
+
+    u4_by_file: Counter[str] = Counter()
+    u4_mp_by_file: Counter[str] = Counter()
+    u4_calls_filtered: list[dict[str, Any]] = []
+    sim_paths_scanned = {r["rel_posix"] for r in file_results if r["in_sim"]}
+    for call in func_res.u4_calls:
+        fpath = call["path"]
+        if files is not None and fpath not in sim_paths_scanned:
+            continue
+        u4_calls_filtered.append(call)
+        u4_by_file[fpath] += 1
+        if _is_mp_reachable_sim_path(fpath):
+            u4_mp_by_file[fpath] += 1
+
+    for r in file_results:
+        if not r["in_sim"]:
+            r["u1"] = 0
+            r["u4"] = 0
+            continue
+        rel = r["rel_posix"]
+        reg_lines: dict[int, int] = r["u1_legacy_lines"]
+        ast_lines = u1_ast_by_file_line.get(rel, Counter())
+        if func_res.mode == "libclang":
+            merged_u1 = sum(
+                max(reg_lines.get(ln, 0), ast_lines.get(ln, 0))
+                for ln in (set(reg_lines) | set(ast_lines))
+            )
+        else:
+            merged_u1 = sum(reg_lines.values())
+        r["u1"] = merged_u1
+        r["u4"] = int(u4_by_file.get(rel, 0))
+
+    effective_obj_dir: Path | None = None
+    if obj_dir is not None:
+        effective_obj_dir = obj_dir.resolve()
+    elif files is None:
+        default_obj = resolved_root / "build/obj-dev"
+        if default_obj.is_dir():
+            effective_obj_dir = default_obj
+
+    b0_res: dict[str, Any] = {
+        "available": False,
+        "B0": 0,
+        "lf_only_count": 0,
+        "external_ui_count": 0,
+        "sim_object_count": 0,
+        "legacy_frontend_object_count": 0,
+        "top_symbols": [],
+    }
+    if effective_obj_dir is not None and effective_obj_dir.is_dir():
+        b0_res = analyze_sim_link_wall(effective_obj_dir, limit=20)
 
     def top_offenders(key: str) -> list[dict[str, Any]]:
         rows = [
@@ -646,14 +844,29 @@ def collect_metrics(
     g3_val = sum(r["g3"] for r in file_results)
     g4_val = sum(r["g4"] for r in file_results)
     u1_val = sum(r["u1"] for r in file_results)
+    u1_legacy_val = sum(r["u1_legacy"] for r in file_results)
+    u1_libclang_val = sum(u1_ast_by_file_total[rel] for rel in sim_paths_scanned)
     u2_val = sum(r["u2"] for r in file_results)
+    u2_legacy_val = sum(r["u2_legacy"] for r in file_results)
     u3_val = sum(r["u3"] for r in file_results)
+    u4_val = len(u4_calls_filtered)
+    u4_mp_val = sum(u4_mp_by_file.values())
     t1_val = sum(r["t1"] for r in file_results)
+    t1_legacy_val = sum(r["t1_legacy"] for r in file_results)
     t2_val = sum(r["t2"] for r in file_results)
+    t2_legacy_val = sum(r["t2_legacy"] for r in file_results)
     d1_val = sum(r["d1"] for r in file_results)
     d2_val = sum(r["d2"] for r in file_results)
     d3_val = sum(r["d3_dyn"] + r["d3_you"] + r["d3_remote"] for r in file_results)
     domains_lua_inc = sum(r["domains_lua_inc"] for r in file_results)
+    b0_val = int(b0_res.get("B0", 0))
+    k1_val = sum(r["k1"] for r in file_results)
+    k1_by_symbol = {
+        sym: sum(r["k1_sub"].get(sym, 0) for r in file_results)
+        for sym in K1_SYMBOL_PATTERNS
+    }
+    mp_host_uses_cmd = any(r["k1_mp_host_cmd"] for r in file_results)
+    mcp_uses_cmd = any(r["k1_mcp_cmd"] for r in file_results)
 
     t3_item_methods = func_res.item_class.method_count
     t3_item_forbidden = func_res.item_class.forbidden_method_count
@@ -661,6 +874,7 @@ def collect_metrics(
 
     return {
         "function_metrics_mode": func_res.mode,
+        "files_mode": files is not None,
         "metrics": {
             "G1": g1_val,
             "G2": g2_val,
@@ -669,6 +883,7 @@ def collect_metrics(
             "U1": u1_val,
             "U2": u2_val,
             "U3": u3_val,
+            "U4": u4_val,
             "T1": t1_val,
             "T2": t2_val,
             "T3_item_methods": t3_item_methods,
@@ -685,12 +900,34 @@ def collect_metrics(
             "D3": d3_val,
             "D4": len(extra["d4_violations"]),
             "D5": extra["d5_total_refs"],
+            "B0": b0_val,
             "B1": len(extra["b1_violations"]),
             "B2": extra["arch_errors"] + extra["arch_warnings"] + extra["ui_errors"] + (0 if extra["meta_ok"] else 1),
+            "K1": k1_val,
             "Q4_lua_classes": extra["lua_classes"],
             "Q4_lua_functions": extra["lua_functions"],
         },
         "details": {
+            "U1_legacy_regex": u1_legacy_val,
+            "U1_libclang_calls": u1_libclang_val,
+            "U2_legacy_regex": u2_legacy_val,
+            "T1_legacy": t1_legacy_val,
+            "T2_legacy": t2_legacy_val,
+            "U4_mp_reachable": u4_mp_val,
+            "B0_available": bool(b0_res.get("available", False)),
+            "B0_lf_only_count": int(b0_res.get("lf_only_count", 0)),
+            "B0_external_ui_count": int(b0_res.get("external_ui_count", 0)),
+            "B0_sim_object_count": int(b0_res.get("sim_object_count", 0)),
+            "B0_legacy_frontend_object_count": int(b0_res.get("legacy_frontend_object_count", 0)),
+            "K1_by_symbol": k1_by_symbol,
+            "mp_host_uses_command_dispatcher": mp_host_uses_cmd,
+            "mcp_uses_command_dispatcher": mcp_uses_cmd,
+            "has_legacy_frontends_dir": (resolved_root / "src/legacy_frontends").is_dir(),
+            "has_multiplayer_dir": (resolved_root / "src/domains/multiplayer").is_dir(),
+            "has_dev_bridge": (
+                (resolved_root / "src/dev_bridge.cpp").is_file()
+                or (resolved_root / "src/session/dev_bridge.cpp").is_file()
+            ),
             "H1_per_header": h1_per_header,
             "root_forbidden_ui_and_lua": root_forbidden_ui_lua,
             "domains_lua_platform_includes": domains_lua_inc,
@@ -727,8 +964,15 @@ def collect_metrics(
             "U1": top_offenders("u1"),
             "U2": top_offenders("u2"),
             "U3": top_offenders("u3"),
+            "U4": top_offenders("u4"),
+            "U4_mp_reachable": sorted(
+                [{"file": f, "count": c} for f, c in u4_mp_by_file.items()],
+                key=lambda x: (-x["count"], x["file"]),
+            )[:20],
             "T1": top_offenders("t1"),
             "T2": top_offenders("t2"),
+            "B0": b0_res.get("top_symbols", [])[:20],
+            "K1": top_offenders("k1"),
             "T3_dispatch_chains": [
                 {
                     "file": f"{c.path}:{c.start_line}",
@@ -772,13 +1016,20 @@ def collect_metrics(
     }
 
 
-def build_phase_thresholds(baseline: dict[str, Any]) -> dict[str, Any]:
-    """Encode R-Plan v2 §2.3 phase thresholds + §2.2 final thresholds."""
+def build_phase_thresholds(
+    baseline: dict[str, Any],
+    v21_baseline: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Encode R-Plan v2.1 §2.3 phase thresholds + §2.2 final thresholds."""
     bm = baseline.get("metrics", {})
     bd = baseline.get("details", {})
+    v21m = (v21_baseline or {}).get("metrics", {})
     bh1 = bd.get("H1_per_header", {h: 0 for h in H1_HEADERS})
     g1_base = int(bm.get("G1", 0))
     t2_base = int(bm.get("T2", 0))
+    t1_p4_max = int(v21m.get("T1", bm.get("T1", 0)))
+    b0_p4_max = int(v21m.get("B0", bm.get("B0", 0)))
+    k1_min = int(v21m.get("K1", bm.get("K1", 0)))
     q4_cls_base = max(1387, int(bm.get("Q4_lua_classes", 1387)))
     q4_fn_base = max(1804, int(bm.get("Q4_lua_functions", 1804)))
     return {
@@ -811,31 +1062,44 @@ def build_phase_thresholds(baseline: dict[str, Any]) -> dict[str, Any]:
             "G1": math.floor(g1_base * 0.85),
         },
         "4": {
-            "description": "P4: T1=0, T2<=40% baseline, T3=done, core headers <=800/600",
-            "T1": 0,
+            "description": "P4 (v2.1): U1=U2=U3=0, T1<=WP4.H baseline & T1_legacy=0, T2<=40% baseline, T3=done, core headers <=800/600, B0<=WP4.H baseline",
+            "U1": 0,
+            "U2": 0,
+            "U3": 0,
+            "T1_legacy": 0,
+            "T1": t1_p4_max,
             "T2": math.floor(t2_base * 0.40),
             "T3_item_methods": 150,
             "T3_item_forbidden_methods": 0,
             "T3_dispatch_chains": 0,
+            "B0": b0_p4_max,
             "phase4_header_limits": PHASE_4_HEADER_LIMITS,
         },
         "5": {
-            "description": "P5: F1=0, F2<=40, T2<=15% baseline, domains lua_platform*=0",
+            "description": "P5: F1=0, F2<=40, T2<=15% baseline, domains lua_platform*=0, K1 wiring + U4_mp_reachable=0",
             "F1": 0,
             "F2": 40,
             "T2": math.floor(t2_base * 0.15),
             "domains_lua_platform_includes": 0,
+            "U4_mp_reachable": 0,
+            "K1_min": k1_min,
+            "mp_host_uses_command_dispatcher": True,
+            "mcp_uses_command_dispatcher": True,
+            "B0": b0_p4_max,
         },
         "6": {
-            "description": "P6: G1=G2=G3=G4=0, 100% domains & activities promoted to L1",
+            "description": "P6: G1=G2=G3=G4=0, T1=0, 100% domains & activities promoted to L1",
             "G1": 0,
             "G2": 0,
             "G3": 0,
             "G4": 0,
+            "T1": 0,
             "require_all_l1_promoted": True,
+            "U4_mp_reachable": 0,
+            "B0": b0_p4_max,
         },
         "7": {
-            "description": "P7 / Final: All R-Plan v2 §2.2 hard targets",
+            "description": "P7 / Final: All R-Plan v2.1 §2.2 hard targets (including B0=0, U4<=30% post-inversion)",
             "final": True,
         },
     }
@@ -850,8 +1114,11 @@ def evaluate_report(
     """Compare snapshot against baseline, last ratchet, phase target, and final target."""
     baseline = ratchet.get("baseline") or snapshot
     last = ratchet.get("last") or baseline
+    v21 = ratchet.get("v2_1_wp4h_baseline") or {}
     bm = baseline.get("metrics", {})
     lm = last.get("metrics", {})
+    v21m = v21.get("metrics", {})
+    v21d = v21.get("details", {})
     cm = snapshot["metrics"]
     cd = snapshot["details"]
     bd = baseline.get("details", {})
@@ -859,6 +1126,11 @@ def evaluate_report(
     t2_15 = math.floor(int(bm.get("T2", cm["T2"])) * 0.15)
     t2_40 = math.floor(int(bm.get("T2", cm["T2"])) * 0.40)
     g1_85 = math.floor(int(bm.get("G1", cm["G1"])) * 0.85)
+    t1_p4_max = int(v21m.get("T1", bm.get("T1", cm["T1"])))
+    b0_p4_max = int(v21m.get("B0", lm.get("B0", bm.get("B0", cm["B0"]))))
+    u4_base = int(v21d.get("u4_post_inversion_baseline", v21m.get("U4", bm.get("U4", 0))))
+    u4_final_limit = math.floor(u4_base * 0.30)
+    k1_min = int(bm.get("K1", 0))
     q4_cls_min = max(1387, int(bm.get("Q4_lua_classes", 1387)))
     q4_fn_min = max(1804, int(bm.get("Q4_lua_functions", 1804)))
     bh1 = bd.get("H1_per_header", cd["H1_per_header"])
@@ -873,6 +1145,7 @@ def evaluate_report(
         "U1": ("le", 0),
         "U2": ("le", 0),
         "U3": ("le", 0),
+        "U4": ("le", u4_final_limit),
         "T1": ("le", 0),
         "T2": ("le", t2_15),
         "T3_item_methods": ("le", 150),
@@ -889,8 +1162,10 @@ def evaluate_report(
         "D3": ("le", 0),
         "D4": ("le", 0),
         "D5": ("le", 0),
+        "B0": ("le", 0),
         "B1": ("le", 0),
         "B2": ("le", 0),
+        "K1": ("ge", k1_min),
         "Q4_lua_classes": ("ge", q4_cls_min),
         "Q4_lua_functions": ("ge", q4_fn_min),
     }
@@ -922,25 +1197,37 @@ def evaluate_report(
             }
         elif phase == 4:
             phase_limits = {
-                "T1": ("le", 0),
+                "U1": ("le", 0),
+                "U2": ("le", 0),
+                "U3": ("le", 0),
+                "T1": ("le", t1_p4_max),
                 "T2": ("le", t2_40),
                 "T3_item_methods": ("le", 150),
                 "T3_item_forbidden_methods": ("le", 0),
                 "T3_dispatch_chains": ("le", 0),
             }
+            if cd.get("B0_available", False):
+                phase_limits["B0"] = ("le", b0_p4_max)
         elif phase == 5:
             phase_limits = {
                 "F1": ("le", 0),
                 "F2": ("le", 40),
                 "T2": ("le", t2_15),
+                "K1": ("ge", k1_min),
             }
+            if cd.get("B0_available", False):
+                phase_limits["B0"] = ("le", b0_p4_max)
         elif phase == 6:
             phase_limits = {
                 "G1": ("le", 0),
                 "G2": ("le", 0),
                 "G3": ("le", 0),
                 "G4": ("le", 0),
+                "T1": ("le", 0),
+                "K1": ("ge", k1_min),
             }
+            if cd.get("B0_available", False):
+                phase_limits["B0"] = ("le", b0_p4_max)
 
     evaluations: list[MetricEvaluation] = []
     overall_passed = True
@@ -951,8 +1238,14 @@ def evaluate_report(
         last_val = lm.get(metric_id)
 
         fin_str = f"<= {fin_val}" if op == "le" else f">= {fin_val}"
-        if mode == "wp":
-            if last_val is None:
+        if mode == "files":
+            p_passed = True
+            pt_str = "files-only"
+        elif mode == "wp":
+            if metric_id == "B0" and not cd.get("B0_available", False):
+                p_passed = True
+                pt_str = "no-obj-dir"
+            elif last_val is None:
                 p_passed = True
                 pt_str = "no-ratchet"
             elif op == "le":
@@ -1020,8 +1313,6 @@ def evaluate_report(
             )
         if not cd.get("include_hygiene_manifest_ok", False):
             extra_failures.append("include-cleaner-protected.yml or check_include_hygiene.py missing/invalid")
-    if (mode == "final" or (mode == "phase" and phase == 7)) and not cd.get("include_hygiene_manifest_ok", False):
-        extra_failures.append("include-cleaner-protected.yml or check_include_hygiene.py missing/invalid")
     elif mode == "phase" and phase == 2:
         promoted = set(cd["l1_promoted_domains"])
         for req in ("core", "protocol", "sim"):
@@ -1032,6 +1323,8 @@ def evaluate_report(
             actual = cd["phase4_header_lines"].get(hdr, 0)
             if actual > lim:
                 extra_failures.append(f"{hdr} has {actual} lines (>{lim})")
+        if cd.get("T1_legacy", 0) > 0:
+            extra_failures.append(f"T1 legacy is_avatar/as_avatar={cd['T1_legacy']} (expected 0)")
     elif mode == "phase" and phase == 5:
         if cd["domains_lua_platform_includes"] > 0:
             extra_failures.append(
@@ -1042,6 +1335,20 @@ def evaluate_report(
             extra_failures.append(
                 f"unpromoted L1 domains remain: {cd['unpromoted_domains'][:10]}"
             )
+
+    if mode == "final" or (mode == "phase" and phase in (5, 6, 7)):
+        if cd.get("has_multiplayer_dir", False) and not cd.get("mp_host_uses_command_dispatcher", False):
+            extra_failures.append("K1: multiplayer host missing CommandDispatcher wiring")
+        if cd.get("has_dev_bridge", False) and not cd.get("mcp_uses_command_dispatcher", False):
+            extra_failures.append("K1: dev_bridge/MCP missing CommandDispatcher wiring")
+        if cd.get("U4_mp_reachable", 0) > 0:
+            extra_failures.append(f"U4_mp_reachable={cd['U4_mp_reachable']} (expected 0)")
+
+    if mode == "final" or (mode == "phase" and phase == 7):
+        if not cd.get("include_hygiene_manifest_ok", False):
+            extra_failures.append("include-cleaner-protected.yml or check_include_hygiene.py missing/invalid")
+        if cd.get("has_legacy_frontends_dir", False) and not cd.get("B0_available", False):
+            extra_failures.append("B0 requires valid object directory (build/obj-dev)")
 
     if extra_failures:
         overall_passed = False
@@ -1099,32 +1406,127 @@ def format_report_table(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def main() -> int:
+def _bootstrap_v21_ratchet(
+    resolved_root: Path,
+    ratchet: dict[str, Any],
+    snapshot: dict[str, Any],
+) -> dict[str, Any]:
+    """Record WP4.H-A v2.1 baseline while preserving original P0 baseline metrics."""
+    try:
+        head_sha = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=resolved_root,
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        head_sha = "unknown"
+
+    existing_base = ratchet.get("baseline") or {
+        "function_metrics_mode": snapshot["function_metrics_mode"],
+        "metrics": dict(snapshot["metrics"]),
+        "details": {
+            "H1_per_header": snapshot["details"]["H1_per_header"],
+            "root_forbidden_ui_and_lua": snapshot["details"]["root_forbidden_ui_and_lua"],
+            "domains_lua_platform_includes": snapshot["details"]["domains_lua_platform_includes"],
+        },
+    }
+    base_metrics = existing_base.setdefault("metrics", {})
+    for new_key in ("U4", "B0", "K1"):
+        base_metrics.setdefault(new_key, snapshot["metrics"][new_key])
+
+    v21_baseline = {
+        "commit": head_sha,
+        "function_metrics_mode": snapshot["function_metrics_mode"],
+        "metrics": dict(snapshot["metrics"]),
+        "details": {
+            "U1_legacy_regex": snapshot["details"]["U1_legacy_regex"],
+            "U1_libclang_calls": snapshot["details"]["U1_libclang_calls"],
+            "U2_legacy_regex": snapshot["details"]["U2_legacy_regex"],
+            "T1_legacy": snapshot["details"]["T1_legacy"],
+            "T2_legacy": snapshot["details"]["T2_legacy"],
+            "U4_mp_reachable": snapshot["details"]["U4_mp_reachable"],
+            "B0_lf_only_count": snapshot["details"]["B0_lf_only_count"],
+            "B0_external_ui_count": snapshot["details"]["B0_external_ui_count"],
+            "K1_by_symbol": snapshot["details"]["K1_by_symbol"],
+            "mp_host_uses_command_dispatcher": snapshot["details"]["mp_host_uses_command_dispatcher"],
+            "mcp_uses_command_dispatcher": snapshot["details"]["mcp_uses_command_dispatcher"],
+            "H1_per_header": snapshot["details"]["H1_per_header"],
+            "domains_lua_platform_includes": snapshot["details"]["domains_lua_platform_includes"],
+        },
+    }
+
+    return {
+        "schema_version": 2,
+        "baseline": existing_base,
+        "v2_1_wp4h_baseline": v21_baseline,
+        "phase_thresholds": build_phase_thresholds(existing_base, v21_baseline),
+        "last": {
+            "function_metrics_mode": snapshot["function_metrics_mode"],
+            "metrics": dict(snapshot["metrics"]),
+            "details": {
+                "H1_per_header": snapshot["details"]["H1_per_header"],
+                "root_forbidden_ui_and_lua": snapshot["details"]["root_forbidden_ui_and_lua"],
+                "domains_lua_platform_includes": snapshot["details"]["domains_lua_platform_includes"],
+                "T1_legacy": snapshot["details"]["T1_legacy"],
+                "T2_legacy": snapshot["details"]["T2_legacy"],
+                "U4_mp_reachable": snapshot["details"]["U4_mp_reachable"],
+                "K1_by_symbol": snapshot["details"]["K1_by_symbol"],
+            },
+        },
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=REPO_ROOT)
     mode_group = parser.add_mutually_exclusive_group()
     mode_group.add_argument("--wp", action="store_true", help="Compare against ratchet last recorded values.")
     mode_group.add_argument("--phase", type=int, choices=range(0, 8), help="Check Phase N thresholds.")
-    mode_group.add_argument("--final", action="store_true", help="Check R-Plan v2 §2.2 final thresholds.")
+    mode_group.add_argument("--final", action="store_true", help="Check R-Plan v2.1 §2.2 final thresholds.")
     parser.add_argument("--ratchet", type=Path, default=None)
     parser.add_argument("--exemptions", type=Path, default=None)
     parser.add_argument("--l1-domains", type=Path, default=None)
     parser.add_argument("--compile-commands", type=Path, default=None)
+    parser.add_argument("--obj-dir", type=Path, default=None)
+    parser.add_argument("--files", nargs="+", type=Path, default=None)
     parser.add_argument("--update-ratchet", action="store_true")
+    parser.add_argument("--bootstrap-v21-ratchet", action="store_true")
     parser.add_argument("--workers", type=int, default=None)
     parser.add_argument("--skip-slow-meta", action="store_true")
     parser.add_argument("--check-include-cleaner", action="store_true")
     parser.add_argument("--json", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     resolved_root = args.root.resolve()
     ensure_no_obj_lua(resolved_root)
+
+    if args.files is not None and (
+        args.update_ratchet
+        or args.bootstrap_v21_ratchet
+        or args.final
+        or args.phase is not None
+    ):
+        print(
+            "--files fast mode cannot be combined with --phase, --final, --update-ratchet, or --bootstrap-v21-ratchet",
+            file=sys.stderr,
+        )
+        return 2
+
     ratchet_path = (args.ratchet or (resolved_root / DEFAULT_RATCHET)).resolve()
     exemptions_path = (args.exemptions or (resolved_root / DEFAULT_EXEMPTIONS)).resolve()
     l1_path = (args.l1_domains or (resolved_root / DEFAULT_L1_DOMAINS)).resolve()
     cc_path = args.compile_commands.resolve() if args.compile_commands else None
+    obj_dir_path = args.obj_dir.resolve() if args.obj_dir else None
+    file_paths = [
+        (p if p.is_absolute() else (resolved_root / p)).resolve()
+        for p in args.files
+    ] if args.files is not None else None
 
-    if args.final:
+    if file_paths is not None:
+        mode = "files"
+        phase = None
+    elif args.final:
         mode = "final"
         phase = 7
     elif args.phase is not None:
@@ -1145,6 +1547,8 @@ def main() -> int:
         l1_domains_path=l1_path,
         workers=args.workers,
         run_slow_meta=not args.skip_slow_meta,
+        obj_dir=obj_dir_path,
+        files=file_paths,
     )
     report = evaluate_report(snapshot, ratchet, mode=mode, phase=phase)
 
@@ -1170,9 +1574,13 @@ def main() -> int:
             report["extra_failures"].append("check_include_hygiene --check failed")
             report["passed"] = False
 
-    if args.update_ratchet and report["passed"]:
+    if args.bootstrap_v21_ratchet:
+        updated_ratchet = _bootstrap_v21_ratchet(resolved_root, ratchet, snapshot)
+        ratchet_path.parent.mkdir(parents=True, exist_ok=True)
+        ratchet_path.write_text(json.dumps(updated_ratchet, indent=2) + "\n", encoding="utf-8")
+    elif args.update_ratchet and report["passed"]:
         if "baseline" not in ratchet or (mode == "phase" and phase == 0):
-            ratchet["schema_version"] = 1
+            ratchet["schema_version"] = ratchet.get("schema_version", 1)
             ratchet["baseline"] = {
                 "function_metrics_mode": snapshot["function_metrics_mode"],
                 "metrics": snapshot["metrics"],
@@ -1182,7 +1590,9 @@ def main() -> int:
                     "domains_lua_platform_includes": snapshot["details"]["domains_lua_platform_includes"],
                 },
             }
-            ratchet["phase_thresholds"] = build_phase_thresholds(ratchet["baseline"])
+            ratchet["phase_thresholds"] = build_phase_thresholds(
+                ratchet["baseline"], ratchet.get("v2_1_wp4h_baseline")
+            )
         ratchet["last"] = {
             "function_metrics_mode": snapshot["function_metrics_mode"],
             "metrics": snapshot["metrics"],
@@ -1190,6 +1600,10 @@ def main() -> int:
                 "H1_per_header": snapshot["details"]["H1_per_header"],
                 "root_forbidden_ui_and_lua": snapshot["details"]["root_forbidden_ui_and_lua"],
                 "domains_lua_platform_includes": snapshot["details"]["domains_lua_platform_includes"],
+                "T1_legacy": snapshot["details"]["T1_legacy"],
+                "T2_legacy": snapshot["details"]["T2_legacy"],
+                "U4_mp_reachable": snapshot["details"]["U4_mp_reachable"],
+                "K1_by_symbol": snapshot["details"]["K1_by_symbol"],
             },
         }
         ratchet_path.parent.mkdir(parents=True, exist_ok=True)

@@ -120,6 +120,10 @@ entries:
       - tools/agent/test_function_metrics.py
       - tools/agent/check_refactor_completion.py
       - tools/agent/test_check_refactor_completion.py
+      - tools/agent/check_rename_evasion.py
+      - tools/agent/test_rename_evasion.py
+      - tools/agent/check_sim_link_wall.py
+      - tools/agent/test_sim_link_wall.py
       - tools/agent/check_include_hygiene.py
       - tools/agent/test_include_hygiene.py
     command: python3 tools/agent/check_refactor_completion.py --wp

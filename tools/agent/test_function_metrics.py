@@ -176,6 +176,103 @@ class FunctionMetricsTests(unittest.TestCase):
             self.assertEqual(len(res.dispatch_chains), 1)
             self.assertEqual(res.dispatch_chains[0].branches, 4)
 
+    def test_libclang_u1_and_u4_callgraph_including_headers(self) -> None:
+        try:
+            import clang.cindex as _ci  # noqa: F401
+        except ImportError:
+            self.skipTest("clang.cindex is not installed")
+
+        with tempfile.TemporaryDirectory(prefix="ccb_fm_callgraph_") as tmp:
+            base = Path(tmp)
+            write_file(
+                base,
+                "src/legacy_frontends/prompts.h",
+                "struct ui_pod { int x = 0; };\n"
+                "bool sneaky_ui_wrapper( int v );\n",
+            )
+            prompts_cpp = write_file(
+                base,
+                "src/legacy_frontends/prompts.cpp",
+                '#include "legacy_frontends/prompts.h"\n'
+                "bool sneaky_ui_wrapper( int v ) { return v > 0; }\n",
+            )
+            write_file(
+                base,
+                "src/sim/prompts/port.h",
+                "int ask_port_choice();\n"
+                "inline int prompt_internal_call() { return ask_port_choice(); }\n",
+            )
+            foo_h = write_file(
+                base,
+                "src/domains/foo.h",
+                '#include "legacy_frontends/prompts.h"\n'
+                "inline bool header_ui_helper( int v ) { return sneaky_ui_wrapper( v ); }\n",
+            )
+            bar_cpp = write_file(
+                base,
+                "src/domains/bar.cpp",
+                '#include "domains/foo.h"\n'
+                '#include "sim/prompts/port.h"\n'
+                "int ok_sim_helper() { return 0; }\n"
+                "int run_flow() {\n"
+                "    ui_pod cfg;\n"
+                "    (void)cfg;\n"
+                "    bool a = sneaky_ui_wrapper( 2 );\n"
+                "    bool b = header_ui_helper( 3 );\n"
+                "    int c = ask_port_choice();\n"
+                "    return ok_sim_helper() + ( a && b ? c : 0 );\n"
+                "}\n",
+            )
+            cdb_path = base / "build" / "compile_commands.json"
+            cdb_path.parent.mkdir(parents=True, exist_ok=True)
+            cdb_path.write_text(
+                json.dumps([
+                    {
+                        "directory": str(base),
+                        "command": f"clang++ -std=c++17 -I{base / 'src'} -c {prompts_cpp}",
+                        "file": str(prompts_cpp),
+                    },
+                    {
+                        "directory": str(base),
+                        "command": f"clang++ -std=c++17 -I{base / 'src'} -c {bar_cpp}",
+                        "file": str(bar_cpp),
+                    },
+                ]),
+                encoding="utf-8",
+            )
+            res = function_metrics.measure_repository(
+                base,
+                compile_commands=cdb_path,
+                use_cache=True,
+                workers=1,
+            )
+            self.assertEqual(res.mode, "libclang")
+            self.assertEqual(res.diagnostics_count, 0)
+            u1_pairs = {(c["path"], c["callee"]) for c in res.u1_calls}
+            self.assertIn(("src/domains/foo.h", "sneaky_ui_wrapper"), u1_pairs)
+            self.assertIn(("src/domains/bar.cpp", "sneaky_ui_wrapper"), u1_pairs)
+            self.assertEqual(len(res.u1_calls), 2)
+            # Negative: POD ui_pod ctor and SIM helper ok_sim_helper must not appear.
+            self.assertFalse(any("ui_pod" in c["callee"] for c in res.u1_calls))
+            self.assertFalse(any("ok_sim_helper" in c["callee"] for c in res.u1_calls))
+
+            # U4 catches ask_port_choice from bar.cpp, ignores calls inside src/sim/prompts/.
+            u4_paths = [(c["path"], c["callee"]) for c in res.u4_calls]
+            self.assertEqual(u4_paths, [("src/domains/bar.cpp", "ask_port_choice")])
+
+            # --files fast subset on foo.h uses warm cache / targeted TU.
+            res_hdr = function_metrics.measure_repository(
+                base,
+                compile_commands=cdb_path,
+                files=[foo_h],
+                use_cache=True,
+                workers=1,
+            )
+            self.assertEqual(
+                [(c["path"], c["callee"]) for c in res_hdr.u1_calls],
+                [("src/domains/foo.h", "sneaky_ui_wrapper")],
+            )
+
     def test_obj_lua_path_rejected(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_fm_obj_") as tmp:
             bad = Path(tmp) / "obj-lua"

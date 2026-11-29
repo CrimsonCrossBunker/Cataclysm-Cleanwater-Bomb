@@ -9,7 +9,7 @@ bracket-counting heuristic when ``compile_commands.json`` is absent.
 from __future__ import annotations
 
 import argparse
-from collections import Counter
+from collections import Counter, deque
 from dataclasses import asdict, dataclass, field
 import hashlib
 import json
@@ -24,11 +24,13 @@ from typing import Any
 
 try:
     from check_arch_boundaries import (
+        INCLUDE_RE,
         ensure_no_obj_lua,
         strip_comments_and_strings,
     )
 except ImportError:  # pragma: no cover
     from tools.agent.check_arch_boundaries import (
+        INCLUDE_RE,
         ensure_no_obj_lua,
         strip_comments_and_strings,
     )
@@ -128,7 +130,9 @@ FUNC_NAME_RE = re.compile(
 IF_START_RE = re.compile(r"\bif\s*\(")
 ELSE_IF_RE = re.compile(r"^\s*else\s+if\s*\(")
 
-CACHE_VERSION = 1
+CACHE_VERSION = 2
+LEGACY_FRONTENDS_PREFIX = "src/legacy_frontends/"
+SIM_PROMPT_PORT_PREFIX = "src/sim/prompts/"
 
 
 @dataclass
@@ -179,6 +183,8 @@ class MetricsResult:
     item_class: ItemClassMetrics = field(default_factory=ItemClassMetrics)
     diagnostics_count: int = 0
     files_scanned: int = 0
+    u1_calls: list[dict[str, Any]] = field(default_factory=list)
+    u4_calls: list[dict[str, Any]] = field(default_factory=list)
 
 
 def is_sim_path(root: Path, path: Path) -> bool:
@@ -859,28 +865,152 @@ def _extract_if_chains_from_subtree(
 
 
 _WORKER_INDEX: Any = None
+_WORKER_LF_USRS: frozenset[str] = frozenset()
 
 
-def _parse_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
-    """Worker entry point to parse one TU with libclang and extract AST metrics."""
+def _init_sim_worker(lf_usrs: frozenset[str]) -> None:
+    global _WORKER_LF_USRS
+    _WORKER_LF_USRS = lf_usrs
+
+
+def _make_rel_lookup(root: Path):
+    resolved_root = root.resolve()
+    root_prefix = str(resolved_root) + os.sep
+    rel_cache: dict[str, str | None] = {}
+
+    def lookup(loc_file: Any) -> tuple[str | None, str | None]:
+        if loc_file is None:
+            return None, None
+        fname = os.path.normpath(loc_file.name)
+        if fname not in rel_cache:
+            if fname.startswith(root_prefix):
+                rel_cache[fname] = fname[len(root_prefix):].replace(os.sep, "/")
+            else:
+                try:
+                    rel_cache[fname] = Path(fname).resolve().relative_to(resolved_root).as_posix()
+                except ValueError:
+                    rel_cache[fname] = None
+        return fname, rel_cache[fname]
+
+    return lookup
+
+
+def _collect_src_include_graph(root: Path) -> tuple[dict[str, list[str]], set[str], set[str]]:
+    """Build directed #include graph across non-vendored src/ files and classify headers."""
+    resolved_root = root.resolve()
+    src_dir = resolved_root / "src"
+    adj: dict[str, list[str]] = {}
+    sim_headers: set[str] = set()
+    lf_headers: set[str] = set()
+    if not src_dir.is_dir():
+        return adj, sim_headers, lf_headers
+
+    all_headers: dict[str, str] = {}
+    by_rel_src: dict[str, str] = {}
+    by_dir_name: dict[tuple[str, str], str] = {}
+    by_name: dict[str, list[str]] = {}
+    file_paths: list[tuple[Path, str]] = []
+
+    for path in sorted(src_dir.rglob("*")):
+        ensure_no_obj_lua(path)
+        if not path.is_file() or path.suffix not in SOURCE_SUFFIXES:
+            continue
+        rel_parts = path.relative_to(src_dir).parts
+        if rel_parts and rel_parts[0] in {"third-party", "lua", "sol", "chkjson", "obj-lua"}:
+            continue
+        rel_posix = path.relative_to(resolved_root).as_posix()
+        file_paths.append((path, rel_posix))
+        if path.suffix == ".h":
+            all_headers[rel_posix] = rel_posix
+            rel_src = path.relative_to(src_dir).as_posix()
+            by_rel_src[rel_src] = rel_posix
+            parent_rel = Path(rel_posix).parent.as_posix()
+            by_dir_name[(parent_rel, path.name)] = rel_posix
+            by_name.setdefault(path.name, []).append(rel_posix)
+            if rel_posix.startswith(LEGACY_FRONTENDS_PREFIX):
+                lf_headers.add(rel_posix)
+            elif is_sim_path(resolved_root, path):
+                sim_headers.add(rel_posix)
+
+    for path, rel_posix in file_paths:
+        parent_rel = Path(rel_posix).parent.as_posix()
+        targets: list[str] = []
+        raw = path.read_text(encoding="utf-8", errors="replace")
+        for line in raw.splitlines():
+            m = INCLUDE_RE.match(line)
+            if not m:
+                continue
+            inc = os.path.normpath(m.group("path")).replace(os.sep, "/")
+            if inc.startswith("./"):
+                inc = inc[2:]
+            hit = by_dir_name.get((parent_rel, Path(inc).name)) if "/" not in inc else None
+            if hit is None:
+                hit = by_rel_src.get(inc)
+            if hit is None:
+                cand = os.path.normpath(f"{parent_rel}/{inc}").replace(os.sep, "/")
+                hit = all_headers.get(cand)
+            if hit is None and "/" not in inc:
+                cands = by_name.get(inc, [])
+                if len(cands) == 1:
+                    hit = cands[0]
+            if hit is not None:
+                targets.append(hit)
+        adj[rel_posix] = targets
+    return adj, sim_headers, lf_headers
+
+
+def _assign_headers_to_tus(
+    tu_rels: list[str],
+    target_headers: set[str],
+    adj: dict[str, list[str]],
+) -> tuple[dict[str, tuple[str, ...]], list[str]]:
+    """Assign each reachable header to at most one TU via BFS over #include edges."""
+    claimed: set[str] = set()
+    assigned_by_tu: dict[str, tuple[str, ...]] = {}
+    for tu_rel in sorted(tu_rels):
+        owned: list[str] = [tu_rel]
+        seen: set[str] = {tu_rel}
+        q: deque[str] = deque([tu_rel])
+        while q:
+            cur = q.popleft()
+            for nxt in adj.get(cur, ()):
+                if nxt in seen:
+                    continue
+                seen.add(nxt)
+                if nxt in target_headers and nxt not in claimed:
+                    claimed.add(nxt)
+                    owned.append(nxt)
+                q.append(nxt)
+        assigned_by_tu[tu_rel] = tuple(owned)
+    unclaimed = sorted(target_headers - claimed)
+    return assigned_by_tu, unclaimed
+
+
+def _collect_includes_meta(tu: Any) -> list[list[Any]]:
+    includes: list[list[Any]] = []
+    seen_inc: set[str] = set()
+    for inc in tu.get_includes():
+        inc_path = os.path.normpath(inc.include.name)
+        if inc_path in seen_inc:
+            continue
+        seen_inc.add(inc_path)
+        try:
+            st = os.stat(inc_path)
+            includes.append([inc_path, st.st_mtime_ns, st.st_size])
+        except OSError:
+            pass
+    return includes
+
+
+def _open_tu(
+    file_str: str,
+    args: list[str],
+    pch_path_str: str,
+    ci: Any,
+) -> Any:
     global _WORKER_INDEX
-    import clang.cindex as ci
-
-    (
-        root_str,
-        file_str,
-        rel_posix,
-        args,
-        pch_path_str,
-        item_h_str,
-        own_and_stem_only,
-    ) = task
     if _WORKER_INDEX is None:
         _WORKER_INDEX = ci.Index.create()
-
-    root = Path(root_str).resolve()
-    file_norm = os.path.normpath(file_str)
-    file_stem = Path(file_norm).stem
     parse_args = list(args)
     tu = None
     if pch_path_str:
@@ -898,6 +1028,145 @@ def _parse_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
             args=parse_args,
             options=ci.TranslationUnit.PARSE_INCOMPLETE,
         )
+    return tu
+
+
+def _extract_calls_from_subtree(
+    root_cursor: Any,
+    assigned_set: frozenset[str],
+    loc_rel: Any,
+    ci: Any,
+    fn_kinds: set[Any],
+    method_or_ctor_kinds: set[Any],
+    lf_usrs: frozenset[str],
+    seen_calls: set[tuple[str, int, int, str]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    u1_hits: list[dict[str, Any]] = []
+    u4_hits: list[dict[str, Any]] = []
+    stack = [root_cursor]
+    while stack:
+        node = stack.pop()
+        if node.kind == ci.CursorKind.CALL_EXPR:
+            _, call_rel = loc_rel(node.location.file)
+            if call_rel is not None and call_rel in assigned_set:
+                ref = node.referenced
+                if ref is not None and ref.kind in fn_kinds:
+                    if not (ref.kind in method_or_ctor_kinds and ref.is_default_method()):
+                        usr = ref.get_usr() or ""
+                        _, ref_rel = loc_rel(ref.location.file)
+                        defn = ref.get_definition()
+                        def_rel = loc_rel(defn.location.file)[1] if defn is not None else None
+                        is_u1 = (usr in lf_usrs) or (
+                            def_rel is not None and def_rel.startswith(LEGACY_FRONTENDS_PREFIX)
+                        )
+                        is_u4 = (
+                            not is_u1
+                            and not call_rel.startswith(SIM_PROMPT_PORT_PREFIX)
+                            and (
+                                (def_rel is not None and def_rel.startswith(SIM_PROMPT_PORT_PREFIX))
+                                or (ref_rel is not None and ref_rel.startswith(SIM_PROMPT_PORT_PREFIX))
+                            )
+                        )
+                        if is_u1 or is_u4:
+                            line = int(node.location.line)
+                            col = int(node.location.column)
+                            callee = _qualified_name(ref) or ref.spelling or ""
+                            ckey = (call_rel, line, col, usr or callee)
+                            if ckey not in seen_calls:
+                                seen_calls.add(ckey)
+                                rec = {
+                                    "path": call_rel,
+                                    "line": line,
+                                    "col": col,
+                                    "callee": callee,
+                                    "usr": usr,
+                                    "target_file": def_rel or ref_rel or "",
+                                }
+                                if is_u1:
+                                    u1_hits.append(rec)
+                                else:
+                                    u4_hits.append(rec)
+        stack.extend(node.get_children())
+    return u1_hits, u4_hits
+
+
+def _parse_lf_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
+    """Pass 1 worker: collect defined function/method USRs inside src/legacy_frontends/**."""
+    import clang.cindex as ci
+
+    root_str, file_str, rel_posix, args, pch_path_str, assigned_rels = task
+    root = Path(root_str).resolve()
+    loc_rel = _make_rel_lookup(root)
+    tu = _open_tu(file_str, args, pch_path_str, ci)
+    assigned_set = frozenset(assigned_rels)
+
+    fn_kinds = {
+        ci.CursorKind.FUNCTION_DECL,
+        ci.CursorKind.CXX_METHOD,
+        ci.CursorKind.CONSTRUCTOR,
+        ci.CursorKind.DESTRUCTOR,
+        ci.CursorKind.FUNCTION_TEMPLATE,
+        ci.CursorKind.CONVERSION_FUNCTION,
+    }
+    method_or_ctor_kinds = {
+        ci.CursorKind.CXX_METHOD,
+        ci.CursorKind.CONSTRUCTOR,
+        ci.CursorKind.DESTRUCTOR,
+    }
+    container_kinds = {
+        ci.CursorKind.NAMESPACE,
+        ci.CursorKind.CLASS_DECL,
+        ci.CursorKind.STRUCT_DECL,
+        ci.CursorKind.CLASS_TEMPLATE,
+        ci.CursorKind.LINKAGE_SPEC,
+    }
+
+    defined_usrs: list[str] = []
+    seen_usrs: set[str] = set()
+    stack = list(tu.cursor.get_children())
+    while stack:
+        cursor = stack.pop()
+        _, frel = loc_rel(cursor.location.file)
+        if frel is None or (frel not in assigned_set and not frel.startswith(LEGACY_FRONTENDS_PREFIX)):
+            continue
+        if cursor.kind in fn_kinds and cursor.is_definition():
+            if not (cursor.kind in method_or_ctor_kinds and cursor.is_default_method()):
+                if frel in assigned_set:
+                    usr = cursor.get_usr() or ""
+                    if usr and usr not in seen_usrs:
+                        seen_usrs.add(usr)
+                        defined_usrs.append(usr)
+            continue
+        if cursor.kind in container_kinds:
+            stack.extend(cursor.get_children())
+
+    src_st = os.stat(file_str)
+    return {
+        "rel_posix": rel_posix,
+        "source_stat": [src_st.st_mtime_ns, src_st.st_size],
+        "includes": _collect_includes_meta(tu),
+        "defined_usrs": defined_usrs,
+    }
+
+
+def _parse_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
+    """Worker entry point to parse one TU with libclang and extract AST + callgraph metrics."""
+    import clang.cindex as ci
+
+    (
+        root_str,
+        file_str,
+        rel_posix,
+        args,
+        pch_path_str,
+        item_h_str,
+        assigned_rels,
+    ) = task
+    root = Path(root_str).resolve()
+    loc_rel = _make_rel_lookup(root)
+    tu = _open_tu(file_str, args, pch_path_str, ci)
+    assigned_set = frozenset(assigned_rels)
+    lf_usrs = _WORKER_LF_USRS
 
     diags = sum(1 for d in tu.diagnostics if d.severity >= 3)
     fn_kinds = {
@@ -908,35 +1177,32 @@ def _parse_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
         ci.CursorKind.FUNCTION_TEMPLATE,
         ci.CursorKind.CONVERSION_FUNCTION,
     }
+    method_or_ctor_kinds = {
+        ci.CursorKind.CXX_METHOD,
+        ci.CursorKind.CONSTRUCTOR,
+        ci.CursorKind.DESTRUCTOR,
+    }
+    container_kinds = {
+        ci.CursorKind.NAMESPACE,
+        ci.CursorKind.CLASS_DECL,
+        ci.CursorKind.STRUCT_DECL,
+        ci.CursorKind.CLASS_TEMPLATE,
+        ci.CursorKind.LINKAGE_SPEC,
+    }
 
     functions: list[dict[str, Any]] = []
     chains: list[DispatchChain] = []
+    u1_calls: list[dict[str, Any]] = []
+    u4_calls: list[dict[str, Any]] = []
     seen_fn: set[tuple[str, int, int, str]] = set()
+    seen_calls: set[tuple[str, int, int, str]] = set()
     file_text_cache: dict[str, str] = {}
-    sim_cache: dict[str, str | None] = {}
 
-    def sim_rel_for(loc_file: Any) -> tuple[str, str] | None:
-        if loc_file is None:
-            return None
-        fname = os.path.normpath(loc_file.name)
-        if fname not in sim_cache:
-            fpath = Path(fname)
-            if is_sim_path(root, fpath):
-                sim_cache[fname] = fpath.resolve().relative_to(root).as_posix()
-            else:
-                sim_cache[fname] = None
-        rel = sim_cache[fname]
-        return (fname, rel) if rel is not None else None
-
-    # Only recurse into top-level / namespace / class declarations located in SIM scope.
     stack = list(tu.cursor.get_children())
     while stack:
         cursor = stack.pop()
-        sim_info = sim_rel_for(cursor.location.file)
-        if sim_info is None:
-            continue
-        fname, frel = sim_info
-        if own_and_stem_only and fname != file_norm and Path(fname).stem != file_stem:
+        fname, frel = loc_rel(cursor.location.file)
+        if fname is None or frel is None or frel not in assigned_set:
             continue
         if cursor.kind in fn_kinds and cursor.is_definition():
             compound = None
@@ -974,14 +1240,35 @@ def _parse_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
                             file_text_cache,
                         )
                     )
+            if not (cursor.kind in method_or_ctor_kinds and cursor.is_default_method()):
+                c_u1, c_u4 = _extract_calls_from_subtree(
+                    cursor,
+                    assigned_set,
+                    loc_rel,
+                    ci,
+                    fn_kinds,
+                    method_or_ctor_kinds,
+                    lf_usrs,
+                    seen_calls,
+                )
+                u1_calls.extend(c_u1)
+                u4_calls.extend(c_u4)
             continue
-        if cursor.kind in (
-            ci.CursorKind.NAMESPACE,
-            ci.CursorKind.CLASS_DECL,
-            ci.CursorKind.STRUCT_DECL,
-            ci.CursorKind.CLASS_TEMPLATE,
-            ci.CursorKind.LINKAGE_SPEC,
-        ):
+        if cursor.kind in (ci.CursorKind.VAR_DECL, ci.CursorKind.FIELD_DECL):
+            c_u1, c_u4 = _extract_calls_from_subtree(
+                cursor,
+                assigned_set,
+                loc_rel,
+                ci,
+                fn_kinds,
+                method_or_ctor_kinds,
+                lf_usrs,
+                seen_calls,
+            )
+            u1_calls.extend(c_u1)
+            u4_calls.extend(c_u4)
+            continue
+        if cursor.kind in container_kinds:
             stack.extend(cursor.get_children())
 
     item_class_dict: dict[str, Any] | None = None
@@ -990,33 +1277,27 @@ def _parse_tu_worker(task: tuple[Any, ...]) -> dict[str, Any]:
         if ic is not None:
             item_class_dict = asdict(ic)
 
-    includes: list[list[Any]] = []
-    seen_inc: set[str] = set()
-    for inc in tu.get_includes():
-        inc_path = os.path.normpath(inc.include.name)
-        if inc_path in seen_inc:
-            continue
-        seen_inc.add(inc_path)
-        try:
-            st = os.stat(inc_path)
-            includes.append([inc_path, st.st_mtime_ns, st.st_size])
-        except OSError:
-            pass
-
     src_st = os.stat(file_str)
     return {
         "rel_posix": rel_posix,
         "source_stat": [src_st.st_mtime_ns, src_st.st_size],
-        "includes": includes,
+        "includes": _collect_includes_meta(tu),
         "functions": functions,
         "dispatch_chains": [asdict(c) for c in chains],
+        "u1_calls": u1_calls,
+        "u4_calls": u4_calls,
         "item_class": item_class_dict,
         "diagnostics": diags,
     }
 
 
-def _cache_entry_valid(entry: dict[str, Any], file_path: Path, args_hash: str) -> bool:
-    if entry.get("args_hash") != args_hash:
+def _cache_entry_valid(
+    entry: dict[str, Any],
+    file_path: Path,
+    args_hash: str,
+    extra_sig: str = "",
+) -> bool:
+    if entry.get("args_hash") != args_hash or entry.get("extra_sig", "") != extra_sig:
         return False
     try:
         st = os.stat(file_path)
@@ -1034,16 +1315,15 @@ def _cache_entry_valid(entry: dict[str, Any], file_path: Path, args_hash: str) -
     return True
 
 
-def _load_compile_commands_entries(
+def _load_src_compile_commands_entries(
     root: Path,
     compile_commands: Path,
-    files: list[Path] | None,
-) -> list[tuple[str, str, list[str]]]:
+) -> tuple[list[tuple[str, str, list[str]]], list[tuple[str, str, list[str]]]]:
     data = json.loads(compile_commands.read_text(encoding="utf-8"))
     res_dir = _clang_resource_dir()
-    filter_set = {str(p.resolve()) for p in files} if files is not None else None
     seen: set[str] = set()
-    entries: list[tuple[str, str, list[str]]] = []
+    lf_entries: list[tuple[str, str, list[str]]] = []
+    sim_entries: list[tuple[str, str, list[str]]] = []
     root_resolved = root.resolve()
 
     for item in data:
@@ -1056,10 +1336,13 @@ def _load_compile_commands_entries(
         fstr = str(fpath)
         if fstr in seen or not fpath.is_file():
             continue
-        if filter_set is not None:
-            if fstr not in filter_set:
-                continue
-        elif not is_sim_path(root_resolved, fpath):
+        try:
+            rel_posix = fpath.relative_to(root_resolved).as_posix()
+        except ValueError:
+            continue
+        is_lf = rel_posix.startswith(LEGACY_FRONTENDS_PREFIX)
+        is_sim = is_sim_path(root_resolved, fpath)
+        if not is_lf and not is_sim:
             continue
         seen.add(fstr)
         if "arguments" in item and isinstance(item["arguments"], list):
@@ -1067,12 +1350,66 @@ def _load_compile_commands_entries(
         else:
             raw_tokens = shlex.split(item.get("command", ""))[1:]
         args = _sanitize_compile_args(raw_tokens, raw_file, res_dir)
+        entry = (fstr, rel_posix, args)
+        if is_lf:
+            lf_entries.append(entry)
+        else:
+            sim_entries.append(entry)
+    return lf_entries, sim_entries
+
+
+def _heuristic_ui_and_prompt_calls(
+    root: Path,
+    target_files: list[Path],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Heuristic fallback for U1/U4 calls when compile_commands.json is absent."""
+    def collect_decl_names(base_dir: Path) -> dict[str, str]:
+        names: dict[str, str] = {}
+        if not base_dir.is_dir():
+            return names
+        decl_re = re.compile(
+            r"\b(?:bool|void|int|long|unsigned|size_t|auto|std::[A-Za-z0-9_:<>]+)\s+"
+            r"([A-Za-z_][A-Za-z0-9_]*)\s*\("
+        )
+        for p in sorted(base_dir.rglob("*")):
+            if not p.is_file() or p.suffix not in SOURCE_SUFFIXES:
+                continue
+            rel = p.relative_to(root).as_posix()
+            stripped = strip_comments_and_strings(p.read_text(encoding="utf-8", errors="replace"))
+            for m in decl_re.finditer(stripped):
+                names.setdefault(m.group(1), rel)
+        return names
+
+    prompt_names = collect_decl_names(root / "src/sim/prompts")
+    if not prompt_names:
+        return [], []
+    prompt_re = re.compile(
+        r"\b(" + "|".join(re.escape(n) for n in sorted(prompt_names)) + r")\s*\("
+    )
+    u4_calls: list[dict[str, Any]] = []
+    for path in target_files:
         try:
-            rel_posix = fpath.relative_to(root_resolved).as_posix()
+            rel = path.relative_to(root).as_posix()
         except ValueError:
-            rel_posix = fstr
-        entries.append((fstr, rel_posix, args))
-    return entries
+            rel = path.as_posix()
+        if rel.startswith(SIM_PROMPT_PORT_PREFIX):
+            continue
+        raw = path.read_text(encoding="utf-8", errors="replace")
+        stripped = strip_comments_and_strings(raw)
+        for idx, (raw_ln, code_ln) in enumerate(zip(raw.splitlines(), stripped.splitlines()), start=1):
+            if INCLUDE_RE.match(raw_ln):
+                continue
+            for m in prompt_re.finditer(code_ln):
+                fn = m.group(1)
+                u4_calls.append({
+                    "path": rel,
+                    "line": idx,
+                    "col": m.start() + 1,
+                    "callee": fn,
+                    "usr": "",
+                    "target_file": prompt_names[fn],
+                })
+    return [], u4_calls
 
 
 def measure_repository(
@@ -1082,7 +1419,7 @@ def measure_repository(
     use_cache: bool = True,
     workers: int | None = None,
 ) -> MetricsResult:
-    """Measure function metrics across SIM scope via libclang or heuristic fallback."""
+    """Measure function metrics and U1/U4 callgraphs across SIM scope."""
     resolved_root = root.resolve()
     ensure_no_obj_lua(resolved_root)
 
@@ -1108,6 +1445,7 @@ def measure_repository(
             fns, chs = measure_file_heuristic(path, rel)
             all_funcs.extend(fns)
             all_chains.extend(chs)
+        u1_calls, u4_calls = _heuristic_ui_and_prompt_calls(resolved_root, target_files)
         item_metrics = count_item_methods_heuristic(resolved_root / "src" / "item.h")
         all_funcs.sort(key=lambda f: (-f.body_lines, f.path, f.start_line))
         all_chains.sort(key=lambda c: (-c.branches, c.path, c.start_line))
@@ -1118,30 +1456,139 @@ def measure_repository(
             item_class=item_metrics,
             diagnostics_count=0,
             files_scanned=len(target_files),
+            u1_calls=u1_calls,
+            u4_calls=u4_calls,
         )
 
-    entries = _load_compile_commands_entries(resolved_root, compile_commands, files)
+    lf_entries, sim_entries = _load_src_compile_commands_entries(resolved_root, compile_commands)
+    adj, sim_headers, lf_headers = _collect_src_include_graph(resolved_root)
+    lf_assigned_by_tu, _ = _assign_headers_to_tus(
+        [rel for _, rel, _ in lf_entries], lf_headers, adj
+    )
+    sim_assigned_by_tu, unclaimed_sim_headers = _assign_headers_to_tus(
+        [rel for _, rel, _ in sim_entries], sim_headers, adj
+    )
+
     cache_path = compile_commands.parent / ".function_metrics_cache.json"
-    cache_data: dict[str, Any] = {"version": CACHE_VERSION, "entries": {}}
+    cache_data: dict[str, Any] = {"version": CACHE_VERSION, "entries": {}, "lf_entries": {}}
     if use_cache and cache_path.is_file():
         try:
             loaded = json.loads(cache_path.read_text(encoding="utf-8"))
             if loaded.get("version") == CACHE_VERSION and isinstance(loaded.get("entries"), dict):
                 cache_data = loaded
+                cache_data.setdefault("lf_entries", {})
         except (OSError, json.JSONDecodeError):
             pass
 
+    cache_dirty = False
+
+    # Pass 1: collect all defined USRs under src/legacy_frontends/**
+    cached_lf: dict[str, Any] = cache_data["lf_entries"]
+    lf_pending: list[tuple[str, str, list[str], str, str, tuple[str, ...]]] = []
+    lf_results: list[dict[str, Any]] = []
+    for fstr, rel_posix, args in lf_entries:
+        assigned_rels = lf_assigned_by_tu.get(rel_posix, (rel_posix,))
+        args_hash = hashlib.sha256("\0".join(args).encode("utf-8")).hexdigest()[:16]
+        assigned_sig = hashlib.sha256("\0".join(assigned_rels).encode("utf-8")).hexdigest()[:16]
+        centry = cached_lf.get(rel_posix) if use_cache else None
+        if isinstance(centry, dict) and _cache_entry_valid(centry, Path(fstr), args_hash, assigned_sig):
+            lf_results.append(centry)
+        else:
+            lf_pending.append((fstr, rel_posix, args, args_hash, assigned_sig, assigned_rels))
+
+    if lf_pending:
+        pch_path, pch_sig = _prepare_mega_pch(
+            resolved_root,
+            compile_commands.parent,
+            [(fstr, args) for fstr, _, args, _, _, _ in lf_pending],
+        )
+        lf_tasks = [
+            (
+                str(resolved_root),
+                fstr,
+                rel_posix,
+                args,
+                str(pch_path) if pch_path is not None and pch_sig == _pch_signature(args) else "",
+                assigned_rels,
+            )
+            for fstr, rel_posix, args, _, _, assigned_rels in lf_pending
+        ]
+        n_workers = workers or min(2, os.cpu_count() or 2, len(lf_tasks))
+        if n_workers <= 1 or len(lf_tasks) == 1:
+            new_lf = [_parse_lf_tu_worker(t) for t in lf_tasks]
+        else:
+            ctx = mp.get_context("spawn")
+            with ctx.Pool(processes=n_workers) as pool:
+                new_lf = pool.map(_parse_lf_tu_worker, lf_tasks)
+        for (_, rel_posix, _, args_hash, assigned_sig, _), res in zip(lf_pending, new_lf):
+            res["args_hash"] = args_hash
+            res["extra_sig"] = assigned_sig
+            cached_lf[rel_posix] = res
+            lf_results.append(res)
+        cache_dirty = True
+
+    lf_usr_set: set[str] = set()
+    for lres in lf_results:
+        lf_usr_set.update(lres.get("defined_usrs", []))
+    lf_defined_usrs = frozenset(lf_usr_set)
+    lf_usrs_hash = hashlib.sha256("\0".join(sorted(lf_defined_usrs)).encode("utf-8")).hexdigest()[:16]
+
+    # Select target SIM entries (full repo vs --files subset).
+    req_rel_set: set[str] | None = None
+    synthetic_sim_entries: list[tuple[str, str, list[str], tuple[str, ...]]] = []
+    if files is not None:
+        req_rel_set = set()
+        for p in files:
+            rp = p.resolve()
+            try:
+                req_rel_set.add(rp.relative_to(resolved_root).as_posix())
+            except ValueError:
+                pass
+        hdr_to_tu = {
+            hdr: tu_rel
+            for tu_rel, assigned in sim_assigned_by_tu.items()
+            for hdr in assigned
+            if hdr != tu_rel
+        }
+        chosen_tu_rels: set[str] = set()
+        for req_rel in sorted(req_rel_set):
+            if req_rel in sim_assigned_by_tu:
+                chosen_tu_rels.add(req_rel)
+            elif req_rel in hdr_to_tu:
+                chosen_tu_rels.add(hdr_to_tu[req_rel])
+            elif (resolved_root / req_rel).is_file():
+                base_args = sim_entries[0][2] if sim_entries else ["-std=c++17", f"-I{resolved_root / 'src'}"]
+                synthetic_sim_entries.append((str(resolved_root / req_rel), req_rel, ["-x", "c++-header", *base_args], (req_rel,)))
+        active_sim_entries = [e for e in sim_entries if e[1] in chosen_tu_rels]
+    else:
+        active_sim_entries = sim_entries
+        if unclaimed_sim_headers:
+            base_args = sim_entries[0][2] if sim_entries else ["-std=c++17", f"-I{resolved_root / 'src'}"]
+            for uhdr in unclaimed_sim_headers:
+                p = resolved_root / uhdr
+                if p.is_file():
+                    synthetic_sim_entries.append((str(p), uhdr, ["-x", "c++-header", *base_args], (uhdr,)))
+
+    # Pass 2: scan SIM entries + assigned SIM headers.
     cached_entries: dict[str, Any] = cache_data["entries"]
-    pending: list[tuple[str, str, list[str], str]] = []
+    pending: list[tuple[str, str, list[str], str, str, tuple[str, ...], bool]] = []
     tu_results: list[dict[str, Any]] = []
 
-    for fstr, rel_posix, args in entries:
+    for fstr, rel_posix, args in active_sim_entries:
+        full_assigned = sim_assigned_by_tu.get(rel_posix, (rel_posix,))
+        assigned_sig = hashlib.sha256(
+            ("\0".join(full_assigned) + "\0" + lf_usrs_hash).encode("utf-8")
+        ).hexdigest()[:16]
         args_hash = hashlib.sha256("\0".join(args).encode("utf-8")).hexdigest()[:16]
         centry = cached_entries.get(rel_posix) if use_cache else None
-        if isinstance(centry, dict) and _cache_entry_valid(centry, Path(fstr), args_hash):
+        if isinstance(centry, dict) and _cache_entry_valid(centry, Path(fstr), args_hash, assigned_sig):
             tu_results.append(centry)
         else:
-            pending.append((fstr, rel_posix, args, args_hash))
+            pending.append((fstr, rel_posix, args, args_hash, assigned_sig, full_assigned, True))
+
+    for fstr, rel_posix, args, assigned_rels in synthetic_sim_entries:
+        args_hash = hashlib.sha256("\0".join(args).encode("utf-8")).hexdigest()[:16]
+        pending.append((fstr, rel_posix, args, args_hash, lf_usrs_hash, assigned_rels, False))
 
     item_h = resolved_root / "src" / "item.h"
     item_h_str = str(item_h) if item_h.is_file() else ""
@@ -1150,47 +1597,63 @@ def measure_repository(
         pch_path, pch_sig = _prepare_mega_pch(
             resolved_root,
             compile_commands.parent,
-            [(fstr, args) for fstr, _, args, _ in pending],
+            [(fstr, args) for fstr, _, args, _, _, _, can_cache in pending if can_cache],
         )
-        own_and_stem_only = len(pending) >= 20
-        worker_tasks = []
-        for fstr, rel_posix, args, _ in pending:
-            use_pch = (
+        worker_tasks = [
+            (
+                str(resolved_root),
+                fstr,
+                rel_posix,
+                args,
                 str(pch_path)
                 if pch_path is not None and pch_sig == _pch_signature(args)
-                else ""
+                else "",
+                item_h_str,
+                assigned_rels,
             )
-            worker_tasks.append(
-                (str(resolved_root), fstr, rel_posix, args, use_pch, item_h_str, own_and_stem_only)
-            )
+            for fstr, rel_posix, args, _, _, assigned_rels, _ in pending
+        ]
         n_workers = workers or min(2, os.cpu_count() or 2, len(worker_tasks))
         if n_workers <= 1 or len(worker_tasks) == 1:
+            _init_sim_worker(lf_defined_usrs)
             new_results = [_parse_tu_worker(t) for t in worker_tasks]
         else:
             ctx = mp.get_context("spawn")
-            with ctx.Pool(processes=n_workers) as pool:
+            with ctx.Pool(
+                processes=n_workers,
+                initializer=_init_sim_worker,
+                initargs=(lf_defined_usrs,),
+            ) as pool:
                 new_results = pool.map(_parse_tu_worker, worker_tasks)
-        for (_, rel_posix, _, args_hash), res in zip(pending, new_results):
-            res["args_hash"] = args_hash
-            cached_entries[rel_posix] = res
+        for (_, rel_posix, _, args_hash, extra_sig, _, can_cache), res in zip(pending, new_results):
+            if can_cache:
+                res["args_hash"] = args_hash
+                res["extra_sig"] = extra_sig
+                cached_entries[rel_posix] = res
+                cache_dirty = True
             tu_results.append(res)
-        if use_cache:
-            try:
-                cache_path.write_text(
-                    json.dumps(cache_data),
-                    encoding="utf-8",
-                )
-            except OSError:
-                pass
+
+    if use_cache and cache_dirty:
+        try:
+            cache_path.write_text(
+                json.dumps(cache_data),
+                encoding="utf-8",
+            )
+        except OSError:
+            pass
 
     fn_map: dict[tuple[str, int, int, str], FunctionMetric] = {}
     chain_map: dict[tuple[str, int, int], DispatchChain] = {}
+    u1_map: dict[tuple[str, int, int, str], dict[str, Any]] = {}
+    u4_map: dict[tuple[str, int, int, str], dict[str, Any]] = {}
     item_class: ItemClassMetrics | None = None
     total_diags = 0
 
     for res in tu_results:
         total_diags += int(res.get("diagnostics", 0))
         for fn in res.get("functions", []):
+            if req_rel_set is not None and fn["path"] not in req_rel_set:
+                continue
             key = (
                 fn["path"],
                 int(fn["start_line"]),
@@ -1200,9 +1663,23 @@ def measure_repository(
             if key not in fn_map:
                 fn_map[key] = FunctionMetric(**fn)
         for ch in res.get("dispatch_chains", []):
+            if req_rel_set is not None and ch["path"] not in req_rel_set:
+                continue
             ckey = (ch["path"], int(ch["start_line"]), int(ch["end_line"]))
             if ckey not in chain_map:
                 chain_map[ckey] = DispatchChain(**ch)
+        for call in res.get("u1_calls", []):
+            if req_rel_set is not None and call["path"] not in req_rel_set:
+                continue
+            ukey = (call["path"], int(call["line"]), int(call["col"]), call.get("usr") or call["callee"])
+            if ukey not in u1_map:
+                u1_map[ukey] = call
+        for call in res.get("u4_calls", []):
+            if req_rel_set is not None and call["path"] not in req_rel_set:
+                continue
+            ukey = (call["path"], int(call["line"]), int(call["col"]), call.get("usr") or call["callee"])
+            if ukey not in u4_map:
+                u4_map[ukey] = call
         if item_class is None and isinstance(res.get("item_class"), dict):
             item_class = ItemClassMetrics(**res["item_class"])
 
@@ -1217,13 +1694,18 @@ def measure_repository(
         chain_map.values(),
         key=lambda c: (-c.branches, c.path, c.start_line),
     )
+    u1_calls = sorted(u1_map.values(), key=lambda c: (c["path"], c["line"], c["col"]))
+    u4_calls = sorted(u4_map.values(), key=lambda c: (c["path"], c["line"], c["col"]))
+    scanned_count = len(req_rel_set) if req_rel_set is not None else len(active_sim_entries) + len(synthetic_sim_entries)
     return MetricsResult(
         mode="libclang",
         functions=functions,
         dispatch_chains=chains,
         item_class=item_class,
         diagnostics_count=total_diags,
-        files_scanned=len(entries),
+        files_scanned=scanned_count,
+        u1_calls=u1_calls,
+        u4_calls=u4_calls,
     )
 
 
@@ -1244,6 +1726,8 @@ def result_to_dict(res: MetricsResult) -> dict[str, Any]:
             "item_class_method_count": res.item_class.method_count,
             "item_class_forbidden_methods": res.item_class.forbidden_method_count,
             "item_type_dispatch_chains_ge_4": len(res.dispatch_chains),
+            "u1_calls_count": len(res.u1_calls),
+            "u4_calls_count": len(res.u4_calls),
         },
         "item_class": {
             "method_count": res.item_class.method_count,
@@ -1254,6 +1738,8 @@ def result_to_dict(res: MetricsResult) -> dict[str, Any]:
         },
         "top_functions": [asdict(f) for f in res.functions[:20]],
         "dispatch_chains": [asdict(c) for c in res.dispatch_chains[:20]],
+        "u1_calls": res.u1_calls[:50],
+        "u4_calls": res.u4_calls[:50],
     }
 
 

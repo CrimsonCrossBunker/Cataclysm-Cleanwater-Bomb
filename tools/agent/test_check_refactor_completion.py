@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -271,6 +276,355 @@ class RefactorCompletionIntegrationTests(unittest.TestCase):
             self.assertIn("baseline", saved)
             self.assertIn("last", saved)
             self.assertIn("phase_thresholds", saved)
+
+
+class RefactorCompletionV21RuleTests(unittest.TestCase):
+    def test_u1_libclang_callgraph_positive_negative_and_dedup(self) -> None:
+        try:
+            import clang.cindex as _ci  # noqa: F401
+        except ImportError:
+            self.skipTest("clang.cindex is not installed")
+
+        with tempfile.TemporaryDirectory(prefix="ccb_crc_u1_") as tmp:
+            base = Path(tmp)
+            make_clean_repo(base)
+            write_file(
+                base,
+                "src/legacy_frontends/menus/ui.h",
+                "bool query_yn( const char *msg );\n"
+                "bool stealth_modal_prompt( int id );\n",
+            )
+            ui_cpp = write_file(
+                base,
+                "src/legacy_frontends/menus/ui.cpp",
+                '#include "legacy_frontends/menus/ui.h"\n'
+                "bool query_yn( const char *msg ) { return msg != nullptr; }\n"
+                "bool stealth_modal_prompt( int id ) { return id > 0; }\n",
+            )
+            sim_cpp = write_file(
+                base,
+                "src/domains/d/caller.cpp",
+                '#include "legacy_frontends/menus/ui.h"\n'
+                "bool ok_pure_sim( int x ) { return x == 0; }\n"
+                "bool run() {\n"
+                '    bool a = query_yn( "hi" );\n'
+                "    bool b = stealth_modal_prompt( 1 );\n"
+                "    return a && b && ok_pure_sim( 1 );\n"
+                "}\n",
+            )
+            cdb = write_file(
+                base,
+                "build/compile_commands.json",
+                json.dumps([
+                    {
+                        "directory": str(base),
+                        "command": f"clang++ -std=c++17 -I{base / 'src'} -c {ui_cpp}",
+                        "file": str(ui_cpp),
+                    },
+                    {
+                        "directory": str(base),
+                        "command": f"clang++ -std=c++17 -I{base / 'src'} -c {sim_cpp}",
+                        "file": str(sim_cpp),
+                    },
+                ]),
+            )
+            snap = crc.collect_metrics(base, compile_commands=cdb, workers=1, run_slow_meta=False)
+            # Hit both query_yn (deduped to 1) + stealth_modal_prompt (1); miss ok_pure_sim.
+            self.assertEqual(snap["metrics"]["U1"], 2)
+            self.assertEqual(snap["details"]["U1_legacy_regex"], 1)
+            self.assertEqual(snap["details"]["U1_libclang_calls"], 2)
+            # Also verify U3 flags the legacy_frontends/menus/ui.h include (positive hit).
+            self.assertEqual(snap["metrics"]["U3"], 1)
+            rep_p4 = crc.evaluate_report(snap, {}, mode="phase", phase=4)
+            self.assertFalse(rep_p4["passed"])
+
+            # Negative: rewrite caller.cpp without legacy_frontends include or calls.
+            write_file(
+                base,
+                "src/domains/d/caller.cpp",
+                "bool ok_pure_sim( int x ) { return x == 0; }\n"
+                "bool run() { return ok_pure_sim( 1 ); }\n",
+            )
+            snap_ok = crc.collect_metrics(base, compile_commands=cdb, workers=1, run_slow_meta=False)
+            self.assertEqual(snap_ok["metrics"]["U1"], 0)
+            self.assertEqual(snap_ok["metrics"]["U3"], 0)
+
+    def test_u2_and_u3_v21_positive_and_negative(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_crc_u2u3_") as tmp:
+            base = Path(tmp)
+            make_clean_repo(base)
+            write_file(
+                base,
+                "src/domains/d/headless_user.cpp",
+                '#include "legacy_frontends/any_new_header.h"\n'
+                '#include "output.h"\n'
+                "void f() {\n"
+                "    bool is_headless = is_gameplay_prompt_headless();\n"
+                "    if( is_headless ) {\n"
+                '        confirm_yn_or_headless( "q" );\n'
+                "        try_choose_headless_crafting_menu();\n"
+                "    }\n"
+                "}\n",
+            )
+            # Negative file containing monster id mon_headless_dog_thing and neutral include.
+            write_file(
+                base,
+                "src/domains/d/clean_mon.cpp",
+                '#include "domains/d/ok.h"\n'
+                'const char *m() { return "ok"; }\n'
+                "bool spawn_mon_headless_dog_thing() {\n"
+                "    int x = mon_headless_dog_thing( 1 );\n"
+                "    bool normal = normal_prompt_choice();\n"
+                "    return x > 0 && normal;\n"
+                "}\n",
+            )
+            snap = crc.collect_metrics(base, workers=1, run_slow_meta=False)
+            # U2 matches: is_headless (x2), is_gameplay_prompt_headless(), confirm_yn_or_headless, try_choose_headless_crafting_menu = 5
+            self.assertEqual(snap["metrics"]["U2"], 5)
+            # U3 matches legacy_frontends/any_new_header.h only (output.h & domains/d/ok.h do not match).
+            self.assertEqual(snap["metrics"]["U3"], 1)
+            u2_files = {r["file"]: r["count"] for r in snap["offenders"]["U2"]}
+            self.assertNotIn("src/domains/d/clean_mon.cpp", u2_files)
+
+    def test_u4_and_mp_reachable_positive_and_negative(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_crc_u4_") as tmp:
+            base = Path(tmp)
+            make_clean_repo(base)
+            write_file(
+                base,
+                "src/sim/prompts/combat_prompt.h",
+                "bool confirm_strike( int v );\n"
+                "inline bool self_call( int v ) { return confirm_strike( v ); }\n",
+            )
+            write_file(
+                base,
+                "src/domains/combat/hit.cpp",
+                '#include "sim/prompts/combat_prompt.h"\n'
+                "bool do_hit() { return confirm_strike( 1 ); }\n",
+            )
+            write_file(
+                base,
+                "src/domains/worldgen/gen.cpp",
+                '#include "sim/prompts/combat_prompt.h"\n'
+                "bool do_gen() { return confirm_strike( 2 ); }\n",
+            )
+            snap = crc.collect_metrics(base, workers=1, run_slow_meta=False)
+            # Both combat/hit.cpp and worldgen/gen.cpp hit U4 (2); prompts/ self-call misses.
+            self.assertEqual(snap["metrics"]["U4"], 2)
+            # Only combat/hit.cpp is MP-reachable (1).
+            self.assertEqual(snap["details"]["U4_mp_reachable"], 1)
+            rep_p5 = crc.evaluate_report(snap, {}, mode="phase", phase=5)
+            self.assertFalse(rep_p5["passed"])
+            self.assertTrue(any("U4_mp_reachable" in m for m in rep_p5["extra_failures"]))
+
+            # Negative: remove MP-reachable U4 call while keeping worldgen cold prompt.
+            write_file(
+                base,
+                "src/domains/combat/hit.cpp",
+                "bool do_hit_choice( bool ok ) { return ok; }\n",
+            )
+            snap2 = crc.collect_metrics(base, workers=1, run_slow_meta=False)
+            self.assertEqual(snap2["metrics"]["U4"], 1)
+            self.assertEqual(snap2["details"]["U4_mp_reachable"], 0)
+            ratchet_u4 = {
+                "schema_version": 2,
+                "baseline": snap,
+                "v2_1_wp4h_baseline": {
+                    "metrics": snap["metrics"],
+                    "details": {"u4_post_inversion_baseline": 4},
+                },
+                "last": snap,
+            }
+            rep_ok = crc.evaluate_report(snap2, ratchet_u4, mode="phase", phase=5)
+            self.assertTrue(rep_ok["passed"], msg=rep_ok)
+
+    def test_t1_and_t2_v21_predicates_positive_negative_and_phase4(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_crc_t1t2_") as tmp:
+            base = Path(tmp)
+            make_clean_repo(base)
+            # ActorCapabilities struct file itself should not self-count requires_prompts/ActorArchetype.
+            write_file(
+                base,
+                "src/sim/actors/actor_capabilities.h",
+                "enum class ActorArchetype { character = 0, monster };\n"
+                "struct ActorCapabilities {\n"
+                "    ActorArchetype archetype = ActorArchetype::character;\n"
+                "    bool requires_prompts = false;\n"
+                "    bool controllable_by_player = false;\n"
+                "    bool can_swim = false;\n"
+                "    bool is_monster_archetype() const { return archetype == ActorArchetype::monster; }\n"
+                "};\n",
+            )
+            write_file(
+                base,
+                "src/domains/d/actors.cpp",
+                '#include "sim/actors/actor_capabilities.h"\n'
+                "void check_actor() {\n"
+                "    if( who.capabilities().requires_prompts ) {}\n"
+                "    if( who.capabilities().controllable_by_player ) {}\n"
+                "    if( is_player_controlled( who ) ) {}\n"
+                "    if( is_primary_player( who ) ) {}\n"
+                "    if( who.is_monster_archetype() ) {}\n"
+                "    if( who.is_character_archetype() ) {}\n"
+                "    if( who.is_ai_controlled() ) {}\n"
+                "    if( who.archetype == ActorArchetype::monster ) {}\n"
+                "    // Negative: true capability + static_cast\n"
+                "    if( who.capabilities().can_swim ) {}\n"
+                "    auto *x = static_cast<npc*>( ptr );\n"
+                "}\n",
+            )
+            snap = crc.collect_metrics(base, workers=1, run_slow_meta=False)
+            self.assertEqual(snap["metrics"]["T1"], 4)
+            self.assertEqual(snap["details"]["T1_legacy"], 0)
+            self.assertEqual(snap["metrics"]["T2"], 4)
+            self.assertEqual(snap["details"]["T2_legacy"], 0)
+
+            # With WP4.H baseline recording T1=4 and T1_legacy=0, Phase 4 T1 check passes if T2<=40%.
+            ratchet_p4 = {
+                "schema_version": 2,
+                "baseline": {"metrics": {**snap["metrics"], "T2": 100}},
+                "v2_1_wp4h_baseline": {"metrics": snap["metrics"]},
+                "last": snap,
+            }
+            rep_p4 = crc.evaluate_report(snap, ratchet_p4, mode="phase", phase=4)
+            self.assertTrue(rep_p4["passed"], msg=rep_p4)
+
+            # Adding is_avatar() must fail Phase 4 extra_failures even if T1 <= wp4h_baseline.
+            write_file(
+                base,
+                "src/domains/d/actors.cpp",
+                "void check_actor() { if( who.is_avatar() ) {} }\n",
+            )
+            snap_leg = crc.collect_metrics(base, workers=1, run_slow_meta=False)
+            self.assertEqual(snap_leg["details"]["T1_legacy"], 1)
+            rep_p4_fail = crc.evaluate_report(snap_leg, ratchet_p4, mode="phase", phase=4)
+            self.assertFalse(rep_p4_fail["passed"])
+            self.assertTrue(any("is_avatar" in m for m in rep_p4_fail["extra_failures"]))
+
+    def test_k1_positive_negative_and_wiring_gate(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_crc_k1_") as tmp:
+            base = Path(tmp)
+            make_clean_repo(base)
+            # Uses inside src/sim/ and src/protocol/ plus forward decls must NOT count.
+            write_file(
+                base,
+                "src/sim/world/dispatcher.h",
+                "class WorldRuntime; class CommandDispatcher; class ChoiceSpec; class MessageSink;\n",
+            )
+            write_file(
+                base,
+                "src/protocol/cmd.h",
+                "struct ChoiceSpec {};\n",
+            )
+            # Present MP host & dev_bridge WITHOUT CommandDispatcher wiring -> fails Phase 5 / Final.
+            write_file(
+                base,
+                "src/domains/multiplayer/mp_gamestate_host_actions.cpp",
+                "class CommandDispatcher;\n"
+                "void handle_action() {}\n",
+            )
+            write_file(
+                base,
+                "src/dev_bridge.cpp",
+                "class WorldRuntime;\n"
+                "void exec_tool() {}\n",
+            )
+            snap_unwired = crc.collect_metrics(base, workers=1, run_slow_meta=False)
+            self.assertEqual(snap_unwired["metrics"]["K1"], 0)
+            self.assertFalse(snap_unwired["details"]["mp_host_uses_command_dispatcher"])
+            self.assertFalse(snap_unwired["details"]["mcp_uses_command_dispatcher"])
+            rep_fail = crc.evaluate_report(snap_unwired, {}, mode="phase", phase=5)
+            self.assertFalse(rep_fail["passed"])
+            self.assertTrue(
+                any("CommandDispatcher wiring" in m for m in rep_fail["extra_failures"])
+            )
+
+            # Wire CommandDispatcher & friends outside src/sim/ and src/protocol/.
+            write_file(
+                base,
+                "src/domains/multiplayer/mp_gamestate_host_actions.cpp",
+                "void handle_action( WorldRuntime &rt, CommandDispatcher &disp, MessageSink &sink ) {\n"
+                "    ChoiceSpec spec;\n"
+                "    (void)rt; (void)disp; (void)sink; (void)spec;\n"
+                "}\n",
+            )
+            write_file(
+                base,
+                "src/dev_bridge.cpp",
+                "void exec_tool( CommandDispatcher &disp ) { disp.dispatch(); }\n",
+            )
+            snap_wired = crc.collect_metrics(base, workers=1, run_slow_meta=False)
+            self.assertEqual(snap_wired["metrics"]["K1"], 5)
+            self.assertTrue(snap_wired["details"]["mp_host_uses_command_dispatcher"])
+            self.assertTrue(snap_wired["details"]["mcp_uses_command_dispatcher"])
+            rep_ok = crc.evaluate_report(snap_wired, {"baseline": snap_wired, "last": snap_wired}, mode="phase", phase=5)
+            self.assertTrue(rep_ok["passed"], msg=rep_ok)
+
+            # Dropping K1 must fail --wp ratchet.
+            write_file(base, "src/dev_bridge.cpp", "void exec_tool() {}\n")
+            snap_drop = crc.collect_metrics(base, workers=1, run_slow_meta=False)
+            rep_drop = crc.evaluate_report(snap_drop, {"baseline": snap_wired, "last": snap_wired}, mode="wp")
+            self.assertFalse(rep_drop["passed"])
+
+    def test_b0_link_wall_integration_positive_negative_and_files_mode(self) -> None:
+        cxx = shutil.which("clang++") or shutil.which("g++")
+        if cxx is None:
+            self.skipTest("No C++ compiler available for B0 object test")
+
+        with tempfile.TemporaryDirectory(prefix="ccb_crc_b0_") as tmp:
+            base = Path(tmp)
+            make_clean_repo(base)
+            ui_src = write_file(base, "src/legacy_frontends/ui.cpp", "int ui_sym() { return 7; }\n")
+            sim_src = write_file(
+                base,
+                "src/domains/d/d.cpp",
+                "int ui_sym();\n"
+                "int call_ui() { return ui_sym(); }\n",
+            )
+            obj_dir = base / "build/obj-dev"
+            (obj_dir / "legacy_frontends").mkdir(parents=True, exist_ok=True)
+            (obj_dir / "domains/d").mkdir(parents=True, exist_ok=True)
+            subprocess.check_call([cxx, "-c", str(ui_src), "-o", str(obj_dir / "legacy_frontends/ui.o")])
+            subprocess.check_call([cxx, "-c", str(sim_src), "-o", str(obj_dir / "domains/d/d.o")])
+
+            snap = crc.collect_metrics(base, workers=1, run_slow_meta=False, obj_dir=obj_dir)
+            self.assertTrue(snap["details"]["B0_available"])
+            self.assertEqual(snap["metrics"]["B0"], 1)
+            rep_fin_fail = crc.evaluate_report(snap, {}, mode="final", phase=7)
+            self.assertFalse(rep_fin_fail["passed"])
+
+            # Negative: SIM symbol defined in SIM satisfies archive without UI link.
+            write_file(
+                base,
+                "src/domains/d/d.cpp",
+                "int sim_ok_sym() { return 1; }\n"
+                "int call_sim() { return sim_ok_sym(); }\n",
+            )
+            subprocess.check_call([cxx, "-c", str(sim_src), "-o", str(obj_dir / "domains/d/d.o")])
+            snap_ok = crc.collect_metrics(base, workers=1, run_slow_meta=False, obj_dir=obj_dir)
+            self.assertEqual(snap_ok["metrics"]["B0"], 0)
+            rep_fin_ok = crc.evaluate_report(snap_ok, {}, mode="final", phase=7)
+            self.assertTrue(rep_fin_ok["passed"], msg=rep_fin_ok)
+
+            # --files CLI refuses --update-ratchet (rc=2) and runs cleanly without it (rc=0).
+            err_buf = io.StringIO()
+            with contextlib.redirect_stderr(err_buf):
+                rc_bad = crc.main([
+                    "--root", str(base),
+                    "--files", "src/domains/d/d.cpp",
+                    "--update-ratchet",
+                    "--workers", "1",
+                ])
+            self.assertEqual(rc_bad, 2)
+            out_buf = io.StringIO()
+            with contextlib.redirect_stdout(out_buf):
+                rc_good = crc.main([
+                    "--root", str(base),
+                    "--files", "src/domains/d/d.cpp",
+                    "--workers", "1",
+                    "--json",
+                ])
+            self.assertEqual(rc_good, 0)
 
 
 if __name__ == "__main__":

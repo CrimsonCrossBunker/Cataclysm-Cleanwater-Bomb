@@ -115,7 +115,7 @@ entries:
       - CCB-Docs explains CCB contracts and never overrides upstream or CCB source.
   - id: refactor-completion
     keywords: [refactor, ratchet, metrics, completion, phase, 重构, 棘轮, 指标]
-    paths: [ai/refactor/, tools/agent/check_refactor_completion.py, tools/agent/check_include_hygiene.py, tools/agent/function_metrics.py, src/]
+    paths: [ai/refactor/, tools/agent/check_refactor_completion.py, tools/agent/check_rename_evasion.py, tools/agent/check_sim_link_wall.py, tools/agent/check_include_hygiene.py, tools/agent/function_metrics.py, src/]
     project_ids: [engine, developer-tools]
     documentation_ids: [architecture.project-map]
     source_symbols: []
