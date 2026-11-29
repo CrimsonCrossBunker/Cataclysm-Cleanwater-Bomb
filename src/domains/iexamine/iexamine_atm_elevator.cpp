@@ -135,6 +135,8 @@
 
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const itype_id itype_cash_card( "cash_card" );
 
@@ -540,9 +542,9 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
             erot,
             sm_orig );
         ccb::domains::maps::displace_vehicle( here,  *v, p - v->pos_bub( here ) );
-        v->turn( erot * 90_degrees );
+        ccb::domains::vehicles::kinematics::turn( *(v),  erot * 90_degrees );
         v->face = tileray( v->turn_dir );
-        v->precalc_mounts( 0, v->turn_dir, v->pivot_anchor[0] );
+        ccb::domains::vehicles::topology::precalc_mounts( *(v),  0, v->turn_dir, v->pivot_anchor[0] );
     }
     ccb::domains::maps::rebuild_vehicle_level_caches( here );
     if( you.capabilities().requires_prompts ) {

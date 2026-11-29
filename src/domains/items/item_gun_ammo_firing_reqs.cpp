@@ -83,6 +83,7 @@
 #include "item_core_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 static const std::string GUN_MODE_VAR_NAME( "item::mode" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
@@ -220,9 +221,9 @@ int ccb::domains::items::available_cable_charges( const item &item_self,  map &h
     }
     int64_t avail = 0;
     if( ccb::domains::items::link( item_self ).t_veh && ccb::domains::items::link( item_self ).efficiency >= ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ) {
-        avail = ccb::domains::items::link( item_self ).t_veh->battery_left( here, true );
+        avail = ccb::domains::vehicles::power_grid::battery_left( *(ccb::domains::items::link( item_self ).t_veh),  here, true );
     } else if( const optional_vpart_position vp = here.veh_at( ccb::domains::items::link( item_self ).t_abs_pos ) ) {
-        avail = vp->vehicle().battery_left( here, true );
+        avail = ccb::domains::vehicles::power_grid::battery_left( vp->vehicle(),  here, true );
     }
     return static_cast<int>( std::min<int64_t>( avail, INT_MAX ) );
 }

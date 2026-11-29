@@ -23,6 +23,7 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const vpart_id vpart_plating_spiked( "plating_spiked" );
@@ -41,7 +42,7 @@ TEST_CASE( "vehicle_collision_bleeding_handles_missing_driver",
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
     const point_rel_ms mount = veh->part( 0 ).mount;
-    const int sharp_part = veh->install_part( here, mount, vpart_plating_spiked );
+    const int sharp_part = ccb::domains::vehicles::topology::install_part( *(veh),  here, mount, vpart_plating_spiked );
     REQUIRE( sharp_part >= 0 );
 
     const bool with_driver = GENERATE( false, true );

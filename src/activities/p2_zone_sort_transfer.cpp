@@ -28,6 +28,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 static const zone_type_id zone_type_LOOT_IGNORE_FAVORITES( "LOOT_IGNORE_FAVORITES" );
 static const zone_type_id zone_type_LOOT_UNSORTED( "LOOT_UNSORTED" );
@@ -367,7 +368,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
             bool drag_ok = true;
             if( drag_worst_tile ) {
                 units::mass projected = veh.total_mass( here ) + copy_thisitem.weight();
-                if( veh.drag_str_req_at( here, *drag_worst_tile, projected ) >
+                if( ccb::domains::vehicles::kinematics::drag_str_req_at( veh,  here, *drag_worst_tile, projected ) >
                     ccb::domains::character::get_arm_str( you ) ) {
                     drag_ok = false;
                 }

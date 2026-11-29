@@ -83,6 +83,7 @@
 #include "item_core_internal.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const std::string EOC_CABLE_RELOCATION_TURN_VAR( "eoc_cable_relocation_turn" );
 static constexpr int EOC_CABLE_RELOCATION_TURNS = 100;
@@ -192,7 +193,7 @@ ret_val<void> ccb::domains::items::link_to( item &item_self,  vehicle &veh, cons
     if( link_type == link_state::vehicle_tow ) {
         if( veh.has_tow_attached() || veh.is_towed() || veh.is_towing() ) {
             return ret_val<void>::make_failure( _( "That vehicle already has a tow-line attached." ) );
-        } else if( !veh.is_external_part( &here, veh.mount_to_tripoint( &here, mount ) ) ) {
+        } else if( !ccb::domains::vehicles::topology::is_external_part( veh,  &here, ccb::domains::vehicles::topology::mount_to_tripoint( veh,  &here, mount ) ) ) {
             return ret_val<void>::make_failure( _( "You can't attach a tow-line to an internal part." ) );
         } else {
             const auto mounted_parts = veh.parts_at_relative( mount, true );
@@ -266,10 +267,10 @@ ret_val<void> ccb::domains::items::link_to( item &item_self,  vehicle &veh, cons
 
     // Prepare target tripoints for the cable parts that'll be added to the selected/previous vehicles
     const std::pair<tripoint_abs_ms, tripoint_abs_ms> prev_part_target = std::make_pair(
-            veh.mount_to_tripoint_abs( mount ),
+            ccb::domains::vehicles::topology::mount_to_tripoint_abs( veh,  mount ),
             veh.pos_abs() );
     const std::pair<tripoint_abs_ms, tripoint_abs_ms> sel_part_target = std::make_pair(
-            prev_veh->mount_to_tripoint_abs( ccb::domains::items::link( item_self ).t_mount ),
+            ccb::domains::vehicles::topology::mount_to_tripoint_abs( *(prev_veh),  ccb::domains::items::link( item_self ).t_mount ),
             prev_veh->pos_abs() );
 
     for( const vpart_reference &vpr : prev_veh->get_any_parts( VPFLAG_POWER_TRANSFER ) ) {
@@ -286,7 +287,7 @@ ret_val<void> ccb::domains::items::link_to( item &item_self,  vehicle &veh, cons
 
     const itype_id item_id = item_self.typeId();
     vpart_id vpid = vpart_id::NULL_ID();
-    for( const vpart_info &e : vehicles::parts::get_all() ) {
+    for( const vpart_info &e : ::vehicles::parts::get_all() ) {
         if( e.base_item == item_id ) {
             vpid = e.id;
             break;
@@ -300,13 +301,13 @@ ret_val<void> ccb::domains::items::link_to( item &item_self,  vehicle &veh, cons
 
     const tripoint_rel_ms prev_mount = ccb::domains::items::link( item_self ).t_mount;
 
-    const ret_val<void> can_mount1 = prev_veh->can_mount( prev_mount, *vpid );
+    const ret_val<void> can_mount1 = ccb::domains::vehicles::topology::can_mount( *(prev_veh),  prev_mount, *vpid );
     if( !can_mount1.success() ) {
         //~ %1$s - cable name, %2$s - the reason why it failed
         return ret_val<void>::make_failure( _( "You can't attach the %1$s: %2$s" ),
                                             item_self.type_name(), can_mount1.str() );
     }
-    const ret_val<void> can_mount2 = veh.can_mount( mount, *vpid );
+    const ret_val<void> can_mount2 = ccb::domains::vehicles::topology::can_mount( veh,  mount, *vpid );
     if( !can_mount2.success() ) {
         //~ %1$s - cable name, %2$s - the reason why it failed
         return ret_val<void>::make_failure( _( "You can't attach the %1$s: %2$s" ),
@@ -316,14 +317,14 @@ ret_val<void> ccb::domains::items::link_to( item &item_self,  vehicle &veh, cons
     vehicle_part prev_veh_part( vpid, item( item_self ) );
     prev_veh_part.target.first = prev_part_target.first;
     prev_veh_part.target.second = prev_part_target.second;
-    prev_veh->install_part( here, prev_mount, std::move( prev_veh_part ) );
-    prev_veh->precalc_mounts( 1, prev_veh->pivot_rotation[1], prev_veh->pivot_anchor[1] );
+    ccb::domains::vehicles::topology::install_part( *(prev_veh),  here, prev_mount, std::move( prev_veh_part ) );
+    ccb::domains::vehicles::topology::precalc_mounts( *(prev_veh),  1, prev_veh->pivot_rotation[1], prev_veh->pivot_anchor[1] );
 
     vehicle_part sel_veh_part( vpid, item( item_self ) );
     sel_veh_part.target.first = sel_part_target.first;
     sel_veh_part.target.second = sel_part_target.second;
-    veh.install_part( here, mount, std::move( sel_veh_part ) );
-    veh.precalc_mounts( 1, veh.pivot_rotation[1], veh.pivot_anchor[1] );
+    ccb::domains::vehicles::topology::install_part( veh,  here, mount, std::move( sel_veh_part ) );
+    ccb::domains::vehicles::topology::precalc_mounts( veh,  1, veh.pivot_rotation[1], veh.pivot_anchor[1] );
 
     if( link_type == link_state::vehicle_tow ) {
         if( ccb::domains::items::link( item_self ).source == link_state::vehicle_tow ) {

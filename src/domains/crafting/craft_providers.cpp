@@ -114,6 +114,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
 
 static const itype_id itype_brick_oven_pseudo( "brick_oven_pseudo" );
 static const itype_id itype_butchery_tree_pseudo( "butchery_tree_pseudo" );
@@ -291,7 +292,7 @@ std::vector < provider_candidate > enumerate_admitted_providers(
         }
         const optional_vpart_position vp = m.veh_at( p );
         if( vp && vp->part_with_tool( m, itype_water_faucet ) ) {
-            for( const item *tank_content : vp->vehicle().fuel_items_left() ) {
+            for( const item *tank_content : ccb::domains::vehicles::fuel::fuel_items_left( vp->vehicle() ) ) {
                 if( tank_content->made_of( phase_id::LIQUID ) ) {
                     provider_candidate cand;
                     cand.kind = craft_reservation::provider_kind::environment;

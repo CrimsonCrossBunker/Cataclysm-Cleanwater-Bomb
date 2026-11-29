@@ -125,6 +125,7 @@
 #include "mp_melee.h"
 #include "npc.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 enum class direction : unsigned int;
 
@@ -334,7 +335,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             const int direction = act == ACTION_MOVE_UP ? 1 : -1;
             // Aircraft controls take priority over ladders under the pilot.
             if( vehicle *craft = controlled_vehicle( player_character, here ); craft &&
-                craft->is_aircraft( here ) ) {
+                ccb::domains::vehicles::kinematics::is_aircraft( *(craft),  here ) ) {
                 action_pldrive( tripoint_rel_ms( 0, 0, direction ) );
             } else {
                 const auto pending_move = capture_automove_step( player_character, here,

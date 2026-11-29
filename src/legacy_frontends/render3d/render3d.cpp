@@ -2,6 +2,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 #if defined(TILES)
 
@@ -3854,7 +3855,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         // the identical call 2D makes: part stacking, hidden
                         // parts, fake parts and the passenger roof rule all
                         // live inside it
-                        const vpart_display vd = veh.get_display_of_tile( mount );
+                        const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile( veh,  mount );
                         if( !vd.id.is_null() ) {
                             const int vsub = vd.is_open ? open_ : vd.is_broken ? broken : 0;
                             const int vrota = angle_to_dir4( veh.face.dir() - 270_degrees );
@@ -4270,7 +4271,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                 const point_rel_ms behind_mount = mount +
                                                                   point_rel_ms( -1, 0 );
                                 const vpart_display vd_behind =
-                                    veh.get_display_of_tile( behind_mount );
+                                    ccb::domains::vehicles::interaction::get_display_of_tile( veh,  behind_mount );
                                 const bool hood_two_rows =
                                     vd_behind.id.is_valid() &&
                                     vd_behind.id->has_flag( VPFLAG_WINDOW ) &&

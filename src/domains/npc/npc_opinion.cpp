@@ -4,6 +4,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/vehicles/vehicle_autopilot_planner.h"
 
 static const efftype_id effect_drunk( "drunk" );
 static const efftype_id effect_high( "high" );
@@ -236,7 +237,7 @@ float npc::vehicle_danger( int radius ) const
     for( size_t i = 0; i < vehicles.size(); ++i ) {
         const wrapped_vehicle &wrapped_veh = vehicles[i];
         if( wrapped_veh.v->is_moving() ) {
-            const auto &points_to_check = wrapped_veh.v->immediate_path( &here );
+            const auto &points_to_check = ccb::domains::vehicles::autopilot::immediate_path( *(wrapped_veh.v),  &here );
             point_abs_ms p( pos_abs().xy() );
             if( points_to_check.find( p ) != points_to_check.end() ) {
                 danger = i;

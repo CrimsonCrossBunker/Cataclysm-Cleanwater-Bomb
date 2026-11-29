@@ -51,6 +51,7 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 namespace ccb::domains::movement
 {
@@ -461,7 +462,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     tripoint_bub_ms pos = who.pos_bub( here );
     const optional_vpart_position vehicle_here = here.veh_at( pos );
     const std::optional<tripoint_bub_ms> vehicle_stairs = !force && vehicle_here
-            ? vehicle_here->vehicle().deck_transition( here, pos, movez )
+            ? ccb::domains::vehicles::topology::deck_transition( vehicle_here->vehicle(),  here, pos, movez )
             : std::nullopt;
     const int64_t deck_vehicle_uid = vehicle_stairs ? vehicle_here->vehicle().uid().get_value() : 0;
     if( vehicle_stairs && ( who.is_mounted() ||
@@ -571,7 +572,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     if( vehicle_stairs ) {
         const optional_vpart_position source = here.veh_at( pos );
         if( !source || source->vehicle().uid().get_value() != deck_vehicle_uid ||
-            source->vehicle().deck_transition( here, pos, movez ) != vehicle_stairs ||
+            ccb::domains::vehicles::topology::deck_transition( source->vehicle(),  here, pos, movez ) != vehicle_stairs ||
             creatures.creature_at( stairs ) ) {
             return;
         }

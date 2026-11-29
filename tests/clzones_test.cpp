@@ -57,6 +57,8 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 
@@ -299,7 +301,7 @@ TEST_CASE( "vehicle_zone_identity_survives_shift_and_refresh", "[zones][vehicle]
     edited->set_enabled( false );
     CHECK_FALSE( edited->get_enabled() );
 
-    cart->shift_parts( here, point_rel_ms( 1, 0 ) );
+    ccb::domains::vehicles::topology::shift_parts( *(cart),  here, point_rel_ms( 1, 0 ) );
     zm.cache_vzones( &here );
 
     zone_data *shifted = nullptr;
@@ -2416,7 +2418,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
     // Verify drag_str_req_at produces meaningful values on grass
     {
         // With just the cart's own mass, drag should be easy
-        const int easy_req = cart->drag_str_req_at( here, dest_pos );
+        const int easy_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, dest_pos );
         CAPTURE( easy_req );
         CHECK( easy_req <= arm_str );
 
@@ -2424,7 +2426,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
         int threshold_kg = -1;
         for( int extra_kg = 10; extra_kg <= 300; extra_kg += 10 ) {
             units::mass proj = cart->total_mass( here ) + extra_kg * 1_kilogram;
-            int req = cart->drag_str_req_at( here, dest_pos, proj );
+            int req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, dest_pos, proj );
             if( req > arm_str ) {
                 threshold_kg = extra_kg;
                 break;
@@ -2434,7 +2436,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
         REQUIRE( threshold_kg > 0 );
 
         units::mass heavy = cart->total_mass( here ) + 200_kilogram;
-        const int hard_req = cart->drag_str_req_at( here, dest_pos, heavy );
+        const int hard_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, dest_pos, heavy );
         CAPTURE( hard_req );
         REQUIRE( hard_req > arm_str );
     }
@@ -2554,7 +2556,7 @@ TEST_CASE( "route_with_grab_strength_gating",
     here.invalidate_map_cache( 0 );
     ccb::domains::maps::build_map_cache( here,  0, true );
 
-    const int drag_req = cart->drag_str_req_at( here, start_pos + tripoint::south );
+    const int drag_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, start_pos + tripoint::south );
     CAPTURE( drag_req );
     CAPTURE( dummy.get_arm_str() );
     REQUIRE( drag_req > dummy.get_arm_str() );
@@ -2617,7 +2619,7 @@ TEST_CASE( "route_cache_invalidation_on_mass_change",
     dummy.set_str_base( 4 );
     dummy.set_str_bonus( 0 );
 
-    const int drag_req = cart->drag_str_req_at( here, cart_pos );
+    const int drag_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, cart_pos );
     CAPTURE( drag_req );
     CAPTURE( dummy.get_arm_str() );
     REQUIRE( drag_req > dummy.get_arm_str() );

@@ -29,6 +29,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 namespace
 {
@@ -86,7 +87,7 @@ bool can_wait_here( const Character &who, map &here )
            ( !veh->is_flying_in_air() && !veh->is_falling && !veh->velocity &&
              !( veh->cruise_velocity &&
                 ( ( veh->is_watercraft() && veh->can_float( here ) ) ||
-                  veh->sufficient_wheel_config() ) ) &&
+                  ccb::domains::vehicles::kinematics::sufficient_wheel_config( *(veh) ) ) ) &&
              !( veh->is_in_water( true ) && !veh->can_float( here ) ) );
 }
 

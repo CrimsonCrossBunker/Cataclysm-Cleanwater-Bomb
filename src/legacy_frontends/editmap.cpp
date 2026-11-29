@@ -76,6 +76,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 // NOLINTNEXTLINE(cata-static-int_id-constants)
 static const ter_id undefined_ter_id( -1 );
@@ -608,7 +609,7 @@ void editmap_ui::draw_main_ui_overlay()
                                                false );
                     }
                     if( const optional_vpart_position ovp = tmpmap.veh_at( tmp_p ) ) {
-                        const vpart_display vd = ovp->vehicle().get_display_of_tile( ovp->mount_pos3() );
+                        const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile( ovp->vehicle(),  ovp->mount_pos3() );
                         char part_mod = 0;
                         if( vd.is_open ) {
                             part_mod = 1;

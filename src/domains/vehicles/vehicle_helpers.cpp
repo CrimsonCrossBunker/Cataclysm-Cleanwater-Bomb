@@ -193,4 +193,27 @@ bool is_sm_tile_outside( const tripoint_abs_ms &real_global_pos )
               sm->get_furn( p ).obj().has_flag( ter_furn_flag::TFLAG_INDOORS ) );
 }
 
+ccb::sim::vehicles::VehicleTopologyGraph build_vehicle_topology_graph( const vehicle &veh )
+{
+    std::vector<ccb::sim::vehicles::PartNode> nodes;
+    const int total_parts = veh.part_count();
+    nodes.reserve( static_cast<size_t>( std::max( total_parts, 0 ) ) );
+    for( int i = 0; i < total_parts; ++i ) {
+        const vehicle_part &vp = veh.part( i );
+        const vpart_info &vpi = vp.info();
+        ccb::sim::vehicles::PartNode node;
+        node.part_index = i;
+        node.mount = ccb::sim::vehicles::MountCoord3{ vp.mount.x(), vp.mount.y(), vp.mount_level };
+        node.structural = ( vpi.location == vpart_location_structure );
+        node.removed = vp.removed;
+        node.carried = vp.has_flag( vp_flag::carried_flag );
+        node.protrusion = vpi.has_flag( "PROTRUSION" );
+        node.fake = vp.is_fake;
+        nodes.push_back( node );
+    }
+    ccb::sim::vehicles::VehicleTopologyGraph graph;
+    graph.rebuild( std::move( nodes ) );
+    return graph;
+}
+
 } // namespace ccb::internal::vehicle_split

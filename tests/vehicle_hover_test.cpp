@@ -12,6 +12,8 @@
 #include "units.h"
 #include "vehicle.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 static const vproto_id vehicle_prototype_SmallFlier1( "SmallFlier1" );
 
@@ -32,8 +34,8 @@ TEST_CASE( "rotorcraft_hover_requires_running_engine_and_consumes_fuel",
     REQUIRE( veh->is_rotorcraft( here ) );
     const bool engine_running = GENERATE( false, true );
     veh->engine_on = engine_running;
-    veh->set_flying( true );
-    veh->check_falling_or_floating();
+    ccb::domains::vehicles::kinematics::set_flying( *(veh),  true );
+    ccb::domains::vehicles::kinematics::check_falling_or_floating( *(veh) );
     CHECK( veh->is_flying_in_air() == engine_running );
     CHECK( veh->is_falling != engine_running );
 
@@ -44,14 +46,14 @@ TEST_CASE( "rotorcraft_hover_requires_running_engine_and_consumes_fuel",
         const int before = veh->fuel_left( here, fuel );
         REQUIRE( before > 0 );
         for( int turn = 0; turn < 20; ++turn ) {
-            veh->gain_moves( here );
-            veh->idle( here, true );
+            ccb::domains::vehicles::kinematics::gain_moves( *(veh),  here );
+            ccb::domains::vehicles::kinematics::idle( *(veh),  here, true );
         }
         CHECK( veh->velocity == 0 );
         CHECK( veh->fuel_left( here, fuel ) < before );
 
-        veh->drain( here, fuel, veh->fuel_left( here, fuel ) );
-        veh->check_falling_or_floating();
+        ccb::domains::vehicles::fuel::drain( *(veh),  here, fuel, veh->fuel_left( here, fuel ) );
+        ccb::domains::vehicles::kinematics::check_falling_or_floating( *(veh) );
         CHECK_FALSE( veh->is_flying_in_air() );
         CHECK( veh->is_falling );
     }

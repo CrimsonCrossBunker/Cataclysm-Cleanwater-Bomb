@@ -51,6 +51,7 @@
 #include "vpart_range.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const quality_id qual_SAW_M( "SAW_M" );
@@ -408,7 +409,7 @@ void bikerack_racking_activity_actor::finish( player_activity &act, Character & 
     vehicle &parent_veh = ovp_parent->vehicle();
     vehicle &racked_veh = ovp_racked->vehicle();
 
-    if( !parent_veh.merge_rackable_vehicle( &here, &racked_veh, racks ) ) {
+    if( !ccb::domains::vehicles::topology::merge_rackable_vehicle( parent_veh,  &here, &racked_veh, racks ) ) {
         debugmsg( "racking actor failed: failed racking %s on %s, racks: [%s].",
                   racked_veh.name, parent_veh.name, enumerate_ints_to_string( racks ) );
     }
@@ -464,7 +465,7 @@ void bikerack_unracking_activity_actor::finish( player_activity &act, Character 
 
     vehicle &parent_vehicle = ovp->vehicle();
 
-    if( !parent_vehicle.remove_carried_vehicle( here, parts, racks ) ) {
+    if( !ccb::domains::vehicles::topology::remove_carried_vehicle( parent_vehicle,  here, parts, racks ) ) {
         debugmsg( "unracking actor failed on %s, parts: [%s], racks: [%s]", parent_vehicle.name,
                   enumerate_ints_to_string( parts ), enumerate_ints_to_string( racks ) );
     }

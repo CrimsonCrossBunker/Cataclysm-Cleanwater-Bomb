@@ -10,6 +10,16 @@
 #include "translation.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/vehicles/vehicle_autopilot_planner.h"
+#include "domains/vehicles/vehicle_collision.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/vehicles/vehicle_topology.h"
+
+class vehicle;
 
 namespace ccb::internal::vehicle_split
 {
@@ -41,6 +51,7 @@ bool is_sm_tile_over_water( const tripoint_abs_ms &real_global_pos );
 bool is_sm_tile_outside( const tripoint_abs_ms &real_global_pos );
 int get_turn_from_angle( const units::angle &angle, const tripoint_abs_ms &vehpos,
                          const tripoint_abs_ms &target, bool reverse = false );
+ccb::sim::vehicles::VehicleTopologyGraph build_vehicle_topology_graph( const vehicle &veh );
 
 } // namespace ccb::internal::vehicle_split
 

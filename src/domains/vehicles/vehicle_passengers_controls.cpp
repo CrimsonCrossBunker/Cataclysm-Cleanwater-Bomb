@@ -135,7 +135,7 @@ bool vehicle::player_in_control( const map &here, const Character &p ) const
     if( vp && &vp->vehicle() == this &&
         p.body_state().controlling_vehicle &&
         ( ( part_with_feature( vp->mount_pos3(), "CONTROL_ANIMAL", true ) >= 0 &&
-            has_engine_type( fuel_type_animal, false ) && get_harnessed_animal( here ) ) ||
+            ccb::domains::vehicles::fuel::has_engine_type( *this,  fuel_type_animal, false ) && ccb::domains::vehicles::fuel::get_harnessed_animal( *this,  here ) ) ||
           ( avail_part_with_feature( vp->part_index(), VPFLAG_CONTROLS ) >= 0 ) )
       ) {
         return true;

@@ -44,6 +44,7 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 
@@ -101,7 +102,7 @@ bool set_preview_choice( vehicle &target, vehicle_part &preview,
         return false;
     }
     ccb::domains::items::gun_set_mode( gun,  choice.mode );
-    turret_data data = target.turret_query( preview );
+    turret_data data = ccb::domains::vehicles::interaction::turret_query( target,  preview );
     if( !data ) {
         return false;
     }
@@ -120,13 +121,13 @@ std::vector<vehicle_part *> aim_options( vehicle &target, const std::string &ope
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     std::vector<vehicle_part *> result;
-    for( vehicle_part *part : target.turrets() ) {
+    for( vehicle_part *part : ccb::domains::vehicles::interaction::turrets( target ) ) {
         if( ( operation == "aim_manual" && part->enabled ) ||
             ( operation == "aim_auto" && !part->enabled ) ||
             ( operation == "fire_direct" && target.abs_part_pos( *part ) != position ) ) {
             continue;
         }
-        if( target.turret_query( *part ).query() == turret_data::status::ready ) {
+        if( ccb::domains::vehicles::interaction::turret_query( target,  *part ).query() == turret_data::status::ready ) {
             result.push_back( part );
         }
     }
@@ -183,7 +184,7 @@ void vehicle_turret_selection::deserialize( const JsonObject &data )
 vehicle_turret_choice capture_vehicle_turret( vehicle &target, vehicle_part &part )
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    const turret_data data = target.turret_query( part );
+    const turret_data data = ccb::domains::vehicles::interaction::turret_query( target,  part );
     return { part.get_base().uid().get_value(), target.abs_part_pos( part ),
              ccb::domains::items::gun_get_mode_id( part.get_base() ), data ? data.ammo_current() : itype_id::NULL_ID(), part.enabled };
 }
@@ -232,7 +233,7 @@ bool valid_vehicle_turret_control( Character &who, map &here, vehicle &target,
         if( !aim ) {
             continue;
         }
-        turret_data data = target.turret_query( preview );
+        turret_data data = ccb::domains::vehicles::interaction::turret_query( target,  preview );
         if( !data || data.query() != turret_data::status::ready ||
             ( direct && selected.position != who.pos_abs() ) ||
             ( choice.operation == "aim_manual" && part->enabled ) ||
@@ -306,7 +307,7 @@ bool execute_vehicle_turret_control( Character &who, map &here, vehicle &target,
         if( !aim ) {
             continue;
         }
-        turret_data data = live->turret_query( *part );
+        turret_data data = ccb::domains::vehicles::interaction::turret_query( *(live),  *part );
         if( !data ) {
             continue;
         }
@@ -343,7 +344,7 @@ bool execute_vehicle_turret_control( Character &who, map &here, vehicle &target,
                 if( direct && shots > 0 && !choice.sweep_end && lifetime && who.capabilities().requires_prompts &&
                     !who.mind().activity && !cata_mp::is_client_mode() &&
                     get_option<bool>( "AIM_AFTER_FIRING" ) && who.pos_abs() == selected.position &&
-                    live->turret_query( *remaining ).query() == turret_data::status::ready ) {
+                    ccb::domains::vehicles::interaction::turret_query( *(live),  *remaining ).query() == turret_data::status::ready ) {
                     who.assign_activity( aim_activity_actor::reaim_turret( vehicle_id, selected.part ) );
                 }
             }
@@ -490,7 +491,7 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
                 who.add_msg_if_player( _( "This turret has no full-auto mode." ) );
                 return std::nullopt;
             }
-            turret_data data = target.turret_query( preview );
+            turret_data data = ccb::domains::vehicles::interaction::turret_query( target,  preview );
             data.ammo_select( choice.turrets.front().ammo );
             std::optional<firearm_sweep> sweep;
             g->temp_exit_fullscreen();

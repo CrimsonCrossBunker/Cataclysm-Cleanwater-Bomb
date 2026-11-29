@@ -31,6 +31,8 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const bionic_id bio_remote( "bio_remote" );
 static const itype_id itype_animal( "animal" );
@@ -110,8 +112,8 @@ bool vehicle_folding_activity_actor::fold_vehicle( Character &p, bool check_only
     if( !target ) {
         return false;
     }
-    if( !target->is_foldable() || target->is_towing() || target->is_towed() ||
-        target->folding_time() != folding_time ) {
+    if( !ccb::domains::vehicles::topology::is_foldable( *(target) ) || target->is_towing() || target->is_towed() ||
+        ccb::domains::vehicles::topology::folding_time( *(target) ) != folding_time ) {
         p.add_msg_if_player( m_warning, _( "%s cannot be folded." ), target->name );
         return false;
     }
@@ -161,7 +163,7 @@ bool vehicle_folding_activity_actor::fold_vehicle( Character &p, bool check_only
     if( !fold_vehicle( p, true ) ) {
         return false;
     }
-    item folded = target->get_folded_item( here );
+    item folded = ccb::domains::vehicles::topology::get_folded_item( *(target),  here );
     // Native insertion here is a source handoff, not a capacity-limited copy:
     // a full pile must not delete the whole vehicle. No drop callback runs
     // until the old vehicle has been removed.
@@ -183,7 +185,7 @@ bool vehicle_folding_activity_actor::fold_vehicle( Character &p, bool check_only
 
 vehicle_folding_activity_actor::vehicle_folding_activity_actor( const vehicle &target )
 {
-    folding_time = target.folding_time();
+    folding_time = ccb::domains::vehicles::topology::folding_time( target );
     vehicle_id = target.uid().get_value();
     vehicle_owner = target.get_owner();
     for( const vpart_reference &part : target.get_all_parts() ) {
@@ -316,7 +318,7 @@ bool vehicle_unfolding_activity_actor::unfold_vehicle( Character &p, bool check_
         // nor redistribute packed-item damage through gameplay RNG.
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
         vehicle preview{ vproto_id() };
-        if( !preview.restore_folded_parts( it, false ) || !layout_fits( preview ) ) {
+        if( !ccb::domains::vehicles::topology::restore_folded_parts( preview,  it, false ) || !layout_fits( preview ) ) {
             return false;
         }
     }
@@ -330,7 +332,7 @@ bool vehicle_unfolding_activity_actor::unfold_vehicle( Character &p, bool check_
     }
     // Damage may change buoyancy. Validate the actual result once before
     // publication, without rerolling damage during the earlier previews.
-    if( !veh->restore_folded_parts( it ) || !layout_fits( *veh ) ) {
+    if( !ccb::domains::vehicles::topology::restore_folded_parts( *(veh),  it ) || !layout_fits( *veh ) ) {
         here.destroy_vehicle( veh );
         return false;
     }
@@ -549,16 +551,16 @@ void start_engines_activity_actor::finish( player_activity &act, Character &who 
 
     for( const int p : veh->engines ) {
         vehicle_part &vp = veh->part( p );
-        if( veh->is_engine_on( vp ) ) {
+        if( ccb::domains::vehicles::fuel::is_engine_on( *(veh),  vp ) ) {
             attempted++;
-            if( !veh->is_engine_type( vp, itype_muscle ) &&
-                !veh->is_engine_type( vp, itype_animal ) ) {
+            if( !ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, itype_muscle ) &&
+                !ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, itype_animal ) ) {
                 non_muscle_attempted++;
             }
             if( veh->start_engine( here, vp, who ) ) {
                 started++;
-                if( !veh->is_engine_type( vp, itype_muscle ) &&
-                    !veh->is_engine_type( vp, itype_animal ) ) {
+                if( !ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, itype_muscle ) &&
+                    !ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, itype_animal ) ) {
                     non_muscle_started++;
                 } else {
                     non_combustion_started++;

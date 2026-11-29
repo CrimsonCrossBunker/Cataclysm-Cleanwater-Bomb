@@ -42,6 +42,8 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_grabbed( "grabbed" );
@@ -447,10 +449,10 @@ TEST_CASE( "ranged_pull_cannot_drag_targets_from_airborne_vehicle_ladders",
                                      0_degrees, 0, veh_spawn_status::PRISTINE,
                                      false, true );
     REQUIRE( veh != nullptr );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_aisle ) >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_ladder_3 ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_aisle ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_ladder_3 ) >= 0 );
     veh->refresh();
-    veh->set_flying( true );
+    ccb::domains::vehicles::kinematics::set_flying( *(veh),  true );
 
     Character &you = get_player_character();
     // board_vehicle() keeps the avatar on the map's current z-level.  Make the

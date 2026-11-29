@@ -151,6 +151,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const bionic_id bio_tools( "bio_tools" );
 static const itype_id itype_afs_atompot( "afs_atompot" );
@@ -244,7 +245,7 @@ heater find_vehicle_heater( const tripoint_bub_ms &position, const item &tool )
     if( !vp || !tool.has_quality( qual_HOTPLATE, 2 ) ) {
         return {{}, true, -1, 0, {}, true};
     }
-    const auto &[fuel_type, available] = vp->vehicle().tool_ammo_available( here, tool.typeId() );
+    const auto &[fuel_type, available] = ccb::domains::vehicles::interaction::tool_ammo_available( vp->vehicle(),  here, tool.typeId() );
     return {{}, true, available, tool.type->charges_to_use(), here.get_abs( position ), true, fuel_type};
 }
 

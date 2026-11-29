@@ -55,6 +55,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 namespace debug_menu::snap
 {
@@ -347,7 +348,7 @@ std::function<std::string()> vehicle_under_avatar()
             return std::string( "(not in vehicle)" );
         }
         return string_format( "%s vel=%d battery=%d", v->name, v->velocity,
-                              static_cast<int>( v->battery_left( m ) ) );
+                              static_cast<int>( ccb::domains::vehicles::power_grid::battery_left( *(v),  m ) ) );
     };
 }
 

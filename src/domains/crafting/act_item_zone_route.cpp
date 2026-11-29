@@ -94,6 +94,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 namespace zone_sorting
 {
@@ -304,7 +305,7 @@ std::optional<tripoint_bub_ms> worst_drag_tile_on_route(
     int worst_req = 0;
     std::optional<tripoint_bub_ms> worst_tile;
     for( const tripoint_bub_ms &pos : *route ) {
-        const int req = veh.drag_str_req_at( here, pos, cur_mass );
+        const int req = ccb::domains::vehicles::kinematics::drag_str_req_at( veh,  here, pos, cur_mass );
         if( req > worst_req ) {
             worst_req = req;
             worst_tile = pos;

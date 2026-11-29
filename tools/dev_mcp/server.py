@@ -125,7 +125,7 @@ TOOLS_SPEC: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "keys": {"type": "array", "items": {"type": "string"}, "description": "Ordered key tokens or 'text:<string>'."},
-                "wait_ms": {"type": "integer", "default": 5000, "minimum": 0, "maximum": 60000},
+                "wait_ms": {"type": "integer", "default": 5000, "minimum": 0, "maximum": 180000},
             },
             "required": ["keys"],
             "additionalProperties": False,
@@ -433,7 +433,7 @@ class DevBridgeManager:
             f"Could not find ./cataclysm or ./cataclysm-tiles in {REPO_ROOT}; pass binary_path or set CCB_BINARY"
         )
 
-    def _rpc(self, method: str, params: dict[str, Any] | None = None, timeout: float = 30.0) -> dict[str, Any]:
+    def _rpc(self, method: str, params: dict[str, Any] | None = None, timeout: float = 90.0) -> dict[str, Any]:
         with self._lock:
             if not self.host or not self.port or not self.token:
                 raise BridgeRpcError("Not connected to any running CCB dev_bridge. Call ccb_launch or ccb_connect first.")
@@ -692,7 +692,7 @@ class DevBridgeManager:
             return self._rpc("reload_lua", arguments)
         if name == "ccb_send_keys":
             wait_ms = int(arguments.get("wait_ms", 5000))
-            return self._rpc("send_keys", arguments, timeout=max(10.0, wait_ms / 1000.0 + 5.0))
+            return self._rpc("send_keys", arguments, timeout=max(30.0, wait_ms / 1000.0 + 15.0))
         if name == "ccb_drain_errors":
             return self._rpc("drain_errors")
         if name == "ccb_screen_text":

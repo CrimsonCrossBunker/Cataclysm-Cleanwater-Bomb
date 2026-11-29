@@ -108,6 +108,7 @@
 #include "weather.h"
 #include "weather_gen.h"
 #include "weather_type.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 
 item_location vehicle::part_base( int p )
@@ -190,7 +191,7 @@ std::optional<vpart_reference> vpart_position::part_with_tool( map &here,
         if( vp.part().is_broken() ) {
             continue;
         }
-        const std::map<item, int> tools = vehicle().prepare_tools( here, vp.part() );
+        const std::map<item, int> tools = ccb::domains::vehicles::interaction::prepare_tools( vehicle(),  here, vp.part() );
         if( std::find_if( tools.begin(), tools.end(),
         [&tool_type]( const std::pair<const item, int> &pair ) {
         return pair.first.typeId() == tool_type;
@@ -211,7 +212,7 @@ std::optional<vpart_reference> vpart_position::part_with_unreserved_tool( map &h
                 vp.part().get_base().uid().get_value() ) ) {
             continue;
         }
-        const std::map<item, int> tools = vehicle().prepare_tools( here, vp.part() );
+        const std::map<item, int> tools = ccb::domains::vehicles::interaction::prepare_tools( vehicle(),  here, vp.part() );
         if( std::find_if( tools.begin(), tools.end(),
         [&tool_type]( const std::pair<const item, int> &pair ) {
         return pair.first.typeId() == tool_type;
@@ -230,7 +231,7 @@ std::vector<vpart_tool_source> vpart_position::get_tools_with_sources( map &here
         if( vp.is_broken() ) {
             continue;
         }
-        for( const auto &[tool_item, hk] : this->vehicle().prepare_tools( here, vp ) ) {
+        for( const auto &[tool_item, hk] : ccb::domains::vehicles::interaction::prepare_tools( this->vehicle(),  here, vp ) ) {
             res.push_back( { tool_item, hk, part_idx, vp.get_base().uid().get_value() } );
         }
     }
@@ -245,7 +246,7 @@ std::map<item, int> vpart_position::get_tools( map &here ) const
         if( vp.is_broken() ) {
             continue;
         }
-        for( const auto &[tool_item, hk] : this->vehicle().prepare_tools( here, vp ) ) {
+        for( const auto &[tool_item, hk] : ccb::domains::vehicles::interaction::prepare_tools( this->vehicle(),  here, vp ) ) {
             res[tool_item] = hk;
         }
     }

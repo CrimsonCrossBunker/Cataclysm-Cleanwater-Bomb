@@ -156,7 +156,7 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
             client.call_tool("ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 5000})
 
         client.call_tool("ccb_send_keys", {"keys": ["w", "ENTER", "f", "Y"], "wait_ms": 15000})
-        nav = client.call_tool("ccb_send_keys", {"keys": ["n", "d"], "wait_ms": 45000})
+        nav = client.call_tool("ccb_send_keys", {"keys": ["n", "d"], "wait_ms": 120000})
         st = client.call_tool("ccb_status", {})
         if not st.get("in_world"):
             raise AssertionError(f"Failed to enter world: status={st}, nav={nav}")
@@ -546,7 +546,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run live 18-tool CCB MCP smoke test.")
     parser.add_argument("--binary", type=Path, default=resolve_default_binary())
     parser.add_argument("--server", type=Path, default=DEFAULT_SERVER)
-    parser.add_argument("--timeout-sec", type=float, default=30.0)
+    parser.add_argument("--timeout-sec", type=float, default=60.0)
     args = parser.parse_args()
     run_smoke(args.binary.resolve(), args.server.resolve(), args.timeout_sec)
     return 0

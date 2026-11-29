@@ -35,6 +35,7 @@
 #include "vpart_range.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 static const mtype_id pseudo_debug_mon( "pseudo_debug_mon" );
 
@@ -161,7 +162,7 @@ static void ramp_transition_angled( const vproto_id &veh_id, const units::angle 
     }
 
     vehicle &veh = *veh_ptr;
-    veh.check_falling_or_floating();
+    ccb::domains::vehicles::kinematics::check_falling_or_floating( veh );
 
     REQUIRE( !veh.is_in_water() );
 
@@ -313,7 +314,7 @@ static void level_out( const vproto_id &veh_id, const bool drop_pos )
         return;
     }
     vehicle &veh = *veh_ptr;
-    veh.check_falling_or_floating();
+    ccb::domains::vehicles::kinematics::check_falling_or_floating( veh );
 
     REQUIRE( !veh.is_in_water() );
 

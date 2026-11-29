@@ -97,6 +97,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const activity_id ACT_MULTIPLE_CONSTRUCTION( "ACT_MULTIPLE_CONSTRUCTION" );
 static const itype_id itype_disassembly( "disassembly" );
@@ -123,7 +124,7 @@ static bool vehicle_activity( Character &you, const tripoint_bub_ms &src_loc, in
         if( type == VEHICLE_REPAIR ) {
             return false;
         } else if( type == VEHICLE_REMOVE ) {
-            vpindex = veh->get_next_shifted_index( vpindex, you );
+            vpindex = ccb::domains::vehicles::topology::get_next_shifted_index( *(veh),  vpindex, you );
             if( vpindex == -1 ) {
                 return false;
             }

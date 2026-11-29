@@ -1,5 +1,6 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <activity_actor_definitions.h>
 #include <avatar.h>
@@ -1341,9 +1342,9 @@ TEST_CASE( "lua_platform_relocation_rejects_vehicle_coupled_states_without_mutat
         REQUIRE( fixture.test_vehicle );
         map &here = fixture.get_map();
         get_avatar().setpos( here, fixture.source_local + tripoint_rel_ms::west, false );
-        REQUIRE( fixture.test_vehicle->install_part( here, point_rel_ms::zero,
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(fixture.test_vehicle),  here, point_rel_ms::zero,
                  vpart_id( "drive_by_wire_controls" ) ) >= 0 );
-        const int battery = fixture.test_vehicle->install_part( here, point_rel_ms::zero,
+        const int battery = ccb::domains::vehicles::topology::install_part( *(fixture.test_vehicle),  here, point_rel_ms::zero,
                             vpart_id( "battery_car" ) );
         REQUIRE( battery >= 0 );
         fixture.test_vehicle->part( battery ).ammo_set( itype_id( "battery" ), 100 );
@@ -1391,11 +1392,11 @@ TEST_CASE( "lua_platform_relocation_rejects_vehicle_coupled_states_without_mutat
                                    point_rel_ms::zero,
                                    vpart_bitflags::VPFLAG_CARGO, true );
         REQUIRE( cargo_part >= 0 );
-        fixture.test_vehicle->remove_part(
+        ccb::domains::vehicles::topology::remove_part( *(fixture.test_vehicle), 
             fixture.test_vehicle->part( cargo_part ) );
         REQUIRE( fixture.test_vehicle->part( cargo_part ).removed );
-        fixture.test_vehicle->part_removal_cleanup( here );
-        REQUIRE( fixture.test_vehicle->install_part(
+        ccb::domains::vehicles::topology::part_removal_cleanup( *(fixture.test_vehicle),  here );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(fixture.test_vehicle), 
                      here, point_rel_ms::zero, vpart_seat ) >= 0 );
         ccb::domains::maps::add_vehicle_to_cache( here,  fixture.test_vehicle );
         ccb::domains::maps::board_vehicle( here,  fixture.source_local, &player );

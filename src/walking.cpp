@@ -16,13 +16,14 @@
 #include "vehicle.h"
 #include "vehicle_uid.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 static std::pair<int64_t, int64_t> openable_vehicle_door( map &here,
         const tripoint_bub_ms &target )
 {
     if( const optional_vpart_position vp = here.veh_at( target ) ) {
         vehicle &veh = vp->vehicle();
-        const int part = veh.next_part_to_open( vp->part_index(), true );
+        const int part = ccb::domains::vehicles::interaction::next_part_to_open( veh,  vp->part_index(), true );
         return { veh.uid().get_value(), part < 0 ? 0 : veh.part( part ).get_base().uid().get_value() };
     }
     return {};

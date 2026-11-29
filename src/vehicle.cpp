@@ -119,6 +119,10 @@
 
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/vehicles/vehicle_collision.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -292,7 +296,7 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
         int current_day = std::max( to_days<int>( calendar::turn - calendar::turn_zero ), 0 );
         if( init_veh_fuel != 0 && !engines.empty() &&
             one_in( current_day + 4 ) && !destroyEngine && !has_no_key &&
-            has_engine_type_not( fuel_type_muscle, true ) ) {
+            ccb::domains::vehicles::fuel::has_engine_type_not( *this,  fuel_type_muscle, true ) ) {
             engine_on = true;
         }
 
@@ -363,7 +367,7 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
 
         if( vp.has_feature( "OPENABLE" ) ) { // doors are closed
             if( !pt.open && one_in( 4 ) ) {
-                open( placed_on, p );
+                ccb::domains::vehicles::interaction::open( *this,  placed_on, p );
             }
         }
         if( vp.has_feature( "BOARDABLE" ) ) {   // no passengers
@@ -462,7 +466,7 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
     // destroy tires until the vehicle is not drivable
     if( destroyTires && !wheelcache.empty() ) {
         int tries = 0;
-        while( valid_wheel_config( placed_on ) && tries < 100 ) {
+        while( ccb::domains::vehicles::kinematics::valid_wheel_config( *this,  placed_on ) && tries < 100 ) {
             // wheel config is still valid, destroy the tire.
             set_hp( parts[random_entry( wheelcache )], 0, false );
             tries++;
@@ -471,11 +475,11 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
 
     // Additional 50% chance for heavy damage to disabled vehicles
     if( veh_status == veh_spawn_status::DISABLED && one_in( 2 ) ) {
-        damage_all_parts( 0.5 );
+        ccb::domains::vehicles::collision::damage_all_parts( *this,  0.5 );
     }
 
     for( const int p : engines ) {
-        auto_select_fuel( placed_on, parts[p] );
+        ccb::domains::vehicles::fuel::auto_select_fuel( *this,  placed_on, parts[p] );
     }
 
     refresh( );

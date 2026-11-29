@@ -5,31 +5,33 @@
 #include "map.h"
 #include "veh_type.h"
 #include "vpart_position.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
-ret_val<void> vehicle::can_mount( const point_rel_ms &dp, const vpart_info &vpi ) const
+ret_val<void> ccb::domains::vehicles::topology::can_mount( const vehicle &veh_self,  const point_rel_ms &dp, const vpart_info &vpi )
 {
-    return can_mount( tripoint_rel_ms( dp, 0 ), vpi );
+    return ccb::domains::vehicles::topology::can_mount( veh_self,  tripoint_rel_ms( dp, 0 ), vpi );
 }
 
-int vehicle::install_part( map &here, const point_rel_ms &dp, const vpart_id &type )
+int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &here, const point_rel_ms &dp, const vpart_id &type )
 {
-    return install_part( here, tripoint_rel_ms( dp, 0 ), type );
+    return ccb::domains::vehicles::topology::install_part( veh_self,  here, tripoint_rel_ms( dp, 0 ), type );
 }
 
-int vehicle::install_part( map &here, const point_rel_ms &dp, const vpart_id &type, item &&base )
+int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &here, const point_rel_ms &dp, const vpart_id &type, item &&base )
 {
-    return install_part( here, tripoint_rel_ms( dp, 0 ), type, std::move( base ) );
+    return ccb::domains::vehicles::topology::install_part( veh_self,  here, tripoint_rel_ms( dp, 0 ), type, std::move( base ) );
 }
 
-int vehicle::install_part( map &here, const point_rel_ms &dp, const vpart_id &type, item &&base,
+int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &here, const point_rel_ms &dp, const vpart_id &type, item &&base,
                            std::vector<item> &installed_with )
 {
-    return install_part( here, tripoint_rel_ms( dp, 0 ), type, std::move( base ), installed_with );
+    return ccb::domains::vehicles::topology::install_part( veh_self,  here, tripoint_rel_ms( dp, 0 ), type, std::move( base ), installed_with );
 }
 
-int vehicle::install_part( map &here, const point_rel_ms &dp, vehicle_part &&vp )
+int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &here, const point_rel_ms &dp, vehicle_part &&vp )
 {
-    return install_part( here, tripoint_rel_ms( dp, vp.mount_level ), std::move( vp ) );
+    return ccb::domains::vehicles::topology::install_part( veh_self,  here, tripoint_rel_ms( dp, vp.mount_level ), std::move( vp ) );
 }
 
 std::vector<int> vehicle::parts_at_relative( const point_rel_ms &dp, const bool use_cache,
@@ -66,14 +68,14 @@ int vehicle::part_displayed_at( const point_rel_ms &dp, bool include_fake, bool 
     return part_displayed_at( tripoint_rel_ms( dp, 0 ), include_fake, below_roof, roof );
 }
 
-bool vehicle::has_structural_part( const point_rel_ms &dp ) const
+bool ccb::domains::vehicles::topology::has_structural_part( const vehicle &veh_self,  const point_rel_ms &dp )
 {
-    return has_structural_part( tripoint_rel_ms( dp, 0 ) );
+    return ccb::domains::vehicles::topology::has_structural_part( veh_self,  tripoint_rel_ms( dp, 0 ) );
 }
 
-vpart_edge_info vehicle::get_edge_info( const point_rel_ms &mount ) const
+vpart_edge_info ccb::domains::vehicles::topology::get_edge_info( const vehicle &veh_self,  const point_rel_ms &mount )
 {
-    return get_edge_info( tripoint_rel_ms( mount, 0 ) );
+    return ccb::domains::vehicles::topology::get_edge_info( veh_self,  tripoint_rel_ms( mount, 0 ) );
 }
 
 tripoint_rel_ms vpart_position::mount_pos3() const
@@ -81,69 +83,69 @@ tripoint_rel_ms vpart_position::mount_pos3() const
     return vehicle().part( part_index() ).mount_pos3();
 }
 
-tripoint_abs_ms vehicle::mount_to_tripoint_abs( const tripoint_rel_ms &mount ) const
+tripoint_abs_ms ccb::domains::vehicles::topology::mount_to_tripoint_abs( const vehicle &veh_self,  const tripoint_rel_ms &mount )
 {
-    const std::vector<int> at_mount = parts_at_relative( mount, true );
+    const std::vector<int> at_mount = veh_self.parts_at_relative( mount, true );
     if( !at_mount.empty() ) {
-        return abs_part_pos( at_mount.front() );
+        return veh_self.abs_part_pos( at_mount.front() );
     }
     tripoint_rel_ms translated( 0, 0, mount.z() );
-    coord_translate( pivot_rotation[0], pivot_anchor[0], mount.xy(), translated );
+    ccb::domains::vehicles::topology::coord_translate( veh_self,  veh_self.pivot_rotation[0], veh_self.pivot_anchor[0], mount.xy(), translated );
     // A new upper deck follows the ramp displacement of the column below it.
     for( int level = mount.z() - 1; level >= 0; --level ) {
-        const auto below = parts_at_relative( tripoint_rel_ms( mount.xy(), level ), true );
+        const auto below = veh_self.parts_at_relative( tripoint_rel_ms( mount.xy(), level ), true );
         if( !below.empty() ) {
-            translated.z() = parts[below.front()].precalc[0].z() + mount.z() - level;
+            translated.z() = veh_self.parts[below.front()].precalc[0].z() + mount.z() - level;
             break;
         }
     }
-    return pos_abs() + translated;
+    return veh_self.pos_abs() + translated;
 }
 
-tripoint_bub_ms vehicle::mount_to_tripoint( map *here, const tripoint_rel_ms &mount ) const
+tripoint_bub_ms ccb::domains::vehicles::topology::mount_to_tripoint( const vehicle &veh_self,  map *here, const tripoint_rel_ms &mount )
 {
-    return here->get_bub( mount_to_tripoint_abs( mount ) );
+    return here->get_bub( ccb::domains::vehicles::topology::mount_to_tripoint_abs( veh_self,  mount ) );
 }
 
-std::optional<tripoint_bub_ms> vehicle::deck_transition( const map &here,
-        const tripoint_bub_ms &from, int dz ) const
+std::optional<tripoint_bub_ms> ccb::domains::vehicles::topology::deck_transition( const vehicle &veh_self,  const map &here,
+        const tripoint_bub_ms &from, int dz )
 {
     if( dz != 1 && dz != -1 ) {
         return std::nullopt;
     }
     const auto source = here.veh_at( from );
-    if( !source || &source->vehicle() != this ||
+    if( !source || &source->vehicle() != (&veh_self) ||
         !source.part_with_feature( VPFLAG_BOARDABLE, true ) ) {
         return std::nullopt;
     }
     const tripoint_rel_ms mount = source->mount_pos3();
     const tripoint_rel_ms lower( mount.xy(), mount.z() + ( dz < 0 ? -1 : 0 ) );
-    const int ladder = avail_part_with_feature( lower, "DECK_STAIRS" );
-    const auto destination_parts = parts_at_relative( mount + tripoint( 0, 0, dz ), true );
+    const int ladder = veh_self.avail_part_with_feature( lower, "DECK_STAIRS" );
+    const auto destination_parts = veh_self.parts_at_relative( mount + tripoint( 0, 0, dz ), true );
     if( ladder < 0 || destination_parts.empty() ) {
         return std::nullopt;
     }
-    const tripoint_bub_ms dest = bub_part_pos( here, destination_parts.front() );
+    const tripoint_bub_ms dest = veh_self.bub_part_pos( here, destination_parts.front() );
     if( !here.inbounds( dest ) || dest.z() != from.z() + dz || !here.passable( dest ) ) {
         return std::nullopt;
     }
     const auto landing = here.veh_at( dest );
-    if( !landing || &landing->vehicle() != this ||
+    if( !landing || &landing->vehicle() != (&veh_self) ||
         !landing.part_with_feature( VPFLAG_BOARDABLE, true ) ) {
         return std::nullopt;
     }
     return dest;
 }
 
-vpart_display vehicle::get_display_of_tile( const point_rel_ms &dp, bool rotate, bool include_fake,
-        bool below_roof, bool roof ) const
+vpart_display ccb::domains::vehicles::interaction::get_display_of_tile( const vehicle &veh_self,  const point_rel_ms &dp, bool rotate, bool include_fake,
+        bool below_roof, bool roof )
 {
-    return get_display_of_tile( tripoint_rel_ms( dp, 0 ), rotate, include_fake, below_roof, roof );
+    return ccb::domains::vehicles::interaction::get_display_of_tile( veh_self,  tripoint_rel_ms( dp, 0 ), rotate, include_fake, below_roof, roof );
 }
 
-void vehicle::unlink_cables( map &here, const point_rel_ms &mount, Character &remover,
+void ccb::domains::vehicles::topology::unlink_cables( vehicle &veh_self,  map &here, const point_rel_ms &mount, Character &remover,
                              bool unlink_items, bool unlink_tow_cables, bool unlink_power_cords )
 {
-    unlink_cables( here, tripoint_rel_ms( mount, 0 ), remover, unlink_items,
+    ccb::domains::vehicles::topology::unlink_cables( veh_self,  here, tripoint_rel_ms( mount, 0 ), remover, unlink_items,
                    unlink_tow_cables, unlink_power_cords );
 }

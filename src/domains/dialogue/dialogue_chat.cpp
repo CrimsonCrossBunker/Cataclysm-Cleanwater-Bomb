@@ -2,6 +2,8 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/vehicles/vehicle_autopilot_planner.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
 
 static const efftype_id effect_asked_to_train( "asked_to_train" );
 static const efftype_id effect_riding( "riding" );
@@ -23,7 +25,7 @@ static void tell_veh_stop_following()
     Character &player_character = get_player_character();
     for( wrapped_vehicle &veh : get_map().get_vehicles() ) {
         vehicle *v = veh.v;
-        if( v->has_engine_type( itype_animal, false ) && v->is_owned_by( player_character ) ) {
+        if( ccb::domains::vehicles::fuel::has_engine_type( *(v),  itype_animal, false ) && v->is_owned_by( player_character ) ) {
             v->is_following = false;
             v->engine_on = false;
         }
@@ -37,8 +39,8 @@ static void assign_veh_to_follow()
     Character &player_character = get_player_character();
     for( wrapped_vehicle &veh : here.get_vehicles() ) {
         vehicle *v = veh.v;
-        if( v->has_engine_type( itype_animal, false ) && v->is_owned_by( player_character ) ) {
-            v->activate_animal_follow( here, player_character );
+        if( ccb::domains::vehicles::fuel::has_engine_type( *(v),  itype_animal, false ) && v->is_owned_by( player_character ) ) {
+            ccb::domains::vehicles::autopilot::activate_animal_follow( *(v),  here, player_character );
         }
     }
 }
@@ -52,7 +54,7 @@ static void tell_magic_veh_to_follow()
             for( const vpart_reference &vp : v->get_all_parts() ) {
                 const vpart_info &vpi = vp.info();
                 if( vpi.has_flag( "MAGIC_FOLLOW" ) && v->is_owned_by( player_character ) ) {
-                    v->activate_magical_follow( player_character );
+                    ccb::domains::vehicles::autopilot::activate_magical_follow( *(v),  player_character );
                     break;
                 }
             }
@@ -290,7 +292,7 @@ bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat
 
     for( wrapped_vehicle &veh : here.get_vehicles() ) {
         vehicle *&v = veh.v;
-        if( v->has_engine_type( itype_animal, false ) && v->is_owned_by( player_character ) ) {
+        if( ccb::domains::vehicles::fuel::has_engine_type( *(v),  itype_animal, false ) && v->is_owned_by( player_character ) ) {
             ctx.animal_vehicles.push_back( v );
             if( v->is_following ) {
                 ctx.following_vehicles.push_back( v );

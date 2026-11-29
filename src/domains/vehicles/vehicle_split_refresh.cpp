@@ -109,105 +109,40 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 
-
+#include "sim/vehicles/vehicle_ops.h"
+#include "sim/world/world_mutation_log.h"
 #include "domains/vehicles/vehicle_internal.h"
 
 using namespace ccb::internal::vehicle_split;
 
 static const itype_id itype_wall_wiring( "wall_wiring" );
 
-bool vehicle::find_and_split_vehicles( map &here, std::set<int> exclude )
+bool ccb::domains::vehicles::topology::find_and_split_vehicles( vehicle &veh_self,  map &here, std::set<int> exclude )
 {
-    std::vector<int> valid_parts = all_parts_at_location( vpart_location_structure );
-    std::set<int> checked_parts = std::move( exclude );
-
-    std::vector<std::vector <int>> all_vehicles;
-
-    for( size_t cnt = 0; cnt < 6; cnt++ ) {
-        int test_part = -1;
-        for( const int &p : valid_parts ) {
-            if( parts[p].removed ) {
-                continue;
-            }
-            if( checked_parts.find( p ) == checked_parts.end() ) {
-                test_part = p;
-                break;
-            }
-        }
-        if( test_part == -1 || static_cast<size_t>( test_part ) > parts.size() ) {
-            break;
-        }
-
-        std::queue<std::pair<int, std::vector<int>>> search_queue;
-
-        const auto push_neighbor = [&]( int p, const std::vector<int> &with_p ) {
-            std::pair<int, std::vector<int>> data( p, with_p );
-            search_queue.push( data );
-        };
-        auto pop_neighbor = [&]() {
-            std::pair<int, std::vector<int>> result = search_queue.front();
-            search_queue.pop();
-            return result;
-        };
-
-        std::vector<int> veh_parts;
-        push_neighbor( test_part, parts_at_relative( parts[test_part].mount_pos3(), true ) );
-        while( !search_queue.empty() ) {
-            std::pair<int, std::vector<int>> test_set = pop_neighbor();
-            test_part = test_set.first;
-            if( checked_parts.find( test_part ) != checked_parts.end() ) {
-                continue;
-            }
-            for( const int &p : test_set.second ) {
-                veh_parts.push_back( p );
-            }
-            checked_parts.insert( test_part );
-            for( const tripoint &offset : vehicle_structure_neighbors ) {
-                const tripoint_rel_ms dp = parts[test_part].mount_pos3() + offset;
-                std::vector<int> all_neighbor_parts = parts_at_relative( dp, true );
-                int neighbor_struct_part = -1;
-                for( const int p : all_neighbor_parts ) {
-                    const vehicle_part &vp_neighbor = parts[p];
-                    if( vp_neighbor.removed ) {
-                        continue;
-                    }
-                    if( vp_neighbor.info().location == vpart_location_structure ) {
-                        neighbor_struct_part = p;
-                        break;
-                    }
-                }
-                if( neighbor_struct_part != -1 ) {
-                    push_neighbor( neighbor_struct_part, all_neighbor_parts );
-                }
-            }
-        }
-        // don't include the first vehicle's worth of parts
-        if( cnt > 0 ) {
-            all_vehicles.push_back( veh_parts );
-        }
-    }
+    const std::vector<std::vector<int>> all_vehicles =
+        build_vehicle_topology_graph( veh_self ).find_split_components( exclude );
 
     if( !all_vehicles.empty() ) {
         const std::vector<vehicle *> null_vehicles( all_vehicles.size(), nullptr );
         const std::vector<std::vector<point_rel_ms>> null_mounts( all_vehicles.size(),
                 std::vector<point_rel_ms>() );
-        std::vector<vehicle *> mark_wreckage { this };
-        if( split_vehicles( here, all_vehicles, null_vehicles, null_mounts, &mark_wreckage ) ) {
+        std::vector<vehicle *> mark_wreckage { (&veh_self) };
+        if( ccb::domains::vehicles::topology::split_vehicles( veh_self,  here, all_vehicles, null_vehicles, null_mounts, &mark_wreckage ) ) {
             for( vehicle *veh : mark_wreckage ) {
                 if( !veh->has_tag( flag_APPLIANCE ) ) { // Appliances don't turn into wrecks when split
                     veh->add_tag( "wreckage" ); // wreckages don't get fake parts added
                 }
             }
-            shift_parts( here, point_rel_ms::zero ); // update the active cache
+            ccb::domains::vehicles::topology::shift_parts( veh_self,  here, point_rel_ms::zero ); // update the active cache
             return true;
         }
     }
     return false;
 }
 
-void vehicle::relocate_passengers( const std::vector<Character *> &passengers ) const
+void ccb::domains::vehicles::topology::relocate_passengers( const vehicle &veh_self,  const std::vector<Character *> &passengers )
 {
-    const auto boardables = get_avail_parts( "BOARDABLE" );
+    const auto boardables = veh_self.get_avail_parts( "BOARDABLE" );
     for( Character *passenger : passengers ) {
         for( const vpart_reference &vp : boardables ) {
             if( vp.part().passenger_id == passenger->getID() ) {
@@ -217,14 +152,15 @@ void vehicle::relocate_passengers( const std::vector<Character *> &passengers ) 
     }
 }
 
-bool vehicle::split_vehicles( map &here,
+bool ccb::domains::vehicles::topology::split_vehicles( vehicle &veh_self,  map &here,
                               const std::vector<std::vector <int>> &new_vehs,
                               const std::vector<vehicle *> &new_vehicles,
                               const std::vector<std::vector<point_rel_ms>> &new_mounts,
                               std::vector<vehicle *> *added_vehicles )
 {
     bool did_split = false;
-    bool from_powergrid = is_powergrid();
+    bool from_powergrid = veh_self.is_powergrid();
+    std::vector<vehicle *> split_targets;
     size_t i = 0;
     for( i = 0; i < new_vehs.size(); i ++ ) {
         std::vector<int> split_parts = new_vehs[ i ];
@@ -244,16 +180,16 @@ bool vehicle::split_vehicles( map &here,
         point_rel_ms mnt_offset;
 
         // if one part is an appliance it means we're dealing with a power grid
-        bool is_appliance = parts[split_part0].info().has_flag( flag_APPLIANCE );
-        bool is_wiring = parts[split_part0].info().base_item == itype_wall_wiring;
+        bool is_appliance = veh_self.parts[split_part0].info().has_flag( flag_APPLIANCE );
+        bool is_wiring = veh_self.parts[split_part0].info().base_item == itype_wall_wiring;
 
-        decltype( labels ) new_labels;
-        decltype( loot_zones ) new_zones;
+        decltype( veh_self.labels ) new_labels;
+        decltype( veh_self.loot_zones ) new_zones;
         if( new_vehicle == nullptr ) {
             // make sure the split_part0 is a legal 0,0 part
             if( split_parts.size() > 1 ) {
                 for( int sp : split_parts ) {
-                    const vpart_info &vpi_split = parts[sp].info();
+                    const vpart_info &vpi_split = veh_self.parts[sp].info();
                     if( vpi_split.location == vpart_location_structure && !vpi_split.has_flag( "PROTRUSION" ) ) {
                         split_part0 = sp;
                         break;
@@ -261,15 +197,15 @@ bool vehicle::split_vehicles( map &here,
                 }
             }
             for( int sp : split_parts ) {
-                if( parts[sp].mount_level < parts[split_part0].mount_level &&
-                    parts[sp].info().location == vpart_location_structure ) {
+                if( veh_self.parts[sp].mount_level < veh_self.parts[split_part0].mount_level &&
+                    veh_self.parts[sp].info().location == vpart_location_structure ) {
                     split_part0 = sp;
                 }
             }
-            deck_origin = parts[split_part0].mount_level;
-            new_v_pos3 = bub_part_pos( here, parts[ split_part0 ] );
-            mnt_offset = parts[ split_part0 ].mount;
-            new_vehicle = here.add_vehicle( vehicle_prototype_none, new_v_pos3, face.dir() );
+            deck_origin = veh_self.parts[split_part0].mount_level;
+            new_v_pos3 = veh_self.bub_part_pos( here, veh_self.parts[ split_part0 ] );
+            mnt_offset = veh_self.parts[ split_part0 ].mount;
+            new_vehicle = here.add_vehicle( vehicle_prototype_none, new_v_pos3, veh_self.face.dir() );
             if( new_vehicle == nullptr ) {
                 // the split part was out of the map bounds.
                 continue;
@@ -279,17 +215,17 @@ bool vehicle::split_vehicles( map &here,
             }
             // If we've split a power grid down to one part, rename it from "power grid" to its part name.
             new_vehicle->name = from_powergrid && split_parts.size() == 1 ?
-                                parts[ split_part0 ].info().name() : name;
-            new_vehicle->owner = owner;
-            new_vehicle->old_owner = old_owner;
-            new_vehicle->move = move;
-            new_vehicle->turn_dir = turn_dir;
-            new_vehicle->velocity = velocity;
-            new_vehicle->vertical_velocity = vertical_velocity;
-            new_vehicle->cruise_velocity = cruise_velocity;
-            new_vehicle->engine_on = engine_on;
-            new_vehicle->tracking_on = tracking_on;
-            new_vehicle->camera_on = camera_on;
+                                veh_self.parts[ split_part0 ].info().name() : veh_self.name;
+            new_vehicle->owner = veh_self.owner;
+            new_vehicle->old_owner = veh_self.old_owner;
+            new_vehicle->move = veh_self.move;
+            new_vehicle->turn_dir = veh_self.turn_dir;
+            new_vehicle->velocity = veh_self.velocity;
+            new_vehicle->vertical_velocity = veh_self.vertical_velocity;
+            new_vehicle->cruise_velocity = veh_self.cruise_velocity;
+            new_vehicle->engine_on = veh_self.engine_on;
+            new_vehicle->tracking_on = veh_self.tracking_on;
+            new_vehicle->camera_on = veh_self.camera_on;
 
             // If we were splitting appliances the resulting vehicles are still appliances
             if( is_appliance ) {
@@ -303,7 +239,7 @@ bool vehicle::split_vehicles( map &here,
         std::vector<Character *> passengers;
         for( size_t new_part = 0; new_part < split_parts.size(); new_part++ ) {
             const int mov_part = split_parts[ new_part ];
-            vehicle_part &vp_mov = part( mov_part );
+            vehicle_part &vp_mov = veh_self.part( mov_part );
             const vpart_info &vpi_mov = vp_mov.info();
             point_rel_ms cur_mount = vp_mov.mount;
             point_rel_ms new_mount = cur_mount;
@@ -316,19 +252,19 @@ bool vehicle::split_vehicles( map &here,
             Character *passenger = nullptr;
             // Unboard any entities standing on any transferred part
             if( vpi_mov.has_flag( VPFLAG_BOARDABLE ) ) {
-                passenger = get_passenger( mov_part );
+                passenger = veh_self.get_passenger( mov_part );
                 if( passenger ) {
                     passengers.push_back( passenger );
                 }
             }
             // if this part is a towing part, transfer the tow_data to the new vehicle.
             if( vpi_mov.has_flag( "TOW_CABLE" ) ) {
-                if( is_towed() ) {
-                    tow_data.get_towed_by()->tow_data.set_towing( tow_data.get_towed_by(), new_vehicle );
-                    tow_data.clear_towing();
-                } else if( is_towing() ) {
-                    tow_data.get_towed()->tow_data.set_towing( new_vehicle, tow_data.get_towed() );
-                    tow_data.clear_towing();
+                if( veh_self.is_towed() ) {
+                    veh_self.tow_data.get_towed_by()->tow_data.set_towing( veh_self.tow_data.get_towed_by(), new_vehicle );
+                    veh_self.tow_data.clear_towing();
+                } else if( veh_self.is_towing() ) {
+                    veh_self.tow_data.get_towed()->tow_data.set_towing( new_vehicle, veh_self.tow_data.get_towed() );
+                    veh_self.tow_data.clear_towing();
                 }
             }
             // transfer the vehicle_part to the new vehicle
@@ -336,29 +272,29 @@ bool vehicle::split_vehicles( map &here,
             vehicle_part &transferred = new_vehicle->parts.back();
             transferred.mount = new_mount;
             transferred.mount_level -= deck_origin;
-            transferred.precalc[0].z() = abs_part_pos( mov_part ).z() - new_vehicle->pos_abs().z();
+            transferred.precalc[0].z() = veh_self.abs_part_pos( mov_part ).z() - new_vehicle->pos_abs().z();
             transferred.precalc[1].z() = transferred.precalc[0].z();
 
             // remove labels associated with the mov_part
-            const auto iter = labels.find( label( vp_mov.mount_pos3() ) );
-            if( iter != labels.end() ) {
+            const auto iter = veh_self.labels.find( label( vp_mov.mount_pos3() ) );
+            if( iter != veh_self.labels.end() ) {
                 std::string label_str = iter->text;
-                labels.erase( iter );
+                veh_self.labels.erase( iter );
                 new_labels.insert( label( transferred.mount_pos3(), label_str ) );
             }
             // Prepare the zones to be moved to the new vehicle
-            const auto zones_on_point = loot_zones.equal_range( vp_mov.mount_pos3() );
+            const auto zones_on_point = veh_self.loot_zones.equal_range( vp_mov.mount_pos3() );
             for( auto lz_iter = zones_on_point.first; lz_iter != zones_on_point.second; ++lz_iter ) {
                 zone_data zone = lz_iter->second;
-                zone.set_vehicle_owner( *this );
+                zone.set_vehicle_owner( veh_self );
                 new_zones.emplace( transferred.mount_pos3(), zone );
             }
 
             // Erasing on the key removes all the zones from the point at once
-            loot_zones.erase( vp_mov.mount_pos3() );
+            veh_self.loot_zones.erase( vp_mov.mount_pos3() );
 
             // The zone manager will be updated when we next interact with it through get_vehicle_zones
-            zones_dirty = true;
+            veh_self.zones_dirty = true;
 
             // remove the passenger from the old vehicle
             if( passenger ) {
@@ -383,7 +319,7 @@ bool vehicle::split_vehicles( map &here,
         new_vehicle->zones_dirty = true;
 
         here.dirty_vehicle_list.insert( new_vehicle );
-        here.set_transparency_cache_dirty( sm_pos.z() );
+        here.set_transparency_cache_dirty( veh_self.sm_pos.z() );
         here.set_seen_cache_dirty( tripoint_bub_ms::zero );
         if( !new_labels.empty() ) {
             new_vehicle->labels = new_labels;
@@ -393,16 +329,40 @@ bool vehicle::split_vehicles( map &here,
             new_vehicle->refresh( );
         } else {
             // include refresh
-            new_vehicle->shift_parts( here, - mnt_offset );
+            ccb::domains::vehicles::topology::shift_parts( *(new_vehicle),  here, - mnt_offset );
         }
 
         // update the precalc points
-        new_vehicle->precalc_mounts( 0, new_vehicle->turn_dir, point_rel_ms::zero );
-        new_vehicle->precalc_mounts( 1, new_vehicle->skidding ?
+        ccb::domains::vehicles::topology::precalc_mounts( *(new_vehicle),  0, new_vehicle->turn_dir, point_rel_ms::zero );
+        ccb::domains::vehicles::topology::precalc_mounts( *(new_vehicle),  1, new_vehicle->skidding ?
                                      new_vehicle->turn_dir : new_vehicle->face.dir(),
-                                     new_vehicle->pivot_point( here ) );
+                                     ccb::domains::vehicles::kinematics::pivot_point( *(new_vehicle),  here ) );
         if( !passengers.empty() ) {
-            new_vehicle->relocate_passengers( passengers );
+            ccb::domains::vehicles::topology::relocate_passengers( *(new_vehicle),  passengers );
+        }
+        if( std::find( split_targets.begin(), split_targets.end(), new_vehicle ) == split_targets.end() ) {
+            split_targets.push_back( new_vehicle );
+        }
+    }
+    if( did_split ) {
+        ccb::sim::WorldMutationLog split_log;
+        const auto to_wc = []( const tripoint_abs_ms &p ) {
+            return ccb::protocol::world_coord{ p.x(), p.y(), p.z() };
+        };
+        veh_self.ensure_uid();
+        ccb::sim::vehicles::record_vehicle_changed(
+            split_log, static_cast<std::uint64_t>( veh_self.uid().get_value() ),
+            to_wc( veh_self.pos_abs() ), "vehicle_split" );
+        for( vehicle *split_veh : split_targets ) {
+            if( split_veh != nullptr && split_veh != &veh_self ) {
+                split_veh->ensure_uid();
+                ccb::sim::vehicles::record_vehicle_changed(
+                    split_log, static_cast<std::uint64_t>( split_veh->uid().get_value() ),
+                    to_wc( split_veh->pos_abs() ), "vehicle_split" );
+            }
+        }
+        if( !split_log.empty() ) {
+            get_event_bus().publish_mutation_log( split_log );
         }
     }
     return did_split;
@@ -644,7 +604,7 @@ void vehicle::refresh( const bool remove_fakes )
             return;
         }
         // find neighbor info for current mount
-        vpart_edge_info edge_info = get_edge_info( real_mount );
+        vpart_edge_info edge_info = ccb::domains::vehicles::topology::get_edge_info( *this,  real_mount );
         // add fake mounts based on the edge info
         if( edge_info.is_edge_mount() ) {
             // get a copy of the real part and install it as an inactive fake part
@@ -715,14 +675,14 @@ void vehicle::refresh( const bool remove_fakes )
     }
 
     // NB: using the _old_ pivot point, don't recalc here, we only do that when moving!
-    precalc_mounts( 0, pivot_rotation[0], pivot_anchor[0] );
+    ccb::domains::vehicles::topology::precalc_mounts( *this,  0, pivot_rotation[0], pivot_anchor[0] );
     // update the fakes, and then repopulate the cache
-    update_active_fakes();
+    ccb::domains::vehicles::topology::update_active_fakes( *this );
     check_environmental_effects = true;
     insides_dirty = true;
     zones_dirty = true;
     coeff_air_dirty = true;
-    invalidate_mass();
+    ccb::domains::vehicles::kinematics::invalidate_mass( *this );
     occupied_cache_pos = tripoint_abs_ms::invalid;
     refresh_active_item_cache();
 }

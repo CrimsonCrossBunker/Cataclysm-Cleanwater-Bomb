@@ -55,6 +55,13 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_autopilot_planner.h"
+#include "domains/vehicles/vehicle_collision.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 namespace
 {
@@ -158,7 +165,7 @@ bool valid_vehicle_management( Character &who, map &here, vehicle &target,
     return choice.operation == "disconnect_grid" && target.is_powergrid() &&
            target.part_count() > 1 && target.part_displayed_at( selected.mount, true ) == part &&
            !selected.info().has_flag( VPFLAG_WALL_MOUNTED ) &&
-           target.can_separate_from_grid( selected.mount );
+           ccb::domains::vehicles::topology::can_separate_from_grid( target,  selected.mount );
 }
 
 bool execute_vehicle_management( Character &who, map &here, vehicle &target,
@@ -207,7 +214,7 @@ bool execute_vehicle_management( Character &who, map &here, vehicle &target,
         here.invalidate_map_cache( request.position.z() );
     } else if( choice.operation == "disconnect_grid" ) {
         const point_rel_ms mount = selected.mount;
-        target.separate_from_grid( here, mount, who );
+        ccb::domains::vehicles::topology::separate_from_grid( target,  here, mount, who );
         if( actor && context ) {
             ccb::domains::character::pause( who );
         }
@@ -383,7 +390,7 @@ bool drive_vehicle( Character &who, map &here, const tripoint_rel_ms &input )
         return false;
     }
     if( input.z() != 0 ) {
-        if( !target->can_control_in_air( who ) ) {
+        if( !ccb::domains::vehicles::kinematics::can_control_in_air( *(target),  who ) ) {
             who.add_msg_if_player( m_info, _( "You have no idea how to make the vehicle fly." ) );
             return false;
         }
@@ -392,23 +399,23 @@ bool drive_vehicle( Character &who, map &here, const tripoint_rel_ms &input )
             return false;
         }
         if( input.z() < 0 ) {
-            if( !target->check_heli_descend( here, who ) ) {
+            if( !ccb::domains::vehicles::kinematics::check_heli_descend( *(target),  here, who ) ) {
                 return false;
             }
             who.add_msg_if_player( m_info, _( "You steer the vehicle into a descent." ) );
         } else {
-            if( !target->check_heli_ascend( here, who ) ) {
+            if( !ccb::domains::vehicles::kinematics::check_heli_ascend( *(target),  here, who ) ) {
                 return false;
             }
             who.add_msg_if_player( m_info, _( "You steer the vehicle into an ascent." ) );
         }
     }
-    if( !target->is_flying_in_air() && !target->can_control_on_land( who ) ) {
+    if( !target->is_flying_in_air() && !ccb::domains::vehicles::kinematics::can_control_on_land( *(target),  who ) ) {
         who.add_msg_if_player( m_info, _( "You have no idea how to make the vehicle move." ) );
         return false;
     }
     const character_action_guard lifetime( who );
-    target->pldrive( here, who, input.x(), input.y(), input.z() );
+    ccb::domains::vehicles::kinematics::pldrive( *(target),  here, who, input.x(), input.y(), input.z() );
     return true;
 }
 
@@ -418,10 +425,10 @@ bool adjust_vehicle_cruise( Character &who, map &here, int direction )
         return false;
     }
     vehicle *target = controlled_vehicle( who, here );
-    if( !target || ( !target->is_flying_in_air() && !target->can_control_on_land( who ) ) ) {
+    if( !target || ( !target->is_flying_in_air() && !ccb::domains::vehicles::kinematics::can_control_on_land( *(target),  who ) ) ) {
         return false;
     }
-    target->cruise_thrust( here, -direction * 400 );
+    ccb::domains::vehicles::kinematics::cruise_thrust( *(target),  here, -direction * 400 );
     return true;
 }
 
@@ -438,7 +445,7 @@ bool brake_vehicle( Character &who, map &here )
         target->skidding = true;
         who.add_msg_player_or_npc( m_warning, _( "You lose control of %s." ),
                                    _( "<npcname> loses control of %s." ), target->name );
-        target->turn( target->last_turn > 0_degrees ? 60_degrees : -60_degrees );
+        ccb::domains::vehicles::kinematics::turn( *(target),  target->last_turn > 0_degrees ? 60_degrees : -60_degrees );
     } else {
         const int braking_power = std::abs( target->velocity ) / 2 + 1000;
         if( std::abs( target->velocity ) < braking_power ) {
@@ -667,7 +674,7 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
         return target.player_in_control( here, who );
     }
     if( folding ) {
-        return !target.is_locked && target.velocity == 0 && target.is_foldable() &&
+        return !target.is_locked && target.velocity == 0 && ccb::domains::vehicles::topology::is_foldable( target ) &&
                !target.is_towing() && !target.is_towed() &&
                position.z() == who.pos_abs().z() && rl_dist( who.pos_abs(), position ) <= 1;
     }
@@ -733,7 +740,7 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
         }
         const bool controls = target.avail_part_with_feature( at->mount_pos3(), "CONTROLS" ) >= 0;
         const bool reins = target.avail_part_with_feature( at->mount_pos3(), "CONTROL_ANIMAL" ) >= 0 &&
-                           target.has_engine_type( itype_id( "animal" ), false ) && target.get_harnessed_animal( here );
+                           ccb::domains::vehicles::fuel::has_engine_type( target,  itype_id( "animal" ), false ) && ccb::domains::vehicles::fuel::get_harnessed_animal( target,  here );
         if( electronics ? ( !target.is_appliance() &&
                             target.avail_part_with_feature( at->mount_pos3(), "CTRL_ELECTRONIC" ) < 0 &&
                             target.avail_part_with_feature( at->mount_pos3(), "REMOTE_CONTROLS" ) < 0 ) :
@@ -764,7 +771,7 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
                 return false;
             }
         }
-        if( !hotwire && ( !target.has_security_working( here ) ||
+        if( !hotwire && ( !ccb::domains::vehicles::interaction::has_security_working( target,  here ) ||
                           ( alarm ? target.is_alarm_on : !target.is_alarm_on ) ) ) {
             return false;
         }
@@ -847,7 +854,7 @@ std::optional<vehicle_control_selection> query_vehicle_engines( Character &who, 
                 const bool active = choices[i].enabled && choices[i].fuel == fuel.str();
                 options.emplace_back( i, fuel );
                 const bool enabled = part.is_available() &&
-                                     ( active || target.is_perpetual_type( part ) || target.fuel_left( here, fuel ) );
+                                     ( active || ccb::domains::vehicles::fuel::is_perpetual_type( target,  part ) || target.fuel_left( here, fuel ) );
                 menu_opts.emplace_back(
                     static_cast<int>( options.size() ),
                     "engine_" + std::to_string( options.size() ),
@@ -1025,7 +1032,7 @@ void smash_vehicle_alarm( Character &player_character, map &here, vehicle &targe
     const int rand = rng( 1, 100 );
 
     if( percent_controls > rand ) {
-        target.damage_direct( here, vp_controls, vp_controls.info().durability / 4 );
+        ccb::domains::vehicles::collision::damage_direct( target,  here, vp_controls, vp_controls.info().durability / 4 );
 
         if( vp_controls.removed || vp_controls.is_broken() ) {
             player_character.body_state().controlling_vehicle = false;
@@ -1036,7 +1043,7 @@ void smash_vehicle_alarm( Character &player_character, map &here, vehicle &targe
         }
     }
     if( percent_alarm > rand ) {
-        target.damage_direct( here, vp_security, vp_security.info().durability / 5 );
+        ccb::domains::vehicles::collision::damage_direct( target,  here, vp_security, vp_security.info().durability / 5 );
         // chance to disable alarm immediately, or disable on destruction
         if( percent_alarm / 4 > rand || vp_security.is_broken() ) {
             target.is_alarm_on = false;
@@ -1200,7 +1207,7 @@ bool execute_vehicle_control( Character &who, map &here,
         return lifetime && who.mind().activity.id() == activity_id( "ACT_VEHICLE_FOLD" );
     }
     if( selection.action == "horn" ) {
-        target->honk_horn( here, who );
+        ccb::domains::vehicles::interaction::honk_horn( *(target),  here, who );
         return true;
     }
     if( selection.action == "autopilot_patrol" ) {
@@ -1209,22 +1216,22 @@ bool execute_vehicle_control( Character &who, map &here,
             who.add_msg_if_player( _( "No vehicle patrol zone nearby." ) );
             return false;
         }
-        target->enable_patrol( here, who );
+        ccb::domains::vehicles::autopilot::enable_patrol( *(target),  here, who );
         return true;
     }
     if( selection.action == "autopilot_follow" ) {
-        target->stop_autodriving( false );
+        ccb::domains::vehicles::autopilot::stop_autodriving( *(target),  false );
         target->autopilot_on = true;
         target->is_following = true;
         target->following_character = who.getID();
         target->is_patrolling = false;
         if( !target->engine_on ) {
-            target->start_engines( here, &who );
+            ccb::domains::vehicles::fuel::start_engines( *(target),  here, &who );
         }
         return true;
     }
     if( selection.action == "autopilot_stop" ) {
-        target->stop_autodriving();
+        ccb::domains::vehicles::autopilot::stop_autodriving( *(target) );
         target->autopilot_on = false;
         target->following_character.reset();
         target->stop_engines( here );
@@ -1270,7 +1277,7 @@ bool execute_vehicle_control( Character &who, map &here,
             const itype_id fuel( choice.fuel );
             const auto &fuels = part.info().engine_info->fuel_opts;
             if( !part.is_available() || std::find( fuels.begin(), fuels.end(), fuel ) == fuels.end() ||
-                ( choice.enabled && !target->is_perpetual_type( part ) && !target->fuel_left( here, fuel ) ) ) {
+                ( choice.enabled && !ccb::domains::vehicles::fuel::is_perpetual_type( *(target),  part ) && !target->fuel_left( here, fuel ) ) ) {
                 return false;
             }
             if( part.enabled != choice.enabled || part.fuel_current() != fuel ) {
@@ -1286,7 +1293,7 @@ bool execute_vehicle_control( Character &who, map &here,
             part.fuel_set( itype_id( change.second->fuel ) );
             part.enabled = change.second->enabled;
         }
-        target->invalidate_mass();
+        ccb::domains::vehicles::kinematics::invalidate_mass( *(target) );
         target->stop_engines( here );
         const int safe_speed = target->safe_velocity( here );
         if( target->velocity > safe_speed ) {
@@ -1299,14 +1306,14 @@ bool execute_vehicle_control( Character &who, map &here,
         [&]( int index ) {
         return target->part( index ).enabled;
         } ) ) {
-            target->start_engines( here, &who );
+            ccb::domains::vehicles::fuel::start_engines( *(target),  here, &who );
         }
         return true;
     }
     if( selection.action == "release" || selection.action == "stop_driving" ) {
         target->turning_arc.reset();
         if( selection.action == "stop_driving" ) {
-            target->disable_smart_controller_if_needed();
+            ccb::domains::vehicles::power_grid::disable_smart_controller_if_needed( *(target) );
             target->stop_engines( here );
         }
         who.body_state().controlling_vehicle = false;
@@ -1318,7 +1325,7 @@ bool execute_vehicle_control( Character &who, map &here,
         return true;
     }
     if( selection.action == "stop" ) {
-        target->disable_smart_controller_if_needed();
+        ccb::domains::vehicles::power_grid::disable_smart_controller_if_needed( *(target) );
         target->stop_engines( here );
         who.add_msg_if_player( _( "You turn the engine off." ) );
         return true;
@@ -1341,7 +1348,7 @@ bool execute_vehicle_control( Character &who, map &here,
         target->is_autodriving = false;
     }
     if( !target->engine_on ) {
-        target->start_engines( here, &who, taking );
+        ccb::domains::vehicles::fuel::start_engines( *(target),  here, &who, taking );
     }
     return true;
 }

@@ -41,6 +41,10 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_collision.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 namespace
 {
@@ -374,7 +378,7 @@ bool execute_grab( Character &who, map &here, const grab_selection &choice )
             if( !part || who.mind().activity || who.pos_abs() != operator_position ) {
                 return false;
             }
-            part->vehicle().separate_from_grid( here, part->mount_pos(), who );
+            ccb::domains::vehicles::topology::separate_from_grid( part->vehicle(),  here, part->mount_pos(), who );
             part = selected_grab_part( here, choice, true );
             if( !part ) {
                 return false;
@@ -471,7 +475,7 @@ bool grabbed_veh_move_stairs_impl( Character &who, const tripoint_rel_ms &dp )
         return false;
     }
 
-    grabbed_vehicle->invalidate_mass();
+    ccb::domains::vehicles::kinematics::invalidate_mass( *(grabbed_vehicle) );
     const int max_str_req = grabbed_vehicle->total_mass( here ) / 10_kilogram;
     int str = ccb::domains::character::get_arm_str( who );
     const bool going_up_stairs = dp.z() > 0;
@@ -607,7 +611,7 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
         who.grab( object_type::NONE );
         return true;
     }
-    if( monster *mon = grabbed_vehicle->get_harnessed_animal( here ) ) {
+    if( monster *mon = ccb::domains::vehicles::fuel::get_harnessed_animal( *(grabbed_vehicle),  here ) ) {
         who.add_msg_if_player( m_info, _( "You cannot move this vehicle whilst your %s is harnessed!" ),
                                mon->get_name() );
         who.grab( object_type::NONE );
@@ -667,7 +671,7 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
                    dp_veh.x(), dp_veh.y(), next_grab.x(), next_grab.y() );
 
     // Make sure the mass and pivot point are correct
-    grabbed_vehicle->invalidate_mass();
+    ccb::domains::vehicles::kinematics::invalidate_mass( *(grabbed_vehicle) );
 
     //vehicle movement: strength check. very strong humans can move about 2,000 kg in a wheelbarrow.
     // worst case scenario strength required to move vehicle.
@@ -684,10 +688,10 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
     bool valid_wheels = false;
 
     //if vehicle is rollable we modify str_req based on a function of movecost per wheel.
-    valid_wheels = grabbed_vehicle->valid_wheel_config( here );
+    valid_wheels = ccb::domains::vehicles::kinematics::valid_wheel_config( *(grabbed_vehicle),  here );
     if( valid_wheels ) {
         //check for bad push/pull angle
-        if( veh_has_solid && !veh_single_tile && grabbed_vehicle->steering_effectiveness( here ) > 0 ) {
+        if( veh_has_solid && !veh_single_tile && ccb::domains::vehicles::kinematics::steering_effectiveness( *(grabbed_vehicle),  here ) > 0 ) {
             tileray my_dir;
             my_dir.init( dp.xy() );
             units::angle face_delta = angle_delta( grabbed_vehicle->face.dir(), my_dir.dir() );
@@ -704,11 +708,11 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
             if( bad_veh_angle ) {
                 str_req = max_str_req;
             } else {
-                str_req = grabbed_vehicle->drag_str_req_at( here,
+                str_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(grabbed_vehicle),  here,
                           grabbed_vehicle->pos_bub( here ) );
             }
         } else {
-            str_req = grabbed_vehicle->drag_str_req_at( here,
+            str_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(grabbed_vehicle),  here,
                       grabbed_vehicle->pos_bub( here ) );
         }
     } else {
@@ -804,12 +808,12 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
         }
         //bad angle only applies to solid vehicles
         else if( !veh_has_solid || veh_single_tile ) {
-            grabbed_vehicle->turn( turn );
+            ccb::domains::vehicles::kinematics::turn( *(grabbed_vehicle),  turn );
             grabbed_vehicle->face = tileray( grabbed_vehicle->turn_dir );
             precalc_dir = mdir.dir();
         }
-        grabbed_vehicle->precalc_mounts( 1, precalc_dir, grabbed_vehicle->pivot_point( here ) );
-        grabbed_vehicle->pos -= grabbed_vehicle->pivot_displacement().raw();
+        ccb::domains::vehicles::topology::precalc_mounts( *(grabbed_vehicle),  1, precalc_dir, ccb::domains::vehicles::kinematics::pivot_point( *(grabbed_vehicle),  here ) );
+        grabbed_vehicle->pos -= ccb::domains::vehicles::kinematics::pivot_displacement( *(grabbed_vehicle) ).raw();
 
         // Grabbed part has to stay at distance 1 to the player
         // and in roughly the same direction.
@@ -849,7 +853,7 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
         const tripoint_abs_ms player_prev = who.pos_abs( );
         who.setpos( here, tripoint_bub_ms::zero, false );
         std::vector<veh_collision> colls;
-        failed = grabbed_vehicle->collision( here, colls, actual_dir, true );
+        failed = ccb::domains::vehicles::collision::collision( *(grabbed_vehicle),  here, colls, actual_dir, true );
         who.setpos( player_prev );
         if( !colls.empty() ) {
             blocker_name = colls.front().target_name;
@@ -898,7 +902,7 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
         if( !lifetime || !grabbed_vehicle ) {
             return true;
         }
-        grabbed_vehicle->check_falling_or_floating();
+        ccb::domains::vehicles::kinematics::check_falling_or_floating( *(grabbed_vehicle) );
         if( grabbed_vehicle->is_falling ) {
             who.add_msg_if_player( _( "You let go of the %1$s as it starts to fall." ),
                                    grabbed_vehicle->disp_name() );
@@ -921,7 +925,7 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
             for( const vpart_reference &part : grabbed_vehicle->get_all_parts() ) {
                 if( part.part().get_base().uid().get_value() == wheel ) {
                     const auto position = part.pos_bub( here );
-                    grabbed_vehicle->handle_trap( &here, position, part.part() );
+                    ccb::domains::vehicles::collision::handle_trap( *(grabbed_vehicle),  &here, position, part.part() );
                     break;
                 }
             }

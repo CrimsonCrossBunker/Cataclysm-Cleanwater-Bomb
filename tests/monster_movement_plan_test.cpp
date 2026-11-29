@@ -33,6 +33,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 namespace
 {
@@ -332,8 +333,8 @@ TEST_CASE( "map_movement_query_reacquires_vehicle_facts_after_removal",
     vehicle *veh = here.add_vehicle( vproto_id( "none" ), target, 0_degrees, 0,
                                      veh_spawn_status::PRISTINE, false, true );
     REQUIRE( veh );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "seat" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "seat" ) ) >= 0 );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     {

@@ -137,6 +137,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const bionic_id bio_lockpick( "bio_lockpick" );
 static const itype_id itype_petrified_eye( "petrified_eye" );
@@ -267,7 +268,7 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
         std::vector<vehicle_part *> parts_at_target = veh->vehicle().get_parts_at(
                 &here, examp, "LOCKABLE_DOOR", part_status_flag::available );
         if( !parts_at_target.empty() ) {
-            locked_part = veh->vehicle().next_part_to_unlock(
+            locked_part = ccb::domains::vehicles::interaction::next_part_to_unlock( veh->vehicle(), 
                               veh->vehicle().index_of_part( parts_at_target.front() ) );
         }
     }
@@ -343,7 +344,7 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
         const std::vector<vehicle_part *> parts_at_target = veh->vehicle().get_parts_at(
                 &here, examp, "LOCKABLE_DOOR", part_status_flag::available );
         if( !parts_at_target.empty() ) {
-            locked_part = veh->vehicle().next_part_to_unlock(
+            locked_part = ccb::domains::vehicles::interaction::next_part_to_unlock( veh->vehicle(), 
                               veh->vehicle().index_of_part( parts_at_target.front() ) );
         }
     }

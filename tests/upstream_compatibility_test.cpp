@@ -21,6 +21,7 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const itype_id itype_fat( "fat" );
 static const itype_id itype_rock( "rock" );
@@ -62,8 +63,8 @@ TEST_CASE( "upstream_vehicle_iterators_keep_independent_copy_positions", "[upstr
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, tripoint_bub_ms( 60, 60, 0 ),
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms( 1, 0 ), vpart_frame ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 0 ), vpart_frame ) >= 0 );
     const vehicle_part_range range = veh->get_all_parts();
     vehicle_part_range::iterator first = range.begin();
     vehicle_part_range::iterator copy( first );

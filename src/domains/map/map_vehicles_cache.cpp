@@ -1,4 +1,7 @@
 #include "map_internal.h"
+#include "domains/vehicles/vehicle_autopilot_planner.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_water_sh( "t_water_sh" );
@@ -66,7 +69,7 @@ vehicle *ccb::domains::maps::restore_vehicle_snapshot( map &map_self,  std::uniq
     }
     replica->sm_pos = project_to<coords::sm>( position );
     replica->pos = offset;
-    replica->precalc_mounts( 0, replica->pivot_rotation[0], replica->pivot_anchor[0] );
+    ccb::domains::vehicles::topology::precalc_mounts( *(replica),  0, replica->pivot_rotation[0], replica->pivot_anchor[0] );
     if( previous ) {
         map_self.destroy_vehicle( previous );
     }
@@ -320,7 +323,7 @@ std::unique_ptr<vehicle> ccb::domains::maps::detach_vehicle( map &map_self,  veh
             ccb::domains::maps::unboard_vehicle( map_self,  part, passenger );
         }
     }
-    veh->invalidate_towing( map_self, true );
+    ccb::domains::vehicles::kinematics::invalidate_towing( *(veh),  map_self, true );
     submap *const current_submap = map_self.get_submap_at_grid( veh->sm_pos - map_self.abs_sub.xy() );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to detach vehicle at %s but the submap is not loaded",
@@ -495,7 +498,7 @@ void ccb::domains::maps::board_vehicle( map &map_self,  const tripoint_bub_ms &p
     }
     vp->part().set_flag( vp_flag::passenger_flag );
     vp->part().passenger_id = p->getID();
-    vp->vehicle().invalidate_mass();
+    ccb::domains::vehicles::kinematics::invalidate_mass( vp->vehicle() );
 
     p->body_state().in_vehicle = true;
     p->setpos( map_self, pos );
@@ -510,7 +513,7 @@ void ccb::domains::maps::unboard_vehicle( map &/*map_self*/, const vpart_referen
     // Mark the part as un-occupied regardless of whether there's a live passenger here.
     vp.part().remove_flag( vp_flag::passenger_flag );
     vp.part().passenger_id = character_id();
-    vp.vehicle().invalidate_mass();
+    ccb::domains::vehicles::kinematics::invalidate_mass( vp.vehicle() );
 
     if( !passenger ) {
         if( !dead_passenger ) {
@@ -521,7 +524,7 @@ void ccb::domains::maps::unboard_vehicle( map &/*map_self*/, const vpart_referen
     passenger->body_state().in_vehicle = false;
     if( passenger->body_state().controlling_vehicle ) {
         // If the driver left, stop autodriving.
-        vp.vehicle().stop_autodriving( false );
+        ccb::domains::vehicles::autopilot::stop_autodriving( vp.vehicle(),  false );
         // Only make vehicle go out of control if the driver is the one unboarding.
         vp.vehicle().skidding = true;
     }
@@ -554,7 +557,7 @@ void ccb::domains::maps::unboard_vehicle( map &map_self,  const tripoint_bub_ms 
 void ccb::domains::maps::level_vehicle( map &map_self,  vehicle &veh )
 {
     int cnt = 0;
-    while( !veh.level_vehicle( map_self ) && cnt < ( 2 * OVERMAP_DEPTH ) ) {
+    while( !ccb::domains::vehicles::topology::level_vehicle( veh,  map_self ) && cnt < ( 2 * OVERMAP_DEPTH ) ) {
         cnt++;
     }
 }

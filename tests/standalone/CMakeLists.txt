@@ -97,7 +97,8 @@ add_executable(sim_creatures_test
     "${CCB_ROOT}/src/sim/actors/actor_capabilities.cpp"
     "${CCB_ROOT}/src/sim/creatures/ai_orders.cpp"
     "${CCB_ROOT}/src/sim/creatures/dialogue_ops.cpp"
-    "${CCB_ROOT}/src/sim/vehicles/vehicle_ops.cpp")
+    "${CCB_ROOT}/src/sim/vehicles/vehicle_ops.cpp"
+    "${CCB_ROOT}/src/sim/world/world_mutation_log.cpp")
 target_include_directories(sim_creatures_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME sim_creatures COMMAND sim_creatures_test)
 

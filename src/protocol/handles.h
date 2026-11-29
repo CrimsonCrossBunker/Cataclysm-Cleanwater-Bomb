@@ -81,6 +81,13 @@ struct entity_ref {
             return entity_ref( entity_kind::item_stack, uid );
         }
 
+        static constexpr entity_ref from_vehicle( const std::uint64_t uid ) noexcept {
+            if( uid == 0 || uid > static_cast<std::uint64_t>( std::numeric_limits<std::int64_t>::max() ) ) {
+                return entity_ref{};
+            }
+            return entity_ref( entity_kind::vehicle, uid );
+        }
+
         static constexpr entity_ref from_raw( const entity_kind kind,
                                               const std::uint64_t raw_id ) noexcept {
             if( kind == entity_kind::none || raw_id == 0 ) {
@@ -114,6 +121,13 @@ struct entity_ref {
 
         constexpr std::optional<std::uint64_t> as_item_uid() const noexcept {
             if( kind_ != entity_kind::item_stack || raw_id_ == 0 ) {
+                return std::nullopt;
+            }
+            return raw_id_;
+        }
+
+        constexpr std::optional<std::uint64_t> as_vehicle_uid() const noexcept {
+            if( kind_ != entity_kind::vehicle || raw_id_ == 0 ) {
                 return std::nullopt;
             }
             return raw_id_;

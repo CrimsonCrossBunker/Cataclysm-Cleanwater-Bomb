@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "mp_gamestate.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const trap_str_id tr_unfinished_construction( "tr_unfinished_construction" );
 
@@ -133,7 +134,7 @@ void memorize_vpart_at( map &here, avatar &you, const tripoint_bub_ms &p,
         return;
     }
     const vehicle &veh = ovp->vehicle();
-    const vpart_display vd = veh.get_display_of_tile( ovp->mount_pos3() );
+    const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile( veh,  ovp->mount_pos3() );
     if( vd.id.is_null() ) {
         return;
     }

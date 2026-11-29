@@ -5,6 +5,8 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_autopilot_planner.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 #if defined(TILES)
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "sprite_submission.h"
@@ -859,7 +861,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
             for( const wrapped_vehicle &elem : here.get_vehicles() ) {
                 const vehicle &veh = *elem.v;
                 const point_bub_ms veh_pos = veh.pos_bub( here ).xy();
-                for( const auto &overlay_data : veh.get_debug_overlay_data() ) {
+                for( const auto &overlay_data : ccb::domains::vehicles::autopilot::get_debug_overlay_data( veh ) ) {
                     const point_bub_ms pt = veh_pos + std::get<0>( overlay_data );
                     const int color = std::get<1>( overlay_data );
                     const std::string &text = std::get<2>( overlay_data );
@@ -1311,7 +1313,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         if( ovp ) {
                             const vehicle &veh = ovp->vehicle();
                             const vpart_display vd =
-                                veh.get_display_of_tile(
+                                ccb::domains::vehicles::interaction::get_display_of_tile( veh, 
                                     ovp->mount_pos3() );
                             if( !vd.id.is_null() ) {
                                 const int subtile =
@@ -4626,7 +4628,7 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
         if( vp.mount_level != deck ) {
             continue;
         }
-        const vpart_display vd = veh.get_display_of_tile( vp.mount_pos3(), false, false );
+        const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile( veh,  vp.mount_pos3(), false, false );
         if( vd.id.is_null() ) {
             continue;
         }

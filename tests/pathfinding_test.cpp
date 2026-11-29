@@ -26,6 +26,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const itype_id itype_test_heavy_boulder( "test_heavy_boulder" );
 
@@ -370,18 +372,18 @@ TEST_CASE( "route_with_grab_accounts_for_broken_wheels",
     here.invalidate_map_cache( 0 );
     ccb::domains::maps::build_map_cache( here,  0, true );
 
-    const int healthy_req = cart->drag_str_req_at( here, cart_pos );
+    const int healthy_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, cart_pos );
 
     // Remove the wheel -- simulates complete wheel destruction from collision.
     // Without wheels, drag_str_req_at returns the mass-based maximum.
     std::vector<int> wheels = cart->wheelcache;
     for( const int idx : wheels ) {
-        cart->remove_part( cart->part( idx ) );
+        ccb::domains::vehicles::topology::remove_part( *(cart),  cart->part( idx ) );
     }
-    cart->part_removal_cleanup( here );
+    ccb::domains::vehicles::topology::part_removal_cleanup( *(cart),  here );
     REQUIRE( cart->wheelcache.empty() );
 
-    const int broken_req = cart->drag_str_req_at( here, cart_pos );
+    const int broken_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, cart_pos );
     REQUIRE( broken_req > healthy_req );
 
     // Set strength between healthy and broken requirements

@@ -110,6 +110,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 static const bionic_id bio_probability_travel( "bio_probability_travel" );
 static const trait_id trait_CENOBITE( "CENOBITE" );
@@ -557,7 +558,7 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
         here.veh_at( fdest )->part_with_feature( "FURNITURE_TIEDOWN", true )->part().load_furniture( here,
                 fpos );
         here.furn_set( fpos, furn_str_id::NULL_ID(), true );
-        here.veh_at( fdest )->vehicle().invalidate_mass();
+        ccb::domains::vehicles::kinematics::invalidate_mass( here.veh_at( fdest )->vehicle() );
         who.add_msg_if_player( _( "You load the furniture onto the vehicle." ) );
         tripoint_rel_ms new_grab_pt( fdest - ( who.pos_bub() +
                                                ( shifting_furniture ? tripoint_rel_ms::zero : dp ) ) );

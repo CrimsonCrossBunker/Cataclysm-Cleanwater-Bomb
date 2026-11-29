@@ -76,6 +76,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_collision.h"
 
 static const damage_type_id damage_acid( "acid" );
 static const damage_type_id damage_bash( "bash" );
@@ -1101,7 +1102,7 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
     // Get the part of the vehicle in the fire (_internal skips the boundary check)
     vehicle *veh = ccb::domains::maps::veh_at_internal( here,  p, part );
     if( veh != nullptr ) {
-        veh->damage( here, part, cur.get_field_intensity() * 10, damage_heat, true );
+        ccb::domains::vehicles::collision::damage( *(veh),  here, part, cur.get_field_intensity() * 10, damage_heat, true );
         // Damage the vehicle in the fire.
     }
     if( can_burn ) {

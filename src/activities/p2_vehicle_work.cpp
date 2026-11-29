@@ -34,6 +34,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const activity_id ACT_VEHICLE( "ACT_VEHICLE" );
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
@@ -145,7 +147,7 @@ bool vehicle_activity_actor::can_continue_owned_work( const Character &who, map 
     return target && !target->magic && std::abs( target->velocity ) <= 100 &&
            target->get_owner() == owned_work->owner &&
            ( sub_activity != VEHICLE_INSTALL ||
-             target->mount_to_tripoint_abs( owned_work->mount ) == vp_location );
+             ccb::domains::vehicles::topology::mount_to_tripoint_abs( *(target),  owned_work->mount ) == vp_location );
 }
 
 bool vehicle_activity_actor::start_owned_work( Character &who, map &here,
@@ -198,13 +200,13 @@ bool vehicle_activity_actor::start_owned_work( Character &who, map &here,
     if( actor.owned_work->allow_flight_loss ) {
         const vpart_info &info = actor.vp_id.obj();
         const bool loses_flight = actor.sub_activity == VEHICLE_INSTALL ?
-                                  target->would_install_prevent_flyable( info, who ) :
+                                  ccb::domains::vehicles::kinematics::would_install_prevent_flyable( *(target),  info, who ) :
                                   actor.sub_activity == VEHICLE_REPAIR ?
-                                  target->would_repair_prevent_flyable( *part, who ) :
+                                  ccb::domains::vehicles::kinematics::would_repair_prevent_flyable( *(target),  *part, who ) :
                                   ( actor.sub_activity == VEHICLE_REMOVE || actor.sub_activity == VEHICLE_REMOVE_APPLIANCE ) &&
-                                  target->would_removal_prevent_flyable( *part, who );
+                                  ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( *(target),  *part, who );
         if( loses_flight ) {
-            target->set_flyable( false );
+            ccb::domains::vehicles::kinematics::set_flyable( *(target),  false );
         }
     }
     player_activity activity{ actor };
@@ -300,7 +302,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
 
     switch( sub_activity ) {
         case VEHICLE_INSTALL: {
-            const ret_val<void> valid_mount = veh.can_mount( deck_mount, vpinfo );
+            const ret_val<void> valid_mount = ccb::domains::vehicles::topology::can_mount( veh,  deck_mount, vpinfo );
             if( !valid_mount.success() ) {
                 you.add_msg_player_or_npc( m_info,
                                            _( "You cannot install %2$s on vehicle deck %1$d: %3$s" ),
@@ -346,7 +348,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
             }
 
             you.invalidate_crafting_inventory();
-            const int partnum = veh.install_part( here, deck_mount, part_id, std::move( base ),
+            const int partnum = ccb::domains::vehicles::topology::install_part( veh,  here, deck_mount, part_id, std::move( base ),
                                                   installed_with );
             if( partnum < 0 ) {
                 debugmsg( "complete_vehicle install part fails dx=%d dy=%d dz=%d id=%s",
@@ -355,7 +357,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
             }
             ::vehicle_part &vp_new = veh.part( partnum );
             ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
-            const point_rel_ms q = veh.coord_translate( d );
+            const point_rel_ms q = ccb::domains::vehicles::topology::coord_translate( veh,  d );
             if( owned_work ) {
                 if( !owned_work->variant.empty() ) {
                     vp_new.variant = owned_work->variant;
@@ -452,7 +454,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                 break;
             }
 
-            veh.invalidate_mass();
+            ccb::domains::vehicles::kinematics::invalidate_mass( veh );
             break;
         }
 
@@ -503,9 +505,9 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
             }
 
             if( wall_wire_removal ) {
-                veh.part_to_item( here, *vp ); // what's going on here? this line isn't doing anything...
+                ccb::domains::vehicles::topology::part_to_item( veh,  here, *vp ); // what's going on here? this line isn't doing anything...
             } else if( vpi.has_flag( "TOW_CABLE" ) ) {
-                veh.invalidate_towing( here, true, &you );
+                ccb::domains::vehicles::kinematics::invalidate_towing( veh,  here, true, &you );
             } else if( broken ) {
                 item_group::ItemList pieces = vp->pieces_for_broken_part();
                 resulting_items.insert( resulting_items.end(), pieces.begin(), pieces.end() );
@@ -514,7 +516,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                     item_group::ItemList pieces = vp->pieces_for_broken_part();
                     resulting_items.insert( resulting_items.end(), pieces.begin(), pieces.end() );
                 } else {
-                    resulting_items.push_back( veh.removed_part( here, *vp ) );
+                    resulting_items.push_back( ccb::domains::vehicles::topology::removed_part( veh,  here, *vp ) );
 
                     // damage reduces chance of success (0.8^damage_level)
                     const double component_success_chance = std::pow( 0.8, vp->damage_level() );
@@ -553,17 +555,17 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
 
             // Power cables must remove parts from the target vehicle, too.
             if( vpi.has_flag( VPFLAG_POWER_TRANSFER ) ) {
-                veh.remove_remote_part( here, *vp );
+                ccb::domains::vehicles::topology::remove_remote_part( veh,  here, *vp );
             }
 
             vehicle *removal_target = &veh;
             if( appliance_removal && veh.part_count() > 1 ) {
                 // Split up power grids
-                veh.find_and_split_vehicles( here, { vp_ind } );
-                veh.part_removal_cleanup( here );
+                ccb::domains::vehicles::topology::find_and_split_vehicles( veh,  here, { vp_ind } );
+                ccb::domains::vehicles::topology::part_removal_cleanup( veh,  here );
                 // Ensure the position, pivot, and precalc points are up-to-date
                 veh.pos -= veh.pivot_anchor[0];
-                veh.precalc_mounts( 0, veh.turn_dir, point_rel_ms::zero );
+                ccb::domains::vehicles::topology::precalc_mounts( veh,  0, veh.turn_dir, point_rel_ms::zero );
                 ccb::domains::maps::rebuild_vehicle_level_caches( here );
 
                 if( auto newpart = here.veh_at( act_pos ).part_with_feature( VPFLAG_APPLIANCE, false ) ) {
@@ -581,7 +583,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                 // Splitting a grid can move the selected part to another vehicle.
                 const tripoint_rel_ms part_mount = vp->mount_pos3();
                 const tripoint_bub_ms part_pos = removal_target->bub_part_pos( here, *vp );
-                removal_target->unlink_cables( here, part_mount, you, false,
+                ccb::domains::vehicles::topology::unlink_cables( *(removal_target),  here, part_mount, you, false,
                                                appliance_removal || vpi.location == vpart_location_structure,
                                                appliance_removal || vpi.has_flag( VPFLAG_CABLE_PORTS ) ||
                                                vpi.has_flag( VPFLAG_BATTERY ) );
@@ -590,8 +592,8 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                     act.set_to_null();
                     here.destroy_vehicle( removal_target );
                 } else {
-                    removal_target->remove_part( *vp );
-                    removal_target->part_removal_cleanup( here );
+                    ccb::domains::vehicles::topology::remove_part( *(removal_target),  *vp );
+                    ccb::domains::vehicles::topology::part_removal_cleanup( *(removal_target),  here );
                     if( removal_target->parts_at_relative( part_mount, true ).empty() ) {
                         ccb::domains::maps::clear_vehicle_point_from_cache( here,  removal_target, part_pos );
                     }

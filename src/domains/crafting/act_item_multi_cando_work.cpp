@@ -96,6 +96,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const flag_id json_flag_MOP( "MOP" );
 static const quality_id qual_AXE( "AXE" );
@@ -181,7 +183,7 @@ activity_reason_info multi_vehicle_deconstruct_activity_actor::multi_activity_ca
     for( vehicle_part *part_elem : parts ) {
         const int vpindex = veh->index_of_part( part_elem, true );
         // if part is not on this vehicle, or if its attached to another part that needs to be removed first.
-        if( vpindex < 0 || !veh->can_unmount( *part_elem ).success() ) {
+        if( vpindex < 0 || !ccb::domains::vehicles::topology::can_unmount( *(veh),  *part_elem ).success() ) {
             continue;
         }
         if( get_craft_reservations().vehicle_part_reserved(
@@ -190,7 +192,7 @@ activity_reason_info multi_vehicle_deconstruct_activity_actor::multi_activity_ca
         }
         const vpart_info &vpinfo = part_elem->info();
         // If removing this part would make the vehicle non-flyable, avoid it
-        if( veh->would_removal_prevent_flyable( *part_elem, you ) ) {
+        if( ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( *(veh),  *part_elem, you ) ) {
             return activity_reason_info::fail( do_activity_reason::WOULD_PREVENT_VEH_FLYING );
         }
         // this is the same part that somebody else wants to work on, or already is.
@@ -256,7 +258,7 @@ activity_reason_info multi_vehicle_repair_activity_actor::multi_activity_can_do(
             continue;
         }
         // If repairing this part would make the vehicle non-flyable, avoid it
-        if( veh->would_repair_prevent_flyable( *part_elem, you ) ) {
+        if( ccb::domains::vehicles::kinematics::would_repair_prevent_flyable( *(veh),  *part_elem, you ) ) {
             return activity_reason_info::fail( do_activity_reason::WOULD_PREVENT_VEH_FLYING );
         }
         if( std::find( already_working_indexes.begin(), already_working_indexes.end(),

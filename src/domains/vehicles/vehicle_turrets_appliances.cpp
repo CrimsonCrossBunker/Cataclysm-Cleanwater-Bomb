@@ -159,9 +159,9 @@ static item *find_unfinished_cookable( item &it )
     return nullptr;
 }
 
-item *vehicle::auto_cooker_current_item( vehicle_part &vp )
+item *ccb::domains::vehicles::interaction::auto_cooker_current_item( vehicle &veh_self,  vehicle_part &vp )
 {
-    vehicle_stack items = get_items( vp );
+    vehicle_stack items = veh_self.get_items( vp );
     for( item &it : items ) {
         item *found = find_unfinished_cookable( it );
         if( found != nullptr ) {
@@ -212,11 +212,11 @@ bool vehicle::advance_auto_cooker_item_once( item &it, int energy_per_turn_kj )
     return finished;
 }
 
-void vehicle::process_auto_cooker_part( map &here, int p )
+void ccb::domains::vehicles::interaction::process_auto_cooker_part( vehicle &veh_self,  map &here, int p )
 {
     static_cast < void >( here );
-    vehicle_part &vp = parts[p];
-    item *current = auto_cooker_current_item( vp );
+    vehicle_part &vp = veh_self.parts[p];
+    item *current = ccb::domains::vehicles::interaction::auto_cooker_current_item( veh_self,  vp );
 
     if( current == nullptr ) {
         vp.enabled = false;
@@ -226,13 +226,13 @@ void vehicle::process_auto_cooker_part( map &here, int p )
 
     // The part's epower is drained by power_parts(); here we just advance cooking progress.
     const units::power cook_power = -vp.info().epower;
-    const int energy_per_turn_kj = std::max( 1, power_to_energy_bat( cook_power, 1_turns ) );
-    advance_auto_cooker_item_once( *current, energy_per_turn_kj );
+    const int energy_per_turn_kj = std::max( 1, ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  cook_power, 1_turns ) );
+    vehicle::advance_auto_cooker_item_once( *current, energy_per_turn_kj );
 }
 
-void vehicle::catch_up_auto_cooker( map &here, int p, const time_duration &elapsed )
+void ccb::domains::vehicles::interaction::catch_up_auto_cooker( vehicle &veh_self,  map &here, int p, const time_duration &elapsed )
 {
-    vehicle_part &vp = parts[p];
+    vehicle_part &vp = veh_self.parts[p];
     if( !vp.enabled || !vp.info().has_flag( VPFLAG_AUTO_COOKER ) ) {
         return;
     }
@@ -243,14 +243,14 @@ void vehicle::catch_up_auto_cooker( map &here, int p, const time_duration &elaps
 
     // Pay the standby/accessory cost for all enabled drains over the elapsed period.
     // The auto-cooker's epower is included here, so its cooking energy is already paid.
-    const units::power standby_power = total_accessory_epower();
+    const units::power standby_power = ccb::domains::vehicles::power_grid::total_accessory_epower( veh_self );
     if( standby_power < 0_W ) {
-        const int standby_energy = std::abs( power_to_energy_bat( standby_power, elapsed ) );
-        const int standby_deficit = discharge_battery( here, standby_energy );
+        const int standby_energy = std::abs( ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  standby_power, elapsed ) );
+        const int standby_deficit = ccb::domains::vehicles::power_grid::discharge_battery( veh_self,  here, standby_energy );
         if( standby_deficit > 0 ) {
             // Battery couldn't even cover standby drain. Shut everything down,
             // matching power_parts() behavior when the battery dies.
-            for( const vpart_reference &drain_vp : get_enabled_parts( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
+            for( const vpart_reference &drain_vp : veh_self.get_enabled_parts( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
                 vehicle_part &pt = drain_vp.part();
                 if( pt.info().epower < 0_W ) {
                     pt.enabled = false;
@@ -271,7 +271,7 @@ void vehicle::catch_up_auto_cooker( map &here, int p, const time_duration &elaps
     pending.reserve( 64 );
 
     const auto gather_pending = [&]( item & it, auto & gather ) -> void {
-        if( is_auto_cookable( it ) )
+        if( vehicle::is_auto_cookable( it ) )
     {
         const islot_comestible &comest = *it.get_comestible();
             const int target_energy_kj = units::to_kilojoule < int > ( comest.cook_cost_energy );
@@ -288,7 +288,7 @@ for( item *content : it.all_items_top( pocket_type::CONTAINER ) )
     };
 
     {
-        vehicle_stack items = get_items( vp );
+        vehicle_stack items = veh_self.get_items( vp );
         for( item &it : items ) {
             gather_pending( it, gather_pending );
         }
@@ -301,7 +301,7 @@ for( item *content : it.all_items_top( pocket_type::CONTAINER ) )
 
     // Cooking energy available over the elapsed time (already paid via the standby drain above).
     const units::power cook_power = -vp.info().epower;
-    int energy_remaining = power_to_energy_bat( cook_power, elapsed );
+    int energy_remaining = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  cook_power, elapsed );
 
     // Apply energy to items in order until exhausted.
     for( pending_item &pi : pending ) {
@@ -312,7 +312,7 @@ for( item *content : it.all_items_top( pocket_type::CONTAINER ) )
 
         pi.it->set_var( "cook_energy_done", std::to_string( pi.energy_done ) );
         if( pi.energy_done >= pi.target_energy_kj ) {
-            finish_auto_cooked_item( *pi.it, *pi.it->get_comestible() );
+            vehicle::finish_auto_cooked_item( *pi.it, *pi.it->get_comestible() );
         }
         if( energy_remaining <= 0 ) {
             break;
@@ -320,17 +320,17 @@ for( item *content : it.all_items_top( pocket_type::CONTAINER ) )
     }
 }
 
-void vehicle::update_time( map &here, const time_point &update_to )
+void ccb::domains::vehicles::power_grid::update_time( vehicle &veh_self,  map &here, const time_point &update_to )
 {
-    const time_point update_from = last_update;
+    const time_point update_from = veh_self.last_update;
     if( update_to < update_from || update_from == time_point( 0 ) ) {
         // Special case going backwards in time - that happens
-        last_update = update_to;
+        veh_self.last_update = update_to;
         return;
     }
 
-    if( sm_pos.z() < 0 ) {
-        last_update = update_to;
+    if( veh_self.sm_pos.z() < 0 ) {
+        veh_self.last_update = update_to;
         return;
     }
 
@@ -338,34 +338,34 @@ void vehicle::update_time( map &here, const time_point &update_to )
         // We don't need to check every turn
         return;
     }
-    time_duration elapsed = update_to - last_update;
-    last_update = update_to;
+    time_duration elapsed = update_to - veh_self.last_update;
+    veh_self.last_update = update_to;
 
     // Weather stuff, only for z-levels >= 0
     // TODO: Have it wash cars from blood?
-    if( !funnels.empty() || !solar_panels.empty() || !wind_turbines.empty() || !water_wheels.empty() ) {
+    if( !veh_self.funnels.empty() || !veh_self.solar_panels.empty() || !veh_self.wind_turbines.empty() || !veh_self.water_wheels.empty() ) {
         // Get one weather data set per vehicle, they don't differ much across vehicle area
         const weather_sum accum_weather = sum_conditions( update_from, update_to,
-            pos_abs() );
+            veh_self.pos_abs() );
         // make some reference objects to use to check for reload
         const item water( itype_water );
         const item water_clean( itype_water_clean );
 
-        for( int idx : funnels ) {
-            const vehicle_part &pt = parts[idx];
+        for( int idx : veh_self.funnels ) {
+            const vehicle_part &pt = veh_self.parts[idx];
 
             // we need an unbroken funnel mounted on the exterior of the vehicle
-            if( pt.is_unavailable() || !is_sm_tile_outside( abs_part_pos( pt ) ) ) {
+            if( pt.is_unavailable() || !is_sm_tile_outside( veh_self.abs_part_pos( pt ) ) ) {
                 continue;
             }
 
             // we need an empty tank (or one already containing water) below the funnel
-            auto tank = std::find_if( parts.begin(), parts.end(), [&]( const vehicle_part & e ) {
+            auto tank = std::find_if( veh_self.parts.begin(), veh_self.parts.end(), [&]( const vehicle_part & e ) {
                 return pt.mount_pos3() == e.mount_pos3() && e.is_tank() &&
                        ( e.can_reload( water ) || e.can_reload( water_clean ) );
             } );
 
-            if( tank == parts.end() ) {
+            if( tank == veh_self.parts.end() ) {
                 continue;
             }
 
@@ -374,78 +374,78 @@ void vehicle::update_time( map &here, const time_point &update_to )
             int c_qty = qty + ( tank->can_reload( water_clean ) ?  tank->ammo_remaining( ) : 0 );
 
             if( qty > 0 ) {
-                const std::optional < vpart_reference > vp_purifier = vpart_position( *this, idx )
+                const std::optional < vpart_reference > vp_purifier = vpart_position( veh_self, idx )
                     .part_with_tool( here, itype_water_purifier );
                 const int64_t per_use = itype_water_purifier->charges_to_use();
                 const bool can_purify_all = vp_purifier &&
-                                            fuel_left( here, itype_battery ) >=
+                                            veh_self.fuel_left( here, itype_battery ) >=
                                             static_cast < int64_t >( c_qty ) * per_use;
 
                 if( can_purify_all ) {
-                    run_legacy_charge_tool_uses( here, itype_water_purifier, c_qty );
+                    ccb::domains::vehicles::interaction::run_legacy_charge_tool_uses( veh_self,  here, itype_water_purifier, c_qty );
                     tank->ammo_set( itype_water_clean, c_qty );
                 } else {
                     tank->ammo_set( itype_water, tank->ammo_remaining( ) + qty );
                 }
-                invalidate_mass();
+                ccb::domains::vehicles::kinematics::invalidate_mass( veh_self );
             }
         }
-        if( !solar_panels.empty() ) {
+        if( !veh_self.solar_panels.empty() ) {
             units::power epower = 0_W;
-            for( const int p : solar_panels ) {
-                const vehicle_part &vp = parts[p];
-                const tripoint_bub_ms pos = bub_part_pos( here, vp );
+            for( const int p : veh_self.solar_panels ) {
+                const vehicle_part &vp = veh_self.parts[p];
+                const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
                 if( vp.is_unavailable() || !is_sm_tile_outside( here.get_abs( pos ) ) ) {
                     continue;
                 }
-                epower += part_epower( vp );
+                epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
             }
             double intensity = accum_weather.radiant_exposure / max_sun_irradiance() / to_seconds < float >
                                ( elapsed );
-            int energy_bat = power_to_energy_bat( epower * intensity, elapsed );
+            int energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  epower * intensity, elapsed );
             if( energy_bat > 0 ) {
-                add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from solar panels", name, energy_bat );
-                charge_battery( here, energy_bat );
+                add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from solar panels", veh_self.name, energy_bat );
+                ccb::domains::vehicles::power_grid::charge_battery( veh_self,  here, energy_bat );
             }
         }
-        if( !wind_turbines.empty() ) {
+        if( !veh_self.wind_turbines.empty() ) {
             // TODO: use accum_weather wind data to backfill wind turbine
             // generation capacity.
-            units::power epower = total_wind_epower( here );
-            int energy_bat = power_to_energy_bat( epower, elapsed );
+            units::power epower = ccb::domains::vehicles::power_grid::total_wind_epower( veh_self,  here );
+            int energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  epower, elapsed );
             if( energy_bat > 0 ) {
-                add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from wind turbines", name, energy_bat );
-                charge_battery( here, energy_bat );
+                add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from wind turbines", veh_self.name, energy_bat );
+                ccb::domains::vehicles::power_grid::charge_battery( veh_self,  here, energy_bat );
             }
         }
-        if( !water_wheels.empty() ) {
-            units::power epower = total_water_wheel_epower( here );
-            int energy_bat = power_to_energy_bat( epower, elapsed );
+        if( !veh_self.water_wheels.empty() ) {
+            units::power epower = ccb::domains::vehicles::power_grid::total_water_wheel_epower( veh_self,  here );
+            int energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  epower, elapsed );
             if( energy_bat > 0 ) {
-                add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from water wheels", name, energy_bat );
-                charge_battery( here, energy_bat );
+                add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from water wheels", veh_self.name, energy_bat );
+                ccb::domains::vehicles::power_grid::charge_battery( veh_self,  here, energy_bat );
             }
         }
     }
 
     // Catch up auto cookers that were running while the vehicle was off-map.
-    for( const vpart_reference &vp : get_all_parts() ) {
+    for( const vpart_reference &vp : veh_self.get_all_parts() ) {
         if( vp.info().has_flag( VPFLAG_AUTO_COOKER ) && vp.part().enabled ) {
-            catch_up_auto_cooker( here, vp.part_index(), elapsed );
+            ccb::domains::vehicles::interaction::catch_up_auto_cooker( veh_self,  here, vp.part_index(), elapsed );
         }
     }
 }
 
-int vehicle::catchup_off_map_renewables( const time_point &now )
+int ccb::domains::vehicles::power_grid::catchup_off_map_renewables( vehicle &veh_self,  const time_point &now )
 {
-    const time_point update_from = last_update;
+    const time_point update_from = veh_self.last_update;
     if( now <= update_from || update_from == time_point( 0 ) ) {
-        last_update = now;
+        veh_self.last_update = now;
         return 0;
     }
 
-    if( sm_pos.z() < 0 ) {
-        last_update = now;
+    if( veh_self.sm_pos.z() < 0 ) {
+        veh_self.last_update = now;
         return 0;
     }
 
@@ -453,74 +453,74 @@ int vehicle::catchup_off_map_renewables( const time_point &now )
         return 0;
     }
 
-    if( solar_panels.empty() && wind_turbines.empty() && water_wheels.empty() ) {
+    if( veh_self.solar_panels.empty() && veh_self.wind_turbines.empty() && veh_self.water_wheels.empty() ) {
         return 0;
     }
 
     const time_duration elapsed = now - update_from;
-    last_update = now;
+    veh_self.last_update = now;
 
     int total_energy = 0;
-    const weather_sum accum_weather = sum_conditions( update_from, now, pos_abs() );
+    const weather_sum accum_weather = sum_conditions( update_from, now, veh_self.pos_abs() );
 
-    if( !solar_panels.empty() ) {
+    if( !veh_self.solar_panels.empty() ) {
         units::power epower = 0_W;
-        for( const int p : solar_panels ) {
-            const vehicle_part &vp = parts[p];
-            if( vp.is_unavailable() || !is_sm_tile_outside( abs_part_pos( vp ) ) ) {
+        for( const int p : veh_self.solar_panels ) {
+            const vehicle_part &vp = veh_self.parts[p];
+            if( vp.is_unavailable() || !is_sm_tile_outside( veh_self.abs_part_pos( vp ) ) ) {
                 continue;
             }
-            epower += part_epower( vp );
+            epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
         }
         double intensity = accum_weather.radiant_exposure / max_sun_irradiance() /
                            to_seconds < float > ( elapsed );
-        int energy_bat = power_to_energy_bat( epower * intensity, elapsed );
+        int energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  epower * intensity, elapsed );
         if( energy_bat > 0 ) {
             add_msg_debug( debugmode::DF_VEHICLE,
-                           "%s off-map got %d kJ from solar panels", name, energy_bat );
+                           "%s off-map got %d kJ from solar panels", veh_self.name, energy_bat );
             total_energy += energy_bat;
         }
     }
 
-    if( !wind_turbines.empty() ) {
+    if( !veh_self.wind_turbines.empty() ) {
         // Same TODO as update_time: uses current wind, not weather backfill
-        const oter_id &cur_om_ter = overmap_buffer.ter( pos_abs_omt() );
+        const oter_id &cur_om_ter = overmap_buffer.ter( veh_self.pos_abs_omt() );
         weather_manager &weather = get_weather();
         units::power epower = 0_W;
-        for( const int p : wind_turbines ) {
-            const vehicle_part &vp = parts[p];
-            if( vp.is_unavailable() || !is_sm_tile_outside( abs_part_pos( vp ) ) ) {
+        for( const int p : veh_self.wind_turbines ) {
+            const vehicle_part &vp = veh_self.parts[p];
+            if( vp.is_unavailable() || !is_sm_tile_outside( veh_self.abs_part_pos( vp ) ) ) {
                 continue;
             }
             int windpower = get_local_windpower( weather.windspeed, cur_om_ter,
-                                                 abs_part_pos( vp ),
+                                                 veh_self.abs_part_pos( vp ),
                                                  weather.winddirection, false );
             if( windpower <= ( weather.windspeed / 10.0 ) ) {
                 continue;
             }
-            epower += part_epower( vp ) * windpower;
+            epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp ) * windpower;
         }
-        int energy_bat = power_to_energy_bat( epower, elapsed );
+        int energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  epower, elapsed );
         if( energy_bat > 0 ) {
             add_msg_debug( debugmode::DF_VEHICLE,
-                           "%s off-map got %d kJ from wind turbines", name, energy_bat );
+                           "%s off-map got %d kJ from wind turbines", veh_self.name, energy_bat );
             total_energy += energy_bat;
         }
     }
 
-    if( !water_wheels.empty() ) {
+    if( !veh_self.water_wheels.empty() ) {
         units::power epower = 0_W;
-        for( const int p : water_wheels ) {
-            const vehicle_part &vp = parts[p];
-            if( vp.is_unavailable() || !is_sm_tile_over_water( abs_part_pos( vp ) ) ) {
+        for( const int p : veh_self.water_wheels ) {
+            const vehicle_part &vp = veh_self.parts[p];
+            if( vp.is_unavailable() || !is_sm_tile_over_water( veh_self.abs_part_pos( vp ) ) ) {
                 continue;
             }
-            epower += part_epower( vp );
+            epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
         }
-        int energy_bat = power_to_energy_bat( epower, elapsed );
+        int energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  epower, elapsed );
         if( energy_bat > 0 ) {
             add_msg_debug( debugmode::DF_VEHICLE,
-                           "%s off-map got %d kJ from water wheels", name, energy_bat );
+                           "%s off-map got %d kJ from water wheels", veh_self.name, energy_bat );
             total_energy += energy_bat;
         }
     }

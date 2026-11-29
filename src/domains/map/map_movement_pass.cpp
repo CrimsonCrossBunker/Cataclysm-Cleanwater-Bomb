@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const furn_str_id furn_f_rope_up( "f_rope_up" );
 
@@ -195,7 +196,7 @@ bool ccb::domains::maps::valid_move( const map &map_self,  const tripoint_bub_ms
 
     if( !bash && !flying && from.xy() == to.xy() ) {
         if( const optional_vpart_position source = map_self.veh_at( from ) ) {
-            const auto dest = source->vehicle().deck_transition( map_self, from, to.z() - from.z() );
+            const auto dest = ccb::domains::vehicles::topology::deck_transition( source->vehicle(),  map_self, from, to.z() - from.z() );
             if( dest && *dest == to ) {
                 return true;
             }

@@ -43,6 +43,9 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 namespace
 {
@@ -195,12 +198,12 @@ std::optional<prepared_tool> prepare_tool( Character &who, const repair_tool_sou
                 return std::nullopt;
             }
         } else {
-            result.fuel = target->tool_ammo_available( here, type ).first;
+            result.fuel = ccb::domains::vehicles::interaction::tool_ammo_available( *(target),  here, type ).first;
             if( target->is_locked && !result.fuel.is_null() &&
                 result.fuel->ammo->type == ammotype( "battery" ) ) {
                 return std::nullopt;
             }
-            result.initial_ammo = target->prepare_tool( here, *result.tool );
+            result.initial_ammo = ccb::domains::vehicles::interaction::prepare_tool( *(target),  here, *result.tool );
         }
     } else {
         result.portable = resolve_item_source( who, here, source.portable );
@@ -499,9 +502,9 @@ void repair_activity_actor::finish( player_activity &act, Character &who )
                     const int spent = tool->initial_ammo - ccb::domains::items::ammo_remaining_linked( *(tool->tool),  get_map(), nullptr );
                     if( spent > 0 && !tool->fuel.is_null() ) {
                         if( tool->fuel->ammo->type == ammotype( "battery" ) ) {
-                            current->discharge_battery( get_map(), spent );
+                            ccb::domains::vehicles::power_grid::discharge_battery( *(current),  get_map(), spent );
                         } else {
-                            current->drain( get_map(), tool->fuel, spent );
+                            ccb::domains::vehicles::fuel::drain( *(current),  get_map(), tool->fuel, spent );
                         }
                     }
                 }

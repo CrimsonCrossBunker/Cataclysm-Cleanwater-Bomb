@@ -1,6 +1,7 @@
 #include "map_internal.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/vehicles/vehicle_collision.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const item_group_id Item_spawn_data_EMPTY_GROUP( "EMPTY_GROUP" );
@@ -432,7 +433,7 @@ void ccb::domains::maps::bash_vehicle( map &map_self,  const tripoint_bub_ms &p,
     // Smash vehicle if present
     if( const optional_vpart_position vp = map_self.veh_at( p ) ) {
         for( const std::pair<const damage_type_id, int> &dam : params.strength ) {
-            vp->vehicle().damage( map_self, vp->part_index(), dam.second, dam.first );
+            ccb::domains::vehicles::collision::damage( vp->vehicle(),  map_self, vp->part_index(), dam.second, dam.first );
         }
         if( !params.silent ) {
             sounds::sound( p, 18, sounds::sound_t::combat, _( "crash!" ), false,

@@ -71,6 +71,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const flag_id json_flag_ALWAYS_AIMED( "ALWAYS_AIMED" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
@@ -172,7 +173,7 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
         if( at && at->vehicle().uid().get_value() == turret_vehicle_id &&
             get_option<bool>( "AIM_AFTER_FIRING" ) && !cata_mp::is_client_mode() ) {
             vehicle &veh = at->vehicle();
-            const turret_data turret = veh.turret_query( position );
+            const turret_data turret = ccb::domains::vehicles::interaction::turret_query( veh,  position );
             if( turret && turret.base()->uid().get_value() == turret_gun_id ) {
                 use_vehicle_turrets( who, here, veh, position, "fire_direct", false, false, true );
             }

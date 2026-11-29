@@ -118,6 +118,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 #if !defined(TUI)
     #include "legacy_frontends/curses/cursesport.h"
 #endif
@@ -1245,7 +1246,7 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
     int veh_part = 0;
     const vehicle *veh = ccb::domains::maps::veh_at_internal( here,  p, veh_part );
     if( veh != nullptr ) {
-        const vpart_display vd = veh->get_display_of_tile( veh->part( veh_part ).mount_pos3() );
+        const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile( *(veh),  veh->part( veh_part ).mount_pos3() );
         sym = vd.symbol_curses;
         tercol = vd.color;
         item_sym.clear();
@@ -1333,7 +1334,7 @@ void map_draw_ui::draw_from_above( const map &here, const catacurses::window &w,
         tercol = curr_furn->color();
     } else if( ( veh = ccb::domains::maps::veh_at_internal( here,  p, part_below ) ) != nullptr ) {
         const vpart_position vpp( const_cast<vehicle &>( *veh ), part_below );
-        const vpart_display vd = veh->get_display_of_tile( vpp.mount_pos3(), true, true, true );
+        const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile( *(veh),  vpp.mount_pos3(), true, true, true );
         const int roof = veh->roof_at_part( part_below );
         sym = vd.symbol_curses;
         tercol = roof >= 0 || vpp.obstacle_at_part() ? c_light_gray : c_light_gray_cyan;

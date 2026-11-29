@@ -40,6 +40,9 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const ammo_effect_str_id ammo_effect_RECYCLED( "RECYCLED" );
 
@@ -99,11 +102,11 @@ TEST_CASE( "vehicle_mount_supports_naval_rifle_strength", "[vehicle][gun][turret
     vehicle *veh = here.add_vehicle( vehicle_prototype_test_turret_rig, pos, 0_degrees, 0,
                                      veh_spawn_status::PRISTINE, false, true );
     REQUIRE( veh );
-    const int index = veh->install_part( here, point_rel_ms::zero, vpart_id( "turret_ree_33" ) );
+    const int index = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "turret_ree_33" ) );
     REQUIRE( index >= 0 );
     vehicle_part &part = veh->part( index );
     you.setpos( here, veh->bub_part_pos( here, part ) );
-    turret_data turret = veh->turret_query( part );
+    turret_data turret = ccb::domains::vehicles::interaction::turret_query( *(veh),  part );
     REQUIRE( turret );
     // Installation may remove the handheld tripod: the mount must suffice.
     for( item *mod : ccb::domains::items::gunmods( *(turret.base()) ) ) {
@@ -124,12 +127,12 @@ TEST_CASE( "vehicle_mount_supports_naval_rifle_strength", "[vehicle][gun][turret
     you.setpos( here, tripoint_bub_ms( 10, 10, 0 ) );
     int shots = 0;
     for( int attempt = 0; attempt < 3 && target.get_hp() == original_hp; ++attempt ) {
-        shots += veh->automatic_fire_turret( part );
+        shots += ccb::domains::vehicles::interaction::automatic_fire_turret( *(veh),  part );
     }
     CHECK( shots > 0 );
     CHECK( target.get_hp() < original_hp );
 
-    const item removed = veh->part_to_item( here, part );
+    const item removed = ccb::domains::vehicles::topology::part_to_item( *(veh),  here, part );
     CHECK( ccb::domains::items::get_min_str( removed ) == 90 );
     CHECK_FALSE( ccb::domains::character::meets_stat_requirements( you,  removed ) );
     here.destroy_vehicle( veh );
@@ -147,11 +150,11 @@ TEST_CASE( "direct_turret_fire_honors_reaim_after_firing", "[vehicle][gun][turre
     vehicle *veh = here.add_vehicle( vehicle_prototype_test_turret_rig, pos, 0_degrees, 0,
                                      veh_spawn_status::PRISTINE, false, true );
     REQUIRE( veh );
-    const int index = veh->install_part( here, point_rel_ms::zero, vpart_turret_glock_19 );
+    const int index = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_turret_glock_19 );
     REQUIRE( index >= 0 );
     vehicle_part &part = veh->part( index );
     REQUIRE( part.ammo_set( itype_9mm, 3 ) == 3 );
-    turret_data gun = veh->turret_query( part );
+    turret_data gun = ccb::domains::vehicles::interaction::turret_query( *(veh),  part );
     REQUIRE( gun );
     gun.base()->faults.clear();
     gun.base()->set_flag( flag_id( "NEVER_JAMS" ) );
@@ -196,11 +199,11 @@ TEST_CASE( "automatic_turret_can_fire_past_an_operator_on_its_mount",
     vehicle *veh = here.add_vehicle( vehicle_prototype_test_turret_rig, pos, 0_degrees, 0,
                                      veh_spawn_status::PRISTINE, false, true );
     REQUIRE( veh );
-    const int index = veh->install_part( here, point_rel_ms::zero, vpart_turret_glock_19 );
+    const int index = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_turret_glock_19 );
     REQUIRE( index >= 0 );
     vehicle_part &part = veh->part( index );
     REQUIRE( part.ammo_set( itype_9mm, 3 ) == 3 );
-    turret_data gun = veh->turret_query( part );
+    turret_data gun = ccb::domains::vehicles::interaction::turret_query( *(veh),  part );
     REQUIRE( gun );
     gun.base()->faults.clear();
     gun.base()->set_flag( flag_id( "NEVER_JAMS" ) );
@@ -217,7 +220,7 @@ TEST_CASE( "automatic_turret_can_fire_past_an_operator_on_its_mount",
     const monster &zombie = spawn_test_monster( "mon_zombie", turret_pos + tripoint( 6, 0, 0 ), false );
     REQUIRE( zombie.attitude_to( you ) == Creature::Attitude::HOSTILE );
 
-    CHECK( veh->automatic_fire_turret( part ) == ( on_mount ? 1 : 0 ) );
+    CHECK( ccb::domains::vehicles::interaction::automatic_fire_turret( *(veh),  part ) == ( on_mount ? 1 : 0 ) );
     CHECK( gun.ammo_remaining() == ( on_mount ? 2 : 3 ) );
     here.destroy_vehicle( veh );
 }
@@ -233,9 +236,9 @@ TEST_CASE( "mounted_flamethrowers_keep_detachable_fuel_tanks", "[vehicle][gun][t
                                      tripoint_bub_ms( 65, 65, 0 ), 0_degrees, 0,
                                      veh_spawn_status::PRISTINE, false, true );
     REQUIRE( veh );
-    const int index = veh->install_part( here, point_rel_ms::zero, vpart_id( "turret_" + gun ) );
+    const int index = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "turret_" + gun ) );
     REQUIRE( index >= 0 );
-    turret_data turret = veh->turret_query( veh->part( index ) );
+    turret_data turret = ccb::domains::vehicles::interaction::turret_query( *(veh),  veh->part( index ) );
     REQUIRE( turret );
     CHECK_FALSE( turret.uses_vehicle_tanks_or_batteries() );
     CHECK( turret.can_reload() );
@@ -280,7 +283,7 @@ TEST_CASE( "vehicle_turret", "[vehicle][gun][magazine]" )
                                              false, true );
             REQUIRE( veh );
 
-            const int turr_idx = veh->install_part( here, point_rel_ms::zero, turret_vpi->id );
+            const int turr_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, turret_vpi->id );
             REQUIRE( turr_idx >= 0 );
             vehicle_part &vp = veh->part( turr_idx );
             CHECK( vp.is_turret() );
@@ -289,10 +292,10 @@ TEST_CASE( "vehicle_turret", "[vehicle][gun][magazine]" )
             REQUIRE( base_itype );
             REQUIRE( base_itype->gun );
             if( base_itype->gun->energy_drain > 0_kJ || turret_vpi->has_flag( "USE_BATTERIES" ) ) {
-                const auto& [bat_current, bat_capacity] = veh->battery_power_level( );
+                const auto& [bat_current, bat_capacity] = ccb::domains::vehicles::power_grid::battery_power_level( *(veh)  );
                 CHECK( bat_capacity > 0 );
-                veh->charge_battery( here, bat_capacity, /* apply_loss = */ false );
-                REQUIRE( veh->battery_left( here, /* apply_loss = */ false ) == bat_capacity );
+                ccb::domains::vehicles::power_grid::charge_battery( *(veh),  here, bat_capacity, /* apply_loss = */ false );
+                REQUIRE( ccb::domains::vehicles::power_grid::battery_left( *(veh),  here, /* apply_loss = */ false ) == bat_capacity );
             }
 
             const itype_id ammo_itype = vp.get_base().ammo_default();
@@ -322,7 +325,7 @@ TEST_CASE( "vehicle_turret", "[vehicle][gun][magazine]" )
                 INFO( "RECYCLED ammo can sometimes misfire and very rarely fail this test" );
             }
 
-            turret_data qry = veh->turret_query( vp );
+            turret_data qry = ccb::domains::vehicles::interaction::turret_query( *(veh),  vp );
             REQUIRE( qry );
             REQUIRE( qry.query() == turret_data::status::ready );
             REQUIRE( qry.range() > 0 );
@@ -374,19 +377,19 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
                                          270_degrees, 0, veh_spawn_status::PRISTINE, false, true );
         REQUIRE( veh );
 
-        const int turr_idx = veh->install_part( here, point_rel_ms::zero,
+        const int turr_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
                                                 vpart_turret_test_multimag_turret_gun );
         REQUIRE( turr_idx >= 0 );
         vehicle_part &vp = veh->part( turr_idx );
         CHECK( vp.is_turret() );
 
-        REQUIRE( veh->turret_query( vp ).query() == turret_data::status::no_ammo );
+        REQUIRE( ccb::domains::vehicles::interaction::turret_query( *(veh),  vp ).query() == turret_data::status::no_ammo );
 
         // Charge battery (vehicle source for power well) but leave 9mm well empty.
-        const auto& [bat_current, bat_capacity] = veh->battery_power_level();
+        const auto& [bat_current, bat_capacity] = ccb::domains::vehicles::power_grid::battery_power_level( *(veh) );
         CHECK( bat_capacity > 0 );
-        veh->charge_battery( here, bat_capacity, /* apply_loss = */ false );
-        REQUIRE( veh->turret_query( vp ).query() == turret_data::status::no_ammo );
+        ccb::domains::vehicles::power_grid::charge_battery( *(veh),  here, bat_capacity, /* apply_loss = */ false );
+        REQUIRE( ccb::domains::vehicles::interaction::turret_query( *(veh),  vp ).query() == turret_data::status::no_ammo );
 
         item mag( itype_glockmag );
         mag.put_in( item( itype_9mm, calendar::turn, 15 ), pocket_type::MAGAZINE );
@@ -394,11 +397,11 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         REQUIRE( base_copy.put_in( mag, pocket_type::MAGAZINE_WELL ).success() );
         vp.set_base( std::move( base_copy ) );
 
-        turret_data qry = veh->turret_query( vp );
+        turret_data qry = ccb::domains::vehicles::interaction::turret_query( *(veh),  vp );
         REQUIRE( qry.query() == turret_data::status::ready );
         REQUIRE( qry.range() > 0 );
 
-        const int batt_before = veh->battery_left( here, /* apply_loss = */ false );
+        const int batt_before = ccb::domains::vehicles::power_grid::battery_left( *(veh),  here, /* apply_loss = */ false );
 
         player_character.setpos( here, veh->bub_part_pos( here, vp ) );
         int shots_fired = 0;
@@ -410,7 +413,7 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         CHECK( shots_fired > 0 );
 
         // Vehicle battery drained per power-pocket per_use (5 kJ DEFAULT).
-        const int batt_after = veh->battery_left( here, /* apply_loss = */ false );
+        const int batt_after = ccb::domains::vehicles::power_grid::battery_left( *(veh),  here, /* apply_loss = */ false );
         CHECK( batt_before - batt_after == 5 * shots_fired );
 
         here.destroy_vehicle( veh );
@@ -422,13 +425,13 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         vehicle *veh = here.add_vehicle( vehicle_prototype_test_turret_rig, veh_pos,
                                          270_degrees, 0, veh_spawn_status::PRISTINE, false, true );
         REQUIRE( veh );
-        const int turr_idx = veh->install_part( here, point_rel_ms::zero,
+        const int turr_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
                                                 vpart_turret_test_multimag_turret_gun );
         REQUIRE( turr_idx >= 0 );
         vehicle_part &vp = veh->part( turr_idx );
 
-        const auto& [bat_current, bat_capacity] = veh->battery_power_level();
-        veh->charge_battery( here, bat_capacity, /* apply_loss = */ false );
+        const auto& [bat_current, bat_capacity] = ccb::domains::vehicles::power_grid::battery_power_level( *(veh) );
+        ccb::domains::vehicles::power_grid::charge_battery( *(veh),  here, bat_capacity, /* apply_loss = */ false );
 
         item mag( itype_glockmag );
         const int mag_initial = 15;
@@ -437,7 +440,7 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         REQUIRE( base_copy.put_in( mag, pocket_type::MAGAZINE_WELL ).success() );
         vp.set_base( std::move( base_copy ) );
 
-        turret_data qry = veh->turret_query( vp );
+        turret_data qry = ccb::domains::vehicles::interaction::turret_query( *(veh),  vp );
         REQUIRE( qry.query() == turret_data::status::ready );
         player_character.setpos( here, veh->bub_part_pos( here, vp ) );
         int shots_fired = 0;
@@ -464,13 +467,13 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         vehicle *veh = here.add_vehicle( vehicle_prototype_test_turret_rig, veh_pos,
                                          270_degrees, 0, veh_spawn_status::PRISTINE, false, true );
         REQUIRE( veh );
-        const int turr_idx = veh->install_part( here, point_rel_ms::zero,
+        const int turr_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
                                                 vpart_turret_test_multimag_turret_gun_ups );
         REQUIRE( turr_idx >= 0 );
         vehicle_part &vp = veh->part( turr_idx );
 
-        const auto& [bat_current, bat_capacity] = veh->battery_power_level();
-        veh->charge_battery( here, bat_capacity, /* apply_loss = */ false );
+        const auto& [bat_current, bat_capacity] = ccb::domains::vehicles::power_grid::battery_power_level( *(veh) );
+        ccb::domains::vehicles::power_grid::charge_battery( *(veh),  here, bat_capacity, /* apply_loss = */ false );
 
         item mag( itype_glockmag );
         mag.put_in( item( itype_9mm, calendar::turn, 15 ), pocket_type::MAGAZINE );
@@ -488,10 +491,10 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         player_character.i_add( ups );
         REQUIRE( units::to_kilojoule( ccb::domains::character::available_ups( player_character ) ) == 100 );
 
-        const int batt_before = veh->battery_left( here, /* apply_loss = */ false );
+        const int batt_before = ccb::domains::vehicles::power_grid::battery_left( *(veh),  here, /* apply_loss = */ false );
         const int ups_before = units::to_kilojoule( ccb::domains::character::available_ups( player_character ) );
 
-        turret_data qry = veh->turret_query( vp );
+        turret_data qry = ccb::domains::vehicles::interaction::turret_query( *(veh),  vp );
         REQUIRE( qry.query() == turret_data::status::ready );
         player_character.setpos( here, veh->bub_part_pos( here, vp ) );
         int shots_fired = 0;
@@ -503,7 +506,7 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         REQUIRE( shots_fired > 0 );
 
         // Vehicle pays the full per_use; player UPS is left alone.
-        const int batt_after = veh->battery_left( here, /* apply_loss = */ false );
+        const int batt_after = ccb::domains::vehicles::power_grid::battery_left( *(veh),  here, /* apply_loss = */ false );
         const int ups_after = units::to_kilojoule( ccb::domains::character::available_ups( player_character ) );
         CHECK( batt_before - batt_after == 5 * shots_fired );
         CHECK( ups_after == ups_before );
@@ -519,18 +522,18 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         REQUIRE( veh );
         // test_turret_rig already has a tank at (1,0); install a second frame
         // + tank at (1,1) so the picker has to choose between two siblings.
-        REQUIRE( veh->install_part( here, point_rel_ms( 1, 1 ), vpart_frame ) != -1 );
-        const int tank2_idx = veh->install_part( here, point_rel_ms( 1, 1 ), vpart_tank );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 1 ), vpart_frame ) != -1 );
+        const int tank2_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 1 ), vpart_tank );
         REQUIRE( tank2_idx >= 0 );
         veh->refresh();
 
-        const int turr_idx = veh->install_part( here, point_rel_ms::zero,
+        const int turr_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
                                                 vpart_turret_test_multimag_turret_flamethrower );
         REQUIRE( turr_idx >= 0 );
         vehicle_part &vp = veh->part( turr_idx );
 
-        const auto& [bat_current, bat_capacity] = veh->battery_power_level();
-        veh->charge_battery( here, bat_capacity, /* apply_loss = */ false );
+        const auto& [bat_current, bat_capacity] = ccb::domains::vehicles::power_grid::battery_power_level( *(veh) );
+        ccb::domains::vehicles::power_grid::charge_battery( *(veh),  here, bat_capacity, /* apply_loss = */ false );
 
         // Find both tanks; one gets the meager fill, the other the sufficient.
         int tank_meager = -1;
@@ -550,7 +553,7 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         veh->part( tank_meager ).ammo_set( itype_gasoline, 1 );
         veh->part( tank_full ).ammo_set( itype_gasoline, 50 );
 
-        turret_data qry = veh->turret_query( vp );
+        turret_data qry = ccb::domains::vehicles::interaction::turret_query( *(veh),  vp );
         REQUIRE( qry.query() == turret_data::status::ready );
 
         player_character.setpos( here, veh->bub_part_pos( here, vp ) );
@@ -575,12 +578,12 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         vehicle *veh = here.add_vehicle( vehicle_prototype_test_turret_rig, veh_pos,
                                          270_degrees, 0, veh_spawn_status::PRISTINE, false, true );
         REQUIRE( veh );
-        const int turr_idx = veh->install_part( here, point_rel_ms::zero,
+        const int turr_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
                                                 vpart_turret_test_multimag_turret_gun );
         REQUIRE( turr_idx >= 0 );
         vehicle_part &vp = veh->part( turr_idx );
-        const auto& [bat_current, bat_capacity] = veh->battery_power_level();
-        veh->charge_battery( here, bat_capacity, /* apply_loss = */ false );
+        const auto& [bat_current, bat_capacity] = ccb::domains::vehicles::power_grid::battery_power_level( *(veh) );
+        ccb::domains::vehicles::power_grid::charge_battery( *(veh),  here, bat_capacity, /* apply_loss = */ false );
 
         item mag( itype_glockmag );
         mag.put_in( item( itype_9mm, calendar::turn, 15 ), pocket_type::MAGAZINE );
@@ -597,9 +600,9 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         }
         REQUIRE( ccb::domains::items::gun_get_mode_id( vp.get_base() ) == gun_mode_BURST );
 
-        turret_data qry = veh->turret_query( vp );
+        turret_data qry = ccb::domains::vehicles::interaction::turret_query( *(veh),  vp );
         REQUIRE( qry.query() == turret_data::status::ready );
-        const int batt_before = veh->battery_left( here, /* apply_loss = */ false );
+        const int batt_before = ccb::domains::vehicles::power_grid::battery_left( *(veh),  here, /* apply_loss = */ false );
 
         player_character.setpos( here, veh->bub_part_pos( here, vp ) );
         int shots_fired = 0;
@@ -610,7 +613,7 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         }
         REQUIRE( shots_fired > 0 );
 
-        const int batt_after = veh->battery_left( here, /* apply_loss = */ false );
+        const int batt_after = ccb::domains::vehicles::power_grid::battery_left( *(veh),  here, /* apply_loss = */ false );
         CHECK( batt_before - batt_after == 15 * shots_fired );
 
         here.destroy_vehicle( veh );
@@ -622,15 +625,15 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         vehicle *veh = here.add_vehicle( vehicle_prototype_test_turret_rig, veh_pos,
                                          270_degrees, 0, veh_spawn_status::PRISTINE, false, true );
         REQUIRE( veh );
-        const int turr_idx = veh->install_part( here, point_rel_ms::zero,
+        const int turr_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
                                                 vpart_turret_test_multimag_turret_gun );
         REQUIRE( turr_idx >= 0 );
         vehicle_part &vp = veh->part( turr_idx );
 
         // Charge vehicle to exactly one BURST worth (15 kJ); next burst must fail.
-        veh->discharge_battery( here, 100000 );
-        veh->charge_battery( here, 15, /* apply_loss = */ false );
-        REQUIRE( static_cast<int>( veh->battery_left( here, false ) ) == 15 );
+        ccb::domains::vehicles::power_grid::discharge_battery( *(veh),  here, 100000 );
+        ccb::domains::vehicles::power_grid::charge_battery( *(veh),  here, 15, /* apply_loss = */ false );
+        REQUIRE( static_cast<int>( ccb::domains::vehicles::power_grid::battery_left( *(veh),  here, false ) ) == 15 );
 
         item mag( itype_glockmag );
         mag.put_in( item( itype_9mm, calendar::turn, 15 ), pocket_type::MAGAZINE );
@@ -648,7 +651,7 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
             vp.set_base( std::move( gun_with_mode ) );
         }
 
-        turret_data qry = veh->turret_query( vp );
+        turret_data qry = ccb::domains::vehicles::interaction::turret_query( *(veh),  vp );
         REQUIRE( qry.query() == turret_data::status::ready );
 
         player_character.setpos( here, veh->bub_part_pos( here, vp ) );
@@ -656,10 +659,10 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
                                     player_character.pos_bub() + point( qry.range(), 0 ) );
         clear_faults_from_vp( vp );
         CHECK( first > 0 );
-        CHECK( veh->battery_left( here, false ) == 0 );
+        CHECK( ccb::domains::vehicles::power_grid::battery_left( *(veh),  here, false ) == 0 );
 
         // Vehicle empty; subsequent burst must report no_ammo before firing.
-        turret_data qry2 = veh->turret_query( vp );
+        turret_data qry2 = ccb::domains::vehicles::interaction::turret_query( *(veh),  vp );
         CHECK( qry2.query() == turret_data::status::no_ammo );
 
         here.destroy_vehicle( veh );
@@ -695,22 +698,22 @@ TEST_CASE( "automatic_vehicle_turret_targets_across_z_levels",
     // Model a turret near the middle of a wide airship deck.  A 3D line from
     // the turret to the ground drops below the deck before reaching its edge,
     // which is the case that the old same-Z boundary workaround missed.
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_aisle ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_aisle ) >= 0 );
     for( int x = 1; x <= 8; ++x ) {
         const point_rel_ms mount( -x, 0 );
-        REQUIRE( veh->install_part( here, mount, vpart_frame ) >= 0 );
-        REQUIRE( veh->install_part( here, mount, vpart_aisle ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, mount, vpart_frame ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, mount, vpart_aisle ) >= 0 );
     }
     veh->refresh();
 
-    const int turret_index = veh->install_part( here, point_rel_ms::zero,
+    const int turret_index = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
         vpart_turret_test_multimag_turret_gun );
     REQUIRE( turret_index >= 0 );
     vehicle_part &turret = veh->part( turret_index );
 
-    const auto &[battery_current, battery_capacity] = veh->battery_power_level();
+    const auto &[battery_current, battery_capacity] = ccb::domains::vehicles::power_grid::battery_power_level( *(veh) );
     REQUIRE( battery_capacity > 0 );
-    veh->charge_battery( here, battery_capacity, /* apply_loss = */ false );
+    ccb::domains::vehicles::power_grid::charge_battery( *(veh),  here, battery_capacity, /* apply_loss = */ false );
 
     item magazine( itype_glockmag );
     magazine.put_in( item( itype_9mm, calendar::turn, 15 ), pocket_type::MAGAZINE );
@@ -724,7 +727,7 @@ TEST_CASE( "automatic_vehicle_turret_targets_across_z_levels",
     monster &target = spawn_test_monster( "mon_zombie", target_pos, false );
     REQUIRE( target.attitude_to( player_character ) == Creature::Attitude::HOSTILE );
 
-    CHECK( veh->automatic_fire_turret( turret ) > 0 );
+    CHECK( ccb::domains::vehicles::interaction::automatic_fire_turret( *(veh),  turret ) > 0 );
 
     here.destroy_vehicle( veh );
     explosion_handler::process_explosions();

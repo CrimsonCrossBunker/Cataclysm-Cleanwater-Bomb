@@ -165,11 +165,11 @@ units::volume vehicle_stack::stored_volume() const
     return ret;
 }
 
-void vehicle::slow_leak( map &here )
+void ccb::domains::vehicles::fuel::slow_leak( vehicle &veh_self,  map &here )
 {
     // for each badly damaged tanks (lower than 50% health), leak a small amount
-    for( int part : fuel_containers ) {
-        vehicle_part &p = parts[part];
+    for( int part : veh_self.fuel_containers ) {
+        vehicle_part &p = veh_self.parts[part];
         if( !p.is_leaking() || p.ammo_remaining( ) <= 0 ) {
             continue;
         }
@@ -177,24 +177,24 @@ void vehicle::slow_leak( map &here )
         double health = p.health_percent();
         itype_id fuel = p.ammo_current();
         int qty = std::max( ( 0.5 - health ) * ( 0.5 - health ) * p.ammo_remaining( ) / 10, 1.0 );
-        point_rel_ms q = coord_translate( p.mount );
-        const tripoint_bub_ms dest = pos_bub( here ) + tripoint_rel_ms( q, 0 );
+        point_rel_ms q = ccb::domains::vehicles::topology::coord_translate( veh_self,  p.mount );
+        const tripoint_bub_ms dest = veh_self.pos_bub( here ) + tripoint_rel_ms( q, 0 );
 
         // damaged batteries self-discharge without leaking, plutonium leaks slurry
         if( fuel != fuel_type_battery && fuel != fuel_type_plutonium_cell ) {
             item leak( fuel, calendar::turn, qty );
             here.add_item_or_charges( dest, leak );
-            p.ammo_consume( qty, &here, bub_part_pos( here, p ) );
+            p.ammo_consume( qty, &here, veh_self.bub_part_pos( here, p ) );
         } else if( fuel == fuel_type_plutonium_cell ) {
             if( p.ammo_remaining( ) >= PLUTONIUM_CHARGES / 10 ) {
                 item leak( itype_plut_slurry_dense, calendar::turn, qty );
                 here.add_item_or_charges( dest, leak );
-                p.ammo_consume( qty * PLUTONIUM_CHARGES / 10, &here, bub_part_pos( here, p ) );
+                p.ammo_consume( qty * PLUTONIUM_CHARGES / 10, &here, veh_self.bub_part_pos( here, p ) );
             } else {
-                p.ammo_consume( p.ammo_remaining( ), &here, bub_part_pos( here, p ) );
+                p.ammo_consume( p.ammo_remaining( ), &here, veh_self.bub_part_pos( here, p ) );
             }
         } else {
-            p.ammo_consume( qty, &here, bub_part_pos( here, p ) );
+            p.ammo_consume( qty, &here, veh_self.bub_part_pos( here, p ) );
         }
     }
 }
@@ -238,7 +238,7 @@ std::optional < vehicle_stack::iterator > vehicle::add_item( map &here, vehicle_
     if( charge ) {
         item *item_ptr = istack.stacks_with( itm );
         if( item_ptr ) {
-            invalidate_mass();
+            ccb::domains::vehicles::kinematics::invalidate_mass( *this );
             if( !ccb::domains::items::merge_charges( *(item_ptr),  itm ) ) {
                 return std::nullopt;
             } else {
@@ -266,7 +266,7 @@ std::optional < vehicle_stack::iterator > vehicle::add_item( map &here, vehicle_
         ccb::domains::maps::set_lightmap_cache_dirty( here,  bub_part_pos( here, vp ).z() );
     }
 
-    invalidate_mass();
+    ccb::domains::vehicles::kinematics::invalidate_mass( *this );
     return std::optional < vehicle_stack::iterator > ( new_pos );
 }
 
@@ -286,7 +286,7 @@ void vehicle::restore_cargo( map &here, vehicle_part &part, std::vector<item> co
     if( light_changed ) {
         ccb::domains::maps::set_lightmap_cache_dirty( here,  z );
     }
-    invalidate_mass();
+    ccb::domains::vehicles::kinematics::invalidate_mass( *this );
 }
 
 bool vehicle::remove_item( vehicle_part &vp, item *it )
@@ -307,7 +307,7 @@ vehicle_stack::iterator vehicle::remove_item( vehicle_part &vp,
         map &here = get_map();
         ccb::domains::maps::set_lightmap_cache_dirty( here,  bub_part_pos( here, vp ).z() );
     }
-    invalidate_mass();
+    ccb::domains::vehicles::kinematics::invalidate_mass( *this );
     return vp.items.erase( it );
 }
 
@@ -331,27 +331,27 @@ const std::vector < item > &vehicle::get_tools( const vehicle_part &vp ) const
     return vp.tools;
 }
 
-std::map < item, int > vehicle::prepare_tools( map &here, const vehicle_part &vp ) const
+std::map < item, int > ccb::domains::vehicles::interaction::prepare_tools( const vehicle &veh_self,  map &here, const vehicle_part &vp )
 {
     std::map < item, int > res;
     for( const std::pair < itype_id, int > &pair : vp.info().get_pseudo_tools() ) {
         if( pair.first.is_valid() && pair.first->has_flag( flag_NEEDS_SUNLIGHT ) ) {
-            const tripoint_bub_ms vp_pos = bub_part_pos( here, vp );
+            const tripoint_bub_ms vp_pos = veh_self.bub_part_pos( here, vp );
             if( !is_sm_tile_outside( here.get_abs( vp_pos ) ) ) {
                 continue;
             }
-            const weather_type_id wtype = current_weather( pos_abs() );
+            const weather_type_id wtype = current_weather( veh_self.pos_abs() );
             if( incident_sun_irradiance( wtype, calendar::turn ) <= irradiance::high ) {
                 continue;
             }
         }
         item it( pair.first, calendar::turn );
-        prepare_tool( here, it );
+        ccb::domains::vehicles::interaction::prepare_tool( veh_self,  here, it );
         res.emplace( it, pair.second > 0 ? pair.second : -1 );
     }
     for( const item &it_src : vp.tools ) {
         item it( it_src ); // make a copy
-        prepare_tool( here, it );
+        ccb::domains::vehicles::interaction::prepare_tool( veh_self,  here, it );
         res.emplace( it, it.invlet > 0 ? it.invlet : 0 );
     }
     return res;
@@ -454,7 +454,7 @@ void vehicle::place_zones( map &pmap ) const
         return;
     }
     for( vehicle_prototype::zone_def const &d : type->zone_defs ) {
-        const tripoint_abs_ms pt = mount_to_tripoint_abs( tripoint_rel_ms( d.pt, d.mount_level ) );
+        const tripoint_abs_ms pt = ccb::domains::vehicles::topology::mount_to_tripoint_abs( *this,  tripoint_rel_ms( d.pt, d.mount_level ) );
         mapgen_place_zone( pt, pt, d.zone_type, get_owner(), d.name, d.filter, &pmap );
     }
 }
@@ -470,10 +470,10 @@ std::map < itype_id, int > vehicle::fuels_left( ) const
     return result;
 }
 
-std::list < item * > vehicle::fuel_items_left()
+std::list < item * > ccb::domains::vehicles::fuel::fuel_items_left( vehicle &veh_self )
 {
     std::list < item * > result;
-    for( vehicle_part &p : parts ) {
+    for( vehicle_part &p : veh_self.parts ) {
         if( p.is_fuel_store() && !p.ammo_current().is_null() && !ccb::domains::items::is_container_empty( p.base ) &&
             !p.has_flag( vp_flag::carried_flag ) ) {
             result.push_back( &p.base.only_item() );
@@ -507,7 +507,7 @@ std::list < item > vehicle::use_charges( map &here, const vpart_position &vp, co
         const itype_id &fuel_type = tool_fuel_type.is_null() ? type : tool_fuel_type;
         item tmp( type, calendar::turn_zero ); // TODO: add a sane birthday arg
         // TODO: Handle water poison when crafting starts respecting it
-        tmp.charges = tool_vp->vehicle().drain( here, fuel_type, quantity );
+        tmp.charges = ccb::domains::vehicles::fuel::drain( tool_vp->vehicle(),  here, fuel_type, quantity );
         quantity -= tmp.charges;
         ret.push_back( tmp );
         add_msg_debug( debugmode::DF_VEHICLE, "drained %d %s from %s",

@@ -29,6 +29,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ///// vehicle.h
@@ -440,7 +441,7 @@ void vehicle::serialize( JsonOut &json ) const
     if( is_towed() ) {
         vehicle *tower = tow_data.get_towed_by();
         if( tower ) {
-            other_tow_temp_point = tower->bub_part_pos( here, tower->get_tow_part() );
+            other_tow_temp_point = tower->bub_part_pos( here, ccb::domains::vehicles::kinematics::get_tow_part( *(tower) ) );
         }
     }
     json.member( "other_tow_point", other_tow_temp_point );

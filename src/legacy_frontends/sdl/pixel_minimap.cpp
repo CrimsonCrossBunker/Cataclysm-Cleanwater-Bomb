@@ -1,4 +1,5 @@
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 #if defined(TILES)
 
 #include "pixel_minimap.h"
@@ -90,7 +91,7 @@ SDL_Color get_map_color_at( const tripoint_bub_ms &p )
 {
     const map &here = get_map();
     if( const optional_vpart_position vp = here.veh_at( p ) ) {
-        const vpart_display vd = vp->vehicle().get_display_of_tile( vp->mount_pos3() );
+        const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile( vp->vehicle(),  vp->mount_pos3() );
         return curses_color_to_SDL( vd.color );
     }
 

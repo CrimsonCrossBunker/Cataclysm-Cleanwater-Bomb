@@ -63,6 +63,7 @@
 #include "vpart_position.h"
 #include "cata_scope_helpers.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -236,7 +237,7 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
     vehicle_work_selection selection;
     selection.action = action;
     selection.origin = who.pos_abs();
-    selection.position = action == VEHICLE_INSTALL ? target.mount_to_tripoint_abs( mount ) :
+    selection.position = action == VEHICLE_INSTALL ? ccb::domains::vehicles::topology::mount_to_tripoint_abs( target,  mount ) :
                          target.abs_part_pos( *part );
     selection.mount = mount;
     selection.vehicle_uid = target.uid().get_value();

@@ -104,6 +104,8 @@
 #include "weather.h"
 #include "weather_type.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -117,7 +119,7 @@ static int veh_lumi( vehicle &veh )
 {
     float veh_luminance = 0.0f;
     float iteration = 1.0f;
-    auto lights = veh.lights();
+    auto lights = ccb::domains::vehicles::power_grid::lights( veh );
 
     for( const vehicle_part *pt : lights ) {
         const vpart_info &vp = pt->info();
@@ -156,14 +158,14 @@ void game::calc_driving_offset( vehicle *veh )
     const float max_offset_vel = std::min( max_offset.y(), max_offset.x() ) *
                                  vehicles::vmiph_per_tile;
     float velocity = veh->velocity;
-    rl_vec2d offset = veh->move_vec();
+    rl_vec2d offset = ccb::domains::vehicles::kinematics::move_vec( *(veh) );
     if( !veh->skidding && veh->player_in_control( here,  u ) &&
         std::abs( veh->cruise_velocity - veh->velocity ) < 7 * vehicles::vmiph_per_tile ) {
         // Use cruise_velocity, but only if
         // it is not too different from the actual velocity.
         // The actual velocity changes too often (see above slowdown).
         // Using it makes would make the offset change far too often.
-        offset = veh->face_vec();
+        offset = ccb::domains::vehicles::kinematics::face_vec( *(veh) );
         velocity = veh->cruise_velocity;
     }
     const float rel_offset = inverse_lerp( min_offset_vel, max_offset_vel, velocity );
@@ -323,8 +325,8 @@ void game::vehicle_turning_assist()
         return;
     }
     if( veh->velocity <= 0 || veh->skidding || veh->is_flying_in_air() || veh->is_on_ramp ||
-        veh->can_use_rails( here ) || !veh->valid_wheel_config( here ) ||
-        veh->steering_effectiveness( here ) <= 0.0f || !veh->can_control_on_land( u ) ||
+        veh->can_use_rails( here ) || !ccb::domains::vehicles::kinematics::valid_wheel_config( *(veh),  here ) ||
+        ccb::domains::vehicles::kinematics::steering_effectiveness( *(veh),  here ) <= 0.0f || !ccb::domains::vehicles::kinematics::can_control_on_land( *(veh),  u ) ||
         veh->is_autodriving || veh->autopilot_on ) {
         add_msg( m_info,
                  _( "Turning assistance requires a forward-moving land vehicle under your control." ) );
@@ -351,7 +353,7 @@ void game::vehicle_turning_assist()
                  _( "That point requires too sharp a turn.  Choose a point farther ahead and to one side." ) );
         return;
     }
-    veh->pldrive( here, u, 0, 0, 0, arc );
+    ccb::domains::vehicles::kinematics::pldrive( *(veh),  here, u, 0, 0, 0, arc );
     if( lifetime && veh->turning_arc ) {
         vehicle_guidance = true;
         add_msg( m_info,
@@ -529,7 +531,7 @@ std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next )
         if( !veh ) {
             return std::nullopt;
         }
-        rl_vec2d face = next ? veh->dir_vec() : veh->face_vec();
+        rl_vec2d face = next ? ccb::domains::vehicles::kinematics::dir_vec( *(veh) ) : ccb::domains::vehicles::kinematics::face_vec( *(veh) );
         float r = 10.0f;
         return tripoint_rel_ms( static_cast<int>( r * face.x ), static_cast<int>( r * face.y ),
                                 u.posz() );
@@ -540,7 +542,7 @@ std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next )
         return std::nullopt;
     }
     vehicle *const veh = &vp->vehicle();
-    rl_vec2d face = next ? veh->dir_vec() : veh->face_vec();
+    rl_vec2d face = next ? ccb::domains::vehicles::kinematics::dir_vec( *(veh) ) : ccb::domains::vehicles::kinematics::face_vec( *(veh) );
     float r = 10.0f;
     return tripoint_rel_ms( static_cast<int>( r * face.x ), static_cast<int>( r * face.y ), u.posz() );
 }

@@ -3,6 +3,8 @@
 #include "legacy_frontends/menus/veh_interact.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const efftype_id effect_currently_busy( "currently_busy" );
 static const furn_str_id furn_f_counter( "f_counter" );
@@ -523,7 +525,7 @@ void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_char
     const int cost = vehicle_part_service_labor_cost(
                          part_info.removal_skills, removal_time,
                          vehicle_part_install_multiplier( p ) );
-    const bool disable_flyable = veh.would_removal_prevent_flyable( part, player_character );
+    const bool disable_flyable = ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( veh,  part, player_character );
     if( disable_flyable &&
         !confirm_yn_or_headless_funcs(
             "npctalk_funcs::remove_vehicle_part_flyable",
@@ -633,13 +635,13 @@ void execute_vehicle_part_install_service( map &here, npc &p, avatar &player_cha
     if( !direction ) {
         return;
     }
-    if( veh.is_foldable() && !part.folded_volume &&
+    if( ccb::domains::vehicles::topology::is_foldable( veh ) && !part.folded_volume &&
         !confirm_yn_or_headless_funcs(
             "npctalk_funcs::install_vehicle_part_unfoldable",
             _( "Installing this part will make the vehicle unfoldable.  Continue?" ) ) ) {
         return;
     }
-    const bool disable_flyable = veh.would_install_prevent_flyable( part, player_character );
+    const bool disable_flyable = ccb::domains::vehicles::kinematics::would_install_prevent_flyable( veh,  part, player_character );
     if( disable_flyable &&
         !confirm_yn_or_headless_funcs(
             "npctalk_funcs::install_vehicle_part_flyable",

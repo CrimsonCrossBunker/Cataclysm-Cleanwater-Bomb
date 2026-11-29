@@ -61,6 +61,9 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_collision.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const flag_id json_flag_FILTHY( "FILTHY" );
 
@@ -367,10 +370,10 @@ static bool mx_helicopter( map &m, const tripoint_abs_sm &abs_sub )
         // veh should fall out of scope, don't actually use it, create the vehicle so
         // we can rotate it and calculate its bounding box, but don't place it on the map.
         vehicle veh( crashed_hull );
-        veh.turn( dir1 );
+        ccb::domains::vehicles::kinematics::turn( veh,  dir1 );
         // Find where the center of the vehicle is and adjust the spawn position to get it centered in the
         // debris area.
-        const bounding_box bbox = veh.get_bounding_box();
+        const bounding_box bbox = ccb::domains::vehicles::topology::get_bounding_box( veh );
 
         point_rel_ms center_offset = {( bbox.p1.x() + bbox.p2.x() ) / 2, ( bbox.p1.y() + bbox.p2.y() ) / 2};
         // Clamp x1 & y1 such that no parts of the vehicle extend over the border of the submap.
@@ -437,10 +440,10 @@ static bool mx_helicopter( map &m, const tripoint_abs_sm &abs_sub )
                 break;
         }
         if( !one_in( 4 ) ) {
-            wreckage->smash( m, 0.8f, 1.2f, 1.0f, { dice( 1, 8 ) - 5, dice( 1, 8 ) - 5 }, 6 + dice( 1,
+            ccb::domains::vehicles::collision::smash( *(wreckage),  m, 0.8f, 1.2f, 1.0f, { dice( 1, 8 ) - 5, dice( 1, 8 ) - 5 }, 6 + dice( 1,
                              10 ) );
         } else {
-            wreckage->smash( m, 0.1f, 0.9f, 1.0f, { dice( 1, 8 ) - 5, dice( 1, 8 ) - 5 }, 6 + dice( 1,
+            ccb::domains::vehicles::collision::smash( *(wreckage),  m, 0.1f, 0.9f, 1.0f, { dice( 1, 8 ) - 5, dice( 1, 8 ) - 5 }, 6 + dice( 1,
                              10 ) );
         }
     }

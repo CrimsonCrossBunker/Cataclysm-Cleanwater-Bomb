@@ -29,6 +29,8 @@
 #include "trap.h"
 #include "units.h"
 #include "vehicle.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const furn_str_id furn_f_console( "f_console" );
 
@@ -298,10 +300,10 @@ void submap::rotate( int turns )
         elem->pos = new_pos;
         // turn the steering wheel, vehicle::turn does not actually
         // move the vehicle.
-        elem->turn( turns * 90_degrees );
+        ccb::domains::vehicles::kinematics::turn( *(elem),  turns * 90_degrees );
         // The facing direction and recalculate the positions of the parts
         elem->face = tileray( elem->turn_dir );
-        elem->precalc_mounts( 0, elem->turn_dir, elem->pivot_anchor[0] );
+        ccb::domains::vehicles::topology::precalc_mounts( *(elem),  0, elem->turn_dir, elem->pivot_anchor[0] );
     }
 
     std::map<point_sm_ms, computer> rot_comp;

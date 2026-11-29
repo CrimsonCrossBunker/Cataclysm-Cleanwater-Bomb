@@ -34,6 +34,8 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 namespace
 {
@@ -99,7 +101,7 @@ security_scan scan_security( Character &who, item &controller, vehicle &target )
 {
     security_scan result;
     result.advanced = !empty( target.get_avail_parts( "REMOTE_CONTROLS" ) );
-    if( !target.is_locked || !target.has_security_working( get_map() ) ) {
+    if( !target.is_locked || !ccb::domains::vehicles::interaction::has_security_working( target,  get_map() ) ) {
         result.authorized = true;
         return result;
     }
@@ -131,7 +133,7 @@ void take_remote_control( Character &who, item &controller, vehicle &target )
     }
     who.add_msg_if_player( m_good, _( "You take control of the vehicle." ) );
     if( !target.engine_on ) {
-        target.start_engines( get_map(), &who );
+        ccb::domains::vehicles::fuel::start_engines( target,  get_map(), &who );
     }
 }
 
@@ -149,7 +151,7 @@ void local_vehicle_action( Character &who, item &controller, vehicle &target )
                                      controls.begin()->pos_bub( here );
     if( !who.has_item( controller ) ) {
         // The CBM's temporary controller must not become a saved item handle.
-        target.interact_with( &here, position );
+        ccb::domains::vehicles::interaction::interact_with( target,  &here, position );
         return;
     }
     const character_action_guard lifetime( who );
@@ -160,7 +162,7 @@ void local_vehicle_action( Character &who, item &controller, vehicle &target )
     while( lifetime && vehicle::find_vehicle_by_uid( here, id ) == &target &&
            remote_vehicle_accessible( who, here, target, source ) ) {
         menu.reset();
-        target.build_interact_menu( menu, &here, position, false );
+        ccb::domains::vehicles::interaction::build_interact_menu( target,  menu, &here, position, false );
         if( !menu.query() ) {
             break;
         }

@@ -127,23 +127,23 @@ bool vehicle::is_appliance() const
     return has_tag( flag_APPLIANCE );
 }
 
-std::vector<vehicle::rackable_vehicle> vehicle::find_vehicles_to_rack( map *here, int rack ) const
+std::vector<vehicle::rackable_vehicle> ccb::domains::vehicles::topology::find_vehicles_to_rack( const vehicle &veh_self,  map *here, int rack )
 {
-    std::vector<rackable_vehicle> rackables;
-    for( const std::vector<int> &maybe_rack : find_lines_of_parts( rack, "BIKE_RACK_VEH" ) ) {
+    std::vector<vehicle::rackable_vehicle> rackables;
+    for( const std::vector<int> &maybe_rack : ccb::domains::vehicles::topology::find_lines_of_parts( veh_self,  rack, "BIKE_RACK_VEH" ) ) {
         std::vector<int> filtered_rack; // only empty racks
         std::copy_if( maybe_rack.begin(), maybe_rack.end(), std::back_inserter( filtered_rack ),
         [&]( const int &p ) {
-            return !parts[p].has_flag( vp_flag::carrying_flag );
+            return !veh_self.parts[p].has_flag( vp_flag::carrying_flag );
         } );
 
         for( const point &offset : four_cardinal_directions ) {
             vehicle *veh_matched = nullptr;
             std::set<tripoint_bub_ms> parts_matched;
             for( const int &rack_part : filtered_rack ) {
-                const tripoint_bub_ms search_pos = bub_part_pos( *here, rack_part ) + offset;
+                const tripoint_bub_ms search_pos = veh_self.bub_part_pos( *here, rack_part ) + offset;
                 const optional_vpart_position ovp = here->veh_at( search_pos );
-                if( !ovp || &ovp->vehicle() == this || ovp->vehicle().is_appliance() ) {
+                if( !ovp || &ovp->vehicle() == (&veh_self) || ovp->vehicle().is_appliance() ) {
                     continue;
                 }
                 vehicle *const test_veh = &ovp->vehicle();
@@ -165,7 +165,7 @@ std::vector<vehicle::rackable_vehicle> vehicle::find_vehicles_to_rack( map *here
                 // ( for example U shaped where the prongs each have rack )
                 if( parts_matched == test_veh_points ) {
                     const bool already_inserted = std::any_of( rackables.begin(), rackables.end(),
-                    [test_veh]( const rackable_vehicle & r ) {
+                    [test_veh]( const vehicle::rackable_vehicle & r ) {
                         return r.veh == test_veh;
                     } );
                     if( !already_inserted ) {
@@ -178,13 +178,13 @@ std::vector<vehicle::rackable_vehicle> vehicle::find_vehicles_to_rack( map *here
     return rackables;
 }
 
-std::vector<vehicle::unrackable_vehicle> vehicle::find_vehicles_to_unrack( int rack,
-        bool only_healthy ) const
+std::vector<vehicle::unrackable_vehicle> ccb::domains::vehicles::topology::find_vehicles_to_unrack( const vehicle &veh_self,  int rack,
+        bool only_healthy )
 {
-    std::vector<unrackable_vehicle> unrackables;
-    for( const std::vector<int> &rack_parts : find_lines_of_parts( rack, "BIKE_RACK_VEH",
+    std::vector<vehicle::unrackable_vehicle> unrackables;
+    for( const std::vector<int> &rack_parts : ccb::domains::vehicles::topology::find_lines_of_parts( veh_self,  rack, "BIKE_RACK_VEH",
             only_healthy ) ) {
-        unrackable_vehicle unrackable;
+        vehicle::unrackable_vehicle unrackable;
 
         // a racked vehicle is "finished" by collecting all of its carried parts and carrying racks
         // involved, if any parts have been collected add them to the lists and clear the temporary
@@ -198,7 +198,7 @@ std::vector<vehicle::unrackable_vehicle> vehicle::find_vehicles_to_unrack( int r
             // the vehicle twice: once on the correct axis and once on the wrong axis resulting in a 1 tile
             // slice see #47374 for more details. Keep the longest of the two "slices".
             const auto same_name = std::find_if( unrackables.begin(), unrackables.end(),
-            [name = unrackable.name]( const unrackable_vehicle & v ) {
+            [name = unrackable.name]( const vehicle::unrackable_vehicle & v ) {
                 return v.name == name;
             } );
             if( same_name != unrackables.end() ) {
@@ -215,17 +215,17 @@ std::vector<vehicle::unrackable_vehicle> vehicle::find_vehicles_to_unrack( int r
         };
 
         for( const int &rack_part : rack_parts ) {
-            const vehicle_part &vp_rack = this->part( rack_part );
+            const vehicle_part &vp_rack = veh_self.part( rack_part );
             if( !vp_rack.has_flag( vp_flag::carrying_flag ) ) {
                 commit_vehicle();
                 continue;
             }
             for( const point &offset : four_cardinal_directions ) {
-                const std::vector<int> near_parts = parts_at_relative( vp_rack.mount_pos3() + offset, false );
+                const std::vector<int> near_parts = veh_self.parts_at_relative( vp_rack.mount_pos3() + offset, false );
                 if( near_parts.empty() ) {
                     continue;
                 }
-                const vehicle_part &vp_near = parts[ near_parts[ 0 ] ];
+                const vehicle_part &vp_near = veh_self.parts[ near_parts[ 0 ] ];
                 if( !vp_near.has_flag( vp_flag::carried_flag ) ) {
                     continue;
                 }
@@ -249,24 +249,24 @@ std::vector<vehicle::unrackable_vehicle> vehicle::find_vehicles_to_unrack( int r
 
     // collect total number of parts for each racked vehicle
     std::map<std::string, size_t> racked_parts_per_veh;
-    for( const vehicle_part &vp : real_parts() ) {
+    for( const vehicle_part &vp : veh_self.real_parts() ) {
         racked_parts_per_veh[vp.carried_name()]++;
     }
     // filter out not vehicles not fully "located" on the given rack (corner-scanned)
     unrackables.erase( std::remove_if( unrackables.begin(), unrackables.end(),
-    [&racked_parts_per_veh]( const unrackable_vehicle & unrackable ) {
+    [&racked_parts_per_veh]( const vehicle::unrackable_vehicle & unrackable ) {
         return unrackable.parts.size() != racked_parts_per_veh[unrackable.name];
     } ), unrackables.end() );
 
     return unrackables;
 }
 
-bool vehicle::merge_rackable_vehicle( map *here, vehicle *carry_veh,
+bool ccb::domains::vehicles::topology::merge_rackable_vehicle( vehicle &veh_self,  map *here, vehicle *carry_veh,
                                       const std::vector<int> &rack_parts )
 {
-    for( const vpart_reference &vpr : this->get_any_parts( "BIKE_RACK_VEH" ) ) {
-        const auto unrackables = find_vehicles_to_unrack( vpr.part_index() );
-        for( const unrackable_vehicle &unrackable : unrackables ) {
+    for( const vpart_reference &vpr : veh_self.get_any_parts( "BIKE_RACK_VEH" ) ) {
+        const auto unrackables = ccb::domains::vehicles::topology::find_vehicles_to_unrack( veh_self,  vpr.part_index() );
+        for( const vehicle::unrackable_vehicle &unrackable : unrackables ) {
             if( unrackable.name == carry_veh->name ) {
                 debugmsg( "vehicle named %s is already racked on this vehicle", unrackable.name );
                 return false;
@@ -288,17 +288,17 @@ bool vehicle::merge_rackable_vehicle( map *here, vehicle *carry_veh,
         // the mount point on the old vehicle (carry_veh) that will be destroyed
         point_rel_ms old_mount;
     };
-    remove_fake_parts( *here, /* cleanup = */ false );
-    invalidate_towing( *here, true );
+    ccb::domains::vehicles::topology::remove_fake_parts( veh_self,  *here, /* cleanup = */ false );
+    ccb::domains::vehicles::kinematics::invalidate_towing( veh_self,  *here, true );
     // By structs, we mean all the parts of the carry vehicle that are at the structure location
     // of the vehicle (i.e. frames)
     std::vector<int> carry_veh_structs = carry_veh->all_parts_at_location( vpart_location_structure );
     std::vector<mapping> carry_data;
     carry_data.reserve( carry_veh_structs.size() );
 
-    units::angle relative_dir = normalize( carry_veh->face.dir() - face.dir() );
+    units::angle relative_dir = normalize( carry_veh->face.dir() - veh_self.face.dir() );
     units::angle relative_180 = units::fmod( relative_dir, 180_degrees );
-    units::angle face_dir_180 = normalize( face.dir(), 180_degrees );
+    units::angle face_dir_180 = normalize( veh_self.face.dir(), 180_degrees );
 
     // if the carrier is skewed N/S and the carried vehicle isn't aligned with
     // the carrier, force the carried vehicle to be at a right angle
@@ -328,8 +328,8 @@ bool vehicle::merge_rackable_vehicle( map *here, vehicle *carry_veh,
             // carry part in bubble coordinates after translating
             point_rel_ms carry_mount;
             for( const point &offset : four_cardinal_directions ) {
-                carry_mount = parts[ rack_part ].mount + offset;
-                tripoint_abs_ms possible_pos = mount_to_tripoint_abs( carry_mount );
+                carry_mount = veh_self.parts[ rack_part ].mount + offset;
+                tripoint_abs_ms possible_pos = ccb::domains::vehicles::topology::mount_to_tripoint_abs( veh_self,  carry_mount );
                 if( possible_pos == carry_pos ) {
                     break;
                 }
@@ -363,11 +363,11 @@ bool vehicle::merge_rackable_vehicle( map *here, vehicle *carry_veh,
     // Now that we have mapped all the parts of the carry vehicle to the vehicle with the rack
     // we can go ahead and merge
     if( found_all_parts ) {
-        decltype( loot_zones ) new_zones;
+        decltype( veh_self.loot_zones ) new_zones;
         for( const mapping &carry_map : carry_data ) {
             for( const int &carry_part : carry_map.carry_parts_here ) {
-                parts.push_back( carry_veh->parts[ carry_part ] );
-                vehicle_part &carried_part = parts.back();
+                veh_self.parts.push_back( carry_veh->parts[ carry_part ] );
+                vehicle_part &carried_part = veh_self.parts.back();
                 carried_part.mount = carry_map.carry_mount;
                 carried_part.carried_stack.push( {
                     tripoint_rel_ms( carry_map.old_mount.x(), carry_map.old_mount.y(), 0 ),
@@ -386,7 +386,7 @@ bool vehicle::merge_rackable_vehicle( map *here, vehicle *carry_veh,
                     carried_part.passenger_id = character_id();
                 }
 
-                parts[ carry_map.rack_part ].set_flag( vp_flag::carrying_flag );
+                veh_self.parts[ carry_map.rack_part ].set_flag( vp_flag::carrying_flag );
             }
 
             const auto zones_on_point = carry_veh->loot_zones.equal_range(
@@ -400,20 +400,20 @@ bool vehicle::merge_rackable_vehicle( map *here, vehicle *carry_veh,
 
         for( auto &new_zone : new_zones ) {
             zone_manager::get_manager().create_vehicle_loot_zone(
-                *this, new_zone.first, new_zone.second, here );
+                veh_self, new_zone.first, new_zone.second, here );
         }
 
         // Now that we've added zones to this vehicle, we need to make sure their positions
         // update when we next interact with them
-        zones_dirty = true;
-        remove_fake_parts( *here,  /* cleanup = */ true );
-        refresh( );
+        veh_self.zones_dirty = true;
+        ccb::domains::vehicles::topology::remove_fake_parts( veh_self,  *here,  /* cleanup = */ true );
+        veh_self.refresh( );
 
         //~ %1$s is the vehicle being loaded onto the bicycle rack
         add_msg( _( "You load the %1$s on the rack." ), carry_veh->name );
         here->destroy_vehicle( carry_veh );
-        here->dirty_vehicle_list.insert( this );
-        here->set_transparency_cache_dirty( sm_pos.z() );
+        here->dirty_vehicle_list.insert( (&veh_self) );
+        here->set_transparency_cache_dirty( veh_self.sm_pos.z() );
         here->set_seen_cache_dirty( tripoint_bub_ms::zero );
         here->invalidate_map_cache( here->get_abs_sub().z() );
         ccb::domains::maps::rebuild_vehicle_level_caches( *(here) );
@@ -424,7 +424,7 @@ bool vehicle::merge_rackable_vehicle( map *here, vehicle *carry_veh,
     return found_all_parts;
 }
 
-bool vehicle::merge_vehicle_parts( map *here, vehicle *veh )
+bool ccb::domains::vehicles::topology::merge_vehicle_parts( vehicle &veh_self,  map *here, vehicle *veh )
 {
     // Detach while the original parts are still available to map cleanup.
     std::unique_ptr<vehicle> source = ccb::domains::maps::detach_vehicle( *(here),  veh );
@@ -438,24 +438,24 @@ bool vehicle::merge_vehicle_parts( map *here, vehicle *veh )
         if( part.info().has_flag( VPFLAG_POWER_TRANSFER ) ) {
             // Disconnect cables that are attached between the merging vehicles.
             // Delete power cords, drop extension cords on the ground.
-            item drop = source->part_to_item( *here, part );
-            if( ccb::domains::items::link( drop ).t_veh.get() == this ) {
+            item drop = ccb::domains::vehicles::topology::part_to_item( *(source),  *here, part );
+            if( ccb::domains::items::link( drop ).t_veh.get() == (&veh_self) ) {
                 if( !source->magic && part.info().id != vpart_power_cord ) {
                     const tripoint_bub_ms drop_pos = source->bub_part_pos( *here, part );
                     ccb::domains::items::reset_link( drop,  false, nullptr, -1, true, drop_pos );
                     here->add_item_or_charges( drop_pos, drop );
                 }
-                source->remove_remote_part( *here, part );
+                ccb::domains::vehicles::topology::remove_remote_part( *(source),  *here, part );
                 continue;
             }
         }
-        const point_abs_ms part_loc = source->mount_to_tripoint_abs( part.mount ).xy();
+        const point_abs_ms part_loc = ccb::domains::vehicles::topology::mount_to_tripoint_abs( *(source),  part.mount ).xy();
 
-        remove_fake_parts( *here );
-        parts.push_back( std::move( part ) );
-        parts.back().mount = part_loc - pos_abs().xy();
+        ccb::domains::vehicles::topology::remove_fake_parts( veh_self,  *here );
+        veh_self.parts.push_back( std::move( part ) );
+        veh_self.parts.back().mount = part_loc - veh_self.pos_abs().xy();
 
-        refresh( );
+        veh_self.refresh( );
     }
 
     ccb::domains::maps::rebuild_vehicle_level_caches( *(here) );
@@ -463,9 +463,9 @@ bool vehicle::merge_vehicle_parts( map *here, vehicle *veh )
     return true;
 }
 
-bool vehicle::merge_appliance_into_grid( map *here, vehicle &veh_target )
+bool ccb::domains::vehicles::topology::merge_appliance_into_grid( vehicle &veh_self,  map *here, vehicle &veh_target )
 {
-    if( &veh_target == this ) {
+    if( &veh_target == (&veh_self) ) {
         return false;
     }
     // Release grips on either grid before changing part mounts and vehicle identities.
@@ -474,7 +474,7 @@ bool vehicle::merge_appliance_into_grid( map *here, vehicle &veh_target )
             return;
         }
         const auto grabbed = here->veh_at( who.pos_bub( *here ) + who.body_state().grab_point );
-        if( grabbed && ( &grabbed->vehicle() == this || &grabbed->vehicle() == &veh_target ) ) {
+        if( grabbed && ( &grabbed->vehicle() == (&veh_self) || &grabbed->vehicle() == &veh_target ) ) {
             who.add_msg_if_player( _( "You release the %s." ), grabbed->vehicle().name );
             who.grab( object_type::NONE );
         }
@@ -486,18 +486,18 @@ bool vehicle::merge_appliance_into_grid( map *here, vehicle &veh_target )
         }
     }
     //Reset both grid turn_dir to prevent rotation on merge
-    turn_dir = 0_degrees;
+    veh_self.turn_dir = 0_degrees;
     veh_target.turn_dir = 0_degrees;
 
     // Ensure both vehicles have the correct position and a part at 0,0. get_bounding_box will update precalcs.
-    shift_if_needed( *here );
-    pos -= pivot_anchor[0];
-    veh_target.shift_if_needed( *here );
+    ccb::domains::vehicles::topology::shift_if_needed( veh_self,  *here );
+    veh_self.pos -= veh_self.pivot_anchor[0];
+    ccb::domains::vehicles::topology::shift_if_needed( veh_target,  *here );
     veh_target.pos -= veh_target.pivot_anchor[0];
 
-    bounding_box vehicle_box = get_bounding_box( false, true );
-    bounding_box target_vehicle_box = veh_target.get_bounding_box( false, true );
-    const tripoint_bub_ms veh_pos = pos_bub( *here );
+    bounding_box vehicle_box = ccb::domains::vehicles::topology::get_bounding_box( veh_self,  false, true );
+    bounding_box target_vehicle_box = ccb::domains::vehicles::topology::get_bounding_box( veh_target,  false, true );
+    const tripoint_bub_ms veh_pos = veh_self.pos_bub( *here );
     const tripoint_bub_ms target_pos = veh_target.pos_bub( *here );
     const point_bub_ms min = { std::min( veh_pos.x() + vehicle_box.p1.x(), target_pos.x() + target_vehicle_box.p1.x() ),
                                std::min( veh_pos.y() + vehicle_box.p1.y(), target_pos.y() + target_vehicle_box.p1.y() )
@@ -514,24 +514,24 @@ bool vehicle::merge_appliance_into_grid( map *here, vehicle &veh_target )
         // Find all item connections to the merging network so they can be updated after merge.
         std::vector<item_reference> network_connections = ccb::domains::maps::item_network_connections( *(here),  &veh_target );
         tripoint_bub_ms old_grid_reference{veh_target.pos_bub( *here )};
-        if( !merge_vehicle_parts( here, &veh_target ) ) {
+        if( !ccb::domains::vehicles::topology::merge_vehicle_parts( veh_self,  here, &veh_target ) ) {
             debugmsg( "failed to merge vehicle parts" );
         } else {
             // Redirect existing connections to the same port on the merged grid.
             for( const item_reference &item_ref : network_connections ) {
                 if( item_ref.item_ref ) {
                     item::link_data &link = ccb::domains::items::link( *(item_ref.item_ref) );
-                    link.t_mount += old_grid_reference - pos_bub( *here );
-                    link.t_veh = get_safe_reference();
-                    link.t_abs_pos = pos_abs();
+                    link.t_mount += old_grid_reference - veh_self.pos_bub( *here );
+                    link.t_veh = veh_self.get_safe_reference();
+                    link.t_abs_pos = veh_self.pos_abs();
                 }
             }
 
             //Keep wall wiring sections from losing their flag
             //A grid with only wires needs this flag to count as a powergrid
             //But it's not a problem if a grid without any has this flag, thus we can add it without issue
-            add_tag( flag_WIRING );
-            name = power_grid_name.translated();
+            veh_self.add_tag( flag_WIRING );
+            veh_self.name = power_grid_name.translated();
             return true;
         }
     } else {
@@ -540,10 +540,10 @@ bool vehicle::merge_appliance_into_grid( map *here, vehicle &veh_target )
     return false;
 }
 
-bool vehicle::can_separate_from_grid( const point_rel_ms &mount ) const
+bool ccb::domains::vehicles::topology::can_separate_from_grid( const vehicle &veh_self,  const point_rel_ms &mount )
 {
-    for( const int index : parts_at_relative( mount, true ) ) {
-        const vehicle_part &part = this->part( index );
+    for( const int index : veh_self.parts_at_relative( mount, true ) ) {
+        const vehicle_part &part = veh_self.part( index );
         if( part.has_flag( vp_flag::linked_flag ) || part.info().has_flag( "TOW_CABLE" ) ) {
             return false;
         }
@@ -551,43 +551,43 @@ bool vehicle::can_separate_from_grid( const point_rel_ms &mount ) const
     return true;
 }
 
-void vehicle::separate_from_grid( map &here, const point_rel_ms &mount, Character &who )
+void ccb::domains::vehicles::topology::separate_from_grid( vehicle &veh_self,  map &here, const point_rel_ms &mount, Character &who )
 {
     // Disconnect items and power cords
-    unlink_cables( here, mount, who, true, true, true );
-    part_removal_cleanup( here );
-    if( part_count() <= 1 ) {
+    ccb::domains::vehicles::topology::unlink_cables( veh_self,  here, mount, who, true, true, true );
+    ccb::domains::vehicles::topology::part_removal_cleanup( veh_self,  here );
+    if( veh_self.part_count() <= 1 ) {
         // No need to split the power grid up.
         return;
     }
 
     // Split the target part away from the power grid.
-    const int idx = part_displayed_at( mount, true );
+    const int idx = veh_self.part_displayed_at( mount, true );
     if( idx == -1 ) {
         debugmsg( "no part at mount point %s", mount.to_string() );
         return;
     }
-    const std::string part_name = part( idx ).name();
+    const std::string part_name = veh_self.part( idx ).name();
     std::vector<std::vector<int>> split_indices( { { idx } } );
     const std::vector<vehicle *> null_vehicles( 2, nullptr );
     const std::vector<std::vector<point_rel_ms>> null_mounts( 2, std::vector<point_rel_ms>() );
-    if( !split_vehicles( here, split_indices, null_vehicles, null_mounts ) ) {
-        debugmsg( "unable to split %s from power grid", part( idx ).name( false ) );
+    if( !ccb::domains::vehicles::topology::split_vehicles( veh_self,  here, split_indices, null_vehicles, null_mounts ) ) {
+        debugmsg( "unable to split %s from power grid", veh_self.part( idx ).name( false ) );
         return;
     }
 
     // Split again if removing the target part separated the power grid into multiple sections.
-    find_and_split_vehicles( here, {} );
+    ccb::domains::vehicles::topology::find_and_split_vehicles( veh_self,  here, {} );
 
     // Ensure the position, pivot, and precalc points are up-to-date.
-    shift_if_needed( here );
-    pos -= pivot_anchor[0];
-    precalc_mounts( 0, turn_dir, point_rel_ms::zero );
+    ccb::domains::vehicles::topology::shift_if_needed( veh_self,  here );
+    veh_self.pos -= veh_self.pivot_anchor[0];
+    ccb::domains::vehicles::topology::precalc_mounts( veh_self,  0, veh_self.turn_dir, point_rel_ms::zero );
 
     who.add_msg_player_or_npc( _( "You separate the %s from the power grid" ),
                                _( "<npcname> separates the %s from the power grid" ), part_name );
 
-    part_removal_cleanup( here );
+    ccb::domains::vehicles::topology::part_removal_cleanup( veh_self,  here );
     ccb::domains::maps::rebuild_vehicle_level_caches( here );
 }
 
@@ -601,7 +601,7 @@ bool vehicle::is_powergrid() const
             !water_wheels.empty() || !alternators.empty() || !batteries.empty() || has_tag( flag_WIRING );
 }
 
-bool vehicle::remove_carried_vehicle( map &here, const std::vector<int> &carried_parts,
+bool ccb::domains::vehicles::topology::remove_carried_vehicle( vehicle &veh_self,  map &here, const std::vector<int> &carried_parts,
                                       const std::vector<int> &racks )
 {
     if( carried_parts.empty() || racks.empty() ) {
@@ -610,11 +610,11 @@ bool vehicle::remove_carried_vehicle( map &here, const std::vector<int> &carried
     std::optional<vehicle_part::carried_part_data> carried_pivot;
     tripoint_bub_ms pivot_pos;
     for( int carried_part : carried_parts ) {
-        const auto &carried_stack = parts[carried_part].carried_stack;
+        const auto &carried_stack = veh_self.parts[carried_part].carried_stack;
         // pivot is the stack that has zeroed mount point, only it has valid axis set
         if( !carried_stack.empty() && carried_stack.top().mount == tripoint_rel_ms::zero ) {
             carried_pivot = carried_stack.top();
-            pivot_pos = bub_part_pos( here, carried_part );
+            pivot_pos = veh_self.bub_part_pos( here, carried_part );
             break;
         }
     }
@@ -622,8 +622,8 @@ bool vehicle::remove_carried_vehicle( map &here, const std::vector<int> &carried
         debugmsg( "unracking failed: couldn't find pivot of carried vehicle" );
         return false;
     }
-    units::angle new_dir = normalize( carried_pivot->face_dir + face.dir() );
-    units::angle host_dir = normalize( face.dir(), 180_degrees );
+    units::angle new_dir = normalize( carried_pivot->face_dir + veh_self.face.dir() );
+    units::angle host_dir = normalize( veh_self.face.dir(), 180_degrees );
     // if the host is skewed N/S, and the carried vehicle is going to come at an angle,
     // force it to east/west instead
     if( host_dir >= 45_degrees && host_dir <= 135_degrees ) {
@@ -636,16 +636,16 @@ bool vehicle::remove_carried_vehicle( map &here, const std::vector<int> &carried
     vehicle *new_vehicle = here.add_vehicle( vehicle_prototype_none, pivot_pos, new_dir );
     if( new_vehicle == nullptr ) {
         add_msg_debug( debugmode::DF_VEHICLE, "Unable to unload bike rack, host face %d, new_dir %d!",
-                       to_degrees( face.dir() ), to_degrees( new_dir ) );
+                       to_degrees( veh_self.face.dir() ), to_degrees( new_dir ) );
         return false;
     }
 
     std::vector<point_rel_ms> new_mounts;
     new_vehicle->name = carried_pivot->veh_name;
-    new_vehicle->owner = owner;
-    new_vehicle->old_owner = old_owner;
+    new_vehicle->owner = veh_self.owner;
+    new_vehicle->old_owner = veh_self.old_owner;
     for( int carried_part : carried_parts ) {
-        const vehicle_part &pt = parts[carried_part];
+        const vehicle_part &pt = veh_self.parts[carried_part];
         tripoint_rel_ms mount;
         if( !pt.carried_stack.empty() ) {
             mount = pt.carried_stack.top().mount;
@@ -659,9 +659,9 @@ bool vehicle::remove_carried_vehicle( map &here, const std::vector<int> &carried
                      pt.name(),  new_vehicle->name );
 
             // check if any other parts at the same location have a valid carry name so we can still have a valid mount location.
-            for( const int &local_part : parts_at_relative( pt.mount_pos3(), true ) ) {
-                if( !parts[local_part].carried_stack.empty() ) {
-                    mount = parts[local_part].carried_stack.top().mount;
+            for( const int &local_part : veh_self.parts_at_relative( pt.mount_pos3(), true ) ) {
+                if( !veh_self.parts[local_part].carried_stack.empty() ) {
+                    mount = veh_self.parts[local_part].carried_stack.top().mount;
                     break;
                 }
             }
@@ -670,10 +670,10 @@ bool vehicle::remove_carried_vehicle( map &here, const std::vector<int> &carried
     }
 
     for( const int &rack_part : racks ) {
-        parts[rack_part].remove_flag( vp_flag::carrying_flag );
-        parts[rack_part].remove_flag( vp_flag::tracked_flag );
+        veh_self.parts[rack_part].remove_flag( vp_flag::carrying_flag );
+        veh_self.parts[rack_part].remove_flag( vp_flag::tracked_flag );
     }
-    if( split_vehicles( here, { carried_parts }, { new_vehicle }, { new_mounts } ) ) {
+    if( ccb::domains::vehicles::topology::split_vehicles( veh_self,  here, { carried_parts }, { new_vehicle }, { new_mounts } ) ) {
         //~ %s is the vehicle being loaded onto the bicycle rack
         add_msg( _( "The %s is being unloaded from the bike rack." ), new_vehicle->name );
         bool tracked_parts = false; // if any of the unracked vehicle parts carry a tracked_flag
@@ -697,8 +697,8 @@ bool vehicle::remove_carried_vehicle( map &here, const std::vector<int> &carried
         if( tracked_parts ) {
             new_vehicle->toggle_tracking();
         }
-        here.dirty_vehicle_list.insert( this );
-        part_removal_cleanup( here );
+        here.dirty_vehicle_list.insert( (&veh_self) );
+        ccb::domains::vehicles::topology::part_removal_cleanup( veh_self,  here );
         new_vehicle->enable_refresh();
         for( const int p : new_vehicle->engines ) {
             vehicle_part &vp = new_vehicle->parts[p];
@@ -709,8 +709,8 @@ bool vehicle::remove_carried_vehicle( map &here, const std::vector<int> &carried
         return true;
     } else {
         for( const int &rack_part : racks ) {
-            parts[rack_part].set_flag( vp_flag::carrying_flag );
-            parts[rack_part].set_flag( vp_flag::tracked_flag );
+            veh_self.parts[rack_part].set_flag( vp_flag::carrying_flag );
+            veh_self.parts[rack_part].set_flag( vp_flag::tracked_flag );
         }
         //~ %s is the vehicle being loaded onto the bicycle rack
         add_msg( m_bad, _( "You can't unload the %s from the bike rack." ), new_vehicle->name );

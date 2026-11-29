@@ -3,6 +3,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 static const ammotype ammo_battery( "battery" );
 static const itype_id itype_HEW_printout_data_amigara( "HEW_printout_data_amigara" );
@@ -131,7 +133,7 @@ static bool process_map_items( map &here, item_stack &items, safe_reference<item
 
 static void process_auto_cooker( vehicle &cur_veh, int part, map &here )
 {
-    cur_veh.process_auto_cooker_part( here, part );
+    ccb::domains::vehicles::interaction::process_auto_cooker_part( cur_veh,  here, part );
 }
 
 
@@ -424,7 +426,7 @@ static void process_vehicle_items( vehicle &cur_veh, int part, map &here )
                     // Around 85% efficient; a few of the discharges don't actually recharge
                     const int needed_for_full_charge = ( chargeable * 7 / 6 ) + x_in_y( chargeable * 7 % 6, 6 );
                     const int to_discharge = std::min( needed_for_full_charge, dischargeable );
-                    const int discharged = to_discharge - cur_veh.discharge_battery( here, to_discharge );
+                    const int discharged = to_discharge - ccb::domains::vehicles::power_grid::discharge_battery( cur_veh,  here, to_discharge );
 
                     int charged = {};
                     if( discharged < to_discharge  || needed_for_full_charge >= dischargeable ) {

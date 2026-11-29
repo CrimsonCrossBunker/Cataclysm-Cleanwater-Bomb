@@ -27,6 +27,8 @@
 #include "vehicle.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const flag_id json_flag_HOT( "HOT" );
 
@@ -56,12 +58,12 @@ TEST_CASE( "chemistry_set_can_heat_with_its_hotplate", "[activity][heating]" )
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, pos, 0_degrees, 0,
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
-    const int battery = veh->install_part( here, point_rel_ms::zero,
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
+    const int battery = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
                                            vpart_small_storage_battery );
     REQUIRE( battery >= 0 );
     veh->part( battery ).ammo_set( itype_battery, 100 );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_dashboard ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_dashboard ) >= 0 );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     item_location kit = you.i_add( item( itype_chemistry_set ) );
@@ -148,8 +150,8 @@ TEST_CASE( "vehicle_heating_uses_the_selected_fuel", "[activity][heating][vehicl
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, pos, 0_degrees, 0,
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
-    const int battery = veh->install_part( here, point_rel_ms::zero,
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
+    const int battery = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
                                            vpart_small_storage_battery );
     REQUIRE( battery >= 0 );
     const int battery_charge = GENERATE( 0, 100 );
@@ -157,8 +159,8 @@ TEST_CASE( "vehicle_heating_uses_the_selected_fuel", "[activity][heating][vehicl
     const bool fueled = GENERATE( false, true );
     if( fueled ) {
         const point_rel_ms tank_mount( 1, 0 );
-        REQUIRE( veh->install_part( here, tank_mount, vpart_frame ) >= 0 );
-        const int tank = veh->install_part( here, tank_mount,
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, tank_mount, vpart_frame ) >= 0 );
+        const int tank = ccb::domains::vehicles::topology::install_part( *(veh),  here, tank_mount,
                                             vpart_small_pressure_tank );
         REQUIRE( tank >= 0 );
         veh->part( tank ).ammo_set( itype_propane, 10 );
@@ -167,7 +169,7 @@ TEST_CASE( "vehicle_heating_uses_the_selected_fuel", "[activity][heating][vehicl
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     if( fueled ) {
         item cooker( itype_propane_cooker );
-        REQUIRE( veh->prepare_tool( here, cooker ) > 0 );
+        REQUIRE( ccb::domains::vehicles::interaction::prepare_tool( *(veh),  here, cooker ) > 0 );
         const heater selected = find_heater( &you, &cooker, true );
         CHECK( selected.available_heater > 0 );
         CHECK( selected.fuel_type == itype_propane );

@@ -169,6 +169,7 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 static const achievement_id achievement_achievement_arcade_mode( "achievement_arcade_mode" );
 
@@ -4064,9 +4065,9 @@ static void vehicle_battery_charge()
     if( !popup.cancelled() ) {
         vehicle &veh = v_part_pos->vehicle();
         if( amount >= 0 ) {
-            veh.charge_battery( here, amount, false );
+            ccb::domains::vehicles::power_grid::charge_battery( veh,  here, amount, false );
         } else {
-            veh.discharge_battery( here, -amount, false );
+            ccb::domains::vehicles::power_grid::discharge_battery( veh,  here, -amount, false );
         }
     }
 }

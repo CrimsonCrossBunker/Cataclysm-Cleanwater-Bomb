@@ -30,6 +30,9 @@
 #include "vpart_range.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 bool immediate_vehicle_tool_method( const std::string &method )
 {
@@ -320,12 +323,12 @@ std::optional<mounted_tool_plan> prepare_mounted_turn( Character &who, map &here
             return std::nullopt;
         }
     } else {
-        result.fuel = target->tool_ammo_available( here, result.tool.typeId() ).first;
+        result.fuel = ccb::domains::vehicles::interaction::tool_ammo_available( *(target),  here, result.tool.typeId() ).first;
         if( target->is_locked && !result.fuel.is_null() &&
             result.fuel->ammo->type == ammotype( "battery" ) ) {
             return std::nullopt;
         }
-        result.initial_ammo = target->prepare_tool( here, result.tool );
+        result.initial_ammo = ccb::domains::vehicles::interaction::prepare_tool( *(target),  here, result.tool );
     }
     return result;
 }
@@ -358,9 +361,9 @@ bool consume_mounted_tool_turn( Character &who, map &here, const mounted_tool_so
         const int delta = prepared->initial_ammo - ccb::domains::items::ammo_remaining_linked( prepared->tool,  here, nullptr );
         if( delta > 0 && !prepared->fuel.is_null() ) {
             if( prepared->fuel->ammo->type == ammotype( "battery" ) ) {
-                target->discharge_battery( here, delta );
+                ccb::domains::vehicles::power_grid::discharge_battery( *(target),  here, delta );
             } else {
-                target->drain( &here, prepared->fuel, delta );
+                ccb::domains::vehicles::fuel::drain( *(target),  &here, prepared->fuel, delta );
             }
         }
     }

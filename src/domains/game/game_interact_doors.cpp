@@ -103,6 +103,8 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
 static const efftype_id effect_contacts( "contacts" );
@@ -255,7 +257,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
     if( !p && !here.veh_at( u.pos_bub() ) ) {
         if( vehicle *remote_veh = remoteveh() ) { // remote controls have priority
             for( const vpart_reference &vpr : remote_veh->get_avail_parts( "REMOTE_CONTROLS" ) ) {
-                remote_veh->interact_with( &here, vpr.pos_bub( here ) );
+                ccb::domains::vehicles::interaction::interact_with( *(remote_veh),  &here, vpr.pos_bub( here ) );
                 return;
             }
         }
@@ -273,14 +275,14 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
         const int reins_idx = veh->avail_part_with_feature( vp->mount_pos3(), "CONTROL_ANIMAL" );
         controls_ok = controls_idx >= 0; // controls available to "drive"
         reins_ok = reins_idx >= 0 // reins + animal available to "drive"
-                   && veh->has_engine_type( fuel_type_animal, false )
-                   && veh->get_harnessed_animal( here );
+                   && ccb::domains::vehicles::fuel::has_engine_type( *(veh),  fuel_type_animal, false )
+                   && ccb::domains::vehicles::fuel::get_harnessed_animal( *(veh),  here );
 
         if( target_pos == player_pos ) {
             if( veh->player_in_control( here, u ) ) {
                 // player already "driving" - offer ways to leave
                 if( controls_ok ) {
-                    veh->interact_with( &here, u.pos_bub() );
+                    ccb::domains::vehicles::interaction::interact_with( *(veh),  &here, u.pos_bub() );
                 } else if( reins_idx >= 0 ) {
                     u.body_state().controlling_vehicle = false;
                     add_msg( m_info, _( "You let go of the reins." ) );
@@ -291,7 +293,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
 
         if( controls_ok || reins_ok ) {
             if( veh->is_locked ) {
-                veh->interact_with( &here, target_pos );
+                ccb::domains::vehicles::interaction::interact_with( *(veh),  &here, target_pos );
                 return; // interact_with offers to hotwire
             }
             const auto selection = query_vehicle_control( u, here, *veh, here.get_abs( target_pos ), "take" );
@@ -359,7 +361,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
             if( !veh->handle_potential_theft( u ) ) {
                 return;
             }
-            veh->interact_with( &here, *vehicle_position );
+            ccb::domains::vehicles::interaction::interact_with( *(veh),  &here, *vehicle_position );
         }
     } else {
         add_msg( _( "No vehicle controls found there." ) );
@@ -531,7 +533,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
     if( vp ) {
         if( !u.is_mounted() || u.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             if( !vp->vehicle().is_appliance() ) {
-                vp->vehicle().interact_with( &here, examp, with_pickup );
+                ccb::domains::vehicles::interaction::interact_with( vp->vehicle(),  &here, examp, with_pickup );
             } else {
                 exam_appliance( vp->vehicle(), vp->mount_pos() );
             }

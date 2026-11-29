@@ -25,6 +25,8 @@
 #include "vehicle.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 namespace
 {
@@ -299,8 +301,8 @@ TEST_CASE( "ai_reachability_passability_captures_full_vehicle_and_field_rules",
     vehicle *veh = here.add_vehicle( vproto_id( "none" ), door_pos, 0_degrees, 0,
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int door = veh->install_part( here, point_rel_ms::zero, vpart_id( "door" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    const int door = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "door" ) );
     REQUIRE( door >= 0 );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
@@ -329,14 +331,14 @@ TEST_CASE( "ai_reachability_passability_captures_full_vehicle_and_field_rules",
         CHECK( frame.result()->down == expected->down );
         CHECK( rng_get_engine() == before );
     };
-    veh->close( here, door );
+    ccb::domains::vehicles::interaction::close( *(veh),  here, door );
     field_cost = -1;
     REQUIRE_FALSE( here.passable( door_pos ) );
     REQUIRE_FALSE( here.passable( field_pos ) );
     verify_fresh();
     // Fields and vehicle doors can change without terrain/furniture versions.
     // Every horizontal publication must recapture these complete decisions.
-    veh->open( here, door );
+    ccb::domains::vehicles::interaction::open( *(veh),  here, door );
     field_cost = 2;
     REQUIRE( here.passable( door_pos ) );
     REQUIRE( here.passable( field_pos ) );

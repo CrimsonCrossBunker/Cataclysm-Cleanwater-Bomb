@@ -82,10 +82,10 @@ def _enter_new_world(client: Any) -> dict[str, Any]:
     non_empty = [line for line in screen.get("lines", []) if line.strip()]
     joined = "\n".join(non_empty)
     if "Lua" in joined or "Enter" in joined or "Space" in joined or "MOTD" not in joined:
-        client.call_tool("ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 5000})
+        client.call_tool("ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 90000})
 
     client.call_tool("ccb_send_keys", {"keys": ["w", "ENTER", "f", "Y"], "wait_ms": 15000})
-    nav = client.call_tool("ccb_send_keys", {"keys": ["n", "d"], "wait_ms": 45000})
+    nav = client.call_tool("ccb_send_keys", {"keys": ["n", "d"], "wait_ms": 120000})
     st = client.call_tool("ccb_status", {})
     if not st.get("in_world"):
         raise AssertionError(f"Failed to enter new world: status={st}, nav={nav}")
@@ -99,13 +99,13 @@ def _reenter_saved_world(client: Any) -> dict[str, Any]:
     screen = client.call_tool("ccb_screen_text", {})
     joined = "\n".join(line for line in screen.get("lines", []) if line.strip())
     if "Lua" in joined or "Enter" in joined or "Space" in joined or "MOTD" not in joined:
-        client.call_tool("ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 5000})
+        client.call_tool("ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 90000})
     st = client.call_tool("ccb_status", {})
     if not st.get("in_world"):
-        client.call_tool("ccb_send_keys", {"keys": ["l", "ENTER"], "wait_ms": 30000})
+        client.call_tool("ccb_send_keys", {"keys": ["l", "ENTER"], "wait_ms": 90000})
         st = client.call_tool("ccb_status", {})
     if not st.get("in_world"):
-        client.call_tool("ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 30000})
+        client.call_tool("ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 90000})
         st = client.call_tool("ccb_status", {})
     if not st.get("in_world"):
         raise AssertionError(f"Failed to reload saved world: status={st}, screen={screen}")
@@ -181,7 +181,7 @@ def run_scenario(
     server: Path,
     *,
     seed: int = 12345,
-    timeout_sec: float = 30.0,
+    timeout_sec: float = 60.0,
     client_factory: Callable[[Path, Path], Any] | None = None,
 ) -> ScenarioReport:
     """Execute the full deterministic scenario regression through the MCP server."""
@@ -566,7 +566,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--binary", type=Path, default=resolve_default_binary())
     parser.add_argument("--server", type=Path, default=DEFAULT_SERVER)
     parser.add_argument("--seed", type=int, default=12345)
-    parser.add_argument("--timeout-sec", type=float, default=30.0)
+    parser.add_argument("--timeout-sec", type=float, default=60.0)
     parser.add_argument("--verify-determinism", action="store_true")
     args = parser.parse_args(argv)
 

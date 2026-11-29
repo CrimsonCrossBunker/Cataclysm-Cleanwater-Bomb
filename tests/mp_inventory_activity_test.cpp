@@ -185,6 +185,12 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_autopilot_planner.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 
 namespace
@@ -3454,9 +3460,9 @@ TEST_CASE( "owned_tool_target_tracks_absolute_surface_and_vehicle_identity",
     bool checked_lock = false;
     for( int i = 0; i < car->part_count(); ++i ) {
         if( car->part( i ).info().has_flag( "LOCKABLE_DOOR" ) ) {
-            if( !car->part_has_lock( i ) ) {
+            if( !ccb::domains::vehicles::interaction::part_has_lock( *(car),  i ) ) {
                 const point_rel_ms mount = car->part( i ).mount;
-                REQUIRE( car->install_part( here, mount, vpart_id( "door_lock" ) ) >= 0 );
+                REQUIRE( ccb::domains::vehicles::topology::install_part( *(car),  here, mount, vpart_id( "door_lock" ) ) >= 0 );
             }
             car->part( i ).locked = true;
             const auto door = tool_activity_target::capture( here,
@@ -5358,11 +5364,11 @@ vehicle &owned_foldable_vehicle( Character &who, const tripoint_bub_ms &position
     vehicle *target = here.add_vehicle( vproto_id( "none" ), position, 0_degrees, 0,
                                         veh_spawn_status::UNDAMAGED, false );
     REQUIRE( target );
-    REQUIRE( target->restore_folded_parts( item( itype_id( "folded_bicycle" ) ) ) );
+    REQUIRE( ccb::domains::vehicles::topology::restore_folded_parts( *(target),  item( itype_id( "folded_bicycle" ) ) ) );
     target->name = "folding fixture";
     target->set_owner( who );
     ccb::domains::maps::add_vehicle_to_cache( here,  target );
-    REQUIRE( target->is_foldable() );
+    REQUIRE( ccb::domains::vehicles::topology::is_foldable( *(target) ) );
     return *target;
 }
 
@@ -5436,7 +5442,7 @@ TEST_CASE( "owned_vehicle_folding_retains_operator_vehicle_and_part_identity",
         JsonOut out( stream );
         out.start_object();
         out.member( "target_pos", position );
-        out.member( "folding_time", target.folding_time() );
+        out.member( "folding_time", ccb::domains::vehicles::topology::folding_time( target ) );
         out.end_object();
         JsonValue value = json_loader::from_string( stream.str() );
         const auto legacy = vehicle_folding_activity_actor::deserialize( value );
@@ -5737,9 +5743,9 @@ TEST_CASE( "owned_vehicle_horn_uses_reachable_controls_and_sounds_once",
                                         veh_spawn_status::UNDAMAGED );
     REQUIRE( target );
     target->set_owner( who );
-    REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "controls" ) ) >= 0 );
-    REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "horn_bicycle" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "controls" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "horn_bicycle" ) ) >= 0 );
     ccb::domains::maps::add_vehicle_to_cache( here,  target );
     target->is_locked = true;
     sounds::reset_sounds();
@@ -5854,7 +5860,7 @@ TEST_CASE( "remote_vehicle_binding_is_per_character_and_rejects_replacement_iden
     for( vehicle *target : {
              &first, &second
          } ) {
-        REQUIRE( target->install_part( here, point_rel_ms::zero,
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero,
                                        vpart_id( "drive_by_wire_controls" ) ) >= 0 );
     }
     for( Character *who : {
@@ -5957,7 +5963,7 @@ TEST_CASE( "vehicle_muscle_power_and_training_belong_to_the_seated_driver",
     const int host_stamina = host.get_stamina();
     // Merely standing over the pedals does not provide a body's fuel or training.
     CHECK( target.fuel_left( here, itype_id( "muscle" ) ) == 0 );
-    target.consume_fuel( here, 1000, false );
+    ccb::domains::vehicles::fuel::consume_fuel( target,  here, 1000, false );
     CHECK( host.get_proficiency_practice( driving ) == host_training );
     CHECK( host.get_stamina() == host_stamina );
 
@@ -5971,7 +5977,7 @@ TEST_CASE( "vehicle_muscle_power_and_training_belong_to_the_seated_driver",
     REQUIRE( target.fuel_left( here, itype_id( "muscle" ) ) > 0 );
     const float training = who.get_proficiency_practice( driving );
     const int stamina = who.get_stamina();
-    target.consume_fuel( here, 1000, false );
+    ccb::domains::vehicles::fuel::consume_fuel( target,  here, 1000, false );
     CHECK( who.get_stamina() < stamina );
     CHECK( who.get_proficiency_practice( driving ) > training );
     CHECK( host.get_stamina() == host_stamina );
@@ -5980,7 +5986,7 @@ TEST_CASE( "vehicle_muscle_power_and_training_belong_to_the_seated_driver",
     who.body_state().controlling_vehicle = false;
     const int released_stamina = who.get_stamina();
     const float released_training = who.get_proficiency_practice( driving );
-    target.consume_fuel( here, 1000, false );
+    ccb::domains::vehicles::fuel::consume_fuel( target,  here, 1000, false );
     CHECK( who.get_stamina() == released_stamina );
     CHECK( who.get_proficiency_practice( driving ) == released_training );
     CHECK( vehicle_operator( target, here ) == nullptr );
@@ -5997,7 +6003,7 @@ TEST_CASE( "vehicle_cruise_and_idle_recognize_seated_and_remote_players",
     get_avatar().setpos( here, tripoint_bub_ms( 40, 40, 0 ) );
     const bool remote_control = GENERATE( false, true );
     if( remote_control ) {
-        REQUIRE( target.install_part( here, point_rel_ms::zero,
+        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, point_rel_ms::zero,
                                       vpart_id( "drive_by_wire_controls" ) ) >= 0 );
         item controller( itype_id( "remotevehcontrol" ) );
         controller.active = true;
@@ -6014,11 +6020,11 @@ TEST_CASE( "vehicle_cruise_and_idle_recognize_seated_and_remote_players",
     REQUIRE( adjust_vehicle_cruise( who, here, -1 ) );
     REQUIRE( target.cruise_velocity > 0 );
     const int stamina = who.get_stamina();
-    target.gain_moves( here );
+    ccb::domains::vehicles::kinematics::gain_moves( target,  here );
     CHECK( target.velocity > 0 );
     REQUIRE_FALSE( target.fuel_used_last_turn.empty() );
     const auto used = target.fuel_used_last_turn;
-    target.idle( here, true );
+    ccb::domains::vehicles::kinematics::idle( target,  here, true );
     CHECK( target.fuel_used_last_turn == used );
     CHECK( who.get_stamina() == stamina );
     CHECK( who.get_proficiency_practice( proficiency_id( "prof_driver" ) ) > 0.0f );
@@ -6123,7 +6129,7 @@ TEST_CASE( "remote_driving_feedback_and_sinking_do_not_depend_on_the_host",
         target.engine_on = false;
         target.cruise_velocity = 400;
         const auto count = recipient.feedback.pending.size();
-        target.thrust( here, 1 );
+        ccb::domains::vehicles::kinematics::thrust( target,  here, 1 );
         CHECK( recipient.feedback.pending.size() > count );
     }
     SECTION( "standing at controls still permits driving without boarding" ) {
@@ -6150,9 +6156,9 @@ TEST_CASE( "remote_driving_feedback_and_sinking_do_not_depend_on_the_host",
         for( const tripoint_abs_ms &position : target.get_points() ) {
             here.ter_set( here.get_bub( position ), ter_id( "t_water_dp" ) );
         }
-        target.check_falling_or_floating();
+        ccb::domains::vehicles::kinematics::check_falling_or_floating( target );
         REQUIRE_FALSE( target.can_float( here ) );
-        CHECK( target.act_on_map( here ) == nullptr );
+        CHECK( ccb::domains::vehicles::kinematics::act_on_map( target,  here ) == nullptr );
         CHECK_FALSE( who.body_state().in_vehicle );
         CHECK_FALSE( who.body_state().controlling_vehicle );
         CHECK( vehicle::find_vehicle_by_uid( here, id ) == nullptr );
@@ -6365,11 +6371,11 @@ TEST_CASE( "vehicle_alarm_operations_use_the_actual_operator",
     const int controls = target.avail_part_with_feature( here.veh_at( who.pos_bub() )->part_index(),
         VPFLAG_CONTROLS );
     REQUIRE( controls >= 0 );
-    if( !target.has_security_working( here ) ) {
-        REQUIRE( target.install_part( here, target.part( controls ).mount,
+    if( !ccb::domains::vehicles::interaction::has_security_working( target,  here ) ) {
+        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, target.part( controls ).mount,
                                       vpart_id( "vehicle_alarm" ) ) >= 0 );
     }
-    REQUIRE( target.has_security_working( here ) );
+    REQUIRE( ccb::domains::vehicles::interaction::has_security_working( target,  here ) );
     get_avatar().set_skill_level( skill_id( "mechanics" ), 0 );
     who.set_skill_level( skill_id( "mechanics" ), 10 );
     target.is_locked = false;
@@ -6451,9 +6457,9 @@ vehicle &owned_autopilot_vehicle( Character &who )
     const auto at = here.veh_at( who.pos_bub() );
     REQUIRE( at );
     if( target.avail_part_with_feature( at->mount_pos(), "CTRL_ELECTRONIC" ) < 0 ) {
-        REQUIRE( target.install_part( here, at->mount_pos(), vpart_id( "controls_electronic" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, at->mount_pos(), vpart_id( "controls_electronic" ) ) >= 0 );
     }
-    REQUIRE( target.install_part( here, at->mount_pos(), vpart_id( "programmable_autopilot" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, at->mount_pos(), vpart_id( "programmable_autopilot" ) ) >= 0 );
     return target;
 }
 } // namespace
@@ -6472,7 +6478,7 @@ TEST_CASE( "owned_autopilot_follow_uses_operator_startup_and_persists_target",
         "autopilot_follow" ) );
     fixture.run( who, request );
     REQUIRE( target.is_following );
-    CHECK( target.get_follow_target() == &who );
+    CHECK( ccb::domains::vehicles::autopilot::get_follow_target( target ) == &who );
     CHECK( target.following_character == who.getID() );
     REQUIRE( who.mind().activity.id() == activity_id( "ACT_START_ENGINES" ) );
     CHECK( cata_mp::owns_inventory_activity( who ) );
@@ -6490,13 +6496,13 @@ TEST_CASE( "owned_autopilot_follow_uses_operator_startup_and_persists_target",
     vehicle restored( vproto_id( "" ) );
     restored.deserialize( json_loader::from_string( encoded.str() ).get_object() );
     CHECK( restored.following_character == who.getID() );
-    CHECK( restored.get_follow_target() == &who );
+    CHECK( ccb::domains::vehicles::autopilot::get_follow_target( restored ) == &who );
     save_reload_activity( who );
     who.set_moves( startup );
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK_FALSE( who.mind().activity );
     CHECK( target.engine_on );
-    CHECK( target.get_follow_target() == &who );
+    CHECK( ccb::domains::vehicles::autopilot::get_follow_target( target ) == &who );
 }
 
 TEST_CASE( "autopilot_tracks_remote_player_and_suspends_for_their_boarding",
@@ -6510,7 +6516,7 @@ TEST_CASE( "autopilot_tracks_remote_player_and_suspends_for_their_boarding",
     target.engine_on = true;
     fixture.run( who, control_request( fixture, who, control_choice( who, target,
             "autopilot_follow" ) ) );
-    REQUIRE( target.get_follow_target() == &who );
+    REQUIRE( ccb::domains::vehicles::autopilot::get_follow_target( target ) == &who );
     avatar &host = get_avatar();
     owned_test_vehicle( host, tripoint_bub_ms( 30, 30, 0 ) );
     ccb::domains::maps::board_vehicle( here,  host.pos_bub(), &host );
@@ -6520,14 +6526,14 @@ TEST_CASE( "autopilot_tracks_remote_player_and_suspends_for_their_boarding",
     ccb::domains::maps::vehmove( here );
     CHECK( target.is_following );
     CHECK( target.cruise_velocity > 0 );
-    CHECK( target.get_follow_target() == &who );
+    CHECK( ccb::domains::vehicles::autopilot::get_follow_target( target ) == &who );
 
     const auto seats = target.get_avail_parts( "BOARDABLE" );
     REQUIRE_FALSE( empty( seats ) );
     who.setpos( here, seats.begin()->pos_bub( here ) );
     ccb::domains::maps::board_vehicle( here,  who.pos_bub(), &who );
     REQUIRE( who.body_state().in_vehicle );
-    target.autopilot_follow( here );
+    ccb::domains::vehicles::autopilot::autopilot_follow( target,  here );
     CHECK_FALSE( target.is_following );
     CHECK_FALSE( target.autopilot_on );
     CHECK( target.cruise_velocity == 0 );
@@ -6545,8 +6551,8 @@ TEST_CASE( "autopilot_missing_target_never_falls_back_to_host_and_legacy_binds_o
     target.engine_on = target.autopilot_on = target.is_following = true;
     SECTION( "missing assigned player" ) {
         target.following_character = character_id( 2000000000 );
-        CHECK( target.get_follow_target() == nullptr );
-        target.autopilot_follow( here );
+        CHECK( ccb::domains::vehicles::autopilot::get_follow_target( target ) == nullptr );
+        ccb::domains::vehicles::autopilot::autopilot_follow( target,  here );
         CHECK_FALSE( target.is_following );
         CHECK( target.cruise_velocity == 0 );
     }
@@ -6556,13 +6562,13 @@ TEST_CASE( "autopilot_missing_target_never_falls_back_to_host_and_legacy_binds_o
         const tripoint_bub_ms outside( here.getmapsize() * SEEX, 60, 0 );
         REQUIRE_FALSE( here.inbounds( outside ) );
         who.setpos( here, outside, false );
-        target.autopilot_follow( here );
+        ccb::domains::vehicles::autopilot::autopilot_follow( target,  here );
         CHECK_FALSE( target.is_following );
     }
     SECTION( "legacy save without an assigned player" ) {
         target.following_character.reset();
-        CHECK( target.get_follow_target() == &get_avatar() );
-        target.autopilot_follow( here );
+        CHECK( ccb::domains::vehicles::autopilot::get_follow_target( target ) == &get_avatar() );
+        ccb::domains::vehicles::autopilot::autopilot_follow( target,  here );
         CHECK( target.following_character == get_avatar().getID() );
     }
 }
@@ -6579,7 +6585,7 @@ TEST_CASE( "autopilot_collision_checks_followed_player_and_other_bodies_separate
     avatar &host = get_avatar();
     host.setpos( here, tripoint_bub_ms( 30, 30, 0 ) );
     std::optional<tripoint_bub_ms> ahead;
-    for( const point_abs_ms &point : target.immediate_path( &here ) ) {
+    for( const point_abs_ms &point : ccb::domains::vehicles::autopilot::immediate_path( target,  &here ) ) {
         const tripoint_bub_ms p = here.get_bub( tripoint_abs_ms( point, 0 ) );
         if( !here.veh_at( p ) && here.passable( p ) ) {
             ahead = p;
@@ -6589,13 +6595,13 @@ TEST_CASE( "autopilot_collision_checks_followed_player_and_other_bodies_separate
     REQUIRE( ahead );
     who.setpos( here, *ahead );
     units::angle angle = 0_degrees;
-    CHECK_FALSE( target.precollision_check( angle, here, true ) );
+    CHECK_FALSE( ccb::domains::vehicles::autopilot::precollision_check( target,  angle, here, true ) );
     who.setpos( here, tripoint_bub_ms( 100, 100, 0 ) );
     host.setpos( here, *ahead );
-    CHECK( target.precollision_check( angle, here, true ) );
+    CHECK( ccb::domains::vehicles::autopilot::precollision_check( target,  angle, here, true ) );
     host.setpos( here, tripoint_bub_ms( 30, 30, 0 ) );
     npc &other = spawn_npc( { ahead->x(), ahead->y() }, "test_talker" );
-    CHECK( target.precollision_check( angle, here, true ) );
+    CHECK( ccb::domains::vehicles::autopilot::precollision_check( target,  angle, here, true ) );
     CHECK( other.pos_bub() == *ahead );
 }
 
@@ -6683,7 +6689,7 @@ TEST_CASE( "owned_autopilot_patrol_uses_initiating_faction_zones_and_survives_sa
     vehicle restored( vproto_id( "" ) );
     restored.deserialize( json_loader::from_string( encoded.str() ).get_object() );
     CHECK( restored.patrol_faction == who.get_faction()->id );
-    target.autopilot_patrol( &here );
+    ccb::domains::vehicles::autopilot::autopilot_patrol( target,  &here );
     const auto points = zones.get_near( zone_type_id( "VEHICLE_PATROL" ), target.pos_abs(),
                                         MAX_VIEW_DISTANCE, nullptr, who.get_faction()->id );
     std::ostringstream updated;
@@ -6694,10 +6700,10 @@ TEST_CASE( "owned_autopilot_patrol_uses_initiating_faction_zones_and_survives_sa
     tripoint_abs_ms waypoint;
     snapshot.read( "autodrive_local_target", waypoint, true );
     CHECK( points.count( waypoint ) == 1 );
-    target.enable_patrol( here, who );
+    ccb::domains::vehicles::autopilot::enable_patrol( target,  here, who );
     zones.clear();
     target.cruise_velocity = 400;
-    target.autopilot_patrol( &here );
+    ccb::domains::vehicles::autopilot::autopilot_patrol( target,  &here );
     CHECK_FALSE( target.is_patrolling );
     CHECK_FALSE( target.autopilot_on );
     CHECK( target.cruise_velocity == 0 );
@@ -6722,7 +6728,7 @@ vehicle &radio_vehicle( Character &who, bool advanced = true )
     map &here = get_map();
     vehicle &target = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
     if( empty( target.get_avail_parts( advanced ? "REMOTE_CONTROLS" : "CTRL_ELECTRONIC" ) ) ) {
-        REQUIRE( target.install_part( here, point_rel_ms::zero,
+        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, point_rel_ms::zero,
                                       vpart_id( advanced ? "drive_by_wire_controls" : "controls_electronic" ) ) >= 0 );
     }
     who.setpos( here, tripoint_bub_ms( 50, 50, 0 ) );
@@ -6747,10 +6753,10 @@ std::string radio_request( reload_fixture &fixture, Character &who, const std::s
 void arrange_security_prompt( Character &who, item &controller, vehicle &target )
 {
     map &here = get_map();
-    if( !target.has_security_working( here ) ) {
-        REQUIRE( target.install_part( here, point_rel_ms::zero, vpart_id( "vehicle_alarm" ) ) >= 0 );
+    if( !ccb::domains::vehicles::interaction::has_security_working( target,  here ) ) {
+        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, point_rel_ms::zero, vpart_id( "vehicle_alarm" ) ) >= 0 );
     }
-    REQUIRE( target.has_security_working( here ) );
+    REQUIRE( ccb::domains::vehicles::interaction::has_security_working( target,  here ) );
     target.is_locked = true;
     target.is_alarm_on = false;
     who.set_skill_level( skill_id( "computer" ), 10 );
@@ -7397,7 +7403,7 @@ TEST_CASE( "local_vehicle_menu_requires_its_live_remote_controller_outside_reach
     if( access != 0 ) {
         menu.remote_controller = &controller;
     }
-    target.build_interact_menu( menu, &here, controls, false );
+    ccb::domains::vehicles::interaction::build_interact_menu( target,  menu, &here, controls, false );
     const std::vector<veh_menu_item> entries = menu.get_items();
     const auto stop = std::find_if( entries.begin(), entries.end(), []( const veh_menu_item & entry ) {
         return entry._hotkey_action == "TOGGLE_ENGINE";
@@ -7541,7 +7547,7 @@ TEST_CASE( "owned_vehicle_electronics_rejects_forged_systems_and_lost_access",
     }
     SECTION( "electronic controls were removed" ) {
         for( const vpart_reference &control : target.get_avail_parts( "CTRL_ELECTRONIC" ) ) {
-            target.remove_part( control.part() );
+            ccb::domains::vehicles::topology::remove_part( target,  control.part() );
         }
         REQUIRE_FALSE( vehicle_electronics_position( who, get_map(), target ) );
     }
@@ -7561,7 +7567,7 @@ TEST_CASE( "owned_camera_and_reactor_commands_validate_power_and_hardware_identi
     bind_feedback_player( who, 'a', 701 );
     vehicle &target = electronic_vehicle( who );
     SECTION( "camera state is explicit and refreshes visibility" ) {
-        REQUIRE( target.install_part( here, point_rel_ms::zero, vpart_id( "cam_control" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, point_rel_ms::zero, vpart_id( "cam_control" ) ) >= 0 );
         target.camera_on = false;
         const auto request = control_request( fixture, who, electronic_choice( who, target, "camera",
             true ) );
@@ -7573,7 +7579,7 @@ TEST_CASE( "owned_camera_and_reactor_commands_validate_power_and_hardware_identi
         fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "camera",
                 false ) ) );
         CHECK_FALSE( target.camera_on );
-        target.discharge_battery( here, target.fuel_left( here, itype_id( "battery" ) ) );
+        ccb::domains::vehicles::power_grid::discharge_battery( target,  here, target.fuel_left( here, itype_id( "battery" ) ) );
         REQUIRE( target.fuel_left( here, itype_id( "battery" ) ) == 0 );
         fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "camera",
                 true ) ) );
@@ -7581,16 +7587,16 @@ TEST_CASE( "owned_camera_and_reactor_commands_validate_power_and_hardware_identi
     }
     SECTION( "removed reactor never addresses its replacement" ) {
         const point_rel_ms mount = next_electronic_mount( target );
-        REQUIRE( target.install_part( here, mount, vpart_id( "frame" ) ) >= 0 );
-        const int index = target.install_part( here, mount, vpart_id( "compact_ASRG_containment" ) );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, mount, vpart_id( "frame" ) ) >= 0 );
+        const int index = ccb::domains::vehicles::topology::install_part( target,  here, mount, vpart_id( "compact_ASRG_containment" ) );
         REQUIRE( index >= 0 );
         target.part( index ).enabled = false;
         const int64_t id = target.part( index ).get_base().uid().get_value();
         const auto choice = electronic_choice( who, target, "reactor", true, id );
         fixture.run( who, control_request( fixture, who, choice ) );
         CHECK( target.part( index ).enabled );
-        target.remove_part( target.part( index ) );
-        const int replacement = target.install_part( here, mount, vpart_id( "compact_ASRG_containment" ) );
+        ccb::domains::vehicles::topology::remove_part( target,  target.part( index ) );
+        const int replacement = ccb::domains::vehicles::topology::install_part( target,  here, mount, vpart_id( "compact_ASRG_containment" ) );
         REQUIRE( replacement >= 0 );
         target.part( replacement ).enabled = false;
         REQUIRE( target.part( replacement ).get_base().uid().get_value() != id );
@@ -7611,13 +7617,13 @@ TEST_CASE( "owned_motorized_doors_keep_native_blocking_locking_and_group_rules",
     REQUIRE_FALSE( empty( doors ) );
     const int door = doors.begin()->part_index();
     const point_rel_ms mount = target.part( door ).mount;
-    const int motor = target.install_part( here, mount, vpart_id( "door_motor" ) );
+    const int motor = ccb::domains::vehicles::topology::install_part( target,  here, mount, vpart_id( "door_motor" ) );
     REQUIRE( motor >= 0 );
-    if( !target.part_has_lock( door ) ) {
-        REQUIRE( target.install_part( here, mount, vpart_id( "door_lock" ) ) >= 0 );
+    if( !ccb::domains::vehicles::interaction::part_has_lock( target,  door ) ) {
+        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, mount, vpart_id( "door_lock" ) ) >= 0 );
     }
     const int64_t id = target.part( door ).get_base().uid().get_value();
-    target.open( here, door );
+    ccb::domains::vehicles::interaction::open( target,  here, door );
     const auto close = electronic_choice( who, target, "door_open", false, id );
     get_avatar().setpos( here, here.get_bub( target.abs_part_pos( target.part( door ) ) ) );
     fixture.run( who, control_request( fixture, who, close ) );
@@ -7639,7 +7645,7 @@ TEST_CASE( "owned_motorized_doors_keep_native_blocking_locking_and_group_rules",
     fixture.run( who, control_request( fixture, who, electronic_choice( who, target,
             "doors_and_curtains_close", false ) ) );
     CHECK_FALSE( target.part( door ).open );
-    target.remove_part( target.part( motor ) );
+    ccb::domains::vehicles::topology::remove_part( target,  target.part( motor ) );
     fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "door_open", true,
             id ) ) );
     CHECK_FALSE( target.part( door ).open );
@@ -7684,7 +7690,7 @@ TEST_CASE( "native_electronics_menu_dispatches_the_same_operator_command",
         part.part().enabled = false;
     }
     veh_menu menu( target, "test electronics" );
-    target.build_electronics_menu( here, menu );
+    ccb::domains::vehicles::interaction::build_electronics_menu( target,  here, menu );
     require_lights( target, false );
     const auto entries = menu.get_items();
     const auto lights = std::find_if( entries.begin(),
@@ -7705,7 +7711,7 @@ TEST_CASE( "planter_enabling_reads_the_operator_environment_instead_of_the_host"
     npc &who = fixture.remote();
     map &here = get_map();
     vehicle &target = electronic_vehicle( who );
-    const int planter = target.install_part( here, next_electronic_mount( target ),
+    const int planter = ccb::domains::vehicles::topology::install_part( target,  here, next_electronic_mount( target ),
         vpart_id( "seed_drill" ) );
     REQUIRE( planter >= 0 );
     who.setpos( here, tripoint_bub_ms( 50, 50, 0 ), false );
@@ -7739,12 +7745,12 @@ int install_test_appliance( Character &who, vehicle &target, const std::string &
     map &here = get_map();
     const point_rel_ms mount = next_electronic_mount( target );
     if( vpart_id( type )->location.str() != "structure" ) {
-        REQUIRE( target.install_part( here, mount, vpart_id( "frame" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, mount, vpart_id( "frame" ) ) >= 0 );
     }
-    const auto allowed = target.can_mount( mount, vpart_id( type ).obj() );
+    const auto allowed = ccb::domains::vehicles::topology::can_mount( target,  mount, vpart_id( type ).obj() );
     INFO( allowed.str() );
     REQUIRE( allowed.success() );
-    const int index = target.install_part( here, mount, vpart_id( type ) );
+    const int index = ccb::domains::vehicles::topology::install_part( target,  here, mount, vpart_id( type ) );
     REQUIRE( index >= 0 );
     target.part( index ).enabled = false;
     ccb::domains::maps::add_vehicle_to_cache( here,  &target );
@@ -7872,8 +7878,8 @@ TEST_CASE( "owned_washer_rejects_forged_or_stale_choices_without_consuming_resou
     }
     SECTION( "replacement machine" ) {
         const point_rel_ms mount = target.part( machine ).mount;
-        target.remove_part( target.part( machine ) );
-        REQUIRE( target.install_part( get_map(), mount, vpart_id( "washing_machine" ) ) >= 0 );
+        ccb::domains::vehicles::topology::remove_part( target,  target.part( machine ) );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  get_map(), mount, vpart_id( "washing_machine" ) ) >= 0 );
     }
     const int detergent = who.charges_of( itype_id( "detergent" ) );
     fixture.run( who, control_request( fixture, who, choice ) );
@@ -7952,7 +7958,7 @@ TEST_CASE( "owned_cooker_checks_power_and_resets_nested_food_progress",
     REQUIRE( target.add_item( get_map(), target.part( machine ), jar ) );
     const bool powered = GENERATE( false, true );
     if( !powered ) {
-        target.discharge_battery( get_map(), target.fuel_left( get_map(), itype_id( "battery" ) ) );
+        ccb::domains::vehicles::power_grid::discharge_battery( target,  get_map(), target.fuel_left( get_map(), itype_id( "battery" ) ) );
     }
     fixture.run( who, control_request( fixture, who, appliance_choice( who, target, machine, true ) ) );
     CHECK( target.part( machine ).enabled == powered );
@@ -8019,7 +8025,7 @@ TEST_CASE( "native_appliance_callback_uses_owned_command_and_stable_hardware_ide
     CHECK_FALSE( target.part( machine ).enabled );
     const bool removed = GENERATE( false, true );
     if( removed ) {
-        target.remove_part( target.part( machine ) );
+        ccb::domains::vehicles::topology::remove_part( target,  target.part( machine ) );
     }
     entries.front()._on_submit();
     CHECK( who.charges_of( itype_id( "detergent" ) ) == ( removed ? 10 : 5 ) );
@@ -8127,7 +8133,7 @@ TEST_CASE( "owned_faucet_transfer_revalidates_access_and_source_each_turn",
             bottle ) ) );
     REQUIRE( who.mind().activity );
     SECTION( "faucet removed" ) {
-        target.remove_part( target.part( tap ) );
+        ccb::domains::vehicles::topology::remove_part( target,  target.part( tap ) );
     }
     SECTION( "liquid replaced in same tank" ) {
         target.part( tank ).ammo_unset();
@@ -8173,7 +8179,7 @@ TEST_CASE( "owned_faucet_drinking_uses_remote_tank_and_only_operator_needs",
     save_reload_activity( who );
     const bool removed = GENERATE( false, true );
     if( removed ) {
-        target.remove_part( target.part( tap ) );
+        ccb::domains::vehicles::topology::remove_part( target,  target.part( tap ) );
     }
     const auto completed = finish_consumption( who, &fixture );
     const auto &step = completed.request;
@@ -8203,9 +8209,9 @@ TEST_CASE( "owned_vehicle_purification_is_atomic_and_replays_without_power_loss"
         REQUIRE( base->only_item().made_of( phase_id::SOLID ) );
     }
     const int cost = 100 * itype_id( "water_purifier" )->charges_to_use();
-    target.discharge_battery( get_map(), INT_MAX );
+    ccb::domains::vehicles::power_grid::discharge_battery( target,  get_map(), INT_MAX );
     const bool enough = GENERATE( false, true );
-    target.charge_battery( get_map(), enough ? cost : cost - 1 );
+    ccb::domains::vehicles::power_grid::charge_battery( target,  get_map(), enough ? cost : cost - 1 );
     const int battery = target.fuel_left( get_map(), itype_id( "battery" ) );
     REQUIRE( battery == ( enough ? cost : cost - 1 ) );
     const auto choice = water_choice( who, target, tool, tank, "purify" );
@@ -8281,7 +8287,7 @@ TEST_CASE( "native_faucet_menu_uses_readonly_queries_and_owned_drinking",
     CHECK( target.part( tank ).ammo_remaining() == 4 );
     const bool removed = GENERATE( false, true );
     if( removed ) {
-        target.remove_part( target.part( tap ) );
+        ccb::domains::vehicles::topology::remove_part( target,  target.part( tap ) );
     }
     entries[1]._on_submit();
     CHECK( static_cast<bool>( who.mind().activity ) == !removed );
@@ -8330,8 +8336,8 @@ vehicle_control_selection heating_choice( Character &who, vehicle &target,
     const int part = install_test_appliance( who, target, "veh_tools_kitchen" );
     auto &tools = target.get_tools( target.part( part ) );
     tools.emplace_back( itype_id( tool ), calendar::turn );
-    target.discharge_battery( get_map(), INT_MAX );
-    target.charge_battery( get_map(), 10000 );
+    ccb::domains::vehicles::power_grid::discharge_battery( target,  get_map(), INT_MAX );
+    ccb::domains::vehicles::power_grid::charge_battery( target,  get_map(), 10000 );
     auto choice = control_choice( who, target, "heating" );
     choice.position = target.abs_part_pos( target.part( part ) );
     choice.heating = vehicle_heating_selection{};
@@ -8427,7 +8433,7 @@ TEST_CASE( "mounted_heating_cancels_without_loss_when_inputs_or_access_change",
     }
     REQUIRE( index >= 0 );
     SECTION( "heater removed" ) {
-        target.remove_part( target.part( index ) );
+        ccb::domains::vehicles::topology::remove_part( target,  target.part( index ) );
     }
     SECTION( "installed tool replaced" ) {
         target.get_tools( target.part( index ) ).clear();
@@ -8437,7 +8443,7 @@ TEST_CASE( "mounted_heating_cancels_without_loss_when_inputs_or_access_change",
         who.setpos( get_map(), who.pos_bub() + tripoint_rel_ms( 5, 0, 0 ) );
     }
     SECTION( "power exhausted" ) {
-        target.discharge_battery( get_map(), INT_MAX );
+        ccb::domains::vehicles::power_grid::discharge_battery( target,  get_map(), INT_MAX );
     }
     SECTION( "selected portion disappeared" ) {
         food->charges = 0;
@@ -8730,8 +8736,8 @@ vehicle_control_selection mounted_repair_choice( Character &who, vehicle &target
     const int part = install_test_appliance( who, target, "veh_tools_workshop" );
     auto &tools = target.get_tools( target.part( part ) );
     tools.emplace_back( type );
-    target.discharge_battery( get_map(), INT_MAX );
-    target.charge_battery( get_map(), 10000 );
+    ccb::domains::vehicles::power_grid::discharge_battery( target,  get_map(), INT_MAX );
+    ccb::domains::vehicles::power_grid::charge_battery( target,  get_map(), 10000 );
     auto result = control_choice( who, target, "repair" );
     result.position = target.abs_part_pos( target.part( part ) );
     result.repair.emplace();
@@ -8941,7 +8947,7 @@ TEST_CASE( "mounted_repair_rechecks_hardware_access_and_materials_before_attempt
     SECTION( "removed hardware" ) {
         for( const vpart_reference &part : car.get_all_parts() ) {
             if( part.part().get_base().uid().get_value() == selected.repair->part ) {
-                car.remove_part( part.part() );
+                ccb::domains::vehicles::topology::remove_part( car,  part.part() );
                 break;
             }
         }
@@ -9241,7 +9247,7 @@ TEST_CASE( "owned_vehicle_tool_attachment_revalidates_item_rules_and_player_acce
         ++choice.toolstation->part_id;
     }
     SECTION( "station removed" ) {
-        target.remove_part( target.part( station ) );
+        ccb::domains::vehicles::topology::remove_part( target,  target.part( station ) );
     }
     SECTION( "attach and detach supplied together" ) {
         choice.toolstation->tool_id = tool->uid().get_value();
@@ -9288,7 +9294,7 @@ TEST_CASE( "owned_vehicle_tool_detachment_rejects_stale_or_foreign_hardware",
         choice.toolstation->tool_id = 0;
     }
     SECTION( "hardware removed" ) {
-        target.remove_part( target.part( station ) );
+        ccb::domains::vehicles::topology::remove_part( target,  target.part( station ) );
     }
     SECTION( "out of reach" ) {
         who.setpos( get_map(), who.pos_bub() + tripoint_rel_ms( 6, 0, 0 ) );
@@ -9338,7 +9344,7 @@ TEST_CASE( "vehicle_tool_menu_does_not_eject_items_before_an_explicit_detach",
     target.get_tools( target.part( station ) ).emplace_back( itype_id( "rock" ) );
     const int64_t identity = target.get_tools( target.part( station ) ).front().uid().get_value();
     veh_menu menu( target, "toolstation" );
-    target.build_interact_menu( menu, &get_map(), get_map().get_bub( target.abs_part_pos(
+    ccb::domains::vehicles::interaction::build_interact_menu( target,  menu, &get_map(), get_map().get_bub( target.abs_part_pos(
                 target.part( station ) ) ), false );
     REQUIRE( target.get_tools( target.part( station ) ).size() == 1 );
     CHECK( target.get_tools( target.part( station ) ).front().uid().get_value() == identity );
@@ -9382,14 +9388,14 @@ TEST_CASE( "mounted_towels_clean_only_the_operator_and_do_not_repeat_requests",
     who.add_effect( efftype_id( "slimed" ), 10_minutes );
     get_avatar().add_effect( efftype_id( "slimed" ), 10_minutes );
     const int host_moves = get_avatar().get_moves();
-    const int power = target.battery_left( get_map() );
+    const int power = ccb::domains::vehicles::power_grid::battery_left( target,  get_map() );
     const std::string request = control_request( fixture, who, choice );
     fixture.run( who, request );
     CHECK_FALSE( who.has_effect( efftype_id( "slimed" ) ) );
     CHECK( who.get_moves() == 50 );
     CHECK( get_avatar().has_effect( efftype_id( "slimed" ) ) );
     CHECK( get_avatar().get_moves() == host_moves );
-    CHECK( target.battery_left( get_map() ) == power );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( target,  get_map() ) == power );
     who.add_effect( efftype_id( "slimed" ), 10_minutes );
     const auto rng = rng_get_engine();
     fixture.run( who, request );
@@ -9407,18 +9413,18 @@ TEST_CASE( "mounted_weather_readings_charge_the_selected_vehicle_and_reach_the_o
     vehicle &target = electronic_vehicle( who );
     const int part = install_test_appliance( who, target, "veh_mobile_weather_station" );
     const auto choice = instant_tool_choice( who, target, part );
-    const int power = target.battery_left( get_map() );
+    const int power = ccb::domains::vehicles::power_grid::battery_left( target,  get_map() );
     REQUIRE( power > 1 );
     Messages::clear_messages();
     recipient.feedback.pending.clear();
     const auto request = control_request( fixture, who, choice );
     fixture.run( who, request );
-    CHECK( target.battery_left( get_map() ) == power - 1 );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( target,  get_map() ) == power - 1 );
     CHECK_FALSE( recipient.feedback.pending.empty() );
     CHECK( Messages::recent_messages( 10 ).empty() );
     CHECK( who.get_moves() == 100 );
     fixture.run( who, request );
-    CHECK( target.battery_left( get_map() ) == power - 1 );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( target,  get_map() ) == power - 1 );
 }
 
 TEST_CASE( "mounted_tools_reject_changed_hardware_access_and_forged_actions_before_effects",
@@ -9443,7 +9449,7 @@ TEST_CASE( "mounted_tools_reject_changed_hardware_access_and_forged_actions_befo
     } else if( failure == "action" ) {
         choice.action = "stop";
     } else if( failure == "removed" ) {
-        target.remove_part( target.part( part ) );
+        ccb::domains::vehicles::topology::remove_part( target,  target.part( part ) );
     } else if( failure == "distance" ) {
         who.setpos( get_map(), tripoint_bub_ms( 30, 30, 0 ) );
     } else if( failure == "locked" ) {
@@ -9451,14 +9457,14 @@ TEST_CASE( "mounted_tools_reject_changed_hardware_access_and_forged_actions_befo
     } else if( failure == "owner" ) {
         target.set_owner( faction_id( "no_faction" ) );
     } else if( failure == "power" ) {
-        target.discharge_battery( get_map(), target.battery_left( get_map() ) );
+        ccb::domains::vehicles::power_grid::discharge_battery( target,  get_map(), ccb::domains::vehicles::power_grid::battery_left( target,  get_map() ) );
     } else if( failure == "incorporeal" ) {
         who.add_effect( efftype_id( "incorporeal" ), 1_hours );
     }
     const auto rng = rng_get_engine();
-    const int power = target.battery_left( get_map() );
+    const int power = ccb::domains::vehicles::power_grid::battery_left( target,  get_map() );
     CHECK_FALSE( execute_vehicle_control( who, get_map(), choice ) );
-    CHECK( target.battery_left( get_map() ) == power );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( target,  get_map() ) == power );
     CHECK( who.get_moves() == 100 );
     CHECK_FALSE( who.mind().activity );
     CHECK( rng_get_engine() == rng );
@@ -9579,7 +9585,7 @@ TEST_CASE( "owned_sawing_preserves_progress_and_bills_the_selected_source_once",
     const auto choice = mounted_saw_choice( who, car );
     const bool mounted = GENERATE( false, true );
     const auto target = *choice.tool_use->target;
-    const int power = car.battery_left( get_map() );
+    const int power = ccb::domains::vehicles::power_grid::battery_left( car,  get_map() );
     const int personal = carried->ammo_remaining();
     const int host_moves = get_avatar().get_moves();
     const auto request = mounted ? control_request( fixture, who, choice ) : saw_request( fixture, who,
@@ -9596,7 +9602,7 @@ TEST_CASE( "owned_sawing_preserves_progress_and_bills_the_selected_source_once",
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK( who.mind().activity.moves_left < progress );
-    CHECK( car.battery_left( get_map() ) == power - ( mounted ? 1 : 0 ) );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == power - ( mounted ? 1 : 0 ) );
     CHECK( carried->ammo_remaining() == personal - ( mounted ? 0 : 1 ) );
     save_reload_activity( who );
     who.mind().activity.moves_left = 1;
@@ -9605,7 +9611,7 @@ TEST_CASE( "owned_sawing_preserves_progress_and_bills_the_selected_source_once",
     fixture.run( who, finish );
     CHECK_FALSE( who.mind().activity );
     CHECK( get_map().furn( get_map().get_bub( target ) ) == furn_str_id( "test_f_hacksaw1" ) );
-    CHECK( car.battery_left( get_map() ) == power - ( mounted ? 2 : 0 ) );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == power - ( mounted ? 2 : 0 ) );
     CHECK( carried->ammo_remaining() == personal - ( mounted ? 0 : 2 ) );
     const auto rng = rng_get_engine();
     fixture.run( who, finish );
@@ -9629,7 +9635,7 @@ TEST_CASE( "owned_sawing_cancels_stale_hardware_and_changed_targets_without_char
         for( const vpart_reference &part : car.get_all_parts() ) {
             if( part.part().get_base().uid().get_value() == choice.tool_use->part ) {
                 if( failure == "part" ) {
-                    car.remove_part( part.part() );
+                    ccb::domains::vehicles::topology::remove_part( car,  part.part() );
                 } else {
                     auto &tools = car.get_tools( part.part() );
                     tools.clear();
@@ -9646,13 +9652,13 @@ TEST_CASE( "owned_sawing_cancels_stale_hardware_and_changed_targets_without_char
     } else {
         car.is_locked = true;
     }
-    const int power = car.battery_left( get_map() );
+    const int power = ccb::domains::vehicles::power_grid::battery_left( car,  get_map() );
     const auto surface = get_map().furn( get_map().get_bub( *choice.tool_use->target ) );
     who.mind().activity.moves_left = 1;
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK_FALSE( who.mind().activity );
-    CHECK( car.battery_left( get_map() ) == power );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == power );
     CHECK( get_map().furn( get_map().get_bub( *choice.tool_use->target ) ) == surface );
 }
 
@@ -9678,20 +9684,20 @@ TEST_CASE( "owned_sawing_rebinds_resumed_work_between_portable_and_mounted_tools
     REQUIRE( who.mind().activity );
     CHECK( who.mind().activity.moves_left == remaining / 2 );
     save_reload_activity( who );
-    const int power = car.battery_left( get_map() );
+    const int power = ccb::domains::vehicles::power_grid::battery_left( car,  get_map() );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK( car.battery_left( get_map() ) == power - 1 );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == power - 1 );
     const int mounted_remaining = who.mind().activity.moves_left;
     fixture.run( who, fixture.request( who, "cancel" ) );
     who.set_moves( 100 );
     fixture.run( who, saw_request( fixture, who, target ) );
     REQUIRE( who.mind().activity );
     CHECK( who.mind().activity.moves_left == mounted_remaining * 2 );
-    const int after = car.battery_left( get_map() );
+    const int after = ccb::domains::vehicles::power_grid::battery_left( car,  get_map() );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK( car.battery_left( get_map() ) == after );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == after );
 }
 
 TEST_CASE( "mounted_sawing_does_not_keep_unpaid_progress_and_bills_all_fuel_pockets",
@@ -9704,24 +9710,24 @@ TEST_CASE( "mounted_sawing_does_not_keep_unpaid_progress_and_bills_all_fuel_pock
     const auto choice = mounted_saw_choice( who, car, "test_owned_multimag_saw" );
     fixture.run( who, control_request( fixture, who, choice ) );
     REQUIRE( who.mind().activity );
-    const int battery = car.battery_left( get_map() );
+    const int battery = ccb::domains::vehicles::power_grid::battery_left( car,  get_map() );
     const int fuel = car.fuel_left( get_map(), itype_id( "gasoline" ) );
     who.set_moves( 100 );
     const auto step = fixture.request( who, "step" );
     fixture.run( who, step );
-    CHECK( car.battery_left( get_map() ) == battery - 2 );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == battery - 2 );
     CHECK( car.fuel_left( get_map(), itype_id( "gasoline" ) ) == fuel - 5 );
     const int progress = who.mind().activity.moves_left;
     fixture.run( who, step );
     CHECK( who.mind().activity.moves_left == progress );
-    car.discharge_battery( get_map(), car.battery_left( get_map() ) );
+    ccb::domains::vehicles::power_grid::discharge_battery( car,  get_map(), ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK_FALSE( who.mind().activity );
     REQUIRE_FALSE( who.mind().backlog.empty() );
     CHECK( who.mind().backlog.front().moves_left == progress );
     CHECK( car.fuel_left( get_map(), itype_id( "gasoline" ) ) == fuel - 5 );
-    car.charge_battery( get_map(), 100 );
+    ccb::domains::vehicles::power_grid::charge_battery( car,  get_map(), 100 );
     who.set_moves( 100 );
     fixture.run( who, control_request( fixture, who, choice ) );
     REQUIRE( who.mind().activity );
@@ -9792,14 +9798,14 @@ TEST_CASE( "legacy_saw_saves_acquire_owned_sources_and_resume_saved_progress",
     who.mind().activity = player_activity( *actor );
     who.mind().activity.moves_total = 1000;
     who.mind().activity.moves_left = 500;
-    const int power = car.battery_left( get_map() );
+    const int power = ccb::domains::vehicles::power_grid::battery_left( car,  get_map() );
     if( !already_paused ) {
         who.set_moves( 100 );
         who.mind().activity.do_turn( who );
         REQUIRE( who.mind().activity );
         CHECK( who.mind().activity.exertion_level() == LIGHT_EXERCISE );
     }
-    CHECK( car.battery_left( get_map() ) == power - ( mounted && !already_paused ? 1 : 0 ) );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == power - ( mounted && !already_paused ? 1 : 0 ) );
     const int remaining = who.mind().activity.moves_left;
     who.cancel_activity();
     who.set_moves( 100 );
@@ -9895,10 +9901,10 @@ struct owned_turret_fixture : vehicle_control_fixture {
                                          tripoint_bub_ms( 60, 60, 0 ), direction, 0,
                                          veh_spawn_status::PRISTINE, false, true );
         REQUIRE( car );
-        REQUIRE( car->install_part( here, point_rel_ms::zero, vpart_id( "controls" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(car),  here, point_rel_ms::zero, vpart_id( "controls" ) ) >= 0 );
         car->set_owner( who.get_faction()->id );
         car->is_locked = false;
-        car->charge_battery( here, 1000, false );
+        ccb::domains::vehicles::power_grid::charge_battery( *(car),  here, 1000, false );
         who.setpos( here, car->bub_part_pos( here, 0 ) );
         who.set_moves( 100 );
         return *car;
@@ -9906,9 +9912,9 @@ struct owned_turret_fixture : vehicle_control_fixture {
     int install( vehicle &car, const point_rel_ms &mount = point_rel_ms::zero ) {
         map &here = get_map();
         if( mount != point_rel_ms::zero ) {
-            REQUIRE( car.install_part( here, mount, vpart_id( "turret_mount" ) ) >= 0 );
+            REQUIRE( ccb::domains::vehicles::topology::install_part( car,  here, mount, vpart_id( "turret_mount" ) ) >= 0 );
         }
-        const int index = car.install_part( here, mount, vpart_id( "turret_test_multimag_turret_gun" ) );
+        const int index = ccb::domains::vehicles::topology::install_part( car,  here, mount, vpart_id( "turret_test_multimag_turret_gun" ) );
         REQUIRE( index >= 0 );
         item gun( car.part( index ).get_base() );
         gun.faults.clear();
@@ -9918,7 +9924,7 @@ struct owned_turret_fixture : vehicle_control_fixture {
         REQUIRE( gun.put_in( magazine, pocket_type::MAGAZINE_WELL ).success() );
         car.part( index ).set_base( std::move( gun ) );
         car.part( index ).enabled = false;
-        REQUIRE( car.turret_query( car.part( index ) ).query() == turret_data::status::ready );
+        REQUIRE( ccb::domains::vehicles::interaction::turret_query( car,  car.part( index ) ).query() == turret_data::status::ready );
         return index;
     }
     vehicle_control_selection choice( Character &who, vehicle &car, int index,
@@ -9945,7 +9951,7 @@ TEST_CASE( "owned_turret_configuration_is_explicit_and_does_not_take_another_dri
     npc &who = fixture.remote();
     vehicle &car = fixture.rig( who );
     const int index = fixture.install( car );
-    const int control = car.install_part( get_map(), point_rel_ms::zero,
+    const int control = ccb::domains::vehicles::topology::install_part( car,  get_map(), point_rel_ms::zero,
                                           vpart_id( "controls_turret" ) );
     REQUIRE( control >= 0 );
     avatar &driver = get_avatar();
@@ -9994,21 +10000,21 @@ TEST_CASE( "owned_console_turrets_bill_the_operator_and_selected_vehicle_once",
     get_avatar().set_mutation( trait_id( "GUNSHY" ) );
     get_avatar().set_moves( 321 );
     const auto host_target = get_avatar().mind().last_target_pos;
-    const int battery = car.battery_left( get_map() );
+    const int battery = ccb::domains::vehicles::power_grid::battery_left( car,  get_map() );
     const auto wire = control_request( fixture, who, choice );
     fixture.run( who, wire );
     CHECK( who.get_moves() == 0 );
     const int consumed = 15 - car.part( first ).get_base().ammo_remaining() +
                          ( second < 0 ? 0 : 15 - car.part( second ).get_base().ammo_remaining() );
     REQUIRE( consumed > 0 );
-    CHECK( battery - car.battery_left( get_map() ) == consumed * 5 );
+    CHECK( battery - ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == consumed * 5 );
     CHECK( car.part( first ).target.first == car.part( first ).target.second );
     CHECK( get_avatar().get_moves() == 321 );
     CHECK( get_avatar().mind().last_target_pos == host_target );
     const auto rng = rng_get_engine();
-    const int after = car.battery_left( get_map() );
+    const int after = ccb::domains::vehicles::power_grid::battery_left( car,  get_map() );
     fixture.run( who, wire );
-    CHECK( car.battery_left( get_map() ) == after );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == after );
     CHECK( rng_get_engine() == rng );
 }
 
@@ -10025,7 +10031,7 @@ TEST_CASE( "owned_direct_turret_fire_uses_the_shooters_selected_mode_and_native_
     car.is_locked = true;
     const int host_moves = get_avatar().get_moves();
     const double host_recoil = get_avatar().body_state().recoil;
-    const int battery = car.battery_left( get_map() );
+    const int battery = ccb::domains::vehicles::power_grid::battery_left( car,  get_map() );
     const auto rng = rng_get_engine();
     REQUIRE( valid_vehicle_turret_control( who, get_map(), car, *choice.turret ) );
     CHECK( rng_get_engine() == rng );
@@ -10035,7 +10041,7 @@ TEST_CASE( "owned_direct_turret_fire_uses_the_shooters_selected_mode_and_native_
     CHECK( ccb::domains::items::gun_get_mode_id( car.part( index ).get_base() ) == gun_mode_id( "BURST" ) );
     const int consumed = 15 - car.part( index ).get_base().ammo_remaining();
     REQUIRE( consumed > 0 );
-    CHECK( battery - car.battery_left( get_map() ) == consumed * 5 );
+    CHECK( battery - ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == consumed * 5 );
     CHECK( get_avatar().get_moves() == host_moves );
     CHECK( get_avatar().body_state().recoil == host_recoil );
     CHECK_FALSE( who.has_effect( efftype_id( "on_roof" ) ) );
@@ -10050,7 +10056,7 @@ TEST_CASE( "owned_automatic_turret_override_schedules_native_fire_without_firing
     const int index = fixture.install( car );
     car.part( index ).enabled = true;
     auto choice = fixture.choice( who, car, index, "aim_auto" );
-    const int battery = car.battery_left( get_map() );
+    const int battery = ccb::domains::vehicles::power_grid::battery_left( car,  get_map() );
     const auto rng = rng_get_engine();
     REQUIRE( valid_vehicle_turret_control( who, get_map(), car, *choice.turret ) );
     CHECK( car.part( index ).target.second != *choice.turret->target );
@@ -10058,10 +10064,10 @@ TEST_CASE( "owned_automatic_turret_override_schedules_native_fire_without_firing
     fixture.run( who, control_request( fixture, who, choice ) );
     CHECK( who.get_moves() == 0 );
     CHECK( car.part( index ).target.second == *choice.turret->target );
-    CHECK( car.battery_left( get_map() ) == battery );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == battery );
     CHECK( car.part( index ).get_base().ammo_remaining() == 15 );
-    REQUIRE( car.automatic_fire_turret( car.part( index ) ) > 0 );
-    CHECK( car.battery_left( get_map() ) < battery );
+    REQUIRE( ccb::domains::vehicles::interaction::automatic_fire_turret( car,  car.part( index ) ) > 0 );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) < battery );
     CHECK( car.part( index ).target.first == car.part( index ).target.second );
 }
 
@@ -10096,19 +10102,19 @@ TEST_CASE( "owned_turret_rejects_stale_hardware_targets_roles_and_resources_befo
     } else if( fault == "duplicate" ) {
         choice.turret->turrets.push_back( selected );
     } else if( fault == "power" ) {
-        car.discharge_battery( get_map(), car.battery_left( get_map() ) );
+        ccb::domains::vehicles::power_grid::discharge_battery( car,  get_map(), ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) );
     } else if( fault == "trait" ) {
         who.set_mutation( trait_id( "BRAWLER" ) );
     } else if( fault == "automatic" ) {
         car.part( index ).enabled = true;
     }
     const auto rng = rng_get_engine();
-    const int battery = car.battery_left( get_map() );
+    const int battery = ccb::domains::vehicles::power_grid::battery_left( car,  get_map() );
     const auto previous_target = car.part( index ).target;
     CHECK_FALSE( execute_vehicle_control( who, get_map(), choice ) );
     CHECK( rng_get_engine() == rng );
     CHECK( who.get_moves() == 100 );
-    CHECK( car.battery_left( get_map() ) == battery );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == battery );
     CHECK( car.part( index ).get_base().ammo_remaining() == 15 );
     CHECK( car.part( index ).target == previous_target );
 }
@@ -10146,7 +10152,7 @@ TEST_CASE( "client_turret_choices_do_not_fire_or_change_live_modes_ammo_and_targ
     const int index = fixture.install( car );
     auto choice = fixture.choice( who, car, index, "fire_direct" );
     choice.turret->turrets.front().mode = gun_mode_id( "BURST" );
-    const int battery = car.battery_left( get_map() );
+    const int battery = ccb::domains::vehicles::power_grid::battery_left( car,  get_map() );
     const auto previous_target = car.part( index ).target;
     const auto rng = rng_get_engine();
     REQUIRE( valid_vehicle_turret_control( who, get_map(), car, *choice.turret ) );
@@ -10157,7 +10163,7 @@ TEST_CASE( "client_turret_choices_do_not_fire_or_change_live_modes_ammo_and_targ
     // The local input grant waits for the server; turret costs are not applied locally.
     CHECK( who.get_moves() == 0 );
     who.mind().activity.do_turn( who );
-    CHECK( car.battery_left( get_map() ) == battery );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == battery );
     CHECK( car.part( index ).get_base().ammo_remaining() == 15 );
     CHECK( ccb::domains::items::gun_get_mode_id( car.part( index ).get_base() ) == gun_mode_id( "DEFAULT" ) );
     CHECK( car.part( index ).target == previous_target );
@@ -10174,14 +10180,14 @@ TEST_CASE( "owned_turret_preview_preserves_rotated_mount_range_without_changing_
     const int index = fixture.install( car, point_rel_ms( 1, 0 ) );
     who.setpos( get_map(), car.bub_part_pos( get_map(), index ) );
     auto choice = fixture.choice( who, car, index, "fire_direct" );
-    const auto data = car.turret_query( car.part( index ) );
+    const auto data = ccb::domains::vehicles::interaction::turret_query( car,  car.part( index ) );
     choice.turret->target = who.pos_abs() + tripoint( data.range(), 0, 0 );
     REQUIRE( data.in_range( *choice.turret->target ) );
     const auto rng = rng_get_engine();
-    const int battery = car.battery_left( get_map() );
+    const int battery = ccb::domains::vehicles::power_grid::battery_left( car,  get_map() );
     REQUIRE( valid_vehicle_turret_control( who, get_map(), car, *choice.turret ) );
     CHECK( rng_get_engine() == rng );
-    CHECK( car.battery_left( get_map() ) == battery );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == battery );
     CHECK( car.part( index ).get_base().ammo_remaining() == 15 );
 }
 
@@ -10195,10 +10201,10 @@ TEST_CASE( "owned_console_target_on_the_turret_mount_preserves_native_no_shot_be
     who.setpos( get_map(), who.pos_bub() + tripoint_rel_ms( 1, 0, 0 ) );
     auto choice = fixture.choice( who, car, index, "aim_single" );
     choice.turret->target = choice.turret->turrets.front().position;
-    const int battery = car.battery_left( get_map() );
+    const int battery = ccb::domains::vehicles::power_grid::battery_left( car,  get_map() );
     REQUIRE( execute_vehicle_control( who, get_map(), choice ) );
     CHECK( who.get_moves() == 0 );
-    CHECK( car.battery_left( get_map() ) == battery );
+    CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == battery );
     CHECK( car.part( index ).get_base().ammo_remaining() == 15 );
     CHECK( car.part( index ).target.first == car.part( index ).target.second );
 }
@@ -10215,7 +10221,7 @@ struct owned_harness_fixture : vehicle_control_fixture {
                                 0_degrees, 0, veh_spawn_status::PRISTINE, false, true );
         REQUIRE( car );
         car->set_owner( who.get_faction()->id );
-        harness = car->install_part( here, point_rel_ms( -1, 0 ), vpart_id( "yoke_harness" ) );
+        harness = ccb::domains::vehicles::topology::install_part( *(car),  here, point_rel_ms( -1, 0 ), vpart_id( "yoke_harness" ) );
         REQUIRE( harness >= 0 );
         ccb::domains::maps::add_vehicle_to_cache( here,  car );
         who.setpos( here, car->bub_part_pos( here, harness ) + tripoint_rel_ms( 0, 1, 0 ) );
@@ -11168,7 +11174,7 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
     }
     SECTION( "cart replaced at the old handhold" ) {
         deliver = false;
-        cart->precalc_mounts( 1, 0_degrees, point_rel_ms::zero );
+        ccb::domains::vehicles::topology::precalc_mounts( *(cart),  1, 0_degrees, point_rel_ms::zero );
         REQUIRE( ccb::domains::maps::displace_vehicle( here,  *cart, tripoint_rel_ms( 10, 0, 0 ) ) );
         live_hold += tripoint( 10, 0, 0 );
         replacement = here.add_vehicle( vproto_id( "test_shopping_cart" ), source, 0_degrees, 0,
@@ -11187,7 +11193,7 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
     SECTION( "the held cart already contains the batch at its destination" ) {
         deliver = false; // Finish in the cargo, without creating a ground copy.
         REQUIRE( ccb::domains::character::grab_matches( who,  here ) );
-        cart->precalc_mounts( 1, cart->face.dir(), cart->pivot_point( here ) );
+        ccb::domains::vehicles::topology::precalc_mounts( *(cart),  1, cart->face.dir(), ccb::domains::vehicles::kinematics::pivot_point( *(cart),  here ) );
         REQUIRE( ccb::domains::maps::displace_vehicle( here,  *cart, tripoint_rel_ms( 4, 0, 0 ) ) );
         live_hold = destination;
         who.setpos( here, destination + tripoint::west, false );
@@ -11237,7 +11243,7 @@ TEST_CASE( "saved_vehicle_item_locations_follow_identity_after_a_cart_moves",
     location.serialize( out );
     bool exists = true;
     SECTION( "the old cell now contains a different cart" ) {
-        cart->precalc_mounts( 1, 0_degrees, point_rel_ms::zero );
+        ccb::domains::vehicles::topology::precalc_mounts( *(cart),  1, 0_degrees, point_rel_ms::zero );
         REQUIRE( ccb::domains::maps::displace_vehicle( here,  *cart, tripoint_rel_ms( 3, 0, 0 ) ) );
         REQUIRE( here.add_vehicle( vproto_id( "test_shopping_cart" ), source, 0_degrees, 0,
                                    veh_spawn_status::UNDAMAGED ) );
@@ -11914,8 +11920,8 @@ TEST_CASE( "vehicle_zone_edits_resolve_exact_cargo_and_do_not_replay_creation",
     SECTION( "same-position replacement rejected" ) {
         const vpart_id part_type = car.part( cargo_index ).info().id;
         const point_rel_ms mount = car.part( cargo_index ).mount;
-        car.remove_part( car.part( cargo_index ) );
-        const int replacement = car.install_part( here, mount, part_type );
+        ccb::domains::vehicles::topology::remove_part( car,  car.part( cargo_index ) );
+        const int replacement = ccb::domains::vehicles::topology::install_part( car,  here, mount, part_type );
         REQUIRE( replacement >= 0 );
         REQUIRE( car.part( replacement ).get_base().uid().get_value() != part_id );
         CHECK_FALSE( zone_edit_session::apply( who, manager, batch ) );
@@ -12188,10 +12194,10 @@ TEST_CASE( "vehicle_work_keeps_exact_vehicle_and_part_identity_across_save_and_r
                                             veh_spawn_status::UNDAMAGED );
         REQUIRE( result );
         result->set_owner( who.get_faction_id() );
-        REQUIRE( result->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-        REQUIRE( result->install_part( here, point_rel_ms( 1, 0 ), vpart_id( "frame" ) ) >= 0 );
-        REQUIRE( result->install_part( here, point_rel_ms::zero, tank_type ) >= 0 );
-        REQUIRE( result->install_part( here, point_rel_ms( 1, 0 ), tank_type ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(result),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(result),  here, point_rel_ms( 1, 0 ), vpart_id( "frame" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(result),  here, point_rel_ms::zero, tank_type ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(result),  here, point_rel_ms( 1, 0 ), tank_type ) >= 0 );
         result->refresh();
         ccb::domains::maps::add_vehicle_to_cache( here,  result );
         return result;
@@ -12210,14 +12216,14 @@ TEST_CASE( "vehicle_work_keeps_exact_vehicle_and_part_identity_across_save_and_r
     save_reload_activity( who );
     bool should_refill = false;
     SECTION( "earlier_part_removed_and_indexes_compacted" ) {
-        target->remove_part( target->part( original_index - 1 ) );
-        target->part_removal_cleanup( here );
+        ccb::domains::vehicles::topology::remove_part( *(target),  target->part( original_index - 1 ) );
+        ccb::domains::vehicles::topology::part_removal_cleanup( *(target),  here );
         should_refill = true;
     }
     SECTION( "selected_part_replaced_with_same_type" ) {
-        target->remove_part( target->part( original_index ) );
-        target->part_removal_cleanup( here );
-        REQUIRE( target->install_part( here, point_rel_ms( 1, 0 ), tank_type ) >= 0 );
+        ccb::domains::vehicles::topology::remove_part( *(target),  target->part( original_index ) );
+        ccb::domains::vehicles::topology::part_removal_cleanup( *(target),  here );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms( 1, 0 ), tank_type ) >= 0 );
         target->refresh();
         ccb::domains::maps::add_vehicle_to_cache( here,  target );
     }
@@ -12811,7 +12817,7 @@ TEST_CASE( "grab_vehicle_choice_rejects_replacement_at_the_same_tile",
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh );
         veh->set_owner( who.get_faction_id() );
-        REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
         veh->refresh();
         ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         return veh;
@@ -12989,7 +12995,7 @@ TEST_CASE( "native_vehicle_drag_bills_and_moves_the_actual_operator_object",
                                         veh_spawn_status::UNDAMAGED );
     REQUIRE( target );
     target->set_owner( who.get_faction_id() );
-    REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
     target->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  target );
     const auto identity = target->uid().get_value();
@@ -13022,7 +13028,7 @@ TEST_CASE( "continued_vehicle_drag_keeps_the_saved_vehicle_and_part_identity",
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh );
         veh->set_owner( who.get_faction_id() );
-        REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
         veh->refresh();
         ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         return veh;
@@ -13281,8 +13287,8 @@ TEST_CASE( "vehicle_loaded_furniture_uses_the_same_saved_activity_and_operator",
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
     veh->set_owner( who.get_faction_id() );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int part = veh->install_part( here, point_rel_ms::zero, vpart_id( "trunk" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    const int part = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "trunk" ) );
     REQUIRE( part >= 0 );
     item base = veh->part( part ).get_base();
     base.set_var( "tied_down_furniture", "f_chair" );
@@ -13325,8 +13331,8 @@ TEST_CASE( "furniture_hold_follows_loading_and_unloading_across_consecutive_step
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
     veh->set_owner( who.get_faction_id() );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int trunk = veh->install_part( here, point_rel_ms::zero, vpart_id( "trunk" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    const int trunk = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "trunk" ) );
     REQUIRE( trunk >= 0 );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
@@ -13973,8 +13979,8 @@ TEST_CASE( "vehicle_ladder_requests_bind_the_part_and_recompute_the_descent",
     vehicle *veh = here.add_vehicle( vproto_id( "none" ), origin, 0_degrees, 0,
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int part = veh->install_part( here, point_rel_ms::zero, vpart_id( "ladder_3" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    const int part = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "ladder_3" ) );
     REQUIRE( part >= 0 );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
@@ -13994,10 +14000,10 @@ TEST_CASE( "vehicle_ladder_requests_bind_the_part_and_recompute_the_descent",
         accepted = true;
     }
     SECTION( "part replaced at the same mount" ) {
-        veh->remove_part( veh->part( part ) );
+        ccb::domains::vehicles::topology::remove_part( *(veh),  veh->part( part ) );
         REQUIRE( veh->part( part ).removed );
-        veh->part_removal_cleanup( here );
-        REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "ladder_3" ) ) >= 0 );
+        ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "ladder_3" ) ) >= 0 );
         veh->refresh();
         ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     }
@@ -15935,8 +15941,8 @@ TEST_CASE( "owned_item_moving_conserves_charges_and_uses_the_selected_cargo_afte
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
     veh->set_owner( who.get_faction_id() );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int trunk = veh->install_part( here, point_rel_ms::zero, vpart_id( "trunk" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    const int trunk = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "trunk" ) );
     REQUIRE( trunk >= 0 );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
@@ -20211,9 +20217,9 @@ TEST_CASE( "owned_vehicle_refill_preserves_the_selected_tank_and_liquid_through_
                                         veh_spawn_status::UNDAMAGED );
     REQUIRE( target );
     target->set_owner( who );
-    REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
     const vpart_id tank_type( "tank_test" );
-    const int tank_index = target->install_part( here, point_rel_ms::zero, tank_type );
+    const int tank_index = ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, tank_type );
     REQUIRE( tank_index >= 0 );
     ccb::domains::maps::add_vehicle_to_cache( here,  target );
 
@@ -20285,9 +20291,9 @@ TEST_CASE( "owned_vehicle_install_rechecks_native_requirements_and_times_work_on
     REQUIRE( target );
     target->set_owner( who );
     const vpart_id frame( "frame" );
-    REQUIRE( target->install_part( here, point_rel_ms::zero, frame ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, frame ) >= 0 );
     if( deck != 0 ) {
-        REQUIRE( target->install_part( here, tripoint_rel_ms::above, frame ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, tripoint_rel_ms::above, frame ) >= 0 );
         const tripoint_bub_ms upstairs = who.pos_bub() + tripoint::above;
         here.ter_set( upstairs, ter_id( "t_floor" ) );
         who.setpos( here, upstairs, false );
@@ -20298,7 +20304,7 @@ TEST_CASE( "owned_vehicle_install_rechecks_native_requirements_and_times_work_on
     selection.action = VEHICLE_INSTALL;
     selection.origin = who.pos_abs();
     selection.mount = tripoint_rel_ms( 1, 0, deck );
-    selection.position = target->mount_to_tripoint_abs( selection.mount );
+    selection.position = ccb::domains::vehicles::topology::mount_to_tripoint_abs( *(target),  selection.mount );
     here.ter_set( here.get_bub( selection.position ), ter_id( "t_floor" ) );
     selection.vehicle_uid = target->uid().get_value();
     selection.owner = target->get_owner();
@@ -20333,7 +20339,7 @@ TEST_CASE( "owned_vehicle_install_rechecks_native_requirements_and_times_work_on
     CHECK( target->parts_at_relative( wrong_deck.mount, false ).empty() );
 
     const vpart_id board( "board" );
-    const int index = target->install_part( here, selection.mount, board );
+    const int index = ccb::domains::vehicles::topology::install_part( *(target),  here, selection.mount, board );
     REQUIRE( index >= 0 );
     const std::string old_variant = target->part( index ).variant;
     selection.action = VEHICLE_SHAPE;
@@ -20366,7 +20372,7 @@ TEST_CASE( "vehicle_management_changes_only_the_authenticated_vehicle_and_actor_
                                         veh_spawn_status::UNDAMAGED );
     REQUIRE( target );
     target->set_owner( who );
-    const int frame = target->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) );
+    const int frame = ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "frame" ) );
     REQUIRE( frame >= 0 );
     ccb::domains::maps::add_vehicle_to_cache( here,  target );
 
@@ -20407,7 +20413,7 @@ TEST_CASE( "vehicle_management_changes_only_the_authenticated_vehicle_and_actor_
     }
 
     SECTION( "solid fuel is taken once and delivered to the requesting actor" ) {
-        const int bunker = target->install_part( here, point_rel_ms::zero, vpart_id( "fuel_bunker" ) );
+        const int bunker = ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "fuel_bunker" ) );
         REQUIRE( bunker >= 0 );
         const itype_id fuel( "charcoal" );
         REQUIRE( target->part( bunker ).ammo_set( fuel, 50 ) == 50 );
@@ -20443,7 +20449,7 @@ vehicle *make_unconnected_appliance( Character &who, map &here, const tripoint_b
     if( wiring ) {
         veh->add_tag( "WIRING" );
     }
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "ap_standing_lamp" ) ) == 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "ap_standing_lamp" ) ) == 0 );
     veh->set_owner( who );
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     return veh;
@@ -20667,7 +20673,7 @@ TEST_CASE( "owned_tow_cable_uses_two_current_parts_and_the_selected_towing_direc
         vehicle *veh = here.add_vehicle( vproto_id( "none" ), pos, 0_degrees, 0,
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh );
-        REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) == 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) == 0 );
         veh->set_owner( who );
         ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         return veh;
@@ -20816,8 +20822,8 @@ TEST_CASE( "owned_vehicle_siphon_uses_the_original_liquid_and_a_live_hose_after_
                                         veh_spawn_status::UNDAMAGED );
     REQUIRE( target );
     target->set_owner( who );
-    REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int tank = target->install_part( here, point_rel_ms::zero, vpart_id( "tank_test" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    const int tank = ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "tank_test" ) );
     REQUIRE( tank >= 0 );
     const itype_id gasoline( "gasoline" );
     REQUIRE( target->part( tank ).ammo_set( gasoline, 300 ) == 300 );
@@ -20889,8 +20895,8 @@ TEST_CASE( "owned_vehicle_siphon_drinks_once_from_the_selected_tank_after_save",
                                         veh_spawn_status::UNDAMAGED );
     REQUIRE( target );
     target->set_owner( who );
-    REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "tank_test" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "tank_test" ) ) >= 0 );
     const itype_id clean_water( "water_clean" );
     const int tank = test_water_tank( *target, clean_water );
     ccb::domains::maps::add_vehicle_to_cache( here,  target );
@@ -20948,8 +20954,8 @@ TEST_CASE( "replicated_tank_deltas_keep_liquid_identity_for_the_next_sip",
     vehicle *target = here.add_vehicle( vproto_id( "none" ), position, 0_degrees, 0,
                                         veh_spawn_status::UNDAMAGED );
     REQUIRE( target );
-    REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int tank = target->install_part( here, point_rel_ms::zero, vpart_id( "tank_test" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    const int tank = ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "tank_test" ) );
     REQUIRE( tank >= 0 );
     REQUIRE( test_water_tank( *target ) == tank );
     target->refresh();
@@ -20995,9 +21001,9 @@ TEST_CASE( "owned_vehicle_mending_requires_the_selected_fault_part_and_resources
                                      0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
     veh->set_owner( who );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
     const vpart_id engine( "engine_v6" );
-    int part = veh->install_part( here, point_rel_ms::zero, engine );
+    int part = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, engine );
     REQUIRE( part >= 0 );
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     const fault_id fault( "fault_engine_belt_drive" );
@@ -21054,10 +21060,10 @@ TEST_CASE( "owned_vehicle_mending_requires_the_selected_fault_part_and_resources
         has_belt = false;
     }
     SECTION( "replacement part at the original mount" ) {
-        veh->remove_part( veh->part( part ) );
+        ccb::domains::vehicles::topology::remove_part( *(veh),  veh->part( part ) );
         REQUIRE( veh->part( part ).removed );
-        veh->part_removal_cleanup( here );
-        part = veh->install_part( here, point_rel_ms::zero, engine );
+        ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
+        part = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, engine );
         REQUIRE( part >= 0 );
         ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         target = veh->part_base( part );

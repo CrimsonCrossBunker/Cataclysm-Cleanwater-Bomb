@@ -30,6 +30,8 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 using efficiency_stat = statistics<int>;
 
@@ -209,7 +211,7 @@ static int test_efficiency( const vproto_id &veh_id, int &expected_mass,
         vp.part().ammo_consume( vp.part().ammo_remaining( ), &here, vp.pos_bub( here ) );
     }
     for( const vpart_reference &vp : veh.get_avail_parts( "OPENABLE" ) ) {
-        veh.close( here, vp.part_index() );
+        ccb::domains::vehicles::interaction::close( veh,  here, vp.part_index() );
     }
 
     veh.refresh_insides();
@@ -218,7 +220,7 @@ static int test_efficiency( const vproto_id &veh_id, int &expected_mass,
         CHECK( to_gram( veh.total_mass( here ) ) == expected_mass );
     }
     expected_mass = to_gram( veh.total_mass( here ) );
-    veh.check_falling_or_floating();
+    ccb::domains::vehicles::kinematics::check_falling_or_floating( veh );
     REQUIRE( !veh.is_in_water() );
     const auto &starting_fuel = set_vehicle_fuel( veh, fuel_level );
     // This is ugly, but improves accuracy: compare the result of fuel approx function
@@ -231,7 +233,7 @@ static int test_efficiency( const vproto_id &veh_id, int &expected_mass,
     veh.engine_on = true;
 
     const int sign = in_reverse ? -1 : 1;
-    const int target_velocity = sign * std::min( 50 * 100, veh.safe_ground_velocity( here, false ) );
+    const int target_velocity = sign * std::min( 50 * 100, ccb::domains::vehicles::kinematics::safe_ground_velocity( veh,  here, false ) );
     veh.cruise_velocity = target_velocity;
     // If we aren't testing repeated cold starts, start the vehicle at cruising velocity.
     // Otherwise changing the amount of fuel in the tank perturbs the test results.
@@ -246,7 +248,7 @@ static int test_efficiency( const vproto_id &veh_id, int &expected_mass,
     while( veh.engine_on && veh.safe_velocity( here ) > 0 && cycles_left > 0 ) {
         cycles_left--;
         ccb::domains::maps::vehmove( here );
-        veh.idle( here, true );
+        ccb::domains::vehicles::kinematics::idle( veh,  here, true );
         // If the vehicle starts skidding, the effects become random and test is RUINED
         REQUIRE( !veh.skidding );
         for( const tripoint_abs_ms &pos : veh.get_points() ) {

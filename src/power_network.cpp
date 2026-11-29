@@ -6,6 +6,7 @@
 #include "json.h"
 #include "units.h"
 #include "vehicle.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 void power_network_node::serialize( JsonOut &json ) const
 {
@@ -81,11 +82,11 @@ static power_network_node make_node_from_vehicle( const vehicle &veh )
 {
     power_network_node node;
     node.position = veh.pos_abs();
-    node.rated_solar = veh.rated_solar_epower();
-    node.rated_wind = veh.rated_wind_epower();
-    node.rated_water = veh.rated_water_epower();
-    node.rated_consumption = veh.total_accessory_epower();
-    auto [remaining, capacity] = veh.battery_power_level();
+    node.rated_solar = ccb::domains::vehicles::power_grid::rated_solar_epower( veh );
+    node.rated_wind = ccb::domains::vehicles::power_grid::rated_wind_epower( veh );
+    node.rated_water = ccb::domains::vehicles::power_grid::rated_water_epower( veh );
+    node.rated_consumption = ccb::domains::vehicles::power_grid::total_accessory_epower( veh );
+    auto [remaining, capacity] = ccb::domains::vehicles::power_grid::battery_power_level( veh );
     node.battery_capacity_kJ = capacity;
 
     return node;

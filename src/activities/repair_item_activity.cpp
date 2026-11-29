@@ -25,6 +25,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
 
@@ -89,7 +91,7 @@ struct weldrig_hack {
                       mag.typeId().str(), pseudo.typeId().str() );
             return null_item_reference();
         }
-        pseudo.ammo_set( itype_battery, part->vehicle().drain( here, itype_battery,
+        pseudo.ammo_set( itype_battery, ccb::domains::vehicles::fuel::drain( part->vehicle(),  here, itype_battery,
                 ccb::domains::items::ammo_capacity( pseudo,  ammo_battery ),
                 return_true<vehicle_part &>, false ) );
         return pseudo;
@@ -101,7 +103,7 @@ struct weldrig_hack {
         }
 
         map &here = get_map();
-        part->vehicle().charge_battery( here, pseudo.ammo_remaining(), false );
+        ccb::domains::vehicles::power_grid::charge_battery( part->vehicle(),  here, pseudo.ammo_remaining(), false );
     }
 
     ~weldrig_hack() {

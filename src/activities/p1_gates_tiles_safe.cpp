@@ -51,6 +51,7 @@
 #include "vpart_range.h"
 #include "weather_type.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const furn_str_id furn_f_crate_o( "f_crate_o" );
 static const furn_str_id furn_f_safe_c( "f_safe_c" );
@@ -213,16 +214,16 @@ void close_tile_activity_actor::start( player_activity &act, Character &who )
         // There is a vehicle part here; see if it has anything that can be closed
         vehicle *const veh = &vp->vehicle();
         const int vpart = vp->part_index();
-        closed_vehicle_part = veh->next_part_to_close( vpart,
+        closed_vehicle_part = ccb::domains::vehicles::interaction::next_part_to_close( *(veh),  vpart,
             veh_pointer_or_null( here.veh_at( who.pos_bub() ) ) != veh );
-        const int inside_closable = veh->next_part_to_close( vpart );
-        const int openable = veh->next_part_to_open( vpart );
+        const int inside_closable = ccb::domains::vehicles::interaction::next_part_to_close( *(veh),  vpart );
+        const int openable = ccb::domains::vehicles::interaction::next_part_to_open( *(veh),  vpart );
         if( closed_vehicle_part >= 0 ) {
             if( !veh->handle_potential_theft( who ) ) {
                 act.set_to_null();
                 return;
             }
-            if( veh->can_close( closed_vehicle_part, who ) ) {
+            if( ccb::domains::vehicles::interaction::can_close( *(veh),  closed_vehicle_part, who ) ) {
                 vehicle_uid = veh->uid().get_value();
                 part_uid = veh->part( veh->get_non_fake_part( closed_vehicle_part ) ).get_base().uid().get_value();
                 close_success = close_tile_result::CLOSE_VEHICLE;
@@ -318,16 +319,16 @@ void close_tile_activity_actor::finish( player_activity &act, Character &who )
             }
         }
         const bool outside = veh_pointer_or_null( here.veh_at( who.pos_bub() ) ) != veh;
-        const int closing_part = veh->next_part_to_close( vp->part_index(), outside );
+        const int closing_part = ccb::domains::vehicles::interaction::next_part_to_close( *(veh),  vp->part_index(), outside );
         if( target_part < 0 || closing_part < 0 ||
-            veh->get_non_fake_part( closing_part ) != target_part || !veh->can_close( closing_part, who ) ) {
+            veh->get_non_fake_part( closing_part ) != target_part || !ccb::domains::vehicles::interaction::can_close( *(veh),  closing_part, who ) ) {
             act.set_to_null();
             return;
         }
         who.add_msg_if_player( _( "You close the %1$s's %2$s." ), veh->name,
                                veh->part( closing_part ).name() );
         // close vehicle part
-        veh->close( here, closing_part );
+        ccb::domains::vehicles::interaction::close( *(veh),  here, closing_part );
     } else if( close_success == close_tile_result::CLOSE_DOOR ) {
 
         const std::string door_name = ccb::domains::maps::obstacle_name( here,  closep );

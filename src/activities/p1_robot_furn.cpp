@@ -56,6 +56,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 static const efftype_id effect_docile( "docile" );
 static const efftype_id effect_paid( "paid" );
@@ -322,7 +323,7 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
         to_base.set_var( "tied_down_furniture", furniture );
         tiedown->part().set_base( std::move( from_base ) );
         receiving->part().set_base( std::move( to_base ) );
-        to->vehicle().invalidate_mass();
+        ccb::domains::vehicles::kinematics::invalidate_mass( to->vehicle() );
     } else {
         tiedown->part().unload_furniture( here, destination );
         if( !lifetime || who.pos_abs() != origin || who.body_state().grab_point != old_grab ) {
@@ -332,7 +333,7 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
     }
     ccb::domains::character::rebind_grab( who,  here, destination );
     if( vehicle *current = vehicle::find_vehicle_by_uid( here, source_vehicle ) ) {
-        current->invalidate_mass();
+        ccb::domains::vehicles::kinematics::invalidate_mass( *(current) );
     }
     if( !lifetime || who.pos_abs() != origin ) {
         return true;

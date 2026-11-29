@@ -64,6 +64,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 // Legacy: positional index lookup, used only for serializing idx (kept for old-save compat
 // from before #85905) and vehicle base items. Once legacy save support is dropped, this can
@@ -766,7 +768,7 @@ class item_location::impl::item_on_vehicle : public item_location::impl
             vehicle_part &vp = cur.veh.part( cur.part );
             ccb::domains::items::preserve_location( obj,  cur.veh.pos_abs() );
             auto split = vp.items.insert( obj );
-            cur.veh.invalidate_mass();
+            ccb::domains::vehicles::kinematics::invalidate_mass( cur.veh );
             return item_location( cur, &( *split ) );
         }
 
@@ -790,7 +792,7 @@ class item_location::impl::item_on_vehicle : public item_location::impl
             vehicle_part &vp = cur.veh.part( cur.part );
             item &base = vp.base;
             if( &base == target() ) {
-                cur.veh.remove_part( vp ); // vehicle_part::base
+                ccb::domains::vehicles::topology::remove_part( cur.veh,  vp ); // vehicle_part::base
             } else {
                 cur.remove_item( *target() ); // item within CARGO
             }
@@ -798,7 +800,7 @@ class item_location::impl::item_on_vehicle : public item_location::impl
 
         void on_contents_changed() override {
             target()->on_contents_changed();
-            cur.veh.invalidate_mass();
+            ccb::domains::vehicles::kinematics::invalidate_mass( cur.veh );
         }
 
         void make_active( item_location &head ) override {

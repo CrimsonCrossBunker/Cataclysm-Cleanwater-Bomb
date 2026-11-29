@@ -9,6 +9,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const std::string vehicle_part_service_status = "vehicle_part_service_status";
 
@@ -73,7 +74,7 @@ static std::optional<int> choose_vehicle_part_direction( map &here, vehicle &veh
 
     avatar &player_character = get_avatar();
     const tripoint_rel_ms old_view_offset = player_character.mind().view_offset;
-    const tripoint_bub_ms origin = veh.mount_to_tripoint( &here, mount );
+    const tripoint_bub_ms origin = ccb::domains::vehicles::topology::mount_to_tripoint( veh,  &here, mount );
     player_character.mind().view_offset = origin - player_character.pos_bub( here );
     notify_or_popup( "npctalk_funcs::choose_vehicle_part_direction", dir_msg );
     const std::optional<tripoint_bub_ms> chosen =

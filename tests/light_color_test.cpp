@@ -27,6 +27,7 @@
 #include "weather_type.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const dimension_id dimension_world_default( "default" );
 static const dimension_id dimension_world_nether( "nether" );
@@ -349,12 +350,12 @@ TEST_CASE( "vehicle_cone_light_carries_color", "[light_color]" )
     std::vector<point_rel_ms> hl_mounts;
     for( const vpart_reference &vpr : veh->get_any_parts( VPFLAG_CONE_LIGHT ) ) {
         hl_mounts.push_back( vpr.part().mount );
-        veh->remove_part( vpr.part() );
+        ccb::domains::vehicles::topology::remove_part( *(veh),  vpr.part() );
     }
-    veh->part_removal_cleanup( here );
+    ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
     REQUIRE( !hl_mounts.empty() );
 
-    const int part_idx = veh->install_part( here, hl_mounts.front(), vpart_test_red_headlight );
+    const int part_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, hl_mounts.front(), vpart_test_red_headlight );
     REQUIRE( part_idx >= 0 );
 
     vehicle_part &installed = veh->part( part_idx );
@@ -550,12 +551,12 @@ TEST_CASE( "capture_golden_values_for_arc_light", "[.][golden_arc_capture]" )
     std::vector<point_rel_ms> hl_mounts;
     for( const vpart_reference &vpr : veh->get_any_parts( VPFLAG_CONE_LIGHT ) ) {
         hl_mounts.push_back( vpr.part().mount );
-        veh->remove_part( vpr.part() );
+        ccb::domains::vehicles::topology::remove_part( *(veh),  vpr.part() );
     }
-    veh->part_removal_cleanup( here );
+    ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
     REQUIRE( !hl_mounts.empty() );
 
-    const int part_idx = veh->install_part( here, hl_mounts.front(), vpart_test_red_headlight );
+    const int part_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, hl_mounts.front(), vpart_test_red_headlight );
     REQUIRE( part_idx >= 0 );
 
     vehicle_part &installed = veh->part( part_idx );
@@ -652,12 +653,12 @@ TEST_CASE( "colored_vehicle_cone_sets_has_colored_lights", "[light_color]" )
     std::vector<point_rel_ms> hl_mounts;
     for( const vpart_reference &vpr : veh->get_any_parts( VPFLAG_CONE_LIGHT ) ) {
         hl_mounts.push_back( vpr.part().mount );
-        veh->remove_part( vpr.part() );
+        ccb::domains::vehicles::topology::remove_part( *(veh),  vpr.part() );
     }
-    veh->part_removal_cleanup( here );
+    ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
     REQUIRE( !hl_mounts.empty() );
 
-    const int part_idx = veh->install_part( here, hl_mounts.front(), vpart_test_red_headlight );
+    const int part_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, hl_mounts.front(), vpart_test_red_headlight );
     REQUIRE( part_idx >= 0 );
 
     vehicle_part &installed = veh->part( part_idx );
@@ -727,12 +728,12 @@ TEST_CASE( "fused_arc_color_output_matches_golden_values", "[light_color]" )
     std::vector<point_rel_ms> hl_mounts;
     for( const vpart_reference &vpr : veh->get_any_parts( VPFLAG_CONE_LIGHT ) ) {
         hl_mounts.push_back( vpr.part().mount );
-        veh->remove_part( vpr.part() );
+        ccb::domains::vehicles::topology::remove_part( *(veh),  vpr.part() );
     }
-    veh->part_removal_cleanup( here );
+    ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
     REQUIRE( !hl_mounts.empty() );
 
-    const int part_idx = veh->install_part( here, hl_mounts.front(), vpart_test_red_headlight );
+    const int part_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, hl_mounts.front(), vpart_test_red_headlight );
     REQUIRE( part_idx >= 0 );
 
     vehicle_part &installed = veh->part( part_idx );

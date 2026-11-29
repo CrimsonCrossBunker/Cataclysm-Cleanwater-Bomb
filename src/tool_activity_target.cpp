@@ -31,6 +31,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 adjacent_tool_action adjacent_tool_method( const std::string &method )
 {
@@ -128,7 +129,7 @@ bool valid_adjacent_tool_target( adjacent_tool_action action, const Character &w
                 return !here.furn( pos )->lockpick_result.is_null();
             }
             const auto part = here.veh_at( pos );
-            return ( part && part->vehicle().next_part_to_unlock( part->part_index() ) >= 0 ) ||
+            return ( part && ccb::domains::vehicles::interaction::next_part_to_unlock( part->vehicle(),  part->part_index() ) >= 0 ) ||
                    !here.ter( pos )->lockpick_result.is_null();
         }
         case adjacent_tool_action::none:
@@ -274,7 +275,7 @@ tool_activity_target tool_activity_target::capture( map &here, const tripoint_ab
     if( const auto part = here.veh_at( pos ) ) {
         part->vehicle().ensure_uid();
         result.vehicle = part->vehicle().uid().get_value();
-        const int locked = part->vehicle().next_part_to_unlock( part->part_index() );
+        const int locked = ccb::domains::vehicles::interaction::next_part_to_unlock( part->vehicle(),  part->part_index() );
         if( locked >= 0 ) {
             result.locked_part = part->vehicle().part( locked ).get_base().uid().get_value();
         }

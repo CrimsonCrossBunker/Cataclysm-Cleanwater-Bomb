@@ -118,60 +118,60 @@
 
 using namespace ccb::internal::vehicle_split;
 
-void vehicle::do_towing_move( map &here )
+void ccb::domains::vehicles::kinematics::do_towing_move( vehicle &veh_self,  map &here )
 {
-    if( !no_towing_slack() || velocity <= 0 ) {
+    if( !ccb::domains::vehicles::kinematics::no_towing_slack( veh_self ) || veh_self.velocity <= 0 ) {
         return;
     }
     bool invalidate = false;
-    const int tow_index = get_tow_part();
+    const int tow_index = ccb::domains::vehicles::kinematics::get_tow_part( veh_self );
     if( tow_index == -1 ) {
         debugmsg( "tried to do towing move, but no tow part" );
         invalidate = true;
     }
-    vehicle *towed_veh = tow_data.get_towed();
+    vehicle *towed_veh = veh_self.tow_data.get_towed();
     if( !towed_veh ) {
         debugmsg( "tried to do towing move, but towed vehicle doesn't exist." );
-        invalidate_towing( here );
+        ccb::domains::vehicles::kinematics::invalidate_towing( veh_self,  here );
         return;
     }
-    const int other_tow_index = towed_veh->get_tow_part();
+    const int other_tow_index = ccb::domains::vehicles::kinematics::get_tow_part( *(towed_veh) );
     if( other_tow_index == -1 ) {
         debugmsg( "tried to do towing move but towed vehicle has no towing part" );
         invalidate = true;
     }
     if( invalidate ) {
-        invalidate_towing( here,  true );
+        ccb::domains::vehicles::kinematics::invalidate_towing( veh_self,  here,  true );
         return;
     }
-    const tripoint_abs_ms tower_tow_point = abs_part_pos( tow_index );
+    const tripoint_abs_ms tower_tow_point = veh_self.abs_part_pos( tow_index );
     const tripoint_abs_ms towed_tow_point = towed_veh->abs_part_pos(
             other_tow_index );
     // same as above, but where the pulling vehicle is pulling from
-    units::angle towing_veh_angle = towed_veh->get_angle_from_targ( tower_tow_point );
+    units::angle towing_veh_angle = ccb::domains::vehicles::autopilot::get_angle_from_targ( *(towed_veh),  tower_tow_point );
     const bool reverse = towed_veh->tow_data.tow_direction == TOW_BACK;
     int accel_y = 0;
-    tripoint_abs_ms vehpos = pos_abs();
+    tripoint_abs_ms vehpos = veh_self.pos_abs();
     int turn_x = get_turn_from_angle( towing_veh_angle, vehpos, tower_tow_point, reverse );
     if( rl_dist( towed_tow_point, tower_tow_point ) < 6 ) {
         accel_y = reverse ? -1 : 1;
     }
-    if( towed_veh->velocity <= velocity && rl_dist( towed_tow_point, tower_tow_point ) >= 7 ) {
+    if( towed_veh->velocity <= veh_self.velocity && rl_dist( towed_tow_point, tower_tow_point ) >= 7 ) {
         accel_y = reverse ? 1 : -1;
     }
     if( rl_dist( towed_tow_point, tower_tow_point ) >= 12 ) {
-        towed_veh->velocity = velocity * 1.8;
+        towed_veh->velocity = veh_self.velocity * 1.8;
         if( reverse ) {
             towed_veh->velocity = -towed_veh->velocity;
         }
     } else {
-        towed_veh->velocity = reverse ? -velocity : velocity;
+        towed_veh->velocity = reverse ? -veh_self.velocity : veh_self.velocity;
     }
 
     switch( towed_veh->tow_data.tow_direction ) {
         case TOW_FRONT:
         case TOW_BACK:
-            towed_veh->selfdrive( here, turn_x, accel_y );
+            ccb::domains::vehicles::kinematics::selfdrive( *(towed_veh),  here, turn_x, accel_y );
             break;
 
         default:
@@ -225,9 +225,9 @@ bool vehicle::is_towed() const
     return ret;
 }
 
-int vehicle::get_tow_part() const
+int ccb::domains::vehicles::kinematics::get_tow_part( const vehicle &veh_self )
 {
-    for( const vpart_reference &vpr : this->get_any_parts( "TOW_CABLE" ) ) {
+    for( const vpart_reference &vpr : veh_self.get_any_parts( "TOW_CABLE" ) ) {
         return vpr.part_index();
     }
     return -1;
@@ -235,28 +235,28 @@ int vehicle::get_tow_part() const
 
 bool vehicle::has_tow_attached() const
 {
-    return get_tow_part() != -1;
+    return ccb::domains::vehicles::kinematics::get_tow_part( *this ) != -1;
 }
 
-void vehicle::set_tow_directions()
+void ccb::domains::vehicles::kinematics::set_tow_directions( vehicle &veh_self )
 {
-    const int length = mount_max.x() - mount_min.x() + 1;
-    const point_rel_ms mount_of_tow = parts[get_tow_part()].mount;
+    const int length = veh_self.mount_max.x() - veh_self.mount_min.x() + 1;
+    const point_rel_ms mount_of_tow = veh_self.parts[ccb::domains::vehicles::kinematics::get_tow_part( veh_self )].mount;
     const point_rel_ms normalized_tow_mount = point_rel_ms( std::abs( mount_of_tow.x() -
-        mount_min.x() ),
-        std::abs( mount_of_tow.y() - mount_min.y() ) );
+        veh_self.mount_min.x() ),
+        std::abs( mount_of_tow.y() - veh_self.mount_min.y() ) );
     if( length >= 3 ) {
         const int trisect = length / 3;
         if( normalized_tow_mount.x() <= trisect ) {
-            tow_data.tow_direction = TOW_BACK;
+            veh_self.tow_data.tow_direction = TOW_BACK;
         } else if( normalized_tow_mount.x() > trisect && normalized_tow_mount.x() <= trisect * 2 ) {
-            tow_data.tow_direction = TOW_SIDE;
+            veh_self.tow_data.tow_direction = TOW_SIDE;
         } else {
-            tow_data.tow_direction = TOW_FRONT;
+            veh_self.tow_data.tow_direction = TOW_FRONT;
         }
     } else {
         // its a small vehicle, no danger if it flips around.
-        tow_data.tow_direction = TOW_FRONT;
+        veh_self.tow_data.tow_direction = TOW_FRONT;
     }
 }
 
@@ -267,33 +267,33 @@ bool towing_data::set_towing( vehicle *tower_veh, vehicle *towed_veh )
     }
     towed_veh->tow_data.towed_by = tower_veh;
     tower_veh->tow_data.towing = towed_veh;
-    tower_veh->set_tow_directions();
-    towed_veh->set_tow_directions();
+    ccb::domains::vehicles::kinematics::set_tow_directions( *(tower_veh) );
+    ccb::domains::vehicles::kinematics::set_tow_directions( *(towed_veh) );
     return true;
 }
 
-void vehicle::invalidate_towing( map &here, bool first_vehicle, Character *remover )
+void ccb::domains::vehicles::kinematics::invalidate_towing( vehicle &veh_self,  map &here, bool first_vehicle, Character *remover )
 {
-    if( !is_towing() && !is_towed() ) {
+    if( !veh_self.is_towing() && !veh_self.is_towed() ) {
         return;
     }
-    const int tow_cable_idx = get_tow_part();
+    const int tow_cable_idx = ccb::domains::vehicles::kinematics::get_tow_part( veh_self );
     if( first_vehicle ) {
-        const bool first_veh_is_towing = is_towing();
-        vehicle *other_veh = first_veh_is_towing ? tow_data.get_towed() :
-                             is_towed() ? tow_data.get_towed_by() : nullptr;
-        const int other_tow_cable_idx = other_veh ? other_veh->get_tow_part() : -1;
+        const bool first_veh_is_towing = veh_self.is_towing();
+        vehicle *other_veh = first_veh_is_towing ? veh_self.tow_data.get_towed() :
+                             veh_self.is_towed() ? veh_self.tow_data.get_towed_by() : nullptr;
+        const int other_tow_cable_idx = other_veh ? ccb::domains::vehicles::kinematics::get_tow_part( *(other_veh) ) : -1;
         const tripoint_rel_ms other_tow_cable_mount = other_veh && other_tow_cable_idx > -1 ?
             other_veh->part( other_tow_cable_idx ).mount_pos3() : tripoint_rel_ms::zero;
         if( other_veh ) {
-            other_veh->invalidate_towing( here );
+            ccb::domains::vehicles::kinematics::invalidate_towing( *(other_veh),  here );
         }
         if( tow_cable_idx > -1 ) {
-            vehicle_part &vp = parts[tow_cable_idx];
-            item drop = part_to_item( here, vp );
+            vehicle_part &vp = veh_self.parts[tow_cable_idx];
+            item drop = ccb::domains::vehicles::topology::part_to_item( veh_self,  here, vp );
             drop.set_damage( 0 );
-            tripoint_bub_ms drop_pos = bub_part_pos( here, vp );
-            remove_part( vp );
+            tripoint_bub_ms drop_pos = veh_self.bub_part_pos( here, vp );
+            ccb::domains::vehicles::topology::remove_part( veh_self,  vp );
             if( other_tow_cable_idx > -1 ) {
                 ccb::domains::items::reset_link( drop,  false );
                 ccb::domains::items::link_to( drop,  *other_veh, other_tow_cable_mount, link_state::vehicle_tow );
@@ -319,40 +319,40 @@ void vehicle::invalidate_towing( map &here, bool first_vehicle, Character *remov
                 here.add_item_or_charges( drop_pos, drop );
             }
         }
-        tow_data.clear_towing();
+        veh_self.tow_data.clear_towing();
     } else {
         if( tow_cable_idx > -1 ) {
-            vehicle_part &vp = parts[tow_cable_idx];
-            remove_part( vp );
+            vehicle_part &vp = veh_self.parts[tow_cable_idx];
+            ccb::domains::vehicles::topology::remove_part( veh_self,  vp );
         }
-        tow_data.clear_towing();
+        veh_self.tow_data.clear_towing();
     }
 }
 
 // to be called on the towed vehicle
-bool vehicle::tow_cable_too_far() const
+bool ccb::domains::vehicles::kinematics::tow_cable_too_far( const vehicle &veh_self )
 {
-    if( !tow_data.get_towed_by() ) {
+    if( !veh_self.tow_data.get_towed_by() ) {
         debugmsg( "checking tow cable length on a vehicle that has no towing vehicle" );
         return false;
     }
-    int index = get_tow_part();
+    int index = ccb::domains::vehicles::kinematics::get_tow_part( veh_self );
     if( index == -1 ) {
         debugmsg( "towing data exists but no towing part" );
         return false;
     }
-    tripoint_abs_ms towing_point = abs_part_pos( index );
-    if( !tow_data.get_towed_by()->tow_data.get_towed() ) {
+    tripoint_abs_ms towing_point = veh_self.abs_part_pos( index );
+    if( !veh_self.tow_data.get_towed_by()->tow_data.get_towed() ) {
         debugmsg( "vehicle %s has data for a towing vehicle, but that towing vehicle does not have %s listed as towed",
-                  disp_name(), disp_name() );
+                  veh_self.disp_name(), veh_self.disp_name() );
         return false;
     }
-    int other_index = tow_data.get_towed_by()->get_tow_part();
+    int other_index = ccb::domains::vehicles::kinematics::get_tow_part( *(veh_self.tow_data.get_towed_by()) );
     if( other_index == -1 ) {
         debugmsg( "towing data exists but no towing part" );
         return false;
     }
-    tripoint_abs_ms towed_point = tow_data.get_towed_by()->abs_part_pos(
+    tripoint_abs_ms towed_point = veh_self.tow_data.get_towed_by()->abs_part_pos(
                                       other_index );
     if( towing_point == tripoint_abs_ms::zero || towed_point == tripoint_abs_ms::zero ) {
         debugmsg( "towing data exists but no towing part" );
@@ -363,28 +363,28 @@ bool vehicle::tow_cable_too_far() const
 
 // the towing cable only starts pulling at a certain distance between the vehicles
 // to be called on the towing vehicle
-bool vehicle::no_towing_slack() const
+bool ccb::domains::vehicles::kinematics::no_towing_slack( const vehicle &veh_self )
 {
-    if( !tow_data.get_towed() ) {
+    if( !veh_self.tow_data.get_towed() ) {
         return false;
     }
-    int index = get_tow_part();
+    int index = ccb::domains::vehicles::kinematics::get_tow_part( veh_self );
     if( index == -1 ) {
         debugmsg( "towing data exists but no towing part" );
         return false;
     }
-    tripoint_abs_ms towing_point = abs_part_pos( index );
-    if( !tow_data.get_towed()->tow_data.get_towed_by() ) {
+    tripoint_abs_ms towing_point = veh_self.abs_part_pos( index );
+    if( !veh_self.tow_data.get_towed()->tow_data.get_towed_by() ) {
         debugmsg( "vehicle %s has data for a towed vehicle, but that towed vehicle does not have %s listed as tower",
-                  disp_name(), disp_name() );
+                  veh_self.disp_name(), veh_self.disp_name() );
         return false;
     }
-    int other_index = tow_data.get_towed()->get_tow_part();
+    int other_index = ccb::domains::vehicles::kinematics::get_tow_part( *(veh_self.tow_data.get_towed()) );
     if( other_index == -1 ) {
         debugmsg( "towing data exists but no towing part" );
         return false;
     }
-    tripoint_abs_ms towed_point = tow_data.get_towed()->abs_part_pos( other_index );
+    tripoint_abs_ms towed_point = veh_self.tow_data.get_towed()->abs_part_pos( other_index );
     if( towing_point == tripoint_abs_ms::zero || towed_point == tripoint_abs_ms::zero ) {
         debugmsg( "towing data exists but no towing part" );
         return false;
@@ -393,13 +393,13 @@ bool vehicle::no_towing_slack() const
 
 }
 
-std::optional < vpart_reference > vehicle::get_remote_part( map &here,
-        const vehicle_part &vp_local ) const
+std::optional < vpart_reference > ccb::domains::vehicles::topology::get_remote_part( const vehicle &veh_self,  map &here,
+        const vehicle_part &vp_local )
 {
-    vehicle *veh = find_vehicle( here, vp_local.target.second );
+    vehicle *veh = vehicle::find_vehicle( here, vp_local.target.second );
     // If the target vehicle is still there, ask it to remove its part
     if( veh != nullptr ) {
-        const tripoint_abs_ms local_abs = abs_part_pos( vp_local );
+        const tripoint_abs_ms local_abs = veh_self.abs_part_pos( vp_local );
         for( const int remote_partnum : veh->loose_parts ) {
             if( veh->parts[remote_partnum].target.first == local_abs &&
                 veh->parts[remote_partnum].info().has_flag( VPFLAG_POWER_TRANSFER ) ) {
@@ -410,17 +410,17 @@ std::optional < vpart_reference > vehicle::get_remote_part( map &here,
     return std::nullopt;
 }
 
-void vehicle::remove_remote_part( map &here, const vehicle_part &vp_local ) const
+void ccb::domains::vehicles::topology::remove_remote_part( const vehicle &veh_self,  map &here, const vehicle_part &vp_local )
 {
-    const auto part = get_remote_part( here, vp_local );
+    const auto part = ccb::domains::vehicles::topology::get_remote_part( veh_self,  here, vp_local );
     if( part ) {
-        part->vehicle().remove_part( part->part() );
+        ccb::domains::vehicles::topology::remove_part( part->vehicle(),  part->part() );
         // Rebuild vehicle cache to avoid creating an illusion of the remote car.
         ccb::domains::maps::rebuild_vehicle_level_caches( here );
     }
 }
 
-void vehicle::shed_loose_parts( const trinary shed_cables, map *here, const tripoint_bub_ms *dst )
+void ccb::domains::vehicles::topology::shed_loose_parts( vehicle &veh_self,  const trinary shed_cables, map *here, const tripoint_bub_ms *dst )
 {
     if( ( here == nullptr && dst != nullptr ) || ( here != nullptr && dst == nullptr ) ) {
         debugmsg( "map and dst have to both be nullptr or both refer to a value" );
@@ -429,12 +429,12 @@ void vehicle::shed_loose_parts( const trinary shed_cables, map *here, const trip
 
     // remove_part rebuilds the loose_parts vector, so iterate over a copy to preserve
     // power transfer lines that still have some slack to them
-    std::vector < int > lp = loose_parts;
+    std::vector < int > lp = veh_self.loose_parts;
     for( const int elem : lp ) {
-        vehicle_part &vp_loose = part( elem );
+        vehicle_part &vp_loose = veh_self.part( elem );
         const vpart_info &vpi_loose = vp_loose.info();
         bool remove_remote = false;
-        if( std::find( loose_parts.begin(), loose_parts.end(), elem ) == loose_parts.end() ) {
+        if( std::find( veh_self.loose_parts.begin(), veh_self.loose_parts.end(), elem ) == veh_self.loose_parts.end() ) {
             // part was removed elsewhere
             continue;
         }
@@ -443,55 +443,55 @@ void vehicle::shed_loose_parts( const trinary shed_cables, map *here, const trip
                 // Skip cables if we're only calling shed_loose_parts to remove parts with UNMOUNT_ON_MOVE.
                 continue;
             }
-            tripoint_abs_ms vp_loose_dst = dst ? here->get_abs( *dst + vp_loose.precalc[1] ) : abs_part_pos(
+            tripoint_abs_ms vp_loose_dst = dst ? here->get_abs( *dst + vp_loose.precalc[1] ) : veh_self.abs_part_pos(
                                                vp_loose );
             const int distance = rl_dist( vp_loose_dst, vp_loose.target.first );
             const int max_dist = ccb::domains::items::max_link_length( vp_loose.get_base() );
 
             if( distance > max_dist || shed_cables == trinary::ALL ) {
-                add_msg_if_player_sees( bub_part_pos( *here, vp_loose ), m_warning,
-                                        _( "The %1$s's %2$s was detached!" ), name, vp_loose.name( false ) );
+                add_msg_if_player_sees( veh_self.bub_part_pos( *here, vp_loose ), m_warning,
+                                        _( "The %1$s's %2$s was detached!" ), veh_self.name, vp_loose.name( false ) );
                 remove_remote = true;
             } else {
                 // cable still has some slack to it, so update the remote part's target and continue.
-                const auto remote = get_remote_part( *here, vp_loose );
+                const auto remote = ccb::domains::vehicles::topology::get_remote_part( veh_self,  *here, vp_loose );
                 if( remote ) {
                     remote->part().target.first = vp_loose_dst;
-                    remote->part().target.second =  dst ? here->get_abs( *dst ) : pos_abs();
+                    remote->part().target.second =  dst ? here->get_abs( *dst ) : veh_self.pos_abs();
                 }
                 continue;
             }
         }
-        const item drop = part_to_item( *here, vp_loose );
-        if( !magic ) {
-            here->add_item_or_charges( bub_part_pos( *here, vp_loose ), drop );
+        const item drop = ccb::domains::vehicles::topology::part_to_item( veh_self,  *here, vp_loose );
+        if( !veh_self.magic ) {
+            here->add_item_or_charges( veh_self.bub_part_pos( *here, vp_loose ), drop );
         }
 
         if( remove_remote ) {
-            remove_remote_part( *here, vp_loose );
+            ccb::domains::vehicles::topology::remove_remote_part( veh_self,  *here, vp_loose );
         }
-        remove_part( vp_loose );
+        ccb::domains::vehicles::topology::remove_part( veh_self,  vp_loose );
     }
 }
 
-void vehicle::unlink_cables( map &here, const tripoint_rel_ms &mount, Character &remover,
+void ccb::domains::vehicles::topology::unlink_cables( vehicle &veh_self,  map &here, const tripoint_rel_ms &mount, Character &remover,
                              bool unlink_items, bool unlink_tow_cables, bool unlink_power_cords )
 {
     if( !unlink_items && !unlink_tow_cables && !unlink_power_cords ) {
         return;
     }
-    for( const int index : parts_at_relative( mount, true, false ) ) {
-        vehicle_part &part = parts[ index ];
+    for( const int index : veh_self.parts_at_relative( mount, true, false ) ) {
+        vehicle_part &part = veh_self.parts[ index ];
 
         if( unlink_items && part.has_flag( vp_flag::linked_flag ) ) {
             part.remove_flag( vp_flag::linked_flag );
             part.last_disconnected = calendar::turn;
-            linked_item_epower_this_turn = 0_W;
+            veh_self.linked_item_epower_this_turn = 0_W;
             remover.add_msg_if_player( _( "You detach items connected to the %s." ), part.name( false ) );
         }
         if( unlink_tow_cables && part.info().has_flag( "TOW_CABLE" ) ) {
             bool u_can_stash_tow = ccb::domains::character::can_stash( remover,  part.get_base() );
-            invalidate_towing( here, true, &remover );
+            ccb::domains::vehicles::kinematics::invalidate_towing( veh_self,  here, true, &remover );
             if( u_can_stash_tow ) {
                 remover.add_msg_if_player( _( "You detach the %s and take it." ), part.name( false ) );
             } else {
@@ -499,9 +499,9 @@ void vehicle::unlink_cables( map &here, const tripoint_rel_ms &mount, Character 
             }
         }
         if( unlink_power_cords && part.info().has_flag( VPFLAG_POWER_TRANSFER ) ) {
-            item drop = part_to_item( here, part );
+            item drop = ccb::domains::vehicles::topology::part_to_item( veh_self,  here, part );
             bool u_can_stash = ccb::domains::character::can_stash( remover,  drop );
-            if( !magic && !drop.has_flag( flag_NO_DROP ) && remover.i_add_or_drop( drop ) ) {
+            if( !veh_self.magic && !drop.has_flag( flag_NO_DROP ) && remover.i_add_or_drop( drop ) ) {
                 if( u_can_stash ) {
                     remover.add_msg_if_player( _( "You detach the %s and take it." ), drop.type_name() );
                 } else {
@@ -510,8 +510,8 @@ void vehicle::unlink_cables( map &here, const tripoint_rel_ms &mount, Character 
             } else {
                 remover.add_msg_if_player( _( "You detached the %s." ), drop.type_name() );
             }
-            remove_remote_part( here, part );
-            remove_part( part );
+            ccb::domains::vehicles::topology::remove_remote_part( veh_self,  here, part );
+            ccb::domains::vehicles::topology::remove_part( veh_self,  part );
         }
     }
 }

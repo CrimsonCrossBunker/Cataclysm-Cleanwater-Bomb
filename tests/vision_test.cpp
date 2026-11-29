@@ -50,6 +50,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const efftype_id effect_narcosis( "narcosis" );
 
@@ -1751,7 +1753,7 @@ TEST_CASE( "vision_vehicle_mirrors", "[shadowcasting][vision][vehicle]" )
             vehicle *v = here.add_vehicle( vehicle_prototype_meth_lab, tile.p, *dir, 0,
                                            veh_spawn_status::UNDAMAGED );
             for( const vpart_reference &vp : v->get_avail_parts( "OPENABLE" ) ) {
-                v->close( here, vp.part_index() );
+                ccb::domains::vehicles::interaction::close( *(v),  here, vp.part_index() );
             }
         }
         return true;
@@ -1861,10 +1863,10 @@ TEST_CASE( "vision_vehicle_camera_skew", "[shadowcasting][vision][vehicle][vehic
     auto const fiddle_parts = [&]() {
         if( fiddle > 0 ) {
             std::vector<vehicle_part *> const horns = v->get_parts_at( v->pos_abs(), "HORN", {} );
-            v->remove_part( *horns.front() );
+            ccb::domains::vehicles::topology::remove_part( *(v),  *horns.front() );
         }
         if( fiddle > 1 ) {
-            REQUIRE( v->install_part( here, point_rel_ms::zero, vpart_inboard_mirror ) != -1 );
+            REQUIRE( ccb::domains::vehicles::topology::install_part( *(v),  here, point_rel_ms::zero, vpart_inboard_mirror ) != -1 );
         }
         if( fiddle > 0 ) {
             ccb::domains::maps::add_vehicle_to_cache( here,  v );
@@ -2053,7 +2055,7 @@ TEST_CASE( "vision_inside_meth_lab", "[shadowcasting][vision][moncam]" )
         }
         // open door at `door` location
         for( const vehicle_part *vp : v->get_parts_at( &here, *door, "OPENABLE", part_status_flag::any ) ) {
-            v -> open( here, v->index_of_part( vp ) );
+            ccb::domains::vehicles::interaction::open( *(v ),  here, v->index_of_part( vp ) );
         }
     };
 
@@ -2077,7 +2079,7 @@ TEST_CASE( "vision_inside_meth_lab", "[shadowcasting][vision][moncam]" )
         if( dir ) {
             v = here.add_vehicle( vehicle_prototype_meth_lab, tile.p, *dir, 0, veh_spawn_status::UNDAMAGED );
             for( const vpart_reference &vp : v->get_avail_parts( "OPENABLE" ) ) {
-                v -> close( here, vp.part_index() );
+                ccb::domains::vehicles::interaction::close( *(v ),  here, vp.part_index() );
             }
             open_door();
         }

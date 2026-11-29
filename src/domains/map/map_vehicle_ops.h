@@ -28,6 +28,11 @@ class vpart_reference;
 class zone_data;
 struct veh_collision;
 
+namespace ccb::sim
+{
+class WorldMutationLog;
+} // namespace ccb::sim
+
 namespace ccb::domains::maps
 {
 void on_vehicle_moved( map &map_self, int smz );
@@ -40,7 +45,8 @@ void forget_vehicle_projection( map &map_self, vehicle &veh );
 void move_vehicles( map &map_self, std::unordered_set<int64_t> *advanced );
 void clean_vehicle_parts( map &map_self, const std::vector<safe_reference<vehicle>> &vehicles );
 void idle_vehicles( map &map_self, std::unordered_set<int64_t> *advanced, const map_simulation_regions *regions );
-bool vehproceed( map &map_self, std::vector<safe_reference<vehicle>> &vehicles, const std::unordered_set<int64_t> *assigned );
+bool vehproceed( map &map_self, std::vector<safe_reference<vehicle>> &vehicles, const std::unordered_set<int64_t> *assigned,
+                 ccb::sim::WorldMutationLog *mutation_log = nullptr );
 vehicle *restore_vehicle_snapshot( map &map_self, std::unique_ptr<vehicle> replica, const tripoint_abs_ms &position, vehicle *previous );
 void add_vehicle_to_cache( map &map_self, vehicle * );
 void clear_vehicle_point_from_cache( map &map_self, vehicle *veh, const tripoint_bub_ms &pt );

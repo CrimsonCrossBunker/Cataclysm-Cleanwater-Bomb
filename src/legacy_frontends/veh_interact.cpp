@@ -105,6 +105,11 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 #if defined(TILES)
     // Only for the graphical vehicle-layout branch in display_veh(): use_tiles (cached_options),
@@ -416,7 +421,7 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
     if( install && ( std::abs( static_cast<int64_t>( selection.mount.x() ) ) > max_mount ||
                      std::abs( static_cast<int64_t>( selection.mount.y() ) ) > max_mount ||
                      selection.mount.z() < 0 || selection.mount.z() > vehicle::max_deck_level ||
-                     target.mount_to_tripoint_abs( selection.mount ) != selection.position ) ) {
+                     ccb::domains::vehicles::topology::mount_to_tripoint_abs( target,  selection.mount ) != selection.position ) ) {
         return std::nullopt;
     }
     if( !install && ( !part || part->removed || part->is_fake ||
@@ -461,8 +466,8 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
                         selection.mount.z() ) ||
                 ( !debug && who.get_knowledge_level( skill_mechanics ) <
                   std::max( extra.engine_skill, extra.steering_skill ) ) ||
-                ( target.would_install_prevent_flyable( info, who ) && !selection.allow_flight_loss ) ||
-                ( target.is_foldable() && !info.folded_volume && !selection.allow_fold_loss ) ||
+                ( ccb::domains::vehicles::kinematics::would_install_prevent_flyable( target,  info, who ) && !selection.allow_flight_loss ) ||
+                ( ccb::domains::vehicles::topology::is_foldable( target ) && !info.folded_volume && !selection.allow_fold_loss ) ||
                 ( !selection.variant.empty() && !info.variants.count( selection.variant ) ) ) {
                 return std::nullopt;
             }
@@ -480,7 +485,7 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
         }
         case VEHICLE_REPAIR:
             if( ( !part->is_broken() && !part->is_repairable() ) ||
-                ( target.would_repair_prevent_flyable( *part, who ) && !selection.allow_flight_loss ) ) {
+                ( ccb::domains::vehicles::kinematics::would_repair_prevent_flyable( target,  *part, who ) && !selection.allow_flight_loss ) ) {
                 return std::nullopt;
             }
             requirements = part->is_broken() ? info.install_requirements() :
@@ -493,8 +498,8 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
             if( appliance_removal != target.is_appliance() ||
                 ( appliance_removal && !info.has_flag( VPFLAG_APPLIANCE ) ) ||
                 vehicle_part_removal_denial( target, *part ) ||
-                ( !appliance_removal && !target.can_unmount( *part ).success() ) ||
-                ( target.would_removal_prevent_flyable( *part, who ) && !selection.allow_flight_loss ) ) {
+                ( !appliance_removal && !ccb::domains::vehicles::topology::can_unmount( target,  *part ).success() ) ||
+                ( ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( target,  *part, who ) && !selection.allow_flight_loss ) ) {
                 return std::nullopt;
             }
             requirements = info.removal_requirements();
@@ -687,7 +692,7 @@ std::optional<std::string> veh_interact::service_installation_denial( const vehi
     } ) ) {
         return _( "Unracking is required before installing any parts here." );
     }
-    if( const std::optional<std::string> conflict = veh.has_engine_conflict( vpart ) ) {
+    if( const std::optional<std::string> conflict = ccb::domains::vehicles::fuel::has_engine_conflict( veh,  vpart ) ) {
         return string_format( _( "Only one %s powered engine can be installed." ), *conflict );
     }
     if( veh.has_part( "NO_MODIFY_VEHICLE" ) && !vpart.has_flag( "SIMPLE_PART" ) ) {
@@ -717,7 +722,7 @@ std::optional<std::string> veh_interact::service_installation_denial( const vehi
             return _( "No more complex engines can be installed on this vehicle." );
         }
     }
-    const ret_val<void> can_mount = veh.can_mount( deck_mount, vpart );
+    const ret_val<void> can_mount = ccb::domains::vehicles::topology::can_mount( veh,  deck_mount, vpart );
     if( !can_mount.success() ) {
         return can_mount.str();
     }
@@ -727,7 +732,7 @@ std::optional<std::string> veh_interact::service_installation_denial( const vehi
 std::optional<std::string> veh_interact::service_installation_position_denial( map &here,
         const vehicle &veh, const point_rel_ms &mount, const vpart_info &vpart, int mount_level )
 {
-    const tripoint_bub_ms position = veh.mount_to_tripoint( &here,
+    const tripoint_bub_ms position = ccb::domains::vehicles::topology::mount_to_tripoint( veh,  &here,
         tripoint_rel_ms( mount, mount_level ) );
     if( !here.inbounds( position ) ) {
         return _( "The installation position is outside the loaded map." );
@@ -829,7 +834,7 @@ std::optional<std::string> veh_interact::service_removal_denial( const vehicle &
     if( info.has_flag( VPFLAG_APPLIANCE ) && veh.part_count_real() > 1 ) {
         return _( "Disconnect this appliance from its power grid before removing it." );
     }
-    const ret_val<void> can_unmount = veh.can_unmount( part );
+    const ret_val<void> can_unmount = ccb::domains::vehicles::topology::can_unmount( veh,  part );
     if( !can_unmount.success() ) {
         return can_unmount.str();
     }
@@ -1519,7 +1524,7 @@ task_reason veh_interact::cant_do( const map &here, vehicle_action mode )
             enough_morale = player_character.has_morale_to_craft();
             valid_target = cpart >= 0;
             part_free = parts_here.size() > 1 ||
-                        ( cpart >= 0 && veh->can_unmount( veh->part( cpart ) ).success() );
+                        ( cpart >= 0 && ccb::domains::vehicles::topology::can_unmount( *(veh),  veh->part( cpart ) ).success() );
             //tool and skill checks processed later
             has_tools = true;
             has_skill = true;
@@ -1638,7 +1643,7 @@ bool veh_interact::update_part_requirements( map &here )
         return false;
     }
 
-    if( const std::optional<std::string> conflict = veh->has_engine_conflict( *sel_vpart_info ) ) {
+    if( const std::optional<std::string> conflict = ccb::domains::vehicles::fuel::has_engine_conflict( *(veh),  *sel_vpart_info ) ) {
         //~ %1$s is fuel_type
         msg = string_format( _( "Only one %1$s powered engine can be installed." ), conflict.value() );
         return false;
@@ -1716,7 +1721,7 @@ bool veh_interact::update_part_requirements( map &here )
     }
     nmsg += res.second;
 
-    const ret_val<void> can_mount = veh->can_mount( tripoint_rel_ms( -cursor_vp_mount, cursor_level ),
+    const ret_val<void> can_mount = ccb::domains::vehicles::topology::can_mount( *(veh),  tripoint_rel_ms( -cursor_vp_mount, cursor_level ),
         *sel_vpart_info );
     if( !can_mount.success() ) {
         ok = false;
@@ -1737,7 +1742,7 @@ bool veh_interact::update_part_requirements( map &here )
  */
 void veh_interact::move_fuel_cursor( map &here, int delta )
 {
-    int max_fuel_indicators = static_cast<int>( veh->get_printable_fuel_types( here ).size() );
+    int max_fuel_indicators = static_cast<int>( ccb::domains::vehicles::fuel::get_printable_fuel_types( *(veh),  here ).size() );
     int height = 5;
     fuel_index += delta;
 
@@ -1847,19 +1852,19 @@ void veh_interact::do_install( map &here )
             // (until we've got a better model)
             // It can only be the player doing this - an npc won't work well with query_yn
             if( !vehicle_service_mode &&
-                veh->would_install_prevent_flyable( *sel_vpart_info, player_character ) ) {
+                ccb::domains::vehicles::kinematics::would_install_prevent_flyable( *(veh),  *sel_vpart_info, player_character ) ) {
                 if( query_yn(
                         _( "Installing this part will mean that this vehicle is no longer "
                            "flightworthy.  Continue?" ) ) ) {
                     flight_loss_confirmed = true;
                     if( !cata_mp::is_client_mode() ) {
-                        veh->set_flyable( false );
+                        ccb::domains::vehicles::kinematics::set_flyable( *(veh),  false );
                     }
                 } else {
                     return;
                 }
             }
-            if( veh->is_foldable() && !sel_vpart_info->folded_volume ) {
+            if( ccb::domains::vehicles::topology::is_foldable( *(veh) ) && !sel_vpart_info->folded_volume ) {
                 if( !query_yn( _( "Installing this part will make the vehicle unfoldable.  Continue?" ) ) ) {
                     return;
                 }
@@ -2001,7 +2006,7 @@ void veh_interact::do_repair( map &here )
             }
         }
 
-        bool would_prevent_flying = veh->would_repair_prevent_flyable( pt, player_character );
+        bool would_prevent_flying = ccb::domains::vehicles::kinematics::would_repair_prevent_flyable( *(veh),  pt, player_character );
         if( would_prevent_flying &&
             !player_character.has_proficiency( proficiency_prof_aircraft_mechanic ) ) {
             nmsg += string_format(
@@ -2028,7 +2033,7 @@ void veh_interact::do_repair( map &here )
                         _( "Repairing this part will mean that this vehicle is no longer flightworthy.  Continue?" ) ) ) {
                     flight_loss_confirmed = true;
                     if( !cata_mp::is_client_mode() ) {
-                        veh->set_flyable( false );
+                        ccb::domains::vehicles::kinematics::set_flyable( *(veh),  false );
                     }
                 } else {
                     nmsg += colorize( _( "You chose not to install this part to keep the vehicle flyable.\n" ),
@@ -2151,8 +2156,8 @@ void veh_interact::calc_overview( map &here )
     overview_headers["1_ENGINE"] = [this, &here]( const catacurses::window & w, int y ) {
         trim_and_print( w, point( 1, y ), getmaxx( w ) - 2, c_light_gray,
                         string_format( _( "Engines: %sSafe %4d kW</color> %sMax %4d kW</color>" ),
-                                       health_color( true ), units::to_kilowatt( veh->total_power( here, true, true ) ),
-                                       health_color( false ), units::to_kilowatt( veh->total_power( here ) ) ) );
+                                       health_color( true ), units::to_kilowatt( ccb::domains::vehicles::kinematics::total_power( *(veh),  here, true, true ) ),
+                                       health_color( false ), units::to_kilowatt( ccb::domains::vehicles::kinematics::total_power( *(veh),  here ) ) ) );
         right_print( w, y, 1, c_light_gray, _( "Fuel     Use" ) );
     };
     overview_headers["2_TANK"] = []( const catacurses::window & w, int y ) {
@@ -2172,7 +2177,7 @@ void veh_interact::calc_overview( map &here )
         right_print( w, y, 1, c_light_gray, _( "Capacity  Status" ) );
     };
     overview_headers["4_REACTOR"] = [this]( const catacurses::window & w, int y ) {
-        units::power reactor_epower = veh->max_reactor_epower();
+        units::power reactor_epower = ccb::domains::vehicles::power_grid::max_reactor_epower( *(veh) );
         std::string reactor;
         if( reactor_epower == 0_W ) {
             reactor = _( "Reactors" );
@@ -2340,7 +2345,7 @@ void veh_interact::calc_overview( map &here )
                 if( ccb::domains::items::uses_firing_requirements( vpr.part().get_base() ) ) {
                     auto multimag_details = [veh = this->veh]( const vehicle_part & pt,
                     const catacurses::window & w, int y ) {
-                        const turret_data td = veh->turret_query( const_cast<vehicle_part &>( pt ) );
+                        const turret_data td = ccb::domains::vehicles::interaction::turret_query( *(veh),  const_cast<vehicle_part &>( pt ) );
                         const std::vector<multimag_display_pocket> dps = td.multimag_display_state();
                         int row = y + 1;
                         for( const multimag_display_pocket &dp : dps ) {
@@ -2368,7 +2373,7 @@ void veh_interact::calc_overview( map &here )
                         }
                     };
                     auto multimag_extra_rows = [veh = this->veh]( const vehicle_part & pt ) {
-                        const turret_data td = veh->turret_query( const_cast<vehicle_part &>( pt ) );
+                        const turret_data td = ccb::domains::vehicles::interaction::turret_query( *(veh),  const_cast<vehicle_part &>( pt ) );
                         return static_cast<int>( td.multimag_display_state().size() );
                     };
                     overview_opts.emplace_back( "5_TURRET", &vpr.part(), selectable,
@@ -2610,7 +2615,7 @@ bool veh_interact::can_remove_part( map &here, int idx, const Character &you )
         nmsg += string_format( _( "<color_white>Removing the %1$s may yield:</color>\n> %2$s\n" ),
                                sel_vehicle_part->name(), enumerate_as_string( removed_names ) );
     } else {
-        item result_of_removal = veh->part_to_item( here, *sel_vehicle_part );
+        item result_of_removal = ccb::domains::vehicles::topology::part_to_item( *(veh),  here, *sel_vehicle_part );
         nmsg += string_format(
                     _( "<color_white>Removing the %1$s will yield:</color>\n> %2$s\n" ),
                     sel_vehicle_part->name(), result_of_removal.display_name() );
@@ -2639,7 +2644,7 @@ bool veh_interact::can_remove_part( map &here, int idx, const Character &you )
     }
     nmsg += res.second;
 
-    const ret_val<void> unmount = veh->can_unmount( *sel_vehicle_part );
+    const ret_val<void> unmount = ccb::domains::vehicles::topology::can_unmount( *(veh),  *sel_vehicle_part );
     if( !unmount.success() ) {
         //~ %1$s represents the internal color name which shouldn't be translated, %2$s is pre-translated reason
         nmsg += string_format( _( "> %1$s%2$s</color>" ), status_color( false ), unmount.str() ) + "\n";
@@ -2722,12 +2727,12 @@ void veh_interact::do_remove( map &here )
 
             // Modifying a vehicle with rotors will make in not flightworthy (until we've got a better model)
             // It can only be the player doing this - an npc won't work well with query_yn
-            if( veh->would_removal_prevent_flyable( veh->part( part ), player_character ) ) {
+            if( ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( *(veh),  veh->part( part ), player_character ) ) {
                 if( query_yn(
                         _( "Removing this part will mean that this vehicle is no longer flightworthy.  Continue?" ) ) ) {
                     flight_loss_confirmed = true;
                     if( !cata_mp::is_client_mode() ) {
-                        veh->set_flyable( false );
+                        ccb::domains::vehicles::kinematics::set_flyable( *(veh),  false );
                     }
                 } else {
                     return;
@@ -2788,7 +2793,7 @@ void veh_interact::do_siphon( map &here )
         const int liq_charges = liquid.charges;
         liquid_dest_opt liquid_target;
         if( liquid_handler::handle_liquid( liquid, liquid_target, nullptr, 1, nullptr, veh, idx ) ) {
-            veh->drain( here, idx, liq_charges - liquid.charges );
+            ccb::domains::vehicles::fuel::drain( *(veh),  here, idx, liq_charges - liquid.charges );
         }
     };
 
@@ -2936,7 +2941,7 @@ std::pair<bool, std::string> veh_interact::calc_lift_requirements( map &here, co
         }
         qual = qual_JACK;
         lvl = jack_quality( here, *veh );
-        str = veh->lift_strength( here );
+        str = ccb::domains::vehicles::kinematics::lift_strength( *(veh),  here );
         use_aid = ( max_jack >= lifting_quality_to_mass( lvl ) ) || can_self_jack( here );
         use_str = ccb::domains::character::can_lift( player_character,  *veh, here );
     } else {
@@ -3095,7 +3100,7 @@ void veh_interact::change_deck( map &here, int dz )
     }
     const int next = cursor_level + dz;
     if( next < 0 || next > std::min( highest + 1, 10 ) ||
-        !here.inbounds( veh->mount_to_tripoint( &here,
+        !here.inbounds( ccb::domains::vehicles::topology::mount_to_tripoint( *(veh),  &here,
                 tripoint_rel_ms( -cursor_vp_mount, next ) ) ) ) {
         return;
     }
@@ -3117,7 +3122,7 @@ void veh_interact::move_cursor( map &here, const point_rel_ms &d, int dstart_at 
     // Update the current active component index to the new position.
     cpart = part_at( point_rel_ms::zero );
     const point_rel_ms vd = -cursor_vp_mount;
-    const tripoint_bub_ms vehp = veh->mount_to_tripoint( &here,
+    const tripoint_bub_ms vehp = ccb::domains::vehicles::topology::mount_to_tripoint( *(veh),  &here,
         tripoint_rel_ms( vd, cursor_level ) );
     const bool has_critter = get_creature_tracker().creature_at( vehp );
     terrain_here = here.ter( vehp ).obj();
@@ -3247,8 +3252,8 @@ void veh_interact::display_veh( map &here )
     if( debug_mode ) {
         // show CoM, pivot in debug mode
 
-        const point_rel_ms &pivot = veh->pivot_point( here );
-        const point_rel_ms &com = veh->local_center_of_mass( here );
+        const point_rel_ms &pivot = ccb::domains::vehicles::kinematics::pivot_point( *(veh),  here );
+        const point_rel_ms &com = ccb::domains::vehicles::kinematics::local_center_of_mass( *(veh),  here );
 
         mvwprintz( w_disp, point::zero, c_green, "CoM   %d,%d", com.x(), com.y() );
         // NOLINTNEXTLINE(cata-use-named-point-constants)
@@ -3302,7 +3307,7 @@ void veh_interact::display_veh( map &here )
         if( vp.mount_level != cursor_level ) {
             continue;
         }
-        const vpart_display vd = veh->get_display_of_tile( vp.mount_pos3(), false, false );
+        const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile( *(veh),  vp.mount_pos3(), false, false );
         const point_rel_ms q = ( vp.mount + cursor_vp_mount ).rotate( 3 );
 
         if( q != point_rel_ms::zero ) { // cursor is not on this part
@@ -3316,7 +3321,7 @@ void veh_interact::display_veh( map &here )
     }
 
     const point pt_disp( getmaxx( w_disp ) / 2, getmaxy( w_disp ) / 2 );
-    const tripoint_bub_ms pos_at_cursor = veh->mount_to_tripoint( &here,
+    const tripoint_bub_ms pos_at_cursor = ccb::domains::vehicles::topology::mount_to_tripoint( *(veh),  &here,
         tripoint_rel_ms( -cursor_vp_mount, cursor_level ) );
     const optional_vpart_position ovp = here.veh_at( pos_at_cursor );
     col_at_cursor = hilite( col_at_cursor );
@@ -3332,12 +3337,12 @@ static std::string wheel_state_description( map &here, const vehicle &veh )
     bool is_boat = !veh.floating.empty();
     bool is_land = !veh.wheelcache.empty() || !is_boat;
 
-    bool suf_land = veh.sufficient_wheel_config();
-    bool bal_land = veh.balanced_wheel_config( here );
+    bool suf_land = ccb::domains::vehicles::kinematics::sufficient_wheel_config( veh );
+    bool bal_land = ccb::domains::vehicles::kinematics::balanced_wheel_config( veh,  here );
 
     bool suf_boat = veh.can_float( here );
 
-    float steer = veh.steering_effectiveness( here );
+    float steer = ccb::domains::vehicles::kinematics::steering_effectiveness( veh,  here );
 
     std::string wheel_status;
     if( !suf_land && is_boat ) {
@@ -3420,7 +3425,7 @@ void veh_interact::display_stats( map &here ) const
 
     bool is_boat = !veh->floating.empty();
     bool is_ground = !veh->wheelcache.empty() || !is_boat;
-    bool is_aircraft = veh->is_aircraft( here ) && veh->is_flying_in_air();
+    bool is_aircraft = ccb::domains::vehicles::kinematics::is_aircraft( *(veh),  here ) && veh->is_flying_in_air();
 
     const auto vel_to_str = []( const double vel ) {
         return three_digit_display( convert_velocity( vel, VU_VEHICLE ) );
@@ -3430,28 +3435,28 @@ void veh_interact::display_stats( map &here ) const
     if( is_aircraft ) {
         fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                         _( "Air Safe/Top speed: <color_light_green>%3s</color>/<color_light_red>%3s</color> %s" ),
-                        vel_to_str( veh->safe_rotor_velocity( here, false ) ),
-                        vel_to_str( veh->max_rotor_velocity( here, false ) ),
+                        vel_to_str( ccb::domains::vehicles::kinematics::safe_rotor_velocity( *(veh),  here, false ) ),
+                        vel_to_str( ccb::domains::vehicles::kinematics::max_rotor_velocity( *(veh),  here, false ) ),
                         velocity_units( VU_VEHICLE ) );
         i += 1;
         fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                         _( "Air acceleration: <color_light_blue>%3s</color> %s/s" ),
-                        vel_to_str( veh->rotor_acceleration( here, false ) ),
+                        vel_to_str( ccb::domains::vehicles::kinematics::rotor_acceleration( *(veh),  here, false ) ),
                         velocity_units( VU_VEHICLE ) );
         i += 1;
     } else {
         if( is_ground ) {
             fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                             _( "Safe/Top speed: <color_light_green>%3s</color>/<color_light_red>%3s</color> %s" ),
-                            vel_to_str( veh->safe_ground_velocity( here, false ) ),
-                            vel_to_str( veh->max_ground_velocity( here, false ) ),
+                            vel_to_str( ccb::domains::vehicles::kinematics::safe_ground_velocity( *(veh),  here, false ) ),
+                            vel_to_str( ccb::domains::vehicles::kinematics::max_ground_velocity( *(veh),  here, false ) ),
                             velocity_units( VU_VEHICLE ) );
             i += 1;
             // TODO: extract accelerations units to its own function
             fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                             //~ /t means per turn
                             _( "Acceleration: <color_light_blue>%3s</color> %s/s" ),
-                            vel_to_str( veh->ground_acceleration( here, false ) ),
+                            vel_to_str( ccb::domains::vehicles::kinematics::ground_acceleration( *(veh),  here, false ) ),
                             velocity_units( VU_VEHICLE ) );
             i += 1;
         } else {
@@ -3460,15 +3465,15 @@ void veh_interact::display_stats( map &here ) const
         if( is_boat ) {
             fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                             _( "Water Safe/Top speed: <color_light_green>%3s</color>/<color_light_red>%3s</color> %s" ),
-                            vel_to_str( veh->safe_water_velocity( here, false ) ),
-                            vel_to_str( veh->max_water_velocity( here, false ) ),
+                            vel_to_str( ccb::domains::vehicles::kinematics::safe_water_velocity( *(veh),  here, false ) ),
+                            vel_to_str( ccb::domains::vehicles::kinematics::max_water_velocity( *(veh),  here, false ) ),
                             velocity_units( VU_VEHICLE ) );
             i += 1;
             // TODO: extract accelerations units to its own function
             fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                             //~ /t means per turn
                             _( "Water acceleration: <color_light_blue>%3s</color> %s/s" ),
-                            vel_to_str( veh->water_acceleration( here, false ) ),
+                            vel_to_str( ccb::domains::vehicles::kinematics::water_acceleration( *(veh),  here, false ) ),
                             velocity_units( VU_VEHICLE ) );
             i += 1;
         } else {
@@ -3545,13 +3550,13 @@ void veh_interact::display_stats( map &here ) const
 
     fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                     _( "Air drag:       <color_light_blue>%5.2f</color>" ),
-                    veh->coeff_air_drag() );
+                    ccb::domains::vehicles::kinematics::coeff_air_drag( *(veh) ) );
     i += 1;
 
     if( is_boat ) {
         fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                         _( "Water drag:     <color_light_blue>%5.2f</color>" ),
-                        veh->coeff_water_drag( here ) );
+                        ccb::domains::vehicles::kinematics::coeff_water_drag( *(veh),  here ) );
     }
     i += 1;
 
@@ -3559,7 +3564,7 @@ void veh_interact::display_stats( map &here ) const
         if( debug_mode ) {
             fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                             _( "Contact area:   <color_light_blue>%d</color>" ),
-                            veh->wheel_area() );
+                            ccb::domains::vehicles::kinematics::wheel_area( *(veh) ) );
             i += 1;
             fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                             _( "Total wheel traction:   <color_light_blue>%5.2f</color>" ),
@@ -3568,31 +3573,31 @@ void veh_interact::display_stats( map &here ) const
         }
         fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                         _( "Rolling drag:   <color_light_blue>%5.2f</color>" ),
-                        veh->coeff_rolling_drag( here ) );
+                        ccb::domains::vehicles::kinematics::coeff_rolling_drag( *(veh),  here ) );
     }
     i += 1;
 
     fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                     _( "Static drag:    <color_light_blue>%5d</color>" ),
-                    units::to_watt( veh->static_drag( false ) ) );
+                    units::to_watt( ccb::domains::vehicles::kinematics::static_drag( *(veh),  false ) ) );
     i += 1;
 
     fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                     _( "Offroad:        <color_light_blue>%4d</color>%%" ),
-                    static_cast<int>( veh->k_traction( here, veh->wheel_area() *
-                            veh->average_offroad_rating() ) * 100 ) );
+                    static_cast<int>( ccb::domains::vehicles::kinematics::k_traction( *(veh),  here, ccb::domains::vehicles::kinematics::wheel_area( *(veh) ) *
+                            ccb::domains::vehicles::kinematics::average_offroad_rating( *(veh) ) ) * 100 ) );
     i += 1;
 
     if( is_boat ) {
 
-        const double water_clearance = veh->water_hull_height( here ) - veh->water_draft( here );
+        const double water_clearance = ccb::domains::vehicles::kinematics::water_hull_height( *(veh),  here ) - ccb::domains::vehicles::kinematics::water_draft( *(veh),  here );
         const char *draft_string = water_clearance > 0 ?
                                    _( "Draft/Clearance:<color_light_blue>%4.2f</color>m/<color_light_blue>%4.2f</color>m" ) :
                                    _( "Draft/Clearance:<color_light_blue>%4.2f</color>m/<color_light_red>%4.2f</color>m" ) ;
 
         fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                         draft_string,
-                        veh->water_draft( here ), water_clearance );
+                        ccb::domains::vehicles::kinematics::water_draft( *(veh),  here ), water_clearance );
         i += 1;
     }
 
@@ -4000,8 +4005,8 @@ void act_vehicle_siphon( map &here, vehicle *veh )
         liquid_dest_opt liquid_target;
         if( liquid_handler::handle_liquid( liquid, liquid_target, nullptr, 1, nullptr, veh,
                                            tank->part_index() ) ) {
-            veh->drain( here, tank->part_index(), liq_charges - liquid.charges );
-            veh->invalidate_mass();
+            ccb::domains::vehicles::fuel::drain( *(veh),  here, tank->part_index(), liq_charges - liquid.charges );
+            ccb::domains::vehicles::kinematics::invalidate_mass( *(veh) );
         }
     }
 }
@@ -4154,7 +4159,7 @@ void draw_appliance_connections( vehicle *veh )
     point start = tilecontext->player_to_screen( veh->bub_part_pos( here,
         veh->part( 0 ) ).xy() ) + mid_tile_offset;
 
-    for( const auto &other_vehicle : veh->search_connected_vehicles( here ) ) {
+    for( const auto &other_vehicle : ccb::domains::vehicles::power_grid::search_connected_vehicles( *(veh),  here ) ) {
         vehicle *that_veh = other_vehicle.first;
         point end = tilecontext->player_to_screen( that_veh->bub_part_pos( here,
             that_veh->part( 0 ) ).xy() ) + mid_tile_offset;
@@ -4176,7 +4181,7 @@ void toggle_connections_visibility()
 
 bool has_battery_in_grid( map &here, vehicle *veh )
 {
-    return !veh->search_connected_batteries( here ).empty();
+    return !ccb::domains::vehicles::power_grid::search_connected_batteries( *(veh),  here ).empty();
 }
 
 vehicle_part *app_pick_part( const std::vector<vehicle_part *> &parts,
@@ -4357,7 +4362,7 @@ void veh_app_interact::init_ui_windows( map &here )
     imenu.reset();
     populate_app_actions( here );
 
-    int height_info = veh->get_printable_fuel_types( here ).size() + 2;
+    int height_info = ccb::domains::vehicles::fuel::get_printable_fuel_types( *(veh),  here ).size() + 2;
 
     if( !has_battery_in_grid( here, veh ) ) {
         height_info++;
@@ -4409,10 +4414,10 @@ std::string veh_app_interact::draw_info_imgui_header( map &here )
         return colorize( _( "Appliance has no connection to a battery." ), c_light_red );
     }
 
-    std::string ret = veh->print_fuel_indicators( here, 0 );
+    std::string ret = ccb::domains::vehicles::fuel::print_fuel_indicators( *(veh),  here, 0 );
 
     if( !veh->batteries.empty() ) {
-        std::pair<int, int> battery = veh->battery_power_level( );
+        std::pair<int, int> battery = ccb::domains::vehicles::power_grid::battery_power_level( *(veh)  );
         nc_color batt_col = c_yellow;
         if( battery.second > 0 ) {
             batt_col = battery.first == 0 ? c_light_red :
@@ -4437,34 +4442,34 @@ std::string veh_app_interact::draw_info_imgui_header( map &here )
     };
 
     units::power grid_flow = 0_W;
-    for( const std::pair<vehicle *const, float> &pair : veh->search_connected_vehicles( here ) ) {
+    for( const std::pair<vehicle *const, float> &pair : ccb::domains::vehicles::power_grid::search_connected_vehicles( *(veh),  here ) ) {
         grid_flow += pair.first->net_battery_charge_rate( here, /* include_reactors = */ true );
     }
     ret += "\n";
     print_charge( _( "Grid battery power flow: " ), grid_flow, ret );
 
     if( !veh->reactors.empty() ) {
-        const units::power rate = veh->active_reactor_epower( here );
+        const units::power rate = ccb::domains::vehicles::power_grid::active_reactor_epower( *(veh),  here );
         print_charge( _( "Reactor power output: " ), rate, ret );
     }
     if( !veh->wind_turbines.empty() ) {
-        units::power rate = veh->total_wind_epower( here );
+        units::power rate = ccb::domains::vehicles::power_grid::total_wind_epower( *(veh),  here );
         print_charge( _( "Wind power output: " ), rate, ret );
     }
     if( !veh->solar_panels.empty() ) {
-        units::power rate = veh->total_solar_epower( here );
+        units::power rate = ccb::domains::vehicles::power_grid::total_solar_epower( *(veh),  here );
         print_charge( _( "Solar power output: " ), rate, ret );
     }
     if( !veh->water_wheels.empty() ) {
-        units::power rate = veh->total_water_wheel_epower( here );
+        units::power rate = ccb::domains::vehicles::power_grid::total_water_wheel_epower( *(veh),  here );
         print_charge( _( "Water power output: " ), rate, ret );
     }
     if( !veh->alternators.empty() ) {
-        units::power rate = veh->total_alternator_epower( here );
+        units::power rate = ccb::domains::vehicles::power_grid::total_alternator_epower( *(veh),  here );
         print_charge( _( "Alternator power output: " ), rate, ret );
     }
     if( !veh->accessories.empty() || veh->has_part( "RECHARGE" ) ) {
-        units::power rate = veh->total_accessory_epower() + veh->recharge_epower_this_turn;
+        units::power rate = ccb::domains::vehicles::power_grid::total_accessory_epower( *(veh) ) + veh->recharge_epower_this_turn;
         print_charge( _( "Appliance power consumption: " ), rate, ret );
     }
 
@@ -4519,7 +4524,7 @@ void veh_app_interact::refill( )
                                                 target );
             return;
         }
-        const point_rel_ms q = veh->coord_translate( pt->mount );
+        const point_rel_ms q = ccb::domains::vehicles::topology::coord_translate( *(veh),  pt->mount );
         tripoint_abs_ms mount_adjusted = veh->pos_abs() + q;
         Character &you = get_player_character();
         you.set_moves( 0 );
@@ -4555,7 +4560,7 @@ void veh_app_interact::siphon( map &here )
     liquid_dest_opt liquid_target;
 
     if( liquid_handler::handle_liquid( liquid, liquid_target, nullptr, 1, nullptr, veh, idx ) ) {
-        veh->drain( here, idx, liq_charges - liquid.charges );
+        ccb::domains::vehicles::fuel::drain( *(veh),  here, idx, liq_charges - liquid.charges );
     }
 }
 
@@ -4577,13 +4582,13 @@ void veh_app_interact::rename()
 
 void veh_app_interact::remove( map &here )
 {
-    const tripoint_abs_ms a_point_abs( veh->mount_to_tripoint_abs( a_point ) );
+    const tripoint_abs_ms a_point_abs( ccb::domains::vehicles::topology::mount_to_tripoint_abs( *(veh),  a_point ) );
 
     vehicle_part *vp;
     if( auto sel_part = here.veh_at( a_point_abs ).part_with_feature( VPFLAG_APPLIANCE, false ) ) {
         vp = &sel_part->part();
     } else {
-        int const part = veh->part_at( veh->coord_translate( a_point ) );
+        int const part = veh->part_at( ccb::domains::vehicles::topology::coord_translate( *(veh),  a_point ) );
         vp = &veh->part( part >= 0 ? part : 0 );
     }
     const vpart_info &vpinfo = vp->info();
@@ -4619,7 +4624,7 @@ void veh_app_interact::remove( map &here )
 
 bool veh_app_interact::can_disconnect()
 {
-    return veh->can_separate_from_grid( a_point );
+    return ccb::domains::vehicles::topology::can_separate_from_grid( *(veh),  a_point );
 }
 
 void veh_app_interact::disconnect( map &here )
@@ -4632,7 +4637,7 @@ void veh_app_interact::disconnect( map &here )
     vehicle_management_selection choice;
     choice.operation = "disconnect_grid";
     if( !cata_mp::client_manage_vehicle( who, here, *veh, choice, &veh->part( index ) ) ) {
-        veh->separate_from_grid( here, a_point, who );
+        ccb::domains::vehicles::topology::separate_from_grid( *(veh),  here, a_point, who );
         ccb::domains::character::pause( who );
     }
 }
@@ -4648,7 +4653,7 @@ void veh_app_interact::plug( map &here )
         }
         return;
     }
-    const int part = veh->part_at( veh->coord_translate( a_point ) );
+    const int part = veh->part_at( ccb::domains::vehicles::topology::coord_translate( *(veh),  a_point ) );
     if( part < 0 ) {
         return;
     }
@@ -4682,11 +4687,11 @@ void veh_app_interact::hide()
 void veh_app_interact::populate_app_actions( map &here )
 {
     vehicle_part *vp;
-    const tripoint_abs_ms a_point_abs( veh->mount_to_tripoint_abs( a_point ) );
+    const tripoint_abs_ms a_point_abs( ccb::domains::vehicles::topology::mount_to_tripoint_abs( *(veh),  a_point ) );
     if( auto sel_part = here.veh_at( a_point_abs ).part_with_feature( VPFLAG_APPLIANCE, false ) ) {
         vp = &sel_part->part();
     } else {
-        const int part = veh->part_at( veh->coord_translate( a_point ) );
+        const int part = veh->part_at( ccb::domains::vehicles::topology::coord_translate( *(veh),  a_point ) );
         vp = &veh->part( part >= 0 ? part : 0 );
     }
 
@@ -4714,7 +4719,7 @@ void veh_app_interact::populate_app_actions( map &here )
     app_actions.emplace_back( [&here, this]() {
         remove( here );
     } );
-    imenu.addentry( -1, veh->can_unmount( *vp, true ).success(), ctxt.keys_bound_to( "REMOVE" ).front(),
+    imenu.addentry( -1, ccb::domains::vehicles::topology::can_unmount( *(veh),  *vp, true ).success(), ctxt.keys_bound_to( "REMOVE" ).front(),
                     ctxt.get_action_name( "REMOVE" ) );
     app_actions.emplace_back( [&here, this]() {
         plug( here );
@@ -4748,7 +4753,7 @@ void veh_app_interact::populate_app_actions( map &here )
     }
 
     veh_menu menu( veh, "IF YOU SEE THIS IT IS A BUG" );
-    veh->build_interact_menu( menu, &here, veh->mount_to_tripoint( &here, a_point ), false );
+    ccb::domains::vehicles::interaction::build_interact_menu( *(veh),  menu, &here, ccb::domains::vehicles::topology::mount_to_tripoint( *(veh),  &here, a_point ), false );
     const std::vector<veh_menu_item> items = menu.get_items();
     for( size_t i = 0; i < items.size(); i++ ) {
         const veh_menu_item &it = items[i];

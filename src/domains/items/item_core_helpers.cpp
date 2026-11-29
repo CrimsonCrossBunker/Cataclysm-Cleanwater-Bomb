@@ -35,6 +35,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 static const bionic_id bio_ups( "bio_ups" );
 static const gun_mode_id gun_mode_BURST( "BURST" );
@@ -436,9 +437,9 @@ int multimag_drain( item &host, const std::vector<pocket_consumption_entry> &ent
     const int bionic_used = bionic_initial - reservation.bionic_kj - bionic_left;
     if( cable_used > 0 && ccb::domains::items::has_link_data( host ) ) {
         if( ccb::domains::items::link( host ).t_veh && ccb::domains::items::link( host ).efficiency >= MIN_LINK_EFFICIENCY ) {
-            ccb::domains::items::link( host ).t_veh->discharge_battery( here, cable_used, true );
+            ccb::domains::vehicles::power_grid::discharge_battery( *(ccb::domains::items::link( host ).t_veh),  here, cable_used, true );
         } else if( const optional_vpart_position vp = here.veh_at( ccb::domains::items::link( host ).t_abs_pos ) ) {
-            vp->vehicle().discharge_battery( here, cable_used, true );
+            ccb::domains::vehicles::power_grid::discharge_battery( vp->vehicle(),  here, cable_used, true );
         }
     }
     if( carrier ) {

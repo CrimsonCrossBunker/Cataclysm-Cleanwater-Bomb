@@ -18,6 +18,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 // Owner sensing fixtures: all game state queries happen synchronously in plan().
 TEST_CASE( "monster_pet_follow_plan_keeps_visibility_and_stair_rules", "[monster][goal_policy]" )
@@ -71,9 +72,9 @@ TEST_CASE( "monster_plan_can_select_a_cloaked_moving_vehicle_driver", "[monster]
     vehicle *veh = here.add_vehicle( vproto_id( "none" ), at, 0_degrees, 0,
                                      veh_spawn_status::PRISTINE, false, true );
     REQUIRE( veh != nullptr );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "seat" ) ) >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "controls" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "seat" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "controls" ) ) >= 0 );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     player.setpos( here, at );

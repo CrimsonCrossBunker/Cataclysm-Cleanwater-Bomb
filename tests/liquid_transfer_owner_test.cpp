@@ -41,6 +41,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 namespace
 {
@@ -141,11 +142,11 @@ TEST_CASE( "liquid_transfer_uses_only_the_selected_vehicle_tank", "[liquid][tran
     vehicle *veh = here.add_vehicle( vproto_id( "none" ), who.pos_bub() + tripoint::east,
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int first = veh->install_part( here, point_rel_ms::zero, vpart_id( "tank_test" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    const int first = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "tank_test" ) );
     REQUIRE( first >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms( 1, 0 ), vpart_id( "frame" ) ) >= 0 );
-    const int second = veh->install_part( here, point_rel_ms( 1, 0 ), vpart_id( "tank_test" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 0 ), vpart_id( "frame" ) ) >= 0 );
+    const int second = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 0 ), vpart_id( "tank_test" ) );
     REQUIRE( second >= 0 );
     veh->refresh();
     liquid_dest_opt target;
@@ -366,11 +367,11 @@ TEST_CASE( "unload_liquid_destination_uses_vehicle_and_tank_identity",
     vehicle *veh = here.add_vehicle( vproto_id( "none" ), who.pos_bub() + tripoint::east,
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int first = veh->install_part( here, point_rel_ms::zero, vpart_id( "tank_test" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    const int first = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "tank_test" ) );
     REQUIRE( first >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms( 1, 0 ), vpart_id( "frame" ) ) >= 0 );
-    const int second = veh->install_part( here, point_rel_ms( 1, 0 ), vpart_id( "tank_test" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 0 ), vpart_id( "frame" ) ) >= 0 );
+    const int second = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 0 ), vpart_id( "tank_test" ) );
     REQUIRE( second >= 0 );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );

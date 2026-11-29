@@ -122,6 +122,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 enum class direction : unsigned int;
 
@@ -340,7 +341,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
             map &here = get_map();
             const int direction = act == ACTION_MOVE_UP ? 1 : -1;
             if( vehicle *craft = controlled_vehicle( player_character, here ); craft &&
-                craft->is_aircraft( here ) ) {
+                ccb::domains::vehicles::kinematics::is_aircraft( *(craft),  here ) ) {
                 mp_dispatch( R"({"type":"action","action":"pldrive","dz":)" +
                              std::to_string( direction ) + "}" );
             } else {

@@ -42,6 +42,7 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 void vertical_move_choices::serialize( JsonOut &out ) const
 {
@@ -653,7 +654,7 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
         }
     };
     if( const auto source = here.veh_at( pos ) ) {
-        if( const auto destination = source->vehicle().deck_transition( here, pos, direction ) ) {
+        if( const auto destination = ccb::domains::vehicles::topology::deck_transition( source->vehicle(),  here, pos, direction ) ) {
             if( who.is_mounted() || get_creature_tracker().creature_at( *destination ) ) {
                 prompt.title = _( "The vehicle stairs are blocked." );
                 return prompt;
@@ -829,7 +830,7 @@ bool execute_vertical_move( Character &who, map &here, const vertical_move_selec
         if( !source || source->vehicle().uid().get_value() != selection.vehicle || who.is_mounted() ) {
             return false;
         }
-        const auto destination = source->vehicle().deck_transition( here, pos, selection.direction );
+        const auto destination = ccb::domains::vehicles::topology::deck_transition( source->vehicle(),  here, pos, selection.direction );
         if( !destination || here.get_abs( *destination ) != selection.target ||
             get_creature_tracker().creature_at( *destination ) ||
             ( here.dangerous_field_at( *destination ) && !selection.choices.allow_danger ) ) {

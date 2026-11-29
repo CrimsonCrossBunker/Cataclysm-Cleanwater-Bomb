@@ -58,6 +58,8 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -379,7 +381,7 @@ void apply_vehicle_sync( JsonObject &jo )
         // then calls add_vehicle_to_cache.  Without this, a pure translation (no face
         // change) would copy stale precalc[1] into the cache — wrong part positions.
         found->pivot_rotation[1] = face_angle;
-        found->precalc_mounts( 1, face_angle, found->pivot_point( m ) );
+        ccb::domains::vehicles::topology::precalc_mounts( *(found),  1, face_angle, ccb::domains::vehicles::kinematics::pivot_point( *(found),  m ) );
 
         // Move vehicle to server-authoritative position if it has changed AND the
         // target is inside the client's loaded map.  Driving out of the bubble is
@@ -424,7 +426,7 @@ void apply_vehicle_sync( JsonObject &jo )
                                                           found->bub_part_pos( m, vpr.part() ) );
                     }
                 }
-                found->precalc_mounts( 0, face_angle, found->pivot_point( m ) );
+                ccb::domains::vehicles::topology::precalc_mounts( *(found),  0, face_angle, ccb::domains::vehicles::kinematics::pivot_point( *(found),  m ) );
                 ccb::domains::maps::add_vehicle_to_cache( m,  found );
             }
             // did_displace case: cache and precalc[0] are already correct (set by
@@ -441,7 +443,7 @@ void apply_vehicle_sync( JsonObject &jo )
                                                       found->bub_part_pos( m, vpr.part() ) );
                 }
             }
-            found->precalc_mounts( 0, found->face.dir(), found->pivot_anchor[0] );
+            ccb::domains::vehicles::topology::precalc_mounts( *(found),  0, found->face.dir(), found->pivot_anchor[0] );
             ccb::domains::maps::add_vehicle_to_cache( m,  found );
         }
 
@@ -499,7 +501,7 @@ void apply_vehicle_sync( JsonObject &jo )
                             item_location tank = found->part_base( part.part_index() );
                             ccb::domains::items::legacy_front( *(tank) ).charges = fuel_amt;
                             tank.on_contents_changed();
-                            found->invalidate_mass();
+                            ccb::domains::vehicles::kinematics::invalidate_mass( *(found) );
                         }
                     } else if( ftype.is_valid() && vp.ammo_remaining() != fuel_amt ) {
                         vp.ammo_set( ftype, fuel_amt );
@@ -514,7 +516,7 @@ void apply_vehicle_sync( JsonObject &jo )
                                                           found->bub_part_pos( m, vpr.part() ) );
                     }
                 }
-                found->precalc_mounts( 0, found->face.dir(), found->pivot_anchor[0] );
+                ccb::domains::vehicles::topology::precalc_mounts( *(found),  0, found->face.dir(), found->pivot_anchor[0] );
                 ccb::domains::maps::add_vehicle_to_cache( m,  found );
             }
         }

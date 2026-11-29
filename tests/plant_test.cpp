@@ -60,6 +60,9 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
 static const furn_str_id furn_f_planter_seed( "f_planter_seed" );
@@ -636,7 +639,7 @@ TEST_CASE( "plant_vehicle_operations", "[plant][vehicle]" )
         here.add_item( *reaper_pos, harvest_seed );
         here.furn_set( *reaper_pos, furn_test_f_plant_harvest );
 
-        veh->operate_reaper( here );
+        ccb::domains::vehicles::interaction::operate_reaper( *(veh),  here );
 
         REQUIRE( sub.events.size() == 1 );
         const cata::event &e = sub.events.front();
@@ -662,7 +665,7 @@ TEST_CASE( "plant_vehicle_operations", "[plant][vehicle]" )
         here.ter_set( planter_pos, ter_t_dirtmound );
         veh->add_item( here, planter_part->part(), item( itype_test_seed_eoc ) );
 
-        veh->operate_planter( here );
+        ccb::domains::vehicles::interaction::operate_planter( *(veh),  here );
 
         REQUIRE( sub.events.size() == 1 );
         const cata::event &e = sub.events.front();
@@ -1991,12 +1994,12 @@ TEST_CASE( "vehicle_farming_uses_the_driver_and_commits_before_callbacks",
             CHECK( event.type() == event_type::character_plants_seed );
             CHECK( event.get<character_id>( "character" ) == driver_id );
             CHECK( supplies() == 4 );
-            machine->operate_planter( here );
+            ccb::domains::vehicles::interaction::operate_planter( *(machine),  here );
             CHECK( supplies() == 4 );
             here.i_clear( planting );
             here.add_item( planting, item( itype_test_seed_simple ) );
         };
-        machine->operate_planter( here );
+        ccb::domains::vehicles::interaction::operate_planter( *(machine),  here );
         REQUIRE( sub.events.size() == 1 );
         CHECK( supplies() == 4 );
         REQUIRE( iexamine::get_seed_at( here, planting ) );
@@ -2014,12 +2017,12 @@ TEST_CASE( "vehicle_farming_uses_the_driver_and_commits_before_callbacks",
                 committed += value.count();
             }
             CHECK( committed > 0 );
-            machine->operate_reaper( here );
+            ccb::domains::vehicles::interaction::operate_reaper( *(machine),  here );
             item &seed = here.add_item( harvesting, item( itype_test_seed_simple ) );
             replacement = seed.uid().get_value();
             here.furn_set( harvesting, furn_test_f_plant_seed );
         };
-        machine->operate_reaper( here );
+        ccb::domains::vehicles::interaction::operate_reaper( *(machine),  here );
         REQUIRE( sub.events.size() == 1 );
         CHECK( here.furn( harvesting ) == furn_test_f_plant_seed );
         int total = 0;
@@ -2043,7 +2046,7 @@ TEST_CASE( "vehicle_farming_uses_the_driver_and_commits_before_callbacks",
             CHECK( event.get<character_id>( "character" ) == driver_id );
             here.destroy_vehicle( machine );
         };
-        machine->on_move( here );
+        ccb::domains::vehicles::kinematics::on_move( *(machine),  here );
         CHECK_FALSE( lifetime );
         CHECK( sub.events.size() == 1 );
         CHECK( here.furn( harvesting ) == furn_test_f_plant_harvest );
@@ -2053,10 +2056,10 @@ TEST_CASE( "vehicle_farming_uses_the_driver_and_commits_before_callbacks",
     SECTION( "harvest_callback_can_remove_the_working_part_and_rebuild_the_part_vector" ) {
         sub.on_event = [&]( const cata::event & event ) {
             CHECK( event.get<character_id>( "character" ) == driver_id );
-            machine->remove_part( machine->part( reaper ) );
-            machine->part_removal_cleanup( here );
+            ccb::domains::vehicles::topology::remove_part( *(machine),  machine->part( reaper ) );
+            ccb::domains::vehicles::topology::part_removal_cleanup( *(machine),  here );
         };
-        machine->operate_reaper( here );
+        ccb::domains::vehicles::interaction::operate_reaper( *(machine),  here );
         REQUIRE( sub.events.size() == 1 );
         CHECK( here.furn( harvesting ) == furn_str_id::NULL_ID() );
         CHECK_FALSE( here.i_at( harvesting ).empty() );
@@ -2070,7 +2073,7 @@ TEST_CASE( "vehicle_farming_uses_the_driver_and_commits_before_callbacks",
             }
             g->remove_npc( driver_id );
         };
-        machine->operate_reaper( here );
+        ccb::domains::vehicles::interaction::operate_reaper( *(machine),  here );
         REQUIRE( sub.events.size() == 1 );
         CHECK( committed > 0 );
         int remaining = 0;
@@ -2083,8 +2086,8 @@ TEST_CASE( "vehicle_farming_uses_the_driver_and_commits_before_callbacks",
     SECTION( "unattended_machinery_produces_items_without_assigning_host_effects" ) {
         driver.body_state().controlling_vehicle = false;
         REQUIRE( vehicle_operator( *machine, here ) == nullptr );
-        machine->operate_planter( here );
-        machine->operate_reaper( here );
+        ccb::domains::vehicles::interaction::operate_planter( *(machine),  here );
+        ccb::domains::vehicles::interaction::operate_reaper( *(machine),  here );
         CHECK( sub.events.empty() );
         CHECK( supplies() == 4 );
         CHECK( iexamine::get_seed_at( here, planting ) != nullptr );
@@ -2096,9 +2099,9 @@ TEST_CASE( "vehicle_farming_uses_the_driver_and_commits_before_callbacks",
     SECTION( "client_replica_cannot_simulate_farming_or_advance_gameplay_rng" ) {
         cata_mp::set_client_mode( true );
         const auto random_before = rng_get_engine();
-        machine->operate_planter( here );
-        machine->operate_reaper( here );
-        machine->on_move( here );
+        ccb::domains::vehicles::interaction::operate_planter( *(machine),  here );
+        ccb::domains::vehicles::interaction::operate_reaper( *(machine),  here );
+        ccb::domains::vehicles::kinematics::on_move( *(machine),  here );
         CHECK( rng_get_engine() == random_before );
         CHECK( sub.events.empty() );
         CHECK( supplies() == 5 );
@@ -2155,7 +2158,7 @@ TEST_CASE( "remote_reaper_collects_its_yield_without_using_the_operators_walking
         get_event_bus().unsubscribe( &sub );
         clear_npcs();
     } );
-    machine->operate_reaper( here );
+    ccb::domains::vehicles::interaction::operate_reaper( *(machine),  here );
     REQUIRE( sub.events.size() == 1 );
     CHECK( committed > 0 );
     int collected = 0;

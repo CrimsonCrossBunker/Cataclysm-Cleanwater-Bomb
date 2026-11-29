@@ -25,6 +25,8 @@
 #include "item_factory.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const efftype_id effect_currently_busy( "currently_busy" );
 static const furn_str_id furn_f_counter( "f_counter" );
@@ -206,7 +208,7 @@ bool vehicle_part_install_service_activity_actor::can_install_order( map &here,
                 entry.mount_level ) ) {
             return false;
         }
-        if( preview.install_part( *preview_map.cast_to_map(),
+        if( ccb::domains::vehicles::topology::install_part( preview,  *preview_map.cast_to_map(),
                                   tripoint_rel_ms( entry.mount, entry.mount_level ), part_id,
                                   item( entry.reserved_part ) ) < 0 ) {
             return false;
@@ -296,12 +298,12 @@ void vehicle_part_install_service_activity_actor::finish( player_activity &act, 
         }
         installed.direction = units::from_degrees( direction_degrees );
         const tripoint_rel_ms mount( entry.mount, entry.mount_level );
-        const int index = target->install_part( here, mount, std::move( installed ) );
+        const int index = ccb::domains::vehicles::topology::install_part( *(target),  here, mount, std::move( installed ) );
         if( index < 0 ) {
             for( const int installed_index : installed_indices ) {
                 target->part( installed_index ).removed = true;
             }
-            target->part_removal_cleanup( here );
+            ccb::domains::vehicles::topology::part_removal_cleanup( *(target),  here );
             target->engine_on = original_engine_on;
             target->recalculate_enchantment_cache();
             settle_failed_order( who, "invalidated" );
@@ -317,7 +319,7 @@ void vehicle_part_install_service_activity_actor::finish( player_activity &act, 
     entries.clear();
     settled = true;
     if( disable_flyable ) {
-        target->set_flyable( false );
+        ccb::domains::vehicles::kinematics::set_flyable( *(target),  false );
     }
     ccb::domains::maps::add_vehicle_to_cache( here,  target );
     if( npc *mechanic = g->find_npc( mechanic_id ) ) {
@@ -426,7 +428,7 @@ void collect_vehicle_service_removal_side_outputs( map &here, vehicle &veh, cons
         return;
     }
     if( include_base ) {
-        outputs.push_back( veh.part_to_item( here, part ) );
+        outputs.push_back( ccb::domains::vehicles::topology::part_to_item( veh,  here, part ) );
     }
     const std::vector<item> &tools = veh.get_tools( part );
     outputs.insert( outputs.end(), tools.begin(), tools.end() );
@@ -511,7 +513,7 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
         item_group::ItemList pieces = part.pieces_for_broken_part();
         outputs.insert( outputs.end(), pieces.begin(), pieces.end() );
     } else {
-        outputs.push_back( target->removed_part( here, part ) );
+        outputs.push_back( ccb::domains::vehicles::topology::removed_part( *(target),  here, part ) );
         const double component_success_chance = std::pow( 0.8, part.damage_level() );
         const double charges_min = std::clamp( component_success_chance, 0.0, 1.0 );
         const double charges_max = std::clamp( component_success_chance + 0.1, 0.0, 1.0 );
@@ -565,14 +567,14 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
     if( removes_entire_vehicle ) {
         here.destroy_vehicle( target );
     } else {
-        target->unlink_cables( here, part_mount, get_avatar(), false,
+        ccb::domains::vehicles::topology::unlink_cables( *(target),  here, part_mount, get_avatar(), false,
                                info.location == vpart_location_structure,
                                info.has_flag( VPFLAG_CABLE_PORTS ) || info.has_flag( VPFLAG_BATTERY ) );
         vehicle_service_remove_handler handler;
-        target->remove_part( part, handler );
-        target->part_removal_cleanup( here );
+        ccb::domains::vehicles::topology::remove_part( *(target),  part, handler );
+        ccb::domains::vehicles::topology::part_removal_cleanup( *(target),  here );
         if( disable_flyable ) {
-            target->set_flyable( false );
+            ccb::domains::vehicles::kinematics::set_flyable( *(target),  false );
         }
     }
 

@@ -29,6 +29,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 namespace
 {
@@ -383,7 +385,7 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
             weight += fuel.weight();
             target.remove_item( part, &fuel );
         }
-        target.charge_battery( here, weight / 10_gram, false );
+        ccb::domains::vehicles::power_grid::charge_battery( target,  here, weight / 10_gram, false );
         who.add_msg_if_player( m_good,
                                _( "You turn the crank and the combustion chamber flashes, leaving behind not but an acrid smell." ) );
         return true;
@@ -401,7 +403,7 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
     }
     if( kind == "AUTOCLAVE" || needs_detergent( kind ) ) {
         const int amount = kind == "AUTOCLAVE" ? 8 : 24;
-        target.drain( here, target.fuel_left( here, water ) >= amount ? water : clean_water, amount );
+        ccb::domains::vehicles::fuel::drain( target,  here, target.fuel_left( here, water ) >= amount ? water : clean_water, amount );
     }
     part.enabled = true;
     if( kind == "AUTOCLAVE" ) {

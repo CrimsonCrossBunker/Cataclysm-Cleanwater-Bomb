@@ -103,6 +103,13 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_autopilot_planner.h"
+#include "domains/vehicles/vehicle_collision.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 
@@ -209,16 +216,16 @@ void submit_electronic_switch( map &here, int64_t vehicle_id,
 }
 } // namespace
 
-void vehicle::control_doors( map &here )
+void ccb::domains::vehicles::interaction::control_doors( vehicle &veh_self,  map &here )
 {
-    run_electronics_menu( here, *this, "doors" );
+    run_electronics_menu( here, veh_self, "doors" );
 }
 
-void vehicle::build_electronics_menu( map &here, veh_menu &menu )
+void ccb::domains::vehicles::interaction::build_electronics_menu( vehicle &veh_self,  map &here, veh_menu &menu )
 {
-    const int64_t id = uid().get_value();
+    const int64_t id = veh_self.uid().get_value();
     for( const vehicle_electronics_option &option :
-         vehicle_electronics_options( get_player_character(), here, *this ) ) {
+         vehicle_electronics_options( get_player_character(), here, veh_self ) ) {
         menu.add( option.label )
             .enable( option.enabled )
             .hotkey( option.hotkey )
@@ -236,7 +243,7 @@ void vehicle::build_electronics_menu( map &here, veh_menu &menu )
         } );
     }
 
-    for( const vpart_reference &arc_vp : get_any_parts( "ARCADE" ) ) {
+    for( const vpart_reference &arc_vp : veh_self.get_any_parts( "ARCADE" ) ) {
         if( arc_vp.part().enabled ) {
             item *arc_itm = &arc_vp.part().base;
 
@@ -249,33 +256,33 @@ void vehicle::build_electronics_menu( map &here, veh_menu &menu )
     }
 }
 
-void vehicle::control_reactors( map &here )
+void ccb::domains::vehicles::interaction::control_reactors( vehicle &veh_self,  map &here )
 {
-    run_electronics_menu( here, *this, "reactors" );
+    run_electronics_menu( here, veh_self, "reactors" );
 }
 
-void vehicle::control_engines( map &here )
+void ccb::domains::vehicles::interaction::control_engines( vehicle &veh_self,  map &here )
 {
     Character &who = get_player_character();
-    const auto selection = query_vehicle_engines( who, here, *this, who.pos_abs() );
+    const auto selection = query_vehicle_engines( who, here, veh_self, who.pos_abs() );
     if( selection && !cata_mp::client_vehicle_control( *selection ) ) {
         execute_vehicle_control( who, here, *selection );
     }
 }
 
-void vehicle::smash_security_system( map &here )
+void ccb::domains::vehicles::collision::smash_security_system( vehicle &veh_self,  map &here )
 {
     Character &who = get_player_character();
-    const auto selection = query_vehicle_control( who, here, *this, who.pos_abs(), "smash_alarm" );
+    const auto selection = query_vehicle_control( who, here, veh_self, who.pos_abs(), "smash_alarm" );
     if( selection && !cata_mp::client_vehicle_control( *selection ) ) {
         execute_vehicle_control( who, here, *selection );
     }
 }
 
-void vehicle::toggle_autopilot( map &here )
+void ccb::domains::vehicles::autopilot::toggle_autopilot( vehicle &veh_self,  map &here )
 {
     Character &who = get_player_character();
-    const auto selection = query_vehicle_autopilot( who, here, *this, who.pos_abs() );
+    const auto selection = query_vehicle_autopilot( who, here, veh_self, who.pos_abs() );
     if( selection && !cata_mp::client_vehicle_control( *selection ) ) {
         execute_vehicle_control( who, here, *selection );
     }
@@ -294,10 +301,10 @@ void vehicle::toggle_tracking()
     }
 }
 
-void vehicle::display_effects()
+void ccb::domains::vehicles::interaction::display_effects( vehicle &veh_self )
 {
     std::string effect_message;
-    for( auto &elem : effects ) {
+    for( auto &elem : veh_self.effects ) {
         if( elem.first->is_show_in_info() ) {
             effect_message += elem.second.disp_name() + ": " + elem.second.disp_desc();
             effect_message += '\n';
@@ -306,7 +313,7 @@ void vehicle::display_effects()
     add_msg( effect_message );
 }
 
-void vehicle::connect( map *here, const tripoint_bub_ms &source_pos,
+void ccb::domains::vehicles::topology::connect( vehicle &/*veh_self*/,  map *here, const tripoint_bub_ms &source_pos,
                        const tripoint_bub_ms &target_pos )
 {
     const optional_vpart_position sel_vp = here->veh_at( target_pos );
@@ -325,13 +332,13 @@ void vehicle::connect( map *here, const tripoint_bub_ms &source_pos,
     }
 }
 
-double vehicle::engine_cold_factor( map &here, const vehicle_part &vp ) const
+double ccb::domains::vehicles::fuel::engine_cold_factor( const vehicle &veh_self,  map &here, const vehicle_part &vp )
 {
     if( !vp.info().has_flag( "E_COLD_START" ) ) {
         return 0.0;
     }
 
-    const tripoint_bub_ms pos = bub_part_pos( here, vp );
+    const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
     double eff_temp = units::to_fahrenheit( get_weather().get_temperature( pos ) );
     if( !vp.has_fault_flag( "BAD_COLD_START" ) ) {
         eff_temp = std::min( eff_temp, 20.0 );
@@ -340,11 +347,11 @@ double vehicle::engine_cold_factor( map &here, const vehicle_part &vp ) const
     return 1.0 - ( std::max( 0.0, std::min( 30.0, eff_temp ) ) / 30.0 );
 }
 
-time_duration vehicle::engine_start_time( map &here, const vehicle_part &vp ) const
+time_duration ccb::domains::vehicles::fuel::engine_start_time( const vehicle &veh_self,  map &here, const vehicle_part &vp )
 {
     time_duration result = 0_seconds;
-    if( !is_engine_on( vp ) || vp.info().has_flag( "E_STARTS_INSTANTLY" ) ||
-        !engine_fuel_left( here, vp ) ) {
+    if( !ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) || vp.info().has_flag( "E_STARTS_INSTANTLY" ) ||
+        !ccb::domains::vehicles::fuel::engine_fuel_left( veh_self,  here, vp ) ) {
         return result;
     }
 
@@ -352,27 +359,27 @@ time_duration vehicle::engine_start_time( map &here, const vehicle_part &vp ) co
 
     // non-linear range [100-1000]; f(0.0) = 100, f(0.6) = 250, f(0.8) = 500, f(0.9) = 1000
     // diesel engines with working glow plugs always start with f = 0.6 (or better)
-    result += 1_seconds / tanh( 1.0 - std::min( engine_cold_factor( here,  vp ), 0.9 ) );
+    result += 1_seconds / tanh( 1.0 - std::min( ccb::domains::vehicles::fuel::engine_cold_factor( veh_self,  here,  vp ), 0.9 ) );
 
     // divided by magic 16 = watts / 6000
     const double watts_per_time = 6000;
-    const double engine_watts = units::to_watt( part_vpower_w( here, vp, true ) );
+    const double engine_watts = units::to_watt( ccb::domains::vehicles::fuel::part_vpower_w( veh_self,  here, vp, true ) );
     result += time_duration::from_moves( engine_watts / watts_per_time );
     return result;
 }
 
 // NOLINTNEXTLINE(readability-make-member-function-const)
-bool vehicle::auto_select_fuel( map &here, vehicle_part &vp )
+bool ccb::domains::vehicles::fuel::auto_select_fuel( vehicle &veh_self,  map &here, vehicle_part &vp )
 {
     const vpart_info &vp_engine_info = vp.info();
     if( !vp.is_available() || !vp.is_engine() ) {
         return false;
     }
-    if( vp_engine_info.fuel_type == fuel_type_none || engine_fuel_left( here, vp ) > 0 ) {
+    if( vp_engine_info.fuel_type == fuel_type_none || ccb::domains::vehicles::fuel::engine_fuel_left( veh_self,  here, vp ) > 0 ) {
         return true;
     }
     for( const itype_id &fuel_id : vp_engine_info.engine_info->fuel_opts ) {
-        if( fuel_left( here, fuel_id ) > 0 ) {
+        if( veh_self.fuel_left( here, fuel_id ) > 0 ) {
             vp.fuel_set( fuel_id );
             return true;
         }
@@ -388,11 +395,11 @@ bool vehicle::start_engine( map &here, vehicle_part &vp )
 bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_character )
 {
     const vpart_info &vpi = vp.info();
-    if( !is_engine_on( vp ) ) {
+    if( !ccb::domains::vehicles::fuel::is_engine_on( *this,  vp ) ) {
         return false;
     }
 
-    const bool out_of_fuel = !auto_select_fuel( here, vp );
+    const bool out_of_fuel = !ccb::domains::vehicles::fuel::auto_select_fuel( *this,  here, vp );
     if( out_of_fuel ) {
         if( vpi.fuel_type == fuel_type_muscle ) {
             // Muscle engines cannot start with broken limbs
@@ -427,13 +434,13 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
     }
 
     const double dmg = vp.damage_percent();
-    const time_duration start_time = engine_start_time( here, vp );
+    const time_duration start_time = ccb::domains::vehicles::fuel::engine_start_time( *this,  here, vp );
     const tripoint_bub_ms pos = bub_part_pos( here, vp );
 
-    if( !is_engine_type( vp, fuel_type_battery ) &&
+    if( !ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_battery ) &&
         ( 1 - dmg ) < vpi.engine_info->backfire_threshold &&
         one_in( vpi.engine_info->backfire_freq ) ) {
-        backfire( &here, vp );
+        ccb::domains::vehicles::fuel::backfire( *this,  &here, vp );
     } else {
         sounds::sound( pos, to_seconds<int>( start_time ) * 10, sounds::sound_t::movement,
                        string_format( _( "the %s bang as it starts!" ), vp.name() ), true, "vehicle",
@@ -457,10 +464,10 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
             return false;
         }
 
-        const double cold_factor = engine_cold_factor( here, vp );
-        const units::power start_power = -part_epower( vp ) * ( dmg * 5 + cold_factor * 2 + 10 );
-        const int start_bat = power_to_energy_bat( start_power, start_time );
-        if( discharge_battery( here, start_bat ) != 0 ) {
+        const double cold_factor = ccb::domains::vehicles::fuel::engine_cold_factor( *this,  here, vp );
+        const units::power start_power = -ccb::domains::vehicles::power_grid::part_epower( *this,  vp ) * ( dmg * 5 + cold_factor * 2 + 10 );
+        const int start_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( *this,  start_power, start_time );
+        if( ccb::domains::vehicles::power_grid::discharge_battery( *this,  here, start_bat ) != 0 ) {
             sounds::sound( pos, vpi.engine_info->noise_factor, sounds::sound_t::alarm,
                            string_format( _( "the %s rapidly clicking." ), vp.name() ), true, "vehicle",
                            "engine_multi_click_fail" );
@@ -477,7 +484,7 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
     }
 
     // Damaged non-electric engines have a chance of failing to start
-    if( !is_engine_type( vp, fuel_type_battery ) && vpi.fuel_type != fuel_type_muscle &&
+    if( !ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_battery ) && vpi.fuel_type != fuel_type_muscle &&
         x_in_y( dmg * 100, 120 ) ) {
         sounds::sound( pos, vpi.engine_info->noise_factor, sounds::sound_t::movement,
                        string_format( _( "the %s clanking and grinding." ), vp.name() ), true, "vehicle",
@@ -493,9 +500,9 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
         // has special sound variant for this vpart id
     } else if( vpi.fuel_type == fuel_type_muscle ) {
         variant = "muscle";
-    } else if( is_engine_type( vp, fuel_type_wind ) ) {
+    } else if( ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_wind ) ) {
         variant = "wind";
-    } else if( is_engine_type( vp, fuel_type_battery ) ) {
+    } else if( ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_battery ) ) {
         variant = "electric";
     } else {
         variant = "combustion";
@@ -510,7 +517,7 @@ void vehicle::stop_engines( map &here )
     engine_on = false;
     for( const int p : engines ) {
         const vehicle_part &vp = parts[p];
-        if( !is_engine_on( vp ) ) {
+        if( !ccb::domains::vehicles::fuel::is_engine_on( *this,  vp ) ) {
             continue;
         }
 
@@ -521,11 +528,11 @@ void vehicle::stop_engines( map &here )
 
         if( sfx::has_variant_sound( "engine_stop", variant ) ) {
             // has special sound variant for this vpart id
-        } else if( is_engine_type( vp, fuel_type_battery ) ) {
+        } else if( ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_battery ) ) {
             variant = "electric";
-        } else if( is_engine_type( vp, fuel_type_muscle ) ) {
+        } else if( ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_muscle ) ) {
             variant = "muscle";
-        } else if( is_engine_type( vp, fuel_type_wind ) ) {
+        } else if( ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_wind ) ) {
             variant = "wind";
         } else {
             variant = "combustion";
@@ -537,17 +544,17 @@ void vehicle::stop_engines( map &here )
     refresh( );
 }
 
-void vehicle::start_engines( map &here, Character *driver, const bool take_control,
+void ccb::domains::vehicles::fuel::start_engines( vehicle &veh_self,  map &here, Character *driver, const bool take_control,
                              const bool autodrive )
 {
-    bool has_engine = std::any_of( engines.begin(), engines.end(), [&]( int idx ) {
-        return parts[ idx ].enabled && !parts[ idx ].is_broken();
+    bool has_engine = std::any_of( veh_self.engines.begin(), veh_self.engines.end(), [&]( int idx ) {
+        return veh_self.parts[ idx ].enabled && !veh_self.parts[ idx ].is_broken();
     } );
 
     // if no engines enabled then enable all before trying to start the vehicle
     if( !has_engine ) {
-        for( const int p : engines ) {
-            vehicle_part &vp = parts[p];
+        for( const int p : veh_self.engines ) {
+            vehicle_part &vp = veh_self.parts[p];
             vp.enabled = !vp.is_broken();
         }
     }
@@ -556,14 +563,14 @@ void vehicle::start_engines( map &here, Character *driver, const bool take_contr
     // record the first usable engine as the referenced position checked at the end of the engine starting activity
     bool has_starting_engine_position = false;
     tripoint_bub_ms starting_engine_position;
-    for( const int p : engines ) {
-        const vehicle_part &vp = parts[p];
+    for( const int p : veh_self.engines ) {
+        const vehicle_part &vp = veh_self.parts[p];
         if( !has_starting_engine_position && !vp.is_broken() && vp.enabled ) {
-            starting_engine_position = bub_part_pos( here, vp );
+            starting_engine_position = veh_self.bub_part_pos( here, vp );
             has_starting_engine_position = true;
         }
-        has_engine = has_engine || is_engine_on( vp );
-        start_time = std::max( start_time, engine_start_time( here, vp ) );
+        has_engine = has_engine || ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp );
+        start_time = std::max( start_time, ccb::domains::vehicles::fuel::engine_start_time( veh_self,  here, vp ) );
     }
 
     if( !has_starting_engine_position ) {
@@ -572,46 +579,46 @@ void vehicle::start_engines( map &here, Character *driver, const bool take_contr
 
     if( !has_engine ) {
         if( driver ) {
-            driver->add_msg_if_player( m_info, _( "The %s doesn't have an engine!" ), name );
+            driver->add_msg_if_player( m_info, _( "The %s doesn't have an engine!" ), veh_self.name );
         } else {
-            add_msg( m_info, _( "The %s doesn't have an engine!" ), name );
+            add_msg( m_info, _( "The %s doesn't have an engine!" ), veh_self.name );
         }
-        refresh( );
+        veh_self.refresh( );
         return;
     }
 
     if( take_control && driver && !driver->body_state().controlling_vehicle ) {
         driver->body_state().controlling_vehicle = true;
-        driver->add_msg_if_player( _( "You take control of the %s." ), name );
+        driver->add_msg_if_player( _( "You take control of the %s." ), veh_self.name );
     }
     // Assignment invokes gameplay callbacks. Finish touching this vehicle first.
-    refresh();
+    veh_self.refresh();
     if( !autodrive && driver ) {
         driver->assign_activity( start_engines_activity_actor( start_time,
-                starting_engine_position - driver->pos_bub(), take_control, uid().get_value(),
-                resolve_remote_vehicle( *driver, here ) == this ) );
+                starting_engine_position - driver->pos_bub(), take_control, veh_self.uid().get_value(),
+                resolve_remote_vehicle( *driver, here ) == (&veh_self) ) );
     }
 }
 
-void vehicle::enable_patrol( map &here, Character &who )
+void ccb::domains::vehicles::autopilot::enable_patrol( vehicle &veh_self,  map &here, Character &who )
 {
-    is_following = false;
-    following_character.reset();
-    patrol_faction = who.get_faction()->id;
-    is_patrolling = true;
-    autopilot_on = true;
-    autodrive_local_target = tripoint_abs_ms::zero;
-    if( !engine_on ) {
-        start_engines( here, &who );
+    veh_self.is_following = false;
+    veh_self.following_character.reset();
+    veh_self.patrol_faction = who.get_faction()->id;
+    veh_self.is_patrolling = true;
+    veh_self.autopilot_on = true;
+    veh_self.autodrive_local_target = tripoint_abs_ms::zero;
+    if( !veh_self.engine_on ) {
+        ccb::domains::vehicles::fuel::start_engines( veh_self,  here, &who );
     }
 }
 
-void vehicle::honk_horn( map &here, const Character &who ) const
+void ccb::domains::vehicles::interaction::honk_horn( const vehicle &veh_self,  map &here, const Character &who )
 {
-    const bool no_power = !fuel_left( here, fuel_type_battery );
+    const bool no_power = !veh_self.fuel_left( here, fuel_type_battery );
     bool honked = false;
 
-    for( const vpart_reference &vp : get_avail_parts( "HORN" ) ) {
+    for( const vpart_reference &vp : veh_self.get_avail_parts( "HORN" ) ) {
         //Only bicycle horn doesn't need electricity to work
         const vpart_info &horn_type = vp.info();
         if( ( horn_type.id != vpart_horn_bicycle ) && no_power ) {
@@ -644,7 +651,7 @@ void vehicle::honk_horn( map &here, const Character &who ) const
     }
 }
 
-void vehicle::reload_seeds( map *here, const tripoint_bub_ms &pos )
+void ccb::domains::vehicles::interaction::reload_seeds( vehicle &/*veh_self*/,  map *here, const tripoint_bub_ms &pos )
 {
     Character &player_character = get_player_character();
     std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( player_character,  "is_seed",
@@ -677,15 +684,15 @@ void vehicle::reload_seeds( map *here, const tripoint_bub_ms &pos )
     }
 }
 
-void vehicle::beeper_sound( map &here ) const
+void ccb::domains::vehicles::interaction::beeper_sound( const vehicle &veh_self,  map &here )
 {
     // No power = no sound
-    if( fuel_left( here, fuel_type_battery ) == 0 ) {
+    if( veh_self.fuel_left( here, fuel_type_battery ) == 0 ) {
         return;
     }
 
     const bool odd_turn = calendar::once_every( 2_turns );
-    for( const vpart_reference &vp : get_avail_parts( "BEEPER" ) ) {
+    for( const vpart_reference &vp : veh_self.get_avail_parts( "BEEPER" ) ) {
         if( ( odd_turn && vp.has_feature( VPFLAG_EVENTURN ) ) ||
             ( !odd_turn && vp.has_feature( VPFLAG_ODDTURN ) ) ) {
             continue;
@@ -698,22 +705,22 @@ void vehicle::beeper_sound( map &here ) const
     }
 }
 
-void vehicle::play_music( map &here ) const
+void ccb::domains::vehicles::interaction::play_music( const vehicle &veh_self,  map &here )
 {
     Character &player_character = get_player_character();
-    for( const vpart_reference &vp : get_enabled_parts( "STEREO" ) ) {
+    for( const vpart_reference &vp : veh_self.get_enabled_parts( "STEREO" ) ) {
         // TODO: Make play_music map aware.
         iuse::play_music( &player_character, vp.pos_bub( here ), 15, 30 );
     }
 }
 
-void vehicle::play_chimes( map &here ) const
+void ccb::domains::vehicles::interaction::play_chimes( const vehicle &veh_self,  map &here )
 {
     if( !one_in( 3 ) ) {
         return;
     }
 
-    for( const vpart_reference &vp : get_enabled_parts( "CHIMES" ) ) {
+    for( const vpart_reference &vp : veh_self.get_enabled_parts( "CHIMES" ) ) {
         if( &here == &reality_bubble() ) { // TODO: Make sound handling map aware
             sounds::sound( vp.pos_bub( here ), 40, sounds::sound_t::music,
                            _( "a simple melody blaring from the loudspeakers." ), false, "vehicle", "chimes" );
@@ -721,12 +728,12 @@ void vehicle::play_chimes( map &here ) const
     }
 }
 
-void vehicle::crash_terrain_around( map &here )
+void ccb::domains::vehicles::collision::crash_terrain_around( vehicle &veh_self,  map &here )
 {
-    if( total_power( here ) <= 0_W ) {
+    if( ccb::domains::vehicles::kinematics::total_power( veh_self,  here ) <= 0_W ) {
         return;
     }
-    for( const vpart_reference &vp : get_enabled_parts( "CRASH_TERRAIN_AROUND" ) ) {
+    for( const vpart_reference &vp : veh_self.get_enabled_parts( "CRASH_TERRAIN_AROUND" ) ) {
         tripoint_bub_ms crush_target( 0, 0, -OVERMAP_LAYERS );
         const tripoint_bub_ms start_pos = vp.pos_bub( here );
         const vpslot_terrain_transform &ttd = *vp.info().transform_terrain_info;
@@ -734,7 +741,7 @@ void vehicle::crash_terrain_around( map &here )
              crush_target.z() == -OVERMAP_LAYERS; i++ ) {
             tripoint_bub_ms cur_pos = start_pos + eight_horizontal_neighbors[i];
             bool busy_pos = false;
-            for( const vpart_reference &vp_tmp : get_all_parts() ) {
+            for( const vpart_reference &vp_tmp : veh_self.get_all_parts() ) {
                 busy_pos |= vp_tmp.pos_bub( here ) == cur_pos;
             }
             for( const std::string &flag : ttd.pre_flags ) {
@@ -746,8 +753,8 @@ void vehicle::crash_terrain_around( map &here )
         }
         //target chosen
         if( crush_target.z() != -OVERMAP_LAYERS ) {
-            velocity = 0;
-            cruise_velocity = 0;
+            veh_self.velocity = 0;
+            veh_self.cruise_velocity = 0;
             ccb::domains::maps::destroy( here,  crush_target );
             if( &here == &reality_bubble() ) { // TODO: Make sound handling map aware
                 sounds::sound( crush_target, 500, sounds::sound_t::combat, _( "Clanggggg!" ), false,
@@ -757,9 +764,9 @@ void vehicle::crash_terrain_around( map &here )
     }
 }
 
-void vehicle::transform_terrain( map &here )
+void ccb::domains::vehicles::interaction::transform_terrain( vehicle &veh_self,  map &here )
 {
-    for( const vpart_reference &vp : get_enabled_parts( "TRANSFORM_TERRAIN" ) ) {
+    for( const vpart_reference &vp : veh_self.get_enabled_parts( "TRANSFORM_TERRAIN" ) ) {
         const tripoint_bub_ms start_pos = vp.pos_bub( here );
         const vpslot_terrain_transform &ttd = *vp.info().transform_terrain_info;
         bool prereq_fulfilled = false;
@@ -780,9 +787,9 @@ void vehicle::transform_terrain( map &here )
                 here.add_field( start_pos, *ttd.post_field, ttd.post_field_intensity, ttd.post_field_age );
             }
         } else {
-            const int speed = std::abs( velocity );
+            const int speed = std::abs( veh_self.velocity );
             int v_damage = rng( 3, speed );
-            damage( here, vp.part_index(), v_damage, damage_bash, false );
+            ccb::domains::vehicles::collision::damage( veh_self,  here, vp.part_index(), v_damage, damage_bash, false );
             if( &here == &reality_bubble() ) { // TODO: Make sound handling map aware.
                 sounds::sound( start_pos, v_damage, sounds::sound_t::combat, _( "Clanggggg!" ), false,
                                "smash_success", "hit_vehicle" );
@@ -849,29 +856,29 @@ class farm_operation_context
 };
 } // namespace
 
-void vehicle::operate_reaper( map &here )
+void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  map &here )
 {
-    if( cata_mp::is_client_mode() || farming_in_progress ) {
+    if( cata_mp::is_client_mode() || veh_self.farming_in_progress ) {
         return;
     }
-    const auto lifetime = get_safe_reference();
-    const farm_operation_context operation( *this, here );
-    farming_in_progress = true;
+    const auto lifetime = veh_self.get_safe_reference();
+    const farm_operation_context operation( veh_self, here );
+    veh_self.farming_in_progress = true;
     const on_out_of_scope finish( [lifetime]() {
         if( lifetime ) {
             lifetime->farming_in_progress = false;
         }
     } );
-    for( const farm_part_snapshot &tool : farm_parts( *this, here, "REAPER" ) ) {
+    for( const farm_part_snapshot &tool : farm_parts( veh_self, here, "REAPER" ) ) {
         if( !operation.valid() ) {
             return;
         }
-        int index = tool.resolve( *this, here, "REAPER" );
+        int index = tool.resolve( veh_self, here, "REAPER" );
         if( index < 0 ) {
             continue;
         }
         const tripoint_bub_ms position = here.get_bub( tool.position );
-        const vpart_info &info = part( index ).info();
+        const vpart_info &info = veh_self.part( index ).info();
         // Retain the native mechanical yield draws, including empty tiles.
         int plant_count = std::max( 1, static_cast<int>( rng( 1, info.bonus ) *
             ::get_option<float>( "CROP_HARVEST_MULTIPLIER" ) ) );
@@ -883,7 +890,7 @@ void vehicle::operate_reaper( map &here )
         if( !operation.valid() ) {
             return;
         }
-        index = tool.resolve( *this, here, "REAPER" );
+        index = tool.resolve( veh_self, here, "REAPER" );
         item *seed = iexamine::get_seed_at( here, position );
         if( index < 0 || !seed || seed->uid().get_value() != seed_identity ||
             seed->typeId() == itype_fungal_seeds || seed->typeId() == itype_marloss_seed ) {
@@ -954,40 +961,40 @@ void vehicle::operate_reaper( map &here )
                 return;
             }
             product = placed;
-            index = tool.resolve( *this, here, "REAPER" );
+            index = tool.resolve( veh_self, here, "REAPER" );
             if( index < 0 || !product || product.pos_abs() != tool.position ||
                 here.furn( position ) != furn_str_id::NULL_ID() || here.ter( position ) != terrain ) {
                 continue;
             }
             // A spilling bucket invokes placement callbacks inside add_item;
             // leave such custom yields on the ground for an explicit pickup.
-            if( part( index ).info().has_flag( VPFLAG_CARGO ) &&
+            if( veh_self.part( index ).info().has_flag( VPFLAG_CARGO ) &&
                 !ccb::domains::items::is_bucket_nonempty( *(product) ) && product->volume() <= max_pickup_volume &&
-                add_item( here, part( index ), *product ) ) {
+                veh_self.add_item( here, veh_self.part( index ), *product ) ) {
                 product.remove_item();
             }
         }
     }
 }
 
-void vehicle::operate_planter( map &here )
+void ccb::domains::vehicles::interaction::operate_planter( vehicle &veh_self,  map &here )
 {
-    if( cata_mp::is_client_mode() || farming_in_progress ) {
+    if( cata_mp::is_client_mode() || veh_self.farming_in_progress ) {
         return;
     }
-    const auto lifetime = get_safe_reference();
-    const farm_operation_context operation( *this, here );
-    farming_in_progress = true;
+    const auto lifetime = veh_self.get_safe_reference();
+    const farm_operation_context operation( veh_self, here );
+    veh_self.farming_in_progress = true;
     const on_out_of_scope finish( [lifetime]() {
         if( lifetime ) {
             lifetime->farming_in_progress = false;
         }
     } );
-    for( const farm_part_snapshot &tool : farm_parts( *this, here, "PLANTER" ) ) {
+    for( const farm_part_snapshot &tool : farm_parts( veh_self, here, "PLANTER" ) ) {
         if( !operation.valid() ) {
             return;
         }
-        int index = tool.resolve( *this, here, "PLANTER" );
+        int index = tool.resolve( veh_self, here, "PLANTER" );
         if( index < 0 ) {
             continue;
         }
@@ -995,7 +1002,7 @@ void vehicle::operate_planter( map &here )
         if( here.has_flag_furn( ter_furn_flag::TFLAG_PLANT, position ) ) {
             continue;
         }
-        vehicle_stack seeds = get_items( part( index ) );
+        vehicle_stack seeds = veh_self.get_items( veh_self.part( index ) );
         const auto seed = std::find_if( seeds.begin(), seeds.end(), []( const item & value ) {
             return value.is_seed() && value.count() > 0;
         } );
@@ -1005,7 +1012,7 @@ void vehicle::operate_planter( map &here )
         const ter_id terrain = here.ter( position );
         const bool plant = north_america::canonical_soil( terrain ) == ter_t_dirtmound &&
                            here.furn( position ) == furn_str_id::NULL_ID() && here.i_at( position ).empty();
-        if( !plant && part( index ).info().has_flag( "ADVANCED_PLANTER" ) ) {
+        if( !plant && veh_self.part( index ).info().has_flag( "ADVANCED_PLANTER" ) ) {
             continue;
         }
         const bool damage_planter = !plant && !here.has_flag( ter_furn_flag::TFLAG_PLOWABLE,
@@ -1018,7 +1025,7 @@ void vehicle::operate_planter( map &here )
         // Debit cargo before placement, damage or event callbacks can reenter.
         if( seed->count_by_charges() && seed->charges > 1 ) {
             --seed->charges;
-            invalidate_mass();
+            ccb::domains::vehicles::kinematics::invalidate_mass( veh_self );
         } else {
             seeds.erase( seed );
         }
@@ -1031,12 +1038,12 @@ void vehicle::operate_planter( map &here )
         }
         const item_location planted_seed = stored.is_null() ? item_location() :
                                            item_location( map_cursor( tool.position ), &stored );
-        index = tool.resolve( *this, here, "PLANTER" );
+        index = tool.resolve( veh_self, here, "PLANTER" );
         if( index < 0 ) {
             continue;
         }
         if( damage_planter ) {
-            damage( here, index, rng( 1, 10 ), damage_bash, false );
+            ccb::domains::vehicles::collision::damage( veh_self,  here, index, rng( 1, 10 ), damage_bash, false );
             if( !operation.valid() ) {
                 return;
             }
@@ -1071,9 +1078,9 @@ void vehicle::operate_planter( map &here )
     }
 }
 
-void vehicle::operate_scoop( map &here )
+void ccb::domains::vehicles::interaction::operate_scoop( vehicle &veh_self,  map &here )
 {
-    for( const vpart_reference &vp : get_enabled_parts( "SCOOP" ) ) {
+    for( const vpart_reference &vp : veh_self.get_enabled_parts( "SCOOP" ) ) {
         const size_t scoop = vp.part_index();
         const int chance_to_damage_item = 9;
         const units::volume max_pickup_volume = vp.info().size / 10;
@@ -1082,13 +1089,13 @@ void vehicle::operate_scoop( map &here )
             }
         };
         if( &here == &reality_bubble() ) { // TODO: Make sound handling map aware.
-            sounds::sound( bub_part_pos( here, scoop ), rng( 20, 35 ), sounds::sound_t::combat,
+            sounds::sound( veh_self.bub_part_pos( here, scoop ), rng( 20, 35 ), sounds::sound_t::combat,
                            random_entry_ref( sound_msgs ), false, "vehicle", "scoop" );
         }
         std::vector<tripoint_bub_ms> parts_points;
         parts_points.reserve( 8 );
         for( const tripoint_bub_ms &current :
-             here.points_in_radius( bub_part_pos( here, scoop ), 1 ) ) {
+             here.points_in_radius( veh_self.bub_part_pos( here, scoop ), 1 ) ) {
             parts_points.push_back( current );
         }
         for( const tripoint_bub_ms &position : parts_points ) {
@@ -1122,7 +1129,7 @@ void vehicle::operate_scoop( map &here )
                 }
             }
             //This attempts to add the item to the scoop inventory and if successful, removes it from the map.
-            if( add_item( here, vp.part(), *that_item_there ) ) {
+            if( veh_self.add_item( here, vp.part(), *that_item_there ) ) {
                 here.i_rem( position, that_item_there );
             } else {
                 break;
@@ -1131,11 +1138,11 @@ void vehicle::operate_scoop( map &here )
     }
 }
 
-void vehicle::alarm( map &here )
+void ccb::domains::vehicles::interaction::alarm( vehicle &veh_self,  map &here )
 {
     if( one_in( 4 ) ) {
         //first check if the alarm is still installed
-        bool found_alarm = has_security_working( here );
+        bool found_alarm = ccb::domains::vehicles::interaction::has_security_working( veh_self,  here );
 
         //if alarm found, make noise, else set alarm disabled
         if( found_alarm ) {
@@ -1144,14 +1151,14 @@ void vehicle::alarm( map &here )
                         _( "WHOOP WHOOP" ), _( "NEEeu NEEeu NEEeu" ), _( "BLEEEEEEP" ), _( "WREEP" )
                     }
                 };
-                sounds::sound( pos_bub( here ), static_cast<int>( rng( 45, 80 ) ),
+                sounds::sound( veh_self.pos_bub( here ), static_cast<int>( rng( 45, 80 ) ),
                                sounds::sound_t::alarm, random_entry_ref( sound_msgs ), false, "vehicle", "car_alarm" );
             }
             if( one_in( 1000 ) ) {
-                is_alarm_on = false;
+                veh_self.is_alarm_on = false;
             }
         } else {
-            is_alarm_on = false;
+            veh_self.is_alarm_on = false;
         }
     }
 }
@@ -1161,13 +1168,13 @@ void vehicle::alarm( map &here )
  * all attached parts as well.
  * @param part_index The index in the parts list of the part to open.
  */
-void vehicle::open( map &here, int part_index )
+void ccb::domains::vehicles::interaction::open( vehicle &veh_self,  map &here, int part_index )
 {
-    vehicle_part &vp = part( part_index );
+    vehicle_part &vp = veh_self.part( part_index );
     if( !vp.info().has_flag( VPFLAG_OPENABLE ) ) {
-        debugmsg( "Attempted to open non-openable part %d (%s) on a %s!", part_index, vp.name(), name );
+        debugmsg( "Attempted to open non-openable part %d (%s) on a %s!", part_index, vp.name(), veh_self.name );
     } else {
-        open_or_close( here, part_index, true );
+        ccb::domains::vehicles::interaction::open_or_close( veh_self,  here, part_index, true );
     }
 }
 
@@ -1176,13 +1183,13 @@ void vehicle::open( map &here, int part_index )
  * all attached parts as well.
  * @param part_index The index in the parts list of the part to close.
  */
-void vehicle::close( map &here, int part_index )
+void ccb::domains::vehicles::interaction::close( vehicle &veh_self,  map &here, int part_index )
 {
-    vehicle_part &vp = part( part_index );
+    vehicle_part &vp = veh_self.part( part_index );
     if( !vp.info().has_flag( VPFLAG_OPENABLE ) ) {
-        debugmsg( "Attempted to close non-closeable part %d (%s) on a %s!", part_index, vp.name(), name );
+        debugmsg( "Attempted to close non-closeable part %d (%s) on a %s!", part_index, vp.name(), veh_self.name );
     } else {
-        open_or_close( here, part_index, false );
+        ccb::domains::vehicles::interaction::open_or_close( veh_self,  here, part_index, false );
     }
 }
 
@@ -1191,13 +1198,13 @@ void vehicle::close( map &here, int part_index )
  * all attached parts as well. Does not affect vehicle is_locked flag.
  * @param part_index The index in the parts list of the part to unlock.
  */
-void vehicle::unlock( int part_index )
+void ccb::domains::vehicles::interaction::unlock( vehicle &veh_self,  int part_index )
 {
-    vehicle_part &vp = part( part_index );
+    vehicle_part &vp = veh_self.part( part_index );
     if( !vp.info().has_flag( "LOCKABLE_DOOR" ) ) {
-        debugmsg( "Attempted to unlock non-lockable part %d (%s) on a %s!", part_index, vp.name(), name );
+        debugmsg( "Attempted to unlock non-lockable part %d (%s) on a %s!", part_index, vp.name(), veh_self.name );
     } else {
-        lock_or_unlock( part_index, false );
+        ccb::domains::vehicles::interaction::lock_or_unlock( veh_self,  part_index, false );
     }
 }
 
@@ -1206,22 +1213,22 @@ void vehicle::unlock( int part_index )
  * all attached parts as well. Does not affect vehicle is_locked flag.
  * @param part_index The index in the parts list of the part to lock.
  */
-void vehicle::lock( int part_index )
+void ccb::domains::vehicles::interaction::lock( vehicle &veh_self,  int part_index )
 {
-    vehicle_part &vp = part( part_index );
+    vehicle_part &vp = veh_self.part( part_index );
     if( !vp.info().has_flag( "LOCKABLE_DOOR" ) ) {
-        debugmsg( "Attempted to lock non-lockable part %d (%s) on a %s!", part_index, vp.name(), name );
+        debugmsg( "Attempted to lock non-lockable part %d (%s) on a %s!", part_index, vp.name(), veh_self.name );
     } else if( vp.open ) {
-        debugmsg( "Attempted to lock open part %d (%s) on a %s!", part_index, vp.name(), name );
+        debugmsg( "Attempted to lock open part %d (%s) on a %s!", part_index, vp.name(), veh_self.name );
     } else {
-        lock_or_unlock( part_index, true );
+        ccb::domains::vehicles::interaction::lock_or_unlock( veh_self,  part_index, true );
     }
 }
 
-bool vehicle::can_close( int part_index, Character &who )
+bool ccb::domains::vehicles::interaction::can_close( vehicle &veh_self,  int part_index, Character &who )
 {
-    part_index = get_non_fake_part( part_index );
-    std::vector<std::vector<int>> openable_parts = find_lines_of_parts( part_index, "OPENABLE" );
+    part_index = veh_self.get_non_fake_part( part_index );
+    std::vector<std::vector<int>> openable_parts = ccb::domains::vehicles::topology::find_lines_of_parts( veh_self,  part_index, "OPENABLE" );
     if( openable_parts.empty() ) {
         std::vector<int> base_element;
         base_element.push_back( part_index );
@@ -1231,13 +1238,13 @@ bool vehicle::can_close( int part_index, Character &who )
         for( int partID : vec ) {
             // Check the part for collisions, then if there's a fake part present check that too.
             while( partID >= 0 ) {
-                if( doors::check_mon_blocking_door( who, abs_part_pos( parts[partID] ) ) ) {
+                if( doors::check_mon_blocking_door( who, veh_self.abs_part_pos( veh_self.parts[partID] ) ) ) {
                     return false;
                 }
-                if( parts[partID].has_fake &&
-                    parts[partID].fake_part_at < static_cast<int>( parts.size() ) &&
-                    parts[parts[partID].fake_part_at].is_active_fake ) {
-                    partID = parts[partID].fake_part_at;
+                if( veh_self.parts[partID].has_fake &&
+                    veh_self.parts[partID].fake_part_at < static_cast<int>( veh_self.parts.size() ) &&
+                    veh_self.parts[veh_self.parts[partID].fake_part_at].is_active_fake ) {
+                    partID = veh_self.parts[partID].fake_part_at;
                 } else {
                     partID = -1;
                 }
@@ -1247,15 +1254,15 @@ bool vehicle::can_close( int part_index, Character &who )
     return true;
 }
 
-void vehicle::open_all_at( map &here, int p )
+void ccb::domains::vehicles::interaction::open_all_at( vehicle &veh_self,  map &here, int p )
 {
-    for( const int elem : parts_at_relative( parts[p].mount_pos3(), true, true ) ) {
-        const vehicle_part &vp = parts[elem];
+    for( const int elem : veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true ) ) {
+        const vehicle_part &vp = veh_self.parts[elem];
         if( vp.info().has_flag( VPFLAG_OPENABLE ) ) {
             // Note that this will open multi-square and non-multipart parts in the tile. This
             // means that adjacent open multi-square openables can still have closed stuff
             // on same tile after this function returns
-            open( here, elem );
+            ccb::domains::vehicles::interaction::open( veh_self,  here, elem );
         }
     }
 }
@@ -1265,17 +1272,17 @@ void vehicle::open_all_at( map &here, int p )
  * If it's a multipart, opens or closes all attached parts as well.
  * @param part_index The index in the parts list of the part to open or close.
  */
-void vehicle::open_or_close( map &here, const int part_index, const bool opening )
+void ccb::domains::vehicles::interaction::open_or_close( vehicle &veh_self,  map &here, const int part_index, const bool opening )
 {
     const auto part_open_or_close = [&]( const int parti, const bool opening ) {
-        vehicle_part &prt = parts.at( parti );
+        vehicle_part &prt = veh_self.parts.at( parti );
         // Open doors should never be locked.
         if( opening && prt.locked ) {
-            unlock( parti );
+            ccb::domains::vehicles::interaction::unlock( veh_self,  parti );
         }
         const auto set_open = [&]( vehicle_part & vp ) {
             vp.open = opening;
-            const tripoint_bub_ms location = bub_part_pos( here, vp );
+            const tripoint_bub_ms location = veh_self.bub_part_pos( here, vp );
             if( here.inbounds( location ) ) {
                 here.set_transparency_cache_dirty( location );
                 here.set_seen_cache_dirty( location );
@@ -1283,29 +1290,29 @@ void vehicle::open_or_close( map &here, const int part_index, const bool opening
         };
         set_open( prt );
         if( prt.is_fake ) {
-            set_open( parts.at( prt.fake_part_to ) );
+            set_open( veh_self.parts.at( prt.fake_part_to ) );
         } else if( prt.has_fake ) {
-            set_open( parts.at( prt.fake_part_at ) );
+            set_open( veh_self.parts.at( prt.fake_part_at ) );
         }
     };
     //find_lines_of_parts() doesn't return the part_index we passed, so we set it on its own
     part_open_or_close( part_index, opening );
-    insides_dirty = true;
-    const tripoint_abs_ms part_location = abs_part_pos( part_index );
+    veh_self.insides_dirty = true;
+    const tripoint_abs_ms part_location = veh_self.abs_part_pos( part_index );
     const int dist = rl_dist( get_player_character().pos_abs(), part_location );
     if( dist < 20 ) {
         sfx::play_variant_sound( opening ? "vehicle_open" : "vehicle_close",
-                                 parts[ part_index ].info().id.str(), 100 - dist * 3 );
+                                 veh_self.parts[ part_index ].info().id.str(), 100 - dist * 3 );
     }
-    for( const std::vector<int> &vec : find_lines_of_parts( part_index, "OPENABLE" ) ) {
+    for( const std::vector<int> &vec : ccb::domains::vehicles::topology::find_lines_of_parts( veh_self,  part_index, "OPENABLE" ) ) {
         for( const int &partID : vec ) {
             part_open_or_close( partID, opening );
         }
     }
 
-    coeff_air_changed = true;
-    coeff_air_dirty = true;
-    ccb::domains::maps::on_vehicle_opening_changed( here,  *this, part_location );
+    veh_self.coeff_air_changed = true;
+    veh_self.coeff_air_dirty = true;
+    ccb::domains::maps::on_vehicle_opening_changed( here,  veh_self, part_location );
 }
 
 /**
@@ -1314,71 +1321,71 @@ void vehicle::open_or_close( map &here, const int part_index, const bool opening
  * If it's a multipart, locks or unlocks all attached parts as well.
  * @param part_index The index in the parts list of the part to lock or unlock.
  */
-void vehicle::lock_or_unlock( const int part_index, const bool locking )
+void ccb::domains::vehicles::interaction::lock_or_unlock( vehicle &veh_self,  const int part_index, const bool locking )
 {
     const auto part_lock_or_unlock = [&]( const int parti, const bool locking ) {
-        vehicle_part &prt = parts.at( parti );
+        vehicle_part &prt = veh_self.parts.at( parti );
         prt.locked = locking;
         if( prt.is_fake ) {
-            parts.at( prt.fake_part_to ).locked = locking;
+            veh_self.parts.at( prt.fake_part_to ).locked = locking;
         } else if( prt.has_fake ) {
-            parts.at( prt.fake_part_at ).locked = locking;
+            veh_self.parts.at( prt.fake_part_at ).locked = locking;
         }
     };
     //find_lines_of_parts() doesn't return the part_index we passed, so we set it on its own
     part_lock_or_unlock( part_index, locking );
-    for( const std::vector<int> &vec : find_lines_of_parts( part_index, "LOCKABLE_DOOR" ) ) {
+    for( const std::vector<int> &vec : ccb::domains::vehicles::topology::find_lines_of_parts( veh_self,  part_index, "LOCKABLE_DOOR" ) ) {
         for( const int &partID : vec ) {
             part_lock_or_unlock( partID, locking );
         }
     }
 }
 
-void vehicle::use_autoclave( map &here, int p )
+void ccb::domains::vehicles::interaction::use_autoclave( vehicle &veh_self,  map &here, int p )
 {
-    use_vehicle_appliance( get_player_character(), here, *this, p );
+    use_vehicle_appliance( get_player_character(), here, veh_self, p );
 }
 
-void vehicle::use_washing_machine( map &here, int p )
+void ccb::domains::vehicles::interaction::use_washing_machine( vehicle &veh_self,  map &here, int p )
 {
-    use_vehicle_appliance( get_player_character(), here, *this, p );
+    use_vehicle_appliance( get_player_character(), here, veh_self, p );
 }
 
-void vehicle::use_dishwasher( map &here, int p )
+void ccb::domains::vehicles::interaction::use_dishwasher( vehicle &veh_self,  map &here, int p )
 {
-    use_vehicle_appliance( get_player_character(), here, *this, p );
+    use_vehicle_appliance( get_player_character(), here, veh_self, p );
 }
 
-void vehicle::use_mws( map &here, int p )
+void ccb::domains::vehicles::interaction::use_mws( vehicle &veh_self,  map &here, int p )
 {
-    use_vehicle_appliance( get_player_character(), here, *this, p );
+    use_vehicle_appliance( get_player_character(), here, veh_self, p );
 }
 
-void vehicle::use_auto_cooker( map &here, int p )
+void ccb::domains::vehicles::interaction::use_auto_cooker( vehicle &veh_self,  map &here, int p )
 {
-    use_vehicle_appliance( get_player_character(), here, *this, p );
+    use_vehicle_appliance( get_player_character(), here, veh_self, p );
 }
 
-void vehicle::use_nl_boiler( map &here, int p )
+void ccb::domains::vehicles::interaction::use_nl_boiler( vehicle &veh_self,  map &here, int p )
 {
-    use_vehicle_appliance( get_player_character(), here, *this, p );
+    use_vehicle_appliance( get_player_character(), here, veh_self, p );
 }
 
-void vehicle::use_monster_capture( int part, map */*here*/, const tripoint_bub_ms &pos )
+void ccb::domains::vehicles::interaction::use_monster_capture( vehicle &veh_self,  int part, map */*here*/, const tripoint_bub_ms &pos )
 {
-    if( parts[part].is_broken() || parts[part].removed ) {
+    if( veh_self.parts[part].is_broken() || veh_self.parts[part].removed ) {
         return;
     }
-    item base = item( parts[part].get_base() );
+    item base = item( veh_self.parts[part].get_base() );
     // TODO: Use map aware invoke when available
     base.type->invoke( &get_avatar(), base, pos );
     if( base.has_var( "contained_name" ) ) {
-        parts[part].set_flag( vp_flag::animal_flag );
+        veh_self.parts[part].set_flag( vp_flag::animal_flag );
     } else {
-        parts[part].remove_flag( vp_flag::animal_flag );
+        veh_self.parts[part].remove_flag( vp_flag::animal_flag );
     }
-    parts[part].set_base( std::move( base ) );
-    invalidate_mass();
+    veh_self.parts[part].set_base( std::move( base ) );
+    ccb::domains::vehicles::kinematics::invalidate_mass( veh_self );
 }
 
 static void place_carried_furniture( map &here, vehicle_part &part )
@@ -1462,7 +1469,7 @@ static void pickup_furniture_for_carry( map &here, vehicle_part &part )
     part.load_furniture( here, *selected_tile );
 }
 
-void vehicle::use_tiedown_furniture( int part, map *here, const tripoint_bub_ms & )
+void ccb::domains::vehicles::interaction::use_tiedown_furniture( vehicle &veh_self,  int part, map *here, const tripoint_bub_ms & )
 {
     if( !here ) {
         // should never happen!
@@ -1470,50 +1477,50 @@ void vehicle::use_tiedown_furniture( int part, map *here, const tripoint_bub_ms 
         return;
     }
 
-    if( parts[part].is_broken() || parts[part].removed ) {
-        add_msg( _( "The %s is broken and cannot be used." ), parts[part].name() );
+    if( veh_self.parts[part].is_broken() || veh_self.parts[part].removed ) {
+        add_msg( _( "The %s is broken and cannot be used." ), veh_self.parts[part].name() );
         return;
     }
 
 
-    const bool will_unload_furniture = parts[part].get_base().has_var( "tied_down_furniture" );
+    const bool will_unload_furniture = veh_self.parts[part].get_base().has_var( "tied_down_furniture" );
 
-    if( !get_items( parts[part] ).empty() && !will_unload_furniture ) {
+    if( !veh_self.get_items( veh_self.parts[part] ).empty() && !will_unload_furniture ) {
         add_msg( m_warning, _( "Can't store furniture while there are items in the way." ) );
         return;
     }
 
     if( will_unload_furniture ) {
-        place_carried_furniture( *here, parts[part] );
+        place_carried_furniture( *here, veh_self.parts[part] );
     } else {
-        pickup_furniture_for_carry( *here, parts[part] );
+        pickup_furniture_for_carry( *here, veh_self.parts[part] );
     }
 
-    invalidate_mass();
+    ccb::domains::vehicles::kinematics::invalidate_mass( veh_self );
 }
 
-void vehicle::use_harness( int part, map *here, const tripoint_bub_ms &pos )
+void ccb::domains::vehicles::interaction::use_harness( vehicle &veh_self,  int part, map *here, const tripoint_bub_ms &pos )
 {
-    if( !here || part < 0 || part >= part_count() ) {
+    if( !here || part < 0 || part >= veh_self.part_count() ) {
         debugmsg( "use_harness called on invalid part" );
         return;
     }
     Character &who = get_player_character();
-    if( auto choice = query_vehicle_harness( who, *here, *this, here->get_abs( pos ),
-        parts[part].get_base().uid().get_value() ) ) {
+    if( auto choice = query_vehicle_harness( who, *here, veh_self, here->get_abs( pos ),
+        veh_self.parts[part].get_base().uid().get_value() ) ) {
         if( !cata_mp::client_vehicle_control( *choice ) ) {
             execute_vehicle_control( who, *here, *choice );
         }
     }
 }
 
-void vehicle::build_bike_rack_menu( map &here, veh_menu &menu, int part )
+void ccb::domains::vehicles::interaction::build_bike_rack_menu( vehicle &veh_self,  map &here, veh_menu &menu, int part )
 {
     // prevent racking two vehicles with same name on single vehicle
     // @returns true if vehicle already has a vehicle with this name racked
-    const auto has_veh_name_racked = [this]( const std::string & name ) {
-        for( const vpart_reference &vpr : get_any_parts( "BIKE_RACK_VEH" ) ) {
-            for( const unrackable_vehicle &unrackable : find_vehicles_to_unrack( vpr.part_index() ) ) {
+    const auto has_veh_name_racked = [&veh_self]( const std::string & name ) {
+        for( const vpart_reference &vpr : veh_self.get_any_parts( "BIKE_RACK_VEH" ) ) {
+            for( const vehicle::unrackable_vehicle &unrackable : ccb::domains::vehicles::topology::find_vehicles_to_unrack( veh_self,  vpr.part_index() ) ) {
                 if( unrackable.name == name ) {
                     return true;
                 }
@@ -1525,7 +1532,7 @@ void vehicle::build_bike_rack_menu( map &here, veh_menu &menu, int part )
     menu.desc_lines_hint = std::max( 1, menu.desc_lines_hint );
     bool has_rack_actions = false;
 
-    for( const rackable_vehicle &rackable : find_vehicles_to_rack( &here,  part ) ) {
+    for( const vehicle::rackable_vehicle &rackable : ccb::domains::vehicles::topology::find_vehicles_to_rack( veh_self,  &here,  part ) ) {
         const bool has_this_name_racked = has_veh_name_racked( rackable.name );
 
         menu.add( string_format( _( "Attach the %s to the rack" ), rackable.name ) )
@@ -1536,21 +1543,21 @@ void vehicle::build_bike_rack_menu( map &here, veh_menu &menu, int part )
             .enable( !has_this_name_racked )
             .hotkey_auto()
             .skip_locked_check()
-        .on_submit( [this, rackable] {
-            bikerack_racking_activity_actor rack( *this, *rackable.veh, rackable.racks );
+        .on_submit( [&veh_self, rackable] {
+            bikerack_racking_activity_actor rack( veh_self, *rackable.veh, rackable.racks );
             get_player_character().assign_activity( rack );
         } );
 
         has_rack_actions = true;
     }
 
-    for( const unrackable_vehicle &unrackable : find_vehicles_to_unrack(
+    for( const vehicle::unrackable_vehicle &unrackable : ccb::domains::vehicles::topology::find_vehicles_to_unrack( veh_self, 
              part, /*only_healthy=*/ false ) ) {
         menu.add( string_format( _( "Remove the %s from the rack" ), unrackable.name ) )
             .hotkey_auto()
             .skip_locked_check()
-        .on_submit( [this, unrackable] {
-            bikerack_unracking_activity_actor unrack( *this, unrackable.parts, unrackable.racks );
+        .on_submit( [&veh_self, unrackable] {
+            bikerack_unracking_activity_actor unrack( veh_self, unrackable.parts, unrackable.racks );
             get_player_character().assign_activity( unrack );
         } );
 
@@ -1590,7 +1597,7 @@ void vpart_position::form_inventory( map &here, temp_crafting_inventory &inv,
     if( vp_faucet ) {
         if( veh.find( &vehicle() ) == veh.end() ) {
             inv.add_pseudo_item( itype_water_faucet );
-            for( const item *it : vehicle().fuel_items_left() ) {
+            for( const item *it : ccb::domains::vehicles::fuel::fuel_items_left( vehicle() ) ) {
                 if( it->made_of( phase_id::LIQUID ) ) {
                     item fuel( *it );
                     inv.add_item_copy( fuel );
@@ -1655,7 +1662,7 @@ vehicle::prepare_multimag_pockets( vehicle &veh, map &here, item &tool,
 
         if( ccb::domains::items::pocket_accepts_battery( tool,  pkt ) ) {
             const int batt_total = static_cast<int>(
-                                       std::min<int64_t>( veh.battery_left( here ), INT_MAX ) );
+                                       std::min<int64_t>( ccb::domains::vehicles::power_grid::battery_left( veh,  here ), INT_MAX ) );
             const int batt_avail = std::max( 0, batt_total - battery_claimed );
             if( pdat->type == pocket_type::MAGAZINE_WELL ) {
                 itype_id mag_type = pdat->default_magazine;
@@ -1807,18 +1814,18 @@ void vehicle::drain_back_multimag( vehicle &veh, map &here, const item &tool,
         }
         switch( st.kind ) {
             case state_t::source_kind::BATTERY:
-                veh.discharge_battery( here, delta );
+                ccb::domains::vehicles::power_grid::discharge_battery( veh,  here, delta );
                 break;
             case state_t::source_kind::TANK:
                 if( st.vpart_index >= 0 ) {
-                    veh.drain( here, st.vpart_index, delta );
+                    ccb::domains::vehicles::fuel::drain( veh,  here, st.vpart_index, delta );
                 }
                 break;
         }
     }
 }
 
-int vehicle::run_legacy_charge_tool_uses( map &here, const itype_id &tool_type, int uses )
+int ccb::domains::vehicles::interaction::run_legacy_charge_tool_uses( vehicle &veh_self,  map &here, const itype_id &tool_type, int uses )
 {
     if( uses <= 0 || !tool_type->tool ) {
         return 0;
@@ -1828,7 +1835,7 @@ int vehicle::run_legacy_charge_tool_uses( map &here, const itype_id &tool_type, 
         return 0;
     }
     item tool( tool_type, calendar::turn );
-    const int ammo_in_tool = prepare_tool( here, tool );
+    const int ammo_in_tool = ccb::domains::vehicles::interaction::prepare_tool( veh_self,  here, tool );
     const int max_uses = ammo_in_tool / per_use;
     const int do_uses = std::min( uses, max_uses );
     if( do_uses <= 0 ) {
@@ -1838,13 +1845,13 @@ int vehicle::run_legacy_charge_tool_uses( map &here, const itype_id &tool_type, 
         tripoint_bub_ms::zero, nullptr );
     const int consumed = ammo_in_tool - ccb::domains::items::ammo_remaining_linked( tool,  here, nullptr );
     if( consumed > 0 ) {
-        discharge_battery( here, consumed );
+        ccb::domains::vehicles::power_grid::discharge_battery( veh_self,  here, consumed );
     }
     return got_uses;
 }
 
-std::pair<const itype_id &, int> vehicle::tool_ammo_available( map &here,
-        const itype_id &tool_type ) const
+std::pair<const itype_id &, int> ccb::domains::vehicles::interaction::tool_ammo_available( const vehicle &veh_self,  map &here,
+        const itype_id &tool_type )
 {
     if( !tool_type->tool ) {
         return { itype_id::NULL_ID(), 0 };
@@ -1856,13 +1863,13 @@ std::pair<const itype_id &, int> vehicle::tool_ammo_available( map &here,
     // 2 bil ought to be enough for everyone, and hopefully not overflow int
     const int64_t max = 2000000000;
     if( ft->ammo->type == ammo_battery ) {
-        return { ft, static_cast<int>( std::min<int64_t>( battery_left( here ), max ) ) };
+        return { ft, static_cast<int>( std::min<int64_t>( ccb::domains::vehicles::power_grid::battery_left( veh_self,  here ), max ) ) };
     } else {
-        return { ft, static_cast<int>( std::min<int64_t>( fuel_left( here, ft ), max ) ) };
+        return { ft, static_cast<int>( std::min<int64_t>( veh_self.fuel_left( here, ft ), max ) ) };
     }
 }
 
-int vehicle::prepare_tool( map &here, item &tool ) const
+int ccb::domains::vehicles::interaction::prepare_tool( const vehicle &veh_self,  map &here, item &tool )
 {
     tool.set_flag( json_flag_PSEUDO );
 
@@ -1870,7 +1877,7 @@ int vehicle::prepare_tool( map &here, item &tool ) const
         // const_cast is safe: prepare_multimag_pockets only mutates the tool
         // and re-reads vehicle state. It does not modify vehicle storage.
         const std::map<std::string, multimag_pocket_state> bindings =
-            vehicle::prepare_multimag_pockets( const_cast<vehicle &>( *this ), here, tool );
+            vehicle::prepare_multimag_pockets( const_cast<vehicle &>( veh_self ), here, tool );
         int total = 0;
         for( const std::pair<const std::string, multimag_pocket_state> &b : bindings ) {
             total = std::min( INT_MAX - b.second.initial_qty, total ) + b.second.initial_qty;
@@ -1878,7 +1885,7 @@ int vehicle::prepare_tool( map &here, item &tool ) const
         return total;
     }
 
-    const auto &[ammo_itype_id, ammo_amount] = tool_ammo_available( here, tool.typeId() );
+    const auto &[ammo_itype_id, ammo_amount] = ccb::domains::vehicles::interaction::tool_ammo_available( veh_self,  here, tool.typeId() );
     if( ammo_itype_id.is_null() ) {
         return 0; // likely tool needs no ammo
     }
@@ -1939,10 +1946,10 @@ bool invoke_vehicle_tool( Character &who, vehicle &veh, map &terrain,
             return false;
         }
     } else {
-        const auto &[type_id, amount] = veh.tool_ammo_available( *here, tool_type );
+        const auto &[type_id, amount] = ccb::domains::vehicles::interaction::tool_ammo_available( veh,  *here, tool_type );
         ammo_type_id = type_id;
         avail_ammo_amount = amount;
-        ammo_in_tool = veh.prepare_tool( *here, tool );
+        ammo_in_tool = ccb::domains::vehicles::interaction::prepare_tool( veh,  *here, tool );
         if( ccb::domains::items::ammo_required( tool ) > avail_ammo_amount ) {
             return false;
         }
@@ -1976,16 +1983,16 @@ bool invoke_vehicle_tool( Character &who, vehicle &veh, map &terrain,
         if( used_charges > 0 ) {
             if( is_battery_tool ) {
                 // if tool has less battery charges than it started with - discharge from vehicle batteries
-                veh.discharge_battery( *here, used_charges );
+                ccb::domains::vehicles::power_grid::discharge_battery( veh,  *here, used_charges );
             } else {
-                veh.drain( here, tool.ammo_current(), used_charges );
+                ccb::domains::vehicles::fuel::drain( veh,  here, tool.ammo_current(), used_charges );
             }
         }
     }
     return true;
 }
 
-void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub_ms &p,
+void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self,  veh_menu &menu, map *here, const tripoint_bub_ms &p,
                                    bool with_pickup )
 {
     const optional_vpart_position ovp = here->veh_at( p );
@@ -1996,7 +2003,7 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
     const vpart_position vp = *ovp;
     const tripoint_bub_ms vppos = vp.pos_bub( *here );
 
-    std::vector<vehicle_part *> vp_parts = get_parts_at( here, vppos, "", part_status_flag::working );
+    std::vector<vehicle_part *> vp_parts = veh_self.get_parts_at( here, vppos, "", part_status_flag::working );
 
     // @returns true if pos contains available part with a flag
     const auto has_part_here = [vp_parts]( const std::string & flag ) {
@@ -2005,24 +2012,24 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
         } );
     };
 
-    const bool remote = g->remoteveh() == this;
+    const bool remote = g->remoteveh() == (&veh_self);
     const bool has_electronic_controls = remote
-                                         ? has_parts( {"CTRL_ELECTRONIC", "REMOTE_CONTROL"} ).any()
+                                         ? veh_self.has_parts( {"CTRL_ELECTRONIC", "REMOTE_CONTROL"} ).any()
                                          : has_part_here( "CTRL_ELECTRONIC" );
     const bool controls_here = has_part_here( "CONTROLS" );
     Character &player_character = get_player_character();
-    const bool player_is_driving = player_in_control( *here, player_character );
+    const bool player_is_driving = veh_self.player_in_control( *here, player_character );
     const bool player_inside = here->veh_at( player_character.pos_abs() ) ?
-                               &here->veh_at( player_character.pos_abs() )->vehicle() == this :
+                               &here->veh_at( player_character.pos_abs() )->vehicle() == (&veh_self) :
                                false;
-    const auto control_action = [this, here, vppos, &player_character,
+    const auto control_action = [&veh_self, here, vppos, &player_character,
     remote_source = menu.remote_controller]( const std::string & action ) {
         Character &who = player_character;
         const auto selection = action == "autopilot" ?
-                               query_vehicle_autopilot( who, *here, *this, here->get_abs( vppos ), remote_source ) :
-                               action == "engines" ? query_vehicle_engines( who, *here, *this, here->get_abs( vppos ),
+                               query_vehicle_autopilot( who, *here, veh_self, here->get_abs( vppos ), remote_source ) :
+                               action == "engines" ? query_vehicle_engines( who, *here, veh_self, here->get_abs( vppos ),
                                    remote_source ) :
-                               query_vehicle_control( who, *here, *this, here->get_abs( vppos ), action, remote_source );
+                               query_vehicle_control( who, *here, veh_self, here->get_abs( vppos ), action, remote_source );
         if( selection && !cata_mp::client_vehicle_control( *selection ) ) {
             execute_vehicle_control( who, *here, *selection, remote_source );
         }
@@ -2036,30 +2043,30 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
         tow_linked = tow_linked || vp_part->info().has_flag( "TOW_CABLE" );
     }
 
-    if( !is_appliance() ) {
+    if( !veh_self.is_appliance() ) {
         menu.add( _( "Examine vehicle" ) )
             .skip_theft_check()
             .skip_locked_check()
             .hotkey( "EXAMINE_VEHICLE" )
-        .on_submit( [this, vp] {
-            const vpart_position non_fake( *this, get_non_fake_part( vp.part_index() ) );
+        .on_submit( [&veh_self, vp] {
+            const vpart_position non_fake( veh_self, veh_self.get_non_fake_part( vp.part_index() ) );
             const point_rel_ms start_pos = non_fake.mount_pos().rotate( 2 );
-            g->exam_vehicle( *this, start_pos, non_fake.mount_pos3().z() );
+            g->exam_vehicle( veh_self, start_pos, non_fake.mount_pos3().z() );
         } );
 
-        menu.add( tracking_on ? _( "Forget vehicle position" ) : _( "Remember vehicle position" ) )
+        menu.add( veh_self.tracking_on ? _( "Forget vehicle position" ) : _( "Remember vehicle position" ) )
             .skip_theft_check()
             .skip_locked_check()
             .keep_menu_open()
             .hotkey( "TOGGLE_TRACKING" )
-            .on_submit( [this] { toggle_tracking(); } );
+            .on_submit( [&veh_self] { veh_self.toggle_tracking(); } );
     }
 
-    if( has_visible_effect() ) {
+    if( veh_self.has_visible_effect() ) {
         menu.add( _( "Examine vehicle effects" ) )
             .skip_theft_check()
             .skip_locked_check()
-            .on_submit( [this] { display_effects(); } );
+            .on_submit( [&veh_self] { ccb::domains::vehicles::interaction::display_effects( veh_self ); } );
     }
 
     bool has_immobilizer = false;
@@ -2069,7 +2076,7 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
         }
     }
 
-    if( ( is_locked || has_immobilizer ) && controls_here ) {
+    if( ( veh_self.is_locked || has_immobilizer ) && controls_here ) {
         if( player_inside ) {
             ///\EFFECT_MECHANICS speeds up vehicle hotwiring
             const float skill = std::max( 1.0f, player_character.get_skill_level( skill_mechanics ) );
@@ -2089,7 +2096,7 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
                 .on_submit( [control_action] { control_action( "hotwire" ); } );
         }
 
-        if( !is_alarm_on && has_security_working( *here ) ) {
+        if( !veh_self.is_alarm_on && ccb::domains::vehicles::interaction::has_security_working( veh_self,  *here ) ) {
             menu.add( _( "Trigger the alarm" ) )
                 .skip_theft_check()
                 .desc( _( "Trigger the alarm to make noise." ) )
@@ -2099,19 +2106,19 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
         }
     }
 
-    if( is_alarm_on && controls_here && !is_moving() && player_inside ) {
+    if( veh_self.is_alarm_on && controls_here && !veh_self.is_moving() && player_inside ) {
         menu.add( _( "Try to smash alarm" ) )
             .skip_theft_check()
             .skip_locked_check()
             .hotkey( "TOGGLE_ALARM" )
             .on_submit( [control_action] { control_action( "smash_alarm" ); } );
     }
-    for( const vpart_reference &vp : this->get_avail_parts( "EOC_ACTIVATION" ) ) {
+    for( const vpart_reference &vp : veh_self.get_avail_parts( "EOC_ACTIVATION" ) ) {
         vehicle_part &part = vp.part();
         menu.add( string_format( _( "Activate  %s" ), vp.part().name() ) )
-        .on_submit( [this, &part, &player_character] {
+        .on_submit( [&veh_self, &part, &player_character] {
             cata::lua_platform::invoke_vehicle_part_activation_handler(
-            part.info().id.str(), *this, part, player_character );
+            part.info().id.str(), veh_self, part, player_character );
         } );
     }
 
@@ -2124,20 +2131,20 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
             control_action( "release" );
         } );
     } else {
-        if( has_part( "ENGINE" ) ) {
-            if( ( controls_here && player_is_driving ) || ( remote && engine_on ) ) {
+        if( veh_self.has_part( "ENGINE" ) ) {
+            if( ( controls_here && player_is_driving ) || ( remote && veh_self.engine_on ) ) {
                 menu.add( _( "Stop driving" ) )
                     .hotkey( "TOGGLE_ENGINE" )
                     .skip_theft_check()
                 .on_submit( [control_action] {
                     control_action( "stop_driving" );
                 } );
-            } else if( controls_here && has_engine_type_not( fuel_type_muscle, true ) ) {
-                menu.add( engine_on ? colorize( _( "Turn off the engine" ), c_pink ) : _( "Turn on the engine" ) )
+            } else if( controls_here && ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  fuel_type_muscle, true ) ) {
+                menu.add( veh_self.engine_on ? colorize( _( "Turn off the engine" ), c_pink ) : _( "Turn on the engine" ) )
                     .hotkey( "TOGGLE_ENGINE" )
                     .skip_theft_check()
-                .on_submit( [this, control_action] {
-                    control_action( engine_on ? "stop" : "start" );
+                .on_submit( [&veh_self, control_action] {
+                    control_action( veh_self.engine_on ? "stop" : "start" );
                 } );
             }
         }
@@ -2155,7 +2162,7 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
                 .hotkey( "PULL_HANDBRAKE" )
                 .on_submit( [here] { handbrake( *here ); } );
 
-            menu.add( turning_arc ? _( "Cancel turning assistance" ) :
+            menu.add( veh_self.turning_arc ? _( "Cancel turning assistance" ) :
                       _( "Choose turning control point" ) )
                 .skip_theft_check()
                 .on_submit( [] { g->vehicle_turning_assist(); } );
@@ -2166,9 +2173,9 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
                 .on_submit( [] { g->vehicle_guidance = !g->vehicle_guidance; } );
         }
 
-        const bool has_engine_or_fuel_controls = ( engines.size() > 1 ) ||
-        std::any_of( engines.begin(), engines.end(), [&]( int engine_idx ) {
-            return parts[engine_idx].info().engine_info->fuel_opts.size() > 1;
+        const bool has_engine_or_fuel_controls = ( veh_self.engines.size() > 1 ) ||
+        std::any_of( veh_self.engines.begin(), veh_self.engines.end(), [&]( int engine_idx ) {
+            return veh_self.parts[engine_idx].info().engine_info->fuel_opts.size() > 1;
         } );
 
         if( controls_here && has_engine_or_fuel_controls ) {
@@ -2179,46 +2186,46 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
         }
     }
 
-    if( controls_here && has_part( "AUTOPILOT" ) && has_electronic_controls ) {
+    if( controls_here && veh_self.has_part( "AUTOPILOT" ) && has_electronic_controls ) {
         menu.add( _( "Control autopilot" ) )
             .skip_theft_check()
             .hotkey( "CONTROL_AUTOPILOT" )
             .on_submit( [control_action] { control_action( "autopilot" ); } );
     }
 
-    if( is_appliance() || vp.avail_part_with_feature( "CTRL_ELECTRONIC" ) ) {
-        build_electronics_menu( *here, menu );
+    if( veh_self.is_appliance() || vp.avail_part_with_feature( "CTRL_ELECTRONIC" ) ) {
+        ccb::domains::vehicles::interaction::build_electronics_menu( veh_self,  *here, menu );
     }
 
-    if( has_electronic_controls && has_part( "SMART_ENGINE_CONTROLLER" ) ) {
+    if( has_electronic_controls && veh_self.has_part( "SMART_ENGINE_CONTROLLER" ) ) {
         menu.add( _( "Smart controller settings" ) )
             .hotkey( "CONTROL_SMART_ENGINE" )
-        .on_submit( [this] {
-            if( !smart_controller_cfg )
+        .on_submit( [&veh_self] {
+            if( !veh_self.smart_controller_cfg )
         {
-            smart_controller_cfg = smart_controller_config();
+            veh_self.smart_controller_cfg = smart_controller_config();
             }
 
             smart_controller_settings cfg_view = smart_controller_settings(
-                has_enabled_smart_controller,
-                smart_controller_cfg -> battery_lo,
-                smart_controller_cfg -> battery_hi );
+                veh_self.has_enabled_smart_controller,
+                veh_self.smart_controller_cfg -> battery_lo,
+                veh_self.smart_controller_cfg -> battery_hi );
             smart_controller_ui( cfg_view ).control();
-for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
+for( const vpart_reference &vp : veh_self.get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
             {
                 vp.part().enabled = cfg_view.enabled;
             }
         } );
     }
 
-    const turret_data turret = turret_query( vp.pos_abs( ) );
+    const turret_data turret = ccb::domains::vehicles::interaction::turret_query( veh_self,  vp.pos_abs( ) );
 
     if( turret.can_unload() ) {
         menu.add( string_format( _( "Unload %s" ), turret.name() ) )
             .hotkey( "UNLOAD_TURRET" )
             .skip_locked_check()
-        .on_submit( [this, vppos, here, &player_character] {
-            item_location loc = turret_query( here, vppos ).base();
+        .on_submit( [&veh_self, vppos, here, &player_character] {
+            item_location loc = ccb::domains::vehicles::interaction::turret_query( veh_self,  here, vppos ).base();
             ccb::domains::character::unload( player_character,  loc );
         } );
     }
@@ -2227,8 +2234,8 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         menu.add( string_format( _( "Reload %s" ), turret.name() ) )
             .hotkey( "RELOAD_TURRET" )
             .skip_locked_check()
-        .on_submit( [this, vppos, here, &player_character] {
-            item_location loc = turret_query( here, vppos ).base();
+        .on_submit( [&veh_self, vppos, here, &player_character] {
+            item_location loc = ccb::domains::vehicles::interaction::turret_query( veh_self,  here, vppos ).base();
             item::reload_option opt = player_character.select_ammo( loc, true );
             if( opt )
             {
@@ -2238,47 +2245,47 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         } );
     }
 
-    if( controls_here && has_part( "TURRET" ) ) {
+    if( controls_here && veh_self.has_part( "TURRET" ) ) {
         menu.add( _( "Set turret targeting modes" ) )
             .hotkey( "TURRET_TARGET_MODE" )
             .skip_theft_check()
-        .on_submit( [this, here, vppos, &player_character] {
-            use_vehicle_turrets( player_character, *here, *this, here->get_abs( vppos ), "targeting" );
+        .on_submit( [&veh_self, here, vppos, &player_character] {
+            use_vehicle_turrets( player_character, *here, veh_self, here->get_abs( vppos ), "targeting" );
         } );
 
         menu.add( _( "Set turret firing modes" ) )
             .hotkey( "TURRET_FIRE_MODE" )
             .skip_theft_check()
-        .on_submit( [this, here, vppos, &player_character] {
-            use_vehicle_turrets( player_character, *here, *this, here->get_abs( vppos ), "mode" );
+        .on_submit( [&veh_self, here, vppos, &player_character] {
+            use_vehicle_turrets( player_character, *here, veh_self, here->get_abs( vppos ), "mode" );
         } );
 
         // We can also fire manual turrets with ACTION_FIRE while standing at the controls.
         menu.add( _( "Aim turrets manually" ) )
             .hotkey( "TURRET_MANUAL_AIM" )
             .skip_theft_check()
-        .on_submit( [this, here, vppos, &player_character] {
-            use_vehicle_turrets( player_character, *here, *this, here->get_abs( vppos ), "aim_manual" );
+        .on_submit( [&veh_self, here, vppos, &player_character] {
+            use_vehicle_turrets( player_character, *here, veh_self, here->get_abs( vppos ), "aim_manual" );
         } );
 
         // This lets us manually override and set the target for the automatic turrets instead.
         menu.add( _( "Aim automatic turrets" ) )
             .hotkey( "TURRET_MANUAL_OVERRIDE" )
             .skip_theft_check()
-        .on_submit( [this, here, vppos, &player_character] {
-            use_vehicle_turrets( player_character, *here, *this, here->get_abs( vppos ), "aim_auto" );
+        .on_submit( [&veh_self, here, vppos, &player_character] {
+            use_vehicle_turrets( player_character, *here, veh_self, here->get_abs( vppos ), "aim_auto" );
         } );
 
         menu.add( _( "Aim individual turret" ) )
             .hotkey( "TURRET_SINGLE_FIRE" )
             .skip_theft_check()
-        .on_submit( [this, here, vppos, &player_character] {
-            use_vehicle_turrets( player_character, *here, *this, here->get_abs( vppos ), "aim_single" );
+        .on_submit( [&veh_self, here, vppos, &player_character] {
+            use_vehicle_turrets( player_character, *here, veh_self, here->get_abs( vppos ), "aim_single" );
         } );
     }
 
     if( controls_here ) {
-        if( has_part( "HORN" ) ) {
+        if( veh_self.has_part( "HORN" ) ) {
             menu.add( _( "Honk horn" ) )
                 .skip_theft_check()
                 .skip_locked_check()
@@ -2293,8 +2300,8 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
             .desc( string_format( !item_linked && !tow_linked ? "" : _( "Remove other cables first" ) ) )
             .skip_locked_check()
             .hotkey( "DISCONNECT_CABLES" )
-        .on_submit( [here, this, vp, &player_character] {
-            unlink_cables( *here, vp.mount_pos3(), player_character, true, true, true );
+        .on_submit( [here, &veh_self, vp, &player_character] {
+            ccb::domains::vehicles::topology::unlink_cables( veh_self,  *here, vp.mount_pos3(), player_character, true, true, true );
             ccb::domains::character::pause( player_character );
         } );
     }
@@ -2304,8 +2311,8 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         menu.add( menu_text )
             .skip_locked_check()
             .hotkey( "DISCONNECT_CABLES" )
-        .on_submit( [here, this, vp, &player_character] {
-            unlink_cables( *here, vp.mount_pos3(), player_character, true, true, false );
+        .on_submit( [here, &veh_self, vp, &player_character] {
+            ccb::domains::vehicles::topology::unlink_cables( veh_self,  *here, vp.mount_pos3(), player_character, true, true, false );
             ccb::domains::character::pause( player_character );
         } );
     }
@@ -2322,11 +2329,11 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
             immediate_vehicle_tool_method( tool_type->use_methods.begin()->first ) ) {
             continue; // Stable owner-aware entries are added below.
         }
-        const auto &[tool_ammo, ammo_amount ] = tool_ammo_available( *here, tool_type );
+        const auto &[tool_ammo, ammo_amount ] = ccb::domains::vehicles::interaction::tool_ammo_available( veh_self,  *here, tool_type );
         bool enabled;
         if( !tool_type->firing_requirements.empty() ) {
             item tmp( tool_type, calendar::turn );
-            prepare_tool( *here, tmp );
+            ccb::domains::vehicles::interaction::prepare_tool( veh_self,  *here, tmp );
             enabled = ccb::domains::items::feasible_tool_uses( tmp,  /*external_pool=*/0 ) >= 1;
         } else {
             enabled = ammo_amount >= tool_item.typeId()->charges_to_use();
@@ -2335,11 +2342,11 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
             .enable( enabled )
             .hotkey( hk )
             .skip_locked_check( tool_ammo.is_null() || tool_ammo->ammo->type != ammo_battery )
-            .on_submit( [this, vppos, tool_type, here] { use_vehicle_tool( *this, here, vppos, tool_type ); } );
+            .on_submit( [&veh_self, vppos, tool_type, here] { vehicle::use_vehicle_tool( veh_self, here, vppos, tool_type ); } );
     }
 
-    add_vehicle_tool_use_menu( menu, *here, *this, here->get_abs( vppos ) );
-    add_vehicle_appliance_menu( menu, *here, *this, here->get_abs( vppos ) );
+    add_vehicle_tool_use_menu( menu, *here, veh_self, here->get_abs( vppos ) );
+    add_vehicle_appliance_menu( menu, *here, veh_self, here->get_abs( vppos ) );
 
     const std::optional<vpart_reference> vp_cargo = vp.cargo();
     // Whether vehicle part (cargo) contains items, and whether map tile (ground) has items
@@ -2364,7 +2371,7 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         } );
     }
 
-    add_vehicle_water_menu( menu, *here, *this, here->get_abs( vppos ) );
+    add_vehicle_water_menu( menu, *here, veh_self, here->get_abs( vppos ) );
 
     const std::optional<vpart_reference> vp_monster_capture =
         vp.avail_part_with_feature( "CAPTURE_MONSTER_VEH" );
@@ -2372,7 +2379,7 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         const size_t mc_idx = vp_monster_capture->part_index();
         menu.add( _( "Capture or release a creature" ) )
             .hotkey( "USE_CAPTURE_MONSTER_VEH" )
-            .on_submit( [this, mc_idx, vppos, here] { use_monster_capture( mc_idx, here, vppos ); } );
+            .on_submit( [&veh_self, mc_idx, vppos, here] { ccb::domains::vehicles::interaction::use_monster_capture( veh_self,  mc_idx, here, vppos ); } );
     }
 
     const std::optional<vpart_reference> vp_furniture_tiedown =
@@ -2381,12 +2388,12 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         const size_t mc_idx = vp_furniture_tiedown->part_index();
         menu.add( _( "Tie down or remove a furniture" ) )
             .hotkey( "USE_TIEDOWN_FURNITURE_VEH" )
-            .on_submit( [this, mc_idx, vppos, here] { use_tiedown_furniture( mc_idx, here, vppos ); } );
+            .on_submit( [&veh_self, mc_idx, vppos, here] { ccb::domains::vehicles::interaction::use_tiedown_furniture( veh_self,  mc_idx, here, vppos ); } );
     }
 
     const std::optional<vpart_reference> vp_bike_rack = vp.avail_part_with_feature( "BIKE_RACK_VEH" );
     if( vp_bike_rack ) {
-        build_bike_rack_menu( *here, menu, vp_bike_rack->part_index() );
+        ccb::domains::vehicles::interaction::build_bike_rack_menu( veh_self,  *here, menu, vp_bike_rack->part_index() );
     }
 
     const std::optional<vpart_reference> vp_harness = vp.avail_part_with_feature( "ANIMAL_CTRL" );
@@ -2394,14 +2401,14 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         const size_t hn_idx = vp_harness->part_index();
         menu.add( _( "Harness an animal" ) )
             .hotkey( "USE_ANIMAL_CTRL" )
-            .on_submit( [this, hn_idx, here, vppos] { use_harness( hn_idx, here, vppos ); } )
+            .on_submit( [&veh_self, hn_idx, here, vppos] { ccb::domains::vehicles::interaction::use_harness( veh_self,  hn_idx, here, vppos ); } )
             .skip_theft_check();
     }
 
     if( vp.avail_part_with_feature( "PLANTER" ) ) {
         menu.add( _( "Reload seed drill with seeds" ) )
             .hotkey( "USE_PLANTER" )
-            .on_submit( [this, vppos, here] { reload_seeds( here, vppos ); } );
+            .on_submit( [&veh_self, vppos, here] { ccb::domains::vehicles::interaction::reload_seeds( veh_self,  here, vppos ); } );
     }
 
     const std::optional<vpart_reference> vp_workbench = vp.avail_part_with_feature( "WORKBENCH" );
@@ -2410,18 +2417,18 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         menu.add( string_format( _( "Craft at the %s" ), vp_workbench->part().name() ) )
             .hotkey( "USE_WORKBENCH" )
             .skip_locked_check()
-        .on_submit( [this, wb_idx, vppos, &player_character] {
-            const vpart_reference vp_workbench( *this, wb_idx );
+        .on_submit( [&veh_self, wb_idx, vppos, &player_character] {
+            const vpart_reference vp_workbench( veh_self, wb_idx );
             iexamine::workbench_internal( player_character, vppos, vp_workbench );
         } );
     }
 
     // Browsing is not a transfer: incompatible legacy tools remain detachable
     // instead of being silently moved into the menu viewer's inventory.
-    add_vehicle_toolstation_menu( menu, *here, *this, here->get_abs( vppos ) );
+    add_vehicle_toolstation_menu( menu, *here, veh_self, here->get_abs( vppos ) );
 
-    if( is_foldable() && !remote ) {
-        menu.add( string_format( _( "Fold %s" ), name ) )
+    if( ccb::domains::vehicles::topology::is_foldable( veh_self ) && !remote ) {
+        menu.add( string_format( _( "Fold %s" ), veh_self.name ) )
             .hotkey( "FOLD_VEHICLE" )
             .skip_theft_check()
             .skip_locked_check()
@@ -2454,7 +2461,7 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
     }
 }
 
-void vehicle::interact_with( map *here, const tripoint_bub_ms &p, bool with_pickup )
+void ccb::domains::vehicles::interaction::interact_with( vehicle &veh_self,  map *here, const tripoint_bub_ms &p, bool with_pickup )
 {
     const optional_vpart_position ovp = here->veh_at( p );
     if( !ovp ) {
@@ -2462,9 +2469,9 @@ void vehicle::interact_with( map *here, const tripoint_bub_ms &p, bool with_pick
         return;
     }
 
-    veh_menu menu( *this, _( "Select an action" ) );
+    veh_menu menu( veh_self, _( "Select an action" ) );
     do {
         menu.reset();
-        build_interact_menu( menu, here, p, with_pickup );
+        ccb::domains::vehicles::interaction::build_interact_menu( veh_self,  menu, here, p, with_pickup );
     } while( menu.query() );
 }

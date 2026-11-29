@@ -21,6 +21,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 namespace
 {
@@ -37,7 +38,7 @@ std::optional<vpart_reference> vehicle_cable_endpoint_at( map &here,
     }
     vehicle &veh = at->vehicle();
     const bool towing = kind == link_state::vehicle_tow;
-    if( towing && ( !veh.is_external_part( &here, here.get_bub( position ) ) ||
+    if( towing && ( !ccb::domains::vehicles::topology::is_external_part( veh,  &here, here.get_bub( position ) ) ||
                     veh.has_tow_attached() || veh.is_towed() || veh.is_towing() ) ) {
         return std::nullopt;
     }
@@ -184,7 +185,7 @@ std::optional<vpart_reference> current_vehicle_cable_endpoint( map &here, const 
     if( !target ) {
         return std::nullopt;
     }
-    const auto port = vehicle_cable_endpoint_at( here, target->mount_to_tripoint_abs( state.t_mount ),
+    const auto port = vehicle_cable_endpoint_at( here, ccb::domains::vehicles::topology::mount_to_tripoint_abs( *(target),  state.t_mount ),
                       kind );
     if( !port || &port->vehicle() != target ||
         ( state.t_part_uid > 0 && port->part().get_base().uid().get_value() != state.t_part_uid ) ||
@@ -244,7 +245,7 @@ std::optional<appliance_connection_selection> query_appliance_connection( Charac
     const auto context = here.get_context_reference();
     const auto source_ref = source.get_safe_reference();
     const tripoint_abs_ms origin = who.pos_abs();
-    const tripoint_abs_ms source_pos = source.mount_to_tripoint_abs( mount );
+    const tripoint_abs_ms source_pos = ccb::domains::vehicles::topology::mount_to_tripoint_abs( source,  mount );
     const auto port = vehicle_cable_endpoint_at( here, source_pos );
     if( !actor || who.get_moves() <= 0 || !source.is_appliance() || !port ||
         &port->vehicle() != &source || !reachable_vehicle_cable_endpoint( who, source_pos ) ) {

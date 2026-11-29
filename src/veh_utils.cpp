@@ -41,6 +41,9 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 namespace veh_utils
 {
@@ -79,7 +82,7 @@ vehicle_part *most_repairable_part( vehicle &veh, Character &who )
         const vpart_info &info = vpr.info();
         if( vp.removed
             || !vp.is_repairable()
-            || veh.would_repair_prevent_flyable( vp, who ) ) {
+            || ccb::domains::vehicles::kinematics::would_repair_prevent_flyable( veh,  vp, who ) ) {
             continue;
         }
 
@@ -161,14 +164,14 @@ bool repair_part( map &here, vehicle &veh, vehicle_part &pt, Character &who )
         const units::angle direction = pt.direction;
         const std::string variant = pt.variant;
         here.spawn_items( who.pos_bub( here ), pt.pieces_for_broken_part() );
-        veh.remove_part( pt );
-        const int partnum = veh.install_part( here, mount, vpid, std::move( base ) );
+        ccb::domains::vehicles::topology::remove_part( veh,  pt );
+        const int partnum = ccb::domains::vehicles::topology::install_part( veh,  here, mount, vpid, std::move( base ) );
         if( partnum >= 0 ) {
             vehicle_part &vp = veh.part( partnum );
             vp.direction = direction;
             vp.variant = variant;
         }
-        veh.part_removal_cleanup( here );
+        ccb::domains::vehicles::topology::part_removal_cleanup( veh,  here );
         who.add_msg_if_player( m_good, _( "You replace the %1$s's %2$s. (was %3$s)" ),
                                veh.name, partname, startdurability );
     } else {
@@ -202,7 +205,7 @@ bool unload_solid_fuel( Character &who, map &here, vehicle &target, const itype_
     if( drain <= 0 ) {
         return false;
     }
-    const int drained = target.drain( here, fuel, drain, store );
+    const int drained = ccb::domains::vehicles::fuel::drain( target,  here, fuel, drain, store );
     if( drained <= 0 ) {
         return false;
     }

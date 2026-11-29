@@ -118,11 +118,11 @@
 
 using namespace ccb::internal::vehicle_split;
 
-bool vehicle::has_security_working( map &here ) const
+bool ccb::domains::vehicles::interaction::has_security_working( const vehicle &veh_self,  map &here )
 {
-    if( fuel_left( here, fuel_type_battery ) > 0 ) {
-        for( const int s : speciality ) {
-            const vehicle_part &vp = part( s );
+    if( veh_self.fuel_left( here, fuel_type_battery ) > 0 ) {
+        for( const int s : veh_self.speciality ) {
+            const vehicle_part &vp = veh_self.part( s );
             if( vp.info().has_flag( "SECURITY" ) && vp.is_available() ) {
                 return true;
             }
@@ -131,10 +131,10 @@ bool vehicle::has_security_working( map &here ) const
     return false;
 }
 
-void vehicle::unlock()
+void ccb::domains::vehicles::interaction::unlock( vehicle &veh_self )
 {
-    is_locked = false;
-    for( vehicle_part &vp : parts ) {
+    veh_self.is_locked = false;
+    for( vehicle_part &vp : veh_self.parts ) {
         if( vp.info().has_flag( "SECURITY" ) ) {
             vp.enabled = false;
         }

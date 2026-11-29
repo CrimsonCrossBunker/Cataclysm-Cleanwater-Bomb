@@ -3,6 +3,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/vehicles/vehicle_collision.h"
 
 static const furn_str_id furn_f_rubble( "f_rubble" );
 static const furn_str_id furn_f_rubble_rock( "f_rubble_rock" );
@@ -367,7 +368,7 @@ void ccb::domains::maps::smash_items( map &map_self,  const tripoint_bub_ms &p, 
         }
 
         if( vp_wheel != nullptr ) {
-            veh->damage_wheel_on_item( vp_wheel, *i, &wheel_damage_messages );
+            ccb::domains::vehicles::collision::damage_wheel_on_item( *(veh),  vp_wheel, *i, &wheel_damage_messages );
         }
 
         if( i->active ) {

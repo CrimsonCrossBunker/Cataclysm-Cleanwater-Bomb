@@ -58,6 +58,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle_autopilot_planner.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
@@ -103,7 +105,7 @@ void autodrive_activity_actor::do_turn( player_activity &act, Character &who )
             // (but the vehicle will continue moving)
             return;
         }
-        switch( player_vehicle->do_autodrive( here, who ) ) {
+        switch( ccb::domains::vehicles::autopilot::do_autodrive( *(player_vehicle),  here, who ) ) {
             case autodrive_result::ok:
                 if( who.get_moves() > 0 ) {
                     // if do_autodrive() didn't eat up all our moves, end the turn
@@ -131,7 +133,7 @@ void autodrive_activity_actor::canceled( player_activity &act, Character &who )
 
     who.add_msg_if_player( m_info, _( "Auto drive canceled." ) );
     if( player_vehicle ) {
-        player_vehicle->stop_autodriving( false );
+        ccb::domains::vehicles::autopilot::stop_autodriving( *(player_vehicle),  false );
     }
     ui::omap::force_quit();
     act.set_to_null();
@@ -140,7 +142,7 @@ void autodrive_activity_actor::canceled( player_activity &act, Character &who )
 void autodrive_activity_actor::finish( player_activity &act, Character &who )
 {
     who.add_msg_if_player( m_info, _( "You have reached your destination." ) );
-    player_vehicle->stop_autodriving( false );
+    ccb::domains::vehicles::autopilot::stop_autodriving( *(player_vehicle),  false );
     ui::omap::force_quit();
     act.set_to_null();
 }
@@ -623,12 +625,12 @@ void hotwire_car_activity_actor::finish( player_activity &act, Character &who )
     } else if( skill > rng( 0, 4 ) ) {
         // Soft fail
         who.add_msg_if_player( _( "You found a wire that looks like the right one." ) );
-        veh.is_alarm_on = veh.has_security_working( here );
+        veh.is_alarm_on = ccb::domains::vehicles::interaction::has_security_working( veh,  here );
         veh.is_locked = false;
     } else if( !veh.is_alarm_on ) {
         // Hard fail
         who.add_msg_if_player( _( "The red wire always starts the engine, doesn't it?" ) );
-        veh.is_alarm_on = veh.has_security_working( here );
+        veh.is_alarm_on = ccb::domains::vehicles::interaction::has_security_working( veh,  here );
     } else {
         // Already failed
         who.add_msg_if_player(

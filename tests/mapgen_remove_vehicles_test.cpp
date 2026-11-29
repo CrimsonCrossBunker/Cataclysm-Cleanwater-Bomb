@@ -16,6 +16,7 @@
 #include "vpart_position.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
 
 static const nested_mapgen_id
 nested_mapgen_test_nested_remove_all_1x1( "test_nested_remove_all_1x1" );
@@ -111,7 +112,7 @@ TEST_CASE( "mapgen_remove_vehicles" )
     veh->set_owner( get_avatar() );
     REQUIRE( here.get_vehicles().size() == 1 );
     ccb::domains::maps::board_vehicle( here,  start_loc, &get_avatar() );
-    veh->start_engines( here, &get_avatar(), true );
+    ccb::domains::vehicles::fuel::start_engines( *(veh),  here, &get_avatar(), true );
 
     tripoint_bub_ms const test_loc = get_avatar().pos_bub();
     check_vehicle_still_works( *veh );

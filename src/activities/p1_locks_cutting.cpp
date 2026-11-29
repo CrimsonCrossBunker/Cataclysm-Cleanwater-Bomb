@@ -58,6 +58,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const bionic_id bio_lockpick( "bio_lockpick" );
 static const furn_str_id furn_f_gunsafe_mj( "f_gunsafe_mj" );
@@ -423,7 +424,7 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
         std::vector<vehicle_part *> parts_at_target = veh->vehicle().get_parts_at(
                 &here, target, "LOCKABLE_DOOR", part_status_flag::available );
         if( !parts_at_target.empty() ) {
-            locked_part = veh->vehicle().next_part_to_unlock(
+            locked_part = ccb::domains::vehicles::interaction::next_part_to_unlock( veh->vehicle(), 
                               veh->vehicle().index_of_part( parts_at_target.front() ) );
         }
     }
@@ -504,7 +505,7 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
         if( here.has_furn( target ) ) {
             here.furn_set( target, new_furn_type );
         } else if( locked_part >= 0 ) {
-            veh->vehicle().unlock( locked_part );
+            ccb::domains::vehicles::interaction::unlock( veh->vehicle(),  locked_part );
         } else {
             here.ter_set( target, new_ter_type );
         }
@@ -574,7 +575,7 @@ std::optional<tripoint_bub_ms> lockpick_activity_actor::select_location( avatar 
             return false;
         }
         return here.has_flag( ter_furn_flag::TFLAG_PICKABLE, p ) ||
-               ( vpart && vpart->vehicle().next_part_to_unlock( vpart->part_index() ) >= 0 );
+               ( vpart && ccb::domains::vehicles::interaction::next_part_to_unlock( vpart->vehicle(),  vpart->part_index() ) >= 0 );
     };
 
     std::optional<tripoint_bub_ms> target = choose_adjacent_highlight(

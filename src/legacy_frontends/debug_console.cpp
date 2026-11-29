@@ -104,6 +104,9 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 #include <coordinates.h>
 #include <debug.h>
 #include <type_id.h>
@@ -1837,15 +1840,15 @@ void tab_vehicle_view::draw_body( debug_console &host )
         label_value( "Velocity", "%d", v->velocity );
         ImGui::SameLine( 0, 20.0f );
         label_value( "Battery", "%d",
-                     static_cast<int>( v->battery_left( m ) ) );
+                     static_cast<int>( ccb::domains::vehicles::power_grid::battery_left( *(v),  m ) ) );
         ImGui::SameLine();
         add_monitor_button( "veh_mon_current", "veh:" + v->name,
                             snap::vehicle_under_avatar() );
 
-        label_value( "Wheel area", "%d", v->wheel_area() );
+        label_value( "Wheel area", "%d", ccb::domains::vehicles::kinematics::wheel_area( *(v) ) );
         ImGui::SameLine( 0, 20.0f );
         label_value( "Wheel config", "%s",
-                     v->valid_wheel_config( m ) ? "valid" : "invalid" );
+                     ccb::domains::vehicles::kinematics::valid_wheel_config( *(v),  m ) ? "valid" : "invalid" );
     } );
 
     framed_section( "v_parts", "Parts", [&]() {
@@ -1902,7 +1905,7 @@ void tab_vehicle_view::draw_body( debug_console &host )
                     ImGui::TextDisabled( "-" );
                 } else {
                     ImGui::Text( "%s: %d", fuel.str().c_str(),
-                                 v->engine_fuel_left( m, part ) );
+                                 ccb::domains::vehicles::fuel::engine_fuel_left( *(v),  m, part ) );
                 }
             }
             ImGui::EndTable();

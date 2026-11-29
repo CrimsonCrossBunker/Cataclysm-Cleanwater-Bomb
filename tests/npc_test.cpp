@@ -97,6 +97,8 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 class Creature;
 enum npc_action : int;
@@ -558,8 +560,8 @@ TEST_CASE( "npc-board-player-vehicle" )
 
                     const auto vpobst = vpart_position( const_cast<vehicle &>( *veh ), part ).obstacle_at_part();
                     part = vpobst ? vpobst->part_index() : -1;
-                    int open = veh->next_part_to_open( part, true );
-                    int lock = veh->next_part_to_unlock( part, true );
+                    int open = ccb::domains::vehicles::interaction::next_part_to_open( *(veh),  part, true );
+                    int lock = ccb::domains::vehicles::interaction::next_part_to_unlock( *(veh),  part, true );
 
                     if( open >= 0 ) {
                         const vehicle_part &vp_open = veh->part( open );
@@ -621,8 +623,8 @@ TEST_CASE( "npc-movement" )
                 vehicle *veh = here.add_vehicle( vehicle_prototype_none, p, 270_degrees, 0,
                                                  veh_spawn_status::UNDAMAGED );
                 REQUIRE( veh != nullptr );
-                veh->install_part( here, point_rel_ms::zero, vpart_frame );
-                veh->install_part( here, point_rel_ms::zero, vpart_seat );
+                ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame );
+                ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_seat );
                 ccb::domains::maps::add_vehicle_to_cache( here,  veh );
             }
             // spawn npcs
@@ -2421,10 +2423,10 @@ TEST_CASE( "npc_find_food_vehicle_cargo", "[npc][needs]" )
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh != nullptr );
         const point_rel_ms origin( 0, 0 );
-        veh->install_part( here, origin, vpart_frame );
-        const int trunk_idx = veh->install_part( here, origin, vpart_trunk_floor );
+        ccb::domains::vehicles::topology::install_part( *(veh),  here, origin, vpart_frame );
+        const int trunk_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, origin, vpart_trunk_floor );
         REQUIRE( trunk_idx >= 0 );
-        const int lock_idx = veh->install_part( here, origin, vpart_cargo_lock );
+        const int lock_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, origin, vpart_cargo_lock );
         REQUIRE( lock_idx >= 0 );
         // Refresh vehicle caches after installing parts on empty prototype.
         ccb::domains::maps::rebuild_vehicle_level_caches( here );
@@ -2483,10 +2485,10 @@ TEST_CASE( "npc_find_clothing_vehicle_cargo", "[npc][needs]" )
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh != nullptr );
         const point_rel_ms origin( 0, 0 );
-        veh->install_part( here, origin, vpart_frame );
-        const int trunk_idx = veh->install_part( here, origin, vpart_trunk_floor );
+        ccb::domains::vehicles::topology::install_part( *(veh),  here, origin, vpart_frame );
+        const int trunk_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, origin, vpart_trunk_floor );
         REQUIRE( trunk_idx >= 0 );
-        veh->install_part( here, origin, vpart_cargo_lock );
+        ccb::domains::vehicles::topology::install_part( *(veh),  here, origin, vpart_cargo_lock );
         ccb::domains::maps::rebuild_vehicle_level_caches( here );
         const tripoint_bub_ms cargo_pos = veh->bub_part_pos( here, trunk_idx );
         const std::optional<vpart_reference> cargo = here.veh_at( cargo_pos ).cargo();
@@ -7652,8 +7654,8 @@ TEST_CASE( "following_npc_sleep_search_respects_moving_vehicle",
     for( const point_rel_ms &mount : {
              point_rel_ms( 0, 0 ), point_rel_ms( 1, 0 )
          } ) {
-        REQUIRE( veh->install_part( here, mount, vpart_id( "frame" ) ) >= 0 );
-        REQUIRE( veh->install_part( here, mount, vpart_id( "seat" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, mount, vpart_id( "frame" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, mount, vpart_id( "seat" ) ) >= 0 );
     }
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );

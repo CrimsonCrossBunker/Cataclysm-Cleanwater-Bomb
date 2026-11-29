@@ -85,6 +85,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 static const ammotype ammo_battery( "battery" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
@@ -545,11 +546,11 @@ int ccb::domains::items::ammo_consume( item &item_self,  int qty, map &here, con
     // Consume power from appliances/vehicles connected with cables
     if( ccb::domains::items::has_link_data( item_self ) ) {
         if( ccb::domains::items::link( item_self ).t_veh && ccb::domains::items::link( item_self ).efficiency >= ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ) {
-            qty = ccb::domains::items::link( item_self ).t_veh->discharge_battery( here, qty, true );
+            qty = ccb::domains::vehicles::power_grid::discharge_battery( *(ccb::domains::items::link( item_self ).t_veh),  here, qty, true );
         } else {
             const optional_vpart_position vp = here.veh_at( ccb::domains::items::link( item_self ).t_abs_pos );
             if( vp ) {
-                qty = vp->vehicle().discharge_battery( here, qty, true );
+                qty = ccb::domains::vehicles::power_grid::discharge_battery( vp->vehicle(),  here, qty, true );
             }
         }
     }

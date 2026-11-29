@@ -88,6 +88,8 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 class translation;
 
@@ -1443,7 +1445,7 @@ void spell_effect::spawn_summoned_vehicle( const spell &sp, Creature &caster,
     }
     if( vehicle *veh = here.add_vehicle( sp.summon_vehicle_id(), target, -90_degrees,
                                          100, veh_spawn_status::PRISTINE, false, true ) ) {
-        veh->unlock();
+        ccb::domains::vehicles::interaction::unlock( *(veh) );
         veh->magic = true;
         if( !sp.has_flag( spell_flag::PERMANENT ) ) {
             veh->summon_time_limit = sp.duration_turns( caster );
@@ -1465,9 +1467,9 @@ void spell_effect::recharge_vehicle( const spell &sp, Creature &caster,
     }
     vehicle &veh = v_part_pos->vehicle();
     if( sp.damage( caster ) >= 0 ) {
-        veh.charge_battery( here, sp.damage( caster ), false );
+        ccb::domains::vehicles::power_grid::charge_battery( veh,  here, sp.damage( caster ), false );
     } else {
-        veh.discharge_battery( here, -sp.damage( caster ), false );
+        ccb::domains::vehicles::power_grid::discharge_battery( veh,  here, -sp.damage( caster ), false );
     }
 }
 

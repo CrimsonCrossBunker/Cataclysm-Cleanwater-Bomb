@@ -41,6 +41,9 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 class field;
 
@@ -320,10 +323,10 @@ int ccb::domains::maps::cost_to_pass( const map &map_self,  const tripoint_bub_m
         const bool is_outside_veh = ccb::domains::maps::veh_at_internal( map_self,  cur, dummy ) != veh;
 
         if( part >= 0 ) {
-            if( allow_open_doors && veh->next_part_to_open( part, is_outside_veh ) != -1 ) {
+            if( allow_open_doors && ccb::domains::vehicles::interaction::next_part_to_open( *(veh),  part, is_outside_veh ) != -1 ) {
                 // Handle car doors, but don't try to path through curtains
                 return 10; // One turn to open, 4 to move there
-            } else if( allow_unlock_doors && veh->next_part_to_unlock( part, is_outside_veh ) != -1 ) {
+            } else if( allow_unlock_doors && ccb::domains::vehicles::interaction::next_part_to_unlock( *(veh),  part, is_outside_veh ) != -1 ) {
                 return 12; // 2 turns to open, 4 to move there
             } else if( !bash.empty() ) {
                 int damage = std::accumulate( bash.begin(), bash.end(), 0, []( int so_far,
@@ -648,7 +651,7 @@ std::vector<tripoint_bub_ms> ccb::domains::maps::route( const map &map_self,  co
                 for( int dz : {
                          -1, 1
                          } ) {
-                    const auto dest = source->vehicle().deck_transition( map_self, cur, dz );
+                    const auto dest = ccb::domains::vehicles::topology::deck_transition( source->vehicle(),  map_self, cur, dz );
                     if( !dest || dest->z() < min.z() || dest->z() > max.z() ||
                         !map_self.inbounds( *dest ) ||
                         ( settings.avoid_traps && !map_self.tr_at( *dest ).is_benign() ) ) {
@@ -957,8 +960,8 @@ static std::vector<tripoint_bub_ms> try_straight_grab_path(
         }
 
         // Strength check: vehicle moves for both push and pull
-        const int req_cur = grabbed_veh.drag_str_req_at( here, vehicle_pos );
-        const int req_new = grabbed_veh.drag_str_req_at( here, next_vehicle );
+        const int req_cur = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh,  here, vehicle_pos );
+        const int req_new = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh,  here, next_vehicle );
         if( req_cur > cached_arm_str || req_new > cached_arm_str ) {
             return {};
         }
@@ -1224,8 +1227,8 @@ std::vector<tripoint_bub_ms> route_with_grab(
                         // Strength check on recovery position
                         {
                             const tripoint_bub_ms veh_cur( cur_pos + cur_grab.xy(), start.z() );
-                            const int req_cur = grabbed_veh.drag_str_req_at( here, veh_cur );
-                            const int req_rec = grabbed_veh.drag_str_req_at( here, veh_recover );
+                            const int req_cur = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh,  here, veh_cur );
+                            const int req_rec = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh,  here, veh_recover );
                             if( req_cur > cached_arm_str || req_rec > cached_arm_str ) {
                                 continue;
                             }
@@ -1238,8 +1241,8 @@ std::vector<tripoint_bub_ms> route_with_grab(
                     // Strength check: both current and new vehicle positions
                     {
                         const tripoint_bub_ms veh_cur( cur_pos + cur_grab.xy(), start.z() );
-                        const int req_cur = grabbed_veh.drag_str_req_at( here, veh_cur );
-                        const int req_new = grabbed_veh.drag_str_req_at( here, veh_new );
+                        const int req_cur = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh,  here, veh_cur );
+                        const int req_new = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh,  here, veh_new );
                         if( req_cur > cached_arm_str || req_new > cached_arm_str ) {
                             continue;
                         }

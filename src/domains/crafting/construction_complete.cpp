@@ -84,6 +84,7 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const flag_id json_flag_FILTHY( "FILTHY" );
 static const furn_str_id furn_f_coffin_c( "f_coffin_c" );
@@ -261,7 +262,7 @@ void construct::complete_vehicle( const tripoint_bub_ms &p, const std::string &s
     const item &base = components.front();
 
     veh->name = name;
-    const int partnum = veh->install_part( here, point_rel_ms::zero, vpart_from_item( base.typeId() ),
+    const int partnum = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_from_item( base.typeId() ),
                                            item( base ) );
     veh->part( partnum ).set_flag( vp_flag::unsalvageable_flag );
 

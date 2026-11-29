@@ -56,6 +56,8 @@
 #include "vpart_position.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const activity_id ACT_CLOSE_TILE( "ACT_CLOSE_TILE" );
 static const activity_id ACT_OPEN_TILE( "ACT_OPEN_TILE" );
@@ -458,8 +460,8 @@ TEST_CASE( "shared_vehicle_open_checks_live_parts_and_inside_access",
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, target, 0_degrees, 0,
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
-    const int part = veh->install_part( here, point_rel_ms::zero, vpart_aisle_curtain );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
+    const int part = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_aisle_curtain );
     REQUIRE( part >= 0 );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
@@ -496,8 +498,8 @@ TEST_CASE( "shared_vehicle_open_checks_live_parts_and_inside_access",
         you.setpos( here, target );
         const doors::opening started = doors::begin_open( here, you, target );
         REQUIRE( started.result == open_tile_result::OPEN_VEHICLE_SINGLE );
-        veh->remove_part( veh->part( part ) );
-        veh->part_removal_cleanup( here );
+        ccb::domains::vehicles::topology::remove_part( *(veh),  veh->part( part ) );
+        ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
         CHECK_FALSE( doors::finish_open( here, you, target, started ) );
     }
     clear_vehicles();
@@ -522,13 +524,13 @@ TEST_CASE( "close_activity_revalidates_vehicle_identity_and_parts",
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, target, 0_degrees, 0,
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
-    const int horn = veh->install_part( here, point_rel_ms::zero, vpart_horn_bicycle );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
+    const int horn = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_horn_bicycle );
     REQUIRE( horn >= 0 );
-    int door = veh->install_part( here, point_rel_ms::zero, vpart_door );
+    int door = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_door );
     REQUIRE( door > horn );
     veh->set_owner( actor );
-    veh->open( here, door );
+    ccb::domains::vehicles::interaction::open( *(veh),  here, door );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     actor.assign_activity( close_tile_activity_actor( target ) );
@@ -550,25 +552,25 @@ TEST_CASE( "close_activity_revalidates_vehicle_identity_and_parts",
     }
     SECTION( "removing an earlier part preserves the intended door" ) {
         const int64_t door_uid = veh->part( door ).get_base().uid().get_value();
-        veh->remove_part( veh->part( horn ) );
-        veh->part_removal_cleanup( here );
-        door = veh->next_part_to_close( 0 );
+        ccb::domains::vehicles::topology::remove_part( *(veh),  veh->part( horn ) );
+        ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
+        door = ccb::domains::vehicles::interaction::next_part_to_close( *(veh),  0 );
         REQUIRE( door >= 0 );
         REQUIRE( veh->part( door ).get_base().uid().get_value() == door_uid );
         actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK_FALSE( veh->part( door ).open );
     }
     SECTION( "removing the door cancels safely" ) {
-        veh->remove_part( veh->part( door ) );
-        veh->part_removal_cleanup( here );
+        ccb::domains::vehicles::topology::remove_part( *(veh),  veh->part( door ) );
+        ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
         actor.mind().activity.actor->finish( actor.mind().activity, actor );
     }
     SECTION( "a replacement door is not the original target" ) {
-        veh->remove_part( veh->part( door ) );
-        veh->part_removal_cleanup( here );
-        door = veh->install_part( here, point_rel_ms::zero, vpart_door );
+        ccb::domains::vehicles::topology::remove_part( *(veh),  veh->part( door ) );
+        ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
+        door = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_door );
         REQUIRE( door >= 0 );
-        veh->open( here, door );
+        ccb::domains::vehicles::interaction::open( *(veh),  here, door );
         actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK( veh->part( door ).open );
     }
@@ -589,10 +591,10 @@ TEST_CASE( "close_activity_revalidates_vehicle_identity_and_parts",
                                 veh_spawn_status::UNDAMAGED );
         REQUIRE( veh != nullptr );
         REQUIRE( veh->uid().get_value() != original_uid );
-        REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
-        door = veh->install_part( here, point_rel_ms::zero, vpart_door );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
+        door = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_door );
         REQUIRE( door >= 0 );
-        veh->open( here, door );
+        ccb::domains::vehicles::interaction::open( *(veh),  here, door );
         ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK( veh->part( door ).open );
@@ -609,7 +611,7 @@ TEST_CASE( "close_activity_revalidates_vehicle_identity_and_parts",
         CHECK( veh->part( door ).open );
     }
     SECTION( "another actor already closed the door" ) {
-        veh->close( here, door );
+        ccb::domains::vehicles::interaction::close( *(veh),  here, door );
         actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK_FALSE( veh->part( door ).open );
     }
@@ -669,13 +671,13 @@ TEST_CASE( "close_activity_resolves_fake_vehicle_doors", "[gates][close][vehicle
             continue;
         }
         const int real_part = part.fake_part_to;
-        veh->open( here, real_part );
+        ccb::domains::vehicles::interaction::open( *(veh),  here, real_part );
         const tripoint_bub_ms target = veh->bub_part_pos( here, index );
         bool reachable = false;
         for( const tripoint_bub_ms &position : here.points_in_radius( target, 1 ) ) {
             if( !here.veh_at( position ) ) {
                 you.setpos( here, position );
-                if( veh->can_close( index, you ) ) {
+                if( ccb::domains::vehicles::interaction::can_close( *(veh),  index, you ) ) {
                     reachable = true;
                     break;
                 }

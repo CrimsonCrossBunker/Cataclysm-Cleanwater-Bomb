@@ -104,6 +104,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const trap_str_id tr_practice_target( "tr_practice_target" );
 static const trap_str_id tr_target_spinner( "tr_target_spinner" );
@@ -670,7 +671,7 @@ void target_ui::update_turrets_in_range()
 
     turrets_in_range.clear();
     for( vehicle_part *t : *vturrets ) {
-        turret_data td = veh->turret_query( *t );
+        turret_data td = ccb::domains::vehicles::interaction::turret_query( *(veh),  *t );
         if( td.in_range( here.get_abs( dst ) ) ) {
             tripoint_bub_ms src = veh->bub_part_pos( here, *t );
             turrets_in_range.push_back( {t, line_to( src, dst )} );

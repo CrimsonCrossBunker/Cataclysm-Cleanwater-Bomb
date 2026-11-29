@@ -110,11 +110,13 @@
 #include "weather_type.h"
 
 #include "legacy_frontends/menus/gameplay_prompts.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
-std::vector < vehicle_part * > vehicle::lights()
+std::vector < vehicle_part * > ccb::domains::vehicles::power_grid::lights( vehicle &veh_self )
 {
     std::vector < vehicle_part * > res;
-    for( vehicle_part &e : parts ) {
+    for( vehicle_part &e : veh_self.parts ) {
         if( e.enabled && e.is_available() && e.is_light() ) {
             res.push_back( &e );
         }
@@ -191,8 +193,10 @@ vehicle *vehicle::find_vehicle_using_parts( const map &here,  const tripoint_abs
     return nullptr;
 }
 
+namespace
+{
 template < typename Vehicle > // Templated to support const and non-const vehicle*
-std::map < Vehicle *, float > vehicle::search_connected_vehicles( const map &here, Vehicle *start )
+std::map < Vehicle *, float > search_connected_vehicles_impl( const map &here, Vehicle *start )
 {
     std::map < Vehicle *, float > distances; // distance represents sum of cable losses
     std::vector < Vehicle * > queue;
@@ -215,7 +219,7 @@ std::map < Vehicle *, float > vehicle::search_connected_vehicles( const map &her
                 continue;
             }
 
-            Vehicle *const v_next = find_vehicle_using_parts( here,  vp.target.second );
+            Vehicle *const v_next = vehicle::find_vehicle_using_parts( here, vp.target.second );
             if( v_next == nullptr ) { // vehicle's rolled away or off-map
                 continue;
             }
@@ -232,11 +236,12 @@ std::map < Vehicle *, float > vehicle::search_connected_vehicles( const map &her
     }
     return distances;
 }
+} // namespace
 
-void vehicle::translate_cables( const tripoint_rel_ms &offset )
+void ccb::domains::vehicles::topology::translate_cables( vehicle &veh_self,  const tripoint_rel_ms &offset )
 {
-    for( const int part_idx : loose_parts ) {
-        vehicle_part &vp = part( part_idx );
+    for( const int part_idx : veh_self.loose_parts ) {
+        vehicle_part &vp = veh_self.part( part_idx );
         const vpart_info &vpi = vp.info();
         if( !vpi.has_flag( VPFLAG_POWER_TRANSFER ) ) {
             continue;
@@ -246,24 +251,24 @@ void vehicle::translate_cables( const tripoint_rel_ms &offset )
     }
 }
 
-std::map < vehicle *, float > vehicle::search_connected_vehicles( const map &here )
+std::map < vehicle *, float > ccb::domains::vehicles::power_grid::search_connected_vehicles( vehicle &veh_self,  const map &here )
 {
-    return search_connected_vehicles( here, this );
+    return search_connected_vehicles_impl( here, &veh_self );
 }
 
-std::map < const vehicle *, float > vehicle::search_connected_vehicles( const map &here ) const
+std::map < const vehicle *, float > ccb::domains::vehicles::power_grid::search_connected_vehicles( const vehicle &veh_self,  const map &here )
 {
-    return search_connected_vehicles( here, this );
+    return search_connected_vehicles_impl( here, &veh_self );
 }
 
-void vehicle::get_connected_vehicles( const map &here, std::unordered_set < vehicle * > &dest )
+void ccb::domains::vehicles::power_grid::get_connected_vehicles( vehicle &veh_self,  const map &here, std::unordered_set < vehicle * > &dest )
 {
-    for( const int part_idx : loose_parts ) {
-        const vehicle_part &vp = part( part_idx );
+    for( const int part_idx : veh_self.loose_parts ) {
+        const vehicle_part &vp = veh_self.part( part_idx );
         if( !vp.info().has_flag( VPFLAG_POWER_TRANSFER ) ) {
             continue;
         }
-        vehicle *v_next = find_vehicle( here, vp.target.second );
+        vehicle *v_next = vehicle::find_vehicle( here, vp.target.second );
         if( v_next == nullptr ) {
             continue;
         }
@@ -271,15 +276,15 @@ void vehicle::get_connected_vehicles( const map &here, std::unordered_set < vehi
             continue; // Already found
         }
         dest.insert( v_next );
-        v_next->get_connected_vehicles( here, dest );
+        ccb::domains::vehicles::power_grid::get_connected_vehicles( *(v_next),  here, dest );
     }
 }
 
-std::map < vpart_reference, float > vehicle::search_connected_batteries( map &here )
+std::map < vpart_reference, float > ccb::domains::vehicles::power_grid::search_connected_batteries( vehicle &veh_self,  map &here )
 {
     std::map < vpart_reference, float > result;
 
-    for( const std::pair < vehicle *const, float > &pair : search_connected_vehicles( here ) ) {
+    for( const std::pair < vehicle *const, float > &pair : ccb::domains::vehicles::power_grid::search_connected_vehicles( veh_self,  here ) ) {
         vehicle *veh = pair.first;
         const float efficiency = pair.second;
         for( const int part_idx : veh->batteries ) {
@@ -296,7 +301,7 @@ std::map < vpart_reference, float > vehicle::search_connected_batteries( map &he
 
 bool vehicle::is_battery_available( map &here ) const
 {
-    for( const std::pair < const vehicle *const, float > &pair : search_connected_vehicles( here ) ) {
+    for( const std::pair < const vehicle *const, float > &pair : ccb::domains::vehicles::power_grid::search_connected_vehicles( *this,  here ) ) {
         const vehicle &veh = *pair.first;
         for( const int part_idx : veh.batteries ) {
             const vehicle_part &vp = veh.parts[part_idx];
@@ -308,7 +313,7 @@ bool vehicle::is_battery_available( map &here ) const
     return false;
 }
 
-void vehicle::disable_smart_controller_if_needed()
+void ccb::domains::vehicles::power_grid::disable_smart_controller_if_needed( vehicle &veh_self )
 {
     const auto get_force_smart_controller_off_when_engine_stop = [] {
         std::string force_stop_option = get_option < std::string > ( "FORCE_SMART_CONTROLLER_OFF_ON_ENGINE_STOP" );
@@ -330,9 +335,9 @@ void vehicle::disable_smart_controller_if_needed()
                    "vehicle::disable_smart_controller", msg );
     };
 
-    if( has_enabled_smart_controller && !has_available_electric_engine() &&
+    if( veh_self.has_enabled_smart_controller && !ccb::domains::vehicles::power_grid::has_available_electric_engine( veh_self ) &&
         get_force_smart_controller_off_when_engine_stop() ) {
-        for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) ) {
+        for( const vpart_reference &vp : veh_self.get_avail_parts( "SMART_ENGINE_CONTROLLER" ) ) {
             vp.part().enabled = false;
             add_msg( _( "Turned off %s." ), vp.part().name() );
         }

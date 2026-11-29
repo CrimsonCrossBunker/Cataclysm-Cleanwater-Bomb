@@ -42,6 +42,9 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const efftype_id effect_blind( "blind" );
 
@@ -115,7 +118,7 @@ TEST_CASE( "power_loss_to_cables", "[vehicle][power]" )
         vehicle_part source_part( vpid, item( cord ) );
         source_part.target.first = target_global;
         source_part.target.second = target_veh->pos_abs();
-        source_veh->install_part( here, vcoords, std::move( source_part ) );
+        ccb::domains::vehicles::topology::install_part( *(source_veh),  here, vcoords, std::move( source_part ) );
 
         vcoords = target_vp->mount_pos();
         vehicle_part target_part( vpid, item( cord ) );
@@ -124,7 +127,7 @@ TEST_CASE( "power_loss_to_cables", "[vehicle][power]" )
                                        cord.get_var( "source_z", 0 ) );
         target_part.target.first = here.get_abs( source_global );
         target_part.target.second = source_veh->pos_abs();
-        target_veh->install_part( here, vcoords, std::move( target_part ) );
+        ccb::domains::vehicles::topology::install_part( *(target_veh),  here, vcoords, std::move( target_part ) );
     };
 
     const std::vector<tripoint_bub_ms> placements { { 4, 10, 0 }, { 6, 10, 0 }, { 8, 10, 0 } };
@@ -134,9 +137,9 @@ TEST_CASE( "power_loss_to_cables", "[vehicle][power]" )
         vehicle *veh = here.add_vehicle( vehicle_prototype_none, p, 0_degrees, 0,
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh != nullptr );
-        const int frame_part_idx = veh->install_part( here, point_rel_ms::zero, vpart_frame );
+        const int frame_part_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame );
         REQUIRE( frame_part_idx != -1 );
-        const int bat_part_idx = veh->install_part( here, point_rel_ms::zero, vpart_small_storage_battery );
+        const int bat_part_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_small_storage_battery );
         REQUIRE( bat_part_idx != -1 );
         veh->refresh( );
         ccb::domains::maps::add_vehicle_to_cache( here,  veh );
@@ -164,13 +167,13 @@ TEST_CASE( "power_loss_to_cables", "[vehicle][power]" )
     };
     for( const preset_t &preset : presets ) {
         REQUIRE( v.fuel_left( here, fuel_type_battery ) == 0 ); // ensure empty batteries
-        const int remainder = v.charge_battery( here, preset.charge );
+        const int remainder = ccb::domains::vehicles::power_grid::charge_battery( v,  here, preset.charge );
         CHECK( remainder <= preset.max_charge_excess );
         for( size_t i = 0; i < batteries.size(); i++ ) {
             CAPTURE( i );
             CHECK( preset.max_charge_in_battery >= batteries[i].part().ammo_remaining( ) );
         }
-        const int deficit = v.discharge_battery( here, preset.discharge );
+        const int deficit = ccb::domains::vehicles::power_grid::discharge_battery( v,  here, preset.discharge );
         CHECK( deficit >= preset.min_discharge_deficit );
     }
 }
@@ -191,11 +194,11 @@ TEST_CASE( "Solar_power", "[vehicle][power]" )
 
     SECTION( "Summer day noon" ) {
         calendar::turn = calendar::turn_zero + calendar::season_length() + 1_days + 12_hours;
-        veh_ptr->update_time( here,  calendar::turn );
-        veh_ptr->discharge_battery( here, 100000 );
+        ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here,  calendar::turn );
+        ccb::domains::vehicles::power_grid::discharge_battery( *(veh_ptr),  here, 100000 );
         REQUIRE( veh_ptr->fuel_left( here, fuel_type_battery ) == 0 );
         WHEN( "30 minutes elapse" ) {
-            veh_ptr->update_time( here, calendar::turn + 30_minutes );
+            ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn + 30_minutes );
             int power = veh_ptr->fuel_left( here, fuel_type_battery );
             CHECK( power == Approx( 425 ).margin( 1 ) );
         }
@@ -204,11 +207,11 @@ TEST_CASE( "Solar_power", "[vehicle][power]" )
     SECTION( "Summer before sunrise" ) {
         calendar::turn = calendar::turn_zero + calendar::season_length() + 1_days;
         calendar::turn = sunrise( calendar::turn ) - 1_hours;
-        veh_ptr->update_time( here, calendar::turn );
-        veh_ptr->discharge_battery( here, 100000 );
+        ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn );
+        ccb::domains::vehicles::power_grid::discharge_battery( *(veh_ptr),  here, 100000 );
         REQUIRE( veh_ptr->fuel_left( here, fuel_type_battery ) == 0 );
         WHEN( "30 minutes elapse" ) {
-            veh_ptr->update_time( here, calendar::turn + 30_minutes );
+            ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn + 30_minutes );
             int power = veh_ptr->fuel_left( here, fuel_type_battery );
             CHECK( power == 0 );
         }
@@ -216,11 +219,11 @@ TEST_CASE( "Solar_power", "[vehicle][power]" )
 
     SECTION( "Winter noon" ) {
         calendar::turn = calendar::turn_zero + 3 * calendar::season_length() + 1_days + 12_hours;
-        veh_ptr->update_time( here, calendar::turn );
-        veh_ptr->discharge_battery( here, 100000 );
+        ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn );
+        ccb::domains::vehicles::power_grid::discharge_battery( *(veh_ptr),  here, 100000 );
         REQUIRE( veh_ptr->fuel_left( here, fuel_type_battery ) == 0 );
         WHEN( "30 minutes elapse" ) {
-            veh_ptr->update_time( here, calendar::turn + 30_minutes );
+            ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn + 30_minutes );
             int power = veh_ptr->fuel_left( here, fuel_type_battery );
             CHECK( power == Approx( 184 ).margin( 1 ) );
         }
@@ -235,18 +238,18 @@ TEST_CASE( "Solar_power", "[vehicle][power]" )
         REQUIRE( veh_2_ptr != nullptr );
 
         calendar::turn = calendar::turn_zero + 1_days;
-        veh_ptr->update_time( here, calendar::turn );
-        veh_2_ptr->update_time( here, calendar::turn );
+        ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn );
+        ccb::domains::vehicles::power_grid::update_time( *(veh_2_ptr),  here, calendar::turn );
 
-        veh_ptr->discharge_battery( here, 100000 );
-        veh_2_ptr->discharge_battery( here, 100000 );
+        ccb::domains::vehicles::power_grid::discharge_battery( *(veh_ptr),  here, 100000 );
+        ccb::domains::vehicles::power_grid::discharge_battery( *(veh_2_ptr),  here, 100000 );
         REQUIRE( veh_ptr->fuel_left( here, fuel_type_battery ) == 0 );
         REQUIRE( veh_2_ptr->fuel_left( here, fuel_type_battery ) == 0 );
 
         // Vehicle 1 does 2x 30 minutes while vehicle 2 does 1x 60 minutes
-        veh_ptr->update_time( here, calendar::turn + 30_minutes );
-        veh_ptr->update_time( here, calendar::turn + 60_minutes );
-        veh_2_ptr->update_time( here, calendar::turn + 60_minutes );
+        ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn + 30_minutes );
+        ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn + 60_minutes );
+        ccb::domains::vehicles::power_grid::update_time( *(veh_2_ptr),  here, calendar::turn + 60_minutes );
 
         int power = veh_ptr->fuel_left( here, fuel_type_battery );
         int power_2 = veh_2_ptr->fuel_left( here, fuel_type_battery );
@@ -269,11 +272,11 @@ TEST_CASE( "Daily_solar_power", "[vehicle][power]" )
 
     SECTION( "Spring day 2" ) {
         calendar::turn = calendar::turn_zero + 1_days;
-        veh_ptr->update_time( here, calendar::turn );
-        veh_ptr->discharge_battery( here, 100000 );
+        ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn );
+        ccb::domains::vehicles::power_grid::discharge_battery( *(veh_ptr),  here, 100000 );
         REQUIRE( veh_ptr->fuel_left( here, fuel_type_battery ) == 0 );
         WHEN( "24 hours pass" ) {
-            veh_ptr->update_time( here, calendar::turn + 24_hours );
+            ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn + 24_hours );
             int power = veh_ptr->fuel_left( here, fuel_type_battery );
             CHECK( power == Approx( 5259 ).margin( 1 ) );
         }
@@ -281,11 +284,11 @@ TEST_CASE( "Daily_solar_power", "[vehicle][power]" )
 
     SECTION( "Summer day 1" ) {
         calendar::turn = calendar::turn_zero + calendar::season_length();
-        veh_ptr->update_time( here, calendar::turn );
-        veh_ptr->discharge_battery( here, 100000 );
+        ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn );
+        ccb::domains::vehicles::power_grid::discharge_battery( *(veh_ptr),  here, 100000 );
         REQUIRE( veh_ptr->fuel_left( here, fuel_type_battery ) == 0 );
         WHEN( "24 hours pass" ) {
-            veh_ptr->update_time( here, calendar::turn + 24_hours );
+            ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn + 24_hours );
             int power = veh_ptr->fuel_left( here, fuel_type_battery );
             CHECK( power == Approx( 7925 ).margin( 1 ) );
         }
@@ -293,11 +296,11 @@ TEST_CASE( "Daily_solar_power", "[vehicle][power]" )
 
     SECTION( "Autum day 1" ) {
         calendar::turn = calendar::turn_zero + 2 * calendar::season_length();
-        veh_ptr->update_time( here, calendar::turn );
-        veh_ptr->discharge_battery( here, 100000 );
+        ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn );
+        ccb::domains::vehicles::power_grid::discharge_battery( *(veh_ptr),  here, 100000 );
         REQUIRE( veh_ptr->fuel_left( here, fuel_type_battery ) == 0 );
         WHEN( "24 hours pass" ) {
-            veh_ptr->update_time( here, calendar::turn + 24_hours );
+            ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn + 24_hours );
             int power = veh_ptr->fuel_left( here, fuel_type_battery );
             CHECK( power == Approx( 5138 ).margin( 1 ) );
         }
@@ -305,11 +308,11 @@ TEST_CASE( "Daily_solar_power", "[vehicle][power]" )
 
     SECTION( "Winter day 1" ) {
         calendar::turn = calendar::turn_zero + 3 * calendar::season_length();
-        veh_ptr->update_time( here, calendar::turn );
-        veh_ptr->discharge_battery( here, 100000 );
+        ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn );
+        ccb::domains::vehicles::power_grid::discharge_battery( *(veh_ptr),  here, 100000 );
         REQUIRE( veh_ptr->fuel_left( here, fuel_type_battery ) == 0 );
         WHEN( "24 hours pass" ) {
-            veh_ptr->update_time( here, calendar::turn + 24_hours );
+            ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn + 24_hours );
             int power = veh_ptr->fuel_left( here, fuel_type_battery );
             CHECK( power == Approx( 2137 ).margin( 1 ) );
         }
@@ -329,11 +332,11 @@ TEST_CASE( "maximum_reverse_velocity", "[vehicle][power][reverse]" )
         vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_scooter_test, origin, 0_degrees, 0,
                                              veh_spawn_status::UNDAMAGED );
         REQUIRE( veh_ptr != nullptr );
-        veh_ptr->charge_battery( here, 450 );
+        ccb::domains::vehicles::power_grid::charge_battery( *(veh_ptr),  here, 450 );
         REQUIRE( veh_ptr->fuel_left( here, fuel_type_battery ) == 450 );
 
         WHEN( "the engine is started" ) {
-            veh_ptr->start_engines( here );
+            ccb::domains::vehicles::fuel::start_engines( *(veh_ptr),  here );
 
             THEN( "it can go in both forward and reverse" ) {
                 int max_fwd = veh_ptr->max_velocity( here, false );
@@ -355,11 +358,11 @@ TEST_CASE( "maximum_reverse_velocity", "[vehicle][power][reverse]" )
         vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_scooter_electric_test, origin,
                                              0_degrees, 0, veh_spawn_status::UNDAMAGED );
         REQUIRE( veh_ptr != nullptr );
-        veh_ptr->charge_battery( here, 5000 );
+        ccb::domains::vehicles::power_grid::charge_battery( *(veh_ptr),  here, 5000 );
         REQUIRE( veh_ptr->fuel_left( here, fuel_type_battery ) == 5000 );
 
         WHEN( "the engine is started" ) {
-            veh_ptr->start_engines( here );
+            ccb::domains::vehicles::fuel::start_engines( *(veh_ptr),  here );
 
             THEN( "it can go in both forward and reverse" ) {
                 int max_fwd = veh_ptr->max_velocity( here, false );
@@ -426,7 +429,7 @@ TEST_CASE( "power_parts_sets_power_disabled_flag_on_deficit", "[vehicle][power][
     REQUIRE( consumer_idx != -1 );
 
     // Drain battery completely
-    bat_veh.discharge_battery( here, 100000000 );
+    ccb::domains::vehicles::power_grid::discharge_battery( bat_veh,  here, 100000000 );
     REQUIRE( bat_veh.fuel_left( here, fuel_type_battery ) == 0 );
 
     // Force the consumer enabled so power_parts() can disable it
@@ -507,7 +510,7 @@ TEST_CASE( "grid_power_no_recovery_without_power", "[vehicle][power][grid]" )
     lamp_veh.part( consumer_idx ).power_disabled = true;
 
     // Drain all battery power
-    bat_veh.discharge_battery( here, 100000000 );
+    ccb::domains::vehicles::power_grid::discharge_battery( bat_veh,  here, 100000000 );
     REQUIRE( bat_veh.fuel_left( here, fuel_type_battery ) == 0 );
 
     calendar::turn += 1_turns;
@@ -566,15 +569,15 @@ TEST_CASE( "non_appliance_vehicle_not_auto_recovered", "[vehicle][power][grid]" 
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, veh_pos, 0_degrees, 0,
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    const int frame_idx = veh->install_part( here, point_rel_ms::zero, vpart_frame );
+    const int frame_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame );
     REQUIRE( frame_idx != -1 );
-    const int bat_idx = veh->install_part( here, point_rel_ms::zero, vpart_small_storage_battery );
+    const int bat_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_small_storage_battery );
     REQUIRE( bat_idx != -1 );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
 
     // charge battery, then drain it
-    veh->charge_battery( here, 500 );
+    ccb::domains::vehicles::power_grid::charge_battery( *(veh),  here, 500 );
     REQUIRE( veh->fuel_left( here, fuel_type_battery ) > 0 );
 
     // the small_storage_battery vehicle is NOT an appliance
@@ -614,7 +617,7 @@ TEST_CASE( "grid_power_cross_turn_recovery", "[vehicle][power][grid]" )
     REQUIRE( consumer_idx != -1 );
 
     // Simulate power deficit state with drained battery
-    bat_veh.discharge_battery( here, 100000000 );
+    ccb::domains::vehicles::power_grid::discharge_battery( bat_veh,  here, 100000000 );
     REQUIRE( bat_veh.fuel_left( here, fuel_type_battery ) == 0 );
     lamp_veh.part( consumer_idx ).enabled = false;
     lamp_veh.part( consumer_idx ).power_disabled = true;
@@ -626,7 +629,7 @@ TEST_CASE( "grid_power_cross_turn_recovery", "[vehicle][power][grid]" )
     CHECK( lamp_veh.part( consumer_idx ).power_disabled );
 
     // third turn, charge battery -- should recover
-    bat_veh.charge_battery( here, 1000 );
+    ccb::domains::vehicles::power_grid::charge_battery( bat_veh,  here, 1000 );
     REQUIRE( bat_veh.fuel_left( here, fuel_type_battery ) > 0 );
     calendar::turn += 1_turns;
     ccb::domains::maps::vehmove( here );
@@ -736,16 +739,16 @@ TEST_CASE( "off_map_solar_catchup_generates_energy", "[vehicle][power][grid]" )
 
     // Set time to summer noon for maximum solar
     calendar::turn = calendar::turn_zero + calendar::season_length() + 1_days + 12_hours;
-    veh_ptr->update_time( here, calendar::turn );
+    ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn );
 
     // Drain battery fully
-    veh_ptr->discharge_battery( here, 100000000 );
+    ccb::domains::vehicles::power_grid::discharge_battery( *(veh_ptr),  here, 100000000 );
     REQUIRE( veh_ptr->fuel_left( here, fuel_type_battery ) == 0 );
 
     SECTION( "30 minutes of off-map solar matches on-map update_time" ) {
         // Run catchup for 30 minutes
         time_point future = calendar::turn + 30_minutes;
-        int offmap_energy = veh_ptr->catchup_off_map_renewables( future );
+        int offmap_energy = ccb::domains::vehicles::power_grid::catchup_off_map_renewables( *(veh_ptr),  future );
         CHECK( offmap_energy > 0 );
         // Should produce roughly the same as update_time for the same interval.
         // The exact value may differ slightly because update_time uses
@@ -757,7 +760,7 @@ TEST_CASE( "off_map_solar_catchup_generates_energy", "[vehicle][power][grid]" )
     SECTION( "underground vehicle produces no solar" ) {
         veh_ptr->sm_pos = tripoint_abs_sm( veh_ptr->sm_pos.xy(), -1 );
         time_point future = calendar::turn + 30_minutes;
-        int offmap_energy = veh_ptr->catchup_off_map_renewables( future );
+        int offmap_energy = ccb::domains::vehicles::power_grid::catchup_off_map_renewables( *(veh_ptr),  future );
         CHECK( offmap_energy == 0 );
     }
 
@@ -771,10 +774,10 @@ TEST_CASE( "off_map_solar_catchup_generates_energy", "[vehicle][power][grid]" )
         REQUIRE_FALSE( indoor_veh->solar_panels.empty() );
 
         calendar::turn = calendar::turn_zero + calendar::season_length() + 1_days + 12_hours;
-        indoor_veh->update_time( here, calendar::turn );
+        ccb::domains::vehicles::power_grid::update_time( *(indoor_veh),  here, calendar::turn );
 
         time_point future = calendar::turn + 30_minutes;
-        int offmap_energy = indoor_veh->catchup_off_map_renewables( future );
+        int offmap_energy = ccb::domains::vehicles::power_grid::catchup_off_map_renewables( *(indoor_veh),  future );
         CHECK( offmap_energy == 0 );
     }
 }
@@ -793,18 +796,18 @@ TEST_CASE( "off_map_catchup_prevents_double_charge", "[vehicle][power][grid]" )
     scoped_weather_override clear_weather( WEATHER_CLEAR );
 
     calendar::turn = calendar::turn_zero + calendar::season_length() + 1_days + 12_hours;
-    veh_ptr->update_time( here, calendar::turn );
-    veh_ptr->discharge_battery( here, 100000000 );
+    ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn );
+    ccb::domains::vehicles::power_grid::discharge_battery( *(veh_ptr),  here, 100000000 );
     REQUIRE( veh_ptr->fuel_left( here, fuel_type_battery ) == 0 );
 
     // Simulate off-map catchup advancing last_update
     time_point future = calendar::turn + 30_minutes;
-    int offmap_energy = veh_ptr->catchup_off_map_renewables( future );
+    int offmap_energy = ccb::domains::vehicles::power_grid::catchup_off_map_renewables( *(veh_ptr),  future );
     REQUIRE( offmap_energy > 0 );
 
     // Now simulate on-map re-entry: update_time should produce nothing
     // because last_update was already advanced by catchup
-    veh_ptr->update_time( here, future );
+    ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, future );
     // Battery should still be zero (catchup returned energy but didn't charge)
     CHECK( veh_ptr->fuel_left( here, fuel_type_battery ) == 0 );
 }
@@ -823,10 +826,10 @@ TEST_CASE( "off_map_catchup_skips_short_intervals", "[vehicle][power][grid]" )
     scoped_weather_override clear_weather( WEATHER_CLEAR );
 
     calendar::turn = calendar::turn_zero + calendar::season_length() + 1_days + 12_hours;
-    veh_ptr->update_time( here, calendar::turn );
+    ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn );
 
     // Less than 1 minute should return 0
-    int energy = veh_ptr->catchup_off_map_renewables( calendar::turn + 30_seconds );
+    int energy = ccb::domains::vehicles::power_grid::catchup_off_map_renewables( *(veh_ptr),  calendar::turn + 30_seconds );
     CHECK( energy == 0 );
 }
 
@@ -850,7 +853,7 @@ TEST_CASE( "power_network_rebuild_matches_grid", "[vehicle][power][grid]" )
     vehicle &bat_veh = here.veh_at( battery_pos )->vehicle();
 
     // BFS from battery should find both vehicles
-    std::map<vehicle *, float> grid = bat_veh.search_connected_vehicles( here );
+    std::map<vehicle *, float> grid = ccb::domains::vehicles::power_grid::search_connected_vehicles( bat_veh,  here );
     REQUIRE( grid.size() == 2 );
 
     // Rebuild power networks via vehmove
@@ -1103,7 +1106,7 @@ TEST_CASE( "power_network_rated_values_populated", "[vehicle][power][grid]" )
     // The solar panel test vehicle has solar panels, so rated_solar should be > 0
     CHECK( net->nodes[0].rated_solar > 0_W );
     // And it should match the vehicle's rated helper
-    CHECK( net->nodes[0].rated_solar == veh_ptr->rated_solar_epower() );
+    CHECK( net->nodes[0].rated_solar == ccb::domains::vehicles::power_grid::rated_solar_epower( *(veh_ptr) ) );
 }
 
 TEST_CASE( "off_map_solar_charges_remote_battery_through_cable", "[vehicle][power][grid]" )
@@ -1139,12 +1142,12 @@ TEST_CASE( "off_map_solar_charges_remote_battery_through_cable", "[vehicle][powe
 
     // Set time to summer noon for maximum solar
     calendar::turn = calendar::turn_zero + calendar::season_length() + 1_days + 12_hours;
-    solar_veh->update_time( here, calendar::turn );
+    ccb::domains::vehicles::power_grid::update_time( *(solar_veh),  here, calendar::turn );
 
     // Drain all batteries
     vehicle &bat_veh = here.veh_at( battery_pos )->vehicle();
-    bat_veh.discharge_battery( here, 100000000 );
-    solar_veh->discharge_battery( here, 100000000 );
+    ccb::domains::vehicles::power_grid::discharge_battery( bat_veh,  here, 100000000 );
+    ccb::domains::vehicles::power_grid::discharge_battery( *(solar_veh),  here, 100000000 );
     REQUIRE( bat_veh.fuel_left( here, fuel_type_battery ) == 0 );
     REQUIRE( solar_veh->fuel_left( here, fuel_type_battery ) == 0 );
 
@@ -1194,8 +1197,8 @@ TEST_CASE( "off_map_solar_charges_remote_battery_through_cable", "[vehicle][powe
                                tripoint_bub_ms( HALF_MAPSIZE_X + 10, HALF_MAPSIZE_Y + 10, 0 ),
                                0_degrees, 0, veh_spawn_status::UNDAMAGED );
         REQUIRE( fresh_solar != nullptr );
-        fresh_solar->update_time( here, calendar::turn - 30_minutes );
-        int raw_energy = fresh_solar->catchup_off_map_renewables( future );
+        ccb::domains::vehicles::power_grid::update_time( *(fresh_solar),  here, calendar::turn - 30_minutes );
+        int raw_energy = ccb::domains::vehicles::power_grid::catchup_off_map_renewables( *(fresh_solar),  future );
         REQUIRE( raw_energy > 0 );
 
         // Now run the grid path -- battery gets charged through cable (with loss)
@@ -1224,17 +1227,17 @@ TEST_CASE( "off_map_wind_turbine_catchup", "[vehicle][power][grid]" )
     REQUIRE_FALSE( veh_ptr->wind_turbines.empty() );
 
     calendar::turn = calendar::turn_zero + calendar::season_length() + 1_days + 12_hours;
-    veh_ptr->update_time( here, calendar::turn );
+    ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn );
 
     // Set wind speed high enough to generate
     get_weather().windspeed = 30;
     get_weather().winddirection = 0;
 
-    veh_ptr->discharge_battery( here, 100000000 );
+    ccb::domains::vehicles::power_grid::discharge_battery( *(veh_ptr),  here, 100000000 );
     REQUIRE( veh_ptr->fuel_left( here, fuel_type_battery ) == 0 );
 
     time_point future = calendar::turn + 30_minutes;
-    int energy = veh_ptr->catchup_off_map_renewables( future );
+    int energy = ccb::domains::vehicles::power_grid::catchup_off_map_renewables( *(veh_ptr),  future );
     CHECK( energy > 0 );
 }
 
@@ -1259,13 +1262,13 @@ TEST_CASE( "off_map_water_wheel_catchup", "[vehicle][power][grid]" )
     }
 
     calendar::turn = calendar::turn_zero + calendar::season_length() + 1_days + 12_hours;
-    veh_ptr->update_time( here, calendar::turn );
+    ccb::domains::vehicles::power_grid::update_time( *(veh_ptr),  here, calendar::turn );
 
-    veh_ptr->discharge_battery( here, 100000000 );
+    ccb::domains::vehicles::power_grid::discharge_battery( *(veh_ptr),  here, 100000000 );
     REQUIRE( veh_ptr->fuel_left( here, fuel_type_battery ) == 0 );
 
     time_point future = calendar::turn + 30_minutes;
-    int energy = veh_ptr->catchup_off_map_renewables( future );
+    int energy = ccb::domains::vehicles::power_grid::catchup_off_map_renewables( *(veh_ptr),  future );
     CHECK( energy > 0 );
 }
 

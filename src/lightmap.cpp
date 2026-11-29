@@ -61,6 +61,7 @@
 #include "domains/map/map_types.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 static const dimension_id dimension_world_default( "default" );
 
@@ -721,7 +722,7 @@ void ccb::domains::maps::generate_lightmap( map &map_self,  const int zlev )
     for( wrapped_vehicle &vv : vehs ) {
         vehicle *v = vv.v;
 
-        auto lights = v->lights();
+        auto lights = ccb::domains::vehicles::power_grid::lights( *(v) );
 
         float veh_luminance = 0.0f;
         float iteration = 1.0f;

@@ -79,6 +79,7 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_collision.h"
 
 static const ammo_effect_str_id ammo_effect_NULL_SOURCE( "NULL_SOURCE" );
 
@@ -374,7 +375,7 @@ static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, 
 
         if( const optional_vpart_position vp = m->veh_at( pt ) ) {
             // TODO: Make this weird unit used by vehicle::damage more sensible
-            vp->vehicle().damage( *m, vp->part_index(), force,
+            ccb::domains::vehicles::collision::damage( vp->vehicle(),  *m, vp->part_index(), force,
                                   fire ? damage_heat : damage_bash, false );
         }
 
@@ -534,7 +535,7 @@ static std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
         }
         if( m->impassable( target ) ) {
             if( optional_vpart_position vp = m->veh_at( target ) ) {
-                vp->vehicle().damage( *m, vp->part_index(), damage / 10 );
+                ccb::domains::vehicles::collision::damage( vp->vehicle(),  *m, vp->part_index(), damage / 10 );
             } else {
                 ccb::domains::maps::bash( *(m),  target, damage / 100, true );
             }

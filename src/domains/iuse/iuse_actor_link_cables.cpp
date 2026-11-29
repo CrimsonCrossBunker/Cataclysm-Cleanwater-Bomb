@@ -119,6 +119,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const itype_id itype_power_cord( "power_cord" );
 
@@ -191,11 +192,11 @@ std::optional<int> link_up_actor::attach_to_vehicle( Character &who, item &it, m
             return std::nullopt;
         }
         if( power_cord && previous->is_powergrid() && destination.is_powergrid() ) {
-            const tripoint_abs_ms from = previous->mount_to_tripoint_abs( ccb::domains::items::link( it ).t_mount );
-            const tripoint_abs_ms to = destination.mount_to_tripoint_abs( endpoint.mount_pos3() );
+            const tripoint_abs_ms from = ccb::domains::vehicles::topology::mount_to_tripoint_abs( *(previous),  ccb::domains::items::link( it ).t_mount );
+            const tripoint_abs_ms to = ccb::domains::vehicles::topology::mount_to_tripoint_abs( destination,  endpoint.mount_pos3() );
             if( from.z() == to.z() && from.xy().raw().distance( to.xy().raw() ) <= 1.5f &&
-                previous->merge_appliance_into_grid( &here, destination ) ) {
-                previous->part_removal_cleanup( here );
+                ccb::domains::vehicles::topology::merge_appliance_into_grid( *(previous),  &here, destination ) ) {
+                ccb::domains::vehicles::topology::part_removal_cleanup( *(previous),  here );
                 who.add_msg_if_player( _( "You merge the two power grids." ) );
                 return 1;
             }
@@ -242,7 +243,7 @@ std::optional<int> link_up_actor::link_tow_cable( Character *p, item &it,
 
     const auto can_link = [&here]( const tripoint_bub_ms & point ) {
         const optional_vpart_position ovp = here.veh_at( point );
-        return ovp && ovp->vehicle().is_external_part( &here,  point );
+        return ovp && ccb::domains::vehicles::topology::is_external_part( ovp->vehicle(),  &here,  point );
     };
 
     const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight(

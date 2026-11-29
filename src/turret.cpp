@@ -39,6 +39,8 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );
 
@@ -48,12 +50,12 @@ static const itype_id fuel_type_battery( "battery" );
 
 static const skill_id skill_gun( "gun" );
 
-std::vector<vehicle_part *> vehicle::turrets()
+std::vector<vehicle_part *> ccb::domains::vehicles::interaction::turrets( vehicle &veh_self )
 {
     std::vector<vehicle_part *> res;
 
-    for( int index : turret_locations ) {
-        vehicle_part &e = parts[index];
+    for( int index : veh_self.turret_locations ) {
+        vehicle_part &e = veh_self.parts[index];
         if( !e.is_broken() && e.is_turret() ) {
             res.push_back( &e );
         }
@@ -61,23 +63,23 @@ std::vector<vehicle_part *> vehicle::turrets()
     return res;
 }
 
-turret_data vehicle::turret_query( vehicle_part &pt )
+turret_data ccb::domains::vehicles::interaction::turret_query( vehicle &veh_self,  vehicle_part &pt )
 {
     if( !pt.is_turret() || pt.removed || pt.is_broken() ) {
         return turret_data();
     }
-    return turret_data( this, &pt );
+    return turret_data( (&veh_self), &pt );
 }
 
-turret_data vehicle::turret_query( map *here, const tripoint_bub_ms &pos )
+turret_data ccb::domains::vehicles::interaction::turret_query( vehicle &veh_self,  map *here, const tripoint_bub_ms &pos )
 {
-    return vehicle::turret_query( here->get_abs( pos ) );
+    return ccb::domains::vehicles::interaction::turret_query( veh_self,  here->get_abs( pos ) );
 }
 
-turret_data vehicle::turret_query( const tripoint_abs_ms &pos )
+turret_data ccb::domains::vehicles::interaction::turret_query( vehicle &veh_self,  const tripoint_abs_ms &pos )
 {
-    const std::vector<vehicle_part *> res = get_parts_at( pos, "TURRET", part_status_flag::any );
-    return !res.empty() ? turret_query( *res.front() ) : turret_data();
+    const std::vector<vehicle_part *> res = veh_self.get_parts_at( pos, "TURRET", part_status_flag::any );
+    return !res.empty() ? ccb::domains::vehicles::interaction::turret_query( veh_self,  *res.front() ) : turret_data();
 }
 
 std::string turret_data::name() const
@@ -294,7 +296,7 @@ bool turret_data::in_range( const tripoint_abs_ms &target ) const
     if( !veh || !part ) {
         return false;
     }
-    int range = veh->turret_query( *part ).range();
+    int range = ccb::domains::vehicles::interaction::turret_query( *(veh),  *part ).range();
     int dist = rl_dist( veh->abs_part_pos( *part ), target );
     return range >= dist;
 }
@@ -489,13 +491,13 @@ void turret_data::post_fire( map *here, Character &you, int shots )
 
     // handle draining of vehicle tanks or batteries, if applicable
     if( uses_vehicle_tanks_or_batteries() ) {
-        veh->drain( here, ammo_current(), ccb::domains::items::ammo_required( *(mode) ) * shots );
+        ccb::domains::vehicles::fuel::drain( *(veh),  here, ammo_current(), ccb::domains::items::ammo_required( *(mode) ) * shots );
         ccb::domains::items::ammo_unset( *(mode) );
 
         clear_mag_wells( *base() );
     }
 
-    veh->drain( here, fuel_type_battery, units::to_kilojoule( ccb::domains::items::get_gun_energy_drain( *(mode) ) * shots ) );
+    ccb::domains::vehicles::fuel::drain( *(veh),  here, fuel_type_battery, units::to_kilojoule( ccb::domains::items::get_gun_energy_drain( *(mode) ) * shots ) );
 }
 
 int turret_data::fire( Character &c, map *here, const tripoint_bub_ms &target,
@@ -539,34 +541,34 @@ int turret_data::fire( Character &c, map *here, const tripoint_bub_ms &target,
     return shots;
 }
 
-void vehicle::turrets_aim_and_fire_single()
+void ccb::domains::vehicles::interaction::turrets_aim_and_fire_single( vehicle &veh_self )
 {
     avatar &who = get_avatar();
-    use_vehicle_turrets( who, get_map(), *this, who.pos_abs(), "aim_single" );
+    use_vehicle_turrets( who, get_map(), veh_self, who.pos_abs(), "aim_single" );
 }
 
-bool vehicle::turrets_aim_and_fire_all_manual( bool show_msg )
+bool ccb::domains::vehicles::interaction::turrets_aim_and_fire_all_manual( vehicle &veh_self,  bool show_msg )
 {
     avatar &who = get_avatar();
-    return use_vehicle_turrets( who, get_map(), *this, who.pos_abs(), "aim_manual", show_msg );
+    return use_vehicle_turrets( who, get_map(), veh_self, who.pos_abs(), "aim_manual", show_msg );
 }
 
-void vehicle::turrets_override_automatic_aim()
+void ccb::domains::vehicles::interaction::turrets_override_automatic_aim( vehicle &veh_self )
 {
     avatar &who = get_avatar();
-    use_vehicle_turrets( who, get_map(), *this, who.pos_abs(), "aim_auto" );
+    use_vehicle_turrets( who, get_map(), veh_self, who.pos_abs(), "aim_auto" );
 }
 
-void vehicle::turrets_set_targeting()
+void ccb::domains::vehicles::interaction::turrets_set_targeting( vehicle &veh_self )
 {
     avatar &who = get_avatar();
-    use_vehicle_turrets( who, get_map(), *this, who.pos_abs(), "targeting" );
+    use_vehicle_turrets( who, get_map(), veh_self, who.pos_abs(), "targeting" );
 }
 
-void vehicle::turrets_set_mode()
+void ccb::domains::vehicles::interaction::turrets_set_mode( vehicle &veh_self )
 {
     avatar &who = get_avatar();
-    use_vehicle_turrets( who, get_map(), *this, who.pos_abs(), "mode" );
+    use_vehicle_turrets( who, get_map(), veh_self, who.pos_abs(), "mode" );
 }
 
 npc &vehicle_part::get_targeting_npc( vehicle &veh )
@@ -597,11 +599,11 @@ npc &vehicle_part::get_targeting_npc( vehicle &veh )
     return *cpu.brain;
 }
 
-int vehicle::automatic_fire_turret( vehicle_part &pt )
+int ccb::domains::vehicles::interaction::automatic_fire_turret( vehicle &veh_self,  vehicle_part &pt )
 {
     map &here = get_map();
 
-    turret_data gun = turret_query( pt );
+    turret_data gun = ccb::domains::vehicles::interaction::turret_query( veh_self,  pt );
 
     int shots = 0;
 
@@ -626,10 +628,10 @@ int vehicle::automatic_fire_turret( vehicle_part &pt )
     }
 
     // The position of the vehicle part.
-    tripoint_bub_ms pos = bub_part_pos( here, pt );
+    tripoint_bub_ms pos = veh_self.bub_part_pos( here, pt );
 
     // Create the targeting computer's npc
-    npc &cpu = pt.get_targeting_npc( *this );
+    npc &cpu = pt.get_targeting_npc( veh_self );
 
     int area = max_aoe_size( gun.ammo_effects() );
     if( area > 0 ) {
@@ -697,7 +699,7 @@ int vehicle::automatic_fire_turret( vehicle_part &pt )
     shots = gun.fire( cpu, &here, targ, sweep ? &*sweep : nullptr, true );
 
     if( shots && u_see ) {
-        add_msg_if_player_sees( targ, _( "The %1$s fires its %2$s!" ), name, pt.name() );
+        add_msg_if_player_sees( targ, _( "The %1$s fires its %2$s!" ), veh_self.name, pt.name() );
     }
 
     return shots;

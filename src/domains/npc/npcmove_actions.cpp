@@ -4,6 +4,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const npc_class_id NC_EVAC_SHOPKEEP( "NC_EVAC_SHOPKEEP" );
@@ -40,7 +41,7 @@ void npc::execute_action( npc_action action )
                 ai_cache.current_attack_evaluation.value() ) {
                 const optional_vpart_position mount = here.veh_at( pos_bub( here ) );
                 if( mount && ( !mount->vehicle().has_owner() || mount->vehicle().is_owned_by( *this ) ) ) {
-                    turret_data turret = mount->vehicle().turret_query( pos_abs() );
+                    turret_data turret = ccb::domains::vehicles::interaction::turret_query( mount->vehicle(),  pos_abs() );
                     if( turret && turret.query() == turret_data::status::ready ) {
                         const gun_mode mode = ccb::domains::items::gun_current_mode( *(turret.base()) );
                         const auto effects = turret.ammo_effects();

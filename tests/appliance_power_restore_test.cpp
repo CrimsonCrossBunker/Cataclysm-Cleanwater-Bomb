@@ -17,6 +17,7 @@
 #include "vpart_range.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 TEST_CASE( "appliance_power_failure_recovers_after_save_load", "[vehicle][power][save]" )
 {
@@ -52,8 +53,8 @@ TEST_CASE( "appliance_power_failure_recovers_after_save_load", "[vehicle][power]
         restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
         CHECK( restored.power_disabled == deficit );
         vp.part().power_disabled = restored.power_disabled;
-        supply.discharge_battery( here, 100000000 );
-        REQUIRE( supply.charge_battery( here, 1000 ) == 0 );
+        ccb::domains::vehicles::power_grid::discharge_battery( supply,  here, 100000000 );
+        REQUIRE( ccb::domains::vehicles::power_grid::charge_battery( supply,  here, 1000 ) == 0 );
         calendar::turn += 1_turns;
         ccb::domains::maps::vehmove( here );
         CHECK( vp.part().enabled == deficit );

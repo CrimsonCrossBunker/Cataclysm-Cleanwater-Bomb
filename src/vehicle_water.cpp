@@ -37,6 +37,8 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 namespace
 {
@@ -206,7 +208,7 @@ int settle_tank_portion( Character &who, map &here, item_location liquid, item &
                                   lifetime ? &who : nullptr );
     }
     if( vehicle_ref ) {
-        vehicle_ref->invalidate_mass();
+        ccb::domains::vehicles::kinematics::invalidate_mass( *(vehicle_ref) );
     }
     return used;
 }
@@ -390,7 +392,7 @@ bool execute_vehicle_water( Character &who, map &here, vehicle &target,
     if( choice.operation == "purify" ) {
         const int amount = target.part( tank ).ammo_remaining();
         const int cost = static_cast<int64_t>( amount ) * purifier->charges_to_use();
-        target.discharge_battery( here, cost );
+        ccb::domains::vehicles::power_grid::discharge_battery( target,  here, cost );
         target.part( tank ).ammo_set( clean_water, amount );
         who.add_msg_if_player( m_good, _( "You purify the contents of the %1$s's %2$s" ),
                                target.name, target.part( tank ).name() );

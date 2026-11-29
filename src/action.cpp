@@ -52,6 +52,8 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const itype_id itype_swim_fins( "swim_fins" );
 
@@ -633,7 +635,7 @@ bool can_move_vertical_at( const map &here, const tripoint_bub_ms &p, int movez 
         return false;
     }
     if( const optional_vpart_position vp = here.veh_at( p );
-        vp && vp->vehicle().deck_transition( here, p, movez ) ) {
+        vp && ccb::domains::vehicles::topology::deck_transition( vp->vehicle(),  here, p, movez ) ) {
         return true;
     }
     Character &player_character = get_player_character();
@@ -711,7 +713,7 @@ bool can_interact_at( action_id action, map &here, const tripoint_bub_ms &p )
         case ACTION_CLOSE: {
             const optional_vpart_position vp = here.veh_at( p );
             return ( vp &&
-                     vp->vehicle().next_part_to_close( vp->part_index(),
+                     ccb::domains::vehicles::interaction::next_part_to_close( vp->vehicle(),  vp->part_index(),
                              veh_pointer_or_null( here.veh_at( player_pos ) ) != &vp->vehicle() ) >= 0 ) ||
                    here.close_door( p, !here.is_outside( player_pos ), true );
         }

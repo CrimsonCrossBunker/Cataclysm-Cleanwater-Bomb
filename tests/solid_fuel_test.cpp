@@ -25,6 +25,8 @@
 #include "units.h"
 #include "vehicle.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const itype_id itype_battery( "battery" );
 static const itype_id itype_charcoal( "charcoal" );
@@ -103,14 +105,14 @@ TEST_CASE( "steam_engines_do_not_collect_unserved_fuel_demand", "[vehicle][fuel]
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, tripoint_bub_ms( 60, 60, 0 ),
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
-    const int battery = veh->install_part( here, point_rel_ms::zero, vpart_small_storage_battery );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
+    const int battery = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_small_storage_battery );
     REQUIRE( battery >= 0 );
     REQUIRE( veh->part( battery ).ammo_set( itype_battery, 1000 ) > 0 );
-    const int engine = veh->install_part( here, point_rel_ms::zero, engine_type );
+    const int engine = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, engine_type );
     REQUIRE( engine >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms( 1, 0 ), vpart_frame ) >= 0 );
-    const int bunker = veh->install_part( here, point_rel_ms( 1, 0 ), vpart_fuel_bunker );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 0 ), vpart_frame ) >= 0 );
+    const int bunker = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms( 1, 0 ), vpart_fuel_bunker );
     REQUIRE( bunker >= 0 );
     veh->part( engine ).enabled = true;
     veh->part( engine ).fuel_set( itype_charcoal );
@@ -122,7 +124,7 @@ TEST_CASE( "steam_engines_do_not_collect_unserved_fuel_demand", "[vehicle][fuel]
     SECTION( "unserved demand after an exhausted fuel store" ) {
         veh->part( bunker ).ammo_set( itype_charcoal, 1 );
         for( int turn = 0; turn < 100; ++turn ) {
-            veh->consume_fuel( here, 1000, false );
+            ccb::domains::vehicles::fuel::consume_fuel( *(veh),  here, 1000, false );
         }
         REQUIRE( veh->fuel_left( here, itype_charcoal ) == 0 );
     }
@@ -144,7 +146,7 @@ TEST_CASE( "steam_engines_do_not_collect_unserved_fuel_demand", "[vehicle][fuel]
 
     veh->part( bunker ).ammo_set( itype_charcoal );
     REQUIRE( veh->start_engine( here, veh->part( engine ) ) );
-    veh->consume_fuel( here, 1000, false );
+    ccb::domains::vehicles::fuel::consume_fuel( *(veh),  here, 1000, false );
     const int consumed = full - veh->fuel_left( here, itype_charcoal );
     CHECK( consumed > 0 );
     // A one-second full-load burn costs fewer than 11 charcoal charges for

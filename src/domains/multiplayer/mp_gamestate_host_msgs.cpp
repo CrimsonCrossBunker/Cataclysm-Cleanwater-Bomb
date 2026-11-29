@@ -49,6 +49,7 @@
 #include "mp_protocol.h"
 #include "mp_pickup.h"
 #include "mp_log.h"
+#include "sim/vehicles/vehicle_ops.h"
 
 #include "mp_queue.h"
 
@@ -206,6 +207,14 @@ void host_broadcast_vehicle_step()
         srv->post_send( recipient.admission,
                         R"({"type":"vehicle_step","vehicles":)" + vehicles_json + "}\n" );
     }
+}
+
+void host_broadcast_vehicle_step( const ccb::sim::WorldMutationLog &mutation_log )
+{
+    if( ccb::sim::vehicles::collect_dirty_vehicle_uids( mutation_log ).empty() ) {
+        return;
+    }
+    host_broadcast_vehicle_step();
 }
 
 void host_broadcast_post_action()

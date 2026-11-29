@@ -45,6 +45,8 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const efftype_id effect_teleglow( "teleglow" );
 
@@ -152,7 +154,7 @@ static void CleanUpAfterVehicleTeleport( vehicle &veh, map &here, const tripoint
     if( veh.is_towing() ) {
         add_msg( m_info, _( "A towing cable snaps off of %s." ),
                  veh.tow_data.get_towed()->disp_name() );
-        veh.tow_data.get_towed()->invalidate_towing( here, true );
+        ccb::domains::vehicles::kinematics::invalidate_towing( *(veh.tow_data.get_towed()),  here, true );
     }
     g->invalidate_main_ui_adaptor();
     ccb::legacy_frontends::menus::redraw_invalidated_gameplay_ui();
@@ -420,7 +422,7 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
     tileray facing;
     facing.init( veh.turn_dir );
 
-    veh.precalc_mounts( 1, veh.skidding ? veh.turn_dir : facing.dir(), veh.pivot_anchor[0] );
+    ccb::domains::vehicles::topology::precalc_mounts( veh,  1, veh.skidding ? veh.turn_dir : facing.dir(), veh.pivot_anchor[0] );
 
     Character &player_character = get_player_character();
     tripoint_bub_ms src = veh.pos_bub( here );
@@ -472,9 +474,9 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
     HandlePassengers( veh, here, dp, need_update, z_change );
 
     const std::set<int> &parts_to_move = {};
-    smzs = veh.advance_precalc_mounts( dst_offset, &here, src, tripoint_rel_ms( 0, 0, 0 ), 0,
+    smzs = ccb::domains::vehicles::topology::advance_precalc_mounts( veh,  dst_offset, &here, src, tripoint_rel_ms( 0, 0, 0 ), 0,
                                        true, parts_to_move );
-    veh.update_active_fakes();
+    ccb::domains::vehicles::topology::update_active_fakes( veh );
 
     if( src_submap != dst_submap ) {
         dst_submap->ensure_nonuniform();
@@ -503,7 +505,7 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
             ccb::domains::maps::add_vehicle_to_cache( *(dest),  &veh );
         }
         ccb::domains::maps::update_vehicle_list( *(dest),  dst_submap, dp.z() );
-        veh.check_is_heli_landed( *dest );
+        ccb::domains::vehicles::kinematics::check_is_heli_landed( veh,  *dest );
     }
 
     if( remote ) {
@@ -511,7 +513,7 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
         g->setremoteveh( &veh );
     }
     // Cables on vehicle need to translate to new postion to keep connection working
-    veh.translate_cables( pos_abs_offset );
+    ccb::domains::vehicles::topology::translate_cables( veh,  pos_abs_offset );
     CleanUpAfterVehicleTeleport( veh, here, dp, smzs, src );
     return true;
 }

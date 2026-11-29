@@ -18,6 +18,7 @@
 #include "vehicle.h"
 #include "vehicle_uid.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
 
@@ -46,7 +47,7 @@ static void airship_bubble_reload_after_descending()
     vehicle *airship = here.add_vehicle( vehicle_prototype_airship, parking, 0_degrees, 0,
                                          veh_spawn_status::UNDAMAGED );
     REQUIRE( airship );
-    airship->set_flying( z != 0 );
+    ccb::domains::vehicles::kinematics::set_flying( *(airship),  z != 0 );
     const int64_t uid = airship->uid().get_value();
     const int parts = airship->part_count();
     const std::set<tripoint_abs_ms> footprint = airship->get_points();
@@ -111,7 +112,7 @@ TEST_CASE( "airship_survives_an_underground_visit_and_mapbuffer_save_reload",
                                                     tripoint_omt_ms( 13, 12, z ), 0_degrees, 0, veh_spawn_status::UNDAMAGED );
             REQUIRE( airship );
             REQUIRE( airship->is_airship( here ) );
-            airship->set_flying( flying );
+            ccb::domains::vehicles::kinematics::set_flying( *(airship),  flying );
             uid = airship->uid().get_value();
             REQUIRE( uid > 0 );
             parts = airship->part_count();

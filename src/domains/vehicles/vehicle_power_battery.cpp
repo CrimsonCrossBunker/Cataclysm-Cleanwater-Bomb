@@ -120,7 +120,7 @@ static const ammotype ammo_battery( "battery" );
 // alternators, solar panels, reactors, and accessories all have epower.
 // alternators, solar panels, and reactors provide, whilst accessories consume.
 // for motor consumption see @ref vpart_info::energy_consumption instead
-units::power vehicle::part_epower( const vehicle_part &vp ) const
+units::power ccb::domains::vehicles::power_grid::part_epower( const vehicle &/*veh_self*/,  const vehicle_part &vp )
 {
     units::power e = vp.info().epower;
     if( e < 0_W ) {
@@ -129,18 +129,18 @@ units::power vehicle::part_epower( const vehicle_part &vp ) const
     return e * vp.health_percent();
 }
 
-int vehicle::power_to_energy_bat( const units::power power, const time_duration &d ) const
+int ccb::domains::vehicles::power_grid::power_to_energy_bat( const vehicle &/*veh_self*/,  const units::power power, const time_duration &d )
 {
     units::energy produced = power * d;
     int produced_kj = roll_remainder( units::to_millijoule( produced ) / 1000000.0 );
     return produced_kj;
 }
 
-units::power vehicle::total_accessory_epower() const
+units::power ccb::domains::vehicles::power_grid::total_accessory_epower( const vehicle &veh_self )
 {
     units::power epower = 0_W;
-    for( int part : accessories ) {
-        const vehicle_part &vp = parts[part];
+    for( int part : veh_self.accessories ) {
+        const vehicle_part &vp = veh_self.parts[part];
         if( vp.enabled ) {
             epower += vp.info().epower;
         }
@@ -148,13 +148,13 @@ units::power vehicle::total_accessory_epower() const
     return epower;
 }
 
-std::pair < int, int > vehicle::battery_power_level( ) const
+std::pair < int, int > ccb::domains::vehicles::power_grid::battery_power_level( const vehicle &veh_self  )
 {
     int total_epower_capacity = 0;
     int remaining_epower = 0;
 
-    for( const int bi : batteries ) {
-        const vehicle_part &b = parts[bi];
+    for( const int bi : veh_self.batteries ) {
+        const vehicle_part &b = veh_self.parts[bi];
         if( b.is_available() ) {
             remaining_epower += b.ammo_remaining( );
             total_epower_capacity += b.ammo_capacity( ammo_battery );
@@ -169,10 +169,10 @@ std::pair < int, int > vehicle::connected_battery_power_level( const map &here )
     int total_epower_remaining = 0;
     int total_epower_capacity = 0;
 
-    for( const std::pair < const vehicle *const, float > &pair : search_connected_vehicles( here ) ) {
+    for( const std::pair < const vehicle *const, float > &pair : ccb::domains::vehicles::power_grid::search_connected_vehicles( *this,  here ) ) {
         int epower_remaining;
         int epower_capacity;
-        std::tie( epower_remaining, epower_capacity ) = pair.first->battery_power_level( );
+        std::tie( epower_remaining, epower_capacity ) = ccb::domains::vehicles::power_grid::battery_power_level( *(pair.first)  );
         total_epower_remaining += epower_remaining;
         total_epower_capacity += epower_capacity;
     }
@@ -180,67 +180,67 @@ std::pair < int, int > vehicle::connected_battery_power_level( const map &here )
     return std::make_pair( total_epower_remaining, total_epower_capacity );
 }
 
-units::power vehicle::total_alternator_epower( map &here ) const
+units::power ccb::domains::vehicles::power_grid::total_alternator_epower( const vehicle &veh_self,  map &here )
 {
-    if( !engine_on ) {
+    if( !veh_self.engine_on ) {
         return 0_W;
     }
     units::power epower = 0_W;
-    for( const int p : alternators ) {
-        const vehicle_part &vp = parts[p];
-        if( is_alternator_on( here, vp ) ) {
-            epower += part_epower( vp );
+    for( const int p : veh_self.alternators ) {
+        const vehicle_part &vp = veh_self.parts[p];
+        if( ccb::domains::vehicles::fuel::is_alternator_on( veh_self,  here, vp ) ) {
+            epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
         }
     }
     return epower;
 }
 
-units::power vehicle::total_engine_epower() const
+units::power ccb::domains::vehicles::power_grid::total_engine_epower( const vehicle &veh_self )
 {
-    if( !engine_on ) {
+    if( !veh_self.engine_on ) {
         return 0_W;
     }
     // Engines: can both produce (plasma) or consume (gas, diesel) epower.
     // Gas engines require epower to run for ignition system, ECU, etc.
     // Electric motor consumption not included, see @ref vpart_info::energy_consumption
     units::power epower = 0_W;
-    for( const int p : engines ) {
-        const vehicle_part &vp = parts[p];
-        if( is_engine_on( vp ) ) {
-            epower += part_epower( vp );
+    for( const int p : veh_self.engines ) {
+        const vehicle_part &vp = veh_self.parts[p];
+        if( ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) ) {
+            epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
         }
     }
     return epower;
 }
 
-units::power vehicle::total_solar_epower( map &here ) const
+units::power ccb::domains::vehicles::power_grid::total_solar_epower( const vehicle &veh_self,  map &here )
 {
     units::power epower = 0_W;
-    for( const int p : solar_panels ) {
-        const vehicle_part &vp = parts[p];
-        const tripoint_bub_ms pos = bub_part_pos( here, vp );
+    for( const int p : veh_self.solar_panels ) {
+        const vehicle_part &vp = veh_self.parts[p];
+        const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
         if( vp.is_unavailable() || !is_sm_tile_outside( here.get_abs( pos ) ) ) {
             continue;
         }
 
-        epower += part_epower( vp );
+        epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
     }
     // Weather doesn't change much across the area of the vehicle, so just
     // sample it once.
-    weather_type_id wtype = current_weather( pos_abs() );
+    weather_type_id wtype = current_weather( veh_self.pos_abs() );
     const float intensity = incident_sun_irradiance( wtype, calendar::turn ) / max_sun_irradiance();
     return epower * intensity;
 }
 
-units::power vehicle::total_wind_epower( map &here ) const
+units::power ccb::domains::vehicles::power_grid::total_wind_epower( const vehicle &veh_self,  map &here )
 {
-    const oter_id &cur_om_ter = overmap_buffer.ter( pos_abs_omt() );
+    const oter_id &cur_om_ter = overmap_buffer.ter( veh_self.pos_abs_omt() );
     weather_manager &weather = get_weather();
     const w_point weatherPoint = *weather.weather_precise;
     units::power epower = 0_W;
-    for( const int p : wind_turbines ) {
-        const vehicle_part &vp = parts[p];
-        const tripoint_bub_ms pos = bub_part_pos( here, vp );
+    for( const int p : veh_self.wind_turbines ) {
+        const vehicle_part &vp = veh_self.parts[p];
+        const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
         if( vp.is_unavailable() || !is_sm_tile_outside( here.get_abs( pos ) ) ) {
             continue;
         }
@@ -250,58 +250,58 @@ units::power vehicle::total_wind_epower( map &here ) const
         if( windpower <= ( weather.windspeed / 10.0 ) ) {
             continue;
         }
-        epower += part_epower( vp ) * windpower;
+        epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp ) * windpower;
     }
     return epower;
 }
 
-units::power vehicle::total_water_wheel_epower( map &here ) const
+units::power ccb::domains::vehicles::power_grid::total_water_wheel_epower( const vehicle &veh_self,  map &here )
 {
     units::power epower = 0_W;
-    for( const int p : water_wheels ) {
-        const vehicle_part &vp = parts[p];
-        const tripoint_bub_ms pos = bub_part_pos( here, vp );
+    for( const int p : veh_self.water_wheels ) {
+        const vehicle_part &vp = veh_self.parts[p];
+        const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
         if( vp.is_unavailable() || !is_sm_tile_over_water( here.get_abs( pos ) ) ) {
             continue;
         }
 
-        epower += part_epower( vp );
+        epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
     }
     // TODO: river current intensity changes power - flat for now.
     return epower;
 }
 
-units::power vehicle::rated_solar_epower() const
+units::power ccb::domains::vehicles::power_grid::rated_solar_epower( const vehicle &veh_self )
 {
     units::power epower = 0_W;
-    for( const int p : solar_panels ) {
-        const vehicle_part &vp = parts[p];
+    for( const int p : veh_self.solar_panels ) {
+        const vehicle_part &vp = veh_self.parts[p];
         if( !vp.is_unavailable() ) {
-            epower += part_epower( vp );
+            epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
         }
     }
     return epower;
 }
 
-units::power vehicle::rated_wind_epower() const
+units::power ccb::domains::vehicles::power_grid::rated_wind_epower( const vehicle &veh_self )
 {
     units::power epower = 0_W;
-    for( const int p : wind_turbines ) {
-        const vehicle_part &vp = parts[p];
+    for( const int p : veh_self.wind_turbines ) {
+        const vehicle_part &vp = veh_self.parts[p];
         if( !vp.is_unavailable() ) {
-            epower += part_epower( vp );
+            epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
         }
     }
     return epower;
 }
 
-units::power vehicle::rated_water_epower() const
+units::power ccb::domains::vehicles::power_grid::rated_water_epower( const vehicle &veh_self )
 {
     units::power epower = 0_W;
-    for( const int p : water_wheels ) {
-        const vehicle_part &vp = parts[p];
+    for( const int p : veh_self.water_wheels ) {
+        const vehicle_part &vp = veh_self.parts[p];
         if( !vp.is_unavailable() ) {
-            epower += part_epower( vp );
+            epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
         }
     }
     return epower;
@@ -309,10 +309,10 @@ units::power vehicle::rated_water_epower() const
 
 units::power vehicle::net_battery_charge_rate( map &here, bool include_reactors ) const
 {
-    return total_engine_epower() + total_alternator_epower( here ) + total_accessory_epower() +
-           total_solar_epower( here ) + total_wind_epower( here ) + total_water_wheel_epower( here ) +
+    return ccb::domains::vehicles::power_grid::total_engine_epower( *this ) + ccb::domains::vehicles::power_grid::total_alternator_epower( *this,  here ) + ccb::domains::vehicles::power_grid::total_accessory_epower( *this ) +
+           ccb::domains::vehicles::power_grid::total_solar_epower( *this,  here ) + ccb::domains::vehicles::power_grid::total_wind_epower( *this,  here ) + ccb::domains::vehicles::power_grid::total_water_wheel_epower( *this,  here ) +
            linked_item_epower_this_turn + recharge_epower_this_turn + ( include_reactors ?
-                   active_reactor_epower( here ) : 0_W );
+                   ccb::domains::vehicles::power_grid::active_reactor_epower( *this,  here ) : 0_W );
 }
 
 // Preserve the reactor's internal fuel supply, then fall back to compatible
@@ -338,15 +338,15 @@ static int reactor_fuel_source( const vehicle &veh, const int reactor )
     return reactor;
 }
 
-units::power vehicle::active_reactor_epower( map &here ) const
+units::power ccb::domains::vehicles::power_grid::active_reactor_epower( const vehicle &veh_self,  map &here )
 {
     units::power reactors_flow = 0_W;
-    for( const int p : reactors ) {
-        const vehicle_part &vp = parts[p];
+    for( const int p : veh_self.reactors ) {
+        const vehicle_part &vp = veh_self.parts[p];
         if( vp.enabled && vp.is_available() &&
             ( vp.info().has_flag( flag_PERPETUAL.str() ) ||
-              parts[reactor_fuel_source( *this, p )].ammo_remaining() > 0 ) ) {
-            reactors_flow += part_epower( vp );
+              veh_self.parts[reactor_fuel_source( veh_self, p )].ammo_remaining() > 0 ) ) {
+            reactors_flow += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
         }
     }
 
@@ -356,12 +356,12 @@ units::power vehicle::active_reactor_epower( map &here ) const
 
     // Reactors are providing power, but not all of it will really be used.
     // Only count as much power as will be drawn from the reactor to fill the batteries.
-    const auto [bat_remaining, bat_capacity] = connected_battery_power_level( here );
+    const auto [bat_remaining, bat_capacity] = veh_self.connected_battery_power_level( here );
     // max power flow into batteries for next turn
     const units::power max_battery_flow = units::from_kilowatt( static_cast < std::int64_t >
         ( bat_capacity - bat_remaining ) );
     // power flow by all parts except reactors
-    const units::power non_reactor_flow = net_battery_charge_rate( here, false );
+    const units::power non_reactor_flow = veh_self.net_battery_charge_rate( here, false );
 
     if( non_reactor_flow >= max_battery_flow ) {
         return 0_W; // other parts will fully charge battery without a reactor involved
@@ -370,71 +370,71 @@ units::power vehicle::active_reactor_epower( map &here ) const
     return std::min( reactors_flow, max_battery_flow - non_reactor_flow );
 }
 
-units::power vehicle::max_reactor_epower() const
+units::power ccb::domains::vehicles::power_grid::max_reactor_epower( const vehicle &veh_self )
 {
     units::power epower = 0_W;
-    for( const int p : reactors ) {
-        const vehicle_part &vp = parts[p];
-        epower += vp.enabled ? part_epower( vp ) : 0_W;
+    for( const int p : veh_self.reactors ) {
+        const vehicle_part &vp = veh_self.parts[p];
+        epower += vp.enabled ? ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp ) : 0_W;
     }
     return epower;
 }
 
-void vehicle::update_alternator_load( map &here )
+void ccb::domains::vehicles::power_grid::update_alternator_load( vehicle &veh_self,  map &here )
 {
-    if( !engine_on ) {
-        alternator_load = 0;
+    if( !veh_self.engine_on ) {
+        veh_self.alternator_load = 0;
         return;
     }
     units::power engine_vpower = 0_W;
-    for( const int p : engines ) {
-        const vehicle_part &vp = parts[p];
-        if( is_engine_on( vp ) && vp.info().has_flag( "E_ALTERNATOR" ) ) {
-            engine_vpower += part_vpower_w( here,  vp );
+    for( const int p : veh_self.engines ) {
+        const vehicle_part &vp = veh_self.parts[p];
+        if( ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) && vp.info().has_flag( "E_ALTERNATOR" ) ) {
+            engine_vpower += ccb::domains::vehicles::fuel::part_vpower_w( veh_self,  here,  vp );
         }
     }
 
     if( engine_vpower == 0_W ) {
-        alternator_load = 0;
+        veh_self.alternator_load = 0;
         return;
     }
 
     units::power alternators_power = 0_W;
-    for( const int p : alternators ) {
-        const vehicle_part &vp = parts[p];
-        if( is_alternator_on( here, vp ) ) {
-            alternators_power += part_vpower_w( here,  vp );
+    for( const int p : veh_self.alternators ) {
+        const vehicle_part &vp = veh_self.parts[p];
+        if( ccb::domains::vehicles::fuel::is_alternator_on( veh_self,  here, vp ) ) {
+            alternators_power += ccb::domains::vehicles::fuel::part_vpower_w( veh_self,  here,  vp );
         }
     }
-    alternators_power += extra_drag;
+    alternators_power += veh_self.extra_drag;
 
-    alternator_load = std::abs( 1000 * alternators_power / engine_vpower );
+    veh_self.alternator_load = std::abs( 1000 * alternators_power / engine_vpower );
 }
 
-void vehicle::power_parts( map &here )
+void ccb::domains::vehicles::power_grid::power_parts( vehicle &veh_self,  map &here )
 {
-    update_alternator_load( here );
+    ccb::domains::vehicles::power_grid::update_alternator_load( veh_self,  here );
     // Things that drain energy: engines and accessories.
-    units::power engine_epower = total_engine_epower();
-    units::power epower = engine_epower + total_accessory_epower() + total_alternator_epower( here );
+    units::power engine_epower = ccb::domains::vehicles::power_grid::total_engine_epower( veh_self );
+    units::power epower = engine_epower + ccb::domains::vehicles::power_grid::total_accessory_epower( veh_self ) + ccb::domains::vehicles::power_grid::total_alternator_epower( veh_self,  here );
 
-    int delta_energy_bat = power_to_energy_bat( epower, 1_turns );
+    int delta_energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  epower, 1_turns );
     Character &player_character = get_player_character();
 
-    if( !reactors.empty() ) {
+    if( !veh_self.reactors.empty() ) {
         // Reactors trigger only on demand -- that is, if they can fill up a battery in the vehicle or any connected vehicles.
         // Check the entire graph of connected vehicles to determine power output.
         int battery_left;
         int battery_capacity;
-        std::tie( battery_left, battery_capacity ) = connected_battery_power_level( here );
+        std::tie( battery_left, battery_capacity ) = veh_self.connected_battery_power_level( here );
         int storage_deficit_bat = std::max( 0, battery_capacity - battery_left - delta_energy_bat );
         if( storage_deficit_bat > 0 ) {
             // Still not enough surplus epower to fully charge battery
             // Produce additional epower from any reactors
             bool reactor_working = false;
             bool reactor_online = false;
-            for( const int p : reactors ) {
-                vehicle_part &vp = parts[p];
+            for( const int p : veh_self.reactors ) {
+                vehicle_part &vp = veh_self.parts[p];
                 // Check whether the reactor is on. If not, move on.
                 if( !vp.enabled ) {
                     continue;
@@ -442,8 +442,8 @@ void vehicle::power_parts( map &here )
                 // Keep track whether or not the vehicle has any reactors activated
                 reactor_online = true;
                 // the amount of energy the reactor generates each turn
-                const int gen_energy_bat = power_to_energy_bat( part_epower( vp ), 1_turns );
-                vehicle_part &fuel_source = parts[reactor_fuel_source( *this, p )];
+                const int gen_energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp ), 1_turns );
+                vehicle_part &fuel_source = veh_self.parts[reactor_fuel_source( veh_self, p )];
                 if( vp.is_unavailable() ) {
                     continue;
                 } else if( vp.info().has_flag( flag_PERPETUAL.str() ) ) {
@@ -461,8 +461,8 @@ void vehicle::power_parts( map &here )
                     int fuel_consumed = reactors_output_bat / efficiency;
                     // Remainder has a chance of resulting in more fuel consumption
                     fuel_consumed += x_in_y( reactors_output_bat % efficiency, efficiency ) ? 1 : 0;
-                    fuel_source.ammo_consume( fuel_consumed, &here, bub_part_pos( here, fuel_source ) );
-                    invalidate_mass();
+                    fuel_source.ammo_consume( fuel_consumed, &here, veh_self.bub_part_pos( here, fuel_source ) );
+                    ccb::domains::vehicles::kinematics::invalidate_mass( veh_self );
                     reactor_working = true;
                     delta_energy_bat += reactors_output_bat;
                 }
@@ -470,11 +470,11 @@ void vehicle::power_parts( map &here )
 
             if( !reactor_working && reactor_online ) {
                 // All reactors out of fuel or destroyed
-                for( int elem : reactors ) {
-                    parts[ elem ].enabled = false;
+                for( int elem : veh_self.reactors ) {
+                    veh_self.parts[ elem ].enabled = false;
                 }
-                if( player_is_driving_this_veh( &here ) || player_character.sees( here, pos_bub( here ) ) ) {
-                    add_msg( _( "The %s's reactor dies!" ), name );
+                if( veh_self.player_is_driving_this_veh( &here ) || player_character.sees( here, veh_self.pos_bub( here ) ) ) {
+                    add_msg( _( "The %s's reactor dies!" ), veh_self.name );
                 }
             }
         }
@@ -483,25 +483,25 @@ void vehicle::power_parts( map &here )
     int battery_deficit = 0;
     if( delta_energy_bat > 0 ) {
         // store epower surplus in battery
-        charge_battery( here, delta_energy_bat );
+        ccb::domains::vehicles::power_grid::charge_battery( veh_self,  here, delta_energy_bat );
     } else if( epower < 0_W ) {
         // draw epower deficit from battery
-        battery_deficit = discharge_battery( here, std::abs( delta_energy_bat ) );
+        battery_deficit = ccb::domains::vehicles::power_grid::discharge_battery( veh_self,  here, std::abs( delta_energy_bat ) );
     }
 
     if( battery_deficit != 0 ) {
         // Scoops need a special case since they consume power during actual use
-        for( const vpart_reference &vp : get_enabled_parts( "SCOOP" ) ) {
+        for( const vpart_reference &vp : veh_self.get_enabled_parts( "SCOOP" ) ) {
             vp.part().enabled = false;
             vp.part().power_disabled = true;
         }
         // Rechargers need special case since they consume power on demand
-        for( const vpart_reference &vp : get_enabled_parts( "RECHARGE" ) ) {
+        for( const vpart_reference &vp : veh_self.get_enabled_parts( "RECHARGE" ) ) {
             vp.part().enabled = false;
             vp.part().power_disabled = true;
         }
 
-        for( const vpart_reference &vp : get_enabled_parts( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
+        for( const vpart_reference &vp : veh_self.get_enabled_parts( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
             vehicle_part &pt = vp.part();
             if( pt.info().epower < 0_W ) {
                 pt.enabled = false;
@@ -509,19 +509,19 @@ void vehicle::power_parts( map &here )
             }
         }
 
-        is_alarm_on = false;
-        camera_on = false;
-        if( player_is_driving_this_veh( &here ) || player_character.sees( here, pos_bub( here ) ) ) {
-            add_msg( _( "The %s's battery dies!" ), name );
+        veh_self.is_alarm_on = false;
+        veh_self.camera_on = false;
+        if( veh_self.player_is_driving_this_veh( &here ) || player_character.sees( here, veh_self.pos_bub( here ) ) ) {
+            add_msg( _( "The %s's battery dies!" ), veh_self.name );
         }
         if( engine_epower < 0_W ) {
             // Not enough epower to run gas engine ignition system
-            engine_on = false;
-            if( player_is_driving_this_veh( &here ) || player_character.sees( here, pos_bub( here ) ) ) {
-                add_msg( _( "The %s's engine dies!" ), name );
+            veh_self.engine_on = false;
+            if( veh_self.player_is_driving_this_veh( &here ) || player_character.sees( here, veh_self.pos_bub( here ) ) ) {
+                add_msg( _( "The %s's engine dies!" ), veh_self.name );
             }
         }
-        noise_and_smoke( here, 0, 1_turns ); // refreshes this->vehicle_noise
+        ccb::domains::vehicles::fuel::noise_and_smoke( veh_self,  here, 0, 1_turns ); // refreshes this->vehicle_noise
     }
 }
 
@@ -571,10 +571,10 @@ static void distribute_charge_evenly( const std::map < vpart_reference, float > 
     }
 }
 
-int64_t vehicle::battery_left( map &here, bool apply_loss ) const
+int64_t ccb::domains::vehicles::power_grid::battery_left( const vehicle &veh_self,  map &here, bool apply_loss )
 {
     int64_t ret = 0;
-    for( const std::pair < const vehicle *const, float > &pair : search_connected_vehicles( here ) ) {
+    for( const std::pair < const vehicle *const, float > &pair : ccb::domains::vehicles::power_grid::search_connected_vehicles( veh_self,  here ) ) {
         const vehicle &veh = *pair.first;
         const float efficiency = 1.0f - ( apply_loss ? pair.second : 0.0f );
         for( const int part_idx : veh.batteries ) {
@@ -585,7 +585,7 @@ int64_t vehicle::battery_left( map &here, bool apply_loss ) const
     return ret;
 }
 
-int vehicle::charge_battery( map &here, int amount, bool apply_loss )
+int ccb::domains::vehicles::power_grid::charge_battery( vehicle &veh_self,  map &here, int amount, bool apply_loss )
 {
     if( amount < 0 ) {
         debugmsg( "called vehicle::charge_battery(%d), potential bug", amount );
@@ -594,7 +594,7 @@ int vehicle::charge_battery( map &here, int amount, bool apply_loss )
     if( amount == 0 ) {
         return 0;
     }
-    const std::map < vpart_reference, float > batteries = search_connected_batteries( here );
+    const std::map < vpart_reference, float > batteries = ccb::domains::vehicles::power_grid::search_connected_batteries( veh_self,  here );
     if( batteries.empty() ) {
         return amount;
     }
@@ -628,7 +628,7 @@ int vehicle::charge_battery( map &here, int amount, bool apply_loss )
     return amount; // non zero if batteries couldn't absorb the entire amount
 }
 
-int vehicle::discharge_battery( map &here, int amount, bool apply_loss )
+int ccb::domains::vehicles::power_grid::discharge_battery( vehicle &veh_self,  map &here, int amount, bool apply_loss )
 {
     if( amount < 0 ) {
         debugmsg( "called vehicle::discharge_battery(%d), potential bug", amount );
@@ -637,7 +637,7 @@ int vehicle::discharge_battery( map &here, int amount, bool apply_loss )
     if( amount == 0 ) {
         return 0;
     }
-    const std::map < vpart_reference, float > batteries = search_connected_batteries( here );
+    const std::map < vpart_reference, float > batteries = ccb::domains::vehicles::power_grid::search_connected_batteries( veh_self,  here );
     if( batteries.empty() ) {
         return amount;
     }

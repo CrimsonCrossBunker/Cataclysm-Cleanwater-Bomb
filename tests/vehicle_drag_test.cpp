@@ -20,6 +20,8 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 using efficiency_stat = statistics<long>;
 
@@ -73,7 +75,7 @@ static vehicle *setup_drag_test( const vproto_id &veh_id )
     const auto doors = veh_ptr->get_avail_parts( "OPENABLE" );
     for( const vpart_reference &vp :  doors ) {
         const size_t door = vp.part_index();
-        veh_ptr->close( here, door );
+        ccb::domains::vehicles::interaction::close( *(veh_ptr),  here, door );
     }
 
     veh_ptr->refresh_insides();
@@ -99,11 +101,11 @@ static bool test_drag(
         return false;
     }
 
-    const double c_air = veh_ptr->coeff_air_drag();
-    const double c_rolling = veh_ptr->coeff_rolling_drag( here );
-    const double c_water = veh_ptr->coeff_water_drag( here );
-    const int safe_v = veh_ptr->safe_ground_velocity( here, false );
-    const int max_v = veh_ptr->max_ground_velocity( here, false );
+    const double c_air = ccb::domains::vehicles::kinematics::coeff_air_drag( *(veh_ptr) );
+    const double c_rolling = ccb::domains::vehicles::kinematics::coeff_rolling_drag( *(veh_ptr),  here );
+    const double c_water = ccb::domains::vehicles::kinematics::coeff_water_drag( *(veh_ptr),  here );
+    const int safe_v = ccb::domains::vehicles::kinematics::safe_ground_velocity( *(veh_ptr),  here, false );
+    const int max_v = ccb::domains::vehicles::kinematics::max_ground_velocity( *(veh_ptr),  here, false );
 
     const auto d_in_bounds = [&]( const double expected, double value ) {
         double expected_high = expected * 1.05;

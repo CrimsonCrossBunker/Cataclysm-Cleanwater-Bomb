@@ -308,15 +308,15 @@ std::vector<vehicle_part *> vehicle::get_parts_at( const tripoint_abs_ms &pos,
     return res;
 }
 
-int vehicle::next_part_to_close( int p, bool outside ) const
+int ccb::domains::vehicles::interaction::next_part_to_close( const vehicle &veh_self,  int p, bool outside )
 {
-    std::vector<int> parts_here = parts_at_relative( parts[p].mount_pos3(), true, true );
+    std::vector<int> parts_here = veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true );
 
     // We want reverse, since we close the innermost thing first (door), and then the outermost thing (curtains)
     for( std::vector<int>::reverse_iterator part_it = parts_here.rbegin();
          part_it != parts_here.rend();
          ++part_it ) {
-        const vehicle_part &vp = part( *part_it );
+        const vehicle_part &vp = veh_self.part( *part_it );
         const vpart_info &vpi = vp.info();
         if( vpi.has_flag( VPFLAG_OPENABLE ) && vp.is_available() && vp.open == 1
             && ( !outside || !vpi.has_flag( "OPENCLOSE_INSIDE" ) ) ) {
@@ -326,13 +326,13 @@ int vehicle::next_part_to_close( int p, bool outside ) const
     return -1;
 }
 
-int vehicle::next_part_to_open( int p, bool outside ) const
+int ccb::domains::vehicles::interaction::next_part_to_open( const vehicle &veh_self,  int p, bool outside )
 {
-    const bool has_lock = part_has_lock( p );
+    const bool has_lock = ccb::domains::vehicles::interaction::part_has_lock( veh_self,  p );
     // We want forwards, since we open the outermost thing first (curtains), and then the innermost thing (door)
 
-    for( const int elem : parts_at_relative( parts[p].mount_pos3(), true, true ) ) {
-        const vehicle_part &vp = part( elem );
+    for( const int elem : veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true ) ) {
+        const vehicle_part &vp = veh_self.part( elem );
         const vpart_info &vpi = vp.info();
         if( vpi.has_flag( VPFLAG_OPENABLE ) && vp.is_available() && vp.open == 0 &&
             !( vp.locked && has_lock ) &&
@@ -343,10 +343,10 @@ int vehicle::next_part_to_open( int p, bool outside ) const
     return -1;
 }
 
-bool vehicle::part_has_lock( int p ) const
+bool ccb::domains::vehicles::interaction::part_has_lock( const vehicle &veh_self,  int p )
 {
-    for( const int elem : parts_at_relative( parts[p].mount_pos3(), true, true ) ) {
-        const vehicle_part &vp = parts[elem];
+    for( const int elem : veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true ) ) {
+        const vehicle_part &vp = veh_self.parts[elem];
         if( vp.info().has_flag( "DOOR_LOCKING" ) && vp.is_available() ) {
             return true;
         }
@@ -354,17 +354,17 @@ bool vehicle::part_has_lock( int p ) const
     return false;
 }
 
-int vehicle::next_part_to_lock( int p, bool outside ) const
+int ccb::domains::vehicles::interaction::next_part_to_lock( const vehicle &veh_self,  int p, bool outside )
 {
-    if( !part_has_lock( p ) ) {
+    if( !ccb::domains::vehicles::interaction::part_has_lock( veh_self,  p ) ) {
         return -1;
     }
-    std::vector<int> parts_here = parts_at_relative( parts[p].mount_pos3(), true, true );
+    std::vector<int> parts_here = veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true );
     // We want reverse, since we lock the innermost thing first (door), and then the outermost thing
     for( std::vector<int>::reverse_iterator part_it = parts_here.rbegin();
          part_it != parts_here.rend();
          ++part_it ) {
-        const vehicle_part &vp = part( *part_it );
+        const vehicle_part &vp = veh_self.part( *part_it );
         if( vp.info().has_flag( "LOCKABLE_DOOR" ) && vp.is_available() &&
             vp.open == 0 && !vp.locked && !outside ) {
             return *part_it;
@@ -373,21 +373,21 @@ int vehicle::next_part_to_lock( int p, bool outside ) const
     return -1;
 }
 
-int vehicle::next_part_to_unlock( int p, bool outside ) const
+int ccb::domains::vehicles::interaction::next_part_to_unlock( const vehicle &veh_self,  int p, bool outside )
 {
     cata_assert( p >= 0 );
-    cata_assert( p < part_count() );
-    if( !part_has_lock( p ) ) {
+    cata_assert( p < veh_self.part_count() );
+    if( !ccb::domains::vehicles::interaction::part_has_lock( veh_self,  p ) ) {
         return -1;
     }
-    const std::vector<int> parts_here = parts_at_relative( parts[p].mount_pos3(), true, true );
+    const std::vector<int> parts_here = veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true );
     const bool accessible_lock = !outside || std::any_of( parts_here.begin(), parts_here.end(),
-    [this]( const int elem ) {
-        const vehicle_part &vp = part( elem );
+    [&veh_self]( const int elem ) {
+        const vehicle_part &vp = veh_self.part( elem );
         return vp.info().has_flag( VPFLAG_WINDOW ) && vp.has_fault( fault_broken_window );
     } );
     for( const int elem : parts_here ) {
-        const vehicle_part &vp = part( elem );
+        const vehicle_part &vp = veh_self.part( elem );
         if( vp.info().has_flag( "LOCKABLE_DOOR" ) && vp.is_available() && vp.locked && accessible_lock ) {
             return elem;
         }
@@ -479,11 +479,11 @@ std::vector<int> vehicle::all_parts_at_location( const vpart_location_id &locati
 // as the part index was first "chosen" before the NPC started traveling here.
 // therefore the part index is now invalid shifted by one or two ( depending on how many other NPCs working on this vehicle )
 // so loop over the part indexes in reverse order to get the next one down that matches the part type we wanted to remove
-int vehicle::get_next_shifted_index( int original_index, Character &you ) const
+int ccb::domains::vehicles::topology::get_next_shifted_index( const vehicle &veh_self,  int original_index, Character &you )
 {
     int ret_index = original_index;
     bool found_shifted_index = false;
-    for( const vpart_reference &vpr : get_all_parts() ) {
+    for( const vpart_reference &vpr : veh_self.get_all_parts() ) {
         if( you.get_value( "veh_index_type" ).str() == vpr.info().name() ) {
             ret_index = vpr.part_index();
             found_shifted_index = true;
@@ -508,10 +508,10 @@ int vehicle::get_next_shifted_index( int original_index, Character &you ) const
  * @return A list of lists of indices of all parts sharing the flag and contiguous with the part
  * on the X or Y axis. Returns 0, 1, or 2 lists of indices.
  */
-std::vector<std::vector<int>> vehicle::find_lines_of_parts(
-    int part, const std::string &flag, bool only_healthy ) const
+std::vector<std::vector<int>> ccb::domains::vehicles::topology::find_lines_of_parts( const vehicle &veh_self, 
+    int part, const std::string &flag, bool only_healthy )
 {
-    const auto possible_parts = only_healthy ? get_avail_parts( flag ) :  get_any_parts( flag );
+    const auto possible_parts = only_healthy ? veh_self.get_avail_parts( flag ) :  veh_self.get_any_parts( flag );
     std::vector<std::vector<int>> ret_parts;
     if( empty( possible_parts ) ) {
         return ret_parts;
@@ -521,9 +521,9 @@ std::vector<std::vector<int>> vehicle::find_lines_of_parts(
     std::vector<int> y_parts;
 
     // start from the real part, otherwise it fails in certain orientations
-    part = get_non_fake_part( part );
+    part = veh_self.get_non_fake_part( part );
 
-    const vehicle_part &vp = parts[part];
+    const vehicle_part &vp = veh_self.parts[part];
     const vpart_id &part_id = vp.info().id;
     const point_rel_ms target = vp.mount;
     // create vectors of parts on the same X or Y axis
@@ -547,16 +547,16 @@ std::vector<std::vector<int>> vehicle::find_lines_of_parts(
         std::vector<int> x_ret;
         // sort by Y-axis, since they're all on the same X-axis
         const auto x_sorter = [&]( const int lhs, const int rhs ) {
-            return parts[lhs].mount.y() > parts[rhs].mount.y();
+            return veh_self.parts[lhs].mount.y() > veh_self.parts[rhs].mount.y();
         };
         std::sort( x_parts.begin(), x_parts.end(), x_sorter );
         int first_part = 0;
-        int prev_y = parts[ x_parts[ 0 ] ].mount.y();
+        int prev_y = veh_self.parts[ x_parts[ 0 ] ].mount.y();
         int i;
         bool found_part = x_parts[ 0 ] == part;
         for( i = 1; static_cast<size_t>( i ) < x_parts.size(); i++ ) {
             // if the Y difference is > 1, there's a break in the run
-            if( std::abs( parts[ x_parts[ i ] ].mount.y() - prev_y )  > 1 ) {
+            if( std::abs( veh_self.parts[ x_parts[ i ] ].mount.y() - prev_y )  > 1 ) {
                 // if we found the part, this is the run we wanted
                 if( found_part ) {
                     break;
@@ -564,7 +564,7 @@ std::vector<std::vector<int>> vehicle::find_lines_of_parts(
                 first_part = i;
             }
             found_part |= x_parts[ i ] == part;
-            prev_y = parts[ x_parts[ i ] ].mount.y();
+            prev_y = veh_self.parts[ x_parts[ i ] ].mount.y();
         }
         for( size_t j = first_part; j < static_cast<size_t>( i ); j++ ) {
             x_ret.push_back( x_parts[ j ] );
@@ -574,22 +574,22 @@ std::vector<std::vector<int>> vehicle::find_lines_of_parts(
     if( y_parts.size() > 1 ) {
         std::vector<int> y_ret;
         const auto y_sorter = [&]( const int lhs, const int rhs ) {
-            return parts[lhs].mount.x() > parts[rhs].mount.x();
+            return veh_self.parts[lhs].mount.x() > veh_self.parts[rhs].mount.x();
         };
         std::sort( y_parts.begin(), y_parts.end(), y_sorter );
         int first_part = 0;
-        int prev_x = parts[ y_parts[ 0 ] ].mount.x();
+        int prev_x = veh_self.parts[ y_parts[ 0 ] ].mount.x();
         int i;
         bool found_part = y_parts[ 0 ] == part;
         for( i = 1; static_cast<size_t>( i ) < y_parts.size(); i++ ) {
-            if( std::abs( parts[ y_parts[ i ] ].mount.x() - prev_x )  > 1 ) {
+            if( std::abs( veh_self.parts[ y_parts[ i ] ].mount.x() - prev_x )  > 1 ) {
                 if( found_part ) {
                     break;
                 }
                 first_part = i;
             }
             found_part |= y_parts[ i ] == part;
-            prev_x = parts[ y_parts[ i ] ].mount.x();
+            prev_x = veh_self.parts[ y_parts[ i ] ].mount.x();
         }
         for( size_t j = first_part; j < static_cast<size_t>( i ); j++ ) {
             y_ret.push_back( y_parts[ j ] );

@@ -86,6 +86,8 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const activity_id ACT_MULTIPLE_CONSTRUCTION( "ACT_MULTIPLE_CONSTRUCTION" );
 
@@ -4759,8 +4761,8 @@ TEST_CASE( "reservation_revalidates_abstract_and_vehicle_providers",
         vehicle *veh = here.add_vehicle( vehicle_prototype_none, beside, 0_degrees, 0,
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh != nullptr );
-        REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) != -1 );
-        const int rig_idx = veh->install_part( here, point_rel_ms::zero,
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) != -1 );
+        const int rig_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
                                                vpart_test_vp_reserve_qual );
         REQUIRE( rig_idx != -1 );
         veh->refresh();
@@ -4772,7 +4774,7 @@ TEST_CASE( "reservation_revalidates_abstract_and_vehicle_providers",
                  craft_reservation::provider_kind::vehicle_part );
 
         WHEN( "the part is removed" ) {
-            veh->remove_part( veh->part( rig_idx ) );
+            ccb::domains::vehicles::topology::remove_part( *(veh),  veh->part( rig_idx ) );
             veh->refresh();
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
@@ -5303,14 +5305,14 @@ TEST_CASE( "reservation_measures_a_synthesized_provider_as_prepared",
         vehicle *veh = here.add_vehicle( vehicle_prototype_none, beside, 0_degrees, 0,
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh != nullptr );
-        REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) != -1 );
-        REQUIRE( veh->install_part( here, point_rel_ms::zero,
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) != -1 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
                                     vpart_small_storage_battery ) != -1 );
-        REQUIRE( veh->install_part( here, point_rel_ms::zero,
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
                                     vpart_test_vp_reserve_qual ) != -1 );
         veh->refresh();
         ccb::domains::maps::add_vehicle_to_cache( here,  veh );
-        veh->charge_battery( here, 500 );
+        ccb::domains::vehicles::power_grid::charge_battery( *(veh),  here, 500 );
 
         WHEN( "the step is entered" ) {
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
@@ -6029,12 +6031,12 @@ TEST_CASE( "reservation_preflight_counts_one_shared_battery_once",
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, beside, 0_degrees, 0,
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) != -1 );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_small_storage_battery ) != -1 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) != -1 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_small_storage_battery ) != -1 );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
-    veh->charge_battery( here, 100, false );
-    REQUIRE( veh->battery_left( here ) == 100 );
+    ccb::domains::vehicles::power_grid::charge_battery( *(veh),  here, 100, false );
+    REQUIRE( ccb::domains::vehicles::power_grid::battery_left( *(veh),  here ) == 100 );
 
     item ingredient( itype_2x4, calendar::turn );
     item placed( &recipe_cudgel_test_unattended_qual_and_charges.obj(), 1, ingredient );
@@ -6069,7 +6071,7 @@ TEST_CASE( "reservation_preflight_counts_one_shared_battery_once",
             THEN( "the shared charge is not counted once per tool" ) {
                 CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
                 CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
-                CHECK( veh->battery_left( here ) == 100 );
+                CHECK( ccb::domains::vehicles::power_grid::battery_left( *(veh),  here ) == 100 );
             }
         }
     }
@@ -7423,8 +7425,8 @@ TEST_CASE( "reservation_hides_a_bound_vehicle_part_from_planning",
         vehicle *veh = here.add_vehicle( vehicle_prototype_none, beside, 0_degrees, 0,
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh != nullptr );
-        REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) != -1 );
-        const int rig_idx = veh->install_part( here, point_rel_ms::zero,
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) != -1 );
+        const int rig_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
                                                vpart_test_vp_reserve_welder );
         REQUIRE( rig_idx != -1 );
         veh->refresh();
@@ -7456,10 +7458,10 @@ TEST_CASE( "reservation_hides_a_bound_vehicle_part_from_planning",
         vehicle *veh = here.add_vehicle( vehicle_prototype_none, beside, 0_degrees, 0,
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh != nullptr );
-        REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) != -1 );
-        const int faucet_idx = veh->install_part( here, point_rel_ms::zero, vpart_water_faucet );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) != -1 );
+        const int faucet_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_water_faucet );
         REQUIRE( faucet_idx != -1 );
-        const int tank_idx = veh->install_part( here, point_rel_ms::zero, vpart_tank );
+        const int tank_idx = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_tank );
         REQUIRE( tank_idx != -1 );
         veh->part( tank_idx ).ammo_set( itype_water_clean, 100 );
         veh->refresh();
@@ -7722,10 +7724,10 @@ TEST_CASE( "reservation_scans_past_a_claimed_colocated_vehicle_tool",
         vehicle *veh = here.add_vehicle( vehicle_prototype_none, beside, 0_degrees, 0,
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh != nullptr );
-        REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) != -1 );
-        REQUIRE( veh->install_part( here, point_rel_ms::zero,
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) != -1 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
                                     vpart_test_vp_reserve_welder ) != -1 );
-        REQUIRE( veh->install_part( here, point_rel_ms::zero,
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
                                     vpart_test_vp_reserve_welder_b ) != -1 );
         veh->refresh();
         ccb::domains::maps::add_vehicle_to_cache( here,  veh );

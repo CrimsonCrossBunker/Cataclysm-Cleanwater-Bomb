@@ -1,4 +1,8 @@
 #include "map_internal.h"
+#include "domains/vehicles/vehicle_autopilot_planner.h"
+#include "domains/vehicles/vehicle_collision.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -32,8 +36,8 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self,  vehicle &ve
 
     // Cancel automated driving before collision damage does so without braking.
     // Manual drivers must retain their requested cruise velocity after a crash.
-    veh.stop_autodriving();
-    veh2.stop_autodriving();
+    ccb::domains::vehicles::autopilot::stop_autodriving( veh );
+    ccb::domains::vehicles::autopilot::stop_autodriving( veh2 );
 
     // Check whether avatar sees the collision, and log a message if so
     const avatar &you = get_avatar();
@@ -58,8 +62,8 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self,  vehicle &ve
     if( !vertical ) {
         // For reference, a cargo truck weighs ~25300, a bicycle 690,
         //  and 38mph is 3800 'velocity'
-        rl_vec2d velo_veh1 = veh.velo_vec();
-        rl_vec2d velo_veh2 = veh2.velo_vec();
+        rl_vec2d velo_veh1 = ccb::domains::vehicles::kinematics::velo_vec( veh );
+        rl_vec2d velo_veh2 = ccb::domains::vehicles::kinematics::velo_vec( veh2 );
         const float m1 = to_kilogram( veh.total_mass( map_self ) );
         const float m2 = to_kilogram( veh2.total_mass( map_self ) );
         //Energy of vehicle1 and vehicle2 before collision
@@ -67,8 +71,8 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self,  vehicle &ve
                   0.5 * m2 * velo_veh2.magnitude() * velo_veh2.magnitude();
 
         // Collision_axis
-        point_rel_ms cof1 = veh .rotated_center_of_mass( map_self );
-        point_rel_ms cof2 = veh2.rotated_center_of_mass( map_self );
+        point_rel_ms cof1 = ccb::domains::vehicles::kinematics::rotated_center_of_mass( veh ,  map_self );
+        point_rel_ms cof2 = ccb::domains::vehicles::kinematics::rotated_center_of_mass( veh2,  map_self );
         int &x_cof1 = cof1.x();
         int &y_cof1 = cof1.y();
         int &x_cof2 = cof2.x();
@@ -107,7 +111,7 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self,  vehicle &ve
         rl_vec2d final2 = collision_axis_y * vel2_y_a + collision_axis_x * vel2_x_a;
 
         veh.move.init( point_rel_ms( final1.as_point() ) );
-        if( final1.dot_product( veh.face_vec() ) < 0 ) {
+        if( final1.dot_product( ccb::domains::vehicles::kinematics::face_vec( veh ) ) < 0 ) {
             // Car is being pushed backwards. Make it move backwards
             veh.velocity = -final1.magnitude();
         } else {
@@ -115,7 +119,7 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self,  vehicle &ve
         }
 
         veh2.move.init( point_rel_ms( final2.as_point() ) );
-        if( final2.dot_product( veh2.face_vec() ) < 0 ) {
+        if( final2.dot_product( ccb::domains::vehicles::kinematics::face_vec( veh2 ) ) < 0 ) {
             // Car is being pushed backwards. Make it move backwards
             veh2.velocity = -final2.magnitude();
         } else {
@@ -181,10 +185,10 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self,  vehicle &ve
         }
 
         epicenter1 += veh.part( coll_parm ).mount;
-        veh.damage( map_self, coll_parm, dmg1_part, damage_bash );
+        ccb::domains::vehicles::collision::damage( veh,  map_self, coll_parm, dmg1_part, damage_bash );
 
         epicenter2 += veh2.part( target_parm ).mount;
-        veh2.damage( map_self, target_parm, dmg2_part, damage_bash );
+        ccb::domains::vehicles::collision::damage( veh2,  map_self, target_parm, dmg2_part, damage_bash );
     }
 
     epicenter2.x() /= coll_parts_cnt;
@@ -192,7 +196,7 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self,  vehicle &ve
 
     if( dmg2_part > 100 ) {
         // Shake vehicle because of collision
-        veh2.damage_all( map_self, dmg2_part / 2, dmg2_part, damage_bash, epicenter2 );
+        ccb::domains::vehicles::collision::damage_all( veh2,  map_self, dmg2_part / 2, dmg2_part, damage_bash, epicenter2 );
     }
 
     if( dmg_veh1 > 800 ) {
@@ -502,10 +506,10 @@ bool ccb::domains::maps::displace_vehicle( map &map_self,  vehicle &veh, const t
         }
     }
 
-    veh.shed_loose_parts( trinary::SOME, (&map_self), &dst );
-    smzs = veh.advance_precalc_mounts( dst_offset, (&map_self), src, dp, ramp_offset,
+    ccb::domains::vehicles::topology::shed_loose_parts( veh,  trinary::SOME, (&map_self), &dst );
+    smzs = ccb::domains::vehicles::topology::advance_precalc_mounts( veh,  dst_offset, (&map_self), src, dp, ramp_offset,
                                        adjust_pos, parts_to_move );
-    veh.update_active_fakes();
+    ccb::domains::vehicles::topology::update_active_fakes( veh );
 
     if( src_submap != dst_submap ) {
         dst_submap->ensure_nonuniform();
@@ -539,7 +543,7 @@ bool ccb::domains::maps::displace_vehicle( map &map_self,  vehicle &veh, const t
                 }
             }
         }
-        veh.check_is_heli_landed( map_self );
+        ccb::domains::vehicles::kinematics::check_is_heli_landed( veh,  map_self );
     }
 
     if( remote ) {

@@ -26,6 +26,7 @@
 #include "vpart_range.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 namespace
 {
@@ -124,7 +125,7 @@ bool execute_vehicle_tool_selection( Character &who, map &here, vehicle &target,
         // Keep the native whole-item transfer, including tool state. Complete
         // destination/cache writes before removal can invoke character hooks.
         target.get_tools( station ).emplace_back( *tool );
-        target.invalidate_mass();
+        ccb::domains::vehicles::kinematics::invalidate_mass( target );
         who.invalidate_crafting_inventory();
         tool.remove_item();
     } else {
@@ -134,7 +135,7 @@ bool execute_vehicle_tool_selection( Character &who, map &here, vehicle &target,
         } );
         item detached = std::move( *selected );
         target.get_tools( station ).erase( selected );
-        target.invalidate_mass();
+        ccb::domains::vehicles::kinematics::invalidate_mass( target );
         who.invalidate_crafting_inventory();
         who.add_msg_if_player( _( "You detach %s from %s." ), detached.tname(), station.name( false ) );
         // Remove the installed identity before native placement can call back

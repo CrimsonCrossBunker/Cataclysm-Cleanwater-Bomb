@@ -52,6 +52,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 static const bionic_id bio_ups( "bio_ups" );
 
@@ -1039,7 +1040,7 @@ std::list<item> vehicle_cursor::remove_items_with( const
 
     if( !res.empty() ) {
         // if we removed any items then invalidate the cached mass
-        veh.invalidate_mass();
+        ccb::domains::vehicles::kinematics::invalidate_mass( veh );
     }
 
     return res;

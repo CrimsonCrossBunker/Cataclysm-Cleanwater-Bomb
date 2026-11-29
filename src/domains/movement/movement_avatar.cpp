@@ -50,6 +50,7 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 namespace ccb::domains::movement
 {
@@ -414,7 +415,7 @@ bool try_avatar_door_or_bump( Character &you, map &m, const tripoint_bub_ms &des
     if( door_vp ) {
         vehicle &door_vehicle = door_vp->vehicle();
         const bool outside = !current_vp || &current_vp->vehicle() != &door_vehicle;
-        const int door = door_vehicle.next_part_to_open( door_vp->part_index(), outside );
+        const int door = ccb::domains::vehicles::interaction::next_part_to_open( door_vehicle,  door_vp->part_index(), outside );
         if( door >= 0 && !door_vehicle.part( door ).open ) {
             if( choices && door_vehicle.has_owner() && !door_vehicle.is_owned_by( you ) &&
                 !choices->permits_theft( door_vehicle ) ) {
@@ -429,16 +430,16 @@ bool try_avatar_door_or_bump( Character &you, map &m, const tripoint_bub_ms &des
                 return false;
             }
             const int current_door =
-                refreshed->vehicle().next_part_to_open( refreshed->part_index(), outside );
+                ccb::domains::vehicles::interaction::next_part_to_open( refreshed->vehicle(),  refreshed->part_index(), outside );
             if( current_door < 0 ) {
                 return false;
             }
             const std::string vehicle_name = refreshed->vehicle().name;
             const std::string part_name = refreshed->vehicle().part( current_door ).name();
             if( outside ) {
-                refreshed->vehicle().open_all_at( m, current_door );
+                ccb::domains::vehicles::interaction::open_all_at( refreshed->vehicle(),  m, current_door );
             } else {
-                refreshed->vehicle().open( m, current_door );
+                ccb::domains::vehicles::interaction::open( refreshed->vehicle(),  m, current_door );
             }
             if( !at_origin() ) {
                 return false;
@@ -624,7 +625,7 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
     vehicle *const veh1 = veh_pointer_or_null( vp1 );
     bool veh_closed_door = false;
     if( veh1 != nullptr ) {
-        const int dpart = veh1->next_part_to_open( vp1->part_index(), veh0 == nullptr || veh0 != veh1 );
+        const int dpart = ccb::domains::vehicles::interaction::next_part_to_open( *(veh1),  vp1->part_index(), veh0 == nullptr || veh0 != veh1 );
         veh_closed_door = dpart >= 0 && !veh1->part( dpart ).open;
     }
     const std::string door_name = ccb::domains::maps::obstacle_name( m,  dest_loc );

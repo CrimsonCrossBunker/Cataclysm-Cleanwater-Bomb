@@ -58,6 +58,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
 
 #if defined(SDL_SOUND)
     #include "sound_backend.h"
@@ -991,17 +992,17 @@ void sfx::do_vehicle_engine_sfx()
 
     for( const int p : veh->engines ) {
         const vehicle_part &vp = veh->part( p );
-        if( !veh->is_engine_on( vp ) ) {
+        if( !ccb::domains::vehicles::fuel::is_engine_on( *(veh),  vp ) ) {
             continue;
         }
         std::string variant = vp.info().id.str();
         if( sfx::has_variant_sound( "engine_working_internal", variant, seas_str, indoors, night ) ) {
             // has special sound variant for this vpart id
-        } else if( veh->is_engine_type( vp, fuel_type_muscle ) ) {
+        } else if( ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, fuel_type_muscle ) ) {
             variant = "muscle";
-        } else if( veh->is_engine_type( vp, fuel_type_wind ) ) {
+        } else if( ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, fuel_type_wind ) ) {
             variant = "wind";
-        } else if( veh->is_engine_type( vp, fuel_type_battery ) ) {
+        } else if( ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, fuel_type_battery ) ) {
             variant = "electric";
         } else {
             variant = "combustion";
@@ -1050,8 +1051,8 @@ void sfx::do_vehicle_engine_sfx()
     } else {
         current_gear = 6;
     }
-    if( veh->has_engine_type( fuel_type_muscle, true ) ||
-        veh->has_engine_type( fuel_type_wind, true ) ) {
+    if( ccb::domains::vehicles::fuel::has_engine_type( *(veh),  fuel_type_muscle, true ) ||
+        ccb::domains::vehicles::fuel::has_engine_type( *(veh),  fuel_type_wind, true ) ) {
         current_gear = previous_gear;
     }
 
@@ -1141,17 +1142,17 @@ void sfx::do_vehicle_exterior_engine_sfx()
 
     for( const int p : veh->engines ) {
         const vehicle_part &vp = veh->part( p );
-        if( !veh->is_engine_on( vp ) ) {
+        if( !ccb::domains::vehicles::fuel::is_engine_on( *(veh),  vp ) ) {
             continue;
         }
         std::string variant = vp.info().id.str();
         if( sfx::has_variant_sound( "engine_working_external", variant, seas_str, indoors, night ) ) {
             // has special sound variant for this vpart id
-        } else if( veh->is_engine_type( vp, fuel_type_muscle ) ) {
+        } else if( ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, fuel_type_muscle ) ) {
             variant = "muscle";
-        } else if( veh->is_engine_type( vp, fuel_type_wind ) ) {
+        } else if( ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, fuel_type_wind ) ) {
             variant = "wind";
-        } else if( veh->is_engine_type( vp, fuel_type_battery ) ) {
+        } else if( ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, fuel_type_battery ) ) {
             variant = "electric";
         } else {
             variant = "combustion";

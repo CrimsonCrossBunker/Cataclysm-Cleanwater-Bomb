@@ -31,6 +31,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
 
 static const activity_id ACT_FILL_LIQUID( "ACT_FILL_LIQUID" );
 
@@ -255,7 +256,7 @@ void fill_liquid_activity_actor::do_turn( player_activity &act, Character &who )
                         act.set_to_null(); // leaky tank spilled while we were transferring
                         return;
                     }
-                    source_veh->drain( here, part_num, removed_charges );
+                    ccb::domains::vehicles::fuel::drain( *(source_veh),  here, part_num, removed_charges );
                     liquid.charges = veh_charges - removed_charges;
                     // If there's no liquid left in this tank we're done, otherwise
                     // update our liquid serialization for the next turn.
@@ -265,7 +266,7 @@ void fill_liquid_activity_actor::do_turn( player_activity &act, Character &who )
                         liquid_serialized = ::serialize( liquid );
                     }
                 } else {
-                    source_veh->drain( here, liquid.typeId(), removed_charges,
+                    ccb::domains::vehicles::fuel::drain( *(source_veh),  here, liquid.typeId(), removed_charges,
                                        ( veh ? std::function<bool( vehicle_part & )> { [&]( vehicle_part & pa )
                     {
                         return &veh->part( part ) != &pa;

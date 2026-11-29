@@ -98,6 +98,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 static const bionic_id afs_bio_dopamine_stimulators( "afs_bio_dopamine_stimulators" );
 static const bionic_id bio_evap( "bio_evap" );
@@ -238,7 +239,7 @@ void Character::burn_fuel( bionic &bio )
     if( !result.connected_vehicles.empty() ) {
         // Cable bionic charging from connected vehicle(s)
         for( vehicle *veh : result.connected_vehicles ) {
-            int undrained = veh->discharge_battery( here, 1 );
+            int undrained = ccb::domains::vehicles::power_grid::discharge_battery( *(veh),  here, 1 );
             if( undrained == 0 ) {
                 energy_gain = 1_kJ;
                 break;

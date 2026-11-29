@@ -124,6 +124,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 enum class direction : unsigned int;
 
@@ -308,12 +309,12 @@ void action_fire( bool sweeping )
     }
     // try firing turrets
     if( const optional_vpart_position ovp = here.veh_at( you.pos_abs() ) ) {
-        if( turret_data turret_here = ovp->vehicle().turret_query( you.pos_abs() ) ) {
+        if( turret_data turret_here = ccb::domains::vehicles::interaction::turret_query( ovp->vehicle(),  you.pos_abs() ) ) {
             if( avatar_action::fire_turret_manual( you, here, turret_here, sweeping ) ) {
                 return;
             }
         } else if( !sweeping && ovp.part_with_feature( VPFLAG_CONTROLS, true ) ) {
-            if( ovp->vehicle().turrets_aim_and_fire_all_manual() ) {
+            if( ccb::domains::vehicles::interaction::turrets_aim_and_fire_all_manual( ovp->vehicle() ) ) {
                 return;
             }
         }

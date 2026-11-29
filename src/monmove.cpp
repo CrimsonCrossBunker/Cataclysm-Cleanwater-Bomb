@@ -80,6 +80,8 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_collision.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -2241,7 +2243,7 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
 
     optional_vpart_position vp_orig = here.veh_at( pos_abs() );
     if( vp_orig ) {
-        vp_orig->vehicle().invalidate_mass();
+        ccb::domains::vehicles::kinematics::invalidate_mass( vp_orig->vehicle() );
     }
 
     setpos( here, destination );
@@ -2249,7 +2251,7 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
     underwater = will_be_water;
     optional_vpart_position vp_dest = here.veh_at( destination );
     if( vp_dest ) {
-        vp_dest->vehicle().invalidate_mass();
+        ccb::domains::vehicles::kinematics::invalidate_mass( vp_dest->vehicle() );
         if( will_be_cramped_in_vehicle_tile( here, here.get_abs( p ) ) ) {
             add_effect( effect_cramped_space, 2_turns, true );
         }
@@ -2835,7 +2837,7 @@ void monster::shove_vehicle( const tripoint_bub_ms &remote_destination,
                     ccb::domains::maps::move_vehicle( here,  veh, shove_destination, veh.face );
                 }
                 veh.move = tileray( destination_delta.xy() );
-                veh.smash( here, shove_damage_min, shove_damage_max, 0.10F );
+                ccb::domains::vehicles::collision::smash( veh,  here, shove_damage_min, shove_damage_max, 0.10F );
             }
         }
     }

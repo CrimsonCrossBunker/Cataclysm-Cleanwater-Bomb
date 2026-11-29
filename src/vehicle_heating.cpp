@@ -39,6 +39,9 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 namespace
 {
@@ -103,7 +106,7 @@ std::optional<heating_plan> plan_heating( Character &who, map &here, vehicle &ta
     if( !tool.has_quality( quality_id( "HOTPLATE" ) ) ) {
         return std::nullopt;
     }
-    const auto [fuel, available] = target.tool_ammo_available( here, type );
+    const auto [fuel, available] = ccb::domains::vehicles::interaction::tool_ammo_available( target,  here, type );
     if( fuel.is_null() || ( fuel->ammo->type == ammotype( "battery" ) && target.is_locked ) ) {
         return std::nullopt;
     }
@@ -239,9 +242,9 @@ class vehicle_heating_activity_actor : public activity_actor
             map &here = get_map();
             vehicle *target = vehicle::find_vehicle_by_uid( here, vehicle_id );
             if( fuel->ammo->type == ammotype( "battery" ) ) {
-                target->discharge_battery( here, energy );
+                ccb::domains::vehicles::power_grid::discharge_battery( *(target),  here, energy );
             } else {
-                target->drain( here, fuel, energy );
+                ccb::domains::vehicles::fuel::drain( *(target),  here, fuel, energy );
             }
             // Own every result before delivery can invoke callbacks or cancel the activity.
             std::vector<item> solids;
@@ -442,9 +445,9 @@ bool execute_vehicle_heating( Character &who, map &here, vehicle &target,
     }
     if( plan->startup_cost > 0 ) {
         if( plan->fuel->ammo->type == ammotype( "battery" ) ) {
-            current->discharge_battery( here, plan->startup_cost );
+            ccb::domains::vehicles::power_grid::discharge_battery( *(current),  here, plan->startup_cost );
         } else {
-            current->drain( here, plan->fuel, plan->startup_cost );
+            ccb::domains::vehicles::fuel::drain( *(current),  here, plan->fuel, plan->startup_cost );
         }
     }
     who.mind().activity.set_execution( activity_execution::authoritative );
@@ -491,7 +494,7 @@ static std::optional<vehicle_control_selection> select_mounted_heating( Characte
     if( !request ) {
         return std::nullopt;
     }
-    const auto [fuel, available] = target.tool_ammo_available( here, tool.typeId() );
+    const auto [fuel, available] = ccb::domains::vehicles::interaction::tool_ammo_available( target,  here, tool.typeId() );
     const heater source{ {}, true, available, tool.type->charges_to_use(),
         here.get_abs( position ), true, fuel };
     const auto chosen = query_heating_targets( who, tool, source,

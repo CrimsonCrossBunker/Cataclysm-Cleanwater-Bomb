@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag
@@ -53,14 +54,14 @@ bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool ins
         const bool creature_outside = !creature_veh.has_value() ||
                                       &creature_veh->vehicle() != &veh_at( p )->vehicle();
 
-        const int openable = vp->vehicle().next_part_to_open( vp->part_index(), creature_outside );
+        const int openable = ccb::domains::vehicles::interaction::next_part_to_open( vp->vehicle(),  vp->part_index(), creature_outside );
         if( openable >= 0 ) {
             if( !check_only ) {
                 if( const Character *ch = u.as_character();
                     ch != nullptr && !vp->vehicle().handle_potential_theft( *ch ) ) {
                     return false;
                 }
-                vp->vehicle().open_all_at( *this, openable );
+                ccb::domains::vehicles::interaction::open_all_at( vp->vehicle(),  *this, openable );
             }
 
             return true;

@@ -26,6 +26,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 static const activity_id ACT_CONSUME( "ACT_CONSUME" );
 static const itype_id itype_battery( "battery" );
@@ -133,9 +135,9 @@ void heat_activity_actor::finish( player_activity &act, Character &p )
                 return;
             }
             if( heat_source.fuel_type == itype_battery ) {
-                veh.discharge_battery( here, cost );
+                ccb::domains::vehicles::power_grid::discharge_battery( veh,  here, cost );
             } else {
-                veh.drain( here, heat_source.fuel_type, cost );
+                ccb::domains::vehicles::fuel::drain( veh,  here, heat_source.fuel_type, cost );
             }
         } else {
             if( !heat_source.loc ) {

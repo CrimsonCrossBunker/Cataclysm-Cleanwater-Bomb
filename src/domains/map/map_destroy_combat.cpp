@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/vehicles/vehicle_collision.h"
 
 static const ammo_effect_str_id ammo_effect_IGNITE( "IGNITE" );
 static const ammo_effect_str_id ammo_effect_INCENDIARY( "INCENDIARY" );
@@ -142,7 +143,7 @@ void ccb::domains::maps::crush( map &map_self,  const tripoint_bub_ms &p )
 
     if( const optional_vpart_position vp = map_self.veh_at( p ) ) {
         // Arbitrary number is better than collapsing house roof crushing APCs
-        vp->vehicle().damage( map_self, vp->part_index(), rng( 100, 1000 ), damage_bash, false );
+        ccb::domains::vehicles::collision::damage( vp->vehicle(),  map_self, vp->part_index(), rng( 100, 1000 ), damage_bash, false );
     }
 }
 
@@ -185,7 +186,7 @@ double ccb::domains::maps::shoot( map &map_self,  const tripoint_bub_ms &p, proj
     bool hit_something = false;
 
     if( const optional_vpart_position vp = map_self.veh_at( p ) ) {
-        dam = vp->vehicle().damage( map_self, vp->part_index(), dam, main_damage_type, hit_items );
+        dam = ccb::domains::vehicles::collision::damage( vp->vehicle(),  map_self, vp->part_index(), dam, main_damage_type, hit_items );
     } else {
         // This lambda is only called if the furniture/terrain has shoot data!
         const auto shoot_furn_ter = [&]( const map_data_common_t &data ) {

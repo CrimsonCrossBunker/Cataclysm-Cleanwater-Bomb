@@ -37,6 +37,7 @@
 #include "vpart_range.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 namespace
 {
@@ -193,8 +194,8 @@ TEST_CASE( "replicated_vehicle_cargo_keeps_item_ancestry_for_authoritative_picku
     vehicle *original = here.add_vehicle( vproto_id( "none" ), pos, 0_degrees, 0,
                                           veh_spawn_status::UNDAMAGED );
     REQUIRE( original );
-    REQUIRE( original->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int part = original->install_part( here, point_rel_ms::zero, vpart_id( "trunk" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(original),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    const int part = ccb::domains::vehicles::topology::install_part( *(original),  here, point_rel_ms::zero, vpart_id( "trunk" ) );
     REQUIRE( part >= 0 );
     original->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  original );
@@ -754,8 +755,8 @@ TEST_CASE( "mp_pickup_ingress_ignores_client_mutations_and_old_inventory_echoes"
     vehicle *target = here.add_vehicle( vproto_id( "none" ), cargo_position, 0_degrees, 0,
                                         veh_spawn_status::UNDAMAGED );
     REQUIRE( target );
-    REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int trunk = target->install_part( here, point_rel_ms::zero, vpart_id( "trunk" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    const int trunk = ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "trunk" ) );
     REQUIRE( trunk >= 0 );
     ccb::domains::maps::add_vehicle_to_cache( here,  target );
     const auto rock = target->add_item( here, target->part( trunk ), item( itype_id( "rock" ) ) );

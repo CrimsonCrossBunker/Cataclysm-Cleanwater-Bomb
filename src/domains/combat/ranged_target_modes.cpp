@@ -104,6 +104,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const trait_id trait_BRAWLER( "BRAWLER" );
@@ -234,7 +235,7 @@ target_handler::trajectory target_handler::mode_turrets( avatar &you, vehicle &v
     //        when used with real circles
     int range_total = 0;
     for( vehicle_part *t : turrets ) {
-        int range = veh.turret_query( *t ).range();
+        int range = ccb::domains::vehicles::interaction::turret_query( veh,  *t ).range();
         tripoint_bub_ms pos = veh.bub_part_pos( here, *t );
 
         int res = 0;

@@ -52,6 +52,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
 static const activity_id ACT_BOLTCUTTING( "ACT_BOLTCUTTING" );
@@ -2057,8 +2058,8 @@ static const std::vector<std::function<player_activity()>> test_activities {
                                             units::from_degrees( 0 ), 0,
                                             veh_spawn_status::UNDAMAGED );
         REQUIRE( target );
-        REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-        REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "controls" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "controls" ) ) >= 0 );
         ccb::domains::maps::add_vehicle_to_cache( here,  target );
         target->is_locked = true;
         who.i_add( item( itype_id( "screwdriver" ) ) );

@@ -100,6 +100,7 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 #ifdef TILES
     #include "cached_options.h"
@@ -1963,17 +1964,17 @@ static std::vector<tripoint_abs_omt> get_overmap_path_to( const tripoint_abs_omt
         }
         player_veh = &vp->vehicle();
         // for now we can only handle flyers if already in the air
-        const bool can_fly = player_veh->is_aircraft( here ) && player_veh->is_flying_in_air();
+        const bool can_fly = ccb::domains::vehicles::kinematics::is_aircraft( *(player_veh),  here ) && player_veh->is_flying_in_air();
         const bool can_float = player_veh->can_float( here );
-        const bool can_drive = player_veh->valid_wheel_config( here );
+        const bool can_drive = ccb::domains::vehicles::kinematics::valid_wheel_config( *(player_veh),  here );
         // TODO: check engines/fuel
         if( can_fly ) {
             params = overmap_path_params::for_aircraft();
         } else if( can_float && !can_drive ) {
             params = overmap_path_params::for_watercraft();
         } else if( can_drive ) {
-            const float offroad_coeff = player_veh->k_traction( here, player_veh->wheel_area() *
-                player_veh->average_offroad_rating() );
+            const float offroad_coeff = ccb::domains::vehicles::kinematics::k_traction( *(player_veh),  here, ccb::domains::vehicles::kinematics::wheel_area( *(player_veh) ) *
+                ccb::domains::vehicles::kinematics::average_offroad_rating( *(player_veh) ) );
             const bool tiny = player_veh->get_points().size() <= 3;
             params = overmap_path_params::for_land_vehicle( offroad_coeff, tiny, can_float );
         } else {

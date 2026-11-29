@@ -1856,7 +1856,7 @@ void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
                 throw std::runtime_error( "send_keys requires array 'keys'" );
             }
             const std::vector<std::string> tokens = params.get_string_array( "keys" );
-            const int wait_ms = std::clamp( params.get_int( "wait_ms", 5000 ), 0, 60000 );
+            const int wait_ms = std::clamp( params.get_int( "wait_ms", 5000 ), 0, 180000 );
             std::deque<input_event> parsed;
             std::string parse_err;
             for( const std::string &tok : tokens ) {
@@ -2010,7 +2010,7 @@ std::string process_rpc_line( const std::string &line )
             state().queue_cv.notify_all();
         }
 
-        const auto max_wait = std::chrono::seconds( 65 );
+        const auto max_wait = std::chrono::seconds( 195 );
         if( fut.wait_for( max_wait ) != std::future_status::ready ) {
             return json_rpc_error( id_json, -32003, "Timed out waiting for main thread safe point" );
         }

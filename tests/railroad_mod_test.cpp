@@ -31,6 +31,8 @@
 #include "vehicle_uid.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 
 static const itype_id itype_gasoline( "gasoline" );
 
@@ -73,7 +75,7 @@ void move_along_rail( map &here, vehicle &veh, int steps, bool reverse, bool all
         REQUIRE( veh.can_use_rails( here ) );
         veh.velocity = reverse ? -400 : 400;
         veh.of_turn = 100;
-        REQUIRE( veh.act_on_map( here ) == &veh );
+        REQUIRE( ccb::domains::vehicles::kinematics::act_on_map( veh,  here ) == &veh );
         REQUIRE( veh.pos_bub( here ) != before );
         REQUIRE_FALSE( veh.skidding );
         REQUIRE( veh.can_use_rails( here ) );
@@ -267,7 +269,7 @@ TEST_CASE( "railroad_junction_driving", "[.][railroads][vehicle][mapgen]" )
     vehicle *veh = here.add_vehicle( vehicle_prototype_motorized_draisine_2seats, start,
                                      270_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
-    veh->turn( right ? 15_degrees : -15_degrees );
+    ccb::domains::vehicles::kinematics::turn( *(veh),  right ? 15_degrees : -15_degrees );
     move_along_rail( here, *veh, 45, false, false );
     CAPTURE( line, right, veh->pos_bub( here ) );
     CHECK( veh->face.dir() == ( right ? 0_degrees : 180_degrees ) );
@@ -299,14 +301,14 @@ TEST_CASE( "railroad_powered_driving", "[.][railroads][vehicle]" )
     const int64_t starting_fuel = veh->fuel_left( here, itype_gasoline );
     REQUIRE( starting_fuel > 0 );
     REQUIRE( veh->safe_velocity( here ) > 0 );
-    veh->start_engines( here, &driver, true );
+    ccb::domains::vehicles::fuel::start_engines( *(veh),  here, &driver, true );
     REQUIRE( driver.body_state().controlling_vehicle );
     process_activity( driver );
     REQUIRE( veh->engine_on );
     veh->cruise_velocity = 1000;
     for( int i = 0; i < 8; ++i ) {
         ccb::domains::maps::vehmove( here );
-        veh->idle( here, true );
+        ccb::domains::vehicles::kinematics::idle( *(veh),  here, true );
         REQUIRE( veh->can_use_rails( here ) );
         REQUIRE_FALSE( veh->skidding );
     }
@@ -383,7 +385,7 @@ TEST_CASE( "railroad_station_starter_vehicle", "[.][railroads][vehicle][mapgen]"
     CHECK( starter->safe_velocity( generated_map ) > 0 );
     CHECK( starter->can_use_rails( generated_map ) );
     REQUIRE_FALSE( starter->engines.empty() );
-    starter->start_engines( generated_map );
+    ccb::domains::vehicles::fuel::start_engines( *(starter),  generated_map );
     for( const int index : starter->engines ) {
         REQUIRE( starter->start_engine( generated_map, starter->part( index ) ) );
     }

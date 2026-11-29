@@ -60,6 +60,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 class emit;
 class proficiency;
@@ -1553,7 +1555,7 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
                 row += " ";
                 continue;
             }
-            const vpart_display &c = veh.get_display_of_tile( point_rel_ms( x, y ), false, false, true, true );
+            const vpart_display &c = ccb::domains::vehicles::interaction::get_display_of_tile( veh,  point_rel_ms( x, y ), false, false, true, true );
             row += utf32_to_utf8( c.symbol );
         }
         json.write( row );
@@ -1709,7 +1711,7 @@ void vehicles::finalize_prototypes()
                 }
             }
 
-            const int part_idx = blueprint.install_part( here, tripoint_rel_ms( pt.pos, pt.mount_level ),
+            const int part_idx = ccb::domains::vehicles::topology::install_part( blueprint,  here, tripoint_rel_ms( pt.pos, pt.mount_level ),
                                  pt.part );
             if( part_idx < 0 ) {
                 debugmsg( "init_vehicles: '%s' part '%s'(%d) can't be installed to %d,%d",

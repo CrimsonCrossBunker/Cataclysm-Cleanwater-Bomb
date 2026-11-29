@@ -134,6 +134,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -507,7 +509,7 @@ vehicle *game::place_vehicle_nearby(
         const vehicle &veh = *id->blueprint;
         std::vector<std::string> water_types = { "river", "lake", "ocean" };
         std::vector<std::string> land_types = { "road", "field" };
-        if( veh.max_ground_velocity( here ) == 0 && veh.can_float( here ) ) {
+        if( ccb::domains::vehicles::kinematics::max_ground_velocity( veh,  here ) == 0 && veh.can_float( here ) ) {
             search_types.insert( search_types.end(), water_types.begin(), water_types.end() );
             search_types.insert( search_types.end(), land_types.begin(), land_types.end() );
         } else {
@@ -545,7 +547,7 @@ vehicle *game::place_vehicle_nearby(
                 veh->sm_pos = quotient;
                 veh->pos = remainder;
 
-                veh->unlock();          // always spawn unlocked
+                ccb::domains::vehicles::interaction::unlock( *(veh) );          // always spawn unlocked
                 veh->toggle_tracking(); // always spawn tracked
 
                 target_map.save();

@@ -114,15 +114,15 @@
 
 using namespace ccb::internal::vehicle_split;
 
-bool vehicle::has_structural_part( const point &dp ) const
+bool ccb::domains::vehicles::topology::has_structural_part( const vehicle &veh_self,  const point &dp )
 {
-    return vehicle::has_structural_part( point_rel_ms( dp ) );
+    return ccb::domains::vehicles::topology::has_structural_part( veh_self,  point_rel_ms( dp ) );
 }
 
-bool vehicle::has_structural_part( const tripoint_rel_ms &dp ) const
+bool ccb::domains::vehicles::topology::has_structural_part( const vehicle &veh_self,  const tripoint_rel_ms &dp )
 {
-    for( const int elem : parts_at_relative( dp, false ) ) {
-        const vehicle_part &vp = part( elem );
+    for( const int elem : veh_self.parts_at_relative( dp, false ) ) {
+        const vehicle_part &vp = veh_self.part( elem );
         const vpart_info &vpi = vp.info();
         if( vpi.location == vpart_location_structure &&
             !vp.has_flag( vp_flag::carried_flag ) &&
@@ -137,9 +137,9 @@ bool vehicle::has_structural_part( const tripoint_rel_ms &dp ) const
  * Returns whether or not the vehicle has a structural part queued for removal,
  * @return true if a structural is queue for removal, false if not.
  * */
-bool vehicle::is_structural_part_removed() const
+bool ccb::domains::vehicles::topology::is_structural_part_removed( const vehicle &veh_self )
 {
-    for( const vpart_reference &vp : get_all_parts() ) {
+    for( const vpart_reference &vp : veh_self.get_all_parts() ) {
         if( vp.part().removed && vp.info().location == vpart_location_structure ) {
             return true;
         }
@@ -147,9 +147,9 @@ bool vehicle::is_structural_part_removed() const
     return false;
 }
 
-ret_val<void> vehicle::can_mount( const tripoint_rel_ms &dp, const vpart_info &vpi ) const
+ret_val<void> ccb::domains::vehicles::topology::can_mount( const vehicle &veh_self,  const tripoint_rel_ms &dp, const vpart_info &vpi )
 {
-    if( dp.z() < 0 || dp.z() > max_deck_level || pos_abs().z() + dp.z() > OVERMAP_HEIGHT ) {
+    if( dp.z() < 0 || dp.z() > vehicle::max_deck_level || veh_self.pos_abs().z() + dp.z() > OVERMAP_HEIGHT ) {
         return ret_val<void>::make_failure(
                    //~ Original Chinese: 该楼层超出了载具可用的高度范围。
                    _( "This deck is outside the vehicle's allowed height range." ) );
@@ -159,7 +159,7 @@ ret_val<void> vehicle::can_mount( const tripoint_rel_ms &dp, const vpart_info &v
                    //~ Original Chinese: 车轮和船体必须安装在底层车架上。
                    _( "Wheels and hulls must be installed on the bottom deck frame." ) );
     }
-    const std::vector<int> parts_in_square = parts_at_relative( dp,
+    const std::vector<int> parts_in_square = veh_self.parts_at_relative( dp,
         /* use_cache = */ false, /* include_fake = */ false );
 
     if( parts_in_square.empty() ) {
@@ -168,7 +168,7 @@ ret_val<void> vehicle::can_mount( const tripoint_rel_ms &dp, const vpart_info &v
             return ret_val<void>::make_failure( _( "There's no structure to support it." ) );
         }
     } else {
-        const vpart_info &vpi_first_in_square = part( parts_in_square[0] ).info();
+        const vpart_info &vpi_first_in_square = veh_self.part( parts_in_square[0] ).info();
         // Only tow cables can be placed on tiles with an animal harness or protrusion
         if( vpi_first_in_square.has_flag( "ANIMAL_CTRL" ) ||
             vpi_first_in_square.has_flag( "PROTRUSION" ) ) {
@@ -179,7 +179,7 @@ ret_val<void> vehicle::can_mount( const tripoint_rel_ms &dp, const vpart_info &v
     }
 
     for( const int elem : parts_in_square ) {
-        const vpart_info &vpi_other = part( elem ).info();
+        const vpart_info &vpi_other = veh_self.part( elem ).info();
         // No part type can stack with itself, except power cables
         if( vpi.id == vpi_other.id && !vpi.has_flag( VPFLAG_POWER_TRANSFER ) ) {
             return ret_val<void>::make_failure( _( "%s is already installed here." ), vpi.name() );
@@ -219,20 +219,20 @@ ret_val<void> vehicle::can_mount( const tripoint_rel_ms &dp, const vpart_info &v
 
     // All parts after the first must be installed on or next to an existing part
     // the exception is when a single tile only structural object is being repaired
-    if( !parts.empty() ) {
-        if( !is_structural_part_removed() &&
-            !has_structural_part( dp ) &&
-            !has_structural_part( dp + point::east ) &&
-            !has_structural_part( dp + point::south ) &&
-            !has_structural_part( dp + point::west ) &&
-            !has_structural_part( dp + point::north ) &&
-            !has_structural_part( dp + tripoint::below ) &&
-            !has_structural_part( dp + tripoint::above ) ) {
+    if( !veh_self.parts.empty() ) {
+        if( !ccb::domains::vehicles::topology::is_structural_part_removed( veh_self ) &&
+            !ccb::domains::vehicles::topology::has_structural_part( veh_self,  dp ) &&
+            !ccb::domains::vehicles::topology::has_structural_part( veh_self,  dp + point::east ) &&
+            !ccb::domains::vehicles::topology::has_structural_part( veh_self,  dp + point::south ) &&
+            !ccb::domains::vehicles::topology::has_structural_part( veh_self,  dp + point::west ) &&
+            !ccb::domains::vehicles::topology::has_structural_part( veh_self,  dp + point::north ) &&
+            !ccb::domains::vehicles::topology::has_structural_part( veh_self,  dp + tripoint::below ) &&
+            !ccb::domains::vehicles::topology::has_structural_part( veh_self,  dp + tripoint::above ) ) {
             return ret_val<void>::make_failure( _( "Part needs to be adjacent to or on existing structure." ) );
         }
     }
 
-    if( const std::optional<std::string> conflict = has_engine_conflict( vpi ) ) {
+    if( const std::optional<std::string> conflict = ccb::domains::vehicles::fuel::has_engine_conflict( veh_self,  vpi ) ) {
         return ret_val<void>::make_failure( _( "Engine conflict: %s." ), conflict.value() );
     }
 
@@ -244,14 +244,14 @@ ret_val<void> vehicle::can_mount( const tripoint_rel_ms &dp, const vpart_info &v
             continue;
         }
         const bool flag_found = std::any_of( parts_in_square.begin(), parts_in_square.end(),
-        [this, &required_flag]( int elem ) {
-            return part( elem ).info().has_flag( required_flag );
+        [&veh_self, &required_flag]( int elem ) {
+            return veh_self.part( elem ).info().has_flag( required_flag );
         } );
         if( flag_found ) {
             continue;
         }
         std::set<std::string> possible_parts;
-        for( const vpart_info &vpi_option : vehicles::parts::get_all() ) {
+        for( const vpart_info &vpi_option : ::vehicles::parts::get_all() ) {
             if( vpi_option.has_flag( required_flag ) &&
                 !vpi_option.has_flag( "NO_INSTALL_PLAYER" ) &&
                 !vpi_option.has_flag( "NO_INSTALL_HIDDEN" ) ) {
@@ -273,14 +273,14 @@ ret_val<void> vehicle::can_mount( const tripoint_rel_ms &dp, const vpart_info &v
     return ret_val<void>::make_success();
 }
 
-ret_val<void> vehicle::can_unmount( const vehicle_part &vp_to_remove, bool allow_splits ) const
+ret_val<void> ccb::domains::vehicles::topology::can_unmount( const vehicle &veh_self,  const vehicle_part &vp_to_remove, bool allow_splits )
 {
     const vpart_info &vpi_to_remove = vp_to_remove.info();
-    const std::vector<int> parts_here = parts_at_relative( vp_to_remove.mount_pos3(), false );
+    const std::vector<int> parts_here = veh_self.parts_at_relative( vp_to_remove.mount_pos3(), false );
 
     // make sure there are no parts which require flags from this part
     for( const int elem : parts_here ) {
-        const vehicle_part &vp_here = parts[elem];
+        const vehicle_part &vp_here = veh_self.parts[elem];
         for( const std::string &flag : vp_here.info().get_flags() ) {
             if( vpi_to_remove.has_flag( json_flag::get( flag ).requires_flag() ) ) {
                 return ret_val<void>::make_failure( _( "Remove the attached %s first." ), vp_here.name() );
@@ -297,8 +297,8 @@ ret_val<void> vehicle::can_unmount( const vehicle_part &vp_to_remove, bool allow
         return ret_val<void>::make_failure( _( "Unracking is required before removing this part." ) );
     }
 
-    const int p = index_of_part( &vp_to_remove );
-    if( vpi_to_remove.has_flag( "DOOR_LOCKING" ) && next_part_to_unlock( p ) >= 0 ) {
+    const int p = veh_self.index_of_part( &vp_to_remove );
+    if( vpi_to_remove.has_flag( "DOOR_LOCKING" ) && ccb::domains::vehicles::interaction::next_part_to_unlock( veh_self,  p ) >= 0 ) {
         return ret_val<void>::make_failure( _( "Unlock this part first." ) );
     }
 
@@ -307,9 +307,9 @@ ret_val<void> vehicle::can_unmount( const vehicle_part &vp_to_remove, bool allow
     }
 
     if( vp_to_remove.mount_level == 0 &&
-    std::any_of( parts.begin(), parts.end(), []( const vehicle_part & part ) {
+    std::any_of( veh_self.parts.begin(), veh_self.parts.end(), []( const vehicle_part & part ) {
     return !part.removed && !part.is_fake && part.mount_level > 0;
-} ) && std::none_of( parts.begin(), parts.end(), [&]( const vehicle_part & part ) {
+} ) && std::none_of( veh_self.parts.begin(), veh_self.parts.end(), [&]( const vehicle_part & part ) {
     return &part != &vp_to_remove && !part.removed && !part.is_fake &&
            part.mount_level == 0 && part.info().location == vpart_location_structure;
     } ) ) {
@@ -321,7 +321,7 @@ ret_val<void> vehicle::can_unmount( const vehicle_part &vp_to_remove, bool allow
     // structure parts can only be removed when no non-structure/non-cable parts are on tile
     bool cable_here = false;
     for( const int elem : parts_here ) {
-        const vehicle_part &vp_here = parts[elem];
+        const vehicle_part &vp_here = veh_self.parts[elem];
         bool vp_is_cable = vp_here.info().has_flag( VPFLAG_POWER_TRANSFER ) ||
                            vp_here.info().has_flag( "TOW_CABLE" );
         cable_here = cable_here || vp_is_cable;
@@ -338,11 +338,11 @@ ret_val<void> vehicle::can_unmount( const vehicle_part &vp_to_remove, bool allow
     // find all the vehicle's tiles adjacent to the one we're removing
     std::vector<vehicle_part> adjacent_parts;
     for( const tripoint &offset : vehicle_structure_neighbors ) {
-        const std::vector<int> parts_over_there = parts_at_relative( vp_to_remove.mount_pos3() + offset,
+        const std::vector<int> parts_over_there = veh_self.parts_at_relative( vp_to_remove.mount_pos3() + offset,
             false );
         if( !parts_over_there.empty() ) {
             //Just need one part from the square to track the x/y
-            adjacent_parts.push_back( parts[parts_over_there[0]] );
+            adjacent_parts.push_back( veh_self.parts[parts_over_there[0]] );
         }
     }
 
@@ -365,7 +365,7 @@ ret_val<void> vehicle::can_unmount( const vehicle_part &vp_to_remove, bool allow
         // on every pair combination of adjacent parts to verify each pair is connected.
         for( size_t i = 0; i < adjacent_parts.size(); i++ ) {
             for( size_t j = i + 1; j < adjacent_parts.size(); j++ ) {
-                if( !is_connected( adjacent_parts[i], adjacent_parts[j], vp_to_remove ) ) {
+                if( !ccb::domains::vehicles::topology::is_connected( veh_self,  adjacent_parts[i], adjacent_parts[j], vp_to_remove ) ) {
                     return ret_val<void>::make_failure( _( "Removing this part would split the vehicle." ) );
                 }
             }
@@ -385,52 +385,14 @@ ret_val<void> vehicle::can_unmount( const vehicle_part &vp_to_remove, bool allow
  *        be included in the path.
  * @return true if a path exists without the excluded part, false otherwise.
  */
-bool vehicle::is_connected( const vehicle_part &to, const vehicle_part &from,
-                            const vehicle_part &excluded_part ) const
+bool ccb::domains::vehicles::topology::is_connected( const vehicle &veh_self,  const vehicle_part &to, const vehicle_part &from,
+                            const vehicle_part &excluded_part )
 {
-    const tripoint_rel_ms target = to.mount_pos3();
-    const tripoint_rel_ms excluded = excluded_part.mount_pos3();
-
-    std::queue<tripoint_rel_ms> queue;
-    std::unordered_set<tripoint_rel_ms> visited;
-
-    queue.push( from.mount_pos3() );
-    visited.insert( from.mount_pos3() );
-    while( !queue.empty() ) {
-        const tripoint_rel_ms current_pt = queue.front();
-        queue.pop();
-
-        // Deck frames connect vertically as well as along the four planar edges.
-        for( const tripoint &offset : vehicle_structure_neighbors ) {
-            const tripoint_rel_ms next = current_pt + offset;
-
-            if( next == target ) {
-                return true; // found a path, bail out early from BFS
-            }
-
-            if( next == excluded ) {
-                continue; // can't traverse excluded tile
-            }
-
-            const std::vector<int> parts_there = parts_at_relative( next, false );
-
-            if( parts_there.empty() ) {
-                continue; // can't traverse empty tiles
-            }
-
-            // 2022-08-27 assuming structure part is on 0th index is questionable but it worked before so...
-            const vehicle_part &vp_next = parts[ parts_there[ 0 ] ];
-
-            if( vp_next.info().location != vpart_location_structure || // not a structure part
-                vp_next.info().has_flag( "PROTRUSION" ) ||            // protrusions are not really a structure
-                vp_next.has_flag( vp_flag::carried_flag ) ) {         // carried frames are not a structure
-                continue; // can't connect if it's not a structure
-            }
-
-            if( visited.insert( vp_next.mount_pos3() ).second ) { // .second is false if already in visited
-                queue.push( vp_next.mount_pos3() ); // not visited, need to explore
-            }
-        }
-    }
-    return false;
+    const auto to_mount_coord = []( const tripoint_rel_ms &pt ) {
+        return ccb::sim::vehicles::MountCoord3{ pt.x(), pt.y(), pt.z() };
+    };
+    return build_vehicle_topology_graph( veh_self ).is_connected_without(
+               to_mount_coord( from.mount_pos3() ),
+               to_mount_coord( to.mount_pos3() ),
+               to_mount_coord( excluded_part.mount_pos3() ) );
 }

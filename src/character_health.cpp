@@ -94,6 +94,8 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
@@ -408,13 +410,13 @@ std::pair<int, int> Character::climate_control_strength() const
                                  (
                                      vp->is_inside() && // Already checks for opened doors
                                      vp->vehicle().engine_on &&
-                                     vp->vehicle().has_engine_type_not( fuel_type_muscle, true ) &&
-                                     vp->vehicle().has_engine_type_not( fuel_type_animal, true )
+                                     ccb::domains::vehicles::fuel::has_engine_type_not( vp->vehicle(),  fuel_type_muscle, true ) &&
+                                     ccb::domains::vehicles::fuel::has_engine_type_not( vp->vehicle(),  fuel_type_animal, true )
                                  ) ||
                                  // Also check for a working alternator. Muscle or animal could be powering it.
                                  (
                                      vp->is_inside() &&
-                                     vp->vehicle().total_alternator_epower( here ) > 0_W
+                                     ccb::domains::vehicles::power_grid::total_alternator_epower( vp->vehicle(),  here ) > 0_W
                                  )
                              );
         }

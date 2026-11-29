@@ -33,6 +33,10 @@
 #include "vpart_range.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 class map;
 
@@ -71,19 +75,19 @@ std::string vpart_display::get_tileset_id() const
     return res;
 }
 
-vpart_display vehicle::get_display_of_tile( const tripoint_rel_ms &dp, bool rotate,
+vpart_display ccb::domains::vehicles::interaction::get_display_of_tile( const vehicle &veh_self,  const tripoint_rel_ms &dp, bool rotate,
         bool include_fake,
-        bool below_roof, bool roof ) const
+        bool below_roof, bool roof )
 {
-    const int part_idx = part_displayed_at( dp, include_fake, below_roof, roof );
+    const int part_idx = veh_self.part_displayed_at( dp, include_fake, below_roof, roof );
     if( part_idx == -1 ) {
-        if( parts_at_relative( dp, true, include_fake ).empty() ) {
+        if( veh_self.parts_at_relative( dp, true, include_fake ).empty() ) {
             debugmsg( "no display part at mount (%d, %d)", dp.x(), dp.y() );
         }
         return {};
     }
 
-    const vehicle_part &vp = part( part_idx );
+    const vehicle_part &vp = veh_self.part( part_idx );
     if( vp.hidden ) {
         return {};
     }
@@ -110,25 +114,25 @@ vpart_display vehicle::get_display_of_tile( const tripoint_rel_ms &dp, bool rota
         ret.symbol = '\'';
         ret.symbol_curses = '\'';
     } else {
-        const units::angle direction = rotate ? 270_degrees - face.dir() : 0_degrees;
+        const units::angle direction = rotate ? 270_degrees - veh_self.face.dir() : 0_degrees;
         ret.symbol = vv.get_symbol( direction, ret.is_broken );
         ret.symbol_curses = vpart_variant::get_symbol_curses( ret.symbol );
     }
 
     // curtain color override
-    const int curtains = part_with_feature( dp, VPFLAG_CURTAIN, true );
+    const int curtains = veh_self.part_with_feature( dp, VPFLAG_CURTAIN, true );
     if( curtains >= 0 ) {
-        const vehicle_part &vp_curtain = parts[curtains];
-        if( !vp_curtain.open && part_with_feature( dp, VPFLAG_WINDOW, true ) >= 0 ) {
+        const vehicle_part &vp_curtain = veh_self.parts[curtains];
+        if( !vp_curtain.open && veh_self.part_with_feature( dp, VPFLAG_WINDOW, true ) >= 0 ) {
             ret.color = vp_curtain.info().color;
         }
     }
 
     // armor color override
     if( get_option<bool>( "VEHICLE_ARMOR_COLOR" ) ) {
-        const int parm = part_with_feature( dp, VPFLAG_ARMOR, true );
+        const int parm = veh_self.part_with_feature( dp, VPFLAG_ARMOR, true );
         if( parm != -1 ) {
-            const vehicle_part &vp_armor = parts[parm];
+            const vehicle_part &vp_armor = veh_self.parts[parm];
             ret.color = vp_armor.info().color;
         }
     }
@@ -141,8 +145,8 @@ vpart_display vehicle::get_display_of_tile( const tripoint_rel_ms &dp, bool rota
     }
 
     // if cargo has items color is inverted
-    const int cargo_part = part_with_feature( dp, VPFLAG_CARGO, true );
-    if( cargo_part >= 0 && !get_items( part( cargo_part ) ).empty() ) {
+    const int cargo_part = veh_self.part_with_feature( dp, VPFLAG_CARGO, true );
+    if( cargo_part >= 0 && !veh_self.get_items( veh_self.part( cargo_part ) ).empty() ) {
         ret.has_cargo = true;
         ret.color = invert_color( ret.color );
     }
@@ -343,10 +347,10 @@ void vehicle_ui::print_vparts_descs( const vehicle &veh, const catacurses::windo
  * Returns an array of fuel types that can be printed
  * @return An array of printable fuel type ids
  */
-std::vector<itype_id> vehicle::get_printable_fuel_types( map &here ) const
+std::vector<itype_id> ccb::domains::vehicles::fuel::get_printable_fuel_types( const vehicle &veh_self,  map &here )
 {
     std::set<itype_id> opts;
-    for( const vpart_reference &vpr : get_all_parts() ) {
+    for( const vpart_reference &vpr : veh_self.get_all_parts() ) {
         const vehicle_part &pt = vpr.part();
         if( !pt.has_flag( vp_flag::carried_flag ) && pt.is_fuel_store() &&
             !pt.ammo_current().is_null() ) {
@@ -357,24 +361,24 @@ std::vector<itype_id> vehicle::get_printable_fuel_types( map &here ) const
     std::vector<itype_id> res( opts.begin(), opts.end() );
 
     std::sort( res.begin(), res.end(), [&]( const itype_id & lhs, const itype_id & rhs ) {
-        return basic_consumption( here, rhs ) < basic_consumption( here, lhs );
+        return ccb::domains::vehicles::fuel::basic_consumption( veh_self,  here, rhs ) < ccb::domains::vehicles::fuel::basic_consumption( veh_self,  here, lhs );
     } );
 
     return res;
 }
 
-std::string vehicle::print_fuel_indicators( map &here, int start_index )
+std::string ccb::domains::vehicles::fuel::print_fuel_indicators( vehicle &veh_self,  map &here, int start_index )
 {
     std::string ret;
 
-    auto fuels = get_printable_fuel_types( here );
+    auto fuels = ccb::domains::vehicles::fuel::get_printable_fuel_types( veh_self,  here );
     if( fuels.empty() ) {
         return "";
     }
 
     for( int i = start_index; i < static_cast<int>( fuels.size() ); i++ ) {
         const itype_id &f = fuels[i];
-        ret += print_fuel_indicator( here, f, fuel_used_last_turn );
+        ret += ccb::domains::vehicles::fuel::print_fuel_indicator( veh_self,  here, f, veh_self.fuel_used_last_turn );
         ret += "\n";
     }
 
@@ -395,7 +399,7 @@ void vehicle_ui::print_fuel_indicators( vehicle &veh, map &here, const catacurse
                                         const point &p, int start_index,
                                         bool fullsize, bool verbose, bool desc, bool isHorizontal )
 {
-    auto fuels = veh.get_printable_fuel_types( here );
+    auto fuels = ccb::domains::vehicles::fuel::get_printable_fuel_types( veh,  here );
     if( fuels.empty() ) {
         return;
     }
@@ -403,8 +407,8 @@ void vehicle_ui::print_fuel_indicators( vehicle &veh, map &here, const catacurse
         for( const int part_idx : veh.engines ) {
             const vehicle_part &vp = veh.parts[part_idx];
             // if only one display, print the first engine that's on and consumes power
-            if( veh.is_engine_on( vp ) && !veh.is_perpetual_type( vp ) &&
-                !veh.is_engine_type( vp, fuel_type_muscle ) ) {
+            if( ccb::domains::vehicles::fuel::is_engine_on( veh,  vp ) && !ccb::domains::vehicles::fuel::is_perpetual_type( veh,  vp ) &&
+                !ccb::domains::vehicles::fuel::is_engine_type( veh,  vp, fuel_type_muscle ) ) {
                 print_fuel_indicator( veh, here, win, p, vp.fuel_current(), verbose, desc );
                 return;
             }
@@ -432,7 +436,7 @@ void vehicle_ui::print_fuel_indicators( vehicle &veh, map &here, const catacurse
     }
 }
 
-std::string vehicle::print_fuel_indicator( map &here, const itype_id &fuel_type,
+std::string ccb::domains::vehicles::fuel::print_fuel_indicator( vehicle &veh_self,  map &here, const itype_id &fuel_type,
         std::map<itype_id, units::energy> fuel_usages )
 {
     const std::string linebreak = "\n";
@@ -445,8 +449,8 @@ std::string vehicle::print_fuel_indicator( map &here, const itype_id &fuel_type,
         {60, "E.··/.F"},
         {80, "E.··./F"}
     };
-    int cap = fuel_capacity( here, fuel_type );
-    int f_left = fuel_left( here, fuel_type );
+    int cap = veh_self.fuel_capacity( here, fuel_type );
+    int f_left = veh_self.fuel_left( here, fuel_type );
     nc_color f_color = item::find_type( fuel_type )->color;
     int pct_amount = cap > 0 ? f_left * 99 / cap : 0;
     auto fuel_string = fuel_indicator.rbegin();
@@ -473,11 +477,11 @@ std::string vehicle::print_fuel_indicator( map &here, const itype_id &fuel_type,
     int rate = 0;
     std::string units;
     if( fuel_data != fuel_usages.end() ) {
-        rate = consumption_per_hour( fuel_type, fuel_data->second );
+        rate = ccb::domains::vehicles::fuel::consumption_per_hour( veh_self,  fuel_type, fuel_data->second );
         units = _( "mL" );
     }
     if( fuel_type == itype_battery ) {
-        rate += power_to_energy_bat( net_battery_charge_rate( here,/* include_reactors = */ true ),
+        rate += ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  veh_self.net_battery_charge_rate( here,/* include_reactors = */ true ),
                                      1_hours );
         units = _( "kJ" );
     }
@@ -566,11 +570,11 @@ void vehicle_ui::print_fuel_indicator( vehicle &veh, map &here, const catacurses
         int rate = 0;
         std::string units;
         if( fuel_data != fuel_usages.end() ) {
-            rate = veh.consumption_per_hour( fuel_type, fuel_data->second );
+            rate = ccb::domains::vehicles::fuel::consumption_per_hour( veh,  fuel_type, fuel_data->second );
             units = _( "mL" );
         }
         if( fuel_type == itype_battery ) {
-            rate += veh.power_to_energy_bat( veh.net_battery_charge_rate( here,/* include_reactors = */ true ),
+            rate += ccb::domains::vehicles::power_grid::power_to_energy_bat( veh,  veh.net_battery_charge_rate( here,/* include_reactors = */ true ),
                                              1_hours );
             units = _( "kJ" );
         }
@@ -616,7 +620,7 @@ void vehicle_ui::print_speed_gauge( const vehicle &veh, map &here, const catacur
     }
 
     // Color is based on how much vehicle is straining beyond its safe velocity
-    const float strain = veh.strain( here );
+    const float strain = ccb::domains::vehicles::kinematics::strain( veh,  here );
     nc_color col_vel = strain <= 0 ? c_light_blue :
                        ( strain <= 0.2 ? c_yellow :
                          ( strain <= 0.4 ? c_light_red : c_red ) );

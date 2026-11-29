@@ -30,6 +30,11 @@ namespace Pickup
 struct selection;
 } // namespace Pickup
 
+namespace ccb::sim
+{
+class WorldMutationLog;
+} // namespace ccb::sim
+
 namespace cata_mp
 {
 enum class melee_action;
@@ -454,6 +459,7 @@ void set_last_host_action_label( const std::string &label );
 // intermediate tile instead of teleporting to the final position.  No-op
 // when not hosting.
 void host_broadcast_vehicle_step();
+void host_broadcast_vehicle_step( const ccb::sim::WorldMutationLog &mutation_log );
 
 // Server only: broadcast the full remote_player_state after a successful host
 // action (handle_action returned acted=true).  Mirrors srv_emit_ack's

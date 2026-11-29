@@ -42,6 +42,8 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_collision.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 #define dbg(x) DebugLog((x),D_MAP_GEN) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -371,7 +373,7 @@ vehicle *map::add_vehicle( const vproto_id &type, const tripoint_bub_ms &p,
     veh->place_spawn_items( *this );
     veh->face.init( dir );
     veh->turn_dir = dir;
-    veh->precalc_mounts( 0, dir, point_rel_ms::zero );
+    ccb::domains::vehicles::topology::precalc_mounts( *(veh),  0, dir, point_rel_ms::zero );
 
     std::unique_ptr<vehicle> placed_vehicle_up =
         ccb::domains::maps::add_vehicle_to_map( *this,  std::move( veh ), merge_wrecks );
@@ -462,9 +464,9 @@ std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self,
                     const point_rel_ms source_point = parts_to_move.front()->mount;
                     for( const vehicle_part *vp : parts_to_move ) {
                         const vpart_info &vpi = vp->info();
-                        const ret_val<void> valid_mount = first_veh->can_mount( target_point, vpi );
+                        const ret_val<void> valid_mount = ccb::domains::vehicles::topology::can_mount( *(first_veh),  target_point, vpi );
                         if( valid_mount.success() ) {
-                            first_veh->install_part( map_self, target_point, vehicle_part( *vp ) );
+                            ccb::domains::vehicles::topology::install_part( *(first_veh),  map_self, target_point, vehicle_part( *vp ) );
                         }
                     }
 
@@ -478,21 +480,21 @@ std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self,
                     for( int index = parts_in_square.size() - 1; index >= 0; index-- ) {
                         vehicle_part &vp = veh_to_add->part( parts_in_square[index] );
                         if( handler_ptr ) {
-                            veh_to_add->remove_part( vp, *handler_ptr );
+                            ccb::domains::vehicles::topology::remove_part( *(veh_to_add),  vp, *handler_ptr );
                         } else {
-                            veh_to_add->remove_part( vp );
+                            ccb::domains::vehicles::topology::remove_part( *(veh_to_add),  vp );
                         }
                         parts_to_check.insert( parts_in_square[index] );
                     }
-                    veh_to_add->find_and_split_vehicles( map_self, parts_to_check );
+                    ccb::domains::vehicles::topology::find_and_split_vehicles( *(veh_to_add),  map_self, parts_to_check );
                 }
             }
 
             if( did_merge ) {
-                first_veh->smash( map_self );
+                ccb::domains::vehicles::collision::smash( *(first_veh),  map_self );
                 std::unique_ptr<vehicle> new_veh = ccb::domains::maps::add_vehicle_to_map( map_self,  std::move( veh_to_add ), true );
                 if( new_veh != nullptr ) {
-                    new_veh->smash( map_self );
+                    ccb::domains::vehicles::collision::smash( *(new_veh),  map_self );
                     return new_veh;
                 }
                 return nullptr;
@@ -513,7 +515,7 @@ std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self,
     }
 
     if( needs_smashing ) {
-        veh_to_add->smash( map_self );
+        ccb::domains::vehicles::collision::smash( *(veh_to_add),  map_self );
     }
 
     veh_to_add->refresh();

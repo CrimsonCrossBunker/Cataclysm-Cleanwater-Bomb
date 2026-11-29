@@ -43,6 +43,9 @@
 #include "vpart_position.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/vehicles/vehicle_autopilot_planner.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 /*
  * This file contains code that allows a vehicle to be driven by an in-game character (most
@@ -705,13 +708,13 @@ vehicle_profile vehicle::autodrive_controller::compute_profile( map &here,
     tileray tdir( to_angle( facing ) );
     ret.tdir = tdir;
     std::map<int, std::pair<int, int>> extent_map;
-    const point_rel_ms pivot = driven_veh.pivot_point( here );
+    const point_rel_ms pivot = ccb::domains::vehicles::kinematics::pivot_point( driven_veh,  here );
     for( const vehicle_part &part : driven_veh.parts ) {
         if( part.removed ) {
             continue;
         }
         tripoint_rel_ms pos;
-        driven_veh.coord_translate( tdir, pivot, part.mount, pos );
+        ccb::domains::vehicles::topology::coord_translate( driven_veh,  tdir, pivot, part.mount, pos );
         if( extent_map.find( pos.y() ) == extent_map.end() ) {
             extent_map[pos.y()] = {pos.x(), pos.x()};
         } else {
@@ -734,7 +737,7 @@ vehicle_profile vehicle::autodrive_controller::compute_profile( map &here,
         const int radius = ( diameter + 1 ) / 2;
         if( radius > 0 ) {
             tripoint_rel_ms pos;
-            driven_veh.coord_translate( tdir, pivot, part.mount, pos );
+            ccb::domains::vehicles::topology::coord_translate( driven_veh,  tdir, pivot, part.mount, pos );
             for( tripoint_rel_ms pt : points_in_radius( pos, radius ) ) {
                 ret.occupied_zone.emplace_back( pt.xy().raw() );
             }
@@ -997,9 +1000,9 @@ void vehicle::autodrive_controller::precompute_data( map &here )
         data.next_next_omt = next_next_omt;
 
         // initialize car and driver properties
-        data.land_ok = driven_veh.valid_wheel_config( here );
+        data.land_ok = ccb::domains::vehicles::kinematics::valid_wheel_config( driven_veh,  here );
         data.water_ok = driven_veh.can_float( here );
-        data.is_flying = driven_veh.is_aircraft( here ) && driven_veh.is_flying_in_air();
+        data.is_flying = ccb::domains::vehicles::kinematics::is_aircraft( driven_veh,  here ) && driven_veh.is_flying_in_air();
         data.air_ok = data.is_flying;
         data.max_cautious_speed_tps = std::min(
                                           data.is_flying ? MAX_AIR_SPEED_TPS : MAX_CAUTIOUS_SPEED_TPS,
@@ -1255,7 +1258,7 @@ collision_check_result vehicle::autodrive_controller::check_collision_zone( map 
     if( turn_dir != to_orientation( tdir.dir() ) ) {
         tdir = profile.tdir;
     }
-    const int speed = std::min( driven_veh.velocity + driven_veh.current_acceleration( here ),
+    const int speed = std::min( driven_veh.velocity + ccb::domains::vehicles::kinematics::current_acceleration( driven_veh,  here ),
                                 driven_veh.cruise_velocity );
     const int speed_tps = speed / VMIPH_PER_TPS;
     std::unordered_set<point_rel_ms> collision_zone;
@@ -1386,30 +1389,30 @@ std::optional<navigation_step> vehicle::autodrive_controller::compute_next_step(
     return data.path.back();
 }
 
-std::vector<std::tuple<point_rel_ms, int, std::string>> vehicle::get_debug_overlay_data() const
+std::vector<std::tuple<point_rel_ms, int, std::string>> ccb::domains::vehicles::autopilot::get_debug_overlay_data( const vehicle &veh_self )
 {
     using ccb::legacy_frontends::menus::autodrive_overlay_color;
     using ccb::legacy_frontends::menus::autodrive_overlay_color_code;
     static const std::vector<std::string> debug_what = { "valid_position", "omt" };
     std::vector<std::tuple<point_rel_ms, int, std::string>> ret;
-    ret.reserve( collision_check_points.size() );
+    ret.reserve( veh_self.collision_check_points.size() );
 
-    const tripoint_abs_ms veh_pos = pos_abs();
-    if( autodrive_local_target != tripoint_abs_ms::zero ) {
-        ret.emplace_back( ( autodrive_local_target - veh_pos ).xy(),
+    const tripoint_abs_ms veh_pos = veh_self.pos_abs();
+    if( veh_self.autodrive_local_target != tripoint_abs_ms::zero ) {
+        ret.emplace_back( ( veh_self.autodrive_local_target - veh_pos ).xy(),
                           autodrive_overlay_color_code( autodrive_overlay_color::red ), "T" );
     }
-    for( const point_abs_ms &pt_elem : collision_check_points ) {
+    for( const point_abs_ms &pt_elem : veh_self.collision_check_points ) {
         ret.emplace_back( pt_elem - veh_pos.xy(),
                           autodrive_overlay_color_code( autodrive_overlay_color::yellow ), "C" );
     }
 
-    if( !active_autodrive_controller ) {
+    if( !veh_self.active_autodrive_controller ) {
         return ret;
     }
-    const auto_navigation_data &data = active_autodrive_controller->get_data();
+    const auto_navigation_data &data = veh_self.active_autodrive_controller->get_data();
 
-    const orientation dir = to_orientation( face.dir() );
+    const orientation dir = to_orientation( veh_self.face.dir() );
     for( const std::string &debug_str : debug_what ) {
         if( debug_str == "profiles" ) {
             const vehicle_profile &profile = data.profile( dir );
@@ -1480,17 +1483,17 @@ std::vector<std::tuple<point_rel_ms, int, std::string>> vehicle::get_debug_overl
     return ret;
 }
 
-autodrive_result vehicle::do_autodrive( map &here, Character &driver )
+autodrive_result ccb::domains::vehicles::autopilot::do_autodrive( vehicle &veh_self,  map &here, Character &driver )
 {
-    if( !is_autodriving ) {
+    if( !veh_self.is_autodriving ) {
         return autodrive_result::abort;
     }
-    if( !player_in_control( here, driver ) || skidding ) {
+    if( !veh_self.player_in_control( here, driver ) || veh_self.skidding ) {
         driver.add_msg_if_player( m_warning, _( "You lose control as the vehicle starts skidding." ) );
-        stop_autodriving( false );
+        ccb::domains::vehicles::autopilot::stop_autodriving( veh_self,  false );
         return autodrive_result::abort;
     }
-    const tripoint_abs_ms veh_pos = pos_abs();
+    const tripoint_abs_ms veh_pos = veh_self.pos_abs();
     const tripoint_abs_omt veh_omt = project_to<coords::omt>( veh_pos );
     std::vector<tripoint_abs_omt> &omt_path = driver.mind().omt_path;
     // following code finds the last overmap path tile matched to the vehicle coordinates
@@ -1507,58 +1510,58 @@ autodrive_result vehicle::do_autodrive( map &here, Character &driver )
         }
     }
     if( omt_path.empty() ) {
-        stop_autodriving( false );
+        ccb::domains::vehicles::autopilot::stop_autodriving( veh_self,  false );
         return autodrive_result::finished;
     }
-    if( !active_autodrive_controller ) {
-        active_autodrive_controller = std::make_shared<autodrive_controller>( *this, driver );
+    if( !veh_self.active_autodrive_controller ) {
+        veh_self.active_autodrive_controller = std::make_shared<vehicle::autodrive_controller>( veh_self, driver );
     }
-    if( &active_autodrive_controller->get_driver() != &driver ) {
+    if( &veh_self.active_autodrive_controller->get_driver() != &driver ) {
         debugmsg( "Driver changed while auto-driving" );
-        stop_autodriving();
+        ccb::domains::vehicles::autopilot::stop_autodriving( veh_self );
         return autodrive_result::abort;
     }
-    active_autodrive_controller->check_safe_speed( here );
-    std::optional<navigation_step> next_step = active_autodrive_controller->compute_next_step( here );
+    veh_self.active_autodrive_controller->check_safe_speed( here );
+    std::optional<navigation_step> next_step = veh_self.active_autodrive_controller->compute_next_step( here );
     if( !next_step ) {
         // message handles pathfinding failure either due to obstacles or inability to see
         driver.add_msg_if_player( m_warning, _( "Can't see a path forward." ) );
-        stop_autodriving( false );
+        ccb::domains::vehicles::autopilot::stop_autodriving( veh_self,  false );
         return autodrive_result::abort;
     }
     if( next_step->pos.xy() != veh_pos.xy() ) {
         debugmsg( "compute_next_step returned an invalid result" );
-        stop_autodriving();
+        ccb::domains::vehicles::autopilot::stop_autodriving( veh_self );
         return autodrive_result::abort;
     }
-    if( next_step->target_speed_tps == 0 && velocity == 0 ) {
-        stop_autodriving( false );
+    if( next_step->target_speed_tps == 0 && veh_self.velocity == 0 ) {
+        ccb::domains::vehicles::autopilot::stop_autodriving( veh_self,  false );
         return autodrive_result::finished;
     }
-    cruise_velocity = next_step->target_speed_tps * VMIPH_PER_TPS;
+    veh_self.cruise_velocity = next_step->target_speed_tps * VMIPH_PER_TPS;
 
     // check for collisions before we steer, since steering may end our turn
     // which would cause the vehicle to move and maybe crash
-    switch( active_autodrive_controller->check_collision_zone( here, next_step->steering_dir ) ) {
+    switch( veh_self.active_autodrive_controller->check_collision_zone( here, next_step->steering_dir ) ) {
         case collision_check_result::no_visibility:
             driver.add_msg_if_player( m_warning, _( "You can't see anything in front of your vehicle!" ) );
-            stop_autodriving();
+            ccb::domains::vehicles::autopilot::stop_autodriving( veh_self );
             return autodrive_result::abort;
         case collision_check_result::close_obstacle:
             driver.add_msg_if_player( m_warning, _( "You're about to crash into something!" ) );
-            stop_autodriving( false );
+            ccb::domains::vehicles::autopilot::stop_autodriving( veh_self,  false );
             return autodrive_result::abort;
         case collision_check_result::slow_down:
-            active_autodrive_controller->reduce_speed();
-            if( cruise_velocity > VMIPH_PER_TPS ) {
-                cruise_velocity = VMIPH_PER_TPS;
+            veh_self.active_autodrive_controller->reduce_speed();
+            if( veh_self.cruise_velocity > VMIPH_PER_TPS ) {
+                veh_self.cruise_velocity = VMIPH_PER_TPS;
             }
             break;
         case collision_check_result::ok:
             break;
     }
 
-    int turn_delta = orientation_diff( next_step->steering_dir, to_orientation( turn_dir ) );
+    int turn_delta = orientation_diff( next_step->steering_dir, to_orientation( veh_self.turn_dir ) );
     // pldrive() does not handle steering multiple times in one call correctly
     // call it multiple times, matching how a player controls the vehicle
     for( int i = 0; i < std::abs( turn_delta ); i++ ) {
@@ -1567,7 +1570,7 @@ autodrive_result vehicle::do_autodrive( map &here, Character &driver )
             // nothing we can do about it now, hope we don't crash!
             break;
         }
-        pldrive( here, driver, signum( turn_delta ), 0 );
+        ccb::domains::vehicles::kinematics::pldrive( veh_self,  here, driver, signum( turn_delta ), 0 );
     }
     // Don't do anything else below; the driver's turn may be over (moves <= 0) so
     // any extra actions would be "cheating".
@@ -1575,20 +1578,20 @@ autodrive_result vehicle::do_autodrive( map &here, Character &driver )
     return autodrive_result::ok;
 }
 
-void vehicle::stop_autodriving( bool apply_brakes )
+void ccb::domains::vehicles::autopilot::stop_autodriving( vehicle &veh_self,  bool apply_brakes )
 {
-    if( !is_autodriving && !is_patrolling && !is_following ) {
+    if( !veh_self.is_autodriving && !veh_self.is_patrolling && !veh_self.is_following ) {
         return;
     }
     if( apply_brakes ) {
-        cruise_velocity = 0;
+        veh_self.cruise_velocity = 0;
     }
-    is_autodriving = false;
-    is_patrolling = false;
-    is_following = false;
-    following_character.reset();
-    autopilot_on = false;
-    autodrive_local_target = tripoint_abs_ms::zero;
-    collision_check_points.clear();
-    active_autodrive_controller.reset();
+    veh_self.is_autodriving = false;
+    veh_self.is_patrolling = false;
+    veh_self.is_following = false;
+    veh_self.following_character.reset();
+    veh_self.autopilot_on = false;
+    veh_self.autodrive_local_target = tripoint_abs_ms::zero;
+    veh_self.collision_check_points.clear();
+    veh_self.active_autodrive_controller.reset();
 }

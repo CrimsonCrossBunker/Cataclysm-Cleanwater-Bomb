@@ -50,6 +50,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 
 namespace ccb::domains::movement
 {
@@ -559,7 +560,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
             diff.y() += diff.y() < 0 ? -2 : ( diff.y() > 0 ? 2 : 0 );
             who.body_state().mounted_creature->shove_vehicle( dest_loc + diff.xy(), dest_loc );
         } else if( who.capabilities().requires_prompts && vp_there &&
-                   vp_there->vehicle().part_has_lock( vp_there->part_index() ) ) {
+                   ccb::domains::vehicles::interaction::part_has_lock( vp_there->vehicle(),  vp_there->part_index() ) ) {
             if( doors::can_unlock_door( here, who, dest_loc ) ) {
                 doors::unlock_door( here, who, dest_loc );
             } else {

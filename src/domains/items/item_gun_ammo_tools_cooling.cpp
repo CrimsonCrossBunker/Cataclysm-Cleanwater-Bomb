@@ -86,6 +86,7 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 static const ammotype ammo_battery( "battery" );
 static const fault_id fault_overheat_safety( "fault_overheat_safety" );
@@ -148,7 +149,7 @@ int ccb::domains::items::charge_linked_batteries( item &item_self,  vehicle &lin
 
         if( short_time_passed ) {
             // Single charge - subtract one from source, roll against efficiency to add one to destination
-            int deficit = linked_veh.discharge_battery( here, 1, true );
+            int deficit = ccb::domains::vehicles::power_grid::discharge_battery( linked_veh,  here, 1, true );
             if( deficit == 0 && rng_float( 0.0, 1.0 ) <= ccb::domains::items::link( item_self ).efficiency ) {
                 charge_target->ammo_set( itype_battery, charge_target->ammo_remaining() + 1 );
             }
@@ -160,7 +161,7 @@ int ccb::domains::items::charge_linked_batteries( item &item_self,  vehicle &lin
                 static_cast<int>( turns_elapsed * 1.0f / ccb::domains::items::link( item_self ).charge_interval );
             int required_charges = static_cast<int>( wanted_charges / ccb::domains::items::link( item_self ).efficiency );
             int spent_charges = std::min( { possible_transfer, available_charges, required_charges } );
-            int deficit = linked_veh.discharge_battery( here, spent_charges, true );
+            int deficit = ccb::domains::vehicles::power_grid::discharge_battery( linked_veh,  here, spent_charges, true );
             int actual_spent = spent_charges - deficit;
             // Avoid rounding error on full charge
             int received_charges = actual_spent >= required_charges
@@ -184,7 +185,7 @@ int ccb::domains::items::charge_linked_batteries( item &item_self,  vehicle &lin
             // Single charge - subtract one from source, roll against efficiency to add one to destination
             charge_target->ammo_set( itype_battery, charge_target->ammo_remaining() - 1 );
             if( rng_float( 0.0, 1.0 ) <= ccb::domains::items::link( item_self ).efficiency ) {
-                int surplus = linked_veh.charge_battery( here, 1, true );
+                int surplus = ccb::domains::vehicles::power_grid::charge_battery( linked_veh,  here, 1, true );
                 if( surplus != 0 ) {
                     // Battery couldn't accept the charge, refund it
                     charge_target->ammo_set( itype_battery, charge_target->ammo_remaining() + 1 );
@@ -203,7 +204,7 @@ int ccb::domains::items::charge_linked_batteries( item &item_self,  vehicle &lin
                                    ? wanted_charges
                                    : static_cast<int>( spent_charges * ccb::domains::items::link( item_self ).efficiency );
 
-            int surplus = linked_veh.charge_battery( here, received_charges, true );
+            int surplus = ccb::domains::vehicles::power_grid::charge_battery( linked_veh,  here, received_charges, true );
             int actual_received = received_charges - surplus;
             // Only deduct from source what was actually accepted (accounting for efficiency)
             int actual_spent = actual_received == wanted_charges
