@@ -17,6 +17,7 @@
 #include <string_view>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 #include "cata_path.h"
@@ -825,7 +826,7 @@ struct wide_bridge_span {
         const double alignment = std::abs( stroke.east * east + stroke.south * south );
         const point offset = at( ( low + high ) / 2 ) - route.begin;
         const double along_route = offset.x * stroke.east + offset.y * stroke.south;
-        const double reach = ( high - low ) / 2.0 + road_span;
+        const double reach = ( high - low ) / 2.0 + std::max( low_approach, high_approach ) + road_span;
         return alignment > 0.995 &&
                along_route >= -reach && along_route <= stroke.length + reach &&
                std::abs( offset.y * stroke.east - offset.x * stroke.south ) < stroke.half_width;
@@ -1053,14 +1054,9 @@ std::optional<std::size_t> dominant_urban_city( point_abs_omt tile )
     return best;
 }
 
-bool urban_viaduct_mode( point_abs_omt tile, const highway_stroke &stroke )
+bool urban_viaduct_for_city( std::size_t city_index, bool vertical )
 {
-    const std::optional<std::size_t> city = dominant_urban_city( tile );
-    if( !city ) {
-        return false;
-    }
-    const bool vertical = std::abs( stroke.south ) > std::abs( stroke.east );
-    const bool ns_elevated = ( street_hash( static_cast<std::uint32_t>( *city ) * 0x9e3779b1U ^
+    const bool ns_elevated = ( street_hash( static_cast<std::uint32_t>( city_index ) * 0x9e3779b1U ^
                                             0x517cc1b7U ) & 1U ) != 0;
     return vertical ? ns_elevated : !ns_elevated;
 }
@@ -1209,7 +1205,8 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
     };
 
     // Track continuous elevated viaduct intervals along controlled-access urban corridors so
-    // urban highways stay consistently either elevated or flat across cities instead of bobbing.
+    // urban highways stay consistently either elevated or flat across cities instead of bobbing,
+    // and place z=0 <-> z=1 transition ramps cleanly on straight runs clear of angled bends.
     constexpr double viaduct_grade = 0.055;
     constexpr double viaduct_ramp = 5.0 / viaduct_grade;
     constexpr double max_viaduct_chunk = 60.0 * road_span;
@@ -1218,45 +1215,125 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
         double low;
         double high;
     };
-    std::vector<viaduct_interval> viaducts;
-    const auto continues_elevated_at = [&]( std::size_t seg_idx, point end_pt,
-                                            const highway_stroke & st ) {
-        const point_abs_omt end_tile = project_to<coords::omt>( point_abs_ms( end_pt ) );
-        if( !in_urban_footprint( end_tile, 2 ) ) {
-            return false;
+    struct seg_link {
+        std::size_t other;
+        bool aligned;
+        bool touches_other_begin;
+    };
+    std::vector<highway_stroke> mapped_strokes( mapped_count );
+    std::vector<std::vector<seg_link>> links_begin( mapped_count );
+    std::vector<std::vector<seg_link>> links_end( mapped_count );
+    for( std::size_t i = 0; i < mapped_count; ++i ) {
+        mapped_strokes[i] = make_highway_stroke( routes[i] );
+    }
+    for( std::size_t i = 0; i < mapped_count; ++i ) {
+        if( !routes[i].controlled_access || mapped_strokes[i].length < 1.0 ) {
+            continue;
         }
-        for( std::size_t k = 0; k < mapped_count; ++k ) {
-            if( k == seg_idx || !routes[k].controlled_access ) {
+        for( std::size_t k = i + 1; k < mapped_count; ++k ) {
+            if( !routes[k].controlled_access || mapped_strokes[k].length < 1.0 ) {
                 continue;
             }
-            const double d0 = std::hypot( routes[k].begin.x - end_pt.x, routes[k].begin.y - end_pt.y );
-            const double d1 = std::hypot( routes[k].end.x - end_pt.x, routes[k].end.y - end_pt.y );
-            if( std::min( d0, d1 ) > 8.0 ) {
-                continue;
+            const bool aligned = std::abs( mapped_strokes[i].east * mapped_strokes[k].east +
+                                           mapped_strokes[i].south * mapped_strokes[k].south ) > 0.995;
+            struct ep_pair {
+                bool i_begin;
+                bool k_begin;
+                double dist;
+            };
+            const std::array<ep_pair, 4> pairs{{
+                { true, true, std::hypot( routes[i].begin.x - routes[k].begin.x, routes[i].begin.y - routes[k].begin.y ) },
+                { true, false, std::hypot( routes[i].begin.x - routes[k].end.x, routes[i].begin.y - routes[k].end.y ) },
+                { false, true, std::hypot( routes[i].end.x - routes[k].begin.x, routes[i].end.y - routes[k].begin.y ) },
+                { false, false, std::hypot( routes[i].end.x - routes[k].end.x, routes[i].end.y - routes[k].end.y ) }
+            }};
+            const auto best = std::min_element( pairs.begin(), pairs.end(),
+            []( const ep_pair & a, const ep_pair & b ) {
+                return a.dist < b.dist;
+            } );
+            if( best->dist <= 20.0 ) {
+                ( best->i_begin ? links_begin[i] : links_end[i] ).push_back( { k, aligned, best->k_begin } );
+                ( best->k_begin ? links_begin[k] : links_end[k] ).push_back( { i, aligned, best->i_begin } );
             }
-            const highway_stroke other = make_highway_stroke( routes[k] );
-            if( urban_viaduct_mode( end_tile, other ) ) {
-                return true;
-            }
-            if( std::abs( st.east * other.east + st.south * other.south ) > 0.7 &&
-                urban_viaduct_mode( end_tile, st ) ) {
+        }
+    }
+
+    // Group smoothly connected freeway segments per dominant city so a single highway bends
+    // around 45 degrees inside a city without flipping between flat and elevated.
+    std::map<std::pair<std::size_t, std::size_t>, bool> chain_city_elevated;
+    const auto route_touches_city = [&]( std::size_t idx, std::size_t city_idx ) {
+        const highway_stroke &st = mapped_strokes[idx];
+        const int check_steps = std::max( 1, static_cast<int>( std::ceil( st.length / ( road_span / 2.0 ) ) ) );
+        for( int s = 0; s <= check_steps; ++s ) {
+            const double along = std::min( s * ( road_span / 2.0 ), st.length );
+            const point pt = routes[idx].begin + point( std::lround( along * st.east ),
+                             std::lround( along * st.south ) );
+            const point_abs_omt tile = project_to<coords::omt>( point_abs_ms( pt ) );
+            if( in_urban_footprint( tile, 4 ) && dominant_urban_city( tile ) == city_idx ) {
                 return true;
             }
         }
         return false;
     };
+    const auto corridor_elevated_at = [&]( std::size_t idx, point_abs_omt tile ) {
+        const std::optional<std::size_t> city = dominant_urban_city( tile );
+        if( !city ) {
+            return false;
+        }
+        const auto cached = chain_city_elevated.find( { idx, *city } );
+        if( cached != chain_city_elevated.end() ) {
+            return cached->second;
+        }
+        std::vector<std::size_t> comp{ idx };
+        std::unordered_set<std::size_t> visited{ idx };
+        for( std::size_t cur = 0; cur < comp.size(); ++cur ) {
+            const std::size_t u = comp[cur];
+            const highway_stroke &su = mapped_strokes[u];
+            const auto explore = [&]( const std::vector<seg_link> &adj ) {
+                for( const seg_link &lk : adj ) {
+                    if( visited.count( lk.other ) ) {
+                        continue;
+                    }
+                    const highway_stroke &sv = mapped_strokes[lk.other];
+                    if( std::abs( su.east * sv.east + su.south * sv.south ) > 0.5 &&
+                        route_touches_city( lk.other, *city ) ) {
+                        visited.insert( lk.other );
+                        comp.push_back( lk.other );
+                    }
+                }
+            };
+            explore( links_begin[u] );
+            explore( links_end[u] );
+        }
+        std::sort( comp.begin(), comp.end(), [&]( std::size_t a_idx, std::size_t b_idx ) {
+            return std::tie( routes[a_idx].begin, routes[a_idx].end ) <
+                   std::tie( routes[b_idx].begin, routes[b_idx].end );
+        } );
+        double sum_dx = 0.0;
+        double sum_dy = 0.0;
+        for( std::size_t member : comp ) {
+            const double dx = routes[member].end.x - routes[member].begin.x;
+            const double dy = routes[member].end.y - routes[member].begin.y;
+            const double sign = ( sum_dx * dx + sum_dy * dy < 0.0 ) ? -1.0 : 1.0;
+            sum_dx += sign * dx;
+            sum_dy += sign * dy;
+        }
+        const bool elevated = urban_viaduct_for_city( *city, std::abs( sum_dy ) > std::abs( sum_dx ) );
+        for( std::size_t member : comp ) {
+            chain_city_elevated[{ member, *city }] = elevated;
+        }
+        return elevated;
+    };
+
+    std::vector<std::vector<std::pair<double, double>>> seg_intervals( mapped_count );
     for( std::size_t i = 0; i < mapped_count; ++i ) {
         const wide_route &route = routes[i];
-        if( !route.controlled_access ) {
-            continue;
-        }
-        const highway_stroke stroke = make_highway_stroke( route );
-        if( stroke.length < 1.0 ) {
+        const highway_stroke &stroke = mapped_strokes[i];
+        if( !route.controlled_access || stroke.length < 1.0 ) {
             continue;
         }
         constexpr double step_len = road_span / 2.0;
         const int steps = std::max( 1, static_cast<int>( std::ceil( stroke.length / step_len ) ) );
-        std::vector<std::pair<double, double>> intervals;
         bool inside = false;
         double run_start = 0.0;
         int gap_steps = 0;
@@ -1265,8 +1342,7 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
             const point pt = route.begin + point( std::lround( along * stroke.east ),
                                                   std::lround( along * stroke.south ) );
             const point_abs_omt tile = project_to<coords::omt>( point_abs_ms( pt ) );
-            const bool active = in_urban_footprint( tile, 2 ) &&
-                                urban_viaduct_mode( tile, stroke );
+            const bool active = in_urban_footprint( tile, 2 ) && corridor_elevated_at( i, tile );
             if( active ) {
                 if( !inside ) {
                     inside = true;
@@ -1278,24 +1354,86 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
                 if( gap_steps > 6 ) {
                     const double run_end = std::max( run_start, ( s - gap_steps ) * step_len );
                     if( run_end - run_start >= 4.0 * road_span ) {
-                        intervals.emplace_back( run_start, run_end );
+                        seg_intervals[i].emplace_back( run_start, run_end );
                     }
                     inside = false;
                 }
             }
         }
         if( inside ) {
-            const double run_end = stroke.length;
-            if( run_end - run_start >= 2.0 * road_span ||
-                continues_elevated_at( i, route.begin, stroke ) ||
-                continues_elevated_at( i, route.end, stroke ) ) {
-                intervals.emplace_back( run_start, run_end );
+            seg_intervals[i].emplace_back( run_start, stroke.length );
+        }
+    }
+
+    const auto endpoint_has_deck = [&]( std::size_t idx, bool at_begin ) {
+        const double len = mapped_strokes[idx].length;
+        for( const auto &iv : seg_intervals[idx] ) {
+            if( at_begin ? ( iv.first <= 1.0 ) : ( iv.second >= len - 1.0 ) ) {
+                return true;
             }
         }
-        for( const auto &iv : intervals ) {
-            const bool cont_low = iv.first <= 1.0 && continues_elevated_at( i, route.begin, stroke );
-            const bool cont_high = iv.second >= stroke.length - 1.0 &&
-                                   continues_elevated_at( i, route.end, stroke );
+        return false;
+    };
+    const auto continues_elevated_at = [&]( std::size_t idx, bool at_begin ) {
+        const auto &adj = at_begin ? links_begin[idx] : links_end[idx];
+        return std::any_of( adj.begin(), adj.end(), [&]( const seg_link & lk ) {
+            return endpoint_has_deck( lk.other, lk.touches_other_begin );
+        } );
+    };
+    const auto has_angled_neighbor = [&]( std::size_t idx, bool at_begin ) {
+        const auto &adj = at_begin ? links_begin[idx] : links_end[idx];
+        return std::any_of( adj.begin(), adj.end(), []( const seg_link & lk ) {
+            return !lk.aligned;
+        } );
+    };
+
+    for( int pass = 0; pass < 4; ++pass ) {
+        bool changed = false;
+        for( std::size_t i = 0; i < mapped_count; ++i ) {
+            if( seg_intervals[i].empty() ) {
+                continue;
+            }
+            const highway_stroke &stroke = mapped_strokes[i];
+            const double bend_margin = viaduct_ramp + stroke.half_width + highway_shoulder + road_span;
+            const bool cont_beg = continues_elevated_at( i, true );
+            const bool cont_end = continues_elevated_at( i, false );
+            const bool angled_beg = has_angled_neighbor( i, true );
+            const bool angled_end = has_angled_neighbor( i, false );
+            std::vector<std::pair<double, double>> kept;
+            for( auto iv : seg_intervals[i] ) {
+                const auto orig = iv;
+                const bool at_beg = iv.first <= 1.0 && cont_beg;
+                const bool at_end = iv.second >= stroke.length - 1.0 && cont_end;
+                if( !at_beg && angled_beg && iv.first < bend_margin ) {
+                    iv.first = bend_margin;
+                }
+                if( !at_end && angled_end && iv.second > stroke.length - bend_margin ) {
+                    iv.second = stroke.length - bend_margin;
+                }
+                const double min_len = ( at_beg || at_end ) ? road_span : 2.0 * road_span;
+                if( iv.second - iv.first >= min_len ) {
+                    kept.push_back( iv );
+                    if( std::abs( iv.first - orig.first ) > 0.5 || std::abs( iv.second - orig.second ) > 0.5 ) {
+                        changed = true;
+                    }
+                } else {
+                    changed = true;
+                }
+            }
+            seg_intervals[i] = std::move( kept );
+        }
+        if( !changed ) {
+            break;
+        }
+    }
+
+    std::vector<viaduct_interval> viaducts;
+    for( std::size_t i = 0; i < mapped_count; ++i ) {
+        const wide_route &route = routes[i];
+        const highway_stroke &stroke = mapped_strokes[i];
+        for( const auto &iv : seg_intervals[i] ) {
+            const bool cont_low = iv.first <= 1.0 && continues_elevated_at( i, true );
+            const bool cont_high = iv.second >= stroke.length - 1.0 && continues_elevated_at( i, false );
             const double miter_pad = stroke.half_width + highway_shoulder;
             const double base_low = cont_low ? -miter_pad : iv.first;
             const double base_high = cont_high ? stroke.length + miter_pad : iv.second;
@@ -1335,14 +1473,17 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
         }
     }
     const auto covered_by_viaduct = [&]( std::size_t route_idx, point p, double extra_margin = 0.0 ) {
-        const highway_stroke &st = make_highway_stroke( routes[route_idx] );
+        const highway_stroke &st = mapped_strokes[route_idx];
         const double stn = p.x * st.east + p.y * st.south;
         for( const viaduct_interval &v : viaducts ) {
             if( v.route_idx != route_idx ) {
                 continue;
             }
-            if( stn >= v.low - viaduct_ramp * 0.5 - extra_margin &&
-                stn <= v.high + viaduct_ramp * 0.5 + extra_margin ) {
+            const double low_bound = extra_margin > 0.0 ?
+                                     ( v.low - viaduct_ramp * 0.5 - extra_margin ) : ( v.low + 4.0 );
+            const double high_bound = extra_margin > 0.0 ?
+                                      ( v.high + viaduct_ramp * 0.5 + extra_margin ) : ( v.high - 4.0 );
+            if( stn >= low_bound && stn <= high_bound ) {
                 return true;
             }
         }
