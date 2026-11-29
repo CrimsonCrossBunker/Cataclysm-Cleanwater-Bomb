@@ -112,6 +112,7 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/map/map_vehicle_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -297,7 +298,7 @@ void vehicle::unboard_all( map &here ) const
 {
     std::vector < int > bp = boarded_parts();
     for( const int &i : bp ) {
-        here.unboard_vehicle( bub_part_pos( here, i ) );
+        ccb::domains::maps::unboard_vehicle( here,  bub_part_pos( here, i ) );
     }
 }
 

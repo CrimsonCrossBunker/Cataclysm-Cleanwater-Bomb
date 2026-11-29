@@ -138,6 +138,7 @@
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const bionic_id bio_lighter( "bio_lighter" );
 static const efftype_id effect_sleep( "sleep" );
@@ -182,7 +183,7 @@ bool query_pick( Character &who, const tripoint_bub_ms &target )
     }
 
     map &here = get_map();
-    const harvest_id harvest = here.get_harvest( target );
+    const harvest_id harvest = ccb::domains::maps::get_harvest( here,  target );
     if( harvest.is_null() || harvest->empty() ) {
         who.add_msg_if_player( m_info,
                                _( "Nothing can be harvested from this plant in current season." ) );

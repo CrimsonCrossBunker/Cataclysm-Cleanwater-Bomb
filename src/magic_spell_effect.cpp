@@ -84,6 +84,10 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_world_ops.h"
 
 class translation;
 
@@ -213,7 +217,7 @@ static void swap_pos( Creature &caster, const tripoint_bub_ms &target )
 
     //update map in case a monster swapped positions with the player
     Character &you = get_player_character();
-    here.vertical_shift( you.posz() );
+    ccb::domains::maps::vertical_shift( here,  you.posz() );
     g->update_map( you );
 }
 
@@ -591,7 +595,7 @@ static void damage_targets( const spell &sp, Creature &caster,
         }
         sp.make_sound( target, caster );
         sp.create_field( target, caster );
-        if( sp.has_flag( spell_flag::IGNITE_FLAMMABLE ) && here.is_flammable( target ) ) {
+        if( sp.has_flag( spell_flag::IGNITE_FLAMMABLE ) && ccb::domains::maps::is_flammable( here,  target ) ) {
             here.add_field( target, fd_fire, 1, 10_minutes );
 
             Character &player_character = get_player_character();
@@ -743,7 +747,7 @@ void spell_effect::attack( const spell &sp, Creature &caster, const tripoint_bub
                 continue;
             }
             // the bash already makes noise, so no need for spell::make_sound()
-            here.bash( potential_target, sp.damage( caster ) * bash_scaling,
+            ccb::domains::maps::bash( here,  potential_target, sp.damage( caster ) * bash_scaling,
                        sp.has_flag( spell_flag::SILENT ) );
         }
     }
@@ -930,7 +934,7 @@ static void move_field( map &here, const tripoint_bub_ms &from, const tripoint_b
     }
     for( const std::pair<const field_type_id, int> &fd : moving_fields ) {
         here.remove_field( from, fd.first );
-        here.set_field_intensity( to, fd.first, fd.second );
+        ccb::domains::maps::set_field_intensity( here,  to, fd.first, fd.second );
     }
 }
 
@@ -1486,7 +1490,7 @@ void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
         }
 
         // Synchronize before reading / mutating the authoritative effective growth time.
-        here.grow_plant( tile );
+        ccb::domains::maps::grow_plant( here,  tile );
 
         item *synced_seed = iexamine::get_seed_at( here, tile );
         if( synced_seed == nullptr ) {
@@ -1516,7 +1520,7 @@ void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
                 growth_multiplier, crop_growth_speed );
 
         // Apply any stage advances immediately.
-        here.grow_plant( tile );
+        ccb::domains::maps::grow_plant( here,  tile );
 
         // Re-fetch the seed in case grow_plant / EOCs moved or removed it.
         synced_seed = iexamine::get_seed_at( here, tile );
@@ -1930,7 +1934,7 @@ void spell_effect::bash( const spell &sp, Creature &caster, const tripoint_bub_m
             continue;
         }
         // the bash already makes noise, so no need for spell::make_sound()
-        here.bash( potential_target, sp.damage( caster ), sp.has_flag( spell_flag::SILENT ) );
+        ccb::domains::maps::bash( here,  potential_target, sp.damage( caster ), sp.has_flag( spell_flag::SILENT ) );
     }
 }
 
@@ -1959,7 +1963,7 @@ void spell_effect::dash( const spell &sp, Creature &caster, const tripoint_bub_m
         if( is_local_player ) {
             const tripoint_bub_ms next = here.get_bub( step );
             if( !here.inbounds( next ) ||
-                !here.valid_move( here.get_bub( last_reached ), next, false, true ) ||
+                !ccb::domains::maps::valid_move( here,  here.get_bub( last_reached ), next, false, true ) ||
                 creatures.creature_at( next ) ) {
                 break;
             } else if( last_reached != source_abs ) {

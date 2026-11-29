@@ -18,6 +18,7 @@
 #include "vpart_position.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_items_ops.h"
 
 namespace arc_furnace
 {
@@ -130,7 +131,7 @@ bool finish( Character &who, map &here, const completion &choice )
         return false;
     }
     item result( carbide, calendar::turn, charges );
-    item &placed = here.add_item_unprocessed( tile, std::move( result ) );
+    item &placed = ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( result ) );
     if( placed.is_null() ) {
         return false;
     }

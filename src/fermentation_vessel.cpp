@@ -26,6 +26,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_items_ops.h"
 
 namespace fermentation_vessel
 {
@@ -132,7 +133,7 @@ bool deposit( Character &who, map &here, const tripoint_bub_ms &pos, const vesse
             batch->charges += amount;
         } else {
             item input( source->typeId(), calendar::turn_zero, amount );
-            item &placed = here.add_item_unprocessed( pos, std::move( input ), true );
+            item &placed = ccb::domains::maps::add_item_unprocessed( here,  pos, std::move( input ), true );
             if( placed.is_null() ) {
                 break;
             }
@@ -223,7 +224,7 @@ bool finish_batch( Character &who, map &here, const tripoint_bub_ms &pos, const 
         ccb::domains::items::set_itype_variant( product,  result.second );
         if( product.made_of_from_type( phase_id::LIQUID ) ) {
             product.charges = static_cast<int>( quantity );
-            item &placed = here.add_item_unprocessed( pos, std::move( product ), true );
+            item &placed = ccb::domains::maps::add_item_unprocessed( here,  pos, std::move( product ), true );
             if( placed.is_null() ) {
                 for( item *staged : stored ) {
                     here.i_rem( pos, staged );
@@ -402,7 +403,7 @@ bool execute( Character &who, map &here, const command &request )
                    batch->is_compostable() && collect_gas( who, *batch );
         case operation::recover:
             if( batch && !batch->made_of_from_type( phase_id::LIQUID ) && !accepts( vessel, *batch ) ) {
-                return here.unload_furniture_item( item_location( map_cursor( position ), batch ), who ) > 0;
+                return ccb::domains::maps::unload_furniture_item( here,  item_location( map_cursor( position ), batch ), who ) > 0;
             }
             return !open && !batch && here.i_at( pos ).empty() && here.furn_set( pos, type->open );
         case operation::drain: {

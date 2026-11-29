@@ -48,6 +48,7 @@
 #include "submap.h"  // IWYU pragma: keep
 #include "thread_pool.h"
 #include "type_id.h"
+#include "domains/map/map_vision_ops.h"
 
 class Character;
 
@@ -657,7 +658,7 @@ creature_tracker::reachability_zones &creature_tracker::zones_for( map &terrain 
     if( !zones || zones->window.get() != &terrain ) {
         zones = std::make_unique<reachability_zones>();
         zones->window = terrain.get_context_reference();
-        terrain.build_map_cache( terrain.get_abs_sub().z(), true );
+        ccb::domains::maps::build_map_cache( terrain,  terrain.get_abs_sub().z(), true );
         fill_passability_bitmap( terrain, zones->passable );
     }
     return *zones;
@@ -758,7 +759,7 @@ void creature_tracker::flood_fill_zone( const Creature &origin, map &here,
 
             auto check_location_passable_down = [loc, this]( const maptile & mt, const ter_t & ter ) {
                 return ( ( ter.movecost != 0 && mt.get_furn_t().movecost >= 0 ) ||
-                         here.is_transparent_wo_fields( loc ) ) &&
+                         ccb::domains::maps::is_transparent_wo_fields( here,  loc ) ) &&
                        ( ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
                          ter.has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) );
             };

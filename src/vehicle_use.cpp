@@ -99,6 +99,10 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 
@@ -744,7 +748,7 @@ void vehicle::crash_terrain_around( map &here )
         if( crush_target.z() != -OVERMAP_LAYERS ) {
             velocity = 0;
             cruise_velocity = 0;
-            here.destroy( crush_target );
+            ccb::domains::maps::destroy( here,  crush_target );
             if( &here == &reality_bubble() ) { // TODO: Make sound handling map aware
                 sounds::sound( crush_target, 500, sounds::sound_t::combat, _( "Clanggggg!" ), false,
                                "smash_success", "hit_vehicle" );
@@ -875,7 +879,7 @@ void vehicle::operate_reaper( map &here )
         const units::volume max_pickup_volume = info.size / 20;
         item *original = iexamine::get_seed_at( here, position );
         const int64_t seed_identity = original ? original->uid().get_value() : 0;
-        here.grow_plant( position, operation.actor() );
+        ccb::domains::maps::grow_plant( here,  position, operation.actor() );
         if( !operation.valid() ) {
             return;
         }
@@ -903,7 +907,7 @@ void vehicle::operate_reaper( map &here )
         std::vector<item_location> products;
         for( item &value : iexamine::get_harvest_items(
                  *seed_snapshot.type, plant_count, seed_count, false ) ) {
-            item &stored = here.add_item_unprocessed( position, std::move( value ) );
+            item &stored = ccb::domains::maps::add_item_unprocessed( here,  position, std::move( value ) );
             if( !stored.is_null() ) {
                 products.emplace_back( map_cursor( tool.position ), &stored );
             }
@@ -945,7 +949,7 @@ void vehicle::operate_reaper( map &here )
                 continue;
             }
             item_location placed;
-            here.settle_item_on_ground( position, product, operation.actor(), &placed );
+            ccb::domains::maps::settle_item_on_ground( here,  position, product, operation.actor(), &placed );
             if( !operation.valid() ) {
                 return;
             }
@@ -1088,7 +1092,7 @@ void vehicle::operate_scoop( map &here )
             parts_points.push_back( current );
         }
         for( const tripoint_bub_ms &position : parts_points ) {
-            here.mop_spills( position );
+            ccb::domains::maps::mop_spills( here,  position );
             if( !here.has_items( position ) ) {
                 continue;
             }
@@ -1301,7 +1305,7 @@ void vehicle::open_or_close( map &here, const int part_index, const bool opening
 
     coeff_air_changed = true;
     coeff_air_dirty = true;
-    here.on_vehicle_opening_changed( *this, part_location );
+    ccb::domains::maps::on_vehicle_opening_changed( here,  *this, part_location );
 }
 
 /**

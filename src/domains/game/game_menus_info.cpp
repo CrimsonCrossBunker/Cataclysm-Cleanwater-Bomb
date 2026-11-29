@@ -122,6 +122,7 @@
 #include "weather.h"
 #include "worldfactory.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -443,7 +444,7 @@ ccb::internal::game_split::collect_climb_down_options( Character &you,
     std::vector<ccb::internal::game_split::climb_down_option_entry> entries;
     map &here = get_map();
 
-    if( !here.valid_move( you.pos_bub(), examp, false, true ) ) {
+    if( !ccb::domains::maps::valid_move( here,  you.pos_bub(), examp, false, true ) ) {
         return entries;
     }
 

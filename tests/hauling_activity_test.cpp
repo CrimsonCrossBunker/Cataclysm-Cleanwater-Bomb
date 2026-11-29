@@ -16,6 +16,7 @@
 #include "point.h"
 #include "type_id.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const itype_id itype_test_rock( "test_rock" );
 
@@ -31,7 +32,7 @@ TEST_CASE( "hauling_keeps_one_location_per_item", "[activity][hauling]" )
     const item_location location( map_cursor( pos ), &rock );
 
     you.inventory_state().haul_list = { location, location };
-    CHECK_FALSE( ccb::domains::character::trim_haul_list( you,  here.get_haulable_items( pos ) ) );
+    CHECK_FALSE( ccb::domains::character::trim_haul_list( you,  ccb::domains::maps::get_haulable_items( here,  pos ) ) );
     REQUIRE( you.inventory_state().haul_list.size() == 1 );
     CHECK( you.inventory_state().haul_list.front() == location );
 }
@@ -55,6 +56,6 @@ TEST_CASE( "autohauling_skips_a_target_already_moved", "[activity][hauling]" )
     CHECK( capture_debugmsg_during( [&]() {
         activity.do_turn( you );
     } ).empty() );
-    CHECK( here.get_haulable_items( src ).empty() );
-    CHECK( here.get_haulable_items( dest ).size() == 1 );
+    CHECK( ccb::domains::maps::get_haulable_items( here,  src ).empty() );
+    CHECK( ccb::domains::maps::get_haulable_items( here,  dest ).size() == 1 );
 }

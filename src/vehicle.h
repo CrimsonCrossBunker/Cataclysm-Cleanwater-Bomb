@@ -54,6 +54,7 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 // IWYU pragma: no_forward_declare npc // behind unique_ptr
 class Character;
@@ -2716,7 +2717,7 @@ class DefaultRemovePartHandler : public RemovePartHandler
         ~DefaultRemovePartHandler() override = default;
 
         void unboard( map *here, const tripoint_bub_ms &loc ) override {
-            here->unboard_vehicle( loc );
+            ccb::domains::maps::unboard_vehicle( *(here),  loc );
         }
         void add_item_or_charges( map *here, const tripoint_bub_ms &loc, item it,
                                   bool /*permit_oob*/ ) override {

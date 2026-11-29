@@ -46,6 +46,9 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
 
 int chopping_work_moves( Character &who, const item &tool )
 {
@@ -197,7 +200,7 @@ void chop_logs_activity_actor::finish( player_activity &act, Character &who )
 { itype_id( "stick_long" ), sticks }, { itype_id( "splinter" ), splinters }
        } ) {
         for( int i = 0; i < entry.second; ++i ) {
-            item &stored = here.add_item_unprocessed( position, item( entry.first, calendar::turn ) );
+            item &stored = ccb::domains::maps::add_item_unprocessed( here,  position, item( entry.first, calendar::turn ) );
             if( !stored.is_null() ) {
                 results.emplace_back( map_cursor( position ), &stored );
             }
@@ -213,7 +216,7 @@ void chop_logs_activity_actor::finish( player_activity &act, Character &who )
             return;
         }
         if( result ) {
-            here.transfer_item_or_charges( position, result, item( *result ), who, 1, true );
+            ccb::domains::maps::transfer_item_or_charges( here,  position, result, item( *result ), who, 1, true );
         }
     }
     if( lifetime && context ) {
@@ -311,11 +314,11 @@ void chop_tree_activity_actor::finish( player_activity &act, Character &who )
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     act.set_to_null();
-    here.cut_down_tree( position, falling );
+    ccb::domains::maps::cut_down_tree( here,  position, falling );
     if( !context ) {
         return;
     }
-    here.collapse_at( position, false, true, false );
+    ccb::domains::maps::collapse_at( here,  position, false, true, false );
     if( !context ) {
         return;
     }
@@ -522,7 +525,7 @@ void chop_planks_activity_actor::finish( player_activity &act, Character &who )
             // Retain spawn_item's native migrations, container, variation and
             // degradation randomization, but defer its placement/drop effects.
             if( auto prepared = here.prepare_spawn_item( position, entry.first, 0, calendar::turn ) ) {
-                item &stored = here.add_item_unprocessed( position, std::move( *prepared ) );
+                item &stored = ccb::domains::maps::add_item_unprocessed( here,  position, std::move( *prepared ) );
                 if( !stored.is_null() ) {
                     results.emplace_back( map_cursor( position ), &stored );
                 }
@@ -537,7 +540,7 @@ void chop_planks_activity_actor::finish( player_activity &act, Character &who )
             return;
         }
         if( result ) {
-            here.transfer_item_or_charges( position, result, item( *result ), who, 1, true );
+            ccb::domains::maps::transfer_item_or_charges( here,  position, result, item( *result ), who, 1, true );
         }
     }
     if( !lifetime || !context ) {

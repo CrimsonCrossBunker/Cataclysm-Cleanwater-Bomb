@@ -2,6 +2,9 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const efftype_id effect_dazed( "dazed" );
 static const efftype_id effect_deaf( "deaf" );
@@ -22,7 +25,7 @@ bool mattack::eat_crop( monster *z )
     map &here = get_map();
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         // Synchronize before deciding whether this crop is edible.
-        here.grow_plant( p );
+        ccb::domains::maps::grow_plant( here,  p );
         if( here.has_flag( ter_furn_flag::TFLAG_PLANT, p ) &&
             ( iexamine::is_plant_harvestable( here, p ) ||
               iexamine::is_plant_mature( here, p ) ) && one_in( num_targets ) ) {
@@ -257,7 +260,7 @@ bool mattack::graze( monster *z )
             return true;
         }
         if( here.has_flag( ter_furn_flag::TFLAG_GRAZABLE, p ) ) {
-            here.ter_set( p, here.get_ter_transforms_into( p ) );
+            here.ter_set( p, ccb::domains::maps::get_ter_transforms_into( here,  p ) );
             //Calorie amount is based on the "grass" dummy item, as with the grazer mutation.
             return true;
         }
@@ -275,10 +278,10 @@ bool mattack::browse( monster *z )
             continue;
         }
         if( here.has_flag( ter_furn_flag::TFLAG_BROWSABLE, p ) ) {
-            const harvest_id harvest = here.get_harvest( p );
+            const harvest_id harvest = ccb::domains::maps::get_harvest( here,  p );
             if( !harvest.is_null() || !harvest->empty() ) {
                 add_msg_if_player_sees( *z, _( "The %1s eats from the %2s." ), z->name(), here.tername( p ) );
-                here.ter_set( p, here.get_ter_transforms_into( p ) );
+                here.ter_set( p, ccb::domains::maps::get_ter_transforms_into( here,  p ) );
                 //Calorie amount is based on the "underbrush" dummy item, as with the grazer mutation.
                 return true;
             }
@@ -361,7 +364,7 @@ bool mattack::shriek_stun( monster *z )
         }
         // Affect the target
         // Small bash to every square, silent to not flood message box
-        here.bash( cone, 4, true );
+        ccb::domains::maps::bash( here,  cone, 4, true );
 
         // If a monster is there, chance for stun
         Creature *target = creatures.creature_at( cone );

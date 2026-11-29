@@ -25,6 +25,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const activity_id ACT_CONSUME( "ACT_CONSUME" );
 static const itype_id itype_battery( "battery" );
@@ -295,12 +296,12 @@ void fire_start_activity_actor::do_turn( player_activity &act, Character &who )
     const tripoint_bub_ms where = here.get_bub( fire_placement );
     const furn_id furniture = here.furn( where );
     if( !charcoal_kiln::is_idle( furniture ) && !smoking_rack::is_idle( furniture ) &&
-        !here.is_flammable( where ) ) {
+        !ccb::domains::maps::is_flammable( here,  where ) ) {
         try_fuel_fire( who, where );
         if( !still_working() ) {
             return;
         }
-        if( !validate( who ) || !here.is_flammable( where ) ) {
+        if( !validate( who ) || !ccb::domains::maps::is_flammable( here,  where ) ) {
             who.add_msg_if_player( m_info, here.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, where ) ||
                                    here.has_flag_ter( ter_furn_flag::TFLAG_SHALLOW_WATER, where ) ?
                                    _( "You can't light a fire on water." ) : _( "There's nothing to light there." ) );
@@ -384,7 +385,7 @@ void fire_start_activity_actor::finish( player_activity &act, Character &who )
         kind = firestarter_actor::start_type::KILN;
         ready = charcoal_kiln::prepare( who, here, position );
     } else {
-        ready = here.is_flammable( position );
+        ready = ccb::domains::maps::is_flammable( here,  position );
     }
     if( !ready ) {
         act.set_to_null();

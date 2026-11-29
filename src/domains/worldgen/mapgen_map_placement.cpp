@@ -38,6 +38,10 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_world_ops.h"
 
 #define dbg(x) DebugLog((x),D_MAP_GEN) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -150,7 +154,7 @@ void map::place_vending( const tripoint_bub_ms &p, const item_group_id &type, bo
     }
     if( lootable &&
         !one_in( std::max( to_days<int>( calendar::turn - calendar::start_of_cataclysm ), 0 ) + 4 ) ) {
-        bash( p, 9999 );
+        ccb::domains::maps::bash( *this,  p, 9999 );
         for( const tripoint_bub_ms &loc : points_in_radius( p, 1 ) ) {
             if( one_in( 4 ) ) {
                 spawn_item( loc, itype_glass_shard, rng( 1, 25 ) );
@@ -237,7 +241,7 @@ std::vector<item *> map::place_items(
             };
 
             for( const item &itm : item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate ) ) {
-                const float item_cat_spawn_rate = std::max( 0.0f, item_category_spawn_rate( itm ) );
+                const float item_cat_spawn_rate = std::max( 0.0f, ccb::domains::maps::item_category_spawn_rate( *this,  itm ) );
                 if( item_cat_spawn_rate == 0.0f ) {
                     continue;
                 } else if( item_cat_spawn_rate < 1.0f ) {
@@ -293,13 +297,13 @@ std::vector<item *> map::place_items(
     return res;
 }
 
-std::vector<item *> map::put_items_from_loc( const item_group_id &group_id,
+std::vector<item *> ccb::domains::maps::put_items_from_loc( map &map_self,  const item_group_id &group_id,
         const tripoint_bub_ms &p,
         const time_point &turn )
 {
     const std::vector<item> items =
         item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate );
-    return spawn_items( p, items );
+    return map_self.spawn_items( p, items );
 }
 
 void map::add_spawn( const MonsterGroupResult &spawn_details, const tripoint_bub_ms &p )
@@ -318,7 +322,7 @@ void map::add_spawn(
     const mtype_id &type, int count, const tripoint_bub_ms &p, bool friendly, int faction_id,
     int mission_id, const std::optional<std::string> &name, const spawn_data &data )
 {
-    if( p.x() < 0 || p.x() >= SEEX * my_MAPSIZE || p.y() < 0 || p.y() >= SEEY * my_MAPSIZE ) {
+    if( p.x() < 0 || p.x() >= SEEX * grid_view_.mapsize() || p.y() < 0 || p.y() >= SEEY * grid_view_.mapsize() ) {
         debugmsg( "Out of bounds add_spawn(%s, %d, %d, %d)", type.c_str(), count, p.x(), p.y() );
         return;
     }
@@ -370,7 +374,7 @@ vehicle *map::add_vehicle( const vproto_id &type, const tripoint_bub_ms &p,
     veh->precalc_mounts( 0, dir, point_rel_ms::zero );
 
     std::unique_ptr<vehicle> placed_vehicle_up =
-        add_vehicle_to_map( std::move( veh ), merge_wrecks );
+        ccb::domains::maps::add_vehicle_to_map( *this,  std::move( veh ), merge_wrecks );
     vehicle *placed_vehicle = placed_vehicle_up.get();
 
     if( placed_vehicle != nullptr ) {
@@ -382,20 +386,20 @@ vehicle *map::add_vehicle( const vproto_id &type, const tripoint_bub_ms &p,
         }
         place_on_submap->ensure_nonuniform();
         place_on_submap->vehicles.push_back( std::move( placed_vehicle_up ) );
-        invalidate_max_populated_zlev( p.z() );
+        ccb::domains::maps::invalidate_max_populated_zlev( *this,  p.z() );
 
         level_cache &ch = get_cache( placed_vehicle->sm_pos.z() );
         ch.vehicle_list.insert( placed_vehicle );
-        add_vehicle_to_cache( placed_vehicle );
+        ccb::domains::maps::add_vehicle_to_cache( *this,  placed_vehicle );
 
-        rebuild_vehicle_level_caches();
+        ccb::domains::maps::rebuild_vehicle_level_caches( *this );
         set_pathfinding_cache_dirty( p.z() );
         placed_vehicle->place_zones( *this );
     }
     return placed_vehicle;
 }
 
-std::unique_ptr<vehicle> map::add_vehicle_to_map(
+std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self, 
     std::unique_ptr<vehicle> veh_to_add, const bool merge_wrecks )
 {
     std::vector<int> frame_indices = veh_to_add->all_parts_at_location( vpart_location_structure );
@@ -404,22 +408,22 @@ std::unique_ptr<vehicle> map::add_vehicle_to_map(
 
     for( std::vector<int>::const_iterator part = frame_indices.begin();
          part != frame_indices.end(); part++ ) {
-        const tripoint_bub_ms p = veh_to_add->bub_part_pos( *this, *part );
+        const tripoint_bub_ms p = veh_to_add->bub_part_pos( map_self, *part );
 
         if( veh_to_add->part( *part ).is_fake ) {
             continue;
         }
-        if( has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, p ) && !can_float ) {
+        if( map_self.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, p ) && !can_float ) {
             return nullptr;
         }
 
         if( veh_to_add->type == vehicle_prototype_shopping_cart ) {
-            if( veh_at( p ) || impassable( p ) ) {
+            if( map_self.veh_at( p ) || map_self.impassable( p ) ) {
                 return nullptr;
             }
         }
 
-        vehicle *const first_veh = veh_pointer_or_null( veh_at( p ) );
+        vehicle *const first_veh = veh_pointer_or_null( map_self.veh_at( p ) );
         if( first_veh != nullptr && first_veh->type != vehicle_prototype_shopping_cart ) {
             if( !merge_wrecks ) {
                 return nullptr;
@@ -441,7 +445,7 @@ std::unique_ptr<vehicle> map::add_vehicle_to_map(
                     if( first_veh_parts.empty() || first_veh_parts.front()->is_fake ) {
                         continue;
                     }
-                    if( !inbounds( map_pos ) ) {
+                    if( !map_self.inbounds( map_pos ) ) {
                         debugmsg( "Existing vehicle %s (%s; origin %s; rot %g) and "
                                   "new vehicle %s (%s; origin %s; rot %g) "
                                   "out of map bounds at %s",
@@ -451,7 +455,7 @@ std::unique_ptr<vehicle> map::add_vehicle_to_map(
                                   veh_to_add->name, veh_to_add->type.str(),
                                   veh_to_add->pos_abs().to_string(),
                                   to_degrees( veh_to_add->turn_dir ),
-                                  get_bub( map_pos ).to_string() );
+                                  map_self.get_bub( map_pos ).to_string() );
                     }
                     did_merge = true;
                     const point_rel_ms target_point = first_veh_parts.front()->mount;
@@ -460,13 +464,13 @@ std::unique_ptr<vehicle> map::add_vehicle_to_map(
                         const vpart_info &vpi = vp->info();
                         const ret_val<void> valid_mount = first_veh->can_mount( target_point, vpi );
                         if( valid_mount.success() ) {
-                            first_veh->install_part( *this, target_point, vehicle_part( *vp ) );
+                            first_veh->install_part( map_self, target_point, vehicle_part( *vp ) );
                         }
                     }
 
                     if( !handler_ptr ) {
-                        if( !g || &reality_bubble() != this ) {
-                            handler_ptr = std::make_unique<MapgenRemovePartHandler>( *this );
+                        if( !g || &reality_bubble() != (&map_self) ) {
+                            handler_ptr = std::make_unique<MapgenRemovePartHandler>( map_self );
                         }
                     }
                     std::vector<int> parts_in_square = veh_to_add->parts_at_relative( source_point, true );
@@ -480,27 +484,27 @@ std::unique_ptr<vehicle> map::add_vehicle_to_map(
                         }
                         parts_to_check.insert( parts_in_square[index] );
                     }
-                    veh_to_add->find_and_split_vehicles( *this, parts_to_check );
+                    veh_to_add->find_and_split_vehicles( map_self, parts_to_check );
                 }
             }
 
             if( did_merge ) {
-                first_veh->smash( *this );
-                std::unique_ptr<vehicle> new_veh = add_vehicle_to_map( std::move( veh_to_add ), true );
+                first_veh->smash( map_self );
+                std::unique_ptr<vehicle> new_veh = ccb::domains::maps::add_vehicle_to_map( map_self,  std::move( veh_to_add ), true );
                 if( new_veh != nullptr ) {
-                    new_veh->smash( *this );
+                    new_veh->smash( map_self );
                     return new_veh;
                 }
                 return nullptr;
             }
-        } else if( impassable( p ) ) {
+        } else if( map_self.impassable( p ) ) {
             if( !merge_wrecks ) {
                 return nullptr;
             }
 
-            destroy( p, true );
+            ccb::domains::maps::destroy( map_self,  p, true );
 
-            if( impassable( p ) ) {
+            if( map_self.impassable( p ) ) {
                 return nullptr;
             }
 
@@ -509,7 +513,7 @@ std::unique_ptr<vehicle> map::add_vehicle_to_map(
     }
 
     if( needs_smashing ) {
-        veh_to_add->smash( *this );
+        veh_to_add->smash( map_self );
     }
 
     veh_to_add->refresh();

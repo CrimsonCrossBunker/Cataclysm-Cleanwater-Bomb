@@ -40,6 +40,8 @@
 #include "weakpoint.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const anatomy_id anatomy_human_anatomy( "human_anatomy" );
 static const damage_type_id damage_acid( "acid" );
@@ -110,8 +112,8 @@ bool Creature::is_adjacent( const Creature *target, const bool allow_z_levels ) 
     const tripoint_bub_ms up = target_above ? target->pos_bub() : pos_bub();
     const tripoint_bub_ms down = target_above ? pos_bub() : target->pos_bub();
     const tripoint_bub_ms above{ down.xy(), up.z()};
-    return ( !here.has_floor( up ) || here.ter( up )->has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) ) &&
-           ( !here.has_floor( above ) || here.ter( above )->has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) );
+    return ( !ccb::domains::maps::has_floor( here,  up ) || here.ter( up )->has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) ) &&
+           ( !ccb::domains::maps::has_floor( here,  above ) || here.ter( above )->has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) );
 }
 
 float Creature::get_crit_factor( const bodypart_id &bp ) const
@@ -397,8 +399,8 @@ bool Creature::stumble_invis( const Creature &player, const bool stumblemsg )
     }
     add_effect( effect_stumbled_into_invisible, 6_seconds );
     // Mark last known location, or extend duration if exists
-    if( here.has_field_at( player.pos_bub( here ), field_fd_last_known ) ) {
-        here.set_field_age( player.pos_bub( here ), field_fd_last_known, 0_seconds );
+    if( ccb::domains::maps::has_field_at( here,  player.pos_bub( here ), field_fd_last_known ) ) {
+        ccb::domains::maps::set_field_age( here,  player.pos_bub( here ), field_fd_last_known, 0_seconds );
     } else {
         here.add_field( player.pos_bub( here ), field_fd_last_known );
     }
@@ -430,7 +432,7 @@ bool Creature::attack_air( const tripoint_bub_ms &p )
 
     // Chance to remove last known location
     if( one_in( 2 ) ) {
-        get_map().set_field_intensity( p, field_fd_last_known, 0 );
+        ccb::domains::maps::set_field_intensity( get_map(),  p, field_fd_last_known, 0 );
     }
 
     add_msg_if_player_sees( *this, _( "%s attacks, but there is nothing there!" ),

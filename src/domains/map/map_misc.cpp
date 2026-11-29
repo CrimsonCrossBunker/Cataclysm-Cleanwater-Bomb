@@ -9,7 +9,7 @@ json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS( "TEMPORARY_SHAPESHIFT_NO_HANDS" );
 bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool inside,
                      const bool check_only )
 {
-    if( u.has_effect( effect_incorporeal ) || impassable_field_at( p ) ||
+    if( u.has_effect( effect_incorporeal ) || ccb::domains::maps::impassable_field_at( *this,  p ) ||
         u.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS ) ) {
         return false;
     }
@@ -134,14 +134,14 @@ void map::set_signage( const tripoint_bub_ms &p, const std::string &message )
 }
 
 
-void map::delete_signage( const tripoint_bub_ms &p )
+void ccb::domains::maps::delete_signage( map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return;
     }
 
     point_sm_ms l;
-    submap *const current_submap = unsafe_get_submap_at( p, l );
+    submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to delete signage at (%d,%d) but the submap is not loaded", l.x(), l.y() );
         return;
@@ -151,14 +151,14 @@ void map::delete_signage( const tripoint_bub_ms &p )
 }
 
 
-int map::get_radiation( const tripoint_bub_ms &p ) const
+int ccb::domains::maps::get_radiation( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return 0;
     }
 
     point_sm_ms l;
-    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    const submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to get radiation at (%d,%d) but the submap is not loaded", l.x(), l.y() );
         return 0;
@@ -168,14 +168,14 @@ int map::get_radiation( const tripoint_bub_ms &p ) const
 }
 
 
-void map::set_radiation( const tripoint_bub_ms &p, const int value )
+void ccb::domains::maps::set_radiation( map &map_self,  const tripoint_bub_ms &p, const int value )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return;
     }
 
     point_sm_ms l;
-    submap *const current_submap = unsafe_get_submap_at( p, l );
+    submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to set radiation at (%d,%d,%d) but the submap is not loaded", l.x(), l.y() );
         return;
@@ -185,14 +185,14 @@ void map::set_radiation( const tripoint_bub_ms &p, const int value )
 }
 
 
-void map::adjust_radiation( const tripoint_bub_ms &p, const int delta )
+void ccb::domains::maps::adjust_radiation( map &map_self,  const tripoint_bub_ms &p, const int delta )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return;
     }
 
     point_sm_ms l;
-    submap *const current_submap = unsafe_get_submap_at( p, l );
+    submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to adjust radiation at (%d,%d) but the submap is not loaded", l.x(), l.y() );
         return;
@@ -203,13 +203,13 @@ void map::adjust_radiation( const tripoint_bub_ms &p, const int delta )
 }
 
 
-units::temperature_delta map::get_temperature_mod( const tripoint_bub_ms &p ) const
+units::temperature_delta ccb::domains::maps::get_temperature_mod( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return units::from_kelvin_delta( 0 );
     }
 
-    const submap *const current_submap = unsafe_get_submap_at( p );
+    const submap *const current_submap = map_self.unsafe_get_submap_at( p );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to get temperature at (%d,%d,%d) but the submap is not loaded", p.x(), p.y(),
                   p.z() );
@@ -220,13 +220,13 @@ units::temperature_delta map::get_temperature_mod( const tripoint_bub_ms &p ) co
 }
 
 
-void map::set_temperature_mod( const tripoint_bub_ms &p,
+void ccb::domains::maps::set_temperature_mod( map &map_self,  const tripoint_bub_ms &p,
                                units::temperature_delta new_temperature_mod )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return;
     }
-    submap *const current_submap = unsafe_get_submap_at( p );
+    submap *const current_submap = map_self.unsafe_get_submap_at( p );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to set temperature at (%d,%d,%d) but the submap is not loaded", p.x(), p.y(),
                   p.z() );
@@ -253,9 +253,9 @@ computer *map::computer_at( const tripoint_bub_ms &p )
 }
 
 
-void map::remove_submap_camp( const tripoint_bub_ms &p )
+void ccb::domains::maps::remove_submap_camp( map &map_self,  const tripoint_bub_ms &p )
 {
-    submap *const current_submap = get_submap_at( p );
+    submap *const current_submap = map_self.get_submap_at( p );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to remove camp at (%d,%d,%d) but the submap is not loaded", p.x(), p.y(), p.z() );
         return;
@@ -264,9 +264,9 @@ void map::remove_submap_camp( const tripoint_bub_ms &p )
 }
 
 
-basecamp map::hoist_submap_camp( const tripoint_bub_ms &p )
+basecamp ccb::domains::maps::hoist_submap_camp( map &map_self,  const tripoint_bub_ms &p )
 {
-    submap *const current_submap = get_submap_at( p );
+    submap *const current_submap = map_self.get_submap_at( p );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to hoist camp at (%d,%d,%d) but the submap is not loaded", p.x(), p.y(), p.z() );
         return basecamp();
@@ -288,11 +288,11 @@ void map::add_camp( const tripoint_abs_omt &omt_pos, const std::string &name, bo
 }
 
 
-void map::update_submaps_with_active_items()
+void ccb::domains::maps::update_submaps_with_active_items( map &map_self )
 {
-    std::move( submaps_with_active_items_dirty.begin(), submaps_with_active_items_dirty.end(),
-               std::inserter( submaps_with_active_items, submaps_with_active_items.begin() ) );
-    submaps_with_active_items_dirty.clear();
+    std::move( map_self.indices().submaps_with_active_items_dirty.begin(), map_self.indices().submaps_with_active_items_dirty.end(),
+               std::inserter( map_self.indices().submaps_with_active_items, map_self.indices().submaps_with_active_items.begin() ) );
+    map_self.indices().submaps_with_active_items_dirty.clear();
 }
 
 
@@ -328,14 +328,14 @@ void map::delete_graffiti( const tripoint_bub_ms &p )
 }
 
 
-const std::string &map::graffiti_at( const tripoint_bub_ms &p ) const
+const std::string &ccb::domains::maps::graffiti_at( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         static const std::string empty_string;
         return empty_string;
     }
     point_sm_ms l;
-    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    const submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to get graffiti at (%d,%d) but the submap is not loaded", l.x(), l.y() );
         static const std::string empty_string;
@@ -345,16 +345,33 @@ const std::string &map::graffiti_at( const tripoint_bub_ms &p ) const
 }
 
 
-bool map::has_graffiti_at( const tripoint_bub_ms &p ) const
+bool ccb::domains::maps::has_graffiti_at( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return false;
     }
     point_sm_ms l;
-    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    const submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to get graffiti at (%d,%d) but the submap is not loaded", l.x(), l.y() );
         return false;
     }
     return current_submap->has_graffiti( l );
+}
+
+void ccb::domains::maps::set_radiation( map &map_self, const point_bub_ms &p, const int value )
+{
+    set_radiation( map_self, tripoint_bub_ms( p, map_self.get_abs_sub().z() ), value );
+}
+
+void ccb::domains::maps::adjust_radiation( map &map_self, const point_bub_ms &p, const int delta )
+{
+    adjust_radiation( map_self, tripoint_bub_ms( p, map_self.get_abs_sub().z() ), delta );
+}
+
+void ccb::domains::maps::set_temperature_mod( map &map_self, const point_bub_ms &p,
+        units::temperature_delta new_temperature_mod )
+{
+    set_temperature_mod( map_self, tripoint_bub_ms( p, map_self.get_abs_sub().z() ),
+                         new_temperature_mod );
 }

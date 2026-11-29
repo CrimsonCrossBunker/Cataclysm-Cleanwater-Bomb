@@ -21,6 +21,9 @@
 #include "submap.h"
 #include "type_id.h"
 #include "weather.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const ter_str_id ter_t_grass( "t_grass" );
 static const ter_str_id ter_t_open_air( "t_open_air" );
@@ -42,7 +45,7 @@ void clear_radiation()
     for( int z = -1; z <= OVERMAP_HEIGHT; ++z ) {
         for( int x = 0; x < mapsize; ++x ) {
             for( int y = 0; y < mapsize; ++y ) {
-                here.set_radiation( tripoint_bub_ms{ x, y, z }, 0 );
+                ccb::domains::maps::set_radiation( here,  tripoint_bub_ms{ x, y, z }, 0 );
             }
         }
     }
@@ -63,16 +66,16 @@ void wipe_map_terrain_with_vision( map *target, bool with_vision )
             for( int y = 0; y < mapsize; ++y ) {
                 here.set( tripoint_bub_ms{ x, y, z}, terrain, furn_str_id::NULL_ID() );
                 if( with_vision ) {
-                    here.partial_con_remove( { x, y, z } );
+                    ccb::domains::maps::partial_con_remove( here,  { x, y, z } );
                 } else {
-                    here.partial_con_remove_no_vision_for_testing( { x, y, z } );
+                    ccb::domains::maps::partial_con_remove_no_vision_for_testing( here,  { x, y, z } );
                 }
             }
         }
     }
     clear_vehicles( target );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 }
 
 void clear_creatures()
@@ -169,11 +172,11 @@ void clear_map_with_vision( int zmin, int zmax, bool with_vision )
     clear_npcs();
     wipe_map_terrain_with_vision( nullptr, with_vision );
     clear_creatures();
-    here.clear_traps();
+    ccb::domains::maps::clear_traps( here );
     for( int z = zmin; z <= zmax; ++z ) {
         clear_items( z );
     }
-    here.process_items();
+    ccb::domains::maps::process_items( here );
     clear_basecamps();
     get_weather().snow_depth_map.clear();
     // Set a chunk of overmap passability cache to all passable.

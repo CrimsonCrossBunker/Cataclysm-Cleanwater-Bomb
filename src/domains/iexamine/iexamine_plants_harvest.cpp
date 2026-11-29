@@ -138,6 +138,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const itype_id itype_nectar( "nectar" );
 static const quality_id qual_DIG( "DIG" );
@@ -203,7 +204,7 @@ void iexamine_helper::handle_harvest( Character &you, const itype_id &itemid, bo
     if( ccb::domains::items::has_temperature( value ) ) {
         ccb::domains::items::set_item_temperature( value,  get_weather().get_temperature( you.pos_bub() ) );
     }
-    item &stored = here.add_item_unprocessed( you.pos_bub(), std::move( value ) );
+    item &stored = ccb::domains::maps::add_item_unprocessed( here,  you.pos_bub(), std::move( value ) );
     if( !stored.is_null() ) {
         handle_harvest( you, item_location( map_cursor( you.pos_abs() ), &stored ), force_drop );
     }
@@ -236,7 +237,7 @@ void iexamine_helper::handle_harvest( Character &you, item_location source, bool
         const trinary result = ccb::domains::character::consume( you,  portion );
         source = item_location();
         if( context && result != trinary::ALL ) {
-            item &rest = here.add_item_unprocessed( here.get_bub( origin ), std::move( portion ) );
+            item &rest = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ), std::move( portion ) );
             if( !rest.is_null() ) {
                 source = item_location( map_cursor( origin ), &rest );
             }
@@ -263,7 +264,7 @@ void iexamine_helper::handle_harvest( Character &you, item_location source, bool
         return;
     }
     if( source ) {
-        here.settle_item_on_ground( here.get_bub( origin ), source, &you );
+        ccb::domains::maps::settle_item_on_ground( here,  here.get_bub( origin ), source, &you );
         if( lifetime && context ) {
             you.add_msg_if_player( _( "You harvest and drop: %s." ), name );
             you.add_msg_if_npc( _( "<npcname> harvests and drops: %s." ), name );

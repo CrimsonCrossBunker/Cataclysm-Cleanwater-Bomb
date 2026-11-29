@@ -36,6 +36,7 @@
 #include "uistate.h"
 #include "weather_type.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const itype_id itype_2x4( "2x4" );
 static const itype_id itype_billet_wood( "billet_wood" );
@@ -264,7 +265,7 @@ TEST_CASE( "can_start_craft_ok", "[crafting][gui]" )
     scoped_weather_override weather_clear( WEATHER_CLEAR );
     calendar::turn = calendar::turn_zero + 9_hours + 30_minutes;
     g->reset_light_level();
-    get_map().build_map_cache( 0, false );
+    ccb::domains::maps::build_map_cache( get_map(),  0, false );
 
     const recipe &rec = recipe_cudgel_test_no_tools.obj();
     availability avail( guy, &rec );
@@ -282,7 +283,7 @@ TEST_CASE( "can_start_craft_cannot_craft_no_components", "[crafting][gui]" )
     scoped_weather_override weather_clear( WEATHER_CLEAR );
     calendar::turn = calendar::turn_zero + 9_hours + 30_minutes;
     g->reset_light_level();
-    get_map().build_map_cache( 0, false );
+    ccb::domains::maps::build_map_cache( get_map(),  0, false );
 
     const recipe &rec = recipe_cudgel_test_no_tools.obj();
     availability avail( guy, &rec );
@@ -301,7 +302,7 @@ TEST_CASE( "can_start_craft_cannot_craft_no_primary_skill", "[crafting][gui]" )
     scoped_weather_override weather_clear( WEATHER_CLEAR );
     calendar::turn = calendar::turn_zero + 9_hours + 30_minutes;
     g->reset_light_level();
-    get_map().build_map_cache( 0, false );
+    ccb::domains::maps::build_map_cache( get_map(),  0, false );
 
     const recipe &rec = recipe_cudgel_test_no_tools.obj();
     availability avail( guy, &rec );
@@ -324,7 +325,7 @@ TEST_CASE( "can_start_craft_too_dark", "[crafting][gui]" )
     scoped_weather_override weather_clear( WEATHER_CLEAR );
     calendar::turn = calendar::turn_zero;
     g->reset_light_level();
-    get_map().build_map_cache( 0, false );
+    ccb::domains::maps::build_map_cache( get_map(),  0, false );
 
     const recipe &rec = recipe_cudgel_test_no_tools.obj();
     availability avail( guy, &rec );
@@ -345,7 +346,7 @@ TEST_CASE( "can_start_craft_ok_at_midday", "[crafting][gui]" )
     scoped_weather_override weather_clear( WEATHER_CLEAR );
     calendar::turn = calendar::turn_zero + 9_hours + 30_minutes;
     g->reset_light_level();
-    get_map().build_map_cache( 0, false );
+    ccb::domains::maps::build_map_cache( get_map(),  0, false );
 
     const recipe &rec = recipe_cudgel_test_no_tools.obj();
     availability avail( guy, &rec );

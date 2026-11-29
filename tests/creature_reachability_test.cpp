@@ -33,6 +33,7 @@
 #include "player_helpers.h"
 #include "rng.h"
 #include "type_id.h"
+#include "domains/map/map_vision_ops.h"
 
 static const mtype_id mon_dog( "mon_dog" );
 static const mtype_id mon_zombie( "mon_zombie" );
@@ -71,7 +72,7 @@ std::vector<Creature *> reachable_from( const Creature &origin )
     map &here = get_map();
     for( int z = -1; z <= 1; ++z ) {
         here.invalidate_map_cache( z );
-        here.build_map_cache( z );
+        ccb::domains::maps::build_map_cache( here,  z );
     }
     creature_tracker &tracker = get_creature_tracker();
     tracker.invalidate_reachability_cache();
@@ -352,7 +353,7 @@ BENCHMARK_TEST_CASE( "creature_reachability_zone_collection_benchmark", "[reacha
     REQUIRE( creatures.size() == 759 );
     for( int z = -1; z <= 1; ++z ) {
         here.invalidate_map_cache( z );
-        here.build_map_cache( z );
+        ccb::domains::maps::build_map_cache( here,  z );
     }
     creature_tracker &tracker = get_creature_tracker();
     BENCHMARK( fragmented ? "759 creatures in small isolated zones" :

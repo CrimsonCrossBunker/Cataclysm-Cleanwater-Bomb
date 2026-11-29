@@ -75,6 +75,10 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const ammo_effect_str_id ammo_effect_NULL_SOURCE( "NULL_SOURCE" );
 
@@ -220,7 +224,7 @@ static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, 
     static constexpr std::array<int, 10> z_offset = { 0, 0,  0, 0,  0,  0,  0, 0, 1, -1 };
     const size_t max_index = 10;
 
-    m->bash( p, fire ? power : ( 2 * power ), true, false, false );
+    ccb::domains::maps::bash( *(m),  p, fire ? power : ( 2 * power ), true, false, false );
 
     std::priority_queue< std::pair<float, tripoint_bub_ms>, std::vector< std::pair<float, tripoint_bub_ms> >, pair_greater_cmp_first >
     open;
@@ -257,7 +261,7 @@ static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, 
         int empty_neighbors = 0;
         for( size_t i = 0; i < 8; i++ ) {
             tripoint_bub_ms dest( pt + tripoint_rel_ms( x_offset[i], y_offset[i], z_offset[i] ) );
-            if( closed.count( dest ) == 0 && m->valid_move( pt, dest, false, true ) ) {
+            if( closed.count( dest ) == 0 && ccb::domains::maps::valid_move( *(m),  pt, dest, false, true ) ) {
                 empty_neighbors++;
             }
         }
@@ -279,21 +283,21 @@ static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, 
                                          force / 2;
                 if( z_offset[i] == 0 ) {
                     // Horizontal - no floor bashing
-                    m->bash( dest, bash_force, true, false, false, nullptr, false );
+                    ccb::domains::maps::bash( *(m),  dest, bash_force, true, false, false, nullptr, false );
                 } else if( z_offset[i] > 0 ) {
                     // Should actually bash through the floor first, but that's not really possible yet
-                    m->bash( dest, bash_force, true, false, true, nullptr, false );
-                } else if( !m->valid_move( pt, dest, false, true ) ) {
+                    ccb::domains::maps::bash( *(m),  dest, bash_force, true, false, true, nullptr, false );
+                } else if( !ccb::domains::maps::valid_move( *(m),  pt, dest, false, true ) ) {
                     // Only bash through floor if it doesn't exist
                     // Bash the current tile's floor, not the one's below
-                    m->bash( pt, bash_force, true, false, true, nullptr, false );
+                    ccb::domains::maps::bash( *(m),  pt, bash_force, true, false, true, nullptr, false );
                 }
             }
 
             float next_dist = distance;
             next_dist += ( x_offset[i] == 0 || y_offset[i] == 0 ) ? tile_dist : diag_dist;
             if( z_offset[i] != 0 ) {
-                if( !m->valid_move( pt, dest, false, true ) ) {
+                if( !ccb::domains::maps::valid_move( *(m),  pt, dest, false, true ) ) {
                     continue;
                 }
 
@@ -357,7 +361,7 @@ static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, 
         }
 
         if( m->has_items( pt ) ) {
-            m->smash_items( pt, force, _( "force of the explosion" ) );
+            ccb::domains::maps::smash_items( *(m),  pt, force, _( "force of the explosion" ) );
         }
 
         if( fire ) {
@@ -468,7 +472,7 @@ static std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
     // Need to update shadowcasting to support limiting range without adjusting initial distance.
     const tripoint_range<tripoint_bub_ms> area = m->points_on_zlevel( src.z() );
 
-    m->build_obstacle_cache( area.min(), area.max() + tripoint::south_east, obstacle_cache );
+    ccb::domains::maps::build_obstacle_cache( *(m),  area.min(), area.max() + tripoint::south_east, obstacle_cache );
 
     // Shadowcasting normally ignores the origin square,
     // so apply it manually to catch monsters standing on the explosive.
@@ -532,7 +536,7 @@ static std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
             if( optional_vpart_position vp = m->veh_at( target ) ) {
                 vp->vehicle().damage( *m, vp->part_index(), damage / 10 );
             } else {
-                m->bash( target, damage / 100, true );
+                ccb::domains::maps::bash( *(m),  target, damage / 100, true );
             }
         }
     }
@@ -974,7 +978,7 @@ void emp_blast( const tripoint_bub_ms &p )
                 ccb::domains::items::set_random_fault_of_type( it,  "shorted", true, nullptr );
             }
             //map::make_active adds the item to the active item processing list, so that it can reboot without further interaction
-            here.make_active( loc );
+            ccb::domains::maps::make_active( here,  loc );
         }
     }
     // TODO: Drain NPC energy reserves
@@ -1057,7 +1061,7 @@ void resonance_cascade( const tripoint_bub_ms &p )
                 case 16:
                 case 17:
                 case 18:
-                    here.destroy( dest );
+                    ccb::domains::maps::destroy( here,  dest );
                     break;
                 case 19:
                     explosion( &player_character, dest, rng( 1, 10 ), rng( 0, 1 ) * rng( 0, 6 ), one_in( 4 ) );
@@ -1117,7 +1121,7 @@ void process_explosions()
             }
             const swap_map context( m );
             _make_explosion( &m, ex.source.get(), m.get_bub( ex.pos ), ex.data );
-            m.process_falling();
+            ccb::domains::maps::process_falling( m );
         } else {
             std::optional<swap_map> context;
             if( &get_map() != &terrain ) {

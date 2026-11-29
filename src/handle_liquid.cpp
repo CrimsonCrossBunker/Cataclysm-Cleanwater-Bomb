@@ -55,6 +55,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -165,7 +166,7 @@ static void handle_npc_liquid_impl( item &liquid, Character &who, item_location 
         if( best_idx < 0 ) {
             // No suitable container, spill on the ground
             if( source ) {
-                here.transfer_item_or_charges( char_pos, *source, item( liquid ), who, 1, true );
+                ccb::domains::maps::transfer_item_or_charges( here,  char_pos, *source, item( liquid ), who, 1, true );
                 if( lifetime ) {
                     who.invalidate_weight_carried_cache();
                 }

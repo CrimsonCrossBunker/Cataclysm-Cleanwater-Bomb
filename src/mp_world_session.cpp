@@ -10,6 +10,7 @@
 #include "map.h"
 #include "map_scale_constants.h"
 #include "scent_map.h"
+#include "domains/map/map_world_ops.h"
 
 namespace cata_mp
 {
@@ -144,7 +145,7 @@ void world_session::recenter_region( map &primary, resident_region &region,
         region.scent->shift( project_to<coords::ms>( displacement ) );
     }
     if( terrain.get_abs_sub().z() != center.z() ) {
-        terrain.vertical_shift( center.z() );
+        ccb::domains::maps::vertical_shift( terrain,  center.z() );
         region.scent->reset();
     }
     region.region.set_origin( to_world_coord( terrain.get_abs_sub() ) );

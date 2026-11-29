@@ -89,6 +89,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 
 static const itype_id itype_apparatus( "apparatus" );
@@ -540,7 +541,7 @@ bool ccb::domains::character::has_fire( const Character &char_self,  const int q
 {
     // TODO: Replace this with a "tool produces fire" flag.
 
-    if( get_map().has_nearby_fire( char_self.pos_bub() ) ) {
+    if( ccb::domains::maps::has_nearby_fire( get_map(),  char_self.pos_bub() ) ) {
         return true;
     }
     if( char_self.cache_has_item_with( flag_FIRE ) ) {

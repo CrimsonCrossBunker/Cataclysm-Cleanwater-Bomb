@@ -113,6 +113,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_items_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -272,7 +273,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
 
     //You can't butcher on sealed terrain- you have to smash/shovel/etc it open first
     if( here.has_flag( ter_furn_flag::TFLAG_SEALED, pos ) ) {
-        if( here.sees_some_items( pos, u ) ) {
+        if( ccb::domains::maps::sees_some_items( here,  pos, u ) ) {
             add_msg( m_info, _( "You can't access the items here." ) );
         } else if( factor > INT_MIN || factorD > INT_MIN ) {
             add_msg( m_info, no_corpse_msg );

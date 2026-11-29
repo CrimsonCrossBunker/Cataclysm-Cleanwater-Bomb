@@ -23,6 +23,9 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const vproto_id vehicle_prototype_bicycle( "bicycle" );
 static const vproto_id vehicle_prototype_obstacle_test( "obstacle_test" );
@@ -155,14 +158,14 @@ TEST_CASE( "ensure_fake_parts_enable_on_turn", "[vehicle] [vehicle_fake]" )
             for( int sub_angle = 0; sub_angle < std::round( 90_degrees / vehicles::steer_increment );
                  sub_angle += 1 )  {
                 const units::angle angle = quadrant * 90_degrees + sub_angle * vehicles::steer_increment;
-                here.vehmove();
+                ccb::domains::maps::vehmove( here );
                 validate_part_count( *veh, target_velocity, angle, original_parts, fake_parts,
                                      active_fakes_by_angle.at( sub_angle ) );
                 veh->turn( vehicles::steer_increment );
                 veh->velocity = veh->cruise_velocity;
             }
         }
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
         veh->idle( here, true );
         validate_part_count( *veh, target_velocity, 0_degrees, original_parts, fake_parts,
                              active_fakes_by_angle.at( 0 ) );
@@ -189,7 +192,7 @@ TEST_CASE( "ensure_vehicle_weight_is_constant", "[vehicle] [vehicle_fake]" )
         units::mass initial_weight = veh->total_mass( here );
         WHEN( "The vehicle turns such that it is not perpendicular to a cardinal axis" ) {
             veh->turn( 45_degrees );
-            here.vehmove();
+            ccb::domains::maps::vehmove( here );
             THEN( "The vehicle weight is constant" ) {
                 units::mass turned_weight = veh->total_mass( here );
                 CHECK( initial_weight == turned_weight );
@@ -215,7 +218,7 @@ TEST_CASE( "vehicle_collision_applies_damage_to_fake_parent", "[vehicle] [vehicl
         veh->cruise_velocity = target_velocity;
         veh->velocity = veh->cruise_velocity;
         veh->turn( 45_degrees );
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
 
         WHEN( "A bashable object is placed in the vehicle's path such that it will hit a fake part" ) {
             // we know the mount point of the front right headlight is 2,2
@@ -229,7 +232,7 @@ TEST_CASE( "vehicle_collision_applies_damage_to_fake_parent", "[vehicle] [vehicl
 
             int part_count = veh->parts_at_relative( point_rel_ms( 2, 2 ), true, false ).size();
             THEN( "The collision damage is applied to the fake's parent" ) {
-                here.vehmove();
+                ccb::domains::maps::vehmove( here );
                 std::vector<int> damaged_parts;
                 std::vector<int> damaged_fake_parts;
                 // hitting the boulder should have slowed the vehicle down
@@ -275,7 +278,7 @@ TEST_CASE( "vehicle_to_vehicle_collision", "[vehicle] [vehicle_fake]" )
         const int target_velocity = 50 * 100;
         veh->cruise_velocity = target_velocity;
         veh->velocity = veh->cruise_velocity;
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
         const tripoint_bub_ms global_move = veh->pos_bub( here );
         const tripoint_bub_ms obstacle_point = test_origin + 2 * ( global_move - global_origin );
         vehicle *trg = here.add_vehicle( vehicle_prototype_schoolbus, obstacle_point, 90_degrees, 100,
@@ -293,7 +296,7 @@ TEST_CASE( "vehicle_to_vehicle_collision", "[vehicle] [vehicle_fake]" )
 
                 int moves = 0;
                 while( veh->velocity == target_velocity  && moves < 3 ) {
-                    here.vehmove();
+                    ccb::domains::maps::vehmove( here );
                     moves += 1;
                 }
 
@@ -352,11 +355,11 @@ TEST_CASE( "vehicle_with_fake_obstacle_parts_block_movement", "[vehicle][vehicle
     REQUIRE( veh != nullptr );
     veh->refresh( );
     here.set_seen_cache_dirty( 0 );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     validate_part_count( *veh, 0, 315_degrees, 11, 6, 5 );
     const tripoint_bub_ms src  = { test_origin - point( 2, 0 ) };
     const tripoint_bub_ms dest = { test_origin + point( 2, 0 ) };
-    std::vector<tripoint_bub_ms> route = here.route(
+    std::vector<tripoint_bub_ms> route = ccb::domains::maps::route( here, 
             src, pathfinding_target::point( dest ),
             you.get_pathfinding_settings() );
     REQUIRE( !route.empty() );
@@ -378,7 +381,7 @@ TEST_CASE( "fake_parts_are_opaque", "[vehicle][vehicle_fake]" )
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
     here.set_seen_cache_dirty( 0 );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     CHECK( !you.sees( here, you.pos_bub( here ) + point( 10, 10 ) ) );
 }
 

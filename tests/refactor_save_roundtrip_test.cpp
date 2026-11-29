@@ -63,6 +63,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "lua_platform_runtime.h"
@@ -273,7 +274,7 @@ TEST_CASE( "character_with_vehicle_save_roundtrip_preserves_boarding_and_cargo",
     REQUIRE( seat.has_value() );
     const tripoint_bub_ms seat_bub = seat->pos_bub( here );
     you.setpos( here, seat_bub );
-    here.board_vehicle( seat_bub, &you );
+    ccb::domains::maps::board_vehicle( here,  seat_bub, &you );
     REQUIRE( you.body_state().in_vehicle );
     const tripoint_abs_ms expected_pos = you.pos_abs();
 

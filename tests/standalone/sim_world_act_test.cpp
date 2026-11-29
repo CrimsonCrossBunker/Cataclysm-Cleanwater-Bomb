@@ -16,6 +16,7 @@
 #include "sim/activities/activity_policy.h"
 #include "sim/control/prompt_queue.h"
 #include "sim/crafting/craft_ops.h"
+#include "sim/map/submap_grid_view.h"
 #include "sim/map/tile_ops.h"
 
 namespace
@@ -371,11 +372,81 @@ void test_craft_ops()
     assert( craft_ok.view->recipes[0].recipe_id == "makeshift_bandage" );
 }
 
+void test_submap_grid_view()
+{
+    struct test_submap {
+        int id = 0;
+    };
+
+    // Single-z 2x2 view (tinymap-shaped).
+    ccb::sim::SubmapGridView<test_submap> tiny_view( 2, false, -10, 10, 12, 12 );
+    assert( tiny_view.mapsize() == 2 );
+    assert( tiny_view.half_mapsize() == 1 );
+    assert( !tiny_view.zlevels() );
+    assert( tiny_view.min_z() == -10 );
+    assert( tiny_view.max_z() == 10 );
+    assert( tiny_view.layer_count() == 1 );
+    assert( tiny_view.grid_size() == std::size_t{ 4 } );
+
+    tiny_view.set_origin( 5, 7, -2 );
+    assert( tiny_view.origin_x() == 5 );
+    assert( tiny_view.origin_y() == 7 );
+    assert( tiny_view.origin_z() == -2 );
+
+    assert( tiny_view.inbounds_z( -10 ) );
+    assert( tiny_view.inbounds_z( 10 ) );
+    assert( !tiny_view.inbounds_z( 11 ) );
+    assert( tiny_view.inbounds_tile( 0, 0, -2 ) );
+    assert( tiny_view.inbounds_tile( 23, 23, 3 ) );
+    assert( !tiny_view.inbounds_tile( 24, 0, -2 ) );
+    assert( !tiny_view.inbounds_tile( -1, 0, -2 ) );
+
+    test_submap sm_tiny{ 42 };
+    const std::size_t tiny_idx = tiny_view.index( 1, 1, -2 );
+    assert( tiny_idx == std::size_t{ 3 } );
+    assert( !tiny_view.set( tiny_idx, nullptr ) );
+    assert( !tiny_view.set( std::size_t{ 99 }, &sm_tiny ) );
+    assert( tiny_view.set( tiny_idx, &sm_tiny ) );
+    assert( tiny_view.at( tiny_idx ) == &sm_tiny );
+    assert( tiny_view.submap_at_grid( 1, 1, -2 ) == &sm_tiny );
+    assert( tiny_view.submap_at_tile( 15, 20, -2 ) == &sm_tiny );
+    assert( tiny_view.has_loaded_submap_tile( 15, 20, -2 ) );
+    assert( !tiny_view.has_loaded_submap_tile( 15, 20, 0 ) );
+    assert( tiny_view.submap_at_tile( 24, 20, -2 ) == nullptr );
+
+    // Multi-z 11x11 view (reality bubble-shaped).
+    ccb::sim::SubmapGridView<test_submap> full_view( 11, true, -10, 10, 12, 12 );
+    assert( full_view.mapsize() == 11 );
+    assert( full_view.half_mapsize() == 5 );
+    assert( full_view.zlevels() );
+    assert( full_view.layer_count() == 21 );
+    assert( full_view.grid_size() == std::size_t{ 11 * 11 * 21 } );
+
+    test_submap sm_z0{ 100 };
+    test_submap sm_zn3{ 200 };
+    const std::size_t idx_z0 = full_view.index( 3, 4, 0 );
+    const std::size_t idx_zn3 = full_view.index( 3, 4, -3 );
+    assert( idx_z0 == static_cast<std::size_t>( 10 + ( 3 + 4 * 11 ) * 21 ) );
+    assert( idx_zn3 == static_cast<std::size_t>( 7 + ( 3 + 4 * 11 ) * 21 ) );
+    assert( full_view.set( idx_z0, &sm_z0 ) );
+    assert( full_view.set( idx_zn3, &sm_zn3 ) );
+
+    const auto &cview = full_view;
+    assert( cview.submap_at_grid( 3, 4, 0 ) == &sm_z0 );
+    assert( cview.submap_at_tile( 3 * 12 + 5, 4 * 12 + 7, 0 ) == &sm_z0 );
+    assert( cview.submap_at_tile( 3 * 12 + 5, 4 * 12 + 7, -3 ) == &sm_zn3 );
+    assert( cview.has_loaded_submap_tile( 3 * 12 + 5, 4 * 12 + 7, 0 ) );
+    assert( cview.has_loaded_submap_tile( 3 * 12 + 5, 4 * 12 + 7, -3 ) );
+    assert( !cview.has_loaded_submap_tile( 3 * 12 + 5, 4 * 12 + 7, 1 ) );
+    assert( full_view.raw_grid()[idx_z0] == &sm_z0 );
+}
+
 } // namespace
 
 int main()
 {
     test_map_ops();
+    test_submap_grid_view();
     test_activity_policy();
     test_craft_ops();
     return 0;

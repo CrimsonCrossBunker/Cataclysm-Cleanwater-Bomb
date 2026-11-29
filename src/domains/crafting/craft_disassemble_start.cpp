@@ -113,6 +113,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const itype_id itype_disassembly( "disassembly" );
 
@@ -250,7 +251,7 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
     }
     const auto destination = craft_placement_target( char_self, std::nullopt, false );
     const auto stage_position = char_self.pos_bub();
-    item &stored = here.add_item_unprocessed( stage_position, std::move( work ) );
+    item &stored = ccb::domains::maps::add_item_unprocessed( here,  stage_position, std::move( work ) );
     if( stored.is_null() ) {
         return {}; // Nothing consumed if even the initial workpiece cannot be published.
     }
@@ -259,7 +260,7 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
     std::vector < item_location > pending_liquids;
     for( disassembly_extra &extra : extras ) {
         const bool liquid = extra.value.made_of( phase_id::LIQUID );
-        item &placed = here.add_item_unprocessed( stage_position, std::move( extra.value ), liquid );
+        item &placed = ccb::domains::maps::add_item_unprocessed( here,  stage_position, std::move( extra.value ), liquid );
         if( !placed.is_null() ) {
             item_location location( map_cursor( origin ), &placed );
             if( liquid ) {

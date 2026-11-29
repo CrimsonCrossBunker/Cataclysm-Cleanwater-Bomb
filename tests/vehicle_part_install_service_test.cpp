@@ -28,6 +28,7 @@
 #include "veh_type.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const efftype_id effect_currently_busy( "currently_busy" );
 
@@ -71,7 +72,7 @@ struct installation_service_fixture {
         REQUIRE( target->install_part( here, point_rel_ms( 2, 0 ), vpart_frame ) >= 0 );
         target->set_owner( player );
         target->set_value( "vehicle_part_repair_target", "yes" );
-        here.add_vehicle_to_cache( target );
+        ccb::domains::maps::add_vehicle_to_cache( here,  target );
         selected_mounts = veh_interact::service_installation_mounts( here, *target,
                           point_rel_ms::zero, point_rel_ms( 2, 0 ), vpart_horn_bicycle.obj() );
         const std::vector<point_rel_ms> expected_mounts = {
@@ -145,7 +146,7 @@ TEST_CASE( "vehicle_installation_service_preserves_the_selected_deck",
         CHECK( veh_interact::service_installation_mounts( f.here, *f.target, entry.mount,
                 entry.mount, vpart_horn_bicycle.obj(), 1 ) == expected );
     }
-    f.here.add_vehicle_to_cache( f.target );
+    ccb::domains::maps::add_vehicle_to_cache( f.here,  f.target );
     REQUIRE( vehicle_part_install_service_activity_actor::can_install_order(
                  f.here, *f.target, vpart_horn_bicycle, entries ) );
     const int original_count = f.target->part_count();
@@ -181,7 +182,7 @@ TEST_CASE( "vehicle_installation_service_checks_obstructions_on_the_selected_dec
     }
     SECTION( "batch" ) {
     }
-    f.here.add_vehicle_to_cache( f.target );
+    ccb::domains::maps::add_vehicle_to_cache( f.here,  f.target );
     const point_rel_ms mount = entries.front().mount;
     f.here.ter_set( f.target->mount_to_tripoint( &f.here, tripoint_rel_ms( mount, 0 ) ),
                     ter_t_wall );

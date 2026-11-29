@@ -33,6 +33,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/map/map_items_ops.h"
 
 namespace
 {
@@ -111,8 +112,8 @@ void dispense_furniture_liquid( player_activity &activity, Character &who,
         const tripoint_bub_ms tile = here.get_bub( position );
         const bool sealed = here.furn( tile )->has_flag( ter_furn_flag::TFLAG_SEALED );
         const int moved = sealed ?
-                          here.unload_furniture_item( destination.pos, batch, std::move( portion ), who ) :
-                          here.transfer_item_or_charges( destination.pos, batch, std::move( portion ), who, 1, true );
+                          ccb::domains::maps::unload_furniture_item( here,  destination.pos, batch, std::move( portion ), who ) :
+                          ccb::domains::maps::transfer_item_or_charges( here,  destination.pos, batch, std::move( portion ), who, 1, true );
         unpoured = amount - moved;
     } else {
         // Reserve the charges before destination callbacks can touch the source stack.

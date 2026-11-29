@@ -26,6 +26,7 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 namespace autoclave
 {
@@ -107,7 +108,7 @@ bool pay_requirements( Character &who, map &here, const command &choice,
     } ) || std::any_of( tools.begin(), tools.end(), []( const auto & selected ) {
         return uses_map( selected.use_from );
     } ) ) {
-        reachable = here.reachable_item_points( who.pos_bub( here ), pickup_range, 1, 100 );
+        reachable = ccb::domains::maps::reachable_item_points( here,  who.pos_bub( here ), pickup_range, 1, 100 );
     }
     for( const auto &selected : components ) {
         who.consume_items( here, selected, 1, is_crafting_component, reachable );
@@ -233,7 +234,7 @@ bool execute( Character &who, map &here, const command &choice,
     const tripoint_bub_ms tile = here.get_bub( position );
     const bool starting = choice.action == operation::start;
     if( !here.has_loaded_submap( tile ) || here.furn( tile ) != ( starting ? idle : running ) ||
-        here.veh_at( tile ) || here.is_open_air( tile ) || !choice.target.matches( here ) ) {
+        here.veh_at( tile ) || ccb::domains::maps::is_open_air( here,  tile ) || !choice.target.matches( here ) ) {
         return false;
     }
     const auto batch = read_batch( who, here, tile, choice.action );

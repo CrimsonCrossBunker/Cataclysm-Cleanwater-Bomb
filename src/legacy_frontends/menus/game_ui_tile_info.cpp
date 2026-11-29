@@ -111,6 +111,13 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 #if !defined(TUI)
     #include "legacy_frontends/curses/cursesport.h"
 #endif
@@ -154,7 +161,7 @@ void game_tile_info_ui::print_all_tile_info(
     visibility_type visibility = visibility_type::HIDDEN;
     const bool inbounds = here.inbounds( lp );
     if( inbounds ) {
-        visibility = here.get_visibility( here.apparent_light_at( lp, cache ), cache );
+        visibility = ccb::domains::maps::get_visibility( here,  ccb::domains::maps::apparent_light_at( here,  lp, cache ), cache );
     }
     const Creature *creature = get_creature_tracker().creature_at( lp, true );
     switch( visibility ) {
@@ -306,7 +313,7 @@ void game_tile_info_ui::print_terrain_info(
 
     // Cover percentage from terrain and furniture next.
     fold_and_print( w_look, point( column, ++line ), max_width, c_light_gray, _( "Concealment: %d%%" ),
-                    here.coverage( lp ) );
+                    ccb::domains::maps::coverage( here,  lp ) );
 
     if( here.has_flag( ter_furn_flag::TFLAG_TREE, lp ) ) {
         const int lines = fold_and_print( w_look, point( column, ++line ), max_width, c_light_gray,
@@ -316,7 +323,7 @@ void game_tile_info_ui::print_terrain_info(
 
     // Terrain and furniture flags next. These can be several lines for some combinations of
     // furnitures and terrains.
-    lines = foldstring( here.features( lp ), max_width );
+    lines = foldstring( ccb::domains::maps::features( here,  lp ), max_width );
     numlines = lines.size();
     wattron( w_look, c_light_gray );
     for( int i = 0; i < numlines; i++ ) {
@@ -349,14 +356,14 @@ void game_tile_info_ui::print_terrain_info(
     mvwprintz( w_look, point( column + utf8_width( _( "Lighting: " ) ), line ), ll.second, ll.first );
 
     // Print the terrain and any furntiure on the tile below and whether it is walkable.
-    if( lp.z() > -OVERMAP_DEPTH && !here.has_floor( lp ) ) {
+    if( lp.z() > -OVERMAP_DEPTH && !ccb::domains::maps::has_floor( here,  lp ) ) {
         tripoint_bub_ms below( lp + tripoint::below );
         std::string tile_below = here.tername( below );
         if( here.has_furn( below ) ) {
             tile_below += ", " + here.furnname( below );
         }
 
-        if( !here.has_floor_or_support( lp ) ) {
+        if( !ccb::domains::maps::has_floor_or_support( here,  lp ) ) {
             fold_and_print( w_look, point( column, ++line ), max_width, c_dark_gray,
                             _( "Below: %s; No support" ), tile_below );
         } else {
@@ -424,7 +431,7 @@ void game_tile_info_ui::print_furniture_info( const tripoint_bub_ms &lp,
 
     // Show plant age and irrigation status for plantable furniture.
     if( f->plant ) {
-        here.grow_plant( lp );
+        ccb::domains::maps::grow_plant( here,  lp );
 
         const std::string water_desc = iexamine::plant_water_description( here, lp );
         if( !water_desc.empty() ) {
@@ -502,7 +509,7 @@ void game_tile_info_ui::print_part_con_info( const tripoint_bub_ms &lp,
 {
     map &here = get_map();
 
-    partial_con *pc = here.partial_con_at( lp );
+    partial_con *pc = ccb::domains::maps::partial_con_at( here,  lp );
     std::string tr_name;
     if( pc != nullptr ) {
         const construction &built = pc->id.obj();
@@ -559,10 +566,10 @@ void game_tile_info_ui::print_items_info( const game &g_inst, const tripoint_bub
 {
     map &here = get_map();
 
-    if( !here.sees_some_items( lp, g_inst.u ) ) {
+    if( !ccb::domains::maps::sees_some_items( here,  lp, g_inst.u ) ) {
         return;
     } else if( here.has_flag( ter_furn_flag::TFLAG_CONTAINER, lp ) &&
-               !here.could_see_items( lp, g_inst.u ) ) {
+               !ccb::domains::maps::could_see_items( here,  lp, g_inst.u ) ) {
         mvwprintw( w_look, point( column, ++line ), _( "You cannot see what is inside of it." ) );
     } else if( g_inst.u.has_effect_with_flag( json_flag_BLIND ) ||
                g_inst.u.worn_with_flag( flag_BLIND ) ) {
@@ -605,10 +612,10 @@ void game_tile_info_ui::print_graffiti_info( const tripoint_bub_ms &lp,
     }
 
     const int max_width = getmaxx( w_look ) - column - 2;
-    if( here.has_graffiti_at( lp ) ) {
+    if( ccb::domains::maps::has_graffiti_at( here,  lp ) ) {
         const int lines = fold_and_print( w_look, point( column, ++line ), max_width, c_light_gray,
                                           here.ter( lp ) == ter_t_grave_new ? _( "Graffiti: %s" ) : _( "Inscription: %s" ),
-                                          here.graffiti_at( lp ) );
+                                          ccb::domains::maps::graffiti_at( here,  lp ) );
         line += lines - 1;
     }
 }
@@ -857,10 +864,10 @@ std::optional<char32_t> get_map_memory_symbol_at( const tripoint_bub_ms &p )
 
 } // namespace
 
-void map::update_map_memory( avatar &you )
+void ccb::domains::maps::update_map_memory( map &map_self,  avatar &you )
 {
     CATA_PROFILE_SCOPE();
-    map &here = *this;
+    map &here = map_self;
     const int z = you.posz();
 
     // Map memory must use visibility from the avatar's current position.  The
@@ -868,7 +875,7 @@ void map::update_map_memory( avatar &you )
     // both happen without an intervening render, leaving this cache at the
     // previous position.  Refresh it here so simulation-side memory never
     // depends on whether a frame happened to be drawn.
-    here.build_map_cache( z );
+    ccb::domains::maps::build_map_cache( here,  z );
     // Sight/light rebuilds notify visibility; the query also checks perception changes.
     here.update_visibility_cache( z );
     // Refreshed memory must reach presentation even when visibility is reused.
@@ -901,7 +908,7 @@ void map::update_map_memory( avatar &you )
     const auto neighbour_invisible = [&]( const tripoint_bub_ms & np ) -> bool {
         return np.y() < min_visible.y || np.y() > max_visible.y ||
         np.x() < min_visible.x || np.x() > max_visible.x ||
-        here.get_visibility( ch.visibility_cache[np.x()][np.y()], cache ) !=
+        ccb::domains::maps::get_visibility( here,  ch.visibility_cache[np.x()][np.y()], cache ) !=
             visibility_type::CLEAR;
     };
 
@@ -913,7 +920,7 @@ void map::update_map_memory( avatar &you )
             const lit_level lighting = ch.visibility_cache[p.x()][p.y()];
             // Skip tiles that would have vision effects applied (i.e. not a
             // CLEAR view); those are never memorized.
-            if( here.get_visibility( lighting, cache ) != visibility_type::CLEAR ) {
+            if( ccb::domains::maps::get_visibility( here,  lighting, cache ) != visibility_type::CLEAR ) {
                 continue;
             }
             std::array<bool, 5> invisible;
@@ -925,26 +932,26 @@ void map::update_map_memory( avatar &you )
             // Decoration refresh clears the composite glyph, so refresh both
             // kinds of memory together.  Also repair visible missing glyphs.
             if( !is_draw_tiles_mode() &&
-                ( here.memory_cache_dec_is_dirty( p ) ||
+                ( ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ||
                   ( you.should_show_map_memory() &&
                     you.get_memorized_tile( here.get_abs( p ) ).symbol == 0 ) ) ) {
-                here.memory_cache_ter_set_dirty( p, true );
+                ccb::domains::maps::memory_cache_ter_set_dirty( here,  p, true );
             }
             // Bypass the decoration cache check for terrain in case we learn
             // something new about the terrain's connections.
             ccb::internal::map_split::memorize_terrain_at( here, you, p, invisible );
-            if( here.memory_cache_dec_is_dirty( p ) ) {
+            if( ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ) {
                 you.memorize_clear_decoration( here.get_abs( p ), "" );
                 ccb::internal::map_split::memorize_furniture_at( here, you, p, invisible );
                 ccb::internal::map_split::memorize_trap_at( here, you, p, invisible );
                 ccb::internal::map_split::memorize_part_con_at( here, you, p, invisible );
                 ccb::internal::map_split::memorize_vpart_at( here, you, p, invisible );
-                here.memory_cache_dec_set_dirty( p, false );
+                ccb::domains::maps::memory_cache_dec_set_dirty( here,  p, false );
             }
             if( is_draw_tiles_mode() ) {
-                here.memory_cache_ter_set_dirty( p, false );
-            } else if( here.memory_cache_ter_is_dirty( p ) ) {
-                const const_maptile tile = here.maptile_at_internal( p );
+                ccb::domains::maps::memory_cache_ter_set_dirty( here,  p, false );
+            } else if( ccb::domains::maps::memory_cache_ter_is_dirty( here,  p ) ) {
+                const const_maptile tile = ccb::domains::maps::maptile_at_internal( here,  p );
                 map_draw_ui::draw_maptile( here, catacurses::window(), p, tile,
                                            drawsq_params().memorize( true ).output( false ).show_items( false ) );
             }
@@ -1024,7 +1031,7 @@ void map_draw_ui::draw( map &here, const catacurses::window &w, const tripoint_b
             }
 
             const lit_level lighting = visibility_cache[p.x()][p.y()];
-            const visibility_type vis = here.get_visibility( lighting, cache );
+            const visibility_type vis = ccb::domains::maps::get_visibility( here,  lighting, cache );
 
             if( draw_vision_effect( vis ) ) {
                 continue;
@@ -1036,7 +1043,7 @@ void map_draw_ui::draw( map &here, const catacurses::window &w, const tripoint_b
             }
 
             const const_maptile curr_maptile =
-                const_cast<const map &>( here ).maptile_at_internal( p );
+                ccb::domains::maps::maptile_at_internal( const_cast<const map &>( here ),  p );
             params
             .low_light( lighting == lit_level::LOW )
             .bright_light( lighting == lit_level::BRIGHT );
@@ -1044,7 +1051,7 @@ void map_draw_ui::draw( map &here, const catacurses::window &w, const tripoint_b
                 continue;
             }
             const const_maptile tile_below =
-                const_cast<const map &>( here ).maptile_at_internal( p + tripoint::below );
+                ccb::domains::maps::maptile_at_internal( const_cast<const map &>( here ),  p + tripoint::below );
             draw_from_above( here, w, p + tripoint::below, tile_below, params );
         }
     }
@@ -1059,14 +1066,14 @@ void map_draw_ui::draw( map &here, const catacurses::window &w, const tripoint_b
             }
 
             const lit_level lighting = visibility_cache[p.x()][p.y()];
-            const visibility_type vis = here.get_visibility( lighting, cache );
+            const visibility_type vis = ccb::domains::maps::get_visibility( here,  lighting, cache );
 
             if( vis != visibility_type::CLEAR ) {
                 continue;
             }
 
             const const_maptile curr_maptile =
-                const_cast<const map &>( here ).maptile_at_internal( p );
+                ccb::domains::maps::maptile_at_internal( const_cast<const map &>( here ),  p );
             mm_params
             .low_light( lighting == lit_level::LOW )
             .bright_light( lighting == lit_level::BRIGHT );
@@ -1119,7 +1126,7 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
     const furn_id actual_furn = curr_maptile.get_furn();
     const std::optional<furn_id> vehicle_ladder_furn =
         params.furniture_override().is_null() && !actual_furn ?
-        here.vehicle_ladder_furniture_at( p ) : std::nullopt;
+        ccb::domains::maps::vehicle_ladder_furniture_at( here,  p ) : std::nullopt;
     const furn_t *curr_furn = &curr_maptile.get_furn_t();
     if( !params.furniture_override().is_null() ) {
         curr_furn = &params.furniture_override().obj();
@@ -1135,7 +1142,7 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
     bool draw_item_sym = false;
 
     if( curr_ter.has_flag( ter_furn_flag::TFLAG_AUTO_WALL_SYMBOL ) ) {
-        memory_sym = sym = here.determine_wall_corner( p );
+        memory_sym = sym = ccb::domains::maps::determine_wall_corner( here,  p );
         tercol = curr_ter.color();
     } else {
         memory_sym = sym = curr_ter.symbol();
@@ -1180,7 +1187,7 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
             memory_sym = sym = curr_trap.sym;
         }
     }
-    if( const_cast<map &>( here ).partial_con_at( p ) != nullptr ) {
+    if( ccb::domains::maps::partial_con_at( const_cast<map &>( here ),  p ) != nullptr ) {
         tercol = tr_unfinished_construction_ui->color;
         memory_sym = sym = tr_unfinished_construction_ui->sym;
     }
@@ -1221,7 +1228,7 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
     std::string item_sym;
 
     if( param.show_items() && curr_maptile.get_item_count() > 0 &&
-        here.sees_some_items( p, player_character ) ) {
+        ccb::domains::maps::sees_some_items( here,  p, player_character ) ) {
         if( sym != '.' && sym != '%' && !draw_item_sym ) {
             hi = true;
         } else {
@@ -1236,7 +1243,7 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
     }
 
     int veh_part = 0;
-    const vehicle *veh = here.veh_at_internal( p, veh_part );
+    const vehicle *veh = ccb::domains::maps::veh_at_internal( here,  p, veh_part );
     if( veh != nullptr ) {
         const vpart_display vd = veh->get_display_of_tile( veh->part( veh_part ).mount_pos3() );
         sym = vd.symbol_curses;
@@ -1256,9 +1263,9 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
         }
     }
 
-    if( param.memorize() && here.memory_cache_ter_is_dirty( p ) ) {
+    if( param.memorize() && ccb::domains::maps::memory_cache_ter_is_dirty( here,  p ) ) {
         player_character.memorize_symbol( here.get_abs( p ), memory_sym );
-        here.memory_cache_ter_set_dirty( p, false );
+        ccb::domains::maps::memory_cache_ter_set_dirty( here,  p, false );
     }
 
     if( curr_maptile.has_graffiti() ) {
@@ -1283,7 +1290,7 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
     }
 
     if( item_sym.empty() && sym == ' ' ) {
-        if( !here.zlevels || p.z() <= -OVERMAP_DEPTH ||
+        if( !here.supports_zlevels() || p.z() <= -OVERMAP_DEPTH ||
             !curr_ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
             tercol = c_black;
         } else {
@@ -1313,7 +1320,7 @@ void map_draw_ui::draw_from_above( const map &here, const catacurses::window &w,
     const ter_t &curr_ter = curr_tile.get_ter_t();
     const furn_id actual_furn = curr_tile.get_furn();
     const std::optional<furn_id> vehicle_ladder_furn = !actual_furn ?
-        here.vehicle_ladder_furniture_at( p ) : std::nullopt;
+        ccb::domains::maps::vehicle_ladder_furniture_at( here,  p ) : std::nullopt;
     const furn_t *curr_furn = vehicle_ladder_furn ? &vehicle_ladder_furn->obj() :
                               &curr_tile.get_furn_t();
     int part_below;
@@ -1324,7 +1331,7 @@ void map_draw_ui::draw_from_above( const map &here, const catacurses::window &w,
     } else if( curr_furn->movecost < 0 ) {
         sym = '.';
         tercol = curr_furn->color();
-    } else if( ( veh = here.veh_at_internal( p, part_below ) ) != nullptr ) {
+    } else if( ( veh = ccb::domains::maps::veh_at_internal( here,  p, part_below ) ) != nullptr ) {
         const vpart_position vpp( const_cast<vehicle &>( *veh ), part_below );
         const vpart_display vd = veh->get_display_of_tile( vpp.mount_pos3(), true, true, true );
         const int roof = veh->roof_at_part( part_below );
@@ -1355,7 +1362,7 @@ void map_draw_ui::draw_from_above( const map &here, const catacurses::window &w,
     }
 
     if( sym == AUTO_WALL_PLACEHOLDER ) {
-        sym = here.determine_wall_corner( p );
+        sym = ccb::domains::maps::determine_wall_corner( here,  p );
     }
 
     const std::bitset<NUM_VISION_MODES> &u_vision = ccb::domains::character::get_vision_modes( get_player_character() );
@@ -1834,7 +1841,7 @@ void game::draw( ui_adaptor &ui )
     }
 
     ter_view_p.z() = ( u.pos_bub() + u.mind().view_offset ).z();
-    here.build_map_cache( ter_view_p.z() );
+    ccb::domains::maps::build_map_cache( here,  ter_view_p.z() );
     here.update_visibility_cache( ter_view_p.z() );
 
     const catacurses::window &w_ter = game_windows( *this ).w_terrain;

@@ -84,6 +84,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const bionic_id bio_cloak( "bio_cloak" );
 
@@ -164,7 +165,7 @@ void avatar::control_npc( npc &np, const bool debug )
     // perception and mutations may have changed, so reset light level caches
     g->reset_light_level();
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
-        get_map().set_lightmap_cache_dirty( z );
+        ccb::domains::maps::set_lightmap_cache_dirty( get_map(),  z );
     }
     // center the map on the new avatar character
     const bool z_level_changed = g->vertical_shift( posz() );
@@ -434,14 +435,14 @@ void avatar::refresh_grab_memory( bool erase )
                     if( erase ) {
                         memorize_clear_decoration( target, /* prefix = */ "vp_" );
                     }
-                    m.memory_cache_dec_set_dirty( m.get_bub( target ), true );
+                    ccb::domains::maps::memory_cache_dec_set_dirty( m,  m.get_bub( target ), true );
                 }
             }
         } else if( gtype != object_type::NONE ) {
             if( erase ) {
                 memorize_clear_decoration( m.get_abs( pos_bub() + gpoint ) );
             }
-            m.memory_cache_dec_set_dirty( pos_bub() + gpoint, true );
+            ccb::domains::maps::memory_cache_dec_set_dirty( m,  pos_bub() + gpoint, true );
         }
     };
     // Clear the map memory for the area covered by the vehicle/furniture/etc to

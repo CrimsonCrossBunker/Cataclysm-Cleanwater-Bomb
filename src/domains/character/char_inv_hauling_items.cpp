@@ -93,6 +93,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
 
 
 static const activity_id ACT_MOVE_ITEMS( "ACT_MOVE_ITEMS" );
@@ -272,7 +274,7 @@ void ccb::domains::character::toggle_hauling( Character &char_self )
     if( char_self.inventory_state().hauling ) {
         ccb::domains::character::stop_hauling( char_self );
     } else {
-        std::vector<item_location> items = here.get_haulable_items( char_self.pos_bub() );
+        std::vector<item_location> items = ccb::domains::maps::get_haulable_items( here,  char_self.pos_bub() );
         if( items.empty() ) {
             char_self.add_msg_if_player( m_info, _( "There are no items to haul here." ) );
             return;
@@ -292,7 +294,7 @@ void ccb::domains::character::start_hauling( Character &char_self,  const std::v
     } else if( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, char_self.pos_bub() ) ) {
         char_self.add_msg_if_player( m_info, _( "You cannot haul while in deep water." ) );
         return;
-    } else if( !here.can_put_items( char_self.pos_bub() ) || here.impassable_field_at( char_self.pos_bub() ) ) {
+    } else if( !here.can_put_items( char_self.pos_bub() ) || ccb::domains::maps::impassable_field_at( here,  char_self.pos_bub() ) ) {
         char_self.add_msg_if_player( m_info, _( "You cannot haul items here." ) );
         return;
     }

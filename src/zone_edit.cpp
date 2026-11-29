@@ -23,6 +23,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const zone_type_id zone_type_CONSTRUCTION_BLUEPRINT( "CONSTRUCTION_BLUEPRINT" );
 static const zone_type_id zone_type_FARM_PLOT( "FARM_PLOT" );
@@ -171,7 +172,7 @@ zone_edit_session::zone_edit_session( const Character &who, zone_manager &manage
     for( zone_data &zone : manager.zones ) {
         visible.push_back( &zone );
     }
-    for( zone_data *zone : get_map().get_vehicle_zones( who.pos_abs().z() ) ) {
+    for( zone_data *zone : ccb::domains::maps::get_vehicle_zones( get_map(),  who.pos_abs().z() ) ) {
         visible.push_back( zone );
     }
     for( const zone_data *entry : visible ) {
@@ -425,7 +426,7 @@ bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone
     }
     map &here = get_map();
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-        for( zone_data *zone : here.get_vehicle_zones( z ) ) {
+        for( zone_data *zone : ccb::domains::maps::get_vehicle_zones( here,  z ) ) {
             all.push_back( zone );
         }
     }
@@ -595,7 +596,7 @@ bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone
         if( change.before && change.before->vehicle_bound ) {
             zone_data *zone = live.at( change.identity );
             if( !change.after ) {
-                here.deregister_vehicle_zone( *zone );
+                ccb::domains::maps::deregister_vehicle_zone( here,  *zone );
             } else {
                 *zone = prepared.at( change.identity );
                 zone->set_vehicle_owner( *vehicle_targets.at( change.identity ).first );
@@ -609,7 +610,7 @@ bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone
             zone.set_vehicle_owner( *owner );
             owner->loot_zones.emplace( target.second, std::move( zone ) );
             owner->zones_dirty = true;
-            here.register_vehicle_zone( owner );
+            ccb::domains::maps::register_vehicle_zone( here,  owner );
         }
     }
     manager.zones = std::move( replacement );

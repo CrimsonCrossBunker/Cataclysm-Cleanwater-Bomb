@@ -1,4 +1,5 @@
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_vision_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <avatar.h>
 #include <calendar.h>
@@ -765,7 +766,7 @@ TEST_CASE( "lua_platform_map_trap_set_matches_native_same_id_and_builtin_semanti
     here.ter_set( local, ter_t_floor.id() );
     REQUIRE( here.ter( local ) == ter_t_floor.id() );
     here.trap_set( local, tr_beartrap.id() );
-    here.memory_cache_dec_set_dirty( local, false );
+    ccb::domains::maps::memory_cache_dec_set_dirty( here,  local, false );
 
     const sol::table map_api = fixture.map_api();
     const sol::protected_function_result tile_result = map_api["tile"](
@@ -795,7 +796,7 @@ TEST_CASE( "lua_platform_map_trap_set_matches_native_same_id_and_builtin_semanti
     CHECK( here.tr_at( local ).id.id() == tr_beartrap.id() );
     // Native map::trap_set marks decoration memory dirty even when asked to
     // reapply the trap already at this position.
-    CHECK( here.memory_cache_dec_is_dirty( local ) );
+    CHECK( ccb::domains::maps::memory_cache_dec_is_dirty( here,  local ) );
     CHECK( cata::lua_platform::map_mutation_epoch() == epoch_before + 1 );
 
     const sol::protected_function_result stale = trap_set(

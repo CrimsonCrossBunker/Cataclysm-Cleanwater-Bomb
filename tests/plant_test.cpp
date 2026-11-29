@@ -57,6 +57,9 @@
 #include "vpart_range.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
 static const furn_str_id furn_f_planter_seed( "f_planter_seed" );
@@ -158,13 +161,13 @@ TEST_CASE( "plant_lifecycle_eocs", "[plant][lua_platform]" )
         here.furn_set( plot, furn_test_f_plant_seed );
 
         calendar::turn += 1_hours;
-        here.grow_plant( plot );
+        ccb::domains::maps::grow_plant( here,  plot );
 
         CHECK( here.furn( plot ) == furn_test_f_plant_seedling );
         CHECK( get_globals().get_global_value( "test_grow_stage" ) == "GROWTH_SEEDLING" );
 
         calendar::turn += 1_hours;
-        here.grow_plant( plot );
+        ccb::domains::maps::grow_plant( here,  plot );
 
         CHECK( here.furn( plot ) == furn_test_f_plant_mature );
         CHECK( get_globals().get_global_value( "test_mature" ).to_string() == "1" );
@@ -187,19 +190,19 @@ TEST_CASE( "plant_lifecycle_eocs", "[plant][lua_platform]" )
         here.furn_set( plot, furn_test_f_plant_seed );
 
         calendar::turn += 1_hours;
-        here.grow_plant( plot );
+        ccb::domains::maps::grow_plant( here,  plot );
         CHECK( here.furn( plot ) == furn_test_f_plant_seedling );
 
         calendar::turn += 1_hours;
-        here.grow_plant( plot );
+        ccb::domains::maps::grow_plant( here,  plot );
         CHECK( here.furn( plot ) == furn_test_f_plant_mature );
 
         calendar::turn += 1_hours;
-        here.grow_plant( plot );
+        ccb::domains::maps::grow_plant( here,  plot );
         CHECK( here.furn( plot ) == furn_test_f_plant_harvest );
 
         calendar::turn += 1_hours;
-        here.grow_plant( plot );
+        ccb::domains::maps::grow_plant( here,  plot );
 
         CHECK( here.furn( plot ) == furn_test_f_plant_overgrown );
         CHECK( get_globals().get_global_value( "test_overgrow" ).to_string() == "1" );
@@ -332,7 +335,7 @@ TEST_CASE( "plant_effective_growth_time_authority", "[plant][growth]" )
     CHECK( iexamine::get_plant_effective_growth_turns( *planted_seed ) == 0 );
 
     calendar::turn += 2_seconds;
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     planted_seed = iexamine::get_seed_at( here, plot );
     REQUIRE( planted_seed != nullptr );
@@ -340,7 +343,7 @@ TEST_CASE( "plant_effective_growth_time_authority", "[plant][growth]" )
     CHECK( iexamine::is_plant_mature( here, plot ) );
 
     calendar::turn += 2_seconds;
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     CHECK( iexamine::is_plant_harvestable( here, plot ) );
 }
@@ -361,7 +364,7 @@ TEST_CASE( "plant_old_save_effective_growth_time_migration", "[plant][growth]" )
     here.add_item( plot, old_seed );
     here.furn_set( plot, furn_test_f_plant_mature );
 
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     item *seed = iexamine::get_seed_at( here, plot );
     REQUIRE( seed != nullptr );
@@ -703,7 +706,7 @@ TEST_CASE( "ter_transform_syncs_plant_seed_effective_growth_time", "[plant][magi
     // After the forced jump the plant should still be able to reach harvest
     // through normal growth processing.
     calendar::turn += 2_seconds;
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     CHECK( here.furn( plot ) == furn_test_f_plant_harvest );
     CHECK( iexamine::is_plant_harvestable( here, plot ) );
@@ -761,7 +764,7 @@ TEST_CASE( "crop_growth_speed_world_option", "[plant][world_option]" )
 
     // With double growth speed, 1 second of real time equals 2 seconds of effective growth.
     calendar::turn += 1_seconds;
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     planted_seed = iexamine::get_seed_at( here, plot );
     REQUIRE( planted_seed != nullptr );
@@ -770,7 +773,7 @@ TEST_CASE( "crop_growth_speed_world_option", "[plant][world_option]" )
 
     // Another second should be enough to reach harvest.
     calendar::turn += 1_seconds;
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     CHECK( iexamine::is_plant_harvestable( here, plot ) );
 }
@@ -833,7 +836,7 @@ TEST_CASE( "crop_water_consumption_world_option", "[plant][world_option][water]"
         } );
 
         calendar::turn += 1_days;
-        here.grow_plant( plot );
+        ccb::domains::maps::grow_plant( here,  plot );
 
         seed = iexamine::get_seed_at( here, plot );
         REQUIRE( seed != nullptr );
@@ -851,7 +854,7 @@ TEST_CASE( "crop_water_consumption_world_option", "[plant][world_option][water]"
         } );
 
         calendar::turn += 1_days;
-        here.grow_plant( plot );
+        ccb::domains::maps::grow_plant( here,  plot );
 
         seed = iexamine::get_seed_at( here, plot );
         REQUIRE( seed != nullptr );
@@ -892,7 +895,7 @@ TEST_CASE( "crop_overgrown_enabled_world_option", "[plant][world_option]" )
     iexamine::set_plant_effective_growth_turns( *seed, to_turns<int>( 10_hours ) );
 
     calendar::turn += 1_hours;
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     seed = iexamine::get_seed_at( here, plot );
     REQUIRE( seed != nullptr );
@@ -929,13 +932,13 @@ TEST_CASE( "planter_flag_prevents_crop_overgrowth", "[plant][furniture][flag]" )
              furn_test_f_planter_no_overgrowth_harvest
          } ) {
         calendar::turn += 1_hours;
-        here.grow_plant( plot );
+        ccb::domains::maps::grow_plant( here,  plot );
         CHECK( here.furn( plot ) == expected );
         CHECK( here.furn( plot ).obj().has_flag( "NO_CROP_OVERGROWTH" ) );
     }
 
     calendar::turn += 1_hours;
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     CHECK( here.furn( plot ) == furn_test_f_planter_no_overgrowth_harvest );
     CHECK( !iexamine::is_plant_overgrown( here, plot ) );
@@ -1035,7 +1038,7 @@ TEST_CASE( "ter_transform_does_not_boost_stage_with_high_crop_speed",
 
     CHECK( here.furn( plot ) == furn_test_f_plant_mature );
 
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     // Should still be mature, not boosted to harvest.
     CHECK( here.furn( plot ) == furn_test_f_plant_mature );
@@ -1070,7 +1073,7 @@ TEST_CASE( "crop_growth_speed_does_not_boost_spell_fertilize", "[plant][world_op
 
     // Let a small amount of real time pass so the plant has a non-zero base effective time.
     calendar::turn += 1_seconds;
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     seed = iexamine::get_seed_at( here, plot );
     REQUIRE( seed != nullptr );
@@ -1125,7 +1128,7 @@ TEST_CASE( "old_save_crop_actualization_scales_with_speed", "[plant][world_optio
     here.furn_set( plot, furn_test_f_plant_seedling );
 
     // grow_plant actualizes the old save crop into the new base-time format.
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     item *synced_seed = iexamine::get_seed_at( here, plot );
     REQUIRE( synced_seed != nullptr );
@@ -1165,7 +1168,7 @@ TEST_CASE( "mapgen_crop_actualization_scales_with_speed", "[plant][world_option]
     // entering the reality bubble.
     calendar::turn = calendar::start_of_cataclysm + 1_seconds;
 
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     item *synced_seed = iexamine::get_seed_at( here, plot );
     REQUIRE( synced_seed != nullptr );
@@ -1209,7 +1212,7 @@ TEST_CASE( "old_save_slow_speed_does_not_regress_stage", "[plant][world_option]"
     here.add_item( plot, seed );
     here.furn_set( plot, furn_test_f_plant_mature );
 
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     item *synced_seed = iexamine::get_seed_at( here, plot );
     REQUIRE( synced_seed != nullptr );
@@ -1329,21 +1332,21 @@ TEST_CASE( "terrain_growth_advances_after_fertilized_time", "[terrain_growth][pl
     calendar::turn = calendar::turn_zero + 12_hours;
     here.ter_set( plot, ter_test_t_terrain_growth_seed );
 
-    here.grow_terrain_plant( plot );
+    ccb::domains::maps::grow_terrain_plant( here,  plot );
     CHECK( here.ter( plot ).obj().id == ter_test_t_terrain_growth_seed );
 
     terrain_growth_state state;
     state.fertilized_at = calendar::turn - 2_days + 1_turns;
-    here.set_terrain_growth( plot, state );
+    ccb::domains::maps::set_terrain_growth( here,  plot, state );
 
-    here.grow_terrain_plant( plot );
+    ccb::domains::maps::grow_terrain_plant( here,  plot );
     CHECK( here.ter( plot ).obj().id == ter_test_t_terrain_growth_seed );
-    REQUIRE( here.get_terrain_growth( plot ) != nullptr );
+    REQUIRE( ccb::domains::maps::get_terrain_growth( here,  plot ) != nullptr );
 
     calendar::turn += 1_turns;
-    here.grow_terrain_plant( plot );
+    ccb::domains::maps::grow_terrain_plant( here,  plot );
     CHECK( here.ter( plot ).obj().id == ter_test_t_terrain_growth_middle );
-    CHECK( here.get_terrain_growth( plot ) == nullptr );
+    CHECK( ccb::domains::maps::get_terrain_growth( here,  plot ) == nullptr );
 }
 
 TEST_CASE( "terrain_growth_respects_crop_growth_speed", "[terrain_growth][plant][world_option]" )
@@ -1371,9 +1374,9 @@ TEST_CASE( "terrain_growth_respects_crop_growth_speed", "[terrain_growth][plant]
 
     terrain_growth_state state;
     state.fertilized_at = calendar::turn - 2_days / 2;
-    here.set_terrain_growth( plot, state );
+    ccb::domains::maps::set_terrain_growth( here,  plot, state );
 
-    here.grow_terrain_plant( plot );
+    ccb::domains::maps::grow_terrain_plant( here,  plot );
     CHECK( here.ter( plot ).obj().id == ter_test_t_terrain_growth_middle );
 }
 
@@ -1389,11 +1392,11 @@ TEST_CASE( "terrain_growth_state_is_cleared_when_terrain_changes", "[terrain_gro
 
     terrain_growth_state state;
     state.fertilized_at = calendar::turn;
-    here.set_terrain_growth( plot, state );
-    REQUIRE( here.get_terrain_growth( plot ) != nullptr );
+    ccb::domains::maps::set_terrain_growth( here,  plot, state );
+    REQUIRE( ccb::domains::maps::get_terrain_growth( here,  plot ) != nullptr );
 
     here.ter_set( plot, ter_t_dirt );
-    CHECK( here.get_terrain_growth( plot ) == nullptr );
+    CHECK( ccb::domains::maps::get_terrain_growth( here,  plot ) == nullptr );
 }
 
 TEST_CASE( "terrain_growth_fertilize_checks_season_and_existing_state",
@@ -1423,7 +1426,7 @@ TEST_CASE( "terrain_growth_fertilize_checks_season_and_existing_state",
 
     terrain_growth_state state;
     state.fertilized_at = calendar::turn;
-    here.set_terrain_growth( plot, state );
+    ccb::domains::maps::set_terrain_growth( here,  plot, state );
 
     ret_val<void> already_fertilized = multi_farm_activity_actor::can_fertilize( u, plot );
     CHECK( !already_fertilized.success() );
@@ -1456,13 +1459,13 @@ TEST_CASE( "terrain_growth_can_fertilize_syncs_expired_growth",
 
     terrain_growth_state state;
     state.fertilized_at = calendar::turn - 2_days;
-    here.set_terrain_growth( plot, state );
-    REQUIRE( here.get_terrain_growth( plot ) != nullptr );
+    ccb::domains::maps::set_terrain_growth( here,  plot, state );
+    REQUIRE( ccb::domains::maps::get_terrain_growth( here,  plot ) != nullptr );
 
     ret_val<void> result = multi_farm_activity_actor::can_fertilize( u, plot );
 
     CHECK( here.ter( plot ).obj().id == ter_test_t_terrain_growth_middle );
-    CHECK( here.get_terrain_growth( plot ) == nullptr );
+    CHECK( ccb::domains::maps::get_terrain_growth( here,  plot ) == nullptr );
     CHECK( result.success() );
 }
 
@@ -1489,7 +1492,7 @@ TEST_CASE( "terrain_growth_fertilize_ignores_loose_seed_items",
     process_activity( u );
 
     CHECK( here.ter( plot ).obj().id == ter_test_t_terrain_growth_seed );
-    CHECK( here.get_terrain_growth( plot ) != nullptr );
+    CHECK( ccb::domains::maps::get_terrain_growth( here,  plot ) != nullptr );
     CHECK( !here.i_at( plot ).empty() );
 }
 
@@ -1612,7 +1615,7 @@ TEST_CASE( "plant_old_save_irrigated_planter_migration", "[plant][world_option][
     here.add_item( plot, seed );
     here.furn_set( plot, furn_test_f_planter_high_water_seed );
 
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     item *synced_seed = iexamine::get_seed_at( here, plot );
     REQUIRE( synced_seed != nullptr );
@@ -1633,7 +1636,7 @@ TEST_CASE( "plant_old_save_irrigated_planter_migration", "[plant][world_option][
     // Now test the mature-stage clamp by jumping the furniture forward and migrating again.
     here.furn_set( plot, furn_test_f_planter_high_water_mature );
     synced_seed->erase_var( "seed_effective_growth_turns" );
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
 
     synced_seed = iexamine::get_seed_at( here, plot );
     REQUIRE( synced_seed != nullptr );
@@ -2676,7 +2679,7 @@ TEST_CASE( "maple_tapping_uses_owned_supplies_and_removes_only_installed_items",
     host.i_add( item( itype_id( "hand_drill" ) ) );
     host.i_add( item( itype_id( "hammer" ) ) );
     item_location tap = remote.i_add( item( itype_id( "tree_spile" ) ) );
-    item &bottle = here.add_item_unprocessed( origin, item( itype_id( "bottle_plastic" ) ) );
+    item &bottle = ccb::domains::maps::add_item_unprocessed( here,  origin, item( itype_id( "bottle_plastic" ) ) );
     item_location container( map_cursor( origin ), &bottle );
     auto choice = capture_farming_command( remote, here, here.get_abs( tree ),
                                            farming_action::maple_tap );
@@ -2704,7 +2707,7 @@ TEST_CASE( "maple_tapping_uses_owned_supplies_and_removes_only_installed_items",
     CHECK( here.ter( tree ) == ter_str_id( "t_tree_maple_tapped" ) );
     CHECK_FALSE( execute_farming_command( remote, choice ) );
 
-    item &unrelated = here.add_item_unprocessed( tree, item( itype_id( "rock" ) ) );
+    item &unrelated = ccb::domains::maps::add_item_unprocessed( here,  tree, item( itype_id( "rock" ) ) );
     const item_location unrelated_location( map_cursor( tree ), &unrelated );
     auto remove = capture_farming_command( remote, here, here.get_abs( tree ),
                                            farming_action::maple_untap );
@@ -2741,11 +2744,11 @@ TEST_CASE( "maple_container_choices_preserve_partial_sap_and_reject_stale_items"
     } );
     const tripoint_bub_ms tree = origin + tripoint::east;
     here.ter_set( tree, ter_str_id( "t_tree_maple_tapped" ) );
-    here.add_item_unprocessed( tree, item( itype_id( "tree_spile" ) ) );
+    ccb::domains::maps::add_item_unprocessed( here,  tree, item( itype_id( "tree_spile" ) ) );
     item bottle( itype_id( "bottle_plastic" ) );
     item sap( itype_id( "maple_sap" ), calendar::turn, 2 );
     REQUIRE( ccb::domains::items::fill_with( bottle,  sap, 2, true ) == 2 );
-    here.add_item_unprocessed( tree, bottle );
+    ccb::domains::maps::add_item_unprocessed( here,  tree, bottle );
     const auto installed = inspect_maple_tree( here, here.get_abs( tree ) );
     REQUIRE( installed.tap );
     REQUIRE( installed.container );
@@ -2787,7 +2790,7 @@ TEST_CASE( "maple_container_choices_preserve_partial_sap_and_reject_stale_items"
         choice.sap_destination.reset();
         item_location replaced = installed.container;
         replaced.remove_item();
-        here.add_item_unprocessed( tree, bottle );
+        ccb::domains::maps::add_item_unprocessed( here,  tree, bottle );
         CHECK_FALSE( execute_farming_command( remote, choice ) );
         const auto replacement = inspect_maple_tree( here, here.get_abs( tree ) );
         REQUIRE( replacement.sap );

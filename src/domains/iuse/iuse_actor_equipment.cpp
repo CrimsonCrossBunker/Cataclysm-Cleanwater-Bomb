@@ -121,6 +121,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const efftype_id effect_asthma( "asthma" );
 static const efftype_id effect_playing_instrument( "playing_instrument" );
@@ -217,7 +218,7 @@ std::optional<int> fireweapon_on_actor::use( Character *p, item &it,
     }
 
     if( !p ) {
-        if( here->is_water_shallow_current( pos ) || here->is_divable( pos ) ) {
+        if( ccb::domains::maps::is_water_shallow_current( *(here),  pos ) || here->is_divable( pos ) ) {
             // Item is on ground on water
             extinguish = true;
         }

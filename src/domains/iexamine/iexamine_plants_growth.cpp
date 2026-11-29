@@ -134,6 +134,7 @@
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const itype_id itype_water( "water" );
 static const itype_id itype_water_clean( "water_clean" );
@@ -186,7 +187,7 @@ item *iexamine::get_seed_at( map &here, const tripoint_bub_ms &p )
 
 item *iexamine::sync_and_get_seed_at( map &here, const tripoint_bub_ms &p )
 {
-    here.grow_plant( p );
+    ccb::domains::maps::grow_plant( here,  p );
     return get_seed_at( here, p );
 }
 
@@ -368,7 +369,7 @@ std::string iexamine::plant_water_description( map &here, const tripoint_bub_ms 
     if( seed != nullptr ) {
         // Defensive sync: make sure displayed water/age matches the authoritative
         // effective growth time before any UI reads it.
-        here.grow_plant( p );
+        ccb::domains::maps::grow_plant( here,  p );
         const int current_water = get_plant_water( *seed );
         const int base_consumption = get_seed_water_consumption( *seed );
         const float consumption_mult = get_plant_water_consumption_multiplier( furn );

@@ -136,6 +136,7 @@
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const furn_str_id furn_f_arcfurnace_empty( "f_arcfurnace_empty" );
 static const furn_str_id furn_f_arcfurnace_full( "f_arcfurnace_full" );
@@ -319,7 +320,7 @@ void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
                                 tool_activity_target::capture( here, here.get_abs( examp ) ),
                                 std::nullopt, std::nullopt };
     const bool burning = here.get_field( examp, fd_fire ) != nullptr;
-    const bool hot = here.has_nearby_fire( examp, 0 );
+    const bool hot = ccb::domains::maps::has_nearby_fire( here,  examp, 0 );
     const bool can_pack = item::type_is_defined( here.furn( examp )->deployed_item );
     const item_location tool = hot ? item_location() : find_fireplace_firestarter( you, here, examp );
     const std::string menu_title = _( "Select an action" );

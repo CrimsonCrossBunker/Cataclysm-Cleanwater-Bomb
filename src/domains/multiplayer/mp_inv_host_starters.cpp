@@ -69,6 +69,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_world_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -105,7 +106,7 @@ bool start_construction( Character &who, map &here, const JsonObject &request,
         return false;
     }
     const tripoint_bub_ms at = here.get_bub( position );
-    partial_con *site = here.partial_con_at( at );
+    partial_con *site = ccb::domains::maps::partial_con_at( here,  at );
     if( !site || site->uid <= 0 || site->uid != request.get_int64( "site" ) ||
         !construction_accessible( who, site->id.obj(), position ) ) {
         return false;
@@ -114,7 +115,7 @@ bool start_construction( Character &who, map &here, const JsonObject &request,
         for( const item &component : site->components ) {
             here.add_item_or_charges( who.pos_bub(), component );
         }
-        here.partial_con_remove( at );
+        ccb::domains::maps::partial_con_remove( here,  at );
     } else {
         who.assign_activity( build_construction_activity_actor( position, &who ) );
     }

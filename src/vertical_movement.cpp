@@ -39,6 +39,9 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 void vertical_move_choices::serialize( JsonOut &out ) const
 {
@@ -122,7 +125,7 @@ std::vector<tripoint_bub_ms> climb_up_destinations( const Character &who, const 
                 points.push_back( p );
             }
         }
-        if( who.has_flag( json_character_flag( "WALL_CLING" ) ) && here.is_wall_adjacent( above ) &&
+        if( who.has_flag( json_character_flag( "WALL_CLING" ) ) && ccb::domains::maps::is_wall_adjacent( here,  above ) &&
             std::find( points.begin(), points.end(), above ) == points.end() ) {
             points.push_back( above );
         }
@@ -305,12 +308,12 @@ std::optional<tripoint_abs_ms> ledge_peek_position( const Character &who, const 
     const auto ledge = here.get_bub( ledge_position );
     const auto origin = who.pos_bub( here );
     if( ledge.z() != origin.z() || square_dist( ledge.xy(), origin.xy() ) != 1 ||
-        !here.is_open_air( ledge ) || !here.valid_move( origin, ledge, false, true ) ) {
+        !ccb::domains::maps::is_open_air( here,  ledge ) || !ccb::domains::maps::valid_move( here,  origin, ledge, false, true ) ) {
         return std::nullopt;
     }
     auto where = ledge;
     auto below = where + tripoint::below;
-    while( here.inbounds( below ) && here.valid_move( where, below, false, true ) ) {
+    while( here.inbounds( below ) && ccb::domains::maps::valid_move( here,  where, below, false, true ) ) {
         where = below;
         below += tripoint::below;
     }
@@ -349,11 +352,11 @@ std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map 
         who.is_mounted() ) {
         return result;
     }
-    if( const auto ladder = here.vehicle_ladder_destination( origin, direction ) ) {
+    if( const auto ladder = ccb::domains::maps::vehicle_ladder_destination( here,  origin, direction ) ) {
         append( *ladder );
         return result;
     }
-    if( who.body_state().in_vehicle || here.has_vehicle_ladder_at( origin ) ) {
+    if( who.body_state().in_vehicle || ccb::domains::maps::has_vehicle_ladder_at( here,  origin ) ) {
         return result;
     }
     const auto stairs_flag = direction > 0 ? ter_furn_flag::TFLAG_GOES_UP :
@@ -369,11 +372,11 @@ std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map 
     }
     if( here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, origin ) &&
         here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, vertical ) &&
-        here.valid_move( origin, vertical, false, true ) ) {
+        ccb::domains::maps::valid_move( here,  origin, vertical, false, true ) ) {
         append( vertical );
         return result;
     }
-    if( direction < 0 || here.has_floor_or_support( vertical ) ) {
+    if( direction < 0 || ccb::domains::maps::has_floor_or_support( here,  vertical ) ) {
         return result;
     }
     const bool flying = who.has_flag( json_character_flag( "CLIMB_FLYING" ) );
@@ -422,8 +425,8 @@ vertical_move_prompt make_ledge_move_prompt( Character &who, map &here,
     prompt.title = _( "There is a ledge here.  What do you want to do?" );
     const auto pos = who.pos_bub( here );
     if( !here.inbounds( ledge ) || ledge.z() != pos.z() ||
-        square_dist( ledge.xy(), pos.xy() ) != 1 || !here.is_open_air( ledge ) ||
-        !here.valid_move( pos, ledge, false, true ) || who.body_state().in_vehicle || who.is_mounted() ) {
+        square_dist( ledge.xy(), pos.xy() ) != 1 || !ccb::domains::maps::is_open_air( here,  ledge ) ||
+        !ccb::domains::maps::valid_move( here,  pos, ledge, false, true ) || who.body_state().in_vehicle || who.is_mounted() ) {
         prompt.options.clear();
         prompt.title = _( "You can't reach that ledge." );
         return prompt;
@@ -460,7 +463,7 @@ vertical_move_prompt make_ledge_move_prompt( Character &who, map &here,
     entry.selection.direction = -1;
     entry.selection.action = "ledge_jump";
     entry.selection.choices.landing = here.get_abs( landing );
-    entry.enabled = here.inbounds( landing ) && !here.is_open_air( landing );
+    entry.enabled = here.inbounds( landing ) && !ccb::domains::maps::is_open_air( here,  landing );
     entry.label = entry.enabled ? _( "Jump across." ) : _( "Can't jump across (need a small gap)." );
     prompt.options.push_back( entry );
     entry.selection.action = "ledge_fall";
@@ -492,8 +495,8 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
     const auto pos = who.pos_bub( here );
     const auto ledge = here.get_bub( choice.target );
     if( choice.direction != -1 || !here.inbounds( choice.target ) || ledge.z() != pos.z() ||
-        square_dist( ledge.xy(), pos.xy() ) != 1 || !here.is_open_air( ledge ) ||
-        !here.valid_move( pos, ledge, false, true ) || who.body_state().in_vehicle || who.is_mounted() ) {
+        square_dist( ledge.xy(), pos.xy() ) != 1 || !ccb::domains::maps::is_open_air( here,  ledge ) ||
+        !ccb::domains::maps::valid_move( here,  pos, ledge, false, true ) || who.body_state().in_vehicle || who.is_mounted() ) {
         return false;
     }
     if( choice.action == "ledge_jump" ) {
@@ -513,15 +516,15 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
         } else if( who.weight_carried() * 100 > who.weight_capacity() * 25 ) {
             who.add_msg_if_player( m_warning, _( "You are too burdened to jump over an obstacle." ) );
         } else if( !here.inbounds( landing ) || !choice.choices.landing ||
-                   *choice.choices.landing != here.get_abs( landing ) || !here.is_open_air( ledge ) ||
-                   !here.valid_move( pos, ledge, false, true ) ||
-                   !here.valid_move( ledge, landing, false, true ) ) {
+                   *choice.choices.landing != here.get_abs( landing ) || !ccb::domains::maps::is_open_air( here,  ledge ) ||
+                   !ccb::domains::maps::valid_move( here,  pos, ledge, false, true ) ||
+                   !ccb::domains::maps::valid_move( here,  ledge, landing, false, true ) ) {
             who.add_msg_if_player( m_warning,
                                    _( "You cannot jump over an obstacle - something is blocking the way." ) );
         } else if( const Creature *blocker = get_creature_tracker().creature_at( landing ) ) {
             who.add_msg_if_player( m_warning,
                                    _( "You cannot jump over an obstacle - there is %s blocking the way." ), blocker->disp_name() );
-        } else if( here.is_open_air( landing ) ) {
+        } else if( ccb::domains::maps::is_open_air( here,  landing ) ) {
             who.add_msg_if_player( m_warning,
                                    _( "You are not going to jump over an obstacle only to fall down." ) );
         } else {
@@ -540,7 +543,7 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
         if( !who.move_effects( false ) || !at_origin() ) {
             return false;
         }
-        if( !here.is_open_air( ledge ) || !here.valid_move( pos, ledge, false, true ) ||
+        if( !ccb::domains::maps::is_open_air( here,  ledge ) || !ccb::domains::maps::valid_move( here,  pos, ledge, false, true ) ||
             get_creature_tracker().creature_at( ledge ) ) {
             return false;
         }
@@ -663,7 +666,7 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
             return prompt;
         }
     }
-    if( const auto destination = here.vehicle_ladder_destination( pos, direction ) ) {
+    if( const auto destination = ccb::domains::maps::vehicle_ladder_destination( here,  pos, direction ) ) {
         const auto ladder = here.vehicle_ladder_at( pos );
         if( !ladder ) {
             return prompt;
@@ -673,13 +676,13 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
         selection.vehicle = ladder->vehicle().uid().get_value();
         selection.part = ladder->part().get_base().uid().get_value();
         choices.landing = selection.target;
-        if( here.is_open_air( *destination ) && !here.veh_at( *destination ) ) {
+        if( ccb::domains::maps::is_open_air( here,  *destination ) && !here.veh_at( *destination ) ) {
             option.one_way = true;
             option.confirmation =
                 _( "The vehicle ladder does not reach a safe landing.  If you climb down, you will fall from the end of it.  Continue?" );
         }
     } else {
-        if( here.has_vehicle_ladder_at( pos ) ) {
+        if( ccb::domains::maps::has_vehicle_ladder_at( here,  pos ) ) {
             prompt.title = _( "You can't climb any farther from here." );
             return prompt;
         }
@@ -692,11 +695,11 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
         if( direction < 0 && !swimming && !phase &&
             !here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, pos ) ) {
             std::vector<tripoint_bub_ms> ledges;
-            if( who.has_flag( json_character_flag( "LEVITATION" ) ) && here.is_open_air( pos ) ) {
+            if( who.has_flag( json_character_flag( "LEVITATION" ) ) && ccb::domains::maps::is_open_air( here,  pos ) ) {
                 ledges.push_back( pos );
             } else {
                 for( const auto &p : here.points_in_radius( pos, 1 ) ) {
-                    if( here.is_open_air( p ) ) {
+                    if( ccb::domains::maps::is_open_air( here,  p ) ) {
                         ledges.push_back( p );
                     }
                 }
@@ -722,7 +725,7 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
         if( swimming || phase ) {
             choices.landing = here.get_abs( vertical );
         } else if( direction > 0 && !here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos ) ) {
-            if( !here.has_floor_or_support( vertical ) ) {
+            if( !ccb::domains::maps::has_floor_or_support( here,  vertical ) ) {
                 const auto weapon = who.get_wielded_item();
                 if( !who.has_flag( json_character_flag( "CLIMB_FLYING" ) ) &&
                     !here.has_flag( ter_furn_flag::TFLAG_LADDER, pos ) && weapon && ccb::domains::items::is_two_handed( *(weapon),  who ) ) {
@@ -748,7 +751,7 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
             }
         } else {
             choices.landing = here.get_abs( vertical );
-            if( direction > 0 && !here.has_floor_or_support( vertical ) ) {
+            if( direction > 0 && !ccb::domains::maps::has_floor_or_support( here,  vertical ) ) {
                 std::vector<tripoint_bub_ms> points;
                 for( const auto &p : here.points_in_radius( vertical, 1 ) ) {
                     if( here.passable_through( p ) ) {
@@ -838,17 +841,17 @@ bool execute_vertical_move( Character &who, map &here, const vertical_move_selec
     if( selection.action == "ladder" ) {
         const auto pos = who.pos_bub( here );
         const auto ladder = here.vehicle_ladder_at( pos );
-        const auto destination = here.vehicle_ladder_destination( pos, selection.direction );
+        const auto destination = ccb::domains::maps::vehicle_ladder_destination( here,  pos, selection.direction );
         if( !ladder || !destination || ladder->vehicle().uid().get_value() != selection.vehicle ||
             ladder->part().get_base().uid().get_value() != selection.part ||
             here.get_abs( *destination ) != selection.target ||
-            ( here.is_open_air( *destination ) && !here.veh_at( *destination ) &&
+            ( ccb::domains::maps::is_open_air( here,  *destination ) && !here.veh_at( *destination ) &&
               !selection.choices.allow_one_way ) ||
             ( here.dangerous_field_at( *destination ) && !selection.choices.allow_danger ) ) {
             return false;
         }
         if( who.body_state().in_vehicle ) {
-            here.unboard_vehicle( pos );
+            ccb::domains::maps::unboard_vehicle( here,  pos );
         }
         if( !lifetime || who.pos_abs() != selection.origin ) {
             return false;
@@ -856,7 +859,7 @@ bool execute_vertical_move( Character &who, map &here, const vertical_move_selec
         g->vertical_move( who, destination->z() - pos.z(), true, false, &selection.choices );
         if( lifetime && !who.body_state().in_vehicle &&
             here.veh_at( who.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-            here.board_vehicle( who.pos_bub(), &who );
+            ccb::domains::maps::board_vehicle( here,  who.pos_bub(), &who );
         }
         return true;
     }

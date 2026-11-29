@@ -53,6 +53,10 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 namespace
 {
@@ -1200,7 +1204,7 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
                                veh_spawn_status::UNDAMAGED ) );
     const auto seat = here.veh_at( seat_tile ).part_with_feature( VPFLAG_BOARDABLE, false );
     REQUIRE( seat );
-    here.board_vehicle( seat_tile, guest );
+    ccb::domains::maps::board_vehicle( here,  seat_tile, guest );
     REQUIRE( seat->part().passenger_id == guest_id );
     const JsonObject seat_record = json_loader::from_string( serialize( seat->part() ) ).get_object();
     seat_record.allow_omitted_members();
@@ -1223,11 +1227,11 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
     const trap_str_id beartrap( "tr_beartrap" );
     const trap_str_id pit( "tr_pit" );
     region.terrain->trap_set( mirrored_tile, beartrap.id() );
-    const auto &beartraps = here.trap_locations( beartrap.id() );
+    const auto &beartraps = ccb::domains::maps::trap_locations( here,  beartrap.id() );
     CHECK( std::count( beartraps.begin(), beartraps.end(), changed_tile ) == 1 );
     here.ter_set( changed_tile, ter_str_id( "t_pit" ).id() );
     CHECK( std::count( beartraps.begin(), beartraps.end(), changed_tile ) == 0 );
-    const auto &remote_pits = region.terrain->trap_locations( pit.id() );
+    const auto &remote_pits = ccb::domains::maps::trap_locations( *(region.terrain),  pit.id() );
     CHECK( std::count( remote_pits.begin(), remote_pits.end(), mirrored_tile ) == 1 );
     region.terrain->ter_set( mirrored_tile, ter_str_id( "t_floor" ).id() );
     CHECK( std::count( remote_pits.begin(), remote_pits.end(), mirrored_tile ) == 0 );
@@ -1235,7 +1239,7 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
     region.terrain->remove_trap( mirrored_tile );
     CHECK( std::count( beartraps.begin(), beartraps.end(), changed_tile ) == 0 );
 
-    const auto &emitters = here.get_furn_field_locations();
+    const auto &emitters = ccb::domains::maps::get_furn_field_locations( here );
     region.terrain->furn_set( mirrored_tile, furn_str_id( "f_fog" ).id() );
     CHECK( std::count( emitters.begin(), emitters.end(), changed_tile ) == 1 );
     region.terrain->furn_set( mirrored_tile, furn_str_id( "f_swamp_gas" ).id() );
@@ -1243,11 +1247,11 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
     region.terrain->furn_set( mirrored_tile, furn_str_id::NULL_ID() );
     CHECK( std::count( emitters.begin(), emitters.end(), changed_tile ) == 0 );
 
-    here.build_map_cache( changed_tile.z() );
-    REQUIRE( here.is_transparent_wo_fields( changed_tile ) );
+    ccb::domains::maps::build_map_cache( here,  changed_tile.z() );
+    REQUIRE( ccb::domains::maps::is_transparent_wo_fields( here,  changed_tile ) );
     region.terrain->ter_set( mirrored_tile, ter_str_id( "t_wall" ).id() );
-    here.build_map_cache( changed_tile.z() );
-    CHECK_FALSE( here.is_transparent_wo_fields( changed_tile ) );
+    ccb::domains::maps::build_map_cache( here,  changed_tile.z() );
+    CHECK_FALSE( ccb::domains::maps::is_transparent_wo_fields( here,  changed_tile ) );
     region.terrain->ter_set( mirrored_tile, ter_str_id( "t_floor" ).id() );
 
     // Query the same two actors from both view contexts. The wall changes in
@@ -1287,7 +1291,7 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
     REQUIRE( veh_pointer_or_null( region.terrain->veh_at( second_vehicle_pos ) ) == second_vehicle );
     const auto second_vehicle_lifetime = second_vehicle->get_safe_reference();
     second_vehicle->summon_time_limit = 2_turns;
-    here.vehmove( session.active_maps( here ), session.simulation_regions( here ) );
+    ccb::domains::maps::vehmove( here,  session.active_maps( here ), session.simulation_regions( here ) );
     REQUIRE( second_vehicle_lifetime );
     REQUIRE( second_vehicle->summon_time_limit );
     CHECK( *second_vehicle->summon_time_limit == 1_turns );

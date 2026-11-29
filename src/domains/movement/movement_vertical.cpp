@@ -48,6 +48,9 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 namespace ccb::domains::movement
 {
@@ -105,7 +108,7 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
             adjacent_climb = true;
         }
     }
-    if( here.has_floor_or_support( stairs ) ) {
+    if( ccb::domains::maps::has_floor_or_support( here,  stairs ) ) {
         tripoint_bub_ms dest_phase = pos;
         dest_phase.z() += 1;
         if( !ccb::internal::game_split::phasing_move_enchant(
@@ -400,13 +403,13 @@ void finalize_vertical_landing( Character &who, map &here, creature_tracker &cre
         return;
     }
     here.invalidate_map_cache( who.posz() );
-    here.build_map_cache( who.posz() );
+    ccb::domains::maps::build_map_cache( here,  who.posz() );
     if( has_vehicle_stairs && landing_context && !who.body_state().in_vehicle &&
         who.pos_abs() == destination ) {
         const optional_vpart_position landing = here.veh_at( who.pos_bub( here ) );
         if( landing && landing->vehicle().uid().get_value() == deck_vehicle_uid &&
             landing.part_with_feature( VPFLAG_BOARDABLE, true ) ) {
-            here.board_vehicle( who.pos_bub( here ), &who );
+            ccb::domains::maps::board_vehicle( here,  who.pos_bub( here ), &who );
         }
     }
     if( lifetime ) {
@@ -488,7 +491,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         !who.has_effect( effect_gliding ) ) {
         tripoint_bub_ms dest_phase = pos;
         dest_phase.z() -= 1;
-        if( wall_cling && !here.has_floor_or_support( pos ) ) {
+        if( wall_cling && !ccb::domains::maps::has_floor_or_support( here,  pos ) ) {
             climbing = true;
             climbing_aid = climbing_aid_ability_WALL_CLING;
             ccb::domains::character::set_activity_level( who,  EXTRA_EXERCISE );
@@ -573,7 +576,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
             return;
         }
         if( who.body_state().in_vehicle ) {
-            here.unboard_vehicle( pos );
+            ccb::domains::maps::unboard_vehicle( here,  pos );
             if( !at_origin() || !map_context ) {
                 return;
             }

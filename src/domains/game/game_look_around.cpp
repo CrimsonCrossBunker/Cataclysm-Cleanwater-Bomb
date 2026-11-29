@@ -115,6 +115,8 @@
 #include "weather.h"
 #include "worldfactory.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vision_ops.h"
 #if defined(__ANDROID__)
 #endif
 #ifdef MP_ENABLED
@@ -180,7 +182,7 @@ std::optional<std::vector<tripoint_bub_ms>> game::safe_route_to( Character &who,
                 return is_dangerous_tile( p );
             } );
         } else {
-            route = here.route( who.pos_bub(), pathfinding_target::point( p ),
+            route = ccb::domains::maps::route( here,  who.pos_bub(), pathfinding_target::point( p ),
             who.get_pathfinding_settings(), [this]( const tripoint_bub_ms & p ) {
                 return is_dangerous_tile( p );
             } );
@@ -238,9 +240,9 @@ void game::draw_trail_to_square( const tripoint_rel_ms &t, bool bDrawX )
 }
 std::optional<view_action> game::list_surroundings( bool defer_action )
 {
-    defer_action = defer_action || m.observer_viewpoint( u ).has_value();
+    defer_action = defer_action || ccb::domains::maps::observer_viewpoint( m,  u ).has_value();
     temp_exit_fullscreen();
-    std::optional<tripoint_bub_ms> path_start = m.observer_position( u );
+    std::optional<tripoint_bub_ms> path_start = ccb::domains::maps::observer_position( m,  u );
     std::optional<tripoint_bub_ms> path_end = std::nullopt;
     surroundings_menu vmenu( u, m, path_end, 55 );
     shared_ptr_fast<draw_callback_t> trail_cb = create_trail_callback( path_start, path_end, true );
@@ -253,12 +255,12 @@ std::optional<view_action> game::list_surroundings( bool defer_action )
 bool game::apply_view_action( const view_action &selection )
 {
     map &here = get_map();
-    if( here.observer_viewpoint( u ) || !selection.visible_to( u, here ) ) {
+    if( ccb::domains::maps::observer_viewpoint( here,  u ) || !selection.visible_to( u, here ) ) {
         return false;
     }
     // visibility was queried through the copied observation; all gameplay below
     // uses the real actor and restored sight caches.
-    here.build_map_cache( u.posz() );
+    ccb::domains::maps::build_map_cache( here,  u.posz() );
     here.update_visibility_cache( u.posz() );
     if( selection.action == view_action::kind::travel ) {
         const auto route = safe_route_to( u, here.get_bub( selection.target ), selection.distance,

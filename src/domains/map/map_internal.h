@@ -3,6 +3,13 @@
 
 #include "character_action_guard.h"
 #include "map.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 #include "vision_preparation.h"
 #include <algorithm>
 #include <limits>
@@ -132,26 +139,26 @@
 
 #define dbg(x) DebugLog((x),D_MAP) << __FILE__ << ":" << __LINE__ << ": "
 
-template<typename Visitor>
-void map::visit_tile_views( const tripoint_bub_ms &p, const Visitor &visit )
+namespace ccb::internal::map_split
 {
-    visit( *this, p );
-    if( !g || !g->multiplayer_session().has_regions() || !has_loaded_submap( p ) ) {
+
+template<typename Visitor>
+void visit_tile_views( map &here, const tripoint_bub_ms &p, const Visitor &visit )
+{
+    visit( here, p );
+    if( !g || !g->multiplayer_session().has_regions() || !here.has_loaded_submap( p ) ) {
         return;
     }
-    const submap *const storage = unsafe_get_submap_at( p );
-    const tripoint_abs_ms absolute = get_abs( p );
+    const submap *const storage = here.unsafe_get_submap_at( p );
+    const tripoint_abs_ms absolute = here.get_abs( p );
     g->multiplayer_session().visit_resident_maps( reality_bubble(), [&]( map & view ) {
         const tripoint_bub_ms local = view.get_bub( absolute );
-        if( &view != this && view.has_loaded_submap( local ) &&
+        if( &view != &here && view.has_loaded_submap( local ) &&
             view.unsafe_get_submap_at( local ) == storage ) {
             visit( view, local );
         }
     } );
 }
-
-namespace ccb::internal::map_split
-{
 
 void add_vehicle_to_list( level_cache &ch, vehicle *veh );
 void update_tile_index( std::vector<tripoint_bub_ms> &locations,

@@ -78,6 +78,7 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const construction_category_id construction_category_APPLIANCE( "APPLIANCE" );
 static const construction_str_id construction_constr_veh( "constr_veh" );
@@ -157,7 +158,7 @@ bool construction_selection::valid( Character &who ) const
     }
     map &here = get_map();
     const tripoint_bub_ms at = here.get_bub( position );
-    if( here.partial_con_at( at ) || !can_construct( id.obj(), at ) ) {
+    if( ccb::domains::maps::partial_con_at( here,  at ) || !can_construct( id.obj(), at ) ) {
         return false;
     }
     if( who.has_trait( trait_DEBUG_HS ) ) {
@@ -176,7 +177,7 @@ std::optional<construction_selection> construction_selection::prepare( Character
     selected.id = con.id;
     selected.position = position;
     if( !construction_accessible( who, con, position ) ||
-        get_map().partial_con_at( get_map().get_bub( position ) ) ||
+        ccb::domains::maps::partial_con_at( get_map(),  get_map().get_bub( position ) ) ||
         !can_construct( con, get_map().get_bub( position ) ) ) {
         return std::nullopt;
     }
@@ -264,7 +265,7 @@ bool construction_selection::start( Character &who, bool server_owned ) const
         }
     }
     map &here = get_map();
-    here.partial_con_set( here.get_bub( position ), site );
+    ccb::domains::maps::partial_con_set( here,  here.get_bub( position ), site );
     for( const auto &selected : tools ) {
         ccb::domains::character::consume_tools( who,  selected, 1 );
     }
@@ -301,7 +302,7 @@ bool build_construction_activity_actor::prepare_owned_turn( Character &who )
     }
     map &here = get_map();
     const tripoint_bub_ms at = here.get_bub( construction_location );
-    const partial_con *site = here.partial_con_at( at );
+    const partial_con *site = ccb::domains::maps::partial_con_at( here,  at );
     if( !site || site->uid != site_uid || site->id != construction_type.id() ) {
         return false;
     }
@@ -376,7 +377,7 @@ void build_construction_activity_actor::complete_construction( player_activity &
 {
     map &here = get_map();
     const tripoint_bub_ms terp = here.get_bub( construction_location );
-    partial_con *pc = here.partial_con_at( terp );
+    partial_con *pc = ccb::domains::maps::partial_con_at( here,  terp );
     if( !pc ) {
         debugmsg( "No partial construction found at activity placement in complete_construction()" );
         if( npc *guy = you.as_npc() ) {
@@ -417,7 +418,7 @@ void build_construction_activity_actor::complete_construction( player_activity &
     // it's removal is handled in done_appliance() / done_vehicle
     if( pc->id->category != construction_category_APPLIANCE &&
         pc->id->id != construction_constr_veh ) {
-        here.partial_con_remove( terp );
+        ccb::domains::maps::partial_con_remove( here,  terp );
     }
 
     // Some constructions are allowed to have items left on the tile.
@@ -489,7 +490,7 @@ void build_construction_activity_actor::complete_construction( player_activity &
 void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
 {
     map &here = get_map();
-    if( partial_con *const pc = here.partial_con_at( examp ) ) {
+    if( partial_con *const pc = ccb::domains::maps::partial_con_at( here,  examp ) ) {
         if( you.fine_detail_vision_mod() > 4 &&
             !you.has_trait( trait_DEBUG_HS ) ) {
             add_msg( m_info, _( "It is too dark to construct right now." ) );
@@ -531,7 +532,7 @@ void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
                 for( const item &it : pc->components ) {
                     here.add_item_or_charges( you.pos_bub(), it );
                 }
-                here.partial_con_remove( examp );
+                ccb::domains::maps::partial_con_remove( here,  examp );
                 return;
             }
 

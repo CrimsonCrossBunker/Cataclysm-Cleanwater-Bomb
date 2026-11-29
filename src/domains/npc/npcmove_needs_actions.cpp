@@ -1,5 +1,6 @@
 #include "npc_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const efftype_id effect_sleep( "sleep" );
@@ -224,7 +225,7 @@ npc::need_result npc::execute_eat_food()
         }
     } else if( plan.source_kind == need_source::harvestable ) {
         if( square_dist( pos_bub(), target_bub ) <= 1 ) {
-            here.examine( *this, target_bub );
+            ccb::domains::maps::examine( here,  *this, target_bub );
             if( mind_.activity ) {
                 plan.last_result = need_result::progressed;
                 plan.no_progress_turns = 0;
@@ -379,7 +380,7 @@ npc::need_result npc::execute_drink_water()
         }
     } else if( plan.source_kind == need_source::harvestable ) {
         if( square_dist( pos_bub(), target_bub ) <= 1 ) {
-            here.examine( *this, target_bub );
+            ccb::domains::maps::examine( here,  *this, target_bub );
             if( mind_.activity ) {
                 plan.last_result = need_result::progressed;
                 plan.no_progress_turns = 0;

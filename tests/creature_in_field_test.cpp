@@ -9,6 +9,7 @@
 #include "point.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const vproto_id vehicle_prototype_handjack( "handjack" );
 
@@ -23,7 +24,7 @@ TEST_CASE( "creature_in_field", "[monster] [field]" )
             monster &test_monster = spawn_test_monster( "mon_zombie", target_location );
             REQUIRE( test_monster.get_hp() == test_monster.get_hp_max() );
             THEN( "the monster takes damage" ) {
-                here.creature_in_field( test_monster );
+                ccb::domains::maps::creature_in_field( here,  test_monster );
                 CHECK( test_monster.get_hp() < test_monster.get_hp_max() );
             }
         }
@@ -32,7 +33,7 @@ TEST_CASE( "creature_in_field", "[monster] [field]" )
             monster &test_monster = spawn_test_monster( "mon_zombie", target_location );
             REQUIRE( test_monster.get_hp() == test_monster.get_hp_max() );
             THEN( "the monster doesn't take damage" ) {
-                here.creature_in_field( test_monster );
+                ccb::domains::maps::creature_in_field( here,  test_monster );
                 CHECK( test_monster.get_hp() == test_monster.get_hp_max() );
             }
 

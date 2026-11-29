@@ -49,6 +49,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -247,7 +248,7 @@ std::unordered_set<itype_id> present_mission_items( const std::unordered_set<ity
         return result;
     }
 
-    get_map().for_each_visible_item( player_character.pos_bub(), 5, &player_character,
+    ccb::domains::maps::for_each_visible_item( get_map(),  player_character.pos_bub(), 5, &player_character,
     [&]( const item & it ) {
         it.visit_items( [&]( item * child, item * ) {
             if( targets.count( child->typeId() ) != 0 ) {
@@ -888,7 +889,7 @@ bool mission::is_complete( const character_id &_npc_id,
                     found_quantity += i.amount_of( type->item_id, false, item_count - found_quantity );
                 }
             };
-            here.for_each_visible_item( player_character.pos_bub(), 5, &player_character,
+            ccb::domains::maps::for_each_visible_item( here,  player_character.pos_bub(), 5, &player_character,
             [&]( const item & it ) {
                 if( found_quantity < item_count ) {
                     count_items( it );

@@ -136,6 +136,8 @@
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const activity_id ACT_HARVEST( "ACT_HARVEST" );
 static const furn_str_id furn_f_flower_fungal( "f_flower_fungal" );
@@ -332,7 +334,7 @@ void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const auto generation = you.mind().activity.identity_generation();
-    here.grow_plant( examp, &you );
+    ccb::domains::maps::grow_plant( here,  examp, &you );
     if( !lifetime || !context || you.mind().activity.identity_generation() != generation ||
         !is_plant_overgrown( here, examp ) || !here.furn( examp )->plant ) {
         return;
@@ -364,7 +366,7 @@ void iexamine::harvest_plant_ex( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const auto generation = you.mind().activity.identity_generation();
-    here.grow_plant( examp, &you );
+    ccb::domains::maps::grow_plant( here,  examp, &you );
     if( lifetime && context && you.mind().activity.identity_generation() == generation &&
         is_plant_harvestable( here, examp ) ) {
         harvest_plant( you, examp, false );
@@ -454,7 +456,7 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
         if( from_activity ) {
             activity_helpers::mark_activity_item( value, you );
         }
-        item &stored = here.add_item_unprocessed( here.get_bub( origin ), std::move( value ) );
+        item &stored = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ), std::move( value ) );
         if( !stored.is_null() ) {
             products.emplace_back( map_cursor( origin ), &stored );
             if( from_activity ) {
@@ -488,7 +490,7 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
         }
         if( product ) {
             item_location placed;
-            here.transfer_item_or_charges( here.get_bub( origin ), product, item( *product ),
+            ccb::domains::maps::transfer_item_or_charges( here,  here.get_bub( origin ), product, item( *product ),
                                            you, 1, true, &placed );
             if( from_activity && lifetime && context && placed ) {
                 activity_helpers::reserve_activity_item( you, placed );
@@ -570,7 +572,7 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     const auto context = here.get_context_reference();
     const auto generation = you.mind().activity.identity_generation();
     if( !cata_mp::is_client_mode() ) {
-        here.grow_plant( examp, &you );
+        ccb::domains::maps::grow_plant( here,  examp, &you );
     }
     if( !lifetime || !context || you.mind().activity.identity_generation() != generation ) {
         return;

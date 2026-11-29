@@ -1,6 +1,7 @@
 #include "npc_internal.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const efftype_id effect_npc_fire_bad( "npc_fire_bad" );
@@ -147,7 +148,7 @@ void npc::assess_danger()
         if( &guy == this || &guy == leader ) {
             continue;
         }
-        if( !clairvoyant && !here.has_potential_los( pos_bub(), guy.pos_bub() ) ) {
+        if( !clairvoyant && !ccb::domains::maps::has_potential_los( here,  pos_bub(), guy.pos_bub() ) ) {
             continue;
         }
 
@@ -168,7 +169,7 @@ void npc::assess_danger()
     }
 
     for( const monster &critter : g->all_monsters() ) {
-        if( !clairvoyant && !here.has_potential_los( pos_bub(), critter.pos_bub() ) ) {
+        if( !clairvoyant && !ccb::domains::maps::has_potential_los( here,  pos_bub(), critter.pos_bub() ) ) {
             continue;
         }
         Creature::Attitude att = critter.attitude_to( *this );

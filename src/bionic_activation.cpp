@@ -26,6 +26,7 @@
 #include "tool_activity_target.h"
 #include "translations.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 bool bionic_requires_adjacent_target( const bionic_id &id )
 {
@@ -105,7 +106,7 @@ bool valid_bionic_activation_choices( Character &who, const bionic &bio,
                                            null_item_reference(), *choices.target );
     }
     return bio.id != bionic_id( "bio_lighter" ) ||
-           ( here.is_flammable( target ) && !here.get_field( target, fd_fire ) );
+           ( ccb::domains::maps::is_flammable( here,  target ) && !here.get_field( target, fd_fire ) );
 }
 
 std::optional<bionic_activation_choices> query_bionic_activation_choices(

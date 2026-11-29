@@ -27,6 +27,12 @@
 #include "units.h"
 #include "vehicle.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 namespace
 {
@@ -77,7 +83,7 @@ action_state run_action( int scenario, bool new_boundary )
         here.ter_set( step, ter_id( "t_wall_metal" ) );
     }
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     rng_set_engine_seed( 20261014 );
     const bool pacified = scenario == 0 || scenario == 2;
     bool acted;
@@ -170,7 +176,7 @@ TEST_CASE( "monster_movement_rejects_stale_inputs_without_side_effects",
         REQUIRE( here.add_vehicle( vproto_id( "bicycle" ), step, 0_degrees ) );
     }
     SECTION( "map context replaced" ) {
-        here.vertical_shift( here.get_abs_sub().z() );
+        ccb::domains::maps::vertical_shift( here,  here.get_abs_sub().z() );
     }
     SECTION( "actor changed budget" ) {
         source.mod_moves( -1 );
@@ -299,8 +305,8 @@ TEST_CASE( "map_movement_query_matches_map_rules_and_refreshes",
             here.furn_set( target, furn_id( furniture ) );
             const map_movement_query query( here, target );
             CHECK( &query.fields() == &here.field_at( target ) );
-            CHECK( query.passable_skip_fields() == here.passable_skip_fields( target ) );
-            CHECK( query.has_vehicle_floor() == here.has_vehicle_floor( target ) );
+            CHECK( query.passable_skip_fields() == ccb::domains::maps::passable_skip_fields( here,  target ) );
+            CHECK( query.has_vehicle_floor() == ccb::domains::maps::has_vehicle_floor( here,  target ) );
             for( ter_furn_flag flag : {
                      ter_furn_flag::TFLAG_CLIMBABLE,
                      ter_furn_flag::TFLAG_DEEP_WATER, ter_furn_flag::TFLAG_MON_AVOID_STRICT
@@ -312,7 +318,7 @@ TEST_CASE( "map_movement_query_matches_map_rules_and_refreshes",
     }
     const tripoint_bub_ms outside{ -1, 8, target.z() };
     const map_movement_query query( here, outside );
-    CHECK( query.passable_skip_fields() == here.passable_skip_fields( outside ) );
+    CHECK( query.passable_skip_fields() == ccb::domains::maps::passable_skip_fields( here,  outside ) );
     CHECK( query.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ==
            here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, outside ) );
 }
@@ -329,16 +335,16 @@ TEST_CASE( "map_movement_query_reacquires_vehicle_facts_after_removal",
     REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
     REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "seat" ) ) >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     {
         const map_movement_query query( here, target );
-        CHECK( query.passable_skip_fields() == here.passable_skip_fields( target ) );
+        CHECK( query.passable_skip_fields() == ccb::domains::maps::passable_skip_fields( here,  target ) );
         CHECK( query.has_vehicle_floor() );
     }
     here.destroy_vehicle( veh );
     const map_movement_query query( here, target );
     CHECK_FALSE( query.has_vehicle_floor() );
-    CHECK( query.passable_skip_fields() == here.passable_skip_fields( target ) );
+    CHECK( query.passable_skip_fields() == ccb::domains::maps::passable_skip_fields( here,  target ) );
 }
 
 TEST_CASE( "monster_movement_query_preserves_field_immunity_and_block_priority",
@@ -357,7 +363,7 @@ TEST_CASE( "monster_movement_query_preserves_field_immunity_and_block_priority",
     slime.immune_mtypes.clear();
     slime.block_mtypes.clear();
     here.add_field( target, fd_slime, 1 );
-    REQUIRE( here.get_impassable_field_type_ids_at( target ).size() == 1 );
+    REQUIRE( ccb::domains::maps::get_impassable_field_type_ids_at( here,  target ).size() == 1 );
     const auto rng_before = rng_get_engine();
     CHECK_FALSE( subject.will_move_to( &here, target ) );
     slime.immune_mtypes.insert( mtype_id( "mon_zombie" ) );

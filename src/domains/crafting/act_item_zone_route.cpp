@@ -93,6 +93,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 namespace zone_sorting
 {
@@ -221,7 +222,7 @@ bool route_to_destination( Character &you, player_activity &act,
             used_grab_routing = true;
             route = route_with_grab( here, you, pathfinding_target::adjacent( dest ) );
         } else {
-            route = here.route( you, pathfinding_target::adjacent( dest ) );
+            route = ccb::domains::maps::route( here,  you, pathfinding_target::adjacent( dest ) );
         }
     }
 
@@ -265,7 +266,7 @@ int route_length( const Character &you, const tripoint_bub_ms &dest )
     if( has_grabbed_single_tile_vehicle( you, here ) ) {
         route = route_with_grab( here, you, pathfinding_target::adjacent( dest ) );
     } else {
-        route = here.route( you, pathfinding_target::adjacent( dest ) );
+        route = ccb::domains::maps::route( here,  you, pathfinding_target::adjacent( dest ) );
     }
 
     g_route_cache.store( dest, route );
@@ -440,7 +441,7 @@ std::vector<tripoint_bub_ms> route_adjacent( const Character &you, const tripoin
 
     for( const tripoint_bub_ms &tp : sorted ) {
         std::vector<tripoint_bub_ms> route =
-            here.route( you, pathfinding_target::point( tp ) );
+            ccb::domains::maps::route( here,  you, pathfinding_target::point( tp ) );
 
         if( !route.empty() ) {
             return route;

@@ -38,6 +38,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
 
 maple_tree_items inspect_maple_tree( map &here, const tripoint_abs_ms &position )
 {
@@ -88,7 +90,7 @@ item_location stage_maple_item( map &here, item_location source,
     if( !context ) {
         return item_location();
     }
-    item &placed = here.add_item_unprocessed( here.get_bub( destination ), std::move( value ) );
+    item &placed = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( destination ), std::move( value ) );
     return placed.is_null() ? item_location() : item_location( map_cursor( destination ), &placed );
 }
 
@@ -180,7 +182,7 @@ bool work_maple_tree( Character &who, map &here, const farming_command &command 
                 liquid.charges -= ccb::domains::items::fill_with( *(container),  liquid, liquid.charges, true );
             }
             if( liquid.charges > 0 ) {
-                here.add_item_unprocessed( tile, std::move( liquid ), true );
+                ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( liquid ), true );
             }
         }
         return handled;
@@ -210,7 +212,7 @@ bool work_maple_tree( Character &who, map &here, const farming_command &command 
             return true;
         }
         if( value && value.pos_abs() == destination ) {
-            here.settle_item_on_ground( here.get_bub( destination ), value, &who );
+            ccb::domains::maps::settle_item_on_ground( here,  here.get_bub( destination ), value, &who );
         }
     }
     if( valid() && installing ) {
@@ -243,7 +245,7 @@ void stage_vegetation_product( map &here, const tripoint_abs_ms &origin,
             value = here.prepare_spawn_item( tile, type, charges, calendar::turn );
         }
         if( value ) {
-            item &stored = here.add_item_unprocessed( tile, std::move( *value ) );
+            item &stored = ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( *value ) );
             if( !stored.is_null() ) {
                 products.emplace_back( item_location( map_cursor( origin ), &stored ), collect );
             }
@@ -266,7 +268,7 @@ void deliver_vegetation_products( Character &who, map &here, const tripoint_abs_
             if( product.second ) {
                 iexamine_helper::handle_harvest( who, product.first, false );
             } else {
-                here.settle_item_on_ground( here.get_bub( origin ), product.first, &who );
+                ccb::domains::maps::settle_item_on_ground( here,  here.get_bub( origin ), product.first, &who );
             }
         }
     }
@@ -624,7 +626,7 @@ bool execute_farming_command( Character &who, const farming_command &command )
                 return false;
             }
             const auto generation = who.mind().activity.identity_generation();
-            here.grow_plant( tile, &who );
+            ccb::domains::maps::grow_plant( here,  tile, &who );
             if( !lifetime || !context || who.mind().activity.identity_generation() != generation ||
                 !resolve_planted_seed( here, *command.seed ) ) {
                 return false;

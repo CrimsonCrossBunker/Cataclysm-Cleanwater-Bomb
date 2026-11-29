@@ -92,6 +92,7 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
@@ -312,7 +313,7 @@ bool activity_must_be_in_zone( activity_id act_id, const tripoint_bub_ms &src_lo
         act_id == ACT_MULTIPLE_DIS ||
         act_id == ACT_MULTIPLE_STUDY ||
         ( act_id == ACT_MULTIPLE_CONSTRUCTION &&
-          !here.partial_con_at( src_loc ) );
+          !ccb::domains::maps::partial_con_at( here,  src_loc ) );
 }
 
 requirement_check_result requirement_fail( Character &you, const do_activity_reason &reason,

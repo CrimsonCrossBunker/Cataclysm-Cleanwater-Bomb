@@ -7,6 +7,7 @@
 #include "point.h"
 #include "render3d.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_world_ops.h"
 
 #if defined(TILES)
 
@@ -3780,7 +3781,7 @@ std::pair<std::string, bool> cata_tiles::get_omt_id_rotation_and_subtile(
             }
         }
 
-        map::get_rotation_and_subtile( val, -1, rota, subtile );
+        ccb::domains::maps::get_rotation_and_subtile( val, -1, rota, subtile );
     } else if( ot_type.has_flag( oter_flags::water ) &&
                !ot_type.has_flag( oter_flags::river_tile ) ) {
         // water looks nicer if it connects together
@@ -3797,7 +3798,7 @@ std::pair<std::string, bool> cata_tiles::get_omt_id_rotation_and_subtile(
             }
         }
 
-        map::get_rotation_and_subtile( val, -1, rota, subtile );
+        ccb::domains::maps::get_rotation_and_subtile( val, -1, rota, subtile );
     } else {
         // 'Regular', nonlinear terrain only needs to worry about rotation, not
         // subtile

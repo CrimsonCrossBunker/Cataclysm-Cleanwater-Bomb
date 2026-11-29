@@ -11,11 +11,11 @@ static const itype_id itype_water_clean( "water_clean" );
 // clang-tidy is confused and thinks obj can be made into a const reference, but it can't
 // on_drop is not a const function
 // NOLINTNEXTLINE(performance-unnecessary-value-param)
-std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub_ms &pos, item obj,
+std::pair<item *, tripoint_bub_ms> ccb::domains::maps::_add_item_or_charges( map &map_self,  const tripoint_bub_ms &pos, item obj,
         int &copies_remaining, bool overflow, Character *dropper,
         const std::function<bool( int )> &take_source )
 {
-    const auto context = get_context_reference();
+    const auto context = map_self.get_context_reference();
     std::optional<character_action_guard> dropper_lifetime;
     if( dropper ) {
         dropper_lifetime.emplace( *dropper );
@@ -25,7 +25,7 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
             return true;
         }
         const int quantity = value.count();
-        const bool consumed = ccb::domains::items::on_drop( value,  tile, *this, dropper );
+        const bool consumed = ccb::domains::items::on_drop( value,  tile, map_self, dropper );
         if( consumed && take_source ) {
             take_source( quantity );
         }
@@ -35,18 +35,18 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
 
     // Checks if item would not be destroyed if added to this tile
     auto valid_tile = [&]( const tripoint_bub_ms & e ) {
-        if( !inbounds( e ) ) {
+        if( !map_self.inbounds( e ) ) {
             dbg( D_INFO ) << e; // should never happen
             return false;
         }
 
         // Some tiles destroy items (e.g. lava)
-        if( has_flag( ter_furn_flag::TFLAG_DESTROY_ITEM, e ) ) {
+        if( map_self.has_flag( ter_furn_flag::TFLAG_DESTROY_ITEM, e ) ) {
             return false;
         }
 
         // Cannot drop liquids into tiles that are comprised of liquid
-        if( obj.made_of_from_type( phase_id::LIQUID ) && has_flag( ter_furn_flag::TFLAG_SWIMMABLE, e ) ) {
+        if( obj.made_of_from_type( phase_id::LIQUID ) && map_self.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, e ) ) {
             return false;
         }
 
@@ -58,20 +58,20 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
     // in a dedicated branch further down.
     auto how_many_copies_fit = [&]( const tripoint_bub_ms & e ) {
         return std::min( { copies_remaining,
-                           obj.volume() == 0_ml ? INT_MAX : free_volume( e ) / obj.volume(),
-                           static_cast<int>( max_item_in_square - i_at( e ).size() ) } );
+                           obj.volume() == 0_ml ? INT_MAX : ccb::domains::maps::free_volume( map_self,  e ) / obj.volume(),
+                           static_cast<int>( max_item_in_square - map_self.i_at( e ).size() ) } );
     };
 
     // Performs the actual insertion of the object onto the map
     auto place_item = [&]( const tripoint_bub_ms & tile, int &copies ) -> item& {
-        support_dirty( tile );
+        ccb::domains::maps::support_dirty( map_self,  tile );
         // After the final placement no overflow path needs the original.
         // Transfer its identity; only additional copies get fresh IDs.
         if( copies_remaining == 0 )
         {
-            return add_item( tile, std::move( obj ), copies );
+            return map_self.add_item( tile, std::move( obj ), copies );
         }
-        return add_item( tile, obj, copies );
+        return map_self.add_item( tile, obj, copies );
     };
 
     if( item_is_blacklisted( obj.typeId() ) ) {
@@ -111,12 +111,12 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
         // Whether placing item it on tile e needs no new item slot (there is
         // already a stack to merge into) or there is still room for a new stack.
         auto room_for_stack = [&]( const tripoint_bub_ms & e, const item & stack_item ) {
-            for( item &it : i_at( e ) ) {
+            for( item &it : map_self.i_at( e ) ) {
                 if( it.stacks_with( stack_item ) ) {
                     return true;
                 }
             }
-            return static_cast<int>( i_at( e ).size() ) < max_item_in_square;
+            return static_cast<int>( map_self.i_at( e ).size() ) < max_item_in_square;
         };
 
         // Place up to qty charges of obj on tile e, merging into an existing
@@ -140,22 +140,22 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
             // Drop actions may replace the destination or remove the original
             // source. Commit its debit only after those callbacks have returned.
             if( take_source && ( !valid_tile( e ) ||
-                                 ( has_flag( ter_furn_flag::TFLAG_NOITEM, e ) &&
-                                   !( has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, e ) && slice.made_of( phase_id::LIQUID ) ) ) ||
-                                 i_at( e ).amount_can_fit( slice ) < slice.count() || !take_source( qty ) ) ) {
+                                 ( map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, e ) &&
+                                   !( map_self.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, e ) && slice.made_of( phase_id::LIQUID ) ) ) ||
+                                 map_self.i_at( e ).amount_can_fit( slice ) < slice.count() || !take_source( qty ) ) ) {
                 return true;
             }
             item *placed = nullptr;
-            for( item &it : i_at( e ) ) {
+            for( item &it : map_self.i_at( e ) ) {
                 if( ccb::domains::items::merge_charges( it,  slice ) ) {
                     placed = &it;
                     break;
                 }
             }
             if( placed == nullptr ) {
-                support_dirty( e );
+                ccb::domains::maps::support_dirty( map_self,  e );
                 int one = 1;
-                placed = &add_item( e, slice, one );
+                placed = &map_self.add_item( e, slice, one );
             }
             if( placed != nullptr && !placed->is_null() ) {
                 obj.charges -= qty;
@@ -168,13 +168,13 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
 
         // How many charges of obj fit in tile e's current free volume.
         auto charges_that_fit = [&]( const tripoint_bub_ms & e ) {
-            const units::volume avail = std::max( free_volume( e ), 0_ml );
+            const units::volume avail = std::max( ccb::domains::maps::free_volume( map_self,  e ), 0_ml );
             return std::min( obj.charges, ccb::domains::items::charges_per_volume( obj,  avail, true ) );
         };
 
         auto tile_accepts_items = [&]( const tripoint_bub_ms & e ) {
-            return !has_flag( ter_furn_flag::TFLAG_NOITEM, e ) ||
-                   ( has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, e ) && obj.made_of( phase_id::LIQUID ) );
+            return !map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, e ) ||
+                   ( map_self.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, e ) && obj.made_of( phase_id::LIQUID ) );
         };
 
         // Target tile first.
@@ -197,15 +197,15 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
                 if( obj.charges <= 0 ) {
                     break;
                 }
-                if( !inbounds( e ) || !valid_tile( e ) ) {
+                if( !map_self.inbounds( e ) || !valid_tile( e ) ) {
                     continue;
                 }
-                if( has_flag( ter_furn_flag::TFLAG_NOITEM, e ) ||
-                    has_flag( ter_furn_flag::TFLAG_SEALED, e ) ) {
+                if( map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, e ) ||
+                    map_self.has_flag( ter_furn_flag::TFLAG_SEALED, e ) ) {
                     continue;
                 }
                 // must be a path to the target tile
-                if( route( pos, pathfinding_target::point( e ), setting ).empty() ) {
+                if( ccb::domains::maps::route( map_self,  pos, pathfinding_target::point( e ), setting ).empty() ) {
                     continue;
                 }
                 if( room_for_stack( e, obj ) ) {
@@ -229,8 +229,8 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
     std::optional<std::pair<item *, tripoint_bub_ms>> first_added;
     int copies_to_add_here = how_many_copies_fit( pos );
 
-    if( ( !has_flag( ter_furn_flag::TFLAG_NOITEM, pos ) ||
-          ( has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) && obj.made_of( phase_id::LIQUID ) ) ) &&
+    if( ( !map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, pos ) ||
+          ( map_self.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) && obj.made_of( phase_id::LIQUID ) ) ) &&
         copies_to_add_here > 0 ) {
         // Pass map into on_drop, because this map may not be the global map object (in mapgen, for instance).
         if( obj.made_of( phase_id::LIQUID ) || !obj.has_flag( flag_DROP_ACTION_ONLY_IF_LIQUID ) ) {
@@ -240,8 +240,8 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
         }
         // If tile can contain items place here...
         if( take_source && ( !valid_tile( pos ) || how_many_copies_fit( pos ) < copies_to_add_here ||
-                             ( has_flag( ter_furn_flag::TFLAG_NOITEM, pos ) &&
-                               !( has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) && obj.made_of( phase_id::LIQUID ) ) ) ||
+                             ( map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, pos ) &&
+                               !( map_self.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) && obj.made_of( phase_id::LIQUID ) ) ) ||
                              !take_source( copies_to_add_here ) ) ) {
             return { &null_item_reference(), tripoint_bub_ms::invalid };
         }
@@ -257,8 +257,8 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
         const pathfinding_settings setting( {}, max_dist, max_path_length, 0, false, false, true, false,
                                             false, false );
         const auto overflow_capacity = [&]( const tripoint_bub_ms & tile ) {
-            if( !valid_tile( tile ) || has_flag( ter_furn_flag::TFLAG_NOITEM, tile ) ||
-                has_flag( ter_furn_flag::TFLAG_SEALED, tile ) ) {
+            if( !valid_tile( tile ) || map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, tile ) ||
+                map_self.has_flag( ter_furn_flag::TFLAG_SEALED, tile ) ) {
                 return 0;
             }
             return how_many_copies_fit( tile );
@@ -268,7 +268,7 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
                 break;
             }
             if( overflow_capacity( e ) <= 0 ||
-                route( pos, pathfinding_target::point( e ), setting ).empty() ) {
+                ccb::domains::maps::route( map_self,  pos, pathfinding_target::point( e ), setting ).empty() ) {
                 continue;
             }
             if( obj.made_of( phase_id::LIQUID ) || !obj.has_flag( flag_DROP_ACTION_ONLY_IF_LIQUID ) ) {
@@ -301,11 +301,11 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
 item &map::add_item_or_charges( const tripoint_bub_ms &pos, item obj, int &copies_remaining,
                                 bool overflow )
 {
-    return *_add_item_or_charges( pos, std::move( obj ), copies_remaining, overflow ).first;
+    return *ccb::domains::maps::_add_item_or_charges( *this,  pos, std::move( obj ), copies_remaining, overflow ).first;
 }
 
 
-float map::item_category_spawn_rate( const item &itm )
+float ccb::domains::maps::item_category_spawn_rate( map &/*map_self*/, const item &itm )
 {
     const item_category_id &cat = ccb::domains::items::get_category_of_contents( itm ).id;
     const float spawn_rate = cat.obj().get_spawn_rate();
@@ -327,9 +327,9 @@ item &map::add_item( const tripoint_bub_ms &p, item new_item, int copies )
 }
 
 
-item &map::add_item_unprocessed( const tripoint_bub_ms &p, item new_item, bool retain_liquid )
+item &ccb::domains::maps::add_item_unprocessed( map &map_self,  const tripoint_bub_ms &p, item new_item, bool retain_liquid )
 {
-    return add_item_impl( p, std::move( new_item ), 1, retain_liquid, false );
+    return map_self.add_item_impl( p, std::move( new_item ), 1, retain_liquid, false );
 }
 
 
@@ -393,11 +393,11 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
     }
 
     current_submap->ensure_nonuniform();
-    invalidate_max_populated_zlev( p.z() );
+    ccb::domains::maps::invalidate_max_populated_zlev( *this,  p.z() );
 
     current_submap->update_lum_add( l, new_item );
     if( new_item.is_emissive() ) {
-        set_lightmap_cache_dirty( p.z() );
+        ccb::domains::maps::set_lightmap_cache_dirty( *this,  p.z() );
     }
 
     // Transfer the original identity into the map; only additional copies are new items.
@@ -409,12 +409,12 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
     if( current_submap->active_items.add( *new_pos, l ) ) {
         // TODO: fix point types
         tripoint_abs_sm const loc( abs_sub.x() + p.x() / SEEX, abs_sub.y() + p.y() / SEEY, p.z() );
-        submaps_with_active_items_dirty.insert( loc );
+        indices_.submaps_with_active_items_dirty.insert( loc );
 
         map &bubble_map = reality_bubble();
 
         if( this != &bubble_map && bubble_map.inbounds( loc ) ) {
-            bubble_map.make_active( loc );
+            ccb::domains::maps::make_active( bubble_map,  loc );
         }
     }
 
@@ -423,12 +423,12 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
 
 
 // NOLINTNEXTLINE(readability-make-member-function-const)
-item map::liquid_from( const tripoint_bub_ms &p ) const
+item ccb::domains::maps::liquid_from( const map &map_self,  const tripoint_bub_ms &p )
 {
     weather_manager &weather = get_weather();
-    const tripoint_abs_ms abs_p = get_abs( p );
+    const tripoint_abs_ms abs_p = map_self.get_abs( p );
     const bool managed_source = finite_water::manages_liquid_source( abs_p );
-    ter_t source_terrain = ter( p ).obj();
+    ter_t source_terrain = map_self.ter( p ).obj();
 
     bool infinite = !source_terrain.liquid_source_item_id.is_null() &&
                     source_terrain.liquid_source_count == std::make_pair( 0, 0 );

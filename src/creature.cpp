@@ -28,6 +28,7 @@
 #include "veh_type.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const efftype_id effect_ridden( "ridden" );
 static const material_id material_cotton( "cotton" );
@@ -262,7 +263,7 @@ void Creature::reset()
 
 void Creature::bleed( map &here ) const
 {
-    here.add_splatter( bloodType(), pos_bub( here ) );
+    ccb::domains::maps::add_splatter( here,  bloodType(), pos_bub( here ) );
 }
 
 void Creature::reset_bonuses()

@@ -41,6 +41,7 @@
 #include "viewer.h"
 #include "vpart_position.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const fault_id fault_broken_window( "fault_broken_window" );
 
@@ -273,7 +274,7 @@ bool can_reach_open_target( map &here, const Character &who,
            position.z() == target.z() && square_dist( position.xy(), target.xy() ) <= 1 &&
            !who.has_effect( effect_incorporeal ) &&
            !who.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS ) &&
-           !here.impassable_field_at( target );
+           !ccb::domains::maps::impassable_field_at( here,  target );
 }
 } // namespace
 

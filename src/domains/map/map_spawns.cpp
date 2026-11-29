@@ -5,7 +5,7 @@ static const efftype_id effect_fake_flu( "fake_flu" );
 static const species_id species_FERAL( "FERAL" );
 
 
-void map::spawn_monsters_submap_group( const tripoint_rel_sm &gp, mongroup &group,
+void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const tripoint_rel_sm &gp, mongroup &group,
                                        bool ignore_sight )
 {
     if( group.nemesis_orphaned() ) {
@@ -34,11 +34,11 @@ void map::spawn_monsters_submap_group( const tripoint_rel_sm &gp, mongroup &grou
         // TODO: flying creatures should be allowed to spawn without a floor,
         // but the new creature is created *after* determining the terrain, so
         // we can't check for it here.
-        return passable( p ) && has_floor_or_water( p );
+        return map_self.passable( p ) && ccb::domains::maps::has_floor_or_water( map_self,  p );
     };
 
     // If the submap is uniform, we can skip many checks
-    const submap *current_submap = get_submap_at_grid( gp );
+    const submap *current_submap = map_self.get_submap_at_grid( gp );
     if( current_submap == nullptr ) {
         debugmsg( "Tried spawn monster group at (%d,%d,%d) but the submap is not loaded", gp.x(), gp.y(),
                   gp.z() );
@@ -49,8 +49,8 @@ void map::spawn_monsters_submap_group( const tripoint_rel_sm &gp, mongroup &grou
     if( current_submap->is_uniform() ) {
         const tripoint_bub_ms upper_left{ SEEX * gp.x(), SEEY * gp.y(), gp.z()};
         if( !allow_on_terrain( upper_left ) ||
-            ( !ignore_inside_checks && has_flag_ter_or_furn( ter_furn_flag::TFLAG_INDOORS, upper_left ) ) ) {
-            const tripoint_abs_ms glp = get_abs( tripoint_bub_ms( gp.x() * SEEX, gp.y() * SEEY, gp.z() ) );
+            ( !ignore_inside_checks && map_self.has_flag_ter_or_furn( ter_furn_flag::TFLAG_INDOORS, upper_left ) ) ) {
+            const tripoint_abs_ms glp = map_self.get_abs( tripoint_bub_ms( gp.x() * SEEX, gp.y() * SEEY, gp.z() ) );
             dbg( D_WARNING ) << "Empty locations for group " << group.type.str() <<
                                 " at uniform submap " << gp.x() << "," << gp.y() << "," << gp.z() <<
                                 " global " << glp.x() << "," << glp.y() << "," << glp.z();
@@ -74,11 +74,11 @@ void map::spawn_monsters_submap_group( const tripoint_rel_sm &gp, mongroup &grou
                 continue; // solid area, impassable
             }
 
-            if( !ignore_sight && sees( player_character.pos_bub(), fp, s_range ) ) {
+            if( !ignore_sight && map_self.sees( player_character.pos_bub(), fp, s_range ) ) {
                 continue; // monster must spawn outside the viewing range of the player
             }
 
-            if( !ignore_inside_checks && has_flag_ter_or_furn( ter_furn_flag::TFLAG_INDOORS, fp ) ) {
+            if( !ignore_inside_checks && map_self.has_flag_ter_or_furn( ter_furn_flag::TFLAG_INDOORS, fp ) ) {
                 continue; // monster must spawn outside.
             }
 
@@ -89,7 +89,7 @@ void map::spawn_monsters_submap_group( const tripoint_rel_sm &gp, mongroup &grou
     if( locations.empty() ) {
         // TODO: what now? there is no possible place to spawn monsters, most
         // likely because the player can see all the places.
-        const tripoint_abs_ms glp = get_abs( tripoint_bub_ms( gp.x() * SEEX, gp.y() * SEEY, gp.z() ) );
+        const tripoint_abs_ms glp = map_self.get_abs( tripoint_bub_ms( gp.x() * SEEX, gp.y() * SEEY, gp.z() ) );
         dbg( D_WARNING ) << "Empty locations for group " << group.type.str() <<
                             " at " << gp.x() << "," << gp.y() << "," << gp.z() <<
                             " global " << glp.x() << "," << glp.y() << "," << glp.z();
@@ -105,7 +105,7 @@ void map::spawn_monsters_submap_group( const tripoint_rel_sm &gp, mongroup &grou
     if( pop ) {
         // Populate the group from its population variable.
         const tripoint_bub_ms origin = rebase_bub( coords::project_to<coords::ms>( gp ) );
-        const point_abs_ms spawn_area = get_abs( origin ).xy();
+        const point_abs_ms spawn_area = map_self.get_abs( origin ).xy();
         for( int m = 0; m < pop; m++ ) {
             std::vector<MonsterGroupResult> spawn_details =
                 MonsterGroupManager::GetResultFromGroup( group.type, &pop );
@@ -133,7 +133,7 @@ void map::spawn_monsters_submap_group( const tripoint_rel_sm &gp, mongroup &grou
         }
         for( int tries = 0; tries < 10 && !locations.empty(); tries++ ) {
             const tripoint_bub_ms local_pos = random_entry_removed( locations );
-            const tripoint_abs_ms abs_pos = get_abs( local_pos );
+            const tripoint_abs_ms abs_pos = map_self.get_abs( local_pos );
             if( !tmp.can_move_to( local_pos ) ) {
                 continue; // target can not contain the monster
             }
@@ -162,18 +162,18 @@ void map::spawn_monsters_submap_group( const tripoint_rel_sm &gp, mongroup &grou
 }
 
 
-void map::spawn_monsters_submap( const tripoint_rel_sm &gp, bool ignore_sight, bool spawn_nonlocal )
+void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_rel_sm &gp, bool ignore_sight, bool spawn_nonlocal )
 {
-    const tripoint_abs_sm submap_pos( gp + abs_sub.xy() );
+    const tripoint_abs_sm submap_pos( gp + map_self.abs_sub.xy() );
     // Load unloaded monsters
     overmap_buffer.spawn_monster( submap_pos, spawn_nonlocal );
     // Only spawn new monsters after existing monsters are loaded.
     std::vector<mongroup *> groups = overmap_buffer.groups_at( submap_pos );
     for( mongroup *&mgp : groups ) {
-        spawn_monsters_submap_group( gp, *mgp, ignore_sight );
+        ccb::domains::maps::spawn_monsters_submap_group( map_self,  gp, *mgp, ignore_sight );
     }
 
-    submap *const current_submap = get_submap_at_grid( gp );
+    submap *const current_submap = map_self.get_submap_at_grid( gp );
     if( current_submap == nullptr ) {
         debugmsg( "Tried spawn monsters at (%d,%d,%d) but the submap is not loaded", gp.x(), gp.y(),
                   gp.z() );
@@ -188,11 +188,11 @@ void map::spawn_monsters_submap( const tripoint_rel_sm &gp, bool ignore_sight, b
     for( size_t sp_i = 0; sp_i < current_submap->spawns.size(); ++sp_i ) {
         const spawn_point i = current_submap->spawns[sp_i]; // intentional copy
         const tripoint_bub_ms center = gp_ms + rebase_rel( i.pos );
-        const tripoint_range<tripoint_bub_ms> points = points_in_radius( center, 3 );
+        const tripoint_range<tripoint_bub_ms> points = map_self.points_in_radius( center, 3 );
 
         for( int j = 0; j < i.count; j++ ) {
             monster tmp( i.mission_id > 0 ? i.type :
-                         north_america::regional_monster( i.type, get_abs( center ).xy() ) );
+                         north_america::regional_monster( i.type, map_self.get_abs( center ).xy() ) );
 
             if( tmp.type->in_species( species_FERAL ) ) {
                 if( one_in( 100 ) ) {
@@ -231,7 +231,7 @@ void map::spawn_monsters_submap( const tripoint_rel_sm &gp, bool ignore_sight, b
             // This can fail, but there isn't much we can do about it if it does. We could output some
             // kind of info message, but, again, it's unlikely to result in anything that can be acted on.
             monster *const placed =
-                g->place_critter_at_or_within( make_shared_fast<monster>( tmp ), this, center, points );
+                g->place_critter_at_or_within( make_shared_fast<monster>( tmp ), (&map_self), center, points );
             // CCB: mapgen spawns must catch up with world time, as 0.G/0.H did by calling on_load()
             // right here. The 0.I spawn-placement rework dropped that call, so in a world started
             // long after the Cataclysm freshly generated monsters stayed unevolved until the
@@ -250,17 +250,17 @@ void map::spawn_monsters_submap( const tripoint_rel_sm &gp, bool ignore_sight, b
 void map::spawn_monsters( bool ignore_sight, bool spawn_nonlocal,
                           const map_simulation_regions *regions )
 {
-    const int zmin = zlevels ? -OVERMAP_DEPTH : abs_sub.z();
-    const int zmax = zlevels ? OVERMAP_HEIGHT : abs_sub.z();
+    const int zmin = grid_view_.zlevels() ? -OVERMAP_DEPTH : abs_sub.z();
+    const int zmax = grid_view_.zlevels() ? OVERMAP_HEIGHT : abs_sub.z();
     tripoint_rel_sm gp;
     int &gx = gp.x();
     int &gy = gp.y();
     int &gz = gp.z();
     for( gz = zmin; gz <= zmax; gz++ ) {
-        for( gx = 0; gx < my_MAPSIZE; gx++ ) {
-            for( gy = 0; gy < my_MAPSIZE; gy++ ) {
+        for( gx = 0; gx < grid_view_.mapsize(); gx++ ) {
+            for( gy = 0; gy < grid_view_.mapsize(); gy++ ) {
                 if( !regions || regions->owns( *this, abs_sub.xy() + gp ) ) {
-                    spawn_monsters_submap( gp, ignore_sight, spawn_nonlocal );
+                    ccb::domains::maps::spawn_monsters_submap( *this,  gp, ignore_sight, spawn_nonlocal );
                 }
             }
         }
@@ -268,9 +268,9 @@ void map::spawn_monsters( bool ignore_sight, bool spawn_nonlocal,
 }
 
 
-void map::clear_spawns()
+void ccb::domains::maps::clear_spawns( map &map_self )
 {
-    for( submap *&smap : grid ) {
+    for( submap *&smap : map_self.grid_view().raw_grid() ) {
         smap->spawns.clear();
     }
 }

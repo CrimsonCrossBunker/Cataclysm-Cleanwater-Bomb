@@ -16,6 +16,7 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 TEST_CASE( "appliance_power_failure_recovers_after_save_load", "[vehicle][power][save]" )
 {
@@ -54,7 +55,7 @@ TEST_CASE( "appliance_power_failure_recovers_after_save_load", "[vehicle][power]
         supply.discharge_battery( here, 100000000 );
         REQUIRE( supply.charge_battery( here, 1000 ) == 0 );
         calendar::turn += 1_turns;
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
         CHECK( vp.part().enabled == deficit );
         CHECK_FALSE( vp.part().power_disabled );
     }

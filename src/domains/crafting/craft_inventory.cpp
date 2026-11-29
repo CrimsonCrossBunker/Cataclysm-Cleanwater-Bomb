@@ -113,6 +113,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const itype_id itype_pickaxe( "pickaxe" );
 static const itype_id itype_shovel( "shovel" );
@@ -228,7 +229,7 @@ std::vector<const item *> ccb::domains::character::get_eligible_containers_for_c
             !here.clear_path( char_self.pos_bub(), loc, pickup_range, 1, 100 ) ) {
             continue;
         }
-        if( here.accessible_items( loc ) ) {
+        if( ccb::domains::maps::accessible_items( here,  loc ) ) {
             for( const item &it : here.i_at( loc ) ) {
                 std::vector<const item *> eligible = get_eligible_containers_recursive( it, true );
                 conts.insert( conts.begin(), eligible.begin(), eligible.end() );
@@ -388,7 +389,7 @@ book_proficiency_bonuses ccb::domains::character::book_bonuses_nearby( const Cha
     }
 
     // Map items in range (shared reachability/accessibility/vehicle logic)
-    get_map().for_each_reachable_item( char_self.pos_bub(), radius, (&char_self), collect );
+    ccb::domains::maps::for_each_reachable_item( get_map(),  char_self.pos_bub(), radius, (&char_self), collect );
 
     return result;
 }

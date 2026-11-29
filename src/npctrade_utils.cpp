@@ -33,6 +33,8 @@
 #include "units.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const ter_str_id ter_t_floor( "t_floor" );
 
@@ -81,7 +83,7 @@ dest_t _get_shuffled_point_set( std::unordered_set<tripoint_abs_ms> const &set )
 bool _to_map( item const &it, map &here, tripoint_bub_ms const &dpoint_here )
 {
     if( here.can_put_items_ter_furn( dpoint_here ) &&
-        here.free_volume( dpoint_here ) >= it.volume() ) {
+        ccb::domains::maps::free_volume( here,  dpoint_here ) >= it.volume() ) {
         item const &ret = here.add_item_or_charges( dpoint_here, it, false );
         return ret.is_null();
     }
@@ -121,7 +123,7 @@ void add_fallback_zone( npc &guy )
             ( f->max_volume > ter_t_floor->max_volume ||
               f->has_flag( ter_furn_flag::TFLAG_CONTAINER ) ) &&
             here.can_put_items_ter_furn( t_here ) &&
-            !here.route( guy, pf_t ).empty() ) {
+            !ccb::domains::maps::route( here,  guy, pf_t ).empty() ) {
             points.emplace_back( t );
         }
     }

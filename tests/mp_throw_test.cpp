@@ -62,6 +62,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const itype_id itype_test_backpack( "test_backpack" );
 static const itype_id itype_test_sling_payload( "test_sling_payload" );
@@ -154,7 +155,7 @@ TEST_CASE( "authoritative_throw_matches_native_damage_cost_and_rng", "[multiplay
     expected_victim->spawn( tripoint_bub_ms( 65, 80, 0 ) );
     REQUIRE( get_creature_tracker().add( victim ) );
     REQUIRE( get_creature_tracker().add( expected_victim ) );
-    get_map().build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( get_map(),  0 );
     cata_mp::throw_intent intent = cata_mp::make_throw_intent( who, who.get_wielded_item() );
     intent.target = victim->pos_abs();
     std::optional<tripoint_bub_ms> blind;
@@ -408,7 +409,7 @@ TEST_CASE( "authoritative_sling_matches_native_ignition_damage_cost_and_rng",
     expected_victim->spawn( tripoint_bub_ms( 65, 80, 0 ) );
     REQUIRE( get_creature_tracker().add( victim ) );
     REQUIRE( get_creature_tracker().add( expected_victim ) );
-    get_map().build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( get_map(),  0 );
     cata_mp::throw_intent intent = cata_mp::make_throw_intent( who, ammo );
     intent.method = cata_mp::throw_method::sling;
     intent.target = victim->pos_abs();

@@ -103,6 +103,7 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const trait_id trait_BRAWLER( "BRAWLER" );
@@ -151,7 +152,7 @@ target_handler::trajectory target_handler::mode_throw( Character &you, item &rel
             return {};
         }
         view.emplace( here, you, here.get_abs( *blind_from ), false, z_range );
-        here.build_map_cache( blind_from->z() );
+        ccb::domains::maps::build_map_cache( here,  blind_from->z() );
         here.update_visibility_cache( blind_from->z() );
     }
     target_ui ui = target_ui();

@@ -23,6 +23,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "vehicle.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 namespace
 {
@@ -34,10 +36,10 @@ std::unique_ptr<ai_reachability::output> original_map_predicate( const map &here
             for( int y = 0; y < MAPSIZE_Y; ++y ) {
                 const tripoint_bub_ms loc{ x, y, z };
                 result->passable[z + OVERMAP_DEPTH][x][y] =
-                    here.is_transparent_wo_fields( loc ) || here.passable( loc );
+                    ccb::domains::maps::is_transparent_wo_fields( here,  loc ) || here.passable( loc );
                 const auto passable_down = [&]( const auto & tile, const ter_t & ter ) {
                     return ( ( ter.movecost != 0 && tile.get_furn_t().movecost >= 0 ) ||
-                             here.is_transparent_wo_fields( loc ) ) &&
+                             ccb::domains::maps::is_transparent_wo_fields( here,  loc ) ) &&
                            ( ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
                              ter.has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) );
                 };
@@ -77,7 +79,7 @@ TEST_CASE( "ai_reachability_captured_geometry_matches_actual_map_and_owns_its_in
             }
         }
         here.invalidate_map_cache( z );
-        here.build_map_cache( z );
+        ccb::domains::maps::build_map_cache( here,  z );
     }
     auto values = std::make_unique<ai_reachability::snapshot>();
     const auto rng_before = rng_get_engine();
@@ -138,7 +140,7 @@ TEST_CASE( "ai_reachability_owner_path_preserves_order_across_terrain_and_lifecy
         const auto before = rng_get_engine();
         for( int z = -1; z <= 1; ++z ) {
             here.invalidate_map_cache( z );
-            here.build_map_cache( z );
+            ccb::domains::maps::build_map_cache( here,  z );
         }
         tracker.invalidate_reachability_cache();
         tracker.precompute_all_zones();
@@ -301,7 +303,7 @@ TEST_CASE( "ai_reachability_passability_captures_full_vehicle_and_field_rules",
     const int door = veh->install_part( here, point_rel_ms::zero, vpart_id( "door" ) );
     REQUIRE( door >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     const field_type_id web( "fd_web" );
     REQUIRE( here.add_field( field_pos, web, 1 ) );
     field_entry *entry = here.field_at( field_pos ).find_field( web );
@@ -357,7 +359,7 @@ TEST_CASE( "ai_reachability_flood_view_scopes_transparency_validation_to_its_lif
     here.ter_set( first, ter_id( "t_floor" ) );
     here.ter_set( second, ter_id( "t_floor" ) );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     auto values = std::make_unique<ai_reachability::snapshot>();
     REQUIRE( ai_reachability::capture_geometry( here, *values ) );
     const auto rng_before = rng_get_engine();

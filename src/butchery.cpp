@@ -63,6 +63,9 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const activity_id ACT_BLEED( "ACT_BLEED" );
 static const activity_id ACT_BUTCHER( "ACT_BUTCHER" );
@@ -320,7 +323,7 @@ bool accessible_butchery_corpse( Character &who, const item_location &corpse )
     return corpse && corpse->is_corpse() &&
            !activity_helpers::activity_item_reserved_for_other( *corpse, who ) &&
            resolve_item_source( who, here, capture_item_source( who, corpse ) ) == corpse &&
-           ( corpse.held_by( who ) || ( here.accessible_items( corpse.pos_bub( here ) ) &&
+           ( corpse.held_by( who ) || ( ccb::domains::maps::accessible_items( here,  corpse.pos_bub( here ) ) &&
                                         here.clear_path( who.pos_bub(), corpse.pos_bub( here ), 1, 1, 100 ) ) );
 }
 
@@ -1383,7 +1386,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
     std::vector<placed_product> placed;
     std::vector<item_location> blood;
     for( butchery_product &product : products ) {
-        item &value = here.add_item_unprocessed( product.position, std::move( product.value ),
+        item &value = ccb::domains::maps::add_item_unprocessed( here,  product.position, std::move( product.value ),
             product.collect_liquid );
         if( value.is_null() ) {
             continue; // Native blacklist, unloaded tile or destructive terrain.
@@ -1421,7 +1424,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
             }
         } else {
             item_location destination;
-            here.transfer_item_or_charges( location.pos_bub( here ), location, item( *location ), you, 1, true,
+            ccb::domains::maps::transfer_item_or_charges( here,  location.pos_bub( here ), location, item( *location ), you, 1, true,
                                            &destination );
             if( destination && activity_helpers::activity_item_owned_by( *destination, owner ) ) {
                 claimed.push_back( destination );
@@ -1440,24 +1443,24 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
     const field_type_id type_blood = corpse->bloodType();
     const field_type_id type_gib = corpse->gibType();
     if( action == butcher_type::DISMEMBER ) {
-        here.add_splatter( type_gib, corpse_pos, rng( corpse->size + 2, ( corpse->size + 1 ) * 2 ) );
+        ccb::domains::maps::add_splatter( here,  type_gib, corpse_pos, rng( corpse->size + 2, ( corpse->size + 1 ) * 2 ) );
         if( !continuing() ) {
             return blood;
         }
     }
     if( !*result || action == butcher_type::FIELD_DRESS ) {
-        here.add_splatter( type_gib, corpse_pos, rng( corpse->size + 2, ( corpse->size + 1 ) * 2 ) );
+        ccb::domains::maps::add_splatter( here,  type_gib, corpse_pos, rng( corpse->size + 2, ( corpse->size + 1 ) * 2 ) );
         if( !continuing() ) {
             return blood;
         }
-        here.add_splatter( type_blood, corpse_pos, rng( corpse->size + 2, ( corpse->size + 1 ) * 2 ) );
+        ccb::domains::maps::add_splatter( here,  type_blood, corpse_pos, rng( corpse->size + 2, ( corpse->size + 1 ) * 2 ) );
         for( int i = 1; continuing() && i <= corpse->size; ++i ) {
-            here.add_splatter_trail( type_gib, corpse_pos,
+            ccb::domains::maps::add_splatter_trail( here,  type_gib, corpse_pos,
                                      random_entry( here.points_in_radius( corpse_pos, corpse->size + 1 ) ) );
             if( !continuing() ) {
                 return blood;
             }
-            here.add_splatter_trail( type_blood, corpse_pos,
+            ccb::domains::maps::add_splatter_trail( here,  type_blood, corpse_pos,
                                      random_entry( here.points_in_radius( corpse_pos, corpse->size + 1 ) ) );
         }
     }

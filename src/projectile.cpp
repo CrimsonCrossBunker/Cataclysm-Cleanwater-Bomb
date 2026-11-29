@@ -39,6 +39,8 @@
 #include "translations.h"
 #include "type_id.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const field_type_str_id field_fd_foamcrete( "fd_foamcrete" );
 
@@ -151,7 +153,7 @@ static void foamcrete_build( const tripoint_bub_ms &p )
         }
         add_msg( m_bad, _( "The foamcrete falls without a wall to anchor against." ) );
     } else if( here.get_field_intensity( p, field_fd_foamcrete ) >= 2 ) {
-        here.bash( p, 9001, false, true, false );
+        ccb::domains::maps::bash( here,  p, 9001, false, true, false );
         here.ter_set( p, ter_t_foamcrete_wall );
     } else {
         here.add_field( p, field_fd_foamcrete, 1 );
@@ -194,7 +196,7 @@ void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
 
             // apply aoe_effects (but not on_hit_effects, this one is in apply_effects_nodamage())
             for( const aoe_effect &eff : ae.aoe_effects ) {
-                for( Creature *cr : here.get_creatures_in_radius_circ( p, eff.radius ) ) {
+                for( Creature *cr : ccb::domains::maps::get_creatures_in_radius_circ( here,  p, eff.radius ) ) {
                     if( eff.all_bp ) {
                         for( const bodypart_id &bp : cr->get_all_body_parts() ) {
                             cr->add_effect( effect_source( source ), eff.effect, eff.duration, bp,

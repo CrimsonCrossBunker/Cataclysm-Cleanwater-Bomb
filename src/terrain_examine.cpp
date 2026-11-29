@@ -17,6 +17,8 @@
 #include "mapdata.h"
 #include "translations.h"
 #include "vpart_position.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 namespace
 {
@@ -50,7 +52,7 @@ void drop_curtain_materials( Character &who, map &here, const tripoint_abs_ms &p
     std::vector<item_location> products;
     for( const auto &[type, charges] : materials ) {
         if( auto material = here.prepare_spawn_item( tile, type, charges, calendar::turn ) ) {
-            item &stored = here.add_item_unprocessed( tile, std::move( *material ) );
+            item &stored = ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( *material ) );
             if( !stored.is_null() ) {
                 products.emplace_back( map_cursor( position ), &stored );
             }
@@ -64,7 +66,7 @@ void drop_curtain_materials( Character &who, map &here, const tripoint_abs_ms &p
         }
         if( product && product.pos_abs() == position ) {
             item_location placed;
-            here.settle_item_on_ground( tile, product, &who, &placed );
+            ccb::domains::maps::settle_item_on_ground( here,  tile, product, &who, &placed );
             if( changed_tiles && context && placed ) {
                 changed_tiles->push_back( placed.pos_abs() );
             }
@@ -115,7 +117,7 @@ bool can_use_pit_plank( Character &who, map &here, const item_location &plank )
     }
     const tripoint_bub_ms origin = who.pos_bub( here );
     const tripoint_bub_ms tile = plank.pos_bub( here );
-    return here.has_loaded_submap( tile ) && tile.z() == origin.z() && here.accessible_items( tile ) &&
+    return here.has_loaded_submap( tile ) && tile.z() == origin.z() && ccb::domains::maps::accessible_items( here,  tile ) &&
            ( tile == origin || here.clear_path( origin, tile, pickup_range, 1, 100 ) );
 }
 

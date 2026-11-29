@@ -108,6 +108,7 @@
 #include "weather.h"
 #include "zzip.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -159,7 +160,7 @@ Creature *game::is_hostile_within( int distance, bool dangerous )
 
                 const pathfinding_settings pf_settings = pathfinding_settings{ {{{ damage_bash, 8}}}, distance, distance * 2, 4, true, true, false, true, false, false };
                 const pathfinding_target pf_t = pathfinding_target::point( critter->pos_bub() );
-                if( !get_map().route( u.pos_bub(), pf_t, pf_settings ).empty() ) {
+                if( !ccb::domains::maps::route( get_map(),  u.pos_bub(), pf_t, pf_settings ).empty() ) {
                     return critter;
                 }
                 continue;

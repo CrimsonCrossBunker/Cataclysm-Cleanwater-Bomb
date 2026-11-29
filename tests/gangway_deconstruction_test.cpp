@@ -15,6 +15,7 @@
 #include "requirements.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/map/map_world_ops.h"
 
 static const construction_str_id construction_constr_metal_gangway( "constr_metal_gangway" );
 static const itype_id itype_2x4( "2x4" );
@@ -48,12 +49,12 @@ TEST_CASE( "gangways_have_working_deconstruction_recipes", "[construction][gangw
     REQUIRE( can_construct( con, bridge ) );
     partial_con partial;
     partial.id = id.id();
-    here.partial_con_set( bridge, partial );
+    ccb::domains::maps::partial_con_set( here,  bridge, partial );
     build_construction_activity_actor actor( here.get_abs( bridge ) );
     player_activity activity;
     actor.complete_construction( activity, you );
     CHECK( here.ter( bridge ) == ter_t_open_air );
-    CHECK( here.partial_con_at( bridge ) == nullptr );
+    CHECK( ccb::domains::maps::partial_con_at( here,  bridge ) == nullptr );
     CHECK( here.ter( standing ) == ter_t_floor );
     CHECK( you.pos_bub() == standing );
     CHECK_FALSE( can_construct( con, bridge ) );

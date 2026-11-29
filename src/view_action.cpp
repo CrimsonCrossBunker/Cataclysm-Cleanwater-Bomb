@@ -4,6 +4,7 @@
 #include "creature.h"
 #include "creature_tracker.h"
 #include "map.h"
+#include "domains/map/map_vision_ops.h"
 
 view_action select_view_action( view_action::kind action, Character &who, map &here,
                                 const tripoint_bub_ms &target, Creature *subject )
@@ -13,7 +14,7 @@ view_action select_view_action( view_action::kind action, Character &who, map &h
     selected.origin = who.pos_abs();
     selected.target = here.get_abs( target );
     selected.context = here.get_context_reference();
-    selected.observation = here.observer_viewpoint( who );
+    selected.observation = ccb::domains::maps::observer_viewpoint( here,  who );
     if( subject ) {
         selected.subject = subject->get_safe_reference();
     }
@@ -43,7 +44,7 @@ bool view_action::visible_to( Character &who, map &here ) const
         }
         const scoped_map_viewpoint view( here, who, observation->position,
                                          observation->standing, observation->z_range );
-        here.build_map_cache( observation->position.z() );
+        ccb::domains::maps::build_map_cache( here,  observation->position.z() );
         if( who.capabilities().requires_prompts ) {
             here.update_visibility_cache( observation->position.z() );
         }

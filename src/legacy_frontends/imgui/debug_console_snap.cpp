@@ -54,6 +54,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/map/map_items_ops.h"
 
 namespace debug_menu::snap
 {
@@ -282,7 +283,7 @@ std::function<std::string()> world_active_items()
 {
     return []() {
         map &m = get_map();
-        std::list<item_location> items = m.get_active_items_in_radius(
+        std::list<item_location> items = ccb::domains::maps::get_active_items_in_radius( m, 
                                              get_avatar().pos_bub( m ), 60 );
         std::map<itype_id, int> counts;
         for( const item_location &it : items ) {

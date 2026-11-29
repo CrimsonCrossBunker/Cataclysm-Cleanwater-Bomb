@@ -27,6 +27,7 @@
 #include "monster.h"
 #include "mtype.h"
 #include "rng.h"
+#include "domains/map/map_world_ops.h"
 
 static const oter_str_id oter_sewer_es( "sewer_es" );
 static const oter_str_id oter_sewer_esw( "sewer_esw" );
@@ -338,7 +339,7 @@ TEST_CASE( "mapgen_spawns_catch_up_with_world_time", "[monster][mapgen][spawn]" 
             mon_test_zombie, 1, point_sm_ms( SEEX / 2, SEEY / 2 ) );
         here.spawn_monsters( true );
         int checked = 0;
-        for( const Creature *creature : here.get_creatures_in_radius( queued_at, SEEX ) ) {
+        for( const Creature *creature : ccb::domains::maps::get_creatures_in_radius( here,  queued_at, SEEX ) ) {
             if( const monster *spawned = creature->as_monster() ) {
                 ++checked;
                 CHECK( ( spawned->type->id != mon_test_zombie || spawned->get_upgrade_time() >= 0 ) );
@@ -360,7 +361,7 @@ TEST_CASE( "mapgen_spawns_catch_up_with_world_time", "[monster][mapgen][spawn]" 
             mon_test_zombie, 1, point_sm_ms( SEEX / 2, SEEY / 2 ), -1, target_mission->get_id() );
         here.spawn_monsters( true );
         int checked = 0;
-        for( const Creature *creature : here.get_creatures_in_radius( queued_at, SEEX ) ) {
+        for( const Creature *creature : ccb::domains::maps::get_creatures_in_radius( here,  queued_at, SEEX ) ) {
             if( const monster *spawned = creature->as_monster() ) {
                 ++checked;
                 CHECK( spawned->type->id == mon_test_zombie );

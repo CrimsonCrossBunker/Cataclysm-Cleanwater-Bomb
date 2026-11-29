@@ -1,6 +1,8 @@
 #include "npc_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_armor_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const item_category_id item_category_food( "food" );
 static const itype_id itype_water( "water" );
@@ -104,7 +106,7 @@ for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), 6 ) ) {
             continue;
         }
         // Ground items (need sees_some_items for visibility gate).
-        if( here.sees_some_items( p, *this ) ) {
+        if( ccb::domains::maps::sees_some_items( here,  p, *this ) ) {
             for( item &it : here.i_at( p ) ) {
                 if( score_item( it, p ) ) {
                     float w = ccb::internal::npc_split::rate_food( *this, it, want_hunger, want_quench );
@@ -174,7 +176,7 @@ std::vector<npc::scored_item> npc::find_nearby_warm_clothing()
             continue;
         }
         // Ground items.
-        if( here.sees_some_items( p, *this ) ) {
+        if( ccb::domains::maps::sees_some_items( here,  p, *this ) ) {
             for( item &it : here.i_at( p ) ) {
                 if( score_clothing( it, p ) ) {
                     results.push_back( {
@@ -235,7 +237,7 @@ bool npc::drink_from_water_source( const tripoint_bub_ms &water_pos )
     if( t.liquid_source_item_id != itype_water && t.liquid_source_item_id != itype_water_clean ) {
         return false;
     }
-    const item endless = here.liquid_from( water_pos );
+    const item endless = ccb::domains::maps::liquid_from( here,  water_pos );
     if( !endless.is_null() ) {
         metabolism_.stomach.ingest( { intake, 0_ml, {} } );
     } else {
@@ -362,7 +364,7 @@ static bool harvest_yields_water( const map &here, const tripoint_bub_ms &p )
     if( here.ter( p ).obj().has_examine( iexamine::shrub_wildveggies ) ) {
         return true;
     }
-    const harvest_id &harvest = here.get_harvest( p );
+    const harvest_id &harvest = ccb::domains::maps::get_harvest( here,  p );
     if( harvest.is_null() || harvest->empty() ) {
         return false;
     }
@@ -381,7 +383,7 @@ static bool harvest_yields_food( const map &here, const tripoint_bub_ms &p )
     if( here.ter( p ).obj().has_examine( iexamine::shrub_wildveggies ) ) {
         return true;
     }
-    const harvest_id &harvest = here.get_harvest( p );
+    const harvest_id &harvest = ccb::domains::maps::get_harvest( here,  p );
     if( harvest.is_null() || harvest->empty() ) {
         return false;
     }
@@ -405,7 +407,7 @@ std::vector<npc::scored_water_source> npc::find_nearby_harvestable( bool food_on
         }
         // Detect both harvest-system terrain (fruit trees, berry bushes)
         // and examine-action foraging (underbrush -> shrub_wildveggies).
-        const bool harvestable = here.is_harvestable( p ) ||
+        const bool harvestable = ccb::domains::maps::is_harvestable( here,  p ) ||
                                  here.ter( p ).obj().has_examine( iexamine::shrub_wildveggies );
         if( !harvestable ) {
             continue;

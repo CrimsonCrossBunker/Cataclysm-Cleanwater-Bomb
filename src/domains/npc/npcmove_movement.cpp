@@ -1,6 +1,8 @@
 #include "domains/movement/movement_system.h"
 #include "npc_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
@@ -32,7 +34,7 @@ bool npc::update_path( const tripoint_bub_ms &p, const bool no_bashing, bool for
         }
     }
 
-    std::vector<tripoint_bub_ms> new_path = get_map().route( pos_bub(), pathfinding_target::point( p ),
+    std::vector<tripoint_bub_ms> new_path = ccb::domains::maps::route( get_map(),  pos_bub(), pathfinding_target::point( p ),
         get_pathfinding_settings( no_bashing ),
         get_path_avoid() );
     if( new_path.empty() ) {
@@ -69,11 +71,11 @@ bool npc::can_move_to( const tripoint_bub_ms &p, bool no_bashing ) const
 
     // Allow moving into any bashable spots, but penalize them during pathing
     // Doors are not passable for hallucinations
-    return( rl_dist( pos_bub(), p ) <= 1 && here.has_floor_or_water( p ) &&
+    return( rl_dist( pos_bub(), p ) <= 1 && ccb::domains::maps::has_floor_or_water( here,  p ) &&
             !g->is_dangerous_tile( p ) &&
             ( here.passable_through( p ) || ( can_open_door( p, !here.is_outside( pos_bub() ) ) &&
                     !is_hallucination() ) ||
-              ( !no_bashing && here.bash_rating( smash_ability(), p ) > 0 &&
+              ( !no_bashing && ccb::domains::maps::bash_rating( here,  smash_ability(), p ) > 0 &&
                 !craft_reservation::bashing_would_break_reservation( here, *this, p ) ) )
           );
 }
@@ -135,7 +137,7 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
         || ( nomove != nullptr && nomove->find( p ) != nomove->end() ) ) {
         // Move to a neighbor field instead, if possible.
         // Maybe this code already exists somewhere?
-        std::vector<tripoint_bub_ms> other_points = here.get_dir_circle( pos, p );
+        std::vector<tripoint_bub_ms> other_points = ccb::domains::maps::get_dir_circle( here,  pos, p );
         for( const tripoint_bub_ms &ot : other_points ) {
             if( could_move_onto( ot )
                 && ( nomove == nullptr || nomove->find( ot ) == nomove->end() ) ) {
@@ -351,7 +353,7 @@ void npc::move_away_from( const tripoint_bub_ms &pt, bool no_bash_atk,
             continue;
         }
 
-        const int cost = here.combined_movecost( pos_bub(), p );
+        const int cost = ccb::domains::maps::combined_movecost( here,  pos_bub(), p );
         if( cost <= 0 ) {
             continue;
         }
@@ -421,7 +423,7 @@ void npc::move_away_from( const std::vector<sphere> &spheres, bool no_bashing )
     map &here = get_map();
     std::copy_if( range.begin(), range.end(), std::back_inserter( escape_points ),
     [&here]( const tripoint_bub_ms & elem ) {
-        return here.passable( elem ) && here.has_floor_or_water( elem );
+        return here.passable( elem ) && ccb::domains::maps::has_floor_or_water( here,  elem );
     } );
 
     cata::sort_by_rating( escape_points.begin(),

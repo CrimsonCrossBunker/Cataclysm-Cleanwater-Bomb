@@ -106,6 +106,10 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const bionic_id bio_probability_travel( "bio_probability_travel" );
 static const trait_id trait_CENOBITE( "CENOBITE" );
@@ -179,7 +183,7 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
 
     if( tunneldist != 0 ) {
         if( who.body_state().in_vehicle ) {
-            here.unboard_vehicle( pos );
+            ccb::domains::maps::unboard_vehicle( here,  pos );
         }
 
         who.add_msg_if_player( _( "You quantum tunnel through the %d-tile wide barrier!" ), tunneldist );
@@ -192,7 +196,7 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
         }
 
         if( here.veh_at( who.pos_bub( here ) ).part_with_feature( "BOARDABLE", true ) ) {
-            here.board_vehicle( who.pos_bub( here ), &who );
+            ccb::domains::maps::board_vehicle( here,  who.pos_bub( here ), &who );
         }
 
         who.grab( object_type::NONE );
@@ -200,7 +204,7 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
         if( !lifetime ) {
             return true;
         }
-        here.creature_on_trap( who );
+        ccb::domains::maps::creature_on_trap( here,  who );
         if( lifetime && who.capabilities().requires_prompts ) {
             get_event_bus().send<event_type::phase_move>( tunneldist, true );
         }
@@ -264,7 +268,7 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
 
     if( tunneldist != 0 && tunneldist <= phase_distance ) {
         if( who.body_state().in_vehicle ) {
-            here.unboard_vehicle( pos );
+            ccb::domains::maps::unboard_vehicle( here,  pos );
         }
 
         if( who.capabilities().requires_prompts && dest.z() != pos.z() ) {
@@ -282,7 +286,7 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
         }
 
         if( here.veh_at( who.pos_bub( here ) ).part_with_feature( "BOARDABLE", true ) ) {
-            here.board_vehicle( who.pos_bub( here ), &who );
+            ccb::domains::maps::board_vehicle( here,  who.pos_bub( here ), &who );
         }
 
         who.grab( object_type::NONE );
@@ -290,7 +294,7 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
         if( !lifetime ) {
             return true;
         }
-        here.creature_on_trap( who );
+        ccb::domains::maps::creature_on_trap( here,  who );
 
         if( lifetime && who.capabilities().requires_prompts ) {
             get_event_bus().send<event_type::phase_move>( tunneldist, false );
@@ -321,7 +325,7 @@ bool game::can_move_furniture( Character &who, tripoint_bub_ms fdest, const trip
     map &here = get_map();
 
     const bool pulling_furniture = dp.xy() == -who.body_state().grab_point.xy();
-    const bool has_floor = here.has_floor_or_water( fdest );
+    const bool has_floor = ccb::domains::maps::has_floor_or_water( here,  fdest );
     creature_tracker &creatures = get_creature_tracker();
     bool is_ramp_or_road = here.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, fdest ) ||
                            here.has_flag( ter_furn_flag::TFLAG_RAMP_UP, fdest ) ||
@@ -572,8 +576,8 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
 
     if( fire_intensity == 1 && !pulling_furniture ) {
         here.remove_field( fpos, fd_fire );
-        here.set_field_intensity( fdest, fd_fire, fire_intensity );
-        here.set_field_age( fdest, fd_fire, fire_age );
+        ccb::domains::maps::set_field_intensity( here,  fdest, fd_fire, fire_intensity );
+        ccb::domains::maps::set_field_age( here,  fdest, fd_fire, fire_age );
     }
 
     // Is there is only liquids on the ground, remove them after moving furniture.
@@ -598,7 +602,7 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
         }
     }
 
-    if( !here.has_floor_or_water( fdest ) && !here.has_flag( ter_furn_flag::TFLAG_FLAT, fdest ) ) {
+    if( !ccb::domains::maps::has_floor_or_water( here,  fdest ) && !here.has_flag( ter_furn_flag::TFLAG_FLAT, fdest ) ) {
         std::string danger_tile = enumerate_as_string( get_dangerous_tile( fdest ) );
         who.add_msg_if_player( _( "You let go of the %1$s as it falls down the %2$s." ), furntype.name(),
                                danger_tile );

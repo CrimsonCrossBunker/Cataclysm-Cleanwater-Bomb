@@ -24,6 +24,7 @@
 #include "vpart_range.h"
 #include "item_factory.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const efftype_id effect_currently_busy( "currently_busy" );
 static const furn_str_id furn_f_counter( "f_counter" );
@@ -318,7 +319,7 @@ void vehicle_part_install_service_activity_actor::finish( player_activity &act, 
     if( disable_flyable ) {
         target->set_flyable( false );
     }
-    here.add_vehicle_to_cache( target );
+    ccb::domains::maps::add_vehicle_to_cache( here,  target );
     if( npc *mechanic = g->find_npc( mechanic_id ) ) {
         mechanic->set_value( "vehicle_part_service_status", "complete" );
         mechanic->remove_effect( effect_currently_busy );

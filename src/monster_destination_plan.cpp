@@ -5,6 +5,8 @@
 #include "map.h"
 #include "monster.h"
 #include "point.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 namespace
 {
@@ -15,10 +17,10 @@ int flee_level( const monster &source, const map &here )
         return z;
     }
     const tripoint_bub_ms local = source.pos_bub( here );
-    const bool grounded = here.has_floor_or_water( local );
-    if( !grounded && here.valid_move( local, local + tripoint::below, false, true ) ) {
+    const bool grounded = ccb::domains::maps::has_floor_or_water( here,  local );
+    if( !grounded && ccb::domains::maps::valid_move( here,  local, local + tripoint::below, false, true ) ) {
         return z - 1;
-    } else if( grounded && here.valid_move( local, local + tripoint::above, false, true ) ) {
+    } else if( grounded && ccb::domains::maps::valid_move( here,  local, local + tripoint::above, false, true ) ) {
         return z + 1;
     }
     return z;

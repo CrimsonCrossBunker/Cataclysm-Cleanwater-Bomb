@@ -110,6 +110,7 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 class basecamp;
@@ -365,7 +366,7 @@ void ccb::domains::character::consume_tools( Character &char_self,  map &m, cons
         m.use_charges( reachable_pts, tool.comp.type, quantity, unreserved_filter, bcp );
         // Map::use_charges() does not handle UPS charges.
         if( quantity > 0 ) {
-            m.consume_ups( reachable_pts, units::from_kilojoule( static_cast < std::int64_t >( quantity ) ) );
+            ccb::domains::maps::consume_ups( m,  reachable_pts, units::from_kilojoule( static_cast < std::int64_t >( quantity ) ) );
         }
     }
 

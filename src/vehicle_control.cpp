@@ -54,6 +54,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 namespace
 {
@@ -1326,7 +1327,7 @@ bool execute_vehicle_control( Character &who, map &here,
         if( resolve_remote_vehicle( who, here ) != target ) {
             const optional_vpart_position seat = here.veh_at( who.pos_bub() );
             if( seat && seat->part_with_feature( VPFLAG_BOARDABLE, false ) ) {
-                here.board_vehicle( who.pos_bub(), &who );
+                ccb::domains::maps::board_vehicle( here,  who.pos_bub(), &who );
             }
         }
         if( target->engine_on ) {

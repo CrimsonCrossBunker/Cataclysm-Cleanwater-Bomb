@@ -19,6 +19,7 @@
 #include "vehicle_control.h"
 #include "veh_type.h"
 #include "vpart_range.h"
+#include "domains/map/map_vision_ops.h"
 
 namespace
 {
@@ -295,7 +296,7 @@ bool execute_vehicle_electronics( Character &who, map &here, vehicle &target,
                                        part.part().name() );
                 part.part().enabled = choice.enabled;
             }
-            here.set_lightmap_cache_dirty( part.pos_bub( here ).z() );
+            ccb::domains::maps::set_lightmap_cache_dirty( here,  part.pos_bub( here ).z() );
         }
         return true;
     }

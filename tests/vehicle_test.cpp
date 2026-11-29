@@ -57,6 +57,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 class activity_actor;
 
@@ -187,7 +189,7 @@ TEST_CASE( "vehicle_uid_lookup_lifecycle", "[vehicle]" )
     CHECK( vehicle::find_vehicle_by_uid( here, 0 ) == nullptr );
     CHECK( vehicle::find_vehicle_by_uid( here, -1 ) == nullptr );
 
-    const std::unique_ptr<vehicle> detached = here.detach_vehicle( first );
+    const std::unique_ptr<vehicle> detached = ccb::domains::maps::detach_vehicle( here,  first );
     REQUIRE( detached != nullptr );
     CHECK( vehicle::find_vehicle_by_uid( here, first_uid ) == nullptr );
 
@@ -204,9 +206,9 @@ TEST_CASE( "detaching_vehicle_unboards_passengers", "[vehicle]" )
     Character &player_character = get_player_character();
     vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_bicycle, vehicle_origin, -90_degrees, 0,
                                          veh_spawn_status::UNDAMAGED );
-    here.board_vehicle( test_origin, &player_character );
+    ccb::domains::maps::board_vehicle( here,  test_origin, &player_character );
     REQUIRE( player_character.body_state().in_vehicle );
-    here.detach_vehicle( veh_ptr );
+    ccb::domains::maps::detach_vehicle( here,  veh_ptr );
     REQUIRE( !player_character.body_state().in_vehicle );
 }
 
@@ -226,7 +228,7 @@ TEST_CASE( "destroy_grabbed_vehicle_section", "[vehicle]" )
         REQUIRE( player_character.get_grab_type() == object_type::VEHICLE );
         REQUIRE( player_character.body_state().grab_point == tripoint_rel_ms::east );
         WHEN( "The vehicle section grabbed by the player is destroyed" ) {
-            here.destroy( grab_point );
+            ccb::domains::maps::destroy( here,  grab_point );
             REQUIRE( veh_ptr->get_parts_at( &here, grab_point, "", part_status_flag::available ).empty() );
             THEN( "The player's grab is released" ) {
                 CHECK( player_character.get_grab_type() == object_type::NONE );
@@ -269,7 +271,7 @@ TEST_CASE( "starting_bicycle_damaged_pedal", "[vehicle]" )
     Character &player_character = get_player_character();
     vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_bicycle, vehicle_origin, -90_degrees, 0,
                                          veh_spawn_status::UNDAMAGED );
-    here.board_vehicle( test_origin, &player_character );
+    ccb::domains::maps::board_vehicle( here,  test_origin, &player_character );
     REQUIRE( player_character.body_state().in_vehicle );
     REQUIRE( veh_ptr->engines.size() == 1 );
 
@@ -289,7 +291,7 @@ TEST_CASE( "starting_bicycle_damaged_pedal", "[vehicle]" )
         CHECK_FALSE( veh_ptr->start_engine( here, pedal ) );
     }
 
-    here.detach_vehicle( veh_ptr );
+    ccb::domains::maps::detach_vehicle( here,  veh_ptr );
 }
 
 namespace
@@ -646,7 +648,7 @@ TEST_CASE( "power_cable_stretch_disconnect" )
                  i < max_displacement; i++ ) {
                 CHECK( app1.part_count() == 2 );
                 CHECK( app2.part_count() == 2 );
-                m.displace_vehicle( app1, tripoint_rel_ms::west );
+                ccb::domains::maps::displace_vehicle( m,  app1, tripoint_rel_ms::west );
                 app1.part_removal_cleanup( m );
                 app2.part_removal_cleanup( m );
             }
@@ -662,7 +664,7 @@ TEST_CASE( "power_cable_stretch_disconnect" )
                  i < max_displacement; i++ ) {
                 CHECK( app1.part_count() == 2 );
                 CHECK( app2.part_count() == 2 );
-                m.displace_vehicle( app2, tripoint_rel_ms::east );
+                ccb::domains::maps::displace_vehicle( m,  app2, tripoint_rel_ms::east );
                 app1.part_removal_cleanup( m );
                 app2.part_removal_cleanup( m );
             }
@@ -689,7 +691,7 @@ TEST_CASE( "power_cable_stretch_disconnect" )
                  i < max_displacement; i++ ) {
                 CHECK( app1.part_count() == 2 );
                 CHECK( app2.part_count() == 2 );
-                m.displace_vehicle( app1, tripoint_rel_ms::west );
+                ccb::domains::maps::displace_vehicle( m,  app1, tripoint_rel_ms::west );
                 app1.part_removal_cleanup( m );
                 app2.part_removal_cleanup( m );
             }
@@ -705,7 +707,7 @@ TEST_CASE( "power_cable_stretch_disconnect" )
                  i < max_displacement; i++ ) {
                 CHECK( app1.part_count() == 2 );
                 CHECK( app2.part_count() == 2 );
-                m.displace_vehicle( app2, tripoint_rel_ms::east );
+                ccb::domains::maps::displace_vehicle( m,  app2, tripoint_rel_ms::east );
                 app1.part_removal_cleanup( m );
                 app2.part_removal_cleanup( m );
             }
@@ -945,13 +947,13 @@ static int test_autopilot_moving( const vproto_id &veh_id, const vpart_id &extra
     const tripoint_bub_ms starting_point = veh.pos_bub( here );
     while( veh.engine_on && turns_left > 0 ) {
         turns_left--;
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
         veh.idle( here, true );
         // How much it moved
         tiles_travelled += square_dist( starting_point, veh.pos_bub( here ) );
         // Bring it back to starting point to prevent it from leaving the map
         const tripoint_rel_ms displacement = starting_point - veh.pos_bub( here );
-        here.displace_vehicle( veh, displacement );
+        ccb::domains::maps::displace_vehicle( here,  veh, displacement );
     }
     return tiles_travelled;
 }
@@ -1079,7 +1081,7 @@ TEST_CASE( "autodrive_replanning_a_two_step_path_maintains_speed",
 
     // Follow two complete cached steps, leaving exactly two nodes.
     for( int step = 0; step < 2; ++step ) {
-        REQUIRE( here.displace_vehicle( *veh, tripoint_rel_ms( 3, 0, 0 ) ) );
+        REQUIRE( ccb::domains::maps::displace_vehicle( here,  *veh, tripoint_rel_ms( 3, 0, 0 ) ) );
         veh->skidding = false;
         driver.set_moves( 1000 );
         REQUIRE( veh->do_autodrive( here, driver ) == autodrive_result::ok );
@@ -1088,7 +1090,7 @@ TEST_CASE( "autodrive_replanning_a_two_step_path_maintains_speed",
     // Move less than the final cached step predicted.  This is normal while a
     // vehicle is accelerating and must trigger a same-speed replan even with
     // only the current and next cached nodes remaining.
-    REQUIRE( here.displace_vehicle( *veh, tripoint_rel_ms::east ) );
+    REQUIRE( ccb::domains::maps::displace_vehicle( here,  *veh, tripoint_rel_ms::east ) );
     veh->skidding = false;
     driver.set_moves( 1000 );
     REQUIRE( veh->do_autodrive( here, driver ) == autodrive_result::ok );
@@ -1245,7 +1247,7 @@ TEST_CASE( "vehicle_wheels_gib_the_crushed_corpse", "[vehicle][map][smash_items]
     const float material_factor = ccb::domains::items::chip_resistance( corpse,  true );
     REQUIRE( material_factor > 0 );
     const int power = static_cast<int>( std::ceil( material_factor ) );
-    here.smash_items( test_point, power, "test wheel", wheel, veh );
+    ccb::domains::maps::smash_items( here,  test_point, power, "test wheel", wheel, veh );
 
     int gibbed_corpses = 0;
     int following_items = 0;
@@ -1361,7 +1363,7 @@ TEST_CASE( "buoyant_airship_stays_above_water_without_a_saved_flight_flag",
                                     vpart_id( "airship_balloon" ) ) >= 0 );
     }
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     REQUIRE( veh->is_airship( here ) == balloon );
     here.ter_set( pos, ter_id( "t_water_dp" ) );
     veh->set_flying( false );
@@ -1573,8 +1575,8 @@ TEST_CASE( "unboarding_repairs_stale_passenger_state", "[vehicle][character]" )
         REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
         REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_seat ) >= 0 );
         veh->refresh();
-        here.add_vehicle_to_cache( veh );
-        here.board_vehicle( location, &you );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
+        ccb::domains::maps::board_vehicle( here,  location, &you );
         REQUIRE( you.body_state().in_vehicle );
         seat = here.veh_at( location ).part_with_feature( "BOARDABLE", true );
         REQUIRE( seat );
@@ -1591,7 +1593,7 @@ TEST_CASE( "unboarding_repairs_stale_passenger_state", "[vehicle][character]" )
         if( npc_movement ) {
             you.as_npc()->move_to( location + tripoint::east );
         } else {
-            here.unboard_vehicle( location );
+            ccb::domains::maps::unboard_vehicle( here,  location );
         }
     } );
     CHECK( diagnostics.empty() );

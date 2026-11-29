@@ -29,6 +29,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_armor_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const damage_type_id damage_heat( "heat" );
 static const itype_id itype_test_extra_bodypart_clothing( "test_extra_bodypart_clothing" );
@@ -78,8 +79,8 @@ TEST_CASE( "wind_resistance_is_applied_independently_per_body_part", "[character
         here.ter_set( p, ter_id( "t_grass" ) );
     }
     here.ter_set( dummy.pos_bub() + tripoint::above, ter_id( "t_open_air" ) );
-    here.build_map_cache( dummy.posz() );
-    here.build_map_cache( dummy.posz() + 1 );
+    ccb::domains::maps::build_map_cache( here,  dummy.posz() );
+    ccb::domains::maps::build_map_cache( here,  dummy.posz() + 1 );
 
     scoped_weather_override weather_clear( WEATHER_CLEAR );
     weather_clear.with_windspeed( 30 );

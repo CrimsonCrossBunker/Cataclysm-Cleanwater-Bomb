@@ -25,6 +25,7 @@
 #include "temp_crafting_inventory.h"
 #include "type_id.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const itype_id itype_bottle_plastic( "bottle_plastic" );
 static const itype_id itype_water( "water" );
@@ -72,7 +73,7 @@ TEST_CASE( "crafting_previews_finite_water_without_consuming_it",
     REQUIRE( finite_water::withdraw_finite_liquid( source_pos, 794 ) == 794 );
     REQUIRE( water_left() == 6 );
     REQUIRE( finite_water::finite_liquid_from( here.get_abs( adjacent ) ).charges == 6 );
-    REQUIRE( here.liquid_from( pond ).is_null() );
+    REQUIRE( ccb::domains::maps::liquid_from( here,  pond ).is_null() );
 
     temp_crafting_inventory inventory;
     inventory.form_from_map( here, { pond, adjacent }, &crafter );
@@ -159,7 +160,7 @@ TEST_CASE( "crafting_previews_finite_water_without_consuming_it",
     SECTION( "an_infinite_well_still_takes_priority" ) {
         const tripoint_bub_ms well = crafter.pos_bub() + tripoint::west;
         here.ter_set( well, ter_t_wooden_well );
-        REQUIRE( here.liquid_from( well ).charges == item::INFINITE_CHARGES );
+        REQUIRE( ccb::domains::maps::liquid_from( here,  well ).charges == item::INFINITE_CHARGES );
         const auto preview = ccb::domains::character::preview_crafting_components( crafter,  { water }, 100, filter );
         REQUIRE( preview.has_value() );
         CHECK( preview_water_charges( *preview ) == 200 );

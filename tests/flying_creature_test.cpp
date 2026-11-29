@@ -12,6 +12,7 @@
 #include "player_helpers.h"
 #include "point.h"
 #include "type_id.h"
+#include "domains/map/map_vision_ops.h"
 
 static const mtype_id mon_crow( "mon_crow" );
 
@@ -36,7 +37,7 @@ static void build_narrow_shaft( map &here, const point_bub_ms &origin )
     }
     for( int z = 0; z <= 2; ++z ) {
         here.invalidate_map_cache( z );
-        here.build_map_cache( z, true );
+        ccb::domains::maps::build_map_cache( here,  z, true );
     }
 }
 

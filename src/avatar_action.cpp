@@ -106,6 +106,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const efftype_id effect_amigara( "amigara" );
 static const efftype_id effect_berserk( "berserk" );
@@ -365,7 +367,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     const tripoint_bub_ms you_pos = you.pos_bub( m );
     bool diagonal = p.x() != you_pos.x() && p.y() != you_pos.y();
     if( you.body_state().in_vehicle ) {
-        m.unboard_vehicle( you.pos_bub() );
+        ccb::domains::maps::unboard_vehicle( m,  you.pos_bub() );
     }
     if( you.is_mounted() && m.veh_at( you.pos_bub() ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
         you.add_msg_if_player( m_warning, _( "You cannot board a vehicle while mounted." ) );
@@ -398,7 +400,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     }
 
     if( m.veh_at( you.pos_bub() ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
-        m.board_vehicle( you.pos_bub(), &you );
+        ccb::domains::maps::board_vehicle( m,  you.pos_bub(), &you );
     }
     you.mod_moves( -( ( movecost > 200 ? 200 : movecost ) * ( trigdist && diagonal ? M_SQRT2 : 1 ) ) );
     you.inventory_state().inv->rust_iron_items();
@@ -1012,7 +1014,7 @@ static void update_lum( item_location loc, bool add )
 {
     switch( loc.where() ) {
         case item_location::type::map:
-            get_map().update_lum( loc, add );
+            ccb::domains::maps::update_lum( get_map(),  loc, add );
             break;
         default:
             break;

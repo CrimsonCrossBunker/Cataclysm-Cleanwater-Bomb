@@ -118,6 +118,10 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_world_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -327,9 +331,9 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
             who.add_msg_if_player( m_info, _( "There is a sign here, but you are unable to read it." ) );
         }
     }
-    if( here.has_graffiti_at( dest_loc ) ) {
+    if( ccb::domains::maps::has_graffiti_at( here,  dest_loc ) ) {
         if( !who.has_trait( trait_ILLITERATE ) ) {
-            who.add_msg_if_player( m_info, _( "Written here: %s" ), here.graffiti_at( dest_loc ) );
+            who.add_msg_if_player( m_info, _( "Written here: %s" ), ccb::domains::maps::graffiti_at( here,  dest_loc ) );
         } else {
             who.add_msg_if_player( m_info, _( "Something is written here, but you are unable to read it." ) );
         }
@@ -403,7 +407,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         return point_rel_sm::zero;
     }
     if( here.has_flag( ter_furn_flag::TFLAG_UNSTABLE, dest_loc ) &&
-        !who.is_mounted() && !here.has_vehicle_floor( dest_loc ) ) {
+        !who.is_mounted() && !ccb::domains::maps::has_vehicle_floor( here,  dest_loc ) ) {
         who.add_effect( effect_bouldering, 1_turns, true );
     } else if( who.has_effect( effect_bouldering ) ) {
         who.remove_effect( effect_bouldering );
@@ -491,7 +495,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
             was_in_control_same_pos = true;
         } else {
             if( here.veh_at( who.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-                here.unboard_vehicle( who.pos_bub() );
+                ccb::domains::maps::unboard_vehicle( here,  who.pos_bub() );
             } else {
                 who.body_state().in_vehicle = false;
                 who.body_state().controlling_vehicle = false;
@@ -524,7 +528,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         monster *mon = who.body_state().mounted_creature.get();
         mon->setpos( here, who.pos_bub() );
         mon->process_triggers();
-        here.creature_in_field( *mon );
+        ccb::domains::maps::creature_in_field( here,  *mon );
     }
     if( !lifetime ) {
         return point_rel_sm::zero;
@@ -602,16 +606,16 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
     // If the new tile is a boardable part, board it
     if( !was_in_control_same_pos &&
         here.veh_at( who.pos_bub() ).part_with_feature( "BOARDABLE", true ) && !who.is_mounted() ) {
-        here.board_vehicle( who.pos_bub(), &who );
+        ccb::domains::maps::board_vehicle( here,  who.pos_bub(), &who );
     }
 
     // Traps!
     // Try to detect.
     ccb::domains::character::search_surroundings( who );
     if( who.is_mounted() ) {
-        here.creature_on_trap( *who.body_state().mounted_creature );
+        ccb::domains::maps::creature_on_trap( here,  *who.body_state().mounted_creature );
     } else {
-        here.creature_on_trap( who );
+        ccb::domains::maps::creature_on_trap( here,  who );
     }
     if( !lifetime ) {
         return point_rel_sm::zero;
@@ -746,12 +750,12 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
         }
     }
     if( u.body_state().in_vehicle ) {
-        here.unboard_vehicle( u.pos_bub() );
+        ccb::domains::maps::unboard_vehicle( here,  u.pos_bub() );
     }
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
-        here.clear_vehicle_list( z );
+        ccb::domains::maps::clear_vehicle_list( here,  z );
     }
-    here.rebuild_vehicle_level_caches();
+    ccb::domains::maps::rebuild_vehicle_level_caches( here );
     here.access_cache( here.get_abs_sub().z() ).map_memory_cache_dec.reset();
     here.access_cache( here.get_abs_sub().z() ).map_memory_cache_ter.reset();
     // offset because load_map expects the coordinates of the top left corner, but the

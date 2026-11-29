@@ -83,6 +83,8 @@
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const trait_id trait_INATTENTIVE( "INATTENTIVE" );
 
@@ -128,7 +130,7 @@ static void center_selection( const tripoint_rel_ms &active_item_position, int u
 {
     Character &u = get_avatar();
     const auto selected_from_actor = active_item_position +
-                                     ( get_map().observer_position( u ) - u.pos_bub() );
+                                     ( ccb::domains::maps::observer_position( get_map(),  u ) - u.pos_bub() );
     if( get_option<std::string>( "SHIFT_LIST_ITEM_VIEW" ) != "false" ) {
         u.mind().view_offset.z() = selected_from_actor.z();
         if( get_option<std::string>( "SHIFT_LIST_ITEM_VIEW" ) == "centered" ) {
@@ -305,11 +307,11 @@ void item_tab_data::find_nearby_items( const Character &you, map &m )
         return;
     }
 
-    tripoint_bub_ms pos = m.observer_position( you );
+    tripoint_bub_ms pos = ccb::domains::maps::observer_position( m,  you );
 
     for( tripoint_bub_ms &points_p_it : closest_points_first( pos, radius ) ) {
         if( points_p_it.y() >= pos.y() - radius && points_p_it.y() <= pos.y() + radius &&
-            you.sees( get_map(), points_p_it ) && m.sees_some_items( points_p_it, you ) ) {
+            you.sees( get_map(), points_p_it ) && ccb::domains::maps::sees_some_items( m,  points_p_it, you ) ) {
 
             for( item &elem : m.i_at( points_p_it ) ) {
                 const tripoint_rel_ms relative_pos = points_p_it - pos;
@@ -478,7 +480,7 @@ void monster_tab_data::find_nearby_monsters( const Character &you )
     std::vector<Creature *> mons = ccb::domains::character::get_visible_creatures( you,  radius );
 
     for( Creature *mon : mons ) {
-        tripoint_rel_ms pos = mon->pos_bub() - get_map().observer_position( you );
+        tripoint_rel_ms pos = mon->pos_bub() - ccb::domains::maps::observer_position( get_map(),  you );
         map_entity_stack<Creature> mstack( mon, pos );
         monsters.push_back( mstack );
     }
@@ -647,7 +649,7 @@ void terfurn_tab_data::find_nearby_terfurn( const Character &you, map &m )
         return;
     }
 
-    tripoint_bub_ms pos = m.observer_position( you );
+    tripoint_bub_ms pos = ccb::domains::maps::observer_position( m,  you );
 
     for( tripoint_bub_ms &points_p_it : closest_points_first( pos, radius ) ) {
         if( points_p_it.y() >= pos.y() - radius && points_p_it.y() <= pos.y() + radius &&
@@ -766,7 +768,7 @@ surroundings_menu::surroundings_menu( avatar &you, map &m, std::optional<tripoin
     you( you ),
     path_end( path_end ),
     stored_view_offset( you.mind().view_offset ),
-    observation_origin( m.observer_position( you ) ),
+    observation_origin( ccb::domains::maps::observer_position( m,  you ) ),
     real_origin( you.pos_abs() ),
     map_context( m.get_context_reference() ),
     min_width( min_width )

@@ -24,6 +24,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_items_ops.h"
 
 namespace charcoal_kiln
 {
@@ -111,7 +112,7 @@ bool replace_batch( map &here, const tripoint_bub_ms &pos, const furn_str_id &fu
     product.charges = charges;
     // Solid charcoal needs no placement processing. Keep the feedstock if the
     // output cannot be inserted, and leave unrelated items on the tile alone.
-    item &placed = here.add_item_unprocessed( pos, std::move( product ) );
+    item &placed = ccb::domains::maps::add_item_unprocessed( here,  pos, std::move( product ) );
     if( placed.is_null() ) {
         return false;
     }

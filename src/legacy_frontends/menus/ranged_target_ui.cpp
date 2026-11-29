@@ -48,6 +48,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 namespace ccb::internal::combat_split
 {
@@ -438,7 +439,7 @@ void target_ui::draw_terrain_overlay()
     }
 
     if( sweep_start ) {
-        const auto start_line = filter_this_z( get_map().find_clear_path( src, *sweep_start ) );
+        const auto start_line = filter_this_z( ccb::domains::maps::find_clear_path( get_map(),  src, *sweep_start ) );
         g->draw_line( *sweep_start, center, start_line );
         if( dst.z() == center.z() && firearm_sweep{ *sweep_start, dst, 2 }.duration( src ) > 0.0 ) {
             const firearm_sweep outline{ *sweep_start, dst, 2 };

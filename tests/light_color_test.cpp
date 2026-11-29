@@ -26,6 +26,7 @@
 #include "vpart_range.h"
 #include "weather_type.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const dimension_id dimension_world_default( "default" );
 static const dimension_id dimension_world_nether( "nether" );
@@ -52,10 +53,10 @@ static void rebuild_lightmap( int zlev )
         here.invalidate_map_cache( z );
     }
     here.invalidate_visibility_cache();
-    here.build_map_cache( zlev );
+    ccb::domains::maps::build_map_cache( here,  zlev );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( zlev );
-    here.build_map_cache( zlev );
+    ccb::domains::maps::build_map_cache( here,  zlev );
 }
 
 // Helper: standard dark-map test setup

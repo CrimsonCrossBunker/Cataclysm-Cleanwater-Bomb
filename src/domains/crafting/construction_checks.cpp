@@ -77,6 +77,7 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const json_character_flag json_flag_PSYCHOPATH( "PSYCHOPATH" );
 static const morale_type morale_gravedigger( "morale_gravedigger" );
@@ -321,7 +322,7 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
         who.mind().activity.actor->owned_construction_confirmation( "deconstruct" ) :
         std::nullopt;
     // Only run once at the start of construction
-    if( here.partial_con_at( p )->counter == 0 &&
+    if( ccb::domains::maps::partial_con_at( here,  p )->counter == 0 &&
         ( who.capabilities().requires_prompts || owned_confirm.has_value() ) &&
         get_option<bool>( "QUERY_DECONSTRUCT" ) ) {
         bool cancel_construction = false;
@@ -346,7 +347,7 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
             }
         }
         if( cancel_construction ) {
-            here.partial_con_remove( p );
+            ccb::domains::maps::partial_con_remove( here,  p );
             who.cancel_activity();
         }
     }
@@ -360,7 +361,7 @@ void construct::do_turn_shovel( const tripoint_bub_ms &p, Character &who )
         sounds::sound( p, 10, sounds::sound_t::activity, _( "hsh!" ) );
     }
     if( !ccb::domains::character::knows_trap( who,  p ) ) {
-        get_map().maybe_trigger_trap( p, who, true );
+        ccb::domains::maps::maybe_trigger_trap( get_map(),  p, who, true );
     }
 }
 

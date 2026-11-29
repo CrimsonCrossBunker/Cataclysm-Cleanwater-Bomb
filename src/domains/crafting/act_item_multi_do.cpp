@@ -95,6 +95,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const activity_id ACT_MULTIPLE_CONSTRUCTION( "ACT_MULTIPLE_CONSTRUCTION" );
 static const itype_id itype_disassembly( "disassembly" );
@@ -306,7 +308,7 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
     const do_activity_reason &reason = act_info.reason;
 
     // Synchronize furniture flag with effective growth time before acting.
-    here.grow_plant( src_loc );
+    ccb::domains::maps::grow_plant( here,  src_loc );
 
     // it was here earlier, in the space of one turn, maybe it got harvested by someone else.
     if( ( ( reason == do_activity_reason::NEEDS_HARVESTING ) ||
@@ -433,7 +435,7 @@ bool multi_build_construction_activity_actor::multi_activity_do( Character &you,
                          ccb::internal::crafting_split::act_item_fac_id( you ), &query );
 
     if( reason == do_activity_reason::CAN_DO_CONSTRUCTION ) {
-        if( const partial_con *site = here.partial_con_at( src_loc ) ) {
+        if( const partial_con *site = ccb::domains::maps::partial_con_at( here,  src_loc ) ) {
             if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
                 return !cata_mp::client_change_construction( src, site->uid, false );
             }

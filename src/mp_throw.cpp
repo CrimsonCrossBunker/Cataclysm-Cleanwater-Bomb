@@ -20,6 +20,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 namespace cata_mp
 {
@@ -120,7 +121,7 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
             ( !paid_peek && rl_dist( intent.origin, *intent.blind_from ) > 1 ) ||
             here.impassable( here.get_bub( *intent.blind_from ) ) ||
             ( !paid_peek && *intent.blind_from != intent.origin &&
-              !here.valid_move( who.pos_bub(), here.get_bub( *intent.blind_from ), false, true ) ) ) {
+              !ccb::domains::maps::valid_move( here,  who.pos_bub(), here.get_bub( *intent.blind_from ), false, true ) ) ) {
             return false;
         }
         blind = here.get_bub( *intent.blind_from );

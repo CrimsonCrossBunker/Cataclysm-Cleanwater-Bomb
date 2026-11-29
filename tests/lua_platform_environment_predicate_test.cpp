@@ -1,3 +1,5 @@
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <mapdata.h>
@@ -1059,7 +1061,7 @@ TEST_CASE( "lua_platform_environment_add_field_area_matches_native_f_field",
     REQUIRE( field_fd_fire.is_valid() );
     REQUIRE( here.ter_set( center, ter_t_floor ) );
     here.set_outside_cache_dirty( center.z() );
-    here.build_outside_cache( center.z() );
+    ccb::domains::maps::build_outside_cache( here,  center.z() );
     CHECK_FALSE( here.is_outside( center ) );
     CHECK( here.is_outside( edge ) );
 
@@ -1589,17 +1591,17 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
 
     // Same-id writes still pass through map::trap_set and repair its trap index.
     prepare_area( center );
-    here.memory_cache_dec_set_dirty( center, false );
+    ccb::domains::maps::memory_cache_dec_set_dirty( here,  center, false );
     run_native( center, "0", true, false );
-    CHECK( here.memory_cache_dec_is_dirty( center ) );
-    const auto &native_locations = here.trap_locations( tr_beartrap.id() );
+    CHECK( ccb::domains::maps::memory_cache_dec_is_dirty( here,  center ) );
+    const auto &native_locations = ccb::domains::maps::trap_locations( here,  tr_beartrap.id() );
     CHECK( std::count( native_locations.begin(), native_locations.end(), center ) == 1 );
     prepare_area( center );
-    here.memory_cache_dec_set_dirty( center, false );
+    ccb::domains::maps::memory_cache_dec_set_dirty( here,  center, false );
     CHECK( run_platform( center, true, 0.0, false ) == 1 );
-    CHECK( here.memory_cache_dec_is_dirty( center ) );
+    CHECK( ccb::domains::maps::memory_cache_dec_is_dirty( here,  center ) );
     CHECK( run_platform( center, true, 0.0, false ) == 1 );
-    const auto &platform_locations = here.trap_locations( tr_beartrap.id() );
+    const auto &platform_locations = ccb::domains::maps::trap_locations( here,  tr_beartrap.id() );
     CHECK( std::count( platform_locations.begin(), platform_locations.end(), center ) == 1 );
     CHECK( here.tr_at( center ).id.id() == tr_beartrap.id() );
     prepare_area( center );
@@ -1675,8 +1677,8 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
     CHECK( platform_builtin_diagnostic == native_builtin_diagnostic );
     CHECK( platform_builtin_attempts == 1 );
     CHECK( here.tr_at( builtin_center ).id.id() == tr_pit.id() );
-    CHECK( std::count( here.trap_locations( tr_beartrap.id() ).begin(),
-                       here.trap_locations( tr_beartrap.id() ).end(), builtin_center ) == 0 );
+    CHECK( std::count( ccb::domains::maps::trap_locations( here,  tr_beartrap.id() ).begin(),
+                       ccb::domains::maps::trap_locations( here,  tr_beartrap.id() ).end(), builtin_center ) == 0 );
     here.ter_set( builtin_center, ter_t_floor );
 
     // Native trap IDs are std::string values, not 256-byte ASCII tokens. A
@@ -1752,7 +1754,7 @@ TEST_CASE( "lua_platform_environment_line_of_sight_matches_map_semantics",
         here.ter_set( position, ter_t_floor );
     }
     REQUIRE( here.add_field( field_middle, field_fd_web.id(), 3, 0_turns, false ) );
-    here.build_map_cache( 0, false );
+    ccb::domains::maps::build_map_cache( here,  0, false );
 
     auto set_positions = [&]( const tripoint_bub_ms & source,
     const tripoint_bub_ms & target ) {

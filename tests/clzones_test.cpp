@@ -54,6 +54,9 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 
@@ -282,7 +285,7 @@ TEST_CASE( "vehicle_zone_identity_survives_shift_and_refresh", "[zones][vehicle]
                            false, true, zone_abs, zone_abs );
     stable_zone.set_is_vehicle( true );
     cart->loot_zones.emplace( old_mount, stable_zone );
-    here.register_vehicle_zone( cart );
+    ccb::domains::maps::register_vehicle_zone( here,  cart );
     cart->zones_dirty = true;
     zm.cache_vzones( &here );
 
@@ -668,7 +671,7 @@ TEST_CASE( "zone_sorting_skips_items_with_unreachable_destinations",
         }
     }
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     create_tile_zone( "Food", zone_type_LOOT_FOOD, dest_abs );
 
@@ -759,7 +762,7 @@ TEST_CASE( "zone_sorting_skips_source_when_all_destinations_count_full",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     REQUIRE( zone_manager::get_manager().get_near_zone_type_for_item(
                  item( itype_test_apple ), src_abs ) == zone_type_LOOT_FOOD );
@@ -821,7 +824,7 @@ TEST_CASE( "zone_sorting_activity_terminates_with_count_full_vehicle_destination
     here.add_item_or_charges( src_pos, item( itype_test_apple ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
 
@@ -882,7 +885,7 @@ TEST_CASE( "zone_sorting_with_grabbed_single_tile_vehicle",
     create_tile_zone( "Food", zone_type_LOOT_FOOD, dest_abs );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     zone_manager &zm = zone_manager::get_manager();
     item test_food( itype_test_apple );
@@ -939,7 +942,7 @@ TEST_CASE( "zone_sorting_with_grabbed_multi_tile_vehicle",
     create_tile_zone( "Food", zone_type_LOOT_FOOD, dest_abs );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     zone_manager &zm = zone_manager::get_manager();
     item test_food( itype_test_apple );
@@ -1005,7 +1008,7 @@ TEST_CASE( "zone_sorting_cart_on_source_full_inventory",
     REQUIRE( !dummy.can_add( item( itype_test_apple ) ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     zone_manager &zm = zone_manager::get_manager();
     item test_food( itype_test_apple );
@@ -1067,7 +1070,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_from_cart",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     zone_manager &zm = zone_manager::get_manager();
     item test_food( itype_test_apple );
@@ -1130,7 +1133,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_full_inventory",
     REQUIRE( !dummy.can_add( item( itype_test_apple ) ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     zone_manager &zm = zone_manager::get_manager();
     item test_food( itype_test_apple );
@@ -1186,7 +1189,7 @@ TEST_CASE( "zone_sorting_direct_delivery_to_cart",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     zone_manager &zm = zone_manager::get_manager();
     item test_food( itype_test_apple );
@@ -1243,7 +1246,7 @@ TEST_CASE( "zone_sorting_cart_source_with_dest_zone",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1303,7 +1306,7 @@ TEST_CASE( "zone_sorting_direct_delivery_cart_full",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1360,7 +1363,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_adjacent_dest",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 3 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1425,7 +1428,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_walled_dest_preserves_item",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1469,7 +1472,7 @@ TEST_CASE( "zone_sorting_adjacent_ground_delivery",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1535,7 +1538,7 @@ TEST_CASE( "zone_sorting_vehicle_on_terrain_unsorted_both_items",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1598,7 +1601,7 @@ TEST_CASE( "zone_sorting_vehicle_unsorted_zone_ground_items_ignored",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1662,7 +1665,7 @@ TEST_CASE( "zone_sorting_both_zones_at_same_position",
     cargo->vehicle().add_item( here, cargo->part(), item( itype_test_apple ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1726,7 +1729,7 @@ TEST_CASE( "zone_sorting_terrain_zone_sorts_non_grabbed_vehicle_cargo",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1839,7 +1842,7 @@ TEST_CASE( "zone_sorting_fast_delivers_nearby_sources",
     REQUIRE( count_items_or_charges( s2_pos, itype_test_apple, std::nullopt ) == 10 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1905,7 +1908,7 @@ TEST_CASE( "zone_sorting_fast_delivers_with_grabbed_vehicle",
     REQUIRE( count_items_or_charges( s2_pos, itype_test_apple, std::nullopt ) == 10 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1965,17 +1968,17 @@ TEST_CASE( "zone_sorting_adjacent_dest_both_full",
 
     // Fill ground at destination to capacity (bypass capacity checks)
     const item filler_item( itype_test_apple );
-    while( here.free_volume( dest_pos ) >= filler_item.volume() ) {
+    while( ccb::domains::maps::free_volume( here,  dest_pos ) >= filler_item.volume() ) {
         here.add_item( dest_pos, filler_item );
     }
-    REQUIRE( here.free_volume( dest_pos ) < filler_item.volume() );
+    REQUIRE( ccb::domains::maps::free_volume( here,  dest_pos ) < filler_item.volume() );
 
     // Place food at source
     here.add_item_or_charges( src_pos, item( itype_test_apple ) );
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -2028,17 +2031,17 @@ TEST_CASE( "zone_sorting_adjacent_ground_dest_full",
 
     // Fill ground at destination
     const item filler_item( itype_test_apple );
-    while( here.free_volume( dest_pos ) >= filler_item.volume() ) {
+    while( ccb::domains::maps::free_volume( here,  dest_pos ) >= filler_item.volume() ) {
         here.add_item( dest_pos, filler_item );
     }
-    REQUIRE( here.free_volume( dest_pos ) < filler_item.volume() );
+    REQUIRE( ccb::domains::maps::free_volume( here,  dest_pos ) < filler_item.volume() );
 
     // Place food at source
     here.add_item_or_charges( src_pos, item( itype_test_apple ) );
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -2113,7 +2116,7 @@ TEST_CASE( "zone_sorting_vehicle_dest_cargo_full_ground_fallback",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -2166,7 +2169,7 @@ TEST_CASE( "zone_sorting_terrain_zone_vehicle_cargo_no_loop",
     REQUIRE( count_items_or_charges( src_pos, itype_test_apple, cargo ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
 
@@ -2249,7 +2252,7 @@ TEST_CASE( "zone_sorting_multi_dest_processes_all_items",
     REQUIRE( count_items_or_charges( src_pos, itype_test_bitter_almond, std::nullopt ) == 1 );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
 
@@ -2331,7 +2334,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items",
     }
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -2404,7 +2407,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
     create_tile_zone( "Food", zone_type_LOOT_FOOD, dest_abs );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     const int arm_str = dummy.get_arm_str();
     CAPTURE( arm_str );
@@ -2549,7 +2552,7 @@ TEST_CASE( "route_with_grab_strength_gating",
     }
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     const int drag_req = cart->drag_str_req_at( here, start_pos + tripoint::south );
     CAPTURE( drag_req );
@@ -2596,7 +2599,7 @@ TEST_CASE( "route_cache_invalidation_on_mass_change",
     here.add_item_or_charges( start_pos, item( itype_test_apple ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     const int len_before = zone_sorting::route_length( dummy, dest_pos );
     CHECK( len_before != INT_MAX );
@@ -2816,7 +2819,7 @@ TEST_CASE( "multi_zone_vehicle_repair_large_zone_no_hang",
         dummy.set_moves( dummy.get_speed() );
         if( dummy.is_auto_moving() ) {
             dummy.setpos( here, here.get_bub( *dummy.destination_point ) );
-            here.build_map_cache( dummy.posz() );
+            ccb::domains::maps::build_map_cache( here,  dummy.posz() );
             dummy.start_destination_activity();
         }
         if( dummy.activity ) {
@@ -2981,7 +2984,7 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
     here.add_item_or_charges( src_pos, item( itype_test_apple ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     SECTION( "activates on sort start and deactivates on completion" ) {
         CHECK_FALSE( dummy.zone_sort_viewport.active );
@@ -3168,7 +3171,7 @@ TEST_CASE( "zone_sort_skips_spillable_container_in_mixed_source",
     here.add_item_or_charges( start_pos, item( itype_test_apple ) );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
 
@@ -3342,7 +3345,7 @@ TEST_CASE( "zone_sort_sealed_liquid_container_is_sorted_normally",
     here.add_item_or_charges( start_pos, container );
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     dummy.assign_activity( zone_sort_activity_actor() );
 
@@ -3721,7 +3724,7 @@ TEST_CASE( "vehicle_zone_refresh_preserves_personal_zone_positions",
     zm.cache_vzones();
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     const tripoint_abs_ms food_abs = start_abs + tripoint( 2, 0, 0 );
     REQUIRE( zm.has( zone_type_LOOT_FOOD, food_abs, faction_your_followers ) );
@@ -3735,8 +3738,8 @@ TEST_CASE( "vehicle_zone_refresh_preserves_personal_zone_positions",
 
     cart->zones_dirty = true;
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
-    if( here.check_vehicle_zones( 0 ) ) {
+    ccb::domains::maps::build_map_cache( here,  0, true );
+    if( ccb::domains::maps::check_vehicle_zones( here,  0 ) ) {
         zm.cache_vzones();
     }
 
@@ -3788,7 +3791,7 @@ TEST_CASE( "avatar_zone_sorting_multi_tile_personal_zones",
     zm.cache_vzones();
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     // Place 3 apples on each orthogonal source tile (skip the player's own tile).
     const std::vector<tripoint_bub_ms> source_positions = {
@@ -3856,7 +3859,7 @@ TEST_CASE( "avatar_zone_sorting_non_adjacent_personal_zones",
     zm.cache_vzones();
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     const std::vector<tripoint_bub_ms> source_positions = {
         player_pos + tripoint( 2, 0, 0 ),
@@ -4004,7 +4007,7 @@ TEST_CASE( "zone_sorting_adjacent_sources_do_not_oscillate",
     }
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     CAPTURE( dummy.get_arm_str() );
     REQUIRE( load_cart_to_drag_edge( dummy, here, *cart, cart_pos, dest_abs ) );
@@ -4093,7 +4096,7 @@ static vehicle *setup_drag_limited_sort( avatar &dummy, map &here,
     }
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     REQUIRE( load_cart_to_drag_edge( dummy, here, *cart, cart_pos, dest_abs ) );
     return cart;
@@ -4331,7 +4334,7 @@ TEST_CASE( "zone_activity_zero_move_passes_are_bounded",
         create_tile_zone( "Food", zone_type_LOOT_FOOD, here.get_abs( dest_pos ) );
         here.add_item_or_charges( src_pos, item( itype_test_apple ) );
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here,  0, true );
 
         dummy.assign_activity( zone_sort_activity_actor() );
         // one move per dispatch, so the pickup ends the pass before the sorter
@@ -4384,7 +4387,7 @@ TEST_CASE( "zone_activity_zero_move_passes_are_bounded",
         create_tile_zone( "Food", zone_type_LOOT_FOOD, here.get_abs( dest_pos ) );
         here.add_item_or_charges( src_pos, item( itype_test_apple ) );
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here,  0, true );
 
         dummy.assign_activity( stall_count_probe_actor() );
         for( int i = 0; i < 40 && dummy.activity && !dummy.has_destination(); i++ ) {

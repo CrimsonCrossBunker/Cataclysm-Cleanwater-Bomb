@@ -31,6 +31,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const activity_id ACT_BLEED( "ACT_BLEED" );
 static const activity_id ACT_BUTCHER( "ACT_BUTCHER" );
@@ -209,7 +210,7 @@ bool pulp_activity_actor::punch_corpse_once( item &corpse, Character &you,
         const field_type_id type_blood = ( pd.mess_radius > 1 && x_in_y( pd.pulp_power, 10000 ) ) ?
                                          ccb::domains::items::get_mtype( corpse )->gibType() :
                                          ccb::domains::items::get_mtype( corpse )->bloodType();
-        here.add_splatter_trail( type_blood, pos, dest );
+        ccb::domains::maps::add_splatter_trail( here,  type_blood, pos, dest );
     }
 
     if( pd.stomps_only ) {

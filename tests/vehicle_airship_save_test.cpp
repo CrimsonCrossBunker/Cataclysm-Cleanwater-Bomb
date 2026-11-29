@@ -17,6 +17,7 @@
 #include "units.h"
 #include "vehicle.h"
 #include "vehicle_uid.h"
+#include "domains/map/map_world_ops.h"
 
 static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
 
@@ -36,7 +37,7 @@ static void airship_bubble_reload_after_descending()
             here.shift( point_rel_sm::west );
             --shifted;
         }
-        here.vertical_shift( origin.z() );
+        ccb::domains::maps::vertical_shift( here,  origin.z() );
         you.setpos( here, original_position );
     } );
     const int z = GENERATE( 0, 1 );
@@ -51,7 +52,7 @@ static void airship_bubble_reload_after_descending()
     const std::set<tripoint_abs_ms> footprint = airship->get_points();
     here.ter_set( tripoint_bub_ms( 60, 60, -2 ), ter_t_rock_floor.id() );
     you.setpos( here, tripoint_bub_ms( 60, 60, -2 ) );
-    here.vertical_shift( -2 );
+    ccb::domains::maps::vertical_shift( here,  -2 );
     here.save();
     MAPBUFFER.save();
     // Follow the same bubble-unloading path used by normal movement.  The
@@ -64,7 +65,7 @@ static void airship_bubble_reload_after_descending()
         here.shift( point_rel_sm::west );
         --shifted;
     }
-    here.vertical_shift( origin.z() );
+    ccb::domains::maps::vertical_shift( here,  origin.z() );
     CHECK( here.get_abs_sub() == origin );
     vehicle *loaded = vehicle::find_vehicle_by_uid( here, uid );
     REQUIRE( loaded );

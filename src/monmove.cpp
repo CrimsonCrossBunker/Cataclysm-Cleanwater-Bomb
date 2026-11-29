@@ -74,6 +74,12 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -288,7 +294,7 @@ bool monster::know_danger_at( map *here, const tripoint_bub_ms &p ) const
     if( avoid_fire || avoid_fall || avoid_simple ||
         avoid_traps || avoid_dangerous_fields || avoid_sharp ) {
         const ter_id &target = here->ter( p );
-        if( !here->has_vehicle_floor( p ) ) {
+        if( !ccb::domains::maps::has_vehicle_floor( *(here),  p ) ) {
             // Don't enter lava if we have any concept of heat being bad
             if( avoid_fire && target == ter_t_lava ) {
                 return false;
@@ -296,7 +302,7 @@ bool monster::know_danger_at( map *here, const tripoint_bub_ms &p ) const
 
             if( avoid_fall ) {
                 // Don't throw ourselves off cliffs if we have a concept of falling
-                if( !here->has_floor_or_water( p ) && !flies() ) {
+                if( !ccb::domains::maps::has_floor_or_water( *(here),  p ) && !flies() ) {
                     return false;
                 }
 
@@ -321,7 +327,7 @@ bool monster::know_danger_at( map *here, const tripoint_bub_ms &p ) const
             // Don't step on any traps (if we can see)
             const trap &target_trap = here->tr_at( p );
             if( avoid_traps && has_flag( mon_flag_SEES ) &&
-                !target_trap.is_benign() && here->has_floor_or_water( p ) ) {
+                !target_trap.is_benign() && ccb::domains::maps::has_floor_or_water( *(here),  p ) ) {
                 return false;
             }
         }
@@ -358,7 +364,7 @@ bool monster::can_reach_to( const tripoint_bub_ms &p ) const
         if( here.has_flag( ter_furn_flag::TFLAG_RAMP_UP, p + tripoint_rel_ms::below ) ) {
             return true;
         }
-        if( ( !here.has_flag( ter_furn_flag::TFLAG_GOES_UP, current_p ) && here.has_floor( p ) ) ||
+        if( ( !here.has_flag( ter_furn_flag::TFLAG_GOES_UP, current_p ) && ccb::domains::maps::has_floor( here,  p ) ) ||
             ( here.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z, current_p ) && !can_climb() ) ) {
             // can't go through the roof
             return false;
@@ -369,7 +375,7 @@ bool monster::can_reach_to( const tripoint_bub_ms &p ) const
             return true;
         }
         if( ( !here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, current_p ) &&
-              ( here.has_floor( above ) || ( !flies() && !here.has_floor_or_water( above ) ) ) ) ||
+              ( ccb::domains::maps::has_floor( here,  above ) || ( !flies() && !ccb::domains::maps::has_floor_or_water( here,  above ) ) ) ) ||
             ( here.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z, current_p ) && !can_climb() ) ) {
             // can't go through the floor
             // Check floors for flying monsters movement
@@ -585,7 +591,7 @@ void monster::plan()
         monster_destination_plan goal( *this, here, destination, kind );
         return goal.commit( propose_monster_destination( goal.view() ), here );
     };
-    std::bitset<OVERMAP_LAYERS> seen_levels = here.get_inter_level_visibility( posz() );
+    std::bitset<OVERMAP_LAYERS> seen_levels = ccb::domains::maps::get_inter_level_visibility( here,  posz() );
     monster_attitude mood = attitude();
     Character &player_character = get_player_character();
     // If this monster locks on via LoS, refresh the locked-on tracking effect
@@ -633,7 +639,7 @@ void monster::plan()
         };
         std::vector<shared_ptr_fast<monster>> candidates;
         if( get_creature_tracker().nearby_monster_targets(
-                here.get_abs( here.observer_position( *this ) ), candidates ) ) {
+                here.get_abs( ccb::domains::maps::observer_position( here,  *this ) ), candidates ) ) {
             for( const auto &candidate : candidates ) {
                 if( !candidate->is_dead() ) {
                     consider( *candidate );
@@ -769,7 +775,7 @@ void monster::plan()
     if( !mon_plan.target ) {
         // No other valid targets found, maybe there's a vehicle!
         std::set<tripoint_bub_ms> target_vehicles =
-            here.get_moving_vehicle_targets( *this, MAX_VIEW_DISTANCE );
+            ccb::domains::maps::get_moving_vehicle_targets( here,  *this, MAX_VIEW_DISTANCE );
         const bool will_throw_self_at_vehicle = !get_pathfinding_settings().avoid_dangerous_fields;
         if( !target_vehicles.empty() && will_throw_self_at_vehicle ) {
             tripoint_bub_ms target_pt = random_entry( target_vehicles );
@@ -836,7 +842,7 @@ void monster::plan()
     if( type->has_special_attack( "OPERATE" ) ) {
         if( has_effect( effect_operating ) ) {
             friendly = 100;
-            for( Creature *critter : here.get_creatures_in_radius( pos_bub(), 6 ) ) {
+            for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here,  pos_bub(), 6 ) ) {
                 if( critter->capabilities().is_monster_archetype() &&
                     critter->in_species( species_ZOMBIE ) ) {
                     anger = 100;
@@ -854,7 +860,7 @@ void monster::plan()
             bool found_path_to_couch = false;
             tripoint_bub_ms tmp( pos_bub() + point( 12, 12 ) );
             tripoint_bub_ms couch_loc;
-            for( const tripoint_bub_ms &couch_pos : here.find_furnitures_with_flag_in_radius( pos_bub(), 10,
+            for( const tripoint_bub_ms &couch_pos : ccb::domains::maps::find_furnitures_with_flag_in_radius( here,  pos_bub(), 10,
                     ter_furn_flag::TFLAG_AUTODOC_COUCH ) ) {
                 if( here.clear_path( pos_bub(), couch_pos, 10, 0, 100 ) ) {
                     if( rl_dist( pos_bub(), couch_pos ) < rl_dist( pos_bub(), tmp ) ) {
@@ -1190,12 +1196,12 @@ void monster::move()
                 ( path.empty() || rl_dist( pos_bub(), path.front() ) >= 2 || path.back() != local_dest ) ) {
                 // We need a new path
                 if( can_pathfind() ) {
-                    path = here.route( *this, pathfinding_target::point( local_dest ) );
+                    path = ccb::domains::maps::route( here,  *this, pathfinding_target::point( local_dest ) );
                     if( path.empty() ) {
                         increment_pathfinding_cd();
                     }
                 } else {
-                    path = here.straight_route( pos_bub(), local_dest );
+                    path = ccb::domains::maps::straight_route( here,  pos_bub(), local_dest );
                     if( !path.empty() ) {
                         if( std::any_of( path.begin(), path.end(), get_path_avoid() ) ) {
                             path.clear();
@@ -1309,7 +1315,7 @@ void monster::move()
             const bool is_z_move = candidate.z() != pos_abs().z();
             if( is_z_move ) {
                 bool can_z_move = true;
-                if( !here.valid_move( pos_bub(), candidate, false, true, via_ramp ) ) {
+                if( !ccb::domains::maps::valid_move( here,  pos_bub(), candidate, false, true, via_ramp ) ) {
                     // Can't phase through floor
                     can_z_move = false;
                 }
@@ -1322,7 +1328,7 @@ void monster::move()
                 if( candidate.z() > pos_abs().z() && !( via_ramp || flies() ) &&
                     !( here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos_bub() ) &&
                        !here.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z, pos_bub() ) ) ) {
-                    if( !can_climb() || !here.has_floor_or_support( candidate ) ) {
+                    if( !can_climb() || !ccb::domains::maps::has_floor_or_support( here,  candidate ) ) {
                         if( !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos_bub() ) ||
                             !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, candidate ) ) {
                             // Can't "jump" up a whole z-level
@@ -1398,7 +1404,7 @@ void monster::move()
                 if( !provocative_sound && is_wandering() && destination == here.get_bub( wander_pos ) ) {
                     continue;
                 }
-                const int estimate = here.bash_rating( bash_estimate(), candidate );
+                const int estimate = ccb::domains::maps::bash_rating( here,  bash_estimate(), candidate );
                 if( estimate <= 0 ) {
                     continue;
                 }
@@ -1678,7 +1684,7 @@ tripoint_bub_ms monster::scent_move()
         for( const tripoint_bub_ms &dest : here.points_in_radius( direction, 1 ) ) {
             const tripoint_rel_ms offset = dest - origin;
             if( movement_cache.get( offset.raw(), [&]() {
-            if( !here.valid_move( origin, dest, can_bash, true ) ) {
+            if( !ccb::domains::maps::valid_move( here,  origin, dest, can_bash, true ) ) {
                     return false;
                 }
                 if( can_move_to( dest ) || dest == player_character.pos_bub() ) {
@@ -1690,7 +1696,7 @@ tripoint_bub_ms monster::scent_move()
                 if( !estimate ) {
                     estimate = bash_estimate();
                 }
-                return here.bash_rating( *estimate, dest ) > 0;
+                return ccb::domains::maps::bash_rating( here,  *estimate, dest ) > 0;
             } ) ) {
                 smoves.push_back( dest );
             }
@@ -1932,17 +1938,17 @@ bool monster::bash_at( const tripoint_bub_ms &p )
         return false;
     }
 
-    if( !( here.is_bashable_furn( p ) || here.veh_at( p ).obstacle_at_part() ) ) {
+    if( !( ccb::domains::maps::is_bashable_furn( here,  p ) || here.veh_at( p ).obstacle_at_part() ) ) {
         // if the only thing here is road or flat, rarely bash it
         bool flat_ground = here.has_flag( ter_furn_flag::TFLAG_ROAD, p ) ||
                            here.has_flag( ter_furn_flag::TFLAG_FLAT, p );
-        if( !here.is_bashable_ter( p ) || ( flat_ground && !one_in( 50 ) ) ) {
+        if( !ccb::domains::maps::is_bashable_ter( here,  p ) || ( flat_ground && !one_in( 50 ) ) ) {
             return false;
         }
     }
 
     std::map<damage_type_id, int> bashskill = group_bash_skill( p );
-    here.bash( p, bashskill );
+    ccb::domains::maps::bash( here,  p, bashskill );
     mod_moves( -get_speed() );
     return true;
 }
@@ -2090,7 +2096,7 @@ bool monster::attack_at( const tripoint_bub_ms &p )
 
     // Attack last known position despite empty
     if( has_effect( effect_stumbled_into_invisible ) &&
-        here.has_field_at( p, field_fd_last_known ) && !sees_player &&
+        ccb::domains::maps::has_field_at( here,  p, field_fd_last_known ) && !sees_player &&
         attitude_to( player_character ) == Attitude::HOSTILE ) {
         return attack_air( tripoint_bub_ms( p ) );
     }
@@ -2165,7 +2171,7 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
 
     // Allows climbing monsters to move on terrain with movecost <= 0
     Creature *critter = get_creature_tracker().creature_at( destination, is_hallucination() );
-    const std::vector<field_type_id> impassable_field_ids = here.get_impassable_field_type_ids_at(
+    const std::vector<field_type_id> impassable_field_ids = ccb::domains::maps::get_impassable_field_type_ids_at( here, 
                 destination );
 
     // Check for permanent blockers. Includes terrain, impassable fieldeffects, traps and other.
@@ -2254,7 +2260,7 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
     }
 
     if( here.has_flag( ter_furn_flag::TFLAG_UNSTABLE, destination ) &&
-        on_ground && !here.has_vehicle_floor( destination ) ) {
+        on_ground && !ccb::domains::maps::has_vehicle_floor( here,  destination ) ) {
         add_effect( effect_bouldering, 1_turns, true );
     } else if( has_effect( effect_bouldering ) ) {
         remove_effect( effect_bouldering );
@@ -2266,13 +2272,13 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
         remove_effect( effect_no_sight );
     }
 
-    if( !here.has_vehicle_floor( destination ) ) {
+    if( !ccb::domains::maps::has_vehicle_floor( here,  destination ) ) {
         if( type->size != creature_size::tiny && on_ground ) {
             const int sharp_damage = rng( 1, 10 );
             const int rough_damage = rng( 1, 2 );
             if( here.has_flag( ter_furn_flag::TFLAG_SHARP, pos ) && !one_in( 4 ) &&
                 get_armor_type( damage_cut, bodypart_id( "torso" ) ) < sharp_damage && get_hp() > sharp_damage ) {
-                here.bash( pos, sharp_damage ); // Moving through a sharp terrain also smashes the terrain, weakly.
+                ccb::domains::maps::bash( here,  pos, sharp_damage ); // Moving through a sharp terrain also smashes the terrain, weakly.
                 apply_damage( nullptr, bodypart_id( "torso" ), sharp_damage );
             }
             if( here.has_flag( ter_furn_flag::TFLAG_ROUGH, pos ) && one_in( 6 ) &&
@@ -2280,7 +2286,7 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
                 apply_damage( nullptr, bodypart_id( "torso" ), rough_damage );
             }
         }
-        here.creature_on_trap( *this );
+        ccb::domains::maps::creature_on_trap( here,  *this );
         if( is_dead() ) {
             return true;
         }
@@ -2558,10 +2564,10 @@ void monster::stumble_base( const bool is_voluntary )
     if( is_voluntary ) {
         // Supported fliers can take off, aloft fliers prefer to settle and
         // don't get a stumble path upward.
-        const bool flier_supported = flies() && here.has_floor_or_water( pos_bub() );
-        const bool flier_aloft = flies() && !here.has_floor_or_water( pos_bub() );
+        const bool flier_supported = flies() && ccb::domains::maps::has_floor_or_water( here,  pos_bub() );
+        const bool flier_aloft = flies() && !ccb::domains::maps::has_floor_or_water( here,  pos_bub() );
         const tripoint_bub_ms below( pos_bub() + tripoint::below );
-        if( here.valid_move( pos_bub(), below, false, true ) ) {
+        if( ccb::domains::maps::valid_move( here,  pos_bub(), below, false, true ) ) {
             valid_stumbles.push_back( below );
             if( flier_aloft ) {
                 valid_stumbles.push_back( below );
@@ -2572,12 +2578,12 @@ void monster::stumble_base( const bool is_voluntary )
                               !here.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z, pos_bub() );
         const bool ladder_up = here.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z, pos_bub() ) &&
                                can_climb() &&
-                               here.has_floor_or_support( above );
+                               ccb::domains::maps::has_floor_or_support( here,  above );
         const bool swim_up = swims() &&
                              here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos_bub() ) &&
                              here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, above );
         if( ( flier_supported || stair_up || ladder_up || swim_up ) &&
-            here.valid_move( pos_bub(), above, false, flies() ) ) {
+            ccb::domains::maps::valid_move( here,  pos_bub(), above, false, flies() ) ) {
             valid_stumbles.push_back( above );
         }
     }
@@ -2676,7 +2682,7 @@ void monster::knock_back_to( const tripoint_bub_ms &to )
         add_effect( effect_stunned, 2_turns );
         if( u_see ) {
             add_msg( _( "The %1$s bounces off a %2$s and takes %3$d damage." ), name(),
-                     here.obstacle_name( to ), dam );
+                     ccb::domains::maps::obstacle_name( here,  to ), dam );
         }
 
     } else { // It's no wall
@@ -2711,7 +2717,7 @@ bool monster::will_reach( const point_bub_ms &p )
         return false;
     }
 
-    const std::vector<tripoint_bub_ms> path = here.route( *this, pathfinding_target::point( t ) );
+    const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( here,  *this, pathfinding_target::point( t ) );
     if( path.empty() ) {
         return false;
     }
@@ -2738,7 +2744,7 @@ int monster::turns_to_reach( const point_bub_ms &p )
     map &here = get_map();
     const tripoint_bub_ms t = { p, posz() };
     // HACK: This function is a(n old) temporary hack that should soon be removed
-    const std::vector<tripoint_bub_ms> path = here.route( *this, pathfinding_target::point( t ) );
+    const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( here,  *this, pathfinding_target::point( t ) );
     if( path.empty() ) {
         return 999;
     }
@@ -2826,7 +2832,7 @@ void monster::shove_vehicle( const tripoint_bub_ms &remote_destination,
                     if( shove_destination.z() != 0 ) {
                         veh.vertical_velocity = shove_destination.z() < 0 ? -shove_velocity : +shove_velocity;
                     }
-                    here.move_vehicle( veh, shove_destination, veh.face );
+                    ccb::domains::maps::move_vehicle( here,  veh, shove_destination, veh.face );
                 }
                 veh.move = tileray( destination_delta.xy() );
                 veh.smash( here, shove_damage_min, shove_damage_max, 0.10F );

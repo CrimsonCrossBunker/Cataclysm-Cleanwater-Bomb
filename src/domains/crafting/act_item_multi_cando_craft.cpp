@@ -92,6 +92,8 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const flag_id json_flag_CUT_HARVEST( "CUT_HARVEST" );
 static const itype_id itype_disassembly( "disassembly" );
@@ -297,7 +299,7 @@ activity_reason_info multi_build_construction_activity_actor::multi_activity_can
 
     zones = mgr.get_zones( zone_type_CONSTRUCTION_BLUEPRINT,
                            here.get_abs( src_loc ), ccb::internal::crafting_split::act_item_fac_id( you ), &query );
-    const partial_con *part_con = here.partial_con_at( src_loc );
+    const partial_con *part_con = ccb::domains::maps::partial_con_at( here,  src_loc );
     std::optional<construction_id> part_con_idx;
     if( part_con ) {
         part_con_idx = part_con->id;
@@ -329,7 +331,7 @@ activity_reason_info multi_farm_activity_actor::multi_activity_can_do( Character
 
     // Synchronize furniture flag and effective growth time before deciding
     // what this farm tile needs.
-    here.grow_plant( src_loc );
+    ccb::domains::maps::grow_plant( here,  src_loc );
 
     zone_manager &mgr = zone_manager::get_manager();
     std::vector<zone_data> zones;

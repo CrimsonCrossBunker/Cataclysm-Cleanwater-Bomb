@@ -3,6 +3,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 static const activity_id ACT_MULTIPLE_BUTCHER( "ACT_MULTIPLE_BUTCHER" );
@@ -46,7 +47,7 @@ bool npc::is_valid_sleep_candidate( const tripoint_bub_ms &p ) const
     if( p == pos_bub() ) {
         return true;
     }
-    return !here.route( pos_bub(), pathfinding_target::point( p ),
+    return !ccb::domains::maps::route( here,  pos_bub(), pathfinding_target::point( p ),
                         get_pathfinding_settings( true ), get_path_avoid() ).empty();
 }
 
@@ -581,7 +582,7 @@ void npc::go_to_omt_destination()
     }
     tripoint_bub_ms sm_tri = here.get_bub( project_to<coords::ms>( mind_.omt_path.back() ) );
     tripoint_bub_ms centre_sub = sm_tri + point( SEEX, SEEY );
-    path = here.route( *this, pathfinding_target::radius( centre_sub, 2 ) );
+    path = ccb::domains::maps::route( here,  *this, pathfinding_target::radius( centre_sub, 2 ) );
     add_msg_debug( debugmode::DF_NPC, "%s going %s->%s", get_name(), omt_pos.to_string_writable(),
                    goal.to_string_writable() );
 

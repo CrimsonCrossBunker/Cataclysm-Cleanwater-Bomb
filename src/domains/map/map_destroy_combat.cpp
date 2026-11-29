@@ -36,29 +36,29 @@ static const ter_str_id ter_t_window_empty( "t_window_empty" );
 static const ter_str_id ter_t_window_no_curtains( "t_window_no_curtains" );
 
 
-void map::destroy( const tripoint_bub_ms &p, const bool silent )
+void ccb::domains::maps::destroy( map &map_self,  const tripoint_bub_ms &p, const bool silent )
 {
     // Break if it takes more than 25 destructions to remove to prevent infinite loops
     // Example: A bashes to B, B bashes to A leads to A->B->A->...
     int count = 0;
-    while( count <= 25 && bash( p, 999, silent, true ).success ) {
+    while( count <= 25 && ccb::domains::maps::bash( map_self,  p, 999, silent, true ).success ) {
         count++;
     }
-    clear_original_terrain_at( p );
+    ccb::domains::maps::clear_original_terrain_at( map_self,  p );
 }
 
 
-void map::destroy_furn( const tripoint_bub_ms &p, const bool silent )
+void ccb::domains::maps::destroy_furn( map &map_self,  const tripoint_bub_ms &p, const bool silent )
 {
     // Break if it takes more than 25 destructions to remove to prevent infinite loops
     // Example: A bashes to B, B bashes to A leads to A->B->A->...
     int count = 0;
-    while( count <= 25 && furn( p ) != furn_str_id::NULL_ID() &&
-           bash( p, 999, silent, true ).success ) {
+    while( count <= 25 && map_self.furn( p ) != furn_str_id::NULL_ID() &&
+           ccb::domains::maps::bash( map_self,  p, 999, silent, true ).success ) {
         count++;
     }
 
-    clear_original_terrain_at( p );
+    ccb::domains::maps::clear_original_terrain_at( map_self,  p );
 }
 
 
@@ -75,30 +75,30 @@ void map::destroy_vehicle( const tripoint_bub_ms &p, const bool silent )
         {{{damage_bash, 999}}}, silent, true, false, static_cast<float>( rng_float( 0, 1.0f ) ), false, false, false, false
     };
     while( count <= 25 && veh_at( p ) ) {
-        bash_vehicle( p, bsh );
+        ccb::domains::maps::bash_vehicle( *this,  p, bsh );
         count++;
     }
 }
 
 
-void map::batter( const tripoint_bub_ms &p, int power, int tries, const bool silent )
+void ccb::domains::maps::batter( map &map_self,  const tripoint_bub_ms &p, int power, int tries, const bool silent )
 {
     int count = 0;
-    while( count < tries && bash( p, power, silent ).success ) {
+    while( count < tries && ccb::domains::maps::bash( map_self,  p, power, silent ).success ) {
         count++;
     }
 }
 
 
-void map::crush( const tripoint_bub_ms &p )
+void ccb::domains::maps::crush( map &map_self,  const tripoint_bub_ms &p )
 {
     creature_tracker &creatures = get_creature_tracker();
-    Character *crushed_player = creatures.creature_at<Character>( this->get_abs( p ) );
+    Character *crushed_player = creatures.creature_at<Character>( map_self.get_abs( p ) );
 
     if( crushed_player != nullptr ) {
         bool player_inside = false;
         if( crushed_player->body_state().in_vehicle ) {
-            const optional_vpart_position vp = veh_at( p );
+            const optional_vpart_position vp = map_self.veh_at( p );
             player_inside = vp && vp->is_inside();
         }
         // FIXME: Hardcoded damage types
@@ -126,7 +126,7 @@ void map::crush( const tripoint_bub_ms &p )
 
             // Pin whoever got hit
             crushed_player->add_effect( effect_crushed, 1_turns, true );
-            crushed_player->check_dead_state( this );
+            crushed_player->check_dead_state( (&map_self) );
         }
     }
 
@@ -137,19 +137,19 @@ void map::crush( const tripoint_bub_ms &p )
 
         // Pin whoever got hit
         monhit->add_effect( effect_crushed, 1_turns, true );
-        monhit->check_dead_state( this );
+        monhit->check_dead_state( (&map_self) );
     }
 
-    if( const optional_vpart_position vp = veh_at( p ) ) {
+    if( const optional_vpart_position vp = map_self.veh_at( p ) ) {
         // Arbitrary number is better than collapsing house roof crushing APCs
-        vp->vehicle().damage( *this, vp->part_index(), rng( 100, 1000 ), damage_bash, false );
+        vp->vehicle().damage( map_self, vp->part_index(), rng( 100, 1000 ), damage_bash, false );
     }
 }
 
 
-double map::shoot( const tripoint_bub_ms &p, projectile &proj, const bool hit_items )
+double ccb::domains::maps::shoot( map &map_self,  const tripoint_bub_ms &p, projectile &proj, const bool hit_items )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         debugmsg( "Called map::shoot on out-of-bounds tile %s", p.to_string() );
         return 0;
     }
@@ -184,8 +184,8 @@ double map::shoot( const tripoint_bub_ms &p, projectile &proj, const bool hit_it
     const bool laser = ammo_effects.count( ammo_effect_LASER );
     bool hit_something = false;
 
-    if( const optional_vpart_position vp = veh_at( p ) ) {
-        dam = vp->vehicle().damage( *this, vp->part_index(), dam, main_damage_type, hit_items );
+    if( const optional_vpart_position vp = map_self.veh_at( p ) ) {
+        dam = vp->vehicle().damage( map_self, vp->part_index(), dam, main_damage_type, hit_items );
     } else {
         // This lambda is only called if the furniture/terrain has shoot data!
         const auto shoot_furn_ter = [&]( const map_data_common_t &data ) {
@@ -207,21 +207,21 @@ double map::shoot( const tripoint_bub_ms &p, projectile &proj, const bool hit_it
                     if( x_in_y( min_damage, max_damage ) ) {
                         // don't need to duplicate all the destruction logic here
                         bash_params bsh{ {}, false, true, false, 0.0, false, false, false, false };
-                        bash_ter_furn( p, bsh );
+                        ccb::domains::maps::bash_ter_furn( map_self,  p, bsh );
                         destroyed = true;
                     }
                 }
-                if( dam <= 0 && get_player_view().sees( *this,  p ) ) {
+                if( dam <= 0 && get_player_view().sees( map_self,  p ) ) {
                     add_msg( _( "The shot is stopped by the %s!" ), data.name() );
                 }
                 // only very flammable furn/ter can be set alight with incendiary rounds
                 if( data.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
                     if( incendiary && x_in_y( initial_damage, 100 ) ) {
                         // 1% chance for 1 damage
-                        add_field( p, fd_fire, 1 );
+                        map_self.add_field( p, fd_fire, 1 );
                     }
                     if( ignite ) {
-                        add_field( p, fd_fire, 1 );
+                        map_self.add_field( p, fd_fire, 1 );
                     }
                 }
                 // bash_ter_furn already triggers the alarm
@@ -235,8 +235,8 @@ double map::shoot( const tripoint_bub_ms &p, projectile &proj, const bool hit_it
             return false;
         };
 
-        const furn_id &furniture = furn( p );
-        const ter_id &terrain = ter( p );
+        const furn_id &furniture = map_self.furn( p );
+        const ter_id &terrain = map_self.ter( p );
 
         // shoot through furniture or terrain and see if we hit something
         if( furniture->shoot ) { // Shoot data is optional, most furniture will never trigger this
@@ -244,8 +244,8 @@ double map::shoot( const tripoint_bub_ms &p, projectile &proj, const bool hit_it
         } else if( terrain->shoot ) { // Shoot data is optional, most terrain will never trigger this
             hit_something |= shoot_furn_ter( terrain.obj() );
             // fall back to just bashing when shoot data is not defined
-        } else if( impassable( p ) && !is_transparent( p ) ) {
-            bash( p, dam, false );
+        } else if( map_self.impassable( p ) && !ccb::domains::maps::is_transparent( map_self,  p ) ) {
+            ccb::domains::maps::bash( map_self,  p, dam, false );
             dam = 0;
         }
     }
@@ -255,13 +255,13 @@ double map::shoot( const tripoint_bub_ms &p, projectile &proj, const bool hit_it
     for( const ammo_effect_str_id &ae_str : proj.proj_effects ) {
         for( const trail_field_effect &trail : ae_str.obj().trail_field_types ) {
             if( !trail.field_type.is_null() && x_in_y( trail.chance, 100 ) ) {
-                add_field( p, trail.field_type, rng( trail.intensity_min, trail.intensity_max ) );
+                map_self.add_field( p, trail.field_type, rng( trail.intensity_min, trail.intensity_max ) );
             }
         }
     }
 
     // Check fields?
-    field &fields_there = field_at( p );
+    field &fields_there = map_self.field_at( p );
     if( fields_there.field_count() > 0 ) {
         // Need to make a copy since 'remove_field' modifies the value
         field fields_copy = fields_there;
@@ -269,11 +269,11 @@ double map::shoot( const tripoint_bub_ms &p, projectile &proj, const bool hit_it
             const std::optional<map_fd_bash_info> &bash_info = fd.first->bash_info;
             if( bash_info && bash_info->str_min > 0 && !fd.first->indestructible ) {
                 if( incendiary ) {
-                    add_field( p, fd_fire, fd.second.get_field_intensity() - 1 );
+                    map_self.add_field( p, fd_fire, fd.second.get_field_intensity() - 1 );
                 } else if( dam > 5 + fd.second.get_field_intensity() * 5 &&
                            one_in( 5 - fd.second.get_field_intensity() ) ) {
                     dam -= rng( 1, 2 + fd.second.get_field_intensity() * 2 );
-                    remove_field( p, fd.first );
+                    map_self.remove_field( p, fd.first );
                 }
             }
         }
@@ -304,61 +304,61 @@ double map::shoot( const tripoint_bub_ms &p, projectile &proj, const bool hit_it
 
         // Now, smash items on that tile.
         // dam / 3, because bullets aren't all that good at destroying items...
-        smash_items( p, dam / 3, damage_message );
+        ccb::domains::maps::smash_items( map_self,  p, dam / 3, damage_message );
     }
     return multiplier;
 }
 
 
-bool map::hit_with_acid( const tripoint_bub_ms &p )
+bool ccb::domains::maps::hit_with_acid( map &map_self,  const tripoint_bub_ms &p )
 {
-    if( passable( p ) ) {
+    if( map_self.passable( p ) ) {
         return false;    // Didn't hit the tile!
     }
-    const ter_id &t = ter( p );
+    const ter_id &t = map_self.ter( p );
     if( t == ter_t_wall_glass || t == ter_t_wall_glass_alarm ||
         t == ter_t_vat ) {
-        ter_set( p, ter_t_floor );
+        map_self.ter_set( p, ter_t_floor );
     } else if( t == ter_t_door_c || t == ter_t_door_locked || t == ter_t_door_locked_peep ||
                t == ter_t_door_locked_alarm ) {
         if( one_in( 3 ) ) {
-            ter_set( p, ter_t_door_b );
+            map_self.ter_set( p, ter_t_door_b );
         }
     } else if( t == ter_t_door_bar_c || t == ter_t_door_bar_o || t == ter_t_door_bar_locked ||
                t == ter_t_bars ||
                t == ter_t_reb_cage ) {
-        ter_set( p, ter_t_floor );
+        map_self.ter_set( p, ter_t_floor );
         add_msg_if_player_sees( p, m_warning, _( "The metal bars melt!" ) );
     } else if( t == ter_t_door_b ) {
         if( one_in( 4 ) ) {
-            ter_set( p, ter_t_door_frame );
+            map_self.ter_set( p, ter_t_door_frame );
         } else {
             return false;
         }
     } else if( t == ter_t_window || t == ter_t_window_alarm || t == ter_t_window_no_curtains ) {
-        ter_set( p, ter_t_window_empty );
+        map_self.ter_set( p, ter_t_window_empty );
     } else if( t == ter_t_wax ) {
-        ter_set( p, ter_t_floor_wax );
+        map_self.ter_set( p, ter_t_floor_wax );
     } else if( t == ter_t_gas_pump || t == ter_t_gas_pump_smashed ) {
         return false;
     } else if( t == ter_t_card_science || t == ter_t_card_military || t == ter_t_card_industrial ) {
-        ter_set( p, ter_t_card_reader_broken );
+        map_self.ter_set( p, ter_t_card_reader_broken );
     }
     return true;
 }
 
 
 // returns true if terrain stops fire
-bool map::hit_with_fire( const tripoint_bub_ms &p )
+bool ccb::domains::maps::hit_with_fire( map &map_self,  const tripoint_bub_ms &p )
 {
-    if( passable( p ) ) {
+    if( map_self.passable( p ) ) {
         return false;    // Didn't hit the tile!
     }
 
     // non passable but flammable terrain, set it on fire
-    if( has_flag( ter_furn_flag::TFLAG_FLAMMABLE, p ) ||
-        has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH, p ) ) {
-        add_field( p, fd_fire, 3 );
+    if( map_self.has_flag( ter_furn_flag::TFLAG_FLAMMABLE, p ) ||
+        map_self.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH, p ) ) {
+        map_self.add_field( p, fd_fire, 3 );
     }
     return true;
 }

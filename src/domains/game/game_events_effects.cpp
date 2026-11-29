@@ -108,6 +108,10 @@
 #include "weakpoint.h"
 #include "weather.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_stunned( "stunned" );
@@ -277,7 +281,7 @@ void game::knockback( std::vector<tripoint_bub_ms> &traj, int stun, int dam_mult
                     targ->apply_damage( nullptr, bodypart_id( "torso" ), dam_mult * force_remaining );
                     targ->check_dead_state( &here );
                 }
-                here.bash( traj[i], 2 * dam_mult * force_remaining );
+                ccb::domains::maps::bash( here,  traj[i], 2 * dam_mult * force_remaining );
                 break;
             } else if( creatures.creature_at( traj[i] ) ) {
                 targ->setpos( here, traj[i - 1] );
@@ -351,7 +355,7 @@ void game::knockback( std::vector<tripoint_bub_ms> &traj, int stun, int dam_mult
                     }
                     targ->check_dead_state( &here );
                 }
-                here.bash( traj[i], 2 * dam_mult * force_remaining );
+                ccb::domains::maps::bash( here,  traj[i], 2 * dam_mult * force_remaining );
                 break;
             } else if( creatures.creature_at( traj[i] ) ) {
                 targ->setpos( here, traj[i - 1] );
@@ -424,7 +428,7 @@ void game::knockback( std::vector<tripoint_bub_ms> &traj, int stun, int dam_mult
                     }
                     u.check_dead_state( &here );
                 }
-                here.bash( traj[i], 2 * dam_mult * force_remaining );
+                ccb::domains::maps::bash( here,  traj[i], 2 * dam_mult * force_remaining );
                 break;
             } else if( creatures.creature_at( traj[i] ) ) {
                 u.setpos( here, traj[i - 1] );
@@ -566,9 +570,9 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
             }
             const int damage = rng( force, force * 2.0f ) / 9;
             c->impact( damage, pt );
-            if( here.is_bashable( pt ) ) {
+            if( ccb::domains::maps::is_bashable( here,  pt ) ) {
                 // Only go through if we successfully make the tile passable
-                here.bash( pt, flvel );
+                ccb::domains::maps::bash( here,  pt, flvel );
                 thru = here.passable( pt );
             } else {
                 thru = false;
@@ -584,7 +588,7 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
         if( thru ) {
             if( you != nullptr ) {
                 if( you->body_state().in_vehicle ) {
-                    here.unboard_vehicle( you->pos_bub( here ) );
+                    ccb::domains::maps::unboard_vehicle( here,  you->pos_bub( here ) );
                 }
                 // If we're flinging the player around, make sure the map stays centered on them.
                 if( is_u ) {
@@ -617,8 +621,8 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
     // Fall down to the ground - always on the last reached tile
     if( !here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, pos ) ) {
         // Didn't smash into a wall or a floor so only take the fall damage
-        if( thru && here.is_open_air( pos ) ) {
-            here.creature_on_trap( *c, false );
+        if( thru && ccb::domains::maps::is_open_air( here,  pos ) ) {
+            ccb::domains::maps::creature_on_trap( here,  *c, false );
         } else {
             // Fall on ground
             int force = rng( flvel, flvel * 2 ) / 9;
@@ -628,10 +632,10 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
             if( force > 0 ) {
                 int dmg = c->impact( force, pos );
                 // TODO: Make landing damage the floor
-                here.bash( pos, dmg / 4, false, false, false );
+                ccb::domains::maps::bash( here,  pos, dmg / 4, false, false, false );
             }
             // Always apply traps to creature i.e. bear traps, tele traps etc.
-            here.creature_on_trap( *c, false );
+            ccb::domains::maps::creature_on_trap( here,  *c, false );
         }
     } else {
         c->underwater = true;

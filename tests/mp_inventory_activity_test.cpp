@@ -179,6 +179,12 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 
 namespace
@@ -2621,7 +2627,7 @@ TEST_CASE( "owned_construction_start_and_completion_apply_once",
     who.invalidate_crafting_inventory();
     auto selected = construction_selection::prepare( who, id.obj(), here.get_abs( target ) );
     REQUIRE( selected );
-    CHECK_FALSE( here.partial_con_at( target ) );
+    CHECK_FALSE( ccb::domains::maps::partial_con_at( here,  target ) );
 
     SECTION( "invalid_material_quantity_does_not_start_or_consume" ) {
         REQUIRE_FALSE( selected->components.empty() );
@@ -2630,7 +2636,7 @@ TEST_CASE( "owned_construction_start_and_completion_apply_once",
             out.member( "kind", "construction" );
             out.member( "selection", *selected );
         } ) );
-        CHECK_FALSE( here.partial_con_at( target ) );
+        CHECK_FALSE( ccb::domains::maps::partial_con_at( here,  target ) );
         CHECK_FALSE( who.mind().activity );
         int boards = 0;
         for( const item &it : here.i_at( who.pos_bub() ) ) {
@@ -2662,9 +2668,9 @@ TEST_CASE( "owned_construction_start_and_completion_apply_once",
             out.member( "position", here.get_abs( target ) );
         } ) );
         REQUIRE( cata_mp::owns_inventory_activity( who ) );
-        REQUIRE( here.partial_con_at( target ) );
+        REQUIRE( ccb::domains::maps::partial_con_at( here,  target ) );
         int consumed_boards = 0;
-        for( const item &it : here.partial_con_at( target )->components ) {
+        for( const item &it : ccb::domains::maps::partial_con_at( here,  target )->components ) {
             if( it.typeId() == itype_id( "2x4" ) ) {
                 consumed_boards += it.count();
             }
@@ -2681,7 +2687,7 @@ TEST_CASE( "owned_construction_start_and_completion_apply_once",
         const auto reason = activity_reason_info::build( do_activity_reason::CAN_DO_CONSTRUCTION,
             true, id.id() );
         REQUIRE_FALSE( planner->multi_activity_do( who, reason, here.get_abs( target ), target ) );
-        REQUIRE( here.partial_con_at( target ) );
+        REQUIRE( ccb::domains::maps::partial_con_at( here,  target ) );
         REQUIRE( who.mind().backlog.size() == 1 );
         const auto *parent = dynamic_cast<const multi_build_construction_activity_actor *>(
                                  who.mind().backlog.front().actor.get() );
@@ -2693,7 +2699,7 @@ TEST_CASE( "owned_construction_start_and_completion_apply_once",
         CHECK( active_zone_query( who ).origin == origin );
         CHECK( who.mind().activity.execution() == activity_execution::authoritative );
         int boards = 0;
-        for( const item &it : here.partial_con_at( target )->components ) {
+        for( const item &it : ccb::domains::maps::partial_con_at( here,  target )->components ) {
             if( it.typeId() == itype_id( "2x4" ) ) {
                 boards += it.count();
             }
@@ -2707,7 +2713,7 @@ TEST_CASE( "owned_construction_start_and_completion_apply_once",
         } );
         fixture.run( who, start );
         REQUIRE( cata_mp::owns_inventory_activity( who ) );
-        partial_con *site = here.partial_con_at( target );
+        partial_con *site = ccb::domains::maps::partial_con_at( here,  target );
         REQUIRE( site );
         const int64_t uid = site->uid;
         REQUIRE( uid > 0 );
@@ -2724,7 +2730,7 @@ TEST_CASE( "owned_construction_start_and_completion_apply_once",
         who.set_moves( 100 );
         const std::string finish = fixture.request( who, "step" );
         fixture.run( who, finish );
-        CHECK_FALSE( here.partial_con_at( target ) );
+        CHECK_FALSE( ccb::domains::maps::partial_con_at( here,  target ) );
         CHECK_FALSE( who.mind().activity );
         CHECK( here.ter( target ) == ter_str_id( "t_wall_half" ) );
         const auto rng = rng_get_engine();
@@ -2750,8 +2756,8 @@ TEST_CASE( "owned_construction_rejects_replaced_sites_and_refunds_only_once",
     partial_con original;
     original.id = id.id();
     original.components.emplace_back( itype_id( "2x4" ) );
-    here.partial_con_set( target, original );
-    const int64_t old_uid = here.partial_con_at( target )->uid;
+    ccb::domains::maps::partial_con_set( here,  target, original );
+    const int64_t old_uid = ccb::domains::maps::partial_con_at( here,  target )->uid;
     auto change = [&]( const std::string & kind, int64_t uid ) {
         return fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", kind );
@@ -2762,19 +2768,19 @@ TEST_CASE( "owned_construction_rejects_replaced_sites_and_refunds_only_once",
     fixture.run( who, change( "construction_resume", old_uid ) );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
     save_reload_activity( who );
-    here.partial_con_remove( target );
-    here.partial_con_set( target, original );
-    const int64_t replacement = here.partial_con_at( target )->uid;
+    ccb::domains::maps::partial_con_remove( here,  target );
+    ccb::domains::maps::partial_con_set( here,  target, original );
+    const int64_t replacement = ccb::domains::maps::partial_con_at( here,  target )->uid;
     REQUIRE( replacement != old_uid );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK_FALSE( who.mind().activity );
-    CHECK( here.partial_con_at( target )->counter == 0 );
+    CHECK( ccb::domains::maps::partial_con_at( here,  target )->counter == 0 );
     fixture.run( who, change( "construction_cancel", old_uid ) );
-    REQUIRE( here.partial_con_at( target ) );
+    REQUIRE( ccb::domains::maps::partial_con_at( here,  target ) );
     const std::string cancel = change( "construction_cancel", replacement );
     fixture.run( who, cancel );
-    CHECK_FALSE( here.partial_con_at( target ) );
+    CHECK_FALSE( ccb::domains::maps::partial_con_at( here,  target ) );
     const auto count = [&]() {
         return std::count_if( here.i_at( who.pos_bub() ).begin(), here.i_at( who.pos_bub() ).end(),
         []( const item & it ) {
@@ -2798,7 +2804,7 @@ TEST_CASE( "owned_vehicle_construction_waits_for_its_players_name",
     site.id = construction_str_id( "constr_veh" ).id();
     site.counter = 10000000;
     site.components.emplace_back( itype_id( "frame" ) );
-    here.partial_con_set( target, site );
+    ccb::domains::maps::partial_con_set( here,  target, site );
     who.assign_activity( build_construction_activity_actor( here.get_abs( target ), &who ) );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
     const auto *actor = dynamic_cast<const build_construction_activity_actor *>
@@ -2818,7 +2824,7 @@ TEST_CASE( "owned_vehicle_construction_waits_for_its_players_name",
     fixture.run( who, finish );
     REQUIRE( here.veh_at( target ) );
     CHECK( here.veh_at( target )->vehicle().name == "Remote workshop" );
-    CHECK_FALSE( here.partial_con_at( target ) );
+    CHECK_FALSE( ccb::domains::maps::partial_con_at( here,  target ) );
     CHECK_FALSE( who.mind().activity );
     const auto rng = rng_get_engine();
     fixture.run( who, finish );
@@ -2873,13 +2879,13 @@ TEST_CASE( "blueprint_client_only_requests_work_and_preserves_its_planner",
     REQUIRE( cata_mp::client_start_blueprint_construction(
                  construction_str_id( "constr_wall_half" ), target ) );
     CHECK( cata_mp::inventory_activity_view( who.mind().activity ) );
-    CHECK_FALSE( here.partial_con_at( here.get_bub( target ) ) );
+    CHECK_FALSE( ccb::domains::maps::partial_con_at( here,  here.get_bub( target ) ) );
     REQUIRE_FALSE( who.mind().backlog.empty() );
     CHECK( who.mind().backlog.front().id() == activity_id( "ACT_MULTIPLE_CONSTRUCTION" ) );
     CHECK( who.mind().backlog.front().auto_resume );
     partial_con replica;
     replica.id = construction_str_id( "constr_wall_half" ).id();
-    here.partial_con_set( here.get_bub( target ), replica );
+    ccb::domains::maps::partial_con_set( here,  here.get_bub( target ), replica );
     const std::string upload = cata_mp::client_enrich_action( R"({"action":"wait"})" );
     CHECK( upload.find( "partial_con" ) == std::string::npos );
     auto &view = g->multiplayer_session().client_inventory_activity;
@@ -3669,7 +3675,7 @@ void prepare_bionic_target( map &here, const tripoint_bub_ms &target, const bion
         here.ter_set( target, ter_str_id( "t_door_locked" ) );
     } else if( id == bionic_id( "bio_lighter" ) ) {
         here.add_item_or_charges( target, item( itype_id( "2x4" ) ) );
-        REQUIRE( here.is_flammable( target ) );
+        REQUIRE( ccb::domains::maps::is_flammable( here,  target ) );
     } else {
         here.furn_set( target, furn_str_id( "f_console" ) );
         REQUIRE( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, target ) );
@@ -4206,7 +4212,7 @@ TEST_CASE( "native_player_feedback_keeps_private_and_observer_messages_separate"
     auto &other_recipient = bind_feedback_player( other, 'b', 702 );
     avatar &host = get_avatar();
     host.setpos( get_map(), tripoint_bub_ms( 61, 60, 0 ) );
-    get_map().build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( get_map(),  0 );
     REQUIRE( get_player_view().sees( get_map(), remote ) );
     Messages::clear_messages();
 
@@ -4648,7 +4654,7 @@ TEST_CASE( "world_bionics_spare_the_activator_and_project_affected_players", "[m
     const unsigned int uid = prepare_targeted_bionic( activator, id );
     ccb::domains::character::set_max_power_level( activator,  500_kJ );
     activator.set_power_level( 500_kJ );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     const tripoint_abs_ms other_before = other.pos_abs();
     const tripoint_abs_ms bystander_before = bystander.pos_abs();
     const std::string request = bionic_switch_request( fixture, remote, uid, id, true );
@@ -5355,7 +5361,7 @@ vehicle &owned_foldable_vehicle( Character &who, const tripoint_bub_ms &position
     REQUIRE( target->restore_folded_parts( item( itype_id( "folded_bicycle" ) ) ) );
     target->name = "folding fixture";
     target->set_owner( who );
-    here.add_vehicle_to_cache( target );
+    ccb::domains::maps::add_vehicle_to_cache( here,  target );
     REQUIRE( target->is_foldable() );
     return *target;
 }
@@ -5405,7 +5411,7 @@ TEST_CASE( "owned_vehicle_folding_retains_operator_vehicle_and_part_identity",
     }
     SECTION( "vehicle moved away" ) {
         fold = false;
-        here.displace_vehicle( target, tripoint_rel_ms( 4, 0, 0 ) );
+        ccb::domains::maps::displace_vehicle( here,  target, tripoint_rel_ms( 4, 0, 0 ) );
     }
     SECTION( "operator moved out of reach" ) {
         fold = false;
@@ -5734,7 +5740,7 @@ TEST_CASE( "owned_vehicle_horn_uses_reachable_controls_and_sounds_once",
     REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
     REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "controls" ) ) >= 0 );
     REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "horn_bicycle" ) ) >= 0 );
-    here.add_vehicle_to_cache( target );
+    ccb::domains::maps::add_vehicle_to_cache( here,  target );
     target->is_locked = true;
     sounds::reset_sounds();
     const on_out_of_scope clear_sounds( []() {
@@ -5957,7 +5963,7 @@ TEST_CASE( "vehicle_muscle_power_and_training_belong_to_the_seated_driver",
 
     host.setpos( here, tripoint_bub_ms( 40, 40, 0 ) );
     who.setpos( here, controls );
-    here.board_vehicle( controls, &who );
+    ccb::domains::maps::board_vehicle( here,  controls, &who );
     who.body_state().controlling_vehicle = true;
     target.engine_on = true;
     REQUIRE( target.get_driver( here ) == &who );
@@ -6000,7 +6006,7 @@ TEST_CASE( "vehicle_cruise_and_idle_recognize_seated_and_remote_players",
         REQUIRE( set_remote_vehicle( who, here, &target ) );
         REQUIRE( target.get_driver( here ) == nullptr );
     } else {
-        here.board_vehicle( who.pos_bub(), &who );
+        ccb::domains::maps::board_vehicle( here,  who.pos_bub(), &who );
         who.body_state().controlling_vehicle = true;
     }
     REQUIRE( controlled_vehicle( who, here ) == &target );
@@ -6067,7 +6073,7 @@ TEST_CASE( "vehicle_driving_intents_reject_unowned_controls_and_mutation_uploads
     CHECK( rng_get_engine() == rng_before );
     CHECK( who.get_str_base() == strength );
 
-    here.board_vehicle( who.pos_bub(), &who );
+    ccb::domains::maps::board_vehicle( here,  who.pos_bub(), &who );
     who.body_state().controlling_vehicle = true;
     target.engine_on = true;
     send( "cruise", 0, std::numeric_limits<int>::min() );
@@ -6110,7 +6116,7 @@ TEST_CASE( "remote_driving_feedback_and_sinking_do_not_depend_on_the_host",
     npc &who = fixture.remote();
     auto &recipient = bind_feedback_player( who, 'a', 701 );
     vehicle &target = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
-    here.board_vehicle( who.pos_bub(), &who );
+    ccb::domains::maps::board_vehicle( here,  who.pos_bub(), &who );
     who.body_state().controlling_vehicle = true;
     get_avatar().setpos( here, tripoint_bub_ms( 100, 100, 0 ) );
     SECTION( "thrust failure reaches its operator" ) {
@@ -6121,7 +6127,7 @@ TEST_CASE( "remote_driving_feedback_and_sinking_do_not_depend_on_the_host",
         CHECK( recipient.feedback.pending.size() > count );
     }
     SECTION( "standing at controls still permits driving without boarding" ) {
-        here.unboard_vehicle( who.pos_bub() );
+        ccb::domains::maps::unboard_vehicle( here,  who.pos_bub() );
         who.body_state().controlling_vehicle = true;
         REQUIRE_FALSE( who.body_state().in_vehicle );
         CHECK( controlled_vehicle( who, here ) == &target );
@@ -6325,7 +6331,7 @@ TEST_CASE( "obsolete_vehicle_toggles_cannot_upload_state_or_change_engines",
     auto &recipient = bind_feedback_player( who, 'a', 701 );
     g->multiplayer_session().host_mode = true;
     vehicle &target = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
-    here.board_vehicle( who.pos_bub(), &who );
+    ccb::domains::maps::board_vehicle( here,  who.pos_bub(), &who );
     who.body_state().controlling_vehicle = true;
     target.engine_on = true;
     const int strength = who.get_str_base();
@@ -6507,11 +6513,11 @@ TEST_CASE( "autopilot_tracks_remote_player_and_suspends_for_their_boarding",
     REQUIRE( target.get_follow_target() == &who );
     avatar &host = get_avatar();
     owned_test_vehicle( host, tripoint_bub_ms( 30, 30, 0 ) );
-    here.board_vehicle( host.pos_bub(), &host );
+    ccb::domains::maps::board_vehicle( here,  host.pos_bub(), &host );
     REQUIRE( host.body_state().in_vehicle );
     who.setpos( here, tripoint_bub_ms( 100, 60, 0 ) );
     // Actual movement dispatch must ignore the host's boarded state and target.
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
     CHECK( target.is_following );
     CHECK( target.cruise_velocity > 0 );
     CHECK( target.get_follow_target() == &who );
@@ -6519,7 +6525,7 @@ TEST_CASE( "autopilot_tracks_remote_player_and_suspends_for_their_boarding",
     const auto seats = target.get_avail_parts( "BOARDABLE" );
     REQUIRE_FALSE( empty( seats ) );
     who.setpos( here, seats.begin()->pos_bub( here ) );
-    here.board_vehicle( who.pos_bub(), &who );
+    ccb::domains::maps::board_vehicle( here,  who.pos_bub(), &who );
     REQUIRE( who.body_state().in_vehicle );
     target.autopilot_follow( here );
     CHECK_FALSE( target.is_following );
@@ -7741,7 +7747,7 @@ int install_test_appliance( Character &who, vehicle &target, const std::string &
     const int index = target.install_part( here, mount, vpart_id( type ) );
     REQUIRE( index >= 0 );
     target.part( index ).enabled = false;
-    here.add_vehicle_to_cache( &target );
+    ccb::domains::maps::add_vehicle_to_cache( here,  &target );
     who.setpos( here, here.get_bub( target.abs_part_pos( target.part( index ) ) ) + tripoint_rel_ms( 0,
             1, 0 ) );
     who.set_moves( 100 );
@@ -10211,7 +10217,7 @@ struct owned_harness_fixture : vehicle_control_fixture {
         car->set_owner( who.get_faction()->id );
         harness = car->install_part( here, point_rel_ms( -1, 0 ), vpart_id( "yoke_harness" ) );
         REQUIRE( harness >= 0 );
-        here.add_vehicle_to_cache( car );
+        ccb::domains::maps::add_vehicle_to_cache( here,  car );
         who.setpos( here, car->bub_part_pos( here, harness ) + tripoint_rel_ms( 0, 1, 0 ) );
         who.set_moves( 100 );
         animal = g->place_critter_at( mtype_id( "mon_horse" ),
@@ -11163,7 +11169,7 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
     SECTION( "cart replaced at the old handhold" ) {
         deliver = false;
         cart->precalc_mounts( 1, 0_degrees, point_rel_ms::zero );
-        REQUIRE( here.displace_vehicle( *cart, tripoint_rel_ms( 10, 0, 0 ) ) );
+        REQUIRE( ccb::domains::maps::displace_vehicle( here,  *cart, tripoint_rel_ms( 10, 0, 0 ) ) );
         live_hold += tripoint( 10, 0, 0 );
         replacement = here.add_vehicle( vproto_id( "test_shopping_cart" ), source, 0_degrees, 0,
                                         veh_spawn_status::UNDAMAGED );
@@ -11182,7 +11188,7 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
         deliver = false; // Finish in the cargo, without creating a ground copy.
         REQUIRE( ccb::domains::character::grab_matches( who,  here ) );
         cart->precalc_mounts( 1, cart->face.dir(), cart->pivot_point( here ) );
-        REQUIRE( here.displace_vehicle( *cart, tripoint_rel_ms( 4, 0, 0 ) ) );
+        REQUIRE( ccb::domains::maps::displace_vehicle( here,  *cart, tripoint_rel_ms( 4, 0, 0 ) ) );
         live_hold = destination;
         who.setpos( here, destination + tripoint::west, false );
         ccb::domains::character::rebind_grab( who,  here, destination );
@@ -11232,7 +11238,7 @@ TEST_CASE( "saved_vehicle_item_locations_follow_identity_after_a_cart_moves",
     bool exists = true;
     SECTION( "the old cell now contains a different cart" ) {
         cart->precalc_mounts( 1, 0_degrees, point_rel_ms::zero );
-        REQUIRE( here.displace_vehicle( *cart, tripoint_rel_ms( 3, 0, 0 ) ) );
+        REQUIRE( ccb::domains::maps::displace_vehicle( here,  *cart, tripoint_rel_ms( 3, 0, 0 ) ) );
         REQUIRE( here.add_vehicle( vproto_id( "test_shopping_cart" ), source, 0_degrees, 0,
                                    veh_spawn_status::UNDAMAGED ) );
     }
@@ -11279,7 +11285,7 @@ TEST_CASE( "sorting_map_transfer_keeps_the_unplaced_part_of_a_stack",
     const auto source_pos = who.pos_bub() + tripoint::east;
     const auto destination = who.pos_bub() + tripoint::south;
     item ammunition( itype_id( "556" ), calendar::turn, 20 );
-    const int capacity = ccb::domains::items::charges_per_volume( ammunition,  here.free_volume( destination ), true );
+    const int capacity = ccb::domains::items::charges_per_volume( ammunition,  ccb::domains::maps::free_volume( here,  destination ), true );
     REQUIRE( capacity > 20 );
     int reserved_space = 10;
     SECTION( "only part of the source fits" ) {}
@@ -11291,12 +11297,12 @@ TEST_CASE( "sorting_map_transfer_keeps_the_unplaced_part_of_a_stack",
     here.add_item( destination, filler );
     // Individual stacks round up to whole milliliters, so the filler can
     // leave room for fewer charges than subtracting their counts suggests.
-    const int room = ccb::domains::items::charges_per_volume( ammunition,  here.free_volume( destination ), true );
+    const int room = ccb::domains::items::charges_per_volume( ammunition,  ccb::domains::maps::free_volume( here,  destination ), true );
     CHECK( room < ammunition.charges );
     CHECK( ( room > 0 ) == ( reserved_space > 0 ) );
     item_location source( map_cursor( source_pos ), &here.add_item( source_pos, ammunition ) );
     REQUIRE( source );
-    const int placed = here.transfer_item_or_charges( destination, source, *source, who );
+    const int placed = ccb::domains::maps::transfer_item_or_charges( here,  destination, source, *source, who );
     CHECK( placed == room );
     REQUIRE( source );
     CHECK( source->charges == 20 - room );
@@ -11306,7 +11312,7 @@ TEST_CASE( "sorting_map_transfer_keeps_the_unplaced_part_of_a_stack",
         destination_count += entry.charges;
     }
     CHECK( destination_count + source->charges == filler.charges + 20 );
-    CHECK( here.stored_volume( destination ) <= here.max_volume( destination ) );
+    CHECK( ccb::domains::maps::stored_volume( here,  destination ) <= ccb::domains::maps::max_volume( here,  destination ) );
 }
 
 TEST_CASE( "sorting_drop_callbacks_cannot_commit_a_replaced_or_modified_source",
@@ -11361,7 +11367,7 @@ TEST_CASE( "sorting_drop_callbacks_cannot_commit_a_replaced_or_modified_source",
         }
         return std::nullopt;
     } );
-    CHECK( here.transfer_item_or_charges( destination, source, *source, who ) == expected );
+    CHECK( ccb::domains::maps::transfer_item_or_charges( here,  destination, source, *source, who ) == expected );
     CHECK( static_cast<bool>( source ) == original_survives );
     CHECK( here.i_at( destination ).empty() );
     if( expected == 0 ) {
@@ -12151,13 +12157,13 @@ TEST_CASE( "local_zone_construction_completion_resumes_the_original_work_order",
     here.ter_set( target, ter_str_id( "t_dirt" ) );
     partial_con site;
     site.id = construction_str_id( "constr_wall_half" ).id();
-    here.partial_con_set( target, site );
+    ccb::domains::maps::partial_con_set( here,  target, site );
     who.assign_activity( build_construction_activity_actor( here.get_abs( target ) ) );
     REQUIRE( who.mind().backlog.size() == 1 );
     auto *building = dynamic_cast<build_construction_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( building );
     building->complete_construction( who.mind().activity, who );
-    CHECK_FALSE( here.partial_con_at( target ) );
+    CHECK_FALSE( ccb::domains::maps::partial_con_at( here,  target ) );
     CHECK( here.ter( target ) == ter_str_id( "t_wall_half" ) );
     // This is the same resume performed by player_activity after completion.
     who.resume_backlog_activity();
@@ -12187,7 +12193,7 @@ TEST_CASE( "vehicle_work_keeps_exact_vehicle_and_part_identity_across_save_and_r
         REQUIRE( result->install_part( here, point_rel_ms::zero, tank_type ) >= 0 );
         REQUIRE( result->install_part( here, point_rel_ms( 1, 0 ), tank_type ) >= 0 );
         result->refresh();
-        here.add_vehicle_to_cache( result );
+        ccb::domains::maps::add_vehicle_to_cache( here,  result );
         return result;
     };
     vehicle *target = create_vehicle();
@@ -12213,7 +12219,7 @@ TEST_CASE( "vehicle_work_keeps_exact_vehicle_and_part_identity_across_save_and_r
         target->part_removal_cleanup( here );
         REQUIRE( target->install_part( here, point_rel_ms( 1, 0 ), tank_type ) >= 0 );
         target->refresh();
-        here.add_vehicle_to_cache( target );
+        ccb::domains::maps::add_vehicle_to_cache( here,  target );
     }
     SECTION( "vehicle_replaced_at_same_position" ) {
         here.destroy_vehicle( target );
@@ -12705,7 +12711,7 @@ TEST_CASE( "native_hauling_setup_and_completion_use_the_operator",
     who.set_moves( 100000 );
     who.mind().activity.actor->do_turn( who.mind().activity, who );
     CHECK_FALSE( who.mind().activity );
-    CHECK( here.get_haulable_items( source ).empty() );
+    CHECK( ccb::domains::maps::get_haulable_items( here,  source ).empty() );
     REQUIRE( who.inventory_state().haul_list.size() == 1 );
     CHECK( who.inventory_state().haul_list.front().pos_bub( here ) == who.pos_bub() );
 }
@@ -12739,7 +12745,7 @@ TEST_CASE( "hauling_rejects_foreign_sources_and_reassigned_jobs",
         other.mind().activity.actor->do_turn( other.mind().activity, other );
         CHECK_FALSE( other.mind().activity );
         CHECK( load );
-        CHECK( here.get_haulable_items( source ).size() == 1 );
+        CHECK( ccb::domains::maps::get_haulable_items( here,  source ).size() == 1 );
         return;
     }
     assign_authoritative_activity( who, move_items_activity_actor( { load }, { 0 }, false,
@@ -12807,7 +12813,7 @@ TEST_CASE( "grab_vehicle_choice_rejects_replacement_at_the_same_tile",
         veh->set_owner( who.get_faction_id() );
         REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
         veh->refresh();
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         return veh;
     };
     vehicle *veh = create();
@@ -12985,7 +12991,7 @@ TEST_CASE( "native_vehicle_drag_bills_and_moves_the_actual_operator_object",
     target->set_owner( who.get_faction_id() );
     REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
     target->refresh();
-    here.add_vehicle_to_cache( target );
+    ccb::domains::maps::add_vehicle_to_cache( here,  target );
     const auto identity = target->uid().get_value();
     const auto choice = query_grab( who, here, position );
     REQUIRE( choice );
@@ -13018,7 +13024,7 @@ TEST_CASE( "continued_vehicle_drag_keeps_the_saved_vehicle_and_part_identity",
         veh->set_owner( who.get_faction_id() );
         REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
         veh->refresh();
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         return veh;
     };
     vehicle *veh = create();
@@ -13164,7 +13170,7 @@ TEST_CASE( "shared_native_walk_moves_and_bills_only_its_operator",
     const int host_moves = host.get_moves();
     const int host_stamina = host.get_stamina();
     who.set_moves( 1000 );
-    const int expected_cost = ccb::domains::character::run_cost( who,  here.combined_movecost( origin, destination ), false );
+    const int expected_cost = ccb::domains::character::run_cost( who,  ccb::domains::maps::combined_movecost( here,  origin, destination ), false );
     const walk_move_choices choices;
     REQUIRE( g->walk_move( who, destination, false, false, &choices ) );
     CHECK( who.pos_bub() == destination );
@@ -13282,7 +13288,7 @@ TEST_CASE( "vehicle_loaded_furniture_uses_the_same_saved_activity_and_operator",
     base.set_var( "tied_down_furniture", "f_chair" );
     veh->part( part ).set_base( std::move( base ) );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     who.set_str_base( 50 );
     who.grab( object_type::FURNITURE_ON_VEHICLE, tripoint_rel_ms::east );
     assign_authoritative_activity( who, move_furniture_activity_actor( tripoint_rel_ms::east, false,
@@ -13323,7 +13329,7 @@ TEST_CASE( "furniture_hold_follows_loading_and_unloading_across_consecutive_step
     const int trunk = veh->install_part( here, point_rel_ms::zero, vpart_id( "trunk" ) );
     REQUIRE( trunk >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     here.furn_set( target, furn_str_id( "f_chair" ) );
     who.grab( object_type::FURNITURE, tripoint_rel_ms::east );
     assign_authoritative_activity( who, move_furniture_activity_actor( tripoint_rel_ms::east, false,
@@ -13482,7 +13488,7 @@ TEST_CASE( "walking_intents_validate_authority_origin_and_unit_direction_before_
     const int stamina = who.get_stamina();
     const int host_moves = host.get_moves();
     const int host_stamina = host.get_stamina();
-    const int cost = ccb::domains::character::run_cost( who,  here.combined_movecost( who.pos_bub(), destination ), false );
+    const int cost = ccb::domains::character::run_cost( who,  ccb::domains::maps::combined_movecost( here,  who.pos_bub(), destination ), false );
     walk_move_choices choices;
     choices.destination = here.get_abs( destination );
     const std::string wire = fixture.request( who, "start", [&]( JsonOut & out ) {
@@ -13526,8 +13532,8 @@ TEST_CASE( "walking_authority_derives_ramp_height_from_terrain",
     here.ter_set( origin, ter_id( "t_floor" ) );
     here.ter_set( lower, ter_id( "t_ramp_up_high" ) );
     here.ter_set( upper, ter_id( "t_floor" ) );
-    here.build_map_cache( 0 );
-    here.build_map_cache( 1 );
+    ccb::domains::maps::build_map_cache( here,  0 );
+    ccb::domains::maps::build_map_cache( here,  1 );
     walk_move_choices choices;
     choices.destination = here.get_abs( upper );
     who.set_moves( 1000 );
@@ -13646,7 +13652,7 @@ TEST_CASE( "walking_uses_native_injured_leg_and_player_mode_transition_rules",
     const move_mode_id old_mode = who.current_movement_mode();
     const move_mode_id movement_mode( requested_mode == "walk" ? "prone" : requested_mode );
     who.set_movement_mode( movement_mode );
-    const int walking_cost = ccb::domains::character::run_cost( who,  here.combined_movecost( origin, destination ), false );
+    const int walking_cost = ccb::domains::character::run_cost( who,  ccb::domains::maps::combined_movecost( here,  origin, destination ), false );
     who.set_movement_mode( old_mode );
     who.set_moves( 1000 );
     fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
@@ -13971,10 +13977,10 @@ TEST_CASE( "vehicle_ladder_requests_bind_the_part_and_recompute_the_descent",
     const int part = veh->install_part( here, point_rel_ms::zero, vpart_id( "ladder_3" ) );
     REQUIRE( part >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     who.setpos( here, origin, false );
     who.set_moves( 1000 );
-    REQUIRE( here.vehicle_ladder_destination( origin, -1 ) == bottom );
+    REQUIRE( ccb::domains::maps::vehicle_ladder_destination( here,  origin, -1 ) == bottom );
     vertical_move_selection choice;
     choice.origin = who.pos_abs();
     choice.target = here.get_abs( bottom );
@@ -13993,7 +13999,7 @@ TEST_CASE( "vehicle_ladder_requests_bind_the_part_and_recompute_the_descent",
         veh->part_removal_cleanup( here );
         REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "ladder_3" ) ) >= 0 );
         veh->refresh();
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     }
     SECTION( "new obstruction below the ladder" ) {
         here.ter_set( origin + tripoint::below, ter_id( "t_wall" ) );
@@ -14765,9 +14771,9 @@ TEST_CASE( "deployed_furniture_drop_callbacks_use_operator_and_cannot_recover_th
         here.ter_set( adjacent, ter_id( "t_floor" ) );
         here.i_clear( adjacent );
         const item ballast( itype_id( "metal_tank" ) );
-        const int tanks = here.free_volume( origin ) / ballast.volume() + 1;
+        const int tanks = ccb::domains::maps::free_volume( here,  origin ) / ballast.volume() + 1;
         for( int n = 0; n < tanks; ++n ) {
-            REQUIRE_FALSE( here.add_item_unprocessed( origin, ballast ).is_null() );
+            REQUIRE_FALSE( ccb::domains::maps::add_item_unprocessed( here,  origin, ballast ).is_null() );
         }
         landing = adjacent;
     }
@@ -14869,7 +14875,7 @@ TEST_CASE( "peek_viewpoints_belong_to_the_map_and_never_restore_a_stale_characte
     const int moves = who.get_moves();
     const auto map_origin = here.get_abs_sub();
     auto expected_position = origin;
-    const auto separate_position = separate.observer_position( who );
+    const auto separate_position = ccb::domains::maps::observer_position( separate,  who );
     SECTION( "normal scope exit" ) {}
     bool relocate = false;
     bool replace_context = false;
@@ -14883,32 +14889,32 @@ TEST_CASE( "peek_viewpoints_belong_to_the_map_and_never_restore_a_stale_characte
     {
         const scoped_map_viewpoint outer( here, who, here.get_abs( first ), true );
         CHECK( who.pos_bub( here ) == origin );
-        CHECK( here.observer_position( who ) == first );
-        CHECK( here.observer_standing( who ) );
+        CHECK( ccb::domains::maps::observer_position( here,  who ) == first );
+        CHECK( ccb::domains::maps::observer_standing( here,  who ) );
         CHECK( who.current_movement_mode() == mode );
-        CHECK( here.observer_position( other ) == other.pos_bub( here ) );
-        CHECK( separate.observer_position( who ) == separate_position );
+        CHECK( ccb::domains::maps::observer_position( here,  other ) == other.pos_bub( here ) );
+        CHECK( ccb::domains::maps::observer_position( separate,  who ) == separate_position );
         {
             const scoped_map_viewpoint inner( here, who, here.get_abs( second ) );
-            CHECK( here.observer_position( who ) == second );
-            CHECK_FALSE( here.observer_standing( who ) );
+            CHECK( ccb::domains::maps::observer_position( here,  who ) == second );
+            CHECK_FALSE( ccb::domains::maps::observer_standing( here,  who ) );
         }
-        CHECK( here.observer_position( who ) == first );
+        CHECK( ccb::domains::maps::observer_position( here,  who ) == first );
         if( relocate ) {
             expected_position = origin + tripoint::south;
             who.setpos( here, expected_position, false );
-            CHECK( here.observer_position( who ) == who.pos_bub( here ) );
-            CHECK_FALSE( here.observer_standing( who ) );
+            CHECK( ccb::domains::maps::observer_position( here,  who ) == who.pos_bub( here ) );
+            CHECK_FALSE( ccb::domains::maps::observer_standing( here,  who ) );
         }
         if( replace_context ) {
             map_meddler::set_abs_sub( here, map_origin );
-            CHECK( here.observer_position( who ) == origin );
-            CHECK_FALSE( here.observer_standing( who ) );
+            CHECK( ccb::domains::maps::observer_position( here,  who ) == origin );
+            CHECK_FALSE( ccb::domains::maps::observer_standing( here,  who ) );
         }
     }
     CHECK( who.pos_bub( here ) == expected_position );
-    CHECK( here.observer_position( who ) == expected_position );
-    CHECK_FALSE( here.observer_standing( who ) );
+    CHECK( ccb::domains::maps::observer_position( here,  who ) == expected_position );
+    CHECK_FALSE( ccb::domains::maps::observer_standing( here,  who ) );
     CHECK( who.current_movement_mode() == mode );
     CHECK( who.get_moves() == moves );
     CHECK( rng_get_engine() == rng );
@@ -14930,19 +14936,19 @@ TEST_CASE( "peek_visibility_and_target_range_follow_the_viewpoint_without_moving
     }
     monster *critter = g->place_critter_at( mtype_id( "mon_zombie" ), target );
     REQUIRE( critter );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     CHECK( here.get_cache_ref( 0 ).seen_cache[target.x()][target.y()] == 0.0f );
     CHECK_FALSE( who.sees( here, *critter ) );
     {
         const scoped_map_viewpoint view( here, who, here.get_abs( viewpoint ) );
-        here.build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( here,  0 );
         CHECK( here.get_cache_ref( 0 ).seen_cache[target.x()][target.y()] > 0.0f );
         CHECK( who.sees( here, *critter ) );
         const auto targets = ccb::domains::character::get_targetable_creatures( who,  1, false );
         CHECK( std::find( targets.begin(), targets.end(), critter ) != targets.end() );
         CHECK( who.pos_bub( here ) == origin );
     }
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     CHECK( here.get_cache_ref( 0 ).seen_cache[target.x()][target.y()] == 0.0f );
     CHECK_FALSE( who.sees( here, *critter ) );
     CHECK( who.pos_bub( here ) == origin );
@@ -14974,7 +14980,7 @@ TEST_CASE( "ledge_peek_derives_a_deep_viewpoint_without_moving_or_paying_during_
     REQUIRE( critter );
     {
         const scoped_map_viewpoint view( here, who, *viewpoint );
-        here.build_map_cache( bottom.z() );
+        ccb::domains::maps::build_map_cache( here,  bottom.z() );
         CHECK( who.sees( here, *critter ) );
         CHECK( who.pos_bub( here ) == origin );
     }
@@ -15197,7 +15203,7 @@ TEST_CASE( "peek_travel_is_deferred_and_starts_at_the_real_actor",
     view_action selection;
     {
         const scoped_map_viewpoint view( here, who, here.get_abs( viewpoint ) );
-        here.build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( here,  0 );
         selection = select_view_action( view_action::kind::travel, who, here, target );
         CHECK_FALSE( g->apply_view_action( selection ) );
         CHECK_FALSE( who.has_destination() );
@@ -15235,7 +15241,7 @@ TEST_CASE( "peek_item_list_uses_the_view_floor_and_deferred_names_recheck_subjec
     view_action selected;
     {
         const scoped_map_viewpoint view( here, who, here.get_abs( viewpoint ) );
-        here.build_map_cache( viewpoint.z() );
+        ccb::domains::maps::build_map_cache( here,  viewpoint.z() );
         item_tab_data items;
         items.init( who, here );
         REQUIRE( items.item_list.size() == 1 );
@@ -15664,7 +15670,7 @@ TEST_CASE( "owned_fire_start_keeps_its_operator_source_and_surface_across_save_l
     item fuel( itype_id( "paper" ) );
     fuel.charges = 200;
     here.add_item( target, fuel );
-    REQUIRE( here.is_flammable( target ) );
+    REQUIRE( ccb::domains::maps::is_flammable( here,  target ) );
     who.set_wielded_item( item( itype_id( "lighter" ) ) );
     item_location tool = who.get_wielded_item();
     tool->ammo_set( itype_id( "butane" ), 100 );
@@ -15753,7 +15759,7 @@ TEST_CASE( "owned_fireplace_actions_keep_fuel_tools_and_recovery_with_the_acting
         who.get_wielded_item()->ammo_set( itype_id( "butane" ), 50 );
         choice.tool = capture_item_source( who, tool );
         here.add_item( tile, item( itype_id( "paper" ), calendar::turn, 200 ) );
-        REQUIRE( here.is_flammable( tile ) );
+        REQUIRE( ccb::domains::maps::is_flammable( here,  tile ) );
         submit();
         REQUIRE( who.mind().activity.id() == activity_id( "ACT_START_FIRE" ) );
         save_reload_activity( who );
@@ -15840,7 +15846,7 @@ TEST_CASE( "owned_fire_uses_the_selected_tinder_once_and_rejects_replaced_tinder
     item fuel( itype_id( "paper" ) );
     fuel.charges = 200;
     here.add_item( target, fuel );
-    REQUIRE( here.is_flammable( target ) );
+    REQUIRE( ccb::domains::maps::is_flammable( here,  target ) );
     who.set_wielded_item( item( itype_id( "lighter" ) ) );
     item_location tool = who.get_wielded_item();
     tool->ammo_set( itype_id( "butane" ), 100 );
@@ -15933,7 +15939,7 @@ TEST_CASE( "owned_item_moving_conserves_charges_and_uses_the_selected_cargo_afte
     const int trunk = veh->install_part( here, point_rel_ms::zero, vpart_id( "trunk" ) );
     REQUIRE( trunk >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     REQUIRE( here.veh_at( cargo ).cargo() );
 
     const itype_id nail( "nail" );
@@ -16074,9 +16080,9 @@ TEST_CASE( "owned_arc_furnace_finishes_only_the_observed_legacy_batch",
     const itype_id carbide( "chem_carbide" );
     here.ter_set( tile, ter_id( "t_floor" ) );
     REQUIRE( here.furn_set( tile, firing ) );
-    item &batch = here.add_item_unprocessed( tile, item( carbide, calendar::turn, 4 ) );
+    item &batch = ccb::domains::maps::add_item_unprocessed( here,  tile, item( carbide, calendar::turn, 4 ) );
     const itype_id rock( "rock" );
-    here.add_item_unprocessed( tile, item( rock ) );
+    ccb::domains::maps::add_item_unprocessed( here,  tile, item( rock ) );
     arc_furnace::completion choice{ who.pos_abs(),
     tool_activity_target::capture( here, here.get_abs( tile ) ), { { batch.uid().get_value(), 4 } }
                                   };
@@ -16125,13 +16131,13 @@ TEST_CASE( "owned_stook_checks_the_selected_batch_and_waits_for_all_grain",
     const furn_str_id drying( "f_stook_full" );
     here.ter_set( tile, ter_id( "t_grass" ) );
     REQUIRE( here.furn_set( tile, idle ) );
-    here.build_map_cache( tile.z() );
+    ccb::domains::maps::build_map_cache( here,  tile.z() );
     REQUIRE( here.is_outside( tile ) );
     const auto wheat_birthday = calendar::turn - 5_days;
     const auto buckwheat_birthday = calendar::turn - 1_days;
-    item &wheat = here.add_item_unprocessed( tile, item( itype_id( "wheat_stalks" ), wheat_birthday,
+    item &wheat = ccb::domains::maps::add_item_unprocessed( here,  tile, item( itype_id( "wheat_stalks" ), wheat_birthday,
         2 ) );
-    here.add_item_unprocessed( tile, item( itype_id( "buckwheat_stalks" ), buckwheat_birthday, 3 ) );
+    ccb::domains::maps::add_item_unprocessed( here,  tile, item( itype_id( "buckwheat_stalks" ), buckwheat_birthday, 3 ) );
     const auto stand = stook::inspect( who, here, tile, stook::operation::stand );
     REQUIRE( stand );
     const auto request = [&]( const stook::command & command ) {
@@ -16158,7 +16164,7 @@ TEST_CASE( "owned_stook_checks_the_selected_batch_and_waits_for_all_grain",
 
     calendar::turn += 3_days;
     const itype_id meat( "meat" );
-    here.add_item_unprocessed( tile, item( meat ) );
+    ccb::domains::maps::add_item_unprocessed( here,  tile, item( meat ) );
     const auto harvest = stook::inspect( who, here, tile, stook::operation::harvest );
     REQUIRE( harvest );
     const std::string finish = request( *harvest );
@@ -16208,16 +16214,16 @@ TEST_CASE( "owned_furniture_autoclave_validates_water_batch_and_cycle",
     cbm.unset_flag( flag_FILTHY );
     cbm.unset_flag( unpacked_flag );
     cbm.set_flag( unsterile );
-    item &packed = here.add_item_unprocessed( tile, cbm );
+    item &packed = ccb::domains::maps::add_item_unprocessed( here,  tile, cbm );
     cbm.set_flag( unpacked_flag );
-    item &unpacked = here.add_item_unprocessed( tile, cbm );
+    item &unpacked = ccb::domains::maps::add_item_unprocessed( here,  tile, cbm );
     REQUIRE_FALSE( packed.is_null() );
     REQUIRE_FALSE( unpacked.is_null() );
 
     item can( itype_id( "jerrycan_big" ), calendar::turn );
     REQUIRE( can.put_in( item( water, calendar::turn, 32 ), pocket_type::CONTAINER ).success() );
     who.set_wielded_item( can );
-    item &nearby = here.add_item_unprocessed( supply, can );
+    item &nearby = ccb::domains::maps::add_item_unprocessed( here,  supply, can );
     REQUIRE_FALSE( nearby.is_null() );
 
     auto start = autoclave::inspect( who, here, tile, autoclave::operation::start );
@@ -16280,7 +16286,7 @@ TEST_CASE( "owned_mill_loads_once_brakes_and_finishes_on_the_native_clock",
     const itype_id flour( "flour_wheat_free" );
     here.ter_set( tile, ter_id( "t_grass" ) );
     REQUIRE( here.furn_set( tile, wind ) );
-    here.build_map_cache( tile.z() );
+    ccb::domains::maps::build_map_cache( here,  tile.z() );
     REQUIRE( here.is_outside( tile ) );
     who.set_wielded_item( item( rice, calendar::turn, 20 ) );
 
@@ -16368,8 +16374,8 @@ TEST_CASE( "owned_furniture_reload_checks_capacity_and_moves_only_the_selected_s
     SECTION( "loading rechecks capacity and debits the selected nearby supply once" ) {
         const int capacity = furniture_reload::remaining_capacity( here, station, item( charcoal ) );
         REQUIRE( capacity > 1 );
-        here.add_item_unprocessed( station, item( charcoal, calendar::turn, capacity - 1 ) );
-        item &supply = here.add_item_unprocessed( supply_tile, item( charcoal, calendar::turn, 4 ) );
+        ccb::domains::maps::add_item_unprocessed( here,  station, item( charcoal, calendar::turn, capacity - 1 ) );
+        item &supply = ccb::domains::maps::add_item_unprocessed( here,  supply_tile, item( charcoal, calendar::turn, 4 ) );
         const item_location source( map_cursor( supply_tile ), &supply );
         choice.source = capture_item_source( who, source );
         choice.quantity = 2;
@@ -16395,8 +16401,8 @@ TEST_CASE( "owned_furniture_reload_checks_capacity_and_moves_only_the_selected_s
             REQUIRE( who.wear_item( item( itype_id( "backpack" ) ), false ).has_value() );
         }
         const auto birthday = calendar::turn - 1_days;
-        item &retained = here.add_item_unprocessed( station, item( charcoal, calendar::turn, 4 ) );
-        item &unloaded = here.add_item_unprocessed( station, item( charcoal, birthday, 5 ) );
+        item &retained = ccb::domains::maps::add_item_unprocessed( here,  station, item( charcoal, calendar::turn, 4 ) );
+        item &unloaded = ccb::domains::maps::add_item_unprocessed( here,  station, item( charcoal, birthday, 5 ) );
         choice.action = furniture_reload::operation::unload;
         choice.source = capture_item_source( who, item_location( map_cursor( station ), &unloaded ) );
         const std::string unload = request();
@@ -16454,8 +16460,8 @@ TEST_CASE( "owned_keg_actions_conserve_liquid_across_refill_drinking_and_saved_d
         const int limit = ccb::domains::items::charges_per_volume( initial,  keg::capacity( here, tile ) );
         REQUIRE( limit > 2 );
         initial.charges = limit - 1;
-        item &batch = here.add_item_unprocessed( tile, std::move( initial ), true );
-        here.add_item_unprocessed( tile, item( itype_id( "rock" ) ) );
+        item &batch = ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( initial ), true );
+        ccb::domains::maps::add_item_unprocessed( here,  tile, item( itype_id( "rock" ) ) );
         choice.batch = batch.uid().get_value();
         choice.supplies = { capture_item_source( host, item_location( host_source, &host_source->only_item() ) ) };
         submit();
@@ -16473,7 +16479,7 @@ TEST_CASE( "owned_keg_actions_conserve_liquid_across_refill_drinking_and_saved_d
     }
 
     SECTION( "dispensing stops at capacity and rejects a replaced destination after loading" ) {
-        item &batch = here.add_item_unprocessed( tile, item( water, calendar::turn, 5 ), true );
+        item &batch = ccb::domains::maps::add_item_unprocessed( here,  tile, item( water, calendar::turn, 5 ), true );
         choice.batch = batch.uid().get_value();
         who.set_wielded_item( item( bottle ) );
         choice.action = keg::operation::dispense;
@@ -16503,7 +16509,7 @@ TEST_CASE( "owned_keg_actions_conserve_liquid_across_refill_drinking_and_saved_d
     }
 
     SECTION( "canceling a drink keeps the serving in the keg" ) {
-        item &batch = here.add_item_unprocessed( tile, item( water, calendar::turn, 3 ), true );
+        item &batch = ccb::domains::maps::add_item_unprocessed( here,  tile, item( water, calendar::turn, 3 ), true );
         choice.batch = batch.uid().get_value();
         choice.action = keg::operation::drink;
         choice.allow_consequences = true;
@@ -17660,11 +17666,11 @@ TEST_CASE( "unprocessed_result_publication_defers_item_processing_until_native_p
     result.active = true;
     result.countdown_point = calendar::turn;
     const auto pos = who.pos_bub();
-    item_location staged( map_cursor( pos ), &here.add_item_unprocessed( pos, result ) );
+    item_location staged( map_cursor( pos ), &ccb::domains::maps::add_item_unprocessed( here,  pos, result ) );
     REQUIRE( staged );
     CHECK( who.get_value( "processed_result" ).is_empty() );
     item_location placed;
-    CHECK( here.transfer_item_or_charges( pos, staged, item( *staged ), who, 1, true, &placed ) > 0 );
+    CHECK( ccb::domains::maps::transfer_item_or_charges( here,  pos, staged, item( *staged ), who, 1, true, &placed ) > 0 );
     CHECK( who.get_value( "processed_result" ).str() == "yes" );
     CHECK_FALSE( staged );
     CHECK( placed );
@@ -17793,7 +17799,7 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
         item_location source( map_cursor( position ), const_cast<item *>( actor->pending_liquid( who ) ) );
         item replacement( *source );
         source.remove_item();
-        here.add_item_unprocessed( position, std::move( replacement ), true );
+        ccb::domains::maps::add_item_unprocessed( here,  position, std::move( replacement ), true );
         fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
             out.member( "liquid", choice );
         } ) );
@@ -18992,8 +18998,8 @@ TEST_CASE( "maple_requests_refresh_selected_supplies_and_sap_destination",
     const tripoint_bub_ms supply = remote.pos_bub() + tripoint::west;
     const tripoint_bub_ms destination = remote.pos_bub() + tripoint::north;
     here.ter_set( tree, ter_str_id( "t_tree_maple_tapped" ) );
-    here.add_item_unprocessed( tree, item( itype_id( "tree_spile" ) ) );
-    item &bottle = here.add_item_unprocessed( supply, item( itype_id( "bottle_plastic" ) ) );
+    ccb::domains::maps::add_item_unprocessed( here,  tree, item( itype_id( "tree_spile" ) ) );
+    item &bottle = ccb::domains::maps::add_item_unprocessed( here,  supply, item( itype_id( "bottle_plastic" ) ) );
     item_location selected( map_cursor( supply ), &bottle );
     auto choice = capture_farming_command( remote, here, here.get_abs( tree ),
                                            farming_action::maple_add_container );
@@ -19018,7 +19024,7 @@ TEST_CASE( "maple_requests_refresh_selected_supplies_and_sap_destination",
     CHECK( remote.get_moves() == 100 - handling_cost );
 
     // A second, freshly submitted selection cannot install another container.
-    item &competitor = here.add_item_unprocessed( supply, item( itype_id( "bottle_plastic" ) ) );
+    item &competitor = ccb::domains::maps::add_item_unprocessed( here,  supply, item( itype_id( "bottle_plastic" ) ) );
     item_location competing( map_cursor( supply ), &competitor );
     choice.container = capture_item_source( remote, competing );
     remote.set_moves( 100 );
@@ -19034,7 +19040,7 @@ TEST_CASE( "maple_requests_refresh_selected_supplies_and_sap_destination",
     REQUIRE( ccb::domains::items::fill_with( *(installed.container),  sap, 2, true ) == 2 );
     const auto filled = inspect_maple_tree( here, here.get_abs( tree ) );
     REQUIRE( filled.sap );
-    item &receiver = here.add_item_unprocessed( destination, item( itype_id( "bottle_plastic" ) ) );
+    item &receiver = ccb::domains::maps::add_item_unprocessed( here,  destination, item( itype_id( "bottle_plastic" ) ) );
     item_location receiver_location( map_cursor( destination ), &receiver );
     choice.action = farming_action::maple_sap;
     choice.container = capture_item_source( remote, filled.container );
@@ -20004,7 +20010,7 @@ TEST_CASE( "owned_smash_uses_host_strength_and_keeps_confirmed_work_at_its_origi
     fixture.run( who, smash_request( fixture, who, origin, target + tripoint_rel_ms::east ) );
     fixture.run( who, smash_request( fixture, who, origin + tripoint_rel_ms::east, target ) );
     CHECK( who.get_moves() == 100 );
-    CHECK( here.get_map_damage( position ) == 0 );
+    CHECK( ccb::domains::maps::get_map_damage( here,  position ) == 0 );
     CHECK( rng_get_engine() == rng );
 
     SECTION( "client cannot give a weak actor enough strength to break the terrain" ) {
@@ -20015,7 +20021,7 @@ TEST_CASE( "owned_smash_uses_host_strength_and_keeps_confirmed_work_at_its_origi
         fixture.run( who, start );
         CHECK( who.get_moves() < 100 );
         CHECK( who.get_stamina() < stamina );
-        CHECK( here.get_map_damage( position ) == 0 );
+        CHECK( ccb::domains::maps::get_map_damage( here,  position ) == 0 );
         CHECK( here.ter( position ) == terrain );
         CHECK_FALSE( who.mind().activity );
         const int moves = who.get_moves();
@@ -20030,16 +20036,16 @@ TEST_CASE( "owned_smash_uses_host_strength_and_keeps_confirmed_work_at_its_origi
         fixture.run( who, smash_request( fixture, who, origin, target ) );
         REQUIRE( who.mind().activity.id() == activity_id( "ACT_BASH" ) );
         REQUIRE( here.ter( position ) == terrain );
-        const int initial_damage = here.get_map_damage( position );
+        const int initial_damage = ccb::domains::maps::get_map_damage( here,  position );
         REQUIRE( initial_damage > 0 );
         save_reload_activity( who );
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
-        CHECK( here.get_map_damage( position ) == initial_damage );
+        CHECK( ccb::domains::maps::get_map_damage( here,  position ) == initial_damage );
         fixture.run( who, fixture.request( who, "choose", []( JsonOut & out ) {
             out.member( "confirm", true );
         } ) );
-        CHECK( here.get_map_damage( position ) == initial_damage );
+        CHECK( ccb::domains::maps::get_map_damage( here,  position ) == initial_damage );
         const std::string change = GENERATE( "none", "move", "replace" );
         const ter_str_id floor( "t_floor" );
         if( change == "move" ) {
@@ -20047,15 +20053,15 @@ TEST_CASE( "owned_smash_uses_host_strength_and_keeps_confirmed_work_at_its_origi
         } else if( change == "replace" ) {
             here.ter_set( position, floor );
         }
-        const int damage_before_step = here.get_map_damage( position );
+        const int damage_before_step = ccb::domains::maps::get_map_damage( here,  position );
         fixture.run( who, fixture.request( who, "step" ) );
         if( change != "none" ) {
             CHECK( here.ter( position ) == ( change == "move" ? terrain : floor ) );
-            CHECK( here.get_map_damage( position ) == damage_before_step );
+            CHECK( ccb::domains::maps::get_map_damage( here,  position ) == damage_before_step );
             CHECK_FALSE( who.mind().activity );
         } else {
             CHECK( ( here.ter( position ) != terrain ||
-                     here.get_map_damage( position ) > initial_damage ) );
+                     ccb::domains::maps::get_map_damage( here,  position ) > initial_damage ) );
         }
     }
 }
@@ -20083,7 +20089,7 @@ TEST_CASE( "owned_smash_pulps_the_original_corpse_instead_of_bashing_the_ground"
     const int damage = corpse->damage();
     fixture.run( who, smash_request( fixture, who, who.pos_abs(), here.get_abs( position ) ) );
     REQUIRE( who.mind().activity.id() == activity_id( "ACT_PULP" ) );
-    CHECK( here.get_map_damage( position ) == 0 );
+    CHECK( ccb::domains::maps::get_map_damage( here,  position ) == 0 );
     CHECK( corpse->damage() == damage );
     save_reload_activity( who );
 
@@ -20104,7 +20110,7 @@ TEST_CASE( "owned_smash_pulps_the_original_corpse_instead_of_bashing_the_ground"
         CHECK( corpse->damage() > damage );
     }
     CHECK( here.ter( position ) == terrain );
-    CHECK( here.get_map_damage( position ) == 0 );
+    CHECK( ccb::domains::maps::get_map_damage( here,  position ) == 0 );
     CHECK_FALSE( get_avatar().mind().activity );
 }
 
@@ -20209,7 +20215,7 @@ TEST_CASE( "owned_vehicle_refill_preserves_the_selected_tank_and_liquid_through_
     const vpart_id tank_type( "tank_test" );
     const int tank_index = target->install_part( here, point_rel_ms::zero, tank_type );
     REQUIRE( tank_index >= 0 );
-    here.add_vehicle_to_cache( target );
+    ccb::domains::maps::add_vehicle_to_cache( here,  target );
 
     const itype_id gasoline( "gasoline" );
     item fuel( gasoline, calendar::turn, 100 );
@@ -20286,7 +20292,7 @@ TEST_CASE( "owned_vehicle_install_rechecks_native_requirements_and_times_work_on
         here.ter_set( upstairs, ter_id( "t_floor" ) );
         who.setpos( here, upstairs, false );
     }
-    here.add_vehicle_to_cache( target );
+    ccb::domains::maps::add_vehicle_to_cache( here,  target );
 
     vehicle_work_selection selection;
     selection.action = VEHICLE_INSTALL;
@@ -20362,7 +20368,7 @@ TEST_CASE( "vehicle_management_changes_only_the_authenticated_vehicle_and_actor_
     target->set_owner( who );
     const int frame = target->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) );
     REQUIRE( frame >= 0 );
-    here.add_vehicle_to_cache( target );
+    ccb::domains::maps::add_vehicle_to_cache( here,  target );
 
     vehicle_control_selection request;
     request.action = "management";
@@ -20439,7 +20445,7 @@ vehicle *make_unconnected_appliance( Character &who, map &here, const tripoint_b
     }
     REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "ap_standing_lamp" ) ) == 0 );
     veh->set_owner( who );
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     return veh;
 }
 
@@ -20663,7 +20669,7 @@ TEST_CASE( "owned_tow_cable_uses_two_current_parts_and_the_selected_towing_direc
         REQUIRE( veh );
         REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) == 0 );
         veh->set_owner( who );
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         return veh;
     };
     vehicle *tower = frame( who.pos_bub() + tripoint::east );
@@ -20815,7 +20821,7 @@ TEST_CASE( "owned_vehicle_siphon_uses_the_original_liquid_and_a_live_hose_after_
     REQUIRE( tank >= 0 );
     const itype_id gasoline( "gasoline" );
     REQUIRE( target->part( tank ).ammo_set( gasoline, 300 ) == 300 );
-    here.add_vehicle_to_cache( target );
+    ccb::domains::maps::add_vehicle_to_cache( here,  target );
 
     const item_location bottle = who.i_add( item( itype_id( "bottle_plastic" ), calendar::turn ) );
     REQUIRE( bottle );
@@ -20887,7 +20893,7 @@ TEST_CASE( "owned_vehicle_siphon_drinks_once_from_the_selected_tank_after_save",
     REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "tank_test" ) ) >= 0 );
     const itype_id clean_water( "water_clean" );
     const int tank = test_water_tank( *target, clean_water );
-    here.add_vehicle_to_cache( target );
+    ccb::domains::maps::add_vehicle_to_cache( here,  target );
 
     auto choice = control_choice( who, *target, "siphon" );
     choice.position = here.get_abs( position );
@@ -20947,7 +20953,7 @@ TEST_CASE( "replicated_tank_deltas_keep_liquid_identity_for_the_next_sip",
     REQUIRE( tank >= 0 );
     REQUIRE( test_water_tank( *target ) == tank );
     target->refresh();
-    here.add_vehicle_to_cache( target );
+    ccb::domains::maps::add_vehicle_to_cache( here,  target );
     target->ensure_uid();
     const int64_t vehicle_uid = target->uid().get_value();
     const int64_t liquid_uid = target->part( tank ).get_base().only_item().uid().get_value();
@@ -20993,7 +20999,7 @@ TEST_CASE( "owned_vehicle_mending_requires_the_selected_fault_part_and_resources
     const vpart_id engine( "engine_v6" );
     int part = veh->install_part( here, point_rel_ms::zero, engine );
     REQUIRE( part >= 0 );
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     const fault_id fault( "fault_engine_belt_drive" );
     const fault_fix_id fix( "mend_fault_engine_belt_drive_replace" );
     const itype_id belt( "drivebelt" );
@@ -21053,7 +21059,7 @@ TEST_CASE( "owned_vehicle_mending_requires_the_selected_fault_part_and_resources
         veh->part_removal_cleanup( here );
         part = veh->install_part( here, point_rel_ms::zero, engine );
         REQUIRE( part >= 0 );
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         target = veh->part_base( part );
         REQUIRE( ccb::domains::items::set_fault( *(target),  fault, true, nullptr, true ) );
     }

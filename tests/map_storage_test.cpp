@@ -35,6 +35,9 @@
 #include "world_identity.h"
 #include "worldfactory.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_floor( "t_floor" );
@@ -242,16 +245,16 @@ TEST_CASE( "overlapping_map_views_tick_shared_fields_and_items_once",
     CHECK( regions.owner_at( tripoint_abs_sm( -1, -1, 1 ) ) == nullptr );
     REQUIRE( other.add_field( other_tile, field_fd_marker1, 1, 0_turns, false ) );
     REQUIRE( other.add_field( distant_tile, field_fd_marker1, 1, 0_turns, false ) );
-    CHECK( primary.has_field_at( primary_tile, field_fd_marker1 ) );
+    CHECK( ccb::domains::maps::has_field_at( primary,  primary_tile, field_fd_marker1 ) );
 
     item wet( itype_test_2x4 );
     wet.wetness = 10;
     item &shared_item = other.add_item( other_tile, wet );
     item &distant_item = other.add_item( distant_tile, wet );
-    primary.process_fields( get_scent(), regions );
-    other.process_fields( get_scent(), regions );
-    primary.process_items( &regions );
-    other.process_items( &regions );
+    ccb::domains::maps::process_fields( primary,  get_scent(), regions );
+    ccb::domains::maps::process_fields( other,  get_scent(), regions );
+    ccb::domains::maps::process_items( primary,  &regions );
+    ccb::domains::maps::process_items( other,  &regions );
     CHECK( primary.get_field_age( primary_tile, field_fd_marker1 ) == 1_turns );
     CHECK( other.get_field_age( distant_tile, field_fd_marker1 ) == 1_turns );
     CHECK( shared_item.wetness == 9 );
@@ -260,8 +263,8 @@ TEST_CASE( "overlapping_map_views_tick_shared_fields_and_items_once",
     // The same submap changes owner when the primary window leaves it.
     const map_simulation_regions after_shift( { std::cref( other ) } );
     CHECK( after_shift.owner_at( shared_pos ) == &other );
-    other.process_fields( get_scent(), after_shift );
-    other.process_items( &after_shift );
+    ccb::domains::maps::process_fields( other,  get_scent(), after_shift );
+    ccb::domains::maps::process_items( other,  &after_shift );
     CHECK( other.get_field_age( other_tile, field_fd_marker1 ) == 2_turns );
     CHECK( shared_item.wetness == 8 );
 }
@@ -310,12 +313,12 @@ TEST_CASE( "loading_an_already_active_submap_indexes_without_advancing_it",
     const time_point last_touched = shared.last_touched;
     const map_simulation_regions regions( { std::cref( primary ), std::cref( joined ) } );
     CHECK( regions.loaded_elsewhere( joined, origin ) );
-    CHECK( joined.trap_locations( tr_beartrap ).empty() );
+    CHECK( ccb::domains::maps::trap_locations( joined,  tr_beartrap ).empty() );
     joined.actualize( tripoint_rel_sm::zero, &regions );
     CHECK( shared_item.wetness == 10 );
     CHECK( shared.last_touched == last_touched );
-    REQUIRE( joined.trap_locations( tr_beartrap ).size() == 1 );
-    CHECK( joined.trap_locations( tr_beartrap ).front() == tile );
+    REQUIRE( ccb::domains::maps::trap_locations( joined,  tr_beartrap ).size() == 1 );
+    CHECK( ccb::domains::maps::trap_locations( joined,  tr_beartrap ).front() == tile );
 }
 
 TEST_CASE( "npc_activation_uses_the_requested_map_and_shared_tracker",

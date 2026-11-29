@@ -26,6 +26,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const zone_type_id zone_type_LOOT_IGNORE_FAVORITES( "LOOT_IGNORE_FAVORITES" );
 static const zone_type_id zone_type_LOOT_UNSORTED( "LOOT_UNSORTED" );
@@ -77,7 +79,7 @@ static int transfer_sorted_item( Character &who, item_location source,
     if( drop_callback ) {
         *drop_callback = static_cast<bool>( copy.type->drop_action );
     }
-    return here.transfer_item_or_charges( destination, source, std::move( copy ), who );
+    return ccb::domains::maps::transfer_item_or_charges( here,  destination, source, std::move( copy ), who );
 }
 
 static int sorting_unload_cost( const Character &who, units::mass mass )
@@ -166,7 +168,7 @@ void zone_sort_activity_actor::deliver_picked_items( Character &you,
     while( dest_iter != dropoff_coords.end() ) {
         const tripoint_abs_ms drop_dest = *dest_iter;
         const tripoint_bub_ms drop_bub = here.get_bub( drop_dest );
-        if( !here.inbounds( drop_bub ) || here.is_open_air( drop_bub ) ||
+        if( !here.inbounds( drop_bub ) || ccb::domains::maps::is_open_air( here,  drop_bub ) ||
             ( square_dist( abspos, drop_dest ) > 1 &&
               zone_sorting::route_length( you, drop_bub ) == INT_MAX ) ) {
             dest_iter = dropoff_coords.erase( dest_iter ); // No longer reachable or valid.
@@ -279,7 +281,7 @@ bool zone_sort_activity_actor::try_adjacent_delivery( Character &you, item &this
             continue;
         }
         const tripoint_bub_ms dest_bub = here.get_bub( dest );
-        if( !here.inbounds( dest_bub ) || here.is_open_air( dest_bub ) ) {
+        if( !here.inbounds( dest_bub ) || ccb::domains::maps::is_open_air( here,  dest_bub ) ) {
             continue;
         }
         // Vehicle-only zones don't fall back to ground placement.

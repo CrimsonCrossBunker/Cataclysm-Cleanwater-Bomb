@@ -111,6 +111,9 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const itype_id itype_brick_oven_pseudo( "brick_oven_pseudo" );
 static const itype_id itype_butchery_tree_pseudo( "butchery_tree_pseudo" );
@@ -131,7 +134,7 @@ std::vector < provider_candidate > enumerate_admitted_providers(
     // The same flood fill the crafting inventory and the charge debit use, so a provider
     // behind a wall cannot bind and then fail every gate that would draw on it.
     const std::vector < tripoint_bub_ms > reachable =
-        m.reachable_flood_steps( src.origin, src.radius, 1, 100 );
+        ccb::domains::maps::reachable_flood_steps( m,  src.origin, src.radius, 1, 100 );
 
     const auto admit_tree = [&out]( const item & root, bool carried,
     const std::set < const item * > *independent_contents = nullptr ) {
@@ -156,7 +159,7 @@ std::vector < provider_candidate > enumerate_admitted_providers(
     // Mirrors form_from_map: accessibility is judged per provider tile, and ownership
     // gates the top-level item only.
     for( const tripoint_bub_ms &p : reachable ) {
-        if( !m.accessible_items( p ) ) {
+        if( !ccb::domains::maps::accessible_items( m,  p ) ) {
             continue;
         }
         for( const item &stack_item : m.i_at( p ) ) {
@@ -258,7 +261,7 @@ std::vector < provider_candidate > enumerate_admitted_providers(
     // ordinary stacking.
     bool fire_admitted = false;
     for( const tripoint_bub_ms &p : reachable ) {
-        if( !fire_admitted && m.has_nearby_fire( p, 0 ) ) {
+        if( !fire_admitted && ccb::domains::maps::has_nearby_fire( m,  p, 0 ) ) {
             provider_candidate cand;
             cand.kind = craft_reservation::provider_kind::environment;
             cand.pseudo_type = itype_fire;
@@ -267,7 +270,7 @@ std::vector < provider_candidate > enumerate_admitted_providers(
             out.push_back( cand );
             fire_admitted = true;
         }
-        const item water = m.liquid_from( p );
+        const item water = ccb::domains::maps::liquid_from( m,  p );
         if( !water.is_null() ) {
             provider_candidate cand;
             cand.kind = craft_reservation::provider_kind::environment;

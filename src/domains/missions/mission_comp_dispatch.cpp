@@ -22,6 +22,7 @@
 #include "translations.h"
 #include "type_id.h"
 #include "weighted_list.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const efftype_id effect_riding( "riding" );
 
@@ -70,7 +71,7 @@ npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
         }
     }
     if( comp->body_state().in_vehicle ) {
-        get_map().unboard_vehicle( comp->pos_bub() );
+        ccb::domains::maps::unboard_vehicle( get_map(),  comp->pos_bub() );
     }
     ccb::internal::mission_split::notify_popup_or_headless(
         "talk_function::individual_mission",

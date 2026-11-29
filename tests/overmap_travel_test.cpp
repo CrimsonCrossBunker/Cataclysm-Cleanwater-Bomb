@@ -25,6 +25,8 @@
 #include "type_id.h"
 #include "walking.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const activity_id ACT_WAIT( "ACT_WAIT" );
 
@@ -67,10 +69,10 @@ TEST_CASE( "overmap_travel_near_blocked_waypoint", "[pathfinding][overmap][activ
         here.ter_set( target, ter_t_wall );
     }
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     const tripoint_bub_ms reachable = target + step;
-    REQUIRE_FALSE( here.route( dummy, pathfinding_target::point( reachable ) ).empty() );
+    REQUIRE_FALSE( ccb::domains::maps::route( here,  dummy, pathfinding_target::point( reachable ) ).empty() );
 
     dummy.mind().omt_path = { dest_omt, next_omt, start_omt };
     if( final_waypoint ) {

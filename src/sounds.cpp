@@ -57,6 +57,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_world_ops.h"
 
 #if defined(SDL_SOUND)
     #include "sound_backend.h"
@@ -510,7 +511,7 @@ static void deliver_sound( const centroid &cluster, const tripoint_abs_ms &sourc
         }
         for( const trap *trapType : trap::get_sound_triggered_traps() ) {
             // Triggering can remove a trap and edit the shared tile index.
-            const auto locations = terrain.trap_locations( trapType->id );
+            const auto locations = ccb::domains::maps::trap_locations( terrain,  trapType->id );
             for( const tripoint_bub_ms &tp : locations ) {
                 const int dist = sound_distance( local_source, tp );
                 if( vol * 2 <= dist || ( regions && !regions->owns( terrain,

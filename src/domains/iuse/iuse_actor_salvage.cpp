@@ -121,6 +121,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const skill_id skill_fabrication( "fabrication" );
 
@@ -591,7 +592,7 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
             result.set_flag( flag_FILTHY );
         }
         for( int i = 0; i < amount; ++i ) {
-            item &placed = here.add_item_unprocessed( position, result );
+            item &placed = ccb::domains::maps::add_item_unprocessed( here,  position, result );
             if( !placed.is_null() ) {
                 products.emplace_back( map_cursor( position ), &placed );
             }
@@ -639,7 +640,7 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
         }
         // This also invokes native drop actions, settling only the actual
         // quantity handled. A full tile keeps the staged remainder intact.
-        here.transfer_item_or_charges( position, product, item( *product ), p );
+        ccb::domains::maps::transfer_item_or_charges( here,  position, product, item( *product ), p );
     }
     return true;
 }

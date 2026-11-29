@@ -11,6 +11,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "vehicle.h"
+#include "domains/map/map_world_ops.h"
 
 static const vproto_id vehicle_prototype_SmallFlier1( "SmallFlier1" );
 
@@ -19,9 +20,9 @@ TEST_CASE( "rotorcraft_hover_requires_running_engine_and_consumes_fuel",
 {
     clear_map( -2, 1 );
     map &here = get_map();
-    here.vertical_shift( 1 );
+    ccb::domains::maps::vertical_shift( here,  1 );
     on_out_of_scope cleanup( [&here]() {
-        here.vertical_shift( 0 );
+        ccb::domains::maps::vertical_shift( here,  0 );
         clear_map( -2, 1 );
     } );
     vehicle *veh = here.add_vehicle( vehicle_prototype_SmallFlier1,

@@ -40,6 +40,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 namespace
 {
@@ -372,7 +373,7 @@ TEST_CASE( "unload_liquid_destination_uses_vehicle_and_tank_identity",
     const int second = veh->install_part( here, point_rel_ms( 1, 0 ), vpart_id( "tank_test" ) );
     REQUIRE( second >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     REQUIRE( here.veh_at( who.pos_bub() + tripoint::east ) );
     who.set_wielded_item( item( itype_id( "bottle_plastic" ) ) );
     item water( itype_id( "water_clean" ), calendar::turn, 2 );

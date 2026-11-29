@@ -33,6 +33,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 namespace
 {
@@ -90,7 +92,7 @@ item_location resolve_movable( Character &who, map &here, const item_move_select
     if( !source.held_by( who ) ) {
         const tripoint_bub_ms pos = source.pos_bub( here );
         const tripoint_bub_ms origin = who.pos_bub( here );
-        if( !here.inbounds( pos ) || !here.accessible_items( pos ) ||
+        if( !here.inbounds( pos ) || !ccb::domains::maps::accessible_items( here,  pos ) ||
             ( pos != origin && !here.clear_path( origin, pos, 1, 1, 100 ) ) ||
             ( selection.dropping && !source.has_parent() ) ) {
             return item_location();
@@ -192,7 +194,7 @@ int place_item( Character &who, map &here, const item_move_selection &selection,
     }
     if( !portion.count_by_charges() || portion.charges > 0 ) {
         item_location placed;
-        const int dropped = here.transfer_item_or_charges( dest, source, std::move( portion ),
+        const int dropped = ccb::domains::maps::transfer_item_or_charges( here,  dest, source, std::move( portion ),
             who, 1, true, &placed );
         if( placed ) {
             craft_relocated( placed );

@@ -100,6 +100,9 @@
 #include "walking.h"
 #include "weather.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
 static const efftype_id effect_contacts( "contacts" );
@@ -227,7 +230,7 @@ void game::moving_vehicle_dismount( Character &who, const tripoint_bub_ms &dest_
     who.add_msg_if_player( _( "You dive from the %s." ), veh->name );
     const int velocity = veh->velocity;
     const units::angle facing = veh->face.dir();
-    here.unboard_vehicle( pos );
+    ccb::domains::maps::unboard_vehicle( here,  pos );
     who.mod_moves( -to_moves<int>( 2_seconds ) );
     // Dive three tiles in the direction of tox and toy
     fling_creature( &who, d, 30, true, true );
@@ -304,7 +307,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
             if( u.body_state().controlling_vehicle ) {
                 for( const tripoint_abs_ms &target : veh->get_points() ) {
                     u.memorize_clear_decoration( target, "vp_" );
-                    here.memory_cache_dec_set_dirty( here.get_bub( target ), true );
+                    ccb::domains::maps::memory_cache_dec_set_dirty( here,  here.get_bub( target ), true );
                 }
                 veh->is_following = false;
                 veh->is_patrolling = false;
@@ -365,7 +368,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
     if( u.body_state().controlling_vehicle && veh ) {
         for( const tripoint_abs_ms &target : veh->get_points() ) {
             u.memorize_clear_decoration( target, "vp_" );
-            here.memory_cache_dec_set_dirty( here.get_bub( target ), true );
+            ccb::domains::maps::memory_cache_dec_set_dirty( here,  here.get_bub( target ), true );
         }
         veh->is_following = false;
         veh->is_patrolling = false;
@@ -615,7 +618,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
             // Pick up items, if there are any, unless there is reason to not to
             if( with_pickup && here.has_items( examp ) && !u.is_mounted() &&
                 !here.has_flag( ter_furn_flag::TFLAG_NO_PICKUP_ON_EXAMINE, examp ) &&
-                !here.only_liquid_in_liquidcont( examp ) ) {
+                !ccb::domains::maps::only_liquid_in_liquidcont( here,  examp ) ) {
                 pickup( examp );
             }
         }

@@ -45,12 +45,12 @@ static const ter_str_id ter_t_rootcellar( "t_rootcellar" );
 static const trap_str_id tr_portal( "tr_portal" );
 
 
-void map::make_active( item_location &loc )
+void ccb::domains::maps::make_active( map &map_self,  item_location &loc )
 {
     item *target = loc.get_item();
 
     point_sm_ms l;
-    submap *const current_submap = get_submap_at( loc.pos_bub( *this ), l );
+    submap *const current_submap = map_self.get_submap_at( loc.pos_bub( map_self ), l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to make active at (%d,%d) but the submap is not loaded", l.x(), l.y() );
         return;
@@ -59,26 +59,26 @@ void map::make_active( item_location &loc )
     cata::colony<item>::iterator iter = item_stack.get_iterator( target );
 
     if( current_submap->active_items.add( *iter, l ) ) {
-        tripoint_abs_sm const smloc( abs_sub.x() + loc.pos_bub( *this ).x() / SEEX,
-                                     abs_sub.y() + loc.pos_bub( *this ).y() / SEEY, loc.pos_abs().z() );
-        submaps_with_active_items_dirty.insert( smloc );
+        tripoint_abs_sm const smloc( map_self.abs_sub.x() + loc.pos_bub( map_self ).x() / SEEX,
+                                     map_self.abs_sub.y() + loc.pos_bub( map_self ).y() / SEEY, loc.pos_abs().z() );
+        map_self.indices().submaps_with_active_items_dirty.insert( smloc );
 
         map &bubble_map = reality_bubble();
 
-        if( this != &bubble_map && bubble_map.inbounds( smloc ) ) {
-            bubble_map.make_active( smloc );
+        if( (&map_self) != &bubble_map && bubble_map.inbounds( smloc ) ) {
+            ccb::domains::maps::make_active( bubble_map,  smloc );
         }
     }
 }
 
 
-void map::make_active( tripoint_abs_sm const &loc )
+void ccb::domains::maps::make_active( map &map_self,  tripoint_abs_sm const &loc )
 {
-    submaps_with_active_items_dirty.insert( loc );
+    map_self.indices().submaps_with_active_items_dirty.insert( loc );
 }
 
 
-void map::update_lum( item_location &loc, bool add )
+void ccb::domains::maps::update_lum( map &map_self,  item_location &loc, bool add )
 {
     item *target = loc.get_item();
 
@@ -88,7 +88,7 @@ void map::update_lum( item_location &loc, bool add )
     }
 
     point_sm_ms l;
-    submap *const current_submap = get_submap_at( loc.pos_bub( *this ), l );
+    submap *const current_submap = map_self.get_submap_at( loc.pos_bub( map_self ), l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to update lum at (%d,%d) but the submap is not loaded", l.x(), l.y() );
         return;
@@ -99,7 +99,7 @@ void map::update_lum( item_location &loc, bool add )
     } else {
         current_submap->update_lum_rem( l, *target );
     }
-    set_lightmap_cache_dirty( loc.pos_bub( *this ).z() );
+    ccb::domains::maps::set_lightmap_cache_dirty( map_self,  loc.pos_bub( map_self ).z() );
 }
 
 
@@ -455,59 +455,59 @@ static void process_vehicle_items( vehicle &cur_veh, int part, map &here )
 }
 
 
-void map::process_items( const map_simulation_regions *regions )
+void ccb::domains::maps::process_items( map &map_self,  const map_simulation_regions *regions )
 {
     CATA_PROFILE_SCOPE();
-    const int minz = zlevels ? -OVERMAP_DEPTH : abs_sub.z();
-    const int maxz = zlevels ? OVERMAP_HEIGHT : abs_sub.z();
+    const int minz = map_self.supports_zlevels() ? -OVERMAP_DEPTH : map_self.abs_sub.z();
+    const int maxz = map_self.supports_zlevels() ? OVERMAP_HEIGHT : map_self.abs_sub.z();
     for( int gz = minz; gz <= maxz; ++gz ) {
-        level_cache &cache = access_cache( gz );
+        level_cache &cache = map_self.access_cache( gz );
         std::set<tripoint> submaps_with_vehicles;
         for( vehicle *this_vehicle : cache.vehicle_list ) {
-            tripoint_bub_ms pos = this_vehicle->pos_bub( *this );
+            tripoint_bub_ms pos = this_vehicle->pos_bub( map_self );
             submaps_with_vehicles.emplace( pos.x() / SEEX, pos.y() / SEEY, pos.z() );
         }
         for( const tripoint &pos : submaps_with_vehicles ) {
             const tripoint_rel_sm local( pos );
-            if( regions && !regions->owns( *this, abs_sub.xy() + local ) ) {
+            if( regions && !regions->owns( map_self, map_self.abs_sub.xy() + local ) ) {
                 continue;
             }
-            submap *const current_submap = get_submap_at_grid( local );
+            submap *const current_submap = map_self.get_submap_at_grid( local );
             if( current_submap == nullptr ) {
                 debugmsg( "Tried to process items at (%d,%d,%d) but the submap is not loaded", pos.x, pos.y,
                           pos.z );
                 continue;
             }
             // Vehicles first in case they get blown up and drop active items on the map.
-            process_items_in_vehicles( *current_submap );
+            ccb::domains::maps::process_items_in_vehicles( map_self,  *current_submap );
         }
     }
     if( regions ) {
         // The usual active-submap index belongs to one view. A neighboring
         // view can activate items in shared storage without touching it.
         // Read the actual submaps in the same x, y, z order as that index.
-        for( int x = 0; x < my_MAPSIZE; ++x ) {
-            for( int y = 0; y < my_MAPSIZE; ++y ) {
+        for( int x = 0; x < map_self.getmapsize(); ++x ) {
+            for( int y = 0; y < map_self.getmapsize(); ++y ) {
                 for( int z = minz; z <= maxz; ++z ) {
                     const tripoint_rel_sm local( x, y, z );
-                    submap *const sm = get_submap_at_grid( local );
-                    if( sm && !sm->active_items.empty() && regions->owns( *this, abs_sub.xy() + local ) ) {
-                        process_items_in_submap( *sm, local );
+                    submap *const sm = map_self.get_submap_at_grid( local );
+                    if( sm && !sm->active_items.empty() && regions->owns( map_self, map_self.abs_sub.xy() + local ) ) {
+                        ccb::domains::maps::process_items_in_submap( map_self,  *sm, local );
                     }
                 }
             }
         }
         return;
     }
-    update_submaps_with_active_items();
-    for( auto iter = submaps_with_active_items.begin(); iter != submaps_with_active_items.end(); ) {
+    ccb::domains::maps::update_submaps_with_active_items( map_self );
+    for( auto iter = map_self.indices().submaps_with_active_items.begin(); iter != map_self.indices().submaps_with_active_items.end(); ) {
         tripoint_abs_sm const abs_pos = *iter;
-        if( !inbounds( project_to<coords::ms>( abs_pos ) ) ) {
-            iter = submaps_with_active_items.erase( iter );
+        if( !map_self.inbounds( project_to<coords::ms>( abs_pos ) ) ) {
+            iter = map_self.indices().submaps_with_active_items.erase( iter );
             continue;
         }
-        const tripoint_rel_sm local_pos = abs_pos - abs_sub.xy();
-        submap *const current_submap = get_submap_at_grid( local_pos );
+        const tripoint_rel_sm local_pos = abs_pos - map_self.abs_sub.xy();
+        submap *const current_submap = map_self.get_submap_at_grid( local_pos );
         if( current_submap == nullptr ) {
             debugmsg( "Tried to process items at %s but the submap is not loaded",
                       local_pos.to_string() );
@@ -515,9 +515,9 @@ void map::process_items( const map_simulation_regions *regions )
             continue;
         }
         // TODO: fix point types
-        process_items_in_submap( *current_submap, local_pos );
+        ccb::domains::maps::process_items_in_submap( map_self,  *current_submap, local_pos );
         if( current_submap->active_items.empty() ) {
-            iter = submaps_with_active_items.erase( iter );
+            iter = map_self.indices().submaps_with_active_items.erase( iter );
         } else {
             ++iter;
         }
@@ -525,7 +525,7 @@ void map::process_items( const map_simulation_regions *regions )
 }
 
 
-void map::process_items_in_submap( submap &current_submap, const tripoint_rel_sm &gridp )
+void ccb::domains::maps::process_items_in_submap( map &map_self,  submap &current_submap, const tripoint_rel_sm &gridp )
 {
     // Get a COPY of the active item list for this submap.
     // If more are added as a side effect of processing, they are ignored this turn.
@@ -540,7 +540,7 @@ void map::process_items_in_submap( submap &current_submap, const tripoint_rel_sm
 
         const tripoint_bub_ms map_location = tripoint_bub_ms( grid_offset + active_item_ref.location,
             gridp.z() );
-        const furn_t &furn = this->furn( map_location ).obj();
+        const furn_t &furn = map_self.furn( map_location ).obj();
 
         if( furn.has_flag( ter_furn_flag::TFLAG_DONT_REMOVE_ROTTEN ) ) {
             // plants contain a seed item which must not be removed under any circumstances.
@@ -549,20 +549,20 @@ void map::process_items_in_submap( submap &current_submap, const tripoint_rel_sm
         }
         // root cellars are special
         temperature_flag flag = temperature_flag::NORMAL;
-        if( ter( map_location ) == ter_t_rootcellar ) {
+        if( map_self.ter( map_location ) == ter_t_rootcellar ) {
             flag = temperature_flag::ROOT_CELLAR;
         }
 
         float spoil_multiplier = 1.0f;
 
-        if( has_flag( ter_furn_flag::TFLAG_NO_SPOIL, map_location ) ) {
+        if( map_self.has_flag( ter_furn_flag::TFLAG_NO_SPOIL, map_location ) ) {
             spoil_multiplier = 0.0f;
         }
 
-        bool furniture_is_sealed = has_flag( ter_furn_flag::TFLAG_SEALED, map_location );
+        bool furniture_is_sealed = map_self.has_flag( ter_furn_flag::TFLAG_SEALED, map_location );
 
-        map_stack items = i_at( map_location );
-        process_map_items( *this, items, active_item_ref.item_ref, active_item_ref.parent,
+        map_stack items = map_self.i_at( map_location );
+        process_map_items( map_self, items, active_item_ref.item_ref, active_item_ref.parent,
                            map_location, active_item_ref.insulation(), flag,
                            spoil_multiplier * active_item_ref.spoil_multiplier(),
                            furniture_is_sealed || active_item_ref.has_watertight_container() );
@@ -570,19 +570,19 @@ void map::process_items_in_submap( submap &current_submap, const tripoint_rel_sm
 }
 
 
-std::vector<item_reference> map::item_network_connections( vehicle *power_grid )
+std::vector<item_reference> ccb::domains::maps::item_network_connections( map &map_self,  vehicle *power_grid )
 {
     std::vector<item_reference> result;
-    update_submaps_with_active_items();
-    for( const auto &iter : submaps_with_active_items ) {
+    ccb::domains::maps::update_submaps_with_active_items( map_self );
+    for( const auto &iter : map_self.indices().submaps_with_active_items ) {
         tripoint_abs_sm const abs_pos = iter;
         // Shifting the bubble leaves old entries until process_items prunes
         // them. Appliance merging can run before that next processing pass.
-        if( !inbounds( project_to<coords::ms>( abs_pos ) ) ) {
+        if( !map_self.inbounds( project_to<coords::ms>( abs_pos ) ) ) {
             continue;
         }
-        const tripoint_rel_sm local_pos = abs_pos - abs_sub.xy();
-        submap *const current_submap = get_submap_at_grid( local_pos );
+        const tripoint_rel_sm local_pos = abs_pos - map_self.abs_sub.xy();
+        submap *const current_submap = map_self.get_submap_at_grid( local_pos );
         if( current_submap == nullptr ) {
             continue;
         }
@@ -603,7 +603,7 @@ std::vector<item_reference> map::item_network_connections( vehicle *power_grid )
 }
 
 
-void map::process_items_in_vehicles( submap &current_submap )
+void ccb::domains::maps::process_items_in_vehicles( map &map_self,  submap &current_submap )
 {
     // a copy, important if the vehicle list changes because a
     // vehicle got destroyed by a bomb (an active item!), this list
@@ -621,21 +621,21 @@ void map::process_items_in_vehicles( submap &current_submap )
             continue;
         }
 
-        process_items_in_vehicle( *cur_veh, current_submap );
+        ccb::domains::maps::process_items_in_vehicle( map_self,  *cur_veh, current_submap );
     }
 }
 
 
-void map::process_items_in_vehicle( vehicle &cur_veh, submap &current_submap )
+void ccb::domains::maps::process_items_in_vehicle( map &map_self,  vehicle &cur_veh, submap &current_submap )
 {
     const bool engine_heater_is_on = cur_veh.has_part( "E_HEATER", true ) && cur_veh.engine_on;
     for( const vpart_reference &vp : cur_veh.get_any_parts( VPFLAG_FLUIDTANK ) ) {
-        vp.part().process_contents( *this, vp.pos_bub( *this ), engine_heater_is_on );
+        vp.part().process_contents( map_self, vp.pos_bub( map_self ), engine_heater_is_on );
     }
 
     auto cargo_parts = cur_veh.get_parts_including_carried( VPFLAG_CARGO );
     for( const vpart_reference &vp : cargo_parts ) {
-        process_vehicle_items( cur_veh, vp.part_index(), *this );
+        process_vehicle_items( cur_veh, vp.part_index(), map_self );
     }
 
     for( item_reference &active_item_ref : cur_veh.active_items.get_for_processing() ) {
@@ -657,7 +657,7 @@ void map::process_items_in_vehicle( vehicle &cur_veh, submap &current_submap )
         const item &target = *active_item_ref.item_ref;
         // Find the cargo part and coordinates corresponding to the current active item.
         const vehicle_part &pt = it->part();
-        const tripoint_bub_ms item_loc = it->pos_bub( *this );
+        const tripoint_bub_ms item_loc = it->pos_bub( map_self );
         vehicle_stack items = cur_veh.get_items( pt );
         float it_insulation = 1.0f;
         temperature_flag flag = temperature_flag::NORMAL;
@@ -681,7 +681,7 @@ void map::process_items_in_vehicle( vehicle &cur_veh, submap &current_submap )
             }
         }
         bool in_tank = pt.info().has_flag( VPFLAG_FLUIDTANK );
-        if( !process_map_items( *this, items, active_item_ref.item_ref, active_item_ref.parent,
+        if( !process_map_items( map_self, items, active_item_ref.item_ref, active_item_ref.parent,
                                 item_loc, it_insulation, flag,
                                 active_item_ref.spoil_multiplier() *
                                 pt.info().cargo_spoil_multiplier / 100.0f,

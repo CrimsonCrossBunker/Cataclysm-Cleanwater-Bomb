@@ -579,10 +579,10 @@ class zone_data
             std::make_shared<unsigned char>( 0 ); // NOLINT(cata-serialize)
         safe_reference<vehicle> vehicle_owner; // NOLINT(cata-serialize)
 
+    public:
         void set_vehicle_owner( vehicle &owner );
         safe_reference<vehicle> get_vehicle_owner() const;
 
-    public:
         const std::string &get_identity() const {
             return identity;
         }

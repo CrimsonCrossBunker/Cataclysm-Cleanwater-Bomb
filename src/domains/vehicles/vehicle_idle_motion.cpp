@@ -113,6 +113,7 @@
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -145,7 +146,7 @@ void vehicle::spew_field( map &here, double joules, int part, field_type_id type
     }
     intensity = std::max( joules / 10000, static_cast<double>( intensity ) );
     const tripoint_bub_ms dest = exhaust_dest( &here, part );
-    here.mod_field_intensity( dest, type, intensity );
+    ccb::domains::maps::mod_field_intensity( here,  dest, type, intensity );
 }
 
 /**

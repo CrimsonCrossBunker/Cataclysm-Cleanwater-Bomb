@@ -70,6 +70,12 @@
 #include "vpart_position.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_types.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 // NOLINTNEXTLINE(cata-static-int_id-constants)
 static const ter_id undefined_ter_id( -1 );
@@ -621,7 +627,7 @@ void editmap_ui::draw_main_ui_overlay()
             std::map<tripoint_bub_ms, std::tuple<mtype_id, int, bool, Creature::Attitude>> spawns;
             for( int x = 0; x < 2; x++ ) {
                 for( int y = 0; y < 2; y++ ) {
-                    submap *sm = tmpmap.get_submap_at_grid( tripoint_rel_sm{ x, y, target.z()} );
+                    submap *sm = tmpmap.cast_to_map()->get_submap_at_grid( tripoint_rel_sm{ x, y, target.z()} );
                     if( sm ) {
                         const tripoint_bub_ms sm_origin = origin_p + tripoint( x * SEEX, y * SEEY, target.z() );
                         for( const spawn_point &sp : sm->spawns ) {
@@ -646,9 +652,9 @@ void editmap_ui::draw_main_ui_overlay()
 #endif
             drawsq_params params = drawsq_params().center( tripoint_bub_ms( SEEX - 1, SEEY - 1, target.z() ) );
             for( const tripoint_omt_ms &p : tmpmap.points_on_zlevel() ) {
-                map_draw_ui::drawsq( tmpmap, game_windows( *g ).w_terrain, rebase_bub( p ), params );
+                map_draw_ui::drawsq( *tmpmap.cast_to_map(), game_windows( *g ).w_terrain, rebase_bub( p ), params );
             }
-            tmpmap.rebuild_vehicle_level_caches();
+            ccb::domains::maps::rebuild_vehicle_level_caches( *tmpmap.cast_to_map() );
 #ifdef TILES
         }
 #endif
@@ -732,15 +738,15 @@ void editmap_ui::draw_current_point_info()
                                                         map_cache.seen_cache[current_point.x()][current_point.y()],
                                                         map_cache.camera_cache[current_point.x()][current_point.y()]
                                                              ) );
-        map::apparent_light_info al = map::apparent_light_helper( map_cache,
+        ccb::domains::maps::apparent_light_info al = ccb::domains::maps::apparent_light_helper( map_cache,
             tripoint_bub_ms( current_point ) );
         int apparent_light = static_cast<int>(
-                                 here.apparent_light_at( current_point, here.get_visibility_variables_cache() ) );
+                                 ccb::domains::maps::apparent_light_at( here,  current_point, here.get_visibility_variables_cache() ) );
         cataimgui::TextColoredParagraphNewline( draw_color,
                                                 string_format( _( "outside: %d; obstructed: %d; floor: %d" ),
                                                         static_cast<int>( here.is_outside( current_point ) ),
                                                         static_cast<int>( al.obstructed ),
-                                                        static_cast<int>( here.has_floor( current_point ) )
+                                                        static_cast<int>( ccb::domains::maps::has_floor( here,  current_point ) )
                                                              ) );
         cataimgui::TextColoredParagraphNewline( draw_color,
                                                 string_format( _( "light_at: %s; apparent light: %.5f (%d)" ),
@@ -758,12 +764,12 @@ void editmap_ui::draw_current_point_info()
         }
 
         cataimgui::TextColoredParagraphNewline( draw_color,
-                                                string_format( "%s, %s", here.features( current_point ), extras ) );
+                                                string_format( "%s, %s", ccb::domains::maps::features( here,  current_point ), extras ) );
 
-        if( here.has_graffiti_at( current_point ) ) {
+        if( ccb::domains::maps::has_graffiti_at( here,  current_point ) ) {
             cataimgui::TextColoredParagraphNewline( draw_color, string_format(
                     here.ter( current_point ) == ter_t_grave_new ? _( "Graffiti: %s" ) : _( "Inscription: %s" ),
-                    here.graffiti_at( current_point ) ) );
+                    ccb::domains::maps::graffiti_at( here,  current_point ) ) );
         }
     }
 }
@@ -972,7 +978,7 @@ void apply<field_type>( const field_type &t, const editmap_brush &brush )
 {
     map &here = get_map();
     for( const tripoint_bub_ms &elem : brush.brush_points ) {
-        here.set_field_intensity( elem, t.id.id(), brush.selected_field_intensity );
+        ccb::domains::maps::set_field_intensity( here,  elem, t.id.id(), brush.selected_field_intensity );
     }
 }
 
@@ -1391,8 +1397,8 @@ void editmap_ui::mapgen_preview( const real_coords &tc, oter_id previewed_omt ) 
                 here.set_floor_cache_dirty( target.z() );
                 here.set_pathfinding_cache_dirty( target.z() );
 
-                here.clear_vehicle_level_caches();
-                here.clear_vehicle_list( target.z() );
+                ccb::domains::maps::clear_vehicle_level_caches( here );
+                ccb::domains::maps::clear_vehicle_list( here,  target.z() );
 
                 for( int x = 0; x < 2; x++ ) {
                     for( int y = 0; y < 2; y++ ) {
@@ -1403,7 +1409,7 @@ void editmap_ui::mapgen_preview( const real_coords &tc, oter_id previewed_omt ) 
                             const tripoint_rel_sm src_pos = tripoint_rel_sm{ x, y, z };
 
                             submap *destsm = here.get_submap_at_grid( dest_pos );
-                            submap *srcsm = tmpmap.get_submap_at_grid( src_pos );
+                            submap *srcsm = tmpmap.cast_to_map()->get_submap_at_grid( src_pos );
                             if( srcsm == nullptr || destsm == nullptr ) {
                                 debugmsg( "Tried to apply previewed mapgen at (%d,%d,%d) but the submap is not loaded", src_pos.x(),
                                           src_pos.y(), src_pos.z() );
@@ -1433,11 +1439,11 @@ void editmap_ui::mapgen_preview( const real_coords &tc, oter_id previewed_omt ) 
                                       dest_pos.y(), dest_pos.z() );
                             continue;
                         }
-                        here.update_vehicle_list( destsm, target.z() ); // update real map's vcaches
+                        ccb::domains::maps::update_vehicle_list( here,  destsm, target.z() ); // update real map's vcaches
                     }
                 }
 
-                here.rebuild_vehicle_level_caches();
+                ccb::domains::maps::rebuild_vehicle_level_caches( here );
                 break;
             }
             case OMTM_CHANGE_OTER_ID:
@@ -1562,7 +1568,7 @@ void editmap_ui::cleartmpmap( smallmap &tmpmap ) const
     tmpmap.delete_unmerged_submaps();
 
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
-        level_cache &ch = tmpmap.get_cache( z );
+        level_cache &ch = tmpmap.cast_to_map()->get_cache( z );
         ch.clear_vehicle_cache();
         ch.vehicle_list.clear();
         ch.zone_vehicles.clear();
@@ -1753,7 +1759,7 @@ void editmap_ui::brush_apply()
     if( brush.drawing_radiation ) {
         map &here = get_map();
         for( const tripoint_bub_ms &elem : brush.brush_points ) {
-            here.set_radiation( elem, brush.selected_radiation );
+            ccb::domains::maps::set_radiation( here,  elem, brush.selected_radiation );
         }
     }
 }

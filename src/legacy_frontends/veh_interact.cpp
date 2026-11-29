@@ -103,6 +103,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 #if defined(TILES)
     // Only for the graphical vehicle-layout branch in display_veh(): use_tiles (cached_options),
@@ -730,7 +732,7 @@ std::optional<std::string> veh_interact::service_installation_position_denial( m
     if( !here.inbounds( position ) ) {
         return _( "The installation position is outside the loaded map." );
     }
-    if( here.impassable_ter_furn( position ) ) {
+    if( ccb::domains::maps::impassable_ter_furn( here,  position ) ) {
         return _( "Terrain or furniture blocks the installation position." );
     }
     const optional_vpart_position other = here.veh_at( position );
@@ -3119,7 +3121,7 @@ void veh_interact::move_cursor( map &here, const point_rel_ms &d, int dstart_at 
         tripoint_rel_ms( vd, cursor_level ) );
     const bool has_critter = get_creature_tracker().creature_at( vehp );
     terrain_here = here.ter( vehp ).obj();
-    bool obstruct = here.impassable_ter_furn( vehp );
+    bool obstruct = ccb::domains::maps::impassable_ter_furn( here,  vehp );
     const optional_vpart_position ovp = here.veh_at( vehp );
     if( ovp && &ovp->vehicle() != veh ) {
         obstruct = true;
@@ -3318,7 +3320,7 @@ void veh_interact::display_veh( map &here )
         tripoint_rel_ms( -cursor_vp_mount, cursor_level ) );
     const optional_vpart_position ovp = here.veh_at( pos_at_cursor );
     col_at_cursor = hilite( col_at_cursor );
-    if( here.impassable_ter_furn( pos_at_cursor ) || ( ovp && &ovp->vehicle() != veh ) ) {
+    if( ccb::domains::maps::impassable_ter_furn( here,  pos_at_cursor ) || ( ovp && &ovp->vehicle() != veh ) ) {
         col_at_cursor = red_background( col_at_cursor );
     }
     mvwputch( w_disp, pt_disp, col_at_cursor, sym_at_cursor );
@@ -3561,7 +3563,7 @@ void veh_interact::display_stats( map &here ) const
             i += 1;
             fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,
                             _( "Total wheel traction:   <color_light_blue>%5.2f</color>" ),
-                            here.vehicle_wheel_traction( *veh ) );
+                            ccb::domains::maps::vehicle_wheel_traction( here,  *veh ) );
             i += 1;
         }
         fold_and_print( *win[i], point( 0, row[i] ), getmaxx( *win[i] ), c_light_gray,

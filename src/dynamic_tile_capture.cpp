@@ -13,6 +13,7 @@
 #include "point.h"
 #include "submap.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/map/map_world_ops.h"
 
 dynamic_tile_context capture_dynamic_tile_context( const map &here, const tripoint_bub_ms &pos )
 {
@@ -54,8 +55,8 @@ std::vector<field_render_view> capture_field_render_views( map &here, const trip
         field_render_view view;
         view.id = id.id().str();
         view.intensity = intensity;
-        map::get_tile_values( id.to_i(), neighborhood, view.subtile, view.rotation, 0 );
-        map::get_tile_values( primary.to_i(), neighborhood, view.context_subtile,
+        ccb::domains::maps::get_tile_values( id.to_i(), neighborhood, view.subtile, view.rotation, 0 );
+        ccb::domains::maps::get_tile_values( primary.to_i(), neighborhood, view.context_subtile,
                               view.context_rotation, 0 );
         result.push_back( std::move( view ) );
     };

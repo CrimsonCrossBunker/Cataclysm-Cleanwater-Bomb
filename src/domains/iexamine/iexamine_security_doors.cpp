@@ -140,6 +140,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const character_modifier_id character_modifier_obstacle_climb_mod( "obstacle_climb_mod" );
 static const climbing_aid_id climbing_aid_furn_CLIMBABLE( "furn_CLIMBABLE" );
@@ -457,7 +458,7 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
                    "Final move cost %d", move_cost );
     you.mod_moves( -move_cost );
     if( you.body_state().in_vehicle ) {
-        here.unboard_vehicle( you.pos_bub() );
+        ccb::domains::maps::unboard_vehicle( here,  you.pos_bub() );
     }
     you.setpos( here, examp );
     if( examp.x() < HALF_MAPSIZE_X || examp.y() < HALF_MAPSIZE_Y ||

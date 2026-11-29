@@ -33,6 +33,7 @@
 #include "vehicle_selector.h"
 #include "vpart_position.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 // *INDENT-OFF*
 static const itype_id itype_test_liquid_1ml( "test_liquid_1ml" );
@@ -413,7 +414,7 @@ item_location prepare_item( avatar &guy, map &here, item &it,
             vehicle *veh = here.add_vehicle( vehicle_prototype_test_cargo_space, guy.pos_bub(),
                                              -90_degrees, 0, veh_spawn_status::UNDAMAGED );
             REQUIRE( veh );
-            here.board_vehicle( guy.pos_bub(), &guy );
+            ccb::domains::maps::board_vehicle( here,  guy.pos_bub(), &guy );
             std::optional<vpart_reference> vp =
                 here.veh_at( guy.pos_bub() ).part_with_feature( vpart_bitflags::VPFLAG_CARGO, true );
             REQUIRE( vp.has_value() );

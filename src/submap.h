@@ -442,6 +442,7 @@ class maptile_impl
         friend map; // To allow "sliding" the tile in x/y without bounds checks
         friend submap;
         Submap *sm;
+    public:
         point_sm_ms pos_;
 
         maptile_impl( Submap *sub, const point_sm_ms &p ) :
@@ -450,7 +451,6 @@ class maptile_impl
         // NOLINTNEXTLINE(google-explicit-constructor)
         maptile_impl( const maptile_impl<OtherSubmap> &other ) :
             sm( other.wrapped_submap() ), pos_( other.pos() ) { }
-    public:
         Submap *wrapped_submap() const {
             return sm;
         }

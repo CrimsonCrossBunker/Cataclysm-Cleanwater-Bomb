@@ -29,6 +29,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/map/map_vehicle_ops.h"
 
 using efficiency_stat = statistics<int>;
 
@@ -244,7 +245,7 @@ static int test_efficiency( const vproto_id &veh_id, int &expected_mass,
     CHECK( veh.safe_velocity( here ) > 0 );
     while( veh.engine_on && veh.safe_velocity( here ) > 0 && cycles_left > 0 ) {
         cycles_left--;
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
         veh.idle( here, true );
         // If the vehicle starts skidding, the effects become random and test is RUINED
         REQUIRE( !veh.skidding );
@@ -255,7 +256,7 @@ static int test_efficiency( const vproto_id &veh_id, int &expected_mass,
         tiles_travelled += square_dist( starting_point, veh.pos_bub( here ) );
         // Bring it back to starting point to prevent it from leaving the map
         const tripoint_rel_ms displacement = starting_point - veh.pos_bub( here );
-        here.displace_vehicle( veh, displacement );
+        ccb::domains::maps::displace_vehicle( here,  veh, displacement );
         if( reset_velocity_turn < 0 ) {
             continue;
         }

@@ -20,6 +20,7 @@
 #include "player_activity.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_items_ops.h"
 
 namespace activity_liquid_handling
 {
@@ -67,7 +68,7 @@ bool apply_activity_liquid_choice( Character &who, std::vector<item_location> &p
     const auto position = source.pos_abs();
     const int before = source->charges;
     if( choice.kind == LD_GROUND && !finite_water::can_pour_into( choice.position ) ) {
-        const int moved = here.transfer_item_or_charges( destination.pos, source, item( *source ), who, 1,
+        const int moved = ccb::domains::maps::transfer_item_or_charges( here,  destination.pos, source, item( *source ), who, 1,
             true );
         if( moved > 0 && lifetime && context ) {
             who.mod_moves( -100 );
@@ -90,7 +91,7 @@ bool apply_activity_liquid_choice( Character &who, std::vector<item_location> &p
     const bool handled = liquid.charges < before;
     item_location remainder;
     if( context && liquid.charges > 0 ) {
-        item &placed = here.add_item_unprocessed( here.get_bub( position ), std::move( liquid ), true );
+        item &placed = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( position ), std::move( liquid ), true );
         if( !placed.is_null() ) {
             remainder = item_location( map_cursor( position ), &placed );
         }

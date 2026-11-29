@@ -16,6 +16,8 @@
 #include "veh_type.h"
 #include "vehicle.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 // Owner sensing fixtures: all game state queries happen synchronously in plan().
 TEST_CASE( "monster_pet_follow_plan_keeps_visibility_and_stair_rules", "[monster][goal_policy]" )
@@ -31,10 +33,10 @@ TEST_CASE( "monster_pet_follow_plan_keeps_visibility_and_stair_rules", "[monster
     pet.add_effect( efftype_id( "pet" ), 1_days );
     REQUIRE( pet.is_pet_follow() );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     ccb::domains::character::recalc_sight_limits( player );
     const auto previous = here.get_abs( { 55, 50, 0 } );
     pet.set_dest( previous );
@@ -73,9 +75,9 @@ TEST_CASE( "monster_plan_can_select_a_cloaked_moving_vehicle_driver", "[monster]
     REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "seat" ) ) >= 0 );
     REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_id( "controls" ) ) >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     player.setpos( here, at );
-    here.board_vehicle( at, &player );
+    ccb::domains::maps::board_vehicle( here,  at, &player );
     const tripoint_bub_ms driver_pos = player.pos_bub();
     REQUIRE( here.veh_at( driver_pos ) );
     player.body_state().controlling_vehicle = true;
@@ -83,10 +85,10 @@ TEST_CASE( "monster_plan_can_select_a_cloaked_moving_vehicle_driver", "[monster]
     REQUIRE( veh->get_driver( here ) == &player );
     player.toggle_trait( trait_id( "DEBUG_CLOAK" ) );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     ccb::domains::character::recalc_sight_limits( player );
     // Vehicle/player setup can load ambient monsters. This fixture tests the
     // fallback to a vehicle driver only when no other target is available.
@@ -104,7 +106,7 @@ TEST_CASE( "monster_plan_can_select_a_cloaked_moving_vehicle_driver", "[monster]
     REQUIRE( source.sees( here, driver_pos ) );
     // A single controls tile makes this a driver-sensing test, independent of
     // random part selection or additional prototype geometry.
-    const auto targets = here.get_moving_vehicle_targets( source, MAX_VIEW_DISTANCE );
+    const auto targets = ccb::domains::maps::get_moving_vehicle_targets( here,  source, MAX_VIEW_DISTANCE );
     REQUIRE( targets.size() == 1 );
     REQUIRE( *targets.begin() == driver_pos );
     REQUIRE( here.veh_at( *targets.begin() ) );
@@ -118,7 +120,7 @@ TEST_CASE( "monster_plan_can_select_a_cloaked_moving_vehicle_driver", "[monster]
     source.plan();
     CHECK( source.get_dest() == player.pos_abs() );
     player.body_state().controlling_vehicle = false;
-    here.unboard_vehicle( player.pos_bub() );
+    ccb::domains::maps::unboard_vehicle( here,  player.pos_bub() );
     CHECK_FALSE( player.body_state().in_vehicle );
     here.destroy_vehicle( veh );
 }

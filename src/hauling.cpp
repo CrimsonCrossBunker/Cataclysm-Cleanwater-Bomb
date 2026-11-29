@@ -15,6 +15,8 @@
 #include "mapdata.h"
 #include "vpart_position.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
 
 void haul_item_selection::serialize( JsonOut &out ) const
 {
@@ -76,7 +78,7 @@ bool execute_hauling( Character &who, map &here, const hauling_selection &choice
         who.has_flag( json_character_flag( "TEMPORARY_SHAPESHIFT_NO_HANDS" ) ) ||
         here.veh_at( who.pos_bub() ) ||
         here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, who.pos_bub() ) ||
-        !here.can_put_items( who.pos_bub() ) || here.impassable_field_at( who.pos_bub() ) ) {
+        !here.can_put_items( who.pos_bub() ) || ccb::domains::maps::impassable_field_at( here,  who.pos_bub() ) ) {
         return false;
     }
     if( choice.action == "autohaul" ) {
@@ -86,7 +88,7 @@ bool execute_hauling( Character &who, map &here, const hauling_selection &choice
     if( choice.action != "all" && choice.action != "select" ) {
         return false;
     }
-    std::vector<item_location> available = here.get_haulable_items( who.pos_bub() );
+    std::vector<item_location> available = ccb::domains::maps::get_haulable_items( here,  who.pos_bub() );
     available.erase( std::remove_if( available.begin(),
     available.end(), [&]( const item_location & loc ) {
         return activity_helpers::activity_item_reserved_for_other( *loc, who );

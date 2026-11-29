@@ -22,6 +22,8 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 static const itype_id itype_battery( "battery" );
@@ -191,7 +193,7 @@ void oxytorch_activity_actor::finish( player_activity &act, Character &who )
     }
 
     // 50% chance of starting a fire.
-    if( one_in( 2 ) && here.flammable_items_at( position ) ) {
+    if( one_in( 2 ) && ccb::domains::maps::flammable_items_at( here,  position ) ) {
         here.add_field( position, fd_fire, 1, 10_minutes );
     }
 
@@ -415,7 +417,7 @@ void prying_activity_actor::handle_prying( Character &who )
 
             if( dice( 4, difficulty ) > dice_mech + dice_str ) {
                 // bash will always succeed
-                here.bash( target, 0, false, true );
+                ccb::domains::maps::bash( here,  target, 0, false, true );
             }
         }
 

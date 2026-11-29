@@ -66,6 +66,9 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const activity_id ACT_WAIT_WEATHER( "ACT_WAIT_WEATHER" );
 
@@ -382,7 +385,7 @@ static void fill_funnels( double rain_depth_mm_per_hour, const trap &tr,
     const double turns_per_charge = tr.funnel_turns_per_charge( rain_depth_mm_per_hour );
     map &here = get_map();
     // Give each funnel on the map a chance to collect the rain.
-    const std::vector<tripoint_bub_ms> &funnel_locs = here.trap_locations( tr.loadid );
+    const std::vector<tripoint_bub_ms> &funnel_locs = ccb::domains::maps::trap_locations( here,  tr.loadid );
     for( const tripoint_bub_ms &loc : funnel_locs ) {
         if( regions && !regions->owns( here, project_to<coords::sm>( here.get_abs( loc ) ) ) ) {
             continue;
@@ -513,14 +516,14 @@ static void apply_rain_to_map( map &terrain, const weather_type_id &w,
     const time_duration decay_time = w->precip == precip_class::very_light ? 5_turns :
                                      w->precip == precip_class::light ? 15_turns :
                                      w->precip == precip_class::heavy ? 45_turns : 60_turns;
-    terrain.decay_fields_and_scent( decay_time, regions );
+    ccb::domains::maps::decay_fields_and_scent( terrain,  decay_time, regions );
 }
 
 static void apply_weather_to_player( map &terrain, const weather_type_id &w, Character &target )
 {
     // Vertical precipitation is blocked by roofs, not walls.
     if( w->rains && w->precip != precip_class::none && calendar::once_every( 6_seconds ) &&
-        !terrain.is_roofed( target.pos_bub( terrain ) ) ) {
+        !ccb::domains::maps::is_roofed( terrain,  target.pos_bub( terrain ) ) ) {
         const int wetness = w->precip == precip_class::very_light ? 5 :
                             w->precip == precip_class::light ? 30 :
                             w->precip == precip_class::heavy ? 60 : 0;
@@ -551,7 +554,7 @@ void handle_weather_effects( const weather_type_id &w )
                 player && ( player->capabilities().requires_prompts || g->player_controls().is_claimed( *player ) ) ) {
                 apply_weather_to_player( *terrain, w, *player );
             }
-            terrain->maybe_apply_field_effect( w->passive_effect, actor );
+            ccb::domains::maps::maybe_apply_field_effect( *(terrain),  w->passive_effect, actor );
         }
         get_weather().lightning_active = false;
         return;
@@ -559,7 +562,7 @@ void handle_weather_effects( const weather_type_id &w )
     apply_rain_to_map( here, w, nullptr );
     apply_weather_to_player( here, w, get_player_character() );
     for( Creature &c : g->all_creatures() ) {
-        here.maybe_apply_field_effect( w->passive_effect, c );
+        ccb::domains::maps::maybe_apply_field_effect( here,  w->passive_effect, c );
     }
 
     get_weather().lightning_active = false;
@@ -1378,7 +1381,7 @@ snow_cover weather_manager::get_surface_snow_cover( const map &here,
     }
     const snow_cover cover = classify_snow( get_snow_depth_mm(
             project_to<coords::omt>( here.get_abs( position ) ) ) );
-    if( cover == snow_cover::none || here.is_open_air( position ) || here.is_roofed( position ) ||
+    if( cover == snow_cover::none || ccb::domains::maps::is_open_air( here,  position ) || ccb::domains::maps::is_roofed( here,  position ) ||
         here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, position ) ||
         here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, position ) ) {
         return snow_cover::none;
@@ -1460,7 +1463,7 @@ units::temperature weather_manager::get_temperature( const tripoint_bub_ms &loca
         if( location.z() >= 0 && here.inbounds( location ) &&
             std::abs( location.z() - player.z() ) <= 1 &&
             square_dist( location.xy().raw(), player.xy().raw() ) <= 18 &&
-            ( !here.is_outside( location ) || here.is_roofed( location ) ) ) {
+            ( !here.is_outside( location ) || ccb::domains::maps::is_roofed( here,  location ) ) ) {
             if( !indoor_reference_time || calendar::turn < *indoor_reference_time ||
                 calendar::turn - *indoor_reference_time >= 30_minutes ) {
                 const auto &generator = get_cur_weather_gen();
@@ -1481,7 +1484,7 @@ units::temperature weather_manager::get_temperature( const tripoint_bub_ms &loca
         units::temperature_delta temp_mod;
         temp_mod = get_heat_radiation( location );
         temp_mod += get_convection_temperature( location );
-        temp_mod += get_map().get_temperature_mod( location );
+        temp_mod += ccb::domains::maps::get_temperature_mod( get_map(),  location );
         if( location.z() >= 0 || !north_america::active() ) {
             temp_mod += weather_id->temperature_modifier;
         }

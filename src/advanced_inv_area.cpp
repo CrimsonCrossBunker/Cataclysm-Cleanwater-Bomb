@@ -30,6 +30,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_world_ops.h"
 
 int advanced_inv_area::get_item_count() const
 {
@@ -133,8 +134,8 @@ void advanced_inv_area::init()
                 desc[1] = vp->get_label().value_or( part_name );
             }
             // get graffiti or terrain name
-            desc[0] = here.has_graffiti_at( pos ) ?
-                      here.graffiti_at( pos ) : here.name( pos );
+            desc[0] = ccb::domains::maps::has_graffiti_at( here,  pos ) ?
+                      ccb::domains::maps::graffiti_at( here,  pos ) : here.name( pos );
         }
         break;
         default:

@@ -107,6 +107,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 
 static const fault_id fault_emp_reboot( "fault_emp_reboot" );
@@ -244,10 +245,10 @@ bool ccb::domains::items::process_internal( item &item_self,  map &here, Charact
             ccb::domains::items::process_temperature_rot( item_self,  insulation, pos, here, carrier, flag, spoil_modifier,
                                      watertight_container ) ) {
             if( item_self.is_comestible() ) {
-                here.rotten_item_spawn( item_self, pos );
+                ccb::domains::maps::rotten_item_spawn( here,  item_self, pos );
             }
             if( item_self.is_corpse() ) {
-                here.handle_decayed_corpse( item_self, here.get_abs( pos ) );
+                ccb::domains::maps::handle_decayed_corpse( here,  item_self, here.get_abs( pos ) );
             }
             return true;
         }

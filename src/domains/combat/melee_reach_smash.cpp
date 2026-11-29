@@ -100,6 +100,8 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -221,11 +223,11 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
 
     if( !char_self.has_weapon() ) {
         std::pair<bodypart_id, int> best_part_to_smash = ccb::domains::character::best_part_to_smash( char_self );
-        if( best_part_to_smash.first != bodypart_str_id::NULL_ID() && here.is_bashable( smashp ) ) {
+        if( best_part_to_smash.first != bodypart_str_id::NULL_ID() && ccb::domains::maps::is_bashable( here,  smashp ) ) {
             std::string name_to_bash = _( "thing" );
-            if( here.is_bashable_furn( smashp ) ) {
+            if( ccb::domains::maps::is_bashable_furn( here,  smashp ) ) {
                 name_to_bash = here.furnname( smashp );
-            } else if( here.is_bashable_ter( smashp ) ) {
+            } else if( ccb::domains::maps::is_bashable_ter( here,  smashp ) ) {
                 name_to_bash = here.tername( smashp );
             }
             if( !best_part_to_smash.first->smash_message.empty() ) {
@@ -238,7 +240,7 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
         }
     }
 
-    const bash_params bash_result = here.bash( smashp, smash_damage, false, false, smash_floor );
+    const bash_params bash_result = ccb::domains::maps::bash( here,  smashp, smash_damage, false, false, smash_floor );
     if( !actor || !context || char_self.pos_abs() != origin ) {
         return ret;
     }
@@ -360,7 +362,7 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
         tripoint_bub_ms previous = source;
         for( const tripoint_bub_ms &step : line_to( source, p ) ) {
             if( previous.z() != step.z() &&
-                !get_map().valid_move( previous, step, false, true ) ) {
+                !ccb::domains::maps::valid_move( get_map(),  previous, step, false, true ) ) {
                 char_self.add_msg_if_player( _( "Something blocks your attack." ) );
                 return;
             }
@@ -425,7 +427,7 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
                    !( char_self.inventory_state().weapon.has_flag( flag_SPEAR ) &&
                       here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, path_point ) ) ) {
             /** @ARM_STR increases bash effects when reach attacking past something */
-            here.bash( path_point, ccb::domains::character::get_arm_str( char_self ) + ccb::domains::items::damage_melee( char_self.inventory_state().weapon,  damage_bash ) );
+            ccb::domains::maps::bash( here,  path_point, ccb::domains::character::get_arm_str( char_self ) + ccb::domains::items::damage_melee( char_self.inventory_state().weapon,  damage_bash ) );
             ccb::domains::character::handle_melee_wear( char_self,  char_self.get_wielded_item() );
             ccb::domains::character::reduce_moves_from_attack( char_self,  forced_movecost, move_cost );
             return;

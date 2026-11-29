@@ -19,6 +19,8 @@
 #include "translations.h"
 #include "vpart_position.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 void deployed_furniture_selection::serialize( JsonOut &out ) const
 {
@@ -72,9 +74,9 @@ bool can_take_down_deployed_furniture( const Character &who, const map &here,
     const auto above = target + tripoint::above;
     return target.z() == origin.z() - 1 &&
            here.has_flag_furn( "EXAMINE_FROM_ABOVE", target ) &&
-           here.is_open_air( above ) &&
-           ( above == origin || here.valid_move( origin, above, false, true ) ) &&
-           here.valid_move( above, target, false, true );
+           ccb::domains::maps::is_open_air( here,  above ) &&
+           ( above == origin || ccb::domains::maps::valid_move( here,  origin, above, false, true ) ) &&
+           ccb::domains::maps::valid_move( here,  above, target, false, true );
 }
 
 bool take_down_deployed_furniture( Character &who, map &here,
@@ -98,7 +100,7 @@ bool take_down_deployed_furniture( Character &who, map &here,
     item recovered( furniture.deployed_item, calendar::turn );
     // Stage the item without callbacks before removing its source. Native drop
     // actions can then re-enter safely, and a failed placement leaves the item staged.
-    item &staged = here.add_item_unprocessed( drop_tile, std::move( recovered ) );
+    item &staged = ccb::domains::maps::add_item_unprocessed( here,  drop_tile, std::move( recovered ) );
     if( staged.is_null() ) {
         return false;
     }
@@ -113,7 +115,7 @@ bool take_down_deployed_furniture( Character &who, map &here,
         }
     }
     item_location placed;
-    here.settle_item_on_ground( drop_tile, item_location( map_cursor( drop ), &staged ), &who,
+    ccb::domains::maps::settle_item_on_ground( here,  drop_tile, item_location( map_cursor( drop ), &staged ), &who,
                                 &placed );
     if( changed_tiles && context && placed && placed.pos_abs() != drop &&
         placed.pos_abs() != choice.target ) {

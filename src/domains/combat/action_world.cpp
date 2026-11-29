@@ -122,6 +122,7 @@
 #include "mp_melee.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/map/map_items_ops.h"
 
 enum class direction : unsigned int;
 
@@ -212,7 +213,7 @@ void action_haul()
     bool hauling = player_character.is_hauling();
     bool autohaul = ccb::domains::character::is_autohauling( player_character );
     std::vector<item_location> &haul_list = player_character.inventory_state().haul_list;
-    std::vector<item_location> haulable_items = get_map().get_haulable_items(
+    std::vector<item_location> haulable_items = ccb::domains::maps::get_haulable_items( get_map(), 
             player_character.pos_bub() );
     int haul_qty = haul_list.size();
     std::string &haul_filter = player_character.inventory_state().hauling_filter;

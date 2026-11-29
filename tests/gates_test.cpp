@@ -54,6 +54,8 @@
 #include "vehicle.h"
 #include "vehicle_uid.h"
 #include "vpart_position.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const activity_id ACT_CLOSE_TILE( "ACT_CLOSE_TILE" );
 static const activity_id ACT_OPEN_TILE( "ACT_OPEN_TILE" );
@@ -275,7 +277,7 @@ TEST_CASE( "character_should_lose_moves_when_opening_or_closing_doors_or_windows
         // mark map cache as dirty and rebuild it so that map starts
         // recognizing that tile player is standing on is indoors
         here.set_outside_cache_dirty( pos.z() );
-        here.build_outside_cache( pos.z() );
+        ccb::domains::maps::build_outside_cache( here,  pos.z() );
         REQUIRE_FALSE( here.is_outside( pos ) );
 
         WHEN( "avatar opens window" ) {
@@ -460,7 +462,7 @@ TEST_CASE( "shared_vehicle_open_checks_live_parts_and_inside_access",
     const int part = veh->install_part( here, point_rel_ms::zero, vpart_aisle_curtain );
     REQUIRE( part >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     you.set_moves( 1000 );
     REQUIRE_FALSE( veh->part( part ).open );
 
@@ -528,7 +530,7 @@ TEST_CASE( "close_activity_revalidates_vehicle_identity_and_parts",
     veh->set_owner( actor );
     veh->open( here, door );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     actor.assign_activity( close_tile_activity_actor( target ) );
     REQUIRE_FALSE( actor.mind().activity.is_null() );
     REQUIRE( veh->part( door ).open );
@@ -575,7 +577,7 @@ TEST_CASE( "close_activity_revalidates_vehicle_identity_and_parts",
         actor.mind().activity.actor->finish( actor.mind().activity, actor );
     }
     SECTION( "a vehicle that moved away is not closed" ) {
-        here.displace_vehicle( *veh, tripoint_rel_ms::east );
+        ccb::domains::maps::displace_vehicle( here,  *veh, tripoint_rel_ms::east );
         REQUIRE_FALSE( here.veh_at( target ) );
         actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK( veh->part( door ).open );
@@ -591,7 +593,7 @@ TEST_CASE( "close_activity_revalidates_vehicle_identity_and_parts",
         door = veh->install_part( here, point_rel_ms::zero, vpart_door );
         REQUIRE( door >= 0 );
         veh->open( here, door );
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         actor.mind().activity.actor->finish( actor.mind().activity, actor );
         CHECK( veh->part( door ).open );
     }

@@ -99,6 +99,11 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 class Creature;
 
@@ -387,7 +392,7 @@ void update_avatar_memory( avatar &u )
                               ( u.mind().activity.id() != ACT_AUTODRIVE &&
                                 static_cast<bool>( u.mind().activity.get_progress_message( u ) ) );
     if( !view_blocked ) {
-        get_map().update_map_memory( u );
+        ccb::domains::maps::update_map_memory( get_map(),  u );
     }
 }
 
@@ -499,7 +504,7 @@ static void monmove( game &g_inst, avatar &u )
 
         // Critters in impassable tiles get pushed away, unless it's not impassable for them
         if( !critter.is_dead() && ( m.impassable( critter_pos ) &&
-                                    !m.get_impassable_field_at( critter_pos ).has_value() ) &&
+                                    !ccb::domains::maps::get_impassable_field_at( m,  critter_pos ).has_value() ) &&
             !critter.can_move_to( critter_pos ) ) {
             dbg( D_ERROR ) << "game:monmove: " << critter.name()
                            << " can't move to its location!  (" << critter_pos.x()
@@ -545,7 +550,7 @@ static void monmove( game &g_inst, avatar &u )
             }
         }
 
-        m.creature_in_field( critter );
+        ccb::domains::maps::creature_in_field( m,  critter );
         if( calendar::once_every( 1_days ) ) {
             if( critter.has_flag( mon_flag_MILKABLE ) ) {
                 critter.refill_udders();
@@ -572,7 +577,7 @@ static void monmove( game &g_inst, avatar &u )
                 break;
             }
             critter.process_triggers();
-            m.creature_in_field( critter );
+            ccb::domains::maps::creature_in_field( m,  critter );
         }
 
         if( !critter.is_dead() && !critter.is_hallucination() &&
@@ -664,7 +669,7 @@ static void monmove( game &g_inst, avatar &u )
         if( guy.is_mounted() ) {
             ccb::domains::character::check_mount_is_spooked( guy );
         }
-        m.creature_in_field( guy );
+        ccb::domains::maps::creature_in_field( m,  guy );
         if( player_controlled ) {
             g_inst.player_controls().process_turn( guy );
         } else if( !guy.has_effect( effect_npc_suspend ) ) {
@@ -914,7 +919,7 @@ bool game::do_turn()
             get_weather().update_weather();
             reset_light_level();
             for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-                here.set_lightmap_cache_dirty( z );
+                ccb::domains::maps::set_lightmap_cache_dirty( here,  z );
             }
             const bool sleeping = u.has_effect( effect_sleep );
             const int moves = u.get_moves();
@@ -1050,7 +1055,7 @@ void game::simulate_turn_prefix()
     // If you're inside a wall or something and haven't been telefragged, let's get you out.
     // In client MP mode the server is authoritative for position.
     if( !cata_mp::is_client_mode() &&
-        ( m.impassable( u.pos_bub() ) && !m.impassable_field_at( u.pos_bub() ) ) &&
+        ( m.impassable( u.pos_bub() ) && !ccb::domains::maps::impassable_field_at( m,  u.pos_bub() ) ) &&
         !m.has_flag( ter_furn_flag::TFLAG_CLIMBABLE, u.pos_bub() ) ) {
         ccb::domains::character::stagger( u );
     }
@@ -1097,7 +1102,7 @@ void game::simulate_turn_prefix()
 
     reset_light_level();
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
-        m.set_lightmap_cache_dirty( z );
+        ccb::domains::maps::set_lightmap_cache_dirty( m,  z );
     }
 
     perhaps_add_random_npc( /* ignore_spawn_timers_and_rates = */ false );
@@ -1150,7 +1155,7 @@ bool game::do_avatar_action_loop()
             while( u.get_moves() > 0 || uquit == QUIT_WATCH ) {
 
                 // handle_action() may cause map updates, creatures to die
-                m.process_falling();
+                ccb::domains::maps::process_falling( m );
                 cleanup_dead();
 
                 mon_info_update();
@@ -1303,9 +1308,9 @@ void game::simulate_turn_suffix()
     scent.update( u.pos_bub(), m );
 
     // We need floor cache before checking falling 'n stuff
-    m.build_floor_caches();
+    ccb::domains::maps::build_floor_caches( m );
 
-    m.process_falling();
+    ccb::domains::maps::process_falling( m );
     auto &session = multiplayer_session();
     if( session.has_regions() ) {
         const map_simulation_regions regions = session.simulation_regions( m );
@@ -1313,12 +1318,12 @@ void game::simulate_turn_suffix()
         for( map &terrain : views ) {
             if( &terrain != &m ) {
                 const swap_map context( terrain );
-                terrain.build_floor_caches();
+                ccb::domains::maps::build_floor_caches( terrain );
             }
         }
-        m.vehmove( views, regions );
-        m.process_fields( scent, regions );
-        m.process_items( &regions );
+        ccb::domains::maps::vehmove( m,  views, regions );
+        ccb::domains::maps::process_fields( m,  scent, regions );
+        ccb::domains::maps::process_items( m,  &regions );
         for( const auto &entry : session.active_regions() ) {
             cata_mp::resident_region &region = entry.get();
             map &terrain = *region.terrain;
@@ -1332,24 +1337,24 @@ void game::simulate_turn_suffix()
                 }
                 region.scent->update( position, terrain );
             }
-            terrain.process_fields( *region.scent, regions );
-            terrain.process_items( &regions );
-            terrain.build_map_cache( terrain.get_abs_sub().z(), true );
+            ccb::domains::maps::process_fields( terrain,  *region.scent, regions );
+            ccb::domains::maps::process_items( terrain,  &regions );
+            ccb::domains::maps::build_map_cache( terrain,  terrain.get_abs_sub().z(), true );
         }
     } else {
-        m.vehmove();
-        m.process_fields();
-        m.process_items();
+        ccb::domains::maps::vehmove( m );
+        ccb::domains::maps::process_fields( m );
+        ccb::domains::maps::process_items( m );
     }
     explosion_handler::process_explosions();
-    m.creature_in_field( u );
+    ccb::domains::maps::creature_in_field( m,  u );
 
     // Apply sounds from previous turn to monster and NPC AI.
     sounds::process_sounds();
     const int levz = m.get_abs_sub().z();
     // Update vision caches for monsters. If this turns out to be expensive,
     // consider a stripped down cache just for monsters.
-    m.build_map_cache( levz, true );
+    ccb::domains::maps::build_map_cache( m,  levz, true );
 
     // Compute zones in original creature order. Optional workers prepare only
     // owned geometry values; no worker reads or mutates a live creature.
@@ -1369,10 +1374,10 @@ void game::simulate_turn_suffix()
         const map_simulation_regions regions = session.simulation_regions( m );
         session.visit_resident_maps( m, [&]( map & terrain ) {
             const swap_map context( terrain );
-            terrain.furniture_terrain_emit_fields( &regions );
+            ccb::domains::maps::furniture_terrain_emit_fields( terrain,  &regions );
         } );
     } else {
-        m.furniture_terrain_emit_fields();
+        ccb::domains::maps::furniture_terrain_emit_fields( m );
     }
     // required after monsters move and fields emit
     mon_info_update();
@@ -1442,7 +1447,7 @@ void game::render_mid_step( avatar &u, map &m, tripoint_bub_ms &last_memorized_p
     // Prepare sight and lighting before calculating visibility. Otherwise a
     // dirty lightmap makes this grid stale before the next input frame rebuilds
     // it again. Skipped frames and intermediate map memory use the same state.
-    m.build_map_cache( u.posz() );
+    ccb::domains::maps::build_map_cache( m,  u.posz() );
     m.update_visibility_cache( u.posz() );
 
     if( !skip_mid_step_render ) {
@@ -1475,7 +1480,7 @@ void game::render_mid_step( avatar &u, map &m, tripoint_bub_ms &last_memorized_p
     // was already memorized at the previous turn's end.
     const tripoint_bub_ms mem_pos = u.pos_bub( m );
     if( mem_pos != last_memorized_pos ) {
-        m.update_map_memory( u );
+        ccb::domains::maps::update_map_memory( m,  u );
         last_memorized_pos = mem_pos;
     }
 }

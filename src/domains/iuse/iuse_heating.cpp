@@ -150,6 +150,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const bionic_id bio_tools( "bio_tools" );
 static const itype_id itype_afs_atompot( "afs_atompot" );
@@ -162,7 +163,7 @@ static const quality_id qual_HOTPLATE( "HOTPLATE" );
 
 std::optional<int> iuse::heat_food( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( get_map().has_nearby_fire( p->pos_bub() ) ) {
+    if( ccb::domains::maps::has_nearby_fire( get_map(),  p->pos_bub() ) ) {
         heat_solid_items( p, it, p->pos_bub() );
         return 0;
     } else if( ccb::domains::character::has_active_bionic( *(p),  bio_tools ) && p->get_power_level() > 10_kJ ) {
@@ -347,7 +348,7 @@ heater find_heater( Character *p, item *it, bool force_use_it )
     if( it->has_flag( flag_PSEUDO ) && it->has_quality( qual_HOTPLATE ) ) {
         pseudo_flag = true;
     }
-    if( here.has_nearby_fire( p->pos_bub( here ) ) && !it->has_quality( qual_HOTPLATE ) ) {
+    if( ccb::domains::maps::has_nearby_fire( here,  p->pos_bub( here ) ) && !it->has_quality( qual_HOTPLATE ) ) {
         p->add_msg_if_player( m_info, _( "You put %1$s on fire to start heating." ), it->tname() );
         return {loc, false, 1, 0, vpt, pseudo_flag};
     } else if( it->has_quality( qual_HOTPLATE ) || force_use_it ) {

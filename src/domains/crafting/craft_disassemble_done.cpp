@@ -113,6 +113,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const itype_id itype_disassembly( "disassembly" );
 static const itype_id itype_plut_cell( "plut_cell" );
@@ -314,7 +315,7 @@ std::vector < item_location > ccb::domains::character::complete_disassemble( Cha
     std::vector < item_location > liquids;
     for( item &value : drop_items ) {
         const bool liquid = value.made_of( phase_id::LIQUID );
-        item &stored = here.add_item_unprocessed( loc, std::move( value ), liquid );
+        item &stored = ccb::domains::maps::add_item_unprocessed( here,  loc, std::move( value ), liquid );
         if( !stored.is_null() ) {
             ( liquid ? liquids : solids ).emplace_back( map_cursor( loc ), &stored );
         }

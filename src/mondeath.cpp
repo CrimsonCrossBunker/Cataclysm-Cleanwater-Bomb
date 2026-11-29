@@ -33,6 +33,8 @@
 #include "value_ptr.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const efftype_id effect_no_ammo( "no_ammo" );
 
@@ -97,12 +99,12 @@ static void scatter_chunks( map *here, const itype_id &chunk_name, int chunk_amt
         for( size_t j = 0; j < traj.size(); j++ ) {
             tarp = traj[j];
             if( one_in( 2 ) && z.bloodType().id() ) {
-                here->add_splatter( z.bloodType(), tarp );
+                ccb::domains::maps::add_splatter( *(here),  z.bloodType(), tarp );
             } else {
-                here->add_splatter( z.gibType(), tarp, rng( 1, j + 1 ) );
+                ccb::domains::maps::add_splatter( *(here),  z.gibType(), tarp, rng( 1, j + 1 ) );
             }
             if( here->impassable( tarp ) ) {
-                here->bash( tarp, distance );
+                ccb::domains::maps::bash( *(here),  tarp, distance );
                 if( here->impassable( tarp ) ) {
                     // Target is obstacle, not destroyed by bashing,
                     // stop trajectory in front of it, if this is the first
@@ -149,8 +151,8 @@ item_location mdeath::splatter( map *here, monster &z )
         }
 
         for( int i = 0; i < number_of_gibs; ++i ) {
-            here->add_splatter( type_gib, random_entry( area ), rng( 1, i + 1 ) );
-            here->add_splatter( type_blood, random_entry( area ) );
+            ccb::domains::maps::add_splatter( *(here),  type_gib, random_entry( area ), rng( 1, i + 1 ) );
+            ccb::domains::maps::add_splatter( *(here),  type_blood, random_entry( area ) );
         }
     }
     // 1% of the weight of the monster is the base, with overflow damage as a multiplier

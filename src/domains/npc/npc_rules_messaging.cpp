@@ -4,6 +4,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const efftype_id effect_sleep( "sleep" );
 static const mfaction_str_id monfaction_bee( "bee" );
@@ -267,7 +268,7 @@ std::function<bool( const tripoint_bub_ms & )> npc::get_path_avoid() const
             doors::can_unlock_door( here, *this, p ) ) {
             return true;
         }
-        if( here.is_open_air( p ) ) {
+        if( ccb::domains::maps::is_open_air( here,  p ) ) {
             return true;
         }
         if( rules.has_flag( ally_rule::hold_the_line ) &&

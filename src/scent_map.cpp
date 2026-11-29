@@ -17,6 +17,8 @@
 #include "map.h"
 #include "point.h"
 #include "profiling.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static constexpr int SCENT_RADIUS = 40;
 
@@ -109,7 +111,7 @@ bool scent_map::inbounds( const tripoint_bub_ms &p ) const
     const int levz = here.get_abs_sub().z();
     const bool scent_map_z_level_inbounds = ( p.z() == levz ) ||
                                             ( std::abs( p.z() - levz ) == SCENT_MAP_Z_REACH &&
-                                                here.valid_move( p, tripoint_bub_ms( p.xy(), levz ), false, true ) );
+                                                ccb::domains::maps::valid_move( here,  p, tripoint_bub_ms( p.xy(), levz ), false, true ) );
     if( !scent_map_z_level_inbounds ) {
         return false;
     }
@@ -162,7 +164,7 @@ void scent_map::update( const tripoint_bub_ms &center, map &m )
     const int diffusivity = 100;
 
     // The new scent flag searching function. Should be wayyy faster than the old one.
-    m.scent_blockers( blocks_scent, reduces_scent, point_bub_ms( scentmap_minx - 1, scentmap_miny - 1 ),
+    ccb::domains::maps::scent_blockers( m,  blocks_scent, reduces_scent, point_bub_ms( scentmap_minx - 1, scentmap_miny - 1 ),
                       point_bub_ms( scentmap_maxx + 1, scentmap_maxy + 1 ) );
     // Sum neighbors in the y direction.  This way, each square gets called 3 times instead of 9
     // times. This cost us an extra loop here, but it also eliminated a loop at the end, so there

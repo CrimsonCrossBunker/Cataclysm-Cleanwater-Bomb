@@ -151,6 +151,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
 
 
 static const bionic_id bio_targeting( "bio_targeting" );
@@ -243,7 +245,7 @@ units::energy ccb::domains::character::consume_ups( Character &char_self,  units
 
     // UPS from nearby map
     if( qty != 0_kJ && radius > 0 ) {
-        qty -= get_map().consume_ups( char_self.pos_bub(), radius, qty );
+        qty -= ccb::domains::maps::consume_ups( get_map(),  char_self.pos_bub(), radius, qty );
     }
 
     return wanted_qty - qty;
@@ -366,7 +368,7 @@ void ccb::domains::character::use_fire( Character &char_self,  const int quantit
     // (home made, military), hotplate, welder in that order.
     // bio_lighter, bio_laser, bio_tools, has_active_bionic("bio_tools"
 
-    if( get_map().has_nearby_fire( char_self.pos_bub() ) ) {
+    if( ccb::domains::maps::has_nearby_fire( get_map(),  char_self.pos_bub() ) ) {
         return;
     }
     if( char_self.cache_has_item_with( flag_FIRE ) ) {

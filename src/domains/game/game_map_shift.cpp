@@ -118,6 +118,9 @@
 #include "weather_type.h"
 #include "worldfactory.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -193,11 +196,11 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     }
     bool controlling_vehicle = player.body_state().controlling_vehicle;
     if( player.body_state().in_vehicle ) {
-        here.unboard_vehicle( player.pos_bub() );
+        ccb::domains::maps::unboard_vehicle( here,  player.pos_bub() );
     }
     std::unique_ptr<vehicle> vehicle_ref;
     if( veh != nullptr ) {
-        vehicle_ref = here.detach_vehicle( veh );
+        vehicle_ref = ccb::domains::maps::detach_vehicle( here,  veh );
     }
     // Make sure we don't mess up savedata if for some reason maps can't be saved
     if( !save_maps() || !save_dimension_data() ) {
@@ -205,9 +208,9 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     }
     player.save_map_memory();
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
-        here.clear_vehicle_list( z );
+        ccb::domains::maps::clear_vehicle_list( here,  z );
     }
-    here.rebuild_vehicle_level_caches();
+    ccb::domains::maps::rebuild_vehicle_level_caches( here );
     // Inputting an empty string to the text input EOC fails
     // so i'm using 'default' as empty/main dimension
     dimension_id previous_dimension = dimension_prefix;
@@ -242,9 +245,9 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
         undo_shift = here.place_vehicle( std::move( vehicle_ref ) );
     }
     // Without this vehicles only load in after walking around a bit
-    here.reset_vehicles_sm_pos();
+    ccb::domains::maps::reset_vehicles_sm_pos( here );
     if( here.veh_at( player.pos_bub() ) ) {
-        here.board_vehicle( player.pos_bub(), &player );
+        ccb::domains::maps::board_vehicle( here,  player.pos_bub(), &player );
         player.body_state().controlling_vehicle = controlling_vehicle;
     }
     if( !place_items.empty() && !undo_shift ) {
@@ -291,7 +294,7 @@ bool game::vertical_shift( const int z_after )
     u.move_to( tripoint_abs_ms( u.pos_abs().xy(), z_after ) );
 
     // Shift the map itself
-    here.vertical_shift( z_after );
+    ccb::domains::maps::vertical_shift( here,  z_after );
 
     vertical_notes( z_before, z_after );
 
@@ -545,7 +548,7 @@ point_rel_sm game::update_map( int &x, int &y, bool z_level_changed )
     for( int zlev = -OVERMAP_DEPTH; zlev <= OVERMAP_HEIGHT; ++zlev ) {
         here.invalidate_map_cache( zlev );
     }
-    here.build_map_cache( here.get_abs_sub().z() );
+    ccb::domains::maps::build_map_cache( here,  here.get_abs_sub().z() );
 
     // Spawn monsters if appropriate
     // This call will generate new monsters in addition to loading, so it's placed after NPC loading

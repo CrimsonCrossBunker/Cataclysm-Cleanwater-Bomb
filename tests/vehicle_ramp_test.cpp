@@ -33,6 +33,8 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const mtype_id pseudo_debug_mon( "pseudo_debug_mon" );
 
@@ -91,7 +93,7 @@ static void clear_game_and_set_ramp( const int transit_x, bool use_ramp, bool up
         }
     }
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 }
 
 TEST_CASE( "vehicle_grab_releases_missing_vehicle_after_stairs", "[vehicle][stairs]" )
@@ -106,7 +108,7 @@ TEST_CASE( "vehicle_grab_releases_missing_vehicle_after_stairs", "[vehicle][stai
     here.ter_set( test_origin, ter_id( "t_stairs_up" ) );
     here.ter_set( test_origin + tripoint::above, ter_id( "t_stairs_down" ) );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 
     // Simulate a vehicle that became unavailable while the map changed z-levels.
     player_character.grab( object_type::VEHICLE, tripoint_rel_ms::east );
@@ -172,7 +174,7 @@ static void ramp_transition_angled( const vproto_id &veh_id, const units::angle 
     if( player_character.pos_bub( here ) != map_starting_point ) {
         return;
     }
-    get_map().board_vehicle( map_starting_point, &player_character );
+    ccb::domains::maps::board_vehicle( get_map(),  map_starting_point, &player_character );
     REQUIRE( player_character.pos_bub( here ) == map_starting_point );
     if( player_character.pos_bub( here ) != map_starting_point ) {
         return;
@@ -180,7 +182,7 @@ static void ramp_transition_angled( const vproto_id &veh_id, const units::angle 
     const int transition_cycle = 3;
     veh.cruise_velocity = 0;
     veh.velocity = 0;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
 
     const int target_velocity = 400;
     veh.cruise_velocity = target_velocity;
@@ -195,14 +197,14 @@ static void ramp_transition_angled( const vproto_id &veh_id, const units::angle 
         CAPTURE( cycles );
         for( const tripoint_abs_ms &checkpt : vpts ) {
             int partnum = 0;
-            vehicle *check_veh = here.veh_at_internal( here.get_bub( checkpt ), partnum );
+            vehicle *check_veh = ccb::domains::maps::veh_at_internal( here,  here.get_bub( checkpt ), partnum );
             CAPTURE( veh_ptr->pos_bub( here ) );
             CAPTURE( veh_ptr->face.dir() );
             CAPTURE( checkpt );
             CHECK( check_veh == veh_ptr );
         }
         vpts.clear();
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
         CHECK( veh.velocity == target_velocity );
         // If the vehicle starts skidding, the effects become random and test is RUINED
         REQUIRE( !veh.skidding );
@@ -235,7 +237,7 @@ static void ramp_transition_angled( const vproto_id &veh_id, const units::angle 
     REQUIRE( vp );
     if( vp ) {
         const int z_change = map_starting_point.z() - player_character.posz();
-        here.unboard_vehicle( *vp, &player_character, false );
+        ccb::domains::maps::unboard_vehicle( here,  *vp, &player_character, false );
         here.ter_set( map_starting_point, ter_id( "t_pavement" ) );
         player_character.setpos( here, map_starting_point );
         if( z_change ) {
@@ -362,7 +364,7 @@ static void level_out( const vproto_id &veh_id, const bool drop_pos )
         }
     }
 
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
     for( vehicle_part *prt : all_parts ) {
         CHECK( veh.abs_part_pos( *prt ).z() == 0 );
     }

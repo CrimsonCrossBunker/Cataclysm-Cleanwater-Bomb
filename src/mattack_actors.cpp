@@ -72,6 +72,9 @@
 #include "weighted_list.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -244,7 +247,7 @@ bool leap_actor::call( monster &z ) const
         }
         bool blocked_path = false;
         // check if monster has a clear path to the proposed point
-        std::vector<tripoint_bub_ms> line = here.find_clear_path( z.pos_bub(), dest );
+        std::vector<tripoint_bub_ms> line = ccb::domains::maps::find_clear_path( here,  z.pos_bub(), dest );
         for( tripoint_bub_ms &i : line ) {
             if( here.impassable( i ) ) {
                 add_msg_debug( debugmode::DF_MATTACK, "Path blocked, candidate discarded" );
@@ -722,7 +725,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
             }
 
             if( foe != nullptr && foe->body_state().in_vehicle ) {
-                here.unboard_vehicle( target_pos );
+                ccb::domains::maps::unboard_vehicle( here,  target_pos );
             }
 
             // Don't try to fall mid pull
@@ -740,7 +743,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
         // This prevents us from being run over by our own vehicle if we're dragged out of it
         if( foe != nullptr && !foe->body_state().in_vehicle &&
             here.veh_at( pt ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
-            here.board_vehicle( pt, foe );
+            ccb::domains::maps::board_vehicle( here,  pt, foe );
         }
         // The monster might drag a target that's not on it's z level
         // So if they leave them on open air, make them fall
@@ -753,7 +756,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
         }
         monster_pos = z.pos_bub( here );
         target_pos = target->pos_bub( here );
-        here.creature_on_trap( *target );
+        ccb::domains::maps::creature_on_trap( here,  *target );
 
         target->add_msg_player_or_npc( msg_type, grab_data.pull_msg_u, grab_data.pull_msg_npc, mon_name,
                                        target->disp_name() );
@@ -823,12 +826,12 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
                 }
                 if( foe != nullptr ) {
                     if( foe->body_state().in_vehicle ) {
-                        here.unboard_vehicle( target_pos );
+                        ccb::domains::maps::unboard_vehicle( here,  target_pos );
                     }
                     foe->setpos( here, zpt );
                     target_pos = zpt;
                     if( !foe->body_state().in_vehicle && here.veh_at( zpt ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
-                        here.board_vehicle( zpt, foe );
+                        ccb::domains::maps::board_vehicle( here,  zpt, foe );
                     }
                 } else {
                     zz->setpos( here, zpt );
@@ -1460,8 +1463,8 @@ bool gun_actor::call( monster &z ) const
                 return false;
             }
             untargeted = true; // no living targets, try to find moving car parts
-            const std::set<tripoint_bub_ms> moving_veh_parts = here
-                .get_moving_vehicle_targets( z, get_max_range() );
+            const std::set<tripoint_bub_ms> moving_veh_parts = ccb::domains::maps::get_moving_vehicle_targets( here
+                ,  z, get_max_range() );
             if( moving_veh_parts.empty() ) {
                 return false;
             }

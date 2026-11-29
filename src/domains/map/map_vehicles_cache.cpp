@@ -17,13 +17,13 @@ static void erase_cached_vehicle_ladders( std::map<tripoint_bub_ms, std::pair<ve
 
 VehicleList map::get_vehicles()
 {
-    if( !zlevels ) {
+    if( !grid_view_.zlevels() ) {
         return get_vehicles( tripoint_bub_ms( 0, 0, abs_sub.z() ),
-                             tripoint_bub_ms( SEEX * my_MAPSIZE, SEEY * my_MAPSIZE, abs_sub.z() ) );
+                             tripoint_bub_ms( SEEX * grid_view_.mapsize(), SEEY * grid_view_.mapsize(), abs_sub.z() ) );
     }
 
     return get_vehicles( tripoint_bub_ms( 0, 0, -OVERMAP_DEPTH ),
-                         tripoint_bub_ms( SEEX * my_MAPSIZE, SEEY * my_MAPSIZE, OVERMAP_HEIGHT ) );
+                         tripoint_bub_ms( SEEX * grid_view_.mapsize(), SEEY * grid_view_.mapsize(), OVERMAP_HEIGHT ) );
 }
 
 
@@ -52,15 +52,15 @@ bool map::place_vehicle( std::unique_ptr<vehicle> &&new_vehicle )
 }
 
 
-vehicle *map::restore_vehicle_snapshot( std::unique_ptr<vehicle> replica,
+vehicle *ccb::domains::maps::restore_vehicle_snapshot( map &map_self,  std::unique_ptr<vehicle> replica,
                                         const tripoint_abs_ms &position, vehicle *previous )
 {
-    if( !replica || !inbounds( position ) ) {
+    if( !replica || !map_self.inbounds( position ) ) {
         return nullptr;
     }
-    const tripoint_bub_ms pos = get_bub( position );
+    const tripoint_bub_ms pos = map_self.get_bub( position );
     point_sm_ms offset;
-    submap *const destination = unsafe_get_submap_at( pos, offset );
+    submap *const destination = map_self.unsafe_get_submap_at( pos, offset );
     if( !destination ) {
         return nullptr;
     }
@@ -68,51 +68,51 @@ vehicle *map::restore_vehicle_snapshot( std::unique_ptr<vehicle> replica,
     replica->pos = offset;
     replica->precalc_mounts( 0, replica->pivot_rotation[0], replica->pivot_anchor[0] );
     if( previous ) {
-        destroy_vehicle( previous );
+        map_self.destroy_vehicle( previous );
     }
     vehicle *const restored = replica.get();
     restored->refresh_active_item_cache();
     destination->ensure_nonuniform();
     destination->vehicles.push_back( std::move( replica ) );
-    invalidate_max_populated_zlev( pos.z() );
-    get_cache( pos.z() ).vehicle_list.insert( restored );
-    add_vehicle_to_cache( restored );
-    on_vehicle_moved( pos.z() );
+    ccb::domains::maps::invalidate_max_populated_zlev( map_self,  pos.z() );
+    map_self.get_cache( pos.z() ).vehicle_list.insert( restored );
+    ccb::domains::maps::add_vehicle_to_cache( map_self,  restored );
+    ccb::domains::maps::on_vehicle_moved( map_self,  pos.z() );
     return restored;
 }
 
 
-void map::rebuild_vehicle_level_caches()
+void ccb::domains::maps::rebuild_vehicle_level_caches( map &map_self )
 {
-    clear_vehicle_level_caches();
+    ccb::domains::maps::clear_vehicle_level_caches( map_self );
 
     for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
         // Cache all vehicles
-        level_cache *ch = get_cache_lazy( gridz );
+        level_cache *ch = map_self.get_cache_lazy( gridz );
 
         if( ch ) {
             for( vehicle * const &elem : ch->vehicle_list ) {
-                cache_vehicle_parts( *elem );
+                ccb::domains::maps::cache_vehicle_parts( map_self,  *elem );
             }
         }
     }
 }
 
 
-void map::add_vehicle_to_cache( vehicle *veh )
+void ccb::domains::maps::add_vehicle_to_cache( map &map_self,  vehicle *veh )
 {
     if( veh == nullptr ) {
         debugmsg( "Tried to add null vehicle to cache" );
         return;
     }
-    cache_vehicle_parts( *veh );
-    refresh_vehicle_in_shared_views( *veh, veh->sm_pos, nullptr );
+    ccb::domains::maps::cache_vehicle_parts( map_self,  *veh );
+    ccb::domains::maps::refresh_vehicle_in_shared_views( map_self,  *veh, veh->sm_pos, nullptr );
 }
 
 
-void map::cache_vehicle_parts( vehicle &veh )
+void ccb::domains::maps::cache_vehicle_parts( map &map_self,  vehicle &veh )
 {
-    erase_cached_vehicle_ladders( cached_veh_ladders, &veh );
+    erase_cached_vehicle_ladders( map_self.cached_veh_ladders, &veh );
 
     std::set<int> occupied_levels;
     // Get parts
@@ -120,97 +120,97 @@ void map::cache_vehicle_parts( vehicle &veh )
         if( vpr.part().removed ) {
             continue;
         }
-        const tripoint_bub_ms p = veh.bub_part_pos( *this, vpr.part() );
-        if( !inbounds_z( p.z() ) ) {
+        const tripoint_bub_ms p = veh.bub_part_pos( map_self, vpr.part() );
+        if( !map_self.inbounds_z( p.z() ) ) {
             continue;
         }
         occupied_levels.insert( p.z() );
-        level_cache &ch = get_cache( p.z() );
+        level_cache &ch = map_self.get_cache( p.z() );
         ch.set_veh_cached_parts( p, veh, static_cast<int>( vpr.part_index() ) );
-        if( inbounds( p ) ) {
+        if( map_self.inbounds( p ) ) {
             ch.set_veh_exists_at( p, true );
-            set_transparency_cache_dirty( p );
+            map_self.set_transparency_cache_dirty( p );
         }
         const int part = veh.avail_part_with_feature( static_cast<int>( vpr.part_index() ),
             VPFLAG_LADDER );
         if( part != -1 ) {
             const vehicle_part &ladder_part = veh.part( part );
             const int length = ladder_part.info().ladder_length();
-            const tripoint_bub_ms ladder_top = veh.bub_part_pos( *this, ladder_part );
+            const tripoint_bub_ms ladder_top = veh.bub_part_pos( map_self, ladder_part );
             for( int dz = 0; dz <= length; ++dz ) {
                 tripoint_bub_ms ladder_pos = ladder_top;
                 ladder_pos.z() -= dz;
-                if( inbounds_z( ladder_pos.z() ) ) {
-                    cached_veh_ladders[ladder_pos] = std::make_pair( &veh, part );
+                if( map_self.inbounds_z( ladder_pos.z() ) ) {
+                    map_self.cached_veh_ladders[ladder_pos] = std::make_pair( &veh, part );
                 }
             }
         }
     }
     for( int level : occupied_levels ) {
-        on_vehicle_moved( level );
+        ccb::domains::maps::on_vehicle_moved( map_self,  level );
     }
 }
 
 
-void map::clear_vehicle_point_from_cache( vehicle *veh, const tripoint_bub_ms &pt )
+void ccb::domains::maps::clear_vehicle_point_from_cache( map &map_self,  vehicle *veh, const tripoint_bub_ms &pt )
 {
     if( veh == nullptr ) {
         debugmsg( "Tried to add null vehicle to cache" );
         return;
     }
 
-    level_cache *ch = get_cache_lazy( pt.z() );
+    level_cache *ch = map_self.get_cache_lazy( pt.z() );
     if( ch ) {
-        if( inbounds( pt ) ) {
+        if( map_self.inbounds( pt ) ) {
             ch->set_veh_exists_at( pt, false );
         }
         ch->clear_veh_from_veh_cached_parts( pt, veh );
     }
-    erase_cached_vehicle_ladders( cached_veh_ladders, veh );
+    erase_cached_vehicle_ladders( map_self.cached_veh_ladders, veh );
 }
 
 
-void map::clear_vehicle_level_caches( )
+void ccb::domains::maps::clear_vehicle_level_caches( map &map_self  )
 {
     for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
-        level_cache *ch = get_cache_lazy( gridz );
+        level_cache *ch = map_self.get_cache_lazy( gridz );
         if( ch ) {
             ch->clear_vehicle_cache();
         }
     }
-    cached_veh_ladders.clear();
+    map_self.cached_veh_ladders.clear();
 }
 
 
-void map::remove_vehicle_from_cache( vehicle *veh, int zmin, int zmax )
+void ccb::domains::maps::remove_vehicle_from_cache( map &map_self,  vehicle *veh, int zmin, int zmax )
 {
-    erase_cached_vehicle_ladders( cached_veh_ladders, veh );
+    erase_cached_vehicle_ladders( map_self.cached_veh_ladders, veh );
     for( int gridz = zmin; gridz <= zmax; gridz++ ) {
-        level_cache *const ch = get_cache_lazy( gridz );
+        level_cache *const ch = map_self.get_cache_lazy( gridz );
         if( ch != nullptr ) {
             ch->vehicle_list.erase( veh );
             ch->zone_vehicles.erase( veh );
         }
-        dirty_vehicle_list.erase( veh );
+        map_self.dirty_vehicle_list.erase( veh );
     }
 }
 
 
-void map::reset_vehicles_sm_pos()
+void ccb::domains::maps::reset_vehicles_sm_pos( map &map_self )
 {
-    int const zmin = zlevels ? -OVERMAP_DEPTH : abs_sub.z();
-    int const zmax = zlevels ? OVERMAP_HEIGHT : abs_sub.z();
+    int const zmin = map_self.supports_zlevels() ? -OVERMAP_DEPTH : map_self.abs_sub.z();
+    int const zmax = map_self.supports_zlevels() ? OVERMAP_HEIGHT : map_self.abs_sub.z();
     for( int z = zmin; z <= zmax; z++ ) {
-        level_cache &ch = get_cache( z );
-        for( int x = 0; x < getmapsize(); x++ ) {
-            for( int y = 0; y < getmapsize(); y++ ) {
+        level_cache &ch = map_self.get_cache( z );
+        for( int x = 0; x < map_self.getmapsize(); x++ ) {
+            for( int y = 0; y < map_self.getmapsize(); y++ ) {
                 tripoint_rel_sm const grid( x, y, z );
-                submap *const sm = get_submap_at_grid( grid );
+                submap *const sm = map_self.get_submap_at_grid( grid );
                 if( sm != nullptr ) {
                     for( auto const &elem : sm->vehicles ) {
                         // This should be redundant.
-                        elem->sm_pos = abs_sub.xy() + grid;
-                        cache_vehicle_parts( *elem );
+                        elem->sm_pos = map_self.abs_sub.xy() + grid;
+                        ccb::domains::maps::cache_vehicle_parts( map_self,  *elem );
                         ccb::internal::map_split::add_vehicle_to_list( ch, &*elem );
                     }
                 }
@@ -220,9 +220,9 @@ void map::reset_vehicles_sm_pos()
 }
 
 
-void map::clear_vehicle_list( const int zlev )
+void ccb::domains::maps::clear_vehicle_list( map &map_self,  const int zlev )
 {
-    auto *ch = get_cache_lazy( zlev );
+    auto *ch = map_self.get_cache_lazy( zlev );
     if( ch ) {
         ch->vehicle_list.clear();
         ch->zone_vehicles.clear();
@@ -230,29 +230,29 @@ void map::clear_vehicle_list( const int zlev )
 }
 
 
-void map::update_vehicle_list( const submap *const to, const int zlev )
+void ccb::domains::maps::update_vehicle_list( map &map_self,  const submap *const to, const int zlev )
 {
     // Update vehicle data
-    level_cache &ch = get_cache( zlev );
+    level_cache &ch = map_self.get_cache( zlev );
     for( const auto &elem : to->vehicles ) {
         ccb::internal::map_split::add_vehicle_to_list( ch, elem.get() );
     }
 }
 
 
-void map::forget_vehicle_projection( vehicle &veh )
+void ccb::domains::maps::forget_vehicle_projection( map &map_self,  vehicle &veh )
 {
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-        if( level_cache *cache = get_cache_lazy( z ); cache && cache->forget_vehicle( veh ) ) {
-            on_vehicle_moved( z );
+        if( level_cache *cache = map_self.get_cache_lazy( z ); cache && cache->forget_vehicle( veh ) ) {
+            ccb::domains::maps::on_vehicle_moved( map_self,  z );
         }
     }
-    erase_cached_vehicle_ladders( cached_veh_ladders, &veh );
-    dirty_vehicle_list.erase( &veh );
+    erase_cached_vehicle_ladders( map_self.cached_veh_ladders, &veh );
+    map_self.dirty_vehicle_list.erase( &veh );
 }
 
 
-void map::refresh_vehicle_in_shared_views( vehicle &veh, const tripoint_abs_sm &old_pos,
+void ccb::domains::maps::refresh_vehicle_in_shared_views( map &map_self,  vehicle &veh, const tripoint_abs_sm &old_pos,
         const submap *old_storage )
 {
     if( !g || !g->multiplayer_session().has_regions() ) {
@@ -262,7 +262,7 @@ void map::refresh_vehicle_in_shared_views( vehicle &veh, const tripoint_abs_sm &
         return view.has_loaded_submap( pos ) ?
                    view.get_submap_at_grid( pos - view.abs_sub.xy() ) : nullptr;
     };
-    const submap *new_storage = submap_at( *this, veh.sm_pos );
+    const submap *new_storage = submap_at( map_self, veh.sm_pos );
     const auto stores_vehicle = [&veh]( const std::unique_ptr<vehicle> &entry ) {
         return entry.get() == &veh;
     };
@@ -275,20 +275,20 @@ void map::refresh_vehicle_in_shared_views( vehicle &veh, const tripoint_abs_sm &
     }
     for( const auto &entry : g->multiplayer_session().active_maps( reality_bubble() ) ) {
         map &view = entry.get();
-        if( &view == this ) {
+        if( &view == (&map_self) ) {
             continue;
         }
         const bool shared_before = old_storage && submap_at( view, old_pos ) == old_storage;
         const bool shared_after = new_storage && submap_at( view, veh.sm_pos ) == new_storage;
         if( shared_before || shared_after ) {
-            const bool needs_cleanup = dirty_vehicle_list.count( &veh ) ||
+            const bool needs_cleanup = map_self.dirty_vehicle_list.count( &veh ) ||
                                        view.dirty_vehicle_list.count( &veh );
-            view.forget_vehicle_projection( veh );
+            ccb::domains::maps::forget_vehicle_projection( view,  veh );
             if( shared_after ) {
                 ccb::internal::map_split::add_vehicle_to_list( view.get_cache( veh.sm_pos.z() ), &veh );
-                view.cache_vehicle_parts( veh );
-                view.on_vehicle_moved( veh.sm_pos.z() );
-                view.invalidate_max_populated_zlev( veh.sm_pos.z() );
+                ccb::domains::maps::cache_vehicle_parts( view,  veh );
+                ccb::domains::maps::on_vehicle_moved( view,  veh.sm_pos.z() );
+                ccb::domains::maps::invalidate_max_populated_zlev( view,  veh.sm_pos.z() );
                 if( needs_cleanup ) {
                     view.dirty_vehicle_list.insert( &veh );
                 }
@@ -298,7 +298,7 @@ void map::refresh_vehicle_in_shared_views( vehicle &veh, const tripoint_abs_sm &
 }
 
 
-std::unique_ptr<vehicle> map::detach_vehicle( vehicle *veh )
+std::unique_ptr<vehicle> ccb::domains::maps::detach_vehicle( map &map_self,  vehicle *veh )
 {
     if( veh == nullptr ) {
         debugmsg( "map::detach_vehicle was passed nullptr" );
@@ -310,30 +310,30 @@ std::unique_ptr<vehicle> map::detach_vehicle( vehicle *veh )
         debugmsg( "detach_vehicle got a vehicle outside allowed z-level range!  name=%s, submap:%s",
                   veh->name, veh->sm_pos.to_string() );
         // Try to fix by moving the vehicle here
-        z = veh->sm_pos.z() = abs_sub.z();
+        z = veh->sm_pos.z() = map_self.abs_sub.z();
     }
 
     // Unboard all passengers before detaching
     for( const vpart_reference &part : veh->get_avail_parts( VPFLAG_BOARDABLE ) ) {
         Character *passenger = part.get_passenger();
         if( passenger ) {
-            unboard_vehicle( part, passenger );
+            ccb::domains::maps::unboard_vehicle( map_self,  part, passenger );
         }
     }
-    veh->invalidate_towing( *this, true );
-    submap *const current_submap = get_submap_at_grid( veh->sm_pos - abs_sub.xy() );
+    veh->invalidate_towing( map_self, true );
+    submap *const current_submap = map_self.get_submap_at_grid( veh->sm_pos - map_self.abs_sub.xy() );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to detach vehicle at %s but the submap is not loaded",
                   veh->sm_pos.to_string() );
         return std::unique_ptr<vehicle>();
     }
 
-    level_cache &ch = get_cache( z );
+    level_cache &ch = map_self.get_cache( z );
     for( size_t i = 0; i < current_submap->vehicles.size(); i++ ) {
         if( current_submap->vehicles[i].get() == veh ) {
             for( const tripoint_abs_ms &pt : veh->get_points() ) {
-                if( inbounds( pt ) ) {
-                    memory_cache_dec_set_dirty( get_bub( pt ), true );
+                if( map_self.inbounds( pt ) ) {
+                    ccb::domains::maps::memory_cache_dec_set_dirty( map_self,  map_self.get_bub( pt ), true );
                 }
                 get_avatar().memorize_clear_decoration( pt, "vp_" );
             }
@@ -341,13 +341,13 @@ std::unique_ptr<vehicle> map::detach_vehicle( vehicle *veh )
             ch.zone_vehicles.erase( veh );
             std::unique_ptr<vehicle> result = std::move( current_submap->vehicles[i] );
             current_submap->vehicles.erase( current_submap->vehicles.begin() + i );
-            refresh_vehicle_in_shared_views( *veh, veh->sm_pos, current_submap );
+            ccb::domains::maps::refresh_vehicle_in_shared_views( map_self,  *veh, veh->sm_pos, current_submap );
             if( veh->tracking_on ) {
                 overmap_buffer.remove_vehicle( veh );
             }
-            dirty_vehicle_list.erase( veh );
-            rebuild_vehicle_level_caches();
-            set_pathfinding_cache_dirty( z );
+            map_self.dirty_vehicle_list.erase( veh );
+            ccb::domains::maps::rebuild_vehicle_level_caches( map_self );
+            map_self.set_pathfinding_cache_dirty( z );
             return result;
         }
     }
@@ -359,25 +359,25 @@ std::unique_ptr<vehicle> map::detach_vehicle( vehicle *veh )
 
 void map::destroy_vehicle( vehicle *veh )
 {
-    detach_vehicle( veh );
+    ccb::domains::maps::detach_vehicle( *this,  veh );
 }
 
 
-void map::on_vehicle_moved( const int smz )
+void ccb::domains::maps::on_vehicle_moved( map &map_self,  const int smz )
 {
-    set_outside_cache_dirty( smz );
-    set_transparency_cache_dirty( smz );
-    set_floor_cache_dirty( smz );
-    set_floor_cache_dirty( smz + 1 );
-    set_pathfinding_cache_dirty( smz );
+    map_self.set_outside_cache_dirty( smz );
+    map_self.set_transparency_cache_dirty( smz );
+    map_self.set_floor_cache_dirty( smz );
+    map_self.set_floor_cache_dirty( smz + 1 );
+    map_self.set_pathfinding_cache_dirty( smz );
 }
 
 
-void map::on_vehicle_opening_changed( vehicle &veh, const tripoint_abs_ms &part )
+void ccb::domains::maps::on_vehicle_opening_changed( map &map_self,  vehicle &veh, const tripoint_abs_ms &part )
 {
-    set_transparency_cache_dirty( veh.sm_pos.z() );
-    set_seen_cache_dirty( get_bub( part ) );
-    refresh_vehicle_in_shared_views( veh, veh.sm_pos, nullptr );
+    map_self.set_transparency_cache_dirty( veh.sm_pos.z() );
+    map_self.set_seen_cache_dirty( map_self.get_bub( part ) );
+    ccb::domains::maps::refresh_vehicle_in_shared_views( map_self,  veh, veh.sm_pos, nullptr );
 }
 
 
@@ -386,9 +386,9 @@ void map::on_vehicle_opening_changed( vehicle &veh, const tripoint_abs_ms &part 
 VehicleList map::get_vehicles( const tripoint_bub_ms &start, const tripoint_bub_ms &end )
 {
     const int chunk_sx = std::max( 0, ( start.x() / SEEX ) - 1 );
-    const int chunk_ex = std::min( my_MAPSIZE - 1, ( end.x() / SEEX ) + 1 );
+    const int chunk_ex = std::min( grid_view_.mapsize() - 1, ( end.x() / SEEX ) + 1 );
     const int chunk_sy = std::max( 0, ( start.y() / SEEY ) - 1 );
-    const int chunk_ey = std::min( my_MAPSIZE - 1, ( end.y() / SEEY ) + 1 );
+    const int chunk_ey = std::min( grid_view_.mapsize() - 1, ( end.y() / SEEY ) + 1 );
     const int chunk_sz = start.z();
     const int chunk_ez = end.z();
     VehicleList vehs;
@@ -430,7 +430,7 @@ optional_vpart_position map::veh_at( const tripoint_bub_ms &p ) const
     }
 
     int part_num = 1;
-    vehicle *const veh = const_cast<map *>( this )->veh_at_internal( p, part_num );
+    vehicle *const veh = ccb::domains::maps::veh_at_internal( *(const_cast<map *>( this )),  p, part_num );
     if( !veh ) {
         return optional_vpart_position( std::nullopt );
     }
@@ -438,10 +438,10 @@ optional_vpart_position map::veh_at( const tripoint_bub_ms &p ) const
 }
 
 
-const vehicle *map::veh_at_internal( const tripoint_bub_ms &p, int &part_num ) const
+const vehicle *ccb::domains::maps::veh_at_internal( const map &map_self,  const tripoint_bub_ms &p, int &part_num )
 {
     // This function is called A LOT. Move as much out of here as possible.
-    const level_cache &ch = get_cache( p.z() );
+    const level_cache &ch = map_self.get_cache( p.z() );
     if( !ch.get_veh_in_active_range() || !ch.get_veh_exists_at( p ) ) {
         part_num = -1;
         return nullptr; // Clear cache indicates no vehicle. This should optimize a great deal.
@@ -460,20 +460,20 @@ const vehicle *map::veh_at_internal( const tripoint_bub_ms &p, int &part_num ) c
 
 
 
-vehicle *map::veh_at_internal( const tripoint_bub_ms &p, int &part_num )
+vehicle *ccb::domains::maps::veh_at_internal( map &map_self,  const tripoint_bub_ms &p, int &part_num )
 {
-    return const_cast<vehicle *>( const_cast<const map *>( this )->veh_at_internal( p, part_num ) );
+    return const_cast<vehicle *>( ccb::domains::maps::veh_at_internal( *(const_cast<const map *>( (&map_self) )),  p, part_num ) );
 }
 
 
-void map::board_vehicle( const tripoint_bub_ms &pos, Character *p )
+void ccb::domains::maps::board_vehicle( map &map_self,  const tripoint_bub_ms &pos, Character *p )
 {
     if( p == nullptr ) {
         debugmsg( "map::board_vehicle: null player" );
         return;
     }
 
-    const std::optional<vpart_reference> vp = veh_at( pos ).part_with_feature( VPFLAG_BOARDABLE,
+    const std::optional<vpart_reference> vp = map_self.veh_at( pos ).part_with_feature( VPFLAG_BOARDABLE,
         true );
     if( !vp ) {
         if( p != nullptr && p->capabilities().requires_prompts &&
@@ -484,28 +484,28 @@ void map::board_vehicle( const tripoint_bub_ms &pos, Character *p )
     }
     if( vp->part().has_flag( vp_flag::passenger_flag ) ) {
         Character *psg = vp->vehicle().get_passenger( vp->part_index() );
-        if( psg == p && p->pos_abs() == get_abs( pos ) ) {
+        if( psg == p && p->pos_abs() == map_self.get_abs( pos ) ) {
             p->body_state().in_vehicle = true;
             return;
         }
         debugmsg( "map::board_vehicle: %s failed to board passenger (%s) is already there",
                   p ? p->get_name() : "<null_boarder>",
                   psg ? psg->get_name() : "<null_passenger>" );
-        unboard_vehicle( pos );
+        ccb::domains::maps::unboard_vehicle( map_self,  pos );
     }
     vp->part().set_flag( vp_flag::passenger_flag );
     vp->part().passenger_id = p->getID();
     vp->vehicle().invalidate_mass();
 
     p->body_state().in_vehicle = true;
-    p->setpos( *this, pos );
+    p->setpos( map_self, pos );
     if( p->capabilities().requires_prompts ) {
         g->update_map( *p );
     }
 }
 
 
-void map::unboard_vehicle( const vpart_reference &vp, Character *passenger, bool dead_passenger )
+void ccb::domains::maps::unboard_vehicle( map &/*map_self*/, const vpart_reference &vp, Character *passenger, bool dead_passenger )
 {
     // Mark the part as un-occupied regardless of whether there's a live passenger here.
     vp.part().remove_flag( vp_flag::passenger_flag );
@@ -529,9 +529,9 @@ void map::unboard_vehicle( const vpart_reference &vp, Character *passenger, bool
 }
 
 
-void map::unboard_vehicle( const tripoint_bub_ms &p, bool dead_passenger )
+void ccb::domains::maps::unboard_vehicle( map &map_self,  const tripoint_bub_ms &p, bool dead_passenger )
 {
-    const std::optional<vpart_reference> vp = veh_at( p ).part_with_feature( VPFLAG_BOARDABLE, false );
+    const std::optional<vpart_reference> vp = map_self.veh_at( p ).part_with_feature( VPFLAG_BOARDABLE, false );
     Character *occupant = get_creature_tracker().creature_at<Character>( p );
     if( !vp ) {
         if( occupant && occupant->body_state().in_vehicle ) {
@@ -547,23 +547,23 @@ void map::unboard_vehicle( const tripoint_bub_ms &p, bool dead_passenger )
     if( !passenger && occupant && occupant->body_state().in_vehicle ) {
         passenger = occupant;
     }
-    unboard_vehicle( *vp, passenger, dead_passenger );
+    ccb::domains::maps::unboard_vehicle( map_self,  *vp, passenger, dead_passenger );
 }
 
 
-void map::level_vehicle( vehicle &veh )
+void ccb::domains::maps::level_vehicle( map &map_self,  vehicle &veh )
 {
     int cnt = 0;
-    while( !veh.level_vehicle( *this ) && cnt < ( 2 * OVERMAP_DEPTH ) ) {
+    while( !veh.level_vehicle( map_self ) && cnt < ( 2 * OVERMAP_DEPTH ) ) {
         cnt++;
     }
 }
 
 
-bool map::displace_water( const tripoint_bub_ms &p )
+bool ccb::domains::maps::displace_water( map &map_self,  const tripoint_bub_ms &p )
 {
     // Check for shallow water
-    if( has_flag_ter( ter_furn_flag::TFLAG_SHALLOW_WATER, p ) ) {
+    if( map_self.has_flag_ter( ter_furn_flag::TFLAG_SHALLOW_WATER, p ) ) {
         int dis_places = 0;
         int sel_place = 0;
         for( int pass = 0; pass < 2; pass++ ) {
@@ -574,19 +574,19 @@ bool map::displace_water( const tripoint_bub_ms &p )
                 sel_place = rng( 0, dis_places - 1 );
                 dis_places = 0;
             }
-            for( const tripoint_bub_ms &temp : points_in_radius( p, 1 ) ) {
+            for( const tripoint_bub_ms &temp : map_self.points_in_radius( p, 1 ) ) {
                 if( temp != p
-                    || impassable_ter_furn( temp )
-                    || has_flag( ter_furn_flag::TFLAG_DEEP_WATER, temp ) ) {
+                    || ccb::domains::maps::impassable_ter_furn( map_self,  temp )
+                    || map_self.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, temp ) ) {
                     continue;
                 }
-                if( has_flag_ter( ter_furn_flag::TFLAG_SHALLOW_WATER, p ) ||
-                    has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, p ) ) {
+                if( map_self.has_flag_ter( ter_furn_flag::TFLAG_SHALLOW_WATER, p ) ||
+                    map_self.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, p ) ) {
                     continue;
                 }
                 if( pass != 0 && dis_places == sel_place ) {
-                    ter_set( temp, ter_t_water_sh );
-                    ter_set( temp, ter_t_dirt );
+                    map_self.ter_set( temp, ter_t_water_sh );
+                    map_self.ter_set( temp, ter_t_dirt );
                     return true;
                 }
 

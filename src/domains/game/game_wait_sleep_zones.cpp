@@ -121,6 +121,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 static const efftype_id effect_gliding( "gliding" );
@@ -322,7 +324,7 @@ std::optional<tripoint_bub_ms> game::find_stairs( const map &mp, int z_after,
             z_after ) ) );
     tripoint_bub_ms omtile_align_end( omtile_align_start + point( omtilesz, omtilesz ) );
 
-    if( !mp.is_open_air( pos ) ) {
+    if( !ccb::domains::maps::is_open_air( mp,  pos ) ) {
         for( const tripoint_bub_ms &dest : mp.points_in_rectangle( omtile_align_start,
                 omtile_align_end ) ) {
             if( rl_dist( pos, dest ) <= best &&
@@ -441,7 +443,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
         return stairs;
     }
 
-    if( who.has_effect( effect_gliding ) && mp.is_open_air( who.pos_bub( mp ) ) ) {
+    if( who.has_effect( effect_gliding ) && ccb::domains::maps::is_open_air( mp,  who.pos_bub( mp ) ) ) {
         if( !lifetime || who.pos_abs() != origin ) {
             return std::nullopt;
         }
@@ -450,7 +452,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
 
     if( movez > 0 ) {
         if( !mp.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, *stairs ) ) {
-            if( mp.has_floor_or_support( *stairs ) ) {
+            if( ccb::domains::maps::has_floor_or_support( mp,  *stairs ) ) {
                 if( !( choices ? choices->allow_one_way : local_input &&
                        ccb::legacy_frontends::menus::confirm_movement_yn(
                            "game::stairs_one_way_up",

@@ -120,6 +120,7 @@
 #include "weather.h"
 #include "zzip.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_world_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -404,15 +405,15 @@ void game::validate_camps()
     map &here = get_map();
     overmapbuffer &omb = overmap_buffer;
 
-    basecamp camp = here.hoist_submap_camp( u.pos_bub() );
+    basecamp camp = ccb::domains::maps::hoist_submap_camp( here,  u.pos_bub() );
     if( camp.is_valid() ) {
         omb.add_camp( camp );
-        here.remove_submap_camp( u.pos_bub() );
+        ccb::domains::maps::remove_submap_camp( here,  u.pos_bub() );
     } else if( camp.camp_omt_pos() != tripoint_abs_omt() ) {
         std::string camp_name = _( "Faction Camp" );
         camp.set_name( camp_name );
         omb.add_camp( camp );
-        here.remove_submap_camp( u.pos_bub() );
+        ccb::domains::maps::remove_submap_camp( here,  u.pos_bub() );
     }
 }
 

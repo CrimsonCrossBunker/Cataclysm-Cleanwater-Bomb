@@ -100,6 +100,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const bionic_id bio_blood_anal( "bio_blood_anal" );
 static const bionic_id bio_cqb( "bio_cqb" );
@@ -497,7 +498,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         const std::optional<tripoint_bub_ms> pnt = choices ?
             std::make_optional( here.get_bub( *choices->target ) ) :
             choose_adjacent( _( "Start a fire where?" ) );
-        if( pnt && here.is_flammable( *pnt ) && !here.get_field( *pnt, fd_fire ) ) {
+        if( pnt && ccb::domains::maps::is_flammable( here,  *pnt ) && !here.get_field( *pnt, fd_fire ) ) {
             add_msg_activate();
             here.add_field( *pnt, fd_fire, 1, 0_turns, true, effect_source( this ) );
             if( !lifetime ) {

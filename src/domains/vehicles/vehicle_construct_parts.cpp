@@ -114,6 +114,9 @@
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -147,18 +150,18 @@ void DefaultRemovePartHandler::removed( map *here, vehicle &veh, const int part 
     }
 
     here->dirty_vehicle_list.insert( &veh );
-    here->clear_vehicle_point_from_cache( &veh, part_pos );
+    ccb::domains::maps::clear_vehicle_point_from_cache( *(here),  &veh, part_pos );
     if( vp.has_fake && vp.fake_part_at >= 0 && vp.fake_part_at < veh.part_count() ) {
         const tripoint_bub_ms fake_pos = veh.bub_part_pos( *here, vp.fake_part_at );
-        here->clear_vehicle_point_from_cache( &veh, fake_pos );
+        ccb::domains::maps::clear_vehicle_point_from_cache( *(here),  &veh, fake_pos );
         if( here->inbounds( fake_pos ) ) {
-            here->memory_cache_dec_set_dirty( fake_pos, true );
+            ccb::domains::maps::memory_cache_dec_set_dirty( *(here),  fake_pos, true );
         }
         player_character.memorize_clear_decoration(
             here->get_abs( fake_pos ), "vp_" + vp.info().id.str() );
     }
-    here->add_vehicle_to_cache( &veh );
-    here->memory_cache_dec_set_dirty( part_pos, true );
+    ccb::domains::maps::add_vehicle_to_cache( *(here),  &veh );
+    ccb::domains::maps::memory_cache_dec_set_dirty( *(here),  part_pos, true );
     player_character.memorize_clear_decoration(
         here->get_abs( part_pos ), "vp_" + vp.info().id.str() );
 }
@@ -426,7 +429,7 @@ bool vehicle::do_remove_part_actual( map *here )
             }
             if( vp.is_real_or_active_fake() ) {
                 const tripoint_bub_ms pt = bub_part_pos( *here, vp );
-                here->clear_vehicle_point_from_cache( this, pt );
+                ccb::domains::maps::clear_vehicle_point_from_cache( *(here),  this, pt );
             }
             it = parts.erase( it );
             changed = true;
@@ -445,7 +448,7 @@ void vehicle::part_removal_cleanup( map &here )
             here.destroy_vehicle( this );
             return;
         } else {
-            here.add_vehicle_to_cache( this );
+            ccb::domains::maps::add_vehicle_to_cache( here,  this );
         }
     }
     shift_if_needed( here );
@@ -672,7 +675,7 @@ void MapgenRemovePartHandler::add_item_or_charges(
                       it.tname(), loc.to_string() );
         }
         tripoint_bub_ms copy = loc;
-        here->clip_to_bounds( copy );
+        ccb::domains::maps::clip_to_bounds( *(here),  copy );
         cata_assert( here->inbounds( copy ) ); // prevent infinite recursion
         add_item_or_charges( here, copy, std::move( it ), false );
         return;

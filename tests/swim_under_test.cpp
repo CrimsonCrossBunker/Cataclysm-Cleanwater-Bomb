@@ -25,6 +25,7 @@
 #include "point.h"
 #include "type_id.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const faction_id faction_your_followers( "your_followers" );
 static const itype_id itype_knife_large( "knife_large" );
@@ -47,11 +48,11 @@ static void reset_caches( int zlev )
     here.invalidate_visibility_cache();
     here.update_visibility_cache( zlev );
     here.invalidate_map_cache( zlev );
-    here.build_map_cache( zlev );
+    ccb::domains::maps::build_map_cache( here,  zlev );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( zlev );
     here.invalidate_map_cache( zlev );
-    here.build_map_cache( zlev );
+    ccb::domains::maps::build_map_cache( here,  zlev );
     ccb::domains::character::recalc_sight_limits( you );
 }
 

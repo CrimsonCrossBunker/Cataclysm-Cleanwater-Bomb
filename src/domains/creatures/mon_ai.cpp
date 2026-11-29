@@ -1,5 +1,8 @@
 #include "mon_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const efftype_id effect_docile( "docile" );
 static const efftype_id effect_pet( "pet" );
@@ -391,7 +394,7 @@ void monster::process_triggers()
             // note using `has_field_at` without bound checks,
             // as points that come from `points_in_radius` are guaranteed to be in bounds
             const int fire_intensity =
-                here.has_field_at( p, false ) ? 5 * here.get_field_intensity( p, fd_fire ) : 0;
+                ccb::domains::maps::has_field_at( here,  p, false ) ? 5 * here.get_field_intensity( p, fd_fire ) : 0;
             ret += fire_intensity;
         }
         return ret;
@@ -566,12 +569,12 @@ void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const in
         if( flies() ) {
             map &here = get_map();
             const tripoint_bub_ms here_bub = pos_bub();
-            const bool grounded = here.has_floor_or_water( here_bub );
+            const bool grounded = ccb::domains::maps::has_floor_or_water( here,  here_bub );
             if( !grounded &&
-                here.valid_move( here_bub, here_bub + tripoint::below, false, true ) ) {
+                ccb::domains::maps::valid_move( here,  here_bub, here_bub + tripoint::below, false, true ) ) {
                 chosen_z = posz() - 1;
             } else if( grounded &&
-                       here.valid_move( here_bub, here_bub + tripoint::above, false, true ) ) {
+                       ccb::domains::maps::valid_move( here,  here_bub, here_bub + tripoint::above, false, true ) ) {
                 chosen_z = posz() + 1;
             }
         }

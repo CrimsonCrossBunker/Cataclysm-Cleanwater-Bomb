@@ -7,30 +7,30 @@
 
 // Note: this is called quite a lot when drawing tiles
 // Console build has the most expensive parts optimized out
-bool map::sees_some_items( const tripoint_bub_ms &p, const Creature &who ) const
+bool ccb::domains::maps::sees_some_items( const map &map_self,  const tripoint_bub_ms &p, const Creature &who )
 {
     // Can only see items if there are any items.
-    return has_items( p ) && could_see_items( p, observer_position( who ) );
+    return map_self.has_items( p ) && ccb::domains::maps::could_see_items( map_self,  p, ccb::domains::maps::observer_position( map_self,  who ) );
 }
 
 
-bool map::sees_some_items( const tripoint_bub_ms &p, const tripoint_bub_ms &from ) const
+bool ccb::domains::maps::sees_some_items( const map &map_self,  const tripoint_bub_ms &p, const tripoint_bub_ms &from )
 {
-    return has_items( p ) && could_see_items( p, from );
+    return map_self.has_items( p ) && ccb::domains::maps::could_see_items( map_self,  p, from );
 }
 
 
-bool map::could_see_items( const tripoint_bub_ms &p, const Creature &who ) const
+bool ccb::domains::maps::could_see_items( const map &map_self,  const tripoint_bub_ms &p, const Creature &who )
 {
-    return could_see_items( p, observer_position( who ) );
+    return ccb::domains::maps::could_see_items( map_self,  p, ccb::domains::maps::observer_position( map_self,  who ) );
 }
 
 
-bool map::could_see_items( const tripoint_bub_ms &p, const tripoint_bub_ms &from ) const
+bool ccb::domains::maps::could_see_items( const map &map_self,  const tripoint_bub_ms &p, const tripoint_bub_ms &from )
 {
     static const std::string container_string( "CONTAINER" );
-    const bool container = has_flag_ter_or_furn( container_string, p );
-    const bool sealed = has_flag_ter_or_furn( ter_furn_flag::TFLAG_SEALED, p );
+    const bool container = map_self.has_flag_ter_or_furn( container_string, p );
+    const bool sealed = map_self.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SEALED, p );
     if( sealed && container ) {
         // never see inside of sealed containers
         return false;
@@ -63,10 +63,10 @@ bool map::has_items( const tripoint_bub_ms &p ) const
 }
 
 
-bool map::only_liquid_in_liquidcont( const tripoint_bub_ms &p )
+bool ccb::domains::maps::only_liquid_in_liquidcont( map &map_self,  const tripoint_bub_ms &p )
 {
-    if( has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, p ) ) {
-        for( const item &it : i_at( p ) ) {
+    if( map_self.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, p ) ) {
+        for( const item &it : map_self.i_at( p ) ) {
             if( it.made_of( phase_id::SOLID ) ) {
                 return false;
             }
@@ -104,7 +104,7 @@ std::list<item> map::use_amount_square( const tripoint_bub_ms &p, const itype_id
 {
     std::list<item> ret;
     // Handle infinite map sources.
-    item water = liquid_from( p );
+    item water = ccb::domains::maps::liquid_from( *this,  p );
     if( water.typeId() == type && water.charges == item::INFINITE_CHARGES ) {
         ret.push_back( water );
         quantity = 0;
@@ -173,7 +173,7 @@ std::list<item> map::use_amount( const std::vector<tripoint_bub_ms> &reachable_p
         }
     }
     for( const tripoint_bub_ms &p : reachable_pts ) {
-        if( accessible_items( p ) ) {
+        if( ccb::domains::maps::accessible_items( *this,  p ) ) {
             std::list<item> tmp = use_amount_square( p, type, quantity, filter );
             ret.splice( ret.end(), tmp );
         }
@@ -186,7 +186,7 @@ std::list<item> map::use_amount( const tripoint_bub_ms &origin, const int range,
                                  const itype_id &type,
                                  int &quantity, const std::function<bool( const item & )> &filter, bool select_ind )
 {
-    const std::vector<tripoint_bub_ms> &reachable_pts = reachable_item_points( origin, range, 1, 100 );
+    const std::vector<tripoint_bub_ms> &reachable_pts = ccb::domains::maps::reachable_item_points( *this,  origin, range, 1, 100 );
     return use_amount( reachable_pts, type, quantity, filter, select_ind );
 }
 
@@ -283,7 +283,7 @@ std::list<item> map::use_charges( const std::vector<tripoint_bub_ms> &reachable_
     // first
     for( const tripoint_bub_ms &p : reachable_pts ) {
         // Handle infinite map sources.
-        item water = liquid_from( p );
+        item water = ccb::domains::maps::liquid_from( *this,  p );
         if( water.typeId() == type && water.charges == item::INFINITE_CHARGES ) {
             water.charges = quantity;
             ret.push_back( water );
@@ -318,7 +318,7 @@ std::list<item> map::use_charges( const std::vector<tripoint_bub_ms> &reachable_
     }
 
     for( const tripoint_bub_ms &p : reachable_pts ) {
-        if( accessible_items( p ) ) {
+        if( ccb::domains::maps::accessible_items( *this,  p ) ) {
             std::list<item> tmp = i_at( p ).use_charges( type, quantity, p, filter, in_tools );
             ret.splice( ret.end(), tmp );
             if( quantity <= 0 ) {
@@ -353,12 +353,12 @@ std::list<item> map::use_charges( const tripoint_bub_ms &origin, const int range
                                   basecamp *bcp, bool in_tools )
 {
     // populate a grid of spots that can be reached
-    const std::vector<tripoint_bub_ms> &reachable_pts = reachable_item_points( origin, range, 1, 100 );
+    const std::vector<tripoint_bub_ms> &reachable_pts = ccb::domains::maps::reachable_item_points( *this,  origin, range, 1, 100 );
     return use_charges( reachable_pts, type, quantity, filter, bcp, in_tools );
 }
 
 
-units::energy map::consume_ups( const std::vector<tripoint_bub_ms> &reachable_pts,
+units::energy ccb::domains::maps::consume_ups( map &map_self,  const std::vector<tripoint_bub_ms> &reachable_pts,
                                 units::energy qty )
 {
     const units::energy wanted_qty = qty;
@@ -366,9 +366,9 @@ units::energy map::consume_ups( const std::vector<tripoint_bub_ms> &reachable_pt
     // populate a grid of spots that can be reached
 
     for( const tripoint_bub_ms &p : reachable_pts ) {
-        if( accessible_items( p ) ) {
+        if( ccb::domains::maps::accessible_items( map_self,  p ) ) {
 
-            map_stack items = i_at( p );
+            map_stack items = map_self.i_at( p );
             for( item &elem : items ) {
                 if( elem.has_flag( flag_IS_UPS ) ) {
                     qty -= ccb::domains::items::energy_consume( elem,  qty, p, nullptr );
@@ -384,19 +384,19 @@ units::energy map::consume_ups( const std::vector<tripoint_bub_ms> &reachable_pt
 }
 
 
-units::energy map::consume_ups( const tripoint_bub_ms &origin, const int range, units::energy qty )
+units::energy ccb::domains::maps::consume_ups( map &map_self,  const tripoint_bub_ms &origin, const int range, units::energy qty )
 {
     // populate a grid of spots that can be reached
-    const std::vector<tripoint_bub_ms> &reachable_pts = reachable_item_points( origin, range, 1, 100 );
-    return consume_ups( reachable_pts, qty );
+    const std::vector<tripoint_bub_ms> &reachable_pts = ccb::domains::maps::reachable_item_points( map_self,  origin, range, 1, 100 );
+    return ccb::domains::maps::consume_ups( map_self,  reachable_pts, qty );
 }
 
 
-std::list<std::pair<tripoint_bub_ms, item *> > map::get_rc_items( const tripoint_bub_ms &p )
+std::list<std::pair<tripoint_bub_ms, item *> > ccb::domains::maps::get_rc_items( map &map_self,  const tripoint_bub_ms &p )
 {
     std::list<std::pair<tripoint_bub_ms, item *> > rc_pairs;
     tripoint_bub_ms pos;
-    pos.z() = abs_sub.z();
+    pos.z() = map_self.abs_sub.z();
     for( pos.x() = 0; pos.x() < MAPSIZE_X; pos.x()++ ) {
         if( p.x() != -1 && p.x() != pos.x() ) {
             continue;
@@ -405,7 +405,7 @@ std::list<std::pair<tripoint_bub_ms, item *> > map::get_rc_items( const tripoint
             if( p.y() != -1 && p.y() != pos.y() ) {
                 continue;
             }
-            map_stack items = i_at( pos );
+            map_stack items = map_self.i_at( pos );
             for( item &elem : items ) {
                 if( elem.has_flag( flag_RADIO_ACTIVATION ) || elem.has_flag( flag_RADIO_CONTAINER ) ) {
                     rc_pairs.emplace_back( pos, &elem );
@@ -418,14 +418,14 @@ std::list<std::pair<tripoint_bub_ms, item *> > map::get_rc_items( const tripoint
 }
 
 
-std::list<item_location> map::get_active_items_in_radius(
+std::list<item_location> ccb::domains::maps::get_active_items_in_radius( map &map_self, 
     const tripoint_bub_ms &center, int radius )
 {
-    return get_active_items_in_radius( center, radius, special_item_type::none );
+    return ccb::domains::maps::get_active_items_in_radius( map_self,  center, radius, special_item_type::none );
 }
 
 
-std::list<item_location> map::get_active_items_in_radius( const tripoint_bub_ms &center, int radius,
+std::list<item_location> ccb::domains::maps::get_active_items_in_radius( map &map_self,  const tripoint_bub_ms &center, int radius,
         special_item_type type )
 {
     std::list<item_location> result;
@@ -435,18 +435,18 @@ std::list<item_location> map::get_active_items_in_radius( const tripoint_bub_ms 
 
     const point_sm_ms ming( std::max( minp.x() / SEEX, 0 ),
                             std::max( minp.y() / SEEY, 0 ) );
-    const point_sm_ms maxg( std::min( maxp.x() / SEEX, my_MAPSIZE - 1 ),
-                            std::min( maxp.y() / SEEY, my_MAPSIZE - 1 ) );
+    const point_sm_ms maxg( std::min( maxp.x() / SEEX, map_self.getmapsize() - 1 ),
+                            std::min( maxp.y() / SEEY, map_self.getmapsize() - 1 ) );
 
-    for( const tripoint_abs_sm &abs_submap_loc : submaps_with_active_items ) {
-        const tripoint_rel_sm submap_loc = ( abs_submap_loc - abs_sub.xy() );
+    for( const tripoint_abs_sm &abs_submap_loc : map_self.indices().submaps_with_active_items ) {
+        const tripoint_rel_sm submap_loc = ( abs_submap_loc - map_self.abs_sub.xy() );
         if( submap_loc.x() < ming.x() || submap_loc.y() < ming.y() ||
             submap_loc.x() > maxg.x() || submap_loc.y() > maxg.y() ) {
             continue;
         }
         const point_bub_ms sm_offset( submap_loc.x() * SEEX, submap_loc.y() * SEEY );
 
-        submap *sm = get_submap_at_grid( submap_loc );
+        submap *sm = map_self.get_submap_at_grid( submap_loc );
         if( sm == nullptr ) {
             debugmsg( "Tried get active items in radius of (%d,%d,%d) but the submap is not loaded",
                       submap_loc.x(), submap_loc.y(), submap_loc.z() );

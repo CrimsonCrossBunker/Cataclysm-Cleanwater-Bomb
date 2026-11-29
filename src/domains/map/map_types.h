@@ -1,0 +1,359 @@
+#pragma once
+#ifndef CATA_SRC_DOMAINS_MAP_MAP_TYPES_H
+#define CATA_SRC_DOMAINS_MAP_MAP_TYPES_H
+
+#include <array>
+#include <bitset>
+#include <cstdint>
+#include <list>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <utility>
+#include <vector>
+
+#include "coordinates.h"
+#include "coords_fwd.h"
+#include "game_constants.h"
+#include "lru_cache.h"
+#include "map_scale_constants.h"
+#include "map_viewpoint.h"
+#include "point.h"
+#include "safe_reference.h"
+#include "type_id.h"
+
+class map;
+class vehicle;
+struct level_cache;
+struct pathfinding_cache;
+
+namespace vision_preparation
+{
+class frame;
+} // namespace vision_preparation
+
+struct wrapped_vehicle {
+    tripoint_bub_ms pos;
+    vehicle *v;
+};
+
+using VehicleList = std::vector<wrapped_vehicle>;
+
+struct visibility_variables {
+    // Is this struct initialized for current z-level
+    bool variables_set = false;
+    bool u_sight_impaired = false;
+    bool u_is_boomered = false;
+    bool visibility_cache_dirty = true;
+    // Cached values for map visibility calculations
+    int g_light_level = 0;
+    int u_clairvoyance = 0;
+    int u_unimpaired_range = 0;
+    float vision_threshold = 0.0f;
+    std::optional<field_type_id> clairvoyance_field;
+    tripoint_bub_ms last_pos;
+    // The observer may request a different level without moving.
+    int last_zlev = 0;
+    // Per-level results share the observer and invalidation lifetime above.
+    std::bitset<OVERMAP_LAYERS> cached_levels;
+};
+
+struct bash_params {
+    // Initial strength
+    const std::map<damage_type_id, int> &strength;
+    // Make a sound?
+    bool silent = false;
+    // Essentially infinite bash strength + some
+    bool destroy = false;
+    // Do we want to bash floor if no furn/wall exists?
+    bool bash_floor = false;
+    /**
+     * Value from 0.0 to 1.0 that affects interpolation between str_min and str_max
+     * At 0.0, the bash is against str_min of targeted objects
+     * This is required for proper "piercing" bashing, so that one strong hit
+     * can destroy a wall and a floor under it rather than only one at a time.
+     */
+    float roll = 0.0f;
+    // Was anything hit?
+    bool did_bash = false;
+    // can we keep damaging this tile (if not destroyed)
+    bool can_bash = false;
+    // Was anything destroyed?
+    bool success = false;
+    // Did we bash furniture, terrain or vehicle
+    bool bashed_solid = false;
+    /*
+     * Are we bashing this location from above?
+     * Used in determining what sort of terrain the location will turn into,
+     * since if we bashed from above and destroyed it, it probably shouldn't
+     * have a roof either.
+    */
+    bool bashing_from_above = false;
+};
+
+/** Draw parameters used by map::drawsq() and similar methods. */
+struct drawsq_params {
+    private:
+        tripoint_bub_ms view_center = tripoint_bub_ms::invalid;
+        ter_str_id ter_override = ter_str_id::NULL_ID();
+        furn_str_id furn_override = furn_str_id::NULL_ID();
+        bool do_highlight = false;
+        bool do_show_items = true;
+        bool do_low_light = false;
+        bool do_bright_light = false;
+        bool do_memorize = false;
+        bool do_output = true;
+
+    public:
+        drawsq_params() = default;
+
+        /**
+         * Highlight the tile. On TILES, draws an overlay; on CURSES, inverts color.
+         * Default: false.
+         */
+        //@{
+        constexpr drawsq_params &highlight( bool v ) {
+            do_highlight = v;
+            return *this;
+        }
+        constexpr bool highlight() const {
+            return do_highlight;
+        }
+        //@}
+
+        /**
+         * Whether to draw items on the tile.
+         * Default: true.
+         */
+        //@{
+        constexpr drawsq_params &show_items( bool v ) {
+            do_show_items = v;
+            return *this;
+        }
+        constexpr bool show_items() const {
+            return do_show_items;
+        }
+        //@}
+
+        /**
+         * Whether tile is low light, and should be drawn with muted color.
+         * Default: false.
+         */
+        //@{
+        constexpr drawsq_params &low_light( bool v ) {
+            do_low_light = v;
+            return *this;
+        }
+        constexpr bool low_light() const {
+            return do_low_light;
+        }
+        //@}
+
+        /**
+         * Whether tile is in bright light. Affects NV overlay, and nothing else.
+         * Default: false;
+         */
+        //@{
+        constexpr drawsq_params &bright_light( bool v ) {
+            do_bright_light = v;
+            return *this;
+        }
+        constexpr bool bright_light() const {
+            return do_bright_light;
+        }
+        //@}
+
+        /**
+         * Whether the tile should be memorized. Used only in map::draw().
+         * Default: false.
+         */
+        //@{
+        constexpr drawsq_params &memorize( bool v ) {
+            do_memorize = v;
+            return *this;
+        }
+        constexpr bool memorize() const {
+            return do_memorize;
+        }
+        //@}
+
+        /**
+         * HACK: Whether the tile should be printed. Used only in map::draw()
+         * as a hack for memorizing off-screen tiles.
+         * Default: true.
+         */
+        //@{
+        constexpr drawsq_params &output( bool v ) {
+            do_output = v;
+            return *this;
+        }
+        constexpr bool output() const {
+            return do_output;
+        }
+        //@}
+
+        /**
+         * Set view center.
+         * Default: uses avatar's current view center.
+         */
+        //@{
+        constexpr drawsq_params &center( const tripoint_bub_ms &p ) {
+            view_center = p;
+            return *this;
+        }
+        constexpr drawsq_params &center_at_avatar() {
+            view_center = tripoint_bub_ms::invalid;
+            return *this;
+        }
+        tripoint_bub_ms center() const;
+        //@}
+
+        /**
+         * Set terrain or furniture override.
+         * Default: no override.
+         */
+        //@{
+        drawsq_params &terrain_override( const ter_str_id &id ) {
+            ter_override = id;
+            return *this;
+        }
+        drawsq_params &furniture_override( const furn_str_id &id ) {
+            furn_override = id;
+            return *this;
+        }
+        const ter_str_id &terrain_override() const;
+        const furn_str_id &furniture_override() const;
+        //@}
+};
+
+namespace ccb::domains::maps
+{
+
+struct apparent_light_info {
+    bool obstructed = false;
+    bool abs_obstructed = false;
+    float apparent_light = 0.0f;
+};
+
+struct MapIndexState {
+    /**
+     * This vector contains an entry for each trap type, it has therefore the same size
+     * as the traplist vector. Each entry contains a list of all point on the map that
+     * contain a trap of that type. The first entry however is always empty as it denotes the
+     * tr_null trap.
+     */
+    std::vector<std::vector<tripoint_bub_ms>> traplocs;
+    /**
+     * Vector of tripoints containing active field-emitting furniture
+     */
+    std::vector<tripoint_bub_ms> field_furn_locs;
+    /**
+     * Vector of tripoints containing active field-emitting terrain
+     */
+    std::vector<tripoint_bub_ms> field_ter_locs;
+    /**
+     * Set of submaps that contain active items in absolute coordinates.
+     */
+    std::set<tripoint_abs_sm> submaps_with_active_items;
+    std::set<tripoint_abs_sm> submaps_with_active_items_dirty;
+};
+
+struct MapCacheState {
+    MapCacheState();
+    ~MapCacheState();
+    MapCacheState( const MapCacheState & ) = delete;
+    MapCacheState &operator=( const MapCacheState & ) = delete;
+    MapCacheState( MapCacheState && ) noexcept;
+    MapCacheState &operator=( MapCacheState && ) noexcept;
+
+    /**
+     * Holds free'd caches because we probably don't have to return the memory to the OS.
+     */
+    static std::list<std::unique_ptr<level_cache>> free_cache_pool;
+    struct level_cache_free {
+        void operator()( level_cache *cache ) const;
+    };
+    static std::unique_ptr<level_cache, level_cache_free> alloc_cache();
+
+    /**
+     * Holds caches for visibility, light, transparency and vehicles
+     */
+    mutable std::array<std::unique_ptr<level_cache, level_cache_free>, OVERMAP_LAYERS> caches;
+    mutable std::array<std::unique_ptr<pathfinding_cache>, OVERMAP_LAYERS> pathfinding_caches;
+
+    // Not serialized: loading, shifting or changing the coordinate context
+    // retires pending owner receipts, including reloads at the same origin.
+    struct context_lifetime {
+        std::optional<safe_reference_anchor> anchor;
+        context_lifetime() = default;
+        context_lifetime( context_lifetime &&other ) noexcept {
+            other.reset();
+        }
+        context_lifetime &operator=( context_lifetime &&other ) noexcept {
+            reset();
+            other.reset();
+            return *this;
+        }
+        void reset() noexcept {
+            anchor.reset();
+        }
+        safe_reference<map> reference_to( map *owner ) {
+            if( !anchor ) {
+                anchor.emplace();
+            }
+            return anchor->reference_to( owner );
+        }
+    };
+    context_lifetime context_lifetime_;
+
+    // Not serialized. A reset map context invalidates every old view handle.
+    uint64_t draw_cache_revision_ = 0;
+    // Invalidate saved route results whenever routing inputs become dirty.
+    uint64_t pathfinding_cache_revision_ = 0;
+    // Owner-thread capture/merge; workers never retain map/cache references.
+    std::unique_ptr<vision_preparation::frame> vision_preparation_;
+    double vision_horizontal_cost_ms_ = 0.0;
+
+    /**
+     * Cache of coordinate pairs recently checked for visibility.
+     */
+    using lru_cache_t = lru_cache<point, char>;
+    mutable lru_cache_t skew_vision_cache;
+    mutable lru_cache_t skew_vision_wo_fields_cache;
+
+    // The observer belongs to this map's seen cache, not to the process.
+    std::optional<std::pair<tripoint_abs_ms, int>> previous_visibility_observer;
+    std::optional<map_viewpoint> viewpoint_;
+
+    struct char_light_state {
+        float light;
+        tripoint_bub_ms pos;
+        bool operator==( const char_light_state &o ) const {
+            return light == o.light && pos == o.pos;
+        }
+        bool operator!=( const char_light_state &o ) const {
+            return !( *this == o );
+        }
+    };
+    // Each map tracks its own light sources. Keep both buffers so unchanged
+    // cache queries do not allocate another temporary snapshot every time.
+    std::vector<char_light_state> cached_char_lights;
+    std::vector<char_light_state> current_char_lights;
+
+    visibility_variables visibility_variables_cache;
+    uint64_t seen_cache_generation = 0;
+
+    // Caches the highest zlevel above which all zlevels are uniform.
+    // !value || value->first != map::abs_sub means cache is invalid.
+    std::optional<std::pair<tripoint_abs_sm, int>> max_populated_zlev;
+
+    bool mapgen_in_progress = false;
+    // This is set for maps loaded in bounds of the main map (g->m).
+    bool _main_requires_cleanup = false;
+    std::optional<bool> _main_cleanup_override;
+};
+
+} // namespace ccb::domains::maps
+
+#endif // CATA_SRC_DOMAINS_MAP_MAP_TYPES_H

@@ -115,6 +115,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );
@@ -633,7 +634,7 @@ item_location place_disassembly_result( Character &who, map &here, item_location
         spill_disassembly_contents( emptied, &contents );
         std::vector < item_location > spilled;
         for( disassembly_extra &content : contents ) {
-            item &stored = here.add_item_unprocessed( position, std::move( content.value ) );
+            item &stored = ccb::domains::maps::add_item_unprocessed( here,  position, std::move( content.value ) );
             if( !stored.is_null() ) {
                 spilled.emplace_back( map_cursor( position ), &stored );
             }
@@ -648,7 +649,7 @@ item_location place_disassembly_result( Character &who, map &here, item_location
                 return source;
             }
             if( liquid ) {
-                here.transfer_item_or_charges( position, liquid, item( *liquid ), who, 1, true );
+                ccb::domains::maps::transfer_item_or_charges( here,  position, liquid, item( *liquid ), who, 1, true );
             }
         }
         if( !continuing() || !source ||
@@ -665,7 +666,7 @@ item_location place_disassembly_result( Character &who, map &here, item_location
         }
     }
     item_location result;
-    here.transfer_item_or_charges( position, source, item( *source ), who, 1, true, &result );
+    ccb::domains::maps::transfer_item_or_charges( here,  position, source, item( *source ), who, 1, true, &result );
     return result ? result : source;
 }
 

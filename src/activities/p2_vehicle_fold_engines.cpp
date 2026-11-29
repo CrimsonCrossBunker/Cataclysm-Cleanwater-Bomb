@@ -28,6 +28,9 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const bionic_id bio_remote( "bio_remote" );
 static const itype_id itype_animal( "animal" );
@@ -79,7 +82,7 @@ static void finish_folded_item_drop( Character &who, item_location result )
     const tripoint_bub_ms position = result.pos_bub( here );
     const item_source source = capture_item_source( who, result );
     const int range = std::max( 1, rl_dist( who.pos_abs(), result.pos_abs() ) );
-    here.update_lum( result, false );
+    ccb::domains::maps::update_lum( here,  result, false );
     const bool consumed = ccb::domains::items::on_drop( *(result),  position, here, &who );
     if( !context || !lifetime || !result ) {
         return;
@@ -88,11 +91,11 @@ static void finish_folded_item_drop( Character &who, item_location result )
     if( current != result ) {
         return;
     }
-    here.update_lum( current, true );
+    ccb::domains::maps::update_lum( here,  current, true );
     if( consumed ) {
         current.remove_item();
     } else {
-        here.make_active( current );
+        ccb::domains::maps::make_active( here,  current );
     }
 }
 
@@ -141,7 +144,7 @@ bool vehicle_folding_activity_actor::fold_vehicle( Character &p, bool check_only
         }
         const int count = source->count();
         const int range = std::max( 1, rl_dist( p.pos_abs(), source.pos_abs() ) );
-        const int dropped = here.transfer_item_or_charges( output, source, *source, p, range );
+        const int dropped = ccb::domains::maps::transfer_item_or_charges( here,  output, source, *source, p, range );
         if( !lifetime || !context || !target_ref ||
             p.mind().activity.identity_generation() != activity_identity || resolve_target( p ) != target ||
             dropped != count ) {
@@ -168,7 +171,7 @@ bool vehicle_folding_activity_actor::fold_vehicle( Character &p, bool check_only
     }
     item_location result( map_cursor( output ), &placed );
     const std::string name = target->name;
-    const std::unique_ptr<vehicle> removed = here.detach_vehicle( target );
+    const std::unique_ptr<vehicle> removed = ccb::domains::maps::detach_vehicle( here,  target );
     if( !removed ) {
         result.remove_item();
         return false;
@@ -294,7 +297,7 @@ bool vehicle_unfolding_activity_actor::unfold_vehicle( Character &p, bool check_
             const optional_vpart_position existing = here.inbounds( position ) ? here.veh_at( position ) :
                 optional_vpart_position( std::nullopt );
             if( !here.inbounds( position ) || ( existing && &existing->vehicle() != &candidate ) ||
-                here.impassable_ter_furn( position ) ||
+                ccb::domains::maps::impassable_ter_furn( here,  position ) ||
                 ( cant_float && here.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, position ) ) ) {
                 p.add_msg_if_player( m_info, _( "There's no room to unfold the %s." ), it.tname() );
                 return false;
@@ -333,7 +336,7 @@ bool vehicle_unfolding_activity_actor::unfold_vehicle( Character &p, bool check_
     }
     veh->name = it.get_var( "vehicle_name" );
     veh->set_owner( p );
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     if( p.capabilities().requires_prompts && it.get_var( "tracking", 0 ) == 1 ) {
         veh->toggle_tracking(); // restore position tracking state
     }
@@ -348,7 +351,7 @@ bool vehicle_unfolding_activity_actor::unfold_vehicle( Character &p, bool check_
     // Publication consumes the detached item before boarding can invoke
     // movement callbacks. Read no vehicle or activity afterwards.
     if( here.veh_at( p.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-        here.board_vehicle( p.pos_bub(), &p );
+        ccb::domains::maps::board_vehicle( here,  p.pos_bub(), &p );
     }
     return true;
 }

@@ -17,6 +17,7 @@
 #include "map.h"
 #include "visitable.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_destruction_ops.h"
 
 namespace craft_reservation
 {
@@ -175,7 +176,7 @@ bool bashing_would_break_reservation( map &here, const Creature &who,
     if( !idx.any_claims() ) {
         return false;
     }
-    if( here.passable_through( p ) || !here.is_bashable( p ) ) {
+    if( here.passable_through( p ) || !ccb::domains::maps::is_bashable( here,  p ) ) {
         return false;
     }
     // Door the character can open is walked through, not broken, so nothing on it is

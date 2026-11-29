@@ -9,10 +9,10 @@ static const ter_str_id ter_t_tree_maple_tapped( "t_tree_maple_tapped" );
 static const ter_str_id ter_t_trunk( "t_trunk" );
 
 
-void map::grow_terrain_plant( const tripoint_bub_ms &p )
+void ccb::domains::maps::grow_terrain_plant( map &map_self,  const tripoint_bub_ms &p )
 {
-    const ter_t &terrain = ter( p ).obj();
-    const terrain_growth_state *const state = get_terrain_growth( p );
+    const ter_t &terrain = map_self.ter( p ).obj();
+    const terrain_growth_state *const state = ccb::domains::maps::get_terrain_growth( map_self,  p );
     if( !terrain.terrain_growth || state == nullptr ) {
         return;
     }
@@ -22,25 +22,25 @@ void map::grow_terrain_plant( const tripoint_bub_ms &p )
     const time_duration effective_elapsed = elapsed * terrain.terrain_growth->growth_multiplier *
                                             crop_growth_speed;
     if( effective_elapsed >= terrain.terrain_growth->growth_time ) {
-        ter_set( p, terrain.terrain_growth->transform );
+        map_self.ter_set( p, terrain.terrain_growth->transform );
     }
 }
 
 
-void map::grow_plant( const tripoint_bub_ms &p )
+void ccb::domains::maps::grow_plant( map &map_self,  const tripoint_bub_ms &p )
 {
-    grow_plant( p, &get_avatar() );
+    ccb::domains::maps::grow_plant( map_self,  p, &get_avatar() );
 }
 
 
-void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
+void ccb::domains::maps::grow_plant( map &map_self,  const tripoint_bub_ms &p, Character *grower )
 {
-    const furn_t &initial_furn = this->furn( p ).obj();
+    const furn_t &initial_furn = map_self.furn( p ).obj();
     if( !initial_furn.has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
         return;
     }
     // Can't use item_stack::only_item() since there might be fertilizer
-    map_stack items = i_at( p );
+    map_stack items = map_self.i_at( p );
     map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
         return it.is_seed();
     } );
@@ -48,7 +48,7 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
     if( seed == items.end() ) {
         // No seed there anymore, we don't know what kind of plant it was.
         // TODO: Fix point types
-        const tripoint_abs_ms ms_pos( get_abs( p ) );
+        const tripoint_abs_ms ms_pos( map_self.get_abs( p ) );
         const tripoint_abs_sm sm_pos = project_to<coords::sm>( ms_pos );
         const oter_id ot = overmap_buffer.ter( project_to<coords::omt>( ms_pos ) );
         dbg( D_ERROR ) << "plant furniture has no seed item.  "
@@ -60,14 +60,14 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
         << ", other items: " << enumerate_as_string( items, []( const item & it ) {
             return it.display_name();
         } );
-        i_clear( p );
+        map_self.i_clear( p );
         // Preserve the base (usually tilled earth) instead of reverting to bare
         // ground, so old saves or corrupted tiles remain farmable rather than
         // instantly requiring new tilling and triggering a planting fetch loop.
         if( initial_furn.plant ) {
-            furn_set( p, initial_furn.plant->base );
+            map_self.furn_set( p, initial_furn.plant->base );
         } else {
-            furn_set( p, furn_str_id::NULL_ID() );
+            map_self.furn_set( p, furn_str_id::NULL_ID() );
         }
         return;
     }
@@ -85,7 +85,7 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
     time_duration effective_growth_time = 0_seconds;
     const int initial_max_water = iexamine::get_plant_max_water( initial_furn );
     if( seed->type->seed->climate && seed->type->seed->get_harvest_stage_idx() > 0 ) {
-        effective_growth_time = update_crop_climate( *this, p, *seed, initial_furn, crop_growth_speed,
+        effective_growth_time = update_crop_climate( map_self, p, *seed, initial_furn, crop_growth_speed,
             crop_water_consumption );
     } else if( initial_max_water > 0 ) {
         const time_point last_check = iexamine::get_plant_last_water_check( *seed );
@@ -98,7 +98,7 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
             // a plant that already visually advanced.
             effective_growth_time = ccb::domains::items::age( *(seed) ) * initial_furn.plant->growth_multiplier *
                                     crop_growth_speed;
-            const int current_stage_idx = iexamine::get_plant_current_stage_idx( *this, p,
+            const int current_stage_idx = iexamine::get_plant_current_stage_idx( map_self, p,
                 growth_stages );
             const time_duration min_effective_for_stage =
                 iexamine::get_plant_stage_threshold( *seed->type->seed, current_stage_idx );
@@ -123,14 +123,14 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
                 int current_water = iexamine::get_plant_water( *seed );
 
                 // Determine starting stage index from current furniture flag.
-                int current_stage_idx = iexamine::get_plant_current_stage_idx( *this, p,
+                int current_stage_idx = iexamine::get_plant_current_stage_idx( map_self, p,
                     growth_stages );
 
                 // Cumulative stage thresholds are precomputed during item finalize.
                 const std::vector<time_duration> &stage_thresholds =
                     seed->type->seed->get_cumulative_stage_thresholds();
 
-                furn_id current_furn_id = furn( p );
+                furn_id current_furn_id = map_self.furn( p );
 
                 for( int day = 0; day < elapsed_days; ++day ) {
                     const furn_t &current_furn = current_furn_id.obj();
@@ -144,8 +144,8 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
                                                                 crop_water_consumption ) );
 
                     // Rainwater collection for outdoor irrigable planters.
-                    if( !this->is_roofed( p ) ) {
-                        const weather_type_id w = current_weather( this->get_abs( p ),
+                    if( !ccb::domains::maps::is_roofed( map_self,  p ) ) {
+                        const weather_type_id w = current_weather( map_self.get_abs( p ),
                             last_check + day * 1_days );
                         const int rain_water = iexamine::rain_water_for_weather( w );
                         if( rain_water > 0 ) {
@@ -203,7 +203,7 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
             // visually advanced before this variable existed.
             effective_growth_time = ccb::domains::items::age( *(seed) ) * initial_furn.plant->growth_multiplier *
                                     crop_growth_speed;
-            const int current_stage_idx = iexamine::get_plant_current_stage_idx( *this, p,
+            const int current_stage_idx = iexamine::get_plant_current_stage_idx( map_self, p,
                 growth_stages );
             const time_duration min_effective_for_stage =
                 iexamine::get_plant_stage_threshold( *seed->type->seed, current_stage_idx );
@@ -225,7 +225,7 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
     time_duration time_to_grow_to_this_stage = 0_seconds;
 
     for( const auto &pair : growth_stages ) {
-        if( has_flag_furn( pair.first.str(), p ) ) {
+        if( map_self.has_flag_furn( pair.first.str(), p ) ) {
             current_stage = pair.first;
         }
         if( effective_growth_time >= time_to_grow_to_this_stage ) {
@@ -282,7 +282,7 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
     if( grower ) {
         lifetime.emplace( *grower );
     }
-    const auto context = get_context_reference();
+    const auto context = map_self.get_context_reference();
     const int64_t original_seed = seed->uid().get_value();
     const itype_id original_type = seed->typeId();
     const auto current_original_seed = [&]() -> item * {
@@ -290,7 +290,7 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
         {
             return nullptr;
         }
-        item *current = iexamine::get_seed_at( *this, p );
+        item *current = iexamine::get_seed_at( map_self, p );
         return current && current->uid().get_value() == original_seed &&
         current->typeId() == original_type ? current : nullptr;
     };
@@ -309,7 +309,7 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
         }
 
         // Refresh the item stack each iteration in case EOCs changed it.
-        items = i_at( p );
+        items = map_self.i_at( p );
 
         // Remove fertilizer if any
         map_stack::iterator fertilizer = std::find_if( items.begin(), items.end(), []( const item & it ) {
@@ -319,14 +319,14 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
             items.erase( fertilizer );
         }
         // spawn appropriate amount of rot_spawn, equivalent to number of times we iterate this loop
-        rotten_item_spawn( *current_seed, tripoint_bub_ms( p ) );
+        ccb::domains::maps::rotten_item_spawn( map_self,  *current_seed, tripoint_bub_ms( p ) );
         current_seed = current_original_seed();
-        if( !current_seed || !furn( p )->plant ) {
+        if( !current_seed || !map_self.furn( p )->plant ) {
             break;
         }
         // Get an updated reference to the furniture each time we go through this loop, to make sure we transform each step in turn
-        const furn_t &current_furn = this->furn( p ).obj();
-        furn_set( p, furn_str_id( current_furn.plant->transform ) );
+        const furn_t &current_furn = map_self.furn( p ).obj();
+        map_self.furn_set( p, furn_str_id( current_furn.plant->transform ) );
 
         // EOCs may move or remove the seed; refresh it after the furniture transform.
         current_seed = current_original_seed();
@@ -337,22 +337,22 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
         const std::string old_stage = growth_stages[old_stage_idx].first.str();
         const std::string new_stage = growth_stages[new_stage_idx].first.str();
 
-        const furn_id advanced_furniture = furn( p );
+        const furn_id advanced_furniture = map_self.furn( p );
         if( grower ) {
             iexamine::run_plant_lifecycle_event(
-                "grow", *grower, *this, p, *current_seed, old_stage, new_stage );
+                "grow", *grower, map_self, p, *current_seed, old_stage, new_stage );
         }
         current_seed = current_original_seed();
-        if( !current_seed || furn( p ) != advanced_furniture ) {
+        if( !current_seed || map_self.furn( p ) != advanced_furniture ) {
             break;
         }
 
         if( grower && mature_stage_idx >= 0 && old_stage_idx < mature_stage_idx &&
             new_stage_idx >= mature_stage_idx ) {
             iexamine::run_plant_lifecycle_event(
-                "mature", *grower, *this, p, *current_seed, old_stage, new_stage );
+                "mature", *grower, map_self, p, *current_seed, old_stage, new_stage );
             current_seed = current_original_seed();
-            if( !current_seed || furn( p ) != advanced_furniture ) {
+            if( !current_seed || map_self.furn( p ) != advanced_furniture ) {
                 break;
             }
         }
@@ -360,28 +360,28 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
         if( grower && overgrown_stage_idx >= 0 && old_stage_idx < overgrown_stage_idx &&
             new_stage_idx >= overgrown_stage_idx ) {
             iexamine::run_plant_lifecycle_event(
-                "overgrow", *grower, *this, p, *current_seed, old_stage, new_stage );
+                "overgrow", *grower, map_self, p, *current_seed, old_stage, new_stage );
         }
     }
 }
 
 
-void map::restock_fruits( const tripoint_bub_ms &p, const time_duration &time_since_last_actualize )
+void ccb::domains::maps::restock_fruits( map &map_self,  const tripoint_bub_ms &p, const time_duration &time_since_last_actualize )
 {
-    const ter_t &ter = this->ter( p ).obj();
+    const ter_t &ter = map_self.ter( p ).obj();
     if( !ter.has_flag( ter_furn_flag::TFLAG_HARVESTED ) ) {
         return; // Already harvestable. Do nothing.
     }
-    if( ter.fruit_climate && has_local_fruit_climate( get_abs( p ) ) ) {
-        const auto ripe = local_fruit_ripe_day( *ter.fruit_climate, get_abs( p ) );
-        if( ripe && local_fruit_is_ripe( *ter.fruit_climate, get_abs( p ), calendar::turn ) ) {
+    if( ter.fruit_climate && has_local_fruit_climate( map_self.get_abs( p ) ) ) {
+        const auto ripe = local_fruit_ripe_day( *ter.fruit_climate, map_self.get_abs( p ) );
+        if( ripe && local_fruit_is_ripe( *ter.fruit_climate, map_self.get_abs( p ), calendar::turn ) ) {
             const time_duration year = calendar::year_length();
             const double days = regional_climate::model_year_days;
             const time_duration opening = year * ( *ripe / days );
             const time_duration since_opening = ( time_past_new_year( calendar::turn ) - opening +
                                                   2 * year ) % year;
             if( time_since_last_actualize > since_opening ) {
-                ter_set( p, ter.transforms_into );
+                map_self.ter_set( p, ter.transforms_into );
             }
         }
         return;
@@ -390,18 +390,18 @@ void map::restock_fruits( const tripoint_bub_ms &p, const time_duration &time_si
     const time_point last_touched = calendar::turn - time_since_last_actualize;
     if( season_of_year( calendar::turn ) != season_of_year( last_touched ) ||
         time_since_last_actualize >= calendar::season_length() ) {
-        ter_set( p, ter.transforms_into );
+        map_self.ter_set( p, ter.transforms_into );
     }
 }
 
 
-void map::produce_sap( const tripoint_bub_ms &p, const time_duration &time_since_last_actualize )
+void ccb::domains::maps::produce_sap( map &map_self,  const tripoint_bub_ms &p, const time_duration &time_since_last_actualize )
 {
     if( time_since_last_actualize <= 0_turns ) {
         return;
     }
 
-    if( !( ter( p ) == ter_t_tree_maple_tapped ) ) {
+    if( !( map_self.ter( p ) == ter_t_tree_maple_tapped ) ) {
         return;
     }
 
@@ -472,7 +472,7 @@ void map::produce_sap( const tripoint_bub_ms &p, const time_duration &time_since
     sap.charges = new_charges;
 
     // Is there a proper container?
-    map_stack items = i_at( p );
+    map_stack items = map_self.i_at( p );
     for( item &it : items ) {
         if( ccb::domains::items::will_spill( it ) || ccb::domains::items::is_watertight_container( it ) ) {
             const int capacity = ccb::domains::items::get_remaining_capacity_for_liquid( it,  sap, true );
@@ -491,24 +491,24 @@ void map::produce_sap( const tripoint_bub_ms &p, const time_duration &time_since
 }
 
 
-void map::cut_down_tree( tripoint_bub_ms p, point_rel_ms dir )
+void ccb::domains::maps::cut_down_tree( map &map_self,  tripoint_bub_ms p, point_rel_ms dir )
 {
-    if( !zlevels ) {
+    if( !map_self.supports_zlevels() ) {
         debugmsg( "Call to cut_down_tree from a map that doesn't support zlevels." );
         return;
     }
 
-    if( !ter( p ).obj().has_flag( ter_furn_flag::TFLAG_TREE ) ) {
+    if( !map_self.ter( p ).obj().has_flag( ter_furn_flag::TFLAG_TREE ) ) {
         debugmsg( "Call to cut_down_tree on a tile that doesn't contain a tree." );
         return;
     }
 
-    if( ter( p ).obj().has_flag( ter_furn_flag::TFLAG_NO_STUMP ) ) {
-        bash( p, 999, false, false, true );
+    if( map_self.ter( p ).obj().has_flag( ter_furn_flag::TFLAG_NO_STUMP ) ) {
+        ccb::domains::maps::bash( map_self,  p, 999, false, false, true );
         // Bashable fields are handled before terrain and prevent the terrain
         // from being bashed.  Retry if the tree survived the first bash.
-        if( ter( p ).obj().has_flag( ter_furn_flag::TFLAG_TREE ) ) {
-            bash( p, 999, false, false, true );
+        if( map_self.ter( p ).obj().has_flag( ter_furn_flag::TFLAG_TREE ) ) {
+            ccb::domains::maps::bash( map_self,  p, 999, false, false, true );
         }
         return;
     }
@@ -521,16 +521,16 @@ void map::cut_down_tree( tripoint_bub_ms p, point_rel_ms dir )
     const int bash_strength = 79; // arbitrary bash strength, not enough to ever destroy concrete wall
     const int bash_attempts = 1;
     for( tripoint_bub_ms &elem : tree ) {
-        const ter_id original_terrain_at = ter( elem.xy() );
+        const ter_id original_terrain_at = map_self.ter( elem.xy() );
         bool did_bash_this_loop = false;
         if( !shattered_tree ) {
             // if this terrain is open, it's fine if we don't bash it.
-            const bool open_ground = has_flag( ter_furn_flag::TFLAG_FLAT, elem );
+            const bool open_ground = map_self.has_flag( ter_furn_flag::TFLAG_FLAT, elem );
             did_bash_this_loop = true;
-            batter( elem, bash_strength, bash_attempts );
-            const bool smashed_thru = ter( elem.xy() ) != original_terrain_at;
-            if( ( open_ground || smashed_thru ) && passable( elem.xy() ) ) {
-                ter_set( elem, ter_t_trunk ); // effectively continues, no further execution this loop.
+            ccb::domains::maps::batter( map_self,  elem, bash_strength, bash_attempts );
+            const bool smashed_thru = map_self.ter( elem.xy() ) != original_terrain_at;
+            if( ( open_ground || smashed_thru ) && map_self.passable( elem.xy() ) ) {
+                map_self.ter_set( elem, ter_t_trunk ); // effectively continues, no further execution this loop.
                 continue;                     // but just to be sure :)
             } else {
                 shattered_tree = true;
@@ -542,13 +542,13 @@ void map::cut_down_tree( tripoint_bub_ms p, point_rel_ms dir )
             // We bash the terrain normally once, and we pretend the trunk itself was bashed by spawning its bash results.
             // But we never set the trunk terrain, because a lower part of the trunk was destroyed.
             if( !did_bash_this_loop ) {
-                batter( elem, bash_strength, bash_attempts );
+                ccb::domains::maps::batter( map_self,  elem, bash_strength, bash_attempts );
             }
             // safety: trunk might not have bash data! It does right now, but maybe we remove that in the future(??)
             if( ter_t_trunk->bash ) {
-                spawn_items( elem, item_group::items_from( ter_t_trunk->bash->drop_group, calendar::turn ) );
+                map_self.spawn_items( elem, item_group::items_from( ter_t_trunk->bash->drop_group, calendar::turn ) );
             }
         }
     }
-    ter_set( p, ter_t_stump );
+    map_self.ter_set( p, ter_t_stump );
 }

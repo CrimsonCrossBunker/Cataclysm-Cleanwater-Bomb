@@ -1,4 +1,5 @@
 #include "mon_internal.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const ammo_effect_str_id ammo_effect_NO_OVERSHOOT( "NO_OVERSHOOT" );
 static const damage_type_id damage_stab( "stab" );
@@ -392,7 +393,7 @@ bool mattack::dogthing( monster *z )
     add_msg( _( "The %s's head explodes in a mass of roiling tentacles!" ),
              z->name() );
 
-    here.add_splash( z->bloodType(), z->pos_bub(), 2, 3 );
+    ccb::domains::maps::add_splash( here,  z->bloodType(), z->pos_bub(), 2, 3 );
 
     z->friendly = 0;
     z->poly( mon_headless_dog_thing );

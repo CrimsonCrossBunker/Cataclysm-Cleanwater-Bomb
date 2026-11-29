@@ -61,6 +61,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const ammotype ammo_45( "45" );
 static const ammotype ammo_test_9mm( "test_9mm" );
@@ -3019,7 +3020,7 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
             u.set_moves( 100 );
             liquid_handler::perform_liquid_transfer( *jug_w_water->all_items_top().front(), nullptr,
                     nullptr, -1, nullptr, liquid_target, false );
-            m.make_active( jug_w_water );
+            ccb::domains::maps::make_active( m,  jug_w_water );
             CHECK( jug_w_water->only_item().charges == 0 );
             jug_w_water->remove_item( jug_w_water->only_item() );
             THEN( "liquid fills one of the worn container's pockets, none left over" ) {
@@ -3043,7 +3044,7 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
             u.set_moves( 100 );
             liquid_handler::perform_liquid_transfer( *jug_w_water->all_items_top().front(), nullptr,
                     nullptr, -1, nullptr, liquid_target, false );
-            m.make_active( jug_w_water );
+            ccb::domains::maps::make_active( m,  jug_w_water );
             CHECK( jug_w_water->only_item().charges == 0 );
             jug_w_water->remove_item( jug_w_water->only_item() );
             THEN( "liquid fills one of the worn container's pockets, none left over" ) {
@@ -3503,7 +3504,7 @@ TEST_CASE( "auto_whitelist", "[item][pocket][item_spawn]" )
         REQUIRE( ccb::domains::items::has_rotten_away( spawned_w_modifier->only_item() ) );
         ccb::domains::items::set_last_temp_check( spawned_w_modifier->only_item(),  calendar::turn_zero );
         calendar::turn += 15_minutes;
-        get_map().process_items();
+        ccb::domains::maps::process_items( get_map() );
         REQUIRE( ccb::domains::items::empty_container( *(spawned_w_modifier) ) );
         check_whitelist( *spawned_w_modifier, edited, id );
     }

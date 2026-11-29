@@ -97,6 +97,9 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_beartrap( "beartrap" );
@@ -383,9 +386,9 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
         }
     }
     if( technique.grapple_action != "hold" &&
-        ( here.impassable( retreat ) || !here.has_floor_or_support( retreat ) ||
+        ( here.impassable( retreat ) || !ccb::domains::maps::has_floor_or_support( here,  retreat ) ||
           get_creature_tracker().creature_at( retreat, true ) ||
-          !here.valid_move( attacker.pos_bub(), retreat, false, true ) ||
+          !ccb::domains::maps::valid_move( here,  attacker.pos_bub(), retreat, false, true ) ||
           here.veh_at( retreat ) || here.veh_at( attacker.pos_bub() ) ||
           here.veh_at( victim->pos_bub() ) ||
           ( technique.grapple_action == "drag" &&
@@ -426,8 +429,8 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
         attacker.setpos( here, retreat );
         ccb::domains::character::set_underwater( attacker,  false );
         victim->setpos( here, previous );
-        here.creature_on_trap( attacker );
-        here.creature_on_trap( *victim );
+        ccb::domains::maps::creature_on_trap( here,  attacker );
+        ccb::domains::maps::creature_on_trap( here,  *victim );
         attacker.add_msg_player_or_npc( _( "You step back, dragging %s with you!" ),
                                         _( "<npcname> steps back, dragging %s along!" ), victim->disp_name() );
     } else {
@@ -438,7 +441,7 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
         victim->deal_damage( &attacker, bodypart_id( "torso" ), damage_instance( damage_bash,
                 plan.damage ) );
         victim->check_dead_state( &here );
-        here.creature_on_trap( *victim );
+        ccb::domains::maps::creature_on_trap( here,  *victim );
         attacker.add_msg_player_or_npc( _( "You throw %s to the ground!" ),
                                         _( "<npcname> throws %s to the ground!" ), victim->disp_name() );
     }
@@ -507,7 +510,7 @@ bool ccb::domains::character::use_active_technique( Character &char_self,  const
     ccb::domains::character::start_technique_cooldown( char_self,  technique );
     char_self.add_msg_if_player( m_info, _( "You perform %s." ), technique->name.translated() );
     if( plan->bash_power > 0 ) {
-        get_map().bash( position, plan->bash_power );
+        ccb::domains::maps::bash( get_map(),  position, plan->bash_power );
     }
     return true;
 }

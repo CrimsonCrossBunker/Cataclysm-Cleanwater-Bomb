@@ -21,6 +21,7 @@
 #include "string_formatter.h"
 #include "trap.h"
 #include "type_id.h"
+#include "domains/map/map_world_ops.h"
 
 size_t mapgen_function_json_base::calc_index( const point_rel_ms &p ) const
 {
@@ -506,7 +507,7 @@ void mapgen_function_json::generate( mapgendata &md )
     auto do_predecessor_mapgen = [&]( mapgendata & predecessor_md ) {
         const std::optional<ter_str_id> uniform_ter = predecessor_md.terrain_type()->get_uniform_terrain();
         if( uniform_ter ) {
-            m->draw_fill_background( *uniform_ter );
+            ccb::domains::maps::draw_fill_background( *(m),  *uniform_ter );
         } else {
             const std::string function_key = predecessor_md.terrain_type()->get_mapgen_id();
             bool success = run_mapgen_func( function_key, predecessor_md );
@@ -532,10 +533,10 @@ void mapgen_function_json::generate( mapgendata &md )
     }
 
     const int rot = rotation.get() % 4;
-    m->rotate( 4 - rot );
+    ccb::domains::maps::rotate( *(m),  4 - rot );
 
     if( ter.is_rotatable() || ter.is_linear() ) {
-        m->rotate( ( -ter.get_rotation() + 4 ) % 4 );
+        ccb::domains::maps::rotate( *(m),  ( -ter.get_rotation() + 4 ) % 4 );
     }
 
     mapgendata md_with_params( md, get_args( md, mapgen_parameter_scope::omt ), flags_ );
@@ -543,7 +544,7 @@ void mapgen_function_json::generate( mapgendata &md )
     if( fill_ter ) {
         const ter_id chosen_fill_ter = fill_ter->get( md_with_params );
         if( chosen_fill_ter != t_null ) {
-            m->draw_fill_background( chosen_fill_ter );
+            ccb::domains::maps::draw_fill_background( *(m),  chosen_fill_ter );
         } else {
             debugmsg( "fill_ter resolved to t_null" );
         }
@@ -552,10 +553,10 @@ void mapgen_function_json::generate( mapgendata &md )
     ccb::internal::mapgen_split::apply_mapgen_in_phases(
         md_with_params, setmap_points, objects, tripoint_rel_ms::zero, context_ );
 
-    m->rotate( rot );
+    ccb::domains::maps::rotate( *(m),  rot );
 
     if( ter.is_rotatable() || ter.is_linear() ) {
-        m->rotate( ter.get_rotation() );
+        ccb::domains::maps::rotate( *(m),  ter.get_rotation() );
     }
     set_queued_points();
 }

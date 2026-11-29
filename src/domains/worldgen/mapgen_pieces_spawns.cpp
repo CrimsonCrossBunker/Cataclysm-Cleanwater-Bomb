@@ -34,6 +34,7 @@
 #include "vehicle.h"
 #include "vehicle_group.h"
 #include "vpart_position.h"
+#include "domains/map/map_vehicle_ops.h"
 
 namespace
 {
@@ -421,7 +422,7 @@ class jmapgen_remove_vehicles : public jmapgen_piece
             for( const tripoint_bub_ms &p : range ) {
                 optional_vpart_position vp = dat.m.veh_at( p );
                 if( vp && ( vehicles_to_remove.empty() || is_in_vehicles_to_remove( vp->vehicle().type ) ) ) {
-                    reality_bubble().remove_vehicle_from_cache( &vp->vehicle(), start.z(), end.z() );
+                    ccb::domains::maps::remove_vehicle_from_cache( reality_bubble(),  &vp->vehicle(), start.z(), end.z() );
                     dat.m.destroy_vehicle( &vp->vehicle() );
                 }
             }
@@ -487,7 +488,7 @@ class jmapgen_remove_all : public jmapgen_piece
                     map &bubble_map = reality_bubble();
 
                     if( bubble_map.inbounds( dat.m.get_abs( start ) ) ) {
-                        bubble_map.remove_vehicle_from_cache( &vp->vehicle(), start.z(), end.z() );
+                        ccb::domains::maps::remove_vehicle_from_cache( bubble_map,  &vp->vehicle(), start.z(), end.z() );
                     }
                     dat.m.destroy_vehicle( &vp->vehicle() );
                 }

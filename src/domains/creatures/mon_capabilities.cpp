@@ -1,4 +1,5 @@
 #include "mon_internal.h"
+#include "domains/map/map_destruction_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -590,7 +591,7 @@ std::function<bool( const tripoint_bub_ms & )> monster::get_path_avoid() const
     return [this]( const tripoint_bub_ms & p ) {
         map &here = get_map();
         // If we can't move there and can't bash it, don't path through it.
-        if( !can_move_to( p ) && ( !type->bash_skill.empty() || !here.is_bashable( p ) ) ) {
+        if( !can_move_to( p ) && ( !type->bash_skill.empty() || !ccb::domains::maps::is_bashable( here,  p ) ) ) {
             return true;
         }
 

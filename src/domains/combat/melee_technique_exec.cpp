@@ -98,6 +98,8 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_amigara( "amigara" );
@@ -146,7 +148,7 @@ ccb::domains::character::evaluate_technique( const Character &char_self,  const 
     }
 
     // skip wall adjacent techniques if not next to a wall
-    if( tec_id->wall_adjacent && !get_map().is_wall_adjacent( char_self.pos_bub() ) ) {
+    if( tec_id->wall_adjacent && !ccb::domains::maps::is_wall_adjacent( get_map(),  char_self.pos_bub() ) ) {
         add_msg_debug( debugmode::DF_MELEE, "No adjacent walls found, attack discarded" );
         return std::nullopt;
     }
@@ -528,7 +530,7 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
         }
 
         if( target_char && target_char->body_state().in_vehicle ) {
-            here.unboard_vehicle( prev_pos );
+            ccb::domains::maps::unboard_vehicle( here,  prev_pos );
         }
 
         // This technique makes the player follow into the tile the target was knocked from

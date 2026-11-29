@@ -111,6 +111,7 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/map/map_vehicle_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -498,7 +499,7 @@ void vehicle::shift_parts( map &here, const point_rel_ms &delta )
     pivot_anchor[0] -= delta.raw();
     refresh( );
     //Need to also update the map after this
-    here.rebuild_vehicle_level_caches();
+    ccb::domains::maps::rebuild_vehicle_level_caches( here );
 }
 
 /**
@@ -658,7 +659,7 @@ std::set < int > vehicle::advance_precalc_mounts( const point_sm_ms &new_pos,
     for( vehicle_part &prt : parts ) {
         index += 1;
         if( prt.is_real_or_active_fake() ) {
-            here->clear_vehicle_point_from_cache( this, src + prt.precalc[0] );
+            ccb::domains::maps::clear_vehicle_point_from_cache( *(here),  this, src + prt.precalc[0] );
         }
         // no parts means this is a normal horizontal or vertical move
         if( parts_to_move.empty() ) {

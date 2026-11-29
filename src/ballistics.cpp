@@ -50,6 +50,9 @@
 #include "legacy_frontends/tileset_bridge.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );
@@ -499,7 +502,7 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
     }
 
     //Use find clear path to draw the trajectory with optimal initial tile offsets.
-    trajectory = here->find_clear_path( source, target );
+    trajectory = ccb::domains::maps::find_clear_path( *(here),  source, target );
 
     add_msg_debug( debugmode::DF_RANGED,
                    "missed_by_tiles: %.2f; missed_by: %.2f; target (orig/hit): %s/%s",
@@ -559,7 +562,7 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                     target_c.x() = source.x() + sgn( dx );
                     target_c.y() = source.y() + sgn( dy );
                 }
-                t_copy = here->find_clear_path( first_p, target_c );
+                t_copy = ccb::domains::maps::find_clear_path( *(here),  first_p, target_c );
                 // point-blank tile should be the same
                 t_copy.insert( t_copy.begin(), first_p );
                 t_copy.insert( t_copy.begin(), source );
@@ -618,7 +621,7 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                 }
                 // We only stop the bullet if there are two floors in a row
                 // this allow the shooter to shoot adjacent enemies from rooftops.
-                if( here->has_floor_or_water( floor1 ) && here->has_floor_or_water( floor2 ) ) {
+                if( ccb::domains::maps::has_floor_or_water( *(here),  floor1 ) && ccb::domains::maps::has_floor_or_water( *(here),  floor2 ) ) {
                     // Currently strictly no shooting through floor
                     // TODO: Bash the floor
                     tp = prev_point;
@@ -708,7 +711,7 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                 if( critter->is_underwater() &&
                     here->has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, critter->pos_bub() ) &&
                     !here->has_flag( ter_furn_flag::TFLAG_THIN_ICE, critter->pos_bub() ) ) {
-                    double it = here->shoot( tp, proj, !no_item_damage && tp == target_c );
+                    double it = ccb::domains::maps::shoot( *(here),  tp, proj, !no_item_damage && tp == target_c );
                     if( it > 0 ) {
                         if( proj.count > 1 ) {
                             proj.shot_impact.mult_damage( it );
@@ -753,7 +756,7 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                         const size_t bt_len = blood_trail_len( attack.dealt_dam.total_damage() );
                         if( bt_len > 0 ) {
                             const tripoint_bub_ms &dest = move_along_line( tp, t_copy, bt_len );
-                            here->add_splatter_trail( blood_type, tp, dest );
+                            ccb::domains::maps::add_splatter_trail( *(here),  blood_type, tp, dest );
                         }
                     }
                     // TODO: Refine to account for overlapping maps
@@ -780,7 +783,7 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
             } else if( in_veh != nullptr && veh_pointer_or_null( here->veh_at( tp ) ) == in_veh ) {
                 // Don't do anything, especially don't call map::shoot as this would damage the vehicle
             } else {
-                double it = here->shoot( tp, proj, !no_item_damage && tp == target_c );
+                double it = ccb::domains::maps::shoot( *(here),  tp, proj, !no_item_damage && tp == target_c );
                 if( it > 0 ) {
                     // even if it's a shot, as we will never use impact after point-blank,
                     // we should always tweak shot_impact instead of impact.

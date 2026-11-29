@@ -16,6 +16,8 @@
 #include "vehicle.h"
 #include "mapdata.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const flag_id json_flag_PSEUDO( "PSEUDO" );
 static const zone_type_id zone_type_CAMP_STORAGE( "CAMP_STORAGE" );
@@ -228,7 +230,7 @@ std::list<item> basecamp::use_charges( const itype_id &fake_id, int &quantity )
 void basecamp::form_storage_zones( map &here, const tripoint_abs_ms &abspos )
 {
     zone_manager &mgr = zone_manager::get_manager();
-    if( here.check_vehicle_zones( here.get_abs_sub().z() ) ) {
+    if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {
         mgr.cache_vzones();
     }
     // NPC camps may never have had bb_pos registered
@@ -271,7 +273,7 @@ void basecamp::form_crafting_inventory( map &target_map )
     _inv.clear();
     zone_manager &mgr = zone_manager::get_manager();
     map &here = get_map();
-    if( here.check_vehicle_zones( here.get_abs_sub().z() ) ) {
+    if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {
         mgr.cache_vzones();
     }
     if( !src_set.empty() ) {
@@ -295,7 +297,7 @@ void basecamp::form_crafting_inventory( map &target_map )
 
     for( const tripoint_abs_ms &abs_ms_pt : src_set ) {
         const tripoint_bub_ms &pt = target_map.get_bub( abs_ms_pt );
-        if( target_map.accessible_items( pt ) ) {
+        if( ccb::domains::maps::accessible_items( target_map,  pt ) ) {
             for( const item &i : target_map.i_at( pt ) ) {
                 for( basecamp_fuel &bcp_f : fuels ) {
                     if( bcp_f.ammo_id == i.typeId() ) {

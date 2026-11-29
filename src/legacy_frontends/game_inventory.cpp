@@ -150,6 +150,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const bionic_id bio_painkiller( "bio_painkiller" );
 
@@ -5334,7 +5335,7 @@ look_around_result game::look_around(
         return look_around_result{};
     }
     map &here = get_map();
-    const int view_z_range = here.observer_z_range( u );
+    const int view_z_range = ccb::domains::maps::observer_z_range( here,  u );
 
     bVMonsterLookFire = false;
 
@@ -5429,7 +5430,7 @@ look_around_result game::look_around(
     ctxt.register_action( "zoom_in" );
     ctxt.register_action( "toggle_pixel_minimap" );
 
-    const int old_levz = peeking ? here.observer_position( u ).z() : here.get_abs_sub().z();
+    const int old_levz = peeking ? ccb::domains::maps::observer_position( here,  u ).z() : here.get_abs_sub().z();
     const int min_levz = std::max( old_levz - view_z_range, -OVERMAP_DEPTH );
     const int max_levz = std::min( old_levz + view_z_range, OVERMAP_HEIGHT );
 
@@ -5577,7 +5578,7 @@ look_around_result game::look_around(
                            here.get_abs_sub().x(), here.get_abs_sub().y(), center.z() );
             u.mind().view_offset.z() = center.z() - u.posz();
             here.invalidate_map_cache( center.z() );
-            here.build_map_cache( here.observer_position( u ).z() );
+            ccb::domains::maps::build_map_cache( here,  ccb::domains::maps::observer_position( here,  u ).z() );
             here.invalidate_visibility_cache();
         } else if( action == "TRAVEL_TO" && peeking ) {
             result.selection = select_view_action( view_action::kind::travel, u, here, lp );
@@ -5613,7 +5614,7 @@ look_around_result game::look_around(
                 apply_view_action( selected );
             }
         } else if( action == "CENTER" ) {
-            center = peeking ? here.observer_position( u ) : u.pos_bub();
+            center = peeking ? ccb::domains::maps::observer_position( here,  u ) : u.pos_bub();
             lp = center;
             u.mind().view_offset.z() = center.z() - u.posz();
         } else if( action == "MOUSE_MOVE" || action == "TIMEOUT" ) {
@@ -5659,7 +5660,7 @@ look_around_result game::look_around(
 
     if( center.z() != old_levz ) {
         here.invalidate_map_cache( old_levz );
-        here.build_map_cache( old_levz );
+        ccb::domains::maps::build_map_cache( here,  old_levz );
         u.mind().view_offset.z() = 0;
     }
 

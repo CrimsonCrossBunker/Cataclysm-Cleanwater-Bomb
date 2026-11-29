@@ -6,6 +6,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const bionic_id bio_ads( "bio_ads" );
 static const bionic_id bio_blade( "bio_blade" );
@@ -483,7 +484,7 @@ bool npc::wont_hit_friend( const tripoint_bub_ms &tar, const item &it, bool thro
     }
 
     map &here = get_map();
-    std::vector<tripoint_bub_ms> trajectory = here.find_clear_path( pos_bub(), tar );
+    std::vector<tripoint_bub_ms> trajectory = ccb::domains::maps::find_clear_path( here,  pos_bub(), tar );
 
     units::angle target_angle = coord_to_angle( pos_bub(), tar );
     double dispersion = throwing ? ccb::domains::character::throwing_dispersion( *this,  it, nullptr ) : ccb::domains::character::total_gun_dispersion( *this,  it,

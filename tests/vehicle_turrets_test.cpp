@@ -39,6 +39,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const ammo_effect_str_id ammo_effect_RECYCLED( "RECYCLED" );
 
@@ -92,7 +93,7 @@ TEST_CASE( "vehicle_mount_supports_naval_rifle_strength", "[vehicle][gun][turret
     build_test_map( ter_id( "t_pavement" ) );
     set_time_to_day();
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     avatar &you = get_avatar();
     const tripoint_bub_ms pos( 65, 65, 0 );
     vehicle *veh = here.add_vehicle( vehicle_prototype_test_turret_rig, pos, 0_degrees, 0,
@@ -212,7 +213,7 @@ TEST_CASE( "automatic_turret_can_fire_past_an_operator_on_its_mount",
     REQUIRE( mount );
     REQUIRE_FALSE( mount->is_inside() );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
     const monster &zombie = spawn_test_monster( "mon_zombie", turret_pos + tripoint( 6, 0, 0 ), false );
     REQUIRE( zombie.attitude_to( you ) == Creature::Attitude::HOSTILE );
 
@@ -680,7 +681,7 @@ TEST_CASE( "automatic_vehicle_turret_targets_across_z_levels",
         here.ter_set( p, ter_id( "t_open_air" ) );
     }
     here.invalidate_map_cache( 1 );
-    here.build_map_cache( 1, true );
+    ccb::domains::maps::build_map_cache( here,  1, true );
 
     Character &player_character = get_player_character();
     player_character.setpos( here, tripoint_bub_ms( 10, 10, 0 ) );

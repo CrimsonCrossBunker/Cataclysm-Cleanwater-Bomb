@@ -139,6 +139,7 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const itype_id itype_disassembly( "disassembly" );
@@ -175,7 +176,7 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
     tripoint_bub_ms jump_target( pos.x() + 2 * sgn( examp.x() - pos.x() ),
                                  pos.y() + 2 * sgn( examp.y() - pos.y() ),
                                  pos.z() );
-    bool jump_target_valid = !here.is_open_air( jump_target );
+    bool jump_target_valid = !ccb::domains::maps::is_open_air( here,  jump_target );
     tripoint_bub_ms just_below = examp + tripoint::below;
     const std::string menu_title = _( "There is a ledge here.  What do you want to do?" );
     const bool has_examine_below = here.has_flag_furn( "EXAMINE_FROM_ABOVE", just_below );

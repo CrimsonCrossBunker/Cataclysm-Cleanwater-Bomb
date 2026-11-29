@@ -9,7 +9,7 @@ void map::update_visibility_cache( const int zlev )
 {
     CATA_PROFILE_SCOPE();
     Character &player_character = get_player_character();
-    const tripoint_bub_ms pos = observer_position( player_character );
+    const tripoint_bub_ms pos = ccb::domains::maps::observer_position( *this,  player_character );
 
     const float vision_threshold = ccb::domains::character::get_vision_threshold( player_character, 
                                        get_cache_ref( pos.z() ).lm[pos.x()][pos.y()].max() );
@@ -19,39 +19,39 @@ void map::update_visibility_cache( const int zlev )
     const bool sight_impaired = ccb::domains::character::sight_impaired( player_character );
     const bool boomered = player_character.has_effect( effect_boomered );
     // Perception can change before a render-driven map-cache rebuild.
-    const bool perception_changed = vision_threshold != visibility_variables_cache.vision_threshold ||
-                                    clairvoyance != visibility_variables_cache.u_clairvoyance ||
-                                    sight_impaired != visibility_variables_cache.u_sight_impaired ||
-                                    boomered != visibility_variables_cache.u_is_boomered ||
-                                    unimpaired_range != visibility_variables_cache.u_unimpaired_range ||
-                                    ( zlev == visibility_variables_cache.last_zlev &&
-                                      light_level != visibility_variables_cache.g_light_level );
-    if( !visibility_variables_cache.visibility_cache_dirty && !perception_changed &&
-        pos == visibility_variables_cache.last_pos &&
-        zlev == visibility_variables_cache.last_zlev ) {
+    const bool perception_changed = vision_threshold != cache_state_.visibility_variables_cache.vision_threshold ||
+                                    clairvoyance != cache_state_.visibility_variables_cache.u_clairvoyance ||
+                                    sight_impaired != cache_state_.visibility_variables_cache.u_sight_impaired ||
+                                    boomered != cache_state_.visibility_variables_cache.u_is_boomered ||
+                                    unimpaired_range != cache_state_.visibility_variables_cache.u_unimpaired_range ||
+                                    ( zlev == cache_state_.visibility_variables_cache.last_zlev &&
+                                      light_level != cache_state_.visibility_variables_cache.g_light_level );
+    if( !cache_state_.visibility_variables_cache.visibility_cache_dirty && !perception_changed &&
+        pos == cache_state_.visibility_variables_cache.last_pos &&
+        zlev == cache_state_.visibility_variables_cache.last_zlev ) {
         return;
     }
 
-    if( visibility_variables_cache.visibility_cache_dirty ||
-        pos != visibility_variables_cache.last_pos || perception_changed ) {
-        visibility_variables_cache.cached_levels.reset();
+    if( cache_state_.visibility_variables_cache.visibility_cache_dirty ||
+        pos != cache_state_.visibility_variables_cache.last_pos || perception_changed ) {
+        cache_state_.visibility_variables_cache.cached_levels.reset();
     }
-    const bool rebuild_level = !visibility_variables_cache.cached_levels[zlev + OVERMAP_DEPTH];
-    if( rebuild_level && pos.z() - zlev < observer_z_range( player_character ) &&
+    const bool rebuild_level = !cache_state_.visibility_variables_cache.cached_levels[zlev + OVERMAP_DEPTH];
+    if( rebuild_level && pos.z() - zlev < ccb::domains::maps::observer_z_range( *this,  player_character ) &&
         zlev > -OVERMAP_DEPTH ) {
         update_visibility_cache( zlev - 1 );
     }
     // Common variables describe the requested level even when its grid is reused.
-    visibility_variables_cache.variables_set = true; // Not used yet
-    visibility_variables_cache.g_light_level = light_level;
-    visibility_variables_cache.vision_threshold = vision_threshold;
-    visibility_variables_cache.u_clairvoyance = clairvoyance;
-    visibility_variables_cache.u_unimpaired_range = unimpaired_range;
-    visibility_variables_cache.u_sight_impaired = sight_impaired;
-    visibility_variables_cache.u_is_boomered = boomered;
-    visibility_variables_cache.clairvoyance_field.reset();
+    cache_state_.visibility_variables_cache.variables_set = true; // Not used yet
+    cache_state_.visibility_variables_cache.g_light_level = light_level;
+    cache_state_.visibility_variables_cache.vision_threshold = vision_threshold;
+    cache_state_.visibility_variables_cache.u_clairvoyance = clairvoyance;
+    cache_state_.visibility_variables_cache.u_unimpaired_range = unimpaired_range;
+    cache_state_.visibility_variables_cache.u_sight_impaired = sight_impaired;
+    cache_state_.visibility_variables_cache.u_is_boomered = boomered;
+    cache_state_.visibility_variables_cache.clairvoyance_field.reset();
     if( field_fd_clairvoyant.is_valid() ) {
-        visibility_variables_cache.clairvoyance_field = field_fd_clairvoyant;
+        cache_state_.visibility_variables_cache.clairvoyance_field = field_fd_clairvoyant;
     }
 
     if( rebuild_level ) {
@@ -61,14 +61,14 @@ void map::update_visibility_cache( const int zlev )
         // This read-only view ends with this synchronous rebuild; field contents
         // and the evaluator's tile traversal order remain unchanged.
         cata::mdarray<const submap *, point_bub_sm> field_submaps = {};
-        if( visibility_variables_cache.clairvoyance_field ) {
-            for( int x = 0; x < std::min( my_MAPSIZE, MAPSIZE ); ++x ) {
-                for( int y = 0; y < std::min( my_MAPSIZE, MAPSIZE ); ++y ) {
+        if( cache_state_.visibility_variables_cache.clairvoyance_field ) {
+            for( int x = 0; x < std::min( grid_view_.mapsize(), MAPSIZE ); ++x ) {
+                for( int y = 0; y < std::min( grid_view_.mapsize(), MAPSIZE ); ++y ) {
                     if( inbounds( tripoint_bub_ms( x * SEEX, y * SEEY, zlev ) ) ) {
                         const size_t index = get_nonant( tripoint_rel_sm( x, y, zlev ) );
                         // Leave invalid/unloaded cells to the usual field_at fallback.
-                        if( index < grid.size() ) {
-                            field_submaps[x][y] = grid[index];
+                        if( index < grid_view_.raw_grid().size() ) {
+                            field_submaps[x][y] = grid_view_.raw_grid()[index];
                         }
                     }
                 }
@@ -76,10 +76,10 @@ void map::update_visibility_cache( const int zlev )
         }
 
         rebuild_visibility_cache_grid( *this, get_cache( zlev ), zlev,
-                                       visibility_variables_cache, field_submaps, sm_squares_seen );
+                                       cache_state_.visibility_variables_cache, field_submaps, sm_squares_seen );
 
-        for( int gridx = 0; gridx < my_MAPSIZE; gridx++ ) {
-            for( int gridy = 0; gridy < my_MAPSIZE; gridy++ ) {
+        for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
+            for( int gridy = 0; gridy < grid_view_.mapsize(); gridy++ ) {
                 if( sm_squares_seen[gridx][gridy] > 36 ) { // 25% of the submap is visible
                     const tripoint sm( gridx, gridy, 0 );
                     const tripoint_abs_sm abs_sm = map::abs_sub + sm;
@@ -88,31 +88,31 @@ void map::update_visibility_cache( const int zlev )
                 }
             }
         }
-        visibility_variables_cache.cached_levels.set( zlev + OVERMAP_DEPTH );
+        cache_state_.visibility_variables_cache.cached_levels.set( zlev + OVERMAP_DEPTH );
     }
 
     set_draw_points_cache_dirty();
 
-    visibility_variables_cache.last_pos = pos;
-    visibility_variables_cache.last_zlev = zlev;
-    visibility_variables_cache.visibility_cache_dirty = false;
+    cache_state_.visibility_variables_cache.last_pos = pos;
+    cache_state_.visibility_variables_cache.last_zlev = zlev;
+    cache_state_.visibility_variables_cache.visibility_cache_dirty = false;
 }
 
 
 void map::invalidate_visibility_cache()
 {
-    visibility_variables_cache.visibility_cache_dirty = true;
+    cache_state_.visibility_variables_cache.visibility_cache_dirty = true;
 }
 
 
 const visibility_variables &map::get_visibility_variables_cache() const
 {
-    return visibility_variables_cache;
+    return cache_state_.visibility_variables_cache;
 }
 
 
-visibility_type map::get_visibility( const lit_level ll,
-                                     const visibility_variables &cache ) const
+visibility_type ccb::domains::maps::get_visibility( const map &/*map_self*/, const lit_level ll,
+                                     const visibility_variables &cache )
 {
     switch( ll ) {
         case lit_level::DARK:
@@ -159,7 +159,7 @@ bool map::sees( const tripoint_bub_ms &F, const tripoint_bub_ms &T, const int ra
 
 // TODO: Change this to a hash function on the map implementation. This will also allow us to
 // account for the complete lack of entropy in the top 16 bits.
-point map::sees_cache_key( const tripoint_bub_ms &from, const tripoint_bub_ms &to ) const
+point ccb::domains::maps::sees_cache_key( const map &/*map_self*/, const tripoint_bub_ms &from, const tripoint_bub_ms &to )
 {
     // Canonicalize the order of the tripoints so the cache is reflexive.
     const tripoint_bub_ms &min = from < to ? from : to;
@@ -179,16 +179,16 @@ point map::sees_cache_key( const tripoint_bub_ms &from, const tripoint_bub_ms &t
 bool map::sees( const tripoint_bub_ms &F, const tripoint_bub_ms &T, const int range,
                 int &bresenham_slope, bool with_fields, bool allow_cached ) const
 {
-    bool ( map:: * f_transparent )( const tripoint_bub_ms & p ) const =
-        with_fields ? &map::is_transparent : &map::is_transparent_wo_fields;
-    lru_cache_t &skew_cache = with_fields ? skew_vision_cache : skew_vision_wo_fields_cache;
+    bool ( *f_transparent )( const map &, const tripoint_bub_ms & ) =
+        with_fields ? &ccb::domains::maps::is_transparent : &ccb::domains::maps::is_transparent_wo_fields;
+    ccb::domains::maps::MapCacheState::lru_cache_t &skew_cache = with_fields ? cache_state_.skew_vision_cache : cache_state_.skew_vision_wo_fields_cache;
     if( std::abs( F.z() - T.z() ) > fov_3d_z_range ||
         ( range >= 0 && range < rl_dist( F, T ) ) ||
         !inbounds( T ) ) {
         bresenham_slope = 0;
         return false; // Out of range!
     }
-    const point key = sees_cache_key( F, T );
+    const point key = ccb::domains::maps::sees_cache_key( *this,  F, T );
     if( allow_cached ) {
         char cached = skew_cache.get( key, -1 );
         if( cached != -1 ) {
@@ -205,7 +205,7 @@ bool map::sees( const tripoint_bub_ms &F, const tripoint_bub_ms &T, const int ra
             if( new_point.x() == T.x() && new_point.y() == T.y() ) {
                 return false;
             }
-            if( !( this->*f_transparent )( { new_point.x(), new_point.y(), T.z()} ) ) {
+            if( !f_transparent( *this, { new_point.x(), new_point.y(), T.z()} ) ) {
                 visible = false;
                 return false;
             }
@@ -226,16 +226,16 @@ bool map::sees( const tripoint_bub_ms &F, const tripoint_bub_ms &T, const int ra
 
         // TODO: Allow transparent floors (and cache them!)
         if( new_point.z() == last_point.z() ) {
-            if( !( this->*f_transparent )( new_point ) ) {
+            if( !f_transparent( *this, new_point ) ) {
                 visible = false;
                 return false;
             }
         } else {
             const int max_z = std::max( new_point.z(), last_point.z() );
-            if( ( has_floor_or_support( { point_bub_ms( new_point.xy() ), max_z } ) ||
-                  !( this->*f_transparent )( { point_bub_ms( new_point.xy() ), last_point.z()} ) ) &&
-                ( has_floor_or_support( { point_bub_ms( last_point.xy() ), max_z } ) ||
-                  !( this->*f_transparent )( { point_bub_ms( last_point.xy() ), new_point.z()} ) ) ) {
+            if( ( ccb::domains::maps::has_floor_or_support( *this,  { point_bub_ms( new_point.xy() ), max_z } ) ||
+                  !f_transparent( *this, { point_bub_ms( new_point.xy() ), last_point.z()} ) ) &&
+                ( ccb::domains::maps::has_floor_or_support( *this,  { point_bub_ms( last_point.xy() ), max_z } ) ||
+                  !f_transparent( *this, { point_bub_ms( last_point.xy() ), new_point.z()} ) ) ) {
                 visible = false;
                 return false;
             }
@@ -249,11 +249,11 @@ bool map::sees( const tripoint_bub_ms &F, const tripoint_bub_ms &T, const int ra
 }
 
 
-int map::obstacle_coverage( const tripoint_bub_ms &loc1, const tripoint_bub_ms &loc2 ) const
+int ccb::domains::maps::obstacle_coverage( const map &map_self,  const tripoint_bub_ms &loc1, const tripoint_bub_ms &loc2 )
 {
     // Can't hide if you are standing on furniture, or non-flat slowing-down terrain tile.
-    if( furn( loc2 ).obj().id || ( move_cost( loc2 ) > 2 &&
-                                   !has_flag_ter( ter_furn_flag::TFLAG_FLAT, loc2 ) ) ) {
+    if( map_self.furn( loc2 ).obj().id || ( map_self.move_cost( loc2 ) > 2 &&
+                                   !map_self.has_flag_ter( ter_furn_flag::TFLAG_FLAT, loc2 ) ) ) {
         return 0;
     }
     const point a( std::abs( loc1.x() - loc2.x() ) * 2, std::abs( loc1.y() - loc2.y() ) * 2 );
@@ -264,23 +264,23 @@ int map::obstacle_coverage( const tripoint_bub_ms &loc1, const tripoint_bub_ms &
         obstaclepos = new_point;
         return false;
     } );
-    if( const furn_id &obstacle_f = furn( tripoint_bub_ms( obstaclepos ) ) ) {
+    if( const furn_id &obstacle_f = map_self.furn( tripoint_bub_ms( obstaclepos ) ) ) {
         return obstacle_f->coverage;
     }
-    if( const optional_vpart_position vp = veh_at( tripoint_bub_ms( obstaclepos ) ) ) {
+    if( const optional_vpart_position vp = map_self.veh_at( tripoint_bub_ms( obstaclepos ) ) ) {
         if( vp->obstacle_at_part() ) {
             return 60;
         } else if( !vp->part_with_feature( VPFLAG_AISLE, true ) ) {
             return 45;
         }
     }
-    return ter( obstaclepos )->coverage;
+    return map_self.ter( obstaclepos )->coverage;
 }
 
 
-int map::ledge_coverage( const Creature &viewer, const tripoint_bub_ms &target_p ) const
+int ccb::domains::maps::ledge_coverage( const map &map_self,  const Creature &viewer, const tripoint_bub_ms &target_p )
 {
-    tripoint_bub_ms viewer_p = observer_position( viewer );
+    tripoint_bub_ms viewer_p = ccb::domains::maps::observer_position( map_self,  viewer );
     creature_size viewer_size = viewer.get_size();
 
     // Viewer eye level from ground in grids
@@ -306,7 +306,7 @@ int map::ledge_coverage( const Creature &viewer, const tripoint_bub_ms &target_p
     }
     // Viewer eye level crouch / prone multipliers
     const Character *viewer_ch = viewer.as_character();
-    if( viewer_ch && !observer_standing( *viewer_ch ) ) {
+    if( viewer_ch && !ccb::domains::maps::observer_standing( map_self,  *viewer_ch ) ) {
         if( viewer_ch->is_crouching() ) {
             eye_level *= 0.5;
         } else if( viewer_ch->is_prone() ) {
@@ -314,17 +314,17 @@ int map::ledge_coverage( const Creature &viewer, const tripoint_bub_ms &target_p
         }
     }
     // Viewer eye level is higher when standing on furniture
-    const furn_id &viewer_furn = furn( viewer_p );
+    const furn_id &viewer_furn = map_self.furn( viewer_p );
     if( viewer_furn.obj().id ) {
         eye_level += viewer_furn->coverage * 0.01f;
     }
 
-    return ledge_coverage( viewer_p, target_p, eye_level );
+    return ccb::domains::maps::ledge_coverage( map_self,  viewer_p, target_p, eye_level );
 }
 
 
-int map::ledge_coverage( const tripoint_bub_ms &viewer_p, const tripoint_bub_ms &target_p,
-                         const float &eye_level ) const
+int ccb::domains::maps::ledge_coverage( const map &map_self,  const tripoint_bub_ms &viewer_p, const tripoint_bub_ms &target_p,
+                         const float &eye_level )
 {
     if( viewer_p.z() == target_p.z() ) {
         return 0;
@@ -342,9 +342,9 @@ int map::ledge_coverage( const tripoint_bub_ms &viewer_p, const tripoint_bub_ms 
         low_p = viewer_p;
     }
     tripoint_bub_ms ledge_p = high_p;
-    bresenham( tripoint_bub_ms( low_p.xy(), high_p.z() ), high_p, 0, 0, [this,
+    bresenham( tripoint_bub_ms( low_p.xy(), high_p.z() ), high_p, 0, 0, [&map_self,
     &ledge_p]( const tripoint_bub_ms & new_point ) {
-        if( dont_draw_lower_floor( new_point ) ) {
+        if( ccb::domains::maps::dont_draw_lower_floor( map_self,  new_point ) ) {
             ledge_p = new_point;
             return false;
         }
@@ -373,7 +373,7 @@ int map::ledge_coverage( const tripoint_bub_ms &viewer_p, const tripoint_bub_ms 
         return 0;
     }
     // Target has a coverage penalty when standing on furniture
-    const furn_id &target_furn = furn( target_p );
+    const furn_id &target_furn = map_self.furn( target_p );
     if( target_furn ) {
         ledge_coverage -= target_furn->coverage;
     }
@@ -382,9 +382,9 @@ int map::ledge_coverage( const tripoint_bub_ms &viewer_p, const tripoint_bub_ms 
 }
 
 
-int map::coverage( const tripoint_bub_ms &p ) const
+int ccb::domains::maps::coverage( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( const optional_vpart_position vp = veh_at( p ) ) {
+    if( const optional_vpart_position vp = map_self.veh_at( p ) ) {
         if( vp->obstacle_at_part() ) {
             return 60;
         }
@@ -394,17 +394,17 @@ int map::coverage( const tripoint_bub_ms &p ) const
             return 45;
         }
     }
-    if( const furn_id &obstacle_f = furn( p ) ) {
+    if( const furn_id &obstacle_f = map_self.furn( p ) ) {
         return obstacle_f->coverage;
     }
-    return ter( p )->coverage;
+    return map_self.ter( p )->coverage;
 }
 
 
-bool map::has_potential_los( const tripoint_bub_ms &from, const tripoint_bub_ms &to ) const
+bool ccb::domains::maps::has_potential_los( const map &map_self,  const tripoint_bub_ms &from, const tripoint_bub_ms &to )
 {
-    const point key = sees_cache_key( from, to );
-    char cached = skew_vision_cache.get( key, -1 );
+    const point key = ccb::domains::maps::sees_cache_key( map_self,  from, to );
+    char cached = map_self.cache_state().skew_vision_cache.get( key, -1 );
     if( cached != -1 ) {
         return cached > 0;
     }

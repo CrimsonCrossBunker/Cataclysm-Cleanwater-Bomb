@@ -55,6 +55,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const efftype_id effect_meth( "meth" );
 static const efftype_id effect_npc_run_away( "npc_run_away" );
@@ -239,7 +240,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         CHECK( npc_needs.tick( &oracle ) == "idle" );
         test_npc.i_add( tool_with_ammo( itype_lighter, 20 ) );
         test_npc.i_add( item( itype_2x4 ) );
-        get_map().build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( get_map(),  0 );
         REQUIRE( oracle.can_make_fire( "" ) == behavior::status_t::running );
         // Fire supplies make can_obtain_warmth return running (fire is
         // a warmth strategy), so npc_obtain_warmth succeeds with seek_warmth.
@@ -396,7 +397,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
                     Item_spawn_data_test_bottle_water );
         test_npc.i_add( water_items.front() );
         // find_fire_spot needs map cache for move_cost/is_flammable.
-        get_map().build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( get_map(),  0 );
         // Fire supplies make can_obtain_warmth return running (fire is
         // a warmth strategy inside find_warmth_candidates).
         REQUIRE( oracle.can_obtain_warmth( "" ) == behavior::status_t::running );
@@ -499,7 +500,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         const tripoint_bub_ms shelter = test_npc.pos_bub() + tripoint( 2, 0, 0 );
         here.ter_set( shelter, ter_t_floor );
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here,  0, true );
         REQUIRE( here.has_flag( ter_furn_flag::TFLAG_INDOORS, shelter ) );
         REQUIRE( here.passable( shelter ) );
         REQUIRE( test_npc.sees( here, shelter ) );
@@ -509,7 +510,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         map &here = get_map();
         here.ter_set( test_npc.pos_bub() + tripoint( 7, 0, 0 ), ter_t_floor );
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here,  0, true );
         CHECK( oracle.can_take_shelter( "" ) == behavior::status_t::failure );
     }
     SECTION( "can_take_shelter fails without LOS" ) {
@@ -519,7 +520,7 @@ TEST_CASE( "check_npc_behavior_tree", "[npc][behavior]" )
         here.ter_set( wall_pos, ter_t_wall );
         here.ter_set( shelter, ter_t_floor );
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here,  0, true );
         CHECK( oracle.can_take_shelter( "" ) == behavior::status_t::failure );
     }
     SECTION( "Freezing outdoors next to building" ) {
@@ -580,7 +581,7 @@ TEST_CASE( "tree_tick_full_returns_score", "[behavior]" )
     test_npc.i_add( water_items.front() );
 
     map &here = get_map();
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
 
     behavior::character_oracle_t oracle( &test_npc );
     behavior::tree bt;

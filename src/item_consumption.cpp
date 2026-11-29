@@ -24,6 +24,7 @@
 #include "translations.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const efftype_id effect_hunger_engorged( "hunger_engorged" );
 static const itype_id itype_grass( "grass" );
@@ -185,7 +186,7 @@ bool start_ground_food( Character &who, map &here, const ground_food_target *sel
         const auto context = here.get_context_reference();
         who.assign_activity( consume_activity_actor( food ) );
         if( context ) {
-            here.ter_set( position, here.get_ter_transforms_into( position ) );
+            here.ter_set( position, ccb::domains::maps::get_ter_transforms_into( here,  position ) );
         }
         return true;
     }
@@ -194,7 +195,7 @@ bool start_ground_food( Character &who, map &here, const ground_food_target *sel
     } else if( kind == ground_food::flowers ) {
         here.furn_set( position, furn_str_id::NULL_ID() );
     } else {
-        here.ter_set( position, here.get_ter_transforms_into( position ) );
+        here.ter_set( position, ccb::domains::maps::get_ter_transforms_into( here,  position ) );
     }
 
     player_activity activity{ selection ?

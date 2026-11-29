@@ -107,6 +107,7 @@
 #include "weakpoint.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static constexpr int AIF_DURATION_LIMIT = 10;
 
@@ -172,7 +173,7 @@ target_handler::trajectory target_ui::run()
     }
 
     // Initialize cursor position
-    src = here.observer_position( *you );
+    src = ccb::domains::maps::observer_position( here,  *you );
     if( src != you->pos_bub( here ) ) {
         set_view_offset( src - you->pos_bub( here ) );
     }
@@ -479,7 +480,7 @@ void target_ui::init_window_and_input()
     ctxt.register_action( "zoom_out" );
     ctxt.register_action( "zoom_in" );
     ctxt.register_action( "TOGGLE_MOVE_CURSOR_VIEW" );
-    if( !sweeping && get_map().observer_z_range( *you ) > 0 ) {
+    if( !sweeping && ccb::domains::maps::observer_z_range( get_map(),  *you ) > 0 ) {
         ctxt.register_action( "LEVEL_UP" );
         ctxt.register_action( "LEVEL_DOWN" );
     }

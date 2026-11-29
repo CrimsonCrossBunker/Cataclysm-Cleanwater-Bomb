@@ -28,12 +28,12 @@ std::string map::disp_name( const tripoint_bub_ms &p )
 }
 
 
-std::string map::obstacle_name( const tripoint_bub_ms &p )
+std::string ccb::domains::maps::obstacle_name( map &map_self,  const tripoint_bub_ms &p )
 {
-    if( const std::optional<vpart_reference> vp = veh_at( p ).obstacle_at_part() ) {
+    if( const std::optional<vpart_reference> vp = map_self.veh_at( p ).obstacle_at_part() ) {
         return vp->info().name();
     }
-    return name( p );
+    return map_self.name( p );
 }
 
 
@@ -56,7 +56,7 @@ ter_id map::ter( const tripoint_bub_ms &p ) const
     const submap *const current_submap = unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to process terrain at (%d,%d) of submap of (%d,%d,%d) but the submap is not loaded.  my_MAPSIZE: %d",
-                  l.x(), l.y(), p.x(), p.y(), p.z(), my_MAPSIZE );
+                  l.x(), l.y(), p.x(), p.y(), p.z(), grid_view_.mapsize() );
         return ter_str_id::NULL_ID().id();
     }
 
@@ -64,14 +64,14 @@ ter_id map::ter( const tripoint_bub_ms &p ) const
 }
 
 
-int map::get_map_damage( const tripoint_bub_ms &p ) const
+int ccb::domains::maps::get_map_damage( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return 0;
     }
 
     point_sm_ms l;
-    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    const submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Called get_map_damage for unloaded submap" );
         return 0;
@@ -80,13 +80,13 @@ int map::get_map_damage( const tripoint_bub_ms &p ) const
 }
 
 
-bool map::has_original_terrain_at( const tripoint_bub_ms &p ) const
+bool ccb::domains::maps::has_original_terrain_at( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return false;
     }
     point_sm_ms l;
-    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    const submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Called has_original_terrain_at for unloaded submap" );
         return false;
@@ -95,13 +95,13 @@ bool map::has_original_terrain_at( const tripoint_bub_ms &p ) const
 }
 
 
-ter_id map::get_original_terrain_at( const tripoint_bub_ms &p ) const
+ter_id ccb::domains::maps::get_original_terrain_at( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return ter_id();
     }
     point_sm_ms l;
-    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    const submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Called get_original_terrain_at for unloaded submap" );
         return ter_id();
@@ -110,13 +110,13 @@ ter_id map::get_original_terrain_at( const tripoint_bub_ms &p ) const
 }
 
 
-void map::set_original_terrain_at( const tripoint_bub_ms &p, const ter_id &t )
+void ccb::domains::maps::set_original_terrain_at( map &map_self,  const tripoint_bub_ms &p, const ter_id &t )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return;
     }
     point_sm_ms l;
-    submap *const current_submap = unsafe_get_submap_at( p, l );
+    submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Called set_original_terrain_at for unloaded submap" );
         return;
@@ -125,13 +125,13 @@ void map::set_original_terrain_at( const tripoint_bub_ms &p, const ter_id &t )
 }
 
 
-void map::clear_original_terrain_at( const tripoint_bub_ms &p )
+void ccb::domains::maps::clear_original_terrain_at( map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return;
     }
     point_sm_ms l;
-    submap *const current_submap = unsafe_get_submap_at( p, l );
+    submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Called clear_original_terrain_at for unloaded submap" );
         return;
@@ -140,14 +140,14 @@ void map::clear_original_terrain_at( const tripoint_bub_ms &p )
 }
 
 
-void map::set_map_damage( const tripoint_bub_ms &p, int dmg )
+void ccb::domains::maps::set_map_damage( map &map_self,  const tripoint_bub_ms &p, int dmg )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return;
     }
 
     point_sm_ms l;
-    submap *const current_submap = unsafe_get_submap_at( p, l );
+    submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Called set_map_damage for unloaded submap" );
         return;
@@ -156,37 +156,37 @@ void map::set_map_damage( const tripoint_bub_ms &p, int dmg )
 }
 
 
-const terrain_growth_state *map::get_terrain_growth( const tripoint_bub_ms &p ) const
+const terrain_growth_state *ccb::domains::maps::get_terrain_growth( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return nullptr;
     }
     point_sm_ms l;
-    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    const submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     return current_submap == nullptr ? nullptr : current_submap->get_terrain_growth( l );
 }
 
 
-void map::set_terrain_growth( const tripoint_bub_ms &p, const terrain_growth_state &state )
+void ccb::domains::maps::set_terrain_growth( map &map_self,  const tripoint_bub_ms &p, const terrain_growth_state &state )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return;
     }
     point_sm_ms l;
-    submap *const current_submap = unsafe_get_submap_at( p, l );
+    submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap != nullptr ) {
         current_submap->set_terrain_growth( l, state );
     }
 }
 
 
-void map::clear_terrain_growth( const tripoint_bub_ms &p )
+void ccb::domains::maps::clear_terrain_growth( map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return;
     }
     point_sm_ms l;
-    submap *const current_submap = unsafe_get_submap_at( p, l );
+    submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap != nullptr ) {
         current_submap->clear_terrain_growth( l );
     }
@@ -196,16 +196,16 @@ void map::clear_terrain_growth( const tripoint_bub_ms &p )
 /*
  * Get the results of harvesting this tile's furniture or terrain
  */
-const harvest_id &map::get_harvest( const tripoint_bub_ms &pos ) const
+const harvest_id &ccb::domains::maps::get_harvest( const map &map_self,  const tripoint_bub_ms &pos )
 {
-    const harvest_id &furn_harvest = furn( pos )->get_harvest();
+    const harvest_id &furn_harvest = map_self.furn( pos )->get_harvest();
     if( !furn_harvest.is_null() ) {
         return furn_harvest;
     }
-    const ter_t &ground = ter( pos ).obj();
-    if( ground.fruit_climate && has_local_fruit_climate( get_abs( pos ) ) ) {
+    const ter_t &ground = map_self.ter( pos ).obj();
+    if( ground.fruit_climate && has_local_fruit_climate( map_self.get_abs( pos ) ) ) {
         if( !ground.has_flag( ter_furn_flag::TFLAG_HARVESTED ) &&
-            local_fruit_is_ripe( *ground.fruit_climate, get_abs( pos ), calendar::turn ) ) {
+            local_fruit_is_ripe( *ground.fruit_climate, map_self.get_abs( pos ), calendar::turn ) ) {
             return ground.fruit_climate->harvest;
         }
         return harvest_id::NULL_ID();
@@ -214,27 +214,27 @@ const harvest_id &map::get_harvest( const tripoint_bub_ms &pos ) const
 }
 
 
-const std::set<std::string> &map::get_harvest_names( const tripoint_bub_ms &pos ) const
+const std::set<std::string> &ccb::domains::maps::get_harvest_names( const map &map_self,  const tripoint_bub_ms &pos )
 {
-    const furn_id &furn_here = furn( pos );
+    const furn_id &furn_here = map_self.furn( pos );
     if( furn_here->can_examine( pos ) ) {
         return furn_here->get_harvest_names();
     }
-    if( ter( pos )->fruit_climate ) {
+    if( map_self.ter( pos )->fruit_climate ) {
         static const std::set<std::string> unripe;
-        const harvest_id &fruit = get_harvest( pos );
+        const harvest_id &fruit = ccb::domains::maps::get_harvest( map_self,  pos );
         return fruit.is_null() ? unripe : fruit->names();
     }
-    return ter( pos )->get_harvest_names();
+    return map_self.ter( pos )->get_harvest_names();
 }
 
 
 /*
  * Get the terrain transforms_into id (what will the terrain transforms into)
  */
-ter_id map::get_ter_transforms_into( const tripoint_bub_ms &p ) const
+ter_id ccb::domains::maps::get_ter_transforms_into( const map &map_self,  const tripoint_bub_ms &p )
 {
-    return ter( p ).obj().transforms_into.id();
+    return map_self.ter( p ).obj().transforms_into.id();
 }
 
 
@@ -242,20 +242,20 @@ ter_id map::get_ter_transforms_into( const tripoint_bub_ms &p ) const
  * Examines the tile pos, with character as the "examinator"
  * Casts Character to player because player/NPC split isn't done yet
  */
-void map::examine( Character &you, const tripoint_bub_ms &pos ) const
+void ccb::domains::maps::examine( const map &map_self,  Character &you, const tripoint_bub_ms &pos )
 {
-    const furn_t furn_here = furn( pos ).obj();
+    const furn_t furn_here = map_self.furn( pos ).obj();
     if( furn_here.can_examine( pos ) ) {
         furn_here.examine( you, pos );
     } else {
-        ter( pos ).obj().examine( you, pos );
+        map_self.ter( pos ).obj().examine( you, pos );
     }
 }
 
 
-bool map::is_harvestable( const tripoint_bub_ms &pos ) const
+bool ccb::domains::maps::is_harvestable( const map &map_self,  const tripoint_bub_ms &pos )
 {
-    const harvest_id &harvest_here = get_harvest( pos );
+    const harvest_id &harvest_here = ccb::domains::maps::get_harvest( map_self,  pos );
     return !harvest_here.is_null() && !harvest_here->empty();
 }
 
@@ -286,7 +286,7 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
         // Nothing changed
         return false;
     }
-    if( !mapgen_in_progress ) {
+    if( !cache_state_.mapgen_in_progress ) {
         // TODO: Consider evaluating whether this is a "meaningful" adjustment instead of just any edit.
         current_submap->player_adjusted_map = true;
     }
@@ -294,7 +294,7 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
     current_submap->clear_terrain_growth( l );
     current_submap->set_map_damage( point_sm_ms( l ), 0 );
     // Clear any recorded original terrain when terrain is explicitly set here.
-    clear_original_terrain_at( p );
+    ccb::domains::maps::clear_original_terrain_at( *this,  p );
 
     // Set the dirty flags
     const ter_t &old_t = old_id.obj();
@@ -311,12 +311,12 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
     }
 
     const trap_id placed_trap = current_submap->get_trap( l );
-    visit_tile_views( p, [&]( map & view, const tripoint_bub_ms & local ) {
-        view.refresh_terrain_cache( local, old_t, new_t, placed_trap );
+    ccb::internal::map_split::visit_tile_views( *this, p, [&]( map & view, const tripoint_bub_ms & local ) {
+        ccb::domains::maps::refresh_terrain_cache( view,  local, old_t, new_t, placed_trap );
     } );
     if( new_t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) !=
         old_t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
-        support_dirty( p );
+        ccb::domains::maps::support_dirty( *this,  p );
     }
 
     const bool hidden_finite_source = !new_t.liquid_source_item_id.is_null() &&
@@ -393,57 +393,57 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
     if( ( old_t.movecost == 0 ) != ( new_t.movecost == 0 ) ) {
         get_creature_tracker().invalidate_reachability_cache();
     }
-    support_dirty( p + tripoint::above );
+    ccb::domains::maps::support_dirty( *this,  p + tripoint::above );
 
     return true;
 }
 
 
-void map::refresh_terrain_cache( const tripoint_bub_ms &p, const ter_t &old_t,
+void ccb::domains::maps::refresh_terrain_cache( map &map_self,  const tripoint_bub_ms &p, const ter_t &old_t,
                                  const ter_t &new_t, const trap_id &placed_trap )
 {
     const trap_id old_trap = old_t.trap == tr_null ? placed_trap : old_t.trap;
     const trap_id new_trap = new_t.trap == tr_null ? placed_trap : new_t.trap;
     if( old_trap != new_trap ) {
-        refresh_trap_cache( p, old_trap, new_trap );
+        ccb::domains::maps::refresh_trap_cache( map_self,  p, old_trap, new_trap );
     }
     if( !old_t.emissions.empty() || !new_t.emissions.empty() ) {
-        ccb::internal::map_split::update_tile_index( field_ter_locs, p, !new_t.emissions.empty() );
+        ccb::internal::map_split::update_tile_index( map_self.indices().field_ter_locs, p, !new_t.emissions.empty() );
     }
     if( old_t.transparent != new_t.transparent ||
         old_t.has_flag( ter_furn_flag::TFLAG_TRANSLUCENT ) != new_t.has_flag(
             ter_furn_flag::TFLAG_TRANSLUCENT ) ) {
-        set_transparency_cache_dirty( p );
-        set_seen_cache_dirty( p );
+        map_self.set_transparency_cache_dirty( p );
+        map_self.set_seen_cache_dirty( p );
     }
 
     if( old_t.light_emitted != new_t.light_emitted ||
         old_t.light_color != new_t.light_color ) {
-        set_lightmap_cache_dirty( p.z() );
+        ccb::domains::maps::set_lightmap_cache_dirty( map_self,  p.z() );
     }
 
     if( old_t.has_flag( ter_furn_flag::TFLAG_INDOORS ) != new_t.has_flag(
             ter_furn_flag::TFLAG_INDOORS ) ) {
-        set_outside_cache_dirty( p.z() );
+        map_self.set_outside_cache_dirty( p.z() );
     }
 
     if( new_t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) != old_t.has_flag(
             ter_furn_flag::TFLAG_NO_FLOOR ) ) {
-        set_floor_cache_dirty( p.z() );
-        set_seen_cache_dirty( p );
+        map_self.set_floor_cache_dirty( p.z() );
+        map_self.set_seen_cache_dirty( p );
     }
 
-    invalidate_max_populated_zlev( p.z() );
-    memory_cache_dec_set_dirty( p, true );
-    memory_cache_ter_set_dirty( p, true );
-    set_pathfinding_cache_dirty( p );
-    set_draw_points_cache_dirty();
+    ccb::domains::maps::invalidate_max_populated_zlev( map_self,  p.z() );
+    ccb::domains::maps::memory_cache_dec_set_dirty( map_self,  p, true );
+    ccb::domains::maps::memory_cache_ter_set_dirty( map_self,  p, true );
+    map_self.set_pathfinding_cache_dirty( p );
+    map_self.set_draw_points_cache_dirty();
 }
 
 
-void map::kill_creature( const tripoint_bub_ms &p, bool remove_corpse )
+void ccb::domains::maps::kill_creature( map &map_self,  const tripoint_bub_ms &p, bool remove_corpse )
 {
-    Creature *tmp_critter = get_creature_tracker().creature_at( get_abs( p ), true );
+    Creature *tmp_critter = get_creature_tracker().creature_at( map_self.get_abs( p ), true );
     if( tmp_critter && !tmp_critter->capabilities().requires_prompts ) {
         if( remove_corpse ) {
             if( monster *mon = tmp_critter->as_monster(); mon != nullptr ) {
@@ -455,7 +455,7 @@ void map::kill_creature( const tripoint_bub_ms &p, bool remove_corpse )
                 npc->quiet_death = true;
             }
         }
-        tmp_critter->die( this, nullptr );
+        tmp_critter->die( (&map_self), nullptr );
     }
 }
 
@@ -466,7 +466,7 @@ std::string map::tername( const tripoint_bub_ms &p ) const
 }
 
 
-std::string map::features( const tripoint_bub_ms &p ) const
+std::string ccb::domains::maps::features( const map &map_self,  const tripoint_bub_ms &p )
 {
     std::string result;
     const auto add = [&]( const std::string & text ) {
@@ -483,25 +483,25 @@ std::string map::features( const tripoint_bub_ms &p ) const
     // This is used in an info window that is 46 characters wide, and is expected
     // to take up one line.  So, make sure it does that.
     // FIXME: can't control length of localized text.
-    add_if( is_bashable( p ), _( "Smashable." ) );
-    add_if( has_flag( ter_furn_flag::TFLAG_DIGGABLE, p ), json_flag_DIGGABLE->name() );
-    add_if( has_flag( ter_furn_flag::TFLAG_PLOWABLE, p ), json_flag_PLOWABLE->name() );
-    add_if( has_flag( ter_furn_flag::TFLAG_PHASE_BACK, p ), json_flag_PHASE_BACK->name() );
-    add_if( has_flag( ter_furn_flag::TFLAG_ROUGH, p ), _( "Rough." ) );
-    add_if( has_flag( ter_furn_flag::TFLAG_UNSTABLE, p ), _( "Unstable." ) );
-    add_if( has_flag( ter_furn_flag::TFLAG_SHARP, p ), _( "Sharp." ) );
-    add_if( has_flag( ter_furn_flag::TFLAG_FLAT, p ), json_flag_FLAT->name() );
-    add_if( has_flag( ter_furn_flag::TFLAG_EASY_DECONSTRUCT, p ),
+    add_if( ccb::domains::maps::is_bashable( map_self,  p ), _( "Smashable." ) );
+    add_if( map_self.has_flag( ter_furn_flag::TFLAG_DIGGABLE, p ), json_flag_DIGGABLE->name() );
+    add_if( map_self.has_flag( ter_furn_flag::TFLAG_PLOWABLE, p ), json_flag_PLOWABLE->name() );
+    add_if( map_self.has_flag( ter_furn_flag::TFLAG_PHASE_BACK, p ), json_flag_PHASE_BACK->name() );
+    add_if( map_self.has_flag( ter_furn_flag::TFLAG_ROUGH, p ), _( "Rough." ) );
+    add_if( map_self.has_flag( ter_furn_flag::TFLAG_UNSTABLE, p ), _( "Unstable." ) );
+    add_if( map_self.has_flag( ter_furn_flag::TFLAG_SHARP, p ), _( "Sharp." ) );
+    add_if( map_self.has_flag( ter_furn_flag::TFLAG_FLAT, p ), json_flag_FLAT->name() );
+    add_if( map_self.has_flag( ter_furn_flag::TFLAG_EASY_DECONSTRUCT, p ),
             json_flag_EASY_DECONSTRUCT->name() );
-    add_if( has_flag( ter_furn_flag::TFLAG_MOUNTABLE, p ), _( "Mountable." ) );
-    add_if( has_flag( ter_furn_flag::TFLAG_FLAMMABLE, p ) ||
-            has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH, p ) ||
-            has_flag( ter_furn_flag::TFLAG_FLAMMABLE_HARD, p ), _( "Flammable." ) );
+    add_if( map_self.has_flag( ter_furn_flag::TFLAG_MOUNTABLE, p ), _( "Mountable." ) );
+    add_if( map_self.has_flag( ter_furn_flag::TFLAG_FLAMMABLE, p ) ||
+            map_self.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH, p ) ||
+            map_self.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_HARD, p ), _( "Flammable." ) );
     return result;
 }
 
 
-void map::translate( const ter_id &from, const ter_id &to )
+void ccb::domains::maps::translate( map &map_self,  const ter_id &from, const ter_id &to )
 {
     if( from == to ) {
         debugmsg( "map::translate %s => %s",
@@ -509,16 +509,16 @@ void map::translate( const ter_id &from, const ter_id &to )
                   from.obj().name() );
         return;
     }
-    for( const tripoint_bub_ms &p : points_on_zlevel() ) {
-        if( ter( p ) == from ) {
-            ter_set( p, to );
+    for( const tripoint_bub_ms &p : map_self.points_on_zlevel() ) {
+        if( map_self.ter( p ) == from ) {
+            map_self.ter_set( p, to );
         }
     }
 }
 
 
 //This function performs the translate function within a given radius of the player.
-void map::translate_radius( const ter_id &from, const ter_id &to, float radi,
+void ccb::domains::maps::translate_radius( map &map_self,  const ter_id &from, const ter_id &to, float radi,
                             const tripoint_bub_ms &p,
                             const bool same_submap, const bool toggle_between )
 {
@@ -527,18 +527,18 @@ void map::translate_radius( const ter_id &from, const ter_id &to, float radi,
         return;
     }
 
-    const tripoint_abs_omt abs_omt_p = coords::project_to<coords::omt>( get_abs( p ) );
-    for( const tripoint_bub_ms &t : points_on_zlevel() ) {
-        const tripoint_abs_omt abs_omt_t = coords::project_to<coords::omt>( get_abs( t ) );
+    const tripoint_abs_omt abs_omt_p = coords::project_to<coords::omt>( map_self.get_abs( p ) );
+    for( const tripoint_bub_ms &t : map_self.points_on_zlevel() ) {
+        const tripoint_abs_omt abs_omt_t = coords::project_to<coords::omt>( map_self.get_abs( t ) );
         const float radiX = trig_dist( p, t );
-        if( ter( t ) == from ) {
+        if( map_self.ter( t ) == from ) {
             // within distance, and either no submap limitation or same overmap coords.
             if( radiX <= radi && ( !same_submap || abs_omt_t == abs_omt_p ) ) {
-                ter_set( t, to );
+                map_self.ter_set( t, to );
             }
-        } else if( toggle_between && ter( t ) == to ) {
+        } else if( toggle_between && map_self.ter( t ) == to ) {
             if( radiX <= radi && ( !same_submap || abs_omt_t == abs_omt_p ) ) {
-                ter_set( t, from );
+                map_self.ter_set( t, from );
             }
         }
     }

@@ -153,6 +153,8 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 
 std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() const
@@ -361,7 +363,7 @@ bool ccb::domains::character::is_visible_in_range( const Character &char_self,  
 std::vector < Creature * > ccb::domains::character::get_visible_creatures( const Character &char_self,  const int range )
 {
     const map &here = get_map();
-    const tripoint_abs_ms origin = here.get_abs( here.observer_position( char_self ) );
+    const tripoint_abs_ms origin = here.get_abs( ccb::domains::maps::observer_position( here,  char_self ) );
 
     return g->get_creatures_if( [&char_self, range, &here, origin]( const Creature & critter ) -> bool {
         return (&char_self) != &critter && origin != critter.pos_abs() &&
@@ -372,7 +374,7 @@ std::vector < Creature * > ccb::domains::character::get_visible_creatures( const
 std::vector < vehicle * > ccb::domains::character::get_visible_vehicles( const Character &char_self,  const int range )
 {
     const map &here = get_map();
-    const tripoint_abs_ms origin = here.get_abs( here.observer_position( char_self ) );
+    const tripoint_abs_ms origin = here.get_abs( ccb::domains::maps::observer_position( here,  char_self ) );
 
     return g->get_vehicles_if( [&char_self, range, &here, origin]( const vehicle & veh ) -> bool {
         return rl_dist( origin, veh.pos_abs() ) <= range && char_self.sees( here, veh.pos_bub( here ) );
@@ -382,15 +384,15 @@ std::vector < vehicle * > ccb::domains::character::get_visible_vehicles( const C
 std::vector < Creature * > ccb::domains::character::get_targetable_creatures( const Character &char_self,  const int range, bool melee )
 {
     map &here = get_map();
-    const tripoint_abs_ms origin = here.get_abs( here.observer_position( char_self ) );
+    const tripoint_abs_ms origin = here.get_abs( ccb::domains::maps::observer_position( here,  char_self ) );
     return g->get_creatures_if( [&char_self, range, melee, &here,
     origin]( const Creature & critter ) -> bool {
         //the call to map.sees is to make sure that even if we can see it through walls
         //via a mutation or cbm we only attack targets with a line of sight
-        bool can_see = ( ( char_self.sees( here, critter ) || ccb::domains::character::sees_with_specials( char_self,  critter ) ) && !here.find_clear_path( here.get_bub( origin ), critter.pos_bub( here ), true ).empty( ) );
+        bool can_see = ( ( char_self.sees( here, critter ) || ccb::domains::character::sees_with_specials( char_self,  critter ) ) && !ccb::domains::maps::find_clear_path( here,  here.get_bub( origin ), critter.pos_bub( here ), true ).empty( ) );
         if( can_see && melee )  //handles the case where we can see something with glass in the way for melee attacks
         {
-            std::vector < tripoint_bub_ms > path = here.find_clear_path( here.get_bub( origin ),
+            std::vector < tripoint_bub_ms > path = ccb::domains::maps::find_clear_path( here,  here.get_bub( origin ),
                 critter.pos_bub( here ) );
             for( const tripoint_bub_ms &point : path ) {
                 if( here.impassable( point ) &&

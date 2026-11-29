@@ -29,6 +29,8 @@
 #include "point.h"
 #include "rng.h"
 #include "type_id.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const field_type_str_id field_fd_blood( "fd_blood" );
 static const field_type_str_id field_fd_fire( "fd_fire" );
@@ -471,7 +473,7 @@ static void execute_bash_damage( map &md,
         if( md.has_flag_ter( ter_furn_flag::TFLAG_NATURAL_UNDERGROUND, current_tile ) ) {
             continue;
         }
-        md.bash( current_tile, rng( sg.min_intensity, sg.max_intensity ) );
+        ccb::domains::maps::bash( md,  current_tile, rng( sg.min_intensity, sg.max_intensity ) );
     }
 }
 
@@ -503,7 +505,7 @@ static void execute_move_items( map &md,
                 const bool outbounds_X = destination_tile.x() < 0 || destination_tile.x() >= SEEX * 2;
                 const bool outbounds_Y = destination_tile.y() < 0 || destination_tile.y() >= SEEY * 2;
                 const bool cannot_place = md.has_flag( ter_furn_flag::TFLAG_DESTROY_ITEM, destination_tile ) ||
-                                          md.has_flag( ter_furn_flag::TFLAG_NOITEM, destination_tile ) || !md.has_floor( destination_tile );
+                                          md.has_flag( ter_furn_flag::TFLAG_NOITEM, destination_tile ) || !ccb::domains::maps::has_floor( md,  destination_tile );
                 if( outbounds_X || outbounds_Y || cannot_place ) {
                     item_iterator++;
                     continue;
@@ -724,12 +726,12 @@ static void execute_aftershock_ruin( map &md, const tripoint_abs_omt &p,
                 }
             }
             if( x_in_y( 5, 1000 ) ) {
-                md.bash( current_tile, 9999, true, true );
+                ccb::domains::maps::bash( md,  current_tile, 9999, true, true );
                 draw_rough_circle( [&md, current_tile]( const point_bub_ms & p ) {
                     if( !md.inbounds( p ) || !md.has_flag_ter( ter_furn_flag::TFLAG_FLAT, p ) ) {
                         return;
                     }
-                    md.bash( tripoint_bub_ms( p.x(), p.y(), current_tile.z() ), 9999, true, true );
+                    ccb::domains::maps::bash( md,  tripoint_bub_ms( p.x(), p.y(), current_tile.z() ), 9999, true, true );
                 }, current_tile.xy(), 3 );
             }
             if( !md.has_furn( current_tile.xy() ) ) {
@@ -738,7 +740,7 @@ static void execute_aftershock_ruin( map &md, const tripoint_abs_omt &p,
         }
         if( p.z() == 0 ) {
             for( const tripoint_bub_ms &current_tile : all_points_in_map ) {
-                if( md.is_open_air( current_tile ) ) {
+                if( ccb::domains::maps::is_open_air( md,  current_tile ) ) {
                     md.ter_set( current_tile, ter_t_snow, false );
                 }
             }
@@ -753,22 +755,22 @@ static void execute_aftershock_ruin( map &md, const tripoint_abs_omt &p,
         const tripoint_bub_ms current_tile = random_entry( all_points_in_map );
 
         if( md.has_flag_ter( ter_furn_flag::TFLAG_NATURAL_UNDERGROUND, current_tile ) ||
-            md.is_open_air( current_tile ) ) {
+            ccb::domains::maps::is_open_air( md,  current_tile ) ) {
             continue;
         }
 
         if( x_in_y( 5, 1000 ) ) {
-            md.bash( current_tile, 9999, true, true );
+            ccb::domains::maps::bash( md,  current_tile, 9999, true, true );
             draw_rough_circle( [&md, current_tile]( const point_bub_ms & p ) {
                 if( !md.inbounds( p ) || !md.has_flag_ter( ter_furn_flag::TFLAG_FLAT, p ) ) {
                     return;
                 }
-                md.bash( tripoint_bub_ms( p.x(), p.y(), current_tile.z() ), 9999, true, true );
+                ccb::domains::maps::bash( md,  tripoint_bub_ms( p.x(), p.y(), current_tile.z() ), 9999, true, true );
             }, current_tile.xy(), 3 );
         }
 
         if( x_in_y( 5, 1000 ) ) {
-            md.bash( current_tile, 9999, true, true );
+            ccb::domains::maps::bash( md,  current_tile, 9999, true, true );
             draw_rough_circle( [&md]( const point_bub_ms & p ) {
                 if( !md.inbounds( p ) || !md.has_flag_ter( ter_furn_flag::TFLAG_FLAT, p ) ) {
                     return;

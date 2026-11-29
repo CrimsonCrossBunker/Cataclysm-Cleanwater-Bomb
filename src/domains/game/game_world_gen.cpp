@@ -133,6 +133,7 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_vision_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -263,7 +264,7 @@ bool game::start_game()
     int level = here.get_abs_sub().z();
     // Rebuild map cache because we want visibility cache to avoid spawning monsters in sight
     here.invalidate_map_cache( level );
-    here.build_map_cache( level );
+    ccb::domains::maps::build_map_cache( here,  level );
     // Start the overmap with out immediate neighborhood visible, this needs to be after place_player
     const bool atlas_start = north_america::active();
     const auto reveal_start = [atlas_start, &omb]( const tripoint_abs_omt & center, int radius ) {

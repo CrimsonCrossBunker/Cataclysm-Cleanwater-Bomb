@@ -41,13 +41,13 @@ const trap &map::tr_at( const tripoint_bub_ms &p ) const
 }
 
 
-partial_con *map::partial_con_at( const tripoint_bub_ms &p )
+partial_con *ccb::domains::maps::partial_con_at( map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return nullptr;
     }
     point_sm_ms l;
-    submap *const current_submap = unsafe_get_submap_at( p, l );
+    submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to get construction at %s but the submap is not loaded", l.to_string() );
         return nullptr;
@@ -60,31 +60,31 @@ partial_con *map::partial_con_at( const tripoint_bub_ms &p )
 }
 
 
-void map::partial_con_remove( const tripoint_bub_ms &p )
+void ccb::domains::maps::partial_con_remove( map &map_self,  const tripoint_bub_ms &p )
 {
-    partial_con_remove_impl( p );
-    memory_cache_dec_set_dirty( p, true );
-    set_draw_points_cache_dirty();
+    ccb::domains::maps::partial_con_remove_impl( map_self,  p );
+    ccb::domains::maps::memory_cache_dec_set_dirty( map_self,  p, true );
+    map_self.set_draw_points_cache_dirty();
     avatar &player_character = get_avatar();
-    if( player_character.sees( *this, p ) ) {
-        player_character.memorize_clear_decoration( get_abs( p ), "tr_" );
+    if( player_character.sees( map_self, p ) ) {
+        player_character.memorize_clear_decoration( map_self.get_abs( p ), "tr_" );
     }
 }
 
 
-void map::partial_con_remove_no_vision_for_testing( const tripoint_bub_ms &p )
+void ccb::domains::maps::partial_con_remove_no_vision_for_testing( map &map_self,  const tripoint_bub_ms &p )
 {
-    partial_con_remove_impl( p );
+    ccb::domains::maps::partial_con_remove_impl( map_self,  p );
 }
 
 
-void map::partial_con_remove_impl( const tripoint_bub_ms &p )
+void ccb::domains::maps::partial_con_remove_impl( map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return;
     }
     point_sm_ms l;
-    submap *const current_submap = unsafe_get_submap_at( p, l );
+    submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to remove construction at %s but the submap is not loaded", l.to_string() );
         return;
@@ -93,13 +93,13 @@ void map::partial_con_remove_impl( const tripoint_bub_ms &p )
 }
 
 
-void map::partial_con_set( const tripoint_bub_ms &p, const partial_con &con )
+void ccb::domains::maps::partial_con_set( map &map_self,  const tripoint_bub_ms &p, const partial_con &con )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return;
     }
     point_sm_ms l;
-    submap *const current_submap = unsafe_get_submap_at( p, l );
+    submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to set construction at %s but the submap is not loaded", l.to_string() );
         return;
@@ -113,7 +113,7 @@ void map::partial_con_set( const tripoint_bub_ms &p, const partial_con &con )
     } else {
         g->observe_construction_uid( inserted.first->second.uid );
     }
-    set_draw_points_cache_dirty();
+    map_self.set_draw_points_cache_dirty();
 }
 
 
@@ -137,7 +137,7 @@ void map::trap_set( const tripoint_bub_ms &p, const trap_id &type )
         return;
     }
 
-    memory_cache_dec_set_dirty( p, true );
+    ccb::domains::maps::memory_cache_dec_set_dirty( *this,  p, true );
     set_draw_points_cache_dirty();
     avatar &player_character = get_avatar();
     if( player_character.sees( *this, p ) ) {
@@ -149,8 +149,8 @@ void map::trap_set( const tripoint_bub_ms &p, const trap_id &type )
     }
 
     current_submap->set_trap( l, type );
-    visit_tile_views( p, [&]( map & view, const tripoint_bub_ms & local ) {
-        view.refresh_trap_cache( local, tr_null, type );
+    ccb::internal::map_split::visit_tile_views( *this, p, [&]( map & view, const tripoint_bub_ms & local ) {
+        ccb::domains::maps::refresh_trap_cache( view,  local, tr_null, type );
     } );
 }
 
@@ -171,7 +171,7 @@ void map::remove_trap( const tripoint_bub_ms &p )
     trap_id tid = current_submap->get_trap( l );
     if( tid != tr_null ) {
         if( g != nullptr && this == &reality_bubble() ) {
-            memory_cache_dec_set_dirty( p, true );
+            ccb::domains::maps::memory_cache_dec_set_dirty( *this,  p, true );
             set_draw_points_cache_dirty();
             avatar &player_character = get_avatar();
             if( player_character.sees( *this,  p ) ) {
@@ -182,14 +182,14 @@ void map::remove_trap( const tripoint_bub_ms &p )
 
         current_submap->set_trap( l, tr_null );
         const trap_id builtin = current_submap->get_ter( l )->trap;
-        visit_tile_views( p, [&]( map & view, const tripoint_bub_ms & local ) {
-            view.refresh_trap_cache( local, tid, builtin );
+        ccb::internal::map_split::visit_tile_views( *this, p, [&]( map & view, const tripoint_bub_ms & local ) {
+            ccb::domains::maps::refresh_trap_cache( view,  local, tid, builtin );
         } );
         // If this tile is a phased terrain placeholder (PHASE_BACK), restore
         // the original terrain stored for this tile when removing the trap.
         if( ter( p )->has_flag( "PHASE_BACK" ) ) {
-            if( has_original_terrain_at( p ) ) {
-                const ter_id orig = get_original_terrain_at( p );
+            if( ccb::domains::maps::has_original_terrain_at( *this,  p ) ) {
+                const ter_id orig = ccb::domains::maps::get_original_terrain_at( *this,  p );
                 ter_set( p, orig );
             } else {
                 ter_set( p, ter( p ).obj().bash->ter_set );
@@ -199,24 +199,24 @@ void map::remove_trap( const tripoint_bub_ms &p )
 }
 
 
-void map::refresh_trap_cache( const tripoint_bub_ms &p, const trap_id &old_trap,
+void ccb::domains::maps::refresh_trap_cache( map &map_self,  const tripoint_bub_ms &p, const trap_id &old_trap,
                               const trap_id &new_trap )
 {
     if( old_trap != tr_null && old_trap != new_trap ) {
-        ccb::internal::map_split::update_tile_index( traplocs[old_trap.to_i()], p, false );
+        ccb::internal::map_split::update_tile_index( map_self.indices().traplocs[old_trap.to_i()], p, false );
     }
     if( new_trap != tr_null ) {
-        ccb::internal::map_split::update_tile_index( traplocs[new_trap.to_i()], p, true );
+        ccb::internal::map_split::update_tile_index( map_self.indices().traplocs[new_trap.to_i()], p, true );
     }
-    set_pathfinding_cache_dirty( p );
-    memory_cache_dec_set_dirty( p, true );
-    set_draw_points_cache_dirty();
+    map_self.set_pathfinding_cache_dirty( p );
+    ccb::domains::maps::memory_cache_dec_set_dirty( map_self,  p, true );
+    map_self.set_draw_points_cache_dirty();
 }
 
 
-void map::clear_traps()
+void ccb::domains::maps::clear_traps( map &map_self )
 {
-    for( submap *&smap : grid ) {
+    for( submap *&smap : map_self.grid_view().raw_grid() ) {
         for( int x = 0; x < SEEX; x++ ) {
             for( int y = 0; y < SEEY; y++ ) {
                 const point_sm_ms p( x, y );
@@ -226,19 +226,19 @@ void map::clear_traps()
     }
 
     // Forget about all trap locations.
-    for( auto &i : traplocs ) {
+    for( auto &i : map_self.indices().traplocs ) {
         i.clear();
     }
 }
 
 
-const std::vector<tripoint_bub_ms> &map::trap_locations( const trap_id &type ) const
+const std::vector<tripoint_bub_ms> &ccb::domains::maps::trap_locations( const map &map_self,  const trap_id &type )
 {
-    return traplocs[type.to_i()];
+    return map_self.indices().traplocs[type.to_i()];
 }
 
 
-void map::creature_on_trap( Creature &c, const bool may_avoid ) const
+void ccb::domains::maps::creature_on_trap( const map &map_self,  Creature &c, const bool may_avoid )
 {
     // gliding or boarded in a vehicle means the player is above the trap
     // like a flying monster and can never trigger the trap.
@@ -257,7 +257,7 @@ void map::creature_on_trap( Creature &c, const bool may_avoid ) const
                 continue;
             }
             const tripoint_bub_ms loc{ x, y, pos.z()};
-            const trap *trap_here = &tr_at( loc );
+            const trap *trap_here = &map_self.tr_at( loc );
             if( trap_here->has_flag( json_flag_PROXIMITY ) ) {
                 tr_proximity.push_back( loc );
             }
@@ -265,10 +265,10 @@ void map::creature_on_trap( Creature &c, const bool may_avoid ) const
     }
     // first trigger proximity traps
     for( tripoint_bub_ms &loc : tr_proximity ) {
-        maybe_trigger_prox_trap( loc, c, may_avoid );
+        ccb::domains::maps::maybe_trigger_prox_trap( map_self,  loc, c, may_avoid );
     }
     // then traps we stepped on
-    maybe_trigger_trap( pos, c, may_avoid );
+    ccb::domains::maps::maybe_trigger_trap( map_self,  pos, c, may_avoid );
 }
 
 
@@ -307,13 +307,13 @@ static void maybe_trigger_trap_impl( const map &here, const tripoint_bub_ms &tra
     tr.trigger( trigger_pos, c );
 }
 
-void map::maybe_trigger_prox_trap( const tripoint_bub_ms &pos, Creature &c,
-                                   const bool may_avoid ) const
+void ccb::domains::maps::maybe_trigger_prox_trap( const map &map_self,  const tripoint_bub_ms &pos, Creature &c,
+                                   const bool may_avoid )
 {
-    maybe_trigger_trap_impl( *this, pos, pos, c, may_avoid );
+    maybe_trigger_trap_impl( map_self, pos, pos, c, may_avoid );
 }
 
-void map::maybe_trigger_trap( const tripoint_bub_ms &pos, Creature &c, const bool may_avoid ) const
+void ccb::domains::maps::maybe_trigger_trap( const map &map_self,  const tripoint_bub_ms &pos, Creature &c, const bool may_avoid )
 {
-    maybe_trigger_trap_impl( *this, pos, c.pos_bub(), c, may_avoid );
+    maybe_trigger_trap_impl( map_self, pos, c.pos_bub(), c, may_avoid );
 }

@@ -134,6 +134,7 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const itype_id itype_cash_card( "cash_card" );
 
@@ -538,12 +539,12 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
         tripoint_bub_ms const p = _rotate_point_sm( { v->pos_bub( here ).xy(), movez},
             erot,
             sm_orig );
-        here.displace_vehicle( *v, p - v->pos_bub( here ) );
+        ccb::domains::maps::displace_vehicle( here,  *v, p - v->pos_bub( here ) );
         v->turn( erot * 90_degrees );
         v->face = tileray( v->turn_dir );
         v->precalc_mounts( 0, v->turn_dir, v->pivot_anchor[0] );
     }
-    here.rebuild_vehicle_level_caches();
+    ccb::domains::maps::rebuild_vehicle_level_caches( here );
     if( you.capabilities().requires_prompts ) {
         g->vertical_shift( movez );
         g->update_map( you, true );

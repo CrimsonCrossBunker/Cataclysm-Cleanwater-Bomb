@@ -49,6 +49,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const ammotype ammo_test_liquid( "test_liquid" );
@@ -197,7 +198,7 @@ static void test_craft_via_rig( const std::vector<item> &items, int give_battery
             veh.set_hp( p.part(), 0, true );
         }
     }
-    here.board_vehicle( test_origin, &character );
+    ccb::domains::maps::board_vehicle( here,  test_origin, &character );
 
     veh.discharge_battery( here, 500000 );
     veh.charge_battery( here, give_battery );
@@ -249,7 +250,7 @@ TEST_CASE( "vehicle_prepare_tool_multimag", "[vehicle][multimag]" )
     const int tank_idx = veh->install_part( here, point_rel_ms( 1, 0 ), vpart_tank_test );
     REQUIRE( tank_idx != -1 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
 
     veh->charge_battery( here, 1000 );
     veh->part( tank_idx ).ammo_set( itype_gasoline, 50 );
@@ -423,7 +424,7 @@ TEST_CASE( "vehicle_run_legacy_charge_tool_uses_water_purifier",
     REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) != -1 );
     REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_small_storage_battery ) != -1 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
 
     const int per_use = itype_water_purifier->charges_to_use();
     REQUIRE( per_use > 0 );
@@ -502,7 +503,7 @@ TEST_CASE( "faucet_offers_cold_water", "[vehicle][vehicle_parts]" )
         }
     }
     REQUIRE( faucet.has_value() );
-    here.board_vehicle( faucet->pos_bub( here ) + tripoint::east, &character );
+    ccb::domains::maps::board_vehicle( here,  faucet->pos_bub( here ) + tripoint::east, &character );
     veh_menu menu( veh, "TEST" );
     for( int i = 0; i < water_charges; i++ ) {
         CAPTURE( i, veh.fuel_left( here, itype_water_clean ) );
@@ -661,7 +662,7 @@ TEST_CASE( "vehicle_refill_activity_rechecks_transfer_at_completion",
     const int index = veh->install_part( here, point_rel_ms::zero, vpart_tank_test );
     REQUIRE( index >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     vehicle_part &tank = veh->part( index );
     item gasoline( itype_gasoline );
     gasoline.charges = 100;
@@ -769,7 +770,7 @@ TEST_CASE( "consume_inventory_finds_nearby_vehicle_tanks", "[inventory][vehicle]
             veh->add_tag( "APPLIANCE" );
         }
         veh->refresh();
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         return veh;
     };
 
@@ -854,7 +855,7 @@ TEST_CASE( "consume_inventory_finds_nearby_vehicle_tanks", "[inventory][vehicle]
         REQUIRE( veh->install_part( here, point_rel_ms::east, vpart_frame ) >= 0 );
         REQUIRE( veh->install_part( here, point_rel_ms::east, vpart_water_faucet ) >= 0 );
         veh->refresh();
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
 
         inventory_selector selector( character );
         selector.add_vehicle_tank_items();
@@ -878,7 +879,7 @@ TEST_CASE( "consume_inventory_finds_nearby_vehicle_tanks", "[inventory][vehicle]
         REQUIRE( far_tank >= 0 );
         veh->part( far_tank ).ammo_set( itype_water_clean, 10 );
         veh->refresh();
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
 
         inventory_selector selector( character );
         selector.add_vehicle_tank_items();

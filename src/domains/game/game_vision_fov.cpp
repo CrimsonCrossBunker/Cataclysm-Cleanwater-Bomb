@@ -91,6 +91,7 @@
 #include "vpart_position.h"
 #include "walking.h"
 #include "weather.h"
+#include "domains/map/map_vision_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -247,7 +248,7 @@ look_around_result game::look_from( const tripoint_bub_ms &p, bool standing, int
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const scoped_map_viewpoint view( here, u, here.get_abs( p ), standing, z_range );
     tripoint_bub_ms center = p;
-    here.build_map_cache( p.z() );
+    ccb::domains::maps::build_map_cache( here,  p.z() );
     here.update_visibility_cache( p.z() );
     return look_around( { true, center, center, false, false, true, true } );
 }
@@ -305,7 +306,7 @@ void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_
         visibility_type visibility = visibility_type::HIDDEN;
         const bool inbounds = here.inbounds( lp );
         if( inbounds ) {
-            visibility = here.get_visibility( here.apparent_light_at( lp, cache ), cache );
+            visibility = ccb::domains::maps::get_visibility( here,  ccb::domains::maps::apparent_light_at( here,  lp, cache ), cache );
         }
         if( visibility == visibility_type::CLEAR ) {
             const Creature *const creature = get_creature_tracker().creature_at( lp, true );

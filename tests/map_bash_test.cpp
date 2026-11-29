@@ -22,6 +22,9 @@
 #include "string_formatter.h"
 #include "test_data.h"
 #include "type_id.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 class monster;
 
@@ -93,7 +96,7 @@ static void test_bash_set( const bash_test_set &set )
             int tries = 0;
             while( here.furn( test_pt ) == furn && tries < max_tries ) {
                 ++tries;
-                here.bash( test_pt, guy.smash_ability() );
+                ccb::domains::maps::bash( here,  test_pt, guy.smash_ability() );
             }
             auto it = test.furn_tries.find( furn );
             if( it == test.furn_tries.end() ) {
@@ -109,7 +112,7 @@ static void test_bash_set( const bash_test_set &set )
             int tries = 0;
             while( here.ter( test_pt ) == ter && tries < max_tries ) {
                 ++tries;
-                here.bash( test_pt, guy.smash_ability() );
+                ccb::domains::maps::bash( here,  test_pt, guy.smash_ability() );
             }
             auto it = test.ter_tries.find( ter );
             if( it == test.ter_tries.end() ) {
@@ -165,7 +168,7 @@ static void test_bash_fields( const std::function<void( map &, const tripoint_bu
 
     // weak hit, no damage
     {
-        here.bash( pt_1, bash_limits().first - 1 );
+        ccb::domains::maps::bash( here,  pt_1, bash_limits().first - 1 );
 
         CHECK( present( here, pt_1 ) );
         const field &fields = here.field_at( pt_1 );
@@ -180,7 +183,7 @@ static void test_bash_fields( const std::function<void( map &, const tripoint_bu
 
     // hit with damage
     {
-        here.bash( pt_2, bash_limits().first + 1 );
+        ccb::domains::maps::bash( here,  pt_2, bash_limits().first + 1 );
 
         CHECK( present( here, pt_2 ) );
         const field &fields = here.field_at( pt_2 );
@@ -195,7 +198,7 @@ static void test_bash_fields( const std::function<void( map &, const tripoint_bu
 
     // destroying hit
     {
-        here.bash( pt_3, bash_limits().second * 2 );
+        ccb::domains::maps::bash( here,  pt_3, bash_limits().second * 2 );
 
         CHECK_FALSE( present( here, pt_3 ) );
         const field &fields = here.field_at( pt_3 );
@@ -350,67 +353,67 @@ TEST_CASE( "map_bash_ephemeral_persistence", "[map][bash]" )
         here.furn_set( test_pt, furn_test_f_bash_persist );
 
         REQUIRE( here.furn( test_pt ) == furn_test_f_bash_persist );
-        REQUIRE( here.get_map_damage( test_pt ) == 0 );
+        REQUIRE( ccb::domains::maps::get_map_damage( here,  test_pt ) == 0 );
         // One above str_min, but well below str_max
-        here.bash( test_pt, 5 );
+        ccb::domains::maps::bash( here,  test_pt, 5 );
         // Does not destroy it
         CHECK( here.furn( test_pt ) == furn_test_f_bash_persist );
         // There is any map damage
-        CHECK( here.get_map_damage( test_pt ) > 0 );
+        CHECK( ccb::domains::maps::get_map_damage( here,  test_pt ) > 0 );
         // Bash it again to destroy it
-        here.bash( test_pt, 999 );
+        ccb::domains::maps::bash( here,  test_pt, 999 );
         // Then, it is gone and there is no map damage
         CHECK( here.furn( test_pt ) != furn_test_f_bash_persist );
-        CHECK( here.get_map_damage( test_pt ) == 0 );
+        CHECK( ccb::domains::maps::get_map_damage( here,  test_pt ) == 0 );
     }
     SECTION( "bashing a terrain to completion leaves behind no map bash info" ) {
         here.ter_set( test_pt, ter_test_t_bash_persist );
 
         REQUIRE( here.ter( test_pt ) == ter_test_t_bash_persist );
-        REQUIRE( here.get_map_damage( test_pt ) == 0 );
+        REQUIRE( ccb::domains::maps::get_map_damage( here,  test_pt ) == 0 );
         // One above str_min, but well below str_max
-        here.bash( test_pt, 5 );
+        ccb::domains::maps::bash( here,  test_pt, 5 );
         // Does not destroy the terrain
         CHECK( here.ter( test_pt ) == ter_test_t_bash_persist );
         // There is any map damage
-        CHECK( here.get_map_damage( test_pt ) > 0 );
+        CHECK( ccb::domains::maps::get_map_damage( here,  test_pt ) > 0 );
         // Bash it again to destroy it
-        here.bash( test_pt, 999 );
+        ccb::domains::maps::bash( here,  test_pt, 999 );
         // Then, it is gone and there is no map damage
         CHECK( here.ter( test_pt ) != ter_test_t_bash_persist );
-        CHECK( here.get_map_damage( test_pt ) == 0 );
+        CHECK( ccb::domains::maps::get_map_damage( here,  test_pt ) == 0 );
     }
     SECTION( "when a terrain changes, map damage is lost" ) {
         here.ter_set( test_pt, ter_test_t_bash_persist );
 
         REQUIRE( here.ter( test_pt ) == ter_test_t_bash_persist );
-        REQUIRE( here.get_map_damage( test_pt ) == 0 );
+        REQUIRE( ccb::domains::maps::get_map_damage( here,  test_pt ) == 0 );
         // One above str_min, but well below str_max
-        here.bash( test_pt, 5 );
+        ccb::domains::maps::bash( here,  test_pt, 5 );
         // Does not destroy the terrain
         CHECK( here.ter( test_pt ) == ter_test_t_bash_persist );
         // There is any map damage
-        CHECK( here.get_map_damage( test_pt ) > 0 );
+        CHECK( ccb::domains::maps::get_map_damage( here,  test_pt ) > 0 );
         // Change the terrain
         here.ter_set( test_pt, ter_test_t_pit_shallow );
         CHECK( here.ter( test_pt ) == ter_test_t_pit_shallow );
-        CHECK( here.get_map_damage( test_pt ) == 0 );
+        CHECK( ccb::domains::maps::get_map_damage( here,  test_pt ) == 0 );
     }
     SECTION( "when a furniture changes, map damage is lost" ) {
         here.furn_set( test_pt, furn_test_f_bash_persist );
 
         REQUIRE( here.furn( test_pt ) == furn_test_f_bash_persist );
-        REQUIRE( here.get_map_damage( test_pt ) == 0 );
+        REQUIRE( ccb::domains::maps::get_map_damage( here,  test_pt ) == 0 );
         // One above str_min, but well below str_max
-        here.bash( test_pt, 5 );
+        ccb::domains::maps::bash( here,  test_pt, 5 );
         // Does not destroy the terrain
         CHECK( here.furn( test_pt ) == furn_test_f_bash_persist );
         // There is any map damage
-        CHECK( here.get_map_damage( test_pt ) > 0 );
+        CHECK( ccb::domains::maps::get_map_damage( here,  test_pt ) > 0 );
         // Change the terrain
         here.furn_set( test_pt, furn_test_f_eoc );
         CHECK( here.furn( test_pt ) == furn_test_f_eoc );
-        CHECK( here.get_map_damage( test_pt ) == 0 );
+        CHECK( ccb::domains::maps::get_map_damage( here,  test_pt ) == 0 );
     }
 }
 
@@ -435,7 +438,7 @@ static void shoot_at_terrain( std::function<void()> &setup, npc &shooter,
         REQUIRE( here.ter( wall_pos ) == id );
         // This is a workaround for nonsense where you can't shoot terrain or furniture unless it
         // obscures sight, specifically map::is_transparent() must return false.
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here,  0, true );
 
         // Shoot it a bunch
         for( int i = 0; i < 9; ++i ) {

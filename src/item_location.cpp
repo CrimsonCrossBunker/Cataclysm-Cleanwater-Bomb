@@ -63,6 +63,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
 
 // Legacy: positional index lookup, used only for serializing idx (kept for old-save compat
 // from before #85905) and vehicle base items. Once legacy save support is dropped, this can
@@ -1472,7 +1473,7 @@ void item_location::make_active()
             break;
         }
         case type::map: {
-            get_map().make_active( *this );
+            ccb::domains::maps::make_active( get_map(),  *this );
             break;
         }
         case type::vehicle: {

@@ -27,6 +27,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 namespace furniture_reload
 {
@@ -156,7 +158,7 @@ bool execute( Character &who, map &here, const command &choice,
         return false;
     }
     if( loading && !source.held_by( who ) &&
-        !here.accessible_items( source.pos_bub( here ) ) ) {
+        !ccb::domains::maps::accessible_items( here,  source.pos_bub( here ) ) ) {
         return false;
     }
 
@@ -191,7 +193,7 @@ bool execute( Character &who, map &here, const command &choice,
             }
         }
         item_location placed;
-        if( here.unload_furniture_item( source, who, &placed ) <= 0 ) {
+        if( ccb::domains::maps::unload_furniture_item( here,  source, who, &placed ) <= 0 ) {
             return false;
         }
         if( changed_tiles && context && placed ) {
@@ -216,7 +218,7 @@ bool execute( Character &who, map &here, const command &choice,
     const bool merged = std::any_of( contents.begin(), contents.end(), [&]( item & loaded ) {
         return ccb::domains::items::merge_charges( loaded,  portion );
     } );
-    if( !merged && here.add_item_unprocessed( tile, std::move( portion ), true ).is_null() ) {
+    if( !merged && ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( portion ), true ).is_null() ) {
         return false;
     }
     if( changed_tiles && !source.held_by( who ) ) {

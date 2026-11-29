@@ -130,6 +130,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 #if defined(__ANDROID__)
     #include "android_hud.h"
 #endif
@@ -394,7 +395,7 @@ bool game::is_game_over()
     }
     if( uquit == QUIT_DIED ) {
         if( u.body_state().in_vehicle ) {
-            here.unboard_vehicle( u.pos_bub() );
+            ccb::domains::maps::unboard_vehicle( here,  u.pos_bub() );
         }
         ccb::domains::character::place_corpse( u,  &here );
         return true;
@@ -402,7 +403,7 @@ bool game::is_game_over()
     if( uquit == QUIT_SUICIDE ) {
         bury_screen();
         if( u.body_state().in_vehicle ) {
-            here.unboard_vehicle( u.pos_bub() );
+            ccb::domains::maps::unboard_vehicle( here,  u.pos_bub() );
         }
         return true;
     }

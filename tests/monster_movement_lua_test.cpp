@@ -1,3 +1,4 @@
+#include "domains/map/map_world_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <memory>
 #include <vector>
@@ -51,7 +52,7 @@ TEST_CASE( "monster_movement_revalidates_after_platform_move_hook",
     SECTION( "map context retired during hook" ) {
         lua.set_function( "test_move_boundary", [&]() {
             ++calls;
-            here.vertical_shift( here.get_abs_sub().z() );
+            ccb::domains::maps::vertical_shift( here,  here.get_abs_sub().z() );
             return true;
         } );
     }

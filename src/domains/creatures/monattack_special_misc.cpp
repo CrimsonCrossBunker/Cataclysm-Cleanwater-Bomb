@@ -1,4 +1,6 @@
 #include "mon_internal.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_absorbed_acidic( "absorbed_acidic" );
@@ -217,7 +219,7 @@ bool mattack::tindalos_teleport( monster *z )
             if( !locked_on ) {
                 continue;
             }
-            if( here.is_cornerfloor( dest ) ) {
+            if( ccb::domains::maps::is_cornerfloor( here,  dest ) ) {
                 if( g->is_empty( dest ) ) {
                     z->setpos( here, dest );
                     // Not teleporting if it means losing sight of our current target
@@ -266,7 +268,7 @@ bool mattack::flesh_tendril( monster *z )
         if( monster *const summoned = g->place_critter_around( spawned, z->pos_bub(), 1 ) ) {
             z->mod_moves( -to_moves<int>( 1_seconds ) );
             summoned->make_ally( *z );
-            here.propagate_field( z->pos_bub( here ), fd_gibs_flesh, 75, 1 );
+            ccb::domains::maps::propagate_field( here,  z->pos_bub( here ), fd_gibs_flesh, 75, 1 );
             add_msg_if_player_sees( *z, m_warning, _( "A %s struggles to pull itself free from the %s!" ),
                                     summoned->name(), z->name() );
         }

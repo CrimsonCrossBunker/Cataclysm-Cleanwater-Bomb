@@ -1,6 +1,9 @@
 #include "mon_internal.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const anatomy_id anatomy_default_anatomy( "default_anatomy" );
 static const efftype_id effect_has_bag( "has_bag" );
@@ -150,8 +153,8 @@ void monster::on_move( const tripoint_abs_ms &old_pos )
     if( has_effect( effect_onfire ) ||
         calculate_by_enchantment( type->luminance, enchant_vals::mod::LUMINATION, true ) > 0 ) {
         map &here = get_map();
-        here.set_lightmap_cache_dirty( old_pos.z() );
-        here.set_lightmap_cache_dirty( pos_bub().z() );
+        ccb::domains::maps::set_lightmap_cache_dirty( here,  old_pos.z() );
+        ccb::domains::maps::set_lightmap_cache_dirty( here,  pos_bub().z() );
     }
     if( has_effect( effect_ridden ) && mounted_player &&
         mounted_player->pos_abs() != pos_abs() ) {
@@ -169,7 +172,7 @@ void monster::on_effect_int_change( const efftype_id &/*eid*/, int /*intensity*/
 {
     map &here = get_map();
     if( here.inbounds( pos_bub() ) ) {
-        here.set_lightmap_cache_dirty( posz() );
+        ccb::domains::maps::set_lightmap_cache_dirty( here,  posz() );
     }
 }
 
@@ -211,8 +214,8 @@ void monster::gravity_check()
 void monster::gravity_check( map *here )
 {
     const tripoint_bub_ms pos = here->get_bub( pos_abs() );
-    if( here->is_open_air( pos ) && !flies() ) {
-        here->try_fall( pos, this );
+    if( ccb::domains::maps::is_open_air( *(here),  pos ) && !flies() ) {
+        ccb::domains::maps::try_fall( *(here),  pos, this );
     }
 }
 

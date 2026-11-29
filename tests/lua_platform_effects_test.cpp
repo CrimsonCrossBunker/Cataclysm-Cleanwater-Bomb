@@ -1,6 +1,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_vision_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <clone_ptr.h>
@@ -411,7 +412,7 @@ TEST_CASE( "lua_platform_drop_weapon_matches_native_player_effect",
     } cleanup;
 
     avatar &player = get_avatar();
-    get_map().build_map_cache( player.pos_bub().z() );
+    ccb::domains::maps::build_map_cache( get_map(),  player.pos_bub().z() );
     effect_fixture fixture;
     bool write_called = false;
     cata::lua_platform::install_creature_api(
@@ -1692,7 +1693,7 @@ TEST_CASE( "lua_platform_npc_drop_weapon_matches_native_talk_effect",
            "[lua][platform][npc][item][semantic]" )
 {
     clear_map();
-    get_map().build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( get_map(),  0 );
     struct cleanup_scene {
         ~cleanup_scene() {
             clear_map();
@@ -2369,7 +2370,7 @@ TEST_CASE( "lua_platform_visible_allies_matches_scene_visibility_and_order",
     second.set_fac( faction_your_followers );
     stranger.set_fac( faction_no_faction );
     REQUIRE_FALSE( stranger.is_player_ally() );
-    get_map().build_map_cache( player.pos_bub().z() );
+    ccb::domains::maps::build_map_cache( get_map(),  player.pos_bub().z() );
     REQUIRE( get_player_view().sees( get_map(), first ) );
     REQUIRE( get_player_view().sees( get_map(), second ) );
     std::vector<int> expected;

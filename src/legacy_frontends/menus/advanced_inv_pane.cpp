@@ -29,6 +29,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
 
 class item_category;
 
@@ -259,7 +261,7 @@ void advanced_inventory_pane::add_items_from_area( advanced_inv_area &square,
             square.weight = 0_gram;
         }
         // Should not be able to pick up items on terrain with impassable fields.
-        if( m.impassable_field_at( square.pos ) ) {
+        if( ccb::domains::maps::impassable_field_at( m,  square.pos ) ) {
             return;
         }
         const advanced_inv_area::itemstack &stacks = is_in_vehicle ?
@@ -462,7 +464,7 @@ units::volume advanced_inventory_pane::free_volume( const advanced_inv_area &squ
     } else if( in_vehicle() ) {
         return square.get_vehicle_stack().free_volume();
     } else {
-        return get_map().free_volume( square.pos );
+        return ccb::domains::maps::free_volume( get_map(),  square.pos );
     }
 }
 

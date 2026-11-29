@@ -21,6 +21,7 @@
 #include "submap.h"
 #include "translations.h"
 #include "weighted_dbl_or_var_list.h"
+#include "domains/map/map_world_ops.h"
 
 static const std::string missing_update_operation =
     "missing update operation (not vehicle/appliance)";
@@ -34,13 +35,13 @@ class rotation_guard
         explicit rotation_guard( const mapgendata &md )
             : md( md ), rotation( oter_get_rotation( md.terrain_type() ) ) {
             if( rotation != 0 && !md.has_flag( jmapgen_flags::no_underlying_rotate ) ) {
-                md.m.rotate( rotation );
+                ccb::domains::maps::rotate( md.m,  rotation );
             }
         }
 
         ~rotation_guard() {
             if( rotation != 0 && !md.has_flag( jmapgen_flags::no_underlying_rotate ) ) {
-                md.m.rotate( 4 - rotation );
+                ccb::domains::maps::rotate( md.m,  4 - rotation );
             }
         }
     private:

@@ -20,34 +20,34 @@ static const json_character_flag json_flag_ONE_STORY_FALL( "ONE_STORY_FALL" );
 static const json_character_flag json_flag_WALL_CLING( "WALL_CLING" );
 
 
-bool map::has_floor( const tripoint_bub_ms &p ) const
+bool ccb::domains::maps::has_floor( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !zlevels || p.z() < -OVERMAP_DEPTH + 1 || p.z() > OVERMAP_HEIGHT ) {
+    if( !map_self.supports_zlevels() || p.z() < -OVERMAP_DEPTH + 1 || p.z() > OVERMAP_HEIGHT ) {
         return true;
     }
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return true;
     }
-    return !has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p ) &&
-           !has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER, p );
+    return !map_self.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p ) &&
+           !map_self.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER, p );
 }
 
 
-bool map::has_floor_or_water( const tripoint_bub_ms &p ) const
+bool ccb::domains::maps::has_floor_or_water( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !zlevels || p.z() < -OVERMAP_DEPTH + 1 || p.z() > OVERMAP_HEIGHT ) {
+    if( !map_self.supports_zlevels() || p.z() < -OVERMAP_DEPTH + 1 || p.z() > OVERMAP_HEIGHT ) {
         return true;
     }
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return true;
     }
-    return !has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p );
+    return !map_self.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p );
 }
 
 
-bool map::supports_above( const tripoint_bub_ms &p ) const
+bool ccb::domains::maps::supports_above( const map &map_self,  const tripoint_bub_ms &p )
 {
-    const const_maptile tile = maptile_at( p );
+    const const_maptile tile = map_self.maptile_at( p );
     const ter_t &ter = tile.get_ter_t();
     if( ter.movecost == 0 ) {
         return true;
@@ -61,42 +61,42 @@ bool map::supports_above( const tripoint_bub_ms &p ) const
         }
     }
 
-    return veh_at( p ).has_value();
+    return map_self.veh_at( p ).has_value();
 }
 
 
-bool map::has_floor_or_support( const tripoint_bub_ms &p ) const
+bool ccb::domains::maps::has_floor_or_support( const map &map_self,  const tripoint_bub_ms &p )
 {
     const tripoint_bub_ms below( p.xy(), p.z() - 1 );
-    return !valid_move( p, below, false, true );
+    return !ccb::domains::maps::valid_move( map_self,  p, below, false, true );
 }
 
 
-bool map::has_vehicle_floor( const tripoint_bub_ms &p ) const
+bool ccb::domains::maps::has_vehicle_floor( const map &map_self,  const tripoint_bub_ms &p )
 {
-    return veh_at( p ).part_with_feature( "BOARDABLE", false ) ||
-           veh_at( p ).part_with_feature( "OBSTACLE", false );
+    return map_self.veh_at( p ).part_with_feature( "BOARDABLE", false ) ||
+           map_self.veh_at( p ).part_with_feature( "OBSTACLE", false );
 }
 
 
-void map::drop_everything( const tripoint_bub_ms &p )
+void ccb::domains::maps::drop_everything( map &map_self,  const tripoint_bub_ms &p )
 {
     // Creature has their own gravity check
-    drop_creature( p );
+    ccb::domains::maps::drop_creature( map_self,  p );
 
     // TODO: Should be more nuance here, only low density items/furniture should float on water etc
-    if( !has_floor_or_water( p ) ) {
-        drop_furniture( p );
-        drop_items( p );
-        drop_vehicle( p );
-        drop_fields( p );
+    if( !ccb::domains::maps::has_floor_or_water( map_self,  p ) ) {
+        ccb::domains::maps::drop_furniture( map_self,  p );
+        ccb::domains::maps::drop_items( map_self,  p );
+        ccb::domains::maps::drop_vehicle( map_self,  p );
+        ccb::domains::maps::drop_fields( map_self,  p );
     }
 }
 
 
-void map::drop_furniture( const tripoint_bub_ms &p )
+void ccb::domains::maps::drop_furniture( map &map_self,  const tripoint_bub_ms &p )
 {
-    const furn_id &frn = furn( p );
+    const furn_id &frn = map_self.furn( p );
     if( frn == furn_str_id::NULL_ID() || frn->has_flag( ter_furn_flag::TFLAG_FLOATS_IN_AIR ) ) {
         return;
     }
@@ -114,17 +114,17 @@ void map::drop_furniture( const tripoint_bub_ms &p )
     // has support below
     // has unsupporting furniture below (bad support, things should "slide" if possible)
     // has no support and thus allows things to fall through
-    const auto check_tile = [this]( const tripoint_bub_ms & pt ) {
-        if( has_floor_or_water( pt ) ) {
+    const auto check_tile = [&map_self]( const tripoint_bub_ms & pt ) {
+        if( ccb::domains::maps::has_floor_or_water( map_self,  pt ) ) {
             return SS_FLOOR;
         }
 
         tripoint_bub_ms below_dest( pt.xy(), pt.z() - 1 );
-        if( supports_above( below_dest ) ) {
+        if( ccb::domains::maps::supports_above( map_self,  below_dest ) ) {
             return SS_GOOD_SUPPORT;
         }
 
-        const furn_id &frn_id = furn( below_dest );
+        const furn_id &frn_id = map_self.furn( below_dest );
         if( frn_id != furn_str_id::NULL_ID() ) {
             const furn_t &frn = frn_id.obj();
             // Allow crushing tiny/nocollide furniture
@@ -153,25 +153,25 @@ void map::drop_furniture( const tripoint_bub_ms &p )
     if( current == p ) {
         // Nothing happened
         if( last_state != SS_FLOOR ) {
-            support_dirty( current );
+            ccb::domains::maps::support_dirty( map_self,  current );
         }
 
         return;
     }
 
-    furn_set( p, furn_str_id::NULL_ID() );
-    furn_set( current, frn );
+    map_self.furn_set( p, furn_str_id::NULL_ID() );
+    map_self.furn_set( current, frn );
 
     // If it's sealed, we need to drop items with it
     const furn_t &frn_obj = frn.obj();
-    if( frn_obj.has_flag( ter_furn_flag::TFLAG_SEALED ) && has_items( p ) ) {
-        map_stack old_items = i_at( p );
-        map_stack new_items = i_at( current );
+    if( frn_obj.has_flag( ter_furn_flag::TFLAG_SEALED ) && map_self.has_items( p ) ) {
+        map_stack old_items = map_self.i_at( p );
+        map_stack new_items = map_self.i_at( current );
         for( const item &it : old_items ) {
             new_items.insert( it );
         }
 
-        i_clear( p );
+        map_self.i_clear( p );
     }
 
     // Approximate weight/"bulkiness" based on strength to drag
@@ -193,15 +193,15 @@ void map::drop_furniture( const tripoint_bub_ms &p )
 
     if( last_state == SS_FLOOR ) {
         // Bash the same tile twice - once for furniture, once for the floor
-        bash( current, dmg, false, false, true );
-        bash( current, dmg, false, false, true );
+        ccb::domains::maps::bash( map_self,  current, dmg, false, false, true );
+        ccb::domains::maps::bash( map_self,  current, dmg, false, false, true );
     } else if( last_state == SS_BAD_SUPPORT || last_state == SS_GOOD_SUPPORT ) {
-        bash( current, dmg, false, false, false );
+        ccb::domains::maps::bash( map_self,  current, dmg, false, false, false );
         tripoint_bub_ms below{ current + tripoint::below };
-        bash( below, dmg, false, false, false );
+        ccb::domains::maps::bash( map_self,  below, dmg, false, false, false );
     } else if( last_state == SS_CREATURE ) {
         const std::string &furn_name = frn_obj.name();
-        bash( current, dmg, false, false, false );
+        ccb::domains::maps::bash( map_self,  current, dmg, false, false, false );
         tripoint_bub_ms below{ current + tripoint::below };
         Creature *critter = get_creature_tracker().creature_at( below );
         if( critter == nullptr ) {
@@ -235,23 +235,23 @@ void map::drop_furniture( const tripoint_bub_ms &p )
     }
 
     // Re-queue for another check, in case bash destroyed something
-    support_dirty( current );
+    ccb::domains::maps::support_dirty( map_self,  current );
 }
 
 
-void map::drop_items( const tripoint_bub_ms &p )
+void ccb::domains::maps::drop_items( map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !has_items( p ) ) {
+    if( !map_self.has_items( p ) ) {
         return;
     }
 
-    map_stack items = i_at( p );
+    map_stack items = map_self.i_at( p );
     // TODO: Make items check the volume tile below can accept
     // rather than disappearing if it would be overloaded
 
     tripoint_bub_ms below( p );
     int max_height_fallen = 0;
-    while( !has_floor_or_water( below ) ) {
+    while( !ccb::domains::maps::has_floor_or_water( map_self,  below ) ) {
         below.z()--;
         max_height_fallen++;
     }
@@ -295,7 +295,7 @@ void map::drop_items( const tripoint_bub_ms &p )
         double damage = sqrt( impact_energy );
         damage_total += damage;
 
-        add_item_or_charges( below, i );
+        map_self.add_item_or_charges( below, i );
 
         // Bash creature standing below
         if( creature_below ) {
@@ -349,25 +349,25 @@ void map::drop_items( const tripoint_bub_ms &p )
     }
 
     // Bash terain, furniture and vehicles on tile below
-    bash( below, damage_total / 2 );
-    i_clear( p );
+    ccb::domains::maps::bash( map_self,  below, damage_total / 2 );
+    map_self.i_clear( p );
 }
 
 
-void map::drop_vehicle( const tripoint_bub_ms &p )
+void ccb::domains::maps::drop_vehicle( map &map_self,  const tripoint_bub_ms &p )
 {
-    const optional_vpart_position vp = veh_at( p );
+    const optional_vpart_position vp = map_self.veh_at( p );
     if( !vp ) {
         return;
     }
     vp->vehicle().is_falling = true;
-    set_seen_cache_dirty( p );
+    map_self.set_seen_cache_dirty( p );
 }
 
 
-void map::drop_fields( const tripoint_bub_ms &p )
+void ccb::domains::maps::drop_fields( map &map_self,  const tripoint_bub_ms &p )
 {
-    field &fld = field_at( p );
+    field &fld = map_self.field_at( p );
     if( fld.field_count() == 0 ) {
         return;
     }
@@ -378,94 +378,94 @@ void map::drop_fields( const tripoint_bub_ms &p )
         // For now only drop cosmetic fields, which don't warrant per-turn check
         // Active fields "drop themselves"
         if( entry.get_field_type()->accelerated_decay ) {
-            add_field( below, entry.get_field_type(), entry.get_field_intensity(), entry.get_field_age() );
-            remove_field( p, entry.get_field_type() );
+            map_self.add_field( below, entry.get_field_type(), entry.get_field_intensity(), entry.get_field_age() );
+            map_self.remove_field( p, entry.get_field_type() );
         }
     }
 }
 
 
-void map::drop_creature( const tripoint_bub_ms &p )
+void ccb::domains::maps::drop_creature( map &map_self,  const tripoint_bub_ms &p )
 {
     monster *mon_at_p = get_creature_tracker().creature_at<monster>( p );
     if( mon_at_p ) {
-        mon_at_p->gravity_check( this );
+        mon_at_p->gravity_check( (&map_self) );
         // Handle character potentially standing on monster ("zed walking")
-        drop_creature( p + tripoint_rel_ms::above );
+        ccb::domains::maps::drop_creature( map_self,  p + tripoint_rel_ms::above );
         return;
     }
     Character *char_at_p = get_creature_tracker().creature_at<Character>( p );
     if( char_at_p ) {
-        char_at_p->gravity_check( this );
+        char_at_p->gravity_check( (&map_self) );
     }
 }
 
 
-void map::support_dirty( const tripoint_bub_ms &p )
+void ccb::domains::maps::support_dirty( map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !zlevels || !inbounds( p ) ) {
+    if( !map_self.supports_zlevels() || !map_self.inbounds( p ) ) {
         return;
     }
-    if( g && g->multiplayer_session().has_regions() && has_loaded_submap( p ) ) {
+    if( g && g->multiplayer_session().has_regions() && map_self.has_loaded_submap( p ) ) {
         auto &session = g->multiplayer_session();
-        const tripoint_abs_ms absolute = get_abs( p );
+        const tripoint_abs_ms absolute = map_self.get_abs( p );
         const map *const owner = session.loaded_map_at( reality_bubble(), project_to<coords::sm>(
                 absolute ) );
         if( owner && owner->unsafe_get_submap_at( owner->get_bub( absolute ) ) ==
-            unsafe_get_submap_at( p ) ) {
+            map_self.unsafe_get_submap_at( p ) ) {
             session.pending_support.insert( absolute );
             return;
         }
     }
-    support_cache_dirty.insert( p );
+    map_self.support_cache_dirty.insert( p );
 }
 
 
-void map::process_falling()
+void ccb::domains::maps::process_falling( map &map_self )
 {
     CATA_PROFILE_SCOPE();
-    if( !zlevels ) {
-        support_cache_dirty.clear();
+    if( !map_self.supports_zlevels() ) {
+        map_self.support_cache_dirty.clear();
         return;
     }
 
-    if( g && this == &reality_bubble() && g->multiplayer_session().has_regions() ) {
+    if( g && (&map_self) == &reality_bubble() && g->multiplayer_session().has_regions() ) {
         auto &session = g->multiplayer_session();
         // Local queues can contain work scheduled just before a view joined.
         // Collect all due cells before dropping anything. A drop can enqueue
         // another cell for the next pass.
         auto due = std::exchange( session.pending_support, {} );
-        session.visit_resident_maps( *this, [&]( map & view ) {
+        session.visit_resident_maps( map_self, [&]( map & view ) {
             for( const tripoint_bub_ms &p : view.support_cache_dirty ) {
                 due.insert( view.get_abs( p ) );
             }
             view.support_cache_dirty.clear();
         } );
         for( const tripoint_abs_ms &absolute : due ) {
-            map *const owner = session.loaded_map_at( *this, project_to<coords::sm>( absolute ) );
+            map *const owner = session.loaded_map_at( map_self, project_to<coords::sm>( absolute ) );
             if( !owner ) {
                 continue;
             }
             std::optional<swap_map> context;
-            if( owner != this ) {
+            if( owner != (&map_self) ) {
                 context.emplace( *owner );
             }
             const tripoint_bub_ms p = owner->get_bub( absolute );
-            owner->build_floor_cache( p.z() );
-            owner->drop_everything( p );
+            ccb::domains::maps::build_floor_cache( *(owner),  p.z() );
+            ccb::domains::maps::drop_everything( *(owner),  p );
         }
         return;
     }
 
-    if( !support_cache_dirty.empty() ) {
+    if( !map_self.support_cache_dirty.empty() ) {
         add_msg_debug( debugmode::DF_MAP, "Checking %d tiles for falling objects",
-                       support_cache_dirty.size() );
+                       map_self.support_cache_dirty.size() );
         // We want the cache to stay constant, but falling can change it
-        std::set<tripoint_bub_ms> last_cache = std::move( support_cache_dirty );
-        support_cache_dirty.clear();
+        std::set<tripoint_bub_ms> last_cache = std::move( map_self.support_cache_dirty );
+        map_self.support_cache_dirty.clear();
         for( const tripoint_bub_ms &p : last_cache ) {
-            if( inbounds( p ) ) {
-                drop_everything( p );
+            if( map_self.inbounds( p ) ) {
+                ccb::domains::maps::drop_everything( map_self,  p );
             }
         }
     }
@@ -473,7 +473,7 @@ void map::process_falling()
 
 
 // TODO: Should be moved to submap or Creature?
-bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
+bool ccb::domains::maps::try_fall( map &map_self,  const tripoint_bub_ms &p, Creature *c )
 {
     if( c == nullptr ) {
         return false;
@@ -481,7 +481,7 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
     // A character moving between seats is temporarily unboarded. Vehicle
     // support still prevents falling, including the zero-height case which
     // would otherwise push a monster below aside and drop through the deck.
-    if( has_vehicle_floor( p ) ) {
+    if( ccb::domains::maps::has_vehicle_floor( map_self,  p ) ) {
         return false;
     }
 
@@ -494,7 +494,7 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
     tripoint_bub_ms where( p );
     tripoint_bub_ms below( where + tripoint_rel_ms::below );
     creature_tracker &creatures = get_creature_tracker();
-    while( valid_move( where, below, false, true ) ) {
+    while( ccb::domains::maps::valid_move( map_self,  where, below, false, true ) ) {
         where.z()--;
         if( get_creature_tracker().creature_at( where ) != nullptr ) {
             where.z()++;
@@ -514,7 +514,7 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
         }
 
         std::vector<tripoint_bub_ms> valid;
-        for( const tripoint_bub_ms &pt : points_in_radius( below, 1 ) ) {
+        for( const tripoint_bub_ms &pt : map_self.points_in_radius( below, 1 ) ) {
             if( g->is_empty( pt ) ) {
                 valid.push_back( pt );
             }
@@ -524,7 +524,7 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
             critter->setpos( c->pos_abs() );
             add_msg( m_bad, _( "You fall down under %s!" ), critter->disp_name() );
         } else {
-            critter->setpos( *this, random_entry( valid ) );
+            critter->setpos( map_self, random_entry( valid ) );
         }
 
         height++;
@@ -536,7 +536,7 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
     c->add_msg_if_npc( _( "<npcname> falls down a level!" ) );
     Character *you = dynamic_cast<Character *>( c );
     if( you == nullptr ) {
-        c->setpos( *this, where );
+        c->setpos( map_self, where );
         if( c->get_size() == creature_size::tiny ) {
             height = std::max( 0, height - 1 );
         }
@@ -554,8 +554,8 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
     if( !lifetime ) {
         return false;
     }
-    const tripoint_abs_ms landing = get_abs( where );
-    if( you->has_flag( json_flag_WALL_CLING ) &&  this->is_wall_adjacent( p ) ) {
+    const tripoint_abs_ms landing = map_self.get_abs( where );
+    if( you->has_flag( json_flag_WALL_CLING ) &&  ccb::domains::maps::is_wall_adjacent( map_self,  p ) ) {
         you->add_msg_player_or_npc( _( "You attach yourself to the nearby wall." ),
                                     _( "<npcname> clings to the wall." ) );
         return false;
@@ -568,7 +568,7 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
         // Remote players use the same vertical costs and move hooks as the host.
         g->vertical_move( *you, -height, true );
     } else {
-        you->setpos( *this, where );
+        you->setpos( map_self, where );
     }
     if( !lifetime || you->pos_abs() != landing ) {
         return true;
@@ -623,8 +623,8 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
     if( !lifetime || you->pos_abs() != landing ) {
         return true;
     }
-    where = get_bub( landing );
-    if( has_flag( ter_furn_flag::TFLAG_DEEP_WATER, where ) ) {
+    where = map_self.get_bub( landing );
+    if( map_self.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, where ) ) {
         ccb::domains::character::set_underwater( *(you),  true );
         g->water_affect_items( *you );
         if( !lifetime ) {
@@ -637,14 +637,14 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
 }
 
 
-bool map::is_cornerfloor( const tripoint_bub_ms &p ) const
+bool ccb::domains::maps::is_cornerfloor( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( impassable( p ) ) {
+    if( map_self.impassable( p ) ) {
         return false;
     }
     std::set<tripoint_bub_ms> impassable_adjacent;
-    for( const tripoint_bub_ms &pt : points_in_radius( p, 1 ) ) {
-        if( impassable( pt ) ) {
+    for( const tripoint_bub_ms &pt : map_self.points_in_radius( p, 1 ) ) {
+        if( map_self.impassable( pt ) ) {
             impassable_adjacent.insert( pt );
         }
     }
@@ -655,7 +655,7 @@ bool map::is_cornerfloor( const tripoint_bub_ms &p ) const
             if( impassable_adjacent.count( impassable_diagonal ) != 0 ) {
                 //for every impassable diagonal found, we check if that diagonal terrain has at least two impassable neighbors that also neighbor point p
                 int f = 0;
-                for( const tripoint_bub_ms &l : points_in_radius( impassable_diagonal, 1 ) ) {
+                for( const tripoint_bub_ms &l : map_self.points_in_radius( impassable_diagonal, 1 ) ) {
                     if( impassable_adjacent.count( l ) != 0 ) {
                         f++;
                     }

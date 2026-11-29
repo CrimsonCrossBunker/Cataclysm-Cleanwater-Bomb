@@ -79,6 +79,7 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const construction_category_id construction_category_DECONSTRUCT( "DECONSTRUCT" );
 static const construction_category_id construction_category_REPAIR( "REPAIR" );
@@ -627,7 +628,7 @@ void finish_place_construction(
     // Maybe there is already a partial_con on an existing trap, that isn't caught by the usual trap-checking.
     // because the pre-requisite construction is already a trap anyway.
     // This shouldn't normally happen, unless it's a spike pit being built on a pit for example.
-    partial_con *pre_c = here.partial_con_at( pnt );
+    partial_con *pre_c = ccb::domains::maps::partial_con_at( here,  pnt );
     if( pre_c ) {
         prompt_partial_construction( player_character, pnt );
         return;

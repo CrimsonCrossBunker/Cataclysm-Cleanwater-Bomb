@@ -112,6 +112,7 @@
 
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -508,7 +509,7 @@ int vehicle::damage_direct( map &here, vehicle_part &vp, int dmg, const damage_t
     if( is_autodriving ) {
         stop_autodriving( false );
     }
-    here.memory_cache_dec_set_dirty( vppos, true );
+    ccb::domains::maps::memory_cache_dec_set_dirty( here,  vppos, true );
     if( vp.is_broken() ) {
         return break_off( here, vp, dmg );
     }

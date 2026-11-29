@@ -39,6 +39,9 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_grabbed( "grabbed" );
@@ -66,20 +69,20 @@ static void reset_caches( int a_zlev, int t_zlev )
     here.invalidate_visibility_cache();
     here.update_visibility_cache( a_zlev );
     here.invalidate_map_cache( a_zlev );
-    here.build_map_cache( a_zlev );
+    ccb::domains::maps::build_map_cache( here,  a_zlev );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( a_zlev );
     here.invalidate_map_cache( a_zlev );
-    here.build_map_cache( a_zlev );
+    ccb::domains::maps::build_map_cache( here,  a_zlev );
     if( a_zlev != t_zlev ) {
         here.invalidate_visibility_cache();
         here.update_visibility_cache( t_zlev );
         here.invalidate_map_cache( t_zlev );
-        here.build_map_cache( t_zlev );
+        ccb::domains::maps::build_map_cache( here,  t_zlev );
         here.invalidate_visibility_cache();
         here.update_visibility_cache( t_zlev );
         here.invalidate_map_cache( t_zlev );
-        here.build_map_cache( t_zlev );
+        ccb::domains::maps::build_map_cache( here,  t_zlev );
     }
     ccb::domains::character::recalc_sight_limits( you );
 }
@@ -437,7 +440,7 @@ TEST_CASE( "ranged_pull_cannot_drag_targets_from_airborne_vehicle_ladders",
         here.ter_set( p, ter_id( "t_open_air" ) );
     }
     here.invalidate_map_cache( 1 );
-    here.build_map_cache( 1, true );
+    ccb::domains::maps::build_map_cache( here,  1, true );
 
     const tripoint_bub_ms vehicle_pos( 60, 60, 1 );
     vehicle *veh = here.add_vehicle( vehicle_prototype_test_turret_rig, vehicle_pos,
@@ -453,9 +456,9 @@ TEST_CASE( "ranged_pull_cannot_drag_targets_from_airborne_vehicle_ladders",
     // board_vehicle() keeps the avatar on the map's current z-level.  Make the
     // airborne level current so the fixture cannot silently move the target
     // back to ground level while boarding.
-    here.vertical_shift( vehicle_pos.z() );
+    ccb::domains::maps::vertical_shift( here,  vehicle_pos.z() );
     you.setpos( here, vehicle_pos );
-    here.board_vehicle( vehicle_pos, &you );
+    ccb::domains::maps::board_vehicle( here,  vehicle_pos, &you );
     REQUIRE( you.body_state().in_vehicle );
     REQUIRE( you.pos_bub() == vehicle_pos );
 
@@ -475,9 +478,9 @@ TEST_CASE( "ranged_pull_cannot_drag_targets_from_airborne_vehicle_ladders",
     CHECK( you.pos_bub() == vehicle_pos );
     CHECK( you.body_state().in_vehicle );
 
-    here.unboard_vehicle( you.pos_bub() );
+    ccb::domains::maps::unboard_vehicle( here,  you.pos_bub() );
     here.destroy_vehicle( veh );
-    here.vertical_shift( 0 );
+    ccb::domains::maps::vertical_shift( here,  0 );
     you.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
 }
 

@@ -3,7 +3,7 @@
 static const damage_type_id damage_bash( "bash" );
 
 
-float map::vehicle_vehicle_collision( vehicle &veh, vehicle &veh2,
+float ccb::domains::maps::vehicle_vehicle_collision( map &map_self,  vehicle &veh, vehicle &veh2,
                                       const std::vector<veh_collision> &collisions )
 {
     if( &veh == &veh2 ) {
@@ -37,9 +37,9 @@ float map::vehicle_vehicle_collision( vehicle &veh, vehicle &veh2,
 
     // Check whether avatar sees the collision, and log a message if so
     const avatar &you = get_avatar();
-    const tripoint_bub_ms part1_pos = veh.bub_part_pos( *this, vp1 );
-    const tripoint_bub_ms part2_pos = veh2.bub_part_pos( *this, vp2 );
-    if( you.sees( *this, part1_pos ) || you.sees( *this, part2_pos ) ) {
+    const tripoint_bub_ms part1_pos = veh.bub_part_pos( map_self, vp1 );
+    const tripoint_bub_ms part2_pos = veh2.bub_part_pos( map_self, vp2 );
+    if( you.sees( map_self, part1_pos ) || you.sees( map_self, part2_pos ) ) {
         //~ %1$s: first vehicle name (without "the")
         //~ %2$s: first part name
         //~ %3$s: second vehicle display name (with "the")
@@ -60,23 +60,23 @@ float map::vehicle_vehicle_collision( vehicle &veh, vehicle &veh2,
         //  and 38mph is 3800 'velocity'
         rl_vec2d velo_veh1 = veh.velo_vec();
         rl_vec2d velo_veh2 = veh2.velo_vec();
-        const float m1 = to_kilogram( veh.total_mass( *this ) );
-        const float m2 = to_kilogram( veh2.total_mass( *this ) );
+        const float m1 = to_kilogram( veh.total_mass( map_self ) );
+        const float m2 = to_kilogram( veh2.total_mass( map_self ) );
         //Energy of vehicle1 and vehicle2 before collision
         float E = 0.5 * m1 * velo_veh1.magnitude() * velo_veh1.magnitude() +
                   0.5 * m2 * velo_veh2.magnitude() * velo_veh2.magnitude();
 
         // Collision_axis
-        point_rel_ms cof1 = veh .rotated_center_of_mass( *this );
-        point_rel_ms cof2 = veh2.rotated_center_of_mass( *this );
+        point_rel_ms cof1 = veh .rotated_center_of_mass( map_self );
+        point_rel_ms cof2 = veh2.rotated_center_of_mass( map_self );
         int &x_cof1 = cof1.x();
         int &y_cof1 = cof1.y();
         int &x_cof2 = cof2.x();
         int &y_cof2 = cof2.y();
         rl_vec2d collision_axis_y;
 
-        const tripoint_bub_ms veh_pos = veh.pos_bub( *this );
-        const tripoint_bub_ms veh2_pos = veh2.pos_bub( *this );
+        const tripoint_bub_ms veh_pos = veh.pos_bub( map_self );
+        const tripoint_bub_ms veh2_pos = veh2.pos_bub( map_self );
         collision_axis_y.x = ( veh_pos.x() + x_cof1 ) - ( veh2_pos.x() + x_cof2 );
         collision_axis_y.y = ( veh_pos.y() + y_cof1 ) - ( veh2_pos.y() + y_cof2 );
         collision_axis_y = collision_axis_y.normalized();
@@ -137,7 +137,7 @@ float map::vehicle_vehicle_collision( vehicle &veh, vehicle &veh2,
         float d_E = E - E_a;  //Lost energy at collision -> deformation energy
         dmg = std::abs( d_E / 1000 / 2000 );  //adjust to balance damage
     } else {
-        const float m1 = to_kilogram( veh.total_mass( *this ) );
+        const float m1 = to_kilogram( veh.total_mass( map_self ) );
         // Collision is perfectly inelastic for simplicity
         // Assume veh2 is standing still
         dmg = std::abs( veh.vertical_velocity / 100.0f ) * m1 / 10;
@@ -181,10 +181,10 @@ float map::vehicle_vehicle_collision( vehicle &veh, vehicle &veh2,
         }
 
         epicenter1 += veh.part( coll_parm ).mount;
-        veh.damage( *this, coll_parm, dmg1_part, damage_bash );
+        veh.damage( map_self, coll_parm, dmg1_part, damage_bash );
 
         epicenter2 += veh2.part( target_parm ).mount;
-        veh2.damage( *this, target_parm, dmg2_part, damage_bash );
+        veh2.damage( map_self, target_parm, dmg2_part, damage_bash );
     }
 
     epicenter2.x() /= coll_parts_cnt;
@@ -192,7 +192,7 @@ float map::vehicle_vehicle_collision( vehicle &veh, vehicle &veh2,
 
     if( dmg2_part > 100 ) {
         // Shake vehicle because of collision
-        veh2.damage_all( *this, dmg2_part / 2, dmg2_part, damage_bash, epicenter2 );
+        veh2.damage_all( map_self, dmg2_part / 2, dmg2_part, damage_bash, epicenter2 );
     }
 
     if( dmg_veh1 > 800 ) {
@@ -208,10 +208,10 @@ float map::vehicle_vehicle_collision( vehicle &veh, vehicle &veh2,
 }
 
 
-bool map::check_vehicle_zones( const int )
+bool ccb::domains::maps::check_vehicle_zones( map &map_self,  const int )
 {
     // A moved or removed zone can leave the queried level.
-    for( const auto &cache : caches ) {
+    for( const auto &cache : map_self.cache_state().caches ) {
         if( !cache ) {
             continue;
         }
@@ -225,12 +225,12 @@ bool map::check_vehicle_zones( const int )
 }
 
 
-std::vector<zone_data *> map::get_vehicle_zones( const int zlev )
+std::vector<zone_data *> ccb::domains::maps::get_vehicle_zones( map &map_self,  const int zlev )
 {
     std::vector<zone_data *> veh_zones;
     bool rebuild = false;
     std::set<vehicle *> vehicles;
-    for( const auto &cache : caches ) {
+    for( const auto &cache : map_self.cache_state().caches ) {
         if( cache ) {
             vehicles.insert( cache->zone_vehicles.begin(), cache->zone_vehicles.end() );
         }
@@ -247,23 +247,23 @@ std::vector<zone_data *> map::get_vehicle_zones( const int zlev )
         }
     }
     if( rebuild ) {
-        zone_manager::get_manager().cache_vzones( this );
+        zone_manager::get_manager().cache_vzones( (&map_self) );
     }
     return veh_zones;
 }
 
 
-void map::register_vehicle_zone( vehicle *veh )
+void ccb::domains::maps::register_vehicle_zone( map &map_self,  vehicle *veh )
 {
-    level_cache &ch = get_cache( veh->sm_pos.z() );
+    level_cache &ch = map_self.get_cache( veh->sm_pos.z() );
     ch.zone_vehicles.insert( veh );
 }
 
 
-bool map::deregister_vehicle_zone( zone_data &zone ) const
+bool ccb::domains::maps::deregister_vehicle_zone( const map &map_self,  zone_data &zone )
 {
     vehicle *owner = zone.get_vehicle_owner().get();
-    for( const wrapped_vehicle &wrapped : const_cast<map *>( this )->get_vehicles() ) {
+    for( const wrapped_vehicle &wrapped : const_cast<map *>( (&map_self) )->get_vehicles() ) {
         if( wrapped.v == nullptr || ( owner != nullptr && wrapped.v != owner ) ) {
             continue;
         }
@@ -278,8 +278,8 @@ bool map::deregister_vehicle_zone( zone_data &zone ) const
         }
     }
 
-    const tripoint_bub_ms pos = get_bub( zone.get_start_point() );
-    if( const std::optional<vpart_reference> vp = veh_at( pos ).cargo() ) {
+    const tripoint_bub_ms pos = map_self.get_bub( zone.get_start_point() );
+    if( const std::optional<vpart_reference> vp = map_self.veh_at( pos ).cargo() ) {
         vehicle &veh = vp->vehicle();
         auto bounds = veh.loot_zones.equal_range( vp->mount_pos3() );
         for( auto it = bounds.first; it != bounds.second; it++ ) {
@@ -293,7 +293,7 @@ bool map::deregister_vehicle_zone( zone_data &zone ) const
 }
 
 
-std::set<tripoint_bub_ms> map::get_moving_vehicle_targets( const Creature &z, int max_range )
+std::set<tripoint_bub_ms> ccb::domains::maps::get_moving_vehicle_targets( map &map_self,  const Creature &z, int max_range )
 {
     const tripoint_bub_ms zpos( z.pos_bub() );
     std::set<tripoint_bub_ms> priority;
@@ -306,10 +306,10 @@ std::set<tripoint_bub_ms> map::get_moving_vehicle_targets( const Creature &z, in
     // list construction was a major hotspot (map::get_vehicles topped a CPU
     // profile at ~15%). The cached vehicle_list gives the same set of vehicles
     // without the rebuild cost.
-    const int minz = zlevels ? -OVERMAP_DEPTH : abs_sub.z();
-    const int maxz = zlevels ? OVERMAP_HEIGHT : abs_sub.z();
+    const int minz = map_self.supports_zlevels() ? -OVERMAP_DEPTH : map_self.abs_sub.z();
+    const int maxz = map_self.supports_zlevels() ? OVERMAP_HEIGHT : map_self.abs_sub.z();
     for( int zlev = minz; zlev <= maxz; ++zlev ) {
-        const level_cache *cache = get_cache_lazy( zlev );
+        const level_cache *cache = map_self.get_cache_lazy( zlev );
         if( !cache ) {
             continue;
         }
@@ -317,11 +317,11 @@ std::set<tripoint_bub_ms> map::get_moving_vehicle_targets( const Creature &z, in
             if( !veh->is_moving() ) {
                 continue;
             }
-            if( veh->get_driver( *this ) != nullptr &&
-                z.attitude_to( *veh->get_driver( *this ) ) != Creature::Attitude::HOSTILE ) {
+            if( veh->get_driver( map_self ) != nullptr &&
+                z.attitude_to( *veh->get_driver( map_self ) ) != Creature::Attitude::HOSTILE ) {
                 continue;
             }
-            const tripoint_bub_ms veh_pos = veh->pos_bub( *this );
+            const tripoint_bub_ms veh_pos = veh->pos_bub( map_self );
             if( std::abs( veh_pos.z() - zpos.z() ) > fov_3d_z_range ) {
                 continue;
             }
@@ -329,11 +329,11 @@ std::set<tripoint_bub_ms> map::get_moving_vehicle_targets( const Creature &z, in
                 continue; // coarse distance filter, 40 = ~24 * sqrt(2) - rough max diameter of a vehicle
             }
             for( const vpart_reference &vpr : veh->get_all_parts() ) {
-                const tripoint_bub_ms vppos = vpr.pos_bub( *this );
+                const tripoint_bub_ms vppos = vpr.pos_bub( map_self );
                 if( rl_dist( zpos, vppos ) > max_range ) {
                     continue;
                 }
-                if( !z.sees( *this, vppos ) ) {
+                if( !z.sees( map_self, vppos ) ) {
                     continue;
                 }
                 if( vpr.has_feature( VPFLAG_CONTROLS ) ||
@@ -350,18 +350,18 @@ std::set<tripoint_bub_ms> map::get_moving_vehicle_targets( const Creature &z, in
 }
 
 
-bool map::displace_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const bool adjust_pos,
+bool ccb::domains::maps::displace_vehicle( map &map_self,  vehicle &veh, const tripoint_rel_ms &dp, const bool adjust_pos,
                             const std::set<int> &parts_to_move )
 {
     const tripoint_abs_sm old_submap = veh.sm_pos;
-    const tripoint_bub_ms src = veh.pos_bub( *this );
+    const tripoint_bub_ms src = veh.pos_bub( map_self );
     // handle vehicle ramps
     int ramp_offset = 0;
     if( adjust_pos ) {
-        if( has_flag( ter_furn_flag::TFLAG_RAMP_UP, src + dp ) ) {
+        if( map_self.has_flag( ter_furn_flag::TFLAG_RAMP_UP, src + dp ) ) {
             ramp_offset += 1;
             veh.is_on_ramp = true;
-        } else if( has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, src + dp ) ) {
+        } else if( map_self.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, src + dp ) ) {
             ramp_offset -= 1;
             veh.is_on_ramp = true;
         }
@@ -370,7 +370,7 @@ bool map::displace_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const bool 
     const tripoint_bub_ms dst =
         src + ( adjust_pos ? ( dp + tripoint( 0, 0, ramp_offset ) ) : tripoint_rel_ms::zero );
 
-    if( !inbounds( src ) ) {
+    if( !map_self.inbounds( src ) ) {
         add_msg_debug( debugmode::DF_MAP,
                        "map::displace_vehicle: coordinates out of bounds %d,%d,%d->%d,%d,%d",
                        src.x(), src.y(), src.z(), dst.x(), dst.y(), dst.z() );
@@ -379,8 +379,8 @@ bool map::displace_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const bool 
 
     point_sm_ms src_offset;
     point_sm_ms dst_offset;
-    submap *src_submap = get_submap_at( src, src_offset );
-    submap *const dst_submap = get_submap_at( dst, dst_offset );
+    submap *src_submap = map_self.get_submap_at( src, src_offset );
+    submap *const dst_submap = map_self.get_submap_at( dst, dst_offset );
     if( src_submap == nullptr || dst_submap == nullptr ) {
         debugmsg( "Tried to displace vehicle at (%d,%d) but the submap is not loaded", src_offset.x(),
                   src_offset.y() );
@@ -391,7 +391,7 @@ bool map::displace_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const bool 
     // first, let's find our position in current vehicles vector
     size_t our_i = 0;
     bool found = false;
-    for( submap *&smap : grid ) {
+    for( submap *&smap : map_self.grid_view().raw_grid() ) {
         if( !smap ) {
             continue;
         }
@@ -415,15 +415,15 @@ bool map::displace_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const bool 
 
     // move the vehicle
     // don't let it go off grid
-    if( !inbounds( dst ) ) {
-        veh.stop( *this );
+    if( !map_self.inbounds( dst ) ) {
+        veh.stop( map_self );
         // Silent debug
         dbg( D_ERROR ) << "map:displace_vehicle: Stopping vehicle, displaced dp=("
                        << dp.x() << ", " << dp.y() << ", " << dp.z() << ")";
         return true;
     }
 
-    memory_clear_vehicle_points( veh );
+    ccb::domains::maps::memory_clear_vehicle_points( map_self,  veh );
 
     Character &player_character = get_player_character();
     // Need old coordinates to check for remote control
@@ -450,11 +450,11 @@ bool map::displace_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const bool 
                 continue;
             }
             Creature *psg = r.psg;
-            const tripoint_bub_ms part_pos = veh.bub_part_pos( *this, prt );
+            const tripoint_bub_ms part_pos = veh.bub_part_pos( map_self, prt );
             if( psg == nullptr ) {
                 debugmsg( "Empty passenger for part #%d at %s player at %s?",
                           prt, part_pos.to_string_writable(),
-                          player_character.pos_bub( *this ).to_string_writable() );
+                          player_character.pos_bub( map_self ).to_string_writable() );
                 veh.part( prt ).remove_flag( vp_flag::passenger_flag );
                 r.moved = true;
                 continue;
@@ -463,7 +463,7 @@ bool map::displace_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const bool 
             if( psg->pos_bub() != part_pos ) {
                 add_msg_debug( debugmode::DF_MAP, "Part/passenger position mismatch: part #%d at %s "
                                "passenger at %s", prt, part_pos.to_string_writable(),
-                               psg->pos_bub( *this ).to_string_writable() );
+                               psg->pos_bub( map_self ).to_string_writable() );
             }
             const vehicle_part &veh_part = veh.part( prt );
 
@@ -475,9 +475,9 @@ bool map::displace_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const bool 
             }
             const tripoint_bub_ms chassis_point = src + dp + next_pos -
                                                   tripoint( 0, 0, veh_part.mount_level );
-            if( has_flag( ter_furn_flag::TFLAG_RAMP_UP, chassis_point ) ) {
+            if( map_self.has_flag( ter_furn_flag::TFLAG_RAMP_UP, chassis_point ) ) {
                 psg_offset_z += 1;
-            } else if( has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, chassis_point ) ) {
+            } else if( map_self.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, chassis_point ) ) {
                 psg_offset_z -= 1;
             }
 
@@ -497,40 +497,40 @@ bool map::displace_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const bool 
             // Riders and their supporting vehicle move together.  The vehicle
             // cache still describes the old position here, so checking gravity
             // now would drop monsters through the not-yet-moved deck.
-            psg->setpos( *this, psgp, false );
+            psg->setpos( map_self, psgp, false );
             r.moved = true;
         }
     }
 
-    veh.shed_loose_parts( trinary::SOME, this, &dst );
-    smzs = veh.advance_precalc_mounts( dst_offset, this, src, dp, ramp_offset,
+    veh.shed_loose_parts( trinary::SOME, (&map_self), &dst );
+    smzs = veh.advance_precalc_mounts( dst_offset, (&map_self), src, dp, ramp_offset,
                                        adjust_pos, parts_to_move );
     veh.update_active_fakes();
 
     if( src_submap != dst_submap ) {
         dst_submap->ensure_nonuniform();
-        veh.set_submap_moved( this, { dst.x() / SEEX, dst.y() / SEEY, dst.z() } );
+        veh.set_submap_moved( (&map_self), { dst.x() / SEEX, dst.y() / SEEY, dst.z() } );
         auto src_submap_veh_it = src_submap->vehicles.begin() + our_i;
         dst_submap->vehicles.push_back( std::move( *src_submap_veh_it ) );
         src_submap->vehicles.erase( src_submap_veh_it );
-        invalidate_max_populated_zlev( dst.z() );
+        ccb::domains::maps::invalidate_max_populated_zlev( map_self,  dst.z() );
     }
     if( need_update ) {
         g->update_map( player_character );
     }
-    cache_vehicle_parts( veh );
+    ccb::domains::maps::cache_vehicle_parts( map_self,  veh );
 
     if( z_change || src.z() != dst.z() ) {
         if( z_change ) {
             g->vertical_move( z_change, true );
             // vertical moves can flush the caches, so make sure we're still in the cache
-            cache_vehicle_parts( veh );
+            ccb::domains::maps::cache_vehicle_parts( map_self,  veh );
         }
-        update_vehicle_list( dst_submap, dst.z() );
+        ccb::domains::maps::update_vehicle_list( map_self,  dst_submap, dst.z() );
         // delete the vehicle from the source z-level vehicle cache set if it is no longer on
         // that z-level
         if( src.z() != dst.z() ) {
-            level_cache &ch2 = get_cache( src.z() );
+            level_cache &ch2 = map_self.get_cache( src.z() );
             for( const vehicle *elem : ch2.vehicle_list ) {
                 if( elem == &veh ) {
                     ch2.vehicle_list.erase( &veh );
@@ -539,7 +539,7 @@ bool map::displace_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const bool 
                 }
             }
         }
-        veh.check_is_heli_landed( *this );
+        veh.check_is_heli_landed( map_self );
     }
 
     if( remote ) {
@@ -550,8 +550,8 @@ bool map::displace_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const bool 
     veh.zones_dirty = true; // invalidate zone positions
 
     for( int vsmz : smzs ) {
-        on_vehicle_moved( dst.z() + vsmz );
+        ccb::domains::maps::on_vehicle_moved( map_self,  dst.z() + vsmz );
     }
-    refresh_vehicle_in_shared_views( veh, old_submap, src_submap );
+    ccb::domains::maps::refresh_vehicle_in_shared_views( map_self,  veh, old_submap, src_submap );
     return true;
 }

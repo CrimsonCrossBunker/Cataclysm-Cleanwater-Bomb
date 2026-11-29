@@ -43,6 +43,7 @@
 #include "point.h"
 #include "rng.h"
 #include "translations.h"
+#include "domains/map/map_vision_ops.h"
 
 class item;
 
@@ -554,7 +555,7 @@ void start_location::place_player( avatar &you, const tripoint_abs_omt &omtstart
     // Start us off somewhere in the center of the map
     you.set_pos_abs_only( midpoint( project_bounds<coords::ms>( omtstart ) ) );
     here.invalidate_map_cache( here.get_abs_sub().z() );
-    here.build_map_cache( here.get_abs_sub().z() );
+    ccb::domains::maps::build_map_cache( here,  here.get_abs_sub().z() );
     const bool must_be_inside = flags().count( "ALLOW_OUTSIDE" ) == 0;
     const bool accommodate_npc = flags().count( "LONE_START" ) == 0;
     ///\EFFECT_STR allows player to start behind less-bashable furniture and terrain

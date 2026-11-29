@@ -95,6 +95,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
 static const flag_id json_flag_NO_AUTO_CONSUME( "NO_AUTO_CONSUME" );
@@ -138,7 +139,7 @@ static bool has_clear_path_to_pickup_items(
 {
     map &here = get_map();
     return here.has_items( to ) &&
-           here.accessible_items( to ) &&
+           ccb::domains::maps::accessible_items( here,  to ) &&
            here.clear_path( from, to, pickup_range, 1, 100 );
 }
 
@@ -392,7 +393,7 @@ bool try_fuel_fire( Character &you, std::optional<tripoint_bub_ms> fire_target )
     std::optional<tripoint_bub_ms> best_fire =
         fire_target ? fire_target : find_best_fire( adjacent, pos );
 
-    if( !best_fire || !here.accessible_items( *best_fire ) ) {
+    if( !best_fire || !ccb::domains::maps::accessible_items( here,  *best_fire ) ) {
         return false;
     }
 

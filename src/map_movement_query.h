@@ -9,6 +9,8 @@
 #include "mapdata.h"
 #include "submap.h"
 #include "vpart_position.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 /**
  * Borrowed tile facts for one synchronous owner-thread movement query.
@@ -20,7 +22,7 @@ class map_movement_query
     public:
         map_movement_query( const map &world, const tripoint_bub_ms &position ) :
             world_( world ), position_( position ), in_bounds_( world.inbounds( position ) ),
-            tile_( in_bounds_ ? world.maptile_at_internal( position ) : world.maptile_at( position ) ),
+            tile_( in_bounds_ ? ccb::domains::maps::maptile_at_internal( world,  position ) : world.maptile_at( position ) ),
             vehicle_( std::nullopt ) {}
         map_movement_query( const map_movement_query & ) = delete;
         map_movement_query &operator=( const map_movement_query & ) = delete;
@@ -40,11 +42,11 @@ class map_movement_query
 
         bool passable_skip_fields() const {
             if( !available() ) {
-                return world_.passable_skip_fields( position_ );
+                return ccb::domains::maps::passable_skip_fields( world_,  position_ );
             }
             static const field no_fields;
             const optional_vpart_position &vp = vehicle_position();
-            return world_.move_cost_internal( furniture(), terrain(), no_fields,
+            return ccb::domains::maps::move_cost_internal( world_,  furniture(), terrain(), no_fields,
                                               vp ? &vp->vehicle() : nullptr,
                                               vp ? static_cast<int>( vp->part_index() ) : -1 ) != 0;
         }

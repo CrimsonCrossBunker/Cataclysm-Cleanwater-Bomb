@@ -2,6 +2,9 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 #if defined(TILES)
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "sprite_submission.h"
@@ -692,7 +695,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
     CATA_PROFILE_PLOT( "tiles.viewport_slots",
                        static_cast<int64_t>( s.x ) * static_cast<int64_t>( s.y ) );
 
-    const int num_ranges = is_isometric() ? 1 + get_map().observer_z_range( get_avatar() ) : 1;
+    const int num_ranges = is_isometric() ? 1 + ccb::domains::maps::observer_z_range( get_map(),  get_avatar() ) : 1;
     std::vector<half_open_rectangle<point>> z_any_tile_range( num_ranges );
     for( int z = 0; z < num_ranges; ++z ) {
         z_any_tile_range[z] = get_window_any_tile_range( { width, height }, -z );
@@ -710,11 +713,11 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
 
     avatar &you = get_avatar();
     //limit the render area to maximum view range (121x121 square centered on player)
-    const tripoint_bub_ms you_pos = here.observer_position( you );
+    const tripoint_bub_ms you_pos = ccb::domains::maps::observer_position( here,  you );
     const point min_visible( you_pos.x() % SEEX, you_pos.y() % SEEY );
     const point max_visible( ( you_pos.x() % SEEX ) + ( MAPSIZE - 1 ) * SEEX,
                              ( you_pos.y() % SEEY ) + ( MAPSIZE - 1 ) * SEEY );
-    const int draw_min_z = std::max( you_pos.z() - here.observer_z_range( you ), -OVERMAP_DEPTH );
+    const int draw_min_z = std::max( you_pos.z() - ccb::domains::maps::observer_z_range( here,  you ), -OVERMAP_DEPTH );
 
     // Map memory should be at least the size of the view range
     // so that new tiles can be memorized, and at least the size of the display
@@ -810,7 +813,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
     const auto apply_visible = [&]( const tripoint_bub_ms & np, const level_cache & ch, map & here ) {
         return np.y() < min_visible.y || np.y() > max_visible.y ||
                np.x() < min_visible.x || np.x() > max_visible.x ||
-               would_apply_vision_effects( here.get_visibility( ch.visibility_cache[np.x()][np.y()],
+               would_apply_vision_effects( ccb::domains::maps::get_visibility( here,  ch.visibility_cache[np.x()][np.y()],
                    cache ) );
     };
     std::map<tripoint_bub_ms, int> npc_attack_rating_map;
@@ -941,7 +944,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             const bool rad_overridden = rad_override != radiation_override.end();
                             if( rad_overridden || !invisible[0] ) {
                                 const int rad_value = rad_overridden ? rad_override->second :
-                                                      here.get_radiation( pos );
+                                                      ccb::domains::maps::get_radiation( here,  pos );
                                 catacurses::base_color col;
                                 if( rad_value > 0 ) {
                                     col = catacurses::green;
@@ -1081,7 +1084,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         }
 
                         if( g->display_overlay_state( ACTION_DISPLAY_TRANSPARENCY ) ) {
-                            const float tr = here.light_transparency( tripoint_bub_ms{x, y, center.z()} );
+                            const float tr = ccb::domains::maps::light_transparency( here,  tripoint_bub_ms{x, y, center.z()} );
                             int intensity =  tr <= LIGHT_TRANSPARENCY_SOLID ? 10 :  static_cast<int>
                                              ( ( tr - LIGHT_TRANSPARENCY_OPEN_AIR ) * 8 );
                             draw_debug_tile( intensity, string_format( "%.2f", tr ) );
@@ -1089,7 +1092,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                     }
 
                     if( !invisible[0] ) {
-                        const visibility_type vis_type = here.get_visibility( ll, cache );
+                        const visibility_type vis_type = ccb::domains::maps::get_visibility( here,  ll, cache );
                         if( would_apply_vision_effects( vis_type ) ) {
                             const Creature *critter = creatures.creature_at( pos, true );
                             if( has_draw_override( pos ) || you.has_memory_at( pos_global ) ||
@@ -1130,10 +1133,10 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             const std::bitset<NUM_TERCONN> &connect_group = cap_t.obj().connect_to_groups;
                             const std::bitset<NUM_TERCONN> &rotate_group = cap_t.obj().rotate_to_groups;
                             if( connect_group.any() ) {
-                                map::get_connect_values( pos, cap_subtile, cap_rotation, connect_group,
+                                ccb::domains::maps::get_connect_values( pos, cap_subtile, cap_rotation, connect_group,
                                                          rotate_group, {} );
                             } else {
-                                map::get_terrain_orientation( pos, cap_rotation, cap_subtile, {}, invisible,
+                                ccb::domains::maps::get_terrain_orientation( pos, cap_rotation, cap_subtile, {}, invisible,
                                                               rotate_group );
                             }
                             sprite_var.set_ter_content( cap_t, cap_subtile, cap_rotation );
@@ -1152,10 +1155,10 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             const std::bitset<NUM_TERCONN> &connect_group = cap_f.obj().connect_to_groups;
                             const std::bitset<NUM_TERCONN> &rotate_group = cap_f.obj().rotate_to_groups;
                             if( connect_group.any() ) {
-                                map::get_furn_connect_values( pos, cap_subtile, cap_rotation, connect_group,
+                                ccb::domains::maps::get_furn_connect_values( pos, cap_subtile, cap_rotation, connect_group,
                                                               rotate_group, {} );
                             } else {
-                                map::get_tile_values_with_ter( pos, cap_f.to_i(), fn, cap_subtile, cap_rotation,
+                                ccb::domains::maps::get_tile_values_with_ter( pos, cap_f.to_i(), fn, cap_subtile, cap_rotation,
                                                                rotate_group );
                             }
                             sprite_var.set_furn_content( cap_f, cap_subtile, cap_rotation );
@@ -1171,16 +1174,16 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             };
                             int cap_subtile = 0;
                             int cap_rotation = 0;
-                            map::get_tile_values( cap_tr.loadid.to_i(), tn, cap_subtile, cap_rotation, 0 );
+                            ccb::domains::maps::get_tile_values( cap_tr.loadid.to_i(), tn, cap_subtile, cap_rotation, 0 );
                             sprite_var.set_trap_content( cap_tr.loadid, cap_subtile, cap_rotation );
                         }
                         // Partial construction (no orientation; presence only)
-                        sprite_var.part_con_content = here.partial_con_at( pos ) != nullptr;
+                        sprite_var.part_con_content = ccb::domains::maps::partial_con_at( here,  pos ) != nullptr;
                         // Graffiti (rotation depends only on passability; text is
                         // the semantic content). Always recorded for visible tiles
                         // so the check can also catch a stale "appeared" graffiti.
-                        if( here.has_graffiti_at( pos ) ) {
-                            sprite_var.set_graffiti_content( here.graffiti_at( pos ),
+                        if( ccb::domains::maps::has_graffiti_at( here,  pos ) ) {
+                            sprite_var.set_graffiti_content( ccb::domains::maps::graffiti_at( here,  pos ),
                                                              here.passable( pos ) ? 1 : 0 );
                         } else {
                             sprite_var.set_graffiti_content( std::string{}, 0 );
@@ -1191,7 +1194,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             tile_render_info::tile_render_scratch{},
                             sprite_var );
                     // Stop building draw points below when floor reached
-                    if( here.dont_draw_lower_floor( pos ) ) {
+                    if( ccb::domains::maps::dont_draw_lower_floor( here,  pos ) ) {
                         break;
                     }
                 }
@@ -1259,7 +1262,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             var->set_field_content( fd_null, 0 );
                         }
 
-                        if( here.sees_some_items( tri.view.pos,
+                        if( ccb::domains::maps::sees_some_items( here,  tri.view.pos,
                                                   get_player_character() ) ) {
                             const maptile &tile = here.maptile_at( tri.view.pos );
                             const int count = static_cast<int>( tile.get_item_count() );
@@ -1403,7 +1406,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
         m_deferred_glide_critters.clear();
         m_collecting_glide_critters = !m_creature_anims.empty() || !m_creature_hit_anims.empty() ||
                                       !m_creature_attack_anims.empty();
-        int cur_zlevel = std::max( center.z() - get_map().observer_z_range( get_avatar() ),
+        int cur_zlevel = std::max( center.z() - ccb::domains::maps::observer_z_range( get_map(),  get_avatar() ),
                                    -OVERMAP_DEPTH );
         bool draw_aborted = false;
         const cata_shader::variant_pass *const tint_vp = get_shared_variant_pass();
@@ -1664,7 +1667,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         } else if( f == &cata_tiles::draw_critter_at ) {
                             // Draw
                             if( !( this->*f )( p.view.pos, ll, p.scratch.height_3d, invisible ) && do_draw_shadow &&
-                                here.dont_draw_lower_floor( p.view.pos ) ) {
+                                ccb::domains::maps::dont_draw_lower_floor( here,  p.view.pos ) ) {
                                 // Draw shadow of flying critters on bottom-most tile if no other critter drawn
                                 draw_critter_above( p.view.pos, ll, p.scratch.height_3d, invisible );
                             }
@@ -3374,7 +3377,7 @@ bool cata_tiles::draw_from_id_string_internal( const std::string &id, TILE_CATEG
 
     if( !tt ) {
         // Use fog overlay as fallback for transparent terrain
-        if( category == TILE_CATEGORY::TERRAIN && !here.dont_draw_lower_floor( tripoint_bub_ms( pos ) ) ) {
+        if( category == TILE_CATEGORY::TERRAIN && !ccb::domains::maps::dont_draw_lower_floor( here,  tripoint_bub_ms( pos ) ) ) {
             draw_zlevel_overlay( tripoint_bub_ms( pos ), ll, height_3d );
 
             // t_open_air is plentiful at high z-levels
@@ -3744,7 +3747,7 @@ unsigned int cata_tiles::resolve_sprite_seed( const map &here, const std::string
         case TILE_CATEGORY::NONE:
             // graffiti
             if( found_id == "graffiti" ) {
-                seed = std::hash<std::string> {}( here.graffiti_at( pos ) );
+                seed = std::hash<std::string> {}( ccb::domains::maps::graffiti_at( here,  pos ) );
             } else if( string_starts_with( found_id, "graffiti" ) ) {
                 seed = simple_point_hash( here.get_abs( pos ).raw().xy() );
             }
@@ -4174,7 +4177,7 @@ bool cata_tiles::draw_terrain( const tripoint_bub_ms &p, const lit_level ll, int
 {
     const tile_render_info::sprite &cached = std::get<tile_render_info::sprite>( m_cur_tile->var );
     const tile_layer_capture_input input{ p, ll, invisible, cached, nv_goggles_activated,
-                                          get_map().observer_z_range( get_avatar() ) == 0 };
+                                          ccb::domains::maps::observer_z_range( get_map(),  get_avatar() ) == 0 };
     return capture_terrain_layer( get_map(), get_avatar(), input, terrain_override, *layer_capture_ ) &&
            draw_layer_view( *layer_capture_, height_3d );
 }
@@ -4184,7 +4187,7 @@ bool cata_tiles::draw_furniture( const tripoint_bub_ms &p, const lit_level ll, i
 {
     const tile_render_info::sprite &cached = std::get<tile_render_info::sprite>( m_cur_tile->var );
     const tile_layer_capture_input input{ p, ll, invisible, cached, nv_goggles_activated,
-                                          get_map().observer_z_range( get_avatar() ) == 0 };
+                                          ccb::domains::maps::observer_z_range( get_map(),  get_avatar() ) == 0 };
     return capture_furniture_layer( get_map(), get_avatar(), input, furniture_override,
                                     *layer_capture_ ) &&
            draw_layer_view( *layer_capture_, height_3d );
@@ -4195,7 +4198,7 @@ bool cata_tiles::draw_trap( const tripoint_bub_ms &p, const lit_level ll, int &h
 {
     const tile_render_info::sprite &cached = std::get<tile_render_info::sprite>( m_cur_tile->var );
     const tile_layer_capture_input input{ p, ll, invisible, cached, nv_goggles_activated,
-                                          get_map().observer_z_range( get_avatar() ) == 0 };
+                                          ccb::domains::maps::observer_z_range( get_map(),  get_avatar() ) == 0 };
     return capture_trap_layer( get_map(), get_avatar(), input, trap_override, *layer_capture_ ) &&
            draw_layer_view( *layer_capture_, height_3d );
 }
@@ -4235,7 +4238,7 @@ bool cata_tiles::draw_graffiti( const tripoint_bub_ms &p, const lit_level ll, in
         }
         // The override only toggles presence; the displayed text still comes
         // from the live map (overrides carry no graffiti text of their own).
-        graffiti_text = here.graffiti_at( p );
+        graffiti_text = ccb::domains::maps::graffiti_at( here,  p );
         rotation = here.passable( p ) ? 1 : 0;
         lit = lit_level::LIT;
     } else {
@@ -4984,8 +4987,8 @@ bool cata_tiles::draw_critter_above( const tripoint_bub_ms &p, lit_level ll, int
     const Creature *pcritter = nullptr;
     // Search for a creature above
     while( pcritter == nullptr && scan_p.z() <= OVERMAP_HEIGHT &&
-           !here.dont_draw_lower_floor( scan_p ) &&
-           scan_p.z() - here.observer_position( you ).z() <= here.observer_z_range( you ) ) {
+           !ccb::domains::maps::dont_draw_lower_floor( here,  scan_p ) &&
+           scan_p.z() - ccb::domains::maps::observer_position( here,  you ).z() <= ccb::domains::maps::observer_z_range( here,  you ) ) {
         pcritter = get_creature_tracker().creature_at( scan_p, true );
         scan_p.z()++;
     }
@@ -5009,7 +5012,7 @@ bool cata_tiles::draw_critter_above( const tripoint_bub_ms &p, lit_level ll, int
 
     // Draw shadow
     if( draw_from_id_string( "shadow", TILE_CATEGORY::NONE, empty_string, p,
-                             0, 0, ll, false, height_3d ) && scan_p.z() - 1 > here.observer_position( you ).z() &&
+                             0, 0, ll, false, height_3d ) && scan_p.z() - 1 > ccb::domains::maps::observer_position( here,  you ).z() &&
         you.sees( here, critter ) ) {
 
         const std::string disposition = capture_creature_disposition( here, you, critter );
@@ -6519,9 +6522,9 @@ void cata_tiles::get_terrain_rota_subtile( const tripoint_bub_ms &p, int &rota, 
     const std::bitset<NUM_TERCONN> &connect_group = t.obj().connect_to_groups;
     const std::bitset<NUM_TERCONN> &rotate_group = t.obj().rotate_to_groups;
     if( connect_group.any() ) {
-        map::get_connect_values( p, subtile, rota, connect_group, rotate_group, {} );
+        ccb::domains::maps::get_connect_values( p, subtile, rota, connect_group, rotate_group, {} );
     } else {
-        map::get_terrain_orientation( p, rota, subtile, {}, {}, rotate_group );
+        ccb::domains::maps::get_terrain_orientation( p, rota, subtile, {}, {}, rotate_group );
     }
 }
 
@@ -6537,7 +6540,7 @@ void cata_tiles::get_furniture_rota_subtile( const tripoint_bub_ms &p, int &rota
     const std::bitset<NUM_TERCONN> &connect_group = f.obj().connect_to_groups;
     const std::bitset<NUM_TERCONN> &rotate_group = f.obj().rotate_to_groups;
     if( connect_group.any() ) {
-        map::get_furn_connect_values( p, subtile, rota, connect_group, rotate_group, {} );
+        ccb::domains::maps::get_furn_connect_values( p, subtile, rota, connect_group, rotate_group, {} );
     } else {
         const std::array<int, 4> neighborhood = {
             static_cast<int>( here.furn( p + point::south ) ),
@@ -6545,7 +6548,7 @@ void cata_tiles::get_furniture_rota_subtile( const tripoint_bub_ms &p, int &rota
             static_cast<int>( here.furn( p + point::west ) ),
             static_cast<int>( here.furn( p + point::north ) )
         };
-        map::get_tile_values_with_ter( p, f.to_i(), neighborhood, subtile, rota, rotate_group );
+        ccb::domains::maps::get_tile_values_with_ter( p, f.to_i(), neighborhood, subtile, rota, rotate_group );
     }
 }
 
@@ -6553,7 +6556,7 @@ void cata_tiles::get_field_rota_subtile_3d( int field_id, const std::array<int, 
         int &subtile, int &rotation )
 {
     // exactly the call draw_field_or_item makes for its field connection shape
-    map::get_tile_values( field_id, neighborhood, subtile, rotation, 0 );
+    ccb::domains::maps::get_tile_values( field_id, neighborhood, subtile, rotation, 0 );
 }
 
 void cata_tiles::do_tile_loading_report()

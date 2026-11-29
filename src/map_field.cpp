@@ -70,6 +70,12 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const damage_type_id damage_acid( "acid" );
 static const damage_type_id damage_bash( "bash" );
@@ -118,7 +124,7 @@ static const trait_id trait_THRESH_SPIDER( "THRESH_SPIDER" );
 
 using namespace map_field_processing;
 
-void map::create_burnproducts( const tripoint_bub_ms &p, const item &fuel,
+void ccb::domains::maps::create_burnproducts( map &map_self,  const tripoint_bub_ms &p, const item &fuel,
                                const units::mass &burned_mass )
 {
     const std::map<material_id, int> &all_mats = fuel.made_of();
@@ -143,13 +149,13 @@ void map::create_burnproducts( const tripoint_bub_ms &p, const item &fuel,
             if( n <= 0 ) {
                 continue;
             }
-            spawn_item( p, id, n, 1, calendar::turn );
+            map_self.spawn_item( p, id, n, 1, calendar::turn );
         }
     }
 }
 
 // Use a helper for a bit less boilerplate
-int map::burn_body_part( Character &you, field_entry &cur, const bodypart_id &bp, const int scale )
+int ccb::domains::maps::burn_body_part( map &/*map_self*/, Character &you, field_entry &cur, const bodypart_id &bp, const int scale )
 {
     int total_damage = 0;
     const int intensity = cur.get_field_intensity();
@@ -166,28 +172,28 @@ int map::burn_body_part( Character &you, field_entry &cur, const bodypart_id &bp
     return total_damage;
 }
 
-void map::process_fields()
+void ccb::domains::maps::process_fields( map &map_self )
 {
-    process_fields( get_scent(), nullptr );
+    ccb::domains::maps::process_fields( map_self,  get_scent(), nullptr );
 }
 
-void map::process_fields( scent_map &scents, const map_simulation_regions &regions )
+void ccb::domains::maps::process_fields( map &map_self,  scent_map &scents, const map_simulation_regions &regions )
 {
-    process_fields( scents, &regions );
+    ccb::domains::maps::process_fields( map_self,  scents, &regions );
 }
 
-void map::process_fields( scent_map &scents, const map_simulation_regions *regions )
+void ccb::domains::maps::process_fields( map &map_self,  scent_map &scents, const map_simulation_regions *regions )
 {
-    const int minz = zlevels ? -OVERMAP_DEPTH : abs_sub.z();
-    const int maxz = zlevels ? OVERMAP_HEIGHT : abs_sub.z();
+    const int minz = map_self.supports_zlevels() ? -OVERMAP_DEPTH : map_self.abs_sub.z();
+    const int maxz = map_self.supports_zlevels() ? OVERMAP_HEIGHT : map_self.abs_sub.z();
     for( int z = minz; z <= maxz; z++ ) {
-        for( int x = 0; x < my_MAPSIZE; x++ ) {
-            for( int y = 0; y < my_MAPSIZE; y++ ) {
+        for( int x = 0; x < map_self.getmapsize(); x++ ) {
+            for( int y = 0; y < map_self.getmapsize(); y++ ) {
                 const tripoint_rel_sm local( x, y, z );
-                submap *const current_submap = get_submap_at_grid( local );
+                submap *const current_submap = map_self.get_submap_at_grid( local );
                 if( current_submap && current_submap->field_count > 0 &&
-                    ( !regions || regions->owns( *this, abs_sub.xy() + local ) ) ) {
-                    process_fields_in_submap( current_submap, { x, y, z }, scents );
+                    ( !regions || regions->owns( map_self, map_self.abs_sub.xy() + local ) ) ) {
+                    ccb::domains::maps::process_fields_in_submap( map_self,  current_submap, { x, y, z }, scents );
                 }
             }
         }
@@ -213,39 +219,39 @@ static int ter_furn_movecost( const ter_t &ter, const furn_t &furn )
 }
 
 // Wrapper to allow skipping bound checks except at the edges of the map
-std::pair<tripoint_bub_ms, maptile> map::maptile_has_bounds( const tripoint_bub_ms &p,
+std::pair<tripoint_bub_ms, maptile> ccb::domains::maps::maptile_has_bounds( map &map_self,  const tripoint_bub_ms &p,
         const bool bounds_checked )
 {
     if( bounds_checked ) {
         // We know that the point is in bounds
-        return { p, maptile_at_internal( p ) };
+        return { p, ccb::domains::maps::maptile_at_internal( map_self,  p ) };
     }
 
-    return { p, maptile_at( p ) };
+    return { p, map_self.maptile_at( p ) };
 }
 
-std::array<std::pair<tripoint_bub_ms, maptile>, 8> map::get_neighbors( const tripoint_bub_ms &p )
+std::array<std::pair<tripoint_bub_ms, maptile>, 8> ccb::domains::maps::get_neighbors( map &map_self,  const tripoint_bub_ms &p )
 {
     // Find out which edges are in the bubble
     // Where possible, do just one bounds check for all the neighbors
     const bool west = p.x() > 0;
     const bool north = p.y() > 0;
-    const bool east = p.x() < SEEX * my_MAPSIZE - 1;
-    const bool south = p.y() < SEEY * my_MAPSIZE - 1;
+    const bool east = p.x() < SEEX * map_self.getmapsize() - 1;
+    const bool south = p.y() < SEEY * map_self.getmapsize() - 1;
     return std::array< std::pair<tripoint_bub_ms, maptile>, 8 > { {
-            maptile_has_bounds( p + eight_horizontal_neighbors[0], west &&north ),
-            maptile_has_bounds( p + eight_horizontal_neighbors[1], north ),
-            maptile_has_bounds( p + eight_horizontal_neighbors[2], east &&north ),
-            maptile_has_bounds( p + eight_horizontal_neighbors[3], west ),
-            maptile_has_bounds( p + eight_horizontal_neighbors[4], east ),
-            maptile_has_bounds( p + eight_horizontal_neighbors[5], west &&south ),
-            maptile_has_bounds( p + eight_horizontal_neighbors[6], south ),
-            maptile_has_bounds( p + eight_horizontal_neighbors[7], east &&south ),
+            ccb::domains::maps::maptile_has_bounds( map_self,  p + eight_horizontal_neighbors[0], west &&north ),
+            ccb::domains::maps::maptile_has_bounds( map_self,  p + eight_horizontal_neighbors[1], north ),
+            ccb::domains::maps::maptile_has_bounds( map_self,  p + eight_horizontal_neighbors[2], east &&north ),
+            ccb::domains::maps::maptile_has_bounds( map_self,  p + eight_horizontal_neighbors[3], west ),
+            ccb::domains::maps::maptile_has_bounds( map_self,  p + eight_horizontal_neighbors[4], east ),
+            ccb::domains::maps::maptile_has_bounds( map_self,  p + eight_horizontal_neighbors[5], west &&south ),
+            ccb::domains::maps::maptile_has_bounds( map_self,  p + eight_horizontal_neighbors[6], south ),
+            ccb::domains::maps::maptile_has_bounds( map_self,  p + eight_horizontal_neighbors[7], east &&south ),
         }
     };
 }
 
-bool map::gas_can_spread_to( field_entry &cur, const maptile &dst )
+bool ccb::domains::maps::gas_can_spread_to( map &/*map_self*/, field_entry &cur, const maptile &dst )
 {
     const field_entry *tmpfld = dst.get_field().find_field( cur.get_field_type() );
     // Candidates are existing weaker fields or navigable/flagged tiles with no field.
@@ -258,7 +264,7 @@ bool map::gas_can_spread_to( field_entry &cur, const maptile &dst )
     return false;
 }
 
-void map::gas_spread_to( field_entry &cur, maptile &dst, const tripoint_bub_ms &p )
+void ccb::domains::maps::gas_spread_to( map &map_self,  field_entry &cur, maptile &dst, const tripoint_bub_ms &p )
 {
     const field_type_id current_type = cur.get_field_type();
     const time_duration current_age = cur.get_field_age();
@@ -272,7 +278,7 @@ void map::gas_spread_to( field_entry &cur, maptile &dst, const tripoint_bub_ms &
         f->set_field_age( f->get_field_age() + age_fraction );
         cur.set_field_age( current_age - age_fraction );
         // Or, just create a new field.
-    } else if( add_field( p, current_type, 1, 0_turns ) ) {
+    } else if( map_self.add_field( p, current_type, 1, 0_turns ) ) {
         f = dst.find_field( current_type );
         if( f != nullptr ) {
             f->set_field_age( age_fraction );
@@ -284,7 +290,7 @@ void map::gas_spread_to( field_entry &cur, maptile &dst, const tripoint_bub_ms &
     }
 }
 
-void map::spread_gas( field_entry &cur, const tripoint_bub_ms &p, int percent_spread,
+void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tripoint_bub_ms &p, int percent_spread,
                       const time_duration &outdoor_age_speedup, scent_block &sblk, const oter_id &om_ter )
 {
     const int current_intensity = cur.get_field_intensity();
@@ -295,13 +301,13 @@ void map::spread_gas( field_entry &cur, const tripoint_bub_ms &p, int percent_sp
 
     if( scent_neutralize > 0 ) {
         // modify scents by neutralization value (minus)
-        for( const tripoint_bub_ms &tmp : points_in_radius( p, 1 ) ) {
+        for( const tripoint_bub_ms &tmp : map_self.points_in_radius( p, 1 ) ) {
             sblk.apply_gas( tmp, scent_neutralize );
         }
     }
 
     // Dissipate faster outdoors.
-    if( is_outside( p ) ) {
+    if( map_self.is_outside( p ) ) {
         const time_duration current_age = cur.get_field_age();
         cur.set_field_age( current_age + outdoor_age_speedup );
     }
@@ -315,7 +321,7 @@ void map::spread_gas( field_entry &cur, const tripoint_bub_ms &p, int percent_sp
     const bool sheltered = g->is_sheltered( p );
     weather_manager &weather = get_weather();
     const int winddirection = weather.winddirection;
-    const int windpower = get_local_windpower( weather.windspeed, om_ter, get_abs( p ),
+    const int windpower = get_local_windpower( weather.windspeed, om_ter, map_self.get_abs( p ),
                           winddirection,
                           sheltered );
 
@@ -327,14 +333,14 @@ void map::spread_gas( field_entry &cur, const tripoint_bub_ms &p, int percent_sp
     // TODO: Make fall and rise chances parameters to enable heavy/light gas
     if( p.z() > -OVERMAP_DEPTH ) {
         const tripoint_bub_ms down = p + tripoint_rel_ms::below;
-        maptile down_tile = maptile_at_internal( down );
-        if( gas_can_spread_to( cur, down_tile ) && valid_move( p, down, true, true ) ) {
-            gas_spread_to( cur, down_tile, down );
+        maptile down_tile = ccb::domains::maps::maptile_at_internal( map_self,  down );
+        if( ccb::domains::maps::gas_can_spread_to( map_self,  cur, down_tile ) && ccb::domains::maps::valid_move( map_self,  p, down, true, true ) ) {
+            ccb::domains::maps::gas_spread_to( map_self,  cur, down_tile, down );
             return;
         }
     }
 
-    auto neighs = get_neighbors( p );
+    auto neighs = ccb::domains::maps::get_neighbors( map_self,  p );
     size_t end_it = static_cast<size_t>( rng( 0, neighs.size() - 1 ) );
     std::vector<size_t> spread;
     // Then, spread to a nearby point.
@@ -345,7 +351,7 @@ void map::spread_gas( field_entry &cur, const tripoint_bub_ms &p, int percent_sp
          count != neighs.size();
          i = ( i + 1 ) % neighs.size(), count++ ) {
         const auto &neigh = neighs[i];
-        if( gas_can_spread_to( cur, neigh.second ) ) {
+        if( ccb::domains::maps::gas_can_spread_to( map_self,  cur, neigh.second ) ) {
             spread.push_back( i );
         }
     }
@@ -354,10 +360,10 @@ void map::spread_gas( field_entry &cur, const tripoint_bub_ms &p, int percent_sp
         // Construct the destination from offset and p
         if( sheltered || windpower < 5 ) {
             std::pair<tripoint_bub_ms, maptile> &n = neighs[ random_entry( spread ) ];
-            gas_spread_to( cur, n.second, n.first );
+            ccb::domains::maps::gas_spread_to( map_self,  cur, n.second, n.first );
         } else {
             std::vector<size_t> neighbour_vec;
-            auto maptiles = get_wind_blockers( winddirection, p );
+            auto maptiles = ccb::domains::maps::get_wind_blockers( map_self,  winddirection, p );
             // Three map tiles that are facing the wind direction.
             const maptile &remove_tile = std::get<0>( maptiles );
             const maptile &remove_tile2 = std::get<1>( maptiles );
@@ -373,19 +379,19 @@ void map::spread_gas( field_entry &cur, const tripoint_bub_ms &p, int percent_sp
             }
             if( !neighbour_vec.empty() ) {
                 std::pair<tripoint_bub_ms, maptile> &n = neighs[ random_entry( neighbour_vec ) ];
-                gas_spread_to( cur, n.second, n.first );
+                ccb::domains::maps::gas_spread_to( map_self,  cur, n.second, n.first );
             }
         }
     } else if( p.z() < OVERMAP_HEIGHT ) {
         const tripoint_bub_ms up = p + tripoint_rel_ms::above;
-        maptile up_tile = maptile_at_internal( up );
-        if( gas_can_spread_to( cur, up_tile ) && valid_move( p, up, true, true ) ) {
-            gas_spread_to( cur, up_tile, up );
+        maptile up_tile = ccb::domains::maps::maptile_at_internal( map_self,  up );
+        if( ccb::domains::maps::gas_can_spread_to( map_self,  cur, up_tile ) && ccb::domains::maps::valid_move( map_self,  p, up, true, true ) ) {
+            ccb::domains::maps::gas_spread_to( map_self,  cur, up_tile, up );
         }
     }
 }
 
-void map::furniture_terrain_emit_fields( const map_simulation_regions *regions )
+void ccb::domains::maps::furniture_terrain_emit_fields( map &map_self,  const map_simulation_regions *regions )
 {
     if( !calendar::once_every( 10_seconds ) ) {
         return;
@@ -394,27 +400,27 @@ void map::furniture_terrain_emit_fields( const map_simulation_regions *regions )
         // An emission's Lua handler may mutate the map and its index.
         const auto positions = indexed;
         for( const tripoint_bub_ms &p : positions ) {
-            const tripoint_abs_sm submap_position = project_to<coords::sm>( get_abs( p ) );
-            if( !has_loaded_submap( p ) || ( regions && !regions->owns( *this, submap_position ) ) ) {
+            const tripoint_abs_sm submap_position = project_to<coords::sm>( map_self.get_abs( p ) );
+            if( !map_self.has_loaded_submap( p ) || ( regions && !regions->owns( map_self, submap_position ) ) ) {
                 continue;
             }
             for( const emit_id &source : emissions( p ) ) {
-                emit_field( p, source );
+                map_self.emit_field( p, source );
             }
         }
     };
-    emit_at( get_furn_field_locations(), [&]( const tripoint_bub_ms & p ) -> const auto & {
-        return furn( p )->emissions;
+    emit_at( ccb::domains::maps::get_furn_field_locations( map_self ), [&]( const tripoint_bub_ms & p ) -> const auto & {
+        return map_self.furn( p )->emissions;
     } );
-    emit_at( get_ter_field_locations(), [&]( const tripoint_bub_ms & p ) -> const auto & {
-        return ter( p )->emissions;
+    emit_at( ccb::domains::maps::get_ter_field_locations( map_self ), [&]( const tripoint_bub_ms & p ) -> const auto & {
+        return map_self.ter( p )->emissions;
     } );
 }
 
 /*
 Helper function that encapsulates the logic involved in creating hot air.
 */
-void map::create_hot_air( const tripoint_bub_ms &p, int intensity )
+void ccb::domains::maps::create_hot_air( map &map_self,  const tripoint_bub_ms &p, int intensity )
 {
     field_type_id hot_air;
     switch( intensity ) {
@@ -437,7 +443,7 @@ void map::create_hot_air( const tripoint_bub_ms &p, int intensity )
 
     for( int counter = 0; counter < 5; counter++ ) {
         tripoint_bub_ms dst( p + point( rng( -1, 1 ), rng( -1, 1 ) ) );
-        add_field( dst, hot_air, 1 );
+        map_self.add_field( dst, hot_air, 1 );
     }
 }
 
@@ -460,11 +466,11 @@ Iterates over every field on every tile of the given submap given as parameter.
 This is the general update function for field effects. This should only be called once per game turn.
 If you need to insert a new field behavior per unit time add a case statement in the switch below.
 */
-void map::process_fields_in_submap( submap *const current_submap,
+void ccb::domains::maps::process_fields_in_submap( map &map_self,  submap *const current_submap,
                                     const tripoint_bub_sm &submap, scent_map &scents )
 {
     const oter_id &om_ter = overmap_buffer.ter( coords::project_to<coords::omt>(
-                                abs_sub + rebase_rel( submap ) ) );
+                                map_self.abs_sub + rebase_rel( submap ) ) );
     scent_block sblk( submap, scents );
 
     // Initialize the map tile wrapper
@@ -476,7 +482,7 @@ void map::process_fields_in_submap( submap *const current_submap,
     field_proc_data pd{
         sblk,
         om_ter,
-        *this,
+        map_self,
         map_tile,
         fd_null,
         &( *fd_null )
@@ -508,7 +514,7 @@ void map::process_fields_in_submap( submap *const current_submap,
 
                 // The field might have been killed by processing a neighbor field
                 if( prev_intensity == 0 ) {
-                    on_field_modified( p, *pd.cur_fd_type );
+                    ccb::domains::maps::on_field_modified( map_self,  p, *pd.cur_fd_type );
                     --current_submap->field_count;
                     curfield.remove_field( it++ );
                     continue;
@@ -518,7 +524,7 @@ void map::process_fields_in_submap( submap *const current_submap,
                 if( cur.get_field_age() == 0_turns ) {
                     cur.do_decay();
                     if( !cur.is_field_alive() || cur.get_field_intensity() != prev_intensity ) {
-                        on_field_modified( p, *pd.cur_fd_type );
+                        ccb::domains::maps::on_field_modified( map_self,  p, *pd.cur_fd_type );
                     }
                     ++it;
                     continue;
@@ -530,7 +536,7 @@ void map::process_fields_in_submap( submap *const current_submap,
 
                 cur.do_decay();
                 if( !cur.is_field_alive() || cur.get_field_intensity() != prev_intensity ) {
-                    on_field_modified( p, *pd.cur_fd_type );
+                    ccb::domains::maps::on_field_modified( map_self,  p, *pd.cur_fd_type );
                 }
                 ++it;
             }
@@ -571,7 +577,7 @@ static void field_processor_fd_acid( const tripoint_bub_ms &p, field_entry &cur,
 
     // Try to fall by a z-level
     tripoint_bub_ms dst = p + tripoint::below;
-    if( pd.here.valid_move( p, dst, true, true ) ) {
+    if( ccb::domains::maps::valid_move( pd.here,  p, dst, true, true ) ) {
         field_entry *acid_there = pd.here.get_field( dst, fd_acid );
         if( !acid_there ) {
             pd.here.add_field( dst, fd_acid, cur.get_field_intensity(), cur.get_field_age() );
@@ -602,7 +608,7 @@ static void field_processor_fd_extinguisher( const tripoint_bub_ms &p, field_ent
     if( field_entry *fire_here = pd.map_tile.find_field( fd_fire ) ) {
         // extinguisher fights fire in 1:1 ratio
         const int min_int = std::min( fire_here->get_field_intensity(), cur.get_field_intensity() );
-        pd.here.mod_field_intensity( p, fd_fire, -min_int );
+        ccb::domains::maps::mod_field_intensity( pd.here,  p, fd_fire, -min_int );
         cur.mod_field_intensity( -min_int );
     }
 }
@@ -618,7 +624,7 @@ static void field_processor_apply_slime( const tripoint_bub_ms &p, field_entry &
 void field_processor_spread_gas( const tripoint_bub_ms &p, field_entry &cur, field_proc_data &pd )
 {
     // if( cur.gas_can_spread() )
-    pd.here.spread_gas( cur, p, pd.cur_fd_type->percent_spread, pd.cur_fd_type->outdoor_age_speedup,
+    ccb::domains::maps::spread_gas( pd.here,  cur, p, pd.cur_fd_type->percent_spread, pd.cur_fd_type->outdoor_age_speedup,
                         pd.sblk, pd.om_ter );
 }
 
@@ -641,7 +647,7 @@ static void field_processor_extra_radiation( const tripoint_bub_ms &p, field_ent
     const field_intensity_level &ilevel = cur.get_intensity_level();
     if( ilevel.extra_radiation_max > 0 ) {
         int extra_radiation = rng( ilevel.extra_radiation_min, ilevel.extra_radiation_max );
-        pd.here.adjust_radiation( p, extra_radiation );
+        ccb::domains::maps::adjust_radiation( pd.here,  p, extra_radiation );
     }
 }
 
@@ -655,7 +661,7 @@ void field_processor_wandering_field( const tripoint_bub_ms &p, field_entry &cur
         field &wandering_field = pd.here.get_field( pnt );
         field_entry *tmpfld = wandering_field.find_field( wandering_field_type_id );
         if( tmpfld && tmpfld->get_field_intensity() < cur.get_field_intensity() ) {
-            pd.here.mod_field_intensity( pnt, wandering_field_type_id, 1 );
+            ccb::domains::maps::mod_field_intensity( pd.here,  pnt, wandering_field_type_id, 1 );
         } else {
             pd.here.add_field( pnt, wandering_field_type_id, cur.get_field_intensity() );
         }
@@ -668,7 +674,7 @@ void field_processor_fd_fire_vent( const tripoint_bub_ms &p, field_entry &cur, f
         if( one_in( 3 ) ) {
             cur.set_field_intensity( cur.get_field_intensity() - 1 );
         }
-        pd.here.create_hot_air( p, cur.get_field_intensity() );
+        ccb::domains::maps::create_hot_air( pd.here,  p, cur.get_field_intensity() );
     } else {
         pd.here.add_field( p, fd_flame_burst, 3, cur.get_field_age() );
         cur.set_field_intensity( 0 );
@@ -681,7 +687,7 @@ void field_processor_fd_flame_burst( const tripoint_bub_ms &p, field_entry &cur,
 {
     if( cur.get_field_intensity() > 1 ) {
         cur.set_field_intensity( cur.get_field_intensity() - 1 );
-        pd.here.create_hot_air( p, cur.get_field_intensity() );
+        ccb::domains::maps::create_hot_air( pd.here,  p, cur.get_field_intensity() );
     } else {
         pd.here.add_field( p, fd_fire_vent, 3, cur.get_field_age() );
         cur.set_field_intensity( 0 );
@@ -709,7 +715,7 @@ static void field_processor_fd_electricity( const tripoint_bub_ms &p, field_entr
             continue;
         }
         // Skip tiles with intense fields
-        const field_type_str_id &field_type = pd.here.get_applicable_electricity_field( dst );
+        const field_type_str_id &field_type = ccb::domains::maps::get_applicable_electricity_field( pd.here,  dst );
         if( field_entry *field = pd.here.get_field( dst, field_type ) ) {
             if( field->get_field_intensity() >= spread_intensity_cap ) {
                 continue;
@@ -776,7 +782,7 @@ static void field_processor_fd_electricity( const tripoint_bub_ms &p, field_entr
         auto target_it = target_vector->begin() + vector_index;
         tripoint_bub_ms target_point = *target_it;
 
-        const field_type_str_id &field_type = pd.here.get_applicable_electricity_field(
+        const field_type_str_id &field_type = ccb::domains::maps::get_applicable_electricity_field( pd.here, 
                 target_point );
 
         // Intensify target field if it exists, create a new one otherwise
@@ -949,11 +955,11 @@ void field_processor_fd_incendiary( const tripoint_bub_ms &p, field_entry &cur,
     }
 
     // Check piles for flammable items and set those on fire
-    if( pd.here.flammable_items_at( dst ) ) {
+    if( ccb::domains::maps::flammable_items_at( pd.here,  dst ) ) {
         pd.here.add_field( dst, fd_fire, 1 );
     }
 
-    pd.here.create_hot_air( p, cur.get_field_intensity() );
+    ccb::domains::maps::create_hot_air( pd.here,  p, cur.get_field_intensity() );
 }
 
 static void field_processor_make_rubble( const tripoint_bub_ms &p, field_entry &,
@@ -994,7 +1000,7 @@ static void field_processor_fire_reactions( const tripoint_bub_ms &p, field_entr
         } else if( reaction.degrade_at > 0 && reaction.interval > 0_turns &&
                    fire_intensity >= reaction.degrade_at &&
                    calendar::once_every( reaction.interval ) ) {
-            pd.here.mod_field_intensity( p, entry.first, -1 );
+            ccb::domains::maps::mod_field_intensity( pd.here,  p, entry.first, -1 );
         }
     }
 }
@@ -1065,7 +1071,7 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
             // which we can not use, so only call `weight` when it's still an existing item.
             const units::mass new_weight = destroyed ? 0_gram : fuel->weight( false );
             if( old_weight != new_weight ) {
-                here.create_burnproducts( p, *fuel, old_weight - new_weight );
+                ccb::domains::maps::create_burnproducts( here,  p, *fuel, old_weight - new_weight );
             }
 
             if( destroyed ) {
@@ -1093,7 +1099,7 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
 
     int part;
     // Get the part of the vehicle in the fire (_internal skips the boundary check)
-    vehicle *veh = here.veh_at_internal( p, part );
+    vehicle *veh = ccb::domains::maps::veh_at_internal( here,  p, part );
     if( veh != nullptr ) {
         veh->damage( here, part, cur.get_field_intensity() * 10, damage_heat, true );
         // Damage the vehicle in the fire.
@@ -1112,7 +1118,7 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
             smoke += static_cast<int>( windpower / 5 );
             if( cur.get_field_intensity() > 1 &&
                 one_in( 200 - cur.get_field_intensity() * 50 ) ) {
-                here.bash( p, 999, false, true, true );
+                ccb::domains::maps::bash( here,  p, 999, false, true, true );
             }
 
         } else if( ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_FLAMMABLE_HARD ) &&
@@ -1123,7 +1129,7 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
             smoke += static_cast<int>( windpower / 5 );
             if( cur.get_field_intensity() > 1 &&
                 one_in( 200 - cur.get_field_intensity() * 50 ) ) {
-                here.bash( p, 999, false, true, true );
+                ccb::domains::maps::bash( here,  p, 999, false, true, true );
             }
 
         } else if( ter.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
@@ -1133,7 +1139,7 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
             smoke += static_cast<int>( windpower / 5 );
             if( cur.get_field_intensity() > 1 &&
                 one_in( 200 - cur.get_field_intensity() * 50 ) ) {
-                here.bash( p, 999, false, true, true );
+                ccb::domains::maps::bash( here,  p, 999, false, true, true );
                 here.spawn_item( p, itype_ash, 1, rng( 10, 1000 ) );
             }
 
@@ -1151,8 +1157,8 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
         } else if( ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) && p.z() > -OVERMAP_DEPTH ) {
             // We're hanging in the air - let's fall down
             tripoint_bub_ms dst = p + tripoint::below;
-            if( here.valid_move( p, dst, true, true ) ) {
-                maptile dst_tile = here.maptile_at_internal( dst );
+            if( ccb::domains::maps::valid_move( here,  p, dst, true, true ) ) {
+                maptile dst_tile = ccb::domains::maps::maptile_at_internal( here,  dst );
                 field_entry *fire_there = dst_tile.find_field( fd_fire );
                 if( !fire_there ) {
                     here.add_field( dst, fd_fire, 1, 0_turns, true, cur.get_effect_source() );
@@ -1190,9 +1196,9 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
 
     // Below we will access our nearest 8 neighbors, so let's cache them now
     // This should probably be done more globally, because large fires will re-do it a lot
-    auto neighs = here.get_neighbors( p );
+    auto neighs = ccb::domains::maps::get_neighbors( here,  p );
     // Get the neighbours that are allowed due to wind direction
-    auto maptiles = here.get_wind_blockers( winddirection, p );
+    auto maptiles = ccb::domains::maps::get_wind_blockers( here,  winddirection, p );
     maptile remove_tile = std::get<0>( maptiles );
     maptile remove_tile2 = std::get<1>( maptiles );
     maptile remove_tile3 = std::get<2>( maptiles );
@@ -1320,7 +1326,7 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
           here.ter( p ).obj().has_flag( ter_furn_flag::TFLAG_TREE ) ) && p.z() < OVERMAP_HEIGHT ) {
         const tripoint_bub_ms dst_p = p + tripoint::above;
         // Let it burn through the floor
-        maptile dst = here.maptile_at_internal( dst_p );
+        maptile dst = ccb::domains::maps::maptile_at_internal( here,  dst_p );
         const ter_t &dst_ter = dst.get_ter_t();
         if( dst_ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
             dst_ter.has_flag( ter_furn_flag::TFLAG_FLAMMABLE ) ||
@@ -1380,7 +1386,7 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
                                       one_in( 5 ) ) ) ||
                     nearwebfld ||
                     ( one_in( 5 ) && dst.get_item_count() > 0 &&
-                      here.flammable_items_at( p + eight_horizontal_neighbors[i] ) )
+                      ccb::domains::maps::flammable_items_at( here,  p + eight_horizontal_neighbors[i] ) )
                 ) ) {
                 // Nearby open flammable ground? Set it on fire.
                 // Make the new fire quite weak, so that it doesn't start jumping around instantly
@@ -1440,7 +1446,7 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
                                       one_in( 5 ) ) ) ||
                     nearwebfld ||
                     ( one_in( 5 ) && dst.get_item_count() > 0 &&
-                      here.flammable_items_at( p + eight_horizontal_neighbors[i] ) )
+                      ccb::domains::maps::flammable_items_at( here,  p + eight_horizontal_neighbors[i] ) )
                 ) ) {
                 // Nearby open flammable ground? Set it on fire.
                 // Make the new fire quite weak, so that it doesn't start jumping around instantly
@@ -1479,7 +1485,7 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
     // Don't produce too much of it if we have a lot fires nearby, they produce
     // radiant heat which does what hot air would do anyway
     if( adjacent_fires < 5 && rng( 0, 4 - adjacent_fires ) ) {
-        here.create_hot_air( p, cur.get_field_intensity() );
+        ccb::domains::maps::create_hot_air( here,  p, cur.get_field_intensity() );
     }
 
 }
@@ -1502,16 +1508,16 @@ Triggers any active abilities a field effect would have. Fire burns you, acid me
 If you add a field effect that interacts with the player place a case statement in the switch here.
 If you wish for a field effect to do something over time (propagate, interact with terrain, etc) place it in process_subfields
 */
-void map::player_in_field( Character &you )
+void ccb::domains::maps::player_in_field( map &map_self,  Character &you )
 {
     // A copy of the current field for reference. Do not add fields to it, use map::add_field
-    field &curfield = get_field( you.pos_bub( *this ) );
+    field &curfield = map_self.get_field( you.pos_bub( map_self ) );
     // Are we inside?
     bool inside = false;
     // If we are in a vehicle figure out if we are inside (reduces effects usually)
     // and what part of the vehicle we need to deal with.
     if( you.body_state().in_vehicle ) {
-        if( const optional_vpart_position vp = veh_at( you.pos_abs() ) ) {
+        if( const optional_vpart_position vp = map_self.veh_at( you.pos_abs() ) ) {
             inside = vp->is_inside();
         }
     }
@@ -1535,19 +1541,19 @@ void map::player_in_field( Character &you )
                 const bool on_ground = you.is_on_ground();
                 if( !on_ground ) {
                     for( const bodypart_id &bp : you.get_ground_contact_bodyparts() ) {
-                        total_damage += burn_body_part( you, cur, bp, 2 );
+                        total_damage += ccb::domains::maps::burn_body_part( map_self,  you, cur, bp, 2 );
                     }
                 } else {
                     // Apply the effect to the remaining body parts
                     for( const bodypart_id &bp : you.get_ground_contact_bodyparts( true ) ) {
-                        total_damage += burn_body_part( you, cur, bp, 2 );
+                        total_damage += ccb::domains::maps::burn_body_part( map_self,  you, cur, bp, 2 );
                     }
-                    total_damage += burn_body_part( you, cur, bodypart_id( "torso" ), 2 );
+                    total_damage += ccb::domains::maps::burn_body_part( map_self,  you, cur, bodypart_id( "torso" ), 2 );
                     // Less arms = less ability to keep upright
                     if( ( !ccb::domains::character::has_two_arms_lifting( you ) && one_in( 4 ) ) || one_in( 2 ) ) {
-                        total_damage += burn_body_part( you, cur, bodypart_id( "arm_l" ), 1 );
-                        total_damage += burn_body_part( you, cur, bodypart_id( "arm_r" ), 1 );
-                        total_damage += burn_body_part( you, cur, bodypart_id( "head" ), 1 );
+                        total_damage += ccb::domains::maps::burn_body_part( map_self,  you, cur, bodypart_id( "arm_l" ), 1 );
+                        total_damage += ccb::domains::maps::burn_body_part( map_self,  you, cur, bodypart_id( "arm_r" ), 1 );
+                        total_damage += ccb::domains::maps::burn_body_part( map_self,  you, cur, bodypart_id( "head" ), 1 );
                     }
                 }
 
@@ -1566,14 +1572,14 @@ void map::player_in_field( Character &you )
                     you.add_msg_if_player( m_warning, _( "You're standing in a pool of acid!" ) );
                 }
 
-                you.check_dead_state( this );
+                you.check_dead_state( (&map_self) );
             }
         }
         if( ft == fd_sap ) {
             // Sap does nothing to cars.
             if( !you.body_state().in_vehicle ) {
                 // Use up sap.
-                mod_field_intensity( you.pos_bub( *this ), ft, -1 );
+                ccb::domains::maps::mod_field_intensity( map_self,  you.pos_bub( map_self ), ft, -1 );
             }
         }
         if( ft == fd_sludge ) {
@@ -1675,7 +1681,7 @@ void map::player_in_field( Character &you )
                     } else {
                         you.add_msg_if_player( m_warning, _( player_warn_msg[msg_num] ) );
                     }
-                    you.check_dead_state( this );
+                    you.check_dead_state( (&map_self) );
                 }
             }
 
@@ -1721,7 +1727,7 @@ void map::player_in_field( Character &you )
                     you.deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_heat, rng( 2, 6 ) ) );
                     you.deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_heat, rng( 2, 6 ) ) );
                     you.deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_heat, rng( 4, 9 ) ) );
-                    you.check_dead_state( this );
+                    you.check_dead_state( (&map_self) );
                 } else {
                     you.add_msg_player_or_npc( _( "These flames do not burn you." ),
                                                _( "Those flames do not burn <npcname>." ) );
@@ -1820,13 +1826,13 @@ void map::player_in_field( Character &you )
     }
 }
 
-void map::maybe_apply_field_effect( const std::vector<field_effect> &vfe, Creature &critter ) const
+void ccb::domains::maps::maybe_apply_field_effect( const map &map_self,  const std::vector<field_effect> &vfe, Creature &critter )
 {
 
     bool in_vehicle = false;
     bool inside_vehicle = false;
 
-    if( const optional_vpart_position vp = veh_at( critter.pos_abs() ); vp.has_value() ) {
+    if( const optional_vpart_position vp = map_self.veh_at( critter.pos_abs() ); vp.has_value() ) {
         in_vehicle = true;
         if( vp->is_inside() ) {
             inside_vehicle = true;
@@ -1874,15 +1880,15 @@ void map::maybe_apply_field_effect( const std::vector<field_effect> &vfe, Creatu
 
 }
 
-void map::creature_in_field( Creature &critter )
+void ccb::domains::maps::creature_in_field( map &map_self,  Creature &critter )
 {
     if( monster *mon = critter.as_monster() ) {
-        monster_in_field( *mon );
+        ccb::domains::maps::monster_in_field( map_self,  *mon );
     } else if( Character *you = critter.as_character() ) {
-        player_in_field( *you );
+        ccb::domains::maps::player_in_field( map_self,  *you );
     }
 
-    field &curfield = get_field( critter.pos_bub() );
+    field &curfield = map_self.get_field( critter.pos_bub() );
     for( auto &field_entry_it : curfield ) {
         field_entry &cur_field_entry = field_entry_it.second;
         if( !cur_field_entry.is_field_alive() ) {
@@ -1891,27 +1897,27 @@ void map::creature_in_field( Creature &critter )
         const field_type_id cur_field_id = cur_field_entry.get_field_type();
 
         if( !critter.is_immune_field( cur_field_id ) ) {
-            maybe_apply_field_effect( cur_field_entry.get_intensity_level().field_effects, critter );
+            ccb::domains::maps::maybe_apply_field_effect( map_self,  cur_field_entry.get_intensity_level().field_effects, critter );
         }
 
         if( cur_field_id->decrease_intensity_on_contact &&
             !critter.is_immune_field( cur_field_id ) ) {
-            mod_field_intensity( critter.pos_bub(), cur_field_id, -1 );
+            ccb::domains::maps::mod_field_intensity( map_self,  critter.pos_bub(), cur_field_id, -1 );
         }
     }
 }
 
-void map::monster_in_field( monster &z )
+void ccb::domains::maps::monster_in_field( map &map_self,  monster &z )
 {
     if( z.digging() ) {
         // Digging monsters are immune to fields
         return;
     }
-    if( veh_at( z.pos_abs() ) ) {
+    if( map_self.veh_at( z.pos_abs() ) ) {
         // FIXME: Immune when in a vehicle for now.
         return;
     }
-    field &curfield = get_field( get_bub( z.pos_abs() ) );
+    field &curfield = map_self.get_field( map_self.get_bub( z.pos_abs() ) );
 
     // Iterate through all field effects on this tile.
     // Do not remove the field with remove_field, instead set it's intensity to 0. It will be removed
@@ -1930,13 +1936,13 @@ void map::monster_in_field( monster &z )
             if( !z.flies() ) {
                 const int d = rng( cur.get_field_intensity(), cur.get_field_intensity() * 3 );
                 z.deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_acid, d ) );
-                z.check_dead_state( this );
+                z.check_dead_state( (&map_self) );
             }
 
         }
         if( cur_field_type == fd_sap ) {
             z.mod_moves( -cur.get_field_intensity() * 5 );
-            mod_field_intensity( get_bub( z.pos_abs() ), cur.get_field_type(), -1 );
+            ccb::domains::maps::mod_field_intensity( map_self,  map_self.get_bub( z.pos_abs() ), cur.get_field_type(), -1 );
         }
         if( cur_field_type == fd_sludge ) {
             if( !z.digs() && !z.flies() &&
@@ -2149,12 +2155,12 @@ void map::monster_in_field( monster &z )
         // Finally, apply damage
         if( dam > 0 ) {
             z.apply_damage( cur.get_causer(), z.get_random_body_part_of_type( bp_type::torso ), dam, true );
-            z.check_dead_state( this );
+            z.check_dead_state( (&map_self) );
         }
     }
 }
 
-std::tuple<maptile, maptile, maptile> map::get_wind_blockers( const int &winddirection,
+std::tuple<maptile, maptile, maptile> ccb::domains::maps::get_wind_blockers( map &map_self,  const int &winddirection,
         const tripoint_bub_ms &pos )
 {
     static const std::array<std::pair<int, std::tuple< point_rel_ms, point_rel_ms, point_rel_ms >>, 9>
@@ -2183,9 +2189,9 @@ std::tuple<maptile, maptile, maptile> map::get_wind_blockers( const int &winddir
         }
     }
 
-    const maptile remove_tile = maptile_at( removepoint );
-    const maptile remove_tile2 = maptile_at( removepoint2 );
-    const maptile remove_tile3 = maptile_at( removepoint3 );
+    const maptile remove_tile = map_self.maptile_at( removepoint );
+    const maptile remove_tile2 = map_self.maptile_at( removepoint2 );
+    const maptile remove_tile3 = map_self.maptile_at( removepoint3 );
     return std::make_tuple( remove_tile, remove_tile2, remove_tile3 );
 }
 
@@ -2208,11 +2214,11 @@ void map::emit_field( const tripoint_bub_ms &pos, const emit_id &src, float mul 
         const int qty = chance > 100.0f ?
                         roll_remainder( profile.quantity * chance / 100.0f ) :
                         profile.quantity;
-        propagate_field( pos, field_type_id( profile.field ), qty, profile.intensity );
+        ccb::domains::maps::propagate_field( *this,  pos, field_type_id( profile.field ), qty, profile.intensity );
     }
 }
 
-void map::propagate_field( const tripoint_bub_ms &center, const field_type_id &type, int amount,
+void ccb::domains::maps::propagate_field( map &map_self,  const tripoint_bub_ms &center, const field_type_id &type, int amount,
                            int max_intensity )
 {
     using gas_blast = std::pair<float, tripoint_bub_ms>;
@@ -2231,9 +2237,9 @@ void map::propagate_field( const tripoint_bub_ms &center, const field_type_id &t
         // All points with equal gas intensity should propagate at the same time
         std::list<gas_blast> gas_front;
         gas_front.push_back( open.top() );
-        const int cur_intensity = get_field_intensity( open.top().second, type );
+        const int cur_intensity = map_self.get_field_intensity( open.top().second, type );
         open.pop();
-        while( !open.empty() && get_field_intensity( open.top().second, type ) == cur_intensity ) {
+        while( !open.empty() && map_self.get_field_intensity( open.top().second, type ) == cur_intensity ) {
             if( closed.count( open.top().second ) == 0 ) {
                 gas_front.push_back( open.top() );
             }
@@ -2246,10 +2252,10 @@ void map::propagate_field( const tripoint_bub_ms &center, const field_type_id &t
         while( !gas_front.empty() ) {
             gas_blast gp = random_entry_removed( gas_front );
             closed.insert( gp.second );
-            const int cur_intensity = get_field_intensity( gp.second, type );
+            const int cur_intensity = map_self.get_field_intensity( gp.second, type );
             if( cur_intensity < max_intensity ) {
                 const int bonus = std::min( max_intensity - cur_intensity, increment );
-                mod_field_intensity( gp.second, type, bonus );
+                ccb::domains::maps::mod_field_intensity( map_self,  gp.second, type, bonus );
                 amount -= bonus;
             } else {
                 amount--;
@@ -2267,7 +2273,7 @@ void map::propagate_field( const tripoint_bub_ms &center, const field_type_id &t
                     continue;
                 }
 
-                if( impassable( pt ) && ( not_gas || !has_flag( ter_furn_flag::TFLAG_PERMEABLE, pt ) ) ) {
+                if( map_self.impassable( pt ) && ( not_gas || !map_self.has_flag( ter_furn_flag::TFLAG_PERMEABLE, pt ) ) ) {
                     closed.insert( pt );
                     continue;
                 }
@@ -2373,7 +2379,7 @@ std::vector<FieldProcessorPtr> map_field_processing::processors_for_type( const 
     return processors;
 }
 
-const field_type_str_id &map::get_applicable_electricity_field( const tripoint_bub_ms &p ) const
+const field_type_str_id &ccb::domains::maps::get_applicable_electricity_field( const map &map_self,  const tripoint_bub_ms &p )
 {
-    return is_transparent( p ) ? fd_electricity : fd_electricity_unlit;
+    return ccb::domains::maps::is_transparent( map_self,  p ) ? fd_electricity : fd_electricity_unlit;
 }

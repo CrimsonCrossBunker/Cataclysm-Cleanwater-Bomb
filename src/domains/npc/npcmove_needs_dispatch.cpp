@@ -1,5 +1,6 @@
 #include "npc_internal.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const bionic_id bio_nanobots( "bio_nanobots" );
@@ -246,7 +247,7 @@ npc_action npc::address_needs( float danger )
         // Last resort: harvest scavenging (forage underbrush, harvest plants).
         for( const scored_water_source &h : find_nearby_harvestable( true ) ) {
             if( square_dist( pos_bub(), h.pos ) <= 1 ) {
-                here.examine( *this, h.pos );
+                ccb::domains::maps::examine( here,  *this, h.pos );
                 return mind_.activity ? self_activity() : npc_noop;
             } else if( move_to_and_verify( h.pos ) ) {
                 return npc_noop;
@@ -289,7 +290,7 @@ npc_action npc::address_needs( float danger )
         // Last resort: harvest scavenging (same as extreme path).
         for( const scored_water_source &h : find_nearby_harvestable( true ) ) {
             if( square_dist( pos_bub(), h.pos ) <= 1 ) {
-                here.examine( *this, h.pos );
+                ccb::domains::maps::examine( here,  *this, h.pos );
                 return mind_.activity ? self_activity() : npc_noop;
             } else if( move_to_and_verify( h.pos ) ) {
                 return npc_noop;

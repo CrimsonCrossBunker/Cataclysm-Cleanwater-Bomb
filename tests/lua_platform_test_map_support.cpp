@@ -1,4 +1,5 @@
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "avatar.h"
@@ -630,7 +631,7 @@ platform_vehicle_relocation_fixture::~platform_vehicle_relocation_fixture()
     if( player.body_state().in_vehicle && test_vehicle != nullptr ) {
         for( const int part_index : test_vehicle->boarded_parts() ) {
             if( test_vehicle->get_passenger( part_index ) == &player ) {
-                get_map().unboard_vehicle(
+                ccb::domains::maps::unboard_vehicle( get_map(), 
                     vpart_reference( *test_vehicle, part_index ), &player );
                 unboarded = true;
                 break;

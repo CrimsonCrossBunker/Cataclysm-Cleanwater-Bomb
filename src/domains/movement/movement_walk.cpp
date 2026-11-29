@@ -48,6 +48,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 namespace ccb::domains::movement
 {
@@ -230,7 +232,7 @@ bool check_walk_dangers( Character &who, map &here, const tripoint_bub_ms &dest_
     }
     if( choices || !who.capabilities().requires_prompts ) {
         return choices && choices->allow_danger && choices->confirms( dest_loc_abs ) &&
-               !( who.is_mounted() && here.is_open_air( dest_loc ) );
+               !( who.is_mounted() && ccb::domains::maps::is_open_air( here,  dest_loc ) );
     }
     if( harmful_stuff.size() == 1 && harmful_stuff[0] == "ledge" ) {
         iexamine::ledge( who, tripoint_bub_ms( dest_loc ) );
@@ -450,8 +452,8 @@ void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos
         const time_duration fire_age = here.get_field_age( shifted_furn_pos, fd_fire );
         const int fire_intensity = here.get_field_intensity( shifted_furn_pos, fd_fire );
         here.remove_field( shifted_furn_pos, fd_fire );
-        here.set_field_intensity( shifted_furn_dest, fd_fire, fire_intensity );
-        here.set_field_age( shifted_furn_dest, fd_fire, fire_age );
+        ccb::domains::maps::set_field_intensity( here,  shifted_furn_dest, fd_fire, fire_intensity );
+        ccb::domains::maps::set_field_age( here,  shifted_furn_dest, fd_fire, fire_age );
     }
     if( who.is_hauling() ) {
         ccb::internal::game_split::start_hauling( who, oldpos );
@@ -543,9 +545,9 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
     const tripoint_abs_ms dest_loc_abs = here.get_abs( dest_loc );
     const WalkGrabState grab_st = inspect_walk_grab_state( who, here, pos, dest_loc, furniture_move );
 
-    std::vector<field_type_id> impassable_field_ids = here.get_impassable_field_type_ids_at(
+    std::vector<field_type_id> impassable_field_ids = ccb::domains::maps::get_impassable_field_type_ids_at( here, 
                 dest_loc );
-    if( ( !here.passable_skip_fields( dest_loc ) ||
+    if( ( !ccb::domains::maps::passable_skip_fields( here,  dest_loc ) ||
           ( !impassable_field_ids.empty() && !who.is_immune_fields( impassable_field_ids ) ) ) &&
         !grab_st.pushing && !grab_st.shifting_furniture ) {
         const optional_vpart_position vp_there = here.veh_at( dest_loc );
@@ -592,10 +594,10 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
 
     const optional_vpart_position vp_grab_now = here.veh_at( pos + who.body_state().grab_point );
     const vehicle *grabbed_vehicle = veh_pointer_or_null( vp_grab_now );
-    impassable_field_ids = here.get_impassable_field_type_ids_at( dest_loc );
+    impassable_field_ids = ccb::domains::maps::get_impassable_field_type_ids_at( here,  dest_loc );
     if( !still_at_origin() ||
         ( !grab_st.pushing && !grab_st.shifting_furniture &&
-          ( !here.passable_skip_fields( dest_loc ) ||
+          ( !ccb::domains::maps::passable_skip_fields( here,  dest_loc ) ||
             ( !impassable_field_ids.empty() && !who.is_immune_fields( impassable_field_ids ) ) ) ) ) {
         return false;
     }
@@ -634,7 +636,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
         ( pos + who.body_state().grab_point ) == dest_loc ) {
         modifier = -here.furn( dest_loc ).obj().movecost;
     }
-    const int mcost = here.combined_movecost( pos, dest_loc,
+    const int mcost = ccb::domains::maps::combined_movecost( here,  pos, dest_loc,
                       grab_st.grabbed ? grabbed_vehicle : nullptr, modifier, via_ramp, false,
                       !impassable_field_ids.empty() && who.is_immune_fields( impassable_field_ids ) );
 

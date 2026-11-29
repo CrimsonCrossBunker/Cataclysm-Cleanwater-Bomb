@@ -75,6 +75,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const efftype_id effect_pet( "pet" );
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
@@ -294,7 +296,7 @@ bool harvest_activity_actor::continue_work( player_activity &act, Character &who
                          ( terrain.has_examine( iexamine::harvest_ter ) ||
                            terrain.has_examine( iexamine::harvest_ter_nectar ) ||
                            terrain.has_examine( iexamine::tree_hickory ) );
-    const harvest_id current_harvest = here.get_harvest( position );
+    const harvest_id current_harvest = ccb::domains::maps::get_harvest( here,  position );
     if( !allowed || who.is_mounted() || current_harvest.is_null() || current_harvest->empty() ||
         ( !harvest.is_null() && harvest != current_harvest ) ) {
         act.set_to_null();
@@ -355,7 +357,7 @@ void harvest_activity_actor::finish( player_activity &act, Character &who )
     if( furniture ) {
         here.furn_set( tile, furn_str_id::NULL_ID() );
     } else {
-        here.ter_set( tile, here.get_ter_transforms_into( tile ) );
+        here.ter_set( tile, ccb::domains::maps::get_ter_transforms_into( here,  tile ) );
     }
     // Generate and publish the entire native yield before acquisition, eating,
     // skill or drop callbacks. A second worker now sees the depleted surface.
@@ -369,7 +371,7 @@ void harvest_activity_actor::finish( player_activity &act, Character &who )
             if( ccb::domains::items::has_temperature( value ) ) {
                 ccb::domains::items::set_item_temperature( value,  get_weather().get_temperature( here.get_bub( origin ) ) );
             }
-            item &stored = here.add_item_unprocessed( here.get_bub( origin ), std::move( value ) );
+            item &stored = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ), std::move( value ) );
             if( !stored.is_null() ) {
                 products.emplace_back( map_cursor( origin ), &stored );
             }
@@ -485,7 +487,7 @@ void plant_seed_activity_actor::finish( player_activity &act, Character &who )
     iexamine::set_plant_last_water_check( seed, calendar::turn );
     iexamine::set_plant_effective_growth_turns( seed, 0 );
     // Store the seed directly in the plot. Crop furniture rejects ordinary drops.
-    item &planted = here.add_item_unprocessed( examp, std::move( seed ) );
+    item &planted = ccb::domains::maps::add_item_unprocessed( here,  examp, std::move( seed ) );
     if( planted.is_null() ) {
         return;
     }

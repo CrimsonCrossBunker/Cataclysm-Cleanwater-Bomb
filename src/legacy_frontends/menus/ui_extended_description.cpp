@@ -18,6 +18,8 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "viewer.h"
 #include "vpart_position.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const trait_id trait_ILLITERATE( "ILLITERATE" );
 
@@ -64,7 +66,7 @@ static void draw_sign_text( const tripoint_bub_ms &p )
 
 static void draw_graffiti_text( const tripoint_bub_ms &p )
 {
-    std::string graffiti = get_map().graffiti_at( p );
+    std::string graffiti = ccb::domains::maps::graffiti_at( get_map(),  p );
     if( !graffiti.empty() ) {
         ImGui::Separator();
         cataimgui::draw_colored_text( get_player_character().has_trait( trait_ILLITERATE ) ?
@@ -76,7 +78,7 @@ static void draw_graffiti_text( const tripoint_bub_ms &p )
 static void draw_plant_water_text( const tripoint_bub_ms &p )
 {
     map &here = get_map();
-    here.grow_plant( p );
+    ccb::domains::maps::grow_plant( here,  p );
     std::string water_desc = iexamine::plant_water_description( here, p );
     if( !water_desc.empty() ) {
         ImGui::Separator();

@@ -82,6 +82,10 @@
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const activity_id ACT_MULTIPLE_CONSTRUCTION( "ACT_MULTIPLE_CONSTRUCTION" );
 
@@ -3660,7 +3664,7 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
         WHEN( "the vehicle moves without the craft being touched" ) {
             const int64_t uid_before = cargo_loc->uid().get_value();
             const tripoint_abs_ms old_abs = cargo_loc.pos_abs();
-            REQUIRE( here.displace_vehicle( *cart, tripoint_rel_ms( 2, 0, 0 ) ) );
+            REQUIRE( ccb::domains::maps::displace_vehicle( here,  *cart, tripoint_rel_ms( 2, 0, 0 ) ) );
             item *riding = nullptr;
             for( item &it : cargo->items() ) {
                 if( it.is_craft() ) {
@@ -4582,8 +4586,8 @@ TEST_CASE( "reservation_discovery_admits_providers_beside_a_sealed_craft_tile",
         item &pot = here.add_item( beside, item( itype_pot ) );
         const int64_t pot_uid = pot.uid().get_value();
         here.furn_set( origin, furn_f_plant_seed );
-        REQUIRE( !here.accessible_items( origin ) );
-        REQUIRE( here.accessible_items( beside ) );
+        REQUIRE( !ccb::domains::maps::accessible_items( here,  origin ) );
+        REQUIRE( ccb::domains::maps::accessible_items( here,  beside ) );
 
         WHEN( "the step is entered" ) {
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
@@ -4618,7 +4622,7 @@ TEST_CASE( "reservation_binds_a_fire_with_an_occurrence_slot",
 
     GIVEN( "a fire beside the craft" ) {
         here.add_field( tripoint_bub_ms( 61, 60, 0 ), field_fd_fire, 1 );
-        REQUIRE( here.has_nearby_fire( origin, 1 ) );
+        REQUIRE( ccb::domains::maps::has_nearby_fire( here,  origin, 1 ) );
 
         WHEN( "the step is entered" ) {
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
@@ -4725,7 +4729,7 @@ TEST_CASE( "reservation_revalidates_abstract_and_vehicle_providers",
 
         WHEN( "the fire goes out" ) {
             here.remove_field( beside, field_fd_fire );
-            REQUIRE( !here.has_nearby_fire( origin, 1 ) );
+            REQUIRE( !ccb::domains::maps::has_nearby_fire( here,  origin, 1 ) );
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step pauses" ) {
@@ -4760,7 +4764,7 @@ TEST_CASE( "reservation_revalidates_abstract_and_vehicle_providers",
                                                vpart_test_vp_reserve_qual );
         REQUIRE( rig_idx != -1 );
         veh->refresh();
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
 
         craft_stamp_passive_entry( on_map, u, t0, loc );
         REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
@@ -5305,7 +5309,7 @@ TEST_CASE( "reservation_measures_a_synthesized_provider_as_prepared",
         REQUIRE( veh->install_part( here, point_rel_ms::zero,
                                     vpart_test_vp_reserve_qual ) != -1 );
         veh->refresh();
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         veh->charge_battery( here, 500 );
 
         WHEN( "the step is entered" ) {
@@ -5390,7 +5394,7 @@ TEST_CASE( "reservation_discovery_skips_an_unreachable_provider",
             }
         }
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here,  0, true );
 
         temp_crafting_inventory reachable;
         reachable.form_from_map( &here, origin, pickup_range, &u );
@@ -6028,7 +6032,7 @@ TEST_CASE( "reservation_preflight_counts_one_shared_battery_once",
     REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) != -1 );
     REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_small_storage_battery ) != -1 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     veh->charge_battery( here, 100, false );
     REQUIRE( veh->battery_left( here ) == 100 );
 
@@ -7424,7 +7428,7 @@ TEST_CASE( "reservation_hides_a_bound_vehicle_part_from_planning",
                                                vpart_test_vp_reserve_welder );
         REQUIRE( rig_idx != -1 );
         veh->refresh();
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         const int64_t rig_uid = veh->part( rig_idx ).get_base().uid().get_value();
 
         const std::vector<tripoint_bub_ms> spots{ origin };
@@ -7459,7 +7463,7 @@ TEST_CASE( "reservation_hides_a_bound_vehicle_part_from_planning",
         REQUIRE( tank_idx != -1 );
         veh->part( tank_idx ).ammo_set( itype_water_clean, 100 );
         veh->refresh();
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         REQUIRE( veh->fuel_left( here, itype_water_clean ) == 100 );
         const int64_t faucet_uid = veh->part( faucet_idx ).get_base().uid().get_value();
 
@@ -7528,7 +7532,7 @@ TEST_CASE( "reservation_keeps_zone_planning_off_a_bound_tool",
         restore_on_out_of_scope restore_temp( get_weather().forced_temperature );
         get_weather().forced_temperature = units::from_celsius( 20 );
         here.add_item( work_pos, item( itype_water, calendar::turn, 1 ) );
-        REQUIRE( here.terrain_moppable( work_pos ) );
+        REQUIRE( ccb::domains::maps::terrain_moppable( here,  work_pos ) );
         item_location mop = u.i_add( item( itype_mop ) );
 
         WHEN( "mop is free" ) {
@@ -7724,7 +7728,7 @@ TEST_CASE( "reservation_scans_past_a_claimed_colocated_vehicle_tool",
         REQUIRE( veh->install_part( here, point_rel_ms::zero,
                                     vpart_test_vp_reserve_welder_b ) != -1 );
         veh->refresh();
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
 
         const optional_vpart_position ovp = here.veh_at( beside );
         REQUIRE( ovp.has_value() );

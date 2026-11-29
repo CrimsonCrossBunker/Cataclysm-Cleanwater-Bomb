@@ -24,6 +24,7 @@
 #include "veh_type.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const itype_id itype_wall_wiring( "wall_wiring" );
 
@@ -88,7 +89,7 @@ bool place_appliance( map &here, const tripoint_bub_ms &p, const vpart_id &vpart
 
     // Update the vehicle cache immediately,
     // or the appliance will be invisible for the first couple of turns.
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
 
     // Connect to any neighbouring appliances or wires once
     std::unordered_set<const vehicle *> connected_vehicles;

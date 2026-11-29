@@ -6,6 +6,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
@@ -33,7 +34,7 @@ bool npc::find_corpse_to_pulp()
     // Pathing with overdraw can get expensive, limit it
     int path_counter = 4;
     const auto check_tile = [this, &path_counter, &here]( const tripoint_bub_ms & p ) -> const item * {
-        if( !here.sees_some_items( p, *this ) || !sees( here, p ) )
+        if( !ccb::domains::maps::sees_some_items( here,  p, *this ) || !sees( here, p ) )
         {
             return nullptr;
         }
@@ -77,7 +78,7 @@ bool npc::find_corpse_to_pulp()
         // If we're following the player, don't wander off to pulp corpses
         const tripoint_bub_ms around = is_walking_with() ? get_player_character().pos_bub( here ) : pos_bub(
                                            here );
-        for( const item_location &location : here.get_active_items_in_radius( around, range,
+        for( const item_location &location : ccb::domains::maps::get_active_items_in_radius( here,  around, range,
                 special_item_type::corpse ) ) {
             corpse = check_tile( location.pos_bub( here ) );
 

@@ -3,6 +3,7 @@
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const bionic_id bio_uncanny_dodge( "bio_uncanny_dodge" );
 static const damage_type_id damage_cut( "cut" );
@@ -358,7 +359,7 @@ bool mattack::riotbot( monster *z )
 
         std::vector<tripoint_bub_ms> traj = line_to( z_pos, dest, 0, 0 );
         for( tripoint_bub_ms &elem : traj ) {
-            if( !here.is_transparent( elem ) ) {
+            if( !ccb::domains::maps::is_transparent( here,  elem ) ) {
                 break;
             }
             here.add_field( elem, fd_dazzling, 1 );

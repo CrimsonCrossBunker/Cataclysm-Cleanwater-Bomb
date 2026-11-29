@@ -22,6 +22,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/map/map_destruction_ops.h"
 
 bool bionic_resonance( Character &who, map &here )
 {
@@ -40,7 +41,7 @@ bool bionic_resonance( Character &who, map &here )
     for( const tripoint_abs_ms &p : affected ) {
         // Preserve the native three bashes, including their random draws.
         for( int hit = 0; hit < 3; ++hit ) {
-            here.bash( here.get_bub( p ), 110 );
+            ccb::domains::maps::bash( here,  here.get_bub( p ), 110 );
             if( !lifetime ) {
                 return false;
             }

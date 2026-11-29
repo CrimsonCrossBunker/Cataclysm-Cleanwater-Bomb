@@ -17,6 +17,8 @@
 #include "translations.h"
 #include "vpart_range.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const zone_type_id zone_type_LOOT_IGNORE( "LOOT_IGNORE" );
 static const zone_type_id zone_type_LOOT_IGNORE_FAVORITES( "LOOT_IGNORE_FAVORITES" );
@@ -35,7 +37,7 @@ void mop_activity_actor::finish( player_activity &act, Character &who )
     const bool will_mop = one_in( who.is_blind() ? 1 : 3 );
     if( will_mop ) {
         map &here = get_map();
-        here.mop_spills( here.get_bub( act.placement ) );
+        ccb::domains::maps::mop_spills( here,  here.get_bub( act.placement ) );
     }
     act.set_to_null();
 }
@@ -211,7 +213,7 @@ void zone_activity_actor::update_vehicle_zone_cache()
     map &here = get_map();
     zone_manager &mgr = zone_manager::get_manager();
 
-    if( here.check_vehicle_zones( here.get_abs_sub().z() ) ) {
+    if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {
         mgr.cache_vzones();
     }
 }

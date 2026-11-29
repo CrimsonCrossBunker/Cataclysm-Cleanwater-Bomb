@@ -34,6 +34,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 namespace smoking_rack
 {
@@ -98,7 +100,7 @@ bool available_to_load( Character &who, map &here, const item_location &source,
     const tripoint_bub_ms pos = source.pos_bub( here );
     const tripoint_bub_ms origin = who.pos_bub( here );
     return source.pos_abs() != target && pos.z() == origin.z() && here.inbounds( pos ) &&
-           here.accessible_items( pos ) &&
+           ccb::domains::maps::accessible_items( here,  pos ) &&
            ( pos == origin || here.clear_path( origin, pos, pickup_range, 1, 100 ) );
 }
 
@@ -192,7 +194,7 @@ bool move_portions( Character &who, map &here, const tripoint_bub_ms &pos,
             const std::string name = moved.tname( quantity );
             // Stage in the sealed rack before debiting the original. Food is
             // checked for rot again when the rack actually starts smoking.
-            item &placed = here.add_item_unprocessed( pos, std::move( moved ) );
+            item &placed = ccb::domains::maps::add_item_unprocessed( here,  pos, std::move( moved ) );
             if( placed.is_null() ) {
                 continue;
             }
@@ -221,7 +223,7 @@ bool move_portions( Character &who, map &here, const tripoint_bub_ms &pos,
             const int cost = ccb::domains::character::item_handling_cost( who,  *source );
             const std::string name = source->tname();
             item_location placed;
-            if( here.unload_furniture_item( source, who, &placed ) == 0 ) {
+            if( ccb::domains::maps::unload_furniture_item( here,  source, who, &placed ) == 0 ) {
                 continue;
             }
             changed = true;
@@ -314,7 +316,7 @@ preparation prepare( Character &who, map &here, const tripoint_bub_ms &pos, bool
             const int cost = ccb::domains::character::item_handling_cost( who,  it );
             const character_action_guard lifetime( who );
             item_location source( map_cursor( here.get_abs( pos ) ), &it );
-            if( here.unload_furniture_item( source, who ) == 0 ) {
+            if( ccb::domains::maps::unload_furniture_item( here,  source, who ) == 0 ) {
                 return preparation::unready;
             }
             if( lifetime ) {
@@ -354,7 +356,7 @@ bool ignite( Character &who, map &here, const tripoint_bub_ms &pos )
     item embers( smoke_plume, calendar::turn );
     embers.item_counter = to_turns<int>( smoke_duration );
     embers.activate();
-    item &timer = here.add_item_unprocessed( pos, std::move( embers ) );
+    item &timer = ccb::domains::maps::add_item_unprocessed( here,  pos, std::move( embers ) );
     if( timer.is_null() ) {
         return false;
     }

@@ -1,14 +1,15 @@
 #include "domains/map/map_internal.h"
+#include "domains/map/map_vision_ops.h"
 
 // a check to see if the lower floor needs to be rendered in tiles
-bool map::dont_draw_lower_floor( const tripoint_bub_ms &p ) const
+bool ccb::domains::maps::dont_draw_lower_floor( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !zlevels || p.z() <= -OVERMAP_DEPTH ) {
+    if( !map_self.supports_zlevels() || p.z() <= -OVERMAP_DEPTH ) {
         return true;
-    } else if( !inbounds( p ) ) {
+    } else if( !map_self.inbounds( p ) ) {
         return false;
     } else {
-        return get_cache( p.z() ).floor_cache[p.x()][p.y()];
+        return map_self.get_cache( p.z() ).floor_cache[p.x()][p.y()];
     }
 }
 

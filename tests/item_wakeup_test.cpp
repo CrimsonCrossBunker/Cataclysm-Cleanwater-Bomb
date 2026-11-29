@@ -35,6 +35,7 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const itype_id itype_backpack( "backpack" );
 static const itype_id itype_test_wakeup_dummy( "test_wakeup_dummy" );
@@ -832,7 +833,7 @@ TEST_CASE( "item_wakeup_resolve_vehicle_moved_uses_loaded_scan",
     const int64_t uid = ( *added )->uid().get_value();
 
     // Move the vehicle one tile so the saved cargo_square no longer matches.
-    here.displace_vehicle( *veh, tripoint_rel_ms{ 1, 0, 0 } );
+    ccb::domains::maps::displace_vehicle( here,  *veh, tripoint_rel_ms{ 1, 0, 0 } );
 
     vehicle_hint vh;
     vh.cargo_square = saved_square;

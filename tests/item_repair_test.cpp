@@ -37,6 +37,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const activity_id ACT_MEND_ITEM( "ACT_MEND_ITEM" );
 static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
@@ -222,7 +223,7 @@ TEST_CASE( "item_repair_restores_faultless_combat_wear_to_full", "[item][repair]
     set_time_to_day();
     npc &you = spawn_npc( point_bub_ms( 60, 60 ), "test_talker" );
     clear_character( you, true );
-    get_map().build_map_cache( you.posz() );
+    ccb::domains::maps::build_map_cache( get_map(),  you.posz() );
     REQUIRE( you.fine_detail_vision_mod() <= 4 );
     REQUIRE( you.wear_item( item( itype_debug_backpack ), false ) );
     item_location target = damaged_spear( you );

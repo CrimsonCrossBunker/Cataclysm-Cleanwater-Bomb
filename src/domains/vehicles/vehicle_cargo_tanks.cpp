@@ -116,6 +116,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -242,7 +243,7 @@ std::optional < vehicle_stack::iterator > vehicle::add_item( map &here, vehicle_
                 return std::nullopt;
             } else {
                 if( itm.is_emissive() ) {
-                    here.set_lightmap_cache_dirty( bub_part_pos( here, vp ).z() );
+                    ccb::domains::maps::set_lightmap_cache_dirty( here,  bub_part_pos( here, vp ).z() );
                 }
                 return std::optional < vehicle_stack::iterator > ( istack.get_iterator_from_pointer( item_ptr ) );
             }
@@ -262,7 +263,7 @@ std::optional < vehicle_stack::iterator > vehicle::add_item( map &here, vehicle_
     const vehicle_stack::iterator new_pos = vp.items.insert( itm_copy );
     active_items.add( *new_pos, vp.mount_pos3() );
     if( itm_copy.is_emissive() ) {
-        here.set_lightmap_cache_dirty( bub_part_pos( here, vp ).z() );
+        ccb::domains::maps::set_lightmap_cache_dirty( here,  bub_part_pos( here, vp ).z() );
     }
 
     invalidate_mass();
@@ -283,7 +284,7 @@ void vehicle::restore_cargo( map &here, vehicle_part &part, std::vector<item> co
         active_items.add( *restored, part.mount );
     }
     if( light_changed ) {
-        here.set_lightmap_cache_dirty( z );
+        ccb::domains::maps::set_lightmap_cache_dirty( here,  z );
     }
     invalidate_mass();
 }
@@ -304,7 +305,7 @@ vehicle_stack::iterator vehicle::remove_item( vehicle_part &vp,
 {
     if( it->is_emissive() ) {
         map &here = get_map();
-        here.set_lightmap_cache_dirty( bub_part_pos( here, vp ).z() );
+        ccb::domains::maps::set_lightmap_cache_dirty( here,  bub_part_pos( here, vp ).z() );
     }
     invalidate_mass();
     return vp.items.erase( it );

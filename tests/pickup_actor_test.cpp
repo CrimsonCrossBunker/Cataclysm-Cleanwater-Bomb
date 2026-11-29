@@ -36,6 +36,7 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 namespace
 {
@@ -196,7 +197,7 @@ TEST_CASE( "replicated_vehicle_cargo_keeps_item_ancestry_for_authoritative_picku
     const int part = original->install_part( here, point_rel_ms::zero, vpart_id( "trunk" ) );
     REQUIRE( part >= 0 );
     original->refresh();
-    here.add_vehicle_to_cache( original );
+    ccb::domains::maps::add_vehicle_to_cache( here,  original );
     original->ensure_uid();
     item backpack( itype_id( "backpack" ), calendar::turn );
     const itype_id nail( "nail" );
@@ -756,7 +757,7 @@ TEST_CASE( "mp_pickup_ingress_ignores_client_mutations_and_old_inventory_echoes"
     REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
     const int trunk = target->install_part( here, point_rel_ms::zero, vpart_id( "trunk" ) );
     REQUIRE( trunk >= 0 );
-    here.add_vehicle_to_cache( target );
+    ccb::domains::maps::add_vehicle_to_cache( here,  target );
     const auto rock = target->add_item( here, target->part( trunk ), item( itype_id( "rock" ) ) );
     REQUIRE( rock );
     const int64_t cargo_uid = ( **rock ).uid().get_value();

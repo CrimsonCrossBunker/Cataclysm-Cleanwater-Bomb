@@ -30,6 +30,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 adjacent_tool_action adjacent_tool_method( const std::string &method )
 {
@@ -117,7 +118,7 @@ bool valid_adjacent_tool_target( adjacent_tool_action action, const Character &w
                    here.ter( pos )->prying->valid();
         case adjacent_tool_action::mine:
         case adjacent_tool_action::drill:
-            return !who.is_underwater() && !here.impassable_field_at( pos ) && !here.veh_at( pos ) &&
+            return !who.is_underwater() && !ccb::domains::maps::impassable_field_at( here,  pos ) && !here.veh_at( pos ) &&
                    here.has_flag( ter_furn_flag::TFLAG_MINEABLE, pos ) &&
                    ( action != adjacent_tool_action::drill ||
                      !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_WALL, pos ) ||

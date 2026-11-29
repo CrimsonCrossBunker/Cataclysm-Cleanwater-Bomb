@@ -48,6 +48,10 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const itype_id itype_swim_fins( "swim_fins" );
 
@@ -668,7 +672,7 @@ bool can_examine_at( map &here, const tripoint_bub_ms &p, bool with_pickup )
     if( here.has_furn( p ) && xfurn_t.can_examine( p ) ) {
         return true;
     }
-    if( here.partial_con_at( p ) != nullptr ) {
+    if( ccb::domains::maps::partial_con_at( here,  p ) != nullptr ) {
         return true;
     }
     if( xter_t.can_examine( p ) ) {
@@ -691,13 +695,13 @@ static bool can_pickup_at( map &here, const tripoint_bub_ms &p )
         }
     }
     return !here.has_flag( ter_furn_flag::TFLAG_SEALED, p ) &&
-           !here.only_liquid_in_liquidcont( p ) &&
+           !ccb::domains::maps::only_liquid_in_liquidcont( here,  p ) &&
            here.has_items( p );
 }
 
 bool can_interact_at( action_id action, map &here, const tripoint_bub_ms &p )
 {
-    if( here.impassable_field_at( p ) ) {
+    if( ccb::domains::maps::impassable_field_at( here,  p ) ) {
         return false;
     }
     tripoint_bub_ms player_pos = get_player_character().pos_bub();
@@ -724,7 +728,7 @@ bool can_interact_at( action_id action, map &here, const tripoint_bub_ms &p )
         case ACTION_PICKUP:
             return can_pickup_at( here, p );
         case ACTION_SMASH:
-            return here.is_bashable( p );
+            return ccb::domains::maps::is_bashable( here,  p );
         case ACTION_CHAT: {
             Creature *c = get_creature_tracker().creature_at( p );
             return c != nullptr && !c->capabilities().requires_prompts && get_avatar().sees( here, p );

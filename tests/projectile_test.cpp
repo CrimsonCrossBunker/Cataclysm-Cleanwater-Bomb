@@ -37,6 +37,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const efftype_id effect_bile_stink( "bile_stink" );
 
@@ -245,7 +246,7 @@ TEST_CASE( "projectiles_through_obstacles", "[projectile]" )
         here.ter_set( pt, ter_id( "t_dirt" ) );
         here.furn_set( pt, furn_id( "f_null" ) );
         REQUIRE_FALSE( creatures.creature_at( pt ) );
-        REQUIRE( here.is_transparent( pt ) );
+        REQUIRE( ccb::domains::maps::is_transparent( here,  pt ) );
     }
 
     // Set an obstacle in the way, a chain fence

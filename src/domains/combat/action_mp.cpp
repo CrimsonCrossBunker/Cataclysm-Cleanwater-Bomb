@@ -120,6 +120,8 @@
 #include "mp_melee.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 enum class direction : unsigned int;
 
@@ -534,7 +536,7 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
                                                        player_character.get_path_avoid() );
             } else {
                 destination_preview =
-                    here.route( player_character, pathfinding_target::point( auto_travel_destination ) );
+                    ccb::domains::maps::route( here,  player_character, pathfinding_target::point( auto_travel_destination ) );
             }
             if( !destination_preview.empty() ) {
                 destination_preview.erase(
@@ -626,12 +628,12 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
             if( is_blind ) {
                 // blind character have a 1/3 chance of actually mopping
                 if( one_in( 3 ) ) {
-                    did_mop = here.mop_spills( point );
+                    did_mop = ccb::domains::maps::mop_spills( here,  point );
                 } else {
-                    did_mop = here.terrain_moppable( point );
+                    did_mop = ccb::domains::maps::terrain_moppable( here,  point );
                 }
             } else {
-                did_mop = here.mop_spills( point );
+                did_mop = ccb::domains::maps::mop_spills( here,  point );
             }
             // iuse::mop costs 15 moves per use
             if( did_mop ) {

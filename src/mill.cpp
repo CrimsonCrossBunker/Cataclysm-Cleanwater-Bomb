@@ -32,6 +32,9 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 namespace mill
 {
@@ -131,7 +134,7 @@ bool load( Character &who, map &here, const tripoint_bub_ms &tile,
         }
     }
     const auto nearby = source == usage_from::player ? std::vector<tripoint_bub_ms>() :
-                        here.reachable_item_points( who.pos_bub( here ), pickup_range, 1, 100 );
+                        ccb::domains::maps::reachable_item_points( here,  who.pos_bub( here ), pickup_range, 1, 100 );
     auto materials = who.consume_items( here, selection, 1, filter, nearby );
     if( materials.empty() ) {
         return false;
@@ -140,7 +143,7 @@ bool load( Character &who, map &here, const tripoint_bub_ms &tile,
         who.mod_moves( -ccb::domains::character::item_handling_cost( who,  entry ) );
         who.add_msg_if_player( m_info, _( "You carefully place %1$d %2$s in the mill." ), entry.count(),
                                entry.tname( entry.count() ) );
-        here.add_item_unprocessed( tile, std::move( entry ) );
+        ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( entry ) );
     }
     who.invalidate_crafting_inventory();
     who.invalidate_weight_carried_cache();
@@ -163,7 +166,7 @@ int eject( Character &who, map &here, const tripoint_bub_ms &tile, item &entry, 
     const int cost = ccb::domains::character::item_handling_cost( who,  portion );
     const std::string name = portion.tname();
     item_location placed;
-    const int moved = here.unload_furniture_item( who.pos_bub( here ),
+    const int moved = ccb::domains::maps::unload_furniture_item( here,  who.pos_bub( here ),
                       item_location( map_cursor( here.get_abs( tile ) ), &entry ),
                       std::move( portion ), who, &placed );
     if( moved > 0 && context && placed ) {
@@ -243,7 +246,7 @@ bool start( Character &who, map &here, const tripoint_bub_ms &tile, const comman
     item clock( clock_type, calendar::turn );
     clock.item_counter = to_turns<int>( duration );
     clock.activate();
-    item &placed = here.add_item_unprocessed( tile, std::move( clock ) );
+    item &placed = ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( clock ) );
     if( placed.is_null() ) {
         return ejected;
     }
@@ -300,7 +303,7 @@ void finish_recipe( map &here, const tripoint_bub_ms &tile, const milling_recipe
     }
     std::vector<item *> placed;
     for( item &product : products ) {
-        item &entry = here.add_item_unprocessed( tile, std::move( product ) );
+        item &entry = ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( product ) );
         if( entry.is_null() ) {
             for( item *rollback : placed ) {
                 here.i_rem( tile, rollback );
@@ -385,7 +388,7 @@ bool needs_recovery( map &here, const tripoint_bub_ms &tile )
 bool can_operate( Character &who, map &here, const tripoint_bub_ms &tile )
 {
     const furn_id furniture = here.furn( tile );
-    if( furniture == water_idle && !here.is_water_shallow_current( tile ) ) {
+    if( furniture == water_idle && !ccb::domains::maps::is_water_shallow_current( here,  tile ) ) {
         who.add_msg_if_player( _( "The water mill needs to be over shallow flowing water to work." ) );
         return false;
     }
@@ -422,7 +425,7 @@ bool execute( Character &who, map &here, const command &choice,
         return false;
     }
     const tripoint_bub_ms tile = here.get_bub( target );
-    if( !here.has_loaded_submap( tile ) || here.veh_at( tile ) || here.is_open_air( tile ) ||
+    if( !here.has_loaded_submap( tile ) || here.veh_at( tile ) || ccb::domains::maps::is_open_air( here,  tile ) ||
         here.has_flag( ter_furn_flag::TFLAG_DESTROY_ITEM, tile ) || !choice.target.matches( here ) ||
         !can_operate( who, here, tile ) || snapshot( here, tile ) != choice.contents ) {
         return false;

@@ -43,6 +43,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 namespace
 {
@@ -233,7 +234,7 @@ TEST_CASE( "authoritative_bow_matches_avatar_loading_damage_stamina_and_rng",
     second->spawn( tripoint_bub_ms( 65, 80, 0 ) );
     REQUIRE( get_creature_tracker().add( first ) );
     REQUIRE( get_creature_tracker().add( second ) );
-    get_map().build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( get_map(),  0 );
     actor.mind().last_target_pos = first->pos_abs();
     reference.mind().last_target_pos = second->pos_abs();
     reference.mind().last_target = second;
@@ -372,7 +373,7 @@ TEST_CASE( "firearm_intent_matches_native_aim_ammo_damage_and_rng", "[multiplaye
     second->spawn( tripoint_bub_ms( 65, 80, 0 ) );
     REQUIRE( get_creature_tracker().add( first ) );
     REQUIRE( get_creature_tracker().add( second ) );
-    get_map().build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( get_map(),  0 );
     actor.mind().last_target_pos = first->pos_abs();
     reference.mind().last_target_pos = second->pos_abs();
     reference.mind().last_target = second;

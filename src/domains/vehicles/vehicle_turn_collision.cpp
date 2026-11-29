@@ -112,6 +112,7 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -348,7 +349,7 @@ bool vehicle::precollision_check( units::angle &angle, map &here, bool follow_pr
             break;
         }
         const optional_vpart_position ovp = here.veh_at( { elem, sm_pos.z() } );
-        if( here.impassable_ter_furn( { elem, sm_pos.z() } ) || ( ovp &&
+        if( ccb::domains::maps::impassable_ter_furn( here,  { elem, sm_pos.z() } ) || ( ovp &&
                 &ovp->vehicle() != this ) ) {
             stop = true;
             break;

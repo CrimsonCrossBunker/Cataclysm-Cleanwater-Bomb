@@ -35,34 +35,28 @@ units::volume map_stack::max_volume() const
 
 // Map class methods.
 
-map::map( int mapsize, bool zlev ) : my_MAPSIZE( mapsize ), my_HALF_MAPSIZE( mapsize / 2 ),
-    zlevels( zlev )
+map::map( int mapsize, bool zlev ) :
+    grid_view_( mapsize, zlev, -OVERMAP_DEPTH, OVERMAP_HEIGHT, SEEX, SEEY )
 {
-
-    if( zlevels ) {
-        grid.resize( static_cast<size_t>( my_MAPSIZE ) * my_MAPSIZE * OVERMAP_LAYERS, nullptr );
-    } else {
-        grid.resize( static_cast<size_t>( my_MAPSIZE ) * my_MAPSIZE, nullptr );
-    }
-
-    for( auto &ptr : pathfinding_caches ) {
+    for( auto &ptr : cache_state_.pathfinding_caches ) {
         ptr = std::make_unique<pathfinding_cache>();
     }
 
-    dbg( D_INFO ) << "map::map(): my_MAPSIZE: " << my_MAPSIZE << " z-levels enabled:" << zlevels;
-    traplocs.resize( trap::count() );
+    dbg( D_INFO ) << "map::map(): my_MAPSIZE: " << grid_view_.mapsize()
+                  << " z-levels enabled:" << grid_view_.zlevels();
+    indices_.traplocs.resize( trap::count() );
 }
 
 
 map::~map()
 {
-    context_lifetime_.reset();
-    if( ( _main_requires_cleanup && !_main_cleanup_override ) ||
-        ( _main_cleanup_override && *_main_cleanup_override ) ) {
+    cache_state_.context_lifetime_.reset();
+    if( ( cache_state_._main_requires_cleanup && !cache_state_._main_cleanup_override ) ||
+        ( cache_state_._main_cleanup_override && *cache_state_._main_cleanup_override ) ) {
         map &bubble_map = reality_bubble();
 
-        bubble_map.reset_vehicles_sm_pos();
-        bubble_map.rebuild_vehicle_level_caches();
+        ccb::domains::maps::reset_vehicles_sm_pos( bubble_map );
+        ccb::domains::maps::rebuild_vehicle_level_caches( bubble_map );
         g->load_npcs();
     }
 }
@@ -71,10 +65,21 @@ map::~map()
 map &map::operator=( map && ) = default;
 
 
-std::list<std::unique_ptr<level_cache>> map::free_cache_pool;
+std::list<std::unique_ptr<level_cache>> ccb::domains::maps::MapCacheState::free_cache_pool;
 
+ccb::domains::maps::MapCacheState::MapCacheState() = default;
+ccb::domains::maps::MapCacheState::~MapCacheState() = default;
+ccb::domains::maps::MapCacheState::MapCacheState( MapCacheState && ) noexcept = default;
+ccb::domains::maps::MapCacheState &ccb::domains::maps::MapCacheState::operator=(
+    MapCacheState && ) noexcept = default;
 
-std::unique_ptr<level_cache, map::level_cache_free> map::alloc_cache()
+void ccb::domains::maps::MapCacheState::level_cache_free::operator()( level_cache *cache ) const
+{
+    free_cache_pool.emplace_back( cache );
+}
+
+std::unique_ptr<level_cache, ccb::domains::maps::MapCacheState::level_cache_free>
+ccb::domains::maps::MapCacheState::alloc_cache()
 {
     std::unique_ptr<level_cache, level_cache_free> cache;
     if( !free_cache_pool.empty() ) {
@@ -90,10 +95,10 @@ std::unique_ptr<level_cache, map::level_cache_free> map::alloc_cache()
 
 void map::save( const map_simulation_regions *regions )
 {
-    const int min_z = zlevels ? -OVERMAP_DEPTH : abs_sub.z();
-    const int max_z = zlevels ? OVERMAP_HEIGHT : abs_sub.z();
-    for( int gridx = 0; gridx < my_MAPSIZE; ++gridx ) {
-        for( int gridy = 0; gridy < my_MAPSIZE; ++gridy ) {
+    const int min_z = grid_view_.zlevels() ? -OVERMAP_DEPTH : abs_sub.z();
+    const int max_z = grid_view_.zlevels() ? OVERMAP_HEIGHT : abs_sub.z();
+    for( int gridx = 0; gridx < grid_view_.mapsize(); ++gridx ) {
+        for( int gridy = 0; gridy < grid_view_.mapsize(); ++gridy ) {
             for( int gridz = min_z; gridz <= max_z; ++gridz ) {
                 const tripoint_abs_sm absolute = abs_sub.xy() + tripoint_rel_sm( gridx, gridy, gridz );
                 if( !regions || regions->owns( *this, absolute ) ) {
@@ -108,9 +113,9 @@ void map::save( const map_simulation_regions *regions )
 void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
                 const bool pump_events, const map_simulation_regions *regions )
 {
-    context_lifetime_.reset();
-    viewpoint_.reset();
-    previous_visibility_observer.reset();
+    cache_state_.context_lifetime_.reset();
+    cache_state_.viewpoint_.reset();
+    cache_state_.previous_visibility_observer.reset();
     invalidate_visibility_cache();
     map &main_map = get_map();
     // It used to be unsafe to load a map that overlaps with the primary map;
@@ -120,37 +125,37 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
                 << "loading non-main map at " << w.to_string()
                 << " which overlaps with main map (abs_sub = " << main_map.abs_sub.to_string() << ")";
     }
-    for( auto &traps : traplocs ) {
+    for( auto &traps : indices_.traplocs ) {
         traps.clear();
     }
-    field_furn_locs.clear();
-    field_ter_locs.clear();
+    indices_.field_furn_locs.clear();
+    indices_.field_ter_locs.clear();
     support_cache_dirty.clear();
-    submaps_with_active_items.clear();
-    submaps_with_active_items_dirty.clear();
+    indices_.submaps_with_active_items.clear();
+    indices_.submaps_with_active_items_dirty.clear();
     set_abs_sub( w );
-    std::fill( grid.begin(), grid.end(), nullptr );
-    clear_vehicle_level_caches();
+    std::fill( grid_view_.raw_grid().begin(), grid_view_.raw_grid().end(), nullptr );
+    ccb::domains::maps::clear_vehicle_level_caches( *this );
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-        clear_vehicle_list( z );
+        ccb::domains::maps::clear_vehicle_list( *this,  z );
     }
-    for( int gridx = 0; gridx < my_MAPSIZE; gridx++ ) {
-        for( int gridy = 0; gridy < my_MAPSIZE; gridy++ ) {
+    for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
+        for( int gridy = 0; gridy < grid_view_.mapsize(); gridy++ ) {
             loadn( { gridx, gridy }, update_vehicle, regions );
             if( pump_events ) {
                 inp_mngr.pump_events();
             }
         }
     }
-    rebuild_vehicle_level_caches();
+    ccb::domains::maps::rebuild_vehicle_level_caches( *this );
 
     if( !explosion_handler::explosion_processing_active() ) {
         // actualize after loading all submaps to prevent errors
         // with entities at the edges
-        for( int gridx = 0; gridx < my_MAPSIZE; gridx++ ) {
-            for( int gridy = 0; gridy < my_MAPSIZE; gridy++ ) {
-                const int zmin = zlevels ? -OVERMAP_DEPTH : abs_sub.z();
-                const int zmax = zlevels ? OVERMAP_HEIGHT : abs_sub.z();
+        for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
+            for( int gridy = 0; gridy < grid_view_.mapsize(); gridy++ ) {
+                const int zmin = grid_view_.zlevels() ? -OVERMAP_DEPTH : abs_sub.z();
+                const int zmax = grid_view_.zlevels() ? OVERMAP_HEIGHT : abs_sub.z();
                 for( int gridz = zmin; gridz <= zmax; gridz++ ) {
                     actualize( { gridx, gridy, gridz }, regions );
                     if( pump_events ) {
@@ -221,10 +226,10 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
     // Submaps rather than tiles, and the z range guarded by zlevels: get_nonant drops the z
     // index on a map that does not support z levels, so every level would alias the one the
     // map holds and the walk would repeat itself once per level.
-    for( int gridx = 0; gridx < my_MAPSIZE; gridx++ ) {
-        for( int gridy = 0; gridy < my_MAPSIZE; gridy++ ) {
-            const int zmin = zlevels ? -OVERMAP_DEPTH : abs_sub.z();
-            const int zmax = zlevels ? OVERMAP_HEIGHT : abs_sub.z();
+    for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
+        for( int gridy = 0; gridy < grid_view_.mapsize(); gridy++ ) {
+            const int zmin = grid_view_.zlevels() ? -OVERMAP_DEPTH : abs_sub.z();
+            const int zmax = grid_view_.zlevels() ? OVERMAP_HEIGHT : abs_sub.z();
             for( int gridz = zmin; gridz <= zmax; gridz++ ) {
                 const tripoint_rel_sm grid( gridx, gridy, gridz );
                 submap *const sm = get_submap_at_grid( grid );
@@ -307,7 +312,7 @@ void map::saven( const tripoint_bub_sm &grid )
     on_unload( relative_origin );
     const tripoint_abs_sm abs = abs_sub.xy() + relative_origin;
 
-    if( !zlevels && grid.z() != abs_sub.z() ) {
+    if( !grid_view_.zlevels() && grid.z() != abs_sub.z() ) {
         debugmsg( "Tried to save submap (%d,%d,%d) as (%d,%d,%d), which isn't supported in non-z-level builds",
                   abs.x(), abs.y(), abs_sub.z(), abs.x(), abs.y(), grid.z() );
     }
@@ -343,13 +348,13 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
     // Get the base submap "grid" is an offset from.
     const tripoint_abs_sm grid_sm_base = project_to<coords::sm>( grid_abs_omt );
     bool map_incomplete = false;
-    const int start_z = zlevels ? -OVERMAP_DEPTH : abs_sub.z();
-    const int stop_z = zlevels ? OVERMAP_HEIGHT : abs_sub.z();
+    const int start_z = grid_view_.zlevels() ? -OVERMAP_DEPTH : abs_sub.z();
+    const int stop_z = grid_view_.zlevels() ? OVERMAP_HEIGHT : abs_sub.z();
 
     // A leading-edge slot can still point into the old window. Clear it
     // before storage access, including when map generation fails.
     for( int z = start_z; z <= stop_z; ++z ) {
-        this->grid[get_nonant( tripoint_rel_sm( grid.x(), grid.y(), z ) )] = nullptr;
+        grid_view_.raw_grid()[get_nonant( tripoint_rel_sm( grid.x(), grid.y(), z ) )] = nullptr;
     }
 
     map &bubble_map = reality_bubble();
@@ -377,7 +382,7 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         swap_map swap( *tmp_map.cast_to_map() );
         tmp_map.main_cleanup_override( false );
         tmp_map.generate( grid_abs_omt, calendar::turn, true );
-        _main_requires_cleanup |= main_inbounds && tmp_map.is_main_cleanup_queued();
+        cache_state_._main_requires_cleanup |= main_inbounds && tmp_map.is_main_cleanup_queued();
 
         for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
             const tripoint_abs_sm pos = {grid_sm_base.xy(), gridz };
@@ -405,7 +410,7 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         }
         setsubmap( index, tmpsub );
         if( !tmpsub->active_items.empty() ) {
-            submaps_with_active_items_dirty.emplace( pos );
+            indices_.submaps_with_active_items_dirty.emplace( pos );
         }
         const bool already_active = regions && regions->loaded_elsewhere( *this, pos );
 
@@ -418,7 +423,7 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
                 veh->sm_pos = abs_sub.xy() + tripoint_rel_sm{ rebase_rel( grid ), z};
                 iter++;
                 if( main_inbounds ) {
-                    _main_requires_cleanup = true;
+                    cache_state_._main_requires_cleanup = true;
                 }
             } else {
                 if( veh->tracking_on ) {
@@ -442,8 +447,8 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         if( already_active || replica ) {
             continue;
         }
-        if( zlevels ) {
-            add_tree_tops( { grid.x(), grid.y(), z } );
+        if( grid_view_.zlevels() ) {
+            ccb::domains::maps::add_tree_tops( *this,  { grid.x(), grid.y(), z } );
         }
         // When a submap is loaded into the reality bubble, apply
         // temperature-based phase changes
@@ -453,84 +458,35 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         const tripoint_bub_ms sm_origin = get_bub( sm_abs_ms );
         for( int sx = 0; sx < SEEX; ++sx ) {
             for( int sy = 0; sy < SEEX; ++sy ) {
-                temp_based_phase_change_at( sm_origin + point( sx, sy ), wgen );
+                ccb::domains::maps::temp_based_phase_change_at( *this,  sm_origin + point( sx, sy ), wgen );
             }
         }
     }
 }
 
-
-
-// set up a map just long enough scribble on it
-// this tinymap should never, ever get saved
-fake_map::fake_map( const ter_id &ter_type )
-{
-    const tripoint_abs_sm tripoint_below_zero( 0, 0, fake_map_z );
-
-    set_abs_sub( tripoint_below_zero );
-    for( int gridx = 0; gridx < get_my_MAPSIZE(); gridx++ ) {
-        for( int gridy = 0; gridy < get_my_MAPSIZE(); gridy++ ) {
-            std::unique_ptr<submap> sm = std::make_unique<submap>();
-
-            sm->set_all_ter( ter_type );
-            sm->set_all_furn( furn_str_id::NULL_ID() );
-            sm->set_all_traps( tr_null );
-
-            setsubmap( get_nonant( tripoint_rel_sm{ gridx, gridy, fake_map_z } ), sm.get() );
-
-            temp_submaps_.emplace_back( std::move( sm ) );
-        }
-    }
-}
-
-
-fake_map::~fake_map() = default;
-
-
-small_fake_map::small_fake_map( const ter_id &ter_type )
-{
-    set_abs_sub( tripoint_abs_sm::zero );
-
-    for( int gridx = 0; gridx < get_my_MAPSIZE(); gridx++ ) {
-        for( int gridy = 0; gridy < get_my_MAPSIZE(); gridy++ ) {
-            for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
-                std::unique_ptr<submap> sm = std::make_unique<submap>();
-
-                sm->set_all_ter( ter_type, true );
-
-                setsubmap( get_nonant( tripoint_rel_sm{ gridx, gridy, gridz } ), sm.get() );
-
-                temp_submaps_.emplace_back( std::move( sm ) );
-            }
-        }
-    }
-}
-
-
-small_fake_map::~small_fake_map() = default;
 
 
 safe_reference<map> map::get_context_reference()
 {
-    return context_lifetime_.reference_to( this );
+    return cache_state_.context_lifetime_.reference_to( this );
 }
 
 
 void map::queue_main_cleanup()
 {
     if( this != &reality_bubble() ) {
-        _main_requires_cleanup = true;
+        cache_state_._main_requires_cleanup = true;
     }
 }
 
 
 bool map::is_main_cleanup_queued() const
 {
-    return _main_requires_cleanup;
+    return cache_state_._main_requires_cleanup;
 }
 
 
 void map::main_cleanup_override( bool over )
 {
-    _main_cleanup_override = over;
+    cache_state_._main_cleanup_override = over;
 }

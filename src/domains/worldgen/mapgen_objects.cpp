@@ -18,6 +18,10 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const furn_str_id furn_f_ash( "f_ash" );
 static const itype_id itype_ash( "ash" );
@@ -280,7 +284,7 @@ bool jmapgen_setmap::apply( const mapgendata &dat, const tripoint_rel_ms &offset
             }
             break;
             case JMAPGEN_SETMAP_RADIATION: {
-                m.set_radiation( target_pos, val.get() );
+                ccb::domains::maps::set_radiation( m,  target_pos, val.get() );
             }
             break;
             case JMAPGEN_SETMAP_TRAP_REMOVE: {
@@ -288,11 +292,11 @@ bool jmapgen_setmap::apply( const mapgendata &dat, const tripoint_rel_ms &offset
             }
             break;
             case JMAPGEN_SETMAP_CREATURE_REMOVE: {
-                m.kill_creature( target_pos, true );
+                ccb::domains::maps::kill_creature( m,  target_pos, true );
                 break;
             }
             case JMAPGEN_SETMAP_CREATURE_KILL: {
-                m.kill_creature( target_pos, false );
+                ccb::domains::maps::kill_creature( m,  target_pos, false );
             }
             break;
             case JMAPGEN_SETMAP_ITEM_REMOVE: {
@@ -304,7 +308,7 @@ bool jmapgen_setmap::apply( const mapgendata &dat, const tripoint_rel_ms &offset
             }
             break;
             case JMAPGEN_SETMAP_BASH: {
-                m.bash( target_pos, 9999, true );
+                ccb::domains::maps::bash( m,  target_pos, 9999, true );
                 break;
             }
             case JMAPGEN_SETMAP_BURN: {
@@ -312,28 +316,28 @@ bool jmapgen_setmap::apply( const mapgendata &dat, const tripoint_rel_ms &offset
                 const ter_str_id &ter = m.ter( target_pos ).id();
                 if( ter_furn_has_flag( *ter, *furn, ter_furn_flag::TFLAG_FLAMMABLE ) ||
                     ter_furn_has_flag( *ter, *furn, ter_furn_flag::TFLAG_FLAMMABLE_HARD ) ) {
-                    while( m.is_bashable( target_pos ) ) {
-                        m.bash( target_pos, 9999, true );
+                    while( ccb::domains::maps::is_bashable( m,  target_pos ) ) {
+                        ccb::domains::maps::bash( m,  target_pos, 9999, true );
                     }
                     if( one_in( 5 ) && !ter->has_flag( ter_furn_flag::TFLAG_LIQUID ) ) {
                         m.spawn_item( target_pos, itype_ash, 1, rng( 1, 10 ) );
                     }
                 } else if( ter_furn_has_flag( *ter, *furn, ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
-                    while( m.is_bashable( target_pos ) ) {
-                        m.bash( target_pos, 9999, true );
+                    while( ccb::domains::maps::is_bashable( m,  target_pos ) ) {
+                        ccb::domains::maps::bash( m,  target_pos, 9999, true );
                     }
-                    if( !m.is_open_air( target_pos ) ) {
+                    if( !ccb::domains::maps::is_open_air( m,  target_pos ) ) {
                         m.furn_set( target_pos, furn_f_ash );
                         if( !ter->has_flag( ter_furn_flag::TFLAG_LIQUID ) ) {
                             m.spawn_item( target_pos, itype_ash, 1, rng( 10, 1000 ) );
                         }
                     }
                 }
-                while( m.flammable_items_at( target_pos ) ) {
+                while( ccb::domains::maps::flammable_items_at( m,  target_pos ) ) {
                     map_stack stack = m.i_at( target_pos );
                     for( auto it = stack.begin(); it != stack.end(); ) {
                         if( ccb::domains::items::flammable( *(it) ) ) {
-                            m.create_burnproducts( target_pos, *it, it->weight() );
+                            ccb::domains::maps::create_burnproducts( m,  target_pos, *it, it->weight() );
                             it = stack.erase( it );
                         } else {
                             ++it;
@@ -347,14 +351,14 @@ bool jmapgen_setmap::apply( const mapgendata &dat, const tripoint_rel_ms &offset
             }
             break;
             case JMAPGEN_SETMAP_LINE_TER: {
-                m.draw_line_ter( ter_id( val.get() ), point_bub_ms( x_get(), y_get() ), point_bub_ms( x2_get(),
+                ccb::domains::maps::draw_line_ter( m,  ter_id( val.get() ), point_bub_ms( x_get(), y_get() ), point_bub_ms( x2_get(),
                         y2_get() ),
                                  z_level,
                                  dat.has_flag( jmapgen_flags::avoid_creatures ) );
             }
             break;
             case JMAPGEN_SETMAP_LINE_FURN: {
-                m.draw_line_furn( furn_id( val.get() ), point_bub_ms( x_get(), y_get() ), point_bub_ms( x2_get(),
+                ccb::domains::maps::draw_line_furn( m,  furn_id( val.get() ), point_bub_ms( x_get(), y_get() ), point_bub_ms( x2_get(),
                         y2_get() ),
                                   z_level,
                                   dat.has_flag( jmapgen_flags::avoid_creatures ) );
@@ -384,7 +388,7 @@ bool jmapgen_setmap::apply( const mapgendata &dat, const tripoint_rel_ms &offset
                     point_bub_ms( x2_get(), y2_get() ),
                     0 );
                 for( const point_bub_ms &pt : line ) {
-                    m.kill_creature( tripoint_bub_ms( pt.x(), pt.y(), z_level ), true );
+                    ccb::domains::maps::kill_creature( m,  tripoint_bub_ms( pt.x(), pt.y(), z_level ), true );
                 }
             }
             break;
@@ -392,7 +396,7 @@ bool jmapgen_setmap::apply( const mapgendata &dat, const tripoint_rel_ms &offset
                 const std::vector<point_bub_ms> line = line_to( point_bub_ms( x_get(), y_get() ),
                     point_bub_ms( x2_get(), y2_get() ), 0 );
                 for( const point_bub_ms &pt : line ) {
-                    m.kill_creature( tripoint_bub_ms( pt.x(), pt.y(), z_level ), false );
+                    ccb::domains::maps::kill_creature( m,  tripoint_bub_ms( pt.x(), pt.y(), z_level ), false );
                 }
             }
             break;
@@ -419,19 +423,19 @@ bool jmapgen_setmap::apply( const mapgendata &dat, const tripoint_rel_ms &offset
                     point_bub_ms( x2_get(), y2_get() ),
                     0 );
                 for( const point_bub_ms &pt : line ) {
-                    m.set_radiation( tripoint_bub_ms( pt.x(), pt.y(), z_level ), static_cast<int>( val.get() ) );
+                    ccb::domains::maps::set_radiation( m,  tripoint_bub_ms( pt.x(), pt.y(), z_level ), static_cast<int>( val.get() ) );
                 }
             }
             break;
             case JMAPGEN_SETMAP_SQUARE_TER: {
-                m.draw_square_ter( ter_id( val.get() ), point_bub_ms( x_get(), y_get() ), point_bub_ms( x2_get(),
+                ccb::domains::maps::draw_square_ter( m,  ter_id( val.get() ), point_bub_ms( x_get(), y_get() ), point_bub_ms( x2_get(),
                         y2_get() ),
                                    z_level,
                                    dat.has_flag( jmapgen_flags::avoid_creatures ) );
             }
             break;
             case JMAPGEN_SETMAP_SQUARE_FURN: {
-                m.draw_square_furn( furn_id( val.get() ), point_bub_ms( x_get(), y_get() ), point_bub_ms( x2_get(),
+                ccb::domains::maps::draw_square_furn( m,  furn_id( val.get() ), point_bub_ms( x_get(), y_get() ), point_bub_ms( x2_get(),
                         y2_get() ),
                                     z_level,
                                     dat.has_flag( jmapgen_flags::avoid_creatures ) );
@@ -466,7 +470,7 @@ bool jmapgen_setmap::apply( const mapgendata &dat, const tripoint_rel_ms &offset
                 const int cy2 = y2_get();
                 for( int tx = c.x(); tx <= cx2; tx++ ) {
                     for( int ty = c.y(); ty <= cy2; ty++ ) {
-                        m.kill_creature( tripoint_bub_ms( tx, ty, z_level ), true );
+                        ccb::domains::maps::kill_creature( m,  tripoint_bub_ms( tx, ty, z_level ), true );
                     }
                 }
             }
@@ -477,7 +481,7 @@ bool jmapgen_setmap::apply( const mapgendata &dat, const tripoint_rel_ms &offset
                 const int cy2 = y2_get();
                 for( int tx = c.x(); tx <= cx2; tx++ ) {
                     for( int ty = c.y(); ty <= cy2; ty++ ) {
-                        m.kill_creature( tripoint_bub_ms( tx, ty, z_level ), false );
+                        ccb::domains::maps::kill_creature( m,  tripoint_bub_ms( tx, ty, z_level ), false );
                     }
                 }
             }
@@ -510,7 +514,7 @@ bool jmapgen_setmap::apply( const mapgendata &dat, const tripoint_rel_ms &offset
                 const int cy2 = y2_get();
                 for( int tx = c2.x(); tx <= cx2; tx++ ) {
                     for( int ty = c2.y(); ty <= cy2; ty++ ) {
-                        m.set_radiation( tripoint_bub_ms( tx, ty, z_level ), static_cast<int>( val.get() ) );
+                        ccb::domains::maps::set_radiation( m,  tripoint_bub_ms( tx, ty, z_level ), static_cast<int>( val.get() ) );
                     }
                 }
             }

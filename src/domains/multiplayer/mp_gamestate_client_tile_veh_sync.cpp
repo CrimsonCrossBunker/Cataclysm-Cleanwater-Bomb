@@ -55,6 +55,9 @@
 #include "type_id.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_world_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -76,12 +79,12 @@ static void mp_apply_partial_con_obj( const tripoint_bub_ms &bub, const JsonObje
     po.read( "uid", uid );
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     map &m = get_map();
-    if( partial_con *existing = m.partial_con_at( bub ) ) {
+    if( partial_con *existing = ccb::domains::maps::partial_con_at( m,  bub ) ) {
         if( existing->uid == uid && existing->id == con_sid.id() ) {
             existing->counter = counter;
             return;
         }
-        m.partial_con_remove( bub );
+        ccb::domains::maps::partial_con_remove( m,  bub );
     }
     partial_con pc;
     pc.id = con_sid.id();
@@ -100,7 +103,7 @@ static void mp_apply_partial_con_obj( const tripoint_bub_ms &bub, const JsonObje
             } catch( const JsonError & ) {}
         }
     }
-    m.partial_con_set( bub, pc );
+    ccb::domains::maps::partial_con_set( m,  bub, pc );
 }
 } // namespace
 
@@ -186,7 +189,7 @@ void apply_tile_changes( JsonObject &jo )
                     if( !new_item.typeId().is_empty() && new_item.typeId().is_valid() ) {
                         applied += new_item.typeId().str() + ' ';
                         // Restore the server's item state without running placement effects on the replica.
-                        m.add_item_unprocessed( bub, std::move( new_item ), true );
+                        ccb::domains::maps::add_item_unprocessed( m,  bub, std::move( new_item ), true );
                     }
                 } catch( const JsonError & ) {}
             }
@@ -256,8 +259,8 @@ void apply_tile_changes( JsonObject &jo )
         if( to.has_object( "partial_con" ) ) {
             mp_apply_partial_con_obj( bub, to.get_object( "partial_con" ) );
         } else if( to.get_bool( "partial_con_remove", false ) ) {
-            if( m.partial_con_at( bub ) ) {
-                m.partial_con_remove( bub );
+            if( ccb::domains::maps::partial_con_at( m,  bub ) ) {
+                ccb::domains::maps::partial_con_remove( m,  bub );
             }
         }
     }
@@ -352,7 +355,7 @@ void apply_vehicle_sync( JsonObject &jo )
                 }
             }
             const int64_t previous_uid = previous ? previous->uid().get_value() : 0;
-            if( vehicle *restored = m.restore_vehicle_snapshot( std::move( replica ), new_abs, previous ) ) {
+            if( vehicle *restored = ccb::domains::maps::restore_vehicle_snapshot( m,  std::move( replica ), new_abs, previous ) ) {
                 vehicles.erase( previous_uid );
                 vehicles[identity] = restored;
                 known[nid] = identity;
@@ -388,7 +391,7 @@ void apply_vehicle_sync( JsonObject &jo )
             const tripoint_bub_ms new_bub = m.get_bub( new_abs );
             const tripoint_rel_ms dp      = new_bub - cur_bub;
             if( dp != tripoint_rel_ms::zero ) {
-                m.displace_vehicle( *found, dp );
+                ccb::domains::maps::displace_vehicle( m,  *found, dp );
                 did_displace = true;
                 // advance_precalc_mounts inside displace_vehicle already:
                 //   - cleared the rendering cache at old positions
@@ -417,12 +420,12 @@ void apply_vehicle_sync( JsonObject &jo )
                 // Clear the stale cache entries, recompute precalc[0], then re-add.
                 for( const vpart_reference &vpr : found->get_all_parts_with_fakes() ) {
                     if( !vpr.part().removed ) {
-                        m.clear_vehicle_point_from_cache( found,
+                        ccb::domains::maps::clear_vehicle_point_from_cache( m,  found,
                                                           found->bub_part_pos( m, vpr.part() ) );
                     }
                 }
                 found->precalc_mounts( 0, face_angle, found->pivot_point( m ) );
-                m.add_vehicle_to_cache( found );
+                ccb::domains::maps::add_vehicle_to_cache( m,  found );
             }
             // did_displace case: cache and precalc[0] are already correct (set by
             // advance_precalc_mounts from the pre-set precalc[1]).
@@ -434,12 +437,12 @@ void apply_vehicle_sync( JsonObject &jo )
         if( first_encounter && !did_displace && !face_changed ) {
             for( const vpart_reference &vpr : found->get_all_parts_with_fakes() ) {
                 if( !vpr.part().removed ) {
-                    m.clear_vehicle_point_from_cache( found,
+                    ccb::domains::maps::clear_vehicle_point_from_cache( m,  found,
                                                       found->bub_part_pos( m, vpr.part() ) );
                 }
             }
             found->precalc_mounts( 0, found->face.dir(), found->pivot_anchor[0] );
-            m.add_vehicle_to_cache( found );
+            ccb::domains::maps::add_vehicle_to_cache( m,  found );
         }
 
         // Update velocity and cruise target (server is authoritative for physics).
@@ -507,12 +510,12 @@ void apply_vehicle_sync( JsonObject &jo )
             if( parts_changed ) {
                 for( const vpart_reference &vpr : found->get_all_parts_with_fakes() ) {
                     if( !vpr.part().removed ) {
-                        m.clear_vehicle_point_from_cache( found,
+                        ccb::domains::maps::clear_vehicle_point_from_cache( m,  found,
                                                           found->bub_part_pos( m, vpr.part() ) );
                     }
                 }
                 found->precalc_mounts( 0, found->face.dir(), found->pivot_anchor[0] );
-                m.add_vehicle_to_cache( found );
+                ccb::domains::maps::add_vehicle_to_cache( m,  found );
             }
         }
 

@@ -8,7 +8,7 @@ void for_each_item_at( map &here, const tripoint_bub_ms &p, const Character *ch,
                        bool filter_vehicle_ownership, bool skip_ground_liquids,
                        const std::function<void( const item & )> &fn )
 {
-    if( here.has_items( p ) && here.accessible_items( p ) ) {
+    if( here.has_items( p ) && ccb::domains::maps::accessible_items( here,  p ) ) {
         for( const item &it : here.i_at( p ) ) {
             if( ch && !it.is_owned_by( *ch, true ) ) {
                 continue;
@@ -33,8 +33,8 @@ void for_each_item_at( map &here, const tripoint_bub_ms &p, const Character *ch,
 
 // This method tries a bunch of initial offsets for the line to try and find a clear one.
 // Basically it does, "Find a line from any point in the source that ends up in the target square".
-std::vector<tripoint_bub_ms> map::find_clear_path( const tripoint_bub_ms &source,
-        const tripoint_bub_ms &destination, bool empty_on_fail ) const
+std::vector<tripoint_bub_ms> ccb::domains::maps::find_clear_path( const map &map_self,  const tripoint_bub_ms &source,
+        const tripoint_bub_ms &destination, bool empty_on_fail )
 {
     // TODO: Push this junk down into the Bresenham method, it's already doing it.
     const point d( destination.xy().raw() - source.xy().raw() );
@@ -48,7 +48,7 @@ std::vector<tripoint_bub_ms> map::find_clear_path( const tripoint_bub_ms &source
     const int max_start_offset = std::abs( ideal_start_offset ) * 2 + 1;
     for( int horizontal_offset = -1; horizontal_offset <= max_start_offset; ++horizontal_offset ) {
         int candidate_offset = horizontal_offset * ( start_sign == 0 ? 1 : start_sign );
-        if( sees( source, destination, rl_dist( source, destination ),
+        if( map_self.sees( source, destination, rl_dist( source, destination ),
                   candidate_offset, /*with_fields=*/true, /*allow_cached=*/false ) ) {
             return line_to( source, destination, candidate_offset, 0 );
         }
@@ -63,8 +63,8 @@ std::vector<tripoint_bub_ms> map::find_clear_path( const tripoint_bub_ms &source
 }
 
 
-std::vector<tripoint_bub_ms> map::reachable_flood_steps( const tripoint_bub_ms &f, int range,
-        const int cost_min, const int cost_max ) const
+std::vector<tripoint_bub_ms> ccb::domains::maps::reachable_flood_steps( const map &map_self,  const tripoint_bub_ms &f, int range,
+        const int cost_min, const int cost_max )
 {
     struct pq_item {
         int dist;
@@ -87,11 +87,11 @@ std::vector<tripoint_bub_ms> map::reachable_flood_steps( const tripoint_bub_ms &
     const int initial_visit_distance = std::max( 1, range * range );
 
     // Fill positions that are visitable with initial_visit_distance
-    for( const tripoint_bub_ms &p : points_in_radius( f, range ) ) {
+    for( const tripoint_bub_ms &p : map_self.points_in_radius( f, range ) ) {
         const tripoint_bub_ms tp = { p.xy(), f.z()};
-        const int tp_cost = move_cost( tp );
+        const int tp_cost = map_self.move_cost( tp );
         // rejection conditions
-        if( tp_cost < cost_min || tp_cost > cost_max || is_open_air( tp ) ) {
+        if( tp_cost < cost_min || tp_cost > cost_max || ccb::domains::maps::is_open_air( map_self,  tp ) ) {
             continue;
         }
         // set initial cost for grid point
@@ -184,21 +184,21 @@ std::vector<tripoint_bub_ms> map::reachable_flood_steps( const tripoint_bub_ms &
 }
 
 
-std::vector<tripoint_bub_ms> map::reachable_item_points( const tripoint_bub_ms &f, int range,
-        const int cost_min, const int cost_max ) const
+std::vector<tripoint_bub_ms> ccb::domains::maps::reachable_item_points( const map &map_self,  const tripoint_bub_ms &f, int range,
+        const int cost_min, const int cost_max )
 {
-    std::vector<tripoint_bub_ms> reachable_pts = reachable_flood_steps( f, range, cost_min,
+    std::vector<tripoint_bub_ms> reachable_pts = ccb::domains::maps::reachable_flood_steps( map_self,  f, range, cost_min,
         cost_max );
 
-    const optional_vpart_position origin_vp = veh_at( f );
+    const optional_vpart_position origin_vp = map_self.veh_at( f );
     if( !origin_vp || !origin_vp->vehicle().is_flying_in_air() ) {
         return reachable_pts;
     }
 
     const vehicle &veh = origin_vp->vehicle();
     for( const tripoint_abs_ms &abs_pt : veh.get_points() ) {
-        const tripoint_bub_ms p = get_bub( abs_pt );
-        if( !inbounds( p ) || p.z() != f.z() || rl_dist( f, p ) > range ) {
+        const tripoint_bub_ms p = map_self.get_bub( abs_pt );
+        if( !map_self.inbounds( p ) || p.z() != f.z() || rl_dist( f, p ) > range ) {
             continue;
         }
         if( std::find( reachable_pts.begin(), reachable_pts.end(), p ) == reachable_pts.end() ) {
@@ -264,14 +264,14 @@ bool map::clear_path( const tripoint_bub_ms &f, const tripoint_bub_ms &t, const 
         } else {
             bool this_clear = false;
             const int max_z = std::max( new_point.z(), last_point.z() );
-            if( !has_floor_or_support( { point_bub_ms( new_point.xy() ), max_z } ) ) {
+            if( !ccb::domains::maps::has_floor_or_support( *this,  { point_bub_ms( new_point.xy() ), max_z } ) ) {
                 const int cost = move_cost( tripoint_bub_ms{ new_point.xy(), last_point.z()} );
                 if( cost > cost_min && cost < cost_max ) {
                     this_clear = true;
                 }
             }
 
-            if( !this_clear && has_floor_or_support( { point_bub_ms( last_point.xy() ), max_z } ) ) {
+            if( !this_clear && ccb::domains::maps::has_floor_or_support( *this,  { point_bub_ms( last_point.xy() ), max_z } ) ) {
                 const int cost = move_cost( tripoint_bub_ms{ last_point.xy(), new_point.z()} );
                 if( cost > cost_min && cost < cost_max ) {
                     this_clear = true;
@@ -291,38 +291,38 @@ bool map::clear_path( const tripoint_bub_ms &f, const tripoint_bub_ms &t, const 
 }
 
 
-bool map::accessible_items( const tripoint_bub_ms &t ) const
+bool ccb::domains::maps::accessible_items( const map &map_self,  const tripoint_bub_ms &t )
 {
-    return !has_flag( ter_furn_flag::TFLAG_SEALED, t ) ||
-           has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, t );
+    return !map_self.has_flag( ter_furn_flag::TFLAG_SEALED, t ) ||
+           map_self.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, t );
 }
 
 
-void map::for_each_reachable_item( const tripoint_bub_ms &center, int radius,
+void ccb::domains::maps::for_each_reachable_item( map &map_self,  const tripoint_bub_ms &center, int radius,
                                    const Character *ch,
                                    const std::function<void( const item & )> &fn )
 {
     // Keep reachable_item_points so cargo on the same airborne vehicle remains accessible.
-    for( const tripoint_bub_ms &p : reachable_item_points( center, radius, 1, 100 ) ) {
-        for_each_item_at( *this, p, ch, false, true, fn );
+    for( const tripoint_bub_ms &p : ccb::domains::maps::reachable_item_points( map_self,  center, radius, 1, 100 ) ) {
+        for_each_item_at( map_self, p, ch, false, true, fn );
     }
 }
 
 
-void map::for_each_visible_item( const tripoint_bub_ms &center, int radius,
+void ccb::domains::maps::for_each_visible_item( map &map_self,  const tripoint_bub_ms &center, int radius,
                                  const Character *ch,
                                  const std::function<void( const item & )> &fn )
 {
-    for( const tripoint_bub_ms &p : points_in_radius( center, radius ) ) {
-        if( ch == nullptr || ch->sees( *this, p ) ) {
-            for_each_item_at( *this, p, ch, true, false, fn );
+    for( const tripoint_bub_ms &p : map_self.points_in_radius( center, radius ) ) {
+        if( ch == nullptr || ch->sees( map_self, p ) ) {
+            for_each_item_at( map_self, p, ch, true, false, fn );
         }
     }
 }
 
 
-std::vector<tripoint_bub_ms> map::get_dir_circle( const tripoint_bub_ms &f,
-        const tripoint_bub_ms &t ) const
+std::vector<tripoint_bub_ms> ccb::domains::maps::get_dir_circle( const map &/*map_self*/, const tripoint_bub_ms &f,
+        const tripoint_bub_ms &t )
 {
     std::vector<tripoint_bub_ms> circle;
     circle.resize( 8 );
@@ -365,14 +365,14 @@ pathfinding_cache::pathfinding_cache()
 
 pathfinding_cache &map::get_pathfinding_cache( int zlev ) const
 {
-    return *pathfinding_caches[zlev + OVERMAP_DEPTH];
+    return *cache_state_.pathfinding_caches[zlev + OVERMAP_DEPTH];
 }
 
 
 void map::set_pathfinding_cache_dirty( const int zlev )
 {
     if( inbounds_z( zlev ) ) {
-        ++pathfinding_cache_revision_;
+        ++cache_state_.pathfinding_cache_revision_;
         get_pathfinding_cache( zlev ).dirty = true;
     }
 }
@@ -381,7 +381,7 @@ void map::set_pathfinding_cache_dirty( const int zlev )
 void map::set_pathfinding_cache_dirty( const tripoint_bub_ms &p )
 {
     if( inbounds( p ) ) {
-        ++pathfinding_cache_revision_;
+        ++cache_state_.pathfinding_cache_revision_;
         get_pathfinding_cache( p.z() ).dirty_points.insert( p.xy() );
     }
 }
@@ -391,34 +391,34 @@ const pathfinding_cache &map::get_pathfinding_cache_ref( int zlev ) const
 {
     if( !inbounds_z( zlev ) ) {
         debugmsg( "Tried to get pathfinding cache for out of bounds z-level %d", zlev );
-        return *pathfinding_caches[ OVERMAP_DEPTH ];
+        return *cache_state_.pathfinding_caches[ OVERMAP_DEPTH ];
     }
     pathfinding_cache &cache = get_pathfinding_cache( zlev );
     if( cache.dirty || !cache.dirty_points.empty() ) {
-        update_pathfinding_cache( zlev );
+        ccb::domains::maps::update_pathfinding_cache( *this,  zlev );
     }
 
     return cache;
 }
 
 
-void map::update_pathfinding_cache( const tripoint_bub_ms &p ) const
+void ccb::domains::maps::update_pathfinding_cache( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return;
     }
-    pathfinding_cache &cache = get_pathfinding_cache( p.z() );
+    pathfinding_cache &cache = map_self.get_pathfinding_cache( p.z() );
     PathfindingFlags cur_value = PathfindingFlag::Ground;
 
-    const_maptile tile = maptile_at_internal( p );
+    const_maptile tile = ccb::domains::maps::maptile_at_internal( map_self,  p );
 
     const ter_t &terrain = tile.get_ter_t();
     const furn_t &furniture = tile.get_furn_t();
     const field &field = tile.get_field();
     int part;
-    const vehicle *veh = veh_at_internal( p, part );
+    const vehicle *veh = ccb::domains::maps::veh_at_internal( map_self,  p, part );
 
-    const int cost = move_cost_internal( furniture, terrain, field, veh, part );
+    const int cost = ccb::domains::maps::move_cost_internal( map_self,  furniture, terrain, field, veh, part );
 
     if( cost > 2 ) {
         cur_value |= PathfindingFlag::Slow;
@@ -441,11 +441,11 @@ void map::update_pathfinding_cache( const tripoint_bub_ms &p ) const
     }
 
     if( ( !tile.get_trap_t().is_benign() || !terrain.trap.obj().is_benign() ) &&
-        !this->has_vehicle_floor( p ) ) {
+        !ccb::domains::maps::has_vehicle_floor( map_self,  p ) ) {
         cur_value |= PathfindingFlag::DangerousTrap;
     }
 
-    if( terrain.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) && !this->has_vehicle_floor( p ) ) {
+    if( terrain.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) && !ccb::domains::maps::has_vehicle_floor( map_self,  p ) ) {
         cur_value |= PathfindingFlag::Air;
     }
 
@@ -466,7 +466,7 @@ void map::update_pathfinding_cache( const tripoint_bub_ms &p ) const
         cur_value |= PathfindingFlag::GoesDown | PathfindingFlag::RampDown;
     }
 
-    if( terrain.has_flag( ter_furn_flag::TFLAG_SHARP ) && !this->has_vehicle_floor( p ) ) {
+    if( terrain.has_flag( ter_furn_flag::TFLAG_SHARP ) && !ccb::domains::maps::has_vehicle_floor( map_self,  p ) ) {
         cur_value |= PathfindingFlag::Sharp;
     }
 
@@ -478,21 +478,21 @@ void map::update_pathfinding_cache( const tripoint_bub_ms &p ) const
 }
 
 
-void map::update_pathfinding_cache( int zlev ) const
+void ccb::domains::maps::update_pathfinding_cache( const map &map_self,  int zlev )
 {
-    pathfinding_cache &cache = get_pathfinding_cache( zlev );
+    pathfinding_cache &cache = map_self.get_pathfinding_cache( zlev );
 
     if( cache.dirty ) {
-        const int size = getmapsize();
+        const int size = map_self.getmapsize();
         for( int x = 0; x < size * SEEX; ++x ) {
             for( int y = 0; y < size * SEEX; ++y ) {
-                update_pathfinding_cache( { x, y, zlev } );
+                ccb::domains::maps::update_pathfinding_cache( map_self,  { x, y, zlev } );
             }
         }
         cache.dirty = false;
     } else {
         for( const point_bub_ms &p : cache.dirty_points ) {
-            update_pathfinding_cache( { p, zlev } );
+            ccb::domains::maps::update_pathfinding_cache( map_self,  { p, zlev } );
         }
     }
     cache.dirty_points.clear();

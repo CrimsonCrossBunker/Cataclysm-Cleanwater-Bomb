@@ -29,6 +29,8 @@
 #include "units.h"
 #include "vehicle.h"
 #include "vehicle_uid.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const itype_id itype_gasoline( "gasoline" );
 
@@ -191,8 +193,8 @@ TEST_CASE( "railroad_bridge_driving", "[.][railroads][vehicle][mapgen]" )
     stamp_railroad( here, point_bub_ms( 48, 96 ), "railroad_bridgehead_ramp_south", 1 );
     here.invalidate_map_cache( 0 );
     here.invalidate_map_cache( 1 );
-    here.build_map_cache( 0, true );
-    here.build_map_cache( 1, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
+    ccb::domains::maps::build_map_cache( here,  1, true );
     vehicle *veh = here.add_vehicle( vehicle_prototype_motorized_draisine_2seats,
                                      tripoint_bub_ms( 48 + ( line == 0 ? 7 : 18 ), 40, 0 ),
                                      90_degrees, 0, veh_spawn_status::UNDAMAGED );
@@ -288,11 +290,11 @@ TEST_CASE( "railroad_powered_driving", "[.][railroads][vehicle]" )
     vehicle *veh = here.add_vehicle( prototype, start, 90_degrees, 70, veh_spawn_status::PRISTINE );
     REQUIRE( veh );
     driver.setpos( here, start );
-    here.board_vehicle( start, &driver );
+    ccb::domains::maps::board_vehicle( here,  start, &driver );
     REQUIRE( driver.body_state().in_vehicle );
     on_out_of_scope unboard( [&here, &driver]() {
         driver.body_state().controlling_vehicle = false;
-        here.unboard_vehicle( driver.pos_bub( here ) );
+        ccb::domains::maps::unboard_vehicle( here,  driver.pos_bub( here ) );
     } );
     const int64_t starting_fuel = veh->fuel_left( here, itype_gasoline );
     REQUIRE( starting_fuel > 0 );
@@ -303,7 +305,7 @@ TEST_CASE( "railroad_powered_driving", "[.][railroads][vehicle]" )
     REQUIRE( veh->engine_on );
     veh->cruise_velocity = 1000;
     for( int i = 0; i < 8; ++i ) {
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
         veh->idle( here, true );
         REQUIRE( veh->can_use_rails( here ) );
         REQUIRE_FALSE( veh->skidding );

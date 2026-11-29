@@ -4,6 +4,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const efftype_id effect_npc_suspend( "npc_suspend" );
@@ -406,7 +408,7 @@ void npc::die( map *here, Creature *nkiller )
     // Need to unboard from vehicle before dying, otherwise
     // the vehicle code cannot find us
     if( body_state_.in_vehicle ) {
-        here->unboard_vehicle( pos_bub( *here ), true );
+        ccb::domains::maps::unboard_vehicle( *(here),  pos_bub( *here ), true );
     }
     if( is_mounted() ) {
         monster *critter = body_state_.mounted_creature.get();
@@ -587,13 +589,13 @@ void npc::on_load( map *here )
     // for spawned npcs
     gravity_check( here );
     if( here->has_flag( ter_furn_flag::TFLAG_UNSTABLE, pos_bub( *here ) ) &&
-        !here->has_vehicle_floor( pos_bub( *here ) ) ) {
+        !ccb::domains::maps::has_vehicle_floor( *(here),  pos_bub( *here ) ) ) {
         add_effect( effect_bouldering, 1_turns,  true );
     } else if( has_effect( effect_bouldering ) ) {
         remove_effect( effect_bouldering );
     }
     if( here->veh_at( pos_abs() ).part_with_feature( VPFLAG_BOARDABLE, true ) && !body_state_.in_vehicle ) {
-        here->board_vehicle( pos_bub( *here ), this );
+        ccb::domains::maps::board_vehicle( *(here),  pos_bub( *here ), this );
     }
     if( has_effect( effect_riding ) && !body_state_.mounted_creature ) {
         if( const monster *const mon = get_creature_tracker().creature_at<monster>( pos_abs() ) ) {

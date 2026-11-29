@@ -148,6 +148,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 
 static const efftype_id effect_boomered( "boomered" );
@@ -598,7 +599,7 @@ bool ccb::domains::character::sees_with_specials( const Character &char_self,  c
 bool Character::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
                       int range_mod ) const
 {
-    const int wanted_range = rl_dist( here.observer_position( *this ), t );
+    const int wanted_range = rl_dist( ccb::domains::maps::observer_position( here,  *this ), t );
     bool can_see = this->capabilities().requires_prompts ? here.pl_sees( t, std::min( body_state_.sight_max, wanted_range ) ) :
                    Creature::sees( here, t, is_avatar, range_mod );
     // Clairvoyance is now pretty cheap, so we can check it early
@@ -612,8 +613,8 @@ bool Character::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
 bool Character::sees( const map &here, const Creature &critter ) const
 {
     // This handles only the player/npc specific stuff (monsters don't have traits or bionics).
-    const int dist = rl_dist( here.observer_position( *this ), critter.pos_bub( here ) );
-    if( std::abs( here.observer_position( *this ).z() - critter.posz() ) > here.observer_z_range(
+    const int dist = rl_dist( ccb::domains::maps::observer_position( here,  *this ), critter.pos_bub( here ) );
+    if( std::abs( ccb::domains::maps::observer_position( here,  *this ).z() - critter.posz() ) > ccb::domains::maps::observer_z_range( here, 
             *this ) ) {
         return false;
     }

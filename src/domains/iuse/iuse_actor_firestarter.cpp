@@ -118,6 +118,7 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const itype_id itype_brazier( "brazier" );
 static const skill_id skill_survival( "survival" );
@@ -349,11 +350,11 @@ float firestarter_actor::light_mod( map *here, const tripoint_bub_ms &pos ) cons
 int firestarter_actor::moves_cost_by_fuel( const tripoint_bub_ms &pos ) const
 {
     map &here = get_map();
-    if( here.flammable_items_at( pos, 100 ) ) {
+    if( ccb::domains::maps::flammable_items_at( here,  pos, 100 ) ) {
         return moves_cost_fast;
     }
 
-    if( here.flammable_items_at( pos, 10 ) ) {
+    if( ccb::domains::maps::flammable_items_at( here,  pos, 10 ) ) {
         return ( moves_cost_slow + moves_cost_fast ) / 2;
     }
 
@@ -479,7 +480,7 @@ std::optional<int> firestarter_actor::use_firestarter( Character *p, item &it, m
                                          "At your skill level, it will take around %d minutes to light a fire.", minutes ),
                               minutes );
     } else if( moves < to_moves<int>( 2_turns ) &&
-               ( st == start_type::KILN || st == start_type::SMOKER || here->is_flammable( pos ) ) ) {
+               ( st == start_type::KILN || st == start_type::SMOKER || ccb::domains::maps::is_flammable( *(here),  pos ) ) ) {
         // If less than 2 turns, don't start a long action
         if( tinder ) {
             if( tinder->count_by_charges() && tinder->charges > 1 ) {
@@ -591,7 +592,7 @@ bool firestarter_actor::npc_start_fire( npc &who, item &tool,
         moves_modifier * ( std::min( 10.0, static_cast<double>( moves_cost_fast ) / 100.0 ) + 2 );
 
     // Quick resolution: fast tool on flammable terrain skips the activity.
-    if( moves < to_moves<int>( 2_turns ) && here.is_flammable( fire_pos ) ) {
+    if( moves < to_moves<int>( 2_turns ) && ccb::domains::maps::is_flammable( here,  fire_pos ) ) {
         who.mod_moves( -moves );
         ccb::domains::items::activation_consume( tool,  1, who.pos_bub(), &who );
         if( lifetime && context ) {

@@ -92,6 +92,9 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 static const activity_id ACT_MULTIPLE_BUTCHER( "ACT_MULTIPLE_BUTCHER" );
@@ -188,7 +191,7 @@ static std::vector<tripoint_bub_ms> route_best_workbench(
     }
     for( const tripoint_bub_ms &tp : sorted ) {
         std::vector<tripoint_bub_ms> route =
-            here.route( you, pathfinding_target::point( tp ) );
+            ccb::domains::maps::route( here,  you, pathfinding_target::point( tp ) );
 
         if( !route.empty() ) {
             return route;
@@ -359,7 +362,7 @@ multi_build_construction_activity_actor::multi_activity_locations(
     std::unordered_set<tripoint_abs_ms> src_set = multi_activity_actor::generic_locations( you,
         act_id, &query );
     for( const tripoint_bub_ms &elem : here.points_in_radius( you.pos_bub(), MAX_VIEW_DISTANCE ) ) {
-        partial_con *pc = here.partial_con_at( elem );
+        partial_con *pc = ccb::domains::maps::partial_con_at( here,  elem );
         if( pc ) {
             src_set.insert( here.get_abs( elem ) );
         }
@@ -458,7 +461,7 @@ std::unordered_set<tripoint_abs_ms> multi_mop_activity_actor::multi_activity_loc
         act_id, &query );
     for( auto src_set_iter = src_set.begin(); src_set_iter != src_set.end(); ) {
         const tripoint_bub_ms set_pt = here.get_bub( *src_set_iter );
-        if( !here.mopsafe_field_at( set_pt ) ) {
+        if( !ccb::domains::maps::mopsafe_field_at( here,  set_pt ) ) {
             src_set_iter = src_set.erase( src_set_iter );
             continue;
         }

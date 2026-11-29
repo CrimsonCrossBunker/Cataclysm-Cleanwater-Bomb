@@ -114,6 +114,8 @@
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -414,7 +416,7 @@ bool vehicle::merge_rackable_vehicle( map *here, vehicle *carry_veh,
         here->set_transparency_cache_dirty( sm_pos.z() );
         here->set_seen_cache_dirty( tripoint_bub_ms::zero );
         here->invalidate_map_cache( here->get_abs_sub().z() );
-        here->rebuild_vehicle_level_caches();
+        ccb::domains::maps::rebuild_vehicle_level_caches( *(here) );
     } else {
         //~ %1$s is the vehicle being loaded onto the bicycle rack
         add_msg( m_bad, _( "You can't get the %1$s on the rack." ), carry_veh->name );
@@ -425,7 +427,7 @@ bool vehicle::merge_rackable_vehicle( map *here, vehicle *carry_veh,
 bool vehicle::merge_vehicle_parts( map *here, vehicle *veh )
 {
     // Detach while the original parts are still available to map cleanup.
-    std::unique_ptr<vehicle> source = here->detach_vehicle( veh );
+    std::unique_ptr<vehicle> source = ccb::domains::maps::detach_vehicle( *(here),  veh );
     if( !source ) {
         return false;
     }
@@ -456,7 +458,7 @@ bool vehicle::merge_vehicle_parts( map *here, vehicle *veh )
         refresh( );
     }
 
-    here->rebuild_vehicle_level_caches();
+    ccb::domains::maps::rebuild_vehicle_level_caches( *(here) );
 
     return true;
 }
@@ -510,7 +512,7 @@ bool vehicle::merge_appliance_into_grid( map *here, vehicle &veh_target )
     //Make sure the resulting vehicle would not be too large
     if( size.x() <= MAX_WIRE_VEHICLE_SIZE && size.y() <= MAX_WIRE_VEHICLE_SIZE ) {
         // Find all item connections to the merging network so they can be updated after merge.
-        std::vector<item_reference> network_connections = here->item_network_connections( &veh_target );
+        std::vector<item_reference> network_connections = ccb::domains::maps::item_network_connections( *(here),  &veh_target );
         tripoint_bub_ms old_grid_reference{veh_target.pos_bub( *here )};
         if( !merge_vehicle_parts( here, &veh_target ) ) {
             debugmsg( "failed to merge vehicle parts" );
@@ -586,7 +588,7 @@ void vehicle::separate_from_grid( map &here, const point_rel_ms &mount, Characte
                                _( "<npcname> separates the %s from the power grid" ), part_name );
 
     part_removal_cleanup( here );
-    here.rebuild_vehicle_level_caches();
+    ccb::domains::maps::rebuild_vehicle_level_caches( here );
 }
 
 bool vehicle::is_powergrid() const
@@ -703,7 +705,7 @@ bool vehicle::remove_carried_vehicle( map &here, const std::vector<int> &carried
             vp.enabled = !vp.is_broken();
         }
         here.invalidate_map_cache( here.get_abs_sub().z() );
-        here.rebuild_vehicle_level_caches();
+        ccb::domains::maps::rebuild_vehicle_level_caches( here );
         return true;
     } else {
         for( const int &rack_part : racks ) {

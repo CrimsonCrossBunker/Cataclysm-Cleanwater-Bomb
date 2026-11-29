@@ -16,6 +16,7 @@
 #include "point.h"
 #include "type_id.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const faction_id faction_free_merchants( "free_merchants" );
 static const furn_str_id furn_f_plant_seedling( "f_plant_seedling" );
@@ -58,7 +59,7 @@ TEST_CASE( "sealed_plant_keeps_its_seed_at_any_item_spawn_rate", "[mapgen][plant
     CHECK( here.i_at( plot ).begin()->is_seed() );
     CHECK( here.i_at( plot ).begin()->typeId() == itype_seed_rose );
     CHECK( here.i_at( plot ).begin()->get_owner() == faction_free_merchants );
-    here.grow_plant( plot );
+    ccb::domains::maps::grow_plant( here,  plot );
     CHECK_FALSE( here.i_at( plot ).empty() );
 }
 

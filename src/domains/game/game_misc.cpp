@@ -103,6 +103,7 @@
 #include "weakpoint.h"
 #include "weather.h"
 #include "weather_type.h"
+#include "domains/map/map_pathfinding_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -476,7 +477,7 @@ void game::draw_critter( const Creature &critter, const tripoint_bub_ms &center 
     if( critter_pos.z() != center.z() ) {
         if( critter_pos.z() == center.z() - 1 &&
             ( debug_mode || u.sees( here, critter ) ) &&
-            here.valid_move( critter_pos, critter_pos + tripoint::above, false, true ) ) {
+            ccb::domains::maps::valid_move( here,  critter_pos, critter_pos + tripoint::above, false, true ) ) {
             // Monster is below
             // TODO: Make this show something more informative than just green 'v'
             // TODO: Allow looking at this mon with look command
@@ -484,7 +485,7 @@ void game::draw_critter( const Creature &critter, const tripoint_bub_ms &center 
         }
         if( critter_pos.z() == center.z() + 1 &&
             ( debug_mode || u.sees( here, critter ) ) &&
-            here.valid_move( critter_pos, critter_pos + tripoint::below, false, true ) ) {
+            ccb::domains::maps::valid_move( here,  critter_pos, critter_pos + tripoint::below, false, true ) ) {
             // Monster is above
             init_draw_blink_curses( { critter_pos.xy(), center.z() }, "^", c_green_cyan );
         }

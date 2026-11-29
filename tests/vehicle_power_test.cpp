@@ -41,6 +41,7 @@
 #include "weather_type.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const efftype_id effect_blind( "blind" );
 
@@ -138,7 +139,7 @@ TEST_CASE( "power_loss_to_cables", "[vehicle][power]" )
         const int bat_part_idx = veh->install_part( here, point_rel_ms::zero, vpart_small_storage_battery );
         REQUIRE( bat_part_idx != -1 );
         veh->refresh( );
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         batteries.emplace_back( *veh, bat_part_idx );
     }
     // connect first to second and second to third, each cord is 25% lossy
@@ -433,7 +434,7 @@ TEST_CASE( "power_parts_sets_power_disabled_flag_on_deficit", "[vehicle][power][
     lamp_veh.part( consumer_idx ).power_disabled = false;
 
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
 
     // power_parts() should have disabled the consumer AND set the flag.
     // Note: resolve_appliance_grid_power() runs after but won't re-enable
@@ -474,7 +475,7 @@ TEST_CASE( "grid_power_resolution_reenables_appliances", "[vehicle][power][grid]
     REQUIRE( bat_veh.fuel_left( here, fuel_type_battery ) > 0 );
 
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
     CHECK( lamp_veh.part( consumer_idx ).enabled );
     CHECK_FALSE( lamp_veh.part( consumer_idx ).power_disabled );
 }
@@ -510,13 +511,13 @@ TEST_CASE( "grid_power_no_recovery_without_power", "[vehicle][power][grid]" )
     REQUIRE( bat_veh.fuel_left( here, fuel_type_battery ) == 0 );
 
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
     CHECK_FALSE( lamp_veh.part( consumer_idx ).enabled );
     CHECK( lamp_veh.part( consumer_idx ).power_disabled );
 
     // another turn, still no power
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
     CHECK_FALSE( lamp_veh.part( consumer_idx ).enabled );
     CHECK( lamp_veh.part( consumer_idx ).power_disabled );
 }
@@ -547,7 +548,7 @@ TEST_CASE( "user_disabled_appliance_not_reenabled", "[vehicle][power][grid]" )
     lamp_veh.part( consumer_idx ).power_disabled = false;
 
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
 
     // resolution should not touch user-disabled parts
     CHECK_FALSE( lamp_veh.part( consumer_idx ).enabled );
@@ -570,7 +571,7 @@ TEST_CASE( "non_appliance_vehicle_not_auto_recovered", "[vehicle][power][grid]" 
     const int bat_idx = veh->install_part( here, point_rel_ms::zero, vpart_small_storage_battery );
     REQUIRE( bat_idx != -1 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
 
     // charge battery, then drain it
     veh->charge_battery( here, 500 );
@@ -584,7 +585,7 @@ TEST_CASE( "non_appliance_vehicle_not_auto_recovered", "[vehicle][power][grid]" 
     veh->part( bat_idx ).power_disabled = true;
 
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
 
     // resolution should skip non-appliance vehicles
     CHECK_FALSE( veh->part( bat_idx ).enabled );
@@ -620,7 +621,7 @@ TEST_CASE( "grid_power_cross_turn_recovery", "[vehicle][power][grid]" )
 
     // second turn, still no power -- flag persists
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
     CHECK_FALSE( lamp_veh.part( consumer_idx ).enabled );
     CHECK( lamp_veh.part( consumer_idx ).power_disabled );
 
@@ -628,7 +629,7 @@ TEST_CASE( "grid_power_cross_turn_recovery", "[vehicle][power][grid]" )
     bat_veh.charge_battery( here, 1000 );
     REQUIRE( bat_veh.fuel_left( here, fuel_type_battery ) > 0 );
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
     CHECK( lamp_veh.part( consumer_idx ).enabled );
     CHECK_FALSE( lamp_veh.part( consumer_idx ).power_disabled );
 }
@@ -854,7 +855,7 @@ TEST_CASE( "power_network_rebuild_matches_grid", "[vehicle][power][grid]" )
 
     // Rebuild power networks via vehmove
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
 
     power_network_manager &pnm = g->power_networks();
     const auto &networks = pnm.all_networks();
@@ -944,7 +945,7 @@ TEST_CASE( "power_network_old_save_migration", "[vehicle][power][grid]" )
     place_appliance( here, battery_pos, vpart_ap_test_storage_battery, player_character, battery_item );
 
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
 
     const auto &networks = g->power_networks().all_networks();
     CHECK_FALSE( networks.empty() );
@@ -971,7 +972,7 @@ TEST_CASE( "power_network_id_stability_across_rebuilds", "[vehicle][power][grid]
 
     // First rebuild
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
 
     power_network_manager &pnm = g->power_networks();
     REQUIRE( pnm.all_networks().size() == 1 );
@@ -979,7 +980,7 @@ TEST_CASE( "power_network_id_stability_across_rebuilds", "[vehicle][power][grid]
 
     // Second rebuild -- same grid, should keep the same id
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
 
     REQUIRE( pnm.all_networks().size() == 1 );
     int second_id = pnm.all_networks().begin()->second.id;
@@ -987,7 +988,7 @@ TEST_CASE( "power_network_id_stability_across_rebuilds", "[vehicle][power][grid]
 
     // Third rebuild -- still stable
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
     REQUIRE( pnm.all_networks().size() == 1 );
     CHECK( pnm.all_networks().begin()->second.id == first_id );
 }
@@ -1014,7 +1015,7 @@ TEST_CASE( "power_network_topology_mutation", "[vehicle][power][grid]" )
     connect_power_cord( bat_pos, lamp1_pos );
 
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
 
     power_network_manager &pnm = g->power_networks();
     // lamp2 is disconnected -- should be its own network or not in the battery's network
@@ -1033,7 +1034,7 @@ TEST_CASE( "power_network_topology_mutation", "[vehicle][power][grid]" )
         connect_power_cord( lamp1_pos, lamp2_pos );
 
         calendar::turn += 1_turns;
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
 
         const power_network *updated_net = pnm.find_network_at(
                                                here.get_abs( bat_pos ) );
@@ -1052,7 +1053,7 @@ TEST_CASE( "power_network_topology_mutation", "[vehicle][power][grid]" )
         connect_power_cord( lamp1_pos, lamp2_pos );
 
         calendar::turn += 1_turns;
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
 
         const power_network *full_net = pnm.find_network_at(
                                             here.get_abs( bat_pos ) );
@@ -1064,7 +1065,7 @@ TEST_CASE( "power_network_topology_mutation", "[vehicle][power][grid]" )
         here.destroy_vehicle( &here.veh_at( lamp2_pos )->vehicle() );
 
         calendar::turn += 1_turns;
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
 
         // bat + lamp1 should remain as a network keeping the original id
         const power_network *remaining = pnm.find_network_at(
@@ -1092,7 +1093,7 @@ TEST_CASE( "power_network_rated_values_populated", "[vehicle][power][grid]" )
     REQUIRE_FALSE( veh_ptr->solar_panels.empty() );
 
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
 
     power_network_manager &pnm = g->power_networks();
     const power_network *net = pnm.find_network_at( veh_ptr->pos_abs() );
@@ -1164,7 +1165,7 @@ TEST_CASE( "off_map_solar_charges_remote_battery_through_cable", "[vehicle][powe
     cache.vehicle_list.erase( solar_veh );
 
     SECTION( "off-map solar charges grid battery" ) {
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
         CHECK( bat_veh.fuel_left( here, fuel_type_battery ) > 0 );
     }
 
@@ -1172,7 +1173,7 @@ TEST_CASE( "off_map_solar_charges_remote_battery_through_cable", "[vehicle][powe
         // vehmove runs resolve_off_map_grid_generation before resolve_appliance_grid_power.
         // If ordering were reversed, battery would still be 0 when recovery checks,
         // so the lamp would stay disabled.
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
 
         bool any_reenabled = false;
         for( const vpart_reference &vpr : lamp_veh.get_all_parts() ) {
@@ -1198,7 +1199,7 @@ TEST_CASE( "off_map_solar_charges_remote_battery_through_cable", "[vehicle][powe
         REQUIRE( raw_energy > 0 );
 
         // Now run the grid path -- battery gets charged through cable (with loss)
-        here.vehmove();
+        ccb::domains::maps::vehmove( here );
         int grid_charge = bat_veh.fuel_left( here, fuel_type_battery );
 
         // The grid charge should be less than raw energy due to cable loss
@@ -1292,7 +1293,7 @@ TEST_CASE( "power_network_id_assignment_on_split", "[vehicle][power][grid]" )
 
     // First rebuild: all 3 in one network
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
 
     power_network_manager &pnm = g->power_networks();
     const power_network *full = pnm.find_network_at( here.get_abs( pos_a ) );
@@ -1304,7 +1305,7 @@ TEST_CASE( "power_network_id_assignment_on_split", "[vehicle][power][grid]" )
     here.destroy_vehicle( &here.veh_at( pos_b )->vehicle() );
 
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
 
     // Should now have at least 2 networks (A and C are disconnected)
     const power_network *net_a = pnm.find_network_at( here.get_abs( pos_a ) );
@@ -1345,7 +1346,7 @@ TEST_CASE( "power_network_multiple_independent_grids", "[vehicle][power][grid]" 
     connect_power_cord( bat2_pos, lamp2_pos );
 
     calendar::turn += 1_turns;
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
 
     power_network_manager &pnm = g->power_networks();
 

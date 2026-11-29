@@ -17,6 +17,7 @@
 #include "value_ptr.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const itype_id itype_arrow_field_point_fletched( "arrow_field_point_fletched" );
 static const itype_id itype_arrow_flamming( "arrow_flamming" );
@@ -69,7 +70,7 @@ TEST_CASE( "countdown_explosion_fields_without_character_source", "[item][explos
     } );
 
     CHECK( dmsg.empty() );
-    CHECK( here.has_field_at( origin, fd_tear_gas ) );
+    CHECK( ccb::domains::maps::has_field_at( here,  origin, fd_tear_gas ) );
 }
 
 TEST_CASE( "countdown_action_revert_to", "[item]" )

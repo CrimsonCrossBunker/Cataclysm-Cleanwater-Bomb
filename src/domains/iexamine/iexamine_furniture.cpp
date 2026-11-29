@@ -134,6 +134,7 @@
 
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const trait_id trait_ILLITERATE( "ILLITERATE" );
 
@@ -153,7 +154,7 @@ void iexamine::finite_water_source( Character &, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
     finite_water::refresh_connected_water( here.get_abs( examp ) );
-    item endless = here.liquid_from( examp );
+    item endless = ccb::domains::maps::liquid_from( here,  examp );
     if( !endless.is_null() ) {
         liquid_dest_opt liquid_target;
         liquid_handler::handle_liquid( endless, liquid_target, nullptr, 0, &examp );

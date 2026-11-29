@@ -28,6 +28,8 @@
 #include "type_id.h"
 #include "worldfactory.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const spell_id spell_AO_CLOSE_TEAR( "AO_CLOSE_TEAR" );
 static const spell_id spell_test_line_spell( "test_line_spell" );
@@ -179,7 +181,7 @@ TEST_CASE( "remove_field_fd_fatigue", "[magic]" )
         m.invalidate_visibility_cache();
         m.update_visibility_cache( 0 );
         m.invalidate_map_cache( 0 );
-        m.build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( m,  0 );
         ccb::domains::character::recalc_sight_limits( dummy );
 
         CHECK( m.get_abs( dummy.pos_bub() ) == player_initial_pos );
@@ -187,27 +189,27 @@ TEST_CASE( "remove_field_fd_fatigue", "[magic]" )
 
         spell_effect::remove_field( sp, dummy, m.get_bub( player_initial_pos ) );
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
 
         CHECK( m.get_abs( dummy.pos_bub() ) == player_initial_pos );
         CHECK( count_fields_near( p1, fd_fatigue ) == std::set<tripoint_abs_ms> { p2, p3, p4 } );
 
         spell_effect::remove_field( sp, dummy, m.get_bub( player_initial_pos ) );
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
 
         CHECK( m.get_abs( dummy.pos_bub() ) == player_initial_pos );
         CHECK( count_fields_near( p1, fd_fatigue ) == std::set<tripoint_abs_ms> { p3, p4 } );
 
         spell_effect::remove_field( sp, dummy, m.get_bub( player_initial_pos ) );
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
 
         CHECK( count_fields_near( p1, fd_fatigue ) == std::set<tripoint_abs_ms> { p4 } );
     };

@@ -14,6 +14,8 @@
 #include "units.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const nested_mapgen_id
 nested_mapgen_test_nested_remove_all_1x1( "test_nested_remove_all_1x1" );
@@ -36,10 +38,10 @@ void check_vehicle_still_works( vehicle &veh )
     veh.velocity = 1000;
     veh.cruise_velocity = veh.velocity;
     tripoint_bub_ms const startp = veh.pos_bub( here );
-    here.vehmove();
+    ccb::domains::maps::vehmove( here );
     REQUIRE( veh.pos_bub( here ) != startp );
 
-    here.displace_vehicle( veh, startp - veh.pos_bub( here ) );
+    ccb::domains::maps::displace_vehicle( here,  veh, startp - veh.pos_bub( here ) );
 }
 
 vehicle *add_test_vehicle( map &m, tripoint_bub_ms loc )
@@ -51,7 +53,7 @@ vehicle *add_test_vehicle( map &m, tripoint_bub_ms loc )
 void remote_add_test_vehicle( map &m )
 {
     wipe_map_terrain( &m );
-    m.clear_traps();
+    ccb::domains::maps::clear_traps( m );
     REQUIRE( m.get_vehicles().empty() );
     add_test_vehicle( m, tripoint_bub_ms::zero );
     REQUIRE( m.get_vehicles().size() == 1 );
@@ -108,7 +110,7 @@ TEST_CASE( "mapgen_remove_vehicles" )
                           veh_spawn_status::UNDAMAGED );
     veh->set_owner( get_avatar() );
     REQUIRE( here.get_vehicles().size() == 1 );
-    here.board_vehicle( start_loc, &get_avatar() );
+    ccb::domains::maps::board_vehicle( here,  start_loc, &get_avatar() );
     veh->start_engines( here, &get_avatar(), true );
 
     tripoint_bub_ms const test_loc = get_avatar().pos_bub();

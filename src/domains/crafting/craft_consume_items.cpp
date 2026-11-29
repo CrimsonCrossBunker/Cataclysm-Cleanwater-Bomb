@@ -112,6 +112,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const itype_id itype_water_faucet( "water_faucet" );
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
@@ -199,10 +201,10 @@ std::vector < item_location > preview_source_locations( Character &crafter,
     std::vector < item_location > locations;
     map &here = get_map();
     if( selection.use_from & usage_from::map ) {
-        const std::vector < tripoint_bub_ms > reachable = here.reachable_item_points(
+        const std::vector < tripoint_bub_ms > reachable = ccb::domains::maps::reachable_item_points( here, 
                 crafter.pos_bub(), radius, 1, 100 );
         for( const tripoint_bub_ms &point : reachable ) {
-            if( !here.accessible_items( point ) ) {
+            if( !ccb::domains::maps::accessible_items( here,  point ) ) {
                 continue;
             }
             std::list < item_location > at_point = here.items_with( point, []( const item & ) {
@@ -225,10 +227,10 @@ std::optional < item > preview_infinite_map_charge_source( Character &crafter, c
         int radius )
 {
     map &here = get_map();
-    const std::vector < tripoint_bub_ms > reachable = here.reachable_item_points(
+    const std::vector < tripoint_bub_ms > reachable = ccb::domains::maps::reachable_item_points( here, 
             crafter.pos_bub(), radius, 1, 100 );
     for( const tripoint_bub_ms &point : reachable ) {
-        item source = here.liquid_from( point );
+        item source = ccb::domains::maps::liquid_from( here,  point );
         if( source.typeId() == type && source.charges == item::INFINITE_CHARGES ) {
             return source;
         }
@@ -334,7 +336,7 @@ std::optional < item_components > ccb::domains::character::preview_crafting_comp
                 std::vector < item_location > map_candidates = preview_source_locations(
                         char_self, map_selection, filter, preferred, radius );
                 map &here = get_map();
-                const std::vector < tripoint_bub_ms > reachable = here.reachable_item_points(
+                const std::vector < tripoint_bub_ms > reachable = ccb::domains::maps::reachable_item_points( here, 
                         char_self.pos_bub(), radius, 1, 100 );
                 // map::use_charges takes finite terrain liquids before stored items.
                 if( by_charges && selection.comp.type->phase == phase_id::LIQUID ) {
@@ -413,7 +415,7 @@ std::list < item > Character::consume_items( const comp_selection < item_comp > 
         return ret;
     }
     // populate a grid of spots that can be reached
-    const std::vector < tripoint_bub_ms > &reachable_pts = m.reachable_item_points( pos_bub(),
+    const std::vector < tripoint_bub_ms > &reachable_pts = ccb::domains::maps::reachable_item_points( m,  pos_bub(),
         pickup_range, 1, 100 );
     return consume_items( m, is, batch, filter, reachable_pts, select_ind, disable_preference );
 }

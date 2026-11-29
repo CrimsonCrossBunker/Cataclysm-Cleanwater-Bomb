@@ -1,6 +1,9 @@
 #include "mon_internal.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const activity_id ACT_RELOAD( "ACT_RELOAD" );
 static const ammo_effect_str_id ammo_effect_DRAW_AS_LINE( "DRAW_AS_LINE" );
@@ -61,7 +64,7 @@ bool mattack::acid( monster *z )
                        dispersion_sources{ 5400 }, z );
     const tripoint_bub_ms &hitp = dealt.end_point ;
     const Creature *hit_critter = dealt.last_hit_critter;
-    if( hit_critter == nullptr && here.hit_with_acid( hitp ) ) {
+    if( hit_critter == nullptr && ccb::domains::maps::hit_with_acid( here,  hitp ) ) {
         add_msg_if_player_sees( hitp,  _( "A glob of acid hits the %s!" ), here.tername( hitp ) );
         if( here.impassable( hitp ) ) {
             // TODO: Allow it to spill on the side it hit from
@@ -170,7 +173,7 @@ bool mattack::shockstorm( monster *z )
     bool seen = player_character.sees( here, *z );
 
     bool can_attack = z->sees( here, *target ) && rl_dist( z->pos_abs(), target->pos_abs() ) <= 12;
-    std::vector<tripoint_bub_ms> path = here.find_clear_path( z_pos, target_pos );
+    std::vector<tripoint_bub_ms> path = ccb::domains::maps::find_clear_path( here,  z_pos, target_pos );
     for( const tripoint_bub_ms &point : path ) {
         if( here.impassable( point ) &&
             !( here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, point ) ||
@@ -351,7 +354,7 @@ bool mattack::resurrect( monster *z )
         sees_and_is_empty_cache[T] = here.sees( z->pos_bub(), T, -1 ) && g->is_empty( T );
         return sees_and_is_empty_cache[T];
     };
-    for( item_location &location : here.get_active_items_in_radius( z->pos_bub(), range,
+    for( item_location &location : ccb::domains::maps::get_active_items_in_radius( here,  z->pos_bub(), range,
             special_item_type::corpse ) ) {
         const tripoint_bub_ms &p = location.pos_bub( here );
         item &i = *location;

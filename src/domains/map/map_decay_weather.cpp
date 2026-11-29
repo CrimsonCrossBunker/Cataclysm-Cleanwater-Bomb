@@ -18,7 +18,7 @@ static const ter_str_id ter_t_tree_willow_harvested( "t_tree_willow_harvested" )
 static const ter_str_id ter_t_tree_young( "t_tree_young" );
 
 
-void map::handle_decayed_corpse( const item &it, const tripoint_abs_ms &pnt )
+void ccb::domains::maps::handle_decayed_corpse( map &map_self,  const item &it, const tripoint_abs_ms &pnt )
 {
     if( !it.is_corpse() ) {
         debugmsg( "Tried to decay a non-corpse item %s. Aborted", it.tname() );
@@ -61,9 +61,9 @@ void map::handle_decayed_corpse( const item &it, const tripoint_abs_ms &pnt )
                 ccb::domains::items::set_item_temperature( harvest,  get_weather().get_area_temperature( project_to<coords::omt>
                     ( pnt ) ) );
             }
-            add_item_or_charges( get_bub( pnt ), harvest, false );
+            map_self.add_item_or_charges( map_self.get_bub( pnt ), harvest, false );
             if( anything_left && notify_player ) {
-                add_msg_if_player_sees( get_bub( pnt ),
+                add_msg_if_player_sees( map_self.get_bub( pnt ),
                                         _( "You notice a %1$s has rotted away, leaving a %2$s." ),
                                         it.tname(), harvest.tname() );
             }
@@ -72,7 +72,7 @@ void map::handle_decayed_corpse( const item &it, const tripoint_abs_ms &pnt )
 }
 
 
-void map::rotten_item_spawn( const item &item, const tripoint_bub_ms &pnt )
+void ccb::domains::maps::rotten_item_spawn( map &map_self,  const item &item, const tripoint_bub_ms &pnt )
 {
     if( get_creature_tracker().creature_at( pnt ) != nullptr ) {
         return;
@@ -88,14 +88,14 @@ void map::rotten_item_spawn( const item &item, const tripoint_bub_ms &pnt )
         if( !mgroup.is_null() ) {
             std::vector<MonsterGroupResult> spawn_details = MonsterGroupManager::GetResultFromGroup( mgroup );
             for( const MonsterGroupResult &mgr : spawn_details ) {
-                add_spawn( mgr, tripoint_bub_ms( pnt ) );
+                map_self.add_spawn( mgr, tripoint_bub_ms( pnt ) );
             }
         }
         if( !monster.is_null() ) {
-            add_spawn( monster, rng( comest->rot_spawn.rot_spawn_monster_amount.first,
+            map_self.add_spawn( monster, rng( comest->rot_spawn.rot_spawn_monster_amount.first,
                                      comest->rot_spawn.rot_spawn_monster_amount.second ), tripoint_bub_ms( pnt ) );
         }
-        if( get_player_view().sees( *this,  pnt ) ) {
+        if( get_player_view().sees( map_self,  pnt ) ) {
             if( item.is_seed() ) {
                 add_msg( m_warning, _( "Something has crawled out of the %s plants!" ), ccb::domains::items::get_plant_name( item ) );
             } else {
@@ -106,17 +106,17 @@ void map::rotten_item_spawn( const item &item, const tripoint_bub_ms &pnt )
 }
 
 
-void map::fill_funnels( const tripoint_bub_ms &p, const time_point &since )
+void ccb::domains::maps::fill_funnels( map &map_self,  const tripoint_bub_ms &p, const time_point &since )
 {
-    const trap &tr = tr_at( p );
+    const trap &tr = map_self.tr_at( p );
     if( !tr.is_funnel() ) {
         return;
     }
     // Note: the inside/outside cache might not be correct at this time
-    if( has_flag_ter_or_furn( ter_furn_flag::TFLAG_INDOORS, p ) ) {
+    if( map_self.has_flag_ter_or_furn( ter_furn_flag::TFLAG_INDOORS, p ) ) {
         return;
     }
-    map_stack items = i_at( p );
+    map_stack items = map_self.i_at( p );
     units::volume maxvolume = 0_ml;
     auto biggest_container = items.end();
     for( auto candidate = items.begin(); candidate != items.end(); ++candidate ) {
@@ -125,14 +125,14 @@ void map::fill_funnels( const tripoint_bub_ms &p, const time_point &since )
         }
     }
     if( biggest_container != items.end() ) {
-        retroactively_fill_from_funnel( *biggest_container, tr, since, calendar::turn, get_abs( p ) );
+        retroactively_fill_from_funnel( *biggest_container, tr, since, calendar::turn, map_self.get_abs( p ) );
     }
 }
 
 
-void map::rad_scorch( const tripoint_bub_ms &p, const time_duration &time_since_last_actualize )
+void ccb::domains::maps::rad_scorch( map &map_self,  const tripoint_bub_ms &p, const time_duration &time_since_last_actualize )
 {
-    const int rads = get_radiation( p );
+    const int rads = ccb::domains::maps::get_radiation( map_self,  p );
     if( rads == 0 ) {
         return;
     }
@@ -144,13 +144,13 @@ void map::rad_scorch( const tripoint_bub_ms &p, const time_duration &time_since_
 
     // First destroy the farmable plants (those are furniture)
     // TODO: Rad-resistant mutant plants (that produce radioactive fruit)
-    const furn_t &fid = furn( p ).obj();
+    const furn_t &fid = map_self.furn( p ).obj();
     if( fid.has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
-        i_clear( p );
-        furn_set( p, furn_str_id::NULL_ID() );
+        map_self.i_clear( p );
+        map_self.furn_set( p, furn_str_id::NULL_ID() );
     }
 
-    const ter_id &tid = ter( p );
+    const ter_id &tid = map_self.ter( p );
     // TODO: De-hardcode this
     static const std::map<ter_id, ter_str_id> dies_into {{
             {ter_t_grass, ter_t_dirt},
@@ -164,23 +164,23 @@ void map::rad_scorch( const tripoint_bub_ms &p, const time_duration &time_since_
 
     const auto iter = dies_into.find( north_america::canonical_soil( tid ) );
     if( iter != dies_into.end() ) {
-        ter_set( p, north_america::preserve_soil( tid, iter->second.id() ) );
+        map_self.ter_set( p, north_america::preserve_soil( tid, iter->second.id() ) );
         return;
     }
 
     const ter_t &tr = tid.obj();
     if( tr.has_flag( ter_furn_flag::TFLAG_SHRUB ) ) {
-        ter_set( p, ter_t_dirt );
+        map_self.ter_set( p, ter_t_dirt );
     } else if( tr.has_flag( ter_furn_flag::TFLAG_TREE ) ) {
-        ter_set( p, ter_t_tree_dead );
+        map_self.ter_set( p, ter_t_tree_dead );
     }
 }
 
 
-void map::decay_cosmetic_fields( const tripoint_bub_ms &p,
+void ccb::domains::maps::decay_cosmetic_fields( map &map_self,  const tripoint_bub_ms &p,
                                  const time_duration &time_since_last_actualize )
 {
-    for( auto &pr : field_at( p ) ) {
+    for( auto &pr : map_self.field_at( p ) ) {
         field_entry &fd = pr.second;
         const time_duration hl = fd.get_field_type().obj().half_life;
         if( !fd.get_field_type()->accelerated_decay || hl <= 0_turns ) {

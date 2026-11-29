@@ -28,6 +28,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_items_ops.h"
 
 namespace keg
 {
@@ -114,7 +115,7 @@ bool pour( map &here, const tripoint_bub_ms &tile, item &liquid )
     item portion( liquid );
     portion.charges = amount;
     if( batch ? !ccb::domains::items::combine( *(batch),  portion ) :
-        here.add_item_unprocessed( tile, std::move( portion ), true ).is_null() ) {
+        ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( portion ), true ).is_null() ) {
         return false;
     }
     liquid.charges -= amount;
@@ -150,7 +151,7 @@ bool execute( Character &who, map &here, const command &choice, bool remote,
             return false;
         }
         item_location placed;
-        const bool recovered = here.unload_furniture_item( batch, who, &placed ) > 0;
+        const bool recovered = ccb::domains::maps::unload_furniture_item( here,  batch, who, &placed ) > 0;
         if( recovered && changed_tiles && placed ) {
             changed_tiles->push_back( placed.pos_abs() );
         }

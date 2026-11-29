@@ -153,6 +153,9 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_world_ops.h"
 
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
@@ -246,8 +249,8 @@ void Character::gravity_check()
     }
 #endif
     map &here = get_map();
-    if( here.is_open_air( pos_bub() ) && !body_state_.in_vehicle && !has_effect_with_flag( json_flag_GLIDING ) &&
-        here.try_fall( pos_bub(), this ) ) {
+    if( ccb::domains::maps::is_open_air( here,  pos_bub() ) && !body_state_.in_vehicle && !has_effect_with_flag( json_flag_GLIDING ) &&
+        ccb::domains::maps::try_fall( here,  pos_bub(), this ) ) {
         here.update_visibility_cache( pos_bub().z() );
     }
 }
@@ -263,8 +266,8 @@ void Character::gravity_check( map *here )
     }
 #endif
     const tripoint_bub_ms pos = pos_bub( *here );
-    if( here->is_open_air( pos ) && !body_state_.in_vehicle && !has_effect_with_flag( json_flag_GLIDING ) &&
-        here->try_fall( pos, this ) ) {
+    if( ccb::domains::maps::is_open_air( *(here),  pos ) && !body_state_.in_vehicle && !has_effect_with_flag( json_flag_GLIDING ) &&
+        ccb::domains::maps::try_fall( *(here),  pos, this ) ) {
         here->update_visibility_cache( pos.z() );
     }
 }
@@ -286,7 +289,7 @@ void ccb::domains::character::stagger( Character &char_self )
         }
     }
     const tripoint_bub_ms below = char_self.pos_bub( here ) + tripoint::below;
-    if( here.valid_move( char_self.pos_bub(), below, false, true ) ) {
+    if( ccb::domains::maps::valid_move( here,  char_self.pos_bub(), below, false, true ) ) {
         valid_stumbles.push_back( below );
     }
     creature_tracker &creatures = get_creature_tracker();
@@ -748,7 +751,7 @@ void Character::knock_back_to( const tripoint_bub_ms &to )
         apply_damage( nullptr, bodypart_id( "torso" ), 3 );
         add_effect( effect_stunned, 2_turns );
         add_msg_player_or_npc( _( "You bounce off a %s!" ), _( "<npcname> bounces off a %s!" ),
-                               here.obstacle_name( to ) );
+                               ccb::domains::maps::obstacle_name( here,  to ) );
 
     } else { // It's no wall
         setpos( here, to );

@@ -17,6 +17,8 @@
 #include "player_helpers.h"
 #include "point.h"
 #include "type_id.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const construction_str_id construction_constr_open_air( "constr_open_air" );
 static const itype_id itype_rock( "rock" );
@@ -30,7 +32,7 @@ static void complete_pit_excavation( const tripoint_bub_ms &pit )
     map &here = get_map();
     partial_con partial;
     partial.id = construction_constr_open_air.id();
-    here.partial_con_set( pit, partial );
+    ccb::domains::maps::partial_con_set( here,  pit, partial );
     build_construction_activity_actor actor( here.get_abs( pit ) );
     player_activity activity;
     actor.complete_construction( activity, get_avatar() );
@@ -60,13 +62,13 @@ TEST_CASE( "excavated_pits_have_a_floor_for_falling_items_and_monsters",
     CHECK( here.ter( below ) == ter_str_id( material == "t_soil" ? "t_dirt" :
                                             "t_rock_floor_no_roof" ) );
     CHECK( here.passable( below ) );
-    CHECK( here.has_floor( below ) );
+    CHECK( ccb::domains::maps::has_floor( here,  below ) );
     CHECK( here.ter( below + tripoint::east ) == ter_t_rock );
 
     SECTION( "items remain on the accessible pit floor" ) {
         here.add_item_or_charges( pit, item( itype_rock ) );
         REQUIRE( here.i_at( pit ).size() == 1 );
-        here.process_falling();
+        ccb::domains::maps::process_falling( here );
         CHECK( here.i_at( pit ).empty() );
         REQUIRE( here.i_at( below ).size() == 1 );
         CHECK( here.i_at( below ).only_item().typeId() == itype_rock );

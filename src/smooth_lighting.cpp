@@ -15,6 +15,7 @@
 #include "mdarray.h"
 #include "shadowcasting.h"
 #include "tile_tint.h"
+#include "domains/map/map_vision_ops.h"
 
 namespace smooth_lighting
 {
@@ -322,7 +323,7 @@ bool encode_lightmap_layer( const map &here, const int z, const lightmap_fill_se
         for( int x = area.p_min.x; x < area.p_max.x; ++x ) {
             const lit_level ll = ch.visibility_cache[x][y];
             const float apparent = needs_apparent_light( ll )
-                                   ? map::apparent_light_helper( ch, tripoint_bub_ms( x, y, z ) ).apparent_light
+                                   ? ccb::domains::maps::apparent_light_helper( ch, tripoint_bub_ms( x, y, z ) ).apparent_light
                                    : 0.0f;
             const light_cell cell = classify_light_cell( ll, apparent, settings.vision_threshold );
             const std::array<float, 3> hue = settings.tint && cell.detail

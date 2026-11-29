@@ -48,6 +48,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
 
@@ -172,8 +173,8 @@ bool trapfunc::thin_ice( const tripoint_bub_ms &p, Creature *c, item * )
 
     // If this tile has an original terrain recorded (from a phase change),
     // restore that instead of blindly switching to water based on ice flags.
-    if( here.has_original_terrain_at( p ) ) {
-        const ter_id orig = here.get_original_terrain_at( p );
+    if( ccb::domains::maps::has_original_terrain_at( here,  p ) ) {
+        const ter_id orig = ccb::domains::maps::get_original_terrain_at( here,  p );
         here.ter_set( p, orig );
         here.remove_trap( p );
     } else if( here.ter( p ).obj().bash->ter_set ) {

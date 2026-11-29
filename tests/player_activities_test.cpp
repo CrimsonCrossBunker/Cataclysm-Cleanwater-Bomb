@@ -50,6 +50,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
 static const activity_id ACT_BOLTCUTTING( "ACT_BOLTCUTTING" );
@@ -2057,7 +2059,7 @@ static const std::vector<std::function<player_activity()>> test_activities {
         REQUIRE( target );
         REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
         REQUIRE( target->install_part( here, point_rel_ms::zero, vpart_id( "controls" ) ) >= 0 );
-        here.add_vehicle_to_cache( target );
+        ccb::domains::maps::add_vehicle_to_cache( here,  target );
         target->is_locked = true;
         who.i_add( item( itype_id( "screwdriver" ) ) );
         return player_activity( hotwire_car_activity_actor( 1, who.pos_abs() ) );
@@ -2125,11 +2127,11 @@ static void update_cache( map &m )
     m.invalidate_visibility_cache();
     m.update_visibility_cache( 0 );
     m.invalidate_map_cache( 0 );
-    m.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( m,  0 );
     m.invalidate_visibility_cache();
     m.update_visibility_cache( 0 );
     m.invalidate_map_cache( 0 );
-    m.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( m,  0 );
 }
 
 TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )

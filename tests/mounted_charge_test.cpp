@@ -53,6 +53,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -193,7 +194,7 @@ TEST_CASE( "mounted_charge_combat_mount_does_not_refuse_hostile_approach",
     map &here = get_map();
     monster &threat = spawn_test_monster( "mon_zombie_hulk",
                                           player.pos_bub() + tripoint::east );
-    here.build_map_cache( player.pos_bub().z() );
+    ccb::domains::maps::build_map_cache( here,  player.pos_bub().z() );
     REQUIRE( player.sees( here, threat ) );
     REQUIRE( threat.attitude_to( player ) == Creature::Attitude::HOSTILE );
     CHECK( ccb::domains::character::mount_move_refusal_chance( player,  threat ) == 0.0 );

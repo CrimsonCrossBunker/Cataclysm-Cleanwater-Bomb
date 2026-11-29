@@ -114,6 +114,7 @@
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -189,7 +190,7 @@ void vehicle::do_towing_move( map &here )
             const tripoint_rel_ms move_destination( clamp( destination_delta.x(), -1, 1 ),
                                                     clamp( destination_delta.y(), -1, 1 ),
                                                     clamp( destination_delta.z(), -1, 1 ) );
-            here.move_vehicle( *towed_veh, move_destination, towed_veh->face );
+            ccb::domains::maps::move_vehicle( here,  *towed_veh, move_destination, towed_veh->face );
             towed_veh->move = tileray( destination_delta.xy() );
     }
 }
@@ -415,7 +416,7 @@ void vehicle::remove_remote_part( map &here, const vehicle_part &vp_local ) cons
     if( part ) {
         part->vehicle().remove_part( part->part() );
         // Rebuild vehicle cache to avoid creating an illusion of the remote car.
-        here.rebuild_vehicle_level_caches();
+        ccb::domains::maps::rebuild_vehicle_level_caches( here );
     }
 }
 

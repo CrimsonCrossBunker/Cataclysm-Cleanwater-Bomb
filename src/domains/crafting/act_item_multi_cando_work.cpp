@@ -95,6 +95,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const flag_id json_flag_MOP( "MOP" );
 static const quality_id qual_AXE( "AXE" );
@@ -316,7 +317,7 @@ activity_reason_info multi_mop_activity_actor::multi_activity_can_do( Character 
 
     map &here = get_map();
 
-    if( !here.terrain_moppable( src_loc ) ) {
+    if( !ccb::domains::maps::terrain_moppable( here,  src_loc ) ) {
         return activity_reason_info::fail( do_activity_reason::NO_ZONE );
     }
 

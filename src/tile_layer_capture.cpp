@@ -1,4 +1,6 @@
 #include "tile_layer_capture.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_world_ops.h"
 
 #if defined(TILES)
 #include <bitset>
@@ -72,10 +74,10 @@ bool capture_terrain_layer( map &here, const avatar &observer,
             const std::bitset<NUM_TERCONN> &rotate_group = t2.obj().rotate_to_groups;
 
             if( connect_group.any() ) {
-                map::get_connect_values( p, subtile, rotation, connect_group, rotate_group,
+                ccb::domains::maps::get_connect_values( p, subtile, rotation, connect_group, rotate_group,
                                          overrides );
             } else {
-                map::get_terrain_orientation( p, rotation, subtile, overrides, invisible,
+                ccb::domains::maps::get_terrain_orientation( p, rotation, subtile, overrides, invisible,
                                               rotate_group );
             }
             const std::string &tname = t2.id().str();
@@ -119,7 +121,7 @@ bool capture_furniture_layer( map &here, const avatar &observer,
         {
             return override->second;
         }
-        return allow_vehicle_ladder ? here.vehicle_ladder_furniture_at( q ) : std::nullopt;
+        return allow_vehicle_ladder ? ccb::domains::maps::vehicle_ladder_furniture_at( here,  q ) : std::nullopt;
     };
     const auto explicit_override = overrides.find( p );
     const bool explicitly_overridden = explicit_override != overrides.end();
@@ -182,12 +184,12 @@ bool capture_furniture_layer( map &here, const avatar &observer,
             const std::bitset<NUM_TERCONN> &rotate_group = tile_values_furn.obj().rotate_to_groups;
 
             if( connect_group.any() ) {
-                map::get_furn_connect_values( p, subtile, rotation, connect_group, rotate_group, {} );
+                ccb::domains::maps::get_furn_connect_values( p, subtile, rotation, connect_group, rotate_group, {} );
             } else {
-                map::get_tile_values_with_ter( p, tile_values_furn.to_i(), neighborhood, subtile,
+                ccb::domains::maps::get_tile_values_with_ter( p, tile_values_furn.to_i(), neighborhood, subtile,
                                                rotation, rotate_group );
             }
-            map::get_tile_values_with_ter( p, f2.to_i(), neighborhood, subtile, rotation, 0 );
+            ccb::domains::maps::get_tile_values_with_ter( p, f2.to_i(), neighborhood, subtile, rotation, 0 );
             const std::string &fname = f2.id().str();
             // tile overrides are never memorized
             // tile overrides are always shown with full visibility
@@ -272,7 +274,7 @@ bool capture_trap_layer( map &here, const avatar &observer,
             };
             int subtile = 0;
             int rotation = 0;
-            map::get_tile_values( tr2.to_i(), neighborhood, subtile, rotation, 0 );
+            ccb::domains::maps::get_tile_values( tr2.to_i(), neighborhood, subtile, rotation, 0 );
             const std::string &trname = tr2.id().str();
             // tile overrides are never memorized
             // tile overrides are always shown with full visibility

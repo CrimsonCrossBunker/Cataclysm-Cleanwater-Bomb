@@ -17,6 +17,7 @@
 #include "point.h"
 #include "rng.h"
 #include "type_id.h"
+#include "domains/map/map_vision_ops.h"
 
 // The area of the whole map from two below to one above ground level.
 static const tripoint_bub_ms p1( 0, 0, -2 );
@@ -138,23 +139,23 @@ TEST_CASE( "visitable_zone_surface_test" )
     // Reset all the map caches after editing the map.
     for( int i = OVERMAP_HEIGHT; i >= -OVERMAP_DEPTH; --i ) {
         here.invalidate_map_cache( i );
-        here.build_map_cache( i, true );
+        ccb::domains::maps::build_map_cache( here,  i, true );
     }
 
     // Some spot checks of our map edits.
     REQUIRE( !here.passable( enclosed_building + point::east ) );
     REQUIRE( !here.passable( door_building + point::south ) );
-    REQUIRE( !here.is_transparent_wo_fields( tripoint_bub_ms( enclosed_building + point::east ) ) );
-    REQUIRE( !here.is_transparent_wo_fields( tripoint_bub_ms( door_building + point::south ) ) );
+    REQUIRE( !ccb::domains::maps::is_transparent_wo_fields( here,  tripoint_bub_ms( enclosed_building + point::east ) ) );
+    REQUIRE( !ccb::domains::maps::is_transparent_wo_fields( here,  tripoint_bub_ms( door_building + point::south ) ) );
 
     REQUIRE( here.passable( open_door ) );
-    REQUIRE( here.is_transparent_wo_fields( tripoint_bub_ms( open_door ) ) );
+    REQUIRE( ccb::domains::maps::is_transparent_wo_fields( here,  tripoint_bub_ms( open_door ) ) );
 
     REQUIRE( !here.passable( closed_door ) );
-    REQUIRE( !here.is_transparent_wo_fields( tripoint_bub_ms( closed_door ) ) );
+    REQUIRE( !ccb::domains::maps::is_transparent_wo_fields( here,  tripoint_bub_ms( closed_door ) ) );
 
     REQUIRE( !here.passable( window ) );
-    REQUIRE( here.is_transparent_wo_fields( tripoint_bub_ms( window ) ) );
+    REQUIRE( ccb::domains::maps::is_transparent_wo_fields( here,  tripoint_bub_ms( window ) ) );
 
     for( std::vector<tripoint_bub_ms> &area : interior_areas ) {
         for( const int &choice : rng_sequence( 2, 0, area.size() - 1 ) ) {

@@ -50,9 +50,9 @@ int map_common_bash_info::hp( bool supported, bool blocked ) const
 
 // Bashable - common function
 
-int map::bash_rating_internal( const std::map<damage_type_id, int> &str,
+int ccb::domains::maps::bash_rating_internal( const map &/*map_self*/, const std::map<damage_type_id, int> &str,
                                const furn_t &furniture, const ter_t &terrain,
-                               const bool allow_floor, const vehicle *veh, const int part ) const
+                               const bool allow_floor, const vehicle *veh, const int part )
 {
     bool furn_smash = false;
     bool ter_smash = false;
@@ -96,48 +96,48 @@ int map::bash_rating_internal( const std::map<damage_type_id, int> &str,
 
 // 3D bashable
 
-bool map::is_bashable( const tripoint_bub_ms &p, const bool allow_floor ) const
+bool ccb::domains::maps::is_bashable( const map &map_self,  const tripoint_bub_ms &p, const bool allow_floor )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         DebugLog( D_WARNING, D_MAP ) << "Looking for out-of-bounds is_bashable at "
                                      << p.x() << ", " << p.y() << ", " << p.z();
         return false;
     }
 
-    if( veh_at( p ).obstacle_at_part() ) {
+    if( map_self.veh_at( p ).obstacle_at_part() ) {
         return true;
     }
 
-    return is_bashable_ter_furn( p, allow_floor );
+    return map_self.is_bashable_ter_furn( p, allow_floor );
 }
 
 
-bool map::is_bashable_ter( const tripoint_bub_ms &p, const bool allow_floor ) const
+bool ccb::domains::maps::is_bashable_ter( const map &map_self,  const tripoint_bub_ms &p, const bool allow_floor )
 {
-    const std::optional<map_ter_bash_info> &ter_bash = ter( p ).obj().bash;
+    const std::optional<map_ter_bash_info> &ter_bash = map_self.ter( p ).obj().bash;
     return ter_bash && ( !ter_bash->bash_below || allow_floor );
 }
 
 
-bool map::is_bashable_furn( const tripoint_bub_ms &p ) const
+bool ccb::domains::maps::is_bashable_furn( const map &map_self,  const tripoint_bub_ms &p )
 {
-    return has_furn( p ) && furn( p ).obj().bash;
+    return map_self.has_furn( p ) && map_self.furn( p ).obj().bash;
 }
 
 
 bool map::is_bashable_ter_furn( const tripoint_bub_ms &p, const bool allow_floor ) const
 {
-    return is_bashable_furn( p ) || is_bashable_ter( p, allow_floor );
+    return ccb::domains::maps::is_bashable_furn( *this,  p ) || ccb::domains::maps::is_bashable_ter( *this,  p, allow_floor );
 }
 
 
 int map::bash_strength( const tripoint_bub_ms &p, const bool allow_floor ) const
 {
-    if( is_bashable_furn( p ) ) {
+    if( ccb::domains::maps::is_bashable_furn( *this,  p ) ) {
         return furn( p ).obj().bash->str_max;
     }
 
-    if( is_bashable_ter( p, allow_floor ) ) {
+    if( ccb::domains::maps::is_bashable_ter( *this,  p, allow_floor ) ) {
         return ter( p ).obj().bash->str_max;
     }
 
@@ -147,11 +147,11 @@ int map::bash_strength( const tripoint_bub_ms &p, const bool allow_floor ) const
 
 int map::bash_resistance( const tripoint_bub_ms &p, const bool allow_floor ) const
 {
-    if( is_bashable_furn( p ) ) {
+    if( ccb::domains::maps::is_bashable_furn( *this,  p ) ) {
         return furn( p ).obj().bash->str_min;
     }
 
-    if( is_bashable_ter( p, allow_floor ) ) {
+    if( ccb::domains::maps::is_bashable_ter( *this,  p, allow_floor ) ) {
         return ter( p ).obj().bash->str_min;
     }
 
@@ -159,10 +159,10 @@ int map::bash_resistance( const tripoint_bub_ms &p, const bool allow_floor ) con
 }
 
 
-int map::bash_rating( const std::map<damage_type_id, int> &str, const tripoint_bub_ms &p,
-                      const bool allow_floor ) const
+int ccb::domains::maps::bash_rating( const map &map_self,  const std::map<damage_type_id, int> &str, const tripoint_bub_ms &p,
+                      const bool allow_floor )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         DebugLog( D_WARNING, D_MAP ) << "Looking for out-of-bounds is_bashable at "
                                      << p.x() << ", " << p.y() << ", " << p.z();
         return -1;
@@ -172,12 +172,12 @@ int map::bash_rating( const std::map<damage_type_id, int> &str, const tripoint_b
         return -1;
     }
 
-    const furn_t &furniture = furn( p ).obj();
-    const ter_t &terrain = ter( p ).obj();
-    const optional_vpart_position vp = veh_at( p );
+    const furn_t &furniture = map_self.furn( p ).obj();
+    const ter_t &terrain = map_self.ter( p ).obj();
+    const optional_vpart_position vp = map_self.veh_at( p );
     vehicle *const veh = vp ? &vp->vehicle() : nullptr;
     const int part = vp ? vp->part_index() : -1;
-    return bash_rating_internal( str, furniture, terrain, allow_floor, veh, part );
+    return ccb::domains::maps::bash_rating_internal( map_self,  str, furniture, terrain, allow_floor, veh, part );
 }
 
 
@@ -191,24 +191,24 @@ void map::make_rubble( const tripoint_bub_ms &p, const furn_id &rubble_type, con
         furn_set( p, rubble_type );
     } else {
         // First see if there is existing furniture to destroy
-        if( is_bashable_furn( p ) ) {
-            destroy_furn( p, true );
+        if( ccb::domains::maps::is_bashable_furn( *this,  p ) ) {
+            ccb::domains::maps::destroy_furn( *this,  p, true );
         }
         // Leave the terrain alone unless it interferes with furniture placement
-        if( impassable( p ) && is_bashable_ter( p ) ) {
-            destroy( p, true );
+        if( impassable( p ) && ccb::domains::maps::is_bashable_ter( *this,  p ) ) {
+            ccb::domains::maps::destroy( *this,  p, true );
         }
         // Check again for new terrain after potential destruction
         if( impassable( p ) ) {
             ter_set( p, floor_type );
         }
 
-        if( !is_open_air( p ) ) {
+        if( !ccb::domains::maps::is_open_air( *this,  p ) ) {
             furn_set( p, rubble_type );
         }
     }
 
-    if( !items || is_open_air( p ) ) {
+    if( !items || ccb::domains::maps::is_open_air( *this,  p ) ) {
         return;
     }
 
@@ -241,12 +241,12 @@ void map::make_rubble( const tripoint_bub_ms &p, const furn_id &rubble_type, con
 }
 
 
-int map::collapse_check( const tripoint_bub_ms &p ) const
+int ccb::domains::maps::collapse_check( const map &map_self,  const tripoint_bub_ms &p )
 {
-    const bool collapses = has_flag( ter_furn_flag::TFLAG_COLLAPSES, p );
-    const bool supports_roof = has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p );
+    const bool collapses = map_self.has_flag( ter_furn_flag::TFLAG_COLLAPSES, p );
+    const bool supports_roof = map_self.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p );
 
-    if( has_flag( ter_furn_flag::TFLAG_SINGLE_SUPPORT, p ) ) {
+    if( map_self.has_flag( ter_furn_flag::TFLAG_SINGLE_SUPPORT, p ) ) {
         // We should definitely collapse if there's no support below, and
         // given that a single wall as a support below isn't sufficient, a tree
         // is deemed not to be sufficient either.
@@ -257,10 +257,10 @@ int map::collapse_check( const tripoint_bub_ms &p ) const
     // if there's support below, things are less likely to collapse
     if( p.z() > -OVERMAP_DEPTH ) {
         const tripoint_bub_ms &pbelow = p + tripoint::below;
-        for( const tripoint_bub_ms &tbelow : points_in_radius( pbelow, 1 ) ) {
-            if( has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, tbelow ) ) {
+        for( const tripoint_bub_ms &tbelow : map_self.points_in_radius( pbelow, 1 ) ) {
+            if( map_self.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, tbelow ) ) {
                 num_supports += 1;
-                if( has_flag( ter_furn_flag::TFLAG_WALL, tbelow ) ) {
+                if( map_self.has_flag( ter_furn_flag::TFLAG_WALL, tbelow ) ) {
                     num_supports += 2;
                 }
                 if( tbelow == pbelow ) {
@@ -270,22 +270,22 @@ int map::collapse_check( const tripoint_bub_ms &p ) const
         }
     }
 
-    for( const tripoint_bub_ms &t : points_in_radius( p, 1 ) ) {
+    for( const tripoint_bub_ms &t : map_self.points_in_radius( p, 1 ) ) {
         if( p == t ) {
             continue;
         }
 
         if( collapses ) {
-            if( has_flag( ter_furn_flag::TFLAG_COLLAPSES, t ) ) {
+            if( map_self.has_flag( ter_furn_flag::TFLAG_COLLAPSES, t ) ) {
                 num_supports++;
-            } else if( has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, t ) ) {
+            } else if( map_self.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, t ) ) {
                 num_supports += 2;
             }
         } else if( supports_roof ) {
-            if( has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, t ) ) {
-                if( has_flag( ter_furn_flag::TFLAG_WALL, t ) ) {
+            if( map_self.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, t ) ) {
+                if( map_self.has_flag( ter_furn_flag::TFLAG_WALL, t ) ) {
                     num_supports += 4;
-                } else if( !has_flag( ter_furn_flag::TFLAG_COLLAPSES, t ) ) {
+                } else if( !map_self.has_flag( ter_furn_flag::TFLAG_COLLAPSES, t ) ) {
                     num_supports += 3;
                 }
             }
@@ -298,37 +298,37 @@ int map::collapse_check( const tripoint_bub_ms &p ) const
 
 // there is still some odd behavior here and there and you can get floating chunks of
 // unsupported floor, but this is much better than it used to be
-void map::collapse_at( const tripoint_bub_ms &p, const bool silent, const bool was_supporting,
+void ccb::domains::maps::collapse_at( map &map_self,  const tripoint_bub_ms &p, const bool silent, const bool was_supporting,
                        const bool destroy_pos )
 {
-    const bool supports = was_supporting || has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p );
-    const bool wall_tree = was_supporting || has_flag( ter_furn_flag::TFLAG_WALL, p ) ||
-                           has_flag( ter_furn_flag::TFLAG_TREE, p );
+    const bool supports = was_supporting || map_self.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p );
+    const bool wall_tree = was_supporting || map_self.has_flag( ter_furn_flag::TFLAG_WALL, p ) ||
+                           map_self.has_flag( ter_furn_flag::TFLAG_TREE, p );
     // don't bash again if the caller already bashed here
     if( destroy_pos ) {
-        destroy( p, silent );
-        crush( p );
-        make_rubble( p );
+        ccb::domains::maps::destroy( map_self,  p, silent );
+        ccb::domains::maps::crush( map_self,  p );
+        map_self.make_rubble( p );
     }
-    const bool still_supports = has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p );
+    const bool still_supports = map_self.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p );
 
     // If something supporting the roof collapsed, see what else collapses
     if( supports && !still_supports ) {
-        for( const tripoint_bub_ms &t : points_in_radius( p, 1 ) ) {
+        for( const tripoint_bub_ms &t : map_self.points_in_radius( p, 1 ) ) {
             // If z-levels are off, tz == t, so we end up skipping a lot of stuff to avoid bugs.
             const tripoint_bub_ms &tz = t + tripoint::above;
-            const bool collapse_above = one_in( collapse_check( tz ) );
+            const bool collapse_above = one_in( ccb::domains::maps::collapse_check( map_self,  tz ) );
 
-            if( zlevels && wall_tree && collapse_above ) {
-                collapse_at( tz, silent );
+            if( map_self.supports_zlevels() && wall_tree && collapse_above ) {
+                ccb::domains::maps::collapse_at( map_self,  tz, silent );
 
                 // this tile used to support a roof, now it doesn't, which means there is only
                 // open air above us
-                furn_set( tz, furn_str_id::NULL_ID() );
-                ter_set( tz, ter_t_open_air );
+                map_self.furn_set( tz, furn_str_id::NULL_ID() );
+                map_self.ter_set( tz, ter_t_open_air );
                 Creature *critter = get_creature_tracker().creature_at( tz );
                 if( critter != nullptr ) {
-                    creature_on_trap( *critter );
+                    ccb::domains::maps::creature_on_trap( map_self,  *critter );
                 }
             }
         }
@@ -338,10 +338,10 @@ void map::collapse_at( const tripoint_bub_ms &p, const bool silent, const bool w
 }
 
 
-void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &cause_message,
+void ccb::domains::maps::smash_items( map &map_self,  const tripoint_bub_ms &p, int power, const std::string &cause_message,
                        vehicle_part *vp_wheel, vehicle *veh )
 {
-    if( !has_items( p ) || has_flag_ter_or_furn( ter_furn_flag::TFLAG_PLANT, p ) ) {
+    if( !map_self.has_items( p ) || map_self.has_flag_ter_or_furn( ter_furn_flag::TFLAG_PLANT, p ) ) {
         return;
     }
 
@@ -352,7 +352,7 @@ void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &c
     std::string damaged_item_name;
 
     std::vector<item> contents;
-    map_stack items = i_at( p );
+    map_stack items = map_self.i_at( p );
     std::vector<std::string> wheel_damage_messages;
 
     for( auto i = items.begin(); i != items.end() && power > 0; ) {
@@ -391,7 +391,7 @@ void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &c
 
         if( veh && vp_wheel ) {
             const double relative_mass = static_cast<double>( i->weight().value() ) / static_cast<double>
-                                         ( veh->total_mass( *this ).value() );
+                                         ( veh->total_mass( map_self ).value() );
             // Make sure our velocity doesn't flip signs. i.e. we don't "bounce" off an object, even one that's more than 2.0x as heavy as our vehicle.
             const double remaining_velocity_factor = std::clamp( ( 1.0 - ( relative_mass / 2.0 ) ), 0.0, 1.0 );
             // Wheel runs over object --> Vehicle loses some speed
@@ -410,27 +410,27 @@ void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &c
                 items_destroyed++;
                 const mtype_id corpse_type = ccb::domains::items::get_corpse_mon( *(i) )->id;
                 // Remove the corpse first, to make sure we have space for the resulting gibs.
-                i = i_rem( p, i );
+                i = map_self.i_rem( p, i );
                 // Extremely funny implementation: Making a fake monster and splattering it.
                 monster mon( corpse_type );
                 mon.set_hp( mon.get_hp_max() * -2 );
-                mon.setpos( get_abs( p ) );
-                mdeath::splatter( this, mon );
+                mon.setpos( map_self.get_abs( p ) );
+                mdeath::splatter( (&map_self), mon );
                 continue;
             } else if( ccb::domains::items::is_salvageable( *(i) ) ) {
                 item_location there( map_cursor( p ), &*i );
                 std::map<itype_id, int> salvage = salvage_actor::salvage_results( there, /*efficiency =*/ 0.1 );
-                i = i_rem( p, i ); // Remove item we just fake "cut up" and preserve our iterator
+                i = map_self.i_rem( p, i ); // Remove item we just fake "cut up" and preserve our iterator
                 for( std::pair<const itype_id, int> pair : salvage ) {
-                    add_item_or_charges( p, item( pair.first ), pair.second );
+                    map_self.add_item_or_charges( p, item( pair.first ), pair.second );
                 }
             } else {
                 // Small chance: Eject item away from wheel
                 if( one_in( 5 ) ) {
                     point_rel_ms move_to( rng( 0, 1 ), rng( 0, 1 ) );
                     if( move_to != point_rel_ms() ) {  // Don't "move" to the same tile, always an adjacent one
-                        add_item( p + move_to, *i );
-                        i = i_rem( p, i );
+                        map_self.add_item( p + move_to, *i );
+                        i = map_self.i_rem( p, i );
                         continue;
                     }
                 }
@@ -466,7 +466,7 @@ void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &c
         } else {
             const field_type_id type_blood = i->is_corpse() ? ccb::domains::items::get_mtype( *(i) )->bloodType() : fd_null;
             while( damage_chance > material_factor || x_in_y( damage_chance, material_factor ) ) {
-                add_splash( type_blood, p, 1, damage_chance );
+                ccb::domains::maps::add_splash( map_self,  type_blood, p, 1, damage_chance );
                 damage_chance -= material_factor;
                 item_was_damaged = true;
                 if( i->damage() < i->max_damage() ) {
@@ -498,7 +498,7 @@ void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &c
                     }
                 }
 
-                i = i_rem( p, i );
+                i = map_self.i_rem( p, i );
                 items_destroyed++;
             } else {
                 i++;
@@ -512,26 +512,26 @@ void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &c
     map &bubble_map = reality_bubble();
 
     if( items_destroyed > 1 ) {
-        add_msg_if_player_sees( bubble_map.get_bub( get_abs( p ) ), m_bad,
+        add_msg_if_player_sees( bubble_map.get_bub( map_self.get_abs( p ) ), m_bad,
                                 _( "The %s destroys several items!" ), cause_message );
     } else if( items_destroyed == 1 && items_damaged == 1 ) {
-        add_msg_if_player_sees( bubble_map.get_bub( get_abs( p ) ), m_bad,
+        add_msg_if_player_sees( bubble_map.get_bub( map_self.get_abs( p ) ), m_bad,
                                 //~ %1$s: the cause of destruction, %2$s: destroyed item name
                                 _( "The %1$s destroys the %2$s!" ), cause_message,
                                 damaged_item_name );
     } else if( items_damaged > 1 ) {
-        add_msg_if_player_sees( bubble_map.get_bub( get_abs( p ) ), m_bad,
+        add_msg_if_player_sees( bubble_map.get_bub( map_self.get_abs( p ) ), m_bad,
                                 _( "The %s damages several items." ), cause_message );
     } else if( items_damaged == 1 ) {
-        add_msg_if_player_sees( bubble_map.get_bub( get_abs( p ) ), m_bad,
+        add_msg_if_player_sees( bubble_map.get_bub( map_self.get_abs( p ) ), m_bad,
                                 //~ %1$s: the cause of damage, %2$s: damaged item name
                                 _( "The %1$s damages the %2$s." ),
                                 cause_message,
                                 damaged_item_name );
     }
 
-    const bool player_is_driver = veh != nullptr && &get_player_character() == veh->get_driver( *this );
-    const bool player_sees_damage = get_player_character().sees( *this, p );
+    const bool player_is_driver = veh != nullptr && &get_player_character() == veh->get_driver( map_self );
+    const bool player_sees_damage = get_player_character().sees( map_self, p );
 
     if( !wheel_damage_messages.empty() && ( player_is_driver || player_sees_damage ) ) {
         for( const std::string &msg : wheel_damage_messages ) {
@@ -540,23 +540,23 @@ void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &c
     }
 
     for( const item &it : contents ) {
-        add_item_or_charges( p, it );
+        map_self.add_item_or_charges( p, it );
     }
 }
 
 
-ter_str_id map::get_roof( const tripoint_bub_ms &p, const bool allow_air ) const
+ter_str_id ccb::domains::maps::get_roof( const map &map_self,  const tripoint_bub_ms &p, const bool allow_air )
 {
     // This function should not be called from the 2D mode
     // Just use t_dirt instead
-    cata_assert( zlevels );
+    cata_assert( map_self.supports_zlevels() );
 
     if( p.z() <= -OVERMAP_DEPTH ) {
         // Could be magma/"void" instead
         return ter_t_rock_floor;
     }
 
-    const ter_t &ter_there = ter( p ).obj();
+    const ter_t &ter_there = map_self.ter( p ).obj();
     const ter_str_id &roof = ter_there.roof;
     if( !roof ) {
         // No roof

@@ -112,6 +112,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_world_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -304,7 +306,7 @@ bool game::slip_down( Character &who, climb_maneuver maneuver, climbing_aid_id a
         }
         // Check for traps and gravity if climbing up or down.
         if( maneuver != climb_maneuver::over_obstacle ) {
-            here.creature_on_trap( who );
+            ccb::domains::maps::creature_on_trap( here,  who );
             if( lifetime ) {
                 who.gravity_check();
             }
@@ -336,7 +338,7 @@ bool game::can_climb_down_using( Character &who, const tripoint_bub_ms &examp,
     map &here = get_map();
     if( !aid_id.is_valid() || !here.inbounds( examp ) || who.posz() != examp.z() ||
         square_dist( who.pos_bub().xy(), examp.xy() ) > 1 ||
-        !here.valid_move( who.pos_bub(), examp, false, true ) ) {
+        !ccb::domains::maps::valid_move( here,  who.pos_bub(), examp, false, true ) ) {
         return false;
     }
     const climbing_aid &aid = aid_id.obj();

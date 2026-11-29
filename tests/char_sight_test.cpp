@@ -24,6 +24,7 @@
 #include "weather_type.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const efftype_id effect_boomered( "boomered" );
 static const efftype_id effect_darkness( "darkness" );
@@ -77,7 +78,7 @@ TEST_CASE( "light_and_fine_detail_vision_mod", "[character][sight][light][vision
         // Set clock to noon
         calendar::turn = calendar::turn_zero + 9_hours + 30_minutes;
         // Build map cache including lightmap
-        here.build_map_cache( 0, false );
+        ccb::domains::maps::build_map_cache( here,  0, false );
         REQUIRE( g->is_in_sunlight( dummy.pos_bub() ) );
         // ambient_light_at is ~100.0 at this time of day (this fails if lightmap cache is not built)
         REQUIRE( here.ambient_light_at( dummy.pos_bub() ) == Approx( 100.0f ).margin( 1 ) );
@@ -191,7 +192,7 @@ TEST_CASE( "character_sight_limits", "[character][sight][vision]" )
 
     GIVEN( "it is midnight with a new moon" ) {
         calendar::turn = calendar::turn_zero;
-        here.build_map_cache( 0, false );
+        ccb::domains::maps::build_map_cache( here,  0, false );
         REQUIRE_FALSE( g->is_in_sunlight( dummy.pos_bub() ) );
 
         THEN( "sight limit is" << MAX_VIEW_DISTANCE << "tiles away" ) {
@@ -296,7 +297,7 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
 
         WHEN( "under a new moon" ) {
             calendar::turn = calendar::turn_zero;
-            here.build_map_cache( 0, false );
+            ccb::domains::maps::build_map_cache( here,  0, false );
             light_here = here.ambient_light_at( dummy.pos_bub() );
             REQUIRE( light_here == Approx( LIGHT_AMBIENT_MINIMAL ) );
 
@@ -310,7 +311,7 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
 
         WHEN( "under a half moon" ) {
             calendar::turn = calendar::turn_zero + 7_days;
-            here.build_map_cache( 0, false );
+            ccb::domains::maps::build_map_cache( here,  0, false );
             light_here = here.ambient_light_at( dummy.pos_bub() );
             REQUIRE( light_here == Approx( LIGHT_AMBIENT_DIM ).margin( 1.0f ) );
 
@@ -324,7 +325,7 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
 
         WHEN( "under a full moon" ) {
             calendar::turn = calendar::turn_zero + 14_days;
-            here.build_map_cache( 0, false );
+            ccb::domains::maps::build_map_cache( here,  0, false );
             light_here = here.ambient_light_at( dummy.pos_bub() );
             REQUIRE( light_here == Approx( 7 ) );
 
@@ -338,7 +339,7 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
 
         WHEN( "under the noonday sun" ) {
             calendar::turn = calendar::turn_zero + 9_hours + 30_minutes;
-            here.build_map_cache( 0, false );
+            ccb::domains::maps::build_map_cache( here,  0, false );
             light_here = here.ambient_light_at( dummy.pos_bub() );
             REQUIRE( g->is_in_sunlight( dummy.pos_bub() ) );
             REQUIRE( light_here == Approx( 100.0f ).margin( 1 ) );

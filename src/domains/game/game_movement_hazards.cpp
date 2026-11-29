@@ -124,6 +124,9 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const bionic_id bio_jointservo( "bio_jointservo" );
 static const damage_type_id damage_bash( "bash" );
@@ -369,7 +372,7 @@ bool game::prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_lo
                              enumerate_as_string( *harmful_stuff ) ) ) ) ) {
         return false;
     }
-    if( !harmful_stuff->empty() && who.is_mounted() && here.is_open_air( dest_loc ) ) {
+    if( !harmful_stuff->empty() && who.is_mounted() && ccb::domains::maps::is_open_air( here,  dest_loc ) ) {
         who.add_msg_if_player( m_warning, _( "Your %s refuses to move over that ledge!" ),
                                who.body_state().mounted_creature->get_name() );
         return false;
@@ -445,7 +448,7 @@ std::vector<std::string> game::get_dangerous_tile( const Character &who,
         }
     }
 
-    if( here.is_open_air( dest_loc ) ) {
+    if( ccb::domains::maps::is_open_air( here,  dest_loc ) ) {
         if( !veh_dest && !who.has_effect_with_flag( json_flag_LEVITATION ) ) {
             harmful_stuff.emplace_back( "ledge" );
             if( harmful_stuff.size() == max ) {
@@ -617,7 +620,7 @@ void game::start_hauling( Character &who, const tripoint_bub_ms &pos )
 {
     map &here = get_map();
 
-    std::vector<item_location> candidate_items = here.get_haulable_items( pos );
+    std::vector<item_location> candidate_items = ccb::domains::maps::get_haulable_items( here,  pos );
     candidate_items.erase( std::remove_if( candidate_items.begin(), candidate_items.end(),
     [&]( const item_location & candidate ) {
         return activity_helpers::activity_item_reserved_for_other( *candidate, who );
@@ -713,7 +716,7 @@ autopeek_outcome evaluate_avatar_autopeek( Character &you, map &here,
     if( g->safe_mode != SAFE_MODE_ON ) {
         return autopeek_outcome::continue_move;
     }
-    here.build_map_cache( dest_loc.z() );
+    ccb::domains::maps::build_map_cache( here,  dest_loc.z() );
     here.update_visibility_cache( dest_loc.z() );
     g->mon_info_update();
     if( g->check_safe_mode_allowed() || you.is_hauling() ) {

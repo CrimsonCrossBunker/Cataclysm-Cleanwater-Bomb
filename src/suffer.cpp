@@ -80,6 +80,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
 static const addiction_id addiction_nicotine( "nicotine" );
@@ -1232,7 +1234,7 @@ void suffer::from_radiation( Character &you )
     map &here = get_map();
     // get radioactive leak level of your inventory
     float item_radiation = ccb::domains::character::get_leak_level( you );
-    const int map_radiation = here.get_radiation( you.pos_bub() );
+    const int map_radiation = ccb::domains::maps::get_radiation( here,  you.pos_bub() );
     float rads = map_radiation / 100.0f + item_radiation / 10.0f;
 
     int rad_mut = 0;
@@ -1265,8 +1267,8 @@ void suffer::from_radiation( Character &you )
             // If you can't, irradiate the player instead
             tripoint_bub_ms rad_point = you.pos_bub() + point( rng( -3, 3 ), rng( -3, 3 ) );
             // TODO: Radioactive vehicles?
-            if( here.get_radiation( rad_point ) < rad_mut ) {
-                here.adjust_radiation( rad_point, 1 );
+            if( ccb::domains::maps::get_radiation( here,  rad_point ) < rad_mut ) {
+                ccb::domains::maps::adjust_radiation( here,  rad_point, 1 );
             } else {
                 rads += rad_mut;
             }
@@ -1700,7 +1702,7 @@ void suffer::from_artifact_resonance( Character &you, int amt )
                                            _( "<npcname> attracts the attention of something horrible." ) );
                 map &here = get_map();
                 for( const tripoint_bub_ms &dest : here.points_in_radius( you.pos_bub(), 12 ) ) {
-                    if( here.is_cornerfloor( dest ) ) {
+                    if( ccb::domains::maps::is_cornerfloor( here,  dest ) ) {
                         here.add_field( dest, fd_tindalos_rift, 3 );
                         add_msg( m_info, _( "You hear a low-pitched echoing howl." ) );
                     }

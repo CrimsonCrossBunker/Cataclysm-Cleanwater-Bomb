@@ -19,6 +19,9 @@
 #include "rng.h"
 #include "string_formatter.h"
 #include "trap.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const furn_str_id furn_f_null( "f_null" );
 
@@ -148,7 +151,7 @@ class jmapgen_furniture : public jmapgen_piece_with_has_vehicle_collision
                 return;
             }
             const tripoint_bub_ms p( x.get(), y.get(), dat.zlevel() + z.get() );
-            if( dat.has_flag( jmapgen_flags::skip_on_open_air ) && dat.m.is_open_air( p ) ) {
+            if( dat.has_flag( jmapgen_flags::skip_on_open_air ) && ccb::domains::maps::is_open_air( dat.m,  p ) ) {
                 return;
             }
             if( !dat.m.furn_set( p, chosen_id ) ) {
@@ -261,7 +264,7 @@ class jmapgen_terrain : public jmapgen_piece_with_has_vehicle_collision
 
             if( is_boring_wall || act_furn == apply_action::act_erase ) {
                 dat.m.furn_clear( p );
-                dat.m.delete_signage( p );
+                ccb::domains::maps::delete_signage( dat.m,  p );
             } else if( act_furn == apply_action::act_dismantle ) {
                 int max_recurse = 10;
                 std::string initial_furn = dat.m.furn( p ) != furn_str_id::NULL_ID() ? dat.m.furn(
@@ -283,7 +286,7 @@ class jmapgen_terrain : public jmapgen_piece_with_has_vehicle_collision
                             } else {
                                 dat.m.furn_set( p, furn_bash->furn_set );
                             }
-                            dat.m.drop_bash_results( f, p );
+                            ccb::domains::maps::drop_bash_results( dat.m,  f, p );
                         } else {
                             break;
                         }
@@ -295,7 +298,7 @@ class jmapgen_terrain : public jmapgen_piece_with_has_vehicle_collision
                               "dismantling preexisting furniture %s at %s 10 times in succession.",
                               context, dat.terrain_type().id().str(), initial_furn, p.to_string() );
                 }
-                dat.m.delete_signage( p );
+                ccb::domains::maps::delete_signage( dat.m,  p );
             }
 
             if( is_boring_wall || act_trap == apply_action::act_erase ) {

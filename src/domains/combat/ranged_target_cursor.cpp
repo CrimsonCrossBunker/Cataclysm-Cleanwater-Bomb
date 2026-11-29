@@ -102,6 +102,8 @@
 #include "weakpoint.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const trap_str_id tr_practice_target( "tr_practice_target" );
 static const trap_str_id tr_target_spinner( "tr_target_spinner" );
@@ -190,8 +192,8 @@ bool target_ui::set_cursor_pos( const tripoint_bub_ms &new_pos )
         // On Z axis, make sure we do not exceed map boundaries
         valid_pos.z() = clamp( valid_pos.z(), -OVERMAP_DEPTH, OVERMAP_HEIGHT );
         // Or current view range
-        valid_pos.z() = clamp( valid_pos.z() - src.z(), -get_map().observer_z_range( *you ),
-                               get_map().observer_z_range( *you ) ) + src.z();
+        valid_pos.z() = clamp( valid_pos.z() - src.z(), -ccb::domains::maps::observer_z_range( get_map(),  *you ),
+                               ccb::domains::maps::observer_z_range( get_map(),  *you ) ) + src.z();
         // Or across z-levels (in melee)
         if( mode == TargetMode::Reach && src.z() != valid_pos.z() ) {
             // CCB: keep cursor movement aligned with can_reach_attack and
@@ -208,7 +210,7 @@ bool target_ui::set_cursor_pos( const tripoint_bub_ms &new_pos )
             }
         }
 
-        new_traj = here.find_clear_path( src, valid_pos );
+        new_traj = ccb::domains::maps::find_clear_path( here,  src, valid_pos );
         if( range == 1 ) {
             // We should always be able to hit adjacent squares
             if( square_dist( src, valid_pos ) > 1 ) {
@@ -254,7 +256,7 @@ bool target_ui::set_cursor_pos( const tripoint_bub_ms &new_pos )
         traj = new_traj;
     } else {
         dst = valid_pos;
-        traj = here.find_clear_path( src, dst );
+        traj = ccb::domains::maps::find_clear_path( here,  src, dst );
     }
 
     if( snap_to_target ) {
@@ -651,9 +653,9 @@ void target_ui::cycle_targets( int direction )
 void target_ui::set_view_offset( const tripoint_rel_ms &new_offset ) const
 {
     const int desired_z = you->posz() + new_offset.z();
-    const int target_z = clamp( desired_z, std::max( src.z() - get_map().observer_z_range( *you ),
+    const int target_z = clamp( desired_z, std::max( src.z() - ccb::domains::maps::observer_z_range( get_map(),  *you ),
         -OVERMAP_DEPTH ),
-                                std::min( src.z() + get_map().observer_z_range( *you ), OVERMAP_HEIGHT ) );
+                                std::min( src.z() + ccb::domains::maps::observer_z_range( get_map(),  *you ), OVERMAP_HEIGHT ) );
     tripoint_rel_ms new_( new_offset.xy(), target_z - you->posz() );
     const bool changed_z = you->mind().view_offset.z() != new_.z();
     you->mind().view_offset = new_;

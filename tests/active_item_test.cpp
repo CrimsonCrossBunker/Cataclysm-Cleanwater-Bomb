@@ -26,6 +26,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const itype_id itype_chainsaw_on( "chainsaw_on" );
 static const itype_id itype_debug_backpack( "debug_backpack" );
@@ -67,7 +68,7 @@ TEST_CASE( "active_items_processed_regularly", "[active_item]" )
     cargo->vehicle().add_item( here, cargo->part(), vehicle_active_item );
 
     // Call item processing entry points.
-    here.process_items();
+    ccb::domains::maps::process_items( here );
     ccb::domains::character::process_items( player_character,  &here );
 
     // Each chainsaw was processed and turned off from lack of fuel

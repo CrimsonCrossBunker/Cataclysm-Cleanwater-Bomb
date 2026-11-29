@@ -13,6 +13,7 @@
 #include "player_helpers.h"
 #include "point.h"
 #include "type_id.h"
+#include "domains/map/map_world_ops.h"
 
 TEST_CASE( "ranged_pull_from_above_lands_on_ground_at_map_boundary", "[mattack][grab][zlevel]" )
 {
@@ -29,10 +30,10 @@ TEST_CASE( "ranged_pull_from_above_lands_on_ground_at_map_boundary", "[mattack][
         }
     }
     here.ter_set( start, ter_id( "t_floor" ) );
-    here.vertical_shift( 1 );
+    ccb::domains::maps::vertical_shift( here,  1 );
     you.setpos( here, start );
     on_out_of_scope cleanup( [&]() {
-        here.vertical_shift( 0 );
+        ccb::domains::maps::vertical_shift( here,  0 );
         you.setpos( here, tripoint_bub_ms( 60, 60, 0 ), false );
         clear_map( -2, 1 );
     } );

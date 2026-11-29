@@ -22,6 +22,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const vpart_id vpart_plating_spiked( "plating_spiked" );
@@ -54,7 +55,7 @@ TEST_CASE( "vehicle_collision_bleeding_handles_missing_driver",
             }
         }
         REQUIRE( controls_part >= 0 );
-        here.board_vehicle( veh->bub_part_pos( here, controls_part ), &you );
+        ccb::domains::maps::board_vehicle( here,  veh->bub_part_pos( here, controls_part ), &you );
         you.body_state().controlling_vehicle = true;
     }
     REQUIRE( veh->get_driver( here ) == ( with_driver ? &you : nullptr ) );
@@ -105,7 +106,7 @@ TEST_CASE( "vehicle_collision_ejects_boarded_and_unboarded_characters",
     const bool unresolved_passenger = boarding_state == "unresolved_passenger";
     CAPTURE( boarding_state );
     if( boarded ) {
-        here.board_vehicle( seat_position, &you );
+        ccb::domains::maps::board_vehicle( here,  seat_position, &you );
         you.body_state().controlling_vehicle = true;
         if( unresolved_passenger ) {
             veh->part( seat_index ).passenger_id = character_id();
@@ -121,7 +122,7 @@ TEST_CASE( "vehicle_collision_ejects_boarded_and_unboarded_characters",
 
     veh->velocity = 0;
     const std::string diagnostics = capture_debugmsg_during( [&]() {
-        here.shake_vehicle( *veh, 6000, 0_degrees );
+        ccb::domains::maps::shake_vehicle( here,  *veh, 6000, 0_degrees );
     } );
 
     INFO( diagnostics );

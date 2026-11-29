@@ -112,6 +112,7 @@
 
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -528,7 +529,7 @@ int vehicle::drag_str_req_at( map &here, const tripoint_bub_ms &tile_pos,
     }
     const int eff = ( n > 4 || n == 1 ) ? 4 : n;
     int str_req = mc / eff + 1;
-    const float wta = here.vehicle_wheel_traction( *this, tile_pos );
+    const float wta = ccb::domains::maps::vehicle_wheel_traction( here,  *this, tile_pos );
     str_req = static_cast < int >( str_req / k_traction( here, wta, projected_mass ) );
     return std::min( str_req, max_str );
 }
@@ -688,7 +689,7 @@ float vehicle::steering_effectiveness( map &here ) const
 float vehicle::handling_difficulty( map &here ) const
 {
     const float steer = std::max( 0.0f, steering_effectiveness( here ) );
-    const float ktraction = k_traction( here, here.vehicle_wheel_traction( *this ) );
+    const float ktraction = k_traction( here, ccb::domains::maps::vehicle_wheel_traction( here,  *this ) );
     const float aligned = std::max( 0.0f, 1.0f - ( face_vec() - dir_vec() ).magnitude() );
 
     // TestVehicle: perfect steering, moving on road at 100 mph (25 tiles per turn) = 0.0

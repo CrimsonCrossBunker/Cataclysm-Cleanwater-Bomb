@@ -51,6 +51,11 @@
 #include "vpart_range.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 #define dbg(x) DebugLog((x),D_MAP) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -274,7 +279,7 @@ void vehicle::smart_controller_handle_turn( map &here,
     smart_controller_cache cur_state;
 
     float traction = is_stationary ? 1.0f :
-                     ( k_traction_cache ? *k_traction_cache : k_traction( here, here.vehicle_wheel_traction( *this ) ) );
+                     ( k_traction_cache ? *k_traction_cache : k_traction( here, ccb::domains::maps::vehicle_wheel_traction( here,  *this ) ) );
 
     int prev_mask = 0;
     // opt_ prefix denotes values for currently found "optimal" engine configuration
@@ -506,7 +511,7 @@ void vehicle::thrust( map &here, int thd, int z )
     }
 
     // TODO: Pass this as an argument to avoid recalculating
-    float traction = k_traction( here, here.vehicle_wheel_traction( *this ) );
+    float traction = k_traction( here, ccb::domains::maps::vehicle_wheel_traction( here,  *this ) );
 
     // If vehicle has wheels on thick ice, increase chance to start skidding
     if( !skidding && !wheelcache.empty() ) {
@@ -776,7 +781,7 @@ void vehicle::stop( map &here )
     of_turn_carry = 0;
     for( const tripoint_abs_ms &p : get_points() ) {
         if( here.inbounds( p ) ) {
-            here.memory_cache_dec_set_dirty( here.get_bub( p ), true );
+            ccb::domains::maps::memory_cache_dec_set_dirty( here,  here.get_bub( p ), true );
         }
     }
 }
@@ -1007,7 +1012,7 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
     //part density
     float part_dens = 0.0f;
 
-    std::optional<field_entry> potential_impassable_field = here.get_impassable_field_at( pos );
+    std::optional<field_entry> potential_impassable_field = ccb::domains::maps::get_impassable_field_at( here,  pos );
     if( potential_impassable_field.has_value() ) {
         // impassable fields are not destructible
         ret.type = veh_coll_other;
@@ -1025,7 +1030,7 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
         mass2 = units::to_kilogram( critter->get_weight() );
         ret.target_name = critter->disp_name();
     } else if( ( bash_floor && here.is_bashable_ter_furn( pos, true ) ) ||
-               ( here.is_bashable_ter_furn( pos, false ) && here.move_cost_ter_furn( pos ) != 2 &&
+               ( here.is_bashable_ter_furn( pos, false ) && ccb::domains::maps::move_cost_ter_furn( here,  pos ) != 2 &&
                  // Don't collide with tiny things, like flowers, unless we have a wheel in our space.
                  ( part_with_feature( ret.part, VPFLAG_WHEEL, true ) >= 0 ||
                    !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_TINY, pos ) ) &&
@@ -1042,7 +1047,7 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
         ret.type = veh_coll_bashable;
         terrain_collision_data( here, pos, bash_floor, mass2, part_dens, e );
         ret.target_name = here.disp_name( pos );
-    } else if( here.impassable_ter_furn( pos ) ||
+    } else if( ccb::domains::maps::impassable_ter_furn( here,  pos ) ||
                ( bash_floor && !here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, pos ) ) ) {
         // not destructible
         ret.type = veh_coll_other;
@@ -1153,14 +1158,14 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
             //       Floor values are still used to set damage dealt to vehicle
             smashed = here.is_bashable_ter_furn( pos, false ) &&
                       here.bash_resistance( pos, bash_floor ) <= obj_dmg &&
-                      here.bash( pos, obj_dmg, false, false, false, this ).success;
+                      ccb::domains::maps::bash( here,  pos, obj_dmg, false, false, false, this ).success;
             if( smashed ) {
                 if( here.is_bashable_ter_furn( pos, bash_floor ) ) {
                     // There's new terrain there to smash
                     smashed = false;
                     terrain_collision_data( here, pos, bash_floor, mass2, part_dens, e );
                     ret.target_name = here.disp_name( pos );
-                } else if( here.impassable_ter_furn( pos ) ) {
+                } else if( ccb::domains::maps::impassable_ter_furn( here,  pos ) ) {
                     // There's new terrain there, but we can't smash it!
                     smashed = false;
                     ret.type = veh_coll_other;
@@ -1598,7 +1603,7 @@ bool vehicle::check_heli_descend( map &here, Character &p ) const
             return false;
         }
         const optional_vpart_position ovp = here.veh_at( below );
-        if( here.impassable_ter_furn( below ) || ovp || creatures.creature_at( below ) ) {
+        if( ccb::domains::maps::impassable_ter_furn( here,  below ) || ovp || creatures.creature_at( below ) ) {
             p.add_msg_if_player( m_bad,
                                  _( "It would be unsafe to try and land when there are obstacles below you." ) );
             return false;
@@ -1635,7 +1640,7 @@ bool vehicle::check_heli_ascend( map &here, Character &p ) const
         const tripoint_bub_ms above( pos + tripoint::above );
         if( !here.inbounds_z( above.z() ) ||
             here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_INDOORS, pos ) ||
-            here.impassable_ter_furn( above ) ||
+            ccb::domains::maps::impassable_ter_furn( here,  above ) ||
             here.veh_at( above ) ||
             creatures.creature_at( above ) ) {
             p.add_msg_if_player( m_bad,
@@ -2096,7 +2101,7 @@ vehicle *vehicle::act_on_map( map &here )
         }
         unboard_all( here );
 
-        here.on_vehicle_moved( sm_pos.z() );
+        ccb::domains::maps::on_vehicle_moved( here,  sm_pos.z() );
         // Destroy vehicle (sank to nowhere)
         here.destroy_vehicle( this );
         return nullptr;
@@ -2132,7 +2137,7 @@ vehicle *vehicle::act_on_map( map &here )
         return this;
     }
 
-    const float wheel_traction_area = here.vehicle_wheel_traction( *this );
+    const float wheel_traction_area = ccb::domains::maps::vehicle_wheel_traction( here,  *this );
     const float traction = k_traction( here, wheel_traction_area );
     if( traction < 0.001f ) {
         of_turn = 0;
@@ -2258,7 +2263,7 @@ vehicle *vehicle::act_on_map( map &here )
         }
     }
 
-    return here.move_vehicle( *this, dp, mdir );
+    return ccb::domains::maps::move_vehicle( here,  *this, dp, mdir );
 }
 
 bool vehicle::level_vehicle( map &here )
@@ -2279,7 +2284,7 @@ bool vehicle::level_vehicle( map &here )
         }
         if( no_support[part_pos.z()] ) {
             no_support[part_pos.z()] = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NO_FLOOR, part_pos ) &&
-                                       !here.supports_above( part_pos + tripoint::below );
+                                       !ccb::domains::maps::supports_above( here,  part_pos + tripoint::below );
         }
         if( !is_on_ramp &&
             ( here.has_flag( ter_furn_flag::TFLAG_RAMP_UP, tripoint_bub_ms( part_pos.x(), part_pos.y(),
@@ -2309,7 +2314,7 @@ bool vehicle::level_vehicle( map &here )
         }
     }
     if( adjust_level ) {
-        here.displace_vehicle( *this, tripoint_rel_ms::below, center_drop, dropped_parts );
+        ccb::domains::maps::displace_vehicle( here,  *this, tripoint_rel_ms::below, center_drop, dropped_parts );
         return false;
     } else {
         return true;
@@ -2346,7 +2351,7 @@ void vehicle::check_falling_or_floating()
             return true;
         }
         tripoint_bub_ms below( position + tripoint::below );
-        return here.supports_above( below );
+        return ccb::domains::maps::supports_above( here,  below );
     };
     // Check under the wheels, if they're supported nothing else matters.
     int supported_wheels = 0;
@@ -2406,12 +2411,12 @@ void vehicle::check_falling_or_floating()
     }
 }
 
-float map::vehicle_wheel_traction( const vehicle &veh, bool ignore_movement_modifiers )
+float ccb::domains::maps::vehicle_wheel_traction( map &map_self,  const vehicle &veh, bool ignore_movement_modifiers )
 {
     if( veh.is_in_water( /* deep_water = */ true ) ) {
-        return veh.can_float( *this ) ? 1.0f : -1.0f;
+        return veh.can_float( map_self ) ? 1.0f : -1.0f;
     }
-    if( veh.is_watercraft() && veh.can_float( *this ) ) {
+    if( veh.is_watercraft() && veh.can_float( map_self ) ) {
         return 1.0f;
     }
 
@@ -2425,14 +2430,14 @@ float map::vehicle_wheel_traction( const vehicle &veh, bool ignore_movement_modi
     for( const int wheel_idx : veh.wheelcache ) {
         const vehicle_part &vp = veh.part( wheel_idx );
         const vpart_info &vpi = vp.info();
-        const tripoint_bub_ms pp = veh.bub_part_pos( *this, vp );
-        const ter_t &tr = ter( pp ).obj();
+        const tripoint_bub_ms pp = veh.bub_part_pos( map_self, vp );
+        const ter_t &tr = map_self.ter( pp ).obj();
         if( tr.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ||
             tr.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
             continue; // No traction from wheel in deep water or air
         }
 
-        int move_mod = move_cost_ter_furn( pp );
+        int move_mod = ccb::domains::maps::move_cost_ter_furn( map_self,  pp );
         if( move_mod == 0 ) {
             return 0.0f; // Vehicle locked in wall, shouldn't happen, but does
         }
@@ -2472,13 +2477,13 @@ float map::vehicle_wheel_traction( const vehicle &veh, bool ignore_movement_modi
     return traction_wheel_area;
 }
 
-float map::vehicle_wheel_traction( const vehicle &veh, const tripoint_bub_ms &at_origin,
+float ccb::domains::maps::vehicle_wheel_traction( map &map_self,  const vehicle &veh, const tripoint_bub_ms &at_origin,
                                    bool ignore_movement_modifiers )
 {
     if( veh.is_in_water( /* deep_water = */ true ) ) {
-        return veh.can_float( *this ) ? 1.0f : -1.0f;
+        return veh.can_float( map_self ) ? 1.0f : -1.0f;
     }
-    if( veh.is_watercraft() && veh.can_float( *this ) ) {
+    if( veh.is_watercraft() && veh.can_float( map_self ) ) {
         return 1.0f;
     }
 
@@ -2491,13 +2496,13 @@ float map::vehicle_wheel_traction( const vehicle &veh, const tripoint_bub_ms &at
         const vehicle_part &vp = veh.part( wheel_idx );
         const vpart_info &vpi = vp.info();
         const tripoint_bub_ms pp = at_origin + vp.precalc[0];
-        const ter_t &tr = ter( pp ).obj();
+        const ter_t &tr = map_self.ter( pp ).obj();
         if( tr.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ||
             tr.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
             continue;
         }
 
-        int move_mod = move_cost_ter_furn( pp );
+        int move_mod = ccb::domains::maps::move_cost_ter_furn( map_self,  pp );
         if( move_mod == 0 ) {
             return 0.0f;
         }
@@ -2536,7 +2541,7 @@ float map::vehicle_wheel_traction( const vehicle &veh, const tripoint_bub_ms &at
     return traction_wheel_area;
 }
 
-units::angle map::shake_vehicle( vehicle &veh, const int velocity_before,
+units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, const int velocity_before,
                                  const units::angle &direction )
 {
     map &here = get_map();
@@ -2638,7 +2643,7 @@ units::angle map::shake_vehicle( vehicle &veh, const int velocity_before,
                                                "the power of the impact!" ),
                                             _( "<npcname> is hurled from the %s's seat by "
                                                "the power of the impact!" ), veh.name );
-                unboard_vehicle( vpart_reference( veh, ps ), psg );
+                ccb::domains::maps::unboard_vehicle( map_self,  vpart_reference( veh, ps ), psg );
             } else {
                 add_msg_if_player_sees( part_pos, m_bad,
                                         _( "The %s is hurled from %s's by the power of the impact!" ),

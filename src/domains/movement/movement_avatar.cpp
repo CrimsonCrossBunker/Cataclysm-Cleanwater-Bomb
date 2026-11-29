@@ -49,6 +49,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_world_ops.h"
 
 namespace ccb::domains::movement
 {
@@ -466,7 +467,7 @@ bool try_avatar_door_or_bump( Character &you, map &m, const tripoint_bub_ms &des
 
     const bool waste_moves = you.is_blind() || you.has_effect( effect_stunned );
     if( waste_moves || dest_loc.z() != you.posz() ) {
-        you.add_msg_if_player( _( "You bump into the %s!" ), m.obstacle_name( dest_loc ) );
+        you.add_msg_if_player( _( "You bump into the %s!" ), ccb::domains::maps::obstacle_name( m,  dest_loc ) );
         if( waste_moves ) {
             you.mod_moves( -you.get_speed() );
         }
@@ -626,7 +627,7 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
         const int dpart = veh1->next_part_to_open( vp1->part_index(), veh0 == nullptr || veh0 != veh1 );
         veh_closed_door = dpart >= 0 && !veh1->part( dpart ).open;
     }
-    const std::string door_name = m.obstacle_name( dest_loc );
+    const std::string door_name = ccb::domains::maps::obstacle_name( m,  dest_loc );
     if( m.passable_ter_furn( dest_loc ) && ccb::domains::character::is_walking( you ) && !veh_closed_door &&
         m.open_door( you, dest_loc, !m.is_outside( you.pos_bub() ) ) ) {
         if( !at_origin() ) {

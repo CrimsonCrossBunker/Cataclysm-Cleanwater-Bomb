@@ -26,6 +26,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_items_ops.h"
 
 void salvage_selection::serialize( JsonOut &out ) const
 {
@@ -226,7 +227,7 @@ static bool activate_owned_item( Character &who, item_location source,
     }
     const bool map_light = in_place && source.where() == item_location::type::map;
     if( map_light ) {
-        here.update_lum( source, false );
+        ccb::domains::maps::update_lum( here,  source, false );
     }
     who.inventory_state().last_item = source->typeId();
     if( examine_pry ) {
@@ -241,7 +242,7 @@ static bool activate_owned_item( Character &who, item_location source,
     }
     if( source ) {
         if( map_light ) {
-            here.update_lum( source, true );
+            ccb::domains::maps::update_lum( here,  source, true );
         }
         if( in_place ) {
             source.make_active();

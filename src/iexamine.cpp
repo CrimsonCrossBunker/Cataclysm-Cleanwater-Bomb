@@ -141,6 +141,7 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/map/map_world_ops.h"
 
 /**
  * Nothing player can interact with here.
@@ -169,7 +170,7 @@ bool iexamine::always_true( const tripoint_bub_ms &/*examp*/ )
 
 bool iexamine::harvestable_now( const tripoint_bub_ms &examp )
 {
-    const harvest_id hid = get_map().get_harvest( examp );
+    const harvest_id hid = ccb::domains::maps::get_harvest( get_map(),  examp );
     return !hid->is_null() && !hid->empty();
 }
 

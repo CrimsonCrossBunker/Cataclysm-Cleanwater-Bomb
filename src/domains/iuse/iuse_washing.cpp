@@ -148,6 +148,7 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const efftype_id effect_bile_irritant( "bile_irritant" );
 static const efftype_id effect_boomered( "boomered" );
@@ -263,7 +264,7 @@ std::optional<int> iuse::mop( Character *p, item *it, const tripoint_bub_ms & )
     }
     map &here = get_map();
     const std::function<bool( const tripoint_bub_ms & )> f = [&here]( const tripoint_bub_ms & pnt ) {
-        return here.terrain_moppable( pnt );
+        return ccb::domains::maps::terrain_moppable( here,  pnt );
     };
 
     const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight(
@@ -292,9 +293,9 @@ std::optional<int> iuse::mop( Character *p, item *it, const tripoint_bub_ms & )
         p->add_msg_if_player( m_info, _( "You move the mop around, unsure whether it's doing any good." ) );
         p->mod_moves( -to_moves<int>( 1_seconds ) * 0.15 );
         if( one_in( 3 ) ) {
-            here.mop_spills( pnt );
+            ccb::domains::maps::mop_spills( here,  pnt );
         }
-    } else if( here.mop_spills( pnt ) ) {
+    } else if( ccb::domains::maps::mop_spills( here,  pnt ) ) {
         p->add_msg_if_player( m_info, _( "You mop up the spill." ) );
         p->mod_moves( -to_moves<int>( 1_seconds ) * 0.15 );
     } else {

@@ -27,6 +27,7 @@
 #include "point.h"
 #include "string_formatter.h"
 #include "type_id.h"
+#include "domains/map/map_world_ops.h"
 
 static const mongroup_id GROUP_PETS( "GROUP_PETS" );
 static const mongroup_id GROUP_PET_DOGS( "GROUP_PET_DOGS" );
@@ -318,7 +319,7 @@ static void test_multi_spawn( const mtype_id &old_mon, int range, int min, int m
 
         REQUIRE( new_mons.count( orig->type->id ) > 0 );
         int total_spawns = 0;
-        for( const Creature *c : m.get_creatures_in_radius( ground_zero, 10 ) ) {
+        for( const Creature *c : ccb::domains::maps::get_creatures_in_radius( m,  ground_zero, 10 ) ) {
             if( !c->is_monster() || new_mons.count( c->as_monster()->type->id ) == 0 ) {
                 continue;
             }

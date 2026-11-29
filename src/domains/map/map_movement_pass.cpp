@@ -3,9 +3,9 @@
 static const furn_str_id furn_f_rope_up( "f_rope_up" );
 
 
-int map::move_cost_internal( const furn_t &furniture, const ter_t &terrain, const field &field,
+int ccb::domains::maps::move_cost_internal( const map &/*map_self*/, const furn_t &furniture, const ter_t &terrain, const field &field,
                              const vehicle *veh,
-                             const int vpart ) const
+                             const int vpart )
 {
     if( terrain.movecost == 0 || ( furniture.id && furniture.movecost < 0 ) ||
         field.total_move_cost() < 0 ) {
@@ -30,10 +30,10 @@ int map::move_cost_internal( const furn_t &furniture, const ter_t &terrain, cons
 }
 
 
-bool map::is_wall_adjacent( const tripoint_bub_ms &center ) const
+bool ccb::domains::maps::is_wall_adjacent( const map &map_self,  const tripoint_bub_ms &center )
 {
-    for( const tripoint_bub_ms &p : points_in_radius( center, 1 ) ) {
-        if( p != center && impassable( p ) ) {
+    for( const tripoint_bub_ms &p : map_self.points_in_radius( center, 1 ) ) {
+        if( p != center && map_self.impassable( p ) ) {
             return true;
         }
     }
@@ -41,13 +41,13 @@ bool map::is_wall_adjacent( const tripoint_bub_ms &center ) const
 }
 
 
-bool map::is_open_air( const tripoint_bub_ms &p ) const
+bool ccb::domains::maps::is_open_air( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return false;
     }
     point_sm_ms l;
-    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    const submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         return false;
     }
@@ -80,7 +80,7 @@ int map::move_cost( const tripoint_bub_ms &p, const vehicle *ignored_vehicle,
     vehicle *const veh = ( !vp || &vp->vehicle() == ignored_vehicle ) ? nullptr : &vp->vehicle();
     const int part = veh ? vp->part_index() : -1;
 
-    return move_cost_internal( furniture, terrain,
+    return ccb::domains::maps::move_cost_internal( *this,  furniture, terrain,
                                ( !ignore_fields ? field : nofield ), veh, part );
 }
 
@@ -99,24 +99,24 @@ bool map::passable( const tripoint_bub_ms &p ) const
 
 bool map::passable_through( const tripoint_bub_ms &p ) const
 {
-    return passable( p ) && ( has_floor( p ) || has_floor_or_support( p ) );
+    return passable( p ) && ( ccb::domains::maps::has_floor( *this,  p ) || ccb::domains::maps::has_floor_or_support( *this,  p ) );
 }
 
 
-bool map::passable_skip_fields( const tripoint_bub_ms &p ) const
+bool ccb::domains::maps::passable_skip_fields( const map &map_self,  const tripoint_bub_ms &p )
 {
-    return move_cost( p, static_cast<const vehicle *>( nullptr ), true ) != 0;
+    return map_self.move_cost( p, static_cast<const vehicle *>( nullptr ), true ) != 0;
 }
 
 
-int map::move_cost_ter_furn( const tripoint_bub_ms &p ) const
+int ccb::domains::maps::move_cost_ter_furn( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !inbounds( p ) ) {
+    if( !map_self.inbounds( p ) ) {
         return 0;
     }
 
     point_sm_ms l;
-    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    const submap *const current_submap = map_self.unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried process terrain at (%d,%d) but the submap is not loaded", l.x(), l.y() );
         return 0;
@@ -137,25 +137,25 @@ int map::move_cost_ter_furn( const tripoint_bub_ms &p ) const
 }
 
 
-bool map::impassable_ter_furn( const tripoint_bub_ms &p ) const
+bool ccb::domains::maps::impassable_ter_furn( const map &map_self,  const tripoint_bub_ms &p )
 {
-    return !passable_ter_furn( p );
+    return !map_self.passable_ter_furn( p );
 }
 
 
 bool map::passable_ter_furn( const tripoint_bub_ms &p ) const
 {
-    return move_cost_ter_furn( p ) != 0;
+    return ccb::domains::maps::move_cost_ter_furn( *this,  p ) != 0;
 }
 
 
-int map::combined_movecost( const tripoint_bub_ms &from, const tripoint_bub_ms &to,
+int ccb::domains::maps::combined_movecost( const map &map_self,  const tripoint_bub_ms &from, const tripoint_bub_ms &to,
                             const vehicle *ignored_vehicle,
-                            const int modifier, const bool flying, const bool via_ramp, const bool ignore_fields ) const
+                            const int modifier, const bool flying, const bool via_ramp, const bool ignore_fields )
 {
     static constexpr std::array<int, 4> mults = { 0, 50, 71, 100 };
-    const int cost1 = move_cost( from, ignored_vehicle, ignore_fields );
-    const int cost2 = move_cost( to, ignored_vehicle, ignore_fields );
+    const int cost1 = map_self.move_cost( from, ignored_vehicle, ignore_fields );
+    const int cost2 = map_self.move_cost( to, ignored_vehicle, ignore_fields );
     // Multiply cost depending on the number of differing axes
     // 0 if all axes are equal, 100% if only 1 differs, 141% for 2, 200% for 3
     size_t match = trigdist ? ( from.x() != to.x() ) + ( from.y() != to.y() ) +
@@ -165,7 +165,7 @@ int map::combined_movecost( const tripoint_bub_ms &from, const tripoint_bub_ms &
     }
 
     // Inter-z-level movement by foot (not flying)
-    if( !valid_move( from, to, false, via_ramp ) ) {
+    if( !ccb::domains::maps::valid_move( map_self,  from, to, false, via_ramp ) ) {
         return 0;
     }
 
@@ -174,8 +174,8 @@ int map::combined_movecost( const tripoint_bub_ms &from, const tripoint_bub_ms &
 }
 
 
-bool map::valid_move( const tripoint_bub_ms &from, const tripoint_bub_ms &to,
-                      const bool bash, const bool flying, const bool via_ramp ) const
+bool ccb::domains::maps::valid_move( const map &map_self,  const tripoint_bub_ms &from, const tripoint_bub_ms &to,
+                      const bool bash, const bool flying, const bool via_ramp )
 {
     // Used to account for the fact that older versions of GCC can trip on the if statement here.
     cata_assert( to.z() > std::numeric_limits<int>::min() );
@@ -188,14 +188,14 @@ bool map::valid_move( const tripoint_bub_ms &from, const tripoint_bub_ms &to,
 
     if( from.z() == to.z() ) {
         // But here we need to, to prevent bashing critters
-        return passable( to ) || ( bash && inbounds( to ) );
-    } else if( !zlevels ) {
+        return map_self.passable( to ) || ( bash && map_self.inbounds( to ) );
+    } else if( !map_self.supports_zlevels() ) {
         return false;
     }
 
     if( !bash && !flying && from.xy() == to.xy() ) {
-        if( const optional_vpart_position source = veh_at( from ) ) {
-            const auto dest = source->vehicle().deck_transition( *this, from, to.z() - from.z() );
+        if( const optional_vpart_position source = map_self.veh_at( from ) ) {
+            const auto dest = source->vehicle().deck_transition( map_self, from, to.z() - from.z() );
             if( dest && *dest == to ) {
                 return true;
             }
@@ -207,7 +207,7 @@ bool map::valid_move( const tripoint_bub_ms &from, const tripoint_bub_ms &to,
     const tripoint_bub_ms &up_p = going_up ? to : from;
     const tripoint_bub_ms &down_p = going_up ? from : to;
 
-    const const_maptile up = maptile_at( up_p );
+    const const_maptile up = map_self.maptile_at( up_p );
     const ter_t &up_ter = up.get_ter_t();
     if( up_ter.id.is_null() ) {
         return false;
@@ -216,14 +216,14 @@ bool map::valid_move( const tripoint_bub_ms &from, const tripoint_bub_ms &to,
     // actually make a valid ledge drop location with zlevels on, this forces
     // at least one zlevel drop and if down_ter is impassable it's probably
     // inside a wall, we could workaround that further but it's unnecessary.
-    const bool up_is_ledge = is_open_air( up_p );
+    const bool up_is_ledge = ccb::domains::maps::is_open_air( map_self,  up_p );
 
     if( up_ter.movecost == 0 ) {
         // Unpassable tile
         return false;
     }
 
-    const const_maptile down = maptile_at( down_p );
+    const const_maptile down = map_self.maptile_at( down_p );
     const ter_t &down_ter = down.get_ter_t();
     if( down_ter.id.is_null() ) {
         return false;
@@ -234,14 +234,14 @@ bool map::valid_move( const tripoint_bub_ms &from, const tripoint_bub_ms &to,
         return false;
     }
 
-    if( has_floor( up_p ) && !up_ter.has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) &&
+    if( ccb::domains::maps::has_floor( map_self,  up_p ) && !up_ter.has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) &&
         !up_is_ledge && !via_ramp ) {
         // Can't move from up to down
         if( std::abs( from.x() - to.x() ) == 1 || std::abs( from.y() - to.y() ) == 1 ) {
             // Break the move into two - vertical then horizontal
             tripoint_bub_ms midpoint( down_p.xy(), up_p.z() );
-            return valid_move( down_p, midpoint, bash, flying, via_ramp ) &&
-                   valid_move( midpoint, up_p, bash, flying, via_ramp );
+            return ccb::domains::maps::valid_move( map_self,  down_p, midpoint, bash, flying, via_ramp ) &&
+                   ccb::domains::maps::valid_move( map_self,  midpoint, up_p, bash, flying, via_ramp );
         }
         return false;
     }
@@ -259,14 +259,14 @@ bool map::valid_move( const tripoint_bub_ms &from, const tripoint_bub_ms &to,
     }
 
     int part_up;
-    const vehicle *veh_up = veh_at_internal( up_p, part_up );
+    const vehicle *veh_up = ccb::domains::maps::veh_at_internal( map_self,  up_p, part_up );
     if( veh_up != nullptr ) {
         // TODO: Hatches below the vehicle, passable frames
         return false;
     }
 
     int part_down;
-    const vehicle *veh_down = veh_at_internal( down_p, part_down );
+    const vehicle *veh_down = ccb::domains::maps::veh_at_internal( map_self,  down_p, part_down );
     if( veh_down != nullptr && veh_down->roof_at_part( part_down ) >= 0 ) {
         // TODO: OPEN (and only open) hatches from above
         return false;
@@ -286,7 +286,7 @@ double map::ranged_target_size( const tripoint_bub_ms &p ) const
         return 1.0;
     }
 
-    if( !has_floor( p ) ) {
+    if( !ccb::domains::maps::has_floor( *this,  p ) ) {
         return 0.0;
     }
 
@@ -295,7 +295,7 @@ double map::ranged_target_size( const tripoint_bub_ms &p ) const
 }
 
 
-int map::climb_difficulty( const tripoint_bub_ms &p ) const
+int ccb::domains::maps::climb_difficulty( const map &map_self,  const tripoint_bub_ms &p )
 {
     if( p.z() > OVERMAP_HEIGHT || p.z() < -OVERMAP_DEPTH ) {
         debugmsg( "climb_difficulty on out of bounds point: %d, %d, %d", p.x(), p.y(), p.z() );
@@ -304,28 +304,28 @@ int map::climb_difficulty( const tripoint_bub_ms &p ) const
 
     int best_difficulty = INT_MAX;
     int blocks_movement = 0;
-    if( has_flag( ter_furn_flag::TFLAG_LADDER, p ) ) {
+    if( map_self.has_flag( ter_furn_flag::TFLAG_LADDER, p ) ) {
         // Really easy, but you have to stand on the tile
         return 1;
-    } else if( has_flag( ter_furn_flag::TFLAG_RAMP, p ) ||
-               has_flag( ter_furn_flag::TFLAG_RAMP_UP, p ) ||
-               has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, p ) ) {
+    } else if( map_self.has_flag( ter_furn_flag::TFLAG_RAMP, p ) ||
+               map_self.has_flag( ter_furn_flag::TFLAG_RAMP_UP, p ) ||
+               map_self.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, p ) ) {
         // We're on something stair-like, so halfway there already
         best_difficulty = 7;
     }
 
-    for( const tripoint_bub_ms &pt : points_in_radius( p, 1 ) ) {
-        if( impassable_ter_furn( pt ) ) {
+    for( const tripoint_bub_ms &pt : map_self.points_in_radius( p, 1 ) ) {
+        if( ccb::domains::maps::impassable_ter_furn( map_self,  pt ) ) {
             // TODO: Non-hardcoded climbability
             best_difficulty = std::min( best_difficulty, 10 );
             blocks_movement++;
-        } else if( veh_at( pt ) ) {
+        } else if( map_self.veh_at( pt ) ) {
             // Vehicle tiles are quite good for climbing
             // TODO: Penalize spiked parts?
             best_difficulty = std::min( best_difficulty, 7 );
         }
 
-        if( best_difficulty > 5 && has_flag( ter_furn_flag::TFLAG_CLIMBABLE, pt ) ) {
+        if( best_difficulty > 5 && map_self.has_flag( ter_furn_flag::TFLAG_CLIMBABLE, pt ) ) {
             best_difficulty = 5;
         }
     }
@@ -367,7 +367,7 @@ std::optional<vpart_reference> map::vehicle_ladder_at( const tripoint_bub_ms &pt
 
     for( int z = ladder_top.z() - 1; z > pt.z(); --z ) {
         const tripoint_bub_ms midpoint( pt.xy(), z );
-        if( !is_open_air( midpoint ) || veh_at( midpoint ) ) {
+        if( !ccb::domains::maps::is_open_air( *this,  midpoint ) || veh_at( midpoint ) ) {
             return std::nullopt;
         }
     }
@@ -376,15 +376,15 @@ std::optional<vpart_reference> map::vehicle_ladder_at( const tripoint_bub_ms &pt
 }
 
 
-std::optional<tripoint_bub_ms> map::vehicle_ladder_destination( const tripoint_bub_ms &from,
-        const int movez ) const
+std::optional<tripoint_bub_ms> ccb::domains::maps::vehicle_ladder_destination( const map &map_self,  const tripoint_bub_ms &from,
+        const int movez )
 {
-    const std::optional<vpart_reference> ladder = vehicle_ladder_at( from );
+    const std::optional<vpart_reference> ladder = map_self.vehicle_ladder_at( from );
     if( !ladder || movez == 0 ) {
         return std::nullopt;
     }
 
-    const tripoint_bub_ms ladder_top = ladder->pos_bub( *this );
+    const tripoint_bub_ms ladder_top = ladder->pos_bub( map_self );
     const int length = ladder->info().ladder_length();
     const int current_offset = ladder_top.z() - from.z();
     if( current_offset < 0 || current_offset > length ) {
@@ -397,7 +397,7 @@ std::optional<tripoint_bub_ms> map::vehicle_ladder_destination( const tripoint_b
         }
         for( int z = from.z() + 1; z < ladder_top.z(); ++z ) {
             const tripoint_bub_ms midpoint( from.xy(), z );
-            if( !is_open_air( midpoint ) && !veh_at( midpoint ) ) {
+            if( !ccb::domains::maps::is_open_air( map_self,  midpoint ) && !map_self.veh_at( midpoint ) ) {
                 return std::nullopt;
             }
         }
@@ -409,18 +409,18 @@ std::optional<tripoint_bub_ms> map::vehicle_ladder_destination( const tripoint_b
         return std::nullopt;
     }
     if( current_offset > 0 &&
-        ( !is_open_air( from ) || veh_at( from ) ) ) {
+        ( !ccb::domains::maps::is_open_air( map_self,  from ) || map_self.veh_at( from ) ) ) {
         return std::nullopt;
     }
 
     tripoint_bub_ms dest = from;
     for( int dist = 1; dist <= max_descent; ++dist ) {
         const tripoint_bub_ms candidate( from.xy(), from.z() - dist );
-        if( is_open_air( candidate ) && !veh_at( candidate ) ) {
+        if( ccb::domains::maps::is_open_air( map_self,  candidate ) && !map_self.veh_at( candidate ) ) {
             dest = candidate;
             continue;
         }
-        if( passable( candidate ) ) {
+        if( map_self.passable( candidate ) ) {
             return candidate;
         }
         return std::nullopt;
@@ -430,25 +430,25 @@ std::optional<tripoint_bub_ms> map::vehicle_ladder_destination( const tripoint_b
 }
 
 
-std::optional<furn_id> map::vehicle_ladder_furniture_at( const tripoint_bub_ms &pt ) const
+std::optional<furn_id> ccb::domains::maps::vehicle_ladder_furniture_at( const map &map_self,  const tripoint_bub_ms &pt )
 {
     // The same occupancy bits used by veh_at are authoritative negatives.
     // With no projected ladders anywhere, an empty in-bounds vehicle square
     // cannot produce ladder furniture. Avoid the submap/furniture lookup here;
     // occupied squares, projected ladders and unknown bounds keep the full path.
-    if( cached_veh_ladders.empty() && inbounds( pt ) ) {
-        const level_cache &cache = get_cache( pt.z() );
+    if( map_self.cached_veh_ladders.empty() && map_self.inbounds( pt ) ) {
+        const level_cache &cache = map_self.get_cache( pt.z() );
         if( !cache.get_veh_in_active_range() || !cache.get_veh_exists_at( pt ) ) {
             return std::nullopt;
         }
     }
 
-    if( has_furn( pt ) ) {
+    if( map_self.has_furn( pt ) ) {
         return std::nullopt;
     }
 
-    const std::optional<vpart_reference> ladder = vehicle_ladder_at( pt );
-    if( !ladder || ladder->pos_bub( *this ) == pt ) {
+    const std::optional<vpart_reference> ladder = map_self.vehicle_ladder_at( pt );
+    if( !ladder || ladder->pos_bub( map_self ) == pt ) {
         return std::nullopt;
     }
 
@@ -461,7 +461,7 @@ std::optional<furn_id> map::vehicle_ladder_furniture_at( const tripoint_bub_ms &
 }
 
 
-bool map::has_vehicle_ladder_at( const tripoint_bub_ms &pt ) const
+bool ccb::domains::maps::has_vehicle_ladder_at( const map &map_self,  const tripoint_bub_ms &pt )
 {
-    return vehicle_ladder_at( pt ).has_value();
+    return map_self.vehicle_ladder_at( pt ).has_value();
 }

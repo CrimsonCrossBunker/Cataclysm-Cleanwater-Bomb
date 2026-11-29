@@ -57,6 +57,10 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "weighted_list.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const flag_id json_flag_FILTHY( "FILTHY" );
 
@@ -334,8 +338,8 @@ static bool mx_helicopter( map &m, const tripoint_abs_sm &abs_sub )
                         if( m.ter( pos )->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
                             m.ter_set( pos, ter_t_dirtmound );
                         }
-                    } else if( m.is_bashable( pos ) ) {
-                        m.destroy( pos, true );
+                    } else if( ccb::domains::maps::is_bashable( m,  pos ) ) {
+                        ccb::domains::maps::destroy( m,  pos, true );
                         if( m.ter( pos )->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
                             m.ter_set( pos, ter_t_dirtmound );
                         }
@@ -529,7 +533,7 @@ static bool mx_portal_in( map &m, const tripoint_abs_sm &abs_sub )
                     if( trig_dist( p.raw(), point( i, j ) ) + rng( 0, 3 ) <= rad ) {
                         const tripoint_bub_ms loc( i, j, abs_sub.z() );
                         dead_vegetation_parser( m, loc );
-                        m.adjust_radiation( loc.xy(), rng( 20, 40 ) );
+                        ccb::domains::maps::adjust_radiation( m,  loc.xy(), rng( 20, 40 ) );
                     }
                 }
             }
@@ -586,8 +590,8 @@ static bool mx_portal_in( map &m, const tripoint_abs_sm &abs_sub )
             m.add_field( portal_location, fd_fatigue, 3 );
             artifact_natural_property prop =
                 static_cast<artifact_natural_property>( rng( ARTPROP_NULL + 1, ARTPROP_MAX - 1 ) );
-            m.create_anomaly( portal_location, prop );
-            m.spawn_artifact( p + tripoint( rng( -1, 1 ), rng( -1, 1 ), abs_sub.z() ),
+            ccb::domains::maps::create_anomaly( m,  portal_location, prop );
+            ccb::domains::maps::spawn_artifact( m,  p + tripoint( rng( -1, 1 ), rng( -1, 1 ), abs_sub.z() ),
                               relic_procgen_data_alien_reality, 5, 1000, -2000, true );
             break;
         }
@@ -939,7 +943,7 @@ static bool mx_casings( map &m, const tripoint_abs_sm &abs_sub )
                 m.spawn_item( bloody_rag_loc, itype_sheet_cotton, 1, 0, calendar::start_of_cataclysm, 0, { json_flag_FILTHY } );
             }
             if( trail && one_in( 2 ) ) {
-                m.add_splatter_trail( fd_blood, location,
+                ccb::domains::maps::add_splatter_trail( m,  fd_blood, location,
                                       random_entry( m.points_in_radius( location, rng( 1, 4 ) ) ) );
             }
         }
@@ -1011,7 +1015,7 @@ static bool mx_looters( map &m, const tripoint_abs_sm &abs_sub )
     const tripoint_bub_ms center = rng_map_point<tripoint_bub_ms>( 4, abs_sub.z() );
     //25% chance to spawn a corpse with some blood around it
     if( one_in( 4 ) && m.passable_through( center ) ) {
-        m.add_corpse( center );
+        ccb::domains::maps::add_corpse( m,  center );
         const tripoint_range<tripoint_bub_ms> points = m.points_in_radius( center, 1 );
         const int num = rng( 1, 3 );
         for( int i = 0; i < num; i++ ) {
@@ -1043,7 +1047,7 @@ static bool mx_corpses( map &m, const tripoint_abs_sm &abs_sub )
         const tripoint_bub_ms corpse_location = rng_map_point<tripoint_bub_ms>( 1, abs_sub.z() );
         if( m.passable_through( corpse_location ) ) {
             m.add_field( corpse_location, fd_blood, rng( 1, 3 ) );
-            m.put_items_from_loc( Item_spawn_data_everyday_corpse, corpse_location );
+            ccb::domains::maps::put_items_from_loc( m,  Item_spawn_data_everyday_corpse, corpse_location );
             //50% chance to spawn blood in every tile around every corpse in 1-tile radius
             for( const tripoint_bub_ms &loc : m.points_in_radius( corpse_location, 1 ) ) {
                 if( one_in( 2 ) ) {

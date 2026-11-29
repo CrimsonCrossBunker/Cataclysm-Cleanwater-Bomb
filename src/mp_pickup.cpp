@@ -30,6 +30,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 #include <stdexcept>
 
 namespace cata_mp
@@ -188,7 +189,7 @@ std::string execute_pickup_request( Character &who, map &here, const JsonObject 
             continue;
         }
         const tripoint_bub_ms bub = here.get_bub( pos );
-        if( !here.inbounds( bub ) || !here.accessible_items( bub ) ||
+        if( !here.inbounds( bub ) || !ccb::domains::maps::accessible_items( here,  bub ) ||
             ( bub != who.pos_bub( here ) && !who.sees( here, bub ) ) ) {
             accepted = false;
             continue;

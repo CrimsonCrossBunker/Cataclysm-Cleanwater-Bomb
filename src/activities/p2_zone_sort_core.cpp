@@ -24,6 +24,8 @@
 #include "output.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const zone_type_id zone_type_LOOT_UNSORTED( "LOOT_UNSORTED" );
 
@@ -453,7 +455,7 @@ bool zone_sort_activity_actor::rebuild_dropoff_coords( Character &you,
     dest_candidates.reserve( dest_set.size() );
     for( const tripoint_abs_ms &possible_dest : dest_set ) {
         const tripoint_bub_ms dest_bub = here.get_bub( possible_dest );
-        if( !here.inbounds( dest_bub ) || here.is_open_air( dest_bub ) ) {
+        if( !here.inbounds( dest_bub ) || ccb::domains::maps::is_open_air( here,  dest_bub ) ) {
             continue;
         }
         dest_candidates.emplace_back( square_dist( abspos, possible_dest ), possible_dest );
@@ -533,7 +535,7 @@ bool zone_sort_activity_actor::find_dropoff_destination( Character &you,
         }
         if( !dest_vehicle_only )
         {
-            avail += here.free_volume( dest_bub );
+            avail += ccb::domains::maps::free_volume( here,  dest_bub );
         }
         return avail;
     };

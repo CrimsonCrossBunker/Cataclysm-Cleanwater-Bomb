@@ -1,5 +1,6 @@
 #include "npc_internal.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_bullet( "bullet" );
@@ -190,7 +191,7 @@ std::vector<sphere> npc::find_dangerous_explosives() const
 
     std::vector<sphere> result;
 
-    const auto active_items = here.get_active_items_in_radius( pos_bub(), MAX_VIEW_DISTANCE,
+    const auto active_items = ccb::domains::maps::get_active_items_in_radius( here,  pos_bub(), MAX_VIEW_DISTANCE,
         special_item_type::explosive );
 
     for( const item_location &elem : active_items ) {

@@ -18,6 +18,7 @@
 #include "map.h"
 #include "veh_type.h"
 #include "vpart_position.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 template <typename E> struct enum_traits;
 
@@ -421,7 +422,7 @@ climbing_aid::fall_scan::fall_scan( const tripoint_bub_ms &examp )
     int hit_crea = false;
     int hit_veh = false;
 
-    for( tripoint_bub_ms lower = just_below; here.valid_move( bottom, lower, false, true ); ) {
+    for( tripoint_bub_ms lower = just_below; ccb::domains::maps::valid_move( here,  bottom, lower, false, true ); ) {
         if( !hit_furn ) {
             if( here.has_furn( lower ) ) {
                 hit_furn = true;

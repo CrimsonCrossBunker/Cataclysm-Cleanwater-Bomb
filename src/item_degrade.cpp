@@ -66,6 +66,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const item_category_id item_category_drugs( "drugs" );
 static const item_category_id item_category_food( "food" );
@@ -1551,7 +1552,7 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
         if( !g->new_game && !g->swapping_dimensions ) {
             temp_mod = get_heat_radiation( pos );
             temp_mod += get_convection_temperature( pos );
-            temp_mod += here.get_temperature_mod( pos );
+            temp_mod += ccb::domains::maps::get_temperature_mod( here,  pos );
         } else {
             temp_mod = units::from_kelvin_delta( 0 );
         }

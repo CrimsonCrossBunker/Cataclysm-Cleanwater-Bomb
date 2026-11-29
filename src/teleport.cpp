@@ -42,6 +42,9 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "clzones.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const efftype_id effect_teleglow( "teleglow" );
 
@@ -143,7 +146,7 @@ static void CleanUpAfterVehicleTeleport( vehicle &veh, map &here, const tripoint
     veh.zones_dirty = true; // invalidate zone positions
 
     for( int vsmz : smzs ) {
-        here.on_vehicle_moved( dp.z() + vsmz );
+        ccb::domains::maps::on_vehicle_moved( here,  dp.z() + vsmz );
     }
 
     if( veh.is_towing() ) {
@@ -203,7 +206,7 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
         return false;
     }
     if( p && p->body_state().in_vehicle ) {
-        here.unboard_vehicle( p->pos_bub() );
+        ccb::domains::maps::unboard_vehicle( here,  p->pos_bub() );
     }
     map tm;
     map *dest = &here;
@@ -256,7 +259,7 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
             critter.apply_damage( nullptr, bodypart_id( "torso" ), 9999 );
             if( c_is_u ) {
                 get_event_bus().send<event_type::teleports_into_wall>( p->getID(),
-                        dest->obstacle_name( dest_target ) );
+                        ccb::domains::maps::obstacle_name( *(dest),  dest_target ) );
                 if( display_message ) {
                     add_msg( m_bad, _( "You die after teleporting into a solid." ) );
                 }
@@ -445,7 +448,7 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
     }
     std::set<int> smzs;
     bool found = false;
-    for( submap *&smap : here.grid ) {
+    for( submap *&smap : here.grid_view().raw_grid() ) {
         for( size_t i = 0; i < smap->vehicles.size(); i++ ) {
             if( smap->vehicles[i].get() == &veh ) {
                 src_submap = smap;
@@ -461,7 +464,7 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
     if( !force && !TestForVehicleTeleportCollision( veh, here, dest, dp ) ) {
         return false;
     }
-    here.memory_clear_vehicle_points( veh );
+    ccb::domains::maps::memory_clear_vehicle_points( here,  veh );
 
     // Need old coordinates to check for remote control
     const bool remote = veh.remote_controlled( player_character );
@@ -483,7 +486,7 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
         } );
         dst_submap->vehicles.push_back( std::move( *src_submap_veh_it ) );
         src_submap->vehicles.erase( src_submap_veh_it );
-        here.invalidate_max_populated_zlev( dp.z() );
+        ccb::domains::maps::invalidate_max_populated_zlev( here,  dp.z() );
     }
     if( need_update ) {
         g->update_map( player_character );
@@ -491,15 +494,15 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
         // We don't need to refetch dp because the z coordinate isn't affected by a shift.
         src = veh.pos_bub( here );
     }
-    dest->add_vehicle_to_cache( &veh );
+    ccb::domains::maps::add_vehicle_to_cache( *(dest),  &veh );
 
     if( z_change || src.z() != dp.z() ) {
         if( z_change ) {
             g->vertical_move( z_change, true );
             // vertical moves can flush the caches, so make sure we're still in the cache
-            dest->add_vehicle_to_cache( &veh );
+            ccb::domains::maps::add_vehicle_to_cache( *(dest),  &veh );
         }
-        dest->update_vehicle_list( dst_submap, dp.z() );
+        ccb::domains::maps::update_vehicle_list( *(dest),  dst_submap, dp.z() );
         veh.check_is_heli_landed( *dest );
     }
 

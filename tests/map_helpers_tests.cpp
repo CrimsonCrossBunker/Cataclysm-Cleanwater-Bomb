@@ -22,6 +22,8 @@
 #include "submap.h"
 #include "type_id.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const itype_id itype_blindfold( "blindfold" );
 static const itype_id itype_medium_battery_cell( "medium_battery_cell" );
@@ -65,7 +67,7 @@ void build_test_map( const ter_id &terrain )
     }
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 }
 
 void build_water_test_map( const ter_id &surface, const ter_id &mid, const ter_id &bottom )
@@ -94,7 +96,7 @@ void build_water_test_map( const ter_id &surface, const ter_id &mid, const ter_i
     }
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here,  0, true );
 }
 
 void player_add_headlamp()
@@ -135,12 +137,12 @@ void set_time( const time_point &time )
     here.invalidate_visibility_cache();
     here.update_visibility_cache( z );
     here.invalidate_map_cache( z );
-    here.build_map_cache( z );
+    ccb::domains::maps::build_map_cache( here,  z );
 }
 
 bool map_meddler::has_altered_submaps( map &m )
 {
-    for( submap *sm : m.grid ) {
+    for( submap *sm : m.grid_view().raw_grid() ) {
         if( sm->player_adjusted_map ) {
             return true;
         }
@@ -161,7 +163,7 @@ submap *map_meddler::get_submap_at_grid( map &m, const tripoint_rel_sm &p )
 void map_meddler::spawn_monsters_submap_group( map &m, const tripoint_rel_sm &p,
         mongroup &group, bool ignore_sight )
 {
-    m.spawn_monsters_submap_group( p, group, ignore_sight );
+    ccb::domains::maps::spawn_monsters_submap_group( m,  p, group, ignore_sight );
 }
 
 void map_meddler::set_abs_sub( map &m, const tripoint_abs_sm &p )

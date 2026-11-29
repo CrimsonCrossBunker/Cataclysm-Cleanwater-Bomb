@@ -37,6 +37,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const itype_id itype_acetaminophen( "acetaminophen" );
 static const itype_id itype_aspirin( "aspirin" );
@@ -826,7 +827,7 @@ void inventory::rust_iron_items()
                                     ccb::domains::items::base_volume( elem_stack_iter ).value() ) / 250 ) ) ) ) &&
                 //                       ^season length   ^14/5*0.75/pi (from volume of sphere)
                 //Freshwater without oxygen rusts slower than air
-                here.liquid_from( player_character.pos_bub() ).typeId() == itype_salt_water ) {
+                ccb::domains::maps::liquid_from( here,  player_character.pos_bub() ).typeId() == itype_salt_water ) {
                 // rusting never completely destroys an item, so no need to handle return value
                 ccb::domains::items::inc_damage( elem_stack_iter );
                 add_msg( m_bad, _( "Your %s is damaged by rust." ), elem_stack_iter.tname() );

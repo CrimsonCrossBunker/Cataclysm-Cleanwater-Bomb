@@ -38,6 +38,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_items_ops.h"
 
 void move_items_activity_actor::do_turn( player_activity &act, Character &who )
 {
@@ -165,7 +166,7 @@ void move_items_activity_actor::do_turn( player_activity &act, Character &who )
         const bool was_hauling = hauling_mode;
         act.set_to_null();
         if( was_hauling ) {
-            std::vector<item_location> haulable_items = here.get_haulable_items( who.pos_bub() );
+            std::vector<item_location> haulable_items = ccb::domains::maps::get_haulable_items( here,  who.pos_bub() );
             bool overflow = ccb::domains::character::trim_haul_list( who,  haulable_items );
             if( who.is_hauling() && haulable_items.empty() ) {
                 ccb::domains::character::stop_hauling( who );
@@ -216,7 +217,7 @@ std::unique_ptr<activity_actor> move_items_activity_actor::deserialize( JsonValu
 static void cancel_pickup( Character &who )
 {
     who.cancel_activity();
-    if( who.is_hauling() && !get_map().has_haulable_items( who.pos_bub() ) ) {
+    if( who.is_hauling() && !ccb::domains::maps::has_haulable_items( get_map(),  who.pos_bub() ) ) {
         ccb::domains::character::stop_hauling( who );
     }
     ccb::domains::character::drop_invalid_inventory( who );

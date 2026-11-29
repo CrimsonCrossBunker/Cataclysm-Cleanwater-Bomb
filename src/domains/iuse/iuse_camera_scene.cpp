@@ -144,6 +144,7 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_bile_irritant( "bile_irritant" );
@@ -270,7 +271,7 @@ std::string colorized_ter_name_flags_at( const tripoint_bub_ms &point,
     map &here = get_map();
     const ter_id &ter = here.ter( point );
     std::string name = colorize( ter->name(), ter->color() );
-    const std::string &graffiti_message = here.graffiti_at( point );
+    const std::string &graffiti_message = ccb::domains::maps::graffiti_at( here,  point );
 
     if( !graffiti_message.empty() ) {
         name += string_format( _( " with graffiti \"%s\"" ), graffiti_message );

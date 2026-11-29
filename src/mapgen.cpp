@@ -46,6 +46,7 @@
 #include "units.h"
 #include "weather.h"
 #include "weather_gen.h"
+#include "domains/map/map_world_ops.h"
 
 static const pp_generator_id pp_generator_aftershock_ruin( "aftershock_ruin" );
 static const pp_generator_id pp_generator_riot_damage( "riot_damage" );
@@ -70,16 +71,16 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
                      "when[" << to_string( when ) << "] )";
     // Restore the caller's mode on success and failure, including nested use.
     // A unique_ptr with a null pointer never invokes its deleter on scope exit.
-    restore_on_out_of_scope generation_mode( mapgen_in_progress );
-    mapgen_in_progress = true;
+    restore_on_out_of_scope generation_mode( cache_state_.mapgen_in_progress );
+    cache_state_.mapgen_in_progress = true;
 
     const tripoint_abs_sm p_sm_base = project_to<coords::sm>( p );
     std::vector<bool> generated;
-    generated.resize( my_MAPSIZE * my_MAPSIZE * OVERMAP_LAYERS );
+    generated.resize( grid_view_.mapsize() * grid_view_.mapsize() * OVERMAP_LAYERS );
 
     // Prepare the canvas...
-    for( int gridx = 0; gridx < my_MAPSIZE; gridx++ ) {
-        for( int gridy = 0; gridy < my_MAPSIZE; gridy++ ) {
+    for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
+        for( int gridy = 0; gridy < grid_view_.mapsize(); gridy++ ) {
             for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
                 const tripoint_rel_sm pos( gridx, gridy, gridz );
                 const size_t grid_pos = get_nonant( pos );
@@ -159,7 +160,7 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
         mapgendata dat( { p.xy(), gridz}, *this, density, when, nullptr );
         if( any_missing || !save_results ) {
             if( !terrain_type->has_uniform_terrain() ) {
-                draw_map( dat );
+                ccb::domains::maps::draw_map( *this,  dat );
             } else if( gridz == 0 || gridz == -1 ) {
                 north_america::place_native_soil( dat );
             }
@@ -281,17 +282,17 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
 
     const weather_generator &wgen = get_weather().get_cur_weather_gen();
     if( abs_sub.z() >= 0 ) {
-        for( int i = 0; i < my_MAPSIZE; i++ ) {
-            for( int j = 0; j < my_MAPSIZE; j++ ) {
+        for( int i = 0; i < grid_view_.mapsize(); i++ ) {
+            for( int j = 0; j < grid_view_.mapsize(); j++ ) {
                 const tripoint_bub_ms pt( i, j, abs_sub.z() );
-                temp_based_phase_change_at( pt, wgen );
+                ccb::domains::maps::temp_based_phase_change_at( *this,  pt, wgen );
             }
         }
     }
 
     if( save_results ) {
-        for( int gridx = 0; gridx < my_MAPSIZE; gridx++ ) {
-            for( int gridy = 0; gridy < my_MAPSIZE; gridy++ ) {
+        for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
+            for( int gridy = 0; gridy < grid_view_.mapsize(); gridy++ ) {
                 for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
                     const tripoint_rel_sm pos( gridx, gridy, gridz );
                     const size_t grid_pos = get_nonant( pos );
@@ -349,19 +350,19 @@ void map::delete_unmerged_submaps()
 {
     tripoint_abs_sm sm_base = get_abs_sub();
 
-    for( size_t index = 0; index < grid.size(); index++ ) {
+    for( size_t index = 0; index < grid_view_.raw_grid().size(); index++ ) {
         tripoint offset;
         const int ix = static_cast<int>( index );
 
-        if( zlevels ) {
-            offset = { ( ix / OVERMAP_LAYERS ) % my_MAPSIZE, ix / OVERMAP_LAYERS / my_MAPSIZE, ix % OVERMAP_LAYERS - OVERMAP_DEPTH };
+        if( grid_view_.zlevels() ) {
+            offset = { ( ix / OVERMAP_LAYERS ) % grid_view_.mapsize(), ix / OVERMAP_LAYERS / grid_view_.mapsize(), ix % OVERMAP_LAYERS - OVERMAP_DEPTH };
         } else {
-            offset = { ix % my_MAPSIZE, ix / my_MAPSIZE, sm_base.z()};
+            offset = { ix % grid_view_.mapsize(), ix / grid_view_.mapsize(), sm_base.z()};
         }
 
-        if( grid[index] != nullptr && MAPBUFFER.lookup_submap( sm_base.xy() + offset ) != grid[index] ) {
-            delete grid[index];
-            grid[index] = nullptr;
+        if( grid_view_.raw_grid()[index] != nullptr && MAPBUFFER.lookup_submap( sm_base.xy() + offset ) != grid_view_.raw_grid()[index] ) {
+            delete grid_view_.raw_grid()[index];
+            grid_view_.raw_grid()[index] = nullptr;
         }
     }
 }
@@ -371,14 +372,14 @@ void mapgen_function_builtin::generate( mapgendata &mgd )
     ( *fptr )( mgd );
 }
 
-void map::temp_based_phase_change_at( const tripoint_bub_ms &p, const weather_generator &wgen )
+void ccb::domains::maps::temp_based_phase_change_at( map &map_self,  const tripoint_bub_ms &p, const weather_generator &wgen )
 {
-    const bool has_original = has_original_terrain_at( p );
+    const bool has_original = ccb::domains::maps::has_original_terrain_at( map_self,  p );
     if( has_original ) {
-        const ter_id orig_id = get_original_terrain_at( p );
-        ter_set( p, orig_id );
+        const ter_id orig_id = ccb::domains::maps::get_original_terrain_at( map_self,  p );
+        map_self.ter_set( p, orig_id );
     }
-    const ter_id current = ter( p );
+    const ter_id current = map_self.ter( p );
     const ter_t &cur_ter = current.obj();
     if( cur_ter.phase_method.empty() && !has_original ) {
         return;
@@ -386,7 +387,7 @@ void map::temp_based_phase_change_at( const tripoint_bub_ms &p, const weather_ge
     const ter_str_id cur_id = current.id();
     units::temperature standard = 0_K;
     if( cur_ter.phase_method == "water_freeze" ) {
-        const tripoint_abs_ms abs_p = get_abs( p );
+        const tripoint_abs_ms abs_p = map_self.get_abs( p );
         const auto climate = wgen.climate_at( abs_p );
         unsigned seed = static_cast<unsigned>( g->get_seed() ) ^
                         static_cast<unsigned>( abs_p.x() * 1103515245u + abs_p.y() );
@@ -448,12 +449,12 @@ void map::temp_based_phase_change_at( const tripoint_bub_ms &p, const weather_ge
 
     const ter_str_id chosen = apply_phase_thresholds( cur_ter, cur_id );
     if( chosen != ter_t_pseudo_phase && chosen != cur_id ) {
-        ter_set( p, chosen );
-        set_original_terrain_at( p, cur_id.id() );
+        map_self.ter_set( p, chosen );
+        ccb::domains::maps::set_original_terrain_at( map_self,  p, cur_id.id() );
     }
 }
 
-void map::draw_map( mapgendata &dat )
+void ccb::domains::maps::draw_map( map &map_self,  mapgendata &dat )
 {
     const oter_id &terrain_type = dat.terrain_type();
     const std::string function_key = terrain_type->get_mapgen_id();
@@ -465,7 +466,7 @@ void map::draw_map( mapgendata &dat )
                   terrain_type.id().c_str(), terrain_type->get_name( om_vision_level::full ), function_key.c_str() );
         const oter_id &default_oter = dat.region.default_oter[OVERMAP_DEPTH + dat.zlevel()].id();
         if( terrain_type == default_oter || !run_mapgen_func( default_oter->get_mapgen_id(), dat ) ) {
-            fill_background( this, ccb::internal::mapgen_split::ter_t_grass );
+            fill_background( (&map_self), ccb::internal::mapgen_split::ter_t_grass );
         }
     }
 

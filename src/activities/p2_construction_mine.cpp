@@ -30,6 +30,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const activity_id ACT_MULTIPLE_MINE( "ACT_MULTIPLE_MINE" );
 static const ter_str_id ter_t_tree( "t_tree" );
@@ -159,7 +161,7 @@ void build_construction_activity_actor::start( player_activity &, Character &who
         return;
     }
     const map &here = get_map();
-    partial_con *site = get_map().partial_con_at( here.get_bub( construction_location ) );
+    partial_con *site = ccb::domains::maps::partial_con_at( get_map(),  here.get_bub( construction_location ) );
     if( site ) {
         site_uid = site->uid;
         construction_type = site->id.obj().id;
@@ -193,7 +195,7 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
     }
     map &here = get_map();
     const tripoint_bub_ms construction_bub = here.get_bub( construction_location );
-    partial_con *pc = here.partial_con_at( construction_bub );
+    partial_con *pc = ccb::domains::maps::partial_con_at( here,  construction_bub );
     // Maybe the player and the NPC are working on the same construction at the same time
     if( !pc ) {
         if( !you.capabilities().requires_prompts ) {
@@ -246,7 +248,7 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
     if( !lifetime || you.mind().activity.identity_generation() != identity ) {
         return;
     }
-    pc = here.partial_con_at( construction_bub );
+    pc = ccb::domains::maps::partial_con_at( here,  construction_bub );
     if( !pc || pc->uid != original_site ) {
         you.cancel_activity();
         return;
@@ -272,7 +274,7 @@ const
     map &here = get_map();
 
     partial_con *pc =
-        here.partial_con_at( here.get_bub( construction_location ) );
+        ccb::domains::maps::partial_con_at( here,  here.get_bub( construction_location ) );
     if( pc ) {
         int counter = std::min( pc->counter, 10000000 );
         const int percentage = counter / 100000;
@@ -341,7 +343,7 @@ void clear_rubble_activity_actor::finish( player_activity &act, Character &who )
 
     act.set_to_null();
 
-    here.maybe_trigger_trap( pos, who, true );
+    ccb::domains::maps::maybe_trigger_trap( here,  pos, who, true );
 }
 
 void clear_rubble_activity_actor::serialize( JsonOut &jsout ) const
@@ -398,7 +400,7 @@ void pickaxe_activity_actor::mining_strain( Character &who )
         map &here = get_map();
         const tripoint_bub_ms mined_location_bub = here.get_bub( mined_location );
         const int helpersize = ccb::domains::character::get_num_crafting_helpers( who,  3 );
-        if( here.is_bashable( mined_location_bub ) &&
+        if( ccb::domains::maps::is_bashable( here,  mined_location_bub ) &&
             here.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, mined_location_bub ) &&
             here.ter( mined_location_bub ) != ter_t_tree ) {
             // Tunneling through solid rock is sweaty, backbreaking work
@@ -433,7 +435,7 @@ void mine_activity_actor::finish( player_activity &act, Character &who )
     map &here = get_map();
     const tripoint_bub_ms &pos = here.get_bub( mined_location );
 
-    here.destroy( pos, true );
+    ccb::domains::maps::destroy( here,  pos, true );
     if( !lifetime ) {
         return;
     }
@@ -511,7 +513,7 @@ std::optional<int> build_construction_activity_actor::explicit_progress_counter(
         return std::nullopt;
     }
     if( const partial_con *site =
-            const_cast<map &>( here ).partial_con_at( here.get_bub( construction_location ) ) ) {
+            ccb::domains::maps::partial_con_at( const_cast<map &>( here ),  here.get_bub( construction_location ) ) ) {
         return site->counter;
     }
     return std::nullopt;

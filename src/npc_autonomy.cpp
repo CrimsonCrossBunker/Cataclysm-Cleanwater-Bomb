@@ -34,6 +34,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 namespace
 {
@@ -638,8 +640,8 @@ bool npc::autonomous_weapon_step()
     int scored_weapons = 0;
     static const zone_type_id no_pickup( "NO_NPC_PICKUP" );
     for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), radius ) ) {
-        if( rl_dist( p, leader->pos_bub() ) > 4 || !here.accessible_items( p ) ||
-            !here.sees_some_items( p, *this ) || !sees( here, p ) ||
+        if( rl_dist( p, leader->pos_bub() ) > 4 || !ccb::domains::maps::accessible_items( here,  p ) ||
+            !ccb::domains::maps::sees_some_items( here,  p, *this ) || !sees( here, p ) ||
             sees_dangerous_field( p ) || is_no_go_position( here.get_abs( p ) ) ||
             g->check_zone( no_pickup, p ) ||
             ( p != pos_bub() && !here.clear_path( pos_bub(), p, radius, 1, 100 ) ) ) {

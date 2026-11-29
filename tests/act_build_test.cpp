@@ -40,6 +40,8 @@
 #include "type_id.h"
 #include "weather_type.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const construction_str_id construction_constr_floor( "constr_floor" );
 static const construction_str_id
@@ -90,7 +92,7 @@ void run_activities( Character &u, int max_moves )
         u.set_moves( u.get_speed() );
         if( u.is_auto_moving() ) {
             u.setpos( here, here.get_bub( *u.mind().destination_point ) );
-            here.build_map_cache( u.posz() );
+            ccb::domains::maps::build_map_cache( here,  u.posz() );
             ccb::domains::character::start_destination_activity( u );
         }
         u.mind().activity.do_turn( u );
@@ -175,7 +177,7 @@ void run_test_case( Character &u )
 
     SECTION( "1-step construction activity with pre_terrain" ) {
         u.setpos( here, tripoint_bub_ms::zero );
-        here.build_map_cache( u.posz() );
+        ccb::domains::maps::build_map_cache( here,  u.posz() );
         tripoint_bub_ms const tri_door( tripoint::south );
         construction const build =
             setup_testcase( u, "test_constr_door", tri_door, tripoint_bub_ms() );
@@ -188,7 +190,7 @@ void run_test_case( Character &u )
 
     SECTION( "1-step construction activity with pre_terrain and starting far away" ) {
         u.setpos( here, tripoint_bub_ms{ MAX_VIEW_DISTANCE - 1, 0, 0} );
-        here.build_map_cache( u.posz() );
+        ccb::domains::maps::build_map_cache( here,  u.posz() );
         tripoint_bub_ms const tri_window( tripoint::south );
         construction const build =
             setup_testcase( u, "test_constr_door", tri_window, tripoint_bub_ms() );
@@ -200,7 +202,7 @@ void run_test_case( Character &u )
 
     SECTION( "1-step construction activity with pre_flags" ) {
         u.setpos( here, tripoint_bub_ms::zero );
-        here.build_map_cache( u.posz() );
+        ccb::domains::maps::build_map_cache( here,  u.posz() );
         tripoint_bub_ms const tri_window( tripoint::south );
         construction const build =
             setup_testcase( u, "test_constr_window_boarded", tri_window, tripoint_bub_ms() );
@@ -211,7 +213,7 @@ void run_test_case( Character &u )
 
     SECTION( "1-step construction activity with prereq with only pre_special" ) {
         u.setpos( here, tripoint_bub_ms::zero );
-        here.build_map_cache( u.posz() );
+        ccb::domains::maps::build_map_cache( here,  u.posz() );
         tripoint_bub_ms const tri_gravel( tripoint::south );
         construction const pre_build =
             setup_testcase( u, "test_constr_railroad_rubble", tri_gravel, tripoint_bub_ms() );
@@ -221,7 +223,7 @@ void run_test_case( Character &u )
         // first check that we don't get stuck in a loop
         here.ter_set( tri_gravel, ter_t_dirt );
         run_activities( u, 1 );
-        REQUIRE( here.partial_con_at( tri_gravel ) == nullptr );
+        REQUIRE( ccb::domains::maps::partial_con_at( here,  tri_gravel ) == nullptr );
 
         here.ter_set( tri_gravel, ter_t_railroad_rubble );
         run_activities( u, build.time * 10 );
@@ -230,7 +232,7 @@ void run_test_case( Character &u )
 
     SECTION( "1-step construction activity - alternative build from same group" ) {
         u.setpos( here, tripoint_bub_ms::zero );
-        here.build_map_cache( u.posz() );
+        ccb::domains::maps::build_map_cache( here,  u.posz() );
         tripoint_bub_ms const tri_window( tripoint::south );
         construction const build =
             setup_testcase( u, "test_constr_window_boarded", tri_window, tripoint_bub_ms() );
@@ -242,40 +244,40 @@ void run_test_case( Character &u )
 
     SECTION( "1-step construction activity with existing partial" ) {
         u.setpos( here, tripoint_bub_ms::zero );
-        here.build_map_cache( u.posz() );
+        ccb::domains::maps::build_map_cache( here,  u.posz() );
         tripoint_bub_ms const tri_window( tripoint::south );
         construction const build =
             setup_testcase( u, "test_constr_window_boarded", tri_window, tripoint_bub_ms() );
         partial_con pc;
         pc.id = build.id;
-        here.partial_con_set( tri_window, pc );
+        ccb::domains::maps::partial_con_set( here,  tri_window, pc );
         run_activities( u, build.time * 10 );
         REQUIRE( here.ter( tri_window ) == ter_id( build.post_terrain ) );
     }
 
     SECTION( "1-step construction activity with alternative partial" ) {
         u.setpos( here, tripoint_bub_ms::zero );
-        here.build_map_cache( u.posz() );
+        ccb::domains::maps::build_map_cache( here,  u.posz() );
         tripoint_bub_ms const tri_window( tripoint::south );
         construction const build =
             setup_testcase( u, "test_constr_window_boarded", tri_window, tripoint_bub_ms() );
         partial_con pc;
         pc.id = get_construction( "test_constr_window_boarded_noglass_empty" ).id;
-        here.partial_con_set( tri_window, pc );
+        ccb::domains::maps::partial_con_set( here,  tri_window, pc );
         run_activities( u, build.time * 10 );
         REQUIRE( here.ter( tri_window ) == ter_t_window_boarded_noglass );
     }
 
     SECTION( "1-step construction activity with mismatched partial" ) {
         u.setpos( here, tripoint_bub_ms::zero );
-        here.build_map_cache( u.posz() );
+        ccb::domains::maps::build_map_cache( here,  u.posz() );
         tripoint_bub_ms const tri_window( tripoint::south );
         construction const build =
             setup_testcase( u, "test_constr_window_boarded", tri_window, tripoint_bub_ms() );
         ter_id const ter_pre = here.ter( tri_window );
         partial_con pc;
         pc.id = get_construction( "test_constr_door" ).id;
-        here.partial_con_set( tri_window, pc );
+        ccb::domains::maps::partial_con_set( here,  tri_window, pc );
         run_activities( u, build.time * 10 );
         REQUIRE( here.ter( tri_window ) == ter_pre );
     }
@@ -283,7 +285,7 @@ void run_test_case( Character &u )
     SECTION( "visible but unreachable construction" ) {
         u.setpos( here, tripoint_bub_ms::zero );
         u.mind().path_settings->bash_strength = {};
-        here.build_map_cache( u.posz() );
+        ccb::domains::maps::build_map_cache( here,  u.posz() );
         tripoint_bub_ms const tri_window = { 0, 5, 0 };
         for( tripoint_bub_ms const &it : here.points_in_radius( tri_window, 1 ) ) {
             here.ter_set( it, ter_t_metal_grate_window );
@@ -301,7 +303,7 @@ void run_test_case( Character &u )
 
     SECTION( "multiple-step construction activity with fetch required" ) {
         u.setpos( here, tripoint_bub_ms::zero );
-        here.build_map_cache( u.posz() );
+        ccb::domains::maps::build_map_cache( here,  u.posz() );
         tripoint_bub_ms const tri_door( tripoint::south );
         construction const build =
             setup_testcase( u, "test_constr_door_peep", tri_door, { 0, pickup_range * 2 + 1, 0 } );
@@ -311,7 +313,7 @@ void run_test_case( Character &u )
 
     SECTION( "multiple-step construction activity with prereq from a different group" ) {
         u.setpos( here, tripoint_bub_ms::zero );
-        here.build_map_cache( u.posz() );
+        ccb::domains::maps::build_map_cache( here,  u.posz() );
         tripoint_bub_ms const tri_door( tripoint::south );
         construction const build =
             setup_testcase( u, "test_constr_palisade_gate", tri_door, tripoint_bub_ms( tripoint::south_east ) );
@@ -321,11 +323,11 @@ void run_test_case( Character &u )
 
     SECTION( "multiple-step construction activity with partial of a recursive prerequisite" ) {
         u.setpos( here, tripoint_bub_ms::zero );
-        here.build_map_cache( u.posz() );
+        ccb::domains::maps::build_map_cache( here,  u.posz() );
         tripoint_bub_ms const tri_door( tripoint::south );
         partial_con pc;
         pc.id = get_construction( "test_constr_pit_shallow" ).id;
-        here.partial_con_set( tri_door, pc );
+        ccb::domains::maps::partial_con_set( here,  tri_door, pc );
         construction const build =
             setup_testcase( u, "test_constr_palisade_gate", tri_door, tripoint_bub_ms( tripoint::south_east ) );
         run_activities( u, build.time * 200 );

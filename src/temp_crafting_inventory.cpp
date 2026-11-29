@@ -35,6 +35,9 @@
 #include "weather.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 class vehicle;
 
@@ -289,7 +292,7 @@ void temp_crafting_inventory::form_from_map( map *here, const tripoint_bub_ms &o
     // Populate a grid of spots that can be reached
     // If we need a clear path we care about the reachability of points
     if( clear_path ) {
-        const std::vector<tripoint_bub_ms> &reachable_pts = here->reachable_item_points( origin, range, 1,
+        const std::vector<tripoint_bub_ms> &reachable_pts = ccb::domains::maps::reachable_item_points( *(here),  origin, range, 1,
                 100 );
         form_from_map( *here, reachable_pts, pl );
     } else {
@@ -365,7 +368,7 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
                 }
             }
         }
-        if( m.accessible_items( p ) ) {
+        if( ccb::domains::maps::accessible_items( m,  p ) ) {
             map_stack items_here = m.i_at( p );
             for( item &i : items_here ) {
                 // if it's *the* player requesting this from from map inventory
@@ -388,7 +391,7 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
             }
         }
         // Kludges for now!
-        if( m.has_nearby_fire( p, 0 ) ) {
+        if( ccb::domains::maps::has_nearby_fire( m,  p, 0 ) ) {
             item &fire = add_pseudo_item( itype_fire );
             fire.charges = 1;
         }
@@ -396,7 +399,7 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
         // several of its tiles are reachable from the crafting position.
         const tripoint_abs_ms abs_p = m.get_abs( p );
         if( finite_liquid_tiles_seen.count( abs_p ) == 0 ) {
-            item water = m.liquid_from( p );
+            item water = ccb::domains::maps::liquid_from( m,  p );
             if( water.is_null() ) {
                 std::vector<tripoint_abs_ms> body_tiles;
                 item finite = finite_water::finite_liquid_from( abs_p, &body_tiles );

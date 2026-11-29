@@ -50,6 +50,7 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "weather_type.h"
+#include "domains/map/map_world_ops.h"
 
 static const furn_str_id furn_f_crate_o( "f_crate_o" );
 static const furn_str_id furn_f_safe_c( "f_safe_c" );
@@ -329,7 +330,7 @@ void close_tile_activity_actor::finish( player_activity &act, Character &who )
         veh->close( here, closing_part );
     } else if( close_success == close_tile_result::CLOSE_DOOR ) {
 
-        const std::string door_name = here.obstacle_name( closep );
+        const std::string door_name = ccb::domains::maps::obstacle_name( here,  closep );
         who.add_msg_if_player( _( "You close the %s." ), door_name );
         here.close_door( closep, inside, false );
         // push items if necessary

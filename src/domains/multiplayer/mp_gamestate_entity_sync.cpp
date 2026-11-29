@@ -57,6 +57,7 @@
 #include "type_id.h"
 
 #include "mtype.h"
+#include "domains/map/map_world_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -66,7 +67,7 @@ using namespace cata_mp;
 using namespace ccb::internal::mp_split;
 static std::string mp_partial_con_sig( const tripoint_bub_ms &bub )
 {
-    const partial_con *pc = get_map().partial_con_at( bub );
+    const partial_con *pc = ccb::domains::maps::partial_con_at( get_map(),  bub );
     if( !pc ) {
         return std::string();
     }
@@ -79,7 +80,7 @@ static std::string mp_partial_con_sig( const tripoint_bub_ms &bub )
 // exists (partial_con_at != nullptr) before calling.
 static std::string mp_partial_con_obj_json( const tripoint_bub_ms &bub )
 {
-    const partial_con *pc = get_map().partial_con_at( bub );
+    const partial_con *pc = ccb::domains::maps::partial_con_at( get_map(),  bub );
     std::string comp_json = "[";
     bool cfirst = true;
     for( const item &it : pc->components ) {
@@ -169,13 +170,13 @@ std::string build_tile_changes( remote_player_session &recipient,
             const std::string trap_sig = ( tr.is_null() || is_builtin ) ? "" : tr.id.str();
 
             // Graffiti.
-            const std::string graffiti_sig = m.has_graffiti_at( bub ) ? m.graffiti_at( bub ) : "";
+            const std::string graffiti_sig = ccb::domains::maps::has_graffiti_at( m,  bub ) ? ccb::domains::maps::graffiti_at( m,  bub ) : "";
 
             // Partial construction (in-progress build site).  Its counter changes
             // every turn during a build, so it must enter the diff or the build
             // tile would be skipped once ter/furn/items settle.
             const std::string partial_con_sig = mp_partial_con_sig( bub );
-            const bool has_pc = m.partial_con_at( bub ) != nullptr;
+            const bool has_pc = ccb::domains::maps::partial_con_at( m,  bub ) != nullptr;
 
             auto &baseline = recipient.replication.tile_baseline[abs];
             if( baseline.ter == ter_str && baseline.furn == furn_str &&

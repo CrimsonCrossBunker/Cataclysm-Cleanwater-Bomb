@@ -5,33 +5,33 @@ static const ter_str_id ter_t_open_air( "t_open_air" );
 static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
 
 
-void map::shift_traps( const point_rel_sm &shift )
+void ccb::domains::maps::shift_traps( map &map_self,  const point_rel_sm &shift )
 {
     // Offset needs to have sign opposite to shift direction
     const tripoint_rel_ms offset( -shift.x() * SEEX, -shift.y() * SEEY, 0 );
-    for( auto iter = field_furn_locs.begin(); iter != field_furn_locs.end(); ) {
+    for( auto iter = map_self.indices().field_furn_locs.begin(); iter != map_self.indices().field_furn_locs.end(); ) {
         tripoint_bub_ms &pos = *iter;
         pos += offset;
-        if( inbounds( pos ) ) {
+        if( map_self.inbounds( pos ) ) {
             ++iter;
         } else {
-            iter = field_furn_locs.erase( iter );
+            iter = map_self.indices().field_furn_locs.erase( iter );
         }
     }
-    for( auto iter = field_ter_locs.begin(); iter != field_ter_locs.end(); ) {
+    for( auto iter = map_self.indices().field_ter_locs.begin(); iter != map_self.indices().field_ter_locs.end(); ) {
         tripoint_bub_ms &pos = *iter;
         pos += offset;
-        if( inbounds( pos ) ) {
+        if( map_self.inbounds( pos ) ) {
             ++iter;
         } else {
-            iter = field_ter_locs.erase( iter );
+            iter = map_self.indices().field_ter_locs.erase( iter );
         }
     }
-    for( auto &traps : traplocs ) {
+    for( auto &traps : map_self.indices().traplocs ) {
         for( auto iter = traps.begin(); iter != traps.end(); ) {
             tripoint_bub_ms &pos = *iter;
             pos += offset;
-            if( inbounds( pos ) ) {
+            if( map_self.inbounds( pos ) ) {
                 ++iter;
             } else {
                 // Theoretical enhancement: if this is not the last entry of the vector,
@@ -76,7 +76,7 @@ shift_bitset_cache<MAPSIZE_X, SEEX>( std::bitset<MAPSIZE_X *MAPSIZE_X> &cache,
 
 void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
 {
-    if( !zlevels ) {
+    if( !grid_view_.zlevels() ) {
         debugmsg( "map::shift called from map that doesn't support Z levels" );
         return;
     }
@@ -97,11 +97,11 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
     const int zmin = -OVERMAP_DEPTH;
     const int zmax = OVERMAP_HEIGHT;
 
-    const int x_start = sp.x() >= 0 ? 0 : my_MAPSIZE - 1;
-    const int x_stop = sp.x() >= 0 ? my_MAPSIZE : -1;
+    const int x_start = sp.x() >= 0 ? 0 : grid_view_.mapsize() - 1;
+    const int x_stop = sp.x() >= 0 ? grid_view_.mapsize() : -1;
     const int x_step = sp.x() >= 0 ? 1 : -1;
-    const int y_start = sp.y() >= 0 ? 0 : my_MAPSIZE - 1;
-    const int y_stop = sp.y() >= 0 ? my_MAPSIZE : -1;
+    const int y_start = sp.y() >= 0 ? 0 : grid_view_.mapsize() - 1;
+    const int y_stop = sp.y() >= 0 ? grid_view_.mapsize() : -1;
     const int y_step = sp.y() >= 0 ? 1 : -1;
 
     // Have to run on_unload before changing the abs_sub for the map.
@@ -133,7 +133,7 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
         g->shift_destination_preview( { -sp.x() * SEEX, -sp.y() * SEEY } );
     }
 
-    shift_traps( sp );
+    ccb::domains::maps::shift_traps( *this,  sp );
 
     for( int gridz = zmin; gridz <= zmax; gridz++ ) {
         level_cache *cache = get_cache_lazy( gridz );
@@ -148,13 +148,13 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
     // Shift the map sx submaps to the right and sy submaps down.
     // sx and sy should never be bigger than +/-1.
     // absx and absy are our position in the world, for saving/loading purposes.
-    clear_vehicle_level_caches();
+    ccb::domains::maps::clear_vehicle_level_caches( *this );
 
     for( int gridz = zmin; gridz <= zmax; gridz++ ) {
         // Clear vehicle list and rebuild after shift
         // mlangsdorf 2020 - this is kind of insane, building the cache is not free, why are
         // we doing this?
-        clear_vehicle_list( gridz );
+        ccb::domains::maps::clear_vehicle_list( *this,  gridz );
         level_cache *cache = get_cache_lazy( gridz );
         if( cache ) {
             shift_bitset_cache<MAPSIZE_X, SEEX>( cache->map_memory_cache_dec, sp );
@@ -174,7 +174,7 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
                         debugmsg( "Tried to update vehicle list at %s but the submap is not loaded", grid.to_string() );
                         continue;
                     }
-                    update_vehicle_list( cur_submap, gridz );
+                    ccb::domains::maps::update_vehicle_list( *this,  cur_submap, gridz );
                 }
             } else {
                 loadn( { gridx, gridy }, true, regions );
@@ -186,7 +186,7 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
         }
     }
 
-    rebuild_vehicle_level_caches();
+    ccb::domains::maps::rebuild_vehicle_level_caches( *this );
 
     if( !support_cache_dirty.empty() ) {
         std::set<tripoint_bub_ms> old_cache = std::move( support_cache_dirty );
@@ -208,9 +208,9 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
 }
 
 
-void map::vertical_shift( const int newz )
+void ccb::domains::maps::vertical_shift( map &map_self,  const int newz )
 {
-    if( !zlevels ) {
+    if( !map_self.supports_zlevels() ) {
         debugmsg( "Called map::vertical_shift in a non-z-level world" );
         return;
     }
@@ -221,8 +221,8 @@ void map::vertical_shift( const int newz )
         return;
     }
 
-    tripoint_abs_sm trp = get_abs_sub();
-    set_abs_sub( tripoint_abs_sm( trp.xy(), newz ) );
+    tripoint_abs_sm trp = map_self.get_abs_sub();
+    map_self.set_abs_sub( tripoint_abs_sm( trp.xy(), newz ) );
 
     // TODO: Remove the function when it's safe
 }
@@ -233,14 +233,14 @@ void map::index_submap_location( const submap &sm, const point_sm_ms &local,
 {
     const ter_t &ter = sm.get_ter( local ).obj();
     if( !sm.get_furn( local )->emissions.empty() ) {
-        field_furn_locs.push_back( p );
+        indices_.field_furn_locs.push_back( p );
     }
     if( !ter.emissions.empty() ) {
-        field_ter_locs.push_back( p );
+        indices_.field_ter_locs.push_back( p );
     }
     const trap_id tr = ter.trap == tr_null ? sm.get_trap( local ) : ter.trap;
     if( tr != tr_null ) {
-        traplocs[tr.to_i()].push_back( p );
+        indices_.traplocs[tr.to_i()].push_back( p );
     }
 }
 
@@ -278,8 +278,8 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
     const bool do_funnels = grid.z() >= 0;
 
     // check spoiled stuff, and fill up funnels while we're at it
-    process_items_in_vehicles( *tmpsub );
-    process_items_in_submap( *tmpsub, grid );
+    ccb::domains::maps::process_items_in_vehicles( *this,  *tmpsub );
+    ccb::domains::maps::process_items_in_submap( *this,  *tmpsub, grid );
     explosion_handler::process_explosions();
     for( int x = 0; x < SEEX; x++ ) {
         for( int y = 0; y < SEEY; y++ ) {
@@ -290,21 +290,21 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
             const furn_t &furn = *this->furn( pnt );
 
             if( do_funnels ) {
-                fill_funnels( pnt, tmpsub->last_touched );
+                ccb::domains::maps::fill_funnels( *this,  pnt, tmpsub->last_touched );
             }
 
             if( furn.has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
-                grow_plant( pnt );
+                ccb::domains::maps::grow_plant( *this,  pnt );
             }
-            grow_terrain_plant( pnt );
+            ccb::domains::maps::grow_terrain_plant( *this,  pnt );
 
-            restock_fruits( pnt, time_since_last_actualize );
+            ccb::domains::maps::restock_fruits( *this,  pnt, time_since_last_actualize );
 
-            produce_sap( pnt, time_since_last_actualize );
+            ccb::domains::maps::produce_sap( *this,  pnt, time_since_last_actualize );
 
-            rad_scorch( pnt, time_since_last_actualize );
+            ccb::domains::maps::rad_scorch( *this,  pnt, time_since_last_actualize );
 
-            decay_cosmetic_fields( pnt, time_since_last_actualize );
+            ccb::domains::maps::decay_cosmetic_fields( *this,  pnt, time_since_last_actualize );
         }
     }
 
@@ -313,14 +313,14 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
 }
 
 
-void map::add_tree_tops( const tripoint_rel_sm &grid )
+void ccb::domains::maps::add_tree_tops( map &map_self,  const tripoint_rel_sm &grid )
 {
-    if( !zlevels ) {
+    if( !map_self.supports_zlevels() ) {
         // Can't add things on the level above when the map doesn't contain that level.
         return;
     }
 
-    submap *const sub_here = get_submap_at_grid( grid );
+    submap *const sub_here = map_self.get_submap_at_grid( grid );
     if( sub_here == nullptr ) {
         debugmsg( "Tried to add tree tops on null submap on %d,%d,%d",
                   grid.x(), grid.y(), grid.z() );
@@ -329,7 +329,7 @@ void map::add_tree_tops( const tripoint_rel_sm &grid )
 
     bool check_tree_tops = grid.z() > -OVERMAP_DEPTH;
 
-    submap *const sub_below = check_tree_tops ? get_submap_at_grid( grid + tripoint_rel_sm::below ) :
+    submap *const sub_below = check_tree_tops ? map_self.get_submap_at_grid( grid + tripoint_rel_sm::below ) :
                               nullptr;
 
     if( check_tree_tops && sub_below == nullptr ) {
@@ -396,8 +396,8 @@ void map::on_unload( const tripoint_rel_sm &loc )
         for( const point_rel_sm &offset : offsets ) {
             tripoint_rel_sm submap_offset = sm_origin + offset;
             // Is there a better option than this manual check?
-            if( submap_offset.x() < 0 || submap_offset.x() >= my_MAPSIZE ||
-                submap_offset.y() < 0 || submap_offset.y() >= my_MAPSIZE ||
+            if( submap_offset.x() < 0 || submap_offset.x() >= grid_view_.mapsize() ||
+                submap_offset.y() < 0 || submap_offset.y() >= grid_view_.mapsize() ||
                 submap_offset.z() < -OVERMAP_DEPTH || submap_offset.z() > OVERMAP_HEIGHT ) {
                 continue;
             }

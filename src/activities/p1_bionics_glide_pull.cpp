@@ -59,6 +59,8 @@
 #include "weather_type.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const activity_id ACT_GLIDE( "ACT_GLIDE" );
 static const bionic_id bio_painkiller( "bio_painkiller" );
@@ -117,7 +119,7 @@ void bionic_operation_activity_actor::do_turn( player_activity &act, Character &
     time_duration time_left = time_duration::from_moves( act.moves_left );
 
     if( autodoc && here.inbounds( who.pos_bub( here ) ) ) {
-        const std::list<tripoint_bub_ms> autodocs = here.find_furnitures_with_flag_in_radius(
+        const std::list<tripoint_bub_ms> autodocs = ccb::domains::maps::find_furnitures_with_flag_in_radius( here, 
                 actor_pos, 1,
                 ter_furn_flag::TFLAG_AUTODOC );
 
@@ -315,7 +317,7 @@ void bionic_operation_activity_actor::finish( player_activity &act, Character &w
         if( result > 0 ) {
             add_msg( m_good,
                      _( "The Autodoc returns to its resting position after successfully performing the operation." ) );
-            const std::list<tripoint_bub_ms> autodocs = here.find_furnitures_with_flag_in_radius(
+            const std::list<tripoint_bub_ms> autodocs = ccb::domains::maps::find_furnitures_with_flag_in_radius( here, 
                     actor_pos, 1, ter_furn_flag::TFLAG_AUTODOC );
             sounds::sound( autodocs.front(), 10, sounds::sound_t::music,
                            _( "a short upbeat jingle: \"Operation successful\"" ), true,
@@ -324,7 +326,7 @@ void bionic_operation_activity_actor::finish( player_activity &act, Character &w
         } else {
             add_msg( m_bad,
                      _( "The Autodoc jerks back to its resting position after failing the operation." ) );
-            const std::list<tripoint_bub_ms> autodocs = here.find_furnitures_with_flag_in_radius(
+            const std::list<tripoint_bub_ms> autodocs = ccb::domains::maps::find_furnitures_with_flag_in_radius( here, 
                     actor_pos, 1, ter_furn_flag::TFLAG_AUTODOC );
             sounds::sound( autodocs.front(), 10, sounds::sound_t::music,
                            _( "a sad beeping noise: \"Operation failed\"" ), true,
@@ -440,7 +442,7 @@ void glide_activity_actor::start( player_activity &act, Character &who )
     const tripoint_bub_ms current = who.pos_bub( here );
     const tripoint_bub_ms target = here.get_bub( entry );
     if( target.z() != current.z() || square_dist( target.xy(), current.xy() ) != 1 ||
-        !here.is_open_air( target ) || !here.valid_move( current, target, false, true ) ||
+        !ccb::domains::maps::is_open_air( here,  target ) || !ccb::domains::maps::valid_move( here,  current, target, false, true ) ||
         get_creature_tracker().creature_at( target ) ) {
         act.set_to_null();
         return;
@@ -474,8 +476,8 @@ void glide_activity_actor::start( player_activity &act, Character &who )
         return;
     }
     if( who.pos_abs() != origin || !here.inbounds( entry ) ||
-        !here.is_open_air( here.get_bub( entry ) ) ||
-        !here.valid_move( who.pos_bub( here ), here.get_bub( entry ), false, true ) ||
+        !ccb::domains::maps::is_open_air( here,  here.get_bub( entry ) ) ||
+        !ccb::domains::maps::valid_move( here,  who.pos_bub( here ), here.get_bub( entry ), false, true ) ||
         get_creature_tracker().creature_at( entry ) ) {
         finish_gliding( act, who );
         return;
@@ -517,7 +519,7 @@ void glide_activity_actor::do_turn( player_activity &act, Character &who )
     const tripoint_abs_ms newpos = origin + headings[jump_direction];
     map &here = get_map();
     tripoint_bub_ms checknewpos = here.get_bub( newpos );
-    if( !here.is_open_air( who.pos_bub( here ) ) ) {
+    if( !ccb::domains::maps::is_open_air( here,  who.pos_bub( here ) ) ) {
         who.add_msg_player_or_npc( m_good, _( "You come to a gentle landing." ),
                                    _( "<npcname> comes to a gentle landing." ) );
         finish_gliding( act, who );
@@ -589,8 +591,8 @@ void glide_activity_actor::do_turn( player_activity &act, Character &who )
     if( descend ) {
         // Airborne descent is one vertical step, never a search for nearby stairs.
         const tripoint_bub_ms below = who.pos_bub( here ) + tripoint::below;
-        if( here.is_open_air( who.pos_bub( here ) ) && here.inbounds( below ) &&
-            here.valid_move( who.pos_bub( here ), below, false, true ) ) {
+        if( ccb::domains::maps::is_open_air( here,  who.pos_bub( here ) ) && here.inbounds( below ) &&
+            ccb::domains::maps::valid_move( here,  who.pos_bub( here ), below, false, true ) ) {
             const tripoint_abs_ms below_position = here.get_abs( below );
             g->vertical_move( who, -1, true, false );
             if( !still_current() ) {

@@ -46,7 +46,7 @@ void memorize_terrain_at( map &here, avatar &you, const tripoint_bub_ms &p,
     const std::bitset<NUM_TERCONN> &connect_group = t.obj().connect_to_groups;
     // Connecting terrain must still learn newly visible neighbours.  Other
     // clean terrain cannot write memory, so its orientation work is unused.
-    if( connect_group.none() && !here.memory_cache_ter_is_dirty( p ) ) {
+    if( connect_group.none() && !ccb::domains::maps::memory_cache_ter_is_dirty( here,  p ) ) {
         return;
     }
     const std::string &tname = t.id().str();
@@ -54,13 +54,13 @@ void memorize_terrain_at( map &here, avatar &you, const tripoint_bub_ms &p,
     int rotation = 0;
     const std::bitset<NUM_TERCONN> &rotate_group = t.obj().rotate_to_groups;
     if( connect_group.any() ) {
-        map::get_connect_values( p, subtile, rotation, connect_group, rotate_group, {} );
+        ccb::domains::maps::get_connect_values( p, subtile, rotation, connect_group, rotate_group, {} );
         // re-memorize previously seen terrain in case new connections have been seen
-        here.memory_cache_ter_set_dirty( p, true );
+        ccb::domains::maps::memory_cache_ter_set_dirty( here,  p, true );
     } else {
-        map::get_terrain_orientation( p, rotation, subtile, {}, invisible, rotate_group );
+        ccb::domains::maps::get_terrain_orientation( p, rotation, subtile, {}, invisible, rotate_group );
     }
-    if( here.memory_cache_ter_is_dirty( p ) ) {
+    if( ccb::domains::maps::memory_cache_ter_is_dirty( here,  p ) ) {
         you.memorize_terrain( here.get_abs( p ), tname, subtile, rotation );
     }
 }
@@ -83,13 +83,13 @@ void memorize_furniture_at( map &here, avatar &you, const tripoint_bub_ms &p,
     const std::bitset<NUM_TERCONN> &connect_group = f.obj().connect_to_groups;
     const std::bitset<NUM_TERCONN> &rotate_group = f.obj().rotate_to_groups;
     if( connect_group.any() ) {
-        map::get_furn_connect_values( p, subtile, rotation, connect_group, rotate_group, {} );
+        ccb::domains::maps::get_furn_connect_values( p, subtile, rotation, connect_group, rotate_group, {} );
     } else {
-        map::get_tile_values_with_ter( p, f.to_i(), neighborhood, subtile, rotation, rotate_group );
+        ccb::domains::maps::get_tile_values_with_ter( p, f.to_i(), neighborhood, subtile, rotation, rotate_group );
     }
     const std::string &fname = f.id().str();
     if( !( you.get_grab_type() == object_type::FURNITURE && p == you.pos_bub() + you.body_state().grab_point )
-        && here.memory_cache_dec_is_dirty( p ) ) {
+        && ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ) {
         you.memorize_decoration( here.get_abs( p ), fname, subtile, rotation );
     }
 }
@@ -109,8 +109,8 @@ void memorize_trap_at( map &here, avatar &you, const tripoint_bub_ms &p,
     };
     int subtile = 0;
     int rotation = 0;
-    map::get_tile_values( tr.loadid.to_i(), neighborhood, subtile, rotation, 0 );
-    if( here.memory_cache_dec_is_dirty( p ) ) {
+    ccb::domains::maps::get_tile_values( tr.loadid.to_i(), neighborhood, subtile, rotation, 0 );
+    if( ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ) {
         you.memorize_decoration( here.get_abs( p ), tr.loadid.id().str(), subtile, rotation );
     }
 }
@@ -118,8 +118,8 @@ void memorize_trap_at( map &here, avatar &you, const tripoint_bub_ms &p,
 void memorize_part_con_at( map &here, avatar &you, const tripoint_bub_ms &p,
                            const std::array<bool, 5> &invisible )
 {
-    if( here.partial_con_at( p ) != nullptr && !invisible[0] ) {
-        if( here.memory_cache_dec_is_dirty( p ) ) {
+    if( ccb::domains::maps::partial_con_at( here,  p ) != nullptr && !invisible[0] ) {
+        if( ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ) {
             you.memorize_decoration( here.get_abs( p ), tr_unfinished_construction.str(), 0, 0 );
         }
     }
@@ -142,7 +142,7 @@ void memorize_vpart_at( map &here, avatar &you, const tripoint_bub_ms &p,
     if( !veh.forward_velocity() && !veh.player_in_control( here, you )
         && !( you.get_grab_type() == object_type::VEHICLE
               && veh.get_points().count( ( you.pos_abs() + you.body_state().grab_point ) ) )
-        && here.memory_cache_dec_is_dirty( p ) ) {
+        && ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ) {
         you.memorize_decoration( here.get_abs( p ), vd.get_tileset_id(), subtile, rotation );
     }
 }

@@ -1,6 +1,7 @@
 #include "mon_internal.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_stab( "stab" );
@@ -29,7 +30,7 @@ bool mattack::nurse_check_up( monster *z )
     Creature *target = nullptr;
     tripoint_bub_ms tmp_pos( z->pos_bub() + point( 12, 12 ) );
     map &here = get_map();
-    for( Creature *critter : here.get_creatures_in_radius( z->pos_bub(), 6 ) ) {
+    for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here,  z->pos_bub(), 6 ) ) {
         if( !critter->capabilities().is_monster_archetype() && z->sees( here, *critter ) &&
             here.clear_path( z->pos_bub(), critter->pos_bub(), 10, 0,
                              100 ) ) { // no need to scan players we can't reach
@@ -78,7 +79,7 @@ bool mattack::nurse_assist( monster *z )
     bool found_target = false;
     Character *target = nullptr;
     tripoint_bub_ms tmp_pos( z->pos_bub() + point( 12, 12 ) );
-    for( Creature *critter : here.get_creatures_in_radius( z->pos_bub(), 6 ) ) {
+    for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here,  z->pos_bub(), 6 ) ) {
         Character *tmp_player = dynamic_cast<Character *>( critter );
         // No need to scan players we can't reach
         if( tmp_player != nullptr && z->sees( here, *tmp_player ) &&
@@ -134,7 +135,7 @@ bool mattack::nurse_operate( monster *z )
     bool found_target = false;
     Character *target = nullptr;
     tripoint_bub_ms tmp_pos( z->pos_bub() + point( 12, 12 ) );
-    for( Creature *critter : here.get_creatures_in_radius( z->pos_bub(), 6 ) ) {
+    for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here,  z->pos_bub(), 6 ) ) {
         Character *tmp_player = dynamic_cast< Character *>( critter );
         // No need to scan players we can't reach
         if( tmp_player != nullptr && z->sees( here, *tmp_player ) &&
@@ -163,7 +164,7 @@ bool mattack::nurse_operate( monster *z )
 
         z->friendly = 0;
         z->anger = 100;
-        std::list<tripoint_bub_ms> couch_pos = here.find_furnitures_with_flag_in_radius( z->pos_bub(), 10,
+        std::list<tripoint_bub_ms> couch_pos = ccb::domains::maps::find_furnitures_with_flag_in_radius( here,  z->pos_bub(), 10,
             ter_furn_flag::TFLAG_AUTODOC_COUCH );
 
         if( couch_pos.empty() ) {
@@ -176,7 +177,7 @@ bool mattack::nurse_operate( monster *z )
 
         // Check if target is already grabbed by something else
         if( target->has_effect( effect_grabbed ) ) {
-            for( Creature *critter : here.get_creatures_in_radius( target->pos_bub(), 1 ) ) {
+            for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here,  target->pos_bub(), 1 ) ) {
                 monster *mon = dynamic_cast<monster *>( critter );
                 if( mon != nullptr && mon != z ) {
                     if( mon->type->id != mon_nursebot_defective ) {

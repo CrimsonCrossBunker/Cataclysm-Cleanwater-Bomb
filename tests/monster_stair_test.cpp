@@ -14,6 +14,7 @@
 #include "monster.h"
 #include "point.h"
 #include "type_id.h"
+#include "domains/map/map_vision_ops.h"
 
 static const mtype_id mon_bear( "mon_bear" );
 static const mtype_id mon_beaver( "mon_beaver" );
@@ -109,7 +110,7 @@ static void setup_towers( map &here, const ter_str_id &up_ter, const ter_str_id 
     }
     for( int z = 0; z <= 2; ++z ) {
         here.invalidate_map_cache( z );
-        here.build_map_cache( z, true );
+        ccb::domains::maps::build_map_cache( here,  z, true );
     }
 }
 
@@ -262,7 +263,7 @@ static void build_two_stair_tower( map &here, const point_bub_ms &origin )
     }
     for( int z = 0; z <= 2; ++z ) {
         here.invalidate_map_cache( z );
-        here.build_map_cache( z, true );
+        ccb::domains::maps::build_map_cache( here,  z, true );
     }
 }
 

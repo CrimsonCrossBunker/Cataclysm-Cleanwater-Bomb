@@ -38,6 +38,8 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const efftype_id effect_all_fours( "all_fours" );
 static const efftype_id effect_eff_mind_seeing_bonus_10( "eff_mind_seeing_bonus_10" );
@@ -156,7 +158,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
 {
     const Character *ch = critter.as_character();
 
-    const tripoint_bub_ms pos = here.observer_position( *this );
+    const tripoint_bub_ms pos = ccb::domains::maps::observer_position( here,  *this );
     const tripoint_bub_ms critter_pos = critter.pos_bub( here );
 
     // Creatures always see themselves (simplifies drawing).
@@ -164,7 +166,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
         return true;
     }
 
-    if( std::abs( pos.z() - critter.posz() ) > here.observer_z_range( *this ) ) {
+    if( std::abs( pos.z() - critter.posz() ) > ccb::domains::maps::observer_z_range( here,  *this ) ) {
         return false;
     }
 
@@ -214,7 +216,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
 
     // Creature has stumbled into an invisible player and is now aware of them
     if( has_effect( effect_stumbled_into_invisible ) &&
-        here.has_field_at( critter_pos, field_fd_last_known ) && critter.capabilities().requires_prompts ) {
+        ccb::domains::maps::has_field_at( here,  critter_pos, field_fd_last_known ) && critter.capabilities().requires_prompts ) {
         return true;
     }
 
@@ -288,8 +290,8 @@ bool Creature::sees( const map &here, const Creature &critter ) const
     if( ch != nullptr ) {
         if( ch->is_crouching() || ch->has_effect( effect_all_fours ) || ch->is_prone() ||
             pos.z() != critter.posz() ) {
-            const int coverage = std::max( here.obstacle_coverage( pos, critter_pos ),
-                                           here.ledge_coverage( *this, critter_pos ) );
+            const int coverage = std::max( ccb::domains::maps::obstacle_coverage( here,  pos, critter_pos ),
+                                           ccb::domains::maps::ledge_coverage( here,  *this, critter_pos ) );
             if( coverage < 30 ) {
                 return visible( ch );
             }
@@ -334,8 +336,8 @@ bool Creature::sees( const map &here, const Creature &critter ) const
 bool Creature::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
                      int range_mod ) const
 {
-    const tripoint_bub_ms pos = here.observer_position( *this );
-    if( std::abs( pos.z() - t.z() ) > here.observer_z_range( *this ) ) {
+    const tripoint_bub_ms pos = ccb::domains::maps::observer_position( here,  *this );
+    if( std::abs( pos.z() - t.z() ) > ccb::domains::maps::observer_z_range( here,  *this ) ) {
         return false;
     }
     const int range_cur = sight_range( here.ambient_light_at( t ) );

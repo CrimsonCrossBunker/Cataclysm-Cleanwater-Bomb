@@ -3,6 +3,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const itype_id itype_lsd( "lsd" );
 static const itype_id itype_thorazine( "thorazine" );
@@ -19,7 +21,7 @@ void npc::see_item_say_smth( const itype_id &object, const std::string &smth )
 {
     map &here = get_map();
     for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), 6 ) ) {
-        if( here.sees_some_items( p, *this ) && sees( here, p ) ) {
+        if( ccb::domains::maps::sees_some_items( here,  p, *this ) && sees( here, p ) ) {
             for( const item &it : here.i_at( p ) ) {
                 if( one_in( 100 ) && ( it.typeId() == object ) ) {
                     say( smth );
@@ -116,7 +118,7 @@ void npc::find_item()
             return;
         }
 
-        const auto &harvest = here.get_harvest_names( p );
+        const auto &harvest = ccb::domains::maps::get_harvest_names( here,  p );
         for( const auto &entry : harvest ) {
             if( item_name_whitelisted( entry ) ) {
                 wanted_name = entry;
@@ -158,7 +160,7 @@ void npc::find_item()
             }
         };
         bool can_see = false;
-        if( here.sees_some_items( p, *this ) && sees( here, p ) ) {
+        if( ccb::domains::maps::sees_some_items( here,  p, *this ) && sees( here, p ) ) {
             can_see = true;
             for( item &it : m_stack ) {
                 if( consider_item( it, p ) ) {
@@ -260,7 +262,7 @@ void npc::pick_up_item()
     const bool has_cargo = vp && !vp->has_feature( "LOCKED" );
 
     if( ( !here.has_items( wanted_item_pos ) && !has_cargo &&
-          !here.is_harvestable( wanted_item_pos ) && sees( here, wanted_item_pos ) ) ||
+          !ccb::domains::maps::is_harvestable( here,  wanted_item_pos ) && sees( here, wanted_item_pos ) ) ||
         ( is_player_ally() && g->check_zone( zone_type_NO_NPC_PICKUP, wanted_item_pos ) ) ) {
         // Items we wanted no longer exist and we can see it
         // Or player who is leading us doesn't want us to pick it up
@@ -318,8 +320,8 @@ void npc::pick_up_item()
 
     if( picked_up.empty() ) {
         // Last chance: plant harvest
-        if( here.is_harvestable( wanted_item_pos ) ) {
-            here.examine( *this, wanted_item_pos );
+        if( ccb::domains::maps::is_harvestable( here,  wanted_item_pos ) ) {
+            ccb::domains::maps::examine( here,  *this, wanted_item_pos );
             // Note: we didn't actually pick up anything, just spawned items
             // but we want the item picker to find new items
             fetching_item = false;

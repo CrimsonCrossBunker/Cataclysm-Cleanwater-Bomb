@@ -40,6 +40,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_items_ops.h"
 
 
 static const itype_id itype_9mm( "9mm" );
@@ -544,7 +545,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
             }
 
             GIVEN( "items are charges" ) {
-                const int num_charges = std::min( ccb::domains::items::charges_per_volume( i_9mm_ammo,  here.free_volume( pos ) ),
+                const int num_charges = std::min( ccb::domains::items::charges_per_volume( i_9mm_ammo,  ccb::domains::maps::free_volume( here,  pos ) ),
                                                   ccb::domains::items::charges_per_weight( i_9mm_ammo,  units::mass::max() ) );
                 i_9mm_ammo.charges = num_charges;
                 item &map_i_9mm_ammo = here.add_item_or_charges( pos, i_9mm_ammo );

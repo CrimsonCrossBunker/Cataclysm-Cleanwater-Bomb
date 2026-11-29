@@ -81,6 +81,9 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const flag_id json_flag_FILTHY( "FILTHY" );
 static const furn_str_id furn_f_coffin_c( "f_coffin_c" );
@@ -199,7 +202,7 @@ void construct::done_grave( const tripoint_bub_ms &p, Character &player_characte
                  _( "Unfortunately you don't have anything sharp to place an inscription on the grave." ) );
     }
 
-    here.destroy_furn( p, true );
+    ccb::domains::maps::destroy_furn( here,  p, true );
 }
 
 static vpart_id vpart_from_item( const itype_id &item_id )
@@ -234,14 +237,14 @@ void construct::complete_vehicle( const tripoint_bub_ms &p, const std::string &s
     const std::string name = selected_name.empty() ? _( "Car" ) : selected_name;
 
     map &here = get_map();
-    partial_con *pc = here.partial_con_at( p );
+    partial_con *pc = ccb::domains::maps::partial_con_at( here,  p );
     if( !pc ) {
         debugmsg( "constructing failed: can't find partial construction" );
         return;
     }
 
     const std::list<item> components = pc->components;
-    here.partial_con_remove( p );
+    ccb::domains::maps::partial_con_remove( here,  p );
 
     if( components.size() != 1 ) {
         debugmsg( "constructing failed: components size expected 1 actual %d", components.size() );
@@ -264,7 +267,7 @@ void construct::complete_vehicle( const tripoint_bub_ms &p, const std::string &s
 
     // Update the vehicle cache immediately,
     // or the vehicle will be invisible for the first couple of turns.
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
 }
 
 void construct::done_wiring( const tripoint_bub_ms &p, Character &who )
@@ -276,7 +279,7 @@ void construct::complete_wiring( const tripoint_bub_ms &p, Character &who,
                                  std::optional<bool> reveal )
 {
     map &here = get_map();
-    here.partial_con_remove( p );
+    ccb::domains::maps::partial_con_remove( here,  p );
 
     place_appliance( here, p, vpart_from_item( itype_wall_wiring ), who );
     if( reveal ? *reveal : ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
@@ -300,14 +303,14 @@ void construct::done_appliance( const tripoint_bub_ms &p, Character &who )
 {
     map &here = get_map();
 
-    partial_con *pc = here.partial_con_at( p );
+    partial_con *pc = ccb::domains::maps::partial_con_at( here,  p );
     if( !pc ) {
         debugmsg( "constructing failed: can't find partial construction" );
         return;
     }
 
     const std::list<item> components = pc->components;
-    here.partial_con_remove( p );
+    ccb::domains::maps::partial_con_remove( here,  p );
 
     if( components.size() != 1 ) {
         debugmsg( "constructing failed: components size expected 1 actual %d", components.size() );
@@ -375,7 +378,7 @@ void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_ch
         // furniture can't store dynamic data to disk. To prevent writing
         // mysteriously appearing for a sign later built here, remove the
         // writing from the submap.
-        here.delete_signage( p );
+        ccb::domains::maps::delete_signage( here,  p );
     } else {
         const ter_t &t = here.ter( p ).obj();
         if( !t.deconstruct ) {

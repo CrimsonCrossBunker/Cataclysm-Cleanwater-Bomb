@@ -1,5 +1,6 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_vision_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <character.h>
@@ -625,7 +626,7 @@ TEST_CASE( "lua_migrated_npc_nearby_and_service_conditions_match_native",
     } );
 
     avatar &player = get_avatar();
-    get_map().build_map_cache( player.pos_bub().z() );
+    ccb::domains::maps::build_map_cache( get_map(),  player.pos_bub().z() );
     npc &beta = spawn_npc( player.pos_bub().xy() + point::east, "thug" );
     npc &far_role = spawn_npc( player.pos_bub().xy() + point( 49, 0 ), "thug" );
     monster &monster_beta = spawn_test_monster(

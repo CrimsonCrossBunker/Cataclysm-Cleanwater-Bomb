@@ -57,6 +57,7 @@
 #include "mp_gamestate.h"
 #include "mp_world_session.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 #if defined(__ANDROID__)
     #include <jni.h>
@@ -260,7 +261,7 @@ input_context game::get_player_input( std::string &action )
                     const bool no_roof_above = here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, mapp + tripoint::above );
                     if( here.inbounds( mapp ) && here.is_outside( mapp ) &&
                         no_roof_above &&
-                        here.get_visibility( visibility_cache[mapp.x()][mapp.y()], cache ) ==
+                        ccb::domains::maps::get_visibility( here,  visibility_cache[mapp.x()][mapp.y()], cache ) ==
                         visibility_type::CLEAR &&
                         !creatures.creature_at( mapp, true ) ) {
                         // Suppress if a critter is there

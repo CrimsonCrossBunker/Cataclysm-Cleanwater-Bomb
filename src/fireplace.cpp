@@ -25,6 +25,8 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 namespace
 {
@@ -90,9 +92,9 @@ item_location find_fireplace_firestarter( Character &who, map &here, const tripo
     for( const item_location &candidate : who.all_items_loc() ) {
         consider( candidate );
     }
-    for( const tripoint_bub_ms &pos : here.reachable_item_points( who.pos_bub( here ),
+    for( const tripoint_bub_ms &pos : ccb::domains::maps::reachable_item_points( here,  who.pos_bub( here ),
             pickup_range, 1, 100 ) ) {
-        if( pos != tile && here.has_loaded_submap( pos ) && here.accessible_items( pos ) ) {
+        if( pos != tile && here.has_loaded_submap( pos ) && ccb::domains::maps::accessible_items( here,  pos ) ) {
             for( const item_location &candidate : here.items_with( pos, []( const item & it ) {
             return it.type->can_use( "firestarter" );
             } ) ) {
@@ -119,9 +121,9 @@ bool has_fireplace_quencher( Character &who, map &here, const tripoint_bub_ms &t
             return true;
         }
     }
-    for( const tripoint_bub_ms &pos : here.reachable_item_points( who.pos_bub( here ),
+    for( const tripoint_bub_ms &pos : ccb::domains::maps::reachable_item_points( here,  who.pos_bub( here ),
             pickup_range, 1, 100 ) ) {
-        if( pos == tile || !here.has_loaded_submap( pos ) || !here.accessible_items( pos ) ) {
+        if( pos == tile || !here.has_loaded_submap( pos ) || !ccb::domains::maps::accessible_items( here,  pos ) ) {
             continue;
         }
         for( const item_location &candidate : here.items_with( pos, can_bash ) ) {
@@ -186,7 +188,7 @@ bool execute_fireplace_selection( Character &who, map &here, const fireplace_sel
                                here.name( tile ) );
         return true;
     }
-    if( here.has_nearby_fire( tile, 0 ) ) {
+    if( ccb::domains::maps::has_nearby_fire( here,  tile, 0 ) ) {
         return false;
     }
     if( choice.action == fireplace_action::light_with_bionic ) {

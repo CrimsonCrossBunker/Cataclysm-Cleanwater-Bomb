@@ -41,6 +41,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 struct npc_autonomy_test_access {
     static npc_short_term_cache &cache( npc &actor ) {
@@ -1036,7 +1037,7 @@ TEST_CASE( "npc_autonomy_search_uses_last_observation_not_unseen_player_position
         here.ter_set( tripoint_bub_ms( 52, y, guy.posz() ), ter_id( "t_wall" ) );
     }
     here.invalidate_map_cache( guy.posz() );
-    here.build_map_cache( guy.posz() );
+    ccb::domains::maps::build_map_cache( here,  guy.posz() );
     REQUIRE_FALSE( guy.sees( here, get_avatar() ) );
     SECTION( "without an observation the follower waits rather than tracking through walls" ) {
         guy.last_player_seen_pos.reset();

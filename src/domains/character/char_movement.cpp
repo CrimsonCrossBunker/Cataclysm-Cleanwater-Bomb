@@ -146,6 +146,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 
 static const character_modifier_id
@@ -422,7 +424,7 @@ void Character::on_move( const tripoint_abs_ms &old_pos )
     if( this->posz() != old_pos.z() ) {
         // Make sure caches are rebuilt in a timely manner to ensure companions aren't
         // caught in the "dark" because the caches aren't updated on their next move.
-        get_map().build_map_cache( this->posz() );
+        ccb::domains::maps::build_map_cache( get_map(),  this->posz() );
     }
     // In case we've moved out of range of lifting assist.
     if( inventory_.using_lifting_assist ) {
@@ -715,11 +717,11 @@ bool ccb::domains::character::can_glide( const Character &char_self )
 int ccb::domains::character::climbing_cost( const Character & /*char_self*/, const tripoint_bub_ms &from, const tripoint_bub_ms &to )
 {
     map &here = get_map();
-    if( !here.valid_move( from, to, false, true ) ) {
+    if( !ccb::domains::maps::valid_move( here,  from, to, false, true ) ) {
         return 0;
     }
 
-    const int diff = here.climb_difficulty( from );
+    const int diff = ccb::domains::maps::climb_difficulty( here,  from );
 
     if( diff > 5 ) {
         return 0;

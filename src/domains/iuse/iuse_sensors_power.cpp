@@ -149,6 +149,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 static const efftype_id effect_docile( "docile" );
@@ -213,7 +214,7 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
         }
         case 1:
             p->add_msg_if_player( m_info, _( "The ground's radiation level: %d mSv/h" ),
-                                  here.get_radiation( p->pos_bub() ) );
+                                  ccb::domains::maps::get_radiation( here,  p->pos_bub() ) );
             break;
         case 2:
             p->add_msg_if_player( _( "The geiger counter's scan LED turns on." ) );
@@ -231,7 +232,7 @@ std::optional<int> iuse::geiger_active( Character *, item *it, const tripoint_bu
 {
     bool activation_success = ccb::domains::items::activation_success( *(it) );
 
-    const int rads = get_map().get_radiation( pos );
+    const int rads = ccb::domains::maps::get_radiation( get_map(),  pos );
     if( rads == 0 && activation_success ) {
         return 0;
     }
@@ -466,7 +467,7 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
     }
     if( it->typeId() == itype_mws_advanced_weather_sensor_array ) {
         p->add_msg_if_player( m_neutral, _( "Ambient radiation: %d mSv/h." ),
-                              here.get_radiation( p->pos_bub() ) );
+                              ccb::domains::maps::get_radiation( here,  p->pos_bub() ) );
         p->add_msg_if_player( m_neutral,
                               _( "Irradiance: %.1f." ), sun_irrad );
     }

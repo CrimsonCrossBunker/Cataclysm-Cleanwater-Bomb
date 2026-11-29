@@ -91,6 +91,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 
@@ -3542,7 +3543,7 @@ TEST_CASE( "pseudo_tools_in_crafting_inventory", "[crafting][tools]" )
             // Re-place the furniture on the floor
             REQUIRE( here.furn_set( furn1_pos, furn_f_solar_cooker ) );
             here.set_outside_cache_dirty( furn1_pos.z() );
-            here.build_outside_cache( furn1_pos.z() );
+            ccb::domains::maps::build_outside_cache( here,  furn1_pos.z() );
             REQUIRE_FALSE( here.is_outside( furn1_pos ) );
 
             scoped_weather_override weather_clear( WEATHER_CLEAR );

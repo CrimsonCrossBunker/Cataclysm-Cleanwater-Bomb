@@ -83,6 +83,7 @@
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const std::string comesttype_DRINK( "DRINK" );
 static const std::string comesttype_FOOD( "FOOD" );
@@ -1454,7 +1455,7 @@ void ccb::domains::character::modify_morale( Character &char_self,  item &food, 
         food.get_comestible()->comesttype != "MED" &&
         food.get_comestible()->comesttype != comesttype_DRINK ) {
         map &here = get_map();
-        if( here.has_nearby_chair( char_self.pos_bub(), 1 ) && here.has_nearby_table( char_self.pos_bub(), 1 ) ) {
+        if( ccb::domains::maps::has_nearby_chair( here,  char_self.pos_bub(), 1 ) && ccb::domains::maps::has_nearby_table( here,  char_self.pos_bub(), 1 ) ) {
             if( char_self.has_trait( trait_TABLEMANNERS ) ) {
                 char_self.rem_morale( morale_ate_without_table );
                 if( !ccb::domains::items::rotten( food ) ) {

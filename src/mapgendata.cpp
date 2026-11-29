@@ -18,6 +18,7 @@
 #include "overmapbuffer.h"
 #include "point.h"
 #include "regional_settings.h"
+#include "domains/map/map_world_ops.h"
 
 void mapgen_arguments::merge( const mapgen_arguments &other )
 {
@@ -234,12 +235,12 @@ int &mapgendata::dir( int dir_in )
 
 void mapgendata::square_groundcover( const point_bub_ms &p1, const point_bub_ms &p2 ) const
 {
-    m.draw_square_ter( default_groundcover, p1, p2 );
+    ccb::domains::maps::draw_square_ter( m,  default_groundcover, p1, p2 );
 }
 
 void mapgendata::fill_groundcover() const
 {
-    m.draw_fill_background( default_groundcover );
+    ccb::domains::maps::draw_fill_background( m,  default_groundcover );
 }
 
 bool mapgendata::is_groundcover( const ter_id &iid ) const

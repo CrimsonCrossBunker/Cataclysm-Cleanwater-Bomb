@@ -18,6 +18,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const itype_id itype_apple( "apple" );
 static const itype_id itype_aspirin( "aspirin" );
@@ -163,8 +164,8 @@ TEST_CASE( "dining_with_table_and_chair", "[food][modify_morale][table][chair]" 
     };
 
     GIVEN( "no table or chair are nearby" ) {
-        REQUIRE_FALSE( here.has_nearby_table( dummy.pos_bub(), 1 ) );
-        REQUIRE_FALSE( here.has_nearby_chair( dummy.pos_bub(), 1 ) );
+        REQUIRE_FALSE( ccb::domains::maps::has_nearby_table( here,  dummy.pos_bub(), 1 ) );
+        REQUIRE_FALSE( ccb::domains::maps::has_nearby_chair( here,  dummy.pos_bub(), 1 ) );
 
         AND_GIVEN( "character has normal table manners" ) {
             REQUIRE_FALSE( dummy.has_trait( trait_TABLEMANNERS ) );
@@ -201,8 +202,8 @@ TEST_CASE( "dining_with_table_and_chair", "[food][modify_morale][table][chair]" 
     GIVEN( "a table and chair are nearby" ) {
         here.furn_set( avatar_pos + tripoint::north, furn_id( "f_table" ) );
         here.furn_set( avatar_pos + tripoint::east, furn_id( "f_chair" ) );
-        REQUIRE( here.has_nearby_table( dummy.pos_bub(), 1 ) );
-        REQUIRE( here.has_nearby_chair( dummy.pos_bub(), 1 ) );
+        REQUIRE( ccb::domains::maps::has_nearby_table( here,  dummy.pos_bub(), 1 ) );
+        REQUIRE( ccb::domains::maps::has_nearby_chair( here,  dummy.pos_bub(), 1 ) );
 
         AND_GIVEN( "character has normal table manners" ) {
             REQUIRE_FALSE( dummy.has_trait( trait_TABLEMANNERS ) );

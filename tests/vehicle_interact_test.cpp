@@ -27,6 +27,7 @@
 #include "veh_type.h"
 #include "vehicle.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const itype_id itype_UPS_ON( "UPS_ON" );
 static const itype_id itype_battery_ups( "battery_ups" );
@@ -62,7 +63,7 @@ TEST_CASE( "dealership_batch_installation_selects_compatible_mounts", "[vehicle]
     REQUIRE( veh->install_part( here, point_rel_ms( 1, 0 ), vpart_frame ) >= 0 );
     REQUIRE( veh->install_part( here, point_rel_ms( 1, 1 ), vpart_frame ) >= 0 );
     REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_board ) >= 0 );
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
 
     SECTION( "occupied_and_frameless_tiles_are_skipped_inclusively" ) {
         const std::vector<point_rel_ms> expected{ point_rel_ms( 1, 0 ), point_rel_ms( 1, 1 ) };

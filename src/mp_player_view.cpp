@@ -32,6 +32,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 namespace cata_mp
 {
@@ -141,12 +142,12 @@ void apply_player_view( const JsonObject &message, player_view &view )
     }
     if( g->shared_from( *actor ) && here.inbounds( position ) ) {
         if( actor->body_state().in_vehicle && here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-            here.unboard_vehicle( actor->pos_bub() );
+            ccb::domains::maps::unboard_vehicle( here,  actor->pos_bub() );
         }
         actor->setpos( here, here.get_bub( position ) );
         if( message.get_bool( "in_vehicle" ) &&
             here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-            here.board_vehicle( actor->pos_bub(), actor );
+            ccb::domains::maps::board_vehicle( here,  actor->pos_bub(), actor );
         }
     } else {
         actor->spawn_at_precise( position );
@@ -348,12 +349,12 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
     }
     if( g->shared_from( *actor ) && here.inbounds( position ) ) {
         if( actor->body_state().in_vehicle && here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-            here.unboard_vehicle( actor->pos_bub() );
+            ccb::domains::maps::unboard_vehicle( here,  actor->pos_bub() );
         }
         actor->setpos( here, here.get_bub( position ) );
         if( message.get_bool( "in_vehicle" ) &&
             here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-            here.board_vehicle( actor->pos_bub(), actor );
+            ccb::domains::maps::board_vehicle( here,  actor->pos_bub(), actor );
         }
     } else {
         actor->spawn_at_precise( position );

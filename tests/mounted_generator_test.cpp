@@ -11,6 +11,7 @@
 #include "units.h"
 #include "veh_type.h"
 #include "vehicle.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const itype_id itype_battery( "battery" );
 static const itype_id itype_gasoline( "gasoline" );
@@ -50,7 +51,7 @@ generator_rig make_generator_rig( const std::string &id )
     const int tank = veh->install_part( here, point_rel_ms( 1, 0 ), vpart_tank );
     REQUIRE( tank >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     veh->part( battery ).ammo_set( itype_battery, 0 );
     veh->part( generator ).enabled = true;
     return { veh, generator, tank, battery };

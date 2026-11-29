@@ -1,4 +1,5 @@
 #include "npc_internal.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const activity_id ACT_FORAGE( "ACT_FORAGE" );
@@ -115,7 +116,7 @@ std::optional<tripoint_bub_ms> npc::find_fire_spot()
         if( here.veh_at( adj ) ) {
             continue;
         }
-        if( here.is_flammable( adj ) ) {
+        if( ccb::domains::maps::is_flammable( here,  adj ) ) {
             // Tile already has fuel (flammable terrain/items). No need
             // for inventory firewood.
             if( !best_flammable ) {
@@ -322,7 +323,7 @@ npc::need_result npc::execute_seek_warmth()
         }
         // Ensure the target tile is flammable; drop safe fuel if needed.
         // Skip the wielded weapon so the NPC doesn't burn its own weapon.
-        if( !here.is_flammable( target_bub ) ) {
+        if( !ccb::domains::maps::is_flammable( here,  target_bub ) ) {
             item *fuel = nullptr;
             const item *wielded_ptr = get_wielded_item().get_item();
             visit_items( [&fuel, wielded_ptr]( item * it, item * ) -> VisitResponse {

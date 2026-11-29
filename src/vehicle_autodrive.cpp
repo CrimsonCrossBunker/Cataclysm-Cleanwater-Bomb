@@ -41,6 +41,8 @@
 #include "units.h"
 #include "veh_type.h"
 #include "vpart_position.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 /*
  * This file contains code that allows a vehicle to be driven by an in-game character (most
@@ -169,7 +171,7 @@ namespace
 {
 bool air_autodrive_allows( map &here, const tripoint_bub_ms &pt )
 {
-    if( here.is_open_air( pt ) ) {
+    if( ccb::domains::maps::is_open_air( here,  pt ) ) {
         return true;
     }
     // Treetops are sparse support terrain above ground; flying vehicles can pass over them.
@@ -180,12 +182,12 @@ bool air_autodrive_allows( map &here, const tripoint_bub_ms &pt )
         return false;
     }
 
-    if( here.get_impassable_field_at( pt ).has_value() || here.impassable_ter_furn( pt ) ) {
+    if( ccb::domains::maps::get_impassable_field_at( here,  pt ).has_value() || ccb::domains::maps::impassable_ter_furn( here,  pt ) ) {
         return false;
     }
 
     return !here.is_bashable_ter_furn( pt, false ) ||
-           here.move_cost_ter_furn( pt ) == 2 ||
+           ccb::domains::maps::move_cost_ter_furn( here,  pt ) == 2 ||
            here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NOCOLLIDE, pt );
 }
 
@@ -829,7 +831,7 @@ bool vehicle::autodrive_controller::check_drivable( map &here, const tripoint_bu
     if( data.air_ok && air_autodrive_allows( here, pt ) ) {
         return true;
     }
-    if( here.is_open_air( pt ) ) {
+    if( ccb::domains::maps::is_open_air( here,  pt ) ) {
         return false;
     }
     const ter_t &terrain_type = terrain.obj();

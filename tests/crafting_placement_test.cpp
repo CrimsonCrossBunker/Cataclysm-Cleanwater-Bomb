@@ -18,6 +18,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "vehicle.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 class recipe;
 
@@ -86,7 +88,7 @@ TEST_CASE( "craft_placement_is_checked_before_material_and_tool_debits",
     REQUIRE( initial_charges >= 60 );
     REQUIRE_FALSE( you.has_trait( trait_DEBUG_HS ) );
     REQUIRE( you.can_make( &rec, 2 ) );
-    REQUIRE( here.max_volume( origin ) == 1000_liter );
+    REQUIRE( ccb::domains::maps::max_volume( here,  origin ) == 1000_liter );
 
     craft_command command( &rec, 2, false, &you, origin );
     command.execute( true );
@@ -163,7 +165,7 @@ TEST_CASE( "craft_placement_checks_ground_and_vehicle_destinations", "[crafting]
         REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
         const int cargo = veh->install_part( here, point_rel_ms::zero, vpart_cargo_space );
         REQUIRE( cargo >= 0 );
-        here.add_vehicle_to_cache( veh );
+        ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         here.ter_set( origin, ter_t_rock );
         CHECK( can_place_craft( you, craft, origin, false ) );
         REQUIRE( veh->add_item( here, veh->part( cargo ), board_with_volume( 4000 ) ) );
@@ -188,7 +190,7 @@ TEST_CASE( "craft_placement_uses_destination_capacity_instead_of_a_fixed_volume_
     REQUIRE( craft.volume() == 1200_liter );
     CHECK_FALSE( can_place_craft( you, craft, origin, false ) );
     here.furn_set( origin, furn_f_sample_freezer );
-    REQUIRE( here.free_volume( origin ) > craft.volume() );
+    REQUIRE( ccb::domains::maps::free_volume( here,  origin ) > craft.volume() );
     CHECK( can_place_craft( you, craft, origin, false ) );
     CHECK_FALSE( here.add_item_or_charges( origin, craft, false ).is_null() );
 }

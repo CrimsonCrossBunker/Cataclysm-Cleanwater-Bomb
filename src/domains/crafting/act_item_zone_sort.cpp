@@ -95,6 +95,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const zone_type_id zone_type_LOOT_CUSTOM( "LOOT_CUSTOM" );
 static const zone_type_id zone_type_LOOT_IGNORE( "LOOT_IGNORE" );
@@ -296,7 +298,7 @@ bool ignore_zone_position( Character &you, const tripoint_abs_ms &src,
            ignore_contents ||
            here.get_field( src_bub, fd_fire ) != nullptr ||
            !here.can_put_items_ter_furn( src_bub ) ||
-           here.impassable_field_at( src_bub );
+           ccb::domains::maps::impassable_field_at( here,  src_bub );
 }
 
 carry_gate_result carry_gate_check( Character &you, const item &it,
@@ -339,7 +341,7 @@ bool dest_has_capacity( const tripoint_abs_ms &dest, const zone_type_id &ztype,
         }
     }
     return static_cast<int>( here.i_at( dest_bub ).size() ) < max_item_in_square &&
-           here.free_volume( dest_bub ) >= sample.volume();
+           ccb::domains::maps::free_volume( here,  dest_bub ) >= sample.volume();
 }
 
 static bool any_dest_has_capacity( const std::unordered_set<tripoint_abs_ms> &dests,
@@ -683,7 +685,7 @@ void move_item( Character &you, const std::optional<vpart_reference> &vpr_src,
         if( const std::optional<vpart_reference> ovp = here.veh_at( dest_loc ).cargo() ) {
             free_space = ovp->items().free_volume();
         } else {
-            free_space = here.free_volume( dest_loc );
+            free_space = ccb::domains::maps::free_volume( here,  dest_loc );
         }
 
         // skip tiles with inaccessible furniture, like filled charcoal kiln

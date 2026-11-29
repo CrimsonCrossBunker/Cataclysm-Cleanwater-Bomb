@@ -61,6 +61,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/map/map_destruction_ops.h"
 
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 
@@ -1423,7 +1424,7 @@ void ccb::domains::character::hardcoded_effects( Character &char_self,  effect &
     } else if( id == effect_tindrift ) {
         char_self.add_msg_if_player( m_bad, _( "You are beset with a vision of a prowling beast." ) );
         for( const tripoint_bub_ms &dest : here.points_in_radius( pos, 6 ) ) {
-            if( here.is_cornerfloor( dest ) ) {
+            if( ccb::domains::maps::is_cornerfloor( here,  dest ) ) {
                 here.add_field( dest, fd_tindalos_rift, 3 );
                 char_self.add_msg_if_player( m_info, _( "Your surroundings are permeated with a foul scent." ) );
                 // Queue the effect for removal, since it's done all it needs to do to the target.

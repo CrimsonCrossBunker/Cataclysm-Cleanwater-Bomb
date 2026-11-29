@@ -166,6 +166,9 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const achievement_id achievement_achievement_arcade_mode( "achievement_arcade_mode" );
 
@@ -1831,7 +1834,7 @@ static void spawn_artifact()
                 if( query_yn( _( "Is the artifact resonant?" ) ) ) {
                     artifact_is_resonant = true;
                 }
-                here.spawn_artifact( *center, relic_list[relic_menu.ret],
+                ccb::domains::maps::spawn_artifact( here,  *center, relic_list[relic_menu.ret],
                                      artifact_max_attributes,
                                      artifact_power_level, artifact_max_negative_value, artifact_is_resonant );
             }
@@ -3412,7 +3415,7 @@ static void debug_menu_spawn_vehicle()
                                    selected_opt, dest, -90_degrees, 100, static_cast<veh_spawn_status>( veh_cond_menu.ret - 1 ), true,
                                    true );
                 if( veh != nullptr ) {
-                    here.board_vehicle( dest, &player_character );
+                    ccb::domains::maps::board_vehicle( here,  dest, &player_character );
                 }
             }
         }
@@ -3931,7 +3934,7 @@ static void set_automove()
         return;
     }
 
-    std::vector<tripoint_bub_ms> rt = get_map().route( player_character,
+    std::vector<tripoint_bub_ms> rt = ccb::domains::maps::route( get_map(),  player_character,
         pathfinding_target::point( *dest ) );
     if( !rt.empty() ) {
         ccb::domains::character::set_destination( player_character,  rt );

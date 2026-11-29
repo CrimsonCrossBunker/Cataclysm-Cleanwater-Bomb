@@ -13,6 +13,7 @@
 #include "map_helpers.h"
 #include "mapdata.h"
 #include "type_id.h"
+#include "domains/map/map_items_ops.h"
 
 TEST_CASE( "smoking_rack_finishes_after_absence_and_item_reload", "[item][smoking][save]" )
 {
@@ -38,7 +39,7 @@ TEST_CASE( "smoking_rack_finishes_after_absence_and_item_reload", "[item][smokin
     loaded.deserialize( json_loader::from_string( saved.str() ).get_object() );
     here.add_item( pos, loaded );
     calendar::turn += 3_days;
-    here.process_items();
+    ccb::domains::maps::process_items( here );
     CHECK( here.furn( pos ) == furn_str_id( metal ? "f_metal_smoking_rack" : "f_smoking_rack" ) );
     REQUIRE( here.i_at( pos ).size() == 1 );
     CHECK( here.i_at( pos ).only_item().typeId() == result );

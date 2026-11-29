@@ -39,6 +39,7 @@
 #include "trap.h"
 #include "vehicle_group.h"
 #include "weighted_list.h"
+#include "domains/map/map_world_ops.h"
 
 class Creature;
 
@@ -294,7 +295,7 @@ void mapgen_subway( mapgendata &dat )
     }
 
     // Rotate the map backwards so things can can be placed in their 'normal' orientation.
-    m->rotate( 4 - rot );
+    ccb::domains::maps::rotate( *(m),  4 - rot );
 
     // rotate the arrays left by rot steps
     nesw_array_rotate( subway_nesw, rot );
@@ -523,14 +524,14 @@ void mapgen_subway( mapgendata &dat )
     }
 
     // finally, unrotate the map back to its normal orientation, resulting in the new addition being rotated.
-    m->rotate( rot );
+    ccb::domains::maps::rotate( *(m),  rot );
 }
 
 static void mapgen_river_curved_not_corner( map *const m, int corner )
 {
     // Rotate the map backwards so the corner to carve is the north-east one, where
     // the carve below is laid out, and rotate the result back afterwards.
-    m->rotate( 4 - corner );
+    ccb::domains::maps::rotate( *(m),  4 - corner );
     // Deep water everywhere except that corner: land right at the corner
     // (circle_edge <= 8), a shallow water ring around it (<= 36) and occasionally
     // clay or sand where the two meet (circle_edge == 9).
@@ -553,7 +554,7 @@ static void mapgen_river_curved_not_corner( map *const m, int corner )
         }
     }
 
-    m->rotate( corner );
+    ccb::domains::maps::rotate( *(m),  corner );
 }
 
 void mapgen_river_curved_not( mapgendata &dat )
@@ -605,7 +606,7 @@ void mapgen_river_straight( mapgendata &dat )
     }
 
     // Rotate the map backwards so things can can be placed in their 'normal' orientation.
-    m->rotate( 4 - rot );
+    ccb::domains::maps::rotate( *(m),  4 - rot );
 
     fill_background( m, ter_t_water_moving_dp );
 
@@ -621,7 +622,7 @@ void mapgen_river_straight( mapgendata &dat )
     }
 
     // finally, unrotate the map back to its normal orientation, resulting in the new addition being rotated.
-    m->rotate( rot );
+    ccb::domains::maps::rotate( *(m),  rot );
 }
 
 void mapgen_river_curved( mapgendata &dat )
@@ -638,7 +639,7 @@ void mapgen_river_curved( mapgendata &dat )
     }
 
     // Rotate the map backwards so things can can be placed in their 'normal' orientation.
-    m->rotate( 4 - rot );
+    ccb::domains::maps::rotate( *(m),  4 - rot );
 
     fill_background( m, ter_t_water_moving_dp );
     // NE corner deep, other corners are shallow.  do 2 passes: one x, one y
@@ -665,7 +666,7 @@ void mapgen_river_curved( mapgendata &dat )
     }
 
     // finally, unrotate the map back to its normal orientation, resulting in the new addition being rotated.
-    m->rotate( rot );
+    ccb::domains::maps::rotate( *(m),  rot );
 }
 
 void mapgen_forest( mapgendata &dat )
@@ -1608,7 +1609,7 @@ void mapgen_lake_shore( mapgendata &dat )
 
     // We previously placed our shallow water but actually did a t_null instead to make sure that we didn't
     // pick up shallow water from our extended terrain. Now turn those nulls into t_water_sh.
-    m->translate( ter_str_id::NULL_ID(), ter_t_water_sh );
+    ccb::domains::maps::translate( *(m),  ter_str_id::NULL_ID(), ter_t_water_sh );
 }
 
 void mapgen_ocean_shore( mapgendata &dat )
@@ -2077,7 +2078,7 @@ void mapgen_ocean_shore( mapgendata &dat )
 
     // We previously placed our sand but actually did a t_null instead to make sure that we didn't
     // pick up sand from our extended terrain. Now turn those nulls into t_sand.
-    m->translate( ter_str_id::NULL_ID(), ter_t_sand );
+    ccb::domains::maps::translate( *(m),  ter_str_id::NULL_ID(), ter_t_sand );
 }
 
 void mapgen_ravine_edge( mapgendata &dat )
@@ -2091,7 +2092,7 @@ void mapgen_ravine_edge( mapgendata &dat )
         const std::optional<ter_str_id> uniform_ter = dat.region.default_oter[ OVERMAP_DEPTH +
                               dat.zlevel() ].id()->get_uniform_terrain();
         if( uniform_ter ) {
-            m->draw_fill_background( *uniform_ter );
+            ccb::domains::maps::draw_fill_background( *(m),  *uniform_ter );
         } else {
             run_mapgen_func( dat.region.default_oter[ OVERMAP_DEPTH + dat.zlevel() ].id()->get_mapgen_id(),
                              dat );
@@ -2146,7 +2147,7 @@ void mapgen_ravine_edge( mapgendata &dat )
         rot %= 4;
 
         // Rotate the map 'backwards' to allow the new addition to be placed at its normal orientation.
-        m->rotate( 4 - rot );
+        ccb::domains::maps::rotate( *(m),  4 - rot );
 
         for( int x = 0; x < SEEX * 2; x++ ) {
             int ground_edge = 12 + rng( 1, 3 );
@@ -2155,7 +2156,7 @@ void mapgen_ravine_edge( mapgendata &dat )
         }
 
         // Rotate the map back to its normal rotation, resulting in the new contents becoming rotated.
-        m->rotate( rot );
+        ccb::domains::maps::rotate( *(m),  rot );
 
     } else if( interior_corner ) {
         int rot = 0;
@@ -2173,7 +2174,7 @@ void mapgen_ravine_edge( mapgendata &dat )
         rot %= 4;
 
         // Rotate the map 'backwards' to allow the new addition to be placed at its normal orientation.
-        m->rotate( 4 - rot );
+        ccb::domains::maps::rotate( *(m),  4 - rot );
 
         for( int x = 0; x < SEEX * 2; x++ ) {
             int ground_edge = 12 + rng( 1, 3 ) + x;
@@ -2182,7 +2183,7 @@ void mapgen_ravine_edge( mapgendata &dat )
         }
 
         // Rotate the map back to its normal rotation, resulting in the new contents becoming rotated.
-        m->rotate( rot );
+        ccb::domains::maps::rotate( *(m),  rot );
 
     } else if( exterior_corner ) {
         int rot = 0;
@@ -2200,7 +2201,7 @@ void mapgen_ravine_edge( mapgendata &dat )
         rot %= 4;
 
         // Rotate the map 'backwards' to allow the new addition to be placed at its normal orientation.
-        m->rotate( 4 - rot );
+        ccb::domains::maps::rotate( *(m),  4 - rot );
 
         for( int x = 0; x < SEEX * 2; x++ ) {
             int ground_edge =  12  + rng( 1, 3 ) - x;
@@ -2208,14 +2209,14 @@ void mapgen_ravine_edge( mapgendata &dat )
                   dat.zlevel() );
         }
         // Rotate the map back to its normal rotation, resulting in the new contents becoming rotated.
-        m->rotate( rot );
+        ccb::domains::maps::rotate( *(m),  rot );
     }
     // The placed t_null terrains are converted into the regional groundcover in the ravine's bottom level,
     // in the other levels they are converted into open air to generate the cliffside.
     if( dat.zlevel() == settings_ravine.ravine_depth ) {
-        m->translate( ter_str_id::NULL_ID(), dat.groundcover() );
+        ccb::domains::maps::translate( *(m),  ter_str_id::NULL_ID(), dat.groundcover() );
     } else {
-        m->translate( ter_str_id::NULL_ID(), ter_t_open_air );
+        ccb::domains::maps::translate( *(m),  ter_str_id::NULL_ID(), ter_t_open_air );
     }
 }
 

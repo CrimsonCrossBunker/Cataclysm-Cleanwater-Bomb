@@ -39,6 +39,8 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_world_ops.h"
 
 namespace
 {
@@ -402,7 +404,7 @@ bool execute_grab( Character &who, map &here, const grab_selection &choice )
             return false;
         }
         who.grab( object_type::FURNITURE, position - who.pos_bub() );
-        who.add_msg_if_player( here.can_move_furniture( position, &who ) ?
+        who.add_msg_if_player( ccb::domains::maps::can_move_furniture( here,  position, &who ) ?
                                _( "You grab the %s." ) : _( "You grab the %s. It feels really heavy." ),
                                here.furnname( position ) );
     }
@@ -547,9 +549,9 @@ bool grabbed_veh_move_stairs_impl( Character &who, const tripoint_rel_ms &dp )
     // Also we need to change rotation of the vehicle so it always faces away from our current pos. (allowing a degree of choice in how you push/pull something up stairs
     // But we can't turn it while down there, and we can't turn it after putting it up? (I think??)
     const std::string vehicle_name = grabbed_vehicle->disp_name();
-    here.displace_vehicle( *grabbed_vehicle, new_dp );
+    ccb::domains::maps::displace_vehicle( here,  *grabbed_vehicle, new_dp );
     // TODO: Vehicle should angle away.
-    here.rebuild_vehicle_level_caches();
+    ccb::domains::maps::rebuild_vehicle_level_caches( here );
 
     // FIXME? Update our grab position instead?
     if( !lifetime ) {
@@ -884,14 +886,14 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
                    "grabbed_veh_move: SUCCESS displacing veh by (%d,%d) new_grab=(%d,%d)",
                    final_dp_veh.x(), final_dp_veh.y(), next_grab.x(), next_grab.y() );
 
-    here.displace_vehicle( *grabbed_vehicle, final_dp_veh );
-    here.rebuild_vehicle_level_caches();
+    ccb::domains::maps::displace_vehicle( here,  *grabbed_vehicle, final_dp_veh );
+    ccb::domains::maps::rebuild_vehicle_level_caches( here );
     if( !lifetime ) {
         return true;
     }
     grabbed_vehicle = vehicle::find_vehicle_by_uid( here, vehicle_id );
     if( grabbed_vehicle ) {
-        here.level_vehicle( *grabbed_vehicle );
+        ccb::domains::maps::level_vehicle( here,  *grabbed_vehicle );
         grabbed_vehicle = vehicle::find_vehicle_by_uid( here, vehicle_id );
         if( !lifetime || !grabbed_vehicle ) {
             return true;

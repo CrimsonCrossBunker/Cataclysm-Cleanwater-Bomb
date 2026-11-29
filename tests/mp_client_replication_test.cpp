@@ -31,6 +31,7 @@
 #include "submap.h"
 #include "widget.h"
 #include "worldfactory.h"
+#include "domains/map/map_vision_ops.h"
 
 namespace
 {
@@ -409,7 +410,7 @@ TEST_CASE( "client_autoattack_submits_intent_without_local_damage_or_rng", "[mul
     REQUIRE( target );
     session.client_turn.client_last_grant_seq = 41;
     actor.set_moves( 100 );
-    get_map().build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( get_map(),  0 );
     const int stamina = actor.get_stamina();
     const auto rng = rng_get_engine();
     avatar_action::autoattack( actor, get_map() );

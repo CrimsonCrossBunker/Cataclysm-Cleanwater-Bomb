@@ -68,6 +68,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const efftype_id effect_amigara( "amigara" );
 
@@ -419,15 +421,15 @@ bool computer_session::can_activate( computer_action action, const map &here, co
 {
     switch( action ) {
         case COMPACT_LOCK:
-            return here.has_nearby_ter( you.pos_bub(), ter_t_door_metal_c, 8 );
+            return ccb::domains::maps::has_nearby_ter( here,  you.pos_bub(), ter_t_door_metal_c, 8 );
 
         case COMPACT_RELEASE:
         case COMPACT_RELEASE_DISARM:
-            return here.has_nearby_ter( you.pos_bub(), ter_t_reinforced_glass_lab,
+            return ccb::domains::maps::has_nearby_ter( here,  you.pos_bub(), ter_t_reinforced_glass_lab,
                                         25 );
 
         case COMPACT_RELEASE_BIONICS:
-            return here.has_nearby_ter( you.pos_bub(), ter_t_reinforced_glass_lab, 3 );
+            return ccb::domains::maps::has_nearby_ter( here,  you.pos_bub(), ter_t_reinforced_glass_lab, 3 );
 
         case COMPACT_TERMINATE: {
             creature_tracker &creatures = get_creature_tracker();
@@ -445,7 +447,7 @@ bool computer_session::can_activate( computer_action action, const map &here, co
 
         case COMPACT_UNLOCK:
         case COMPACT_UNLOCK_DISARM:
-            return here.has_nearby_ter( you.pos_bub(), ter_t_door_metal_locked, 8 );
+            return ccb::domains::maps::has_nearby_ter( here,  you.pos_bub(), ter_t_door_metal_locked, 8 );
 
         default:
             return true;
@@ -470,7 +472,7 @@ void computer_session::action_open_disarm( map &here, avatar &you )
 
 void computer_session::action_open( map &here, avatar &you )
 {
-    here.translate_radius( ter_t_door_metal_locked, ter_t_floor, 25.0,
+    ccb::domains::maps::translate_radius( here,  ter_t_door_metal_locked, ter_t_floor, 25.0,
                            you.pos_bub(),
                            true );
     query_any( _( "Doors opened.  Press any key…" ) );
@@ -478,7 +480,7 @@ void computer_session::action_open( map &here, avatar &you )
 
 void computer_session::action_open_gate( map &here, avatar &you )
 {
-    here.translate_radius( ter_t_wall_metal, ter_t_metal_floor, 8.0,
+    ccb::domains::maps::translate_radius( here,  ter_t_wall_metal, ter_t_metal_floor, 8.0,
                            you.pos_bub(),
                            true );
     query_any( _( "Gates opened.  Press any key…" ) );
@@ -486,7 +488,7 @@ void computer_session::action_open_gate( map &here, avatar &you )
 
 void computer_session::action_close_gate( map &here, avatar &you )
 {
-    here.translate_radius( ter_t_metal_floor, ter_t_wall_metal, 8.0,
+    ccb::domains::maps::translate_radius( here,  ter_t_metal_floor, ter_t_wall_metal, 8.0,
                            you.pos_bub(),
                            true );
     query_any( _( "Gates closed.  Press any key…" ) );
@@ -499,7 +501,7 @@ void computer_session::action_close_gate( map &here, avatar &you )
 // player position to determine which terrain tiles to edit.
 void computer_session::action_lock( map &here, avatar &you )
 {
-    here.translate_radius( ter_t_door_metal_c, ter_t_door_metal_locked, 8.0,
+    ccb::domains::maps::translate_radius( here,  ter_t_door_metal_c, ter_t_door_metal_locked, 8.0,
                            you.pos_bub(),
                            true );
     query_any( _( "Lock enabled.  Press any key…" ) );
@@ -513,7 +515,7 @@ void computer_session::action_unlock_disarm( map &here, avatar &you )
 
 void computer_session::action_unlock( map &here, avatar &you )
 {
-    here.translate_radius( ter_t_door_metal_locked, ter_t_door_metal_c, 8.0,
+    ccb::domains::maps::translate_radius( here,  ter_t_door_metal_locked, ter_t_door_metal_c, 8.0,
                            you.pos_bub(),
                            true );
     query_any( _( "Lock disabled.  Press any key…" ) );
@@ -574,7 +576,7 @@ void computer_session::helper_release( float radius, map &here, const avatar &yo
                    false,
                    "environment",
                    "alarm" );
-    here.translate_radius( ter_t_reinforced_glass_lab, ter_t_thconc_floor, radius,
+    ccb::domains::maps::translate_radius( here,  ter_t_reinforced_glass_lab, ter_t_thconc_floor, radius,
                            you.pos_bub(),
                            true );
     query_any( _( "Containment shields opened.  Press any key…" ) );
@@ -798,9 +800,9 @@ void computer_session::action_miss_launch( map &here, avatar &you )
                      false );
 
         if( level < 0 ) {
-            tmpmap.translate( ter_t_missile, ter_t_open_air );
+            ccb::domains::maps::translate( tmpmap,  ter_t_missile, ter_t_open_air );
         } else {
-            tmpmap.translate( ter_t_metal_floor, ter_t_open_air );
+            ccb::domains::maps::translate( tmpmap,  ter_t_metal_floor, ter_t_open_air );
         }
         tmpmap.save();
     }
@@ -1311,11 +1313,11 @@ void computer_session::action_irradiator( map &here, avatar &you )
                                        "alarm" );
                         here.i_rem( dest, it );
                         here.make_rubble( dest );
-                        here.propagate_field( dest, fd_nuke_gas, 100, 3 );
-                        here.translate_radius( ter_t_water_pool, ter_t_sewage, 8.0, dest, true );
-                        here.adjust_radiation( dest, rng( 50, 500 ) );
+                        ccb::domains::maps::propagate_field( here,  dest, fd_nuke_gas, 100, 3 );
+                        ccb::domains::maps::translate_radius( here,  ter_t_water_pool, ter_t_sewage, 8.0, dest, true );
+                        ccb::domains::maps::adjust_radiation( here,  dest, rng( 50, 500 ) );
                         for( const tripoint_bub_ms &radorigin : here.points_in_radius( dest, 5 ) ) {
-                            here.adjust_radiation( radorigin, rng( 50, 500 ) / ( rl_dist( radorigin,
+                            ccb::domains::maps::adjust_radiation( here,  radorigin, rng( 50, 500 ) / ( rl_dist( radorigin,
                                     dest ) > 0 ? rl_dist( radorigin, dest ) : 1 ) );
                         }
                         if( here.pl_sees( dest, 10 ) ) {
@@ -1329,9 +1331,9 @@ void computer_session::action_irradiator( map &here, avatar &you )
                         activate_failure( COMPFAIL_SHUTDOWN, here, you );
                         break;
                     }
-                    here.adjust_radiation( dest, rng( 20, 50 ) );
+                    ccb::domains::maps::adjust_radiation( here,  dest, rng( 20, 50 ) );
                     for( const tripoint_bub_ms &radorigin : here.points_in_radius( dest, 5 ) ) {
-                        here.adjust_radiation( radorigin, rng( 20, 50 ) / ( rl_dist( radorigin,
+                        ccb::domains::maps::adjust_radiation( here,  radorigin, rng( 20, 50 ) / ( rl_dist( radorigin,
                                 dest ) > 0 ? rl_dist( radorigin, dest ) : 1 ) );
                     }
                     // if unshielded, rad source irradiates player directly, reduced by distance to source
@@ -1341,7 +1343,7 @@ void computer_session::action_irradiator( map &here, avatar &you )
                 }
                 if( !error && platform_exists ) {
                     print_error( _( "PROCESSING…  CYCLE COMPLETE." ) );
-                    print_error( _( "GEIGER COUNTER @ PLATFORM: %d mSv/h." ), here.get_radiation( dest ) );
+                    print_error( _( "GEIGER COUNTER @ PLATFORM: %d mSv/h." ), ccb::domains::maps::get_radiation( here,  dest ) );
                 }
             }
         }
@@ -1373,15 +1375,15 @@ void computer_session::action_geiger( map &here, avatar &you )
     }
     if( source_exists ) {
         for( const tripoint_bub_ms &dest : here.points_in_radius( platform, 3 ) ) {
-            sum_rads += here.get_radiation( dest );
+            sum_rads += ccb::domains::maps::get_radiation( here,  dest );
             tiles_counted ++;
-            if( here.get_radiation( dest ) > peak_rad ) {
-                peak_rad = here.get_radiation( dest );
+            if( ccb::domains::maps::get_radiation( here,  dest ) > peak_rad ) {
+                peak_rad = ccb::domains::maps::get_radiation( here,  dest );
             }
-            sum_rads += here.get_radiation( platform );
+            sum_rads += ccb::domains::maps::get_radiation( here,  platform );
             tiles_counted ++;
-            if( here.get_radiation( platform ) > peak_rad ) {
-                peak_rad = here.get_radiation( platform );
+            if( ccb::domains::maps::get_radiation( here,  platform ) > peak_rad ) {
+                peak_rad = ccb::domains::maps::get_radiation( here,  platform );
             }
         }
         print_error( _( "GEIGER COUNTER @ ZONE:… AVG %d mSv/h." ), sum_rads / tiles_counted );
@@ -1389,7 +1391,7 @@ void computer_session::action_geiger( map &here, avatar &you )
         print_newline();
     }
     print_error( _( "GEIGER COUNTER @ CONSOLE:… %d mSv/h." ),
-                 here.get_radiation( you.pos_bub() ) );
+                 ccb::domains::maps::get_radiation( here,  you.pos_bub() ) );
     print_error( _( "PERSONAL DOSIMETRY:… %d mSv." ), you.get_rad() );
     print_newline();
     query_any( _( "Press any key…" ) );
@@ -1453,7 +1455,7 @@ void computer_session::action_conveyor( map &here, avatar &you )
 void computer_session::action_shutters( map &here, avatar &you )
 {
     you.mod_moves( -to_moves<int>( 3_seconds ) );
-    here.translate_radius( ter_t_reinforced_glass_shutter_open, ter_t_reinforced_glass_shutter,
+    ccb::domains::maps::translate_radius( here,  ter_t_reinforced_glass_shutter_open, ter_t_reinforced_glass_shutter,
                            8.0,
                            you.pos_bub(),
                            true, true );
@@ -1477,7 +1479,7 @@ void computer_session::action_extract_rad_source( map &here, avatar &you )
         }
         if( p_exists ) {
             here.spawn_item( platform, itype_cobalt_60, rng( 8, 15 ) );
-            here.translate_radius( ter_t_rad_platform, ter_t_concrete, 8.0, you.pos_bub(), true );
+            ccb::domains::maps::translate_radius( here,  ter_t_rad_platform, ter_t_concrete, 8.0, you.pos_bub(), true );
             comp.remove_option( COMPACT_IRRADIATOR );
             comp.remove_option( COMPACT_EXTRACT_RAD_SOURCE );
             query_any( _( "Extraction sequence complete…  Press any key." ) );

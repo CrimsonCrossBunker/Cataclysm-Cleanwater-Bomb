@@ -73,6 +73,9 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 using move_statistics = statistics<int>;
 
@@ -281,14 +284,14 @@ static int can_catch_player( const std::string &monster_type, const tripoint &di
                 // Verify that only the player and one monster are present.
                 REQUIRE( g->num_creatures() == 2 );
             }
-            const int move_cost = here.combined_movecost(
+            const int move_cost = ccb::domains::maps::combined_movecost( here, 
                                       test_player.pos_bub(), test_player.pos_bub() + direction_of_flight, nullptr, 0 );
             tracker.push_back( {'p', move_cost, rl_dist( test_monster.pos_bub(), test_player.pos_bub() ),
                                 test_player.pos_bub().raw()
                                } );
             test_player.mod_moves( -move_cost );
         }
-        here.clear_traps();
+        ccb::domains::maps::clear_traps( here );
         test_monster.set_dest( test_player.pos_abs() );
         test_monster.mod_moves( monster_speed );
         while( test_monster.get_moves() >= 0 ) {
@@ -1979,7 +1982,7 @@ TEST_CASE( "all_seeing_ignores_opaque_obstacles", "[vision][monster][all_seeing]
         you.setpos( here, tripoint_bub_ms( 62, 62, 0 ) );
         target = &spawn_test_monster( "mon_zombie", target_position );
     }
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     REQUIRE( observer.sees( here, *target ) );
 
     SECTION( "wall" ) {
@@ -1990,11 +1993,11 @@ TEST_CASE( "all_seeing_ignores_opaque_obstacles", "[vision][monster][all_seeing]
         here.ter_set( upstairs, ter_t_floor );
         target->setpos( here, upstairs );
         here.invalidate_map_cache( 1 );
-        here.build_map_cache( 1 );
+        ccb::domains::maps::build_map_cache( here,  1 );
     }
 
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     REQUIRE_FALSE( here.sees( origin, target->pos_bub( here ), MAX_VIEW_DISTANCE ) );
     CHECK( observer.sees( here, *target ) );
 }
@@ -2016,7 +2019,7 @@ TEST_CASE( "all_seeing_preserves_vision_range_limits", "[vision][monster][all_se
 
     SECTION( "horizontal_range" ) {
         you.setpos( here, tripoint_bub_ms( origin.x() + vision_range, origin.y(), origin.z() ) );
-        here.build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( here,  0 );
         CHECK( observer.sees( here, you ) );
         you.setpos( here, tripoint_bub_ms( origin.x() + vision_range + 1, origin.y(), origin.z() ) );
         CHECK_FALSE( observer.sees( here, you ) );
@@ -2064,7 +2067,7 @@ TEST_CASE( "monster_block_messages_respect_player_visibility", "[monster][block]
         here.ter_set( tripoint_bub_ms( 61, 60, 0 ), ter_t_wall );
     }
     g->reset_light_level();
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     REQUIRE( you.sees( here, blocker ) == !hidden );
 
     damage_instance damage( damage_bash, 10 );

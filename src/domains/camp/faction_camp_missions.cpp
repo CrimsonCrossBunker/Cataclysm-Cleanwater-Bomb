@@ -40,6 +40,7 @@
 #include "translations.h"
 #include "vpart_position.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_world_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "lua_platform_handle.h"
@@ -408,7 +409,7 @@ void basecamp::remove_camp( bool remove_from_overmap )
         pos_bub = here.get_bub( ms_pos );
     }
     if( here.inbounds( pos_bub ) ) {
-        here.remove_submap_camp( pos_bub );
+        ccb::domains::maps::remove_submap_camp( here,  pos_bub );
     }
 }
 

@@ -54,6 +54,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_controlled( "controlled" );
@@ -700,7 +701,7 @@ void insert_battery( monster &z )
 
 bool Character::can_mount( const monster &critter ) const
 {
-    auto route = get_map().route( *this, pathfinding_target::point( critter.pos_bub() ) );
+    auto route = ccb::domains::maps::route( get_map(),  *this, pathfinding_target::point( critter.pos_bub() ) );
     if( route.empty() ) {
         return false;
     }

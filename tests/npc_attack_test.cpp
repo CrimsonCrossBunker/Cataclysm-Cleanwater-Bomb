@@ -48,6 +48,8 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 class Creature;
 
@@ -200,11 +202,11 @@ TEST_CASE( "armed_grenade_throw_avoids_a_nearby_friend_in_the_first_direction",
     const int range = ccb::domains::character::throw_range( model,  grenade );
     REQUIRE( range > 1 );
     const tripoint_bub_ms corner = *here.points_in_radius( model.pos_bub(), range ).begin();
-    const auto ray = here.find_clear_path( model.pos_bub(), corner );
+    const auto ray = ccb::domains::maps::find_clear_path( here,  model.pos_bub(), corner );
     REQUIRE( ray.size() > 1 );
     const tripoint_bub_ms friend_pos = ray.front();
     get_player_character().setpos( here, friend_pos );
-    here.build_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here,  0 );
     model.regen_ai_cache();
     REQUIRE_FALSE( model.get_cached_friends().empty() );
     npc_attack_throw attack( grenade, nullptr, model.speed_rating() );

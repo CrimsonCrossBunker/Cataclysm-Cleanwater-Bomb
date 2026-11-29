@@ -26,6 +26,7 @@
 #include "translations.h"
 #include "units.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_items_ops.h"
 
 namespace
 {
@@ -262,7 +263,7 @@ bool drive_radio_car( Character &who, map &here, const point_rel_ms &direction,
     JsonOut out( encoded );
     source->serialize( out );
     item payload = item::from_current_state( json_loader::from_string( encoded.str() ).get_object() );
-    if( here.transfer_item_or_charges( destination, source, std::move( payload ), who,
+    if( ccb::domains::maps::transfer_item_or_charges( here,  destination, source, std::move( payload ), who,
                                        rl_dist( who.pos_abs(), binding->position ), false ) != 1 ) {
         return false;
     }

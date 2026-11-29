@@ -33,6 +33,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const activity_id ACT_VEHICLE( "ACT_VEHICLE" );
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
@@ -353,7 +354,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                 break;
             }
             ::vehicle_part &vp_new = veh.part( partnum );
-            here.add_vehicle_to_cache( &veh );
+            ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
             const point_rel_ms q = veh.coord_translate( d );
             if( owned_work ) {
                 if( !owned_work->variant.empty() ) {
@@ -376,7 +377,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
             // TODO: allow boarding for non-players as well.
             Character *const pl = get_creature_tracker().creature_at<Character>( vehp );
             if( vpinfo.has_flag( VPFLAG_BOARDABLE ) && pl ) {
-                here.board_vehicle( vehp, pl );
+                ccb::domains::maps::board_vehicle( here,  vehp, pl );
             }
 
             you.add_msg_if_player( m_good, _( "You install a %1$s into the %2$s." ), vp_new.name(), veh.name );
@@ -384,7 +385,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
             for( const auto &sk : vpinfo.install_skills ) {
                 you.practice( sk.first, veh_utils::calc_xp_gain( vpinfo, sk.first, you ) );
             }
-            here.add_vehicle_to_cache( &veh );
+            ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
             break;
         }
 
@@ -563,7 +564,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                 // Ensure the position, pivot, and precalc points are up-to-date
                 veh.pos -= veh.pivot_anchor[0];
                 veh.precalc_mounts( 0, veh.turn_dir, point_rel_ms::zero );
-                here.rebuild_vehicle_level_caches();
+                ccb::domains::maps::rebuild_vehicle_level_caches( here );
 
                 if( auto newpart = here.veh_at( act_pos ).part_with_feature( VPFLAG_APPLIANCE, false ) ) {
                     removal_target = &newpart->vehicle();
@@ -592,7 +593,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                     removal_target->remove_part( *vp );
                     removal_target->part_removal_cleanup( here );
                     if( removal_target->parts_at_relative( part_mount, true ).empty() ) {
-                        here.clear_vehicle_point_from_cache( removal_target, part_pos );
+                        ccb::domains::maps::clear_vehicle_point_from_cache( here,  removal_target, part_pos );
                     }
                 }
             }

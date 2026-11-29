@@ -21,6 +21,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 namespace stook
 {
@@ -189,7 +191,7 @@ bool execute( Character &who, map &here, const command &choice )
     const tripoint_bub_ms tile = here.get_bub( position );
     const bool standing = choice.action == operation::stand;
     if( !here.has_loaded_submap( tile ) || here.furn( tile ) != ( standing ? idle : drying ) ||
-        here.veh_at( tile ) || here.is_open_air( tile ) || !choice.target.matches( here ) ) {
+        here.veh_at( tile ) || ccb::domains::maps::is_open_air( here,  tile ) || !choice.target.matches( here ) ) {
         return false;
     }
     const auto batch = grain_at( here, tile );
@@ -213,7 +215,7 @@ bool execute( Character &who, map &here, const command &choice )
     std::vector<item *> products;
     products.reserve( batch.size() );
     for( const item *entry : batch ) {
-        item &placed = here.add_item_unprocessed( tile, dried_grain( *entry ) );
+        item &placed = ccb::domains::maps::add_item_unprocessed( here,  tile, dried_grain( *entry ) );
         if( placed.is_null() ) {
             break;
         }

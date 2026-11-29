@@ -26,6 +26,7 @@
 #include "units.h"
 #include "vehicle.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const flag_id json_flag_HOT( "HOT" );
 
@@ -62,7 +63,7 @@ TEST_CASE( "chemistry_set_can_heat_with_its_hotplate", "[activity][heating]" )
     veh->part( battery ).ammo_set( itype_battery, 100 );
     REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_dashboard ) >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     item_location kit = you.i_add( item( itype_chemistry_set ) );
     REQUIRE( kit );
     REQUIRE( kit->type->get_use( "HEAT_ALL_ITEMS" ) );
@@ -163,7 +164,7 @@ TEST_CASE( "vehicle_heating_uses_the_selected_fuel", "[activity][heating][vehicl
         veh->part( tank ).ammo_set( itype_propane, 10 );
     }
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     if( fueled ) {
         item cooker( itype_propane_cooker );
         REQUIRE( veh->prepare_tool( here, cooker ) > 0 );

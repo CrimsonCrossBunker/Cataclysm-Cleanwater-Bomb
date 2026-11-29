@@ -148,6 +148,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_blind( "blind" );
@@ -218,7 +220,7 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
         dest.x() += ( dest.x() - p_pos.x() );
         dest.y() += ( dest.y() - p_pos.y() );
 
-        here.mod_field_intensity( dest, fd_fire, std::min( 0 - rng( 0, 1 ) + rng( 0, 1 ), 0 ) );
+        ccb::domains::maps::mod_field_intensity( here,  dest, fd_fire, std::min( 0 - rng( 0, 1 ) + rng( 0, 1 ), 0 ) );
     }
 
     return 1;
@@ -712,7 +714,7 @@ std::optional<int> iuse::call_of_tindalos( Character *p, item *, const tripoint_
 {
     map &here = get_map();
     for( const tripoint_bub_ms &dest : here.points_in_radius( p->pos_bub(), 12 ) ) {
-        if( here.is_cornerfloor( dest ) ) {
+        if( ccb::domains::maps::is_cornerfloor( here,  dest ) ) {
             here.add_field( dest, fd_tindalos_rift, 3 );
             add_msg( m_info, _( "You hear a low-pitched echoing howl." ) );
         }

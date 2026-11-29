@@ -1,4 +1,6 @@
 #include "mon_internal.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const ammo_effect_str_id ammo_effect_APPLY_SAP( "APPLY_SAP" );
 static const damage_type_id damage_acid( "acid" );
@@ -45,9 +47,9 @@ bool mattack::growplants( monster *z )
             continue;
         }
 
-        if( here.is_bashable( p ) && one_in( 3 ) ) {
+        if( ccb::domains::maps::is_bashable( here,  p ) && one_in( 3 ) ) {
             // Destroy everything
-            here.destroy( p );
+            ccb::domains::maps::destroy( here,  p );
             // And then make the ground fertile
             here.ter_set( p, ter_t_dirtmound );
             continue;
@@ -265,7 +267,7 @@ bool mattack::triffid_heartbeat( monster *z )
     false, false, false );
     const pathfinding_target pf_t = pathfinding_target::point( z_pos );
     if( rl_dist( z_pos, pos ) > 5 &&
-        !here.route( pos, pf_t, root_pathfind ).empty() ) {
+        !ccb::domains::maps::route( here,  pos, pf_t, root_pathfind ).empty() ) {
         add_msg( m_warning, _( "The root walls creak around you." ) );
         for( const tripoint_bub_ms &dest : here.points_in_radius( z_pos, 3 ) ) {
             if( g->is_empty( dest ) && one_in( 4 ) ) {
@@ -276,7 +278,7 @@ bool mattack::triffid_heartbeat( monster *z )
         }
         // Open blank tiles as long as there's no possible route
         int tries = 0;
-        while( here.route( pos, pf_t, root_pathfind ).empty() &&
+        while( ccb::domains::maps::route( here,  pos, pf_t, root_pathfind ).empty() &&
                tries < 20 ) {
             point_bub_ms p( rng( pos.x(), z_pos.x() - 3 ),
                             rng( pos.y(), z_pos.y() - 3 ) );

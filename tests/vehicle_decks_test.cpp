@@ -27,6 +27,8 @@
 #include "vpart_position.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 namespace
 {
@@ -118,15 +120,15 @@ TEST_CASE( "vehicle_deck_stairs_connect_only_the_same_vehicle", "[vehicle][decks
     REQUIRE( veh.install_part( here, tripoint_rel_ms::above, vpart_id( "aisle" ) ) >= 0 );
     const int stairs = veh.install_part( here, tripoint_rel_ms::zero, vpart_id( "deck_stairs" ) );
     REQUIRE( stairs >= 0 );
-    here.add_vehicle_to_cache( &veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
     const tripoint_bub_ms lower = veh.mount_to_tripoint( &here, tripoint_rel_ms::zero );
     const tripoint_bub_ms upper = veh.mount_to_tripoint( &here, tripoint_rel_ms::above );
     REQUIRE( veh.deck_transition( here, lower, 1 ).has_value() );
     CHECK( *veh.deck_transition( here, lower, 1 ) == upper );
     CHECK( veh.deck_transition( here, upper, -1 ) == lower );
     CHECK_FALSE( veh.deck_transition( here, lower, -1 ).has_value() );
-    CHECK( here.valid_move( lower, upper, false, false ) );
-    CHECK_FALSE( here.valid_move( lower, upper, false, true ) );
+    CHECK( ccb::domains::maps::valid_move( here,  lower, upper, false, false ) );
+    CHECK_FALSE( ccb::domains::maps::valid_move( here,  lower, upper, false, true ) );
     CHECK( can_interact_at( ACTION_MOVE_UP, here, lower ) );
     CHECK( can_interact_at( ACTION_MOVE_DOWN, here, upper ) );
 
@@ -134,7 +136,7 @@ TEST_CASE( "vehicle_deck_stairs_connect_only_the_same_vehicle", "[vehicle][decks
     avatar &who = get_avatar();
     const tripoint_abs_ms expected_landing = here.get_abs( upper );
     who.setpos( here, lower, false );
-    here.board_vehicle( lower, &who );
+    ccb::domains::maps::board_vehicle( here,  lower, &who );
     REQUIRE( who.body_state().in_vehicle );
     const vertical_move_prompt prompt = make_vertical_move_prompt( who, here, 1 );
     REQUIRE( prompt.options.size() == 1 );
@@ -147,7 +149,7 @@ TEST_CASE( "vehicle_deck_stairs_connect_only_the_same_vehicle", "[vehicle][decks
     REQUIRE( execute_vertical_move( who, here, return_prompt.options.front().selection ) );
     CHECK( who.pos_abs() == here.get_abs( lower ) );
     CHECK( who.body_state().in_vehicle );
-    here.unboard_vehicle( who.pos_bub( here ) );
+    ccb::domains::maps::unboard_vehicle( here,  who.pos_bub( here ) );
 
     veh.remove_part( veh.part( stairs ) );
     veh.part_removal_cleanup( here );
@@ -175,7 +177,7 @@ TEST_CASE( "vehicle_decks_preserve_height_when_turning_moving_and_loading",
     vehicle &veh = make_deck_vehicle();
     map &here = get_map();
     veh.precalc_mounts( 1, 90_degrees, point_rel_ms::zero );
-    REQUIRE( here.displace_vehicle( veh, tripoint_rel_ms::east ) );
+    REQUIRE( ccb::domains::maps::displace_vehicle( here,  veh, tripoint_rel_ms::east ) );
     CHECK( veh.abs_part_pos( 1 ).z() - veh.abs_part_pos( 0 ).z() == 1 );
     CHECK( veh.level_vehicle( here ) );
     CHECK( veh.abs_part_pos( 1 ).z() - veh.abs_part_pos( 0 ).z() == 1 );
@@ -209,7 +211,7 @@ TEST_CASE( "vehicle_deck_zones_follow_their_cargo", "[vehicle][decks][zones][sav
         REQUIRE( veh.install_part( here, tripoint_rel_ms::zero, vpart_id( "trunk" ) ) >= 0 );
         lower_cargo = true;
     }
-    here.add_vehicle_to_cache( &veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
     const auto add_zone = [&]( const tripoint_rel_ms & mount ) {
         const tripoint_abs_ms pos = veh.mount_to_tripoint_abs( mount );
         REQUIRE( zones.add( "Cargo", zone_type_id( "LOOT_FOOD" ), veh.get_owner(), false, true,
@@ -220,16 +222,16 @@ TEST_CASE( "vehicle_deck_zones_follow_their_cargo", "[vehicle][decks][zones][sav
         add_zone( tripoint_rel_ms::zero );
     }
     REQUIRE( veh.loot_zones.count( tripoint_rel_ms::above ) == 1 );
-    CHECK( here.get_vehicle_zones( 0 ).size() == ( lower_cargo ? 1 : 0 ) );
-    REQUIRE( here.get_vehicle_zones( 1 ).size() == 1 );
+    CHECK( ccb::domains::maps::get_vehicle_zones( here,  0 ).size() == ( lower_cargo ? 1 : 0 ) );
+    REQUIRE( ccb::domains::maps::get_vehicle_zones( here,  1 ).size() == 1 );
 
     veh.precalc_mounts( 1, veh.face.dir(), point_rel_ms::zero );
-    REQUIRE( here.displace_vehicle( veh, tripoint_rel_ms::east ) );
-    REQUIRE( here.check_vehicle_zones( 1 ) );
-    const auto upstairs = here.get_vehicle_zones( 1 );
+    REQUIRE( ccb::domains::maps::displace_vehicle( here,  veh, tripoint_rel_ms::east ) );
+    REQUIRE( ccb::domains::maps::check_vehicle_zones( here,  1 ) );
+    const auto upstairs = ccb::domains::maps::get_vehicle_zones( here,  1 );
     REQUIRE( upstairs.size() == 1 );
     CHECK( upstairs.front()->get_start_point() == veh.abs_part_pos( upper ) );
-    CHECK( here.get_vehicle_zones( 0 ).size() == ( lower_cargo ? 1 : 0 ) );
+    CHECK( ccb::domains::maps::get_vehicle_zones( here,  0 ).size() == ( lower_cargo ? 1 : 0 ) );
 
     std::ostringstream buffer;
     JsonOut out( buffer );
@@ -259,7 +261,7 @@ TEST_CASE( "vehicle_deck_cables_reconnect_and_disconnect_at_the_selected_port",
     const int upper = veh.install_part( here, tripoint_rel_ms::above, vpart_id( "dashboard" ) );
     REQUIRE( lower >= 0 );
     REQUIRE( upper >= 0 );
-    here.add_vehicle_to_cache( &veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
     item lower_cord( itype_id( "extension_cable" ) );
     item upper_cord( itype_id( "extension_cable" ) );
     REQUIRE( ccb::domains::items::link_to( lower_cord,  here.veh_at( veh.bub_part_pos( here, lower ) ),
@@ -303,8 +305,8 @@ TEST_CASE( "vehicle_deck_power_connections_install_on_the_selected_deck",
     REQUIRE( other->install_part( here, tripoint_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
     const int port = other->install_part( here, tripoint_rel_ms::zero, vpart_id( "dashboard" ) );
     REQUIRE( port >= 0 );
-    here.add_vehicle_to_cache( &veh );
-    here.add_vehicle_to_cache( other );
+    ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  other );
     item cord( itype_id( "test_power_cord" ) );
     REQUIRE( ccb::domains::items::link_to( cord,  here.veh_at( veh.bub_part_pos( here, upper ) ),
                            here.veh_at( other->bub_part_pos( here, port ) ),
@@ -379,7 +381,7 @@ TEST_CASE( "vehicle_deck_modification_activities_keep_the_selected_deck",
     you.setpos( here, veh.bub_part_pos( here, 0 ) );
     const vpart_id trunk( "trunk" );
     REQUIRE( veh.install_part( here, tripoint_rel_ms::zero, trunk ) >= 0 );
-    here.add_vehicle_to_cache( &veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
 
     vehicle_activity_actor install( VEHICLE_INSTALL, 1_seconds, &veh, veh.abs_part_pos( 1 ),
                                     -tripoint_rel_ms::above, 1, trunk );
@@ -417,7 +419,7 @@ TEST_CASE( "vehicle_deck_turret_activity_requires_a_mount_on_the_same_deck",
     if( upper_mount ) {
         REQUIRE( veh.install_part( here, tripoint_rel_ms::above, vpart_id( "turret_mount" ) ) >= 0 );
     }
-    here.add_vehicle_to_cache( &veh );
+    ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
     const int count_before = veh.part_count();
     vehicle_activity_actor install( VEHICLE_INSTALL, 1_seconds, &veh, veh.abs_part_pos( 1 ),
                                     -tripoint_rel_ms::above, 1, turret );

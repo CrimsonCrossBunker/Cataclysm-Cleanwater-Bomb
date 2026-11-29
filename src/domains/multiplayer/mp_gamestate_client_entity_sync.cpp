@@ -57,6 +57,8 @@
 #include "memory_fast.h"
 #include "type_id.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_world_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -81,7 +83,7 @@ void client_teleport_avatar( const tripoint_abs_ms &abs_pos )
         return;
     }
     if( terrain.get_abs_sub().z() != abs_pos.z() ) {
-        terrain.vertical_shift( abs_pos.z() );
+        ccb::domains::maps::vertical_shift( terrain,  abs_pos.z() );
     }
     const point_rel_sm displacement = origin.xy() - terrain.get_abs_sub().xy();
     for( point_rel_sm remaining = displacement; remaining != point_rel_sm::zero; ) {
@@ -189,7 +191,7 @@ void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &
             // host was in a vehicle that has since moved or unloaded).
             if( host_npc->body_state().in_vehicle ) {
                 if( m.veh_at( host_npc->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-                    m.unboard_vehicle( host_npc->pos_bub() );
+                    ccb::domains::maps::unboard_vehicle( m,  host_npc->pos_bub() );
                 } else {
                     host_npc->body_state().in_vehicle = false;
                     host_npc->body_state().controlling_vehicle = false;
@@ -198,7 +200,7 @@ void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &
             host_npc->setpos( m, bub );
             if( host_in_vehicle &&
                 m.veh_at( host_npc->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-                m.board_vehicle( host_npc->pos_bub(), host_npc );
+                ccb::domains::maps::board_vehicle( m,  host_npc->pos_bub(), host_npc );
             }
         }
     }

@@ -96,6 +96,7 @@
 #include "zzip.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 #if defined(_WIN32)
     #if 1 // HACK: Hack to prevent reordering of #include "platform_win.h" by IWYU
@@ -630,7 +631,7 @@ bool game::load( const save_t &name )
 
                     ccb::domains::character::init_existing_character( u );
                     // recalculate light level for correctly resuming crafting and disassembly
-                    here.build_map_cache( here.get_abs_sub().z() );
+                    ccb::domains::maps::build_map_cache( here,  here.get_abs_sub().z() );
 
                     set_zoom( uistate.tileset_zoom );
                     set_overmap_zoom( uistate.overmap_tileset_zoom );

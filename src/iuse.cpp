@@ -151,6 +151,7 @@
 #include "weather_type.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const flag_id json_flag_NO_MANUAL_ACTIVATION( "NO_MANUAL_ACTIVATION" );
 static const ter_str_id ter_t_grave_new( "t_grave_new" );
@@ -190,7 +191,7 @@ std::optional<int> iuse::spray_can( Character *p, item *it, const tripoint_bub_m
 std::optional<int> iuse::handle_ground_graffiti( Character &p, item *it, const std::string &prefix,
         map *here, const tripoint_bub_ms &where )
 {
-    const std::string default_text = here->has_graffiti_at( where ) ? here->graffiti_at(
+    const std::string default_text = ccb::domains::maps::has_graffiti_at( *(here),  where ) ? ccb::domains::maps::graffiti_at( *(here), 
                                          where ) : std::string();
     const std::optional<std::string> input = ccb::legacy_frontends::menus::prompt_item_text_imgui(
             "iuse::graffiti", 50, default_text, {},
@@ -203,8 +204,8 @@ std::optional<int> iuse::handle_ground_graffiti( Character &p, item *it, const s
     bool grave = here->ter( where ) == ter_t_grave_new;
     int move_cost;
     if( message.empty() ) {
-        if( here->has_graffiti_at( where ) ) {
-            move_cost = 3 * here->graffiti_at( where ).length();
+        if( ccb::domains::maps::has_graffiti_at( *(here),  where ) ) {
+            move_cost = 3 * ccb::domains::maps::graffiti_at( *(here),  where ).length();
             here->delete_graffiti( where );
             if( grave ) {
                 p.add_msg_if_player( m_info, _( "You blur the inscription on the grave." ) );

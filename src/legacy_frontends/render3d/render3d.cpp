@@ -1,5 +1,7 @@
 #include "render3d.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 #if defined(TILES)
 
@@ -2363,7 +2365,7 @@ uint8_t terrain_connections_cached( map &here, const avatar &you,
                                     const std::bitset<NUM_TERCONN> &connect_groups )
 {
     return cached_orientation( here, you, p, 1, [&]( orientation_cache_entry & out ) {
-        out.connections = here.get_known_connections( p, connect_groups, {} );
+        out.connections = ccb::domains::maps::get_known_connections( here,  p, connect_groups, {} );
     } ).connections;
 }
 
@@ -2458,14 +2460,14 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             vis_vars.u_clairvoyance <= 0 && !vis_vars.clairvoyance_field ) {
             return lit_level::BLANK;
         }
-        return here.apparent_light_at( q, vis_vars );
+        return ccb::domains::maps::apparent_light_at( here,  q, vis_vars );
     };
     // tile light tone from its lit level, the same model 2D's smooth lighting
     // uses (smooth_lighting::classify_light_cell + data/shaders/lit.frag)
     const auto tone_for = [&]( const level_cache & c, const tripoint_bub_ms & q,
     const lit_level ll ) {
         const float apparent = smooth_lighting::needs_apparent_light( ll )
-                               ? map::apparent_light_helper( c, q ).apparent_light : 0.0f;
+                               ? ccb::domains::maps::apparent_light_helper( c, q ).apparent_light : 0.0f;
         return tone_from_light( smooth_lighting::classify_light_cell(
                                     ll, apparent, vis_vars.vision_threshold ).light );
     };

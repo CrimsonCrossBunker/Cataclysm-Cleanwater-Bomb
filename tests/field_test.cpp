@@ -23,6 +23,10 @@
 #include "string_formatter.h"
 #include "type_id.h"
 #include "weather_type.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const efftype_id effect_downed( "downed" );
 static const efftype_id effect_quadruped_full( "quadruped_full" );
@@ -71,7 +75,7 @@ TEST_CASE( "acid_field_expiry_on_map", "[field]" )
     const time_point before_time = calendar::turn;
     // run time forward until it goes away
     while( calendar::turn - before_time < field_fd_acid.obj().half_life ) {
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
         calendar::turn += 1_seconds;
     }
 
@@ -131,7 +135,7 @@ static void fire_duration( const std::string &terrain_type, const time_duration 
     const time_point before_time = calendar::turn;
     bool field_alive = true;
     while( field_alive && calendar::turn - before_time < minimum ) {
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
         calendar::turn += 1_seconds;
         const int effective_age = to_turns<int>( calendar::turn - before_time );
         INFO( effective_age << " seconds" );
@@ -143,7 +147,7 @@ static void fire_duration( const std::string &terrain_type, const time_duration 
         CHECK( field_alive );
     }
     while( field_alive && calendar::turn - before_time < maximum ) {
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
         calendar::turn += 1_seconds;
         const int effective_age = to_turns<int>( calendar::turn - before_time );
         INFO( effective_age << " seconds" );
@@ -158,14 +162,14 @@ TEST_CASE( "thin_smoke_ages_without_spreading", "[field][smoke]" )
     clear_map_without_vision();
     map &here = get_map();
     const tripoint_bub_ms pos( 60, 60, 0 );
-    here.build_map_cache( pos.z() );
+    ccb::domains::maps::build_map_cache( here,  pos.z() );
     REQUIRE( here.is_outside( pos ) );
     here.add_field( pos, fd_smoke, 1 );
     field_entry *smoke = here.get_field( pos, fd_smoke );
     REQUIRE( smoke != nullptr );
     smoke->set_field_age( -1_hours );
     const time_duration before = smoke->get_field_age();
-    here.process_fields();
+    ccb::domains::maps::process_fields( here );
     CHECK( smoke->get_field_age() > before );
     CHECK( smoke->get_field_intensity() == 1 );
     for( const tripoint_bub_ms &neighbor : here.points_in_radius( pos, 1 ) ) {
@@ -217,14 +221,14 @@ TEST_CASE( "field_fire_reaction", "[field]" )
 
     m.add_field( p, fd_fire, 2, 1_turns );
     m.add_field( p, field_fd_test_fire_reaction, 2, 1_turns );
-    m.process_fields();
+    ccb::domains::maps::process_fields( m );
 
     field_entry *reaction_field = m.get_field( p, field_fd_test_fire_reaction );
     REQUIRE( reaction_field );
     CHECK( reaction_field->get_field_intensity() == 1 );
 
-    m.mod_field_intensity( p, fd_fire, 1 );
-    m.process_fields();
+    ccb::domains::maps::mod_field_intensity( m,  p, fd_fire, 1 );
+    ccb::domains::maps::process_fields( m );
 
     reaction_field = m.get_field( p, field_fd_test_fire_reaction );
     CHECK( ( !reaction_field || !reaction_field->is_field_alive() ) );
@@ -232,7 +236,7 @@ TEST_CASE( "field_fire_reaction", "[field]" )
     const tripoint_bub_ms other_p{ 34, 33, 0 };
     m.add_field( other_p, field_fd_test_fire_reaction_source, 3, 1_turns );
     m.add_field( other_p, field_fd_test_fire_reaction, 1, 1_turns );
-    m.process_fields();
+    ccb::domains::maps::process_fields( m );
 
     reaction_field = m.get_field( other_p, field_fd_test_fire_reaction );
     CHECK( ( !reaction_field || !reaction_field->is_field_alive() ) );
@@ -249,24 +253,24 @@ TEST_CASE( "fd_acid_falls_down", "[field]" )
 
     m.add_field( p, fd_acid, 3 );
 
-    REQUIRE_FALSE( m.valid_move( p, p + tripoint::below ) );
+    REQUIRE_FALSE( ccb::domains::maps::valid_move( m,  p, p + tripoint::below ) );
     REQUIRE( m.get_field( p, fd_acid ) );
     REQUIRE_FALSE( m.get_field( p + tripoint::below, fd_acid ) );
 
     calendar::turn += 1_turns;
-    m.process_fields();
+    ccb::domains::maps::process_fields( m );
     calendar::turn += 1_turns;
-    m.process_fields();
+    ccb::domains::maps::process_fields( m );
 
     // remove floor under the acid field
     m.ter_set( p, ter_t_open_air );
-    m.build_floor_cache( 0 );
-    REQUIRE( m.valid_move( p, p + tripoint::below ) );
+    ccb::domains::maps::build_floor_cache( m,  0 );
+    REQUIRE( ccb::domains::maps::valid_move( m,  p, p + tripoint::below ) );
 
     calendar::turn += 1_turns;
-    m.process_fields();
+    ccb::domains::maps::process_fields( m );
     calendar::turn += 1_turns;
-    m.process_fields();
+    ccb::domains::maps::process_fields( m );
 
     {
         INFO( "acid field is dropped by exactly one point" );
@@ -296,7 +300,7 @@ TEST_CASE( "fire_spreading", "[field][!mayfail]" )
         REQUIRE( fields_test_turns() == 0 );
         while( !m.get_field( far_p, fd_fire ) && fields_test_turns() < time_limit_turns ) {
             calendar::turn += 1_turns;
-            m.process_fields();
+            ccb::domains::maps::process_fields( m );
             REQUIRE( m.get_field( p, fd_fire ) );
         }
         {
@@ -348,7 +352,7 @@ TEST_CASE( "fd_fire_and_fd_fire_vent_test", "[field]" )
 
     while( !m.get_field( p, fd_flame_burst ) && fields_test_turns() < time_limit_turns ) {
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
     }
 
     {
@@ -373,7 +377,7 @@ TEST_CASE( "fd_fire_and_fd_fire_vent_test", "[field]" )
 
     for( int i = flame_burst_intensity - 1; i >= 0; i-- ) {
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
 
         field_entry *flame_burst = m.get_field( p, fd_flame_burst );
         INFO( "Flame burst intensity should drop" );
@@ -411,7 +415,7 @@ TEST_CASE( "wandering_field_test", "[field]" )
     REQUIRE( count_fields( fd_smoke ) == 0 );
 
     calendar::turn += 1_turns;
-    m.process_fields();
+    ccb::domains::maps::process_fields( m );
 
     {
         INFO( "fd_smoke should've spawned around the vent in a 5x5 area" )
@@ -434,15 +438,15 @@ TEST_CASE( "radioactive_field", "[field]" )
     map &m = get_map();
 
     REQUIRE( fd_nuke_gas->get_intensity_level().extra_radiation_max > 0 );
-    REQUIRE( m.get_radiation( p ) == 0 );
+    REQUIRE( ccb::domains::maps::get_radiation( m,  p ) == 0 );
 
     m.add_field( p, fd_nuke_gas, 1 );
 
     const int time_limit_turns = to_turns<int>( 5_minutes );
 
-    while( m.get_radiation( p ) == 0 && fields_test_turns() < time_limit_turns ) {
+    while( ccb::domains::maps::get_radiation( m,  p ) == 0 && fields_test_turns() < time_limit_turns ) {
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
     }
     {
         INFO( string_format( "Terrain should be irradiated in no more than %d turns", time_limit_turns ) );
@@ -468,7 +472,7 @@ TEST_CASE( "fungal_haze_test", "[field]" )
 
     while( !m.has_flag( "FUNGUS", p ) && fields_test_turns() < time_limit_turns ) {
         calendar::turn += 1_turns;
-        m.process_fields();
+        ccb::domains::maps::process_fields( m );
 
         // maintain fungal field up to the time limit
         if( !m.get_field( p, fd_fungal_haze ) ) {
@@ -509,7 +513,7 @@ TEST_CASE( "player_in_field_test", "[field][player]" )
     bool is_field_alive = true;
     while( is_field_alive && fields_test_turns() < time_limit_turns ) {
         calendar::turn += 1_turns;
-        m.creature_in_field( dummy );
+        ccb::domains::maps::creature_in_field( m,  dummy );
         const field_entry *sap_field = m.get_field( p, fd_sap );
         is_field_alive = sap_field && sap_field->is_field_alive();
     }
@@ -549,7 +553,7 @@ TEST_CASE( "field_API_test", "[field]" )
     CHECK_FALSE( m.get_field( p, fd_fire ) );
     CHECK( m.get_field_intensity( p, fd_fire ) == 0 );
 
-    CHECK( m.set_field_intensity( p, fd_fire, 1 ) == 1 );
+    CHECK( ccb::domains::maps::set_field_intensity( m,  p, fd_fire, 1 ) == 1 );
     CHECK( f.find_field( fd_fire ) );
 
     fields_test_cleanup();
@@ -567,7 +571,7 @@ TEST_CASE( "player_double_effect_field_test", "[field][player]" )
     dummy.setpos( m, p );
     m.add_field( p, field_fd_test, 1 );
 
-    m.creature_in_field( dummy );
+    ccb::domains::maps::creature_in_field( m,  dummy );
 
     CHECK( dummy.has_effect( effect_test_rash, body_part_torso ) );
     CHECK( dummy.has_effect( effect_test_rash, body_part_head ) );
@@ -591,7 +595,7 @@ TEST_CASE( "player_single_effect_field_test_head", "[field][player]" )
     dummy.setpos( m, p );
     m.add_field( p, field_fd_test, 1 );
 
-    m.creature_in_field( dummy );
+    ccb::domains::maps::creature_in_field( m,  dummy );
 
     CHECK( dummy.has_effect( effect_test_rash, body_part_torso ) );
     CHECK_FALSE( dummy.has_effect( effect_test_rash, body_part_head ) );
@@ -615,7 +619,7 @@ TEST_CASE( "player_single_effect_field_test_torso", "[field][player]" )
     dummy.setpos( m, p );
     m.add_field( p, field_fd_test, 1 );
 
-    m.creature_in_field( dummy );
+    ccb::domains::maps::creature_in_field( m,  dummy );
 
     CHECK_FALSE( dummy.has_effect( effect_test_rash, body_part_torso ) );
     CHECK( dummy.has_effect( effect_test_rash, body_part_head ) );
@@ -641,7 +645,7 @@ TEST_CASE( "player_single_effect_field_test_all", "[field][player]" )
     dummy.setpos( m, p );
     m.add_field( p, field_fd_test, 1 );
 
-    m.creature_in_field( dummy );
+    ccb::domains::maps::creature_in_field( m,  dummy );
 
     CHECK_FALSE( dummy.has_effect( effect_test_rash, body_part_torso ) );
     CHECK_FALSE( dummy.has_effect( effect_test_rash, body_part_head ) );
@@ -692,7 +696,7 @@ TEST_CASE( "acid_warnings_do_not_control_damage", "[field][player][acid]" )
     CHECK( ( g->is_in_dangerous_field() != nullptr ) == warnings );
     REQUIRE_FALSE( you.is_immune_field( fd_acid ) );
     const int hp_before = you.get_hp();
-    here.creature_in_field( you );
+    ccb::domains::maps::creature_in_field( here,  you );
     CHECK( you.get_hp() < hp_before );
     clear_avatar();
 }

@@ -28,6 +28,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const efftype_id effect_controlled( "controlled" );
 static const json_character_flag json_flag_NUMB( "NUMB" );
@@ -255,7 +256,7 @@ static std::optional<tripoint_bub_ms> mounted_charge_knockback_tile( map &here,
     for( const tripoint &offset : offsets ) {
         const tripoint_bub_ms landing = next + offset;
         if( here.inbounds( landing ) && !here.impassable( landing ) &&
-            !here.impassable_field_at( landing ) &&
+            !ccb::domains::maps::impassable_field_at( here,  landing ) &&
             get_creature_tracker().creature_at( landing, true ) == nullptr ) {
             return landing;
         }
@@ -290,7 +291,7 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
     const tripoint_abs_ms next_abs = path[completed_steps];
     const tripoint_bub_ms next = here.get_bub( next_abs );
     if( next.z() != current.z() || here.impassable( next ) ||
-        here.impassable_field_at( next ) ||
+        ccb::domains::maps::impassable_field_at( here,  next ) ||
         ( here.has_flag( ter_furn_flag::TFLAG_DOOR, next ) &&
           here.open_door( who, next, !here.is_outside( current ), true ) ) ||
         here.has_flag( ter_furn_flag::TFLAG_RAMP_UP, next ) ||

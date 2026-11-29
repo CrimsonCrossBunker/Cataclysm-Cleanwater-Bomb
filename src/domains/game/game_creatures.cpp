@@ -109,6 +109,7 @@
 #include "zzip.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 static const efftype_id effect_downed( "downed" );
 static const string_id<npc_template> npc_template_cyborg_rescued( "cyborg_rescued" );
@@ -221,7 +222,7 @@ bool game::swap_critters( Creature &a, Creature &b )
     // Case: character swaps with monster.
     if( rhs->capabilities().is_monster_archetype() ) {
         if( lhs_as_char->body_state().in_vehicle ) { // unboard lhs always...
-            here.unboard_vehicle( lhs_cached_pos );
+            ccb::domains::maps::unboard_vehicle( here,  lhs_cached_pos );
         }
         // Go ahead and move rhs, so the destination is clear
         rhs->setpos( here, lhs_cached_pos );
@@ -230,7 +231,7 @@ bool game::swap_critters( Creature &a, Creature &b )
             return true;
         } else {
             if( here.veh_at( rhs_cached_pos ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
-                here.board_vehicle( rhs_cached_pos, lhs_as_char );
+                ccb::domains::maps::board_vehicle( here,  rhs_cached_pos, lhs_as_char );
             }
             lhs->setpos( here, rhs_cached_pos );
             return true;
@@ -242,22 +243,22 @@ bool game::swap_critters( Creature &a, Creature &b )
 
     // Make sure we're both unboarded.
     if( lhs_as_char->body_state().in_vehicle ) {
-        here.unboard_vehicle( lhs_cached_pos );
+        ccb::domains::maps::unboard_vehicle( here,  lhs_cached_pos );
     }
     if( rhs_as_char->body_state().in_vehicle ) {
-        here.unboard_vehicle( rhs_cached_pos );
+        ccb::domains::maps::unboard_vehicle( here,  rhs_cached_pos );
     }
 
     if( is_primary_player( *lhs ) ) {
         if( here.veh_at( lhs_cached_pos ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
-            here.board_vehicle( lhs_cached_pos, rhs_as_char ); // sets position!
+            ccb::domains::maps::board_vehicle( here,  lhs_cached_pos, rhs_as_char ); // sets position!
         }
         rhs->setpos( here, lhs_cached_pos ); // If board vehicle didn't move us, harmless otherwise.
         walk_move( rhs_cached_pos ); // boards if needed!
         return true;
     } else if( is_primary_player( *rhs ) ) {
         if( here.veh_at( rhs_cached_pos ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
-            here.board_vehicle( rhs_cached_pos, lhs_as_char );
+            ccb::domains::maps::board_vehicle( here,  rhs_cached_pos, lhs_as_char );
         }
         lhs->setpos( here, rhs_cached_pos );
         walk_move( lhs_cached_pos );
@@ -265,10 +266,10 @@ bool game::swap_critters( Creature &a, Creature &b )
     }
     // Two NPCs, oh boy! no walk_move() here.
     if( here.veh_at( rhs_cached_pos ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
-        here.board_vehicle( rhs_cached_pos, lhs_as_char );
+        ccb::domains::maps::board_vehicle( here,  rhs_cached_pos, lhs_as_char );
     }
     if( here.veh_at( lhs_cached_pos ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
-        here.board_vehicle( lhs_cached_pos, rhs_as_char );
+        ccb::domains::maps::board_vehicle( here,  lhs_cached_pos, rhs_as_char );
     }
     lhs->setpos( here, rhs_cached_pos );
     rhs->setpos( here, lhs_cached_pos );

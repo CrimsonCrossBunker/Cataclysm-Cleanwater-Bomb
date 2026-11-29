@@ -146,6 +146,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 static const activity_id ACT_JACKHAMMER( "ACT_JACKHAMMER" );
 static const activity_id ACT_PICKAXE( "ACT_PICKAXE" );
@@ -430,8 +431,8 @@ static std::optional<int> dig_tool( Character *p, item *it, const tripoint_bub_m
     }
 
     map &here = get_map();
-    if( here.impassable_field_at( pnt ) ) {
-        std::optional<field_entry> null_zone = here.get_impassable_field_at( pnt );
+    if( ccb::domains::maps::impassable_field_at( here,  pnt ) ) {
+        std::optional<field_entry> null_zone = ccb::domains::maps::get_impassable_field_at( here,  pnt );
         p->add_msg_if_player( m_warning, _( "You can't make it through the %s there." ),
                               null_zone->name() );
         return std::nullopt;

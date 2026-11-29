@@ -72,6 +72,7 @@
 #include "vpart_position.h"
 #include "walking.h"
 #include "weather.h"
+#include "domains/map/map_destruction_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -297,7 +298,7 @@ bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, const mtype_i
         target_point = target + tripoint( rng( -max_radius, max_radius ),
                                           rng( -max_radius, max_radius ), 0 );
         if( can_place_monster( monster( mt->id ), target_point ) &&
-            ( open_air_allowed || here.has_floor_or_water( target_point ) ) &&
+            ( open_air_allowed || ccb::domains::maps::has_floor_or_water( here,  target_point ) ) &&
             ( !outdoor_only || here.is_outside( target_point ) ) &&
             ( !indoor_only || !here.is_outside( target_point ) ) &&
             rl_dist( target_point, target ) >= min_radius ) {
@@ -320,7 +321,7 @@ bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, int min_radiu
         target_point = target + tripoint( rng( -max_radius, max_radius ),
                                           rng( -max_radius, max_radius ), 0 );
         if( can_place_npc( target_point ) &&
-            ( open_air_allowed || here.has_floor_or_water( target_point ) ) &&
+            ( open_air_allowed || ccb::domains::maps::has_floor_or_water( here,  target_point ) ) &&
             ( !outdoor_only || here.is_outside( target_point ) ) &&
             ( !indoor_only || !here.is_outside( target_point ) ) &&
             rl_dist( target_point, target ) >= min_radius ) {

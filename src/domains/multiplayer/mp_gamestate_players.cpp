@@ -67,6 +67,8 @@
 
 #include "current_map.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -88,7 +90,7 @@ static void release_guest_seat( npc &guest )
     const auto seat = here.veh_at( guest.pos_bub( here ) ).part_with_feature( VPFLAG_BOARDABLE,
         false );
     if( seat && seat->part().passenger_id == guest.getID() ) {
-        here.unboard_vehicle( *seat, &guest );
+        ccb::domains::maps::unboard_vehicle( here,  *seat, &guest );
     }
 }
 
@@ -180,7 +182,7 @@ static bool guest_spawn_tile_is_free( const map &here, const tripoint_abs_ms &po
 {
     const tripoint_bub_ms local = here.get_bub( pos );
     return here.has_loaded_submap( local ) && !here.impassable( local ) &&
-           here.has_floor_or_water( local ) && !get_creature_tracker().creature_at<Creature>( pos );
+           ccb::domains::maps::has_floor_or_water( here,  local ) && !get_creature_tracker().creature_at<Creature>( pos );
 }
 
 static std::optional<tripoint_abs_ms> find_guest_spawn( const map &here,

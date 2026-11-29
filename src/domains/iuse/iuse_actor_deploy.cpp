@@ -119,6 +119,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const efftype_id effect_pet( "pet" );
 static const itype_id itype_char_smoker( "char_smoker" );
@@ -345,7 +347,7 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
 
     tripoint_bub_ms where = pnt;
     tripoint_bub_ms below = pnt + tripoint::below;
-    while( here->valid_move( where, below, false, true ) ) {
+    while( ccb::domains::maps::valid_move( *(here),  where, below, false, true ) ) {
         where += tripoint::below;
         below += tripoint::below;
     }
@@ -394,9 +396,9 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
 
         // Check that there is no liquid on the floor.
         // If there is, it needs to be mopped dry with a mop.
-        if( here->terrain_moppable( pnt ) ) {
+        if( ccb::domains::maps::terrain_moppable( *(here),  pnt ) ) {
             if( get_avatar().crafting_inventory().has_quality( qual_MOP ) ) {
-                here->mop_spills( pnt );
+                ccb::domains::maps::mop_spills( *(here),  pnt );
                 p->add_msg_if_player( m_info, _( "You mopped up the spill with a nearby mop when deploying a %s." ),
                                       it.tname() );
                 p->mod_moves( -to_moves<int>( 15_seconds ) );

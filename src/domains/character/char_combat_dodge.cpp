@@ -148,6 +148,7 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 
 
 static const bionic_id bio_ods( "bio_ods" );
@@ -366,14 +367,14 @@ bool Character::uncanny_dodge()
 
     //uncanny dodge triggered in car and wasn't secured by seatbelt
     if( body_state_.in_vehicle && veh_part ) {
-        here.unboard_vehicle( pos_bub( here ) );
+        ccb::domains::maps::unboard_vehicle( here,  pos_bub( here ) );
     }
     if( adjacent.xy() != pos_bub().xy() ) {
         set_pos_bub_only( here, adjacent );
 
         //landed in a vehicle tile
         if( here.veh_at( pos_bub( here ) ) ) {
-            here.board_vehicle( pos_bub( here ), this );
+            ccb::domains::maps::board_vehicle( here,  pos_bub( here ), this );
         }
 
         if( is_u ) {

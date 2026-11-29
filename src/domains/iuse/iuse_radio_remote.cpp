@@ -146,6 +146,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_items_ops.h"
 
 static const itype_id itype_battery( "battery" );
 static const itype_id itype_radio_car_on( "radio_car_on" );
@@ -272,7 +273,7 @@ static void sendRadioSignal( Character &p, const flag_id &signal )
                     return;
                 }
                 if( location ) {
-                    here.update_lum( location, true );
+                    ccb::domains::maps::update_lum( here,  location, true );
                 }
             }
         } else if( !ccb::domains::items::empty_container( it ) ) {
@@ -288,7 +289,7 @@ static void sendRadioSignal( Character &p, const flag_id &signal )
                         return;
                     }
                     if( child ) {
-                        here.update_lum( child, true );
+                        ccb::domains::maps::update_lum( here,  child, true );
                     }
                 }
             }

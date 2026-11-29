@@ -19,6 +19,7 @@
 #include "weather.h"
 #include "weather_gen.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 
 crop_climate_profile crop_climate_profile::load( const JsonObject &jo )
 {
@@ -151,7 +152,7 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
     const double average_need = climate.water_mm / climate.growing_days * per_model_day *
                                 std::max( 0.01f, water_use ) *
                                 iexamine::get_plant_water_consumption_multiplier( furniture );
-    const bool covered = here.is_roofed( p ) || p.z() < 0;
+    const bool covered = ccb::domains::maps::is_roofed( here,  p ) || p.z() < 0;
     const int max_water = iexamine::get_plant_max_water( furniture );
     const north_america::crop_soil_properties soil = max_water > 0 ?
             north_america::crop_soil_properties{} :

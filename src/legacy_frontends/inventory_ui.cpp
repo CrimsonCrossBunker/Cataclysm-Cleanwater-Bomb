@@ -82,6 +82,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 #if defined(__ANDROID__)
     #include <SDL_keyboard.h>
@@ -2260,7 +2261,7 @@ void inventory_selector::add_character_ebooks( Character &character )
 void inventory_selector::add_map_items( const tripoint_bub_ms &target, bool add_efiles )
 {
     map &here = get_map();
-    if( here.accessible_items( target ) ) {
+    if( ccb::domains::maps::accessible_items( here,  target ) ) {
         map_stack items = here.i_at( target );
         const std::string name = to_upper_case( here.name( target ) );
         const item_category map_cat( name, no_translation( name ), translation(), 100 );
@@ -2274,7 +2275,7 @@ void inventory_selector::add_inaccessible_map_items( const tripoint_bub_ms &targ
         bool add_efiles )
 {
     map &here = get_map();
-    if( !here.accessible_items( target ) ) {
+    if( !ccb::domains::maps::accessible_items( here,  target ) ) {
         map_stack items = here.i_at( target );
         const std::string name = to_upper_case( here.name( target ) );
         const item_category map_cat( name, no_translation( name ), translation(), 100 );

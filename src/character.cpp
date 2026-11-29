@@ -163,6 +163,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map_destruction_ops.h"
 
 
 static const anatomy_id anatomy_human_anatomy( "human_anatomy" );
@@ -654,7 +655,7 @@ bool execute_crush_frozen_liquid( Character &who, item_location loc, bool allow_
         const item &hammer = ccb::domains::character::best_item_with_quality( who,  qual_HAMMER );
         who.add_msg_if_player( colorize( _( "You swing your %s wildly!" ), c_red ), hammer.tname() );
         const int smashskill = ccb::domains::character::get_arm_str( who ) + ccb::domains::items::damage_melee( hammer,  damage_bash );
-        get_map().bash( loc.pos_bub( get_map() ), smashskill );
+        ccb::domains::maps::bash( get_map(),  loc.pos_bub( get_map() ), smashskill );
     }
     // Bashing may destroy the source or its container.
     if( !loc ) {

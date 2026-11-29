@@ -35,6 +35,9 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_world_ops.h"
 
 static const item_group_id
 Item_spawn_data_SUS_trash_forest_no_manmade( "SUS_trash_forest_no_manmade" );
@@ -180,7 +183,7 @@ void fertilize_plant_activity_actor::finish( player_activity &act, Character &wh
 
         terrain_growth_state growth_state;
         growth_state.fertilized_at = calendar::turn - real_reduction;
-        here.set_terrain_growth( plant_position, growth_state );
+        ccb::domains::maps::set_terrain_growth( here,  plant_position, growth_state );
         //~ %1$s: plant name, %2$s: fertilizer name
         who.add_msg_if_player( m_info, _( "You fertilize the %1s with the %2s." ), terrain.name(),
                                planted.front().tname() );
@@ -274,7 +277,7 @@ void fertilize_plant_activity_actor::finish( player_activity &act, Character &wh
     who.add_msg_if_player( m_info, _( "You fertilize the %1$s with the %2$s." ),
                            plant_name, planted.front().tname() );
     // Growth can run scripts, so reacquire the original plant before notifying.
-    here.grow_plant( here.get_bub( expected.position ), &who );
+    ccb::domains::maps::grow_plant( here,  here.get_bub( expected.position ), &who );
     if( !lifetime || !context ) {
         return;
     }
@@ -388,11 +391,11 @@ ret_val<void> multi_farm_activity_actor::can_fertilize( Character &you,
     }
     // Synchronize terrain growth before deciding whether an existing terrain
     // growth state means the tile is still waiting on fertilizer.
-    here.grow_terrain_plant( tile );
+    ccb::domains::maps::grow_terrain_plant( here,  tile );
 
     const ter_t &terrain = here.ter( tile ).obj();
     if( terrain.terrain_growth ) {
-        if( here.get_terrain_growth( tile ) != nullptr ) {
+        if( ccb::domains::maps::get_terrain_growth( here,  tile ) != nullptr ) {
             return ret_val<void>::make_failure( _( "The %s has already been fertilized." ),
                                                 terrain.name() );
         }
@@ -409,7 +412,7 @@ ret_val<void> multi_farm_activity_actor::can_fertilize( Character &you,
 
     // Synchronize furniture flag with effective growth time before deciding
     // whether the plant can still benefit from fertilizer.
-    here.grow_plant( tile, &you );
+    ccb::domains::maps::grow_plant( here,  tile, &you );
     if( !lifetime || !context || !here.has_flag_furn( ter_furn_flag::TFLAG_PLANT, tile ) ) {
         return ret_val<void>::make_failure( _( "The plant is no longer available." ) );
     }
@@ -498,7 +501,7 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
     act.set_to_null();
     const std::uint64_t generation = who.mind().activity.identity_generation();
     const tripoint_bub_ms bush = here.get_bub( position );
-    here.ter_set( bush, here.get_ter_transforms_into( bush ) );
+    here.ter_set( bush, ccb::domains::maps::get_ter_transforms_into( here,  bush ) );
     const ter_id depleted = here.ter( bush );
     const int veggy_chance = rng( 1, 100 );
     item_group_id group;
@@ -548,7 +551,7 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
     }
     std::vector<item_location> products;
     for( item &value : generated ) {
-        item &stored = here.add_item_unprocessed( here.get_bub( origin ), std::move( value ) );
+        item &stored = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ), std::move( value ) );
         if( !stored.is_null() ) {
             products.emplace_back( map_cursor( origin ), &stored );
         }
@@ -564,7 +567,7 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
         }
         if( product && product.pos_abs() == origin ) {
             const std::string name = product->display_name();
-            here.settle_item_on_ground( here.get_bub( origin ), product, &who );
+            ccb::domains::maps::settle_item_on_ground( here,  here.get_bub( origin ), product, &who );
             if( !lifetime || !context ) {
                 return;
             }
@@ -579,7 +582,7 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
     iexamine::practice_survival_while_foraging( who );
     if( lifetime && context && who.pos_abs() == origin &&
         who.mind().activity.identity_generation() == generation && here.ter( bush ) == depleted ) {
-        here.maybe_trigger_trap( bush, who, true );
+        ccb::domains::maps::maybe_trigger_trap( here,  bush, who, true );
     }
 }
 
