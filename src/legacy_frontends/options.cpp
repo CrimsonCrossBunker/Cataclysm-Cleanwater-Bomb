@@ -51,7 +51,7 @@
 #include "legacy_frontends/worldfactory_ui.h"
 
 #if defined(TILES)
-    #include "cata_imgui.h"
+    #include "legacy_frontends/imgui/cata_imgui.h"
     #include "imgui/imgui.h"
 #endif
 

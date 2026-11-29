@@ -7,7 +7,7 @@
 
 #include "avatar.h"
 #include "calendar.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "color.h"
 #include "dialogue.h"
 #include "dialogue_helpers.h"

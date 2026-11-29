@@ -16,7 +16,7 @@
     #include "path_info.h"
     #include "legacy_frontends/sdl/sdltiles.h"
     #include "legacy_frontends/sdl/sdl_wrappers.h"
-    #include "cata_imgui.h"
+    #include "legacy_frontends/imgui/cata_imgui.h"
     #include "worldfactory.h"
 #else
     #include "cursesdef.h"

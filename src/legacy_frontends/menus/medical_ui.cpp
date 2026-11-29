@@ -14,7 +14,7 @@
 #include "avatar_action.h"
 #include "bodypart.h"
 #include "calendar.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "catacharset.h"
 #include "character.h"
 #include "character_attire.h"

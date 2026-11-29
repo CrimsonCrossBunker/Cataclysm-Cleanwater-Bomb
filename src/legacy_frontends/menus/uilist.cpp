@@ -22,7 +22,7 @@
 #include "legacy_frontends/menus/input_popup.h"
 #include "translations.h"
 #include "legacy_frontends/menus/ui_manager.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"
 

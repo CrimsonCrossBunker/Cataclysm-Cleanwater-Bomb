@@ -6,7 +6,7 @@
 
 #include "legacy_frontends/menus/iuse_software_kitten.h"
 #include "legacy_frontends/menus/iuse_software_lightson.h"
-#include "iuse_software_minesweeper.h"
+#include "legacy_frontends/menus/iuse_software_minesweeper.h"
 #include "legacy_frontends/menus/iuse_software_snake.h"
 #include "legacy_frontends/menus/iuse_software_sokoban.h"
 #include "string_formatter.h"

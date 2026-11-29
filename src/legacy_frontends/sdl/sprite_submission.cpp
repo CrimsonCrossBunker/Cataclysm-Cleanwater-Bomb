@@ -1,4 +1,4 @@
-#include "sprite_submission.h"
+#include "legacy_frontends/sdl/sprite_submission.h"
 
 #if defined(TILES)
 #include "legacy_frontends/sdl/cata_tiles.h"

@@ -10,7 +10,7 @@
 #include <vector>
 #include <cstddef>
 
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "color.h"
 #include "coordinates.h"
 #include "core/item_fwd.h"

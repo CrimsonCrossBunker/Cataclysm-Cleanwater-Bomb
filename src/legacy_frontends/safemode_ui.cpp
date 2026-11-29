@@ -18,7 +18,7 @@
     #include "android_ui_mode.h"
 #endif
 #if defined(__ANDROID__)
-    #include "cata_imgui.h"
+    #include "legacy_frontends/imgui/cata_imgui.h"
     #include "imgui/imgui.h"
 #endif
 

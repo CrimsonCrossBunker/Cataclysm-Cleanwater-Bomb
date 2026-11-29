@@ -8,7 +8,7 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "cursesdef.h"
 #include "options_helpers.h"

@@ -15,7 +15,7 @@
 #include "android_ui_mode.h" // IWYU pragma: keep
 #include "avatar.h"
 #include "cached_options.h"
-#include "cata_imgui.h"  // IWYU pragma: keep
+#include "legacy_frontends/imgui/cata_imgui.h"  // IWYU pragma: keep
 #include "cata_utility.h"
 #include "catacharset.h"
 #include "color.h"

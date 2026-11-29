@@ -9,7 +9,7 @@
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "sprite_command_frame.h"
 #include <stdexcept>
-#include "sprite_submission.h"
+#include "legacy_frontends/sdl/sprite_submission.h"
 
 static std::array<std::uint32_t, 64> sprite_pixels( const SDL_Renderer_Ptr &renderer )
 {

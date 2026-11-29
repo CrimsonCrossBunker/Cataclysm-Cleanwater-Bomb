@@ -22,7 +22,7 @@
     #include "android_native_ui.h"
 #endif
 #include "android_ui_mode.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
 #include "catacharset.h"

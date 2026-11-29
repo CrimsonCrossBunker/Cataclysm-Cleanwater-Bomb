@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "cached_options.h" // IWYU pragma: keep
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "cata_utility.h"
 #include "color.h"
 #include "cursesdef.h"

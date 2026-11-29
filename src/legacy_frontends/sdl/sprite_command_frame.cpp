@@ -8,7 +8,7 @@
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "legacy_frontends/sdl/sdltiles.h"
 #include "mod_tileset.h"
-#include "sprite_submission.h"
+#include "legacy_frontends/sdl/sprite_submission.h"
 
 namespace
 {

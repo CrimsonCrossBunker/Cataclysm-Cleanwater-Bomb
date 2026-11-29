@@ -1,4 +1,4 @@
-#include "iuse_software_minesweeper.h"
+#include "legacy_frontends/menus/iuse_software_minesweeper.h"
 
 #include <array>
 #include <functional>

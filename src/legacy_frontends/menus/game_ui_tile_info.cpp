@@ -26,7 +26,7 @@
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_assert.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "cata_path.h"
 #include "cata_utility.h"
 #include "catacharset.h"

@@ -8,7 +8,7 @@
 
 #include "cached_options.h"
 #include "cata_assert.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "cata_scope_helpers.h"
 #include "cursesdef.h"
 #include "point.h"

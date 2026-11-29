@@ -24,7 +24,7 @@
 #include "legacy_frontends/menus/uilist.h"
 
 #if defined(TILES)
-    #include "cata_imgui.h"
+    #include "legacy_frontends/imgui/cata_imgui.h"
     #include "legacy_frontends/sdl/cata_tiles.h"
     #include "imgui/imgui.h"
     #include "legacy_frontends/input/input_context.h"

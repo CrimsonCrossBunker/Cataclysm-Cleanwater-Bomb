@@ -11,7 +11,7 @@
 #include "debug_actions_table.h"
 #include "legacy_frontends/imgui/debug_console.h"
 #include "debug_menu_types.h"
-#include "debug_monitor_targets.h"
+#include "legacy_frontends/imgui/debug_monitor_targets.h"
 #include "flexbuffer_json.h"
 #include "json.h"
 #include "json_loader.h"

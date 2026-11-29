@@ -18,7 +18,7 @@
 #include "avatar.h"
 #include "basecamp.h"
 #include "calendar.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "character.h"
 #include "character_id.h"
 #include "color.h"

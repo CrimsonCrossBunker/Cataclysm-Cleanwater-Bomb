@@ -17,7 +17,7 @@
 #include "bionics.h"
 #include "bodypart.h"
 #include "calendar.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "color.h"

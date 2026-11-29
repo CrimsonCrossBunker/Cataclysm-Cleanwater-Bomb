@@ -15,7 +15,7 @@
 #include "calendar.h"
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
-#include "cata_shader.h"
+#include "legacy_frontends/sdl/cata_shader.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "coordinates.h"
 #include "creature.h"

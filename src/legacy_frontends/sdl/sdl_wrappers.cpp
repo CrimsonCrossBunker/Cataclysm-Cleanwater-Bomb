@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "cata_assert.h"
-#include "cata_shader.h"
+#include "legacy_frontends/sdl/cata_shader.h"
 #include "debug.h"
 #include "point.h"
 #include "legacy_frontends/sdl/sdl_renderer_policy.h"

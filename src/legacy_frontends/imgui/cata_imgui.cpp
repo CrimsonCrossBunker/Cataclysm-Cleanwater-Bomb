@@ -1,4 +1,4 @@
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 
 #include <algorithm>
 #include <cfloat>

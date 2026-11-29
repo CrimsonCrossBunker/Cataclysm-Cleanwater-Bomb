@@ -9,7 +9,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #if defined(TILES)
 #include "legacy_frontends/sdl/cata_tiles.h"
-#include "sprite_submission.h"
+#include "legacy_frontends/sdl/sprite_submission.h"
 #include "sprite_command_frame.h"
 #include "draw_cache_rebuild_guard.h"
 #include "tile_layer_capture.h"
@@ -94,7 +94,7 @@
 #include "output.h"
 #include "overlay_ordering.h"
 #include "overmap.h"
-#include "pixel_minimap.h"
+#include "legacy_frontends/sdl/pixel_minimap.h"
 #include "profiling.h"
 #include "render3d.h"
 #include "scent_map.h"

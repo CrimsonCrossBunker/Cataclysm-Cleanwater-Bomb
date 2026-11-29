@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "color.h"
 #include "coordinates.h"
 #include "cursesdef.h"

@@ -15,7 +15,7 @@
 #if defined(__ANDROID__)
     #include "android_ui_mode.h"
 #endif
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "cata_path.h"
 #include "cata_utility.h"
 #include "cursesdef.h"

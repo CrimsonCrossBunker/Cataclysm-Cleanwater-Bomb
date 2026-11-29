@@ -10,7 +10,7 @@
 #include "game.h"
 #include "map.h"
 #include "map_helpers_tests.h"
-#include "pixel_minimap.h"
+#include "legacy_frontends/sdl/pixel_minimap.h"
 #include "player_helpers.h"
 #include "point.h"
 #include "legacy_frontends/sdl/sdl_geometry.h"

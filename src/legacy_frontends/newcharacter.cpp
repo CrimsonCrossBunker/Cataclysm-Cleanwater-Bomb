@@ -34,7 +34,7 @@
 #include "bodypart.h"
 #include "calendar.h"
 #include "calendar_ui.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "cata_path.h"
 #include "cata_utility.h"
 #include "catacharset.h"

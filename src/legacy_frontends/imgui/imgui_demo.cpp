@@ -3,7 +3,7 @@
 #include <imgui/imgui.h>
 #include <string>
 
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "color.h"
 #include "legacy_frontends/input/input_context.h"
 #include "text.h"

@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_UI_ITEMINFO_H
 #define CATA_SRC_UI_ITEMINFO_H
 
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
 #include "output.h"

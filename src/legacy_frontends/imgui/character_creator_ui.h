@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "avatar.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "legacy_frontends/input/input_context.h"
 #include "player_difficulty.h"
 #include "legacy_frontends/menus/uilist.h"

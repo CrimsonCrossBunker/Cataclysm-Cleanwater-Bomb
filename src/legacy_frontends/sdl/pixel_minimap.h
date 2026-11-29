@@ -11,7 +11,7 @@
 #include "coordinates.h"
 #include "map_scale_constants.h"
 #include "point.h"
-#include "pixel_minimap_geometry.h"
+#include "legacy_frontends/sdl/pixel_minimap_geometry.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdl_geometry.h"
 #include "legacy_frontends/sdl/sdl_quad_batch.h"

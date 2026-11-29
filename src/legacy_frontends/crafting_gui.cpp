@@ -21,7 +21,7 @@
 
 #include "bonuses.h"
 #include "calendar.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "cata_utility.h"
 #include "catacharset.h"
 #include "character.h"

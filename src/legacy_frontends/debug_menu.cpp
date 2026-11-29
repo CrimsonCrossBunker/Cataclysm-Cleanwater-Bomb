@@ -41,7 +41,7 @@
 #include "cata_path.h"
 #include "debug_actions_table.h"
 #if defined(TILES)
-    #include "cata_shader.h"
+    #include "legacy_frontends/sdl/cata_shader.h"
 
     #include "legacy_frontends/sdl/sdl_utils.h"
     #include "legacy_frontends/sdl/sdltiles.h"

@@ -2,7 +2,7 @@
 #include "cursesdef.h" // IWYU pragma: associated
 #include "legacy_frontends/sdl/sdltiles.h" // IWYU pragma: associated
 
-#include "cata_shader.h"
+#include "legacy_frontends/sdl/cata_shader.h"
 #include "cuboid_rectangle.h"
 #include "point.h"
 #include "render3d.h"
@@ -101,7 +101,7 @@
 #include "view_snapshot.h"
 #include "wcwidth.h"
 #include "worldfactory.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 
 std::unique_ptr<cataimgui::client> imclient;
 

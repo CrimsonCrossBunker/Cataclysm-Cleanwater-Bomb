@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 
 enum character_creator_tab : int;
 

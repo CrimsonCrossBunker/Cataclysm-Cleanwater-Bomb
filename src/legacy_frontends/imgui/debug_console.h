@@ -17,7 +17,7 @@
 
 #include <imgui/imgui.h>
 
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "coordinates.h"
 #include "debug.h"
 #include "debug_capture.h"

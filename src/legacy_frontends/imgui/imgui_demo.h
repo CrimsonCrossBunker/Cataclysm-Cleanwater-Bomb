@@ -4,7 +4,7 @@
 
 #include <memory>
 
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 
 namespace cataimgui
 {

@@ -1,6 +1,6 @@
 #if defined(TILES)
 
-#include "pixel_minimap_geometry.h"
+#include "legacy_frontends/sdl/pixel_minimap_geometry.h"
 
 #include <algorithm>
 #include <cmath>

@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "overmap_ui.h"
 
 class input_context;

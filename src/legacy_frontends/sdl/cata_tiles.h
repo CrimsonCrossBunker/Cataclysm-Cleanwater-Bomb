@@ -50,7 +50,7 @@
 #include "weighted_list.h"
 
 #include "atlas_bake_plan.h"
-#include "cata_shader.h"
+#include "legacy_frontends/sdl/cata_shader.h"
 
 namespace cata_shader
 {

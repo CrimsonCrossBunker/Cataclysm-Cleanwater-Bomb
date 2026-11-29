@@ -1,7 +1,7 @@
 #define MP_ENABLED
 #include "game_inventory.h"
 
-#include <cata_imgui.h>
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include <coordinates.h>
 #include <imgui/imgui.h>
 #include <algorithm>

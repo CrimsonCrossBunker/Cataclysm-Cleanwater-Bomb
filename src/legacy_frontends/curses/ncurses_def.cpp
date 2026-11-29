@@ -9,7 +9,7 @@
 #include "dev_bridge.h"
 #include "point.h"
 #include "translations.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #if defined(SDL_SOUND)
     #include "sound_backend.h"
 #endif

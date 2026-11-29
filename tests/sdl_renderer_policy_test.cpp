@@ -6,7 +6,7 @@
 
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
-#include "cata_shader.h"
+#include "legacy_frontends/sdl/cata_shader.h"
 #include "debug.h"
 #include "legacy_frontends/sdl/sdl_renderer_policy.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"

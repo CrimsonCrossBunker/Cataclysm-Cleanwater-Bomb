@@ -3,7 +3,7 @@
 #include <algorithm>
 
 #include "cata_catch.h"
-#include "pixel_minimap_geometry.h"
+#include "legacy_frontends/sdl/pixel_minimap_geometry.h"
 #include "legacy_frontends/sdl/sdl_quad_batch.h"
 #include "point.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"

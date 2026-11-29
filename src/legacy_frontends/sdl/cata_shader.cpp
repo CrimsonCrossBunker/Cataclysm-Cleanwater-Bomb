@@ -1,6 +1,6 @@
 #if defined(TILES)
 
-#include "cata_shader.h"
+#include "legacy_frontends/sdl/cata_shader.h"
 
 
 #include <algorithm>

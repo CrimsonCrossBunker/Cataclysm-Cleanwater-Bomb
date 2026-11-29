@@ -9,7 +9,7 @@
 #undef IMGUI_DEFINE_MATH_OPERATORS
 
 #include "catacharset.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "color.h"
 #include "output.h"
 #include "text.h"

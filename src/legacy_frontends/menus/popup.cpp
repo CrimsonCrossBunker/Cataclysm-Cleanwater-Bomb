@@ -5,7 +5,7 @@
 #include <memory>
 
 #include "cached_options.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "catacharset.h"
 #include "color.h"
 #include "legacy_frontends/ui_prompt_hook.h"

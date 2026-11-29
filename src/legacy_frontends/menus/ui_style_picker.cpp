@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "filesystem.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "cata_path.h"
 #include "path_info.h"
 #include "legacy_frontends/menus/uilist.h"

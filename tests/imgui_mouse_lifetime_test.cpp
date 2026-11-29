@@ -2,7 +2,7 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "cata_scope_helpers.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"

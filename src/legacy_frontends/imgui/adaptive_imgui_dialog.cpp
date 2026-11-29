@@ -7,7 +7,7 @@
 #include <deque>
 #include <utility>
 
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
 #include "translations.h"

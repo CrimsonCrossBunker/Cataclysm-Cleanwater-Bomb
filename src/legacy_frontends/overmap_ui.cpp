@@ -26,7 +26,7 @@
 #include "basecamp.h"
 #include "calendar.h"
 #include "cata_assert.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
 #include "cata_variant.h"

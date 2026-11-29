@@ -2,7 +2,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #if defined(TILES)
 
-#include "pixel_minimap.h"
+#include "legacy_frontends/sdl/pixel_minimap.h"
 
 #include <algorithm>
 #include <array>
@@ -35,7 +35,7 @@
 #include "mdarray.h"
 #include "monster.h"
 #include "mtype.h"
-#include "pixel_minimap_projectors.h"
+#include "legacy_frontends/sdl/pixel_minimap_projectors.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
 #include "legacy_frontends/sdl/sdltiles.h"
 #include "type_id.h"

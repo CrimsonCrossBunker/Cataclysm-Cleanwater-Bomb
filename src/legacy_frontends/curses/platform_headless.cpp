@@ -33,7 +33,7 @@
 #include <string>
 
 #include "cached_options.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "color.h"
 #include "cursesdef.h"
 #include "dev_bridge.h"

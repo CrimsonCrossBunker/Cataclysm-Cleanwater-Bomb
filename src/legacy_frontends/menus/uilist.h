@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "cata_assert.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "color.h"
 #include "cuboid_rectangle.h"
 #include "cursesdef.h"

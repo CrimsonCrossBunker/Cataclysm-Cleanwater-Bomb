@@ -30,7 +30,7 @@
 
 #if defined(__ANDROID__)
     #include "adaptive_imgui_dialog.h"
-    #include "cata_imgui.h"
+    #include "legacy_frontends/imgui/cata_imgui.h"
     #include "imgui/imgui.h"
 #endif
 

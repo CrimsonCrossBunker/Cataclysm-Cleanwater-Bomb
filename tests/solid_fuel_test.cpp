@@ -2,7 +2,7 @@
 #include <sstream>
 #include <string>
 
-#include "cata_imgui.h" // Select TUI before the UI-test guards.
+#include "legacy_frontends/imgui/cata_imgui.h" // Select TUI before the UI-test guards.
 
 #if defined(TILES)
     #include "cursesdef.h"

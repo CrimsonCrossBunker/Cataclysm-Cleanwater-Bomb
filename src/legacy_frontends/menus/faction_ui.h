@@ -7,7 +7,7 @@
 
 #include <imgui/imgui.h>
 
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "game_constants.h"
 #include "legacy_frontends/input/input_context.h"
 #include "translations.h"

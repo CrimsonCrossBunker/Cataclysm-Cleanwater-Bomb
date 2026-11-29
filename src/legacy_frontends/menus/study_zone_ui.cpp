@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "character_id.h"
 #include "character_action_guard.h"
 #include "avatar.h"

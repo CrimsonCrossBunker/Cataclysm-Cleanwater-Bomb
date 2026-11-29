@@ -2,7 +2,7 @@
 
 #if defined(TILES)
 
-#include "cata_shader.h"
+#include "legacy_frontends/sdl/cata_shader.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
 
 atlas_bake_plan compute_atlas_bake_plan( const bool shader_variants_available,

@@ -6,7 +6,7 @@
 
 #include "avatar.h"
 #if defined(TILES)
-    #include "cata_imgui.h"
+    #include "legacy_frontends/imgui/cata_imgui.h"
 #endif
 #include "color.h"
 #include "cursesdef.h"

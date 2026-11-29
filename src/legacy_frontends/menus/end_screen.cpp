@@ -7,7 +7,7 @@
 
 #include "ascii_art.h"
 #include "avatar.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "condition.h"
 #include "dialogue.h"
 #include "end_screen.h"

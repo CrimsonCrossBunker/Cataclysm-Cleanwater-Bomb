@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "achievement.h"
-#include "cata_imgui.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "color.h"
 #include "enum_traits.h"
 #include "event_statistics.h"
