@@ -3,6 +3,7 @@
 #define CATA_SRC_LIVE_VIEW_H
 
 #include <memory>
+#include <optional>
 
 #include "cursesdef.h"
 #include "point.h"
@@ -16,12 +17,13 @@ class live_view
         ~live_view();
 
         void init();
-        void show( const tripoint &p );
+        void show( const tripoint &p, std::optional<point> subtile = std::nullopt );
         bool is_enabled();
         void hide();
 
     private:
         tripoint mouse_position;
+        std::optional<point> mouse_subtile;
 
         catacurses::window win;
         std::unique_ptr<ui_adaptor> ui;

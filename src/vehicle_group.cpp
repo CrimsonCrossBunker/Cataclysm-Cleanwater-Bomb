@@ -330,10 +330,11 @@ static void builtin_no_vehicles( map &, std::string_view )
 
 static void builtin_parkinglot( map &m, std::string_view )
 {
-    for( int v = 0; v < rng( 1, 4 ); v++ ) {
+    // Match realistic 3m-pitch parking bays on east/west edges (x=1..4, 19..22; y%3 != 2).
+    for( int v = 0; v < rng( 1, 5 ); v++ ) {
         tripoint_bub_ms pos_p;
-        pos_p.x() = rng( 0, 1 ) * 15 + rng( 4, 5 );
-        pos_p.y() = rng( 0, 4 ) * 4 + rng( 2, 4 );
+        pos_p.x() = rng( 0, 1 ) * 18 + rng( 2, 3 );
+        pos_p.y() = rng( 0, 6 ) * 3 + rng( 0, 1 );
         pos_p.z() = m.get_abs_sub().z();
 
         if( !m.veh_at( pos_p ) ) {

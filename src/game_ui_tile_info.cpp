@@ -69,7 +69,8 @@ void game::print_all_tile_info( const tripoint_bub_ms &lp, const catacurses::win
                                 const std::string_view area_name, int column,
                                 int &line,
                                 const int last_line,
-                                const visibility_variables &cache )
+                                const visibility_variables &cache,
+                                const std::optional<point> subtile )
 {
     map &here = get_map();
 
@@ -82,13 +83,45 @@ void game::print_all_tile_info( const tripoint_bub_ms &lp, const catacurses::win
     switch( visibility ) {
         case visibility_type::CLEAR: {
             const optional_vpart_position vp = here.veh_at( lp );
+            const vehicle *info_veh = veh_pointer_or_null( vp );
+            int info_part = vp ? vp->part_index() : -1;
+            std::optional<point> info_mount;
+            bool exact_sub_slot = false;
+            if( subtile ) {
+                const vehicle *sub_veh = ( info_veh && info_veh->is_subtile() ) ? info_veh : nullptr;
+                std::vector<int> sub_hits;
+                if( sub_veh ) {
+                    sub_hits = sub_veh->parts_at_subtile_world( here, lp, *subtile );
+                } else {
+                    for( const tripoint_bub_ms &near_p : here.points_in_radius( lp, 1 ) ) {
+                        if( near_p.z() != lp.z() ) {
+                            continue;
+                        }
+                        const optional_vpart_position nvp = here.veh_at( near_p );
+                        if( nvp && nvp->vehicle().is_subtile() ) {
+                            std::vector<int> cand = nvp->vehicle().parts_at_subtile_world( here, lp, *subtile );
+                            if( !cand.empty() ) {
+                                sub_veh = &nvp->vehicle();
+                                sub_hits = std::move( cand );
+                                break;
+                            }
+                        }
+                    }
+                }
+                if( sub_veh != nullptr ) {
+                    info_veh = sub_veh;
+                    info_part = sub_hits.empty() ? -1 : sub_hits.front();
+                    info_mount = sub_veh->world_subtile_to_mount( here, lp, *subtile ).raw();
+                    exact_sub_slot = true;
+                }
+            }
             print_terrain_info( lp, w_look, area_name, column, line, true );
             print_fields_info( lp, w_look, column, line );
             print_trap_info( lp, w_look, column, line );
             print_part_con_info( lp, w_look, column, line );
             print_creature_info( creature, w_look, column, line, last_line );
-            print_vehicle_info( veh_pointer_or_null( vp ), vp ? vp->part_index() : -1, w_look, column, line,
-                                last_line );
+            print_vehicle_info( info_veh, info_part, w_look, column, line,
+                                last_line, info_mount, exact_sub_slot );
             print_items_info( lp, w_look, column, line, last_line );
             print_graffiti_info( lp, w_look, column, line, last_line );
         }
@@ -458,7 +491,9 @@ void game::print_creature_info( const Creature *creature, const catacurses::wind
 }
 
 void game::print_vehicle_info( const vehicle *veh, int veh_part, const catacurses::window &w_look,
-                               const int column, int &line, const int last_line )
+                               const int column, int &line, const int last_line,
+                               const std::optional<point> subtile_mount,
+                               const bool exact_subtile_slot )
 {
     if( veh ) {
         // Print the name of the vehicle.
@@ -467,10 +502,22 @@ void game::print_vehicle_info( const vehicle *veh, int veh_part, const catacurse
         } else {
             mvwprintz( w_look, point( column, ++line ), c_light_blue, _( "-----VEHICLE-----" ) );
         }
-        mvwprintz( w_look, point( column, ++line ), c_white, "%s", veh->name );
-        // Then the list of parts on that tile.
-        line = veh->print_part_list( w_look, ++line, last_line, getmaxx( w_look ), veh_part, -1, false,
-                                     true, true );
+        if( subtile_mount ) {
+            mvwprintz( w_look, point( column, ++line ), c_white, "%s [1/8 %d,%d]", veh->name,
+                       subtile_mount->x, subtile_mount->y );
+        } else {
+            mvwprintz( w_look, point( column, ++line ), c_white, "%s", veh->name );
+        }
+        if( exact_subtile_slot && veh_part < 0 ) {
+            if( line < last_line ) {
+                mvwprintz( w_look, point( column, ++line ), c_dark_gray, _( "(Empty 1/8 slot)" ) );
+            }
+            return;
+        }
+        // Then the list of parts on that tile (or exact 1/8 mount when subtile targeting is active).
+        line = veh->print_part_list( w_look, ++line, last_line, getmaxx( w_look ), veh_part,
+                                     exact_subtile_slot ? veh_part : -1, false,
+                                     true, !exact_subtile_slot );
     }
 }
 
@@ -573,7 +620,8 @@ void game::print_debug_info( const tripoint_bub_ms &lp, const catacurses::window
 
 void game::pre_print_all_tile_info( const tripoint_bub_ms &lp, const catacurses::window &w_info,
                                     int &first_line, const int last_line,
-                                    const visibility_variables &cache )
+                                    const visibility_variables &cache,
+                                    const std::optional<point> subtile )
 {
     map &here = get_map();
 
@@ -583,5 +631,5 @@ void game::pre_print_all_tile_info( const tripoint_bub_ms &lp, const catacurses:
     om_vision_level vision = overmap_buffer.seen( omp );
     // we only need the area name and then pass it to print_all_tile_info() function below
     const std::string area_name = cur_ter_m->get_name( vision );
-    print_all_tile_info( lp, w_info, area_name, 1, first_line, last_line, cache );
+    print_all_tile_info( lp, w_info, area_name, 1, first_line, last_line, cache, subtile );
 }

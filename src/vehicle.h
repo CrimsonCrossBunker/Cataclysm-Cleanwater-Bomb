@@ -1571,6 +1571,10 @@ class vehicle
                                        const map &here ) const;
         bool subtile_overlaps_point( const tripoint_abs_ms &world_tile, const tripoint_rel_ms &dp_this,
                                      int part_idx ) const;
+        point_rel_ms world_subtile_to_mount( const map &here, const tripoint_bub_ms &tile,
+                                             point sub ) const;
+        std::vector<int> parts_at_subtile_world( const map &here, const tripoint_bub_ms &tile,
+                point sub, std::optional<int> deck_filter = std::nullopt ) const;
         int find_passenger_part( const Character &who ) const;
         int find_interior_move_target( int from_part, const point_rel_ms &world_dir,
                                        int &blocking_door_part ) const;

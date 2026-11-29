@@ -2643,23 +2643,58 @@ int game::inventory_item_menu( item_location locThisItem,
     return cMenu;
 }
 
+namespace
+{
+bool has_subtile_vehicle_at( const map &here, const tripoint_bub_ms &tile,
+                             const std::optional<point> &sub )
+{
+    if( const optional_vpart_position vp = here.veh_at( tile ); vp && vp->vehicle().is_subtile() ) {
+        return true;
+    }
+    if( !sub ) {
+        return false;
+    }
+    for( const tripoint_bub_ms &near_p : here.points_in_radius( tile, 1 ) ) {
+        if( near_p.z() != tile.z() ) {
+            continue;
+        }
+        if( const optional_vpart_position nvp = here.veh_at( near_p );
+            nvp && nvp->vehicle().is_subtile() &&
+            !nvp->vehicle().parts_at_subtile_world( here, tile, *sub ).empty() ) {
+            return true;
+        }
+    }
+    return false;
+}
+} // namespace
+
 // Checks input to see if mouse was moved and handles the mouse view box accordingly.
 // Returns true if input requires breaking out into a game action.
 bool game::handle_mouseview( input_context &ctxt, std::string &action )
 {
     std::optional<tripoint_bub_ms> liveview_pos;
+    std::optional<point> liveview_sub;
+    const map &here = get_map();
 
     do {
         action = ctxt.handle_input();
         if( action == "MOUSE_MOVE" ) {
-            const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( w_terrain,
-                    ter_view_p.raw().xy(),
-                    true );
-            if( mouse_pos && ( !liveview_pos || *mouse_pos != *liveview_pos ) ) {
-                liveview_pos = mouse_pos;
-                liveview.show( liveview_pos->raw() );
-            } else if( !mouse_pos ) {
+            const std::optional<std::pair<tripoint_bub_ms, point>> mouse_sub =
+                        ctxt.get_subtile_coordinates( w_terrain, ter_view_p.raw().xy(), true );
+            if( mouse_sub ) {
+                const tripoint_bub_ms &pos = mouse_sub->first;
+                const std::optional<point> sub =
+                    has_subtile_vehicle_at( here, pos, mouse_sub->second )
+                    ? std::optional<point>( mouse_sub->second )
+                    : std::nullopt;
+                if( !liveview_pos || pos != *liveview_pos || sub != liveview_sub ) {
+                    liveview_pos = pos;
+                    liveview_sub = sub;
+                    liveview.show( liveview_pos->raw(), liveview_sub );
+                }
+            } else if( liveview_pos ) {
                 liveview_pos.reset();
+                liveview_sub.reset();
                 liveview.hide();
             }
             ui_manager::redraw();
@@ -6659,14 +6694,15 @@ std::optional<tripoint_bub_ms> game::look_debug()
 }
 ////////////////////////////////////////////////////////////////////////////////////////////
 
-void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_variables &cache )
+void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_variables &cache,
+                                    const std::optional<point> subtile )
 {
     const map &here = get_map();
 
     if( !liveview.is_enabled() ) {
 #if defined( TILES )
         if( is_draw_tiles_mode() ) {
-            draw_cursor( lp );
+            draw_cursor( lp, subtile );
             return;
         }
 #endif
@@ -6822,6 +6858,10 @@ look_around_result game::look_around(
     int &lx = lp.x();
     int &ly = lp.y();
     int &lz = lp.z();
+    std::optional<point> sub_pos;
+    if( !is_moving_zone && has_subtile_vehicle_at( here, lp, std::nullopt ) ) {
+        sub_pos = point( 3, 3 );
+    }
 
     int soffset = get_option<int>( "FAST_SCROLL_OFFSET" );
     static bool fast_scroll = false;
@@ -6957,12 +6997,12 @@ look_around_result game::look_around(
 
             int first_line = 1;
             const int last_line = getmaxy( w_info ) - 4;
-            pre_print_all_tile_info( lp, w_info, first_line, last_line, cache );
+            pre_print_all_tile_info( lp, w_info, first_line, last_line, cache, sub_pos );
 
             wnoutrefresh( w_info );
         } );
         ter_indicator_cb = make_shared_fast<draw_callback_t>( [&]() {
-            draw_look_around_cursor( lp, cache );
+            draw_look_around_cursor( lp, cache, sub_pos );
         } );
         add_draw_callback( ter_indicator_cb );
     }
@@ -7065,6 +7105,11 @@ look_around_result game::look_around(
             }
             lz = clamp( lz + dz, min_levz, max_levz );
             center.z() = next_z;
+            if( !has_subtile_vehicle_at( here, lp, sub_pos ) ) {
+                sub_pos.reset();
+            } else if( !sub_pos ) {
+                sub_pos = point( 3, 3 );
+            }
 
             add_msg_debug( debugmode::DF_GAME, "levx: %d, levy: %d, levz: %d",
                            here.get_abs_sub().x(), here.get_abs_sub().y(), center.z() );
@@ -7108,6 +7153,9 @@ look_around_result game::look_around(
             center = peeking ? here.observer_position( u ) : u.pos_bub();
             lp = center;
             u.view_offset.z() = center.z() - u.posz();
+            sub_pos = has_subtile_vehicle_at( here, lp, std::nullopt )
+                      ? std::optional<point>( point( 3, 3 ) )
+                      : std::nullopt;
         } else if( action == "MOUSE_MOVE" || action == "TIMEOUT" ) {
             // This block is structured this way so that edge scroll can work
             // whether the mouse is moving at the edge or simply stationary
@@ -7117,24 +7165,63 @@ look_around_result game::look_around(
             if( edge_scrolling ) {
                 center += action == "MOUSE_MOVE" ? edge_scroll * 2 : edge_scroll;
             } else if( action == "MOUSE_MOVE" ) {
-                const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( w_terrain,
-                        ter_view_p.raw().xy(),
-                        true );
-                if( mouse_pos ) {
-                    lx = mouse_pos->x();
-                    ly = mouse_pos->y();
+                const std::optional<std::pair<tripoint_bub_ms, point>> mouse_sub =
+                            ctxt.get_subtile_coordinates( w_terrain, ter_view_p.raw().xy(), true );
+                if( mouse_sub ) {
+                    lx = mouse_sub->first.x();
+                    ly = mouse_sub->first.y();
+                    if( !is_moving_zone && has_subtile_vehicle_at( here, lp, mouse_sub->second ) ) {
+                        sub_pos = mouse_sub->second;
+                    } else {
+                        sub_pos.reset();
+                    }
                 }
             }
         } else if( std::optional<tripoint_rel_ms> vec = ctxt.get_direction_rel_ms( action ) ) {
             if( fast_scroll ) {
                 vec->x() *= soffset;
                 vec->y() *= soffset;
+                sub_pos.reset();
             }
 
-            lx = lx + vec->x();
-            ly = ly + vec->y();
-            center.x() = center.x() + vec->x();
-            center.y() = center.y() + vec->y();
+            if( !is_moving_zone && !fast_scroll && vec->xy() != point_rel_ms::zero ) {
+                if( sub_pos ) {
+                    const int gx = lx * 8 + sub_pos->x + vec->x();
+                    const int gy = ly * 8 + sub_pos->y + vec->y();
+                    const tripoint_bub_ms next_lp( divide_round_down( gx, 8 ),
+                                                   divide_round_down( gy, 8 ), lz );
+                    const point next_sub( gx - next_lp.x() * 8, gy - next_lp.y() * 8 );
+                    const point_rel_ms tile_delta = next_lp.xy() - lp.xy();
+                    lp = next_lp;
+                    center.x() += tile_delta.x();
+                    center.y() += tile_delta.y();
+                    if( has_subtile_vehicle_at( here, lp, next_sub ) ) {
+                        sub_pos = next_sub;
+                    } else {
+                        sub_pos.reset();
+                    }
+                } else {
+                    const tripoint_bub_ms next_lp = lp + vec->xy();
+                    lp = next_lp;
+                    center.x() += vec->x();
+                    center.y() += vec->y();
+                    if( has_subtile_vehicle_at( here, lp, std::nullopt ) ) {
+                        sub_pos = point(
+                                      vec->x() > 0 ? 0 : ( vec->x() < 0 ? 7 : 3 ),
+                                      vec->y() > 0 ? 0 : ( vec->y() < 0 ? 7 : 3 ) );
+                    }
+                }
+            } else {
+                lx = lx + vec->x();
+                ly = ly + vec->y();
+                center.x() = center.x() + vec->x();
+                center.y() = center.y() + vec->y();
+                if( !is_moving_zone && has_subtile_vehicle_at( here, lp, std::nullopt ) ) {
+                    sub_pos = point( 3, 3 );
+                } else {
+                    sub_pos.reset();
+                }
+            }
         } else if( action == "throw_blind" ) {
             result.peek_action = PA_BLIND_THROW;
         } else if( action == "throw_blind_wielded" ) {
@@ -7175,6 +7262,7 @@ look_around_result game::look_around(
 
     if( action == "CONFIRM" || action == "SELECT" ) {
         result.position = is_moving_zone ? zone_start.value() : lp;
+        result.subtile = is_moving_zone ? std::nullopt : sub_pos;
     }
 
 #if defined(TILES)

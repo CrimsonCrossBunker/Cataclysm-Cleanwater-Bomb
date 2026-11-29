@@ -211,6 +211,7 @@ class veh_interact
         point_rel_ms cursor_vp_mount = point_rel_ms::zero;
         int cursor_level = 0;
         void change_deck( map &here, int dz );
+        bool handle_preview_click( map &here );
         /* starting offset for vehicle parts description display and max offset for scrolling */
         int start_at = 0;
         int start_limit = 0;

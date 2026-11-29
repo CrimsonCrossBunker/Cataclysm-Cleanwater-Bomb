@@ -1035,6 +1035,10 @@ class cata_tiles
                                    const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection = std::nullopt,
                                    int deck = 0 );
 
+        /** Convert a click/hover buffer coordinate inside w_disp into a mount cursor delta. */
+        std::optional<point_rel_ms> vehicle_preview_click_delta(
+            const catacurses::window &w_disp, const vehicle &veh, const point &coord_px );
+
         /** Convert an inclusive mount rectangle to pixels in the fixed vehicle preview layout. */
         static SDL_Rect vehicle_preview_selection_rect( const point_rel_ms &first,
                 const point_rel_ms &second, const point_rel_ms &cursor_vp_mount,
@@ -1234,7 +1238,8 @@ class cata_tiles
         void draw_line();
         void void_line();
 
-        void init_draw_cursor( const tripoint_bub_ms &p );
+        void init_draw_cursor( const tripoint_bub_ms &p,
+                               std::optional<point> subtile = std::nullopt );
         void draw_cursor();
         void void_cursor();
 
@@ -1362,6 +1367,10 @@ class cata_tiles
             return player_to_screen( point_bub_ms( pos.raw() ) );
         }
         static point_bub_ms screen_to_player(
+            const point &scr_pos, const point &tile_size,
+            const point &win_size, const point_bub_ms &center,
+            bool iso );
+        static std::pair<point_bub_ms, point> screen_to_player_subtile(
             const point &scr_pos, const point &tile_size,
             const point &win_size, const point_bub_ms &center,
             bool iso );
@@ -1763,6 +1772,7 @@ class cata_tiles
         std::string line_endpoint_id;
 
         std::vector<tripoint_bub_ms> cursors;
+        std::map<tripoint_bub_ms, point> cursor_subtiles;
         std::vector<tripoint_bub_ms> highlights;
 
         weather_printable anim_weather;

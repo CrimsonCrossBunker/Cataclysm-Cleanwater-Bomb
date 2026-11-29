@@ -857,6 +857,7 @@ veh_interact::veh_interact( map &here, vehicle &veh, const point_rel_ms &p )
     main_context.register_action( "PAGE_DOWN" );
     main_context.register_action( "PAGE_UP" );
     main_context.register_action( "CONFIRM" );
+    main_context.register_action( "SELECT" );
     main_context.register_action( "HELP_KEYBINDINGS" );
     main_context.register_action( "FILTER" );
     main_context.register_action( "VEHICLE_DECK_UP" );
@@ -1059,6 +1060,24 @@ void veh_interact::hide_ui( map &here, const bool hide )
     }
 }
 
+bool veh_interact::handle_preview_click( map &here )
+{
+#if defined( TILES )
+    if( tilecontext != nullptr ) {
+        if( const std::optional<point> coord = main_context.get_raw_coordinate() ) {
+            if( const std::optional<point_rel_ms> delta =
+                        tilecontext->vehicle_preview_click_delta( w_disp, *veh, *coord ) ) {
+                move_cursor( here, *delta );
+                return true;
+            }
+        }
+    }
+#else
+    ( void )here;
+#endif
+    return false;
+}
+
 void veh_interact::do_main_loop( map &here )
 {
     input_context::scoped_activation active_context( main_context );
@@ -1084,6 +1103,8 @@ void veh_interact::do_main_loop( map &here )
         msg.reset();
         if( const std::optional<tripoint_rel_ms> vec = main_context.get_direction_rel_ms( action ) ) {
             move_cursor( here, vec->xy() );
+        } else if( action == "SELECT" ) {
+            handle_preview_click( here );
         } else if( action == "QUIT" ) {
             finish = true;
         } else if( action == "INSTALL" ) {
@@ -1186,6 +1207,8 @@ std::optional<veh_interact::service_selection> veh_interact::do_vehicle_service_
         msg.reset();
         if( const std::optional<tripoint_rel_ms> vec = main_context.get_direction_rel_ms( action ) ) {
             move_cursor( here, vec->xy() );
+        } else if( action == "SELECT" ) {
+            handle_preview_click( here );
         } else if( action == "VEHICLE_DECK_UP" || action == "VEHICLE_DECK_DOWN" ) {
             change_deck( here, action == "VEHICLE_DECK_UP" ? 1 : -1 );
         } else if( action == "BATCH_INSTALL" ) {
@@ -1284,6 +1307,8 @@ std::optional<veh_interact::service_selection> veh_interact::do_service_batch_in
         const std::string action = main_context.handle_input();
         if( const std::optional<tripoint_rel_ms> vec = main_context.get_direction_rel_ms( action ) ) {
             move_cursor( here, vec->xy() );
+        } else if( action == "SELECT" ) {
+            handle_preview_click( here );
         } else if( action == "VEHICLE_DECK_UP" || action == "VEHICLE_DECK_DOWN" ) {
             const int previous_level = cursor_level;
             change_deck( here, action == "VEHICLE_DECK_UP" ? 1 : -1 );
@@ -1353,6 +1378,8 @@ std::optional<int> veh_interact::do_part_selection_loop( map &here )
         msg.reset();
         if( const std::optional<tripoint_rel_ms> vec = main_context.get_direction_rel_ms( action ) ) {
             move_cursor( here, vec->xy() );
+        } else if( action == "SELECT" ) {
+            handle_preview_click( here );
         } else if( action == "VEHICLE_DECK_UP" || action == "VEHICLE_DECK_DOWN" ) {
             change_deck( here, action == "VEHICLE_DECK_UP" ? 1 : -1 );
         } else if( action == "CONFIRM" ) {
