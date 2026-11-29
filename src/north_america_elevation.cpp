@@ -1063,10 +1063,16 @@ void grade_generated_surface( mapgendata &dat )
         }
     }
     const auto compute_skirt_grade = [&]( point p ) -> std::optional<double> {
+        // Reproduce a terrace's own height without a zero-distance interpolation weight.
+        if( skirt_terrace[pad_key( p.x, p.y )] )
+        {
+            return skirt_height[pad_key( p.x, p.y )];
+        }
         double min_d = static_cast<double>( skirt_r + 1 );
         double weighted_h = 0.0;
         double weight_sum = 0.0;
-        for( int dy = -skirt_r; dy <= skirt_r; ++dy ) {
+        for( int dy = -skirt_r; dy <= skirt_r; ++dy )
+        {
             const int qy = p.y + dy;
             for( int dx = -skirt_r; dx <= skirt_r; ++dx ) {
                 const int qx = p.x + dx;
@@ -1085,7 +1091,8 @@ void grade_generated_surface( mapgendata &dat )
                 weight_sum += w;
             }
         }
-        if( weight_sum <= 0.0 ) {
+        if( weight_sum <= 0.0 )
+        {
             return std::nullopt;
         }
         const double blend = smoothstep01( 1.0 - ( min_d - 0.5 ) /
@@ -1128,6 +1135,10 @@ void grade_generated_surface( mapgendata &dat )
                 }
                 auto [sm, lp] = submap_at_local( np );
                 if( !sm ) {
+                    continue;
+                }
+                const graded_surface *existing = sm->get_grade( lp );
+                if( skirt_terrace[pad_key( x, y )] || ( existing && existing->built_at > 0 ) ) {
                     continue;
                 }
                 const ter_id nt = sm->get_ter( lp );
