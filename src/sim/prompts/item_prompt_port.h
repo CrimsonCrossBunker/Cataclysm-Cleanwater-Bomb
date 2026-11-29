@@ -13,6 +13,8 @@
 #include "protocol/handles.h"
 #include "sim/prompts/prompt_types.h"
 
+class item_location;
+
 namespace ccb::sim::prompts
 {
 
@@ -92,6 +94,32 @@ class IItemPromptPort
             const std::function<std::string( int )> &disp_func ) = 0;
         virtual bool is_inventory_key_bound_for_avatar( char ch ) = 0;
         virtual int run_exosuit_interact_ui( item *it ) = 0;
+
+        virtual void prompt_item_pick_nearby_into(
+            Character &who,
+            const std::function<bool( const item_location & )> &filter,
+            const std::string &title,
+            int radius,
+            item_location &out_selected ) = 0;
+        virtual void prompt_item_multiselect_nearby_into(
+            Character &who,
+            const std::function<bool( const item_location & )> &filter,
+            const std::function<std::vector<std::pair<std::string, std::string>>(
+                const std::vector<SelectedItemLocationRef> & )> &make_stats,
+            const std::string &column_title,
+            const std::string &title,
+            const std::string &hint,
+            const char *empty_hook_source,
+            const std::string &empty_msg,
+            int radius,
+            const std::function<void( const item_location &, int )> &emit_selected ) = 0;
+        virtual void prompt_haul_items_into(
+            Character &who,
+            const ccb::protocol::world_coord &pos,
+            std::vector<item_location> &current_selection,
+            const std::string &title,
+            const std::string &hint,
+            const std::function<void( const item_location &, int )> &emit_selected ) = 0;
 };
 
 bool confirm_item_yn( const char *source, const std::string &msg );
@@ -141,6 +169,32 @@ std::string format_item_stat_ratio( int cur_value, int max_value,
                                     const std::function<std::string( int )> &disp_func );
 bool is_inventory_key_bound_for_avatar( char ch );
 int run_exosuit_interact_ui( item *it );
+
+void prompt_item_pick_nearby_into(
+    Character &who,
+    const std::function<bool( const item_location & )> &filter,
+    const std::string &title,
+    int radius,
+    item_location &out_selected );
+void prompt_item_multiselect_nearby_into(
+    Character &who,
+    const std::function<bool( const item_location & )> &filter,
+    const std::function<std::vector<std::pair<std::string, std::string>>(
+        const std::vector<SelectedItemLocationRef> & )> &make_stats,
+    const std::string &column_title,
+    const std::string &title,
+    const std::string &hint,
+    const char *empty_hook_source,
+    const std::string &empty_msg,
+    int radius,
+    const std::function<void( const item_location &, int )> &emit_selected );
+void prompt_haul_items_into(
+    Character &who,
+    const ccb::protocol::world_coord &pos,
+    std::vector<item_location> &current_selection,
+    const std::string &title,
+    const std::string &hint,
+    const std::function<void( const item_location &, int )> &emit_selected );
 
 } // namespace ccb::sim::prompts
 

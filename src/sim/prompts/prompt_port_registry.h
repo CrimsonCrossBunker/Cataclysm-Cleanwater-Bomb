@@ -2,13 +2,16 @@
 #ifndef CATA_SRC_SIM_PROMPTS_PROMPT_PORT_REGISTRY_H
 #define CATA_SRC_SIM_PROMPTS_PROMPT_PORT_REGISTRY_H
 
+#include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/prompts/combat_prompt_port.h"
 #include "sim/prompts/crafting_prompt_port.h"
 #include "sim/prompts/dialogue_prompt_port.h"
+#include "sim/prompts/gameplay_bridge_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/iexamine_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
 #include "sim/prompts/movement_prompt_port.h"
+#include "sim/prompts/scripting_prompt_port.h"
 
 namespace ccb::sim::prompts
 {
@@ -33,6 +36,15 @@ IDialoguePromptPort *dialogue_prompt_port() noexcept;
 
 void register_gameplay_prompt_port( IGameplayPromptPort *port ) noexcept;
 IGameplayPromptPort *gameplay_prompt_port() noexcept;
+
+void register_gameplay_bridge_port( IGameplayBridgePort *port ) noexcept;
+IGameplayBridgePort *gameplay_bridge_port() noexcept;
+
+void register_camp_mission_prompt_port( ICampMissionPromptPort *port ) noexcept;
+ICampMissionPromptPort *camp_mission_prompt_port() noexcept;
+
+void register_scripting_prompt_port( IScriptingPromptPort *port ) noexcept;
+IScriptingPromptPort *scripting_prompt_port() noexcept;
 
 void reset_all_prompt_ports() noexcept;
 bool has_interactive_prompt_ports() noexcept;

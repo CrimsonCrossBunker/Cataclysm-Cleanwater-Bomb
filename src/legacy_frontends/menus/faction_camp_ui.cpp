@@ -80,44 +80,12 @@ bool query_int_or_headless( const char *source, int &result, bool /*show_default
 
 int choose_crafter_or_headless( const std::vector<npc_ptr> &assigned_npcs, const recipe &making )
 {
-    const std::string crafter_title = _( "Choose a companion to craft" );
-    const bool is_headless = ccb::legacy_frontends::menus::is_gameplay_prompt_headless();
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
-    options.reserve( assigned_npcs.size() );
-    int i = 0;
+    std::vector<const npc *> ptrs;
+    ptrs.reserve( assigned_npcs.size() );
     for( const npc_ptr &guy : assigned_npcs ) {
-        if( guy.get() ) {
-            bool has_skills = making.skill_used.is_null() ||
-                              guy->get_skill_level( making.skill_used ) >= making.get_difficulty( *guy );
-            bool has_profs = making.character_has_required_proficiencies( *guy );
-            bool is_available_for_work = !guy->has_companion_mission();
-            bool can_be_picked = has_skills && has_profs && is_available_for_work;
-            std::string refusal_reason;
-            if( !has_skills ) {
-                refusal_reason = _( "lacks necessary skills" );
-            } else if( !has_profs ) {
-                refusal_reason = _( "lacks necessary proficiencies" );
-            } else if( !is_available_for_work ) {
-                refusal_reason = _( "already working on something else" );
-            }
-            if( is_headless ) {
-                std::string label = guy->disp_name();
-                if( !refusal_reason.empty() ) {
-                    label += string_format( " (%s)", refusal_reason );
-                }
-                options.emplace_back( i, std::to_string( i ), label, can_be_picked );
-            } else {
-                const std::string refuse_string = string_format( "<color_red>%s</color>", refusal_reason );
-                options.emplace_back( i, std::to_string( i ), guy->disp_name(), can_be_picked,
-                                      -1, "", refuse_string, true );
-            }
-            i++;
-        }
+        ptrs.push_back( guy.get() );
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
-    cfg.title = crafter_title;
-    return ccb::legacy_frontends::menus::choose_gameplay_menu(
-               "basecamp::start_crafting", cfg, options );
+    return ccb::legacy_frontends::menus::choose_camp_crafter_ui( ptrs, making );
 }
 
 bool negotiate_recruit_offer_or_headless( const basecamp &camp, const npc &recruit,
@@ -199,6 +167,49 @@ bool negotiate_recruit_offer_or_headless( const basecamp &camp, const npc &recru
 } // namespace ccb::internal::camp_split
 
 using namespace ccb::internal::camp_split;
+
+int ccb::legacy_frontends::menus::choose_camp_crafter_ui(
+    const std::vector<const npc *> &assigned_npcs, const recipe &making )
+{
+    const std::string crafter_title = _( "Choose a companion to craft" );
+    const bool is_headless = ccb::legacy_frontends::menus::is_gameplay_prompt_headless();
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    options.reserve( assigned_npcs.size() );
+    int i = 0;
+    for( const npc *const guy : assigned_npcs ) {
+        if( guy != nullptr ) {
+            const bool has_skills = making.skill_used.is_null() ||
+                                    guy->get_skill_level( making.skill_used ) >= making.get_difficulty( *guy );
+            const bool has_profs = making.character_has_required_proficiencies( *guy );
+            const bool is_available_for_work = !guy->has_companion_mission();
+            const bool can_be_picked = has_skills && has_profs && is_available_for_work;
+            std::string refusal_reason;
+            if( !has_skills ) {
+                refusal_reason = _( "lacks necessary skills" );
+            } else if( !has_profs ) {
+                refusal_reason = _( "lacks necessary proficiencies" );
+            } else if( !is_available_for_work ) {
+                refusal_reason = _( "already working on something else" );
+            }
+            if( is_headless ) {
+                std::string label = guy->disp_name();
+                if( !refusal_reason.empty() ) {
+                    label += string_format( " (%s)", refusal_reason );
+                }
+                options.emplace_back( i, std::to_string( i ), label, can_be_picked );
+            } else {
+                const std::string refuse_string = string_format( "<color_red>%s</color>", refusal_reason );
+                options.emplace_back( i, std::to_string( i ), guy->disp_name(), can_be_picked,
+                                      -1, "", refuse_string, true );
+            }
+            i++;
+        }
+    }
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.title = crafter_title;
+    return ccb::legacy_frontends::menus::choose_gameplay_menu(
+               "basecamp::start_crafting", cfg, options );
+}
 
 recipe_id base_camps::select_camp_option( const std::map<recipe_id, translation> &pos_options,
         const std::string &option )

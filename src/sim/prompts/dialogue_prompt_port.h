@@ -8,11 +8,13 @@
 #include <string>
 #include <vector>
 
+#include "core/character_fwd.h"
 #include "core/npc_fwd.h"
 #include "protocol/handles.h"
 #include "sim/prompts/prompt_types.h"
 
 class dialogue_window;
+class item_location;
 
 namespace ccb::sim::prompts
 {
@@ -68,6 +70,24 @@ class IDialoguePromptPort
             const std::vector<MpDialoguePromptOption> &options,
             const std::function<bool()> &is_actor_dead,
             const std::function<bool( std::size_t )> &confirm_option_risk ) = 0;
+        virtual void pick_dialogue_map_item_into(
+            Character &guy,
+            const std::string &title,
+            const ccb::protocol::world_coord &center,
+            int min_radius,
+            int max_radius,
+            bool accessible,
+            const std::function<bool( const item_location & )> &filter,
+            item_location &out_selected ) = 0;
+        virtual void multipick_dialogue_map_items_into(
+            Character &guy,
+            const std::string &title,
+            const ccb::protocol::world_coord &center,
+            int min_radius,
+            int max_radius,
+            bool accessible,
+            const std::function<bool( const item_location & )> &filter,
+            const std::function<void( const item_location &, int )> &emit_selected ) = 0;
 };
 
 bool confirm_dialogue_yn( const char *source, const std::string &msg );
@@ -113,6 +133,24 @@ MpDialoguePromptResult run_mp_dialogue_prompt_ui(
     const std::vector<MpDialoguePromptOption> &options,
     const std::function<bool()> &is_actor_dead,
     const std::function<bool( std::size_t )> &confirm_option_risk );
+void pick_dialogue_map_item_into(
+    Character &guy,
+    const std::string &title,
+    const ccb::protocol::world_coord &center,
+    int min_radius,
+    int max_radius,
+    bool accessible,
+    const std::function<bool( const item_location & )> &filter,
+    item_location &out_selected );
+void multipick_dialogue_map_items_into(
+    Character &guy,
+    const std::string &title,
+    const ccb::protocol::world_coord &center,
+    int min_radius,
+    int max_radius,
+    bool accessible,
+    const std::function<bool( const item_location & )> &filter,
+    const std::function<void( const item_location &, int )> &emit_selected );
 
 } // namespace ccb::sim::prompts
 

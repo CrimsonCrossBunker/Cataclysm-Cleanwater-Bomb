@@ -11,6 +11,8 @@
 
 #include "protocol/handles.h"
 
+class item_location;
+
 namespace ccb::sim::prompts
 {
 
@@ -24,6 +26,26 @@ struct ScreenDims2D {
 struct ScreenPos2D {
     int col = 0;
     int row = 0;
+};
+
+struct SelectedItemLocationRef {
+    const item_location *loc = nullptr;
+    int count = 0;
+};
+
+struct ColorAttrView {
+    int color_pair_index = 0;
+    bool is_bold = false;
+    bool is_blink = false;
+};
+
+enum class AutodriveOverlayColor : std::uint8_t {
+    red = 0,
+    green,
+    yellow,
+    bright_yellow,
+    cyan,
+    white
 };
 
 enum class EntryAccentColor : std::uint8_t {

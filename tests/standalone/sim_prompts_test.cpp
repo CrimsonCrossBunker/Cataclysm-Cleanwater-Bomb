@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -7,6 +8,8 @@
 #include <vector>
 
 #include "sim/prompts/prompt_port_registry.h"
+
+struct computer_terminal_window {};
 
 namespace
 {
@@ -227,6 +230,262 @@ class MockGameplayPromptPort final : public IGameplayPromptPort
         }
 };
 
+class MockGameplayBridgePort final : public IGameplayBridgePort
+{
+    public:
+        int guard_balance = 0;
+        int autodrive_calls = 0;
+        int dims_calls = 0;
+
+        void show_gameplay_progress_popup( game & /*g*/, const std::string & /*msg*/ ) override {}
+        void reset_gameplay_wait_popup( game & /*g*/ ) override {}
+        void show_gameplay_wait_overlay( game & /*g*/, const std::string & /*msg*/ ) override {}
+        bool is_imgui_clear_pending() override {
+            return false;
+        }
+        ScreenDims2D gameplay_terrain_window_dims() override {
+            ++dims_calls;
+            return ScreenDims2D{ 120, 40 };
+        }
+        bool has_gameplay_pixel_minimap() override {
+            return true;
+        }
+        void refresh_gameplay_pixel_minimap( const bool /*clear*/ ) override {}
+        void init_curses_interface_bridge() override {}
+        void shutdown_curses_interface_bridge() override {}
+        void set_curses_cursor_visibility_bridge( const int /*visibility*/ ) override {}
+        void refresh_frontend_invalidated_bridge() override {}
+        void initialize_imgui_frontend_bridge() override {}
+        bool has_curses_screen_bridge() override {
+            return true;
+        }
+        bool supports_256_colors_bridge() override {
+            return true;
+        }
+        void init_curses_color_pairs_bridge() override {}
+        void set_imgui_alloced_pair_count_bridge( const int /*count*/ ) override {}
+        void reset_imgui_client_bridge() override {}
+        void prime_imgui_frame_bridge() override {}
+        bool show_debug_error_prompt_ui(
+            const std::string & /*rep*/, const std::string & /*err*/,
+            const std::string & /*ins*/ ) override {
+            return true;
+        }
+        int autodrive_overlay_color_code( const AutodriveOverlayColor c ) override {
+            ++autodrive_calls;
+            return static_cast<int>( c ) + 1;
+        }
+        void show_blood_test_results(
+            const std::vector<std::string> & /*desc*/,
+            const std::vector<ColorAttrView> & /*cols*/ ) override {}
+        void show_auto_pickup_rule_matches_ui(
+            const std::string & /*rule*/,
+            const std::vector<std::string> & /*items*/ ) override {}
+        std::unique_ptr<IScopedUiGuardHandle> make_main_ui_bridge() override {
+            return std::make_unique<MockUiGuardHandle>( guard_balance );
+        }
+        std::unique_ptr<IScopedUiGuardHandle> make_computer_terminal_ui(
+            computer_terminal_window & /*win*/, std::function<void()> on_redraw ) override {
+            if( on_redraw ) {
+                on_redraw();
+            }
+            return std::make_unique<MockUiGuardHandle>( guard_balance );
+        }
+        game_frontend_windows *create_game_frontend_windows() override {
+            return nullptr;
+        }
+        void destroy_game_frontend_windows( game_frontend_windows * /*win*/ ) override {}
+        void draw_scent_map_on_terrain(
+            game & /*g*/, const scent_map & /*s*/, const int /*div*/,
+            const world_coord & /*c*/ ) override {}
+        void draw_terrain_printz(
+            game & /*g*/, const ScreenPos2D & /*p*/, const ColorAttrView & /*fg*/,
+            const std::string & /*t*/ ) override {}
+        void draw_terrain_putch(
+            game & /*g*/, const ScreenPos2D & /*p*/, const ColorAttrView & /*fg*/,
+            const int /*ch*/ ) override {}
+        void draw_terrain_putch(
+            game & /*g*/, const ScreenPos2D & /*p*/, const ColorAttrView & /*fg*/,
+            const std::string & /*ch*/ ) override {}
+        void draw_terrain_creature_2d(
+            game & /*g*/, const Creature & /*c*/, const ScreenPos2D & /*o*/,
+            const bool /*inv*/ ) override {}
+        void draw_terrain_creature_3d(
+            game & /*g*/, const Creature & /*c*/, const world_coord & /*o*/,
+            const bool /*inv*/ ) override {}
+        void draw_terrain_highlight_tile(
+            game & /*g*/, const map & /*h*/, const world_coord & /*p*/,
+            const std::optional<world_coord> & /*c*/ ) override {}
+        std::optional<world_coord> get_terrain_mouse_coordinates(
+            const game & /*g*/, const input_context & /*ctxt*/, const ScreenPos2D & /*off*/,
+            const bool /*center*/ ) override {
+            return std::nullopt;
+        }
+};
+
+class MockCampMissionPromptPort final : public ICampMissionPromptPort
+{
+    public:
+        int option_calls = 0;
+
+        std::string select_camp_option_by_id(
+            const std::vector<std::pair<std::string, std::string>> &id_and_labels,
+            const std::string & /*option*/ ) override {
+            ++option_calls;
+            return id_and_labels.empty() ? std::string() : id_and_labels.front().first;
+        }
+        int choose_camp_crafter(
+            const std::vector<const npc *> & /*assigned_npcs*/,
+            const recipe & /*making*/ ) override {
+            return 0;
+        }
+        bool negotiate_camp_recruit_offer(
+            const basecamp & /*camp*/, const npc & /*recruit*/,
+            int & /*appeal*/, int & /*food_desire*/ ) override {
+            return true;
+        }
+        void select_basecamp_equipment_into(
+            const basecamp & /*c*/, const std::function<bool( const item_location & )> & /*f*/,
+            const std::string & /*t*/, const std::string & /*col*/, const std::string & /*e*/,
+            const std::function<void( const item_location &, int )> & /*emit*/ ) override {}
+        void select_give_basecamp_equipment_into(
+            basecamp & /*c*/, Character * /*pc*/,
+            const std::function<bool( const item_location & )> & /*f*/,
+            const std::string & /*m*/, const std::string & /*t*/,
+            std::int64_t & /*vol*/, std::int64_t & /*mass*/,
+            const std::function<void( const item_location &, int )> & /*emit*/ ) override {}
+        void select_get_basecamp_equipment_into(
+            basecamp & /*c*/, tinymap * /*bay*/, const world_coord & /*tgt*/, Character * /*pc*/,
+            const std::function<bool( const item_location & )> & /*f*/,
+            const std::string & /*m*/, const std::string & /*t*/,
+            std::int64_t & /*vol*/, std::int64_t & /*mass*/,
+            const std::function<void( const item_location &, int )> & /*emit*/ ) override {}
+        void run_basecamp_player_eats_meal( basecamp & /*camp*/ ) override {}
+        void run_basecamp_worker_assignment_ui( basecamp & /*camp*/ ) override {}
+        void run_basecamp_job_assignment_ui( basecamp & /*camp*/ ) override {}
+        bool display_and_choose_mission_opts(
+            mission_data & /*k*/, const world_coord & /*p*/, const std::string & /*r*/,
+            const std::string & /*t*/ ) override {
+            return true;
+        }
+        std::optional<int> companion_choose_by_skills(
+            const std::vector<std::pair<std::string, int>> & /*skills*/,
+            const bool /*silent*/ ) override {
+            return 77;
+        }
+};
+
+class MockScriptingPromptPort final : public IScriptingPromptPort
+{
+    public:
+        int confirm_calls = 0;
+
+        std::optional<world_coord> choose_scripting_map_square(
+            const world_coord &c, const std::string & /*m*/, const bool /*v*/ ) override {
+            return c;
+        }
+        std::optional<world_coord> choose_scripting_visible_map_square(
+            const std::string & /*m*/, const int /*r*/ ) override {
+            return std::nullopt;
+        }
+        std::optional<std::pair<world_coord, world_coord>> choose_scripting_area(
+            const world_coord & /*c*/, const std::string & /*m*/, const bool /*v*/ ) override {
+            return std::nullopt;
+        }
+        std::optional<world_coord> choose_scripting_overmap_point(
+            const std::string & /*m*/, const world_coord & /*c*/,
+            const std::optional<int> & /*d*/ ) override {
+            return std::nullopt;
+        }
+        bool confirm_scripting_interaction(
+            const char * /*s*/, const std::string & /*m*/ ) override {
+            ++confirm_calls;
+            return true;
+        }
+        std::optional<std::string> prompt_scripting_text_input(
+            const char * /*s*/, const PromptTextInputConfig &spec ) override {
+            return spec.default_value;
+        }
+        std::optional<int> prompt_scripting_number_input(
+            const char * /*s*/, const std::string & /*d*/, const int def ) override {
+            return def;
+        }
+        int choose_scripting_menu(
+            const char * /*s*/, const PromptMenuConfig & /*c*/,
+            const std::vector<PromptMenuOption> & /*o*/ ) override {
+            return 1;
+        }
+        int choose_scripting_simple_menu(
+            const char * /*s*/, const std::string & /*t*/,
+            const std::vector<std::string> & /*l*/, const bool /*a*/ ) override {
+            return 0;
+        }
+        void notify_scripting_popup( const char * /*s*/, const std::string & /*m*/ ) override {}
+        void choose_scripting_inventory_item_into(
+            Character & /*w*/, const std::string & /*t*/,
+            const std::function<bool( const item_location & )> & /*f*/,
+            item_location & /*o*/ ) override {}
+        void choose_scripting_inventory_items_into(
+            Character & /*w*/, const std::string & /*t*/,
+            const std::function<bool( const item_location & )> & /*f*/,
+            const std::function<void( const item_location &, int )> & /*e*/ ) override {}
+        void choose_scripting_map_inventory_items_into(
+            Character & /*w*/, const std::string & /*t*/,
+            const std::vector<world_coord> & /*p*/, const bool /*acc*/, const bool /*mult*/,
+            const std::function<bool( const item_location & )> & /*f*/,
+            const std::function<void( const item_location &, int )> & /*e*/ ) override {}
+        void canvas_draw_rect_ui(
+            float, float, float, float, float, float, float, float ) override {}
+        void canvas_draw_text_ui(
+            float, float, const std::string &, float, float, float, float ) override {}
+        bool canvas_draw_sprite_ui(
+            const std::string &, float, float, float, float ) override {
+            return true;
+        }
+        bool canvas_draw_button_ui(
+            const std::string &, const std::string &, float, float, float, float, bool ) override {
+            return false;
+        }
+        bool canvas_ui_available() override {
+            return true;
+        }
+        bool run_platform_canvas_window_ui(
+            const std::string &, int, int, bool, const std::string &,
+            const ScriptingCanvasFrameCallback & ) override {
+            return true;
+        }
+        void presentation_notice_ui( const char * /*s*/, const std::string & /*m*/ ) override {}
+        int presentation_notice_any_key_ui(
+            const char * /*s*/, const std::string & /*m*/ ) override {
+            return ' ';
+        }
+        int presentation_notice_top_ui( const char * /*s*/, const std::string & /*m*/ ) override {
+            return ' ';
+        }
+        int presentation_notice_large_ui(
+            const char * /*s*/, const std::string & /*m*/ ) override {
+            return ' ';
+        }
+        bool presentation_confirm_ui( const char * /*s*/, const std::string & /*q*/ ) override {
+            return true;
+        }
+        int presentation_choose_ui(
+            const char * /*s*/, const std::string & /*p*/,
+            const std::vector<ScriptingPresentationChoice> & /*c*/ ) override {
+            return 0;
+        }
+        std::optional<std::string> presentation_input_text_ui(
+            const char * /*s*/, const std::string & /*p*/, const std::string &init,
+            const std::string & /*d*/, int, int, bool ) override {
+            return init;
+        }
+        std::vector<const recipe *> recipes_from_category_by_id(
+            const recipe_subset & /*r*/, const std::string & /*c*/,
+            const std::string & /*s*/ ) override {
+            return {};
+        }
+};
+
 void test_non_interactive_defaults()
 {
     reset_all_prompt_ports();
@@ -238,6 +497,9 @@ void test_non_interactive_defaults()
     CHECK( iexamine_prompt_port() == nullptr );
     CHECK( dialogue_prompt_port() == nullptr );
     CHECK( gameplay_prompt_port() == nullptr );
+    CHECK( gameplay_bridge_port() == nullptr );
+    CHECK( camp_mission_prompt_port() == nullptr );
+    CHECK( scripting_prompt_port() == nullptr );
 
     CHECK( !confirm_combat_yn( "t", "q" ) );
     CHECK( !confirm_movement_yn( "t", "q" ) );
@@ -342,6 +604,29 @@ void test_non_interactive_defaults()
     CHECK( format_item_stat_ratio( 3, 10, []( const int v ) {
         return std::to_string( v ) + "u";
     } ) == "3u/10u" );
+
+    CHECK( gameplay_terrain_window_dims().width == 80 );
+    CHECK( gameplay_terrain_window_dims().height == 24 );
+    CHECK( !is_imgui_clear_pending() );
+    CHECK( !has_gameplay_pixel_minimap() );
+    CHECK( !has_curses_screen_bridge() );
+    CHECK( !supports_256_colors_bridge() );
+    CHECK( create_game_frontend_windows() == nullptr );
+    CHECK( autodrive_overlay_color_code( AutodriveOverlayColor::red ) == 0 );
+    CHECK( select_camp_option_by_id( { { "rec_a", "Recipe A" } }, "Build" ).empty() );
+    CHECK( !companion_choose_by_skills( {}, false ).has_value() );
+    CHECK( !confirm_scripting_interaction( "lua::ok", "Confirm?" ) );
+    CHECK( choose_scripting_menu( "lua::menu", cancel_cfg, opts ) == PROMPT_CANCEL );
+    CHECK( choose_scripting_menu( "lua::menu", required_cfg, opts ) == 9 );
+    CHECK( choose_scripting_simple_menu( "lua::simple", "Title", labels, true ) == PROMPT_CANCEL );
+    CHECK( choose_scripting_simple_menu( "lua::simple", "Title", labels, false ) == 0 );
+    CHECK( presentation_choose_ui( "lua::pres", "Choose", {} ) == -1 );
+    CHECK( !canvas_ui_available() );
+    {
+        ScopedMainUiBridge main_guard;
+        computer_terminal_window dummy_term;
+        ScopedComputerTerminalUi term_guard( dummy_term, []() {} );
+    }
 }
 
 void test_scripted_driver_and_scoping()
@@ -509,6 +794,108 @@ void test_mock_port_registration_and_override()
     CHECK( gameplay_prompt_port() == nullptr );
 }
 
+void test_extended_ports_scripted_and_mock()
+{
+    reset_all_prompt_ports();
+    MockGameplayBridgePort mock_bridge;
+    MockCampMissionPromptPort mock_camp;
+    MockScriptingPromptPort mock_scripting;
+
+    register_gameplay_bridge_port( &mock_bridge );
+    register_camp_mission_prompt_port( &mock_camp );
+    register_scripting_prompt_port( &mock_scripting );
+    CHECK( has_interactive_prompt_ports() );
+    CHECK( gameplay_bridge_port() == &mock_bridge );
+    CHECK( camp_mission_prompt_port() == &mock_camp );
+    CHECK( scripting_prompt_port() == &mock_scripting );
+
+    const ScreenDims2D dims = gameplay_terrain_window_dims();
+    CHECK( dims.width == 120 && dims.height == 40 );
+    CHECK( mock_bridge.dims_calls == 1 );
+    CHECK( autodrive_overlay_color_code( AutodriveOverlayColor::green ) == 2 );
+    CHECK( mock_bridge.autodrive_calls == 1 );
+    bool redrawn = false;
+    {
+        ScopedMainUiBridge main_guard;
+        computer_terminal_window dummy_term;
+        ScopedComputerTerminalUi term_guard( dummy_term, [&redrawn]() {
+            redrawn = true;
+        } );
+        CHECK( mock_bridge.guard_balance == 2 );
+    }
+    CHECK( redrawn );
+    CHECK( mock_bridge.guard_balance == 0 );
+
+    const std::vector<std::pair<std::string, std::string>> camp_opts = {
+        { "rec_1", "First" },
+        { "rec_2", "Second" }
+    };
+    CHECK( select_camp_option_by_id( camp_opts, "Pick" ) == "rec_1" );
+    CHECK( mock_camp.option_calls == 1 );
+    CHECK( companion_choose_by_skills( {}, false ) == std::optional<int>( 77 ) );
+    CHECK( confirm_scripting_interaction( "lua::confirm", "Proceed?" ) );
+    CHECK( mock_scripting.confirm_calls == 1 );
+    CHECK( canvas_ui_available() );
+
+    // Scripted driver overrides camp/scripting ports cleanly.
+    ScriptedPromptQueueDriver scripted( ScriptedFallbackPolicy::cancel );
+    {
+        ScopedScriptedPromptDriver guard( &scripted );
+        CHECK( !canvas_ui_available() );
+
+        ScriptedPromptDecision pick_second;
+        pick_second.accepted = true;
+        pick_second.selected_retval = 1;
+        scripted.enqueue_decision( pick_second );
+        CHECK( select_camp_option_by_id( camp_opts, "Pick" ) == "rec_2" );
+        CHECK( select_camp_option_by_id( camp_opts, "Pick" ).empty() );
+        CHECK( mock_camp.option_calls == 1 );
+
+        CHECK( !confirm_scripting_interaction( "lua::confirm", "Overridden?" ) );
+        CHECK( mock_scripting.confirm_calls == 1 );
+
+        ScriptedPromptDecision pick_disabled;
+        pick_disabled.accepted = true;
+        pick_disabled.selected_retval = 0;
+        scripted.enqueue_decision( pick_disabled );
+        ScriptedPromptDecision pick_enabled;
+        pick_enabled.accepted = true;
+        pick_enabled.selected_retval = -1;
+        pick_enabled.selected_id = "ch_ok";
+        scripted.enqueue_decision( pick_enabled );
+
+        const std::vector<ScriptingPresentationChoice> pres_choices = {
+            { "ch_dis", "Disabled", "", false, std::nullopt },
+            { "ch_ok", "Enabled", "Details", true, std::nullopt }
+        };
+        CHECK( presentation_choose_ui( "lua::pres", "Pick", pres_choices ) == -1 );
+        CHECK( presentation_choose_ui( "lua::pres", "Pick", pres_choices ) == 1 );
+
+        ScriptedPromptDecision txt_ok;
+        txt_ok.accepted = true;
+        txt_ok.text_value = "hero";
+        scripted.enqueue_decision( txt_ok );
+        PromptTextInputConfig spec;
+        spec.label = "Name";
+        spec.default_value = "anon";
+        CHECK( prompt_scripting_text_input( "lua::txt", spec ) ==
+               std::optional<std::string>( "hero" ) );
+
+        ScriptedPromptDecision num_ok;
+        num_ok.accepted = true;
+        num_ok.number_value = 9.0;
+        scripted.enqueue_decision( num_ok );
+        CHECK( prompt_scripting_number_input( "lua::num", "Count", 1 ) ==
+               std::optional<int>( 9 ) );
+    }
+
+    reset_all_prompt_ports();
+    CHECK( !has_interactive_prompt_ports() );
+    CHECK( gameplay_bridge_port() == nullptr );
+    CHECK( camp_mission_prompt_port() == nullptr );
+    CHECK( scripting_prompt_port() == nullptr );
+}
+
 } // namespace
 
 int main()
@@ -516,5 +903,6 @@ int main()
     test_non_interactive_defaults();
     test_scripted_driver_and_scoping();
     test_mock_port_registration_and_override();
+    test_extended_ports_scripted_and_mock();
     return 0;
 }

@@ -18,6 +18,9 @@ IItemPromptPort *g_item_port = nullptr;
 IIexaminePromptPort *g_iexamine_port = nullptr;
 IDialoguePromptPort *g_dialogue_port = nullptr;
 IGameplayPromptPort *g_gameplay_port = nullptr;
+IGameplayBridgePort *g_gameplay_bridge_port = nullptr;
+ICampMissionPromptPort *g_camp_mission_port = nullptr;
+IScriptingPromptPort *g_scripting_port = nullptr;
 
 ScriptedPromptDecision build_cancel_decision()
 {
@@ -257,6 +260,36 @@ IGameplayPromptPort *gameplay_prompt_port() noexcept
     return g_gameplay_port;
 }
 
+void register_gameplay_bridge_port( IGameplayBridgePort *port ) noexcept
+{
+    g_gameplay_bridge_port = port;
+}
+
+IGameplayBridgePort *gameplay_bridge_port() noexcept
+{
+    return g_gameplay_bridge_port;
+}
+
+void register_camp_mission_prompt_port( ICampMissionPromptPort *port ) noexcept
+{
+    g_camp_mission_port = port;
+}
+
+ICampMissionPromptPort *camp_mission_prompt_port() noexcept
+{
+    return g_camp_mission_port;
+}
+
+void register_scripting_prompt_port( IScriptingPromptPort *port ) noexcept
+{
+    g_scripting_port = port;
+}
+
+IScriptingPromptPort *scripting_prompt_port() noexcept
+{
+    return g_scripting_port;
+}
+
 void reset_all_prompt_ports() noexcept
 {
     g_combat_port = nullptr;
@@ -266,6 +299,9 @@ void reset_all_prompt_ports() noexcept
     g_iexamine_port = nullptr;
     g_dialogue_port = nullptr;
     g_gameplay_port = nullptr;
+    g_gameplay_bridge_port = nullptr;
+    g_camp_mission_port = nullptr;
+    g_scripting_port = nullptr;
 }
 
 bool has_interactive_prompt_ports() noexcept
@@ -276,7 +312,10 @@ bool has_interactive_prompt_ports() noexcept
            g_item_port != nullptr ||
            g_iexamine_port != nullptr ||
            g_dialogue_port != nullptr ||
-           g_gameplay_port != nullptr;
+           g_gameplay_port != nullptr ||
+           g_gameplay_bridge_port != nullptr ||
+           g_camp_mission_port != nullptr ||
+           g_scripting_port != nullptr;
 }
 
 namespace detail

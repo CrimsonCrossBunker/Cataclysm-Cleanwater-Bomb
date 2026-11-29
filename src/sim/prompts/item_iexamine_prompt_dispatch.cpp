@@ -322,6 +322,61 @@ int run_exosuit_interact_ui( item *const it )
     return 0;
 }
 
+void prompt_item_pick_nearby_into(
+    Character &who,
+    const std::function<bool( const item_location & )> &filter,
+    const std::string &title,
+    const int radius,
+    item_location &out_selected )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( IItemPromptPort *const port = item_prompt_port() ) {
+        port->prompt_item_pick_nearby_into( who, filter, title, radius, out_selected );
+    }
+}
+
+void prompt_item_multiselect_nearby_into(
+    Character &who,
+    const std::function<bool( const item_location & )> &filter,
+    const std::function<std::vector<std::pair<std::string, std::string>>(
+        const std::vector<SelectedItemLocationRef> & )> &make_stats,
+    const std::string &column_title,
+    const std::string &title,
+    const std::string &hint,
+    const char *const empty_hook_source,
+    const std::string &empty_msg,
+    const int radius,
+    const std::function<void( const item_location &, int )> &emit_selected )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( IItemPromptPort *const port = item_prompt_port() ) {
+        port->prompt_item_multiselect_nearby_into(
+            who, filter, make_stats, column_title, title, hint,
+            empty_hook_source, empty_msg, radius, emit_selected );
+    }
+}
+
+void prompt_haul_items_into(
+    Character &who,
+    const ccb::protocol::world_coord &pos,
+    std::vector<item_location> &current_selection,
+    const std::string &title,
+    const std::string &hint,
+    const std::function<void( const item_location &, int )> &emit_selected )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( IItemPromptPort *const port = item_prompt_port() ) {
+        port->prompt_haul_items_into(
+            who, pos, current_selection, title, hint, emit_selected );
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Iexamine prompt port dispatchers
 // ---------------------------------------------------------------------------
@@ -422,6 +477,20 @@ std::optional<std::string> prompt_iexamine_text(
     cfg.identifier = identifier;
     cfg.prefer_imgui = true;
     return prompt_iexamine_text( source, cfg );
+}
+
+void pick_mortar_projectile_into(
+    Character &you,
+    const int pickup_range,
+    const std::vector<std::string> &ammo_type_ids,
+    item_location &out_selected )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( IIexaminePromptPort *const port = iexamine_prompt_port() ) {
+        port->pick_mortar_projectile_into( you, pickup_range, ammo_type_ids, out_selected );
+    }
 }
 
 // ---------------------------------------------------------------------------

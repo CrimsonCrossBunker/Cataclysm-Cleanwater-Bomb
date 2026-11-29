@@ -226,6 +226,44 @@ MpDialoguePromptResult run_mp_dialogue_prompt_ui(
     return res;
 }
 
+void pick_dialogue_map_item_into(
+    Character &guy,
+    const std::string &title,
+    const ccb::protocol::world_coord &center,
+    const int min_radius,
+    const int max_radius,
+    const bool accessible,
+    const std::function<bool( const item_location & )> &filter,
+    item_location &out_selected )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
+        port->pick_dialogue_map_item_into(
+            guy, title, center, min_radius, max_radius, accessible, filter, out_selected );
+    }
+}
+
+void multipick_dialogue_map_items_into(
+    Character &guy,
+    const std::string &title,
+    const ccb::protocol::world_coord &center,
+    const int min_radius,
+    const int max_radius,
+    const bool accessible,
+    const std::function<bool( const item_location & )> &filter,
+    const std::function<void( const item_location &, int )> &emit_selected )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
+        port->multipick_dialogue_map_items_into(
+            guy, title, center, min_radius, max_radius, accessible, filter, emit_selected );
+    }
+}
+
 // ---------------------------------------------------------------------------
 
 } // namespace ccb::sim::prompts

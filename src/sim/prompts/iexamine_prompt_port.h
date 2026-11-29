@@ -6,7 +6,10 @@
 #include <string>
 #include <vector>
 
+#include "core/character_fwd.h"
 #include "sim/prompts/prompt_types.h"
+
+class item_location;
 
 namespace ccb::sim::prompts
 {
@@ -30,6 +33,10 @@ class IIexaminePromptPort
             const char *source, const std::string &prompt, int default_val, bool force ) = 0;
         virtual std::optional<std::string> prompt_iexamine_text(
             const char *source, const PromptTextInputConfig &config ) = 0;
+        virtual void pick_mortar_projectile_into(
+            Character &you, int pickup_range,
+            const std::vector<std::string> &ammo_type_ids,
+            item_location &out_selected ) = 0;
 };
 
 bool confirm_iexamine_yn( const char *source, const std::string &msg );
@@ -50,6 +57,10 @@ std::optional<std::string> prompt_iexamine_text(
 std::optional<std::string> prompt_iexamine_text(
     const char *source, int width, const std::string &default_val,
     const std::string &label, const std::string &identifier = {} );
+void pick_mortar_projectile_into(
+    Character &you, int pickup_range,
+    const std::vector<std::string> &ammo_type_ids,
+    item_location &out_selected );
 
 } // namespace ccb::sim::prompts
 

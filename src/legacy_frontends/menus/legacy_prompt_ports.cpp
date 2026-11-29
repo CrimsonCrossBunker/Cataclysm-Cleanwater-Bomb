@@ -11,6 +11,7 @@
 #include "action.h"
 #include "color.h"
 #include "coordinates.h"
+#include "item_location.h"
 #include "legacy_frontends/menus/combat_prompts.h"
 #include "legacy_frontends/menus/crafting_prompts.h"
 #include "legacy_frontends/menus/dialogue_prompts.h"
@@ -416,6 +417,63 @@ class LegacyItemPromptPort final : public sp::IItemPromptPort
         int run_exosuit_interact_ui( item *const it ) override {
             return menus::run_exosuit_interact_ui( it );
         }
+        void prompt_item_pick_nearby_into(
+            Character &who,
+            const std::function<bool( const item_location & )> &filter,
+            const std::string &title,
+            const int radius,
+            item_location &out_selected ) override {
+            out_selected = menus::prompt_item_pick_nearby( who, filter, title, radius );
+        }
+        void prompt_item_multiselect_nearby_into(
+            Character &who,
+            const std::function<bool( const item_location & )> &filter,
+            const std::function<std::vector<std::pair<std::string, std::string>>(
+                const std::vector<sp::SelectedItemLocationRef> & )> &make_stats,
+            const std::string &column_title,
+            const std::string &title,
+            const std::string &hint,
+            const char *const empty_hook_source,
+            const std::string &empty_msg,
+            const int radius,
+            const std::function<void( const item_location &, int )> &emit_selected ) override {
+            std::function<std::vector<std::pair<std::string, std::string>>(
+                const std::vector<std::pair<item_location, int>> & )> legacy_stats;
+            if( make_stats ) {
+                legacy_stats = [&make_stats](
+                const std::vector<std::pair<item_location, int>> &items ) {
+                    std::vector<sp::SelectedItemLocationRef> refs;
+                    refs.reserve( items.size() );
+                    for( const std::pair<item_location, int> &entry : items ) {
+                        refs.push_back( sp::SelectedItemLocationRef{ &entry.first, entry.second } );
+                    }
+                    return make_stats( refs );
+                };
+            }
+            const drop_locations chosen = menus::prompt_item_multiselect_nearby(
+                                              who, filter, legacy_stats, column_title, title, hint,
+                                              empty_hook_source, empty_msg, radius );
+            if( emit_selected ) {
+                for( const auto &entry : chosen ) {
+                    emit_selected( entry.first, entry.second );
+                }
+            }
+        }
+        void prompt_haul_items_into(
+            Character &who,
+            const world_coord &pos,
+            std::vector<item_location> &current_selection,
+            const std::string &title,
+            const std::string &hint,
+            const std::function<void( const item_location &, int )> &emit_selected ) override {
+            const drop_locations chosen = menus::prompt_haul_items(
+                                              who, to_bub( pos ), current_selection, title, hint );
+            if( emit_selected ) {
+                for( const auto &entry : chosen ) {
+                    emit_selected( entry.first, entry.second );
+                }
+            }
+        }
 };
 
 class LegacyIexaminePromptPort final : public sp::IIexaminePromptPort
@@ -471,6 +529,18 @@ class LegacyIexaminePromptPort final : public sp::IIexaminePromptPort
             return menus::prompt_iexamine_text_imgui(
                        source, config.width, config.default_value, config.label,
                        config.identifier );
+        }
+        void pick_mortar_projectile_into(
+            Character &you,
+            const int pickup_range,
+            const std::vector<std::string> &ammo_type_ids,
+            item_location &out_selected ) override {
+            std::vector<ammotype> ammo_types;
+            ammo_types.reserve( ammo_type_ids.size() );
+            for( const std::string &id : ammo_type_ids ) {
+                ammo_types.emplace_back( id );
+            }
+            out_selected = menus::pick_mortar_projectile( you, pickup_range, ammo_types );
         }
 };
 
@@ -612,6 +682,37 @@ class LegacyDialoguePromptPort final : public sp::IDialoguePromptPort
             out.selected_index = res.selected_index;
             out.special_action = res.special_action;
             return out;
+        }
+        void pick_dialogue_map_item_into(
+            Character &guy,
+            const std::string &title,
+            const world_coord &center,
+            const int min_radius,
+            const int max_radius,
+            const bool accessible,
+            const std::function<bool( const item_location & )> &filter,
+            item_location &out_selected ) override {
+            out_selected = menus::pick_dialogue_map_item(
+                               guy, title, to_bub( center ), min_radius, max_radius,
+                               accessible, filter );
+        }
+        void multipick_dialogue_map_items_into(
+            Character &guy,
+            const std::string &title,
+            const world_coord &center,
+            const int min_radius,
+            const int max_radius,
+            const bool accessible,
+            const std::function<bool( const item_location & )> &filter,
+            const std::function<void( const item_location &, int )> &emit_selected ) override {
+            const drop_locations chosen = menus::multipick_dialogue_map_items(
+                                              guy, title, to_bub( center ), min_radius,
+                                              max_radius, accessible, filter );
+            if( emit_selected ) {
+                for( const auto &entry : chosen ) {
+                    emit_selected( entry.first, entry.second );
+                }
+            }
         }
 };
 
@@ -864,6 +965,7 @@ void register_legacy_prompt_ports() noexcept
     sp::register_iexamine_prompt_port( &iexamine_port_instance );
     sp::register_dialogue_prompt_port( &dialogue_port_instance );
     sp::register_gameplay_prompt_port( &gameplay_port_instance );
+    register_legacy_prompt_ports_ext();
 }
 
 void unregister_legacy_prompt_ports() noexcept
