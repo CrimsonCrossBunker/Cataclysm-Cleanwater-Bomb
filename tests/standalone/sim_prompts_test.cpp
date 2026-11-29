@@ -3,12 +3,16 @@
 #include <cstdlib>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "sim/prompts/prompt_port_registry.h"
 
+class Character {};
+class item {};
+class vehicle {};
 struct computer_terminal_window {};
 
 namespace
@@ -486,6 +490,285 @@ class MockScriptingPromptPort final : public IScriptingPromptPort
         }
 };
 
+class MockInventoryPromptPort final : public IInventoryPromptPort
+{
+    public:
+        int compare_calls = 0;
+        int sort_armor_calls = 0;
+
+        void inv_titled_menu_into(
+            Character & /*y*/, const std::string & /*t*/,
+            const std::string & /*n*/, item_location & /*o*/ ) override {}
+        void inv_titled_filter_item_into(
+            const std::function<bool( const item & )> & /*f*/,
+            Character & /*y*/, const std::string & /*t*/, int,
+            const std::string & /*n*/, item_location & /*o*/ ) override {}
+        void inv_titled_filter_loc_into(
+            const std::function<bool( const item_location & )> & /*f*/,
+            Character & /*y*/, const std::string & /*t*/, int,
+            const std::string & /*n*/, item_location & /*o*/ ) override {}
+        void inv_titled_multi_filter_into(
+            const std::function<bool( const item_location & )> & /*f*/,
+            Character & /*y*/, const std::string & /*t*/, int,
+            const std::string & /*n*/,
+            const std::function<void( const item_location &, int )> & /*e*/ ) override {}
+        void inv_common() override {}
+        void inv_common_loc( item_location & /*l*/ ) override {}
+        void inv_compare( const std::optional<world_coord> & /*o*/ ) override {}
+        void inv_reassign_letter( item & /*i*/ ) override {}
+        void inv_swap_letters() override {}
+        bool inv_confirm_compare_items(
+            const item & /*a*/, const item & /*b*/, const std::string & /*m*/ ) override {
+            ++compare_calls;
+            return true;
+        }
+        void inv_multidrop_into(
+            Character & /*y*/,
+            const std::function<void( const item_location &, int )> & /*e*/ ) override {}
+        void inv_pickup_into(
+            const std::vector<world_coord> & /*t*/,
+            const std::vector<SelectedItemLocationRef> & /*s*/,
+            Pickup::pick_info * /*i*/,
+            const std::function<void( const item_location &, int )> & /*e*/ ) override {}
+        void inv_smoke_food_into(
+            Character & /*y*/, std::int64_t, std::int64_t,
+            const std::function<void( const item_location &, int )> & /*e*/ ) override {}
+        void inv_consume_into(
+            const std::string & /*f*/, const item_location * /*c*/,
+            item_location & /*o*/ ) override {}
+        void inv_container_for_into(
+            Character & /*y*/, const item & /*l*/, int,
+            const item * /*a*/, item_location & /*o*/ ) override {}
+        void inv_disassemble_into( Character & /*y*/, item_location & /*o*/ ) override {}
+        void inv_gun_to_modify_into(
+            Character & /*y*/, const item & /*g*/, item_location & /*o*/ ) override {}
+        void inv_gunmod_to_remove_into(
+            Character & /*y*/, item & /*g*/, item_location & /*o*/ ) override {}
+        void inv_read_into( Character & /*y*/, item_location & /*o*/ ) override {}
+        std::string inv_read_chapter_time(
+            const Character & /*y*/, const item & /*b*/, const Character & /*r*/ ) override {
+            return "5 m";
+        }
+        void inv_ereader_to_use_into( Character & /*y*/, item_location & /*o*/ ) override {}
+        void inv_ebookread_into(
+            Character & /*y*/, item_location & /*e*/, item_location & /*o*/ ) override {}
+        void inv_ebooksave_into(
+            Character & /*w*/, item_location & /*e*/,
+            const std::function<void( const item_location &, int )> & /*em*/ ) override {}
+        void inv_edevice_select_into(
+            Character & /*w*/, item_location & /*u*/, bool, bool, bool, efile_action,
+            const std::function<void( const item_location &, int )> & /*em*/ ) override {}
+        void inv_efile_select_into(
+            Character & /*w*/, item_location & /*u*/,
+            const std::vector<item_location> & /*t*/, efile_action, bool,
+            const std::function<void( const item_location &, int )> & /*em*/ ) override {}
+        void inv_steal_into( Character & /*v*/, item_location & /*o*/ ) override {}
+        void inv_use_into( item_location & /*o*/ ) override {}
+        void inv_wield_into( item_location & /*o*/ ) override {}
+        void inv_holster_into(
+            const item_location & /*h*/,
+            const std::function<void( const item_location &, int )> & /*e*/ ) override {}
+        void inv_insert_items( item_location & /*h*/ ) override {}
+        void inv_unload_container_into(
+            const std::function<void( const item_location &, int )> & /*e*/ ) override {}
+        void inv_saw_barrel_into(
+            Character & /*y*/, item & /*t*/, item_location & /*o*/ ) override {}
+        void inv_saw_stock_into(
+            Character & /*y*/, item & /*t*/, item_location & /*o*/ ) override {}
+        void inv_pick_target_practice_gun_into(
+            Character & /*y*/, item_location & /*o*/ ) override {}
+        void inv_molle_attach_into(
+            Character & /*y*/, item & /*t*/, item_location & /*o*/ ) override {}
+        void inv_veh_tool_attach_into(
+            Character & /*y*/, const std::string & /*v*/,
+            const std::vector<std::string> & /*a*/, item_location & /*o*/ ) override {}
+        void inv_wear_into(
+            Character & /*y*/, const std::string & /*b*/, item_location & /*o*/ ) override {}
+        void inv_take_off_into( item_location & /*o*/ ) override {}
+        void inv_salvage_into(
+            Character & /*y*/, const salvage_actor * /*a*/, item_location & /*o*/ ) override {}
+        void inv_repair_into(
+            Character & /*y*/, const repair_item_actor * /*a*/,
+            const item * /*m*/, item_location & /*o*/ ) override {}
+        void inv_install_bionic_into(
+            Character & /*i*/, Character & /*p*/, Character & /*pa*/, bool,
+            item_location & /*o*/ ) override {}
+        void inv_change_sprite_into( Character & /*y*/, item_location & /*o*/ ) override {}
+        bool inv_unload_into( Character & /*y*/, item_location & /*o*/ ) override {
+            return true;
+        }
+        void inv_select_ammo_into(
+            Character & /*y*/, const item_location & /*l*/, bool, bool,
+            ccb::domains::items::ItemReloadOption & /*o*/ ) override {}
+        void show_gunmod_ui(
+            Character & /*w*/, const item_location & /*g*/, bool ) override {}
+        void collect_trade_item_locations(
+            Character & /*y*/, npc & /*t*/, trade_item_locations & /*o*/ ) override {}
+        void run_trade_ui(
+            Character & /*y*/, npc & /*t*/, int, const std::string & /*ti*/,
+            trade_run_result & /*o*/ ) override {}
+        void pocket_management_menu(
+            const std::string & /*t*/,
+            const std::vector<item_location> & /*o*/ ) override {}
+        void favorite_settings_menu( const item_location & /*i*/ ) override {}
+        void sort_armor_ui( Character & /*g*/ ) override {
+            ++sort_armor_calls;
+        }
+        void create_advanced_inv() override {}
+        void cancel_aim_processing() override {}
+        void show_pet_equipment( monster & /*p*/ ) override {}
+        void show_pet_transfer( monster & /*p*/ ) override {}
+        char get_free_bionic_invlet( Character & /*p*/ ) override {
+            return 'b';
+        }
+        const std::set<int> &reserved_spell_invlets() override {
+            return reserved_;
+        }
+
+    private:
+        std::set<int> reserved_{ 'z' };
+};
+
+class MockVehicleMapPromptPort final : public IVehicleMapPromptPort
+{
+    public:
+        int choose_calls = 0;
+
+        void run_veh_interact( map & /*h*/, vehicle & /*v*/, world_coord, int ) override {}
+        std::optional<int> select_vehicle_part_index(
+            map & /*h*/, const vehicle & /*v*/,
+            const std::function<bool( const map &, const vehicle_part & )> & /*s*/,
+            const std::string & /*t*/ ) override {
+            return 3;
+        }
+        bool select_vehicle_service_action(
+            map & /*h*/, vehicle & /*v*/, const std::vector<std::string> & /*a*/,
+            const std::function<bool( const map &, const vehicle_part & )> & /*r*/,
+            vehicle_service_selection & /*o*/ ) override {
+            return false;
+        }
+        double query_vehicle_part_direction_on_veh_deg(
+            map & /*h*/, const vehicle & /*t*/, const vpart_info & /*i*/,
+            const std::optional<world_coord> & /*p*/ ) override {
+            return 90.0;
+        }
+        double query_vehicle_part_direction_at_pos_deg(
+            map & /*h*/, world_coord, const vpart_info & /*i*/, const double facing ) override {
+            return facing + 45.0;
+        }
+        void orient_vehicle_part(
+            map & /*h*/, vehicle * /*v*/, const vpart_info & /*i*/, int,
+            const std::optional<world_coord> & /*p*/ ) override {}
+        void act_vehicle_siphon( map & /*h*/, vehicle * /*v*/ ) override {}
+        void change_vehicle_part_shape( map & /*h*/, vehicle & /*v*/, int ) override {}
+        void run_veh_appliance_ui( map & /*h*/, vehicle & /*v*/, world_coord ) override {}
+        void run_smart_controller_ui( bool &en, int &lo, int &hi ) override {
+            en = true;
+            lo = 20;
+            hi = 80;
+        }
+        bool query_veh_menu( veh_menu & /*m*/ ) override {
+            return true;
+        }
+        VehicleTileDecorationInfo query_vehicle_tile_decoration(
+            const vehicle & /*v*/, world_coord ) override {
+            return { true, false, false, "vp_frame" };
+        }
+        std::optional<world_coord> choose_adjacent_tile(
+            const std::string & /*m*/, bool ) override {
+            ++choose_calls;
+            return world_coord{ 1, 2, 0 };
+        }
+        std::optional<world_coord> choose_adjacent_tile_from(
+            const world_coord o, const std::string & /*m*/, bool ) override {
+            return world_coord{ o.x + 1, o.y, o.z };
+        }
+        std::optional<world_coord> choose_direction_delta(
+            const std::string & /*m*/, bool, bool ) override {
+            return world_coord{ -1, 0, 0 };
+        }
+        std::optional<world_coord> choose_adjacent_highlight_action(
+            map & /*h*/, const std::string & /*m*/, const std::string & /*f*/,
+            action_id, bool, bool ) override {
+            return world_coord{ 2, 3, 0 };
+        }
+        std::optional<world_coord> choose_adjacent_highlight_pred(
+            map & /*h*/, const std::string & /*m*/, const std::string & /*f*/,
+            const std::function<bool( world_coord )> & /*a*/, bool, bool ) override {
+            return world_coord{ 3, 4, 0 };
+        }
+        std::optional<world_coord> choose_adjacent_highlight_from_pred(
+            map & /*h*/, world_coord o, const std::string & /*m*/,
+            const std::string & /*f*/,
+            const std::function<bool( world_coord )> & /*a*/, bool, bool ) override {
+            return o;
+        }
+        action_id get_movement_action_from_delta( world_coord, iso_rotate ) override {
+            return static_cast<action_id>( 5 );
+        }
+        world_coord get_delta_from_movement_action( action_id, iso_rotate ) override {
+            return world_coord{ 0, -1, 0 };
+        }
+        action_id handle_action_menu_ui( map & /*h*/ ) override {
+            return static_cast<action_id>( 7 );
+        }
+        action_id handle_interact_menu_ui( map & /*h*/, world_coord ) override {
+            return static_cast<action_id>( 8 );
+        }
+        action_id handle_main_menu_ui() override {
+            return static_cast<action_id>( 9 );
+        }
+        void omap_display() override {}
+        void omap_display_visible_weather() override {}
+        void omap_force_quit() override {}
+        std::optional<world_coord> omap_choose_point(
+            const std::string & /*m*/, bool, int ) override {
+            return world_coord{ 10, 20, 0 };
+        }
+        std::optional<world_coord> omap_choose_point_z(
+            const std::string & /*m*/, const int z, bool, int ) override {
+            return world_coord{ 10, 20, z };
+        }
+        std::optional<world_coord> omap_choose_point_from(
+            const std::string & /*m*/, const world_coord o, bool, int ) override {
+            return o;
+        }
+        void omap_range_mark(
+            world_coord, int, bool, const std::string & /*m*/ ) override {}
+        void omap_line_mark(
+            world_coord, world_coord, bool, const std::string & /*m*/ ) override {}
+        void omap_path_mark(
+            const std::vector<world_coord> & /*p*/, bool,
+            const std::string & /*m*/ ) override {}
+        std::string query_oter_colorized_symbol(
+            world_coord, oter_display_args & /*a*/,
+            const oter_display_options & /*o*/, oter_display_lru * /*l*/ ) override {
+            return "F";
+        }
+        std::string query_blended_omt_colorized_name(
+            world_coord, om_vision_level ) override {
+            return "forest";
+        }
+        void update_avatar_map_memory( map & /*h*/, avatar & /*y*/ ) override {}
+        void place_construction_ui( const std::vector<std::string> & /*g*/ ) override {}
+        std::optional<std::string> construction_menu_ui( bool ) override {
+            return std::string( "constr_wall_wood" );
+        }
+        void display_zone_manager_ui(
+            const std::shared_ptr<zone_edit_session> & /*d*/ ) override {}
+        void display_zone_actions_ui(
+            const std::shared_ptr<zone_edit_session> & /*d*/ ) override {}
+        study_zone_ui_result query_study_zone_skills_ui(
+            study_zone_options & /*o*/ ) override {
+            return static_cast<study_zone_ui_result>( 1 );
+        }
+        void run_surroundings_menu(
+            avatar & /*y*/, map & /*m*/, bool, int,
+            const std::function<void( const std::function<std::optional<world_coord>()> & )> & /*a*/,
+            const std::function<void( const view_action & )> & /*e*/ ) override {}
+        void run_editmap_handle_action() override {}
+};
+
 void test_non_interactive_defaults()
 {
     reset_all_prompt_ports();
@@ -500,6 +783,8 @@ void test_non_interactive_defaults()
     CHECK( gameplay_bridge_port() == nullptr );
     CHECK( camp_mission_prompt_port() == nullptr );
     CHECK( scripting_prompt_port() == nullptr );
+    CHECK( inventory_prompt_port() == nullptr );
+    CHECK( vehicle_map_prompt_port() == nullptr );
 
     CHECK( !confirm_combat_yn( "t", "q" ) );
     CHECK( !confirm_movement_yn( "t", "q" ) );
@@ -627,6 +912,19 @@ void test_non_interactive_defaults()
         computer_terminal_window dummy_term;
         ScopedComputerTerminalUi term_guard( dummy_term, []() {} );
     }
+
+    item dummy_item_a;
+    item dummy_item_b;
+    Character dummy_char;
+    vehicle dummy_veh;
+    CHECK( !inv_confirm_compare_items( dummy_item_a, dummy_item_b, "Compare?" ) );
+    CHECK( get_free_bionic_invlet( dummy_char ) == ' ' );
+    CHECK( reserved_spell_invlets().empty() );
+    CHECK( !choose_adjacent_tile( "Adj?", false ).has_value() );
+    CHECK( !choose_direction_delta( "Dir?", false, false ).has_value() );
+    CHECK( !omap_choose_point( "OM?", false, 10 ).has_value() );
+    CHECK( !construction_menu_ui( false ).has_value() );
+    CHECK( !query_vehicle_tile_decoration( dummy_veh, world_coord{ 0, 0, 0 } ).has_part );
 }
 
 void test_scripted_driver_and_scoping()
@@ -894,6 +1192,61 @@ void test_extended_ports_scripted_and_mock()
     CHECK( gameplay_bridge_port() == nullptr );
     CHECK( camp_mission_prompt_port() == nullptr );
     CHECK( scripting_prompt_port() == nullptr );
+    CHECK( inventory_prompt_port() == nullptr );
+    CHECK( vehicle_map_prompt_port() == nullptr );
+}
+
+void test_inventory_and_vehicle_map_ports()
+{
+    reset_all_prompt_ports();
+    MockInventoryPromptPort mock_inv;
+    MockVehicleMapPromptPort mock_veh_map;
+    register_inventory_prompt_port( &mock_inv );
+    register_vehicle_map_prompt_port( &mock_veh_map );
+    CHECK( has_interactive_prompt_ports() );
+    CHECK( inventory_prompt_port() == &mock_inv );
+    CHECK( vehicle_map_prompt_port() == &mock_veh_map );
+
+    item dummy_a;
+    item dummy_b;
+    Character dummy_char;
+    vehicle dummy_veh;
+
+    CHECK( inv_confirm_compare_items( dummy_a, dummy_b, "Compare?" ) );
+    CHECK( mock_inv.compare_calls == 1 );
+    sort_armor_ui( dummy_char );
+    CHECK( mock_inv.sort_armor_calls == 1 );
+    CHECK( get_free_bionic_invlet( dummy_char ) == 'b' );
+    CHECK( reserved_spell_invlets().count( 'z' ) == 1 );
+
+    const std::optional<world_coord> adj = choose_adjacent_tile( "Adj?", false );
+    CHECK( adj.has_value() && adj->x == 1 && adj->y == 2 && adj->z == 0 );
+    CHECK( mock_veh_map.choose_calls == 1 );
+    CHECK( construction_menu_ui( false ) == std::optional<std::string>( "constr_wall_wood" ) );
+    const VehicleTileDecorationInfo deco =
+        query_vehicle_tile_decoration( dummy_veh, world_coord{ 0, 0, 0 } );
+    CHECK( deco.has_part && deco.tileset_id == "vp_frame" );
+
+    bool sc_enabled = false;
+    int sc_lo = 0;
+    int sc_hi = 0;
+    run_smart_controller_ui( sc_enabled, sc_lo, sc_hi );
+    CHECK( sc_enabled && sc_lo == 20 && sc_hi == 80 );
+
+    ScriptedPromptQueueDriver scripted( ScriptedFallbackPolicy::cancel );
+    {
+        ScopedScriptedPromptDriver guard( &scripted );
+        CHECK( !inv_confirm_compare_items( dummy_a, dummy_b, "Overridden?" ) );
+        CHECK( mock_inv.compare_calls == 1 );
+        CHECK( !choose_adjacent_tile( "Overridden?", false ).has_value() );
+        CHECK( mock_veh_map.choose_calls == 1 );
+        CHECK( !construction_menu_ui( false ).has_value() );
+    }
+
+    reset_all_prompt_ports();
+    CHECK( !has_interactive_prompt_ports() );
+    CHECK( inventory_prompt_port() == nullptr );
+    CHECK( vehicle_map_prompt_port() == nullptr );
 }
 
 } // namespace
@@ -904,5 +1257,6 @@ int main()
     test_scripted_driver_and_scoping();
     test_mock_port_registration_and_override();
     test_extended_ports_scripted_and_mock();
+    test_inventory_and_vehicle_map_ports();
     return 0;
 }

@@ -15,6 +15,7 @@
 #include "core/character_fwd.h"
 #include "creature.h"
 #include "cursesdef.h"
+#include "domains/dialogue/trade_types.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/inventory_ui.h"
 #include "item_location.h"
@@ -35,8 +36,8 @@ class trade_selector : public inventory_drop_selector
                                  std::string const &selection_column_title = _( "TRADE OFFER" ),
                                  // NOLINTNEXTLINE(cata-use-named-point-constants)
                                  point const &size = { -1, -1 }, point const &origin = { -1, -1 } );
-        using entry_t = std::pair<item_location, int>;
-        using select_t = std::vector<entry_t>;
+        using entry_t = trade_entry_t;
+        using select_t = trade_select_t;
         void execute();
         void on_toggle() override;
         select_t to_trade() const;
@@ -78,20 +79,8 @@ class trade_ui
         using entry_t = trade_selector::entry_t;
         using select_t = trade_selector::select_t;
         using currency_t = int;
-        struct trade_result_t {
-            bool traded = false;
-            currency_t balance = 0;
-            currency_t delta_bank = 0;
-            currency_t value_you = 0;
-            currency_t value_trader = 0;
-            select_t items_you;
-            select_t items_trader;
-        };
-
-        struct item_locations_t {
-            std::vector<item_location> you;
-            std::vector<item_location> trader;
-        };
+        using trade_result_t = trade_run_result;
+        using item_locations_t = trade_item_locations;
 
         enum class event { TRADECANCEL = 0, TRADEOK = 1, SWITCH = 2, NEVENTS = 3 };
 

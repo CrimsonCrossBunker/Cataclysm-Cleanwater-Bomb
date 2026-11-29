@@ -966,6 +966,7 @@ void register_legacy_prompt_ports() noexcept
     sp::register_dialogue_prompt_port( &dialogue_port_instance );
     sp::register_gameplay_prompt_port( &gameplay_port_instance );
     register_legacy_prompt_ports_ext();
+    register_legacy_prompt_ports_inv_veh();
 }
 
 void unregister_legacy_prompt_ports() noexcept

@@ -17,6 +17,7 @@
 #include "color.h"
 #include "coordinates.h"
 #include "cursesdef.h"
+#include "domains/vehicles/vehicle_work_types.h"
 #include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "item_location.h"
@@ -30,127 +31,27 @@
 
 class Character;
 class item;
-class JsonObject;
-class JsonOut;
 class map;
 class temp_crafting_inventory;
 class vpart_info;
 struct requirement_data;
 
-/** Represents possible return values from the cant_do function. */
-enum class task_reason : int {
-    UNKNOWN_TASK = -1, //No such task
-    CAN_DO, //Task can be done
-    INVALID_TARGET, //No valid target i.e. can't "change tire" if no tire present
-    LACK_TOOLS, //Player doesn't have all the tools they need
-    NOT_FREE, //Part is attached to something else and can't be unmounted
-    LACK_SKILL, //Player doesn't have high enough mechanics skill
-    MOVING_VEHICLE, // vehicle is moving, no modifications allowed
-    LOW_MORALE, // Player has too low morale (for operations that require it)
-    LOW_LIGHT // Player cannot see enough to work (for operations that require it)
-};
-
 class ui_adaptor;
 class vehicle;
 struct vehicle_part;
 
-template <typename T> struct enum_traits;
-
-// For marking 'leaking' tanks/reactors/batteries
-const std::string leak_marker = "<color_red>*</color>";
-
-// the action done by this vehicle activity
-enum vehicle_action {
-    VEHICLE_INSTALL,    // 'i'
-    VEHICLE_REPAIR,     // 'r'
-    VEHICLE_REFILL,     // 'f'
-    VEHICLE_REMOVE,     // 'o'
-    VEHICLE_REMOVE_APPLIANCE,     // 'O'
-    VEHICLE_UNPLUG,     // 'u'
-    VEHICLE_MEND_FAULTS,// 'm'
-    VEHICLE_SIPHON,     // 's'
-    VEHICLE_UNLOAD,     // 'd'
-    // not intended to be activities or legacy
-    VEHICLE_SHAPE,      // 'p'
-    VEHICLE_ASSIGN_CREW,// 'w'
-    VEHICLE_RELABEL,    // 'a'
-    VEHICLE_QUIT,        // 'q' or ' '
-    VEHICLE_LAST
-};
-
-struct vehicle_work_selection {
-    vehicle_action action = VEHICLE_QUIT;
-    tripoint_abs_ms origin;
-    tripoint_abs_ms position;
-    tripoint_rel_ms mount;
-    int64_t vehicle_uid = 0;
-    int64_t part_uid = 0;
-    faction_id owner;
-    vpart_id part_type;
-    item_source refill;
-    bool allow_theft = false;
-    bool allow_refill_theft = false;
-    bool allow_flight_loss = false;
-    bool allow_fold_loss = false;
-    std::string variant;
-    std::optional<double> direction;
-
-    void serialize( JsonOut &out ) const;
-    void deserialize( const JsonObject &data );
-};
-
-time_duration vehicle_work_duration( vehicle_action action, const Character &who,
-                                     const vehicle &target, const vpart_info &info,
-                                     const vehicle_part *part );
-bool vehicle_work_in_reach( const Character &who, map &here, const vehicle &target );
-bool can_refill_vehicle_part( const vehicle_part &part, const item &source );
-std::optional<time_duration> validate_vehicle_work( Character &who, map &here, vehicle &target,
-        const vehicle_work_selection &selection, const vehicle_part *part, item_location fuel );
 units::angle query_vehicle_part_direction( map &here, const vehicle &target, const vpart_info &info,
         const std::optional<point_rel_ms> &part_placement );
 units::angle query_vehicle_part_direction( map &here, const tripoint_bub_ms &position,
         const vpart_info &info, units::angle facing );
-
-namespace cata_mp
-{
-void client_start_vehicle_work( map &here, vehicle_action action, vehicle &target,
-                                const tripoint_rel_ms &mount, const vpart_info &info,
-                                const vehicle_part *part, const item_location &refill,
-                                bool allow_flight_loss = false, bool allow_fold_loss = false,
-                                const std::string &variant = std::string() );
-} // namespace cata_mp
-
-namespace io
-{
-template<>
-std::string enum_to_string<vehicle_action>( vehicle_action stage );
-} // namespace io
-
-template<>
-struct enum_traits<vehicle_action> {
-    static constexpr vehicle_action last = vehicle_action::VEHICLE_LAST;
-};
 
 class veh_interact
 {
         using part_selector = std::function<bool( const map &here, const vehicle_part &pt )>;
 
     public:
-        enum class service_action : int {
-            install,
-            install_batch,
-            repair,
-            remove
-        };
-
-        struct service_selection {
-            service_action action = service_action::repair;
-            point_rel_ms mount = point_rel_ms::zero;
-            std::vector<point_rel_ms> mounts;
-            vpart_id part_id;
-            int part_index = -1;
-            int mount_level = 0;
-        };
+        using service_action = vehicle_service_action;
+        using service_selection = vehicle_service_selection;
 
         static void run( map &here, vehicle &veh, const point_rel_ms &p, int deck = -1 );
 
@@ -188,7 +89,7 @@ class veh_interact
                 const vehicle &veh, const point_rel_ms &mount, const vpart_info &vpart,
                 int mount_level = 0 );
 
-        static constexpr int service_installation_area_limit = 4096;
+        static constexpr int service_installation_area_limit = vehicle_service_installation_area_limit;
 
         /** Eligible mounts in an inclusive rectangle, using the vehicle's current structure.
          * Returns no mounts for a rectangle larger than service_installation_area_limit.

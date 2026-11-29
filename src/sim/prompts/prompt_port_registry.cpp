@@ -21,6 +21,8 @@ IGameplayPromptPort *g_gameplay_port = nullptr;
 IGameplayBridgePort *g_gameplay_bridge_port = nullptr;
 ICampMissionPromptPort *g_camp_mission_port = nullptr;
 IScriptingPromptPort *g_scripting_port = nullptr;
+IInventoryPromptPort *g_inventory_port = nullptr;
+IVehicleMapPromptPort *g_vehicle_map_port = nullptr;
 
 ScriptedPromptDecision build_cancel_decision()
 {
@@ -290,6 +292,26 @@ IScriptingPromptPort *scripting_prompt_port() noexcept
     return g_scripting_port;
 }
 
+void register_inventory_prompt_port( IInventoryPromptPort *port ) noexcept
+{
+    g_inventory_port = port;
+}
+
+IInventoryPromptPort *inventory_prompt_port() noexcept
+{
+    return g_inventory_port;
+}
+
+void register_vehicle_map_prompt_port( IVehicleMapPromptPort *port ) noexcept
+{
+    g_vehicle_map_port = port;
+}
+
+IVehicleMapPromptPort *vehicle_map_prompt_port() noexcept
+{
+    return g_vehicle_map_port;
+}
+
 void reset_all_prompt_ports() noexcept
 {
     g_combat_port = nullptr;
@@ -302,6 +324,8 @@ void reset_all_prompt_ports() noexcept
     g_gameplay_bridge_port = nullptr;
     g_camp_mission_port = nullptr;
     g_scripting_port = nullptr;
+    g_inventory_port = nullptr;
+    g_vehicle_map_port = nullptr;
 }
 
 bool has_interactive_prompt_ports() noexcept
@@ -315,7 +339,9 @@ bool has_interactive_prompt_ports() noexcept
            g_gameplay_port != nullptr ||
            g_gameplay_bridge_port != nullptr ||
            g_camp_mission_port != nullptr ||
-           g_scripting_port != nullptr;
+           g_scripting_port != nullptr ||
+           g_inventory_port != nullptr ||
+           g_vehicle_map_port != nullptr;
 }
 
 namespace detail

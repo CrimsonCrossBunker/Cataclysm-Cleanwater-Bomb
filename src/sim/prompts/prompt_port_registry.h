@@ -9,9 +9,11 @@
 #include "sim/prompts/gameplay_bridge_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/iexamine_prompt_port.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
 #include "sim/prompts/movement_prompt_port.h"
 #include "sim/prompts/scripting_prompt_port.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 namespace ccb::sim::prompts
 {
@@ -45,6 +47,12 @@ ICampMissionPromptPort *camp_mission_prompt_port() noexcept;
 
 void register_scripting_prompt_port( IScriptingPromptPort *port ) noexcept;
 IScriptingPromptPort *scripting_prompt_port() noexcept;
+
+void register_inventory_prompt_port( IInventoryPromptPort *port ) noexcept;
+IInventoryPromptPort *inventory_prompt_port() noexcept;
+
+void register_vehicle_map_prompt_port( IVehicleMapPromptPort *port ) noexcept;
+IVehicleMapPromptPort *vehicle_map_prompt_port() noexcept;
 
 void reset_all_prompt_ports() noexcept;
 bool has_interactive_prompt_ports() noexcept;

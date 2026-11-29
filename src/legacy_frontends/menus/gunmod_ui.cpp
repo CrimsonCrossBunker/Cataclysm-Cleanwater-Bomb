@@ -57,8 +57,6 @@
 #include "domains/items/item_firearm_ops.h"
 
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
-static const itype_id itype_large_repairkit( "large_repairkit" );
-static const itype_id itype_small_repairkit( "small_repairkit" );
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 
 namespace gunmod_ui
@@ -114,71 +112,6 @@ std::vector<slot_preview> preview_slots( const item &gun, const item &preview )
                             static_cast<int>( std::count_if( current_mods.begin(), current_mods.end(), uses_slot ) ),
                             preview_capacity,
                             static_cast<int>( std::count_if( proposed_mods.begin(), proposed_mods.end(), uses_slot ) ) } );
-    }
-    return result;
-}
-
-std::string removal_denial( const item &gun, const item &mod )
-{
-    if( ccb::domains::items::is_irremovable( mod ) ) {
-        return _( "This modification cannot be removed." );
-    }
-    const std::string &location = mod.type->gunmod->location.str();
-    if( ( location == "magazine" || location == "mechanism" ||
-          location == "loading port" || location == "bore" ) &&
-        ( gun.ammo_remaining() > 0 || ccb::domains::items::magazine_current( gun ) ) ) {
-        return _( "Unload the gun and remove its magazine first." );
-    }
-    for( const auto &added : mod.type->gunmod->add_mod ) {
-        const int freed = mod.type->gunmod->location == added.first ? 1 : 0;
-        if( added.second > 0 && ccb::domains::items::get_free_mod_locations( gun,  added.first ) + freed < added.second ) {
-            return string_format( _( "Remove modifications using the %s slots first." ),
-                                  added.first.name() );
-        }
-    }
-    return {};
-}
-
-std::string installation_denial( const Character &who, const item_location &gun,
-                                 const item &mod )
-{
-    const auto compatible = ccb::domains::items::is_gunmod_compatible( *(gun),  mod );
-    if( !compatible.success() ) {
-        return compatible.str();
-    }
-    if( !who.has_trait( trait_DEBUG_HS ) && !who.meets_requirements( mod, *gun ) ) {
-        return string_format( _( "Requires at least %s." ),
-                              who.enumerate_unmet_requirements( mod, *gun ) );
-    }
-    if( !who.is_wielding( *gun ) ) {
-        const auto wieldable = who.can_wield( *gun );
-        if( !wieldable.success() ) {
-            return wieldable.str();
-        }
-    }
-    if( ccb::domains::character::gunmod_installation_odds( who,  gun, mod ).first <= 0 ) {
-        return _( "This modification is too difficult for you to install." );
-    }
-    return {};
-}
-
-std::string installation_option::name() const
-{
-    return tool.is_null() ? _( "Without tools" ) : tool->nname( 1 );
-}
-
-std::vector<installation_option> installation_options( const Character &who,
-        const item_location &gun, const item &mod )
-{
-    const auto odds = ccb::domains::character::gunmod_installation_odds( who,  gun, mod );
-    std::vector<installation_option> result = {
-        { itype_id::NULL_ID(), 0, odds.first, odds.second, true }
-    };
-    if( odds.first < 100 ) {
-        result.push_back( { itype_small_repairkit, 100, std::min( odds.first * 2, 100 ),
-                            odds.second / 2, who.has_charges( itype_small_repairkit, 100 ) } );
-        result.push_back( { itype_large_repairkit, 25, std::min( odds.first * 3, 100 ),
-                            0, who.has_charges( itype_large_repairkit, 25 ) } );
     }
     return result;
 }

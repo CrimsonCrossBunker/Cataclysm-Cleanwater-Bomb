@@ -465,6 +465,7 @@ static std::optional<cata::lua_platform::technique_position_plan> prepare_positi
     const std::string_view phase )
 {
     map &here = get_map();
+    creature_tracker &creatures = get_creature_tracker();
     if( !technique.is_valid() || !technique->targets_position() ||
         !technique->can_activate() || !technique->activation_allowed( actor, "start" ) ||
         !technique->is_valid_character( actor ) ||
@@ -473,7 +474,7 @@ static std::optional<cata::lua_platform::technique_position_plan> prepare_positi
         actor.in_sleep_state() || actor.has_effect( effect_incorporeal ) ||
         !here.inbounds( position ) || position.z() != actor.pos_bub().z() ||
         rl_dist( actor.pos_bub(), position ) != 1 || !actor.sees( here, position ) ||
-        get_creature_tracker().creature_at( position, true ) || here.veh_at( position ) ) {
+        creatures.creature_at( position, true ) || here.veh_at( position ) ) {
         return std::nullopt;
     }
     const std::vector<matec_id> granted = ccb::domains::character::active_techniques( actor );
@@ -485,7 +486,7 @@ static std::optional<cata::lua_platform::technique_position_plan> prepare_positi
                           technique.str(), technique->lua_platform_mod,
                           technique->lua_platform_apply_handler, actor, position, phase );
     if( !plan || !plan->allowed || plan->stamina_cost > actor.get_stamina() ||
-        get_creature_tracker().creature_at( position, true ) || here.veh_at( position ) ||
+        creatures.creature_at( position, true ) || here.veh_at( position ) ||
         rl_dist( actor.pos_bub(), position ) != 1 || actor.pos_bub().z() != position.z() ) {
         return std::nullopt;
     }

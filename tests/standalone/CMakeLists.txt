@@ -190,6 +190,8 @@ add_executable(sim_prompts_test
     "${CCB_ROOT}/src/sim/prompts/gameplay_prompt_dispatch.cpp"
     "${CCB_ROOT}/src/sim/prompts/gameplay_bridge_dispatch.cpp"
     "${CCB_ROOT}/src/sim/prompts/camp_mission_prompt_dispatch.cpp"
-    "${CCB_ROOT}/src/sim/prompts/scripting_prompt_dispatch.cpp")
+    "${CCB_ROOT}/src/sim/prompts/scripting_prompt_dispatch.cpp"
+    "${CCB_ROOT}/src/sim/prompts/inventory_prompt_dispatch.cpp"
+    "${CCB_ROOT}/src/sim/prompts/vehicle_map_prompt_dispatch.cpp")
 target_include_directories(sim_prompts_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME sim_prompts COMMAND sim_prompts_test)
