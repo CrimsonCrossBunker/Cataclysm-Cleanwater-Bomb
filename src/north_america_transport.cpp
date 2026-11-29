@@ -622,6 +622,16 @@ static std::vector<wide_route> highway_connection_routes( point_abs_omt origin, 
         int height,
         bool city_streets );
 
+static bool is_viaduct_underpass( point_abs_omt tile, const oter_id &ground )
+{
+    if( ground->get_type_id() != oter_type_bridge ) {
+        return false;
+    }
+    const oter_id &deck = overmap_buffer.ter_existing( tripoint_abs_omt( tile, 1 ) );
+    return deck && deck->get_type_id() == oter_type_atlas_raised_bridge_deck &&
+           raster( tile, 1, 1 ).front() == terrain::land;
+}
+
 template<typename Visitor>
 static void visit_wide_routes( point_abs_omt origin, int width, int height, bool mapped,
                                bool arterials, bool use_placed_streets, const Visitor &visit,
@@ -651,9 +661,11 @@ static void visit_wide_routes( point_abs_omt origin, int width, int height, bool
             const road_cell &cell = streets[row * width + column];
             const point_abs_omt tile = origin + point( column, row );
             std::size_t links = cell.arterial_connections;
+            bool underpass = false;
             if( use_placed_streets ) {
                 const oter_id &terrain = overmap_buffer.ter_existing( tripoint_abs_omt( tile, 0 ) );
                 if( terrain ) {
+                    underpass = is_viaduct_underpass( tile, terrain );
                     const oter_type_str_id type = terrain->get_type_id();
                     if( type == oter_type_road ) {
                         links &= terrain->get_line();
@@ -673,8 +685,10 @@ static void visit_wide_routes( point_abs_omt origin, int width, int height, bool
             std::array<point, 4> edges;
             int count = 0;
             for( const om_direction::type dir : om_direction::all ) {
+                // A diagonal freeway's raster links can share an arm with the street below.
+                // They are separate roads when the freeway is on the raised deck.
                 if( om_lines::has_segment( links, dir ) &&
-                    !om_lines::has_segment( cell.mapped_wide_connections, dir ) ) {
+                    ( underpass || !om_lines::has_segment( cell.mapped_wide_connections, dir ) ) ) {
                     edges[count++] = center + om_direction::displace( dir ).raw() * SEEX;
                 }
             }
@@ -715,7 +729,7 @@ static void visit_local_road_routes( point_abs_omt origin, int width, int height
                     const oter_type_str_id type = terrain->get_type_id();
                     if( type == oter_type_road || type == oter_type_atlas_road_bridge ) {
                         links &= terrain->get_line();
-                    } else {
+                    } else if( !is_viaduct_underpass( tile, terrain ) ) {
                         std::size_t connected = 0;
                         for( const om_direction::type dir : om_direction::all ) {
                             if( !om_lines::has_segment( links, dir ) ) {

@@ -2593,7 +2593,8 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                 }
                 for( const auto direction : om_direction::all ) {
                     const bool arterial_arm = om_lines::has_segment( tile.arterial_connections, direction );
-                    if( !generate_city_streets || ( highway && !arterial_arm ) ||
+                    if( !generate_city_streets ||
+                        ( highway && !arterial_arm && !viaduct_underpass( p ) ) ||
                         !om_lines::has_segment( tile.connections, direction ) ||
                         om_lines::has_segment( links, direction ) ||
                         om_lines::has_segment( tile.mapped_connections, direction ) ) {
@@ -2602,7 +2603,8 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                     const tripoint_om_omt next = p + om_direction::displace( direction );
                     const bool elevated_pass = has_grade_separation( next ) || has_grade_separation( p ) ||
                                                viaduct_underpass( next ) || viaduct_underpass( p );
-                    if( on_highway( next ) && ( !arterial_arm || !elevated_pass ) ) {
+                    if( on_highway( next ) && !viaduct_underpass( next ) &&
+                        ( !arterial_arm || !elevated_pass ) ) {
                         if( arterial_arm ) {
                             blocked_arterial[y * OMAPX + x] = true;
                         }
