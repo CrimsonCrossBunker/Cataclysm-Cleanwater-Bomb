@@ -5338,6 +5338,7 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
             SetRenderDrawColor( renderer, saved_color.r, saved_color.g, saved_color.b, saved_color.a );
         } );
         SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+        flush_sprite_shader_for_untextured_draw();
         // Include empty cells while keeping the vehicle sprites visible below the selection.
         geometry->rect( renderer, area, SDL_Color{ 64, 160, 255, 72 } );
         SetRenderDrawColor( renderer, 96, 192, 255, 255 );
@@ -5359,6 +5360,7 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
             SetRenderDrawColor( renderer, saved_color.r, saved_color.g, saved_color.b, saved_color.a );
         } );
         SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+        flush_sprite_shader_for_untextured_draw();
         if( cpart >= 0 && cpart < veh.part_count() ) {
             const point esz = veh.effective_sub_size( veh.part( cpart ) );
             const int fp_w = std::max( cell_w, esz.y * cell_w );
@@ -7102,11 +7104,13 @@ void cata_tiles::draw_line()
 void cata_tiles::draw_cursor()
 {
     for( const tripoint_bub_ms &p : cursors ) {
+        draw_from_id_string( "cursor", p, 0, 0, lit_level::LIT, false );
         const auto sub_it = cursor_subtiles.find( p );
         if( sub_it != cursor_subtiles.end() && !is_isometric() ) {
+            flush_sprite_shader_for_untextured_draw();
             const point tl = player_to_screen( p.xy() );
-            const int sw = std::max( 4, tile_width / 8 );
-            const int sh = std::max( 4, tile_height / 8 );
+            const int sw = std::max( 6, tile_width / 8 );
+            const int sh = std::max( 6, tile_height / 8 );
             const int cx = tl.x + sub_it->second.x * tile_width / 8 + tile_width / 16;
             const int cy = tl.y + sub_it->second.y * tile_height / 8 + tile_height / 16;
             const SDL_Rect sub_rect{ cx - sw / 2, cy - sh / 2, sw, sh };
@@ -7121,17 +7125,19 @@ void cata_tiles::draw_cursor()
                                     saved_color.a );
             } );
             SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
-            geometry->rect( renderer, sub_rect, SDL_Color{ 64, 255, 110, 72 } );
+            const SDL_Rect outer{ sub_rect.x - 1, sub_rect.y - 1, sub_rect.w + 2, sub_rect.h + 2 };
+            SetRenderDrawColor( renderer, 0, 0, 0, 200 );
+            RenderDrawRect( renderer, &outer );
+            geometry->rect( renderer, sub_rect, SDL_Color{ 64, 255, 110, 96 } );
             SetRenderDrawColor( renderer, 64, 255, 110, 255 );
             RenderDrawRect( renderer, &sub_rect );
-            if( tile_width / 8 < 8 ) {
-                const SDL_Rect outer{ cx - sw / 2 - 1, cy - sh / 2 - 1, sw + 2, sh + 2 };
-                SetRenderDrawColor( renderer, 0, 0, 0, 180 );
-                RenderDrawRect( renderer, &outer );
-            }
-            continue;
+            const int arm = std::max( 3, tile_width / 10 );
+            const SDL_Color tick_col{ 64, 255, 110, 220 };
+            geometry->rect( renderer, SDL_Rect{ sub_rect.x - arm, cy, arm, 1 }, tick_col );
+            geometry->rect( renderer, SDL_Rect{ sub_rect.x + sub_rect.w, cy, arm, 1 }, tick_col );
+            geometry->rect( renderer, SDL_Rect{ cx, sub_rect.y - arm, 1, arm }, tick_col );
+            geometry->rect( renderer, SDL_Rect{ cx, sub_rect.y + sub_rect.h, 1, arm }, tick_col );
         }
-        draw_from_id_string( "cursor", p, 0, 0, lit_level::LIT, false );
     }
 }
 void cata_tiles::draw_highlight()

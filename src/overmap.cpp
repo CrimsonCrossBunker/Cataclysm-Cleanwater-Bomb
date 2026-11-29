@@ -1189,6 +1189,7 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
     if( settings->forest_trail ) {
         place_forest_trailheads();
     }
+    reconcile_road_links();
     if( atlas && settings->city_spec ) {
         // Give scenario and mission sites first choice of the space between streets.
         const overmap_connection &local_road = *settings->overmap_connection.intra_city_road_connection;
@@ -3257,6 +3258,66 @@ void overmap::build_connection(
     build_connection(
         connection, lay_out_connection( connection, source, dest, z, must_be_unexplored ),
         z, initial_dir );
+}
+
+void overmap::reconcile_road_links()
+{
+    const bool atlas = north_america::active();
+    const bool mapped = settings->place_roads || settings->overmap_highway.has_value();
+    const point_abs_omt origin = project_to<coords::omt>( pos() );
+    const std::vector<north_america::road_cell> network =
+        atlas ? north_america::road_network( origin, OMAPX, OMAPY ) :
+        std::vector<north_america::road_cell> {};
+    const std::vector<unsigned char> freeways =
+        atlas && mapped ? north_america::wide_highway_footprint( origin, OMAPX, OMAPY, true, false ) :
+        std::vector<unsigned char> {};
+    const auto is_controlled_freeway = [&]( const tripoint_om_omt & pt ) {
+        if( freeways.empty() || network.empty() ) {
+            return false;
+        }
+        const std::size_t idx = pt.y() * OMAPX + pt.x();
+        return freeways[idx] != 0 &&
+               ( network[idx].lanes >= 4 || network[idx].mapped_wide_connections != 0 );
+    };
+    const auto is_reconcilable_road = [&]( const tripoint_om_omt & pt, const oter_id & id ) {
+        if( overmap_special_placements.count( pt ) || is_controlled_freeway( pt ) ) {
+            return false;
+        }
+        if( id->has_flag( oter_flags::bridge ) ) {
+            return false;
+        }
+        const oter_type_str_id type = id->get_type_id();
+        return type == oter_type_road || type == oter_type_road_nesw_manhole;
+    };
+    for( int y = 0; y < OMAPY; ++y ) {
+        for( int x = 0; x < OMAPX; ++x ) {
+            const tripoint_om_omt p( x, y, 0 );
+            const oter_id &id = ter( p );
+            if( !is_reconcilable_road( p, id ) ) {
+                continue;
+            }
+            const std::size_t links = id->get_type_id() == oter_type_road_nesw_manhole ?
+                                      15 : id->get_line();
+            for( const om_direction::type dir : om_direction::all ) {
+                if( !om_lines::has_segment( links, dir ) ) {
+                    continue;
+                }
+                const tripoint_om_omt np = p + om_direction::displace( dir );
+                if( !inbounds( np ) ) {
+                    continue;
+                }
+                const oter_id &nid = ter( np );
+                if( nid->get_type_id() != oter_type_road || !is_reconcilable_road( np, nid ) ) {
+                    continue;
+                }
+                const om_direction::type opp = om_direction::opposite( dir );
+                const std::size_t nlinks = nid->get_line();
+                if( !om_lines::has_segment( nlinks, opp ) ) {
+                    ter_set( np, oter_type_road->get_linear( om_lines::set_segment( nlinks, opp ) ) );
+                }
+            }
+        }
+    }
 }
 
 void overmap::build_special_connection( const point_om_omt &target,

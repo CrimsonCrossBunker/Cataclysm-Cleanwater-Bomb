@@ -635,6 +635,7 @@ class overmap
         std::unordered_set<point_om_omt> city_tiles;
         // Fill in any gaps in city_tiles that don't connect to the map edge
         void flood_fill_city_tiles();
+        void reconcile_road_links();
         void build_atlas_neighborhoods( const overmap_connection &road,
                                         const std::vector<north_america::road_cell> &streets );
         std::multimap<tripoint_om_sm, mongroup> zg; // NOLINT(cata-serialize)

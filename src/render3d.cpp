@@ -5865,7 +5865,11 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         }
     }
     for( const game_cursor_entry &gc : g_game_cursors ) {
-        push_cursor_slab( gc.pos, gc.highlight ? "highlight" : "cursor", gc.subtile );
+        const char *sprite = gc.highlight ? "highlight" : "cursor";
+        if( gc.subtile ) {
+            push_cursor_slab( gc.pos, sprite, std::nullopt );
+        }
+        push_cursor_slab( gc.pos, sprite, gc.subtile );
     }
     return count;
 }
