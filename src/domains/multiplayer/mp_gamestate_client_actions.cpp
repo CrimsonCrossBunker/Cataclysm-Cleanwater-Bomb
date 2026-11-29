@@ -49,7 +49,7 @@
 #include "inventory.h"
 #include "item_location.h"
 #include "item_source.h"
-#include "legacy_frontends/menus/mp_prompts.h"
+#include "sim/prompts/dialogue_prompt_port.h"
 #include "map_viewpoint.h"
 #include "monster.h"
 #include "pickup.h"
@@ -373,7 +373,7 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
             if( other && ( other->has_effect( efftype_id( "pet" ) ) ||
                            ( other_npc != nullptr && other_npc->is_friendly( who ) ) ) ) {
                 const std::string msg = _( "Your attack may cause accidental injury, continue?" );
-                collateral = ccb::legacy_frontends::menus::confirm_mp_yn(
+                collateral = ccb::sim::prompts::confirm_mp_yn(
                                  "mp_gamestate::melee_collateral", msg );
                 if( !collateral ) {
                     return;

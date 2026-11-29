@@ -179,7 +179,7 @@ static void gen_response_lines( dialogue &d, size_t expected_count )
 {
     d.gen_responses( d.topic_stack.back() );
     for( talk_response &response : d.responses ) {
-        response.create_option_line( d, input_event() );
+        response.create_option_line( d, "" );
     }
     if( d.responses.size() != expected_count ) {
         printf( "Test failure in %s\n", d.topic_stack.back().id.c_str() );
@@ -1115,21 +1115,21 @@ TEST_CASE( "npc_test_tags", "[npc_talk]" )
     d.add_topic( "TALK_TEST_TAGS" );
     d.set_value( "test_var", "It's context" );
     gen_response_lines( d, 8 );
-    CHECK( d.responses[0].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[0].create_option_line( d, "" ).text ==
            "Avatar tag is set to It's avatar." );
-    CHECK( d.responses[1].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[1].create_option_line( d, "" ).text ==
            "NPC tag is set to It's npc." );
-    CHECK( d.responses[2].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[2].create_option_line( d, "" ).text ==
            "Global tag is set to It's global." );
-    CHECK( d.responses[3].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[3].create_option_line( d, "" ).text ==
            "Item name is TEST rock." );
-    CHECK( d.responses[4].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[4].create_option_line( d, "" ).text ==
            "Item description is A rock the size of a baseball.  Makes a decent melee weapon, and is also good for throwing at enemies." );
-    CHECK( d.responses[5].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[5].create_option_line( d, "" ).text ==
            "Trait name is Ink glands." );
-    CHECK( d.responses[6].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[6].create_option_line( d, "" ).text ==
            "Trait description is A mutation to test enchantments." );
-    CHECK( d.responses[7].create_option_line( d, input_event() ).text ==
+    CHECK( d.responses[7].create_option_line( d, "" ).text ==
            "Context tag is set to It's context." );
     globvars.clear_global_values();
 }
@@ -2523,7 +2523,7 @@ TEST_CASE( "dialogue_choice_revalidates_and_commits_only_once", "[npc_talk][owne
     conversation.responses.front().deferred_text_condition = []( dialogue & ) {
         return rng( 1, 100 ) > 0;
     };
-    conversation.responses.front().create_option_line( conversation, input_event() );
+    conversation.responses.front().create_option_line( conversation, "" );
     CHECK( gameplay_rng_state() == before );
     CHECK_FALSE( conversation.select_response( 9, revision ) );
     CHECK_FALSE( conversation.select_response( 0, old_revision ) );

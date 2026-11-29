@@ -36,7 +36,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -199,7 +199,7 @@ int iexamine::query_seed( const std::vector<seed_tuple> &seed_entries )
                           string_format( "%s (%d)", seed_name, seed_count ) : seed_name );
         ids.push_back( std::get<0>( entry ).str() );
     }
-    const int chosen = ccb::legacy_frontends::menus::choose_iexamine_label(
+    const int chosen = ccb::sim::prompts::choose_iexamine_label(
                            "iexamine::query_seed", title, labels, ids );
     return chosen >= 0 ? chosen : static_cast<int>( seed_entries.size() );
 }
@@ -555,7 +555,7 @@ itype_id iexamine::choose_fertilizer( Character &you, const std::string &pname,
 
     if( ask_player ) {
         const std::string prompt_msg = string_format( _( "Fertilize the %s?" ), pname );
-        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::choose_fertilizer", prompt_msg ) ) {
             return itype_id();
         }
@@ -589,7 +589,7 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
         farming_action::harvest );
     const std::string menu_title = string_format( _( "What to do with the %s?" ), pname );
-    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     if( can_harvest ) {
         options.emplace_back( 0, "harvest", _( "Harvest" ), true, 'h' );
     }
@@ -600,9 +600,9 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
         options.emplace_back( 2, "water", _( "Pour water" ), true, 'w' );
     }
     options.emplace_back( 3, "cancel", _( "Cancel" ), true, 'q' );
-    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.text = menu_title;
-    const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+    const int ret = ccb::sim::prompts::choose_iexamine_menu(
                         "iexamine::aggie_plant", menu_cfg, options );
     if( !lifetime || !context ) {
         return;

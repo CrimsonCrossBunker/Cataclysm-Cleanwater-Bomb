@@ -31,6 +31,7 @@
 #include "iuse_software.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/dialogue_win.h"
+#include "legacy_frontends/menus/mp_prompts.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "legacy_frontends/menus/panels.h"
 #include "legacy_frontends/worldfactory_ui.h"
@@ -332,7 +333,7 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
         sp::DialogueSessionId open_dialogue_ui_session(
             const sp::DialogueSessionUiConfig &cfg ) override {
             return register_legacy_dialogue_window(
-                       ccb::internal::mp_split::create_owned_dialogue_window(
+                       menus::create_owned_dialogue_window(
                            cfg.is_computer, cfg.is_not_conversation, cfg.remote_name ) );
         }
 
@@ -358,18 +359,15 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
             const cata_mp::dialogue_view_prompt &prompt ) override {
             std::shared_ptr<dialogue_window> &ui = lookup_legacy_dialogue_window( session_id );
             if( ui ) {
-                ccb::internal::mp_split::update_client_dialogue_window( ui, reset, prompt );
+                menus::update_client_dialogue_window( ui, reset, prompt );
             }
         }
 
         void query_mp_client_dialogue_prompt(
             const sp::DialogueSessionId session_id,
             const cata_mp::dialogue_view_prompt &prompt ) override {
-            const std::shared_ptr<dialogue_window> &d_win =
-                lookup_legacy_dialogue_window( session_id );
-            if( d_win ) {
-                ccb::internal::mp_split::query_client_dialogue_prompt( *d_win, prompt );
-            }
+            ( void )session_id;
+            ( void )prompt;
         }
 
         spell *select_known_spell_ptr( known_magic &km, Character &guy ) override {

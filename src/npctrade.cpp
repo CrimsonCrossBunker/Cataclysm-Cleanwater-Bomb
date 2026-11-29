@@ -46,7 +46,8 @@
 #include "shop_cons_rate.h"
 #include "skill.h"
 #include "string_formatter.h"
-#include "legacy_frontends/menus/trade_ui.h"
+#include "domains/dialogue/trade_types.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "translations.h"
 #include "type_id.h"
 #include "units.h"
@@ -538,15 +539,14 @@ bool npc_trading::trade( npc &np, int cost, const std::string &deal )
     //               np.volume_carried() - np.volume_capacity() );
     ccb::domains::character::drop_invalid_inventory( np );
 
-    std::unique_ptr<trade_ui> tradeui = std::make_unique<trade_ui>( get_avatar(), np, cost, deal );
-    trade_ui::trade_result_t trade_result = tradeui->perform_trade();
+    trade_run_result trade_result;
+    ccb::sim::prompts::run_trade_ui( get_avatar(), np, cost, deal, trade_result );
 
     if( !trade_result.traded ||
         !valid_selection( trade_result.items_you, trade_result.items_trader ) ) {
         return false;
     }
 
-    tradeui.reset();
     avatar &player = get_avatar();
     exchange_goods( player, np, trade_result.items_you, trade_result.items_trader );
     if( !np.will_exchange_items_freely() ) {

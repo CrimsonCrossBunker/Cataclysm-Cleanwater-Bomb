@@ -36,7 +36,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -171,7 +171,7 @@ static const trait_id trait_INTERCOM_OPERATOR( "INTERCOM_OPERATOR" );
 void iexamine::controls_gate( Character &you, const tripoint_bub_ms &examp )
 {
     const std::string prompt_msg = string_format( _( "Use the %s?" ), get_map().tername( examp ) );
-    if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+    if( !ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::controls_gate", prompt_msg ) ) {
         none( you, examp );
         return;
@@ -213,7 +213,7 @@ void iexamine::cardreader_robofac( Character &you, const tripoint_bub_ms &examp 
     itype_id card_type = itype_id_science;
     const std::string swipe_prompt = _( "Swipe your ID card?" );
     if( you.has_amount( card_type, 1 ) ) {
-        if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        if( ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::cardreader_robofac", swipe_prompt ) ) {
             you.mod_moves( -100 );
             you.use_amount( card_type, 1 );
@@ -233,7 +233,7 @@ void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &exam
     bool use_mask = false;
     if( you.is_wearing( itype_foodperson_mask ) ||
         you.is_wearing( itype_foodperson_mask_on ) ) {
-        use_mask = ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        use_mask = ccb::sim::prompts::confirm_iexamine_yn(
                        "iexamine::cardreader_foodplace_mask", mask_prompt );
     }
     if( use_mask ) {
@@ -253,7 +253,7 @@ void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &exam
         } else {
             add_msg( _( "The nearby doors are already unlocked." ) );
             const std::string lock_prompt = _( "Lock doors?" );
-            if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+            if( ccb::sim::prompts::confirm_iexamine_yn(
                     "iexamine::cardreader_foodplace_lock", lock_prompt ) ) {
                 for( const tripoint_bub_ms &tmp : here.points_in_radius( tripoint_bub_ms( examp ), 3 ) ) {
                     const ter_id &t = here.ter( tmp );
@@ -278,7 +278,7 @@ void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &exam
                        "speech", "welcome" );
         const std::string hack_prompt = _( "Attempt to hack this card-reader?" );
         if( can_hack( you ) ) {
-            if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+            if( ccb::sim::prompts::confirm_iexamine_yn(
                     "iexamine::cardreader_foodplace_hack", hack_prompt ) ) {
                 try_start_hacking( you, tripoint_bub_ms( examp ) );
             }
@@ -363,7 +363,7 @@ void iexamine::rubble( Character &you, const tripoint_bub_ms &examp )
     if( here.veh_at( examp ) || here.can_see_trap_at( examp, you ) ||
         get_creature_tracker().creature_at( examp ) != nullptr ) {
         const std::string prompt_msg = string_format( _( "Clear up that %s?" ), here.furnname( examp ) );
-        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::rubble_clear", prompt_msg ) ) {
             return;
         }
@@ -393,7 +393,7 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
         const std::string unwield_prompt = string_format(
                                                _( "You can't climb because you have to wield a %s with both hands.\n\nPut it away?" ),
                                                weapon->tname() );
-        if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        if( ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::chainfence_unwield", unwield_prompt ) ) {
             if( !ccb::domains::character::unwield( you ) ) {
                 return;
@@ -410,7 +410,7 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     const std::string climb_prompt = _( "Climb obstacle?" );
-    if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+    if( !ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::chainfence_climb", climb_prompt ) ) {
         none( you, examp );
         return;
@@ -487,7 +487,7 @@ void iexamine::bars( Character &you, const tripoint_bub_ms &examp )
         }
     }
     const std::string prompt_msg = string_format( _( "Slip through the %s?" ), here.tername( examp ) );
-    if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+    if( !ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::bars_slip", prompt_msg ) ) {
         none( you, examp );
         return;
@@ -510,7 +510,7 @@ void iexamine::deployed_furniture( Character &you, const tripoint_bub_ms &pos )
     const std::string prompt_msg = string_format(
                                        you.posz() != pos.z() ? _( "Pull up the %s?" ) : _( "Take down the %s?" ),
                                        name );
-    if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+    if( !ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::deployed_furniture", prompt_msg ) || !lifetime ) {
         return;
     }
@@ -570,7 +570,7 @@ void iexamine::portable_structure( Character &you, const tripoint_bub_ms &examp 
     }
 
     const std::string prompt_msg = string_format( _( "Take down the %s?" ), name );
-    if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+    if( !ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::portable_structure", prompt_msg ) ) {
         none( you, examp );
         return;

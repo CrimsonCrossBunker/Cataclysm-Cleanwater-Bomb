@@ -35,7 +35,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -235,7 +235,7 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
     }
     const auto loaded = furniture_reload::loaded_ammo( here, examp );
     if( !loaded.empty() ) {
-        std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+        std::vector<ccb::sim::prompts::PromptMenuOption> options;
         options.reserve( loaded.size() + 1 );
         options.emplace_back( 0, "reload", _( "Reload" ), true );
         for( size_t i = 0; i < loaded.size(); ++i ) {
@@ -245,9 +245,9 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
                 string_format( _( "Unload %s" ), loaded[i]->tname() ),
                 true );
         }
-        ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+        ccb::sim::prompts::PromptMenuConfig menu_cfg;
         menu_cfg.text = name;
-        const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+        const int ret = ccb::sim::prompts::choose_iexamine_menu(
                             "iexamine::reload_furniture", menu_cfg, options );
         if( ret < 0 || static_cast<size_t>( ret ) > loaded.size() || !still_there() ) {
             return;
@@ -288,7 +288,7 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
     const std::string qty_prompt = string_format( _( "Put how many of the %s into the %s?" ),
         item::nname( choice.type, limit ), name );
     const std::optional<int> got_qty =
-        ccb::legacy_frontends::menus::prompt_iexamine_query_int(
+        ccb::sim::prompts::prompt_iexamine_query_int(
             "iexamine::reload_furniture_qty", qty_prompt, choice.quantity, true );
     if( got_qty && *got_qty > 0 && *got_qty <= limit ) {
         choice.quantity = *got_qty;
@@ -318,13 +318,13 @@ void iexamine::curtains( Character &you, const tripoint_bub_ms &examp )
     const bool can_peek = !ter.obj().close && closed_window_with_curtains;
     const std::string opt_peek = _( "Peek through the closed curtains." );
     const std::string opt_tear = _( "Tear down the curtains." );
-    const std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options = {
+    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
         { 0, "peek", opt_peek, can_peek, 'p' },
         { 1, "tear_down", opt_tear, true, 't' },
     };
-    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.text = menu_title;
-    const int choice = ccb::legacy_frontends::menus::choose_iexamine_menu(
+    const int choice = ccb::sim::prompts::choose_iexamine_menu(
                            "iexamine::curtains", menu_cfg, options );
     if( !lifetime || !context || you.pos_abs() != teardown.origin ) {
         return;
@@ -351,9 +351,9 @@ void iexamine::sign( Character &you, const tripoint_bub_ms &examp )
     if( here.furn( examp )->has_flag( ter_furn_flag::TFLAG_SIGN_ALWAYS ) || previous_signage_exists ) {
         if( you.has_trait( trait_ILLITERATE ) ) {
             const std::string msg = _( "You can't make sense of the message on the sign." );
-            ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::sign_illiterate", msg );
+            ccb::sim::prompts::notify_iexamine_popup( "iexamine::sign_illiterate", msg );
         } else if( previous_signage_exists ) {
-            ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::sign_read", existing_signage );
+            ccb::sim::prompts::notify_iexamine_popup( "iexamine::sign_read", existing_signage );
         } else {
             you.add_msg_if_player( m_neutral, _( "Nothing legible on the sign." ) );
         }
@@ -373,11 +373,11 @@ void iexamine::sign( Character &you, const tripoint_bub_ms &examp )
                                         _( "Overwrite the existing message on the sign?" ) :
                                         _( "Add a message to the sign?" );
             std::string ignore_message = _( "You leave the sign alone." );
-            if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+            if( ccb::sim::prompts::confirm_iexamine_yn(
                     "iexamine::sign_write_confirm", query_message ) ) {
                 const std::string write_label = _( "Write what?" );
                 const std::string signage =
-                    ccb::legacy_frontends::menus::prompt_iexamine_text_imgui(
+                    ccb::sim::prompts::prompt_iexamine_text(
                         "iexamine::sign_write", 50, "", write_label, "signage" ).value_or( "" );
                 if( signage.empty() ) {
                     you.add_msg_if_player( m_neutral, ignore_message );

@@ -1,6 +1,6 @@
 #pragma once
-#ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_INTERACTION_INTERACTION_UI_BRIDGE_H
-#define CATA_SRC_SCRIPTING_LUA_PLATFORM_INTERACTION_INTERACTION_UI_BRIDGE_H
+#ifndef CATA_SRC_LEGACY_FRONTENDS_MENUS_INTERACTION_UI_BRIDGE_H
+#define CATA_SRC_LEGACY_FRONTENDS_MENUS_INTERACTION_UI_BRIDGE_H
 
 #include <functional>
 #include <optional>
@@ -10,43 +10,14 @@
 
 #include "coordinates.h"
 #include "item_location.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/interaction/interaction_specs.h"
 
 class Character;
 
 namespace cata::lua_platform
 {
 
-struct prepared_text_input_spec {
-    int width = 40;
-    std::string default_text;
-    std::string label;
-    std::string description;
-    std::string identifier;
-};
-
-struct prepared_interaction_choice {
-    std::string id;
-    std::string label;
-    std::string description;
-    bool enabled = true;
-    std::optional<int> hotkey;
-};
-
-struct prepared_interaction_menu_spec {
-    std::string title = "Select an option.";
-    bool allow_cancel = true;
-    bool highlight_disabled = false;
-    bool desc_enabled = false;
-    std::vector<prepared_interaction_choice> choices;
-};
-
 #if CATA_ENABLE_LUA_PLATFORM
-prepared_text_input_spec parse_interaction_text_input_spec(
-    const sol::object &title, const sol::optional<sol::table> &requested_options );
-
-prepared_interaction_menu_spec parse_interaction_menu_spec(
-    const sol::table &entries, const sol::optional<sol::table> &requested_options );
 
 std::optional<tripoint_bub_ms> choose_map_square_ui(
     const tripoint_bub_ms &center, const std::string &message, bool allow_vertical );
@@ -104,4 +75,4 @@ drop_locations choose_map_inventory_items_ui(
 
 } // namespace cata::lua_platform
 
-#endif // CATA_SRC_SCRIPTING_LUA_PLATFORM_INTERACTION_INTERACTION_UI_BRIDGE_H
+#endif // CATA_SRC_LEGACY_FRONTENDS_MENUS_INTERACTION_UI_BRIDGE_H

@@ -48,7 +48,7 @@
 #include "effect.h"
 #include "filesystem.h"
 #include "inventory.h"
-#include "legacy_frontends/menus/mp_prompts.h"
+#include "sim/prompts/dialogue_prompt_port.h"
 #include "map_simulation_regions.h"
 #include "monster.h"
 #include "npc_opinion.h"
@@ -142,7 +142,7 @@ static std::optional<std::string> restore_player( const player_credentials &play
     const auto legacy = saved ? std::vector<cata_path>() : store.legacy_records();
     if( !legacy.empty() ) {
         const std::string title = _( "Associate an old multiplayer character" );
-        std::vector<ccb::legacy_frontends::menus::mp_menu_option> options;
+        std::vector<ccb::sim::prompts::PromptMenuOption> options;
         options.reserve( legacy.size() + 1 );
         options.emplace_back( 0, "new_character", _( "Create a new character" ), true, 'n' );
         for( size_t i = 0; i < legacy.size(); ++i ) {
@@ -152,12 +152,12 @@ static std::optional<std::string> restore_player( const player_credentials &play
                 legacy[i].get_relative_path().filename().u8string(),
                 true );
         }
-        ccb::legacy_frontends::menus::mp_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.title = title;
         cfg.text =
             _( "This profile has no character in this world.  Only choose an old save if it belongs to this player.  Original files will be kept." );
         cfg.allow_cancel = true;
-        const int chosen_ret = ccb::legacy_frontends::menus::choose_mp_menu(
+        const int chosen_ret = ccb::sim::prompts::choose_mp_menu(
                                    "mp_gamestate::restore_player", cfg, options );
         if( chosen_ret < 0 ) {
             throw std::runtime_error( "Host cancelled legacy association" );

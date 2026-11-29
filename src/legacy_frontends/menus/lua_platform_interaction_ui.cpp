@@ -1,6 +1,7 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "scripting/lua_platform/interaction/interaction_ui_bridge.h"
+#include "legacy_frontends/menus/interaction_ui_bridge.h"
+#include "scripting/lua_platform/interaction/interaction_internal.h"
 
 #include <cmath>
 #include <limits>

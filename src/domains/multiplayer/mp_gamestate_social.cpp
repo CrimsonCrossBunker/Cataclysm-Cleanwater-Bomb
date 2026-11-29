@@ -47,7 +47,8 @@
 #include "game_inventory.h"
 #include "inventory.h"
 #include "item_location.h"
-#include "legacy_frontends/menus/mp_prompts.h"
+#include "sim/prompts/dialogue_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
 #include "line.h"
 #include "monster.h"
 #include "overmapbuffer.h"
@@ -361,7 +362,7 @@ void mp_handle_pass_item( character_id target )
         add_msg( m_warning, _( "You need to be adjacent to your partner." ) );
         return;
     }
-    if( ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
+    if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
         return;
     }
     item_location source = game_menus::inv::titled_menu( giver,

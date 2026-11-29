@@ -29,7 +29,10 @@ extern "C" {
 #include "lua_platform_bindings_coords.h"
 #include "map.h"
 #include "point.h"
-#include "scripting/lua_platform/interaction/interaction_ui_bridge.h"
+#include "sim/prompts/prompt_port_registry.h"
+#include "sim/prompts/scripting_prompt_port.h"
+#include "sim/prompts/session_prompt_port.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "sounds.h"
 #include "units.h"
 
@@ -41,6 +44,24 @@ using namespace interaction_detail;
 
 namespace
 {
+std::optional<tripoint_bub_ms> opt_bub(
+    const std::optional<ccb::protocol::world_coord> &coord )
+{
+    if( !coord ) {
+        return std::nullopt;
+    }
+    return tripoint_bub_ms( coord->x, coord->y, coord->z );
+}
+
+std::optional<tripoint_rel_ms> opt_rel(
+    const std::optional<ccb::protocol::world_coord> &coord )
+{
+    if( !coord ) {
+        return std::nullopt;
+    }
+    return tripoint_rel_ms( coord->x, coord->y, coord->z );
+}
+
 sol::object choose_adjacent_position(
     sol::this_state lua, const std::string &message,
     const bool allow_vertical )
@@ -49,12 +70,9 @@ sol::object choose_adjacent_position(
         message, "message", "services.targeting.choose_adjacent" );
     map &here = require_active_map(
                     "services.targeting.choose_adjacent" );
-    if( is_interaction_prompt_headless() ) {
-        return sol::make_object( sol::state_view( lua ), sol::nil );
-    }
     return absolute_selection(
                sol::state_view( lua ), here,
-               choose_adjacent( message, allow_vertical ) );
+               opt_bub( ccb::sim::prompts::choose_adjacent_tile( message, allow_vertical ) ) );
 }
 
 sol::object choose_direction_offset(
@@ -64,23 +82,22 @@ sol::object choose_direction_offset(
     require_target_prompt(
         message, "message", "services.targeting.choose_direction" );
     require_active_map( "services.targeting.choose_direction" );
-    if( is_interaction_prompt_headless() ) {
-        return sol::make_object( sol::state_view( lua ), sol::nil );
-    }
     return relative_selection(
                sol::state_view( lua ),
-               choose_direction( message, allow_vertical ) );
+               opt_rel( ccb::sim::prompts::choose_direction_delta(
+                            message, allow_vertical, false ) ) );
 }
 
 sol::object look_around_position( sol::this_state lua )
 {
     map &here = require_active_map(
                     "services.targeting.look_around" );
-    if( is_interaction_prompt_headless() ) {
+    if( ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
         return sol::make_object( sol::state_view( lua ), sol::nil );
     }
     return absolute_selection(
-               sol::state_view( lua ), here, g->look_around() );
+               sol::state_view( lua ), here,
+               opt_bub( ccb::sim::prompts::look_around_simple() ) );
 }
 
 sol::object choose_map_square(
@@ -100,12 +117,10 @@ sol::object choose_map_square(
                      here, *requested_center,
                      "services.targeting.choose_map_square" );
     }
-    if( is_interaction_prompt_headless() ) {
-        return sol::make_object( sol::state_view( lua ), sol::nil );
-    }
     return absolute_selection(
                sol::state_view( lua ), here,
-               choose_map_square_ui( center, message, allow_vertical ) );
+               opt_bub( ccb::sim::prompts::choose_scripting_map_square(
+                            { center.x(), center.y(), center.z() }, message, allow_vertical ) ) );
 }
 
 sol::object choose_visible_map_square(
@@ -121,11 +136,8 @@ sol::object choose_visible_map_square(
         throw std::invalid_argument(
             "services.targeting.choose_visible_map_square range must be within 0..1000" );
     }
-    if( is_interaction_prompt_headless() ) {
-        return sol::make_object( sol::state_view( lua ), sol::nil );
-    }
     const std::optional<tripoint_bub_ms> picked =
-        choose_visible_map_square_ui( message, range );
+        opt_bub( ccb::sim::prompts::choose_scripting_visible_map_square( message, range ) );
     if( !picked ) {
         return sol::make_object(
                    sol::state_view( lua ), sol::nil );
@@ -186,8 +198,9 @@ sol::object choose_overmap_point(
     const std::optional<int> clamped_dist = requested_distance ?
                                             std::optional<int>( distance ) :
                                             std::nullopt;
-    const std::optional<tripoint_abs_omt> selected =
-        choose_overmap_point_ui( message, center, clamped_dist );
+    const std::optional<ccb::protocol::world_coord> selected =
+        ccb::sim::prompts::choose_scripting_overmap_point(
+            message, { center.x(), center.y(), center.z() }, clamped_dist );
     if( !selected ) {
         return sol::make_object(
                    sol::state_view( lua ), sol::nil );
@@ -197,7 +210,7 @@ sol::object choose_overmap_point(
                script_tripoint_coord::from_native(
                    coords::origin::abs,
                    coords::scale::overmap_terrain,
-                   selected->raw() ) );
+                   tripoint( selected->x, selected->y, selected->z ) ) );
 }
 
 sol::object choose_area(
@@ -217,25 +230,22 @@ sol::object choose_area(
                      here, *requested_start,
                      "services.targeting.choose_area" );
     }
-    if( is_interaction_prompt_headless() ) {
-        return sol::make_object( sol::state_view( lua ), sol::nil );
-    }
-
-    const std::optional<std::pair<tripoint_bub_ms, tripoint_bub_ms>> bounds =
-        choose_area_ui( center, message, allow_vertical );
+    const std::optional<std::pair<ccb::protocol::world_coord, ccb::protocol::world_coord>> bounds =
+        ccb::sim::prompts::choose_scripting_area(
+            { center.x(), center.y(), center.z() }, message, allow_vertical );
     sol::state_view state( lua );
     if( !bounds ) {
         return sol::make_object( state, sol::nil );
     }
 
     const tripoint_bub_ms minimum(
-        std::min( bounds->first.x(), bounds->second.x() ),
-        std::min( bounds->first.y(), bounds->second.y() ),
-        std::min( bounds->first.z(), bounds->second.z() ) );
+        std::min( bounds->first.x, bounds->second.x ),
+        std::min( bounds->first.y, bounds->second.y ),
+        std::min( bounds->first.z, bounds->second.z ) );
     const tripoint_bub_ms maximum(
-        std::max( bounds->first.x(), bounds->second.x() ),
-        std::max( bounds->first.y(), bounds->second.y() ),
-        std::max( bounds->first.z(), bounds->second.z() ) );
+        std::max( bounds->first.x, bounds->second.x ),
+        std::max( bounds->first.y, bounds->second.y ),
+        std::max( bounds->first.z, bounds->second.z ) );
     sol::table result = state.create_table();
     result["first"] = script_tripoint_coord::from_native(
                           coords::origin::abs, coords::scale::map_square,
@@ -267,14 +277,11 @@ sol::object choose_adjacent_for_action(
     }
     map &here = require_active_map(
                     "services.targeting.choose_adjacent_for_action" );
-    if( is_interaction_prompt_headless() ) {
-        return sol::make_object( sol::state_view( lua ), sol::nil );
-    }
     return absolute_selection(
                sol::state_view( lua ), here,
-               choose_adjacent_highlight(
-                   here, message, failure_message, action,
-                   allow_vertical, allow_autoselect ) );
+               opt_bub( ccb::sim::prompts::choose_adjacent_highlight_action(
+                            here, message, failure_message, action,
+                            allow_vertical, allow_autoselect ) ) );
 }
 
 sol::object choose_adjacent_where(
@@ -298,18 +305,16 @@ sol::object choose_adjacent_where(
         read_adjacent_candidates(
             here, requested_candidates, center,
             "services.targeting.choose_adjacent_where" );
-    if( is_interaction_prompt_headless() ) {
-        return sol::make_object( sol::state_view( lua ), sol::nil );
-    }
     return absolute_selection(
                sol::state_view( lua ), here,
-               choose_adjacent_highlight(
-                   here, message, failure_message,
-    [&candidates]( const tripoint_bub_ms & position ) {
+               opt_bub( ccb::sim::prompts::choose_adjacent_highlight_pred(
+                            here, message, failure_message,
+    [&candidates]( const ccb::protocol::world_coord position ) {
         return std::binary_search(
-                   candidates.begin(), candidates.end(), position );
+                   candidates.begin(), candidates.end(),
+                   tripoint_bub_ms( position.x, position.y, position.z ) );
     },
-    allow_vertical, allow_autoselect ) );
+    allow_vertical, allow_autoselect ) ) );
 }
 
 sol::object choose_adjacent_where_at(
@@ -335,51 +340,45 @@ sol::object choose_adjacent_where_at(
     const std::vector<tripoint_bub_ms> candidates = requested_candidates ?
         read_adjacent_candidates( here, *requested_candidates, center, std::string( api_name ) ) :
         std::vector<tripoint_bub_ms>();
-    if( is_interaction_prompt_headless() ) {
-        return sol::make_object( sol::state_view( lua ), sol::nil );
-    }
     return absolute_selection(
                sol::state_view( lua ), here,
-               choose_adjacent_highlight(
-                   here, center, message, failure_message,
-    [&candidates, &requested_candidates]( const tripoint_bub_ms & position ) {
+               opt_bub( ccb::sim::prompts::choose_adjacent_highlight_from_pred(
+                            here, { center.x(), center.y(), center.z() }, message, failure_message,
+    [&candidates, &requested_candidates]( const ccb::protocol::world_coord position ) {
         return !requested_candidates || std::binary_search(
-                   candidates.begin(), candidates.end(), position );
+                   candidates.begin(), candidates.end(),
+                   tripoint_bub_ms( position.x, position.y, position.z ) );
     },
-    allow_vertical, allow_autoselect ) );
+    allow_vertical, allow_autoselect ) ) );
 }
 
 bool confirm_interaction( const std::string &message )
 {
     require_target_prompt(
         message, "message", "services.interaction.confirm" );
-    return confirm_interaction_ui( message );
+    return ccb::sim::prompts::confirm_scripting_interaction(
+               "lua_platform::confirm", message );
 }
 
 sol::table input_interaction_text(
     sol::this_state lua, const sol::object &title,
     const sol::optional<sol::table> &requested_options )
 {
-    std::string entered;
+    const prepared_text_input_spec parsed = parse_interaction_text_input_spec(
+            title, requested_options );
+    ccb::sim::prompts::PromptTextInputConfig cfg;
+    cfg.width = parsed.width;
+    cfg.default_value = parsed.default_text;
+    cfg.label = parsed.label;
+    cfg.description = parsed.description;
+    cfg.identifier = parsed.identifier;
+    std::string entered = parsed.default_text;
     bool accepted = false;
-    if( is_interaction_prompt_headless() ) {
-        const sol::object label = read_interaction_text_provider( title, "title" );
-        const text_input_options options = read_text_input_options( requested_options );
-        const std::string title_text = evaluate_interaction_text( label, "title" );
-        evaluate_interaction_text( options.description, "description" );
-        evaluate_interaction_text( options.identifier, "identifier" );
-        if( const std::optional<std::string> res = prompt_interaction_text_headless_ui(
-                title_text, options.default_text ) ) {
-            entered = *res;
-            accepted = true;
-        } else {
-            entered = options.default_text;
-            accepted = false;
-        }
-    } else {
-        const prepared_text_input_spec spec = parse_interaction_text_input_spec(
-                title, requested_options );
-        std::tie( entered, accepted ) = run_text_input_popup_ui( spec );
+    if( const std::optional<std::string> res =
+            ccb::sim::prompts::prompt_scripting_text_input(
+                "lua_platform::input_text", cfg ) ) {
+        entered = *res;
+        accepted = true;
     }
     sol::state_view state( lua );
     sol::table value = state.create_table();
@@ -399,14 +398,11 @@ sol::table input_interaction_number(
         "services.interaction.input_number" );
     int entered = default_value;
     bool accepted = false;
-    if( is_interaction_prompt_headless() ) {
-        if( const std::optional<int> val = prompt_interaction_number_headless_ui(
-                description, default_value ) ) {
-            entered = *val;
-            accepted = true;
-        }
-    } else {
-        std::tie( entered, accepted ) = run_number_input_popup_ui( description, default_value );
+    if( const std::optional<int> val =
+            ccb::sim::prompts::prompt_scripting_number_input(
+                "lua_platform::input_number", description, default_value ) ) {
+        entered = *val;
+        accepted = true;
     }
     sol::state_view state( lua );
     sol::table value = state.create_table();
@@ -420,43 +416,41 @@ sol::table choose_interaction_entry(
     sol::this_state lua, const sol::table &requested_entries,
     const sol::optional<sol::table> &requested_options )
 {
+    const prepared_interaction_menu_spec spec = parse_interaction_menu_spec(
+            requested_entries, requested_options );
     int selected = -1;
     std::string selected_id;
-    if( is_interaction_prompt_headless() ) {
-        const std::vector<prepared_interaction_choice> choices =
-            read_interaction_choices( requested_entries );
-        const interaction_choice_options options =
-            read_interaction_choice_options( requested_options );
-        if( const std::optional<int> chosen = prompt_interaction_choose_headless_ui(
-                options.title, choices, options.allow_cancel ) ) {
-            if( *chosen >= 0 && static_cast<std::size_t>( *chosen ) < choices.size() &&
-                choices[static_cast<std::size_t>( *chosen )].enabled ) {
-                selected = *chosen;
-                selected_id = choices[static_cast<std::size_t>( *chosen )].id;
-            }
-        }
-    } else if( test_mode ) {
-        const std::vector<prepared_interaction_choice> choices =
-            read_interaction_choices( requested_entries );
-        const interaction_choice_options options =
-            read_interaction_choice_options( requested_options );
-        if( !options.allow_cancel ) {
-            const auto first = std::find_if( choices.begin(), choices.end(),
+    if( test_mode && ccb::sim::prompts::active_scripted_prompt_driver() == nullptr ) {
+        if( !spec.allow_cancel ) {
+            const auto first = std::find_if( spec.choices.begin(), spec.choices.end(),
             []( const prepared_interaction_choice & choice ) {
                 return choice.enabled;
             } );
-            if( first != choices.end() ) {
-                selected = static_cast<int>( first - choices.begin() );
+            if( first != spec.choices.end() ) {
+                selected = static_cast<int>( first - spec.choices.begin() );
                 selected_id = first->id;
             }
         }
     } else {
-        const prepared_interaction_menu_spec spec = parse_interaction_menu_spec(
-                requested_entries, requested_options );
-        const int chosen = run_interaction_menu_ui( spec );
-        if( chosen >= 0 && chosen < static_cast<int>( spec.choices.size() ) ) {
+        ccb::sim::prompts::PromptMenuConfig cfg;
+        cfg.title = spec.title;
+        cfg.allow_cancel = spec.allow_cancel;
+        cfg.hilight_disabled = spec.highlight_disabled;
+        cfg.desc_enabled = spec.desc_enabled;
+        std::vector<ccb::sim::prompts::PromptMenuOption> options;
+        options.reserve( spec.choices.size() );
+        for( std::size_t idx = 0; idx < spec.choices.size(); ++idx ) {
+            const prepared_interaction_choice &c = spec.choices[idx];
+            options.emplace_back(
+                static_cast<int>( idx ), c.id, c.label, c.enabled,
+                c.hotkey.value_or( -1 ), c.description );
+        }
+        const int chosen = ccb::sim::prompts::choose_scripting_menu(
+                               "lua_platform::choose", cfg, options );
+        if( chosen >= 0 && static_cast<std::size_t>( chosen ) < spec.choices.size() &&
+            spec.choices[static_cast<std::size_t>( chosen )].enabled ) {
             selected = chosen;
-            selected_id = spec.choices[static_cast<std::size_t>( selected )].id;
+            selected_id = spec.choices[static_cast<std::size_t>( chosen )].id;
         }
     }
     const bool accepted = selected >= 0;

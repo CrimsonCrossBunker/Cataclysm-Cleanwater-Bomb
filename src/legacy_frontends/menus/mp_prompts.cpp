@@ -1,4 +1,7 @@
 #include "legacy_frontends/menus/mp_prompts.h"
+#include "translations.h"
+#include "string_formatter.h"
+#include "mp_inventory_activity.h"
 
 #include <algorithm>
 #include <iterator>
@@ -261,6 +264,56 @@ mp_dialogue_prompt_result run_mp_dialogue_prompt_ui(
 
     result.selected_index = response_ind;
     return result;
+}
+
+std::shared_ptr<dialogue_window> create_owned_dialogue_window(
+    const bool is_computer, const bool is_not_conversation, const std::string &remote_name )
+{
+    auto window = std::make_shared<dialogue_window>();
+    window->is_computer = is_computer;
+    window->is_not_conversation = is_not_conversation;
+    if( !remote_name.empty() ) {
+        window->is_remote = true;
+        window->remote_name = remote_name;
+    }
+    return window;
+}
+
+void update_client_dialogue_window(
+    std::shared_ptr<dialogue_window> &ui, const bool reset,
+    const cata_mp::dialogue_view_prompt &prompt )
+{
+    if( reset ) {
+        ui = std::make_shared<dialogue_window>();
+    }
+    ui->is_computer = prompt.is_computer;
+    ui->is_not_conversation = prompt.is_not_conversation;
+    ui->is_remote = prompt.is_remote;
+    ui->remote_name = prompt.remote_name;
+    if( !prompt.player_response.empty() ) {
+        ui->add_history_separator();
+        ui->add_to_history( prompt.player_response, _( "You" ), c_light_blue );
+    }
+    if( prompt.append_challenge ) {
+        ui->add_history_separator();
+        std::string challenge = prompt.challenge;
+        if( challenge.empty() || ( challenge.front() != '*' && challenge.front() != '&' ) ) {
+            challenge = string_format( _( "\"%s\"" ), challenge );
+        }
+        challenge = uppercase_first_letter( challenge );
+        ui->clear_history_highlights();
+        if( !challenge.empty() && challenge.front() == '&' ) {
+            ui->add_to_history( challenge.substr( 1 ) );
+        } else if( !challenge.empty() && challenge.front() == '*' ) {
+            ui->add_to_history(
+                string_format( pgettext( "npc does something", "%s %s" ),
+                               prompt.speaker_name, challenge.substr( 1 ) ) );
+        } else {
+            ui->add_to_history(
+                challenge, prompt.speaker_name,
+                color_from_string( prompt.speaker_color, report_color_error::no ) );
+        }
+    }
 }
 
 } // namespace ccb::legacy_frontends::menus

@@ -25,7 +25,6 @@ class JsonOut;
 class activity_actor;
 class character_action_guard;
 class dialogue;
-class dialogue_window;
 class item;
 class map;
 class npc;
@@ -150,21 +149,6 @@ void mp_handle_templates_list( const std::string &msg,
 void mp_handle_template_request( const std::string &msg,
                                  const cata_mp::peer_admission &recipient = {} );
 void mp_handle_template_data( const std::string &msg );
-
-// mp_inventory_activity UI bridge (implemented in src/mp_inventory_activity.cpp).
-std::shared_ptr<dialogue_window> create_owned_dialogue_window(
-    bool is_computer, bool is_not_conversation, const std::string &remote_name );
-std::string dialogue_speaker_name( dialogue &session, const dialogue_window &window );
-bool dialogue_window_is_computer( const dialogue_window &window );
-const std::string &dialogue_window_remote_name( const dialogue_window &window );
-bool dialogue_window_is_not_conversation( const dialogue_window &window );
-bool dialogue_window_is_remote( const dialogue_window &window );
-std::optional<talk_topic> dialogue_select_special_talk(
-    dialogue &session, const std::string &action, uint64_t revision, dialogue_window &window );
-void update_client_dialogue_window( std::shared_ptr<dialogue_window> &ui, bool reset,
-                                    const cata_mp::dialogue_view_prompt &prompt );
-void query_client_dialogue_prompt( dialogue_window &d_win,
-                                   const cata_mp::dialogue_view_prompt &prompt );
 
 // mp_inventory_activity client transport helpers.
 bool begin_client_inventory_activity( const player_activity &activity );

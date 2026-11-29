@@ -123,9 +123,10 @@ struct owned_npc_item_offer {
 struct owned_dialogue_session {
     uint64_t session_id = 0;
     bool radio_contact = false;
+    bool is_computer = false;
+    bool is_not_conversation = false;
     std::string remote_name;
     dialogue session;
-    std::shared_ptr<dialogue_window> window;
     dialogue_view_prompt current_prompt;
     std::variant<std::monostate, npc_trade_session, dialogue_seminar_request, owned_npc_item_offer>
     modal;
@@ -135,12 +136,12 @@ struct owned_dialogue_session {
     bool trade_uses_delegate = false;
 
     owned_dialogue_session( uint64_t id, std::unique_ptr<talker> alpha,
-                            std::unique_ptr<talker> beta, bool radio, bool is_computer,
-                            bool is_not_conversation, std::string remote )
-        : session_id( id ), radio_contact( radio ), remote_name( std::move( remote ) ),
+                            std::unique_ptr<talker> beta, bool radio, bool is_computer_,
+                            bool is_not_conversation_, std::string remote )
+        : session_id( id ), radio_contact( radio ), is_computer( is_computer_ ),
+          is_not_conversation( is_not_conversation_ ), remote_name( std::move( remote ) ),
           session( std::move( alpha ), std::move( beta ), {} ) {
         session.enable_remote_prompts();
-        window = create_owned_dialogue_window( is_computer, is_not_conversation, remote_name );
     }
 
     ~owned_dialogue_session() {
@@ -169,22 +170,22 @@ struct owned_dialogue_session {
         current_prompt = {};
         current_prompt.session_id = session_id;
         current_prompt.response_revision = session.response_revision();
-        current_prompt.speaker_name = dialogue_speaker_name( session, *window );
+        current_prompt.speaker_name = session.speaker_name( is_not_conversation, remote_name );
         npc *npc_actor = session.actor( true ) ? session.actor( true )->get_npc() : nullptr;
         current_prompt.speaker_color = string_from_color(
                                            npc_actor ? npc_actor->basic_symbol_color() : c_red );
         current_prompt.challenge = session.prepared_challenge();
         current_prompt.player_response = player_response;
-        current_prompt.remote_name = dialogue_window_remote_name( *window );
-        current_prompt.is_computer = dialogue_window_is_computer( *window );
-        current_prompt.is_not_conversation = dialogue_window_is_not_conversation( *window );
-        current_prompt.is_remote = dialogue_window_is_remote( *window );
+        current_prompt.remote_name = remote_name;
+        current_prompt.is_computer = is_computer;
+        current_prompt.is_not_conversation = is_not_conversation;
+        current_prompt.is_remote = !remote_name.empty();
         current_prompt.append_challenge = append_challenge;
         current_prompt.options.reserve( session.responses.size() );
         for( std::size_t i = 0; i < session.responses.size(); ++i ) {
             talk_response &response = session.responses[i];
-            const talk_data line = response.create_option_line(
-                                       session, input_event(), dialogue_window_is_computer( *window ) );
+            const dialogue_option_line line = response.create_option_line(
+                                                  session, "", is_computer );
             const std::set<dialogue_consequence> consequences =
                 response.get_consequences( session );
             dialogue_view_option option;
@@ -536,8 +537,9 @@ struct owned_dialogue_session {
         std::optional<talk_topic> selected;
         std::string chosen_text;
         if( request.has_string( "special_action" ) ) {
-            selected = dialogue_select_special_talk( session, request.get_string( "special_action" ), revision,
-                *window );
+            selected = session.select_special_talk(
+                           request.get_string( "special_action" ), revision,
+                           is_computer, is_not_conversation, !remote_name.empty() );
             if( !selected ) {
                 return true;
             }

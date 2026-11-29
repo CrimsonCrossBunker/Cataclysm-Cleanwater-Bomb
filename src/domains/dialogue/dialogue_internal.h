@@ -82,8 +82,6 @@
 #include "global_vars.h"
 #include "gun_mode.h"
 #include "help.h"
-#include "legacy_frontends/input/input.h"
-#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "item.h"
 #include "item_category.h"
@@ -154,7 +152,6 @@
 #include "text_snippets.h"
 #include "tileray.h"
 #include "timed_event.h"
-#include "legacy_frontends/menus/trade_ui.h"
 #include "translation.h"
 #include "translation_gendered.h"
 #include "translations.h"
@@ -392,7 +389,6 @@ void finalize_game_chat( const std::string &message, const std::string &yell_msg
 // UI prompt wrappers implemented in src/npctalk.cpp
 void notify_or_popup_dialogue( const std::string &source, const std::string &msg,
                                PopupFlags flags = PF_NONE );
-bool confirm_yn_or_headless_dialogue( const std::string &source, const std::string &msg );
 int prompt_pick_bodypart( const std::string &title, const std::vector<bodypart_id> &final_bp,
                           bool allow_cancel );
 std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::string &type,
@@ -413,7 +409,6 @@ drop_locations prompt_inv_multipick_map_items( Character &guy, const std::string
 
 // UI prompt and vehicle service helpers between src/npctalk_funcs.cpp and npctalk_funcs_*.cpp
 void notify_or_popup_funcs( const std::string &source, const std::string &msg );
-bool confirm_yn_or_headless_funcs( const std::string &source, const std::string &msg );
 npc *pick_follower_npc();
 std::optional<std::string> choose_vehicle_part_variant_prompt( const vpart_info &part );
 std::optional<int> choose_vehicle_part_direction_prompt( map &here, vehicle &veh,

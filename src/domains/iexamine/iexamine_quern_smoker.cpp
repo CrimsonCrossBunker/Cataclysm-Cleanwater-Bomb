@@ -35,7 +35,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -179,7 +179,7 @@ static std::optional<comp_selection<item_comp>> choose_mill_input(
         who.add_msg_if_player( _( "You don't have any products that can be milled." ) );
         return std::nullopt;
     }
-    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( choices.size() );
     for( size_t i = 0; i < choices.size(); ++i ) {
         options.emplace_back(
@@ -188,9 +188,9 @@ static std::optional<comp_selection<item_comp>> choose_mill_input(
             choice_labels[i],
             choices[i].count > 0 );
     }
-    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.text = menu_title;
-    const int menu_ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+    const int menu_ret = ccb::sim::prompts::choose_iexamine_menu(
                              "iexamine::mill_input", menu_cfg, options );
     if( !lifetime || !context || who.pos_abs() != origin ||
         menu_ret < 0 || static_cast<size_t>( menu_ret ) >= choices.size() ) {
@@ -201,7 +201,7 @@ static std::optional<comp_selection<item_comp>> choose_mill_input(
     const std::string qty_prompt = string_format( _( "Insert how many %s into the mill?" ),
         item::nname( choice.type, choice.count ) );
     const std::optional<int> got_amount =
-        ccb::legacy_frontends::menus::prompt_iexamine_query_int(
+        ccb::sim::prompts::prompt_iexamine_query_int(
             "iexamine::mill_amount", qty_prompt, amount, true );
     if( !got_amount || !lifetime || !context ||
         who.pos_abs() != origin || *got_amount <= 0 ) {
@@ -286,16 +286,16 @@ void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
     }
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
-    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( entries.size() );
     for( const quern_entry &entry : entries ) {
         options.emplace_back(
             entry.retval, entry.id, entry.label, entry.enabled, entry.hotkey, entry.desc );
     }
-    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.text = menu_title;
     menu_cfg.desc_enabled = true;
-    const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+    const int ret = ccb::sim::prompts::choose_iexamine_menu(
                         "iexamine::quern", menu_cfg, options );
     if( !lifetime || !context || who.pos_abs() != choice.origin ) {
         return;
@@ -319,7 +319,7 @@ void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
                     details += "-> " + entry.display_name() + "\n";
                 }
             }
-            ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::quern_inspect", details, true );
+            ccb::sim::prompts::notify_iexamine_popup( "iexamine::quern_inspect", details, true );
             return;
         }
         case 1:
@@ -478,17 +478,17 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
         } );
     }
 
-    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( entries.size() );
     for( const smoker_entry &entry : entries ) {
         options.emplace_back(
             entry.retval, entry.id, entry.label, entry.enabled, entry.hotkey,
             entry.has_desc ? entry.desc : std::string{} );
     }
-    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.text = menu_title;
     menu_cfg.desc_enabled = true;
-    const int smenu_ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+    const int smenu_ret = ccb::sim::prompts::choose_iexamine_menu(
                               "iexamine::smoker", menu_cfg, options );
     if( !still_at_rack() ) {
         return;
@@ -527,7 +527,7 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
                     pop += "-> " + it.display_name() + "\n";
                 }
             }
-            ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::smoker_inspect", pop, true );
+            ccb::sim::prompts::notify_iexamine_popup( "iexamine::smoker_inspect", pop, true );
             break;
         }
         case 1:
@@ -572,7 +572,7 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
                                                    _( "Put how many of the %s into the %s?" ),
                                                    itype_charcoal->nname( maximum ), f->name() );
                 const std::optional<int> got_qty =
-                    ccb::legacy_frontends::menus::prompt_iexamine_query_int(
+                    ccb::sim::prompts::prompt_iexamine_query_int(
                         "iexamine::smoker_charcoal_qty", qty_prompt, quantity, true );
                 if( got_qty && still_at_rack() && *got_qty > 0 && *got_qty <= maximum ) {
                     auto command = observed;

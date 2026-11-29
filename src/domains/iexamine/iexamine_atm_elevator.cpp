@@ -73,7 +73,7 @@
 #include "item_source.h"
 #include "item_unload.h"
 #include "itype.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "tool_activity_target.h"
 #include "terrain_examine.h"
 #include "iuse.h"
@@ -195,17 +195,17 @@ class atm_menu
         }
 
         atm_options choose_option() {
-            std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+            std::vector<ccb::sim::prompts::PromptMenuOption> options;
             options.reserve( entries.size() );
             for( const menu_entry &entry : entries ) {
                 options.emplace_back(
                     entry.retval, std::to_string( entry.retval ), entry.label, entry.enabled );
             }
-            ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+            ccb::sim::prompts::PromptMenuConfig menu_cfg;
             menu_cfg.text = menu_text;
             menu_cfg.initial_selected = menu_selected;
             int new_selected = menu_selected;
-            const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+            const int ret = ccb::sim::prompts::choose_iexamine_menu(
                                 "iexamine::atm", menu_cfg, options, &new_selected );
             uistate.iexamine_atm_selected = new_selected;
             return ret < 0 ? cancel : static_cast<atm_options>( ret );
@@ -263,7 +263,7 @@ class atm_menu
         static int prompt_for_amount( const char *const msg, const int max ) {
             const std::string prompt_msg = string_format( msg, max );
             const std::optional<int> val =
-                ccb::legacy_frontends::menus::prompt_iexamine_query_int(
+                ccb::sim::prompts::prompt_iexamine_query_int(
                     "iexamine::atm_amount", prompt_msg, max, true );
             if( !val ) {
                 return 0;
@@ -276,7 +276,7 @@ class atm_menu
             const char *prompt =
                 _( "This will automatically deduct $10.00 from your bank account.  Continue?" );
 
-            if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+            if( !ccb::sim::prompts::confirm_iexamine_yn(
                     "iexamine::atm_purchase_card", prompt ) ) {
                 return false;
             }
@@ -291,7 +291,7 @@ class atm_menu
 
             if( !money ) {
                 const std::string msg = _( "You can only deposit money from charged cash cards!" );
-                ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::atm_deposit_no_card", msg );
+                ccb::sim::prompts::notify_iexamine_popup( "iexamine::atm_deposit_no_card", msg );
                 return false;
             }
 
@@ -324,7 +324,7 @@ class atm_menu
         //!Deposit pre-Cataclysm currency and receive equivalent amount minus fees on a card.
         bool do_exchange_cash() {
             const std::string prompt_msg = _( "Exchange all paper bills and coins in inventory?" );
-            if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+            if( !ccb::sim::prompts::confirm_iexamine_yn(
                     "iexamine::atm_exchange_cash", prompt_msg ) ) {
                 return false;
             }
@@ -397,7 +397,7 @@ int _choose_elevator_destz( tripoint_bub_ms const &examp, tripoint_abs_omt const
         }
     }
     const std::string title = _( "Select destination floor" );
-    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( entries.size() );
     for( const floor_entry &entry : entries ) {
         options.emplace_back(
@@ -406,9 +406,9 @@ int _choose_elevator_destz( tripoint_bub_ms const &examp, tripoint_abs_omt const
             entry.name,
             entry.enabled );
     }
-    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.title = title;
-    return ccb::legacy_frontends::menus::choose_iexamine_menu(
+    return ccb::sim::prompts::choose_iexamine_menu(
                "iexamine::elevator_floor", menu_cfg, options );
 }
 
@@ -461,7 +461,7 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
     auto const uit = std::find( this_elevator.cbegin(), this_elevator.cend(), you.pos_bub() );
     if( uit == this_elevator.cend() ) {
         const std::string msg = _( "You must stand inside the elevator to use it." );
-        ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::elevator_stand_inside", msg );
+        ccb::sim::prompts::notify_iexamine_popup( "iexamine::elevator_stand_inside", msg );
         return;
     }
 
@@ -469,7 +469,7 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
     if( vehs.blocking ) {
         const std::string msg = string_format( _( "The %s is blocking the elevator" ),
                                                vehs.v.front()->name );
-        ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::elevator_blocked", msg );
+        ccb::sim::prompts::notify_iexamine_popup( "iexamine::elevator_blocked", msg );
         return;
     }
 

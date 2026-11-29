@@ -74,7 +74,7 @@
 #include "item_source.h"
 #include "item_unload.h"
 #include "itype.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "tool_activity_target.h"
 #include "terrain_examine.h"
 #include "iuse.h"
@@ -227,16 +227,16 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
            step.kind == ccb::domains::iexamine::autodoc_step_kind::choose_label ) {
         std::optional<int> chosen;
         if( step.kind == ccb::domains::iexamine::autodoc_step_kind::choose_menu ) {
-            ccb::legacy_frontends::menus::iexamine_menu_config cfg;
+            ccb::sim::prompts::PromptMenuConfig cfg;
             cfg.text = step.text;
-            std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> opts;
+            std::vector<ccb::sim::prompts::PromptMenuOption> opts;
             opts.reserve( step.options.size() );
             for( const auto &opt : step.options ) {
                 opts.emplace_back( opt.retval, opt.id, opt.label, opt.enabled, opt.hotkey );
             }
-            const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+            const int ret = ccb::sim::prompts::choose_iexamine_menu(
                                 step.source_id.c_str(), cfg, opts );
-            if( ret != ccb::legacy_frontends::menus::IEXAMINE_PROMPT_CANCEL ) {
+            if( ret != ccb::sim::prompts::PROMPT_CANCEL ) {
                 chosen = ret;
             }
         } else {
@@ -248,9 +248,9 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                 labels.push_back( opt.label );
                 ids.push_back( opt.id );
             }
-            const int ret = ccb::legacy_frontends::menus::choose_iexamine_label(
+            const int ret = ccb::sim::prompts::choose_iexamine_label(
                                 step.source_id.c_str(), step.text, labels, ids );
-            if( ret != ccb::legacy_frontends::menus::IEXAMINE_PROMPT_CANCEL ) {
+            if( ret != ccb::sim::prompts::PROMPT_CANCEL ) {
                 chosen = ret;
             }
         }
@@ -258,7 +258,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
     }
 
     if( step.kind == ccb::domains::iexamine::autodoc_step_kind::notify_and_exit ) {
-        ccb::legacy_frontends::menus::notify_iexamine_popup( step.source_id.c_str(), step.text );
+        ccb::sim::prompts::notify_iexamine_popup( step.source_id.c_str(), step.text );
         if( step.log_busy ) {
             you.add_msg_if_player( m_info, _( "The Autodoc is working on %s." ), patient.disp_name() );
         }
@@ -397,7 +397,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                             patient.wear_item( it, false );
                         }
                     } else {
-                        ccb::legacy_frontends::menus::notify_iexamine_popup(
+                        ccb::sim::prompts::notify_iexamine_popup(
                             "iexamine::autodoc_no_arm_splints",
                             _( "Internal supply of arm splints exhausted.  Splinting broken arms impossible.  Exiting." ) );
                         continue;
@@ -408,7 +408,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                             patient.wear_item( it, false );
                         }
                     } else {
-                        ccb::legacy_frontends::menus::notify_iexamine_popup(
+                        ccb::sim::prompts::notify_iexamine_popup(
                             "iexamine::autodoc_no_leg_splints",
                             _( "Internal supply of leg splints exhausted.  Splinting broken legs impossible.  Exiting." ) );
                         continue;
@@ -428,7 +428,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                 const std::string notice = patient.capabilities().requires_prompts
                                            ? _( "You have no limbs that require splinting." )
                                            : patient.replace_with_npc_name( _( "<npcname> doesn't have limbs that require splinting." ) );
-                ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::autodoc_notice", notice );
+                ccb::sim::prompts::notify_iexamine_popup( "iexamine::autodoc_notice", notice );
             }
             break;
         }
@@ -519,7 +519,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                 const std::string msg = string_format(
                                             _( "Warning!  Autodoc detected a radiation leak of %d mSv from items in patient's possession.  Urgent decontamination procedures highly recommended." ),
                                             static_cast<int>( ccb::domains::character::get_leak_level( patient ) ) );
-                ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::autodoc_rad_leak", msg, false, true );
+                ccb::sim::prompts::notify_iexamine_popup( "iexamine::autodoc_rad_leak", msg, false, true );
             }
             break;
         }

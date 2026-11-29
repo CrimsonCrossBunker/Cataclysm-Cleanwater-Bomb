@@ -27,9 +27,9 @@
 #include "units.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include "scripting/lua_platform/crafting/crafting_category_bridge.h"
-#include "scripting/lua_platform/interaction/interaction_ui_bridge.h"
-#include "scripting/lua_platform/rt_dialogue/dialogue_ui_bridge.h"
+#include "legacy_frontends/menus/crafting_category_bridge.h"
+#include "legacy_frontends/menus/dialogue_ui_bridge.h"
+#include "legacy_frontends/menus/interaction_ui_bridge.h"
 #endif
 
 namespace ccb::legacy_frontends::menus

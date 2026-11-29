@@ -35,7 +35,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -299,7 +299,7 @@ void query_special_flower( Character &who, const tripoint_bub_ms &position )
         const std::string drink_prompt = string_format(
                                              marloss ? _( "You feel out of place as you explore the %s. Drink?" ) :
                                              _( "You feel woozy as you explore the %s. Drink?" ), name );
-        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::flower_drink", drink_prompt ) ) {
             return;
         }
@@ -316,7 +316,7 @@ void query_special_flower( Character &who, const tripoint_bub_ms &position )
                                             missing_roots ?
                                             _( "You don't have a digging tool to dig up roots.  Pick %s anyway?" ) :
                                             _( "Pick %s?" ), name );
-        choice.pick = ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        choice.pick = ccb::sim::prompts::confirm_iexamine_yn(
                           "iexamine::flower_pick", pick_prompt );
     }
     if( !lifetime || !context ) {

@@ -1,5 +1,5 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
-#include "scripting/lua_platform/interaction/interaction_ui_bridge.h"
+#include "sim/prompts/scripting_prompt_port.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -321,7 +321,7 @@ sol::table pick_character_body_part(
         for( const bodypart_id &part : candidates ) {
             labels.push_back( body_part_name( part ) );
         }
-        const int chosen = choose_simple_menu_ui( options.title, labels, options.allow_cancel );
+        const int chosen = ccb::sim::prompts::choose_scripting_simple_menu( "lua_platform::choose_bodypart", options.title, labels, options.allow_cancel );
         if( chosen >= 0 &&
             chosen < static_cast<int>( candidates.size() ) ) {
             picked = candidates[static_cast<std::size_t>( chosen )];

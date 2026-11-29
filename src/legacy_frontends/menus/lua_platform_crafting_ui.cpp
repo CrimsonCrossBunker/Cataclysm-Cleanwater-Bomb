@@ -1,6 +1,6 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "scripting/lua_platform/crafting/crafting_category_bridge.h"
+#include "legacy_frontends/menus/crafting_category_bridge.h"
 
 #include <string>
 #include <vector>

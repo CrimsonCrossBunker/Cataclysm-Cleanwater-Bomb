@@ -36,7 +36,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -169,7 +169,7 @@ void query_marloss_harvest( Character &who, const tripoint_bub_ms &position )
                            get_option<std::string>( "AUTO_FORAGING" ) != "off";
     if( who.capabilities().requires_prompts && !offering && !automatic ) {
         const std::string prompt_msg = string_format( _( "Harvest the %s?" ), here.tername( position ) );
-        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::marloss_harvest", prompt_msg ) ) {
             if( lifetime && context ) {
                 iexamine::none( who, position );
@@ -196,7 +196,7 @@ void iexamine::tree_hickory( Character &you, const tripoint_bub_ms &examp )
     if( !automatic && you.capabilities().requires_prompts && you.has_quality( qual_DIG ) ) {
         const std::string prompt_msg = string_format(
                                            _( "Dig up %s?  This kills the tree!" ), here.tername( examp ) );
-        if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        if( ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::tree_hickory_dig", prompt_msg ) ) {
             choice.action = farming_action::hickory_roots;
             if( lifetime && context ) {
@@ -294,7 +294,7 @@ std::optional<farming_command> query_maple_work( Character &who,
     const std::string opt_sap = string_format(
                                     _( "Harvest current %s (%d)" ), sap_name, items.sap ? items.sap->charges : 0 );
     const std::string opt_remove_container = _( "Remove container" );
-    const std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options = {
+    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
         { static_cast<int>( farming_action::maple_untap ), "maple_untap", opt_untap, true },
         {
             static_cast<int>( farming_action::maple_add_container ), "maple_add_container",
@@ -309,9 +309,9 @@ std::optional<farming_command> query_maple_work( Character &who,
             opt_remove_container, static_cast<bool>( items.container )
         },
     };
-    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.text = menu_title;
-    const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+    const int ret = ccb::sim::prompts::choose_iexamine_menu(
                         "iexamine::maple_tree", menu_cfg, options );
     if( !valid() ) {
         return std::nullopt;
@@ -407,7 +407,7 @@ void iexamine::shrub_wildveggies( Character &you, const tripoint_bub_ms &examp )
         ( !here.i_at( examp ).empty() || here.veh_at( examp ) ||
           here.can_see_trap_at( examp, you ) || get_creature_tracker().creature_at( examp ) ) ) {
         const std::string prompt_msg = string_format( _( "Forage through %s?" ), here.tername( examp ) );
-        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::shrub_wildveggies", prompt_msg ) ) {
             none( you, examp );
             return;
@@ -447,7 +447,7 @@ void trap::examine( const tripoint_bub_ms &examp ) const
                                   flag_DIMENSIONAL_ANCHOR ) ) ) { // Separated so saying no doesn't trigger the other query.
         const std::string takedown_prompt = string_format( _( "There is a %s there.  Take down?" ),
             name() );
-        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::trap_takedown", takedown_prompt ) ) {
             return;
         }
@@ -457,7 +457,7 @@ void trap::examine( const tripoint_bub_ms &examp ) const
     }
 
     const std::string disarm_prompt = string_format( _( "There is a %s there.  Disarm?" ), name() );
-    if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+    if( ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::trap_disarm", disarm_prompt ) ) {
         const float traps_skill_level = player_character.get_skill_level( skill_traps );
         const float traps_knowledge_level = player_character.get_knowledge_level( skill_traps );

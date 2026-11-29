@@ -2,7 +2,8 @@
 
 #include "domains/dialogue/dialogue_internal.h"
 
-#include "legacy_frontends/menus/dialogue_prompts.h"
+#include "sim/prompts/dialogue_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
 #include "legacy_frontends/menus/veh_interact.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -24,13 +25,9 @@ namespace
 {
 void notify_or_popup( const std::string &source, const std::string &msg )
 {
-    ccb::legacy_frontends::menus::notify_dialogue_popup( source.c_str(), msg );
+    ccb::sim::prompts::notify_dialogue_popup( source.c_str(), msg );
 }
 
-bool confirm_yn_or_headless( const std::string &source, const std::string &msg )
-{
-    return ccb::legacy_frontends::menus::confirm_dialogue_yn( source.c_str(), msg );
-}
 } // namespace
 
 static std::optional<std::string> choose_vehicle_part_variant( const vpart_info &part )
@@ -39,15 +36,15 @@ static std::optional<std::string> choose_vehicle_part_variant( const vpart_info 
         return part.variant_default;
     }
     std::vector<std::string> variants;
-    std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     for( const std::pair<const std::string, vpart_variant> &entry : part.variants ) {
         const int idx = static_cast<int>( variants.size() );
         variants.push_back( entry.first );
         options.emplace_back( idx, entry.first, entry.second.get_label(), true );
     }
-    ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = _( "Choose cosmetic variant:" );
-    const int chosen_ret = ccb::legacy_frontends::menus::choose_dialogue_menu(
+    const int chosen_ret = ccb::sim::prompts::choose_dialogue_menu(
                                "npctalk_funcs::choose_vehicle_part_variant", cfg, options );
     if( chosen_ret < 0 || chosen_ret >= static_cast<int>( variants.size() ) ) {
         return std::nullopt;
@@ -66,7 +63,7 @@ static std::optional<int> choose_vehicle_part_direction( map &here, vehicle &veh
     const std::string dir_msg = string_format(
                                     _( "Choose a facing direction for the new %s and confirm, or cancel the installation." ),
                                     part.name() );
-    if( ccb::legacy_frontends::menus::is_dialogue_prompt_headless() ) {
+    if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
         notify_or_popup( "npctalk_funcs::choose_vehicle_part_direction", dir_msg );
         return std::nullopt;
     }
@@ -76,8 +73,12 @@ static std::optional<int> choose_vehicle_part_direction( map &here, vehicle &veh
     const tripoint_bub_ms origin = ccb::domains::vehicles::topology::mount_to_tripoint( veh,  &here, mount );
     player_character.mind().view_offset = origin - player_character.pos_bub( here );
     notify_or_popup( "npctalk_funcs::choose_vehicle_part_direction", dir_msg );
-    const std::optional<tripoint_bub_ms> chosen =
-        ccb::legacy_frontends::menus::prompt_dialogue_look_around( true, origin, false );
+    const std::optional<ccb::protocol::world_coord> chosen_wc =
+        ccb::sim::prompts::prompt_dialogue_look_around(
+            true, { origin.x(), origin.y(), origin.z() }, false );
+    const std::optional<tripoint_bub_ms> chosen = chosen_wc ?
+        std::optional<tripoint_bub_ms>( tripoint_bub_ms( chosen_wc->x, chosen_wc->y, chosen_wc->z ) ) :
+        std::nullopt;
     player_character.mind().view_offset = old_view_offset;
     if( !chosen || ( *chosen - origin ).xy() == point_rel_ms::zero ) {
         return std::nullopt;
@@ -98,7 +99,7 @@ static std::optional<vehicle_part_install_candidate> choose_vehicle_part_source(
         return candidates.front();
     }
 
-    std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( candidates.size() );
     for( size_t index = 0; index < candidates.size(); ++index ) {
         const vehicle_part_install_candidate &candidate = candidates[index];
@@ -117,9 +118,9 @@ static std::optional<vehicle_part_install_candidate> choose_vehicle_part_source(
             true
         );
     }
-    ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = _( "Choose the exact part and supplier:" );
-    const int chosen_ret = ccb::legacy_frontends::menus::choose_dialogue_menu(
+    const int chosen_ret = ccb::sim::prompts::choose_dialogue_menu(
                                "npctalk_funcs::choose_vehicle_part_source", cfg, options );
     if( chosen_ret < 0 || chosen_ret >= static_cast<int>( candidates.size() ) ) {
         return std::nullopt;
@@ -161,20 +162,20 @@ static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sou
                                                 _( "This area needs %1$d parts, but only %2$d are available between you and "
                                                     "the mechanic.  Installing these would leave %3$d compatible tiles unchanged." ),
                                                 count, install_count, count - install_count );
-        const std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> shortage_options = {
+        const std::vector<ccb::sim::prompts::PromptMenuOption> shortage_options = {
             { 0, "cancel", _( "Cancel installation" ), true },
             { 1, "install", string_format( _( "Install as many as possible (%d parts)" ), install_count ), true }
         };
-        ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.text = shortage_prompt;
-        const int shortage_ret = ccb::legacy_frontends::menus::choose_dialogue_menu(
+        const int shortage_ret = ccb::sim::prompts::choose_dialogue_menu(
                                      "npctalk_funcs::vehicle_part_shortage", cfg, shortage_options );
         if( shortage_ret != 1 ) {
             return {};
         }
     }
 
-    std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     std::vector<std::vector<vehicle_part_install_candidate>> orders;
     for( const bool shop_first : {
              false, true
@@ -206,9 +207,9 @@ static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sou
         options.emplace_back( idx, shop_first ? "shop_first" : "yours_first", label, valid_cost );
         orders.push_back( std::move( order ) );
     }
-    ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = _( "Choose supplies for the batch installation (one part per position):" );
-    const int chosen_ret = ccb::legacy_frontends::menus::choose_dialogue_menu(
+    const int chosen_ret = ccb::sim::prompts::choose_dialogue_menu(
                                "npctalk_funcs::choose_vehicle_part_batch_sources", cfg, options );
     if( chosen_ret < 0 || chosen_ret >= static_cast<int>( orders.size() ) ) {
         return {};
@@ -222,11 +223,6 @@ namespace ccb::internal::dialogue_split
 void notify_or_popup_funcs( const std::string &source, const std::string &msg )
 {
     notify_or_popup( source, msg );
-}
-
-bool confirm_yn_or_headless_funcs( const std::string &source, const std::string &msg )
-{
-    return confirm_yn_or_headless( source, msg );
 }
 
 npc *pick_follower_npc()
@@ -289,7 +285,7 @@ void talk_function::select_vehicle_part_service( npc &p )
             available_base_items.insert( location->typeId() );
         }
     }
-    if( ccb::legacy_frontends::menus::is_dialogue_prompt_headless() ) {
+    if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
         return;
     }
     const std::optional<veh_interact::service_selection> selection =
@@ -338,7 +334,7 @@ void talk_function::goto_location( npc &p )
         basecamp *temp_camp = *camp;
         camps.push_back( temp_camp );
     }
-    std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     for( const basecamp *iter : camps ) {
         const int idx = i++;
         //~ %1$s: camp name, %2$s: coordinates of the camp
@@ -358,9 +354,9 @@ void talk_function::goto_location( npc &p )
         !player_character.mind().omt_path.empty()
     );
     options.emplace_back( i, "cancel", _( "Cancel" ), true );
-    ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = _( "Select a destination" );
-    const int index = ccb::legacy_frontends::menus::choose_dialogue_menu(
+    const int index = ccb::sim::prompts::choose_dialogue_menu(
                           "npctalk_funcs::goto_location", cfg, options );
     if( index < 0 || index >= i ) {
         return;
@@ -384,11 +380,11 @@ void talk_function::goto_location( npc &p )
         add_msg( m_info, _( "That is not a valid destination for %s." ), p.disp_name() );
         return;
     }
-    ccb::legacy_frontends::menus::show_dialogue_npc_om_path( p );
+    ccb::sim::prompts::show_dialogue_npc_om_path( p );
     int tiles_to_travel = p.mind().omt_path.size();
     time_duration ETA = time_between_npc_OM_moves * tiles_to_travel;
     ETA = ETA * rng_float( 0.8, 1.2 ); // Add +-20% variance in our estimate
-    if( !confirm_yn_or_headless(
+    if( !ccb::sim::prompts::confirm_dialogue_yn(
             "npctalk_funcs::goto_location_confirm",
             string_format(
                 _( "Estimated time to arrival: %1$s  \nTiles to travel: %2$d  \nIs this path and destination acceptable?" ),
@@ -429,15 +425,15 @@ static void bionic_remove_common( npc &p, Character &patient )
         }
     }
     // Choose bionic if applicable
-    std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> bio_options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> bio_options;
     bio_options.reserve( bionic_names.size() );
     for( size_t idx = 0; idx < bionic_names.size(); ++idx ) {
         bio_options.emplace_back(
             static_cast<int>( idx ), bionic_types[idx].str(), bionic_names[idx], true );
     }
-    ccb::legacy_frontends::menus::dialogue_menu_config bio_cfg;
+    ccb::sim::prompts::PromptMenuConfig bio_cfg;
     bio_cfg.text = _( "Which bionic do you wish to uninstall?" );
-    const int bionic_index = ccb::legacy_frontends::menus::choose_dialogue_menu(
+    const int bionic_index = ccb::sim::prompts::choose_dialogue_menu(
                                  "npctalk_funcs::bionic_remove", bio_cfg, bio_options );
     // Did we cancel?
     if( bionic_index < 0 || static_cast<size_t>( bionic_index ) >= bionics.size() ) {
@@ -489,7 +485,7 @@ static void generic_barber( const std::string &mut_type )
         menu_text = _( "Choose a new facial hair style" );
     }
     int index = 0;
-    std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.emplace_back( index, "cancel", _( "Actually…  I've changed my mind." ), true, 'q' );
     std::vector<trait_and_var> hair_muts = mutations_var_in_type( mut_type );
     Character &player_character = get_player_character();
@@ -501,9 +497,9 @@ static void generic_barber( const std::string &mut_type )
         index += 1;
         options.emplace_back( index, elem.variant, elem.name(), true );
     }
-    ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = menu_text;
-    const int choice = ccb::legacy_frontends::menus::choose_dialogue_menu(
+    const int choice = ccb::sim::prompts::choose_dialogue_menu(
                            "npctalk_funcs::generic_barber", cfg, options );
     if( choice <= 0 || static_cast<std::size_t>( choice ) > hair_muts.size() ) {
         return;
@@ -531,16 +527,17 @@ npc *pick_follower()
     const map &here = get_map();
 
     std::vector<npc *> followers;
-    std::vector<tripoint_bub_ms> locations;
+    std::vector<ccb::protocol::world_coord> locations;
 
     for( npc &guy : g->all_npcs() ) {
         if( guy.is_player_ally() && get_player_view().sees( here, guy ) ) {
             followers.push_back( &guy );
-            locations.push_back( guy.pos_bub() );
+            const tripoint_bub_ms gp = guy.pos_bub();
+            locations.push_back( { gp.x(), gp.y(), gp.z() } );
         }
     }
 
-    std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( followers.size() );
     for( size_t i = 0; i < followers.size(); ++i ) {
         options.emplace_back(
@@ -550,10 +547,10 @@ npc *pick_follower()
             true
         );
     }
-    ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = _( "Select a follower" );
     cfg.points = std::move( locations );
-    const int chosen_ret = ccb::legacy_frontends::menus::choose_dialogue_menu(
+    const int chosen_ret = ccb::sim::prompts::choose_dialogue_menu(
                                "npctalk_funcs::pick_follower", cfg, options );
     if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= followers.size() ) {
         return nullptr;

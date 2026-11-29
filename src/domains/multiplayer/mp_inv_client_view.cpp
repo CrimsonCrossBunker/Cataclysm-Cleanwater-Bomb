@@ -51,7 +51,8 @@
 #include "handle_liquid.h"
 #include "item_disposition.h"
 #include "item_source.h"
-#include "legacy_frontends/menus/mp_prompts.h"
+#include "sim/prompts/dialogue_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
 #include "magic.h"
 #include "mp_item_source.h"
 #include "mp_unload.h"
@@ -189,7 +190,7 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
                 add_msg( m_bad, _( "You don't know any spells to cast." ) );
             } else if( recast && !who.progression().magic->knows_spell( who.progression().magic->last_spell ) ) {
                 add_msg( m_info, _( "Cast a spell first" ) );
-            } else if( recast || !ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
+            } else if( recast || !( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
                 const spell_id selected = recast ? who.progression().magic->last_spell : who.progression().magic->select_spell( who ).id();
                 if( selected.is_valid() && who.progression().magic->knows_spell( selected ) ) {
                     who.progression().magic->last_spell = selected;
@@ -198,7 +199,7 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
             }
         }
         if( zone_editor ) {
-            if( ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
+            if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
                 return;
             }
             if( zone_action_menu ) {
@@ -235,7 +236,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
         const std::string prompt_text = prompt == "long_pulp" ?
                                         _( "Pulping one or more corpses in this pile would take too much time.  Continue?" ) :
                                         _( "Keep smashing until destroyed?" );
-        const bool accepted = ccb::legacy_frontends::menus::confirm_mp_yn(
+        const bool accepted = ccb::sim::prompts::confirm_mp_yn(
                                   "mp_inventory_activity::smash_prompt", prompt_text );
         if( view.active && !view.cancel_requested && view.activity == activity &&
             view.smash_prompt == prompt ) {
@@ -246,7 +247,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
     } else if( view.tree_direction_prompt && !is_client_waiting_for_ack() &&
                who.get_moves() > 0 ) {
         const std::optional<tripoint_rel_ms> direction =
-            ccb::legacy_frontends::menus::is_mp_prompt_headless() ?
+            ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ?
             std::nullopt :
             choose_direction( _( "Select a direction for the tree to fall in." ) );
         if( direction ) {
@@ -292,7 +293,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
                who.get_moves() > 0 ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
         const std::string msg = _( "Try to hack this car's security system?" );
-        const bool consent = ccb::legacy_frontends::menus::confirm_mp_yn(
+        const bool consent = ccb::sim::prompts::confirm_mp_yn(
                                  "mp_inventory_activity::remote_security", msg );
         send_inventory_activity( "choose", [&]( JsonOut & out ) {
             out.member( "remote_security", consent );
@@ -306,7 +307,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
                                      item_location( who, view.remote_controller_preview.get() ) :
                                      resolve_item_source( who, here, view.remote_controller );
         std::optional<vehicle_control_selection> selection;
-        if( target && source && !ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
+        if( target && source && !( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
             const auto controls = target->get_avail_parts( "REMOTE_CONTROLS" );
             const auto electronics = target->get_avail_parts( "CTRL_ELECTRONIC" );
             if( !empty( controls ) || !empty( electronics ) ) {
@@ -400,7 +401,7 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
             const std::string msg = stopping ?
                                     _( "Your proficiency has increased.  Stop practicing?" ) :
                                     _( "Keep practicing until proficiency increases?" );
-            const bool answer = ccb::legacy_frontends::menus::confirm_mp_yn(
+            const bool answer = ccb::sim::prompts::confirm_mp_yn(
                                     "mp_inventory_activity::practice_prompt", msg );
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
                 out.member( "decision", view.craft_decision );
@@ -454,14 +455,14 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
         const std::string prompt_text = string_format(
                                             _( "The %s will no longer fit in your inventory after reloading." ),
                                             view.preview->tname() );
-        const std::vector<ccb::legacy_frontends::menus::mp_menu_option> options = {
+        const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
             { 1, "wield", _( "Wield it before reloading" ), view.can_wield, 'w' },
             { 2, "drop", _( "Drop it before reloading" ), true, 'd' }
         };
-        ccb::legacy_frontends::menus::mp_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.text = prompt_text;
         cfg.allow_cancel = true;
-        const int chosen_ret = ccb::legacy_frontends::menus::choose_mp_menu(
+        const int chosen_ret = ccb::sim::prompts::choose_mp_menu(
                                    "mp_inventory_activity::reload_placement", cfg, options );
         if( chosen_ret != 1 && chosen_ret != 2 ) {
             view.cancel_requested = true;

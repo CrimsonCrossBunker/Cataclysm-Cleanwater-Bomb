@@ -48,7 +48,7 @@
 #include "itype.h"
 #include "iuse.h"
 #include "legacy_frontends/menus/item_prompts.h"
-#include "legacy_frontends/menus/mp_prompts.h"
+#include "sim/prompts/dialogue_prompt_port.h"
 #include "magic.h"
 #include "martialarts.h"
 #include "martial_style_selection.h"
@@ -93,7 +93,7 @@ static bool client_activate_item_impl( const item_location &source, std::string 
             method = methods.begin()->first;
         } else {
             const std::string title = string_format( _( "What to do with your %s?" ), source->tname() );
-            std::vector<ccb::legacy_frontends::menus::mp_menu_option> options;
+            std::vector<ccb::sim::prompts::PromptMenuOption> options;
             options.reserve( methods.size() );
             int idx = 0;
             for( const auto &entry : methods ) {
@@ -101,11 +101,11 @@ static bool client_activate_item_impl( const item_location &source, std::string 
                 options.emplace_back( idx++, entry.first, entry.second.get_name(),
                                       available.success(), -1, available.str() );
             }
-            ccb::legacy_frontends::menus::mp_menu_config cfg;
+            ccb::sim::prompts::PromptMenuConfig cfg;
             cfg.text = title;
             cfg.allow_cancel = true;
             cfg.desc_enabled = true;
-            const int chosen_ret = ccb::legacy_frontends::menus::choose_mp_menu(
+            const int chosen_ret = ccb::sim::prompts::choose_mp_menu(
                                        "mp_inventory_activity::activate_item_method", cfg, options );
             if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= methods.size() ) {
                 return true;

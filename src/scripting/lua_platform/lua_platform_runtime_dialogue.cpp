@@ -51,7 +51,7 @@ extern "C" {
 #include "lua_platform_npc_services.h"
 #include "math_parser_diag_value.h"
 #include "npc_opinion.h"
-#include "scripting/lua_platform/rt_dialogue/dialogue_ui_bridge.h"
+#include "sim/prompts/scripting_prompt_port.h"
 #include "sounds.h"
 #include "talker.h"
 #include "type_id.h"
@@ -208,12 +208,7 @@ void detail::install_runtime_dialogue_presentation_api(
         const std::string music = options.get_or( "music", std::string() );
         const std::string asset = music.empty() ? std::string() :
                                   presentation_asset_path( *owner, music );
-        if( is_presentation_headless() ) {
-            ( void )allow_quit;
-            ( void )asset;
-            return false;
-        }
-        if( !canvas_ui_available() ) {
+        if( !ccb::sim::prompts::canvas_ui_available() ) {
             return false;
         }
         static bool canvas_open = false;
@@ -223,9 +218,9 @@ void detail::install_runtime_dialogue_presentation_api(
         const restore_on_out_of_scope<bool> restore_open( canvas_open );
         canvas_open = true;
         const std::size_t generation = detail::active_world_generation;
-        return run_platform_canvas_window_ui(
+        return ccb::sim::prompts::run_platform_canvas_window_ui(
                    title, width, height, allow_quit, asset,
-                   [&owner, generation, &draw]( const canvas_frame_params & params,
+                   [&owner, generation, &draw]( const ccb::sim::prompts::ScriptingCanvasFrameParams & params,
         bool & keep_open, std::string & error_message ) {
             if( !owner->world_is_ready || generation != detail::active_world_generation ) {
                 error_message = "stale Platform canvas world";
@@ -262,39 +257,45 @@ void detail::install_runtime_dialogue_presentation_api(
     presentation.set_function( "notice", [require_presentation]( const std::string & message ) {
         require_presentation();
         require_presentation_text( message, "notice" );
-        presentation_notice_ui( message );
+        ccb::sim::prompts::presentation_notice_ui(
+            "lua_platform::presentation.notice", message );
     } );
     presentation.set_function( "notice_any_key", [require_presentation](
     const std::string & message ) {
         require_presentation();
         require_presentation_text( message, "any-key notice" );
-        return presentation_notice_any_key_ui( message );
+        return ccb::sim::prompts::presentation_notice_any_key_ui(
+                   "lua_platform::presentation.notice_any_key", message );
     } );
     presentation.set_function( "notice_top", [require_presentation](
     const std::string & message ) {
         require_presentation();
         require_presentation_text( message, "top notice" );
-        return presentation_notice_top_ui( message );
+        return ccb::sim::prompts::presentation_notice_top_ui(
+                   "lua_platform::presentation.notice_top", message );
     } );
     presentation.set_function( "notice_large", [require_presentation](
     const std::string & message ) {
         require_presentation();
         require_presentation_text( message, "large notice" );
-        return presentation_notice_large_ui( message );
+        return ccb::sim::prompts::presentation_notice_large_ui(
+                   "lua_platform::presentation.notice_large", message );
     } );
     presentation.set_function( "confirm", [require_presentation]( const std::string & question ) {
         require_presentation();
         require_presentation_text( question, "confirmation question" );
-        return presentation_confirm_ui( question );
+        return ccb::sim::prompts::presentation_confirm_ui(
+                   "lua_platform::presentation.confirm", question );
     } );
     presentation.set_function( "choose", [require_presentation](
     sol::this_state state, const std::string & prompt, const sol::table & entries ) {
         require_presentation();
         require_presentation_text( prompt, "choice prompt" );
-        const std::vector<presentation_choice_ui_entry> choices =
+        const std::vector<ccb::sim::prompts::ScriptingPresentationChoice> choices =
             presentation_choices_from_lua( entries );
         sol::state_view lua_state( state );
-        const int selected = presentation_choose_ui( prompt, choices );
+        const int selected = ccb::sim::prompts::presentation_choose_ui(
+                                 "lua_platform::presentation.choose", prompt, choices );
         if( selected < 0 || static_cast<std::size_t>( selected ) >= choices.size() ) {
             return sol::make_object( lua_state, sol::lua_nil );
         }
@@ -323,8 +324,9 @@ void detail::install_runtime_dialogue_presentation_api(
             throw std::invalid_argument( "presentation input options exceed native limits" );
         }
         sol::state_view lua_state( state );
-        const std::optional<std::string> entered = presentation_input_text_ui(
-                prompt, initial, description,
+        const std::optional<std::string> entered =
+            ccb::sim::prompts::presentation_input_text_ui(
+                "lua_platform::presentation.input_text", prompt, initial, description,
                 static_cast<int>( width ), static_cast<int>( maximum ), only_digits );
         if( !entered ) {
             return sol::make_object( lua_state, sol::lua_nil );

@@ -35,7 +35,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -189,7 +189,7 @@ void iexamine::pit_covered( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const std::string prompt_msg = _( "Remove cover?" );
-    if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+    if( !ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::pit_covered", prompt_msg ) ) {
         return;
     }
@@ -232,7 +232,7 @@ void iexamine::safe( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const std::string prompt_msg = _( "Attempt to crack the safe?" );
-    if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+    if( ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::safe_crack", prompt_msg ) && lifetime && context &&
         you.pos_abs() == choice.origin ) {
         submit_safe_interaction( you, here, choice );
@@ -245,7 +245,7 @@ void iexamine::safe( Character &you, const tripoint_bub_ms &examp )
 void iexamine::gunsafe_el( Character &you, const tripoint_bub_ms &examp )
 {
     const std::string prompt_msg = _( "Attempt to hack this safe?" );
-    if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+    if( ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::gunsafe_el_hack", prompt_msg ) ) {
         try_start_hacking( you, examp );
     }
@@ -295,13 +295,13 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
             action = act::pick;
         } else {
             const std::string prompt_text = string_format( _( "What to do with the %s?" ), target_name );
-            const std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options = {
+            const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
                 { act::pick, "pick", _( "Pick the lock" ), true, 'l' },
                 { act::pry, "pry", _( "Pry open" ), true, 'p' },
             };
-            ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+            ccb::sim::prompts::PromptMenuConfig menu_cfg;
             menu_cfg.text = prompt_text;
-            const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+            const int ret = ccb::sim::prompts::choose_iexamine_menu(
                                 "iexamine::locked_object", menu_cfg, options );
             if( ret < act::pick || ret > act::pry ) {
                 return;
@@ -398,7 +398,7 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
         query += "\n";
         query += _( "Time to attempt: " );
         query += time_string;
-        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::locked_object_pick", query ) ) {
             return;
         }
@@ -446,12 +446,12 @@ void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
                 const std::string claim_prompt = string_format(
                                                      _( "There's nobody here to protect %s.  Do you want to claim ownership?" ),
                                                      temp_camp->camp_name() );
-                if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                if( ccb::sim::prompts::confirm_iexamine_yn(
                         "iexamine::bulletin_board_claim", claim_prompt ) ) {
                     const std::string plunder_prompt = string_format(
                                                            _( "Take whatever you can find from the stores?  This may anger %s and their allies." ),
                                                            temp_camp->get_owner()->get_name() );
-                    const bool plunder = ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                    const bool plunder = ccb::sim::prompts::confirm_iexamine_yn(
                                              "iexamine::bulletin_board_plunder", plunder_prompt );
                     temp_camp->handle_takeover_by( you.get_faction()->id, plunder );
                     return;
@@ -490,7 +490,7 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
         bool remove_eye = false;
         if( items.only_item().typeId() == itype_petrified_eye ) {
             const std::string prompt_msg = _( "Remove the petrified eye from the pedestal?" );
-            remove_eye = ccb::legacy_frontends::menus::confirm_iexamine_yn(
+            remove_eye = ccb::sim::prompts::confirm_iexamine_yn(
                              "iexamine::pedestal_wyrm", prompt_msg );
         }
         if( remove_eye ) {
@@ -535,7 +535,7 @@ void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
         get_timed_events().add( timed_event_type::TEMPLE_OPEN, calendar::turn + 10_seconds );
     } else if( you.has_amount( itype_petrified_eye, 1 ) ) {
         const std::string prompt_msg = _( "Place your petrified eye on the pedestal?" );
-        if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        if( ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::pedestal_temple", prompt_msg ) ) {
             you.use_amount( itype_petrified_eye, 1 );
             add_msg( _( "The pedestal sinks into the ground…" ) );
@@ -572,7 +572,7 @@ void iexamine::door_peephole( Character &you, const tripoint_bub_ms &examp )
     const std::string title = _( "Do what with the door?" );
     const std::vector<std::string> labels = { _( "Peek through peephole." ), _( "Open door." ) };
     const std::vector<std::string> ids = { "peek", "open" };
-    const int choice = ccb::legacy_frontends::menus::choose_iexamine_label(
+    const int choice = ccb::sim::prompts::choose_iexamine_label(
                            "iexamine::door_peephole", title, labels, ids );
     if( choice == 0 ) {
         // Peek
@@ -590,7 +590,7 @@ void iexamine::fswitch( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
     const std::string prompt_msg = string_format( _( "Flip the %s?" ), here.tername( examp ) );
-    if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+    if( !ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::fswitch", prompt_msg ) ) {
         none( you, examp );
         return;

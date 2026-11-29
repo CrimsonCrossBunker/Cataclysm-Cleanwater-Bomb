@@ -73,7 +73,7 @@
 #include "item_source.h"
 #include "item_unload.h"
 #include "itype.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "legacy_frontends/menus/item_prompts.h"
 #include "tool_activity_target.h"
 #include "terrain_examine.h"
@@ -227,7 +227,7 @@ void iexamine::arcfurnace_empty( Character &you, const tripoint_bub_ms &examp )
         add_msg( _( "This furnace contains %s %s of material, and is ready to be turned on." ),
                  format_volume( total_volume ), volume_units_abbr() );
         const std::string prompt_msg = _( "Turn on the furnace?" );
-        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::arcfurnace_turn_on", prompt_msg ) ) {
             return;
         }
@@ -335,7 +335,7 @@ void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
     const std::string opt_pack = can_pack ?
                                  string_format( _( "Take down the %s" ), here.furnname( examp ) ) :
                                  std::string();
-    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     if( has_items ) {
         options.emplace_back( 0, "get_items", opt_get, true, 'g' );
     }
@@ -350,9 +350,9 @@ void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
     if( can_pack ) {
         options.emplace_back( 3, "take_down", opt_pack, true, 't' );
     }
-    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.text = menu_title;
-    const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+    const int ret = ccb::sim::prompts::choose_iexamine_menu(
                         "iexamine::fireplace", menu_cfg, options );
     if( !lifetime || !context || you.pos_abs() != choice.origin || !choice.target.matches( here ) ) {
         return;
@@ -376,7 +376,7 @@ void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
                 const std::string prompt_msg = string_format(
                                                    _( "Really take down the %s while it's on fire?" ),
                                                    here.furnname( examp ) );
-                if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                if( !ccb::sim::prompts::confirm_iexamine_yn(
                         "iexamine::fireplace_teardown_burning", prompt_msg ) ) {
                     return;
                 }

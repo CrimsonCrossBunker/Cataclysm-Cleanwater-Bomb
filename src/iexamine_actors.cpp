@@ -37,7 +37,7 @@
 #include "lua_platform_hooks.h"
 #include "lua_platform_runtime.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
@@ -482,8 +482,13 @@ void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) 
         return;
     }
 
-    item_location loc = ccb::legacy_frontends::menus::pick_mortar_projectile(
-                            you, pickup_range, ammo_type );
+    std::vector<std::string> ammo_type_ids;
+    ammo_type_ids.reserve( ammo_type.size() );
+    for( const ammotype &at : ammo_type ) {
+        ammo_type_ids.push_back( at.str() );
+    }
+    item_location loc;
+    ccb::sim::prompts::pick_mortar_projectile_into( you, pickup_range, ammo_type_ids, loc );
     if( !loc ) {
         return;
     }

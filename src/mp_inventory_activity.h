@@ -50,7 +50,6 @@ class map;
 class player_activity;
 class repair_activity_actor;
 struct spell_casting_prompt;
-class dialogue_window;
 class talker;
 
 enum class zone_scope;
@@ -207,7 +206,7 @@ struct inventory_activity_client_state {
     std::shared_ptr<disassembly_selection> disassembly_prompt;
     std::shared_ptr<spell_casting_prompt> spell_prompt;
     std::shared_ptr<dialogue_view_prompt> dialogue_prompt;
-    std::shared_ptr<dialogue_window> dialogue_ui;
+    std::uint64_t dialogue_ui_session = 0;
     bool spellbook_ready = false;
     bool spellbook_recast = false;
     int64_t remote_vehicle_target = 0;

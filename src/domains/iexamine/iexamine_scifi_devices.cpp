@@ -35,7 +35,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -179,7 +179,7 @@ void iexamine::cvdmachine( Character &you, const tripoint_bub_ms & )
 
     if( !reqs.can_make_with_inventory( &you, you.crafting_inventory(), is_crafting_component ) ) {
         const std::string missing = reqs.list_missing();
-        ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::cvdmachine_missing", missing );
+        ccb::sim::prompts::notify_iexamine_popup( "iexamine::cvdmachine_missing", missing );
         return;
     }
 
@@ -206,13 +206,13 @@ void iexamine::change_appearance( Character &you, const tripoint_bub_ms & )
     const std::string title = _( "Change what?" );
     const std::string opt0 = _( "Change eye color" );
     const std::string opt1 = _( "Change skin color" );
-    const std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options = {
+    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
         { 0, "eyes", opt0, true },
         { 1, "skin", opt1, true },
     };
-    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.title = title;
-    const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+    const int ret = ccb::sim::prompts::choose_iexamine_menu(
                         "iexamine::change_appearance", menu_cfg, options );
     if( ret == 0 ) {
         ccb::domains::character::customize_appearance( you,  customize_appearance_choice::EYES );
@@ -334,7 +334,7 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
 
     if( genetech.empty() ) {
         const std::string msg = _( "You aren't carrying any genetic treatments." );
-        ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::genemill_empty", msg );
+        ccb::sim::prompts::notify_iexamine_popup( "iexamine::genemill_empty", msg );
         return;
     }
 
@@ -409,22 +409,22 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
     }
 
     const std::string title = _( "Select Genetic Treatment" );
-    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( entries.size() );
     for( const genemill_entry &entry : entries ) {
-        options.emplace_back(
+        ccb::sim::prompts::PromptMenuOption opt(
             entry.retval,
             available_traits[entry.retval].str(),
             entry.name,
             entry.enabled,
-            -1,
-            std::string{},
-            entry.context,
-            true );
+            -1 );
+        opt.ctxt = entry.context;
+        opt.use_empty_input_event = true;
+        options.push_back( std::move( opt ) );
     }
-    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.title = title;
-    const int chosen_ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+    const int chosen_ret = ccb::sim::prompts::choose_iexamine_menu(
                                "iexamine::genemill", menu_cfg, options );
 
     if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= available_traits.size() ) {

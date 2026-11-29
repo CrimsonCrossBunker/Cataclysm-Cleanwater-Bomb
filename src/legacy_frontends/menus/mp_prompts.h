@@ -4,12 +4,18 @@
 
 #include <cstddef>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 class dialogue_window;
+
+namespace cata_mp
+{
+struct dialogue_view_prompt;
+} // namespace cata_mp
 
 namespace ccb::legacy_frontends::menus
 {
@@ -81,6 +87,13 @@ struct mp_dialogue_prompt_result {
     std::size_t selected_index = 0;
     std::string special_action;
 };
+
+std::shared_ptr<dialogue_window> create_owned_dialogue_window(
+    bool is_computer, bool is_not_conversation, const std::string &remote_name );
+
+void update_client_dialogue_window(
+    std::shared_ptr<dialogue_window> &ui, bool reset,
+    const cata_mp::dialogue_view_prompt &prompt );
 
 mp_dialogue_prompt_result run_mp_dialogue_prompt_ui(
     dialogue_window &d_win,

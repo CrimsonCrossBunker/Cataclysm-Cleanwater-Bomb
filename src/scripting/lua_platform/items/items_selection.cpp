@@ -1,5 +1,5 @@
 #include "scripting/lua_platform/items/items_internal.h"
-#include "scripting/lua_platform/interaction/interaction_ui_bridge.h"
+#include "sim/prompts/scripting_prompt_port.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -233,13 +233,14 @@ sol::table choose_inventory_item(
         return location.get_item() != nullptr &&
                allowed.count( location.get_item() ) > 0;
     };
-    const item_location selected =
-        choose_inventory_item_ui(
-            *character,
-            inventory_selection_title(
-                requested_title, "Select an item.",
-                std::string( api_name ) ),
-            filter );
+    item_location selected;
+    ccb::sim::prompts::choose_scripting_inventory_item_into(
+        *character,
+        inventory_selection_title(
+            requested_title, "Select an item.",
+            std::string( api_name ) ),
+        filter,
+        selected );
     const inventory_selection_candidate *match =
         selected ? find_selection_candidate(
             candidates, selected.get_item() ) : nullptr;
@@ -292,13 +293,16 @@ sol::table choose_inventory_items(
         return location.get_item() != nullptr &&
                allowed.count( location.get_item() ) > 0;
     };
-    const drop_locations selected =
-        choose_inventory_items_ui(
-            *character,
-            inventory_selection_title(
-                requested_title, "Select items.",
-                std::string( api_name ) ),
-            filter );
+    drop_locations selected;
+    ccb::sim::prompts::choose_scripting_inventory_items_into(
+        *character,
+        inventory_selection_title(
+            requested_title, "Select items.",
+            std::string( api_name ) ),
+        filter,
+    [&selected]( const item_location & loc, const int qty ) {
+        selected.emplace_back( loc, qty );
+    } );
     sol::table items = state.create_table(
                            static_cast<int>( selected.size() ), 0 );
     std::size_t output_index = 0;
@@ -366,8 +370,17 @@ sol::table choose_map_inventory_items(
         return location.get_item() != nullptr &&
                allowed.count( location.get_item() ) > 0;
     };
-    const drop_locations selected = choose_map_inventory_items_ui(
-                                        *character, options.title, positions, options.accessible, multiple, filter );
+    std::vector<ccb::protocol::world_coord> pos_coords;
+    pos_coords.reserve( positions.size() );
+    for( const tripoint_bub_ms &pos : positions ) {
+        pos_coords.push_back( { pos.x(), pos.y(), pos.z() } );
+    }
+    drop_locations selected;
+    ccb::sim::prompts::choose_scripting_map_inventory_items_into(
+        *character, options.title, pos_coords, options.accessible, multiple, filter,
+    [&selected]( const item_location & loc, const int qty ) {
+        selected.emplace_back( loc, qty );
+    } );
     if( !multiple ) {
         const item_location chosen = selected.empty() ? item_location() : selected.front().first;
         const inventory_selection_candidate *match =

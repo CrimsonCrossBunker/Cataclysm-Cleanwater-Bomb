@@ -19,7 +19,7 @@
 #include "lua_platform_sol.h"
 #include "mission_dialogue.h"
 #include "npc_opinion.h"
-#include "scripting/lua_platform/rt_dialogue/dialogue_ui_bridge.h"
+#include "sim/prompts/scripting_prompt_port.h"
 
 namespace cata::lua_platform
 {
@@ -111,7 +111,7 @@ void require_presentation_text( const std::string_view value,
                                 const std::size_t maximum = maximum_presentation_text_bytes );
 int canvas_dimension( const sol::table &options, const char *key, const int fallback );
 std::string presentation_asset_path( const runtime &owner, const std::string &file );
-std::vector<presentation_choice_ui_entry> presentation_choices_from_lua(
+std::vector<ccb::sim::prompts::ScriptingPresentationChoice> presentation_choices_from_lua(
     const sol::table &entries );
 bool fits_native_int( const std::int64_t value );
 bool valid_platform_dialogue_id( const std::string_view value );

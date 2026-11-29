@@ -1,6 +1,6 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "scripting/lua_platform/rt_dialogue/dialogue_ui_bridge.h"
+#include "legacy_frontends/menus/dialogue_ui_bridge.h"
 
 #include <algorithm>
 #include <chrono>

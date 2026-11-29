@@ -46,7 +46,8 @@
 #include "item_repair.h"
 #include "item_source.h"
 #include "legacy_frontends/menus/item_prompts.h"
-#include "legacy_frontends/menus/mp_prompts.h"
+#include "sim/prompts/dialogue_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
 #include "martialarts.h"
 #include "martial_style_selection.h"
 #include "melee.h"
@@ -288,7 +289,7 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
     if( action == VEHICLE_INSTALL ) {
         if( info.variants.size() > 1 ) {
             std::vector<std::string> choices;
-            std::vector<ccb::legacy_frontends::menus::mp_menu_option> options;
+            std::vector<ccb::sim::prompts::PromptMenuOption> options;
             choices.reserve( info.variants.size() );
             options.reserve( info.variants.size() );
             for( const auto &[id, variant] : info.variants ) {
@@ -296,10 +297,10 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
                 options.emplace_back( idx, id, variant.get_label(), true );
                 choices.push_back( id );
             }
-            ccb::legacy_frontends::menus::mp_menu_config cfg;
+            ccb::sim::prompts::PromptMenuConfig cfg;
             cfg.text = _( "Choose cosmetic variant:" );
             cfg.allow_cancel = true;
-            const int chosen_ret = ccb::legacy_frontends::menus::choose_mp_menu(
+            const int chosen_ret = ccb::sim::prompts::choose_mp_menu(
                                        "mp_inventory_activity::vehicle_part_variant", cfg, options );
             if( !current() ) {
                 return;
@@ -310,7 +311,7 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
         }
         if( info.has_flag( VPFLAG_CONE_LIGHT ) || info.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
             info.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
-            if( ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
+            if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
                 return;
             }
             selection.direction = units::to_degrees( query_vehicle_part_direction(
@@ -473,7 +474,7 @@ void client_query_vehicle_control()
         add_msg( _( "No vehicle here to control." ) );
         return;
     }
-    if( ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
+    if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
         return;
     }
     const auto selection = query_owned_vehicle_menu( who, here, *target, position );

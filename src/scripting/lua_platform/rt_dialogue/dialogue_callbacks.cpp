@@ -52,7 +52,6 @@ extern "C" {
 #include "lua_platform_npc_services.h"
 #include "math_parser_diag_value.h"
 #include "npc_opinion.h"
-#include "scripting/lua_platform/rt_dialogue/dialogue_ui_bridge.h"
 #include "sounds.h"
 #include "talker.h"
 #include "type_id.h"

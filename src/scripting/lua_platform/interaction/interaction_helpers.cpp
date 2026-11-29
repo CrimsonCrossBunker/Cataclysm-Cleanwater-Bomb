@@ -29,7 +29,6 @@ extern "C" {
 #include "map.h"
 #include "overmap_ui.h"
 #include "point.h"
-#include "scripting/lua_platform/interaction/interaction_ui_bridge.h"
 #include "sounds.h"
 #include "units.h"
 

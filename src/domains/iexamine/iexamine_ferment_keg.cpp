@@ -35,7 +35,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "legacy_frontends/menus/item_prompts.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
@@ -242,7 +242,7 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
                 ids.push_back( liquid->typeId().str() );
             }
             const std::string drain_title = _( "Which liquid do you want to remove?" );
-            const int index = ccb::legacy_frontends::menus::choose_iexamine_label(
+            const int index = ccb::sim::prompts::choose_iexamine_label(
                                   "iexamine::ferment_drain_which", drain_title, choices, ids );
             if( index < 0 || static_cast<size_t>( index ) >= liquids.size() || !still_there() ) {
                 return;
@@ -291,14 +291,14 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
                                            compost ? _( "Remove %s from the tank" ) : _( "Remove %s from the vat" ), name );
         const std::string opt_start = compost ? _( "Start anaerobic digestion" ) :
                                       _( "Start fermenting cycle" );
-        const std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options = {
+        const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
             { add_input, "add_input", opt_add, !supplies.empty() },
             { remove_input, "remove_input", opt_remove, !liquids.empty() },
             { start, "start", opt_start, true },
         };
-        ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+        ccb::sim::prompts::PromptMenuConfig menu_cfg;
         menu_cfg.text = action_title;
-        const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+        const int ret = ccb::sim::prompts::choose_iexamine_menu(
                             "iexamine::ferment_action", menu_cfg, options );
         if( !still_there() || !input ) {
             return;
@@ -339,7 +339,7 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
             for( const itype_id &t : types ) {
                 ids.push_back( t.str() );
             }
-            index = ccb::legacy_frontends::menus::choose_iexamine_label(
+            index = ccb::sim::prompts::choose_iexamine_label(
                         "iexamine::ferment_choose_input", choose_title, names, ids );
         } else {
             const std::string set_prompt = string_format(
@@ -431,7 +431,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
                 ids.push_back( liquid->typeId().str() );
             }
             const std::string title = _( "Which liquid?" );
-            const int selected = ccb::legacy_frontends::menus::choose_iexamine_label(
+            const int selected = ccb::sim::prompts::choose_iexamine_label(
                                      "iexamine::keg_which_liquid", title, names, ids );
             if( selected < 0 || static_cast<size_t>( selected ) >= batches.size() || !still_there() ) {
                 return;
@@ -465,7 +465,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
                 names.push_back( item::nname( entry.first ) );
             }
             const std::string title = _( "Store which liquid?" );
-            const int index = ccb::legacy_frontends::menus::choose_iexamine_label(
+            const int index = ccb::sim::prompts::choose_iexamine_label(
                                   "iexamine::keg_store_liquid", title, names, supply_types );
             if( index < 0 || static_cast<size_t>( index ) >= supplies.size() ) {
                 return;
@@ -496,7 +496,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
         vol_to_string( capacity, true, true ) ) :
                                   string_format( _( "The %s is empty." ), name );
     const bool can_refill = !batch || ( liquid && batches.size() == 1 && batch->volume() < capacity );
-    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     if( batch ) {
         options.emplace_back(
             0, "dispense",
@@ -517,9 +517,9 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
             string_format( _( "Remove %s" ), stray->tname() ),
             true );
     }
-    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.text = menu_text;
-    const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+    const int ret = ccb::sim::prompts::choose_iexamine_menu(
                         "iexamine::keg_menu", menu_cfg, options );
     if( !still_there() ) {
         return;

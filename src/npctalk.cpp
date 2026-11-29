@@ -1,6 +1,7 @@
 #include "domains/dialogue/dialogue_internal.h"
 
-#include "legacy_frontends/menus/dialogue_prompts.h"
+#include "sim/prompts/dialogue_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
 
 using namespace ccb::internal::dialogue_split;
 
@@ -9,14 +10,10 @@ namespace
 void notify_or_popup( const std::string &source, const std::string &msg,
                       const PopupFlags flags = PF_NONE )
 {
-    ccb::legacy_frontends::menus::notify_dialogue_popup( source.c_str(), msg,
+    ccb::sim::prompts::notify_dialogue_popup( source.c_str(), msg,
         static_cast<int>( flags ) );
 }
 
-bool confirm_yn_or_headless( const std::string &source, const std::string &msg )
-{
-    return ccb::legacy_frontends::menus::confirm_dialogue_yn( source.c_str(), msg );
-}
 } // namespace
 
 // given a vector of NPCs, presents a menu to allow a player to pick one.
@@ -32,20 +29,20 @@ static int npc_select_menu( const std::vector < npc * > &npc_list, const std::st
     if( npc_count == 1 ) {
         return 0;
     }
-    std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( npc_list.size() + ( everyone ? 1 : 0 ) );
-    ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = prompt;
     cfg.points.reserve( npc_list.size() + ( everyone ? 1 : 0 ) );
     for( int i = 0; i < npc_count; ++i ) {
         options.emplace_back( i, std::to_string( i ), npc_list[i]->name_and_activity(), true );
-        cfg.points.emplace_back( npc_list[i]->pos_bub() );
+        const tripoint_bub_ms p = npc_list[i]->pos_bub(); cfg.points.push_back( { p.x(), p.y(), p.z() } );
     }
     if( npc_count > 1 && everyone ) {
         options.emplace_back( npc_count, "everyone", _( "Everyone" ), true );
-        cfg.points.emplace_back( get_avatar().pos_bub() );
+        const tripoint_bub_ms ap = get_avatar().pos_bub(); cfg.points.push_back( { ap.x(), ap.y(), ap.z() } );
     }
-    return ccb::legacy_frontends::menus::choose_dialogue_menu(
+    return ccb::sim::prompts::choose_dialogue_menu(
                "npctalk::npc_select_menu", cfg, options );
 }
 
@@ -60,9 +57,9 @@ static int creature_select_menu( const std::vector < Creature * > &talker_list,
     if( npc_count == 1 ) {
         return 0;
     }
-    std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( talker_list.size() + ( everyone ? 1 : 0 ) );
-    ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = prompt;
     cfg.points.reserve( talker_list.size() + ( everyone ? 1 : 0 ) );
     for( int i = 0; i < npc_count; ++i ) {
@@ -71,13 +68,13 @@ static int creature_select_menu( const std::vector < Creature * > &talker_list,
         const std::string label = npc_elem ? npc_elem->name_and_activity() :
                                   elem->disp_name();
         options.emplace_back( i, std::to_string( i ), label, true );
-        cfg.points.emplace_back( elem->pos_bub() );
+        const tripoint_bub_ms p = elem->pos_bub(); cfg.points.push_back( { p.x(), p.y(), p.z() } );
     }
     if( npc_count > 1 && everyone ) {
         options.emplace_back( npc_count, "everyone", _( "Everyone" ), true );
-        cfg.points.emplace_back( get_avatar().pos_bub() );
+        const tripoint_bub_ms ap = get_avatar().pos_bub(); cfg.points.push_back( { ap.x(), ap.y(), ap.z() } );
     }
-    return ccb::legacy_frontends::menus::choose_dialogue_menu(
+    return ccb::sim::prompts::choose_dialogue_menu(
                "npctalk::creature_select_menu", cfg, options );
 }
 
@@ -93,17 +90,17 @@ std::vector<int> npcs_select_menu( const std::vector<std::string> &names,
         return picked;
     }
     const int npc_count = names.size();
-    if( ccb::legacy_frontends::menus::is_dialogue_prompt_headless() ) {
-        std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+    if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
+        std::vector<ccb::sim::prompts::PromptMenuOption> options;
         options.reserve( npc_count + 2 );
         for( int i = 0; i < npc_count; ++i ) {
             options.emplace_back( i, std::to_string( i ), names[i], npc_enabled( i ) );
         }
         options.emplace_back( npc_count, "everyone", _( "Everyone" ), true );
         options.emplace_back( npc_count + 1, "finish", _( "Finish selection" ), true );
-        ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.text = prompt;
-        const int chosen_ret = ccb::legacy_frontends::menus::choose_dialogue_menu(
+        const int chosen_ret = ccb::sim::prompts::choose_dialogue_menu(
                                    "npctalk::npcs_select_menu", cfg, options );
         if( chosen_ret < 0 || chosen_ret > npc_count ) {
             return picked;
@@ -121,7 +118,7 @@ std::vector<int> npcs_select_menu( const std::vector<std::string> &names,
     }
     int last_index = 0;
     do {
-        std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+        std::vector<ccb::sim::prompts::PromptMenuOption> options;
         options.reserve( npc_count + 2 );
         for( int i = 0; i < npc_count; i++ ) {
             std::string entry;
@@ -133,11 +130,11 @@ std::vector<int> npcs_select_menu( const std::vector<std::string> &names,
         }
         options.emplace_back( npc_count, "everyone", _( "Everyone" ), true, 'e' );
         options.emplace_back( npc_count + 1, "finish", _( "Finish selection" ), true, 'f' );
-        ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.text = prompt;
         cfg.initial_selected = last_index;
         int fselected = last_index;
-        const int ret = ccb::legacy_frontends::menus::choose_dialogue_menu(
+        const int ret = ccb::sim::prompts::choose_dialogue_menu(
                             "npctalk::npcs_select_menu", cfg, options, nullptr, &fselected );
         if( ret < 0 ) {
             return std::vector < int > ();
@@ -167,7 +164,7 @@ std::vector<int> npcs_select_menu( const std::vector<std::string> &names,
 static std::string training_select_menu( const Character &c, const std::string &prompt )
 {
     const std::vector<training_option_entry> entries = build_training_options( c );
-    std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     std::vector<std::string> trainlist;
     options.reserve( entries.size() );
     trainlist.reserve( entries.size() );
@@ -176,9 +173,9 @@ static std::string training_select_menu( const Character &c, const std::string &
                               entries[i].enabled );
         trainlist.emplace_back( entries[i].id );
     }
-    ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = prompt;
-    const int chosen_ret = ccb::legacy_frontends::menus::choose_dialogue_menu(
+    const int chosen_ret = ccb::sim::prompts::choose_dialogue_menu(
                                "npctalk::training_select_menu", cfg, options );
     if( chosen_ret > -1 && chosen_ret < static_cast<int>( trainlist.size() ) ) {
         return trainlist[chosen_ret];
@@ -196,17 +193,17 @@ static void npc_temp_orders_menu( const std::vector<npc *> &npc_list )
     while( !done ) {
         const std::string output_string = build_temp_orders_footer( npc_list );
         const std::vector<temp_order_entry_data> entries = build_temp_order_entries( *guy );
-        std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+        std::vector<ccb::sim::prompts::PromptMenuOption> options;
         options.reserve( entries.size() );
         for( const temp_order_entry_data &entry : entries ) {
             options.emplace_back( entry.retval, std::to_string( entry.retval ), entry.label,
                                   true, entry.hotkey );
         }
-        ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.text = _( "Issue what temporary order?" );
         cfg.desc_enabled = true;
         cfg.footer_text = output_string;
-        const int chosen_ret = ccb::legacy_frontends::menus::choose_dialogue_menu(
+        const int chosen_ret = ccb::sim::prompts::choose_dialogue_menu(
                                    "npctalk::npc_temp_orders_menu", cfg, options );
         done = apply_temp_order_choice( chosen_ret, npc_list );
     }
@@ -215,15 +212,15 @@ static void npc_temp_orders_menu( const std::vector<npc *> &npc_list )
 static int npc_activities_menu()
 {
     const std::vector<chat_activity_entry_data> &entries = get_npc_activity_entries();
-    std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( entries.size() );
     for( const chat_activity_entry_data &entry : entries ) {
         options.emplace_back( entry.retval, std::to_string( entry.retval ), entry.label,
                               true, entry.hotkey );
     }
-    ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = _( "What should be worked on?" );
-    return ccb::legacy_frontends::menus::choose_dialogue_menu(
+    return ccb::sim::prompts::choose_dialogue_menu(
                "npctalk::npc_activities_menu", cfg, options );
 }
 
@@ -233,15 +230,15 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
     if( !build_game_chat_context( p, ctx ) ) {
         return;
     }
-    std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> chat_options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> chat_options;
     chat_options.reserve( ctx.chat_entries.size() );
     for( const chat_menu_entry_data &entry : ctx.chat_entries ) {
         chat_options.emplace_back( entry.retval, std::to_string( entry.retval ), entry.label,
                                    entry.enabled, entry.hotkey );
     }
-    ccb::legacy_frontends::menus::dialogue_menu_config chat_cfg;
+    ccb::sim::prompts::PromptMenuConfig chat_cfg;
     chat_cfg.text = std::string( _( "What do you want to do?" ) );
-    const int menu_ret = ccb::legacy_frontends::menus::choose_dialogue_menu(
+    const int menu_ret = ccb::sim::prompts::choose_dialogue_menu(
                              "npctalk::game_chat", chat_cfg, chat_options );
     if( menu_ret < 0 ) {
         return;
@@ -267,7 +264,7 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
         case NPC_CHAT_SENTENCE: {
             const std::string popupdesc = _( "Enter a sentence to yell" );
             if( const std::optional<std::string> res =
-                    ccb::legacy_frontends::menus::prompt_dialogue_text_imgui(
+                    ccb::sim::prompts::prompt_dialogue_text(
                         "npctalk::yell_sentence", 80, "", _( "Yell a sentence" ),
                         popupdesc, "sentence" ) ) {
                 yell_msg = *res;
@@ -279,7 +276,7 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
             const std::string popupdesc =
                 _( "What do you want to emote?  (This will have no in-game effect!)" );
             if( const std::optional<std::string> res =
-                    ccb::legacy_frontends::menus::prompt_dialogue_text_imgui(
+                    ccb::sim::prompts::prompt_dialogue_text(
                         "npctalk::emote", 80, "", _( "Emote" ), popupdesc, "sentence" ) ) {
                 emote_msg = *res;
             }
@@ -308,9 +305,12 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
             if( npcselect < 0 ) {
                 return;
             }
-            const std::optional<tripoint_bub_ms> pos =
-                ccb::legacy_frontends::menus::prompt_dialogue_look_around(
-                    true, tripoint_bub_ms::zero, false );
+            const std::optional<ccb::protocol::world_coord> pos_wc =
+                ccb::sim::prompts::prompt_dialogue_look_around(
+                    true, { 0, 0, 0 }, false );
+            const std::optional<tripoint_bub_ms> pos = pos_wc ?
+                std::optional<tripoint_bub_ms>( tripoint_bub_ms( pos_wc->x, pos_wc->y, pos_wc->z ) ) :
+                std::nullopt;
             if( !pos || !apply_game_chat_move_to_pos( ctx.followers, npcselect, *pos, yell_msg ) ) {
                 return;
             }
@@ -342,7 +342,7 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
             break;
         case NPC_CHAT_ACTIVITIES: {
             const int activity = npc_activities_menu();
-            if( activity == ccb::legacy_frontends::menus::DIALOGUE_PROMPT_CANCEL || activity < 0 ) {
+            if( activity == ccb::sim::prompts::PROMPT_CANCEL || activity < 0 ) {
                 return;
             }
             std::vector<int> npcs_selected;
@@ -375,24 +375,19 @@ void notify_or_popup_dialogue( const std::string &source, const std::string &msg
     notify_or_popup( source, msg, flags );
 }
 
-bool confirm_yn_or_headless_dialogue( const std::string &source, const std::string &msg )
-{
-    return confirm_yn_or_headless( source, msg );
-}
-
 int prompt_pick_bodypart( const std::string &title, const std::vector<bodypart_id> &final_bp,
                           bool allow_cancel )
 {
-    std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( final_bp.size() );
     for( size_t i = 0; i < final_bp.size(); ++i ) {
         options.emplace_back(
             static_cast<int>( i ), final_bp[i].id().str(), body_part_name( final_bp[i] ), true );
     }
-    ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = title;
     cfg.allow_cancel = allow_cancel;
-    return ccb::legacy_frontends::menus::choose_dialogue_menu(
+    return ccb::sim::prompts::choose_dialogue_menu(
                "npctalk::pick_bodypart", cfg, options );
 }
 
@@ -400,19 +395,26 @@ std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::str
         tripoint_bub_ms center, const std::string &message, int range, bool z_level )
 {
     std::optional<tripoint_bub_ms> loc;
-    if( is_avatar && !ccb::legacy_frontends::menus::is_dialogue_prompt_headless() ) {
+    if( is_avatar && !( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
         if( type == "anywhere" ) {
             if( !message.empty() ) {
-                ccb::legacy_frontends::menus::show_dialogue_static_popup( message, true );
+                ccb::sim::prompts::show_dialogue_static_popup( message, true );
             }
-            loc = ccb::legacy_frontends::menus::prompt_dialogue_look_around(
-                      false, center, z_level );
+            if( const std::optional<ccb::protocol::world_coord> wc =
+                    ccb::sim::prompts::prompt_dialogue_look_around(
+                        false, { center.x(), center.y(), center.z() }, z_level ) ) {
+                loc = tripoint_bub_ms( wc->x, wc->y, wc->z );
+            }
         } else if( type == "line_of_sight" ) {
             if( !message.empty() ) {
-                ccb::legacy_frontends::menus::show_dialogue_static_popup( message, true );
+                ccb::sim::prompts::show_dialogue_static_popup( message, true );
             }
-            loc = ccb::legacy_frontends::menus::prompt_dialogue_target_los(
-                      get_avatar().pos_abs(), range );
+            const tripoint_abs_ms origin = get_avatar().pos_abs();
+            if( const std::optional<ccb::protocol::world_coord> wc =
+                    ccb::sim::prompts::prompt_dialogue_target_los(
+                        { origin.x(), origin.y(), origin.z() }, range ) ) {
+                loc = tripoint_bub_ms( wc->x, wc->y, wc->z );
+            }
         } else {
             debugmsg( string_format( "Invalid selection type: %s", type ) );
         }
@@ -424,15 +426,18 @@ std::optional<tripoint_abs_omt> prompt_query_omt( bool is_avatar, const std::str
         const tripoint_abs_omt &target_pos, int distance )
 {
     if( is_avatar ) {
-        return ccb::legacy_frontends::menus::prompt_dialogue_omt_point(
-                   message, target_pos, distance );
+        if( const std::optional<ccb::protocol::world_coord> wc =
+                ccb::sim::prompts::prompt_dialogue_omt_point(
+                    message, { target_pos.x(), target_pos.y(), target_pos.z() }, distance ) ) {
+            return tripoint_abs_omt( wc->x, wc->y, wc->z );
+        }
     }
     return std::nullopt;
 }
 
 std::optional<std::string> prompt_set_string_var( const string_var_input_params &params )
 {
-    return ccb::legacy_frontends::menus::prompt_dialogue_text_imgui(
+    return ccb::sim::prompts::prompt_dialogue_text(
                "npctalk::set_string_var", params.width, params.default_text,
                params.label, params.description, params.identifier );
 }
@@ -440,19 +445,19 @@ std::optional<std::string> prompt_set_string_var( const string_var_input_params 
 int prompt_eoc_list( const std::string &list_text, const std::vector<eoc_menu_choice> &eoc_entries,
                      bool allow_cancel, bool desc_enabled, bool hilight_disabled )
 {
-    std::vector<ccb::legacy_frontends::menus::dialogue_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( eoc_entries.size() );
     for( const eoc_menu_choice &item : eoc_entries ) {
         const int hotkey = item.hotkey.has_value() ? *item.hotkey : -1;
         options.emplace_back( item.retval, std::to_string( item.retval ), item.name,
                               item.enabled, hotkey, item.description );
     }
-    ccb::legacy_frontends::menus::dialogue_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = list_text;
     cfg.allow_cancel = allow_cancel;
     cfg.desc_enabled = desc_enabled;
     cfg.hilight_disabled = hilight_disabled;
-    return ccb::legacy_frontends::menus::choose_dialogue_menu(
+    return ccb::sim::prompts::choose_dialogue_menu(
                "npctalk::eoc_list", cfg, options );
 }
 
@@ -461,8 +466,11 @@ item_location prompt_inv_pick_map_item( Character &guy, const std::string &title
                                         int max_radius, bool accessible,
                                         const item_location_filter &filter )
 {
-    return ccb::legacy_frontends::menus::pick_dialogue_map_item(
-               guy, title, center, min_radius, max_radius, accessible, filter );
+    item_location selected;
+    ccb::sim::prompts::pick_dialogue_map_item_into(
+        guy, title, { center.x(), center.y(), center.z() },
+        min_radius, max_radius, accessible, filter, selected );
+    return selected;
 }
 
 drop_locations prompt_inv_multipick_map_items( Character &guy, const std::string &title,
@@ -470,8 +478,14 @@ drop_locations prompt_inv_multipick_map_items( Character &guy, const std::string
         int max_radius, bool accessible,
         const item_location_filter &filter )
 {
-    return ccb::legacy_frontends::menus::multipick_dialogue_map_items(
-               guy, title, center, min_radius, max_radius, accessible, filter );
+    drop_locations selected;
+    ccb::sim::prompts::multipick_dialogue_map_items_into(
+        guy, title, { center.x(), center.y(), center.z() },
+        min_radius, max_radius, accessible, filter,
+    [&selected]( const item_location & loc, const int qty ) {
+        selected.emplace_back( loc, qty );
+    } );
+    return selected;
 }
 
 } // namespace ccb::internal::dialogue_split

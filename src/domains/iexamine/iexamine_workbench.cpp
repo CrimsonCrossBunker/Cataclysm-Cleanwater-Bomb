@@ -74,7 +74,7 @@
 #include "item_source.h"
 #include "item_unload.h"
 #include "itype.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "legacy_frontends/menus/item_prompts.h"
 #include "tool_activity_target.h"
 #include "terrain_examine.h"
@@ -182,7 +182,7 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
     const bool has_glide_opt = you.has_flag( json_flag_GLIDE ) ||
                                you.has_flag( json_flag_WING_GLIDE ) ||
                                ccb::domains::character::has_bodypart_with_flag( you,  json_flag_WING_ARMS );
-    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.emplace_back( ledge_peek_down, "peek_down", _( "Peek down." ), true, 'p' );
     const vertical_move_prompt climb_prompt = make_climb_down_prompt( you, here, examp );
     for( const vertical_move_option &opt : climb_prompt.options ) {
@@ -208,9 +208,9 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
             ( ccb::domains::character::can_glide( you ) ? _( "Glide away." ) : _( "You can't glide in your current state" ) ),
             ccb::domains::character::can_glide( you ), 'g' );
     }
-    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.text = menu_title;
-    const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+    const int ret = ccb::sim::prompts::choose_iexamine_menu(
                         "iexamine::ledge", menu_cfg, options );
 
     if( !lifetime || you.pos_abs() != origin || !here.inbounds( ledge_position ) ||
@@ -264,7 +264,7 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
         }
         default: {
             const std::string msg = _( "You decided to step back from the ledge." );
-            ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::ledge_step_back", msg );
+            ccb::sim::prompts::notify_iexamine_popup( "iexamine::ledge_step_back", msg );
             break;
         }
     }
@@ -334,13 +334,13 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
         work_on_craft,
         get_items,
         undeploy,
-        cancel_menu = ccb::legacy_frontends::menus::IEXAMINE_PROMPT_CANCEL
+        cancel_menu = ccb::sim::prompts::PROMPT_CANCEL
     };
 
     const std::string menu_title = string_format( pgettext( "furniture", "What to do at the %s?" ),
         name );
     const bool has_get_items = !part && here.has_items( examp );
-    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.emplace_back( start_craft, "start_craft", _( "Craft items" ), true, '1' );
     options.emplace_back( repeat_craft, "repeat_craft", _( "Recraft last recipe" ), true, '2' );
     options.emplace_back( start_long_craft, "start_long_craft", _( "Craft as long as possible" ), true,
@@ -354,9 +354,9 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
         options.emplace_back( undeploy, "undeploy", string_format( _( "Take down the %s" ), name ), true,
                               't' );
     }
-    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.text = menu_title;
-    const int amenu_ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+    const int amenu_ret = ccb::sim::prompts::choose_iexamine_menu(
                               "iexamine::workbench", menu_cfg, options );
     if( amenu_ret < 0 ) {
         return;
@@ -415,7 +415,7 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
                 }
             }
             const std::string craft_title = _( "Which craft or disassembly to work on?" );
-            const int amenu2_ret = ccb::legacy_frontends::menus::choose_iexamine_label(
+            const int amenu2_ret = ccb::sim::prompts::choose_iexamine_label(
                                        "iexamine::workbench_craft", craft_title, item_names, item_ids );
 
             if( amenu2_ret < 0 || static_cast<size_t>( amenu2_ret ) >= valid_crafts.size() ) {
@@ -494,7 +494,7 @@ void iexamine::workout( Character &you, const tripoint_bub_ms &examp )
 {
     const std::string prompt_msg = string_format(
                                        _( "Use the %s to exercise?" ), get_map().furnname( examp ) );
-    if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+    if( !ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::workout", prompt_msg ) ) {
         none( you, examp );
         return;

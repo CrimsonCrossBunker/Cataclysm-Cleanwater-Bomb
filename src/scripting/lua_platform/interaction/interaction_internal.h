@@ -14,13 +14,19 @@
 #include "coordinates.h"
 #include "lua_platform_sol.h"
 #include "sounds.h"
-#include "scripting/lua_platform/interaction/interaction_ui_bridge.h"
+#include "scripting/lua_platform/interaction/interaction_specs.h"
 
 class map;
 
 namespace cata::lua_platform
 {
 class script_tripoint_coord;
+#if CATA_ENABLE_LUA_PLATFORM
+prepared_text_input_spec parse_interaction_text_input_spec(
+    const sol::object &title, const sol::optional<sol::table> &requested_options );
+prepared_interaction_menu_spec parse_interaction_menu_spec(
+    const sol::table &entries, const sol::optional<sol::table> &requested_options );
+#endif
 namespace interaction_detail
 {
 #if CATA_ENABLE_LUA_PLATFORM

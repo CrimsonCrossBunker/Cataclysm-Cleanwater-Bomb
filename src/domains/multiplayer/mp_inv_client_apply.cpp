@@ -1,4 +1,5 @@
 #include "domains/multiplayer/mp_internal.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "mp_inventory_activity.h"
 
 #include <algorithm>
@@ -128,7 +129,10 @@ bool begin_client_inventory_activity( const player_activity &activity )
     view.construction_prompt.clear();
     view.construction_text = false;
     view.dialogue_prompt.reset();
-    view.dialogue_ui.reset();
+    if( view.dialogue_ui_session != 0 ) {
+        ccb::sim::prompts::close_dialogue_ui_session( view.dialogue_ui_session );
+        view.dialogue_ui_session = 0;
+    }
     view.activity.clear();
     get_avatar().assign_activity( activity );
     return true;
@@ -342,13 +346,24 @@ bool apply_inventory_activity_result( const JsonObject &response )
         if( response.has_object( "dialogue_prompt" ) ) {
             auto prompt = std::make_shared<dialogue_view_prompt>();
             response.read( "dialogue_prompt", *prompt, true );
-            const bool reset_ui = !view.dialogue_ui || !view.dialogue_prompt ||
+            const bool reset_ui = view.dialogue_ui_session == 0 || !view.dialogue_prompt ||
                                   view.dialogue_prompt->session_id != prompt->session_id;
-            update_client_dialogue_window( view.dialogue_ui, reset_ui, *prompt );
+            if( view.dialogue_ui_session == 0 ) {
+                ccb::sim::prompts::DialogueSessionUiConfig ui_cfg;
+                ui_cfg.is_computer = prompt->is_computer;
+                ui_cfg.is_not_conversation = prompt->is_not_conversation;
+                ui_cfg.remote_name = prompt->remote_name;
+                view.dialogue_ui_session = ccb::sim::prompts::open_dialogue_ui_session( ui_cfg );
+            }
+            ccb::sim::prompts::update_mp_dialogue_session(
+                view.dialogue_ui_session, reset_ui, *prompt );
             view.dialogue_prompt = std::move( prompt );
         } else {
             view.dialogue_prompt.reset();
-            view.dialogue_ui.reset();
+            if( view.dialogue_ui_session != 0 ) {
+                ccb::sim::prompts::close_dialogue_ui_session( view.dialogue_ui_session );
+                view.dialogue_ui_session = 0;
+            }
         }
         view.zone_action_menu = response.get_bool( "zone_actions", false );
         view.zone_editor = response.has_object( "zone_editor" ) ?

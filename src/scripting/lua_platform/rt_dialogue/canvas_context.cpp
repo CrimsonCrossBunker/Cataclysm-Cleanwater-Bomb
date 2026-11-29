@@ -53,7 +53,6 @@ extern "C" {
 #include "map.h"
 #include "math_parser_diag_value.h"
 #include "npc_opinion.h"
-#include "scripting/lua_platform/rt_dialogue/dialogue_ui_bridge.h"
 #include "sounds.h"
 #include "talker.h"
 #include "type_id.h"
@@ -146,8 +145,8 @@ void platform_canvas_context::rect( const float x, const float y, const float w,
 {
     operation( x, y, w, h );
     require_canvas_color( r, g, b, a );
-    canvas_draw_rect_ui( origin_x_ + x * scale_, origin_y_ + y * scale_,
-                         w * scale_, h * scale_, r, g, b, a );
+    ccb::sim::prompts::canvas_draw_rect_ui( origin_x_ + x * scale_, origin_y_ + y * scale_,
+            w * scale_, h * scale_, r, g, b, a );
 }
 
 void platform_canvas_context::text( const float x, const float y, const std::string &value,
@@ -156,8 +155,8 @@ void platform_canvas_context::text( const float x, const float y, const std::str
     operation( x, y, 0, 0 );
     require_canvas_string( value, 4096 );
     require_canvas_color( r, g, b, a );
-    canvas_draw_text_ui( origin_x_ + x * scale_, origin_y_ + y * scale_,
-                         value, r, g, b, a );
+    ccb::sim::prompts::canvas_draw_text_ui( origin_x_ + x * scale_, origin_y_ + y * scale_,
+            value, r, g, b, a );
 }
 
 bool platform_canvas_context::sprite( const std::string &id, const float x, const float y,
@@ -165,8 +164,8 @@ bool platform_canvas_context::sprite( const std::string &id, const float x, cons
 {
     operation( x, y, w, h );
     require_canvas_string( id, 256 );
-    return canvas_draw_sprite_ui( id, origin_x_ + x * scale_, origin_y_ + y * scale_,
-                                  w * scale_, h * scale_ );
+    return ccb::sim::prompts::canvas_draw_sprite_ui( id, origin_x_ + x * scale_, origin_y_ + y * scale_,
+            w * scale_, h * scale_ );
 }
 
 bool platform_canvas_context::button( const std::string &id, const std::string &label,
@@ -179,9 +178,9 @@ bool platform_canvas_context::button( const std::string &id, const std::string &
     if( id.empty() || w <= 0 || h <= 0 ) {
         throw std::invalid_argument( "canvas buttons require an id and positive size" );
     }
-    return canvas_draw_button_ui( id, label,
-                                  origin_x_ + x * scale_, origin_y_ + y * scale_,
-                                  w * scale_, h * scale_, request_focus );
+    return ccb::sim::prompts::canvas_draw_button_ui( id, label,
+            origin_x_ + x * scale_, origin_y_ + y * scale_,
+            w * scale_, h * scale_, request_focus );
 }
 } // namespace cata::lua_platform
 
@@ -250,14 +249,14 @@ std::string presentation_asset_path( const runtime &owner, const std::string &fi
     return asset.u8string();
 }
 
-std::vector<presentation_choice_ui_entry> presentation_choices_from_lua(
+std::vector<ccb::sim::prompts::ScriptingPresentationChoice> presentation_choices_from_lua(
     const sol::table &entries )
 {
     const std::size_t count = detail::checked_dense_array(
                                   entries, "presentation choices", 0,
                                   maximum_presentation_choices );
 
-    std::vector<presentation_choice_ui_entry> result;
+    std::vector<ccb::sim::prompts::ScriptingPresentationChoice> result;
     result.reserve( count );
     std::set<std::string> ids;
     for( std::size_t index = 1; index <= count; ++index ) {
@@ -266,7 +265,7 @@ std::vector<presentation_choice_ui_entry> presentation_choices_from_lua(
             throw std::invalid_argument( "presentation choices must be tables" );
         }
         const sol::table entry = raw.as<sol::table>();
-        presentation_choice_ui_entry choice;
+        ccb::sim::prompts::ScriptingPresentationChoice choice;
         choice.id = entry.get_or( "id", std::string() );
         choice.label = entry.get_or( "label", std::string() );
         choice.description = entry.get_or( "description", std::string() );
@@ -289,7 +288,7 @@ std::vector<presentation_choice_ui_entry> presentation_choices_from_lua(
             if( !get_map().inbounds( local ) ) {
                 throw std::invalid_argument( "choice position must be inside the loaded map" );
             }
-            choice.position = local;
+            choice.position = ccb::protocol::world_coord{ local.x(), local.y(), local.z() };
         }
         if( !result.empty() && result.front().position.has_value() != choice.position.has_value() ) {
             throw std::invalid_argument( "choice positions must be supplied for every entry or none" );

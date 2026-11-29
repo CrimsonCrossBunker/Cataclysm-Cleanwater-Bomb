@@ -74,7 +74,7 @@
 #include "item_source.h"
 #include "item_unload.h"
 #include "itype.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "sim/prompts/iexamine_prompt_port.h"
 #include "legacy_frontends/menus/item_prompts.h"
 #include "tool_activity_target.h"
 #include "terrain_examine.h"
@@ -198,7 +198,7 @@ bool query_pick( Character &who, const tripoint_bub_ms &target )
     }
 
     if( who.capabilities().requires_prompts ) {
-        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::query_pick", query_string ) ) {
             iexamine::none( who, target );
             return false;
@@ -246,7 +246,7 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
         return;
     } else {
         const std::string fire_prompt = string_format( _( "Fire the %s?" ), f_name );
-        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::firestarter_fire", fire_prompt ) || !still_at_station() ) {
             return;
         }
@@ -271,7 +271,7 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
     // Query to use a CBM over another firestarter only if the firestarters list isn't empty.
     if( has_bionic_firestarter && !firestarters.empty() ) {
         const std::string cbm_prompt = _( "Use a CBM to start a fire" );
-        use_cbm = ccb::legacy_frontends::menus::confirm_iexamine_yn(
+        use_cbm = ccb::sim::prompts::confirm_iexamine_yn(
                       "iexamine::firestarter_cbm", cbm_prompt );
     } else if( has_bionic_firestarter ) {
         use_cbm = true;

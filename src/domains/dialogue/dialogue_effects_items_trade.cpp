@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "sim/prompts/dialogue_prompt_port.h"
 #include "game_inventory.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -337,7 +338,7 @@ talk_effect_fun_t::func f_bulk_trade_accept( const JsonObject &jo, std::string_v
                     break; // bulk donate has a variable number to transfer but bulk trade always takes everything
                 }
             }
-            if( !confirm_yn_or_headless_dialogue( "npctalk::bulk_trade_confirm", warning ) ) {
+            if( !ccb::sim::prompts::confirm_dialogue_yn( "npctalk::bulk_trade_confirm", warning ) ) {
                 return;
             }
         }

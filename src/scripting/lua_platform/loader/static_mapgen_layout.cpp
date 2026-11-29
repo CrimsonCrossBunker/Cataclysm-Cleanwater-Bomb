@@ -1,3 +1,4 @@
+#include "output.h"
 #include "scripting/lua_platform/loader/static_writers.h"
 
 #include <algorithm>

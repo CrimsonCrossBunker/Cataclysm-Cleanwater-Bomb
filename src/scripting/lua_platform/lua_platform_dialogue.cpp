@@ -36,7 +36,7 @@
 #include "math_parser_diag_value.h"
 #include "mission_dialogue.h"
 #include "npc.h"
-#include "scripting/lua_platform/rt_dialogue/dialogue_ui_bridge.h"
+#include "sim/prompts/scripting_prompt_port.h"
 #include "string_formatter.h"
 #include "translation_gendered.h"
 
@@ -368,7 +368,7 @@ void context::grant_item_to_speaker( const script_game_id &item_type ) const
         talker *const interlocutor = d.actor( true );
         if( interlocutor != nullptr && !interlocutor->disp_name().empty() ) {
             //~ %1$s is the NPC name, %2$s is an item
-            notify_dialogue_popup_ui(
+            ccb::sim::prompts::notify_scripting_popup(
                 "lua_platform_dialogue::give_item",
                 string_format( _( "%1$s gives you a %2$s." ), interlocutor->disp_name(),
                                received.tname() ) );

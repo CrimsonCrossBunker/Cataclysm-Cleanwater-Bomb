@@ -15,13 +15,13 @@
 #include "character_id.h"
 #include "color.h"
 #include "dialogue.h"
-#include "legacy_frontends/menus/dialogue_win.h"
 #include "game.h"
-#include "game_inventory.h"
-#include "input_enums.h"
 #include "item_location.h"
 #include "json.h"
-#include "legacy_frontends/menus/mp_prompts.h"
+#include "sim/prompts/dialogue_prompt_port.h"
+#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "mp_gamestate.h"
 #include "mp_item_source.h"
 #include "mp_npc_trade.h"
@@ -41,106 +41,26 @@ namespace ccb::internal::mp_split
 {
 using namespace cata_mp;
 
-std::shared_ptr<dialogue_window> create_owned_dialogue_window(
-    bool is_computer, bool is_not_conversation, const std::string &remote_name )
-{
-    auto window = std::make_shared<dialogue_window>();
-    window->is_computer = is_computer;
-    window->is_not_conversation = is_not_conversation;
-    if( !remote_name.empty() ) {
-        window->is_remote = true;
-        window->remote_name = remote_name;
-    }
-    return window;
-}
-
-std::string dialogue_speaker_name( dialogue &session, const dialogue_window &window )
-{
-    return session.speaker_name( window );
-}
-
-bool dialogue_window_is_computer( const dialogue_window &window )
-{
-    return window.is_computer;
-}
-
-const std::string &dialogue_window_remote_name( const dialogue_window &window )
-{
-    return window.remote_name;
-}
-
-bool dialogue_window_is_not_conversation( const dialogue_window &window )
-{
-    return window.is_not_conversation;
-}
-
-bool dialogue_window_is_remote( const dialogue_window &window )
-{
-    return window.is_remote;
-}
-
-std::optional<talk_topic> dialogue_select_special_talk(
-    dialogue &session, const std::string &action, uint64_t revision, dialogue_window &window )
-{
-    return session.select_special_talk( action, revision, window );
-}
-
-void update_client_dialogue_window( std::shared_ptr<dialogue_window> &ui, bool reset,
-                                    const dialogue_view_prompt &prompt )
-{
-    if( reset ) {
-        ui = std::make_shared<dialogue_window>();
-    }
-    ui->is_computer = prompt.is_computer;
-    ui->is_not_conversation = prompt.is_not_conversation;
-    ui->is_remote = prompt.is_remote;
-    ui->remote_name = prompt.remote_name;
-    if( !prompt.player_response.empty() ) {
-        ui->add_history_separator();
-        ui->add_to_history( prompt.player_response, _( "You" ), c_light_blue );
-    }
-    if( prompt.append_challenge ) {
-        ui->add_history_separator();
-        std::string challenge = prompt.challenge;
-        if( challenge.empty() || ( challenge.front() != '*' && challenge.front() != '&' ) ) {
-            challenge = string_format( _( "\"%s\"" ), challenge );
-        }
-        challenge = uppercase_first_letter( challenge );
-        ui->clear_history_highlights();
-        if( !challenge.empty() && challenge.front() == '&' ) {
-            ui->add_to_history( challenge.substr( 1 ) );
-        } else if( !challenge.empty() && challenge.front() == '*' ) {
-            ui->add_to_history(
-                string_format( pgettext( "npc does something", "%s %s" ),
-                               prompt.speaker_name, challenge.substr( 1 ) ) );
-        } else {
-            ui->add_to_history(
-                challenge, prompt.speaker_name,
-                color_from_string( prompt.speaker_color, report_color_error::no ) );
-        }
-    }
-}
-
 namespace
 {
 static bool confirm_dialogue_option_risk( const dialogue_view_option &option )
 {
     if( option.confirm_hostile ) {
         const std::string msg = _( "You may be attacked!  Proceed?" );
-        return ccb::legacy_frontends::menus::confirm_mp_yn(
+        return ccb::sim::prompts::confirm_mp_yn(
                    "mp_inventory_activity::dialogue_confirm_hostile", msg );
     }
     if( option.confirm_helpless ) {
         const std::string msg = _( "You'll be helpless!  Proceed?" );
-        return ccb::legacy_frontends::menus::confirm_mp_yn(
+        return ccb::sim::prompts::confirm_mp_yn(
                    "mp_inventory_activity::dialogue_confirm_helpless", msg );
     }
     return true;
 }
-} // namespace
 
-void query_client_dialogue_prompt( dialogue_window &d_win,
-                                   const dialogue_view_prompt &prompt )
+static void query_client_dialogue_prompt(
+    const ccb::sim::prompts::DialogueSessionId session_id,
+    const dialogue_view_prompt &prompt )
 {
     if( prompt.options.empty() ) {
         inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
@@ -149,8 +69,9 @@ void query_client_dialogue_prompt( dialogue_window &d_win,
         return;
     }
 
-    if( ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
-        std::vector<ccb::legacy_frontends::menus::mp_menu_option> options;
+    if( ccb::sim::prompts::dialogue_prompt_port() == nullptr ||
+        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
+        std::vector<ccb::sim::prompts::PromptMenuOption> options;
         options.reserve( prompt.options.size() );
         for( std::size_t i = 0; i < prompt.options.size(); ++i ) {
             options.emplace_back(
@@ -159,10 +80,10 @@ void query_client_dialogue_prompt( dialogue_window &d_win,
                 prompt.options[i].text,
                 prompt.options[i].selectable );
         }
-        ccb::legacy_frontends::menus::mp_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.title = prompt.speaker_name;
         cfg.allow_cancel = true;
-        const int chosen = ccb::legacy_frontends::menus::choose_mp_menu(
+        const int chosen = ccb::sim::prompts::choose_mp_menu(
                                "mp_inventory_activity::dialogue_prompt", cfg, options );
         if( chosen < 0 ||
             static_cast<std::size_t>( chosen ) >= prompt.options.size() ||
@@ -178,14 +99,14 @@ void query_client_dialogue_prompt( dialogue_window &d_win,
         return;
     }
 
-    std::vector<ccb::legacy_frontends::menus::mp_dialogue_prompt_option> ui_options;
+    std::vector<ccb::sim::prompts::MpDialoguePromptOption> ui_options;
     ui_options.reserve( prompt.options.size() );
     for( const dialogue_view_option &opt : prompt.options ) {
         ui_options.push_back( { opt.text, opt.color, opt.selectable, opt.quit_candidate } );
     }
-    const ccb::legacy_frontends::menus::mp_dialogue_prompt_result res =
-        ccb::legacy_frontends::menus::run_mp_dialogue_prompt_ui(
-            d_win,
+    const ccb::sim::prompts::MpDialoguePromptResult res =
+        ccb::sim::prompts::run_mp_dialogue_prompt_ui(
+            session_id,
             prompt.speaker_name,
             ui_options,
     []() {
@@ -210,6 +131,7 @@ void query_client_dialogue_prompt( dialogue_window &d_win,
     client_choose_dialogue_response( prompt.session_id, prompt.response_revision,
                                      res.selected_index );
 }
+} // namespace
 
 } // namespace ccb::internal::mp_split
 
@@ -257,8 +179,12 @@ void client_update_inventory_activity_view()
     } else if( view.dialogue_prompt && !is_client_waiting_for_ack() &&
                get_avatar().get_moves() > 0 ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
-        if( !view.dialogue_ui ) {
-            view.dialogue_ui = std::make_shared<dialogue_window>();
+        if( view.dialogue_ui_session == 0 ) {
+            ccb::sim::prompts::DialogueSessionUiConfig ui_cfg;
+            ui_cfg.is_computer = view.dialogue_prompt->is_computer;
+            ui_cfg.is_not_conversation = view.dialogue_prompt->is_not_conversation;
+            ui_cfg.remote_name = view.dialogue_prompt->remote_name;
+            view.dialogue_ui_session = ccb::sim::prompts::open_dialogue_ui_session( ui_cfg );
         }
         const auto prompt = view.dialogue_prompt;
         const auto send_choice = [&]( const auto & write_choice ) {
@@ -272,7 +198,8 @@ void client_update_inventory_activity_view()
             }
         };
         if( prompt->trade ) {
-            if( ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
+            if( ccb::sim::prompts::dialogue_prompt_port() == nullptr ||
+                ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
                 view.cancel_requested = true;
                 send_inventory_activity( "cancel" );
             } else if( const auto choice = choose_npc_trade( *prompt->trade ) ) {
@@ -302,7 +229,7 @@ void client_update_inventory_activity_view()
             } );
         } else if( const auto &offer = prompt->item_offer ) {
             if( !offer->replacement_question.empty() ) {
-                const bool replace = ccb::legacy_frontends::menus::confirm_mp_yn(
+                const bool replace = ccb::sim::prompts::confirm_mp_yn(
                                          "mp_inventory_activity::npc_item_offer_replace",
                                          offer->replacement_question );
                 send_choice( [&]( JsonOut & out ) {
@@ -314,10 +241,12 @@ void client_update_inventory_activity_view()
                 } );
             } else {
                 avatar &who = get_avatar();
-                const item_location item = ccb::legacy_frontends::menus::is_mp_prompt_headless() ?
-                                           item_location() :
-                                           game_menus::inv::titled_menu(
-                                               who, _( "Offer what?" ), _( "You have no items to offer." ) );
+                item_location item;
+                if( ccb::sim::prompts::dialogue_prompt_port() != nullptr &&
+                    ccb::sim::prompts::active_scripted_prompt_driver() == nullptr ) {
+                    ccb::sim::prompts::inv_titled_menu_into(
+                        who, _( "Offer what?" ), _( "You have no items to offer." ), item );
+                }
                 const item_source source = item ? capture_item_source( who, item ) : item_source{};
                 send_choice( [&]( JsonOut & out ) {
                     out.member( "npc_item_offer" );
@@ -332,7 +261,7 @@ void client_update_inventory_activity_view()
                 } );
             }
         } else {
-            query_client_dialogue_prompt( *view.dialogue_ui, *prompt );
+            query_client_dialogue_prompt( view.dialogue_ui_session, *prompt );
         }
     } else if( handle_client_pre_construction_prompts( view ) ) {
         return;
@@ -341,11 +270,11 @@ void client_update_inventory_activity_view()
         std::string text;
         bool answer = false;
         if( view.construction_text ) {
-            text = ccb::legacy_frontends::menus::prompt_mp_text_imgui(
+            text = ccb::sim::prompts::prompt_mp_text(
                        "mp_inventory_activity::construction_text", 60,
                        view.construction_prompt ).value_or( std::string() );
         } else {
-            answer = ccb::legacy_frontends::menus::confirm_mp_yn(
+            answer = ccb::sim::prompts::confirm_mp_yn(
                          "mp_inventory_activity::construction_confirm",
                          view.construction_prompt );
         }

@@ -16,8 +16,8 @@
 
 #include "cata_lazy.h"
 #include "character_id.h"
+#include "color.h"
 #include "dialogue_helpers.h"
-#include "legacy_frontends/menus/dialogue_win.h"
 #include "global_vars.h"
 #include "npc_opinion.h"
 #include "talker.h"
@@ -37,11 +37,24 @@
 
 class JsonArray;
 class JsonObject;
+class dialogue_window;
 class martialart;
 class mission;
 class npc;
 struct dialogue;
-struct input_event;
+
+struct dialogue_option_line {
+    nc_color color;
+    std::string hotkey_desc;
+    std::string text;
+};
+
+struct dialogue_debug_flags {
+    bool show_dynamic_line_conditionals = true;
+    bool show_dynamic_line_effects = true;
+    bool show_response_conditionals = true;
+    bool show_response_effects = true;
+};
 
 enum game_message_type : int;
 
@@ -254,8 +267,8 @@ struct talk_response {
     talk_effect_t failure;
     std::optional<std::uint64_t> lua_response_id;
 
-    talk_data create_option_line( dialogue &d, const input_event &hotkey,
-                                  bool is_computer = false );
+    dialogue_option_line create_option_line( dialogue &d, const std::string &hotkey_short_desc = {},
+                                             bool is_computer = false );
     std::set<dialogue_consequence> get_consequences( dialogue &d ) const;
     // debug: conditional / effect
     std::map<std::string, std::string> debug_info;
@@ -393,8 +406,9 @@ struct dialogue:
         // Display name for the NPC in conversation history. Uses
         // remote_name from dialogue_window when set (intercom etc.),
         // falls back to NPC display name, empty if not a conversation.
-        std::string speaker_name( const dialogue_window &d_win ) const;
+        std::string speaker_name( bool is_not_conversation, const std::string &remote_name ) const;
         std::string speaker_name_headless() const;
+        nc_color speaker_color() const;
 
         /**
          * Possible responses from the player character, filled in @ref gen_responses.
@@ -416,7 +430,8 @@ struct dialogue:
         std::optional<talk_topic> select_response( std::size_t index, std::uint64_t revision,
                 bool debug_allow_unavailable = false );
         std::optional<talk_topic> select_special_talk( const std::string &action,
-                std::uint64_t revision, const dialogue_window &d_win );
+                std::uint64_t revision, bool is_computer, bool is_not_conversation,
+                bool is_remote );
 
         // response conditional result cache
         std::vector<bool> response_condition_exists;
@@ -532,8 +547,8 @@ struct dialogue:
         * @param responses: true = responses, false = dynamic line
         * @param do_response: if > -1, which response to get data for
         */
-        std::vector<std::string> build_debug_info( const dialogue_window &d_win, const talk_topic &topic,
-                int do_response = -1 );
+        std::vector<std::string> build_debug_info( const dialogue_debug_flags &flags,
+                const talk_topic &topic, int do_response = -1 );
 };
 
 /**

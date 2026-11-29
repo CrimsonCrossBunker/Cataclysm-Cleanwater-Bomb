@@ -835,26 +835,26 @@ TEST_CASE( "lua_platform_dialogue_deferred_translation_and_text_condition_timing
     CHECK( conversation.responses[1].falsetext == native_false_response.falsetext );
     CHECK( lua["dialogue_text_condition_calls"].get<int>() == 0 );
     lua["dialogue_text_condition_result"] = true;
-    const talk_data true_option = conversation.responses[1].create_option_line(
-                                      conversation, input_event() );
+    const dialogue_option_line true_option = conversation.responses[1].create_option_line(
+                                      conversation, "" );
     CHECK( true_option.text == "Keep this response." );
     CHECK( lua["dialogue_text_condition_calls"].get<int>() == 1 );
     lua["dialogue_text_condition_result"] = false;
-    const talk_data false_option = conversation.responses[1].create_option_line(
-                                       conversation, input_event() );
+    const dialogue_option_line false_option = conversation.responses[1].create_option_line(
+                                       conversation, "" );
     CHECK( false_option.text == false_response_text );
     CHECK( lua["dialogue_text_condition_calls"].get<int>() == 2 );
     lua["dialogue_text_condition_invalid"] = true;
     REQUIRE_FALSE( debug_has_error_been_observed() );
-    const talk_data failed_condition_option = conversation.responses[1].create_option_line(
-                conversation, input_event() );
+    const dialogue_option_line failed_condition_option = conversation.responses[1].create_option_line(
+                conversation, "" );
     CHECK( debug_has_error_been_observed() );
     debug_reset_error_observed();
     CHECK( failed_condition_option.text == false_response_text );
     CHECK( lua["dialogue_text_condition_calls"].get<int>() == 3 );
     cata::lua_platform::set_active_runtimes( {} );
-    const talk_data stale_session_option = conversation.responses[1].create_option_line(
-            conversation, input_event() );
+    const dialogue_option_line stale_session_option = conversation.responses[1].create_option_line(
+            conversation, "" );
     CHECK( stale_session_option.text == false_response_text );
     CHECK( lua["dialogue_text_condition_calls"].get<int>() == 3 );
 

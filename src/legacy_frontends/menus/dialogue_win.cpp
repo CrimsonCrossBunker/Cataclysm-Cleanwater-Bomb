@@ -4,14 +4,21 @@
 #include <string>
 #include <vector>
 
+#include <algorithm>
+#include <iterator>
+
 #include "catacharset.h"
 #include "debug.h"
+#include "dialogue.h"
 #include "legacy_frontends/input/input_context.h"
-#include "output.h"
-#include "legacy_frontends/output_ui.h"
-#include "point.h"
-#include "translations.h"
+#include "legacy_frontends/menus/dialogue_prompts.h"
 #include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/output_ui.h"
+#include "mission_dialogue.h"
+#include "output.h"
+#include "point.h"
+#include "string_formatter.h"
+#include "translations.h"
 
 // Height of the response section
 static const int RESPONSES_LINES = 15;
@@ -213,4 +220,217 @@ void dialogue_window::set_responses( const std::vector<talk_data> &responses )
 void dialogue_window::set_responses_debug( const std::vector<std::string> &responses )
 {
     responses_debug = responses;
+}
+
+namespace ccb::internal::dialogue_split
+{
+const talk_topic &special_talk( const std::string &action );
+} // namespace ccb::internal::dialogue_split
+
+talk_topic dialogue::opt( dialogue_window &d_win, const talk_topic &topic )
+{
+    if( !mission_dialogue::participants_live( *this ) ) {
+        return talk_topic( "TALK_DONE" );
+    }
+    const auto debug_flags = [&d_win]() {
+        dialogue_debug_flags flags;
+        flags.show_dynamic_line_conditionals = d_win.show_dynamic_line_conditionals;
+        flags.show_dynamic_line_effects = d_win.show_dynamic_line_effects;
+        flags.show_response_conditionals = d_win.show_response_conditionals;
+        flags.show_response_effects = d_win.show_response_effects;
+        return flags;
+    };
+    const auto cur_speaker_name = [&]() {
+        return speaker_name( d_win.is_not_conversation, d_win.remote_name );
+    };
+
+    d_win.add_history_separator();
+
+    ui_adaptor ui;
+    const auto resize_cb = [&]( ui_adaptor & ui ) {
+        d_win.resize( ui );
+    };
+    ui.on_screen_resize( resize_cb );
+    resize_cb( ui );
+
+    if( !prepare_topic() ) {
+        return talk_topic( "TALK_DONE" );
+    }
+    std::string challenge = prepared_challenge();
+
+    // Put quotes around challenge (unless it's an action)
+    if( challenge.empty() || ( challenge.front() != '*' && challenge.front() != '&' ) ) {
+        challenge = string_format( _( "\"%s\"" ), challenge );
+    }
+
+    challenge = uppercase_first_letter( challenge );
+
+    d_win.clear_history_highlights();
+    if( !challenge.empty() && challenge.front() == '&' ) {
+        // No name prepended!
+        challenge = challenge.substr( 1 );
+        d_win.add_to_history( challenge );
+    } else if( !challenge.empty() && challenge.front() == '*' ) {
+        // Prepend name
+        challenge = string_format( pgettext( "npc does something", "%s %s" ),
+                                   cur_speaker_name(),
+                                   challenge.substr( 1 ) );
+        d_win.add_to_history( challenge );
+    } else {
+        d_win.add_to_history( challenge, cur_speaker_name(), speaker_color() );
+    }
+    if( debug_mode ) {
+        std::vector < std::string > dynamic_line_debug = build_debug_info( debug_flags(), topic );
+        for( auto &line : dynamic_line_debug ) {
+            d_win.add_to_history( line );
+        }
+    }
+    if( !mission_dialogue::participants_live( *this ) ) {
+        return talk_topic( "TALK_DONE" );
+    }
+
+    if( responses.empty() ) {
+        debugmsg( "No dialogue responses" );
+        return talk_topic( "TALK_NONE" );
+    }
+
+    input_context ctxt( "DIALOGUE_CHOOSE_RESPONSE" );
+    d_win.set_up_scrolling( ctxt );
+    ctxt.register_action( "HELP_KEYBINDINGS" );
+    ctxt.register_action( "CONFIRM" );
+    ctxt.register_action( "ANY_INPUT" );
+    ctxt.register_action( "DEBUG_DIALOGUE_DL_CONDITIONAL" );
+    ctxt.register_action( "DEBUG_DIALOGUE_RESP_CONDITIONAL" );
+    ctxt.register_action( "DEBUG_DIALOGUE_DL_EFFECT" );
+    ctxt.register_action( "DEBUG_DIALOGUE_RESP_EFFECT" );
+    ctxt.register_action( "DEBUG_DIALOGUE_SHOW_ALL_RESPONSE" );
+    ctxt.register_action( "QUIT" );
+    std::vector < talk_data > response_lines;
+    std::vector < input_event > response_hotkeys;
+    const auto generate_response_lines = [&]() {
+#if defined(__ANDROID__)
+        ctxt.get_registered_manual_keys().clear();
+#endif
+        const hotkey_queue &queue = hotkey_queue::alphabets();
+        response_lines.clear();
+        response_hotkeys.clear();
+        input_event evt = ctxt.first_unassigned_hotkey( queue );
+        for( talk_response &response : responses ) {
+            const dialogue_option_line line =
+                response.create_option_line( *this, evt.short_description(), d_win.is_computer );
+            talk_data td{ line.color, line.hotkey_desc, line.text };
+            response_lines.emplace_back( td );
+            response_hotkeys.emplace_back( evt );
+#if defined(__ANDROID__)
+            ctxt.register_manual_key( evt.get_first_input(), td.text );
+#endif
+            evt = ctxt.next_unassigned_hotkey( queue, evt );
+        }
+        d_win.set_responses( response_lines );
+    };
+    generate_response_lines();
+
+    ui.on_redraw( [&]( const ui_adaptor & ) {
+        d_win.draw( cur_speaker_name() );
+    } );
+
+    size_t response_ind = response_hotkeys.size();
+    bool okay;
+    for( ;; ) {
+        do {
+            std::string action;
+            do {
+                if( debug_mode ) {
+                    d_win.set_responses_debug(
+                        build_debug_info( debug_flags(), topic, d_win.sel_response ) );
+                    d_win.debug_topic_name = topic.id;
+                }
+                ui_manager::redraw();
+                input_event evt;
+                action = ctxt.handle_input();
+                if( !mission_dialogue::participants_live( *this ) ) {
+                    return talk_topic( "TALK_DONE" );
+                }
+                evt = ctxt.get_raw_input();
+                if( evt.type == input_event_t::error || evt.type == input_event_t::timeout ) {
+                    continue;
+                }
+                d_win.handle_scrolling( action, ctxt );
+                talk_topic st = ccb::internal::dialogue_split::special_talk( action );
+                if( st.id != "TALK_NONE" ) {
+                    responses_pending_ = false;
+                    return st;
+                }
+                if( action == "HELP_KEYBINDINGS" ) {
+                    // Reallocate hotkeys as keybindings may have changed
+                    generate_response_lines();
+                } else if( action == "CONFIRM" ) {
+                    response_ind = d_win.sel_response;
+                    //response condition must be reverified since non-selectable responses can be displayed
+                    if( response_ind >= responses.size() ||
+                        ( response_ind < response_condition_exists.size() &&
+                          response_ind < response_condition_eval.size() &&
+                          response_condition_exists[response_ind] &&
+                          !response_condition_eval[response_ind] && !debug_mode ) ) {
+                        action = "NONE";
+                    }
+                } else if( action == "DEBUG_DIALOGUE_DL_CONDITIONAL" ) {
+                    d_win.show_dynamic_line_conditionals = !d_win.show_dynamic_line_conditionals;
+                } else if( action == "DEBUG_DIALOGUE_RESP_CONDITIONAL" ) {
+                    d_win.show_response_conditionals = !d_win.show_response_conditionals;
+                } else if( action == "DEBUG_DIALOGUE_DL_EFFECT" ) {
+                    d_win.show_dynamic_line_effects = !d_win.show_dynamic_line_effects;
+                } else if( action == "DEBUG_DIALOGUE_RESP_EFFECT" ) {
+                    d_win.show_response_effects = !d_win.show_response_effects;
+                } else if( action == "DEBUG_DIALOGUE_SHOW_ALL_RESPONSE" ) {
+                    d_win.show_all_responses = !d_win.show_all_responses;
+                    if( debug_mode ) {
+                        this->debug_ignore_conditionals = !this->debug_ignore_conditionals;
+                        gen_responses( topic );
+                        generate_response_lines();
+                    }
+                } else if( action == "ANY_INPUT" ) {
+                    // Check real hotkeys; equivalent functionally to CONFIRM
+                    const auto hotkey_it = std::find( response_hotkeys.begin(),
+                                                      response_hotkeys.end(), evt );
+                    response_ind = std::distance( response_hotkeys.begin(), hotkey_it );
+                    if( response_ind >= responses.size() ||
+                        ( response_ind < response_condition_exists.size() &&
+                          response_ind < response_condition_eval.size() &&
+                          response_condition_exists[response_ind] &&
+                          !response_condition_eval[response_ind] && !debug_mode ) ) {
+                        action = "NONE";
+                    }
+                } else if( action == "QUIT" ) {
+                    response_ind = get_best_quit_response();
+                }
+            } while( response_ind >= response_hotkeys.size() ||
+                     ( action != "ANY_INPUT" && action != "QUIT" && action != "CONFIRM" ) );
+            okay = true;
+            std::set < dialogue_consequence > consequences = responses[response_ind].get_consequences( *this );
+            if( consequences.count( dialogue_consequence::hostile ) > 0 ) {
+                okay = ccb::legacy_frontends::menus::confirm_dialogue_yn(
+                           "npctalk::dialogue_hostile", _( "You may be attacked!  Proceed?" ) );
+            } else if( consequences.count( dialogue_consequence::helpless ) > 0 ) {
+                okay = ccb::legacy_frontends::menus::confirm_dialogue_yn(
+                           "npctalk::dialogue_helpless", _( "You'll be helpless!  Proceed?" ) );
+            }
+        } while( !okay );
+
+        const std::optional < talk_topic > selected = select_response(
+                response_ind, response_revision(), debug_mode );
+        if( selected ) {
+            d_win.add_history_separator();
+            d_win.add_to_history( response_lines[response_ind].text, _( "You" ), c_light_blue );
+            return *selected;
+        }
+        // Another actor may have taken the mission or changed a response condition while
+        // the menu was open. Refresh choices without repeating the topic's effects.
+        gen_responses( topic );
+        if( responses.empty() ) {
+            return talk_topic( "TALK_DONE" );
+        }
+        generate_response_lines();
+        response_ind = response_hotkeys.size();
+    }
 }

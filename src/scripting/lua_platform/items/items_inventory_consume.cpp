@@ -1,5 +1,5 @@
 #include "scripting/lua_platform/items/items_internal.h"
-#include "scripting/lua_platform/interaction/interaction_ui_bridge.h"
+#include "sim/prompts/scripting_prompt_port.h"
 #include "string_formatter.h"
 #include "item_reload.h"
 
@@ -152,7 +152,7 @@ sol::table consume_inventory_by_type(
     value["matched"] = matched;
     if( !matched ) {
         const item missing_item( native_type );
-        notify_interaction_popup_ui(
+        ccb::sim::prompts::notify_scripting_popup(
             "lua_platform::consume_item_missing",
             string_format( _( "%1$s doesn't have a %2$s!" ), target->disp_name(),
                            missing_item.tname() ) );

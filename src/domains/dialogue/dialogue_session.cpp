@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "sim/prompts/session_prompt_port.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
 static const activity_id ACT_SOCIALIZE( "ACT_SOCIALIZE" );
@@ -269,19 +270,11 @@ avatar_talk_to_result avatar::talk_to( std::unique_ptr < talker > talk_with,
         return started == dialogue_start_result::rejected ?
                avatar_talk_to_result::rejected : avatar_talk_to_result::not_started;
     }
-    dialogue_window d_win;
-    d_win.is_computer = is_computer;
-    d_win.is_not_conversation = is_not_conversation;
-    if( !remote_name.empty() ) {
-        d_win.is_remote = true;
-        d_win.remote_name = remote_name;
-    }
-    while( !d.done && d.prepare_topic() ) {
-        const talk_topic next = d.opt( d_win, d.topic_stack.back() );
-        if( !d.advance_conversation( next ) ) {
-            break;
-        }
-    }
+    ccb::sim::prompts::DialogueSessionUiConfig ui_cfg;
+    ui_cfg.is_computer = is_computer;
+    ui_cfg.is_not_conversation = is_not_conversation;
+    ui_cfg.remote_name = remote_name;
+    ccb::sim::prompts::run_dialogue_conversation_loop( d, ui_cfg );
     d.finish_conversation();
     if( !mission_dialogue::participants_live( d ) ) {
         return avatar_talk_to_result::completed;
@@ -304,13 +297,14 @@ avatar_talk_to_result avatar::talk_to( std::unique_ptr < talker > talk_with,
     return avatar_talk_to_result::completed;
 }
 
-std::string dialogue::speaker_name( const dialogue_window &d_win ) const
+std::string dialogue::speaker_name( const bool is_not_conversation,
+                                    const std::string &remote_name ) const
 {
-    if( d_win.is_not_conversation || !mission_dialogue::participants_live( *this ) ) {
+    if( is_not_conversation || !mission_dialogue::participants_live( *this ) ) {
         return "";
     }
-    if( !d_win.remote_name.empty() ) {
-        return d_win.remote_name;
+    if( !remote_name.empty() ) {
+        return remote_name;
     }
     return actor( true )->disp_name();
 }
@@ -322,6 +316,13 @@ std::string dialogue::speaker_name_headless() const
     }
     const talker *speaker = actor( true );
     return speaker != nullptr ? speaker->disp_name() : "";
+}
+
+nc_color dialogue::speaker_color() const
+{
+    const npc *npc_actor = has_beta && const_actor( true ) ?
+                           const_actor( true )->get_const_npc() : nullptr;
+    return npc_actor ? npc_actor->basic_symbol_color() : c_red;
 }
 
 void dialogue::add_topic( const std::string &topic_id )
