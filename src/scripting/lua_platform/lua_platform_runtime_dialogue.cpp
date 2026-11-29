@@ -225,13 +225,20 @@ void detail::install_runtime_dialogue_presentation_api(
         const std::size_t generation = detail::active_world_generation;
         return run_platform_canvas_window_ui(
                    title, width, height, allow_quit, asset,
-                   [&owner, generation, &draw]( const std::shared_ptr<platform_canvas_context> &frame,
+                   [&owner, generation, &draw]( const canvas_frame_params & params,
         bool & keep_open, std::string & error_message ) {
             if( !owner->world_is_ready || generation != detail::active_world_generation ) {
                 error_message = "stale Platform canvas world";
                 keep_open = false;
                 return;
             }
+            const auto frame = std::make_shared<platform_canvas_context>(
+                                   params.width, params.height, params.elapsed_ms,
+                                   params.delta_ms, params.origin_x, params.origin_y,
+                                   params.scale );
+            const on_out_of_scope invalidate_frame( [&]() {
+                frame->invalidate();
+            } );
             detail::callback_scope callback_scope( *owner );
             const sol::protected_function_result result = draw( frame );
             if( !result.valid() ) {

@@ -15,6 +15,7 @@
 #include "color.h"
 #include "coordinates.h"
 #include "domains/camp/camp_internal.h"
+#include "game.h"
 #include "item_location.h"
 #include "legacy_frontends/menus/faction_camp_ui.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
@@ -118,16 +119,20 @@ class LegacyComputerTerminalHandle final : public sp::IScopedUiGuardHandle
 class LegacyGameplayBridgePort final : public sp::IGameplayBridgePort
 {
     public:
-        void show_gameplay_progress_popup(
-            game &g_inst, const std::string &wait_message ) override {
-            menus::show_gameplay_progress_popup( g_inst, wait_message );
+        void show_gameplay_progress_popup( const std::string &wait_message ) override {
+            if( g != nullptr ) {
+                menus::show_gameplay_progress_popup( *g, wait_message );
+            }
         }
-        void reset_gameplay_wait_popup( game &g_inst ) override {
-            menus::reset_gameplay_wait_popup( g_inst );
+        void reset_gameplay_wait_popup() override {
+            if( g != nullptr ) {
+                menus::reset_gameplay_wait_popup( *g );
+            }
         }
-        void show_gameplay_wait_overlay(
-            game &g_inst, const std::string &wait_message ) override {
-            menus::show_gameplay_wait_overlay( g_inst, wait_message );
+        void show_gameplay_wait_overlay( const std::string &wait_message ) override {
+            if( g != nullptr ) {
+                menus::show_gameplay_wait_overlay( *g, wait_message );
+            }
         }
         bool is_imgui_clear_pending() override {
             return menus::is_imgui_clear_pending();
@@ -204,64 +209,70 @@ class LegacyGameplayBridgePort final : public sp::IGameplayBridgePort
             return std::make_unique<LegacyMainUiBridgeHandle>();
         }
         std::unique_ptr<sp::IScopedUiGuardHandle> make_computer_terminal_ui(
-            computer_terminal_window &win, std::function<void()> on_redraw ) override {
-            return std::make_unique<LegacyComputerTerminalHandle>( win, std::move( on_redraw ) );
-        }
-        game_frontend_windows *create_game_frontend_windows() override {
-            return menus::create_game_frontend_windows();
-        }
-        void destroy_game_frontend_windows( game_frontend_windows *const win ) override {
-            menus::destroy_game_frontend_windows( win );
+            const sp::ComputerTerminalSessionId session_id,
+            std::function<void()> on_redraw ) override {
+            computer_terminal_window *const win = lookup_legacy_terminal_window( session_id );
+            if( win == nullptr ) {
+                return nullptr;
+            }
+            return std::make_unique<LegacyComputerTerminalHandle>(
+                       *win, std::move( on_redraw ) );
         }
         void draw_scent_map_on_terrain(
-            game &g_inst, const scent_map &scent, const int div,
+            const scent_map &scent, const int div,
             const world_coord &center ) override {
-            menus::draw_scent_map_on_terrain( g_inst, scent, div, to_bub( center ) );
+            if( g != nullptr ) {
+                menus::draw_scent_map_on_terrain( *g, scent, div, to_bub( center ) );
+            }
         }
         void draw_terrain_printz(
-            game &g_inst, const sp::ScreenPos2D &p, const sp::ColorAttrView &fg,
+            const sp::ScreenPos2D &p, const sp::ColorAttrView &fg,
             const std::string &text ) override {
-            menus::draw_terrain_printz( g_inst, point( p.col, p.row ), to_nc_color( fg ), text );
+            if( g != nullptr ) {
+                menus::draw_terrain_printz(
+                    *g, point( p.col, p.row ), to_nc_color( fg ), text );
+            }
         }
         void draw_terrain_putch(
-            game &g_inst, const sp::ScreenPos2D &p, const sp::ColorAttrView &fg,
+            const sp::ScreenPos2D &p, const sp::ColorAttrView &fg,
             const int ch ) override {
-            menus::draw_terrain_putch( g_inst, point( p.col, p.row ), to_nc_color( fg ), ch );
+            if( g != nullptr ) {
+                menus::draw_terrain_putch( *g, point( p.col, p.row ), to_nc_color( fg ), ch );
+            }
         }
         void draw_terrain_putch(
-            game &g_inst, const sp::ScreenPos2D &p, const sp::ColorAttrView &fg,
+            const sp::ScreenPos2D &p, const sp::ColorAttrView &fg,
             const std::string &ch ) override {
-            menus::draw_terrain_putch( g_inst, point( p.col, p.row ), to_nc_color( fg ), ch );
+            if( g != nullptr ) {
+                menus::draw_terrain_putch( *g, point( p.col, p.row ), to_nc_color( fg ), ch );
+            }
         }
         void draw_terrain_creature_2d(
-            game &g_inst, const Creature &critter, const sp::ScreenPos2D &origin,
+            const Creature &critter, const sp::ScreenPos2D &origin,
             const bool inverted ) override {
-            menus::draw_terrain_creature(
-                g_inst, critter, point_bub_ms( origin.col, origin.row ), inverted );
+            if( g != nullptr ) {
+                menus::draw_terrain_creature(
+                    *g, critter, point_bub_ms( origin.col, origin.row ), inverted );
+            }
         }
         void draw_terrain_creature_3d(
-            game &g_inst, const Creature &critter, const world_coord &origin,
+            const Creature &critter, const world_coord &origin,
             const bool inverted ) override {
-            menus::draw_terrain_creature( g_inst, critter, to_bub( origin ), inverted );
+            if( g != nullptr ) {
+                menus::draw_terrain_creature( *g, critter, to_bub( origin ), inverted );
+            }
         }
         void draw_terrain_highlight_tile(
-            game &g_inst, const map &here, const world_coord &p,
+            const map &here, const world_coord &p,
             const std::optional<world_coord> &center ) override {
+            if( g == nullptr ) {
+                return;
+            }
             std::optional<tripoint_bub_ms> legacy_center;
             if( center.has_value() ) {
                 legacy_center = to_bub( *center );
             }
-            menus::draw_terrain_highlight_tile( g_inst, here, to_bub( p ), legacy_center );
-        }
-        std::optional<world_coord> get_terrain_mouse_coordinates(
-            const game &g_inst, const input_context &ctxt, const sp::ScreenPos2D &offset,
-            const bool center_cursor ) override {
-            const std::optional<tripoint_bub_ms> pt = menus::get_terrain_mouse_coordinates(
-                        g_inst, ctxt, point( offset.col, offset.row ), center_cursor );
-            if( !pt.has_value() ) {
-                return std::nullopt;
-            }
-            return to_wc( *pt );
+            menus::draw_terrain_highlight_tile( *g, here, to_bub( p ), legacy_center );
         }
 };
 
@@ -724,8 +735,19 @@ class LegacyScriptingPromptPort final : public sp::IScriptingPromptPort
             const std::string &music_asset,
             const sp::ScriptingCanvasFrameCallback &on_frame ) override {
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+            const cata::lua_platform::canvas_frame_callback adapter =
+                [&on_frame]( const cata::lua_platform::canvas_frame_params & p,
+            bool & keep_open, std::string & err ) {
+                if( on_frame ) {
+                    const sp::ScriptingCanvasFrameParams sp_params{
+                        p.width, p.height, p.elapsed_ms, p.delta_ms,
+                        p.origin_x, p.origin_y, p.scale
+                    };
+                    on_frame( sp_params, keep_open, err );
+                }
+            };
             return cata::lua_platform::run_platform_canvas_window_ui(
-                       title, width, height, allow_quit, music_asset, on_frame );
+                       title, width, height, allow_quit, music_asset, adapter );
 #else
             ( void )title;
             ( void )width;

@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_RT_DIALOGUE_DIALOGUE_UI_BRIDGE_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_RT_DIALOGUE_DIALOGUE_UI_BRIDGE_H
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -13,7 +14,15 @@
 namespace cata::lua_platform
 {
 
-class platform_canvas_context;
+struct canvas_frame_params {
+    int width = 0;
+    int height = 0;
+    std::int64_t elapsed_ms = 0;
+    std::int64_t delta_ms = 0;
+    float origin_x = 0.0f;
+    float origin_y = 0.0f;
+    float scale = 1.0f;
+};
 
 struct presentation_choice_ui_entry {
     std::string id;
@@ -36,7 +45,7 @@ bool canvas_draw_button_ui( const std::string &id, const std::string &label,
 bool canvas_ui_available();
 
 using canvas_frame_callback = std::function <
-                              void( const std::shared_ptr<platform_canvas_context> &, bool &, std::string & ) >;
+                              void( const canvas_frame_params &, bool &, std::string & ) >;
 
 bool run_platform_canvas_window_ui(
     const std::string &title, int width, int height, bool allow_quit,

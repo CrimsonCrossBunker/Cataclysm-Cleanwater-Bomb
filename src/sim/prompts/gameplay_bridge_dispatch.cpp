@@ -17,40 +17,40 @@ ScopedMainUiBridge::ScopedMainUiBridge()
 ScopedMainUiBridge::~ScopedMainUiBridge() = default;
 
 ScopedComputerTerminalUi::ScopedComputerTerminalUi(
-    computer_terminal_window &win, std::function<void()> on_redraw )
+    const ComputerTerminalSessionId session_id, std::function<void()> on_redraw )
 {
-    if( active_scripted_prompt_driver() == nullptr ) {
+    if( session_id != 0 && active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-            handle_ = port->make_computer_terminal_ui( win, std::move( on_redraw ) );
+            handle_ = port->make_computer_terminal_ui( session_id, std::move( on_redraw ) );
         }
     }
 }
 
 ScopedComputerTerminalUi::~ScopedComputerTerminalUi() = default;
 
-void show_gameplay_progress_popup( game &g_inst, const std::string &wait_message )
+void show_gameplay_progress_popup( const std::string &wait_message )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-            port->show_gameplay_progress_popup( g_inst, wait_message );
+            port->show_gameplay_progress_popup( wait_message );
         }
     }
 }
 
-void reset_gameplay_wait_popup( game &g_inst )
+void reset_gameplay_wait_popup()
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-            port->reset_gameplay_wait_popup( g_inst );
+            port->reset_gameplay_wait_popup();
         }
     }
 }
 
-void show_gameplay_wait_overlay( game &g_inst, const std::string &wait_message )
+void show_gameplay_wait_overlay( const std::string &wait_message )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-            port->show_gameplay_wait_overlay( g_inst, wait_message );
+            port->show_gameplay_wait_overlay( wait_message );
         }
     }
 }
@@ -212,111 +212,80 @@ void show_auto_pickup_rule_matches_ui(
     }
 }
 
-game_frontend_windows *create_game_frontend_windows()
-{
-    if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-        return port->create_game_frontend_windows();
-    }
-    return nullptr;
-}
-
-void destroy_game_frontend_windows( game_frontend_windows *const win )
-{
-    if( win == nullptr ) {
-        return;
-    }
-    if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-        port->destroy_game_frontend_windows( win );
-    }
-}
-
 void draw_scent_map_on_terrain(
-    game &g_inst, const scent_map &scent, const int div,
+    const scent_map &scent, const int div,
     const ccb::protocol::world_coord &center )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-            port->draw_scent_map_on_terrain( g_inst, scent, div, center );
+            port->draw_scent_map_on_terrain( scent, div, center );
         }
     }
 }
 
 void draw_terrain_printz(
-    game &g_inst, const ScreenPos2D &p, const ColorAttrView &fg,
+    const ScreenPos2D &p, const ColorAttrView &fg,
     const std::string &text )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-            port->draw_terrain_printz( g_inst, p, fg, text );
+            port->draw_terrain_printz( p, fg, text );
         }
     }
 }
 
 void draw_terrain_putch(
-    game &g_inst, const ScreenPos2D &p, const ColorAttrView &fg, const int ch )
+    const ScreenPos2D &p, const ColorAttrView &fg, const int ch )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-            port->draw_terrain_putch( g_inst, p, fg, ch );
+            port->draw_terrain_putch( p, fg, ch );
         }
     }
 }
 
 void draw_terrain_putch(
-    game &g_inst, const ScreenPos2D &p, const ColorAttrView &fg,
+    const ScreenPos2D &p, const ColorAttrView &fg,
     const std::string &ch )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-            port->draw_terrain_putch( g_inst, p, fg, ch );
+            port->draw_terrain_putch( p, fg, ch );
         }
     }
 }
 
 void draw_terrain_creature_2d(
-    game &g_inst, const Creature &critter, const ScreenPos2D &origin,
+    const Creature &critter, const ScreenPos2D &origin,
     const bool inverted )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-            port->draw_terrain_creature_2d( g_inst, critter, origin, inverted );
+            port->draw_terrain_creature_2d( critter, origin, inverted );
         }
     }
 }
 
 void draw_terrain_creature_3d(
-    game &g_inst, const Creature &critter, const ccb::protocol::world_coord &origin,
+    const Creature &critter, const ccb::protocol::world_coord &origin,
     const bool inverted )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-            port->draw_terrain_creature_3d( g_inst, critter, origin, inverted );
+            port->draw_terrain_creature_3d( critter, origin, inverted );
         }
     }
 }
 
 void draw_terrain_highlight_tile(
-    game &g_inst, const map &here, const ccb::protocol::world_coord &p,
+    const map &here, const ccb::protocol::world_coord &p,
     const std::optional<ccb::protocol::world_coord> &center )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-            port->draw_terrain_highlight_tile( g_inst, here, p, center );
+            port->draw_terrain_highlight_tile( here, p, center );
         }
     }
-}
-
-std::optional<ccb::protocol::world_coord> get_terrain_mouse_coordinates(
-    const game &g_inst, const input_context &ctxt, const ScreenPos2D &offset,
-    const bool center_cursor )
-{
-    if( active_scripted_prompt_driver() != nullptr ) {
-        return std::nullopt;
-    }
-    if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-        return port->get_terrain_mouse_coordinates( g_inst, ctxt, offset, center_cursor );
-    }
-    return std::nullopt;
 }
 
 } // namespace ccb::sim::prompts

@@ -25,13 +25,6 @@ class item_location {
     public:
         int tag = 0;
 };
-class game {};
-class input_context
-{
-    public:
-        std::string cat = "DEFAULTMODE";
-        int timeout_ms = 0;
-};
 class known_magic {};
 class spell {};
 class aim_activity_actor {};
@@ -44,30 +37,13 @@ class help {};
 class end_screen_data {};
 class safemode {};
 class color_manager {};
-class options_manager {};
-class worldfactory {};
 class live_view {};
-class widget {};
-class uistatedata {};
-class JsonOut {};
-class JsonObject {};
-struct WORLD {};
-struct bodygraph_part {};
-struct const_dialogue {};
-struct mutation_branch {};
 struct dialogue {};
-struct dialogue_window {
-    bool is_computer = false;
-};
 struct talk_topic {
     std::string id;
 };
 struct view_action {
     int code = 0;
-};
-struct computer_terminal_window {
-    int w = 80;
-    int h = 25;
 };
 struct weather_printable {};
 struct input_event {};
@@ -113,44 +89,54 @@ class MockSessionPromptPort final : public sp::ISessionPromptPort
         int calls = 0;
         std::string last_option_cycled;
         spell dummy_spell;
-        computer_terminal_window *last_term = nullptr;
+        int last_timeout_ms = 0;
+        bool last_deathcam = false;
+        bool last_dialogue_computer = false;
 
-        std::shared_ptr<input_context> create_turn_input_context(
-            const bool deathcam_mode ) override {
+        sp::TurnInputSessionId open_turn_input_session( const bool deathcam_mode ) override {
             ++calls;
-            auto ctx = std::make_shared<input_context>();
-            ctx->cat = deathcam_mode ? "DEATHCAM" : "DEFAULTMODE";
-            return ctx;
+            last_deathcam = deathcam_mode;
+            return deathcam_mode ? 2 : 1;
         }
-        void set_turn_input_timeout( input_context &ctxt, const int timeout_ms ) override {
+        void close_turn_input_session( const sp::TurnInputSessionId /*session_id*/ ) override {
             ++calls;
-            ctxt.timeout_ms = timeout_ms;
         }
-        void reset_turn_input_timeout( input_context &ctxt ) override {
+        std::string poll_turn_input_action(
+            const sp::TurnInputSessionId /*session_id*/, const int /*timeout_ms*/ ) override {
             ++calls;
-            ctxt.timeout_ms = -1;
+            return "QUIT";
         }
-        std::string get_turn_input_category( input_context &ctxt ) override {
+        void set_turn_input_timeout(
+            const sp::TurnInputSessionId /*session_id*/, const int timeout_ms ) override {
             ++calls;
-            return ctxt.cat;
+            last_timeout_ms = timeout_ms;
+        }
+        void reset_turn_input_timeout( const sp::TurnInputSessionId /*session_id*/ ) override {
+            ++calls;
+            last_timeout_ms = -1;
+        }
+        std::string get_turn_input_category( const sp::TurnInputSessionId session_id ) override {
+            ++calls;
+            return session_id == 2 ? "DEATHCAM" : "DEFAULTMODE";
         }
         std::string get_turn_input_desc(
-            input_context & /*ctxt*/, const std::string &action_id_str ) override {
+            const sp::TurnInputSessionId /*session_id*/,
+            const std::string &action_id_str ) override {
             ++calls;
             return "KEY_" + action_id_str;
         }
         action_id display_turn_keybindings_menu(
-            input_context & /*ctxt*/, const bool /*permit*/ ) override {
+            const sp::TurnInputSessionId /*session_id*/, const bool /*permit*/ ) override {
             ++calls;
             return ACTION_TEST_KB;
         }
         std::optional<world_coord> get_turn_terrain_mouse_coord(
-            const game & /*g_inst*/, const input_context & /*ctxt*/,
+            const sp::TurnInputSessionId /*session_id*/,
             const int x, const int y, const bool /*center*/ ) override {
             ++calls;
             return world_coord{ x + 1, y + 2, 0 };
         }
-        void log_turn_unknown_command( input_context & /*ctxt*/ ) override {
+        void log_turn_unknown_command( const sp::TurnInputSessionId /*session_id*/ ) override {
             ++calls;
         }
         std::optional<world_coord> get_active_gamepad_stick_delta() override {
@@ -212,27 +198,28 @@ class MockSessionPromptPort final : public sp::ISessionPromptPort
             dialogue & /*d*/, const sp::DialogueSessionUiConfig & /*cfg*/ ) override {
             ++calls;
         }
+        sp::DialogueSessionId open_dialogue_ui_session(
+            const sp::DialogueSessionUiConfig &cfg ) override {
+            ++calls;
+            last_dialogue_computer = cfg.is_computer;
+            return 7;
+        }
+        void close_dialogue_ui_session( const sp::DialogueSessionId /*session_id*/ ) override {
+            ++calls;
+        }
         void run_dialogue_opt_into(
-            dialogue & /*d*/, dialogue_window & /*d_win*/,
+            dialogue & /*d*/, const sp::DialogueSessionId /*session_id*/,
             const talk_topic & /*topic*/, talk_topic &out_next ) override {
             ++calls;
             out_next.id = "TALK_MOCK";
         }
-        std::shared_ptr<dialogue_window> create_mp_dialogue_window(
-            const bool is_computer, const bool /*is_not_conversation*/,
-            const std::string & /*remote_name*/ ) override {
-            ++calls;
-            auto win = std::make_shared<dialogue_window>();
-            win->is_computer = is_computer;
-            return win;
-        }
-        void update_mp_dialogue_window(
-            std::shared_ptr<dialogue_window> & /*ui*/, const bool /*reset*/,
+        void update_mp_dialogue_session(
+            const sp::DialogueSessionId /*session_id*/, const bool /*reset*/,
             const cata_mp::dialogue_view_prompt & /*prompt*/ ) override {
             ++calls;
         }
         void query_mp_client_dialogue_prompt(
-            dialogue_window & /*d_win*/,
+            const sp::DialogueSessionId /*session_id*/,
             const cata_mp::dialogue_view_prompt & /*prompt*/ ) override {
             ++calls;
         }
@@ -328,13 +315,11 @@ class MockSessionPromptPort final : public sp::ISessionPromptPort
         void show_panel_adm_ui() override {
             ++calls;
         }
-        std::string show_options_ui(
-            options_manager & /*mgr*/, bool, bool, bool ) override {
+        std::string show_options_ui( bool, bool, bool ) override {
             ++calls;
             return "OPTION_SAVED";
         }
-        void show_active_world_mods_ui(
-            worldfactory & /*wf*/, const std::vector<std::string> & /*mods*/ ) override {
+        void show_active_world_mods_ui( const std::vector<std::string> & /*mods*/ ) override {
             ++calls;
         }
         void show_debug_menu() override {
@@ -362,7 +347,6 @@ class MockViewportPresentationPort final : public ss::IViewportPresentationPort
     public:
         int zoom = 32;
         int draw_calls = 0;
-        computer_terminal_window term_win;
 
         void invalidate_main_ui() override {
             ++draw_calls;
@@ -521,21 +505,27 @@ class MockViewportPresentationPort final : public ss::IViewportPresentationPort
                 static_cast<std::uint8_t>( col.color_pair_index ), 128, 64, 255
             };
         }
-        computer_terminal_window *create_computer_terminal_window() override {
-            return &term_win;
+        ss::ComputerTerminalSessionId open_computer_terminal_session() override {
+            ++draw_calls;
+            return 11;
         }
-        void destroy_computer_terminal_window( computer_terminal_window * ) override {
+        void close_computer_terminal_session( const ss::ComputerTerminalSessionId ) override {
             ++draw_calls;
         }
-        int computer_terminal_window_width( const computer_terminal_window *win ) override {
-            return win != nullptr ? win->w : 0;
+        ss::TerminalDims2D computer_terminal_session_dims(
+            const ss::ComputerTerminalSessionId ) override {
+            return ss::TerminalDims2D{ 80, 25 };
         }
-        int computer_terminal_window_height( const computer_terminal_window *win ) override {
-            return win != nullptr ? win->h : 0;
-        }
-        void refresh_computer_terminal_window(
-            computer_terminal_window *, int, int,
+        void refresh_computer_terminal_session(
+            const ss::ComputerTerminalSessionId, int, int,
             const std::vector<std::pair<int, std::string>> & ) override {
+            ++draw_calls;
+        }
+        ss::FrontendWindowsHandleId open_frontend_windows() override {
+            ++draw_calls;
+            return 22;
+        }
+        void close_frontend_windows( const ss::FrontendWindowsHandleId ) override {
             ++draw_calls;
         }
         void sync_music_volume() override {
@@ -569,16 +559,15 @@ void test_session_port_unregistered_and_scripted()
     CHECK( sp::session_prompt_port() == nullptr );
     CHECK( !sp::has_interactive_prompt_ports() );
 
-    game g_inst;
-    input_context ctx;
-    CHECK( sp::create_turn_input_context( false ) == nullptr );
-    sp::set_turn_input_timeout( ctx, 50 );
-    sp::reset_turn_input_timeout( ctx );
-    CHECK( sp::get_turn_input_category( ctx ).empty() );
-    CHECK( sp::get_turn_input_desc( ctx, "QUIT" ).empty() );
-    CHECK( sp::display_turn_keybindings_menu( ctx ) == ACTION_TEST_NONE );
-    CHECK( !sp::get_turn_terrain_mouse_coord( g_inst, ctx, 0, 0 ).has_value() );
-    sp::log_turn_unknown_command( ctx );
+    CHECK( sp::open_turn_input_session( false ) == 0 );
+    CHECK( sp::poll_turn_input_action( 0, 50 ) == "TIMEOUT" );
+    sp::set_turn_input_timeout( 0, 50 );
+    sp::reset_turn_input_timeout( 0 );
+    CHECK( sp::get_turn_input_category( 0 ).empty() );
+    CHECK( sp::get_turn_input_desc( 0, "QUIT" ).empty() );
+    CHECK( sp::display_turn_keybindings_menu( 0 ) == ACTION_TEST_NONE );
+    CHECK( !sp::get_turn_terrain_mouse_coord( 0, 0, 0 ).has_value() );
+    sp::log_turn_unknown_command( 0 );
     CHECK( !sp::get_active_gamepad_stick_delta().has_value() );
     CHECK( sp::poll_default_mode_action( 50 ) == "TIMEOUT" );
     CHECK( sp::display_keybindings_menu() == ACTION_TEST_NONE );
@@ -590,7 +579,7 @@ void test_session_port_unregistered_and_scripted()
     lres.position_bub = world_coord{ 1, 2, 3 };
     sp::look_around_ext_into( lreq, lres );
     CHECK( !lres.position_bub.has_value() && !lres.peek_action.has_value() );
-    CHECK( sp::create_mp_dialogue_window( true, false, "" ) == nullptr );
+    CHECK( sp::open_dialogue_ui_session( sp::DialogueSessionUiConfig{ true, false, "" } ) == 0 );
 
     known_magic km;
     avatar av;
@@ -600,8 +589,7 @@ void test_session_port_unregistered_and_scripted()
     int score = 0;
     CHECK( !sp::play_videogame_ui( "snake", gdata, score ) );
     CHECK( !sp::show_medical_menu( av ) );
-    options_manager opts;
-    CHECK( sp::show_options_ui( opts ).empty() );
+    CHECK( sp::show_options_ui().empty() );
 
     sp::ScriptedPromptQueueDriver driver;
     driver.enqueue_decision( sp::ScriptedPromptDecision{ false, true, false } );
@@ -627,18 +615,19 @@ void test_session_port_dispatch_and_reset()
     CHECK( sp::session_prompt_port() == &mock );
     CHECK( sp::has_interactive_prompt_ports() );
 
-    game g_inst;
-    auto dctx = sp::create_turn_input_context( true );
-    CHECK( dctx != nullptr && sp::get_turn_input_category( *dctx ) == "DEATHCAM" );
-    sp::set_turn_input_timeout( *dctx, 30 );
-    CHECK( dctx->timeout_ms == 30 );
-    sp::reset_turn_input_timeout( *dctx );
-    CHECK( dctx->timeout_ms == -1 );
-    CHECK( sp::get_turn_input_desc( *dctx, "QUIT" ) == "KEY_QUIT" );
-    CHECK( sp::display_turn_keybindings_menu( *dctx, true ) == ACTION_TEST_KB );
-    const auto mpos = sp::get_turn_terrain_mouse_coord( g_inst, *dctx, 2, 3, true );
+    const sp::TurnInputSessionId dctx = sp::open_turn_input_session( true );
+    CHECK( dctx == 2 && sp::get_turn_input_category( dctx ) == "DEATHCAM" );
+    CHECK( sp::poll_turn_input_action( dctx, 30 ) == "QUIT" );
+    sp::set_turn_input_timeout( dctx, 30 );
+    CHECK( mock.last_timeout_ms == 30 );
+    sp::reset_turn_input_timeout( dctx );
+    CHECK( mock.last_timeout_ms == -1 );
+    CHECK( sp::get_turn_input_desc( dctx, "QUIT" ) == "KEY_QUIT" );
+    CHECK( sp::display_turn_keybindings_menu( dctx, true ) == ACTION_TEST_KB );
+    const auto mpos = sp::get_turn_terrain_mouse_coord( dctx, 2, 3, true );
     CHECK( mpos.has_value() && mpos->x == 3 && mpos->y == 5 );
-    sp::log_turn_unknown_command( *dctx );
+    sp::log_turn_unknown_command( dctx );
+    sp::close_turn_input_session( dctx );
     const auto gpad = sp::get_active_gamepad_stick_delta();
     CHECK( gpad.has_value() && gpad->x == 1 );
     CHECK( sp::poll_default_mode_action( 30 ) == "pause" );
@@ -662,13 +651,17 @@ void test_session_port_dispatch_and_reset()
     CHECK( lres.position_bub.has_value() && lres.position_bub->x == 9 );
     CHECK( vsel.has_value() && vsel->code == 5 );
 
-    auto dwin = sp::create_mp_dialogue_window( true, false, "guest" );
-    CHECK( dwin != nullptr && dwin->is_computer );
+    const sp::DialogueSessionId dwin =
+        sp::open_dialogue_ui_session( sp::DialogueSessionUiConfig{ true, false, "guest" } );
+    CHECK( dwin == 7 && mock.last_dialogue_computer );
+    sp::close_dialogue_ui_session( dwin );
     avatar av;
     const auto style = sp::query_martial_style_choice_dto( av );
     CHECK( style.has_value() && style->style_id == "style_crane" );
     const auto tp = sp::choose_teleport_location( { { world_coord{ 50, 60, 0 }, "Base" } } );
     CHECK( tp.has_value() && tp->x == 50 && tp->y == 60 );
+    CHECK( sp::show_options_ui() == "OPTION_SAVED" );
+    sp::show_active_world_mods_ui( { "dda" } );
     sp::cycle_option_next_by_name( "AUTO_FEATURES" );
     CHECK( mock.last_option_cycled == "AUTO_FEATURES" );
     CHECK( mock.calls >= 15 );
@@ -686,9 +679,10 @@ void test_presentation_and_runtime_bridge_ports()
     CHECK( ss::legacy_runtime_bridge_port() == nullptr );
     CHECK( ss::get_zoom() == 16 );
     CHECK( !ss::is_tileset_isometric() );
-    CHECK( ss::create_computer_terminal_window() == nullptr );
-    CHECK( ss::computer_terminal_window_width( nullptr ) == 78 );
-    CHECK( ss::computer_terminal_window_height( nullptr ) == 22 );
+    CHECK( ss::open_computer_terminal_session() == 0 );
+    CHECK( ss::computer_terminal_session_dims( 0 ).width == 78 );
+    CHECK( ss::computer_terminal_session_dims( 0 ).height == 22 );
+    CHECK( ss::open_frontend_windows() == 0 );
     ss::sync_music_volume();
     CHECK( ss::android_get_jni_env() == nullptr );
     CHECK( ss::android_get_activity() == nullptr );
@@ -702,12 +696,16 @@ void test_presentation_and_runtime_bridge_ports()
     CHECK( ss::is_tileset_isometric() );
     const ss::RgbaColor4 rgba = ss::curses_color_to_rgba( ss::PresentationColorAttr{ 12, true, false } );
     CHECK( rgba.r == 12 && rgba.g == 128 );
-    computer_terminal_window *term = ss::create_computer_terminal_window();
-    CHECK( ss::computer_terminal_window_width( term ) == 80 );
-    CHECK( ss::computer_terminal_window_height( term ) == 25 );
-    ss::destroy_computer_terminal_window( term );
+    const ss::ComputerTerminalSessionId term_id = ss::open_computer_terminal_session();
+    CHECK( term_id == 11 );
+    CHECK( ss::computer_terminal_session_dims( term_id ).width == 80 );
+    CHECK( ss::computer_terminal_session_dims( term_id ).height == 25 );
+    ss::close_computer_terminal_session( term_id );
+    const ss::FrontendWindowsHandleId fwin = ss::open_frontend_windows();
+    CHECK( fwin == 22 );
+    ss::close_frontend_windows( fwin );
     ss::sync_music_volume();
-    CHECK( vp.draw_calls >= 2 );
+    CHECK( vp.draw_calls >= 5 );
     ss::register_viewport_presentation_port( nullptr );
     CHECK( ss::viewport_presentation_port() == nullptr );
 

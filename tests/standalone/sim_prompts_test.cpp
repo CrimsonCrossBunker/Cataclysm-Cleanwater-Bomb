@@ -13,7 +13,6 @@
 class Character {};
 class item {};
 class vehicle {};
-struct computer_terminal_window {};
 
 namespace
 {
@@ -241,9 +240,9 @@ class MockGameplayBridgePort final : public IGameplayBridgePort
         int autodrive_calls = 0;
         int dims_calls = 0;
 
-        void show_gameplay_progress_popup( game & /*g*/, const std::string & /*msg*/ ) override {}
-        void reset_gameplay_wait_popup( game & /*g*/ ) override {}
-        void show_gameplay_wait_overlay( game & /*g*/, const std::string & /*msg*/ ) override {}
+        void show_gameplay_progress_popup( const std::string & /*msg*/ ) override {}
+        void reset_gameplay_wait_popup() override {}
+        void show_gameplay_wait_overlay( const std::string & /*msg*/ ) override {}
         bool is_imgui_clear_pending() override {
             return false;
         }
@@ -289,42 +288,34 @@ class MockGameplayBridgePort final : public IGameplayBridgePort
             return std::make_unique<MockUiGuardHandle>( guard_balance );
         }
         std::unique_ptr<IScopedUiGuardHandle> make_computer_terminal_ui(
-            computer_terminal_window & /*win*/, std::function<void()> on_redraw ) override {
+            const ComputerTerminalSessionId /*session_id*/,
+            std::function<void()> on_redraw ) override {
             if( on_redraw ) {
                 on_redraw();
             }
             return std::make_unique<MockUiGuardHandle>( guard_balance );
         }
-        game_frontend_windows *create_game_frontend_windows() override {
-            return nullptr;
-        }
-        void destroy_game_frontend_windows( game_frontend_windows * /*win*/ ) override {}
         void draw_scent_map_on_terrain(
-            game & /*g*/, const scent_map & /*s*/, const int /*div*/,
+            const scent_map & /*s*/, const int /*div*/,
             const world_coord & /*c*/ ) override {}
         void draw_terrain_printz(
-            game & /*g*/, const ScreenPos2D & /*p*/, const ColorAttrView & /*fg*/,
+            const ScreenPos2D & /*p*/, const ColorAttrView & /*fg*/,
             const std::string & /*t*/ ) override {}
         void draw_terrain_putch(
-            game & /*g*/, const ScreenPos2D & /*p*/, const ColorAttrView & /*fg*/,
+            const ScreenPos2D & /*p*/, const ColorAttrView & /*fg*/,
             const int /*ch*/ ) override {}
         void draw_terrain_putch(
-            game & /*g*/, const ScreenPos2D & /*p*/, const ColorAttrView & /*fg*/,
+            const ScreenPos2D & /*p*/, const ColorAttrView & /*fg*/,
             const std::string & /*ch*/ ) override {}
         void draw_terrain_creature_2d(
-            game & /*g*/, const Creature & /*c*/, const ScreenPos2D & /*o*/,
+            const Creature & /*c*/, const ScreenPos2D & /*o*/,
             const bool /*inv*/ ) override {}
         void draw_terrain_creature_3d(
-            game & /*g*/, const Creature & /*c*/, const world_coord & /*o*/,
+            const Creature & /*c*/, const world_coord & /*o*/,
             const bool /*inv*/ ) override {}
         void draw_terrain_highlight_tile(
-            game & /*g*/, const map & /*h*/, const world_coord & /*p*/,
+            const map & /*h*/, const world_coord & /*p*/,
             const std::optional<world_coord> & /*c*/ ) override {}
-        std::optional<world_coord> get_terrain_mouse_coordinates(
-            const game & /*g*/, const input_context & /*ctxt*/, const ScreenPos2D & /*off*/,
-            const bool /*center*/ ) override {
-            return std::nullopt;
-        }
 };
 
 class MockCampMissionPromptPort final : public ICampMissionPromptPort
@@ -659,8 +650,8 @@ class MockVehicleMapPromptPort final : public IVehicleMapPromptPort
             lo = 20;
             hi = 80;
         }
-        bool query_veh_menu( veh_menu & /*m*/ ) override {
-            return true;
+        VehMenuPromptResult choose_veh_menu_index( const VehMenuPromptSpec & /*spec*/ ) override {
+            return VehMenuPromptResult{ 0, 0 };
         }
         VehicleTileDecorationInfo query_vehicle_tile_decoration(
             const vehicle & /*v*/, world_coord ) override {
@@ -887,7 +878,6 @@ void test_non_interactive_defaults()
     CHECK( !has_gameplay_pixel_minimap() );
     CHECK( !has_curses_screen_bridge() );
     CHECK( !supports_256_colors_bridge() );
-    CHECK( create_game_frontend_windows() == nullptr );
     CHECK( autodrive_overlay_color_code( AutodriveOverlayColor::red ) == 0 );
     CHECK( select_camp_option_by_id( { { "rec_a", "Recipe A" } }, "Build" ).empty() );
     CHECK( !companion_choose_by_skills( {}, false ).has_value() );
@@ -900,8 +890,7 @@ void test_non_interactive_defaults()
     CHECK( !canvas_ui_available() );
     {
         ScopedMainUiBridge main_guard;
-        computer_terminal_window dummy_term;
-        ScopedComputerTerminalUi term_guard( dummy_term, []() {} );
+        ScopedComputerTerminalUi term_guard( 0, []() {} );
     }
 
     item dummy_item_a;
@@ -1105,8 +1094,7 @@ void test_extended_ports_scripted_and_mock()
     bool redrawn = false;
     {
         ScopedMainUiBridge main_guard;
-        computer_terminal_window dummy_term;
-        ScopedComputerTerminalUi term_guard( dummy_term, [&redrawn]() {
+        ScopedComputerTerminalUi term_guard( 1, [&redrawn]() {
             redrawn = true;
         } );
         CHECK( mock_bridge.guard_balance == 2 );

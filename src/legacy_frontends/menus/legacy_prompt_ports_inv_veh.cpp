@@ -516,8 +516,9 @@ class LegacyVehicleMapPromptPort final : public sp::IVehicleMapPromptPort
             smart_controller_ui( smart_controller_settings( enabled, battery_lo, battery_hi ) )
                 .control();
         }
-        bool query_veh_menu( veh_menu &menu ) override {
-            return menu.query();
+        sp::VehMenuPromptResult choose_veh_menu_index(
+            const sp::VehMenuPromptSpec &spec ) override {
+            return run_veh_menu_uilist( spec );
         }
         sp::VehicleTileDecorationInfo query_vehicle_tile_decoration(
             const vehicle &veh, const world_coord mount_rel ) override {

@@ -91,8 +91,12 @@ void verify_non_popup_defaults_without_frontends()
     const ccb::sim::session::RgbaColor4 rgba =
         ccb::sim::session::curses_color_to_rgba( { 0, false, false } );
     assert( rgba.a == 255 );
-    assert( ccb::sim::session::computer_terminal_window_width( nullptr ) == 78 );
-    assert( ccb::sim::session::computer_terminal_window_height( nullptr ) == 22 );
+    assert( ccb::sim::session::open_computer_terminal_session() == 0 );
+    assert( ccb::sim::session::computer_terminal_session_dims( 0 ).width == 78 );
+    assert( ccb::sim::session::computer_terminal_session_dims( 0 ).height == 22 );
+    assert( ccb::sim::session::open_frontend_windows() == 0 );
+    assert( ccb::sim::prompts::open_turn_input_session( false ) == 0 );
+    assert( ccb::sim::prompts::open_dialogue_ui_session( {} ) == 0 );
 
     // Unregistered platform runtime bridge defaults: non-blocking safe fallbacks.
     ccb::sim::session::sync_music_volume();

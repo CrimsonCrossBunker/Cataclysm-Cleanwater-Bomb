@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -78,61 +79,103 @@ world_coord to_wc( const PointT &pt )
 class LegacySessionPromptPort final : public sp::ISessionPromptPort
 {
     public:
-        std::shared_ptr<input_context> create_turn_input_context(
-            const bool deathcam_mode ) override {
+        sp::TurnInputSessionId open_turn_input_session( const bool deathcam_mode ) override {
+            std::shared_ptr<input_context> ctxt;
             if( deathcam_mode ) {
-                auto ctxt = std::make_shared<input_context>(
-                                "DEFAULTMODE", keyboard_mode::keycode );
+                ctxt = std::make_shared<input_context>(
+                           "DEFAULTMODE", keyboard_mode::keycode );
                 ctxt->set_iso( true );
                 ccb::internal::combat_split::register_deathcam_actions( *ctxt );
-                return ctxt;
+            } else {
+                ctxt = std::make_shared<input_context>( get_default_mode_input_context() );
             }
-            return std::make_shared<input_context>( get_default_mode_input_context() );
+            const sp::TurnInputSessionId id = next_turn_input_id_++;
+            turn_inputs_.emplace( id, std::move( ctxt ) );
+            return id;
         }
 
-        void set_turn_input_timeout( input_context &ctxt, const int timeout_ms ) override {
-            ctxt.set_timeout( timeout_ms );
+        void close_turn_input_session( const sp::TurnInputSessionId session_id ) override {
+            turn_inputs_.erase( session_id );
         }
 
-        void reset_turn_input_timeout( input_context &ctxt ) override {
-            ctxt.reset_timeout();
+        std::string poll_turn_input_action(
+            const sp::TurnInputSessionId session_id, const int timeout_ms ) override {
+            const auto it = turn_inputs_.find( session_id );
+            if( it == turn_inputs_.end() || !it->second ) {
+                return "TIMEOUT";
+            }
+            return timeout_ms < 0
+                   ? it->second->handle_input()
+                   : it->second->handle_input( timeout_ms );
         }
 
-        std::string get_turn_input_category( input_context &ctxt ) override {
+        void set_turn_input_timeout(
+            const sp::TurnInputSessionId session_id, const int timeout_ms ) override {
+            const auto it = turn_inputs_.find( session_id );
+            if( it != turn_inputs_.end() && it->second ) {
+                it->second->set_timeout( timeout_ms );
+            }
+        }
+
+        void reset_turn_input_timeout( const sp::TurnInputSessionId session_id ) override {
+            const auto it = turn_inputs_.find( session_id );
+            if( it != turn_inputs_.end() && it->second ) {
+                it->second->reset_timeout();
+            }
+        }
+
+        std::string get_turn_input_category( const sp::TurnInputSessionId session_id ) override {
 #if defined(__ANDROID__)
-            return ctxt.get_category();
+            const auto it = turn_inputs_.find( session_id );
+            if( it != turn_inputs_.end() && it->second ) {
+                return it->second->get_category();
+            }
 #else
-            ( void )ctxt;
-            return {};
+            ( void )session_id;
 #endif
+            return {};
         }
 
         std::string get_turn_input_desc(
-            input_context &ctxt, const std::string &action_id_str ) override {
-            return ctxt.get_desc( action_id_str );
+            const sp::TurnInputSessionId session_id, const std::string &action_id_str ) override {
+            const auto it = turn_inputs_.find( session_id );
+            if( it != turn_inputs_.end() && it->second ) {
+                return it->second->get_desc( action_id_str );
+            }
+            return {};
         }
 
         action_id display_turn_keybindings_menu(
-            input_context &ctxt, const bool permit_execute_action ) override {
-            return ctxt.display_menu( permit_execute_action );
+            const sp::TurnInputSessionId session_id, const bool permit_execute_action ) override {
+            const auto it = turn_inputs_.find( session_id );
+            if( it != turn_inputs_.end() && it->second ) {
+                return it->second->display_menu( permit_execute_action );
+            }
+            return ACTION_NULL;
         }
 
         std::optional<world_coord> get_turn_terrain_mouse_coord(
-            const game &g_inst,
-            const input_context &ctxt,
+            const sp::TurnInputSessionId session_id,
             const int offset_x,
             const int offset_y,
             const bool center_cursor ) override {
+            const auto it = turn_inputs_.find( session_id );
+            if( g == nullptr || it == turn_inputs_.end() || !it->second ) {
+                return std::nullopt;
+            }
             const std::optional<tripoint_bub_ms> res = get_terrain_mouse_coordinates(
-                        g_inst, ctxt, point( offset_x, offset_y ), center_cursor );
+                        *g, *it->second, point( offset_x, offset_y ), center_cursor );
             if( !res.has_value() ) {
                 return std::nullopt;
             }
             return to_wc( *res );
         }
 
-        void log_turn_unknown_command( input_context &ctxt ) override {
-            ccb::internal::combat_split::log_unknown_command( ctxt );
+        void log_turn_unknown_command( const sp::TurnInputSessionId session_id ) override {
+            const auto it = turn_inputs_.find( session_id );
+            if( it != turn_inputs_.end() && it->second ) {
+                ccb::internal::combat_split::log_unknown_command( *it->second );
+            }
         }
 
         std::optional<world_coord> get_active_gamepad_stick_delta() override {
@@ -286,33 +329,47 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
             }
         }
 
+        sp::DialogueSessionId open_dialogue_ui_session(
+            const sp::DialogueSessionUiConfig &cfg ) override {
+            return register_legacy_dialogue_window(
+                       ccb::internal::mp_split::create_owned_dialogue_window(
+                           cfg.is_computer, cfg.is_not_conversation, cfg.remote_name ) );
+        }
+
+        void close_dialogue_ui_session( const sp::DialogueSessionId session_id ) override {
+            release_legacy_dialogue_window( session_id );
+        }
+
         void run_dialogue_opt_into(
             dialogue &d,
-            dialogue_window &d_win,
+            const sp::DialogueSessionId session_id,
             const talk_topic &topic,
             talk_topic &out_next ) override {
-            out_next = d.opt( d_win, topic );
+            const std::shared_ptr<dialogue_window> &d_win =
+                lookup_legacy_dialogue_window( session_id );
+            if( d_win ) {
+                out_next = d.opt( *d_win, topic );
+            }
         }
 
-        std::shared_ptr<dialogue_window> create_mp_dialogue_window(
-            const bool is_computer,
-            const bool is_not_conversation,
-            const std::string &remote_name ) override {
-            return ccb::internal::mp_split::create_owned_dialogue_window(
-                       is_computer, is_not_conversation, remote_name );
-        }
-
-        void update_mp_dialogue_window(
-            std::shared_ptr<dialogue_window> &ui,
+        void update_mp_dialogue_session(
+            const sp::DialogueSessionId session_id,
             const bool reset,
             const cata_mp::dialogue_view_prompt &prompt ) override {
-            ccb::internal::mp_split::update_client_dialogue_window( ui, reset, prompt );
+            std::shared_ptr<dialogue_window> &ui = lookup_legacy_dialogue_window( session_id );
+            if( ui ) {
+                ccb::internal::mp_split::update_client_dialogue_window( ui, reset, prompt );
+            }
         }
 
         void query_mp_client_dialogue_prompt(
-            dialogue_window &d_win,
+            const sp::DialogueSessionId session_id,
             const cata_mp::dialogue_view_prompt &prompt ) override {
-            ccb::internal::mp_split::query_client_dialogue_prompt( d_win, prompt );
+            const std::shared_ptr<dialogue_window> &d_win =
+                lookup_legacy_dialogue_window( session_id );
+            if( d_win ) {
+                ccb::internal::mp_split::query_client_dialogue_prompt( *d_win, prompt );
+            }
         }
 
         spell *select_known_spell_ptr( known_magic &km, Character &guy ) override {
@@ -450,21 +507,22 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
         }
 
         std::string show_options_ui(
-            options_manager &mgr,
             const bool ingame,
             const bool world_options_only,
             const bool with_tabs ) override {
-            return mgr.show( ingame, world_options_only, with_tabs );
+            return get_options().show( ingame, world_options_only, with_tabs );
         }
 
-        void show_active_world_mods_ui(
-            worldfactory &wf, const std::vector<std::string> &mod_ids ) override {
+        void show_active_world_mods_ui( const std::vector<std::string> &mod_ids ) override {
+            if( !world_generator ) {
+                return;
+            }
             std::vector<mod_id> converted;
             converted.reserve( mod_ids.size() );
             for( const std::string &id : mod_ids ) {
                 converted.emplace_back( id );
             }
-            worldfactory_ui::show_active_world_mods( wf, converted );
+            worldfactory_ui::show_active_world_mods( *world_generator, converted );
         }
 
         void show_debug_menu() override {
@@ -521,6 +579,10 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
             }
             return true;
         }
+
+    private:
+        sp::TurnInputSessionId next_turn_input_id_ = 1;
+        std::unordered_map<sp::TurnInputSessionId, std::shared_ptr<input_context>> turn_inputs_;
 };
 
 LegacySessionPromptPort session_port_instance;

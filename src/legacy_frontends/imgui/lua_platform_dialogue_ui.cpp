@@ -245,20 +245,20 @@ class platform_canvas_window : public cataimgui::window
                 std::chrono::duration_cast<std::chrono::milliseconds>(
                     now - previous_ ).count();
             previous_ = now;
-            const auto frame = std::make_shared<platform_canvas_context>(
-                                   width_, height_, elapsed, std::min<std::int64_t>( delta, 250 ),
-                                   origin.x, origin.y, scale );
+            const canvas_frame_params params{
+                width_, height_, elapsed, std::min<std::int64_t>( delta, 250 ),
+                origin.x, origin.y, scale
+            };
             cataimgui::PushGuiFontScaled( scale );
             ImGui::PushClipRect( origin, ImVec2( origin.x + width_ * scale,
                                                  origin.y + height_ * scale ), true );
             const on_out_of_scope cleanup( [&]() {
-                frame->invalidate();
                 ImGui::PopClipRect();
                 cataimgui::PopGuiFontScaled();
             } );
             bool keep_open = true;
             std::string error;
-            on_frame_( frame, keep_open, error );
+            on_frame_( params, keep_open, error );
             if( !error.empty() ) {
                 error_ = std::move( error );
                 is_open = false;

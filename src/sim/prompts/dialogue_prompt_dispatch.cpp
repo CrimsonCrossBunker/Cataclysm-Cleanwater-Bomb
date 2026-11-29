@@ -206,20 +206,20 @@ std::optional<std::string> prompt_mp_text(
 }
 
 MpDialoguePromptResult run_mp_dialogue_prompt_ui(
-    dialogue_window &d_win,
+    const DialogueSessionId session_id,
     const std::string &speaker_name,
     const std::vector<MpDialoguePromptOption> &options,
     const std::function<bool()> &is_actor_dead,
     const std::function<bool( std::size_t )> &confirm_option_risk )
 {
-    if( active_scripted_prompt_driver() != nullptr ) {
+    if( session_id == 0 || active_scripted_prompt_driver() != nullptr ) {
         MpDialoguePromptResult res;
         res.cancelled = true;
         return res;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
         return port->run_mp_dialogue_prompt_ui(
-                   d_win, speaker_name, options, is_actor_dead, confirm_option_risk );
+                   session_id, speaker_name, options, is_actor_dead, confirm_option_risk );
     }
     MpDialoguePromptResult res;
     res.cancelled = true;

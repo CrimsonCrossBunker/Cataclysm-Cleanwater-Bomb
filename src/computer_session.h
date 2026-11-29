@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_COMPUTER_SESSION_H
 #define CATA_SRC_COMPUTER_SESSION_H
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
@@ -14,20 +15,20 @@
 class avatar;
 class Character;
 class map;
-struct computer_terminal_window;
 
 class computer_session
 {
     public:
         explicit computer_session( computer &comp );
+        ~computer_session();
 
         /** Handles player use of a computer */
         void use();
 
     private:
         computer &comp;
-        // Output window. This class assumes win's size does not change.
-        std::unique_ptr<computer_terminal_window, void ( * )( computer_terminal_window * )> win;
+        // Opaque terminal session id. This class assumes terminal size does not change.
+        std::uint64_t term_session_id_ = 0;
         const int left;
         const int top;
         const int width;

@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -661,10 +662,17 @@ class LegacyDialoguePromptPort final : public sp::IDialoguePromptPort
             return menus::prompt_mp_text( source, cfg );
         }
         sp::MpDialoguePromptResult run_mp_dialogue_prompt_ui(
-            dialogue_window &d_win, const std::string &speaker_name,
+            const sp::DialogueSessionId session_id, const std::string &speaker_name,
             const std::vector<sp::MpDialoguePromptOption> &options,
             const std::function<bool()> &is_actor_dead,
             const std::function<bool( std::size_t )> &confirm_option_risk ) override {
+            const std::shared_ptr<dialogue_window> &d_win =
+                lookup_legacy_dialogue_window( session_id );
+            if( !d_win ) {
+                sp::MpDialoguePromptResult cancelled;
+                cancelled.cancelled = true;
+                return cancelled;
+            }
             std::vector<mp_dialogue_prompt_option> legacy_opts;
             legacy_opts.reserve( options.size() );
             for( const sp::MpDialoguePromptOption &opt : options ) {
@@ -676,7 +684,7 @@ class LegacyDialoguePromptPort final : public sp::IDialoguePromptPort
                 legacy_opts.push_back( std::move( dst ) );
             }
             const mp_dialogue_prompt_result res = menus::run_mp_dialogue_prompt_ui(
-                    d_win, speaker_name, legacy_opts, is_actor_dead, confirm_option_risk );
+                    *d_win, speaker_name, legacy_opts, is_actor_dead, confirm_option_risk );
             sp::MpDialoguePromptResult out;
             out.cancelled = res.cancelled;
             out.selected_index = res.selected_index;
@@ -954,7 +962,36 @@ LegacyIexaminePromptPort iexamine_port_instance;
 LegacyDialoguePromptPort dialogue_port_instance;
 LegacyGameplayPromptPort gameplay_port_instance;
 
+std::uint64_t next_dialogue_session_id = 1;
+std::unordered_map<std::uint64_t, std::shared_ptr<dialogue_window>> dialogue_window_sessions;
+
 } // namespace
+
+std::uint64_t register_legacy_dialogue_window( std::shared_ptr<dialogue_window> win )
+{
+    if( !win ) {
+        return 0;
+    }
+    const std::uint64_t id = next_dialogue_session_id++;
+    dialogue_window_sessions.emplace( id, std::move( win ) );
+    return id;
+}
+
+std::shared_ptr<dialogue_window> &lookup_legacy_dialogue_window( const std::uint64_t session_id )
+{
+    static std::shared_ptr<dialogue_window> empty_win;
+    auto it = dialogue_window_sessions.find( session_id );
+    if( it == dialogue_window_sessions.end() ) {
+        empty_win.reset();
+        return empty_win;
+    }
+    return it->second;
+}
+
+void release_legacy_dialogue_window( const std::uint64_t session_id )
+{
+    dialogue_window_sessions.erase( session_id );
+}
 
 void register_legacy_prompt_ports() noexcept
 {

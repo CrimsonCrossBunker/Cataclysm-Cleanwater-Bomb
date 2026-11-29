@@ -27,7 +27,7 @@ namespace ccb::sim
 {
 
 /**
- * Pure L1 headless session kernel coordinating controller authority, prompt gating,
+ * Pure L1 non-interactive session kernel coordinating controller authority, prompt gating,
  * play command dispatch ports, Zeus world editing, inspection, and bounded UI/event state.
  */
 class sim_session

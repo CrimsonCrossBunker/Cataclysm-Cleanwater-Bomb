@@ -370,7 +370,7 @@ std::string prompt_cancel_activity_or_ignore(
             { 3, "IGNORE", "Ignore" }
         };
         const int chosen = detail::try_scripted_choose_menu(
-                               "game::cancel_activity_or_ignore_query", cfg, opts ).value_or( 1 );
+                               "gameplay::cancel_activity_or_ignore_query", cfg, opts ).value_or( 1 );
         if( chosen == 0 ) {
             return "YES";
         }
@@ -399,7 +399,7 @@ void prompt_portal_storm_ack( const std::string &text )
             { 1, "YES1", "Yes" },
             { 2, "YES2", "Yes" }
         };
-        ( void )detail::try_scripted_choose_menu( "game::portal_storm_query", cfg, opts );
+        ( void )detail::try_scripted_choose_menu( "gameplay::portal_storm_query", cfg, opts );
         return;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {

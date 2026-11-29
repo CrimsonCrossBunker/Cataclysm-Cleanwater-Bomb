@@ -55,6 +55,7 @@
 #include "point.h"
 #include "ret_val.h"
 #include "rng.h"
+#include "sim/prompts/gameplay_bridge_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sounds.h"
 #include "string_formatter.h"
@@ -142,27 +143,24 @@ static const ter_str_id ter_t_water_pool( "t_water_pool" );
 static const trap_str_id tr_portal( "tr_portal" );
 
 computer_session::computer_session( computer &comp ) : comp( comp ),
-    win( ccb::sim::session::create_computer_terminal_window(),
-         &ccb::sim::session::destroy_computer_terminal_window ),
+    term_session_id_( ccb::sim::session::open_computer_terminal_session() ),
     left( 1 ), top( 1 ),
-    width( ccb::sim::session::computer_terminal_window_width( win.get() ) ),
-    height( ccb::sim::session::computer_terminal_window_height( win.get() ) )
-{
-}
+    width( ccb::sim::session::computer_terminal_session_dims( term_session_id_ ).width ),
+    height( ccb::sim::session::computer_terminal_session_dims( term_session_id_ ).height ) {}
+
+computer_session::~computer_session() { ccb::sim::session::close_computer_terminal_session( term_session_id_ ); }
 
 void computer_session::refresh()
 {
-    ccb::sim::session::refresh_computer_terminal_window( win.get(), left, top, lines );
+    ccb::sim::session::refresh_computer_terminal_session( term_session_id_, left, top, lines );
 }
 
 void computer_session::use()
 {
-    std::unique_ptr<ccb::legacy_frontends::menus::scoped_computer_terminal_ui> ui_guard;
-    if( win ) {
-        ui_guard = std::make_unique<ccb::legacy_frontends::menus::scoped_computer_terminal_ui>(
-            *win, [this]() {
-                refresh();
-            } );
+    std::unique_ptr<ccb::sim::prompts::ScopedComputerTerminalUi> ui_guard;
+    if( term_session_id_ != 0 ) {
+        ui_guard = std::make_unique<ccb::sim::prompts::ScopedComputerTerminalUi>(
+            term_session_id_, [this]() { refresh(); } );
     }
 
     map &here = get_map();

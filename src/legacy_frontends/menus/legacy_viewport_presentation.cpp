@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -461,31 +462,89 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             return ss::RgbaColor4{ 255, 255, 255, 255 };
 #endif
         }
-        computer_terminal_window *create_computer_terminal_window() override {
-            return menus::create_computer_terminal_window();
+        ~LegacyViewportPresentationAdapter() override {
+            for( const auto &entry : term_windows_ ) {
+                menus::destroy_computer_terminal_window( entry.second );
+            }
+            for( const auto &entry : frontend_windows_ ) {
+                menus::destroy_game_frontend_windows( entry.second );
+            }
         }
-        void destroy_computer_terminal_window( computer_terminal_window *const win ) override {
-            menus::destroy_computer_terminal_window( win );
+
+        computer_terminal_window *find_terminal_window(
+            const ss::ComputerTerminalSessionId session_id ) const {
+            const auto it = term_windows_.find( session_id );
+            return it != term_windows_.end() ? it->second : nullptr;
         }
-        int computer_terminal_window_width( const computer_terminal_window *const win ) override {
-            return menus::computer_terminal_window_width( win );
+
+        ss::ComputerTerminalSessionId open_computer_terminal_session() override {
+            computer_terminal_window *const win = menus::create_computer_terminal_window();
+            if( win == nullptr ) {
+                return 0;
+            }
+            const ss::ComputerTerminalSessionId id = next_term_id_++;
+            term_windows_.emplace( id, win );
+            return id;
         }
-        int computer_terminal_window_height( const computer_terminal_window *const win ) override {
-            return menus::computer_terminal_window_height( win );
+        void close_computer_terminal_session(
+            const ss::ComputerTerminalSessionId session_id ) override {
+            const auto it = term_windows_.find( session_id );
+            if( it != term_windows_.end() ) {
+                menus::destroy_computer_terminal_window( it->second );
+                term_windows_.erase( it );
+            }
         }
-        void refresh_computer_terminal_window(
-            computer_terminal_window *const win, const int left, const int top,
+        ss::TerminalDims2D computer_terminal_session_dims(
+            const ss::ComputerTerminalSessionId session_id ) override {
+            computer_terminal_window *const win = find_terminal_window( session_id );
+            return ss::TerminalDims2D{
+                menus::computer_terminal_window_width( win ),
+                menus::computer_terminal_window_height( win )
+            };
+        }
+        void refresh_computer_terminal_session(
+            const ss::ComputerTerminalSessionId session_id, const int left, const int top,
             const std::vector<std::pair<int, std::string>> &lines ) override {
-            menus::refresh_computer_terminal_window( win, left, top, lines );
+            computer_terminal_window *const win = find_terminal_window( session_id );
+            if( win != nullptr ) {
+                menus::refresh_computer_terminal_window( win, left, top, lines );
+            }
+        }
+        ss::FrontendWindowsHandleId open_frontend_windows() override {
+            game_frontend_windows *const win = menus::create_game_frontend_windows();
+            if( win == nullptr ) {
+                return 0;
+            }
+            const ss::FrontendWindowsHandleId id = next_frontend_win_id_++;
+            frontend_windows_.emplace( id, win );
+            return id;
+        }
+        void close_frontend_windows( const ss::FrontendWindowsHandleId windows_id ) override {
+            const auto it = frontend_windows_.find( windows_id );
+            if( it != frontend_windows_.end() ) {
+                menus::destroy_game_frontend_windows( it->second );
+                frontend_windows_.erase( it );
+            }
         }
         void sync_music_volume() override {
             ::update_music_volume();
         }
+
+    private:
+        ss::ComputerTerminalSessionId next_term_id_ = 1;
+        std::unordered_map<ss::ComputerTerminalSessionId, computer_terminal_window *> term_windows_;
+        ss::FrontendWindowsHandleId next_frontend_win_id_ = 1;
+        std::unordered_map<ss::FrontendWindowsHandleId, game_frontend_windows *> frontend_windows_;
 };
 
 LegacyViewportPresentationAdapter viewport_presentation_adapter;
 
 } // namespace
+
+computer_terminal_window *lookup_legacy_terminal_window( const std::uint64_t session_id )
+{
+    return viewport_presentation_adapter.find_terminal_window( session_id );
+}
 
 void register_legacy_viewport_presentation() noexcept
 {

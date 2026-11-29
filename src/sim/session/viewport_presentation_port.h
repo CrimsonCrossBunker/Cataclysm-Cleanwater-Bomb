@@ -17,12 +17,19 @@ class Character;
 class Creature;
 class live_view;
 class monster;
-struct computer_terminal_window;
 struct input_event;
 struct weather_printable;
 
 namespace ccb::sim::session
 {
+
+using ComputerTerminalSessionId = std::uint64_t;
+using FrontendWindowsHandleId = std::uint64_t;
+
+struct TerminalDims2D {
+    int width = 78;
+    int height = 22;
+};
 
 struct PresentationColorAttr {
     int color_pair_index = 0;
@@ -175,13 +182,15 @@ class IViewportPresentationPort
             const std::string &raw_tag ) = 0;
         virtual bool is_key_bound_in_spell_menu( char key ) = 0;
         virtual RgbaColor4 curses_color_to_rgba( const PresentationColorAttr &col ) = 0;
-        virtual computer_terminal_window *create_computer_terminal_window() = 0;
-        virtual void destroy_computer_terminal_window( computer_terminal_window *win ) = 0;
-        virtual int computer_terminal_window_width( const computer_terminal_window *win ) = 0;
-        virtual int computer_terminal_window_height( const computer_terminal_window *win ) = 0;
-        virtual void refresh_computer_terminal_window(
-            computer_terminal_window *win, int left, int top,
+        virtual ComputerTerminalSessionId open_computer_terminal_session() = 0;
+        virtual void close_computer_terminal_session( ComputerTerminalSessionId session_id ) = 0;
+        virtual TerminalDims2D computer_terminal_session_dims(
+            ComputerTerminalSessionId session_id ) = 0;
+        virtual void refresh_computer_terminal_session(
+            ComputerTerminalSessionId session_id, int left, int top,
             const std::vector<std::pair<int, std::string>> &lines ) = 0;
+        virtual FrontendWindowsHandleId open_frontend_windows() = 0;
+        virtual void close_frontend_windows( FrontendWindowsHandleId windows_id ) = 0;
         virtual void sync_music_volume() = 0;
 };
 
@@ -293,13 +302,14 @@ std::string format_dialogue_keybind_tag(
     const std::string &category, const std::string &keybind, const std::string &raw_tag );
 bool is_key_bound_in_spell_menu( char key );
 RgbaColor4 curses_color_to_rgba( const PresentationColorAttr &col );
-computer_terminal_window *create_computer_terminal_window();
-void destroy_computer_terminal_window( computer_terminal_window *win );
-int computer_terminal_window_width( const computer_terminal_window *win );
-int computer_terminal_window_height( const computer_terminal_window *win );
-void refresh_computer_terminal_window(
-    computer_terminal_window *win, int left, int top,
+ComputerTerminalSessionId open_computer_terminal_session();
+void close_computer_terminal_session( ComputerTerminalSessionId session_id );
+TerminalDims2D computer_terminal_session_dims( ComputerTerminalSessionId session_id );
+void refresh_computer_terminal_session(
+    ComputerTerminalSessionId session_id, int left, int top,
     const std::vector<std::pair<int, std::string>> &lines );
+FrontendWindowsHandleId open_frontend_windows();
+void close_frontend_windows( FrontendWindowsHandleId windows_id );
 void sync_music_volume();
 
 } // namespace ccb::sim::session

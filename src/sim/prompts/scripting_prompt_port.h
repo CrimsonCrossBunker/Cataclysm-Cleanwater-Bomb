@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_SIM_PROMPTS_SCRIPTING_PROMPT_PORT_H
 #define CATA_SRC_SIM_PROMPTS_SCRIPTING_PROMPT_PORT_H
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -17,11 +18,6 @@ class item_location;
 class recipe;
 class recipe_subset;
 
-namespace cata::lua_platform
-{
-class platform_canvas_context;
-} // namespace cata::lua_platform
-
 namespace ccb::sim::prompts
 {
 
@@ -33,9 +29,18 @@ struct ScriptingPresentationChoice {
     std::optional<ccb::protocol::world_coord> position;
 };
 
+struct ScriptingCanvasFrameParams {
+    int width = 0;
+    int height = 0;
+    std::int64_t elapsed_ms = 0;
+    std::int64_t delta_ms = 0;
+    float origin_x = 0.0f;
+    float origin_y = 0.0f;
+    float scale = 1.0f;
+};
+
 using ScriptingCanvasFrameCallback = std::function<void(
-    const std::shared_ptr<cata::lua_platform::platform_canvas_context> &,
-    bool &, std::string & )>;
+    const ScriptingCanvasFrameParams &, bool &, std::string & )>;
 
 class IScriptingPromptPort
 {

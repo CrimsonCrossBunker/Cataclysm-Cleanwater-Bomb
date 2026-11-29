@@ -147,15 +147,15 @@ void run_smart_controller_ui( bool &enabled, int &battery_lo, int &battery_hi )
     }
 }
 
-bool query_veh_menu( veh_menu &menu )
+VehMenuPromptResult choose_veh_menu_index( const VehMenuPromptSpec &spec )
 {
     if( active_scripted_prompt_driver() != nullptr ) {
-        return false;
+        return {};
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->query_veh_menu( menu );
+        return port->choose_veh_menu_index( spec );
     }
-    return false;
+    return {};
 }
 
 VehicleTileDecorationInfo query_vehicle_tile_decoration(

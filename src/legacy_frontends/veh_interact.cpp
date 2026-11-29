@@ -4,7 +4,9 @@
 #include <coordinates.h>
 #include <cursesdef.h>
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/legacy_prompt_ports.h"
 #include "legacy_frontends/menus/vehicle_ui.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include <input_enums.h>
 #include <item_location.h>
 #include <type_id.h>
@@ -44,7 +46,9 @@
 #include "game.h"
 #include "game_constants.h"
 #include "handle_liquid.h"
+#define IMGUI_DEFINE_MATH_OPERATORS
 #include "imgui/imgui.h"
+#undef IMGUI_DEFINE_MATH_OPERATORS
 #include "legacy_frontends/menus/input_popup.h"
 #include "item.h"
 #include "item_uid.h"
@@ -3839,6 +3843,102 @@ bool veh_menu::query()
 
     return chosen._keep_menu_open;
 }
+
+namespace ccb::legacy_frontends::menus
+{
+
+ccb::sim::prompts::VehMenuPromptResult run_veh_menu_uilist(
+    const ccb::sim::prompts::VehMenuPromptSpec &spec )
+{
+    ccb::sim::prompts::VehMenuPromptResult result;
+    if( spec.entries.empty() ) {
+        return result;
+    }
+
+    auto to_color = []( const ccb::sim::prompts::ColorAttrView & c ) {
+        nc_color col = nc_color::from_color_pair_index( c.color_pair_index );
+        if( c.is_bold ) {
+            col = col.bold();
+        }
+        if( c.is_blink ) {
+            col = col.blink();
+        }
+        return col;
+    };
+
+    uilist menu;
+    menu.input_category = "VEHICLE";
+    menu.title = spec.title;
+    menu.hilight_disabled = true;
+
+    std::vector<tripoint> locations;
+    locations.reserve( spec.entries.size() );
+    bool all_have_locations = true;
+
+    for( size_t i = 0; i < spec.entries.size(); ++i ) {
+        const ccb::sim::prompts::VehMenuEntrySpec &it = spec.entries[i];
+        if( it.hotkey_action.has_value() ) {
+            menu.additional_actions.emplace_back( it.hotkey_action.value(), translation() );
+        }
+        uilist_entry entry( it.text, std::nullopt );
+        if( it.hotkey_action.has_value() ) {
+            entry = uilist_entry( it.text, veh_keybind( it.hotkey_action ) );
+        } else if( it.hotkey_char.has_value() ) {
+            entry = uilist_entry( it.text, it.hotkey_char.value() );
+        }
+        entry.retval = static_cast<int>( i );
+        entry.desc = it.desc;
+        entry.enabled = it.enabled;
+        entry.text_color = to_color( it.text_color );
+        if( it.symbol != 0 ) {
+            entry.extratxt.color = to_color( it.symbol_color );
+            entry.extratxt.sym = it.symbol;
+        }
+        if( !entry.desc.empty() ) {
+            menu.desc_enabled = true;
+        }
+        menu.entries.push_back( std::move( entry ) );
+        if( it.location.has_value() ) {
+            locations.emplace_back( it.location->x, it.location->y, it.location->z );
+        } else {
+            all_have_locations = false;
+        }
+    }
+
+    veh_menu_cb cb( locations );
+    if( spec.on_highlight_index ) {
+        cb.on_select = [&spec, &menu]() {
+            if( menu.selected >= 0 &&
+                static_cast<size_t>( menu.selected ) < spec.entries.size() ) {
+                spec.on_highlight_index( menu.selected );
+            }
+        };
+    }
+    if( all_have_locations && locations.size() == spec.entries.size() ) {
+        menu.callback = &cb;
+        menu.desired_bounds = { 4.0, -1.0, -1.0, -1.0 };
+    } else {
+        menu.callback = nullptr;
+    }
+
+    if( spec.last_selected.has_value() ) {
+        menu.selected = std::min( static_cast<int>( spec.entries.size() ), *spec.last_selected );
+    } else {
+        for( menu.selected = 0; menu.selected < static_cast<int>( spec.entries.size() );
+             ++menu.selected ) {
+            if( spec.entries[static_cast<size_t>( menu.selected )].selected ) {
+                break;
+            }
+        }
+    }
+
+    menu.query();
+    result.selected_index = menu.ret;
+    result.highlighted_index = menu.selected;
+    return result;
+}
+
+} // namespace ccb::legacy_frontends::menus
 
 void veh_app_interact::run( map &here, vehicle &veh, const point_rel_ms &p )
 {

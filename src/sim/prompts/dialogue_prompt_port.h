@@ -13,7 +13,6 @@
 #include "protocol/handles.h"
 #include "sim/prompts/prompt_types.h"
 
-class dialogue_window;
 class item_location;
 
 namespace ccb::sim::prompts
@@ -65,7 +64,7 @@ class IDialoguePromptPort
         virtual std::optional<std::string> prompt_mp_text(
             const char *source, const PromptTextInputConfig &config ) = 0;
         virtual MpDialoguePromptResult run_mp_dialogue_prompt_ui(
-            dialogue_window &d_win,
+            DialogueSessionId session_id,
             const std::string &speaker_name,
             const std::vector<MpDialoguePromptOption> &options,
             const std::function<bool()> &is_actor_dead,
@@ -128,7 +127,7 @@ std::optional<std::string> prompt_mp_text(
     const std::string &default_val = {}, const std::string &desc = {} );
 
 MpDialoguePromptResult run_mp_dialogue_prompt_ui(
-    dialogue_window &d_win,
+    DialogueSessionId session_id,
     const std::string &speaker_name,
     const std::vector<MpDialoguePromptOption> &options,
     const std::function<bool()> &is_actor_dead,

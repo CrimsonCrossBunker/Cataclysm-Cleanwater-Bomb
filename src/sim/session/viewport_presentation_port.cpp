@@ -582,43 +582,54 @@ RgbaColor4 curses_color_to_rgba( const PresentationColorAttr &col )
     return RgbaColor4{};
 }
 
-computer_terminal_window *create_computer_terminal_window()
+ComputerTerminalSessionId open_computer_terminal_session()
 {
     if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->create_computer_terminal_window();
+        return g_viewport_presentation_port->open_computer_terminal_session();
     }
-    return nullptr;
+    return 0;
 }
 
-void destroy_computer_terminal_window( computer_terminal_window *const win )
+void close_computer_terminal_session( const ComputerTerminalSessionId session_id )
 {
+    if( session_id == 0 ) {
+        return;
+    }
     if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->destroy_computer_terminal_window( win );
+        g_viewport_presentation_port->close_computer_terminal_session( session_id );
     }
 }
 
-int computer_terminal_window_width( const computer_terminal_window *const win )
+TerminalDims2D computer_terminal_session_dims( const ComputerTerminalSessionId session_id )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->computer_terminal_window_width( win );
+    if( session_id != 0 && g_viewport_presentation_port != nullptr ) {
+        return g_viewport_presentation_port->computer_terminal_session_dims( session_id );
     }
-    return 78;
+    return TerminalDims2D{ 78, 22 };
 }
 
-int computer_terminal_window_height( const computer_terminal_window *const win )
-{
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->computer_terminal_window_height( win );
-    }
-    return 22;
-}
-
-void refresh_computer_terminal_window(
-    computer_terminal_window *const win, const int left, const int top,
+void refresh_computer_terminal_session(
+    const ComputerTerminalSessionId session_id, const int left, const int top,
     const std::vector<std::pair<int, std::string>> &lines )
 {
+    if( session_id != 0 && g_viewport_presentation_port != nullptr ) {
+        g_viewport_presentation_port->refresh_computer_terminal_session(
+            session_id, left, top, lines );
+    }
+}
+
+FrontendWindowsHandleId open_frontend_windows()
+{
     if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->refresh_computer_terminal_window( win, left, top, lines );
+        return g_viewport_presentation_port->open_frontend_windows();
+    }
+    return 0;
+}
+
+void close_frontend_windows( const FrontendWindowsHandleId windows_id )
+{
+    if( windows_id != 0 && g_viewport_presentation_port != nullptr ) {
+        g_viewport_presentation_port->close_frontend_windows( windows_id );
     }
 }
 

@@ -15,7 +15,6 @@
 
 class map;
 class study_zone_options;
-class veh_menu;
 class vehicle;
 class vpart_info;
 class zone_edit_session;
@@ -38,6 +37,31 @@ struct VehicleTileDecorationInfo {
     bool is_open = false;
     bool is_broken = false;
     std::string tileset_id;
+};
+
+struct VehMenuEntrySpec {
+    std::string text;
+    std::string desc;
+    int symbol = 0;
+    ColorAttrView symbol_color;
+    ColorAttrView text_color;
+    std::optional<ccb::protocol::world_coord> location;
+    bool enabled = true;
+    bool selected = true;
+    std::optional<char> hotkey_char;
+    std::optional<std::string> hotkey_action;
+};
+
+struct VehMenuPromptSpec {
+    std::string title;
+    std::vector<VehMenuEntrySpec> entries;
+    std::optional<int> last_selected;
+    std::function<void( int )> on_highlight_index;
+};
+
+struct VehMenuPromptResult {
+    int selected_index = -1;
+    int highlighted_index = -1;
 };
 
 class IVehicleMapPromptPort
@@ -85,7 +109,8 @@ class IVehicleMapPromptPort
             ccb::protocol::world_coord mount_rel ) = 0;
         virtual void run_smart_controller_ui(
             bool &enabled, int &battery_lo, int &battery_hi ) = 0;
-        virtual bool query_veh_menu( veh_menu &menu ) = 0;
+        virtual VehMenuPromptResult choose_veh_menu_index(
+            const VehMenuPromptSpec &spec ) = 0;
         virtual VehicleTileDecorationInfo query_vehicle_tile_decoration(
             const vehicle &veh,
             ccb::protocol::world_coord mount_rel ) = 0;
@@ -231,7 +256,7 @@ void run_veh_appliance_ui(
     vehicle &veh,
     ccb::protocol::world_coord mount_rel = {} );
 void run_smart_controller_ui( bool &enabled, int &battery_lo, int &battery_hi );
-bool query_veh_menu( veh_menu &menu );
+VehMenuPromptResult choose_veh_menu_index( const VehMenuPromptSpec &spec );
 VehicleTileDecorationInfo query_vehicle_tile_decoration(
     const vehicle &veh,
     ccb::protocol::world_coord mount_rel );
