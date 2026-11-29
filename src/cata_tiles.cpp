@@ -3400,19 +3400,22 @@ point_bub_ms cata_tiles::screen_to_player(
     const point &win_size, const point_bub_ms &center,
     const bool iso )
 {
+    return screen_to_player_subtile( scr_pos, tile_size, win_size, center, iso ).first;
+}
+
+std::pair<point_bub_ms, point> cata_tiles::screen_to_player_subtile(
+    const point &scr_pos, const point &tile_size,
+    const point &win_size, const point_bub_ms &center,
+    const bool iso )
+{
     if( tile_size.x == 0 || tile_size.y == 0 ) {
         debugmsg( "tile_size is 0 in screen_to_player" );
-        return center;
+        return { center, point( 3, 3 ) };
     }
 
     // `scr_pos` is the offset from the window origin
     const point base_tile = get_window_base_tile_counts( win_size, tile_size, iso );
     if( iso ) {
-        // Unlike `player_to_screen`, not shifting vertically here because only
-        // the base tile is considered.
-        //
-        // col = round_down( x / ( tw / 2.0 ) ) + 1 =>
-        // row = round_down( y / ( tw / 4.0 ) ) + 1 =>
         const point colrow( divide_round_down( scr_pos.x * 2, tile_size.x ) + 1,
                             divide_round_down( scr_pos.y * 4, tile_size.x ) + 1 );
         const std::optional<point_bub_ms> player_1 = tile_to_player(
@@ -3420,46 +3423,37 @@ point_bub_ms cata_tiles::screen_to_player(
         const std::optional<point_bub_ms> player_2 = tile_to_player(
                     //NOLINTNEXTLINE(cata-use-named-point-constants): the name would be confusing here (screen 'NSWE' are not map NSWE)
                     colrow + point( 1, 0 ), center, base_tile, iso );
-        // We do not know the precise shape of the base tile, assuming rhombuses.
-        // TODO: maybe let tilesets provide the exact shape of the base tile.
         if( player_1.has_value() ) {
-            // cell at `colrow` => |/|
             const point pos_in_cell = scr_pos - point(
-                                          // relative to top-right of the cell:
-                                          // dx = x - col * ( tw / 2.0 ) =>
                                           divide_round_down( colrow.x * tile_size.x, 2 ),
-                                          // dy = y - ( row - 1 ) * ( tw / 4.0 ) =>
                                           divide_round_down( ( colrow.y - 1 ) * tile_size.x, 4 ) );
             if( pos_in_cell.y * 2 <= -pos_in_cell.x ) {
-                // top-left of the cell, which is one tile north of player_1
-                return player_1.value() + point_rel_ms( 0, -1 );
+                return { player_1.value() + point_rel_ms( 0, -1 ), point( 3, 3 ) };
             } else {
-                // lower-right of the cell, which is player_1
-                return player_1.value();
+                return { player_1.value(), point( 3, 3 ) };
             }
         } else {
-            // cell at `colrow` => |\|
             const point pos_in_cell = scr_pos - point(
-                                          // relative to top-left of the cell:
-                                          // dx = x - ( col - 1 ) * ( tw / 2.0 ) =>
                                           divide_round_down( ( colrow.x - 1 ) * tile_size.x, 2 ),
-                                          // dy = y - ( row - 1 ) * ( tw / 4.0 ) =>
                                           divide_round_down( ( colrow.y - 1 ) * tile_size.x, 4 ) );
             if( pos_in_cell.y * 2 <= pos_in_cell.x ) {
-                // top-right of the cell, which is one tile north of player_2
-                return player_2.value() + point_rel_ms( 0, -1 );
+                return { player_2.value() + point_rel_ms( 0, -1 ), point( 3, 3 ) };
             } else {
-                // lower-left of the cell, which is one tile northwest of player_2
-                return player_2.value() + point_rel_ms( -1, -1 );
+                return { player_2.value() + point_rel_ms( -1, -1 ), point( 3, 3 ) };
             }
         }
     } else {
-        return tile_to_player( point( divide_round_down( scr_pos.x, tile_size.x ),
-                                      divide_round_down( scr_pos.y, tile_size.y ) ),
-                               // similar to the subtraction by `POSX`/`POSY` in cata_tiles::draw
-                               center - point_rel_ms( win_size.x / tile_size.x / 2,
-                                       win_size.y / tile_size.y / 2 ),
-                               base_tile, iso ).value();
+        const point colrow( divide_round_down( scr_pos.x, tile_size.x ),
+                            divide_round_down( scr_pos.y, tile_size.y ) );
+        const point_bub_ms tile = tile_to_player( colrow,
+                                  center - point_rel_ms( win_size.x / tile_size.x / 2,
+                                          win_size.y / tile_size.y / 2 ),
+                                  base_tile, iso ).value();
+        const int rem_x = scr_pos.x - colrow.x * tile_size.x;
+        const int rem_y = scr_pos.y - colrow.y * tile_size.y;
+        const int sx = std::clamp( rem_x * 8 / tile_size.x, 0, 7 );
+        const int sy = std::clamp( rem_y * 8 / tile_size.y, 0, 7 );
+        return { tile, point( sx, sy ) };
     }
 }
 
@@ -5142,6 +5136,34 @@ bool cata_tiles::draw_vpart( const tripoint_bub_ms &p, lit_level ll, int &height
     return false;
 }
 
+std::optional<point_rel_ms> cata_tiles::vehicle_preview_click_delta(
+    const catacurses::window &w_disp, const vehicle &veh, const point &coord_px )
+{
+    if( is_isometric() ) {
+        return std::nullopt;
+    }
+    const window_dimensions dim = get_window_dimensions( w_disp );
+    const point win_px_beg = dim.window_pos_pixel;
+    const point win_px_size = dim.window_size_pixel / get_scaling_factor();
+    const half_open_rectangle<point> bounds( win_px_beg, win_px_beg + win_px_size );
+    if( !bounds.contains( coord_px ) ) {
+        return std::nullopt;
+    }
+    const int saved_zoom = g->get_zoom();
+    on_out_of_scope restore_scale( [this, saved_zoom]() {
+        set_draw_scale( saved_zoom );
+    } );
+    set_draw_scale( veh.is_subtile() ? 24 : 16 );
+    const point step_px = veh.is_subtile()
+                          ? point( std::max( 1, tile_width / 4 ), std::max( 1, tile_height / 4 ) )
+                          : point( std::max( 1, tile_width ), std::max( 1, tile_height ) );
+    const point win_center = win_px_beg + win_px_size / 2;
+    const point diff = coord_px - win_center;
+    return point_rel_ms(
+               divide_round_down( diff.x + step_px.x / 2, step_px.x ),
+               divide_round_down( diff.y + step_px.y / 2, step_px.y ) );
+}
+
 SDL_Rect cata_tiles::vehicle_preview_selection_rect( const point_rel_ms &first,
         const point_rel_ms &second, const point_rel_ms &cursor_vp_mount,
         const point &center_px, const point &tile_size )
@@ -5191,7 +5213,7 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
     // This panel is drawn into the logical display buffer. Generic window
     // dimensions include UI scaling in their size, but not their position.
     const point win_px_size = dim.window_size_pixel / get_scaling_factor();
-    const point center_px = win_px_beg + ( win_px_size - point( tile_width, tile_height ) ) / 2;
+    point center_px = win_px_beg + ( win_px_size - point( tile_width, tile_height ) ) / 2;
 
     // Repurpose the draw origin so a synthetic tile coordinate maps straight to a screen
     // pixel: player_to_screen( pos ) == op + ( pos - o ) * { tile_width, tile_height } in the
@@ -5218,7 +5240,9 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
         set_draw_scale( subtile_preview_scale );
         const int tw = tileset_ptr->get_tile_width();
         const int th = tileset_ptr->get_tile_height();
-        constexpr int subtile_step = 4; // 0.25 tile per sub-tile unit at zoomed preview
+        center_px = win_px_beg + ( win_px_size - point( tile_width, tile_height ) ) / 2;
+        op = center_px;
+        constexpr int subtile_step = 4; // 1 mount step = 1/8 tile = tw / 4 px at zoomed preview
         for( int part_idx = 0; part_idx < veh.part_count(); ++part_idx ) {
             const vehicle_part &vp = veh.part( part_idx );
             if( vp.removed || vp.is_fake || vp.hidden || vp.mount_level != deck ) {
@@ -5236,8 +5260,9 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
             restore_on_out_of_scope restore_sx( pending_part_scale_x_ );
             restore_on_out_of_scope restore_sy( pending_part_scale_y_ );
             pending_part_offset_ = point( rem_x * tw / subtile_step, rem_y * th / subtile_step );
-            pending_part_scale_x_ = std::clamp( static_cast<float>( vpi.sub_size.y ) / 3.0f, 0.35f, 2.5f );
-            pending_part_scale_y_ = std::clamp( static_cast<float>( vpi.sub_size.x ) / 3.0f, 0.35f, 2.5f );
+            const point eff_sz = veh.effective_sub_size( vp );
+            pending_part_scale_x_ = std::clamp( static_cast<float>( eff_sz.y ) / 4.0f, 0.25f, 2.5f );
+            pending_part_scale_y_ = std::clamp( static_cast<float>( eff_sz.x ) / 4.0f, 0.25f, 2.5f );
             if( get_option<bool>( "VEHICLE_PART_COLOR" ) ) {
                 pending_part_tint_ = vp.has_custom_color() ? vp.get_color( true ).fg
                                      : vpi.default_tint_color;
@@ -5295,8 +5320,14 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
     cpart = center_part;
 
     if( selection ) {
+        const point sel_cell = veh.is_subtile()
+                               ? point( std::max( 1, tile_width / 4 ), std::max( 1, tile_height / 4 ) )
+                               : point( tile_width, tile_height );
+        const point sel_origin = veh.is_subtile()
+                                 ? center_px + point( tile_width / 2, tile_height / 2 ) - sel_cell / 2
+                                 : center_px;
         const SDL_Rect area = vehicle_preview_selection_rect( selection->first, selection->second,
-                              cursor_vp_mount, center_px, point( tile_width, tile_height ) );
+                              cursor_vp_mount, sel_origin, sel_cell );
         SDL_BlendMode saved_blend = SDL_BLENDMODE_NONE;
         GetRenderDrawBlendMode( renderer, saved_blend );
         SDL_Color saved_color{ 0, 0, 0, 255 };
@@ -5313,11 +5344,39 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
         RenderDrawRect( renderer, &area );
     }
 
-    // Mark the selected cell with the "cursor" sprite (the yellow selection box, the same
-    // sprite the look-around cursor uses). The cursor part is at the synthetic origin, i.e.
-    // the window centre. Drawn after the parts so it sits on top, and still inside the clip.
-    draw_from_id_string( "cursor", tripoint_bub_ms( tripoint::zero ), 0, 0, lit_level::LIT,
-                         false );
+    if( veh.is_subtile() ) {
+        const int cell_w = std::max( 4, tile_width / 4 );
+        const int cell_h = std::max( 4, tile_height / 4 );
+        const point ctr = center_px + point( tile_width / 2, tile_height / 2 );
+        const SDL_Rect cell_rect{ ctr.x - cell_w / 2, ctr.y - cell_h / 2, cell_w, cell_h };
+        SDL_BlendMode saved_blend = SDL_BLENDMODE_NONE;
+        GetRenderDrawBlendMode( renderer, saved_blend );
+        SDL_Color saved_color{ 0, 0, 0, 255 };
+        SDL_GetRenderDrawColor( renderer.get(), &saved_color.r, &saved_color.g, &saved_color.b,
+                                &saved_color.a );
+        on_out_of_scope restore_cursor_state( [this, saved_blend, saved_color]() {
+            SetRenderDrawBlendMode( renderer, saved_blend );
+            SetRenderDrawColor( renderer, saved_color.r, saved_color.g, saved_color.b, saved_color.a );
+        } );
+        SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+        if( cpart >= 0 && cpart < veh.part_count() ) {
+            const point esz = veh.effective_sub_size( veh.part( cpart ) );
+            const int fp_w = std::max( cell_w, esz.y * cell_w );
+            const int fp_h = std::max( cell_h, esz.x * cell_h );
+            const SDL_Rect fp_rect{ ctr.x - fp_w / 2, ctr.y - fp_h / 2, fp_w, fp_h };
+            SetRenderDrawColor( renderer, 80, 210, 255, 210 );
+            RenderDrawRect( renderer, &fp_rect );
+        }
+        geometry->rect( renderer, cell_rect, SDL_Color{ 255, 225, 40, 72 } );
+        SetRenderDrawColor( renderer, 255, 235, 60, 255 );
+        RenderDrawRect( renderer, &cell_rect );
+    } else {
+        // Mark the selected cell with the "cursor" sprite (the yellow selection box, the same
+        // sprite the look-around cursor uses). The cursor part is at the synthetic origin, i.e.
+        // the window centre. Drawn after the parts so it sits on top, and still inside the clip.
+        draw_from_id_string( "cursor", tripoint_bub_ms( tripoint::zero ), 0, 0, lit_level::LIT,
+                             false );
+    }
 
     return true;
 }
@@ -6255,12 +6314,15 @@ void cata_tiles::init_draw_line( const tripoint_bub_ms &p, std::vector<tripoint_
     line_endpoint_id = std::move( name );
     line_trajectory = std::move( trajectory );
 }
-void cata_tiles::init_draw_cursor( const tripoint_bub_ms &p )
+void cata_tiles::init_draw_cursor( const tripoint_bub_ms &p, const std::optional<point> subtile )
 {
     do_draw_cursor = true;
     cursors.emplace_back( p );
+    if( subtile ) {
+        cursor_subtiles[p] = *subtile;
+    }
     // the 3D terrain view replaces cata_tiles::draw, so forward cursors to it
-    render3d::push_cursor( p, false );
+    render3d::push_cursor( p, false, subtile );
 }
 void cata_tiles::init_draw_highlight( const tripoint_bub_ms &p )
 {
@@ -6393,6 +6455,7 @@ void cata_tiles::void_cursor()
 {
     do_draw_cursor = false;
     cursors.clear();
+    cursor_subtiles.clear();
 }
 void cata_tiles::void_highlight()
 {
@@ -7039,6 +7102,35 @@ void cata_tiles::draw_line()
 void cata_tiles::draw_cursor()
 {
     for( const tripoint_bub_ms &p : cursors ) {
+        const auto sub_it = cursor_subtiles.find( p );
+        if( sub_it != cursor_subtiles.end() && !is_isometric() ) {
+            const point tl = player_to_screen( p.xy() );
+            const int sw = std::max( 4, tile_width / 8 );
+            const int sh = std::max( 4, tile_height / 8 );
+            const int cx = tl.x + sub_it->second.x * tile_width / 8 + tile_width / 16;
+            const int cy = tl.y + sub_it->second.y * tile_height / 8 + tile_height / 16;
+            const SDL_Rect sub_rect{ cx - sw / 2, cy - sh / 2, sw, sh };
+            SDL_BlendMode saved_blend = SDL_BLENDMODE_NONE;
+            GetRenderDrawBlendMode( renderer, saved_blend );
+            SDL_Color saved_color{ 0, 0, 0, 255 };
+            SDL_GetRenderDrawColor( renderer.get(), &saved_color.r, &saved_color.g, &saved_color.b,
+                                    &saved_color.a );
+            on_out_of_scope restore_state( [this, saved_blend, saved_color]() {
+                SetRenderDrawBlendMode( renderer, saved_blend );
+                SetRenderDrawColor( renderer, saved_color.r, saved_color.g, saved_color.b,
+                                    saved_color.a );
+            } );
+            SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+            geometry->rect( renderer, sub_rect, SDL_Color{ 64, 255, 110, 72 } );
+            SetRenderDrawColor( renderer, 64, 255, 110, 255 );
+            RenderDrawRect( renderer, &sub_rect );
+            if( tile_width / 8 < 8 ) {
+                const SDL_Rect outer{ cx - sw / 2 - 1, cy - sh / 2 - 1, sw + 2, sh + 2 };
+                SetRenderDrawColor( renderer, 0, 0, 0, 180 );
+                RenderDrawRect( renderer, &outer );
+            }
+            continue;
+        }
         draw_from_id_string( "cursor", p, 0, 0, lit_level::LIT, false );
     }
 }

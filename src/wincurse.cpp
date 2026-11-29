@@ -785,6 +785,12 @@ std::optional<tripoint_bub_ms> input_context::get_coordinates( const catacurses:
     return std::nullopt;
 }
 
+std::optional<std::pair<tripoint_bub_ms, point>> input_context::get_subtile_coordinates(
+            const catacurses::window &, const point &, bool ) const
+{
+    return std::nullopt;
+}
+
 // Ends the terminal, destroy everything
 void catacurses::endwin()
 {

@@ -130,6 +130,7 @@ enum peek_act : int {
 
 struct look_around_result {
     std::optional<tripoint_bub_ms> position;
+    std::optional<point> subtile;
     std::optional<peek_act> peek_action;
     std::optional<view_action> selection;
 };
@@ -841,14 +842,17 @@ class game
 
         // Shared method to print "look around" info
         void pre_print_all_tile_info( const tripoint_bub_ms &lp, const catacurses::window &w_info,
-                                      int &line, int last_line, const visibility_variables &cache );
+                                      int &line, int last_line, const visibility_variables &cache,
+                                      std::optional<point> subtile = std::nullopt );
 
         // Shared method to print "look around" info
         void print_all_tile_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
                                   std::string_view area_name, int column,
-                                  int &line, int last_line, const visibility_variables &cache );
+                                  int &line, int last_line, const visibility_variables &cache,
+                                  std::optional<point> subtile = std::nullopt );
 
-        void draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_variables &cache );
+        void draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_variables &cache,
+                                      std::optional<point> subtile = std::nullopt );
 
         void draw_trail_to_square( const tripoint_rel_ms &t, bool bDrawX );
 
@@ -980,7 +984,8 @@ class game
         // Draw critter (if visible!) on its current position into w_terrain.
         // @param center the center of view, same as when calling map::draw
         void draw_critter( const Creature &critter, const tripoint_bub_ms &center );
-        void draw_cursor( const tripoint_bub_ms &p ) const;
+        void draw_cursor( const tripoint_bub_ms &p,
+                          std::optional<point> subtile = std::nullopt ) const;
         // Tiles: equivalent to draw_cusor
         // Curses: draws diagonal arrows pointing at the tile so the target tile isn't obscured
         void draw_cursor_unobscuring( const tripoint_bub_ms &p ) const;
@@ -1182,7 +1187,9 @@ class game
         void print_creature_info( const Creature *creature, const catacurses::window &w_look, int column,
                                   int &line, int last_line );
         void print_vehicle_info( const vehicle *veh, int veh_part, const catacurses::window &w_look,
-                                 int column, int &line, int last_line );
+                                 int column, int &line, int last_line,
+                                 std::optional<point> subtile_mount = std::nullopt,
+                                 bool exact_subtile_slot = false );
         void print_visibility_info( const catacurses::window &w_look, int column, int &line,
                                     visibility_type visibility );
         void print_items_info( const tripoint_bub_ms &lp, const catacurses::window &w_look, int column,

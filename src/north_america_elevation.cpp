@@ -29,6 +29,7 @@
 #include "filesystem.h"
 #include "map.h"
 #include "map_scale_constants.h"
+#include "mapbuffer.h"
 #include "mapdata.h"
 #include "mapgendata.h"
 #include "native_file_path.h"
@@ -190,9 +191,17 @@ bool transport_terrain( ter_id id )
            id->has_flag( ter_furn_flag::TFLAG_RAIL );
 }
 
+static const ter_str_id ter_t_sidewalk( "t_sidewalk" );
+
 int to_centimetres( double metres )
 {
     return static_cast<int>( std::lround( metres * 100.0 ) );
+}
+
+double smoothstep01( double t )
+{
+    const double clamped = std::clamp( t, 0.0, 1.0 );
+    return clamped * clamped * ( 3.0 - 2.0 * clamped );
 }
 } // namespace
 
@@ -400,10 +409,52 @@ void grade_generated_surface( mapgendata &dat )
     }
 
     const point_abs_ms origin = project_to<coords::ms>( dat.pos().xy() );
+    const point_abs_omt tile_pos = dat.pos().xy();
+    const auto exact_tile_elevation = [tile_pos]( double lx, double ly ) {
+        const double x0 = std::floor( lx );
+        const double y0 = std::floor( ly );
+        const double fx = lx - x0;
+        const double fy = ly - y0;
+        const point_abs_ms p00 = project_to<coords::ms>( tile_pos ) + point( static_cast<int>( x0 ),
+                                 static_cast<int>( y0 ) );
+        if( fx == 0.0 && fy == 0.0 ) {
+            return surface_elevation( p00 );
+        }
+        const double h00 = surface_elevation( p00 );
+        const double h10 = surface_elevation( p00 + point::east );
+        const double h01 = surface_elevation( p00 + point::south );
+        const double h11 = surface_elevation( p00 + point::south_east );
+        return interpolate( interpolate( h00, h10, fx ), interpolate( h01, h11, fx ), fy );
+    };
+    const auto is_lot_terrace_ter = [&]( ter_id id ) {
+        return !foundation_terrain( id ) && id->has_flag( ter_furn_flag::TFLAG_ROAD ) &&
+               !id->has_flag( ter_furn_flag::TFLAG_RAIL );
+    };
+    const auto is_road_like_omt = []( const oter_id & omt ) {
+        if( !omt || omt->has_flag( oter_flags::bridge ) ) {
+            return false;
+        }
+        return omt->is_road() ||
+               omt->get_type_id().str().find( "atlas_avenue_flank" ) != std::string::npos;
+    };
+    const std::string &terrain_name = terrain->get_type_id().str();
+    const std::string &terrain_mapgen = terrain->get_mapgen_id();
+    const bool is_commercial_or_lot = [&]() {
+        static constexpr std::array<std::string_view, 18> keys = {{
+                "parking", "s_lot", "s_gas", "restaurant", "diner", "store",
+                "supermarket", "megastore", "mall", "shopping", "plaza",
+                "cardealer", "garage", "motel", "bank", "warehouse",
+                "factory", "hospital"
+            }
+        };
+        return std::any_of( keys.begin(), keys.end(), [&]( std::string_view k ) {
+            return terrain_name.find( k ) != std::string::npos ||
+                   terrain_mapgen.find( k ) != std::string::npos;
+        } );
+    }();
     const bool divided = terrain->get_type_id() == divided_highway;
     const point median_offset = divided ? om_direction::displace( terrain->get_dir() ).raw() :
                                 point::zero;
-    const std::string &terrain_name = terrain->get_type_id().str();
     const bool airfield = string_starts_with( terrain_name, "helipad" ) ||
                           string_starts_with( terrain_name, "runway" );
     const std::optional<point_abs_ms> pad_center = airfield ?
@@ -412,6 +463,9 @@ void grade_generated_surface( mapgendata &dat )
                                pad_center.value_or( origin + middle ) ) ) : 0;
     constexpr int area = width * height;
     std::array<bool, area> covered{};
+    std::array<bool, area> is_terrace{};
+    std::array<bool, area> is_lot_leveled{};
+    std::array<double, area> terrace_height_m{};
     const auto local = []( point p ) {
         return p.x >= 0 && p.x < width && p.y >= 0 && p.y < height;
     };
@@ -423,6 +477,7 @@ void grade_generated_surface( mapgendata &dat )
     };
     std::optional<point_abs_ms> special_center;
     bool checked_special = false;
+    const bool allow_lot_terrace = arms.empty() && !divided && !airfield && !is_road_like_omt( terrain );
     for( int y = 0; y < height; ++y ) {
         for( int x = 0; x < width; ++x ) {
             const point start( x, y );
@@ -442,15 +497,46 @@ void grade_generated_surface( mapgendata &dat )
                 continue;
             }
             if( !arms.empty() && transport( at( start ) ) ) {
-                double distance = std::numeric_limits<double>::max();
-                point projected = middle;
                 const point offset = start - middle;
-                for( const point &arm : arms ) {
+                const auto arm_candidate = [&]( const point & arm ) {
                     const int along = std::clamp( arm.x != 0 ? offset.x : offset.y,
                                                   std::min( 0, arm.x + arm.y ),
                                                   std::max( 0, arm.x + arm.y ) );
-                    const point candidate = middle + ( arm.x != 0 ? point( along, 0 ) :
-                                                       point( 0, along ) );
+                    return middle + ( arm.x != 0 ? point( along, 0 ) : point( 0, along ) );
+                };
+                if( arms.size() == 2 && arms[0] + arms[1] != point::zero ) {
+                    // Blend smoothly across inner/outer 90-degree corners while preserving exact OMT mouth seams.
+                    const point u0( arms[0].x / SEEX, arms[0].y / SEEX );
+                    const point u1( arms[1].x / SEEX, arms[1].y / SEEX );
+                    const int along0 = std::clamp( offset.x * u0.x + offset.y * u0.y, 0, SEEX );
+                    const int along1 = std::clamp( offset.x * u1.x + offset.y * u1.y, 0, SEEX );
+                    const point c0 = middle + u0 * along0;
+                    const point c1 = middle + u1 * along1;
+                    const double h0 = exact_tile_elevation( c0.x, c0.y );
+                    const double h1 = exact_tile_elevation( c1.x, c1.y );
+                    const double w0 = smoothstep01( static_cast<double>( along0 - along1 ) / 8.0 + 0.5 );
+                    here.set_surface_grade( at( start ), { to_centimetres( interpolate( h1, h0, w0 ) ), 0 } );
+                    continue;
+                }
+                if( arms.size() >= 3 ) {
+                    double weighted_h = 0.0;
+                    double total_w = 0.0;
+                    for( const point &arm : arms ) {
+                        const point cand = arm_candidate( arm );
+                        const point d = cand - start;
+                        const double d2 = static_cast<double>( d.x * d.x + d.y * d.y );
+                        const double w = 1.0 / ( d2 * d2 + 0.25 );
+                        weighted_h += w * surface_elevation( origin + cand );
+                        total_w += w;
+                    }
+                    const int elevation = to_centimetres( weighted_h / total_w );
+                    here.set_surface_grade( at( start ), { elevation, 0 } );
+                    continue;
+                }
+                double distance = std::numeric_limits<double>::max();
+                point projected = middle;
+                for( const point &arm : arms ) {
+                    const point candidate = arm_candidate( arm );
                     const point d = candidate - start;
                     const double sq = d.x * d.x + d.y * d.y;
                     if( sq < distance ) {
@@ -463,7 +549,10 @@ void grade_generated_surface( mapgendata &dat )
                 continue;
             }
 
-            if( !foundation_terrain( here.ter( at( start ) ) ) ) {
+            const ter_id start_ter = here.ter( at( start ) );
+            const bool start_found = foundation_terrain( start_ter );
+            const bool start_lot = allow_lot_terrace && is_lot_terrace_ter( start_ter );
+            if( !start_found && !start_lot ) {
                 continue;
             }
             if( !checked_special ) {
@@ -471,14 +560,33 @@ void grade_generated_surface( mapgendata &dat )
                 checked_special = true;
             }
             std::vector<point> footprint{ start };
+            std::vector<point> foundation_cells;
+            std::vector<point> lot_cells;
             covered[key( start )] = true;
             point lo = start;
             point hi = start;
+            point bldg_lo( width, height );
+            point bldg_hi( -1, -1 );
             std::vector<point> landings;
             std::optional<point> entrance;
             int entrances = 0;
+            int paved_non_sidewalk = 0;
             for( std::size_t i = 0; i < footprint.size(); ++i ) {
                 const point p = footprint[i];
+                const ter_id p_ter = here.ter( at( p ) );
+                const bool p_found = foundation_terrain( p_ter );
+                if( p_found ) {
+                    foundation_cells.push_back( p );
+                    bldg_lo.x = std::min( bldg_lo.x, p.x );
+                    bldg_lo.y = std::min( bldg_lo.y, p.y );
+                    bldg_hi.x = std::max( bldg_hi.x, p.x );
+                    bldg_hi.y = std::max( bldg_hi.y, p.y );
+                } else {
+                    lot_cells.push_back( p );
+                    if( p_ter != ter_t_sidewalk.id() ) {
+                        ++paved_non_sidewalk;
+                    }
+                }
                 lo.x = std::min( lo.x, p.x );
                 lo.y = std::min( lo.y, p.y );
                 hi.x = std::max( hi.x, p.x );
@@ -490,12 +598,14 @@ void grade_generated_surface( mapgendata &dat )
                         continue;
                     }
                     const ter_id ground = here.ter( at( next ) );
-                    if( foundation_terrain( ground ) ) {
+                    const bool next_found = foundation_terrain( ground );
+                    const bool next_lot = allow_lot_terrace && is_lot_terrace_ter( ground );
+                    if( next_found || next_lot ) {
                         if( !covered[key( next )] ) {
                             covered[key( next )] = true;
                             footprint.push_back( next );
                         }
-                    } else if( entrance_terrain( here.ter( at( p ) ) ) &&
+                    } else if( p_found && entrance_terrain( p_ter ) &&
                                here.passable_ter_furn( at( next ) ) &&
                                !ground->has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) &&
                                !ground->has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
@@ -508,15 +618,201 @@ void grade_generated_surface( mapgendata &dat )
                     ++entrances;
                 }
             }
-            const point_abs_ms reference = special_center.value_or(
-                                               origin + ( entrances == 1 ? *entrance : ( lo + hi ) / 2 ) );
-            const graded_surface grade{ to_centimetres( surface_elevation( reference ) ), 0 };
-            for( const point &p : footprint ) {
+            if( foundation_cells.empty() && !special_center && !is_commercial_or_lot &&
+                paved_non_sidewalk < 12 ) {
+                // Detached roadside sidewalk strip without a parking lot follows natural/street slope.
+                continue;
+            }
+            const bool level_lot = !lot_cells.empty() &&
+                                   ( foundation_cells.empty() || special_center || is_commercial_or_lot ||
+                                     paved_non_sidewalk >= 12 );
+            const point local_ref = entrances == 1 ? *entrance :
+                                    ( !foundation_cells.empty() && !level_lot ) ? ( bldg_lo + bldg_hi ) / 2 :
+                                    ( lo + hi ) / 2;
+            const point_abs_ms reference = special_center.value_or( origin + local_ref );
+            const double grade_m = surface_elevation( reference );
+            const graded_surface grade{ to_centimetres( grade_m ), 0 };
+            for( const point &p : foundation_cells ) {
                 here.set_surface_grade( at( p ), grade );
+                is_terrace[key( p )] = true;
+                terrace_height_m[key( p )] = grade_m;
+            }
+            if( level_lot ) {
+                for( const point &p : lot_cells ) {
+                    here.set_surface_grade( at( p ), grade );
+                    is_terrace[key( p )] = true;
+                    is_lot_leveled[key( p )] = true;
+                    terrace_height_m[key( p )] = grade_m;
+                }
             }
             for( const point &p : landings ) {
                 if( !here.get_surface_grade( at( p ) ) && !transport( at( p ) ) ) {
                     here.set_surface_grade( at( p ), grade );
+                    is_terrace[key( p )] = true;
+                    terrace_height_m[key( p )] = grade_m;
+                }
+            }
+        }
+    }
+
+    if( allow_lot_terrace ) {
+        // Blend road-facing apron strips of leveled parking lots smoothly to adjacent sloped roads.
+        struct road_border {
+            point outward;
+            std::array<double, width> edge_h{};
+            std::array<int, width> ramp_depth{};
+        };
+        std::vector<road_border> borders;
+        for( const om_direction::type dir : om_direction::all ) {
+            const point outward = om_direction::displace( dir ).raw();
+            const tripoint_abs_omt n_omt( dat.pos().xy() + outward, 0 );
+            const oter_id &neighbor = overmap_buffer.ter_existing( n_omt );
+            if( !is_road_like_omt( neighbor ) ) {
+                continue;
+            }
+            road_border rb{ outward, {}, {} };
+            const point n_mid( SEEX, SEEY );
+            std::vector<point> n_arms;
+            if( neighbor->is_linear() ) {
+                for( const om_direction::type nd : om_direction::all ) {
+                    if( om_lines::has_segment( neighbor->get_line(), nd ) ) {
+                        const point step = om_direction::displace( nd ).raw();
+                        n_arms.push_back( { step.x * SEEX, step.y * SEEY } );
+                    }
+                }
+            }
+            const point_abs_ms n_origin = project_to<coords::ms>( n_omt.xy() );
+            for( int across = 0; across < width; ++across ) {
+                const point local_b = outward.x != 0 ?
+                                      point( outward.x < 0 ? 0 : width - 1, across ) :
+                                      point( across, outward.y < 0 ? 0 : height - 1 );
+                const point n_edge = outward.x != 0 ?
+                                     point( outward.x > 0 ? 0 : width - 1, across ) :
+                                     point( across, outward.y > 0 ? 0 : height - 1 );
+                double r_h = surface_elevation( origin + local_b + outward );
+                bool from_loaded = false;
+                const tripoint_abs_sm n_sm = project_to<coords::sm>( n_omt ) +
+                                             point( n_edge.x / SEEX, n_edge.y / SEEY );
+                if( const submap *sm = MAPBUFFER.get_submap_if_loaded( n_sm ) ) {
+                    if( const graded_surface *g = sm->get_grade( point_sm_ms( n_edge.x % SEEX, n_edge.y % SEEY ) ) ) {
+                        r_h = g->centimetres / 100.0;
+                        from_loaded = true;
+                    }
+                }
+                if( !from_loaded && !n_arms.empty() ) {
+                    double best_d2 = std::numeric_limits<double>::max();
+                    point proj = n_mid;
+                    const point off = n_edge - n_mid;
+                    for( const point &arm : n_arms ) {
+                        const int along = std::clamp( arm.x != 0 ? off.x : off.y,
+                                                      std::min( 0, arm.x + arm.y ),
+                                                      std::max( 0, arm.x + arm.y ) );
+                        const point cand = n_mid + ( arm.x != 0 ? point( along, 0 ) : point( 0, along ) );
+                        const point d = cand - n_edge;
+                        const double sq = d.x * d.x + d.y * d.y;
+                        if( sq < best_d2 ) {
+                            best_d2 = sq;
+                            proj = cand;
+                        }
+                    }
+                    r_h = surface_elevation( n_origin + proj );
+                }
+                rb.edge_h[across] = r_h;
+                double lot_ref_h = r_h;
+                int foundation_stop = 10;
+                for( int d = 0; d < 10; ++d ) {
+                    const point p = outward.x != 0 ?
+                                    point( outward.x < 0 ? d : width - 1 - d, across ) :
+                                    point( across, outward.y < 0 ? d : height - 1 - d );
+                    if( foundation_terrain( here.ter( at( p ) ) ) ) {
+                        foundation_stop = std::max( 1, d );
+                        break;
+                    }
+                    if( is_lot_leveled[key( p )] ) {
+                        lot_ref_h = terrace_height_m[key( p )];
+                    }
+                }
+                rb.ramp_depth[across] = std::clamp(
+                                            static_cast<int>( std::ceil( std::abs( lot_ref_h - r_h ) * 2.2 ) ),
+                                            4, std::max( 4, foundation_stop ) );
+            }
+            borders.push_back( rb );
+        }
+        if( !borders.empty() ) {
+            for( int y = 0; y < height; ++y ) {
+                for( int x = 0; x < width; ++x ) {
+                    const point p( x, y );
+                    if( !is_lot_leveled[key( p )] ) {
+                        continue;
+                    }
+                    double sum_w = 0.0;
+                    double prod_one_minus = 1.0;
+                    double weighted_road = 0.0;
+                    for( const road_border &rb : borders ) {
+                        const int depth = rb.outward.x != 0 ?
+                                          ( rb.outward.x < 0 ? p.x : width - 1 - p.x ) :
+                                          ( rb.outward.y < 0 ? p.y : height - 1 - p.y );
+                        const int across = rb.outward.x != 0 ? p.y : p.x;
+                        const int rlen = rb.ramp_depth[across];
+                        if( depth >= rlen ) {
+                            continue;
+                        }
+                        const double w = 1.0 - smoothstep01( static_cast<double>( depth + 1 ) /
+                                                             ( rlen + 1 ) );
+                        if( w > 0.0 ) {
+                            sum_w += w;
+                            prod_one_minus *= ( 1.0 - w );
+                            weighted_road += w * rb.edge_h[across];
+                        }
+                    }
+                    if( sum_w > 0.0 ) {
+                        const double w_road = std::clamp( 1.0 - prod_one_minus, 0.0, 1.0 );
+                        const double road_target = weighted_road / sum_w;
+                        const double final_m = interpolate( terrace_height_m[key( p )], road_target, w_road );
+                        terrace_height_m[key( p )] = final_m;
+                        here.set_surface_grade( at( p ), { to_centimetres( final_m ), 0 } );
+                    }
+                }
+            }
+        }
+
+        // Smooth embankment skirt on natural diggable ground immediately outside leveled pads.
+        constexpr int skirt_r = 4;
+        for( int y = 0; y < height; ++y ) {
+            for( int x = 0; x < width; ++x ) {
+                const point p( x, y );
+                if( is_terrace[key( p )] || here.get_surface_grade( at( p ) ) ||
+                    !here.has_flag_ter( ter_furn_flag::TFLAG_DIGGABLE, at( p ) ) ) {
+                    continue;
+                }
+                double min_d = static_cast<double>( skirt_r + 1 );
+                double weighted_h = 0.0;
+                double weight_sum = 0.0;
+                for( int dy = -skirt_r; dy <= skirt_r; ++dy ) {
+                    for( int dx = -skirt_r; dx <= skirt_r; ++dx ) {
+                        const point q( x + dx, y + dy );
+                        if( !local( q ) || !is_terrace[key( q )] ) {
+                            continue;
+                        }
+                        const double dist = std::hypot( static_cast<double>( dx ),
+                                                        static_cast<double>( dy ) );
+                        if( dist > static_cast<double>( skirt_r ) + 0.5 ) {
+                            continue;
+                        }
+                        min_d = std::min( min_d, dist );
+                        const double w = 1.0 / ( dist * dist );
+                        weighted_h += w * terrace_height_m[key( q )];
+                        weight_sum += w;
+                    }
+                }
+                if( weight_sum > 0.0 ) {
+                    const double blend = smoothstep01( 1.0 - ( min_d - 0.5 ) /
+                                                       ( static_cast<double>( skirt_r ) + 0.5 ) );
+                    const double nat_m = surface_elevation( origin + p );
+                    const double target_m = weighted_h / weight_sum;
+                    here.set_surface_grade( at( p ), {
+                        to_centimetres( interpolate( nat_m, target_m, blend ) ), 0
+                    } );
                 }
             }
         }

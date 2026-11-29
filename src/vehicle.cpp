@@ -5295,6 +5295,77 @@ bool vehicle::subtile_overlaps_point( const tripoint_abs_ms &world_tile,
                              hx, hy, tile_center, 1.0, 0.0, 0.48, 0.48 );
 }
 
+point_rel_ms vehicle::world_subtile_to_mount( const map &here, const tripoint_bub_ms &tile,
+        const point sub ) const
+{
+    const tripoint_bub_ms origin_bub = pos_bub( here );
+    const double wx = static_cast<double>( tile.x() - origin_bub.x() ) +
+                      ( static_cast<double>( sub.x ) - 3.5 ) / 8.0;
+    const double wy = static_cast<double>( tile.y() - origin_bub.y() ) +
+                      ( static_cast<double>( sub.y ) - 3.5 ) / 8.0;
+    const units::angle dir = face.dir();
+    const double c = units::cos( dir );
+    const double s = units::sin( dir );
+    const double lx = wx * c + wy * s;
+    const double ly = -wx * s + wy * c;
+    const int scale = std::max( 1, grid_scale );
+    return pivot_anchor[0] + point(
+               round_tile_coord( lx * scale ),
+               round_tile_coord( ly * scale ) );
+}
+
+std::vector<int> vehicle::parts_at_subtile_world( const map &here, const tripoint_bub_ms &tile,
+        const point sub, const std::optional<int> deck_filter ) const
+{
+    std::vector<int> hits;
+    const tripoint_bub_ms origin_bub = pos_bub( here );
+    const double cx = static_cast<double>( tile.x() - origin_bub.x() ) +
+                      ( static_cast<double>( sub.x ) - 3.5 ) / 8.0;
+    const double cy = static_cast<double>( tile.y() - origin_bub.y() ) +
+                      ( static_cast<double>( sub.y ) - 3.5 ) / 8.0;
+    const rl_vec2d cell_center( static_cast<float>( cx ), static_cast<float>( cy ) );
+    const double c = units::cos( pivot_rotation[0] );
+    const double s = units::sin( pivot_rotation[0] );
+
+    for( int i = 0; i < static_cast<int>( parts.size() ); ++i ) {
+        const vehicle_part &vp = parts[i];
+        if( vp.removed || ( vp.is_fake && !vp.is_active_fake ) ) {
+            continue;
+        }
+        if( origin_bub.z() + vp.precalc[0].z() != tile.z() ) {
+            continue;
+        }
+        if( deck_filter && vp.mount_level != *deck_filter ) {
+            continue;
+        }
+        if( !is_subtile() ) {
+            if( origin_bub.xy() + vp.precalc[0].xy() == tile.xy() ) {
+                hits.push_back( i );
+            }
+            continue;
+        }
+        const point eff_sz = effective_sub_size( vp );
+        const double hx = std::max( 0.0625, static_cast<double>( eff_sz.x ) / 16.0 );
+        const double hy = std::max( 0.0625, static_cast<double>( eff_sz.y ) / 16.0 );
+        const rl_vec2d vp_center( vp.world_offset[0].x, vp.world_offset[0].y );
+        if( obb_overlaps_obb( vp_center, c, s, hx, hy, cell_center, 1.0, 0.0, 0.065, 0.065 ) ) {
+            hits.push_back( i );
+        }
+    }
+
+    std::stable_sort( hits.begin(), hits.end(), [&]( const int a, const int b ) {
+        const vehicle_part &pa = parts[a];
+        const vehicle_part &pb = parts[b];
+        const double da = std::hypot( pa.world_offset[0].x - cx, pa.world_offset[0].y - cy );
+        const double db = std::hypot( pb.world_offset[0].x - cx, pb.world_offset[0].y - cy );
+        if( std::abs( da - db ) > 0.02 ) {
+            return da < db;
+        }
+        return pa.info().location->list_order > pb.info().location->list_order;
+    } );
+    return hits;
+}
+
 bool vehicle::subtile_overlaps_vehicle( const vehicle &other, const tripoint_rel_ms &dp_this,
                                         const map &/*here*/ ) const
 {

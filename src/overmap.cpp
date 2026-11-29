@@ -2506,9 +2506,20 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
     const auto highway_footprint = mapped_highways && generate_city_streets ?
                                    north_america::wide_highway_footprint( origin - point( 1, 1 ),
                                            OMAPX + 2, OMAPY + 2, true, false ) : std::vector<unsigned char>();
+    const auto halo_bridges = ( mapped_highways || generate_city_streets ) ?
+                              north_america::wide_bridge_footprint( origin - point( 1, 1 ),
+                                      OMAPX + 2, OMAPY + 2, mapped_highways, generate_city_streets,
+                                      highway_footprint.empty() ? north_america::wide_highway_footprint(
+                                          origin - point( 1, 1 ), OMAPX + 2, OMAPY + 2, mapped_highways,
+                                          generate_city_streets ) : highway_footprint ) :
+                              std::vector<north_america::wide_bridge_cell>();
     const auto on_highway = [&]( const tripoint_om_omt & p ) {
         return !highway_footprint.empty() &&
                highway_footprint[( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1] != 0;
+    };
+    const auto has_grade_separation = [&]( const tripoint_om_omt & p ) {
+        return !halo_bridges.empty() &&
+               halo_bridges[( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1].present;
     };
     const auto atlas_water_at = [&]( const tripoint_om_omt & p ) {
         const int index = ( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1;
@@ -2582,7 +2593,12 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                         continue;
                     }
                     const tripoint_om_omt next = p + om_direction::displace( direction );
-                    if( on_highway( next ) && !arterial_arm ) {
+                    if( on_highway( next ) &&
+                        ( !arterial_arm ||
+                          ( !has_grade_separation( next ) && !has_grade_separation( p ) ) ) ) {
+                        continue;
+                    }
+                    if( highway && arterial_arm && !has_grade_separation( p ) ) {
                         continue;
                     }
                     bool land = false;

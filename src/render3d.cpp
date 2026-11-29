@@ -660,7 +660,12 @@ bool g_cam_valid = false;
 point g_last_mouse = point::north_west;
 // game-driven cursors forwarded from cata_tiles (targeting, construction...);
 // cleared after each frame's gather
-std::vector<std::pair<tripoint_bub_ms, bool>> g_game_cursors;
+struct game_cursor_entry {
+    tripoint_bub_ms pos;
+    bool highlight = false;
+    std::optional<point> subtile;
+};
+std::vector<game_cursor_entry> g_game_cursors;
 
 // The eight single-step compass directions, clockwise from north (map space:
 // +x east, +y south). Movement keys name directions in the screen frame, with
@@ -2384,9 +2389,7 @@ float creature_size_scale( const creature_size size )
     }
 }
 
-// unproject a logical pixel through the cached camera onto the view level's
-// ground plane (z = 0 in scene space)
-std::optional<tripoint_bub_ms> tile_at_pixel( const point &logical_pixel )
+std::optional<std::pair<float, float>> raycast_map_pos( const point &logical_pixel )
 {
     if( !g_cam_valid || g_dest.w <= 0.0f || g_dest.h <= 0.0f ) {
         return std::nullopt;
@@ -2403,10 +2406,36 @@ std::optional<tripoint_bub_ms> tile_at_pixel( const point &logical_pixel )
         return std::nullopt;
     }
     const float t = -g_eye.z / ray.z;
-    const float wx = g_eye.x + ray.x * t;
-    const float wy = g_eye.y + ray.y * t;
-    return g_center + tripoint( static_cast<int>( std::floor( wx ) ),
-                                static_cast<int>( std::floor( wy ) ), 0 );
+    return std::make_pair( g_eye.x + ray.x * t, g_eye.y + ray.y * t );
+}
+
+// unproject a logical pixel through the cached camera onto the view level's
+// ground plane (z = 0 in scene space)
+std::optional<tripoint_bub_ms> tile_at_pixel( const point &logical_pixel )
+{
+    const std::optional<std::pair<float, float>> hit = raycast_map_pos( logical_pixel );
+    if( !hit ) {
+        return std::nullopt;
+    }
+    return g_center + tripoint( static_cast<int>( std::floor( hit->first ) ),
+                                static_cast<int>( std::floor( hit->second ) ), 0 );
+}
+
+std::optional<std::pair<tripoint_bub_ms, point>> subtile_at_pixel( const point &logical_pixel )
+{
+    const std::optional<std::pair<float, float>> hit = raycast_map_pos( logical_pixel );
+    if( !hit ) {
+        return std::nullopt;
+    }
+    const float wx = hit->first;
+    const float wy = hit->second;
+    const float tx = std::floor( wx );
+    const float ty = std::floor( wy );
+    const tripoint_bub_ms tile = g_center + tripoint( static_cast<int>( tx ),
+                                 static_cast<int>( ty ), 0 );
+    const int sx = std::clamp( static_cast<int>( std::floor( ( wx - tx ) * 8.0f ) ), 0, 7 );
+    const int sy = std::clamp( static_cast<int>( std::floor( ( wy - ty ) * 8.0f ) ), 0, 7 );
+    return std::make_pair( tile, point( sx, sy ) );
 }
 
 // 2D's nv_color_active: night vision devices worn and the green overlay not
@@ -5767,7 +5796,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
 
     // hover preselection box + game-driven cursors (targeting, construction...):
     // a thin slab carrying the tileset's highlight/cursor sprite
-    auto push_cursor_slab = [&]( const tripoint_bub_ms & tp, const char *sprite ) {
+    auto push_cursor_slab = [&]( const tripoint_bub_ms & tp, const char *sprite,
+    const std::optional<point> &subtile ) {
         if( count >= MAX_DRAW_INSTANCES || tp.z() != center.z() ) {
             return;
         }
@@ -5775,8 +5805,12 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         sprite_info cspr;
         const bool ctex = lookup_sprite( tiles, sprite, TILE_CATEGORY::NONE, tp, cspr );
         std::vector<float> &v = bucket_for( MODE_BOX, ctex ? cspr.atlas : nullptr );
-        push_instance( v, static_cast<float>( rel.x() ), static_cast<float>( rel.y() ),
-                       0.002f, 1.0f, 1.0f, 0.05f, cspr, 1.0f, 1.0f, 1.0f );
+        const float ox = subtile ? static_cast<float>( rel.x() ) + subtile->x * 0.125f :
+                         static_cast<float>( rel.x() );
+        const float oy = subtile ? static_cast<float>( rel.y() ) + subtile->y * 0.125f :
+                         static_cast<float>( rel.y() );
+        const float sz = subtile ? 0.125f : 1.0f;
+        push_instance( v, ox, oy, 0.002f, sz, sz, 0.05f, cspr, 1.0f, 1.0f, 1.0f );
         ++count;
     };
     // Match the native tiles vehicle indicator: the next facing, ten tiles
@@ -5786,7 +5820,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             g->get_veh_dir_indicator_location( true );
         if( indicator_offset ) {
             push_cursor_slab( tripoint_bub_ms( upos.xy(), center.z() ) + indicator_offset->xy(),
-                              "cursor" );
+                              "cursor", std::nullopt );
         }
     }
     // forward movement marker: the tile the "up" key steps to, i.e. screen
@@ -5797,7 +5831,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     // marker would lie.
     const auto has_game_cursor = [&]( const tripoint_bub_ms & tp ) {
         for( const auto &c : g_game_cursors ) {
-            if( c.first == tp ) {
+            if( c.pos == tp ) {
                 return true;
             }
         }
@@ -5808,7 +5842,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         const point_rel_ms w = compass8[camera_forward_octant()];
         const tripoint_bub_ms tp = upos + tripoint( w.x(), w.y(), 0 );
         if( here.inbounds( tp ) && !has_game_cursor( tp ) ) {
-            push_cursor_slab( tp, "line_target" );
+            push_cursor_slab( tp, "line_target", std::nullopt );
             move_marker = tp;
         }
     }
@@ -5819,14 +5853,19 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     // also skipped where the movement marker already sits: two slabs at the same
     // spot would z-fight, and the movement meaning wins there.
     if( !g_mouse_captured && g_game_cursors.empty() ) {
-        if( const std::optional<tripoint_bub_ms> hov = tile_at_pixel( g_last_mouse ) ) {
-            if( !move_marker || *move_marker != *hov ) {
-                push_cursor_slab( *hov, "highlight" );
+        if( const std::optional<std::pair<tripoint_bub_ms, point>> hov = subtile_at_pixel( g_last_mouse ) ) {
+            if( !move_marker || *move_marker != hov->first ) {
+                std::optional<point> hov_sub;
+                const optional_vpart_position vp = here.veh_at( hov->first );
+                if( vp && vp->vehicle().is_subtile() ) {
+                    hov_sub = hov->second;
+                }
+                push_cursor_slab( hov->first, "highlight", hov_sub );
             }
         }
     }
-    for( const auto &[tp, hl] : g_game_cursors ) {
-        push_cursor_slab( tp, hl ? "highlight" : "cursor" );
+    for( const game_cursor_entry &gc : g_game_cursors ) {
+        push_cursor_slab( gc.pos, gc.highlight ? "highlight" : "cursor", gc.subtile );
     }
     return count;
 }
@@ -5874,7 +5913,14 @@ std::optional<tripoint_bub_ms> screen_to_tile( const point &logical_pixel )
     return tile_at_pixel( logical_pixel );
 }
 
-void push_cursor( const tripoint_bub_ms &p, const bool highlight )
+std::optional<std::pair<tripoint_bub_ms, point>> screen_to_subtile( const point &logical_pixel )
+{
+    g_last_mouse = logical_pixel;
+    return subtile_at_pixel( logical_pixel );
+}
+
+void push_cursor( const tripoint_bub_ms &p, const bool highlight,
+                  const std::optional<point> subtile )
 {
     // consumed per frame by gather; the cap prevents unbounded growth while
     // the 3D view is not being drawn
@@ -5882,7 +5928,7 @@ void push_cursor( const tripoint_bub_ms &p, const bool highlight )
         g_game_cursors.size() >= 64 ) {
         return;
     }
-    g_game_cursors.emplace_back( p, highlight );
+    g_game_cursors.push_back( game_cursor_entry{ p, highlight, subtile } );
 }
 
 namespace
