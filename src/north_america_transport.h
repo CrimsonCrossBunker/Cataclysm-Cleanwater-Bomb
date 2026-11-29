@@ -44,6 +44,7 @@ struct wide_bridge_cell {
     bool approach = false;
     bool vertical = false;
     bool lower_end = false;
+    bool elevated_underpass = false;
 };
 
 struct highway_service_site {

@@ -197,6 +197,9 @@ bool transport_terrain( ter_id id )
            id->has_flag( ter_furn_flag::TFLAG_RAIL );
 }
 
+static const ter_str_id ter_t_dirt( "t_dirt" );
+static const ter_str_id ter_t_dirtfloor_no_roof( "t_dirtfloor_no_roof" );
+static const ter_str_id ter_t_railroad_rubble( "t_railroad_rubble" );
 static const ter_str_id ter_t_sidewalk( "t_sidewalk" );
 
 int to_centimetres( double metres )
@@ -210,6 +213,26 @@ double smoothstep01( double t )
     return clamped * clamped * ( 3.0 - 2.0 * clamped );
 }
 } // namespace
+
+bool is_dirt_road_omt( const oter_id &omt )
+{
+    if( !omt || omt->has_flag( oter_flags::bridge ) ) {
+        return false;
+    }
+    const std::string &tid = omt->get_type_id().str();
+    if( tid.find( "subway" ) != std::string::npos ) {
+        return false;
+    }
+    const oter_travel_cost_type cost = omt->get_travel_cost_type();
+    if( omt->is_linear() && ( cost == oter_travel_cost_type::dirt_road ||
+                               cost == oter_travel_cost_type::trail ||
+                               tid.find( "rural_road" ) != std::string::npos ||
+                               tid.find( "dirt_road" ) != std::string::npos ||
+                               tid.find( "forest_trail" ) != std::string::npos ) ) {
+        return true;
+    }
+    return tid == "dirt_road_farm_parking" || tid == "godco_enter";
+}
 
 std::optional<double> dem_elevation( regional_climate::coordinates location )
 {
@@ -394,8 +417,15 @@ void grade_generated_surface( mapgendata &dat )
     constexpr int width = 2 * SEEX;
     constexpr int height = 2 * SEEY;
     const oter_id terrain = dat.terrain_type();
+    const bool dirt_road_omt = is_dirt_road_omt( terrain );
     const auto transport = [&]( const tripoint_bub_ms & p ) {
-        return transport_terrain( here.ter( p ) );
+        const ter_id id = here.ter( p );
+        if( transport_terrain( id ) ) {
+            return true;
+        }
+        return dirt_road_omt && ( id == ter_t_dirt.id() ||
+                                  id == ter_t_dirtfloor_no_roof.id() ||
+                                  id == ter_t_railroad_rubble.id() );
     };
     static const oter_type_str_id manhole( "road_nesw_manhole" );
     static const oter_type_str_id divided_highway( "hw_road" );
@@ -433,14 +463,15 @@ void grade_generated_surface( mapgendata &dat )
         return interpolate( interpolate( h00, h10, fx ), interpolate( h01, h11, fx ), fy );
     };
     const auto is_lot_terrace_ter = [&]( ter_id id ) {
-        return !foundation_terrain( id ) && id->has_flag( ter_furn_flag::TFLAG_ROAD ) &&
-               !id->has_flag( ter_furn_flag::TFLAG_RAIL );
+        return ( !foundation_terrain( id ) && id->has_flag( ter_furn_flag::TFLAG_ROAD ) &&
+                 !id->has_flag( ter_furn_flag::TFLAG_RAIL ) ) ||
+               id == ter_t_dirtfloor_no_roof.id();
     };
     const auto is_road_like_omt = []( const oter_id & omt ) {
         if( !omt || omt->has_flag( oter_flags::bridge ) ) {
             return false;
         }
-        return omt->is_road() ||
+        return omt->is_road() || is_dirt_road_omt( omt ) ||
                omt->get_type_id().str().find( "atlas_avenue_flank" ) != std::string::npos;
     };
     const std::string &terrain_name = terrain->get_type_id().str();
@@ -614,6 +645,41 @@ void grade_generated_surface( mapgendata &dat )
                             covered[key( next )] = true;
                             footprint.push_back( next );
                         }
+                        continue;
+                    }
+                    // Keep stepping-stone paths (e.g. outdoor planks separated by 1-2 tiles of dirt)
+                    // and adjoining yard gate thresholds leveled continuously with the walkway.
+                    if( ground == ter_t_dirt.id() && here.passable_ter_furn( at( next ) ) &&
+                        allow_lot_terrace ) {
+                        for( int gap = 1; gap <= 2; ++gap ) {
+                            const point beyond = p + step * ( gap + 1 );
+                            if( !local( beyond ) ) {
+                                break;
+                            }
+                            const ter_id beyond_ter = here.ter( at( beyond ) );
+                            if( foundation_terrain( beyond_ter ) || is_lot_terrace_ter( beyond_ter ) ) {
+                                for( int d = 1; d <= gap; ++d ) {
+                                    const point gap_p = p + step * d;
+                                    if( !covered[key( gap_p )] ) {
+                                        covered[key( gap_p )] = true;
+                                        lot_cells.push_back( gap_p );
+                                    }
+                                }
+                                if( !covered[key( beyond )] ) {
+                                    covered[key( beyond )] = true;
+                                    footprint.push_back( beyond );
+                                }
+                                break;
+                            }
+                            if( beyond_ter != ter_t_dirt.id() || !here.passable_ter_furn( at( beyond ) ) ) {
+                                break;
+                            }
+                        }
+                    }
+                    if( ground->has_flag( ter_furn_flag::TFLAG_DOOR ) && !transport( at( next ) ) &&
+                        !ground->has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) &&
+                        !ground->has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
+                        landings.push_back( next );
                     } else if( p_found && entrance_terrain( p_ter ) &&
                                here.passable_ter_furn( at( next ) ) &&
                                !ground->has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) &&
@@ -914,13 +980,20 @@ void grade_generated_surface( mapgendata &dat )
     constexpr int halo_pad = 2 * skirt_r;
     constexpr int pad_w = width + 2 * halo_pad;
     constexpr int pad_h = height + 2 * halo_pad;
-    const auto is_neighbor_terrace_ter = []( const ter_id & id ) {
-        return foundation_terrain( id ) ||
-               ( !id->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) &&
-                 !id->has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) &&
-                 !id->has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) &&
-                 !id->has_flag( ter_furn_flag::TFLAG_ROAD ) &&
-                 !id->has_flag( ter_furn_flag::TFLAG_RAIL ) );
+    const auto is_neighbor_terrace_ter = []( const ter_id & id, bool non_road_omt ) {
+        if( foundation_terrain( id ) ) {
+            return true;
+        }
+        if( non_road_omt && ( id == ter_t_dirtfloor_no_roof.id() ||
+                              ( id->has_flag( ter_furn_flag::TFLAG_ROAD ) &&
+                                !id->has_flag( ter_furn_flag::TFLAG_RAIL ) ) ) ) {
+            return true;
+        }
+        return !id->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) &&
+               !id->has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) &&
+               !id->has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) &&
+               !id->has_flag( ter_furn_flag::TFLAG_ROAD ) &&
+               !id->has_flag( ter_furn_flag::TFLAG_RAIL );
     };
     const auto submap_at_local = [&]( point p ) -> std::pair<submap *, point_sm_ms> {
         const point_abs_ms abs_p = origin + p;
@@ -961,6 +1034,9 @@ void grade_generated_surface( mapgendata &dat )
             if( !sm ) {
                 continue;
             }
+            const point_abs_omt sm_omt_xy = project_to<coords::omt>( point_abs_sm( sm_x, sm_y ) );
+            const oter_id &sm_oter = overmap_buffer.ter_existing( tripoint_abs_omt( sm_omt_xy, 0 ) );
+            const bool non_road_omt = sm_oter && !is_road_like_omt( sm_oter );
             const point sm_origin = point( sm_x * SEEX, sm_y * SEEY ) - origin.raw();
             for( int ly = 0; ly < SEEY; ++ly ) {
                 const int py = sm_origin.y + ly;
@@ -974,7 +1050,7 @@ void grade_generated_surface( mapgendata &dat )
                     }
                     const point_sm_ms lp( lx, ly );
                     const graded_surface *g = sm->get_grade( lp );
-                    if( g && is_neighbor_terrace_ter( sm->get_ter( lp ) ) ) {
+                    if( g && is_neighbor_terrace_ter( sm->get_ter( lp ), non_road_omt ) ) {
                         skirt_terrace[pad_key( px, py )] = true;
                         skirt_height[pad_key( px, py )] = g->centimetres / 100.0;
                         if( px >= -skirt_r && px < width + skirt_r &&

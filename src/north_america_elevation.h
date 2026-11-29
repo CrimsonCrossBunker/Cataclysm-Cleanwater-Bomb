@@ -6,6 +6,7 @@
 
 #include "coordinates.h"
 #include "point.h"
+#include "type_id.h"
 
 class map;
 class mapgendata;
@@ -38,6 +39,7 @@ std::optional<tripoint_abs_omt> overmap_at_altitude( point_abs_omt location, dou
 double altitude_at( const map &here, const tripoint_bub_ms &position );
 double occupant_altitude( const map &here, const tripoint_bub_ms &position );
 bool within_altitude_limits( double metres );
+bool is_dirt_road_omt( const oter_id &omt );
 void grade_generated_surface( mapgendata &dat );
 void extend_foundation( map &here, const tripoint_bub_ms &p, double previous_altitude );
 
