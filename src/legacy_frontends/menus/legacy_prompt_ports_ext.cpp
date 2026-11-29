@@ -14,7 +14,6 @@
 #include "character_id.h"
 #include "color.h"
 #include "coordinates.h"
-#include "domains/camp/camp_internal.h"
 #include "game.h"
 #include "item_location.h"
 #include "legacy_frontends/menus/faction_camp_ui.h"
@@ -299,8 +298,7 @@ class LegacyCampMissionPromptPort final : public sp::ICampMissionPromptPort
             const npc &recruit,
             int &appeal,
             int &food_desire ) override {
-            return ccb::internal::camp_split::negotiate_recruit_offer_or_headless(
-                       camp, recruit, appeal, food_desire );
+            return menus::negotiate_recruit_offer_ui( camp, recruit, appeal, food_desire );
         }
         void select_basecamp_equipment_into(
             const basecamp &camp,

@@ -52,7 +52,7 @@
 #include "game_inventory.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
-#include "legacy_frontends/menus/crafting_prompts.h"
+#include "sim/prompts/crafting_prompt_port.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -228,15 +228,15 @@ ccb::domains::character::select_tool_component( Character &char_self,  const std
         }
 
         const std::string prompt_title = _( "Use which tool?" );
-        std::vector<ccb::legacy_frontends::menus::crafting_menu_option> options;
+        std::vector<ccb::sim::prompts::PromptMenuOption> options;
         options.reserve( entries.size() );
         for( size_t i = 0; i < entries.size(); ++i ) {
             options.emplace_back( static_cast<int>( i ), entries[i].id, entries[i].label, true );
         }
-        ccb::legacy_frontends::menus::crafting_menu_config menu_cfg;
+        ccb::sim::prompts::PromptMenuConfig menu_cfg;
         menu_cfg.title = prompt_title;
         menu_cfg.allow_cancel = can_cancel;
-        const int chosen_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+        const int chosen_ret = ccb::sim::prompts::choose_crafting_menu(
                                    "crafting::select_tool_component", menu_cfg, options );
 
         if( chosen_ret < 0 || static_cast < size_t>( chosen_ret ) >= map_has.size()

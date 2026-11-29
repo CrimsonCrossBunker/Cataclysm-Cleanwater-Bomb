@@ -21,6 +21,7 @@
 #include "type_id.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 
 static const item_group_id Item_spawn_data_farming_seeds( "farming_seeds" );
 static const item_group_id Item_spawn_data_forage_autumn( "forage_autumn" );
@@ -58,28 +59,28 @@ bool talk_function::scavenging_patrol_return( npc &p )
     }
     int experience = rng( 5, 20 );
     if( one_in( 4 ) ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::scavenging_patrol_return",
             string_format( _( "While scavenging, %s's party suddenly found itself set upon by a large mob of "
                               "undead…" ), comp->get_name() ) );
         int skill = ccb::internal::mission_split::scavenging_combat_skill( *comp, 4, true );
         if( one_in( 6 ) ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::scavenging_patrol_return",
                 _( "Through quick thinking the group was able to evade combat!" ) );
         } else {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::scavenging_patrol_return",
                 _( "Combat took place in close quarters, focusing on melee skills…" ) );
             int monsters = rng( 8, 30 );
             if( skill * rng_float( .60, 1.4 ) > .35 * monsters * rng_float( .6, 1.4 ) ) {
-                ccb::internal::mission_split::notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::scavenging_patrol_return",
                     string_format( _( "Through brute force the party smashed through the group of %d"
                                       " undead!" ), monsters ) );
                 experience += rng( 2, 10 );
             } else {
-                ccb::internal::mission_split::notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::scavenging_patrol_return",
                     _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
                 overmap_buffer.remove_npc( comp->getID() );
@@ -90,12 +91,12 @@ bool talk_function::scavenging_patrol_return( npc &p )
 
     int merch_amount = rng( 20, 75 );
     companion_skill_trainer( *comp, "combat", experience * 10_minutes, 10 );
-    ccb::internal::mission_split::notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::scavenging_patrol_return",
         string_format( _( "%s returns from patrol having earned %d merch and a fair bit of experience…" ),
                        comp->get_name(), merch_amount ) );
     if( one_in( 10 ) ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::scavenging_patrol_return",
             string_format( _( "%s was impressed with %s's performance and gave you a small bonus (25 merch)" ),
                            p.get_name(), comp->get_name() ) );
@@ -103,7 +104,7 @@ bool talk_function::scavenging_patrol_return( npc &p )
     }
     if( one_in( 10 ) && !p.has_trait( trait_NPC_MISSION_LEV_1 ) ) {
         p.set_mutation( trait_NPC_MISSION_LEV_1 );
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::scavenging_patrol_return",
             string_format( _( "%s feels more confident in your abilities and is willing to let you "
                               "participate in daring raids." ), p.get_name() ) );
@@ -125,28 +126,28 @@ bool talk_function::scavenging_raid_return( npc &p )
     }
     int experience = rng( 10, 20 );
     if( one_in( 2 ) ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::scavenging_raid_return",
             string_format( _( "While scavenging, %s's party suddenly found itself set upon by a large mob of "
                               "undead…" ), comp->get_name() ) );
         int skill = ccb::internal::mission_split::scavenging_combat_skill( *comp, 4, true );
         if( one_in( 6 ) ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::scavenging_raid_return",
                 _( "Through quick thinking the group was able to evade combat!" ) );
         } else {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::scavenging_raid_return",
                 _( "Combat took place in close quarters, focusing on melee skills…" ) );
             int monsters = rng( 8, 30 );
             if( skill * rng_float( .60, 1.4 ) > ( .35 * monsters * rng_float( .6, 1.4 ) ) ) {
-                ccb::internal::mission_split::notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::scavenging_raid_return",
                     string_format( _( "Through brute force the party smashed through the group of %d "
                                       "undead!" ), monsters ) );
                 experience += rng( 2, 10 );
             } else {
-                ccb::internal::mission_split::notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::scavenging_raid_return",
                     _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
                 overmap_buffer.remove_npc( comp->getID() );
@@ -193,13 +194,13 @@ bool talk_function::scavenging_raid_return( npc &p )
 
     int merch_amount = rng( 50, 100 );
     companion_skill_trainer( *comp, "combat", experience * 10_minutes, 10 );
-    ccb::internal::mission_split::notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::scavenging_raid_return",
         string_format(
             _( "%s returns from the raid having earned %d merch and a fair bit of experience…" ),
             comp->get_name(), merch_amount ) );
     if( one_in( 20 ) ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::scavenging_raid_return",
             string_format( _( "%s was impressed with %s's performance and gave you a small bonus (25 merch)" ),
                            p.get_name(), comp->get_name() ) );
@@ -212,7 +213,7 @@ bool talk_function::scavenging_raid_return( npc &p )
         }
         item result = item_group::item_from( itemlist );
         if( !result.is_null() ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::scavenging_raid_return",
                 string_format( _( "%s returned with a %s for you!" ), comp->get_name(), result.tname() ) );
             player_character.i_add_or_drop( result );
@@ -247,28 +248,28 @@ bool talk_function::hospital_raid_return( npc &p )
     }
     int experience = rng( 20, 40 );
     if( one_in( 2 ) ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::hospital_raid_return",
             string_format( _( "While scavenging, %s's party suddenly found itself set upon by a large mob of "
                               "undead…" ), comp->get_name() ) );
         int skill = ccb::internal::mission_split::scavenging_combat_skill( *comp, 4, true );
         if( one_in( 10 ) ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::hospital_raid_return",
                 _( "Through quick thinking the group was able to evade combat!" ) );
         } else {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::hospital_raid_return",
                 _( "Combat took place in close quarters, focusing on melee skills…" ) );
             int monsters = rng( 12, 30 );
             if( skill * rng_float( .60, 1.4 ) > ( .35 * monsters * rng_float( .6, 1.4 ) ) ) {
-                ccb::internal::mission_split::notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::hospital_raid_return",
                     string_format( _( "Through brute force the party smashed through the group of %d "
                                       "undead!" ), monsters ) );
                 experience += rng( 2, 10 );
             } else {
-                ccb::internal::mission_split::notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::hospital_raid_return",
                     _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
                 overmap_buffer.remove_npc( comp->getID() );
@@ -313,7 +314,7 @@ bool talk_function::hospital_raid_return( npc &p )
     }
 
     companion_skill_trainer( *comp, "combat", experience * 10_minutes, 10 );
-    ccb::internal::mission_split::notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::hospital_raid_return",
         string_format( _( "%s returns from the raid having a fair bit of experience…" ),
                        comp->get_name() ) );
@@ -325,7 +326,7 @@ bool talk_function::hospital_raid_return( npc &p )
         }
         item result = item_group::item_from( itemlist );
         if( !result.is_null() ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::hospital_raid_return",
                 string_format( _( "%s returned with a %s for you!" ), comp->get_name(), result.tname() ) );
             player_character.i_add_or_drop( result );
@@ -347,7 +348,7 @@ bool talk_function::hospital_raid_return( npc &p )
     player_character.set_value( var_DOCTOR_ANESTHETIC_SCAVENGERS_HELPED, "yes" );
     player_character.set_value( var_SCAVENGER_HOSPITAL_RAID, "no" );
 
-    ccb::internal::mission_split::notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::hospital_raid_return",
         string_format( _( "%s returned with some medical equipment that should help the doctor!" ),
                        comp->get_name() ) );
@@ -369,7 +370,7 @@ bool talk_function::labor_return( npc &p )
 
     companion_skill_trainer( *comp, "menial", calendar::turn - comp->companion_mission_time, 1 );
 
-    ccb::internal::mission_split::notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::labor_return",
         string_format(
             _( "%s returns from working as a laborer having earned %d merch and a bit of experience…" ),
@@ -377,7 +378,7 @@ bool talk_function::labor_return( npc &p )
     companion_return( *comp );
     if( hours >= 8 && one_in( 8 ) && !p.has_trait( trait_NPC_MISSION_LEV_1 ) ) {
         p.set_mutation( trait_NPC_MISSION_LEV_1 );
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::labor_return",
             string_format( _( "%s feels more confident in your companions and is willing to let them "
                               "participate in advanced tasks." ), p.get_name() ) );
@@ -408,35 +409,35 @@ bool talk_function::carpenter_return( npc &p )
         int skill_1 = ccb::domains::character::get_greater_skill_or_knowledge_level( *(comp),  skill_fabrication );
         int skill_2 = comp->get_skill_level( skill_dodge );
         int skill_3 = comp->get_skill_level( skill_survival );
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::carpenter_return",
             string_format( _( "While %s was framing a building, one of the walls began to collapse…" ),
                            comp->get_name() ) );
         if( skill_1 > rng( 1, 8 ) ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::carpenter_return",
                 string_format( _( "In the blink of an eye, %s threw a brace up and averted a disaster." ),
                                comp->get_name() ) );
         } else if( skill_2 > rng( 1, 8 ) ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::carpenter_return",
                 string_format( _( "Darting out a window, %s escaped the collapse." ), comp->get_name() ) );
         } else if( skill_3 > rng( 1, 8 ) ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::carpenter_return",
                 string_format( _( "%s didn't make it out in time…" ), comp->get_name() ) );
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::carpenter_return",
                 string_format( _( "but %s was rescued from the debris with only minor injuries!" ),
                                comp->get_name() ) );
         } else {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::carpenter_return",
                 string_format( _( "%s didn't make it out in time…" ), comp->get_name() ) );
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::carpenter_return",
                 _( "Everyone who was trapped under the collapsing roof died…" ) );
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::carpenter_return",
                 _( "I'm sorry, there is nothing we could do." ) );
             overmap_buffer.remove_npc( comp->getID() );
@@ -450,7 +451,7 @@ bool talk_function::carpenter_return( npc &p )
     companion_skill_trainer( *comp, "construction", calendar::turn -
                              comp->companion_mission_time, 2 );
 
-    ccb::internal::mission_split::notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::carpenter_return",
         string_format( _( "%s returns from working as a carpenter having earned %d merch and a bit of "
                           "experience…" ), comp->get_name(), merch_amount ) );
@@ -471,7 +472,7 @@ bool talk_function::forage_return( npc &p )
     }
 
     if( one_in( 10 ) ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::forage_return",
             string_format( _( "While foraging, a beast began to stalk %s…" ), comp->get_name() ) );
         // the following doxygen aliases do not yet exist. this is marked for future reference
@@ -482,17 +483,17 @@ bool talk_function::forage_return( npc &p )
         int skill_1 = comp->get_skill_level( skill_survival );
         int skill_2 = comp->get_skill_level( skill_dodge );
         if( skill_1 > rng( -2, 8 ) ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::forage_return",
                 string_format( _( "Alerted by a rustle, %s fled to the safety of the outpost!" ),
                                comp->get_name() ) );
         } else if( skill_2 > rng( -2, 8 ) ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::forage_return",
                 string_format( _( "As soon as the cougar sprang, %s darted to the safety of the outpost!" ),
                                comp->get_name() ) );
         } else {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::forage_return",
                 string_format( _( "%s was caught unaware and was forced to fight the creature at close "
                                   "range!" ), comp->get_name() ) );
@@ -500,30 +501,30 @@ bool talk_function::forage_return( npc &p )
             int monsters = rng( 0, 10 );
             if( skill * rng_float( .80, 1.2 ) > monsters * rng_float( .8, 1.2 ) ) {
                 if( one_in( 2 ) ) {
-                    ccb::internal::mission_split::notify_popup_or_headless(
+                    ccb::sim::prompts::notify_gameplay_popup(
                         "talk_function::forage_return",
                         string_format( _( "%s was able to scare off the bear after delivering a nasty "
                                           "blow!" ), comp->get_name() ) );
                 } else {
-                    ccb::internal::mission_split::notify_popup_or_headless(
+                    ccb::sim::prompts::notify_gameplay_popup(
                         "talk_function::forage_return",
                         string_format( _( "%s beat the cougar into a bloody pulp!" ), comp->get_name() ) );
                 }
             } else {
                 if( one_in( 2 ) ) {
-                    ccb::internal::mission_split::notify_popup_or_headless(
+                    ccb::sim::prompts::notify_gameplay_popup(
                         "talk_function::forage_return",
                         string_format( _( "%s was able to hold off the first wolf, but the others that were "
                                           "skulking in the tree line caught up…" ), comp->get_name() ) );
-                    ccb::internal::mission_split::notify_popup_or_headless(
+                    ccb::sim::prompts::notify_gameplay_popup(
                         "talk_function::forage_return",
                         _( "I'm sorry, there wasn't anything we could do…" ) );
                 } else {
-                    ccb::internal::mission_split::notify_popup_or_headless(
+                    ccb::sim::prompts::notify_gameplay_popup(
                         "talk_function::forage_return",
                         string_format( _( "We… we don't know what exactly happened, but we found %s's gear "
                                           "ripped and bloody…" ), comp->get_name() ) );
-                    ccb::internal::mission_split::notify_popup_or_headless(
+                    ccb::sim::prompts::notify_gameplay_popup(
                         "talk_function::forage_return",
                         _( "I fear your companion won't be returning." ) );
                 }
@@ -540,7 +541,7 @@ bool talk_function::forage_return( npc &p )
     companion_skill_trainer( *comp, "gathering", calendar::turn -
                              comp->companion_mission_time, 2 );
 
-    ccb::internal::mission_split::notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::forage_return",
         string_format( _( "%s returns from working as a forager having earned %d merch and a bit of "
                           "experience…" ), comp->get_name(), merch_amount ) );
@@ -573,14 +574,14 @@ bool talk_function::forage_return( npc &p )
         }
         item result = item_group::item_from( itemlist );
         if( !result.is_null() ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::forage_return",
                 string_format( _( "%s returned with a %s for you!" ), comp->get_name(), result.tname() ) );
             player_character.i_add_or_drop( result );
         }
         if( one_in( 6 ) && !p.has_trait( trait_NPC_MISSION_LEV_1 ) ) {
             p.set_mutation( trait_NPC_MISSION_LEV_1 );
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::forage_return",
                 string_format( _( "%s feels more confident in your companions and is willing to let them "
                                   "participate in advanced tasks." ), p.get_name() ) );

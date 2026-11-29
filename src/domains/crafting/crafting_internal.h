@@ -120,9 +120,6 @@ void build_construction_info_buffer(
     int &current_construct_breakpoint, std::vector<int> &construct_buffer_breakpoints,
     std::vector<std::string> &full_construct_buffer, int &total_project_breakpoints );
 
-std::optional<construction_id> construction_menu_headless_choose(
-    const std::vector<construction_group_str_id> &available, bool blueprint );
-
 void finish_place_construction(
     const tripoint_bub_ms &pnt,
     const std::map<tripoint_bub_ms, const construction *> &valid,

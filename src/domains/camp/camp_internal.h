@@ -33,12 +33,6 @@ class recipe;
 class requirement_data;
 class translation;
 
-namespace base_camps
-{
-recipe_id select_camp_option( const std::map<recipe_id, translation> &pos_options,
-                              const std::string &option );
-} // namespace base_camps
-
 namespace ccb::internal::camp_split
 {
 
@@ -72,18 +66,6 @@ struct detached_recipe_item {
     basecamp_platform_recipe_escrow_item metadata;
     item value;
 };
-
-// UI prompt wrappers implemented in src/faction_camp.cpp
-void notify_popup_or_headless( const char *source, const std::string &msg,
-                               PopupFlags flags = PF_NONE );
-bool confirm_yn_or_headless( const char *source, const std::string &msg );
-int choose_string_list_or_headless( const char *source, const std::string &title,
-                                    const std::vector<std::string> &entries );
-bool query_int_or_headless( const char *source, int &result, bool show_default,
-                            const std::string &text );
-int choose_crafter_or_headless( const std::vector<npc_ptr> &assigned_npcs, const recipe &making );
-bool negotiate_recruit_offer_or_headless( const basecamp &camp, const npc &recruit,
-        int &appeal, int &food_desire );
 
 // Shared platform helpers implemented in src/domains/camp/camp_helpers.cpp
 std::uint64_t allocate_platform_expansion_id();

@@ -55,8 +55,9 @@
 #include "game_inventory.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
-#include "legacy_frontends/menus/crafting_prompts.h"
 #include "inventory.h"
+#include "sim/prompts/crafting_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
 #include "item.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -416,8 +417,9 @@ void ccb::domains::character::craft( Character &char_self,  const std::optional<
                        const std::string &filterstring )
 {
     int batch_size = 0;
-    const auto [crafter, rec] = ccb::legacy_frontends::menus::select_crafting_recipe(
-                                    batch_size, goto_recipe, (&char_self), filterstring );
+    const auto [crafter, rec] = ccb::sim::prompts::select_crafting_recipe_by_id(
+                                    batch_size, goto_recipe.is_null() ? std::string() : goto_recipe.str(),
+                                    (&char_self), filterstring );
     if( rec ) {
         std::string reason;
         if( !char_self.capabilities().requires_prompts && !rec->npc_can_craft( reason ) ) {
@@ -434,7 +436,7 @@ void ccb::domains::character::recraft( Character &char_self,  const std::optiona
 {
     if( char_self.inventory_state().lastrecipe.str().empty() ) {
         const std::string msg = _( "Craft something first" );
-        ccb::legacy_frontends::menus::notify_crafting_popup( "crafting::recraft", msg );
+        ccb::sim::prompts::notify_crafting_popup( "crafting::recraft", msg );
     } else if( ccb::domains::character::making_would_work( char_self,  char_self.inventory_state().lastrecipe, char_self.inventory_state().last_batch ) ) {
         char_self.inventory_state().last_craft->execute( loc );
     }
@@ -444,8 +446,9 @@ void ccb::domains::character::long_craft( Character &char_self,  const std::opti
                             const recipe_id &goto_recipe )
 {
     int batch_size = 0;
-    const auto [crafter, rec] = ccb::legacy_frontends::menus::select_crafting_recipe(
-                                    batch_size, goto_recipe, (&char_self) );
+    const auto [crafter, rec] = ccb::sim::prompts::select_crafting_recipe_by_id(
+                                    batch_size, goto_recipe.is_null() ? std::string() : goto_recipe.str(),
+                                    (&char_self) );
     if( rec ) {
         if( crafting_allowed( *crafter, *rec ) ) {
             crafter->make_all_craft( rec->ident(), batch_size, loc );
@@ -465,7 +468,7 @@ bool ccb::domains::character::making_would_work( const Character &char_self,  co
             std::string buffer = _( "You can no longer make that craft!" );
             buffer += "\n";
             buffer += making.simple_requirements().list_missing();
-            ccb::legacy_frontends::menus::notify_crafting_popup( "crafting::making_would_work", buffer, true );
+            ccb::sim::prompts::notify_crafting_popup( "crafting::making_would_work", buffer, true );
         } else {
             char_self.add_msg_if_npc( _( "<npcname> can no longer make that craft!" ) );
         }
@@ -518,9 +521,10 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
     const recipe &rec, const Character &crafter, int batch, int from_step,
     const std::vector<attention_plan> &existing, const item *current_craft )
 {
-    // Headless contexts (tests or active UI prompt hooks) cannot open the planning menu;
-    // behave like an NPC with implicit-wait plans instead of blocking on UI.
-    if( test_mode || ccb::legacy_frontends::menus::is_crafting_prompt_headless() ) {
+    // Non-interactive contexts (tests, scripted prompt drivers, or absent interactive port)
+    // cannot open the planning menu; behave like an NPC with implicit-wait plans.
+    if( test_mode || ccb::sim::prompts::crafting_prompt_port() == nullptr ||
+        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
         return std::vector<attention_plan> {};
     }
     const std::vector<recipe_step> &steps = rec.steps();
@@ -569,22 +573,22 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
                                                   recipe_time_flag::ignore_proficiencies ) );
         }
 
-        ccb::legacy_frontends::menus::crafting_menu_config menu_cfg;
+        ccb::sim::prompts::PromptMenuConfig menu_cfg;
         menu_cfg.text = string_format(
                             _( "Step: %s (%s)\nWhat do you want to do?" ),
                             step.name.translated(),
                             to_string_approx( step_dur ) );
-        std::vector<ccb::legacy_frontends::menus::crafting_menu_option> menu_opts = {
+        std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts = {
             { 0, "wait", _( "Wait for it to finish" ), true, 'w' },
             { 1, "do_something", _( "Do something else" ), true, 'd' },
         };
         if( has_timepiece ) {
             menu_opts.emplace_back( 2, "set_timer", _( "Set a timer" ), true, 't' );
         }
-        const int menu_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+        const int menu_ret = ccb::sim::prompts::choose_crafting_menu(
                                  "crafting::plan_attention", menu_cfg, menu_opts );
 
-        if( menu_ret == ccb::legacy_frontends::menus::CRAFTING_PROMPT_CANCEL ) {
+        if( menu_ret == ccb::sim::prompts::PROMPT_CANCEL ) {
             return std::nullopt;
         }
 
@@ -595,13 +599,13 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
             plans[i].choice = step_choice::do_something;
             plans[i].alarm_offset.reset();
         } else if( menu_ret == 2 ) {
-            ccb::legacy_frontends::menus::crafting_menu_config alarm_cfg;
+            ccb::sim::prompts::PromptMenuConfig alarm_cfg;
             alarm_cfg.text = _( "Set an alarm for when?" );
             const bool finish_enabled = is_inflight ? inflight.finish_enabled : true;
             const bool five_before_enabled = is_inflight
                                              ? inflight.five_before_enabled
                                              : step_dur > 5_minutes;
-            const std::vector<ccb::legacy_frontends::menus::crafting_menu_option> alarm_opts = {
+            const std::vector<ccb::sim::prompts::PromptMenuOption> alarm_opts = {
                 {
                     1, "finish",
                     string_format( _( "When the step finishes (%s)" ), to_string( step_dur ) ),
@@ -613,9 +617,9 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
                     five_before_enabled, '2'
                 },
             };
-            const int alarm_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+            const int alarm_ret = ccb::sim::prompts::choose_crafting_menu(
                                       "crafting::plan_alarm", alarm_cfg, alarm_opts );
-            if( alarm_ret == ccb::legacy_frontends::menus::CRAFTING_PROMPT_CANCEL ) {
+            if( alarm_ret == ccb::sim::prompts::PROMPT_CANCEL ) {
                 return std::nullopt;
             }
             plans[i].choice = step_choice::set_timer;

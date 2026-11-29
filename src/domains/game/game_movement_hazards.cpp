@@ -49,7 +49,7 @@
 #include "gates.h"
 #include "iexamine.h"
 #include "inventory.h"
-#include "legacy_frontends/menus/movement_prompts.h"
+#include "sim/prompts/movement_prompt_port.h"
 #include "item_activation.h"
 #include "item_category.h"
 #include "item_contents.h"
@@ -303,7 +303,7 @@ bool game::disable_robot( const tripoint_bub_ms &p )
     const mtype_id mid = critter.type->id;
     const itype_id mon_item_id = critter.type->revert_to_itype;
     if( !mon_item_id.is_empty() &&
-        ccb::legacy_frontends::menus::confirm_movement_yn( "game::disable_robot",
+        ccb::sim::prompts::confirm_movement_yn( "game::disable_robot",
                 string_format( _( "Deactivate the %s?" ), critter.name() ) ) ) {
         const disable_activity_actor actor( p, disable_activity_actor::get_disable_turns(), false );
         u.assign_activity( actor );
@@ -315,7 +315,7 @@ bool game::disable_robot( const tripoint_bub_ms &p )
         const std::string opt_label = critter.has_effect( effect_docile )
                                       ? _( "Engage targets." )
                                       : _( "Follow me." );
-        if( ccb::legacy_frontends::menus::query_reprogram_manhack_menu( title, opt_label ) ) {
+        if( ccb::sim::prompts::query_reprogram_manhack_menu( title, opt_label ) ) {
             u.assign_activity( disable_activity_actor( p, disable_activity_actor::get_disable_turns(),
                     true ) );
         }
@@ -363,7 +363,7 @@ bool game::prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_lo
     }
 
     if( !harmful_stuff->empty() && !skip_confirmation &&
-        ( !who.capabilities().requires_prompts || !ccb::legacy_frontends::menus::confirm_movement_yn(
+        ( !who.capabilities().requires_prompts || !ccb::sim::prompts::confirm_movement_yn(
               "game::prompt_dangerous_tile",
               string_format( _( "Really step into %s?" ),
                              enumerate_as_string( *harmful_stuff ) ) ) ) ) {
@@ -719,7 +719,7 @@ autopeek_outcome evaluate_avatar_autopeek( Character &you, map &here,
     if( g->check_safe_mode_allowed() || you.is_hauling() ) {
         return autopeek_outcome::continue_move;
     }
-    const bool ignore_enemy = ccb::legacy_frontends::menus::run_autopeek_prompt( [&]() {
+    const bool ignore_enemy = ccb::sim::prompts::run_autopeek_prompt( [&]() {
         const tripoint_bub_ms src_loc = here.get_bub( old_abs_pos );
         tripoint_bub_ms center( src_loc.x(), src_loc.y(), dest_loc.z() );
         const look_around_result result =

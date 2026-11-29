@@ -13,6 +13,7 @@
 #include "recipe.h"
 #include "string_formatter.h"
 #include "translations.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 
 static const oter_type_str_id oter_type_field( "field" );
 static const oter_type_str_id oter_type_forest( "forest" );
@@ -129,7 +130,7 @@ point_rel_omt connection_direction_of( const point_rel_omt &dir, const recipe &m
         count++;
     }
     if( count > 1 ) {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "connection_direction_of",
             _( "Bug, Incorrect recipe: More than one rotation per orientation isn't valid" ) );
         return point_rel_omt::invalid;
@@ -154,7 +155,7 @@ bool basecamp::common_salt_water_pipe_construction(
     int remaining_segments = pipe->segments.size() - 1;
 
     if( segment_number == 0 ) {
-        if( !confirm_yn_or_headless(
+        if( !ccb::sim::prompts::confirm_gameplay_yn(
                 "basecamp::common_salt_water_pipe_construction",
                 string_format( _( "Number of additional sessions required: %i" ), remaining_segments ) ) ) {
             return false;
@@ -326,7 +327,7 @@ void basecamp::start_salt_water_pipe( const mission_id &miss_id )
         auto e = expansions.find( dir );
         basecamp::update_provides( miss_id.parameters, e->second );
 
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::start_salt_water_pipe",
             _( "This functionality cannot be constructed as the tile directly adjacent to "
                "this expansion is not of a type a pipe can be constructed through.  Supported "
@@ -373,7 +374,7 @@ void basecamp::start_salt_water_pipe( const mission_id &miss_id )
         auto e = expansions.find( dir );
         basecamp::update_provides( miss_id.parameters, e->second );
 
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::start_salt_water_pipe",
             _( "This functionality cannot be constructed as no valid path to a swamp has "
                "been found with a maximum length (20 tiles) at a maximum range of 10 tiles.  "

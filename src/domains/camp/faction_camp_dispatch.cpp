@@ -22,6 +22,8 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "overmap.h"
+#include "sim/prompts/camp_mission_prompt_port.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 
 static const skill_id skill_construction( "construction" );
 static const skill_id skill_gun( "gun" );
@@ -192,11 +194,18 @@ void talk_function::start_camp( npc &p )
     const auto &pos_camps = recipe_group::get_recipes_by_id( "all_faction_base_types", omt_ref,
         maybe_args );
     if( pos_camps.empty() ) {
-        notify_popup_or_headless( "talk_function::start_camp", _( "You cannot build a camp here." ) );
+        ccb::sim::prompts::notify_gameplay_popup( "talk_function::start_camp", _( "You cannot build a camp here." ) );
         return;
     }
-    const recipe_id camp_type = base_camps::select_camp_option( pos_camps,
-        _( "Select a camp type:" ) );
+    std::vector<std::pair<std::string, std::string>> camp_option_pairs;
+    camp_option_pairs.reserve( pos_camps.size() );
+    for( const auto &entry : pos_camps ) {
+        camp_option_pairs.emplace_back( entry.first.str(), entry.second.translated() );
+    }
+    const std::string chosen_camp_id = ccb::sim::prompts::select_camp_option_by_id(
+                                           camp_option_pairs, _( "Select a camp type:" ) );
+    const recipe_id camp_type = chosen_camp_id.empty() ? recipe_id::NULL_ID()
+                                : recipe_id( chosen_camp_id );
     if( !camp_type ) {
         return;
     }
@@ -205,7 +214,7 @@ void talk_function::start_camp( npc &p )
         const oter_id &om_type = oter_id( om_near.first );
         if( is_ot_match( "faction_base", om_type, ot_match_type::contains ) ||
             overmap_buffer.has_camp( om_near.second ) ) {
-            notify_popup_or_headless( "talk_function::start_camp", _( "You are too close to another camp!" ) );
+            ccb::sim::prompts::notify_gameplay_popup( "talk_function::start_camp", _( "You are too close to another camp!" ) );
             return;
         }
     }
@@ -213,7 +222,7 @@ void talk_function::start_camp( npc &p )
     const ret_val<void> has_vehicle_collision = run_mapgen_update_func( making.get_blueprint(),
         omt_pos, {} );
     if( !has_vehicle_collision.success() ) {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::start_camp",
             string_format(
                 _( "%1$s failed to start the %2$s basecamp, %3$s appliance/vehicle seems to be in the way." ),
@@ -241,7 +250,7 @@ void talk_function::basecamp_mission( npc &p )
     }
     basecamp *bcp = *temp_camp;
     if( !bcp->allowed_access_by( p ) ) {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::basecamp_mission",
             string_format( _( "%s isn't under your control!" ), bcp->camp_name() ) );
         return;
@@ -250,7 +259,7 @@ void talk_function::basecamp_mission( npc &p )
     map &here = bcp->get_camp_map();
     bcp->form_storage_zones( here, p.pos_abs() );
     bcp->get_available_missions( mission_key, here );
-    if( display_and_choose_opts( mission_key, omt_pos, base_camps::id, title ) ) {
+    if( ccb::sim::prompts::display_and_choose_mission_opts( mission_key, ccb::protocol::world_coord{ omt_pos.x(), omt_pos.y(), omt_pos.z() }, base_camps::id, title ) ) {
         bcp->handle_mission( mission_key.cur_key.id );
     }
     here.save();
@@ -279,7 +288,7 @@ bool basecamp::handle_mission( const ui_mission_id &miss_id )
             break;
 
         case Camp_Have_Meal:
-            player_eats_meal();
+            ccb::sim::prompts::run_basecamp_player_eats_meal( *this );
             break;
 
         case Camp_Hide_Mission:
@@ -291,11 +300,11 @@ bool basecamp::handle_mission( const ui_mission_id &miss_id )
             break;
 
         case Camp_Assign_Jobs:
-            job_assignment_ui();
+            ccb::sim::prompts::run_basecamp_job_assignment_ui( *this );
             break;
 
         case Camp_Assign_Workers:
-            worker_assignment_ui();
+            ccb::sim::prompts::run_basecamp_worker_assignment_ui( *this );
             break;
 
         case Camp_Abandon:
@@ -623,12 +632,12 @@ void basecamp::handle_reveal_mission( const point_rel_omt &dir )
             pos_names.push_back( name_display_of( id.id ) );
         }
 
-        choice = choose_string_list_or_headless(
+        choice = ccb::sim::prompts::choose_gameplay_label(
                      "basecamp::handle_reveal_mission",
                      _( "Select mission(s) to reveal, escape when done" ), pos_names );
 
         if( choice < 0 || static_cast<size_t>( choice ) >= pos_names.size() ) {
-            notify_popup_or_headless( "basecamp::handle_reveal_mission", _( "You're done for now…" ) );
+            ccb::sim::prompts::notify_gameplay_popup( "basecamp::handle_reveal_mission", _( "You're done for now…" ) );
             return;
         }
 
@@ -669,12 +678,12 @@ void basecamp::handle_hide_mission( const point_rel_omt &dir )
             }
         }
 
-        choice = choose_string_list_or_headless(
+        choice = ccb::sim::prompts::choose_gameplay_label(
                      "basecamp::handle_hide_mission",
                      _( "Select mission(s) to hide, escape when done" ), pos_names );
 
         if( choice < 0 || static_cast<size_t>( choice ) >= pos_names.size() ) {
-            notify_popup_or_headless( "basecamp::handle_hide_mission", _( "You're done for now…" ) );
+            ccb::sim::prompts::notify_gameplay_popup( "basecamp::handle_hide_mission", _( "You're done for now…" ) );
             return;
         }
 

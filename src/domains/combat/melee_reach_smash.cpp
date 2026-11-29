@@ -38,7 +38,7 @@
 #include "color.h"
 #include "coordinates.h"
 #include "creature.h"
-#include "legacy_frontends/menus/combat_prompts.h"
+#include "sim/prompts/combat_prompt_port.h"
 #include "creature_tracker.h"
 #include "damage.h"
 #include "debug.h"
@@ -409,7 +409,7 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
                 if( allow_collateral ) {
                     proceed = *allow_collateral;
                 } else {
-                    proceed = ccb::legacy_frontends::menus::confirm_combat_yn(
+                    proceed = ccb::sim::prompts::confirm_combat_yn(
                                   "melee::reach_collateral",
                                   _( "Your attack may cause accidental injury, continue?" ) );
                 }

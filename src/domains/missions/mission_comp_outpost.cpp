@@ -11,6 +11,7 @@
 #include "npc.h"
 #include "translations.h"
 #include "type_id.h"
+#include "sim/prompts/camp_mission_prompt_port.h"
 
 static const trait_id trait_NPC_MISSION_LEV_1( "NPC_MISSION_LEV_1" );
 
@@ -75,7 +76,7 @@ void talk_function::companion_mission( npc &p )
     } else {
         return;
     }
-    if( display_and_choose_opts( mission_key, omt_pos, role_id, title ) ) {
+    if( ccb::sim::prompts::display_and_choose_mission_opts( mission_key, ccb::protocol::world_coord{ omt_pos.x(), omt_pos.y(), omt_pos.z() }, role_id, title ) ) {
         handle_outpost_mission( mission_key.cur_key, p );
     }
 }

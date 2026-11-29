@@ -27,7 +27,7 @@
 #include "construction_category.h"
 #include "construction_group.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/crafting_prompts.h"
+#include "sim/prompts/crafting_prompt_port.h"
 #include "legacy_frontends/menus/item_prompts.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -226,7 +226,7 @@ static vpart_id vpart_from_item( const itype_id &item_id )
 
 void construct::done_vehicle( const tripoint_bub_ms &p, Character & )
 {
-    const std::string name = ccb::legacy_frontends::menus::prompt_crafting_text_imgui(
+    const std::string name = ccb::sim::prompts::prompt_crafting_text(
                                  "construction::done_vehicle", 60, "",
                                  _( "Enter new vehicle name:" ) ).value_or( "" );
     complete_vehicle( p, name );
@@ -441,7 +441,7 @@ void construct::complete_digormine_stair( const tripoint_bub_ms &p, bool dig,
     player_character.mod_sleepiness( 10 + mine_penalty + no_mut_penalty );
 
     if( here.ter( p_below ) == ter_t_lava ) {
-        if( !( proceed ? *proceed : ccb::legacy_frontends::menus::confirm_crafting_yn(
+        if( !( proceed ? *proceed : ccb::sim::prompts::confirm_crafting_yn(
                    "construction::dig_lava",
                    _( "The rock feels much warmer than normal.  Proceed?" ) ) ) ) {
             here.ter_set( p, ter_t_pit ); // You dug down a bit before detecting the problem

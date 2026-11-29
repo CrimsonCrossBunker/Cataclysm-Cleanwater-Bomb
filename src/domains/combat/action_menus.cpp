@@ -63,7 +63,7 @@
 #include "input_enums.h"
 #include "itype.h"
 #include "iuse.h"
-#include "legacy_frontends/menus/combat_prompts.h"
+#include "sim/prompts/combat_prompt_port.h"
 #include "level_cache.h"
 #include "magic.h"
 #include "magic_enchantment.h"
@@ -324,7 +324,7 @@ void action_fire( bool sweeping )
     std::vector<std::function<void()>> actions;
     you.inventory_state().worn.fire_options( you, options, actions );
     if( !options.empty() ) {
-        const int sel = ccb::legacy_frontends::menus::choose_combat_label(
+        const int sel = ccb::sim::prompts::choose_combat_label(
                             "handle_action", _( "Draw what?" ), options, true );
         if( sel >= 0 && static_cast<size_t>( sel ) < actions.size() ) {
             actions[sel]();
@@ -343,7 +343,7 @@ void action_open_movement_mode_menu()
     const int cycle = 1027;
     const std::string prompt_text = _( "Change to which movement mode?" );
 
-    std::vector<ccb::legacy_frontends::menus::combat_menu_option> menu_options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_options;
     menu_options.reserve( modes.size() + 1 );
     for( size_t i = 0; i < modes.size(); ++i ) {
         const move_mode_id &curr = modes[i];
@@ -359,17 +359,17 @@ void action_open_movement_mode_menu()
                                    static_cast<int>( curr->letter() ) );
     }
     menu_options.emplace_back(
-        cycle, "cycle", _( "Cycle move mode" ), true, -1, false, false,
-        static_cast<int>( ACTION_OPEN_MOVEMENT ) );
+        cycle, "cycle", _( "Cycle move mode" ), true, -1 );
+    menu_options.back().action_hotkey = static_cast<int>( ACTION_OPEN_MOVEMENT );
 
-    ccb::legacy_frontends::menus::combat_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = prompt_text;
     cfg.allow_cancel = true;
     cfg.initial_selected = static_cast<int>( std::floor( modes.size() / 2 ) );
-    const int selected_ret = ccb::legacy_frontends::menus::choose_combat_menu(
+    const int selected_ret = ccb::sim::prompts::choose_combat_menu(
                                  "handle_action", cfg, menu_options );
 
-    if( selected_ret != ccb::legacy_frontends::menus::COMBAT_PROMPT_CANCEL ) {
+    if( selected_ret != ccb::sim::prompts::PROMPT_CANCEL ) {
         if( selected_ret == cycle ) {
             ccb::domains::character::cycle_desired_move_mode( player_character );
         } else if( selected_ret >= 0 && static_cast<size_t>( selected_ret ) < modes.size() ) {
@@ -411,7 +411,7 @@ void action_cast_spell( bool recast_spell )
     }
 
     if( recast_spell && player_character.progression().magic->last_spell.is_null() ) {
-        ccb::legacy_frontends::menus::notify_combat_popup( "handle_action", _( "Cast a spell first" ) );
+        ccb::sim::prompts::notify_combat_popup( "handle_action", _( "Cast a spell first" ) );
         return;
     }
 
@@ -517,15 +517,15 @@ bool bionic::activate_spell( Character &caster ) const
 
 void game::open_consume_item_menu()
 {
-    const std::vector<ccb::legacy_frontends::menus::combat_menu_option> options = {
+    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
         { 0, "FOOD", _( "Food" ), true, 'f' },
         { 1, "DRINK", _( "Drink" ), true, 'd' },
         { 2, "MED", _( "Medication" ), true, 'm' },
     };
-    ccb::legacy_frontends::menus::combat_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = _( "What do you want to consume?" );
     cfg.allow_cancel = true;
-    const int query_returned_index = ccb::legacy_frontends::menus::choose_combat_menu(
+    const int query_returned_index = ccb::sim::prompts::choose_combat_menu(
                                          "handle_action", cfg, options );
     if( query_returned_index >= 0 && query_returned_index < 3 ) {
         const std::array<std::string, 3> comestype_strings = { "FOOD", "DRINK", "MED" };

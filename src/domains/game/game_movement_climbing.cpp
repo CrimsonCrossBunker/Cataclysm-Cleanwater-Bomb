@@ -42,7 +42,7 @@
 #include "gates.h"
 #include "iexamine.h"
 #include "inventory.h"
-#include "legacy_frontends/menus/movement_prompts.h"
+#include "sim/prompts/movement_prompt_port.h"
 #include "item_activation.h"
 #include "item_category.h"
 #include "item_contents.h"
@@ -543,7 +543,7 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
         const auto prompt = climb_down_prompt( you, examp, aid_id );
         if( !prompt || ( !prompt->empty() &&
                          ( !you.capabilities().requires_prompts ||
-                           !ccb::legacy_frontends::menus::confirm_movement_yn( "game::climb_down",
+                           !ccb::sim::prompts::confirm_movement_yn( "game::climb_down",
                                    *prompt ) ) ) ) {
             return;
         }

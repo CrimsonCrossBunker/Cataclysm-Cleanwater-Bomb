@@ -30,7 +30,6 @@
 #include "game_constants.h"
 #include "item.h"
 #include "item_components.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "messages.h"
 #include "npc.h"
@@ -39,6 +38,8 @@
 #include "recipe.h"
 #include "recipe_groups.h"
 #include "requirements.h"
+#include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
 #include "stomach.h"
 #include "string_formatter.h"
 #include "translations.h"
@@ -50,15 +51,6 @@
 
 namespace
 {
-
-void notify_popup_or_headless( const char *source, const std::string &msg,
-                               const PopupFlags flags = PF_NONE )
-{
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-        add_msg( m_info, "%s", msg );
-    }
-    ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg, static_cast<int>( flags ) );
-}
 
 std::atomic<std::uint64_t> next_platform_camp_id { 1 };
 std::atomic<std::uint64_t> next_platform_task_id { 1 };
@@ -264,15 +256,17 @@ safe_reference<basecamp> basecamp::get_safe_reference()
 
 void basecamp::query_new_name( bool force )
 {
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+    if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
         const std::optional<std::string> res =
-            ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+            ccb::sim::prompts::prompt_gameplay_text_imgui(
                 "basecamp::query_new_name", 40, name, "", _( "Name this camp" ), "", 25 );
         if( res.has_value() && !res->empty() ) {
             name = *res;
         } else if( name.empty() || force ) {
-            notify_popup_or_headless( "basecamp::query_new_name",
-                                      _( "You need to input the base camp name." ) );
+            add_msg( m_info, "%s", _( "You need to input the base camp name." ) );
+            ccb::sim::prompts::notify_gameplay_popup(
+                "basecamp::query_new_name", _( "You need to input the base camp name." ) );
         }
         return;
     }
@@ -281,11 +275,11 @@ void basecamp::query_new_name( bool force )
     std::string text;
     do {
         const std::optional<std::string> res =
-            ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+            ccb::sim::prompts::prompt_gameplay_text_imgui(
                 "basecamp::query_new_name", 40, "", "", _( "Name this camp" ), "", 25 );
         if( !res.has_value() || res->empty() ) {
             if( name.empty() || force ) {
-                ccb::legacy_frontends::menus::notify_gameplay_popup(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "basecamp::query_new_name", _( "You need to input the base camp name." ) );
             } else {
                 need_input = false;
@@ -396,10 +390,11 @@ void basecamp::handle_takeover_by( faction_id new_owner, bool violent_takeover )
                    "Food supply of new owner %s has increased to %d kilocalories due to takeover of camp %s!",
                    fac()->id.c_str(), new_owner->food_supply().kcal(), name );
     if( new_owner == get_player_character().get_faction()->id ) {
-        notify_popup_or_headless( "basecamp",
-                                  string_format(
-                                      _( "Through your looting of %s you found %d days worth of food and other resources." ),
-                                      name, camp_food_supply_days( MODERATE_EXERCISE ) - previous_days_of_food ) );
+        ccb::sim::prompts::notify_gameplay_popup(
+            "basecamp",
+            string_format(
+                _( "Through your looting of %s you found %d days worth of food and other resources." ),
+                name, camp_food_supply_days( MODERATE_EXERCISE ) - previous_days_of_food ) );
     }
 }
 

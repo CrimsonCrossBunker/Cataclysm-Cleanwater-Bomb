@@ -55,7 +55,7 @@
 #include "iuse_actor.h"
 #include "json.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
-#include "legacy_frontends/menus/movement_prompts.h"
+#include "sim/prompts/movement_prompt_port.h"
 #include "line.h"
 #include "loading_ui.h"
 #include "lua_platform_hooks.h"
@@ -386,7 +386,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
 
             if( ( peeking && !would_move )
                 || ( !would_move && !( choices ? choices->allow_blocker : local_input &&
-                                       ccb::legacy_frontends::menus::confirm_movement_yn(
+                                       ccb::sim::prompts::confirm_movement_yn(
                                            "game::stairs_push_past",
                                            string_format(
                                                //~ %s is a warning about monster/hostile NPC in the way, e.g. "There's a zombie in the way!"
@@ -416,14 +416,14 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
     if( mp.ter( *stairs ) == ter_t_lava ) {
         if( movez < 0 &&
             !( choices ? choices->allow_one_way : local_input &&
-               ccb::legacy_frontends::menus::confirm_movement_yn(
+               ccb::sim::prompts::confirm_movement_yn(
                    "game::stairs_lava_down",
                    _( "There is a LOT of heat coming out of there, even the stairs have melted away.  Jump down?  You won't be able to get back up." ) ) ) ) {
             return std::nullopt;
         }
         if( movez > 0 &&
             !( choices ? choices->allow_one_way : local_input &&
-               ccb::legacy_frontends::menus::confirm_movement_yn(
+               ccb::sim::prompts::confirm_movement_yn(
                    "game::stairs_lava_up",
                    _( "There is a LOT of heat coming out of there.  Push through the half-molten rocks and ascend?  You will not be able to get back down." ) ) ) ) {
             return std::nullopt;
@@ -446,7 +446,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
         if( !mp.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, *stairs ) ) {
             if( ccb::domains::maps::has_floor_or_support( mp,  *stairs ) ) {
                 if( !( choices ? choices->allow_one_way : local_input &&
-                       ccb::legacy_frontends::menus::confirm_movement_yn(
+                       ccb::sim::prompts::confirm_movement_yn(
                            "game::stairs_one_way_up",
                            _( "You may be unable to return back down these stairs.  Continue up?" ) ) ) ) {
                     return std::nullopt;

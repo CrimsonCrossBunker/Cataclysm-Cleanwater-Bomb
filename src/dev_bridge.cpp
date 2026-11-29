@@ -72,6 +72,7 @@
 #include "protocol/world_view.h"
 #include "protocol/zeus_commands.h"
 #include "session/live_sim_session.h"
+#include "sim/prompts/prompt_types.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "type_id.h"
 #include "units.h"
@@ -1340,6 +1341,78 @@ ccb::core::scripted_ui_prompt_handler &dev_bridge_prompt_handler()
     return handler;
 }
 
+class DevBridgeScriptedPromptDriver final : public ccb::sim::prompts::IScriptedPromptDriver
+{
+    public:
+        ccb::sim::prompts::ScriptedPromptDecision handle_prompt(
+            const ccb::sim::prompts::ScriptedPromptCall &call ) override {
+            ccb::core::ui_prompt_call legacy_call;
+            switch( call.kind ) {
+                case ccb::sim::prompts::ScriptedPromptKind::confirm_yn:
+                    legacy_call.kind = ccb::core::ui_prompt_kind::confirm_yn;
+                    break;
+                case ccb::sim::prompts::ScriptedPromptKind::confirm_ynq:
+                    legacy_call.kind = ccb::core::ui_prompt_kind::confirm_ynq;
+                    break;
+                case ccb::sim::prompts::ScriptedPromptKind::choose_option:
+                    legacy_call.kind = ccb::core::ui_prompt_kind::choose_option;
+                    break;
+                case ccb::sim::prompts::ScriptedPromptKind::popup_info:
+                    legacy_call.kind = ccb::core::ui_prompt_kind::popup_info;
+                    break;
+                case ccb::sim::prompts::ScriptedPromptKind::text_input:
+                    legacy_call.kind = ccb::core::ui_prompt_kind::text_input;
+                    break;
+                case ccb::sim::prompts::ScriptedPromptKind::number_input:
+                    legacy_call.kind = ccb::core::ui_prompt_kind::number_input;
+                    break;
+            }
+            legacy_call.source = call.source;
+            legacy_call.title = call.title;
+            legacy_call.message = call.message;
+            legacy_call.allow_cancel = call.allow_cancel;
+            legacy_call.default_text = call.default_text;
+            legacy_call.default_number = call.default_number;
+            legacy_call.options.reserve( call.options.size() );
+            for( const ccb::sim::prompts::ScriptedPromptOption &opt : call.options ) {
+                legacy_call.options.push_back( ccb::core::ui_prompt_option{
+                    opt.retval, opt.id, opt.label, opt.enabled
+                } );
+            }
+            const ccb::core::ui_prompt_decision legacy_dec =
+                dev_bridge_prompt_handler().handle_prompt( legacy_call );
+            ccb::sim::prompts::ScriptedPromptDecision dec;
+            dec.handled = legacy_dec.handled;
+            dec.cancelled = legacy_dec.cancelled;
+            dec.accepted = legacy_dec.accepted;
+            dec.selected_retval = legacy_dec.cancelled
+                                  ? ccb::sim::prompts::PROMPT_CANCEL
+                                  : legacy_dec.selected_retval;
+            dec.selected_id = legacy_dec.selected_id;
+            dec.text_value = legacy_dec.text_value;
+            dec.number_value = legacy_dec.number_value;
+            return dec;
+        }
+};
+
+DevBridgeScriptedPromptDriver &dev_bridge_sim_prompt_driver()
+{
+    static DevBridgeScriptedPromptDriver driver;
+    return driver;
+}
+
+class ScopedDevBridgePromptHooks
+{
+    public:
+        ScopedDevBridgePromptHooks() noexcept :
+            legacy_guard_( &dev_bridge_prompt_handler() ),
+            sim_guard_( &dev_bridge_sim_prompt_driver() ) {}
+
+    private:
+        ccb::core::scoped_ui_prompt_hook legacy_guard_;
+        ccb::sim::prompts::ScopedScriptedPromptDriver sim_guard_;
+};
+
 std::string handle_prompt_control( const JsonObject &params )
 {
     const std::string action = params.get_string( "action", "" );
@@ -1907,34 +1980,27 @@ void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
         } else if( cmd->method == "screen_text" ) {
             result_json = handle_screen_text();
         } else if( cmd->method == "debug_action" ) {
-            ccb::core::scoped_ui_prompt_hook prompt_guard(
-                &dev_bridge_prompt_handler() );
+            ScopedDevBridgePromptHooks prompt_guard;
             result_json = handle_debug_action( params );
         } else if( cmd->method == "controller" ) {
-            ccb::core::scoped_ui_prompt_hook prompt_guard(
-                &dev_bridge_prompt_handler() );
+            ScopedDevBridgePromptHooks prompt_guard;
             result_json = handle_controller( params );
         } else if( cmd->method == "play_command" ) {
-            ccb::core::scoped_ui_prompt_hook prompt_guard(
-                &dev_bridge_prompt_handler() );
+            ScopedDevBridgePromptHooks prompt_guard;
             result_json = handle_play_command( params );
         } else if( cmd->method == "step_turn" ) {
-            ccb::core::scoped_ui_prompt_hook prompt_guard(
-                &dev_bridge_prompt_handler() );
+            ScopedDevBridgePromptHooks prompt_guard;
             result_json = handle_step_turn( params );
         } else if( cmd->method == "prompt_control" ) {
             result_json = handle_prompt_control( params );
         } else if( cmd->method == "zeus_inspect" ) {
-            ccb::core::scoped_ui_prompt_hook prompt_guard(
-                &dev_bridge_prompt_handler() );
+            ScopedDevBridgePromptHooks prompt_guard;
             result_json = handle_zeus_inspect( params );
         } else if( cmd->method == "zeus_command" ) {
-            ccb::core::scoped_ui_prompt_hook prompt_guard(
-                &dev_bridge_prompt_handler() );
+            ScopedDevBridgePromptHooks prompt_guard;
             result_json = handle_zeus_command( params );
         } else if( cmd->method == "world_view" ) {
-            ccb::core::scoped_ui_prompt_hook prompt_guard(
-                &dev_bridge_prompt_handler() );
+            ScopedDevBridgePromptHooks prompt_guard;
             result_json = handle_world_view( params );
         } else {
             cmd->response_promise.set_value(

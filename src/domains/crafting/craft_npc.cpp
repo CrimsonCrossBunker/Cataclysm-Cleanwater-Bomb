@@ -52,7 +52,7 @@
 #include "game_inventory.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
-#include "legacy_frontends/menus/crafting_prompts.h"
+#include "sim/prompts/crafting_prompt_port.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -259,13 +259,13 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
     if( craft_item_list.empty() ) {
         ccb::domains::character::craft( *this,  loc, goto_recipe );
     } else {
-        ccb::legacy_frontends::menus::crafting_menu_config mode_cfg;
+        ccb::sim::prompts::PromptMenuConfig mode_cfg;
         mode_cfg.text = "Craft what?";
-        const std::vector<ccb::legacy_frontends::menus::crafting_menu_option> options = {
+        const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
             { 0, "craft_new", _( "Craft new item" ), true },
             { 1, "work_on_craft", _( "Work on craft" ), true },
         };
-        const int menu_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+        const int menu_ret = ccb::sim::prompts::choose_crafting_menu(
                                  "crafting::do_npc_craft_mode", mode_cfg, options );
 
         if( menu_ret == 0 ) {
@@ -273,7 +273,7 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
         } else if( menu_ret == 1 ) {
             int selected = 0;
             auto build_entries = [&]( int prev_selected ) {
-                std::vector<ccb::legacy_frontends::menus::crafting_menu_option> item_opts;
+                std::vector<ccb::sim::prompts::PromptMenuOption> item_opts;
                 item_opts.reserve( 2 + craft_item_list.size() );
                 item_opts.emplace_back( 0, "0", "Start crafting", true );
                 item_opts.emplace_back( 1, "1", "Select all", true );
@@ -305,10 +305,10 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
 
             do {
                 const auto item_opts = build_entries( selected );
-                ccb::legacy_frontends::menus::crafting_menu_config item_cfg;
+                ccb::sim::prompts::PromptMenuConfig item_cfg;
                 item_cfg.text = "Craft what?";
                 item_cfg.initial_selected = selected;
-                selected = ccb::legacy_frontends::menus::choose_crafting_menu(
+                selected = ccb::sim::prompts::choose_crafting_menu(
                                "crafting::do_npc_craft_items", item_cfg, item_opts );
                 if( selected == 0 ) {
                     assign_activity( multi_craft_activity_actor() );

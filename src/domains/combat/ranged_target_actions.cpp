@@ -41,7 +41,7 @@
 #include "character_id.h"
 #include "color.h"
 #include "creature.h"
-#include "legacy_frontends/menus/combat_prompts.h"
+#include "sim/prompts/combat_prompt_port.h"
 #include "creature_tracker.h"
 #include "damage.h"
 #include "debug.h"
@@ -212,24 +212,24 @@ bool target_ui::action_switch_mode()
     const std::pair < int, int > firing_modes_range = std::make_pair( 100, 200 );
     const std::map < gun_mode_id, gun_mode > gun_modes = ccb::domains::items::gun_all_modes( *(relevant) );
 
-    std::vector<ccb::legacy_frontends::menus::combat_menu_option> menu_options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_options;
     menu_options.reserve( aim_types.size() + gun_modes.size() + 2 );
     if( !aim_types.empty() ) {
-        menu_options.emplace_back( -1, "", "  " + std::string( _( "Default aiming mode" ) ), false, 0,
-                                   true, false );
+        menu_options.emplace_back( -1, "", "  " + std::string( _( "Default aiming mode" ) ), false, 0 );
+        menu_options.back().is_header = true;
         for( auto it = aim_types.begin(); it != aim_types.end(); ++it ) {
             const bool is_active_aim_mode = aim_mode == it;
             const std::string text = ( it->name.empty() ? _( "Immediate" ) : it->name ) +
                                      ( is_active_aim_mode ? _( " (active)" ) : "" );
             const int ret_id = aim_modes_range.first + static_cast<int>( std::distance( aim_types.begin(),
                                it ) );
-            menu_options.emplace_back( ret_id, it->action, text, true, -1, false,
-                                       is_active_aim_mode );
+            menu_options.emplace_back( ret_id, it->action, text, true, -1 );
+            menu_options.back().highlight_green = is_active_aim_mode;
         }
     }
     if( !gun_modes.empty() ) {
-        menu_options.emplace_back( -1, "", "  " + std::string( _( "Firing mode" ) ), false, 0,
-                                   true, false );
+        menu_options.emplace_back( -1, "", "  " + std::string( _( "Firing mode" ) ), false, 0 );
+        menu_options.back().is_header = true;
         for( auto it = gun_modes.begin(); it != gun_modes.end(); ++it ) {
             const bool active_gun_mode = ccb::domains::items::gun_get_mode_id( *(relevant) ) == it->first;
             const gun_mode &firing_mode = it->second;
@@ -240,14 +240,14 @@ bool target_ui::action_switch_mode()
             text += ( active_gun_mode ? _( " (active)" ) : "" );
             const int ret_id = firing_modes_range.first + static_cast<int>( std::distance(
                                    gun_modes.begin(), it ) );
-            menu_options.emplace_back( ret_id, it->first.str(), text, true, -1, false,
-                                       active_gun_mode );
+            menu_options.emplace_back( ret_id, it->first.str(), text, true, -1 );
+            menu_options.back().highlight_green = active_gun_mode;
         }
     }
-    ccb::legacy_frontends::menus::combat_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = _( "Select preferences" );
     cfg.allow_cancel = true;
-    const int selected_ret = ccb::legacy_frontends::menus::choose_combat_menu(
+    const int selected_ret = ccb::sim::prompts::choose_combat_menu(
                                  "ranged::switch_mode", cfg, menu_options );
 
     bool refresh = false;
@@ -377,7 +377,7 @@ bool target_ui::select_sweep()
 
     while( true ) {
         g->invalidate_main_ui_adaptor();
-        ccb::legacy_frontends::menus::redraw_combat_ui();
+        ccb::sim::prompts::redraw_combat_ui();
         const std::string action = ctxt.handle_input();
         bool skip_redraw = false;
         if( action == "QUIT" ) {
@@ -402,7 +402,7 @@ bool target_ui::select_sweep()
     }
     while( true ) {
         g->invalidate_main_ui_adaptor();
-        ccb::legacy_frontends::menus::redraw_combat_ui();
+        ccb::sim::prompts::redraw_combat_ui();
         const std::string action = burst_ctxt.handle_input();
         if( action == "QUIT" ) {
             return false;
@@ -422,7 +422,7 @@ bool target_ui::select_sweep()
                     break;
                 }
             }
-            if( friendly && !ccb::legacy_frontends::menus::confirm_combat_yn(
+            if( friendly && !ccb::sim::prompts::confirm_combat_yn(
                     "ranged::sweep_friendly",
                     _( "Sweep through a non-hostile creature's line of fire?" ) ) ) {
                 continue;
@@ -450,7 +450,7 @@ int target_ui::select_burst_rounds()
 
     for( ;; ) {
         g->invalidate_main_ui_adaptor();
-        ccb::legacy_frontends::menus::redraw_combat_ui();
+        ccb::sim::prompts::redraw_combat_ui();
         const std::string action = burst_ctxt.handle_input();
         if( action == "QUIT" ) {
             return 0;

@@ -33,12 +33,6 @@ struct miss_data {
 
 const std::array < miss_data, Camp_Harvest + 1 > &get_miss_info();
 
-// UI prompt wrappers implemented in src/mission_companion.cpp
-void notify_popup_or_headless( const char *source, const std::string &msg );
-bool confirm_yn_or_headless( const char *source, const std::string &msg );
-int choose_string_list_or_headless( const char *source, const std::string &title,
-                                    const std::vector<std::string> &entries );
-
 // Shared internal helper implemented in src/domains/missions/mission_helpers.cpp
 int scavenging_combat_skill( npc &p, int bonus, bool guns );
 

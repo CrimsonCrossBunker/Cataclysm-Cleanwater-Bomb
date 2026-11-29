@@ -47,7 +47,7 @@
 #include "iuse_actor.h"
 #include "json.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
-#include "legacy_frontends/menus/movement_prompts.h"
+#include "sim/prompts/movement_prompt_port.h"
 #include "line.h"
 #include "lua_platform_hooks.h"
 #include "lua_platform_loader.h"
@@ -658,8 +658,18 @@ std::optional<tripoint_bub_ms> game::point_selection_menu( const std::vector<tri
         debugmsg( "point_selection_menu called with empty point set" );
         return std::nullopt;
     }
-    return ccb::legacy_frontends::menus::select_point_menu(
-               u.pos_bub(), pts, up );
+    std::vector<ccb::protocol::world_coord> coords;
+    coords.reserve( pts.size() );
+    for( const tripoint_bub_ms &pt : pts ) {
+        coords.push_back( ccb::protocol::world_coord{ pt.x(), pt.y(), pt.z() } );
+    }
+    const tripoint_bub_ms origin = u.pos_bub();
+    const std::optional<ccb::protocol::world_coord> chosen =
+        ccb::sim::prompts::select_movement_point(
+            ccb::protocol::world_coord{ origin.x(), origin.y(), origin.z() }, coords, up );
+    return chosen ? std::optional<tripoint_bub_ms>(
+               tripoint_bub_ms( chosen->x, chosen->y, chosen->z ) )
+           : std::nullopt;
 }
 namespace cata_event_dispatch
 {

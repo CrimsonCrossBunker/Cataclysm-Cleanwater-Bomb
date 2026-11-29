@@ -41,6 +41,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
 static const item_group_id Item_spawn_data_forest( "forest" );
@@ -461,7 +462,7 @@ bool basecamp::distribute_food( bool player_command )
 {
     if( !validate_sort_points() ) {
         if( player_command ) {
-            notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "basecamp::distribute_food",
                 _( "You do not have a camp food zone.  Aborting…" ) );
         } else {
@@ -472,7 +473,7 @@ bool basecamp::distribute_food( bool player_command )
 
     bool distribute_vitamins = false; // NPCs only ever distribute food
     if( player_command ) {
-        distribute_vitamins = confirm_yn_or_headless(
+        distribute_vitamins = ccb::sim::prompts::confirm_gameplay_yn(
                                   "basecamp::distribute_food",
                                   _( "Do you also wish to distribute comestibles without any calorie value (i.e. multivitamins, mutagens)?" ) );
     }
@@ -532,7 +533,7 @@ bool basecamp::distribute_food( bool player_command )
             fail_msg += string_format(
                             _( "%d items were skipped for being unsuitable (not food, or too disgusting to eat, or already rotten, etc.  )" ),
                             num_skipped );
-            notify_popup_or_headless( "basecamp::distribute_food", fail_msg );
+            ccb::sim::prompts::notify_gameplay_popup( "basecamp::distribute_food", fail_msg );
         }
         return false;
     }
@@ -541,12 +542,12 @@ bool basecamp::distribute_food( bool player_command )
 
     if( player_command ) {
         if( nutrients_to_add.kcal() > 0 ) {
-            notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "basecamp::distribute_food",
                 string_format( _( "You distribute %d kcal worth of food to your companions." ),
                                nutrients_to_add.kcal() ) );
         } else {
-            notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "basecamp::distribute_food",
                 _( "You distribute vitamins and medicine to your companions." ) );
         }

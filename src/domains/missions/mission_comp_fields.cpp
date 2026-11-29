@@ -33,6 +33,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
 
@@ -56,7 +57,7 @@ void talk_function::field_plant( npc &p, const std::string &place )
         return itm->typeId() != itype_marloss_seed && itm->typeId() != itype_fungal_seeds;
     } );
     if( seed_inv.empty() ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::field_plant", _( "You have no seeds to plant." ) );
         return;
     }
@@ -73,12 +74,12 @@ void talk_function::field_plant( npc &p, const std::string &place )
         }
     }
     // Choose seed if applicable
-    const int seed_index = ccb::internal::mission_split::choose_string_list_or_headless(
+    const int seed_index = ccb::sim::prompts::choose_gameplay_label(
                                "talk_function::field_plant",
                                _( "Which seeds do you wish to have planted?" ), seed_names );
     // Did we cancel?
     if( seed_index < 0 || static_cast<size_t>( seed_index ) >= seed_types.size() ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::field_plant", _( "You saved your seeds for later." ) );
         return;
     }
@@ -86,7 +87,7 @@ void talk_function::field_plant( npc &p, const std::string &place )
     const itype_id &seed_id = seed_types[seed_index];
     ret_val<void>can_plant = warm_enough_to_plant( player_character.pos_bub(), seed_id );
     if( !can_plant.success() ) {
-        ccb::internal::mission_split::notify_popup_or_headless( "talk_function::field_plant",
+        ccb::sim::prompts::notify_gameplay_popup( "talk_function::field_plant",
                 can_plant.str() );
         return;
     }
@@ -111,7 +112,7 @@ void talk_function::field_plant( npc &p, const std::string &place )
     }
 
     if( empty_plots == 0 ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::field_plant", _( "You have no room to plant seeds…" ) );
         return;
     }
@@ -123,7 +124,7 @@ void talk_function::field_plant( npc &p, const std::string &place )
 
     int player_merch = player_character.amount_of( itype_FMCNote );
     if( player_merch == 0 ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::field_plant",
             _( "I'm sorry, you don't have any money to plant those seeds…" ) );
         return;
@@ -131,7 +132,7 @@ void talk_function::field_plant( npc &p, const std::string &place )
 
     if( player_merch < limiting_number ) {
         limiting_number = player_merch;
-        if( !ccb::internal::mission_split::confirm_yn_or_headless(
+        if( !ccb::sim::prompts::confirm_gameplay_yn(
                 "talk_function::field_plant",
                 string_format(
                     _( "You only have enough money to plant %d plants.  Do you wish to have %d %s planted here for %d merch?" ),
@@ -140,7 +141,7 @@ void talk_function::field_plant( npc &p, const std::string &place )
             return;
         }
     } else {
-        if( !ccb::internal::mission_split::confirm_yn_or_headless(
+        if( !ccb::sim::prompts::confirm_gameplay_yn(
                 "talk_function::field_plant",
                 string_format( _( "Do you wish to have %d %s planted here for %d merch?" ), limiting_number,
                                seed_names[seed_index], limiting_number ) ) ) {
@@ -167,7 +168,7 @@ void talk_function::field_plant( npc &p, const std::string &place )
     }
 
     bay.save();
-    ccb::internal::mission_split::notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::field_plant",
         string_format(
             _( "After counting your money and collecting your seeds, %s calls forth a labor party "
@@ -218,19 +219,19 @@ void talk_function::field_harvest( npc &p, const std::string &place )
         }
     }
     if( plant_names.empty() ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::field_harvest",
             _( "There aren't any plants that are ready to harvest…" ) );
         return;
     }
     // Choose the crop to harvest
-    const int plant_index = ccb::internal::mission_split::choose_string_list_or_headless(
+    const int plant_index = ccb::sim::prompts::choose_gameplay_label(
                                 "talk_function::field_harvest",
                                 _( "Which plants do you want to have harvested?" ),
                                 plant_names );
     // Did we cancel?
     if( plant_index < 0 || static_cast<size_t>( plant_index ) >= plant_types.size() ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::field_harvest", _( "You decided to hold off for now…" ) );
         return;
     }
@@ -306,12 +307,12 @@ void talk_function::field_harvest( npc &p, const std::string &place )
 
     if( !player_character.has_amount( itype_FMCNote, number_plots ) ) {
         liquidate = true;
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::field_harvest",
             _( "You don't have enough to pay the workers to harvest the crop, so you are forced "
                "to sell…" ) );
     } else {
-        liquidate = ccb::internal::mission_split::confirm_yn_or_headless(
+        liquidate = ccb::sim::prompts::confirm_gameplay_yn(
                         "talk_function::field_harvest",
                         string_format(
                             _( "Do you wish to sell the crop of %1$d %2$s for a profit of %3$d merch?" ),

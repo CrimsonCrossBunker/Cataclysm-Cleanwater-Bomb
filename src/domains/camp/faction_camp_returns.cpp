@@ -23,6 +23,7 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "npctalk.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 
 static const item_group_id
 Item_spawn_data_foraging_faction_camp_autumn( "foraging_faction_camp_autumn" );
@@ -89,7 +90,7 @@ npc_ptr basecamp::companion_crafting_choose_return( const mission_id &miss_id )
 void basecamp::finish_return( npc &comp, const bool fixed_time, const std::string &return_msg,
                               const std::string &skill, int difficulty, const bool cancel )
 {
-    notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "basecamp::finish_return",
         string_format( "%s %s", comp.get_name(), return_msg ) );
     // this is the time the mission was expected to take, or did take for fixed time missions
@@ -110,7 +111,7 @@ void basecamp::finish_return( npc &comp, const bool fixed_time, const std::strin
                                   comp.companion_mission_travel_time );
     }
     if( fac()->food_supply().kcal() < need_food ) {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::finish_return",
             _( "Your companion seems disappointed that your pantry is empty…" ) );
     }
@@ -255,7 +256,7 @@ bool basecamp::upgrade_return( const mission_id &miss_id )
         miss_id.mapgen_args, nullptr, true,
         mirror_horizontal, mirror_vertical, rotation );
     if( !has_vehicle_collision.success() ) {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::upgrade_return",
             string_format(
                 _( "%1$s failed to build the %2$s upgrade, %3$s vehicle/appliance seems to be in the way." ),
@@ -457,31 +458,31 @@ void basecamp::make_corpse_from_group( const std::vector<MonsterGroupResult> &gr
 // this entire system is stupid
 bool survive_random_encounter( npc &comp, std::string &situation, int favor, int threat )
 {
-    notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "survive_random_encounter",
         string_format( _( "While %s, a silent specter approaches %s…" ), situation, comp.get_name() ) );
     float skill_1 = comp.get_skill_level( skill_survival );
     float skill_2 = comp.get_skill_level( skill_speech );
     if( skill_1 + favor > rng( 0, 10 ) ) {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "survive_random_encounter",
             string_format( _( "%s notices the antlered horror and slips away before it gets too close." ),
                            comp.get_name() ) );
         talk_function::companion_skill_trainer( comp, "gathering", 10_minutes, 10 - favor );
     } else if( skill_2 + favor > rng( 0, 10 ) ) {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "survive_random_encounter",
             string_format( _( "Another survivor approaches %s asking for directions." ), comp.get_name() ) );
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "survive_random_encounter",
             string_format( _( "Fearful that he may be an agent of some hostile faction, "
                               "%s doesn't mention the camp." ), comp.get_name() ) );
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "survive_random_encounter",
             _( "The two part on friendly terms and the survivor isn't seen again." ) );
         talk_function::companion_skill_trainer( comp, skill_recruiting, 10_minutes, 10 - favor );
     } else {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "survive_random_encounter",
             string_format( _( "%s didn't detect the ambush until it was too late!" ), comp.get_name() ) );
         float skill = comp.get_skill_level( skill_melee ) +
@@ -493,45 +494,45 @@ bool survive_random_encounter( npc &comp, std::string &situation, int favor, int
         int monsters = rng( 0, threat );
         if( skill * rng( 8, 12 ) > ( monsters * rng( 8, 12 ) ) ) {
             if( one_in( 2 ) ) {
-                notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "survive_random_encounter",
                     string_format( _( "The bull moose charged %s from the tree line…" ), comp.get_name() ) );
-                notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "survive_random_encounter",
                     string_format( _( "Despite being caught off guard %s was able to run away until the "
                                       "moose gave up pursuit." ), comp.get_name() ) );
             } else {
-                notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "survive_random_encounter",
                     string_format( _( "The jabberwock grabbed %s by the arm from behind and "
                                       "began to scream." ), comp.get_name() ) );
-                notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "survive_random_encounter",
                     string_format( _( "Terrified, %s spun around and delivered a massive kick "
                                       "to the creature's torso…" ), comp.get_name() ) );
-                notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "survive_random_encounter",
                     string_format( _( "Collapsing into a pile of gore, %s walked away unscathed…" ),
                                    comp.get_name() ) );
-                notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "survive_random_encounter",
                     _( "(Sounds like bullshit, you wonder what really happened.)" ) );
             }
             talk_function::companion_skill_trainer( comp, skill_combat, 10_minutes, 10 - favor );
         } else {
             if( one_in( 2 ) ) {
-                notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "survive_random_encounter",
                     string_format( _( "%s turned to find the hideous black eyes of a giant wasp "
                                       "staring back from only a few feet away…" ), comp.get_name() ) );
-                notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "survive_random_encounter",
                     _( "The screams were terrifying, there was nothing anyone could do." ) );
             } else {
-                notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "survive_random_encounter",
                     string_format( _( "Pieces of %s were found strewn across a few bushes." ), comp.get_name() ) );
-                notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "survive_random_encounter",
                     _( "(You wonder if your companions are fit to work on their own…)" ) );
             }

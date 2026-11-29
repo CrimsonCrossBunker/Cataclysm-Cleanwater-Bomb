@@ -18,7 +18,7 @@
 #include "item_uid.h"
 #include "json.h"
 #include "legacy_frontends/menus/item_prompts.h"
-#include "legacy_frontends/menus/movement_prompts.h"
+#include "sim/prompts/movement_prompt_port.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
@@ -195,7 +195,7 @@ std::optional<vertical_move_selection> vertical_move_prompt::query( Character &w
         return std::nullopt;
     }
 
-    std::vector<ccb::legacy_frontends::menus::vertical_prompt_option_view> views;
+    std::vector<ccb::sim::prompts::VerticalPromptOptionView> views;
     views.reserve( options.size() );
     for( const vertical_move_option &opt : options ) {
         views.push_back( {
@@ -211,7 +211,7 @@ std::optional<vertical_move_selection> vertical_move_prompt::query( Character &w
         } );
     }
 
-    ccb::legacy_frontends::menus::vertical_prompt_decision decision;
+    ccb::sim::prompts::VerticalPromptDecision decision;
     const auto char_confirm = [&]( const std::string & message ) {
         return ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
                    who, "vertical_movement::confirm", message );
@@ -228,7 +228,7 @@ std::optional<vertical_move_selection> vertical_move_prompt::query( Character &w
         chosen_wielded_uid = weapon->uid().get_value();
         return chosen_unwield.has_value();
     };
-    if( !ccb::legacy_frontends::menus::query_vertical_move_options(
+    if( !ccb::sim::prompts::query_vertical_move_options(
             title, views, unchanged, char_confirm, unwield_fn, decision ) ||
         decision.selected_index >= options.size() ) {
         return std::nullopt;
@@ -253,8 +253,11 @@ std::optional<vertical_move_selection> vertical_move_prompt::query( Character &w
     if( option.detach_vine ) {
         choice.choices.detach_vine = decision.detach_vine;
     }
-    if( option.drag ) {
-        choice.choices.drag_direction = decision.drag_direction;
+    if( option.drag && decision.drag_direction.has_value() ) {
+        choice.choices.drag_direction = tripoint_rel_ms(
+                                            decision.drag_direction->x,
+                                            decision.drag_direction->y,
+                                            decision.drag_direction->z );
     }
     return unchanged() ? std::make_optional( choice ) : std::nullopt;
 }

@@ -55,7 +55,7 @@
 #include "text_snippets.h"
 #include "translation.h"
 #include "translations.h"
-#include "legacy_frontends/menus/crafting_prompts.h"
+#include "sim/prompts/crafting_prompt_port.h"
 #include "legacy_frontends/menus/item_prompts.h"
 #include "units.h"
 #include "weakpoint.h"
@@ -467,7 +467,7 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
         }
 
         if( you.capabilities().requires_prompts ) {
-            ccb::legacy_frontends::menus::notify_crafting_popup( "butchery::missing_tools", popup_output );
+            ccb::sim::prompts::notify_crafting_popup( "butchery::missing_tools", popup_output );
         } else {
             you.add_msg_if_player( m_info, "%s", popup_output );
         }
@@ -1660,11 +1660,11 @@ std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterat
         return cut_time( bt );
     };
 
-    ccb::legacy_frontends::menus::crafting_menu_config menu_cfg;
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.desc_enabled = true;
     menu_cfg.title = _( "Choose type of butchery:" );
 
-    const std::vector<ccb::legacy_frontends::menus::crafting_menu_option> menu_opts = {
+    const std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts = {
         {
             static_cast<int>( butcher_type::QUICK ), "quick",
             _( "Quick butchery" ) + progress_str( butcher_type::QUICK ),
@@ -1767,7 +1767,7 @@ std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterat
             time_or_disabledreason( butcher_type::DISSECT )
         },
     };
-    const int smenu_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+    const int smenu_ret = ccb::sim::prompts::choose_crafting_menu(
                               "butchery::choose_type", menu_cfg, menu_opts );
     switch( smenu_ret ) {
         case static_cast<int>( butcher_type::QUICK ):

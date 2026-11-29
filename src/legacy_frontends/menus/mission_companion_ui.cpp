@@ -40,7 +40,7 @@
 
 static const std::string role_id_faction_camp = "FACTION_CAMP";
 
-namespace ccb::internal::mission_split
+namespace
 {
 
 void notify_popup_or_headless( const char *source, const std::string &msg )
@@ -51,25 +51,14 @@ void notify_popup_or_headless( const char *source, const std::string &msg )
     ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg );
 }
 
-bool confirm_yn_or_headless( const char *source, const std::string &msg )
-{
-    return ccb::legacy_frontends::menus::confirm_gameplay_yn( source, msg );
-}
-
-int choose_string_list_or_headless( const char *source, const std::string &title,
-                                    const std::vector<std::string> &entries )
-{
-    return ccb::legacy_frontends::menus::choose_gameplay_label( source, title, entries );
-}
-
-} // namespace ccb::internal::mission_split
+} // namespace
 
 bool talk_function::display_and_choose_opts(
     mission_data &mission_key, const tripoint_abs_omt &omt_pos, const std::string &role_id,
     const std::string &title )
 {
     if( mission_key.entries.empty() ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        notify_popup_or_headless(
             "talk_function::display_and_choose_opts",
             _( "There are no missions at this colony.  Press Spacebar…" ) );
         return false;
@@ -123,7 +112,7 @@ bool talk_function::display_and_choose_opts(
     reset_cur_key_list();
 
     if( cur_key_list.empty() ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        notify_popup_or_headless(
             "talk_function::display_and_choose_opts",
             _( "There are no missions at this colony.  Press Spacebar…" ) );
         return false;
@@ -432,7 +421,7 @@ npc_ptr talk_function::companion_choose( const std::map<skill_id, int> &required
     }
     if( available.empty() ) {
         if( !silent_failure ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            notify_popup_or_headless(
                 "talk_function::companion_choose",
                 _( "You don't have any companions to send out…" ) );
         }
@@ -505,7 +494,7 @@ npc_ptr talk_function::companion_choose( const std::map<skill_id, int> &required
                                "talk_function::companion_choose", cfg, npc_menu );
     if( npc_choice < 0 || static_cast<size_t>( npc_choice ) >= available.size() ) {
         if( !silent_failure ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            notify_popup_or_headless(
                 "talk_function::companion_choose", _( "You choose to send no one…" ) );
         }
         return nullptr;

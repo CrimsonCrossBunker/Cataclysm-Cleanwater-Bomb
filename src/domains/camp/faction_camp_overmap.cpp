@@ -37,6 +37,7 @@
 #include "omdata.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 
 static const itype_id itype_duffelbag( "duffelbag" );
 static const itype_id itype_log( "log" );
@@ -233,7 +234,7 @@ tripoint_abs_omt om_target_tile( const tripoint_abs_omt &omt_pos, int min_range,
     }
     int dist = rl_dist( where.xy(), omt_pos.xy() );
     if( dist > range || dist < min_range ) {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "om_target_tile",
             string_format(
                 _( "You must select a target from %d to %d range.  Your selection was range %d." ),
@@ -247,7 +248,7 @@ tripoint_abs_omt om_target_tile( const tripoint_abs_omt &omt_pos, int min_range,
 
     if( must_see && overmap_buffer.seen( omt_tgt ) == om_vision_level::unseen ) {
         errors = true;
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "om_target_tile",
             _( "You must be able to see the target that you select." ) );
     }
@@ -255,7 +256,7 @@ tripoint_abs_omt om_target_tile( const tripoint_abs_omt &omt_pos, int min_range,
     if( !errors ) {
         for( const oter_type_str_id &pos_om : bounce_locations ) {
             if( bounce && pos_om == omt_ref && range > 5 ) {
-                if( confirm_yn_or_headless(
+                if( ccb::sim::prompts::confirm_gameplay_yn(
                         "om_target_tile",
                         _( "Do you want to bounce off this location to extend range?" ) ) ) {
                     ui::omap::line_mark( omt_pos, omt_tgt );
@@ -460,7 +461,7 @@ bool basecamp::validate_sort_points()
     const tripoint_abs_ms abspos = get_player_character().pos_abs();
     if( !mgr.has_near( zone_type_CAMP_STORAGE, abspos, MAX_VIEW_DISTANCE, get_owner() ) ||
         !mgr.has_near( zone_type_CAMP_FOOD, abspos, MAX_VIEW_DISTANCE, get_owner() ) ) {
-        if( confirm_yn_or_headless(
+        if( ccb::sim::prompts::confirm_gameplay_yn(
                 "basecamp::validate_sort_points",
                 _( "You do not have sufficient sort zones.  Do you want to add them?" ) ) ) {
             return set_sort_points();
@@ -475,7 +476,7 @@ bool basecamp::validate_sort_points()
 
 bool basecamp::set_sort_points()
 {
-    notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "basecamp::set_sort_points",
         _( "Please create some sorting zones.  You must create a camp food zone, and a camp storage zone." ) );
     zone_manager_ui::display_zone_manager();

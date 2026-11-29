@@ -63,8 +63,8 @@
 #include "input_enums.h"
 #include "itype.h"
 #include "iuse.h"
-#include "legacy_frontends/menus/combat_prompts.h"
-#include "legacy_frontends/worldfactory_ui.h"
+#include "sim/prompts/combat_prompt_port.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "level_cache.h"
 #include "magic.h"
 #include "magic_enchantment.h"
@@ -128,7 +128,7 @@ namespace ccb::internal::combat_split
 
 void action_handle_debug_mode()
 {
-    ccb::legacy_frontends::menus::open_debug_mode_menu();
+    ccb::sim::prompts::open_debug_mode_menu();
 }
 
 std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_id &act,
@@ -136,9 +136,9 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
 {
     switch( act ) {
         case ACTION_SUICIDE: {
-            if( ccb::legacy_frontends::menus::confirm_combat_yn(
+            if( ccb::sim::prompts::confirm_combat_yn(
                     "handle_action", _( "Abandon this character?" ) ) ) {
-                if( ccb::legacy_frontends::menus::confirm_combat_yn(
+                if( ccb::sim::prompts::confirm_combat_yn(
                         "handle_action", _( "This will kill your character.  Continue?" ) ) ) {
                     player_character.set_moves( 0 );
                     ccb::domains::character::place_corpse( player_character,  &here );
@@ -151,7 +151,7 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
         case ACTION_SAVE:
 #ifdef MP_ENABLED
             if( cata_mp::is_client_mode() ) {
-                if( ccb::legacy_frontends::menus::confirm_combat_yn(
+                if( ccb::sim::prompts::confirm_combat_yn(
                         "handle_action", _( "Disconnect from the co-op host?" ) ) ) {
                     if( g_inst.save() ) {
                         player_character.use_local_map_memory();
@@ -163,7 +163,7 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
                     }
                 }
             } else {
-                if( ccb::legacy_frontends::menus::confirm_combat_yn(
+                if( ccb::sim::prompts::confirm_combat_yn(
                         "handle_action", _( "Save and quit?" ) ) ) {
                     if( g_inst.save() ) {
                         g_inst.discard_dimension_rollback_snapshot();
@@ -176,7 +176,7 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             }
 #else
             {
-                if( ccb::legacy_frontends::menus::confirm_combat_yn(
+                if( ccb::sim::prompts::confirm_combat_yn(
                         "handle_action", _( "Save and quit?" ) ) ) {
                     if( g_inst.save() ) {
                         g_inst.discard_dimension_rollback_snapshot();
@@ -288,10 +288,15 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             all_colors.show_gui();
             break;
 
-        case ACTION_WORLD_MODS:
-            worldfactory_ui::show_active_world_mods(
-                *world_generator, world_generator->active_world->active_mod_order );
+        case ACTION_WORLD_MODS: {
+            std::vector<std::string> mod_ids;
+            mod_ids.reserve( world_generator->active_world->active_mod_order.size() );
+            for( const mod_id &id : world_generator->active_world->active_mod_order ) {
+                mod_ids.push_back( id.str() );
+            }
+            ccb::sim::prompts::show_active_world_mods_ui( mod_ids );
             break;
+        }
 
         case ACTION_EXPORT_BUG_REPORT_ARCHIVE:
             debug_menu::export_save_archive_and_game_report();

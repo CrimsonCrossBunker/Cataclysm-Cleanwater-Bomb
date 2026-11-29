@@ -26,7 +26,7 @@
 #include "item_location.h"
 #include "item_uid.h"
 #include "itype.h"
-#include "legacy_frontends/menus/movement_prompts.h"
+#include "sim/prompts/movement_prompt_port.h"
 #include "magic_enchantment.h"
 #include "map.h"
 #include "mapdata.h"
@@ -144,7 +144,7 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
                 who.get_wielded_item() ) {
                 return false;
             }
-        } else if( local_input && ccb::legacy_frontends::menus::confirm_movement_yn(
+        } else if( local_input && ccb::sim::prompts::confirm_movement_yn(
                        "game::vertical_move_unwield",
                        string_format(
                            _( "You can't climb because you have to wield a %s with both hands.\n\nPut it away?" ),
@@ -177,14 +177,25 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
     const std::optional<tripoint_bub_ms> pnt = choices
             ? ( choices->landing && here.inbounds( *choices->landing )
                 ? std::make_optional( here.get_bub( *choices->landing ) ) : std::nullopt )
-            : ( local_input ? ccb::legacy_frontends::menus::select_point_menu( pos, pts, true )
-                : std::nullopt );
+            : ( local_input ? [&]() -> std::optional<tripoint_bub_ms> {
+                std::vector<ccb::protocol::world_coord> coords;
+                coords.reserve( pts.size() );
+                for( const tripoint_bub_ms &pt : pts ) {
+                    coords.push_back( ccb::protocol::world_coord{ pt.x(), pt.y(), pt.z() } );
+                }
+                const std::optional<ccb::protocol::world_coord> chosen =
+                    ccb::sim::prompts::select_movement_point(
+                        ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() }, coords, true );
+                return chosen ? std::optional<tripoint_bub_ms>(
+                           tripoint_bub_ms( chosen->x, chosen->y, chosen->z ) )
+                       : std::nullopt;
+            }() : std::nullopt );
     if( !at_origin() || !pnt || std::find( pts.begin(), pts.end(), *pnt ) == pts.end() ) {
         return false;
     }
     if( here.dangerous_field_at( *pnt ) &&
         !( choices ? choices->allow_danger : local_input &&
-           ccb::legacy_frontends::menus::confirm_movement_yn(
+           ccb::sim::prompts::confirm_movement_yn(
                "game::vertical_move_danger_climb",
                _( "There appears to be a dangerous field at your destination.  Continue?" ) ) ) ) {
         return false;
@@ -351,8 +362,11 @@ void finalize_vertical_landing( Character &who, map &here, creature_tracker &cre
         if( choices ) {
             dir = choices->drag_direction;
         } else if( local_input ) {
-            dir = ccb::legacy_frontends::menus::prompt_push_direction(
-                      _( "Select a direction to push grabbed object towards." ) );
+            if( const std::optional<ccb::protocol::world_coord> pushed =
+                    ccb::sim::prompts::prompt_push_direction(
+                        _( "Select a direction to push grabbed object towards." ) ) ) {
+                dir = tripoint_rel_ms( pushed->x, pushed->y, pushed->z );
+            }
         }
         if( !dir ) {
             who.grab( object_type::NONE );
@@ -555,7 +569,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     }
     if( !force && !climbing && here.dangerous_field_at( stairs ) &&
         !( choices ? choices->allow_danger : local_input &&
-           ccb::legacy_frontends::menus::confirm_movement_yn(
+           ccb::sim::prompts::confirm_movement_yn(
                "game::vertical_move_danger",
                _( "There appears to be a dangerous field at your destination.  Continue?" ) ) ) ) {
         return;

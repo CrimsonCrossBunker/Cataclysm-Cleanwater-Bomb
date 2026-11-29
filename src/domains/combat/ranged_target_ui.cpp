@@ -42,7 +42,7 @@
 #include "character_id.h"
 #include "color.h"
 #include "creature.h"
-#include "legacy_frontends/menus/combat_prompts.h"
+#include "sim/prompts/combat_prompt_port.h"
 #include "creature_tracker.h"
 #include "damage.h"
 #include "debug.h"
@@ -236,7 +236,7 @@ target_handler::trajectory target_ui::run()
     for( ;; action.clear() ) {
         if( !skip_redraw ) {
             g->invalidate_main_ui_adaptor();
-            ccb::legacy_frontends::menus::redraw_combat_ui();
+            ccb::sim::prompts::redraw_combat_ui();
         }
         skip_redraw = false;
 

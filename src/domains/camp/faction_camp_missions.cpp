@@ -22,7 +22,7 @@
 #include "global_vars.h"
 #include "item_components.h"
 #include "itype.h"
-#include "legacy_frontends/menus/crafting_prompts.h"
+#include "sim/prompts/crafting_prompt_port.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapgendata.h"
@@ -41,6 +41,8 @@
 #include "vpart_position.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/prompts/camp_mission_prompt_port.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "lua_platform_handle.h"
@@ -68,7 +70,7 @@ void basecamp::choose_new_leader()
     time_point next_succession_chance = last_succession_time + succession_cooldown;
     int current_time_int = to_seconds<int>( calendar::turn - calendar::turn_zero );
     if( next_succession_chance >= calendar::turn ) {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::choose_new_leader",
             string_format(
                 _( "It's too early for that.  A new leader can be chosen in %s." ),
@@ -82,18 +84,18 @@ void basecamp::choose_new_leader()
     choices.emplace_back _( "sortition" );
     choices.emplace_back _( "democratic" );
 
-    choice = choose_string_list_or_headless(
+    choice = ccb::sim::prompts::choose_gameplay_label(
                  "basecamp::choose_new_leader",
                  _( "Choose how the new leader will be determined." ), choices );
 
     if( choice < 0 || static_cast<size_t>( choice ) >= choices.size() ) {
-        notify_popup_or_headless( "basecamp::choose_new_leader", _( "You choose to wait…" ) );
+        ccb::sim::prompts::notify_gameplay_popup( "basecamp::choose_new_leader", _( "You choose to wait…" ) );
         return;
     }
 
     // Autocratic
     if( choice == 0 ) {
-        if( !confirm_yn_or_headless(
+        if( !ccb::sim::prompts::confirm_gameplay_yn(
                 "basecamp::choose_new_leader",
                 _( "As an experienced leader, only you know what will be required of future leaders.  You will choose.\n\nIs this acceptable?" ) ) ) {
             return;
@@ -121,7 +123,7 @@ void basecamp::choose_new_leader()
     }
     // Sortition
     if( choice == 1 ) {
-        if( !confirm_yn_or_headless(
+        if( !ccb::sim::prompts::confirm_gameplay_yn(
                 "basecamp::choose_new_leader",
                 _( "You will allow fate to choose the next leader.  Whether it's by dice, drawing straws, or picking names out of a hat, it will be purely random.\n\nIs this acceptable?" ) ) ) {
             return;
@@ -129,14 +131,14 @@ void basecamp::choose_new_leader()
         int selected = rng( 0, charnum );
         // Vector starts at 0, we inserted 'you' first, 0 will always be 'you' pre-sort (that's why we don't sort unless democracy is called)
         if( selected == 0 ) {
-            notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "basecamp::choose_new_leader",
                 _( "Fate calls for you to remain in your role as leader… for now." ) );
             get_player_character().set_value( var_timer_time_of_last_succession, current_time_int );
             return;
         }
         npc_ptr chosen = followers.at( selected ).first;
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::choose_new_leader",
             string_format( _( "Fate chooses %s to lead your faction." ), chosen->get_name() ) );
         get_avatar().control_npc( *chosen, false );
@@ -145,7 +147,7 @@ void basecamp::choose_new_leader()
 
     // Democratic
     if( choice == 2 ) {
-        if( !confirm_yn_or_headless(
+        if( !ccb::sim::prompts::confirm_gameplay_yn(
                 "basecamp::choose_new_leader",
                 _( "A leader can only lead those willing to follow.  Everyone must get a say in choosing the new leader.\n\nIs this acceptable?" ) ) ) {
             return;
@@ -156,11 +158,11 @@ void basecamp::choose_new_leader()
         npc_ptr elected = followers.at( 0 ).first;
         // you == nullptr
         if( elected == nullptr ) {
-            notify_popup_or_headless( "basecamp::choose_new_leader", _( "You win the election!" ) );
+            ccb::sim::prompts::notify_gameplay_popup( "basecamp::choose_new_leader", _( "You win the election!" ) );
             get_player_character().set_value( var_timer_time_of_last_succession, current_time_int );
             return;
         }
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::choose_new_leader",
             string_format(
                 _( "%1$s wins the election with a popularity of %2$s!  The runner-up had a popularity of %3$s." ),
@@ -189,7 +191,7 @@ npc_ptr basecamp::start_mission( const mission_id &miss_id, time_duration total_
 {
     if( must_feed &&
         fac()->food_supply().kcal() < time_to_food( total_time, exertion_level, travel_time ) ) {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::start_mission",
             _( "You don't have enough food stored to feed your companion." ) );
         return nullptr;
@@ -257,12 +259,12 @@ comp_list basecamp::start_multi_mission( const mission_id &miss_id,
             fac()->food_supply().kcal() < time_to_food( work_days * ( result.size() + 1 ),
                     making.exertion_level() ) ) {
             if( result.empty() ) {
-                notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "basecamp::start_multi_mission",
                     _( "You don't have enough food stored to feed your companion for this task." ) );
                 return result;
             } else {
-                notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "basecamp::start_multi_mission",
                     _( "You don't have enough food stored to feed a larger work crew." ) );
                 break;
@@ -373,7 +375,7 @@ void basecamp::start_upgrade( const mission_id &miss_id )
                                    miss_id.mapgen_args, mirror_horizontal,
                                    mirror_vertical, rotation, true );
     } else {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::start_upgrade",
             _( "You don't have the materials for the upgrade." ) );
     }
@@ -488,19 +490,20 @@ void basecamp::scan_pseudo_items()
 void basecamp::start_menial_labor()
 {
     if( fac()->food_supply().kcal() < time_to_food( 3_hours ) ) {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::start_menial_labor",
             _( "You don't have enough food stored to feed your companion." ) );
         return;
     }
-    shared_ptr_fast<npc> comp = talk_function::companion_choose();
+    const std::optional<int> comp_id = ccb::sim::prompts::companion_choose_by_skills();
+    shared_ptr_fast<npc> comp = comp_id ? overmap_buffer.find_npc( character_id( *comp_id ) ) : nullptr;
     if( comp == nullptr ) {
         return;
     }
     validate_sort_points();
 
     comp->assign_activity( zone_sort_activity_actor() );
-    notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "basecamp::start_menial_labor",
         string_format( _( "%s goes off to clean toilets and sort loot." ), comp->disp_name() ) );
 }
@@ -509,7 +512,7 @@ void basecamp::start_menial_labor()
 void basecamp::start_crafting( const mission_id &miss_id )
 {
     if( assigned_npcs.empty() ) {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::start_crafting",
             _( "There's nobody assigned to work at the camp!" ) );
         return;
@@ -541,7 +544,7 @@ void basecamp::start_crafting( const mission_id &miss_id )
     form_crafting_inventory( get_camp_map() );
 
 
-    const recipe *making = ccb::legacy_frontends::menus::select_camp_crafting_recipe(
+    const recipe *making = ccb::sim::prompts::select_camp_crafting_recipe(
                                num_to_make, &dummy, &_inv );
     if( !making ) {
         return; // player aborted crafting
@@ -558,12 +561,17 @@ void basecamp::start_crafting( const mission_id &miss_id )
         query_msg += "\n\n";
         query_msg +=
             _( "Eligible locations must be a terrain OR furniture (not item) that can contain liquid, and does not already have any items on its tile." );
-        if( !confirm_yn_or_headless( "basecamp::start_crafting", query_msg ) ) {
+        if( !ccb::sim::prompts::confirm_gameplay_yn( "basecamp::start_crafting", query_msg ) ) {
             return;
         }
     }
 
-    const int chosen_crafter = choose_crafter_or_headless( assigned_npcs, *making );
+    std::vector<const npc *> crafter_ptrs;
+    crafter_ptrs.reserve( assigned_npcs.size() );
+    for( const npc_ptr &guy : assigned_npcs ) {
+        crafter_ptrs.push_back( guy.get() );
+    }
+    const int chosen_crafter = ccb::sim::prompts::choose_camp_crafter( crafter_ptrs, *making );
 
     if( chosen_crafter < 0 || static_cast<size_t>( chosen_crafter ) >= assigned_npcs.size() ) {
         return; // player aborted selection
@@ -584,7 +592,7 @@ void basecamp::start_crafting( const mission_id &miss_id )
     int kcal_have = fac()->food_supply().kcal();
 
     // TODO: Some way to optionally skip this or default cursor selection to "Yes", it could be annoying
-    if( !confirm_yn_or_headless(
+    if( !ccb::sim::prompts::confirm_gameplay_yn(
             "basecamp::start_crafting",
             string_format( _( "This will cost %i kcal (you have %i stored), is that acceptable?" ),
                            kcal_consumed, kcal_have ) ) ) {
@@ -592,7 +600,7 @@ void basecamp::start_crafting( const mission_id &miss_id )
     }
 
     if( kcal_consumed > kcal_have ) {
-        notify_popup_or_headless( "basecamp::start_crafting", _( "Not enough stored food." ) );
+        ccb::sim::prompts::notify_gameplay_popup( "basecamp::start_crafting", _( "Not enough stored food." ) );
         return;
     }
 
@@ -695,7 +703,7 @@ void basecamp::place_results( const item &result )
             // We've processed the last spot and haven't found anywhere to put it, we'll end up using dumping_spot.
             // Throw a warning to let players know what's going on. Unfortunately we can't back out of finishing the mission this deep in the process.
             if( potential_spot == get_liquid_dumping_spot().back() ) {
-                notify_popup_or_headless(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "basecamp::place_results",
                     _( "No eligible locations found to place resulting liquids, placing them at random.\n\nEligible locations must be a terrain OR furniture (not item) that can contain liquid, and does not already have any items on its tile." ) );
             }

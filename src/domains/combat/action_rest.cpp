@@ -60,7 +60,7 @@
 #include "input_enums.h"
 #include "itype.h"
 #include "iuse.h"
-#include "legacy_frontends/menus/combat_prompts.h"
+#include "sim/prompts/combat_prompt_port.h"
 #include "level_cache.h"
 #include "magic.h"
 #include "magic_enchantment.h"
@@ -138,14 +138,14 @@ static int try_set_alarm()
                                   _( "Change your alarm" ) :
                                   _( "Set an alarm for later" );
 
-    const std::vector<ccb::legacy_frontends::menus::combat_menu_option> options = {
+    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
         { 0, "wait", keep_label, true, 'w' },
         { 1, "alarm", set_label, true, 'a' },
     };
-    ccb::legacy_frontends::menus::combat_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = prompt_text;
     cfg.allow_cancel = true;
-    return ccb::legacy_frontends::menus::choose_combat_menu( "handle_action", cfg, options );
+    return ccb::sim::prompts::choose_combat_menu( "handle_action", cfg, options );
 }
 
 namespace ccb::internal::combat_split
@@ -162,7 +162,7 @@ void action_wait()
     const tripoint_abs_ms origin = player_character.pos_abs();
 
     if( !can_wait_here( player_character, here ) ) {
-        ccb::legacy_frontends::menus::notify_combat_popup(
+        ccb::sim::prompts::notify_combat_popup(
             "handle_action", _( "You can't pass time while controlling a moving vehicle." ) );
         return;
     }
@@ -170,7 +170,7 @@ void action_wait()
     if( player_character.has_alarm_clock() ) {
         int alarm_query = try_set_alarm();
         if( !lifetime || !context ||
-            alarm_query == ccb::legacy_frontends::menus::COMBAT_PROMPT_CANCEL ) {
+            alarm_query == ccb::sim::prompts::PROMPT_CANCEL ) {
             return;
         }
         setting_alarm = alarm_query == 1;
@@ -257,15 +257,15 @@ void action_wait()
         to_string_time_of_day( calendar::turn ) ) : "";
     prompt_text += setting_alarm ? _( "Set alarm for when?" ) : _( "Wait for how long?" );
 
-    std::vector<ccb::legacy_frontends::menus::combat_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( menu_entries.size() );
     for( const wait_menu_entry &entry : menu_entries ) {
         options.emplace_back( entry.retval, entry.id, entry.text, true, entry.hotkey );
     }
-    ccb::legacy_frontends::menus::combat_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = prompt_text;
     cfg.allow_cancel = true;
-    const int selected_ret = ccb::legacy_frontends::menus::choose_combat_menu(
+    const int selected_ret = ccb::sim::prompts::choose_combat_menu(
                                  "handle_action", cfg, options );
 
     const auto selected = choices.find( selected_ret );
@@ -340,19 +340,19 @@ void action_sleep()
     }
 
     const bool force_yn = get_option<bool>( "FORCE_CAPITAL_YN" );
-    const std::vector<ccb::legacy_frontends::menus::combat_menu_option> sleep_options = {
+    const std::vector<ccb::sim::prompts::PromptMenuOption> sleep_options = {
         { 0, "yes", _( "Yes." ), true, force_yn ? 'Y' : 'y' },
         { 1, "yes_and_save", _( "Yes, and save game before sleeping." ), can_save_before_sleep, force_yn ? 'S' : 's' },
         { 2, "no", _( "No." ), true, force_yn ? 'N' : 'n' },
     };
-    ccb::legacy_frontends::menus::combat_menu_config sleep_cfg;
+    ccb::sim::prompts::PromptMenuConfig sleep_cfg;
     sleep_cfg.title = _( "Are you sure you want to sleep?" );
     sleep_cfg.allow_cancel = true;
     if( !active.empty() ) {
         sleep_cfg.initial_selected = 2;
         sleep_cfg.text = data.str();
     }
-    const int sleep_ret = ccb::legacy_frontends::menus::choose_combat_menu(
+    const int sleep_ret = ccb::sim::prompts::choose_combat_menu(
                               "handle_action", sleep_cfg, sleep_options );
 
     if( !lifetime || !context || sleep_ret == 2 || sleep_ret < 0 ) {
@@ -362,7 +362,7 @@ void action_sleep()
     if( sleep_uses_private_property( player_character, here ) ) {
         const std::string warning = g->local_faction_action_warning( player_character, true );
         if( !warning.empty() ) {
-            if( !ccb::legacy_frontends::menus::confirm_combat_yn( "handle_action", warning ) ||
+            if( !ccb::sim::prompts::confirm_combat_yn( "handle_action", warning ) ||
                 !lifetime || !context ) {
                 return;
             }
@@ -385,7 +385,7 @@ void action_sleep()
                                  _( "You have an alarm clock.  Set an alarm?" );
         alarm_text += deaf_text;
 
-        std::vector<ccb::legacy_frontends::menus::combat_menu_option> alarm_options;
+        std::vector<ccb::sim::prompts::PromptMenuOption> alarm_options;
         alarm_options.reserve( 8 );
         alarm_options.emplace_back( 0, "no_alarm", _( "No, don't set an alarm." ), true,
                                     force_yn ? 'N' : 'n' );
@@ -398,10 +398,10 @@ void action_sleep()
                 '0' + i
             );
         }
-        ccb::legacy_frontends::menus::combat_menu_config alarm_cfg;
+        ccb::sim::prompts::PromptMenuConfig alarm_cfg;
         alarm_cfg.text = alarm_text;
         alarm_cfg.allow_cancel = true;
-        const int alarm_ret = ccb::legacy_frontends::menus::choose_combat_menu(
+        const int alarm_ret = ccb::sim::prompts::choose_combat_menu(
                                   "handle_action", alarm_cfg, alarm_options );
         if( !lifetime || !context || alarm_ret < 0 ) {
             return;

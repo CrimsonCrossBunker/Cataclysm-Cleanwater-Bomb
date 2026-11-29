@@ -38,7 +38,7 @@
 #include "color.h"
 #include "coordinates.h"
 #include "creature.h"
-#include "legacy_frontends/menus/combat_prompts.h"
+#include "sim/prompts/combat_prompt_port.h"
 #include "creature_tracker.h"
 #include "damage.h"
 #include "debug.h"
@@ -351,7 +351,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
                                        _( "<color_light_red>Attacking with your %1$s will take a long time.  "
                                           "Are you sure you want to continue?</color>" ),
                                        cur_weap.display_name() );
-        const std::string action = ccb::legacy_frontends::menus::prompt_slow_weapon_warning(
+        const std::string action = ccb::sim::prompts::prompt_slow_weapon_warning(
                                        "melee::slow_weapon_warning", prompt );
 
         if( action == "NO" ) {

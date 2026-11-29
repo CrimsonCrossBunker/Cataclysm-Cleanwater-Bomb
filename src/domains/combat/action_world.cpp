@@ -63,7 +63,7 @@
 #include "input_enums.h"
 #include "itype.h"
 #include "iuse.h"
-#include "legacy_frontends/menus/combat_prompts.h"
+#include "sim/prompts/combat_prompt_port.h"
 #include "legacy_frontends/menus/item_prompts.h"
 #include "level_cache.h"
 #include "magic.h"
@@ -258,7 +258,7 @@ void action_haul()
     const input_context ctxt = get_default_mode_input_context();
     const std::vector<input_event> haul_keys = ctxt.keys_bound_to( "haul" );
     const int haul_key = haul_keys.empty() ? '\\' : haul_keys.front().sequence.front();
-    const std::vector<ccb::legacy_frontends::menus::combat_menu_option> menu_options = {
+    const std::vector<ccb::sim::prompts::PromptMenuOption> menu_options = {
         { 0, "stop", _( "Stop hauling" ), hauling, hauling ? haul_key : 'h' },
         { 1, "all", _( "Haul everything here" ), !haulable_items.empty(), !hauling ? haul_key : 'h' },
         { 2, "select", _( "Choose items to haul" ), !haulable_items.empty(), 'p' },
@@ -266,10 +266,10 @@ void action_haul()
         { 4, "filter", _( "Edit autohaul filter" ), true, 'f' },
         { 9, "cancel", _( "Cancel" ), true, 'c' },
     };
-    ccb::legacy_frontends::menus::combat_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = menu_text;
     cfg.allow_cancel = true;
-    const int menu_ret = ccb::legacy_frontends::menus::choose_combat_menu(
+    const int menu_ret = ccb::sim::prompts::choose_combat_menu(
                              "handle_action", cfg, menu_options );
 
     hauling_selection choice;
@@ -299,7 +299,7 @@ void action_haul()
             break;
         case 4: {
             choice.action = "filter";
-            choice.filter = ccb::legacy_frontends::menus::prompt_combat_filter_imgui(
+            choice.filter = ccb::sim::prompts::prompt_combat_filter_text(
                                 "handle_action", 50, player_character.inventory_state().hauling_filter,
                                 _( "Filter:" ), "item_filter" );
             break;
@@ -356,7 +356,7 @@ void action_smash( const std::optional<tripoint_bub_ms> &p )
     avatar &player_character = get_avatar();
     Character::smash_result res = ccb::domains::character::smash( player_character,  here, smashp );
     if( res.did_smash && !res.success && res.can_smash ) {
-        if( ccb::legacy_frontends::menus::confirm_combat_yn(
+        if( ccb::sim::prompts::confirm_combat_yn(
                 "handle_action", _( "Keep smashing until destroyed?" ) ) ) {
             player_character.assign_activity( bash_activity_actor( smashp ) );
         }

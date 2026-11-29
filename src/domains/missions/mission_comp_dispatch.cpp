@@ -23,6 +23,9 @@
 #include "type_id.h"
 #include "weighted_list.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "character_id.h"
+#include "sim/prompts/camp_mission_prompt_port.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 
 static const efftype_id effect_riding( "riding" );
 
@@ -51,8 +54,18 @@ npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
         const std::map<skill_id, int> &required_skills, bool silent_failure,
         const npc_ptr &preselected_choice )
 {
-    npc_ptr comp = preselected_choice ? preselected_choice : companion_choose( required_skills,
-        silent_failure );
+    npc_ptr comp = preselected_choice;
+    if( !comp ) {
+        std::vector<std::pair<std::string, int>> req_skill_ids;
+        req_skill_ids.reserve( required_skills.size() );
+        for( const auto &entry : required_skills ) {
+            req_skill_ids.emplace_back( entry.first.str(), entry.second );
+        }
+        if( const std::optional<int> chosen_id =
+                ccb::sim::prompts::companion_choose_by_skills( req_skill_ids, silent_failure ) ) {
+            comp = overmap_buffer.find_npc( character_id( *chosen_id ) );
+        }
+    }
     if( comp == nullptr ) {
         return comp;
     }
@@ -73,7 +86,7 @@ npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
     if( comp->body_state().in_vehicle ) {
         ccb::domains::maps::unboard_vehicle( get_map(),  comp->pos_bub() );
     }
-    ccb::internal::mission_split::notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::individual_mission",
         string_format( "%s %s", comp->get_name(), desc ) );
     comp->set_companion_mission( omt_pos, role_id, miss_id );
@@ -96,7 +109,7 @@ void talk_function::caravan_depart( npc &p, const std::string &dest, const missi
     int distance = caravan_dist( dest );
     time_duration time = 20_minutes + distance * 10_minutes;
     const int hours = to_hours<int>( time );
-    ccb::internal::mission_split::notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::caravan_depart",
         string_format( n_gettext( "The caravan departs with an estimated total travel time of %d hour…",
                                   "The caravan departs with an estimated total travel time of %d hours…", hours ),
@@ -132,7 +145,7 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
         return;
     }
     if( comp->companion_mission_time == calendar::before_time_starts ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::caravan_return",
             string_format( _( "%s returns to your party." ), comp->get_name() ) );
         companion_return( *comp );
@@ -169,17 +182,17 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
 
     if( one_in( 3 ) ) {
         if( one_in( 2 ) ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::caravan_return",
                 _( "A bandit party approaches the caravan in the open!" ) );
             force_on_force( caravan_party, "caravan", bandit_party, "band", 1 );
         } else if( one_in( 3 ) ) {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::caravan_return",
                 _( "A bandit party attacks the caravan while it's camped!" ) );
             force_on_force( caravan_party, "caravan", bandit_party, "band", 2 );
         } else {
-            ccb::internal::mission_split::notify_popup_or_headless(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::caravan_return",
                 _( "The caravan walks into a bandit ambush!" ) );
             force_on_force( caravan_party, "caravan", bandit_party, "band", -1 );
@@ -202,12 +215,12 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
     if( merch_amount != 0 ) {
         item merch = item( itype_FMCNote );
         get_player_character().i_add_or_drop( merch, merch_amount );
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::caravan_return",
             string_format( _( "The caravan party has returned.  Your share of the profits are %d merch!" ),
                            merch_amount ) );
     } else {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::caravan_return",
             _( "The caravan was a disaster and your companions never made it home…" ) );
     }
@@ -438,7 +451,7 @@ npc_ptr talk_function::companion_choose_return( const tripoint_abs_omt &omt_pos,
 npc_ptr talk_function::companion_choose_return( comp_list &npc_list )
 {
     if( npc_list.empty() ) {
-        ccb::internal::mission_split::notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::companion_choose_return",
             _( "You don't have any companions ready to return…" ) );
         return nullptr;
@@ -453,13 +466,13 @@ npc_ptr talk_function::companion_choose_return( comp_list &npc_list )
     for( auto &elem : npc_list ) {
         npcs.push_back( elem->get_name() );
     }
-    const int npc_choice = ccb::internal::mission_split::choose_string_list_or_headless(
+    const int npc_choice = ccb::sim::prompts::choose_gameplay_label(
                                "talk_function::companion_choose_return",
                                _( "Who should return?" ), npcs );
     if( npc_choice >= 0 && static_cast<size_t>( npc_choice ) < npc_list.size() ) {
         return npc_list[npc_choice];
     }
-    ccb::internal::mission_split::notify_popup_or_headless(
+    ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::companion_choose_return", _( "No one returns to your party…" ) );
     return nullptr;
 }

@@ -91,7 +91,7 @@
 #include "talker.h"
 #include "temp_crafting_inventory.h"
 #include "tool_activity_target.h"
-#include "legacy_frontends/menus/crafting_prompts.h"
+#include "sim/prompts/crafting_prompt_port.h"
 #include "translations.h"
 #include "trap.h"
 #include "uistate.h"
@@ -354,7 +354,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
 
     Creature *hostile_critter = is_hostile_very_close( true );
     if( hostile_critter != nullptr ) {
-        if( !ccb::legacy_frontends::menus::confirm_crafting_yn( "game::butcher_hostile",
+        if( !ccb::sim::prompts::confirm_crafting_yn( "game::butcher_hostile",
                 string_format( _( "You see %s nearby!  Start butchering anyway?" ),
                                hostile_critter->disp_name() ) ) ) {
             return;
@@ -446,7 +446,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
             } );
         }
 
-        std::vector<ccb::legacy_frontends::menus::crafting_menu_option> options;
+        std::vector<ccb::sim::prompts::PromptMenuOption> options;
         options.reserve( entries.size() );
         for( const butcher_menu_entry &entry : entries ) {
             options.emplace_back(
@@ -456,14 +456,16 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
                 true,
                 entry.char_hotkey,
                 std::string{},
-                entry.col,
-                ccb::legacy_frontends::menus::crafting_entry_color::none,
-                entry.char_hotkey < 0 && entry.opt_hotkey.has_value() ? static_cast<int>( ACTION_BUTCHER ) : -1,
-                entry.char_hotkey < 0 && !entry.opt_hotkey.has_value() );
+                entry.col );
+            options.back().action_hotkey =
+                entry.char_hotkey < 0 && entry.opt_hotkey.has_value()
+                ? static_cast<int>( ACTION_BUTCHER ) : -1;
+            options.back().use_empty_input_event =
+                entry.char_hotkey < 0 && !entry.opt_hotkey.has_value();
         }
-        ccb::legacy_frontends::menus::crafting_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.text = title;
-        const int chosen_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+        const int chosen_ret = ccb::sim::prompts::choose_crafting_menu(
                                    "game::butcher", cfg, options );
 
         if( chosen_ret < 0 || chosen_ret >= NUM_BUTCHER_ACTIONS ) {

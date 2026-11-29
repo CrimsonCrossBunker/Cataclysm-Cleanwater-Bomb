@@ -41,7 +41,7 @@
 #include "character_id.h"
 #include "color.h"
 #include "creature.h"
-#include "legacy_frontends/menus/combat_prompts.h"
+#include "sim/prompts/combat_prompt_port.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "creature_tracker.h"
 #include "damage.h"
@@ -524,7 +524,7 @@ bool target_ui::confirm_non_enemy_target()
 {
     // Check if you are casting a spell at yourself.
     if( mode == TargetMode::Spell && ( src == dst || spell_aoe.count( src ) == 1 ) ) {
-        if( !ccb::legacy_frontends::menus::confirm_combat_yn(
+        if( !ccb::sim::prompts::confirm_combat_yn(
                 "ranged::confirm_self_attack", _( "Really attack yourself?" ) ) ) {
             return false;
         }
@@ -535,7 +535,7 @@ bool target_ui::confirm_non_enemy_target()
     npc *const who = dynamic_cast < npc * >( dst_critter );
     if( who && !who->guaranteed_hostile() ) {
         const std::string msg = string_format( _( "Really attack %s?" ), who->get_name() );
-        return ccb::legacy_frontends::menus::confirm_combat_yn(
+        return ccb::sim::prompts::confirm_combat_yn(
                    "ranged::confirm_non_hostile_attack", msg );
     }
     return true;
@@ -574,7 +574,7 @@ bool target_ui::prompt_friendlies_in_lof()
         msg += "  " + cr->disp_name() + "\n";
     }
     msg += _( "Proceed with the attack?" );
-    return ccb::legacy_frontends::menus::confirm_combat_yn(
+    return ccb::sim::prompts::confirm_combat_yn(
                "ranged::friendlies_in_lof", msg );
 }
 

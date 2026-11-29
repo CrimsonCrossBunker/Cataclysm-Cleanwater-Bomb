@@ -22,7 +22,7 @@
 #include "enums.h"
 #include "flag.h"
 #include "item_location.h"
-#include "legacy_frontends/menus/movement_prompts.h"
+#include "sim/prompts/movement_prompt_port.h"
 #include "magic_enchantment.h"
 #include "map.h"
 #include "mapdata.h"
@@ -318,7 +318,7 @@ bool try_avatar_vehicle_or_water_step( Character &you, map &m, map &here,
         if( veh1 == nullptr ) {
             const bool dismount_ok = choices
                                      ? choices->allow_dismount && choices->confirms( m.get_abs( dest_loc ) )
-                                     : local_input && ccb::legacy_frontends::menus::confirm_movement_yn(
+                                     : local_input && ccb::sim::prompts::confirm_movement_yn(
                                          "avatar_action::move_dismount",
                                          _( "Dive from moving vehicle?" ) );
             if( dismount_ok && at_origin() ) {
@@ -493,7 +493,7 @@ bool confirm_water_affect_items_for( Character &you )
     if( you.has_effect( effect_stunned ) || you.has_effect( effect_psi_stunned ) ) {
         return true;
     }
-    ccb::legacy_frontends::menus::water_affect_prompt_data data;
+    ccb::sim::prompts::WaterAffectPromptData data;
     for( item_location &loc : you.all_items_loc() ) {
         if( you.has_flag( json_flag_ITEM_WATERPROOFING ) ) {
             break;
@@ -508,7 +508,7 @@ bool confirm_water_affect_items_for( Character &you )
             data.wet.push_back( loc->display_name() );
         }
     }
-    if( !ccb::legacy_frontends::menus::confirm_water_affect_items( data ) ) {
+    if( !ccb::sim::prompts::confirm_water_affect_items( data ) ) {
         you.add_msg_if_player( _( "You back away from the water." ) );
         return false;
     }

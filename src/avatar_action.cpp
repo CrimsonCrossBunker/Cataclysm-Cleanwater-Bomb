@@ -52,7 +52,6 @@
 #include "item_pocket.h"
 #include "itype.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
-#include "legacy_frontends/menus/movement_prompts.h"
 #include "line.h"
 #include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
@@ -63,6 +62,7 @@
 #include "martialarts.h"
 #include "math_defines.h"
 #include "messages.h"
+#include "sim/prompts/movement_prompt_port.h"
 #include "monster.h"
 #include "mounted_charge.h"
 #include "move_mode.h"
@@ -163,7 +163,7 @@ bool avatar_action::confirm_non_hostile_melee_attack( Character &you, const mons
         critter.attitude_to( you ) == Creature::Attitude::HOSTILE ) {
         return true;
     }
-    return ccb::legacy_frontends::menus::confirm_non_hostile_melee(
+    return ccb::sim::prompts::confirm_non_hostile_melee(
     { critter.name() },
     []() {
         return uistate.distraction_non_hostile_melee;
@@ -216,7 +216,7 @@ std::optional<walk_move_choices> avatar_action::query_walk( avatar &you, map &m,
         const std::string theft_msg = string_format(
                                           _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
                                           owner );
-        if( !ccb::legacy_frontends::menus::confirm_movement_yn(
+        if( !ccb::sim::prompts::confirm_movement_yn(
                 "avatar_action::query_walk_theft", theft_msg ) || !unchanged() ) {
             return std::nullopt;
         }
@@ -231,7 +231,7 @@ std::optional<walk_move_choices> avatar_action::query_walk( avatar &you, map &m,
     const bool dive_from_vehicle = from && std::abs( from->vehicle().velocity ) > 100 &&
                                    !m.veh_at( destination );
     if( dive_from_vehicle ) {
-        choices.allow_dismount = ccb::legacy_frontends::menus::confirm_movement_yn(
+        choices.allow_dismount = ccb::sim::prompts::confirm_movement_yn(
                                      "avatar_action::query_walk_dismount", _( "Dive from moving vehicle?" ) );
         if( !choices.allow_dismount || !unchanged() ) {
             return std::nullopt;

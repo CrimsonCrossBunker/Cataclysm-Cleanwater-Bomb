@@ -44,21 +44,16 @@
 #include "game_constants.h"
 #include "stomach.h"
 
-namespace ccb::internal::camp_split
+namespace
 {
 
 void notify_popup_or_headless( const char *source, const std::string &msg,
-                               const PopupFlags flags )
+                               const PopupFlags flags = PF_NONE )
 {
     if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
         add_msg( m_info, "%s", msg );
     }
     ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg, static_cast<int>( flags ) );
-}
-
-bool confirm_yn_or_headless( const char *source, const std::string &msg )
-{
-    return ccb::legacy_frontends::menus::confirm_gameplay_yn( source, msg );
 }
 
 int choose_string_list_or_headless( const char *source, const std::string &title,
@@ -78,18 +73,10 @@ bool query_int_or_headless( const char *source, int &result, bool /*show_default
     return false;
 }
 
-int choose_crafter_or_headless( const std::vector<npc_ptr> &assigned_npcs, const recipe &making )
-{
-    std::vector<const npc *> ptrs;
-    ptrs.reserve( assigned_npcs.size() );
-    for( const npc_ptr &guy : assigned_npcs ) {
-        ptrs.push_back( guy.get() );
-    }
-    return ccb::legacy_frontends::menus::choose_camp_crafter_ui( ptrs, making );
-}
+} // namespace
 
-bool negotiate_recruit_offer_or_headless( const basecamp &camp, const npc &recruit,
-        int &appeal, int &food_desire )
+bool ccb::legacy_frontends::menus::negotiate_recruit_offer_ui(
+    const basecamp &camp, const npc &recruit, int &appeal, int &food_desire )
 {
     int rec_m = 0;
     int headless_iters = 0;
@@ -162,11 +149,6 @@ bool negotiate_recruit_offer_or_headless( const basecamp &camp, const npc &recru
         }
     }
 }
-
-
-} // namespace ccb::internal::camp_split
-
-using namespace ccb::internal::camp_split;
 
 int ccb::legacy_frontends::menus::choose_camp_crafter_ui(
     const std::vector<const npc *> &assigned_npcs, const recipe &making )
