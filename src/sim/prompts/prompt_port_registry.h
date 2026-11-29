@@ -1,0 +1,68 @@
+#pragma once
+#ifndef CATA_SRC_SIM_PROMPTS_PROMPT_PORT_REGISTRY_H
+#define CATA_SRC_SIM_PROMPTS_PROMPT_PORT_REGISTRY_H
+
+#include "sim/prompts/combat_prompt_port.h"
+#include "sim/prompts/crafting_prompt_port.h"
+#include "sim/prompts/dialogue_prompt_port.h"
+#include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/prompts/iexamine_prompt_port.h"
+#include "sim/prompts/item_prompt_port.h"
+#include "sim/prompts/movement_prompt_port.h"
+
+namespace ccb::sim::prompts
+{
+
+void register_combat_prompt_port( ICombatPromptPort *port ) noexcept;
+ICombatPromptPort *combat_prompt_port() noexcept;
+
+void register_movement_prompt_port( IMovementPromptPort *port ) noexcept;
+IMovementPromptPort *movement_prompt_port() noexcept;
+
+void register_crafting_prompt_port( ICraftingPromptPort *port ) noexcept;
+ICraftingPromptPort *crafting_prompt_port() noexcept;
+
+void register_item_prompt_port( IItemPromptPort *port ) noexcept;
+IItemPromptPort *item_prompt_port() noexcept;
+
+void register_iexamine_prompt_port( IIexaminePromptPort *port ) noexcept;
+IIexaminePromptPort *iexamine_prompt_port() noexcept;
+
+void register_dialogue_prompt_port( IDialoguePromptPort *port ) noexcept;
+IDialoguePromptPort *dialogue_prompt_port() noexcept;
+
+void register_gameplay_prompt_port( IGameplayPromptPort *port ) noexcept;
+IGameplayPromptPort *gameplay_prompt_port() noexcept;
+
+void reset_all_prompt_ports() noexcept;
+bool has_interactive_prompt_ports() noexcept;
+
+namespace detail
+{
+
+std::optional<bool> try_scripted_confirm_yn( const char *source, const std::string &msg );
+std::optional<int> try_scripted_confirm_ynq( const char *source, const std::string &msg );
+bool try_scripted_notify( const char *source, const std::string &msg );
+std::optional<int> try_scripted_choose_menu(
+    const char *source, const PromptMenuConfig &config,
+    const std::vector<PromptMenuOption> &options );
+std::optional<int> try_scripted_choose_labels(
+    const char *source, const std::string &title,
+    const std::vector<std::string> &labels,
+    const std::vector<std::string> &ids, bool allow_cancel );
+std::optional<std::string> try_scripted_text_input(
+    const char *source, const std::string &prompt,
+    const std::string &default_val, bool &handled );
+std::optional<int> try_scripted_int_input(
+    const char *source, const std::string &prompt,
+    double default_number, bool &handled );
+int non_interactive_menu_fallback(
+    const PromptMenuConfig &config, const std::vector<PromptMenuOption> &options );
+int non_interactive_label_fallback(
+    const std::vector<std::string> &labels, bool allow_cancel );
+
+} // namespace detail
+
+} // namespace ccb::sim::prompts
+
+#endif // CATA_SRC_SIM_PROMPTS_PROMPT_PORT_REGISTRY_H

@@ -70,6 +70,7 @@
 #include "input_replay.h"
 #include "json.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/legacy_prompt_ports.h"
 #include "legacy_frontends/menus/main_menu.h"
 #include "mapsharing.h"
 #include "memory_fast.h"
@@ -1240,6 +1241,10 @@ int main( int argc, const char *argv[] )
         return EXIT_FAILURE;
     }
 #endif
+
+    if( !cli.server_mode ) {
+        ccb::legacy_frontends::menus::register_legacy_prompt_ports();
+    }
 
     validate_directories();
     initialize_debugging();

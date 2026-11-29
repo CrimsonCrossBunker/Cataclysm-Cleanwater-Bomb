@@ -180,3 +180,13 @@ add_executable(modifier_stack_test
     "${CCB_ROOT}/src/sim/actors/actor_capabilities.cpp")
 target_include_directories(modifier_stack_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME modifier_stack COMMAND modifier_stack_test)
+
+add_executable(sim_prompts_test
+    sim_prompts_test.cpp
+    "${CCB_ROOT}/src/sim/prompts/prompt_port_registry.cpp"
+    "${CCB_ROOT}/src/sim/prompts/prompt_ports_dispatch.cpp"
+    "${CCB_ROOT}/src/sim/prompts/item_iexamine_prompt_dispatch.cpp"
+    "${CCB_ROOT}/src/sim/prompts/dialogue_prompt_dispatch.cpp"
+    "${CCB_ROOT}/src/sim/prompts/gameplay_prompt_dispatch.cpp")
+target_include_directories(sim_prompts_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME sim_prompts COMMAND sim_prompts_test)
