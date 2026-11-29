@@ -275,55 +275,6 @@ void input_manager::set_timeout( const int delay )
 }
 
 // ---------------------------------------------------------------------------
-// nc_color helpers (curses-free bit layout).
-//
-// This is a byte-for-byte copy of the software implementation in
-// cursesport.cpp (the nc_color helpers in the SDL-tiles / wincon path). It is
-// NOT the same as ncurses_def.cpp's version, which uses real ncurses
-// COLOR_PAIR()/A_BOLD macros and the 2-arg nc_color ctor. The three backends
-// partition by #if guard so only one nc_color definition ever links.
-//
-// TODO(phase1): the two software copies (here + cursesport.cpp) could share one
-// backend-neutral TU, but the guard union that selects them (TUI / HEADLESS /
-// WIN32-curses) is intricate and most failure modes only surface in configs not
-// built on this machine -- out of scope for Phase 0 (pure-additive, no edits to
-// upstream-hot cursesport.cpp). Deferred deliberately, not forgotten.
-// ---------------------------------------------------------------------------
-static constexpr int A_BLINK = 0x00000800;
-static constexpr int A_BOLD  = 0x00002000;
-static constexpr int A_COLOR = 0x03fe0000;
-
-nc_color nc_color::from_color_pair_index( const int index )
-{
-    return nc_color( index << 17 & A_COLOR );
-}
-
-int nc_color::to_color_pair_index() const
-{
-    return ( attribute_value & A_COLOR ) >> 17;
-}
-
-nc_color nc_color::bold() const
-{
-    return nc_color( attribute_value | A_BOLD );
-}
-
-bool nc_color::is_bold() const
-{
-    return attribute_value & A_BOLD;
-}
-
-nc_color nc_color::blink() const
-{
-    return nc_color( attribute_value | A_BLINK );
-}
-
-bool nc_color::is_blink() const
-{
-    return attribute_value & A_BLINK;
-}
-
-// ---------------------------------------------------------------------------
 // Startup-time terminal helpers used by game::init_ui (game.cpp).
 // Headless has no minimum-size constraint and a guaranteed-UTF-8 environment.
 // ---------------------------------------------------------------------------

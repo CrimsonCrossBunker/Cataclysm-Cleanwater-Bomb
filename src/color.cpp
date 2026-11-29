@@ -37,6 +37,7 @@ void nc_color::serialize( JsonOut &jsout ) const
 void nc_color::deserialize( int value )
 {
     attribute_value = value;
+    index = to_color_pair_index();
 }
 
 color_manager &get_all_colors()
@@ -753,4 +754,38 @@ void color_manager::deserialize( const JsonArray &ja )
             entry.name_invert_custom = name_invert_custom;
         }
     }
+}
+
+static constexpr int CATA_A_BLINK = 0x00000800;
+static constexpr int CATA_A_BOLD  = 0x00002000;
+static constexpr int CATA_A_COLOR = 0x03fe0000;
+
+nc_color nc_color::from_color_pair_index( const int index )
+{
+    return nc_color( ( index << 17 ) & CATA_A_COLOR, index );
+}
+
+int nc_color::to_color_pair_index() const
+{
+    return ( attribute_value & CATA_A_COLOR ) >> 17;
+}
+
+nc_color nc_color::bold() const
+{
+    return nc_color( attribute_value | CATA_A_BOLD, index );
+}
+
+bool nc_color::is_bold() const
+{
+    return attribute_value & CATA_A_BOLD;
+}
+
+nc_color nc_color::blink() const
+{
+    return nc_color( attribute_value | CATA_A_BLINK, index );
+}
+
+bool nc_color::is_blink() const
+{
+    return attribute_value & CATA_A_BLINK;
 }

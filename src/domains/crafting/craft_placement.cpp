@@ -19,6 +19,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -49,8 +50,10 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "game_inventory.h"
+#include "generic_factory.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
 #include "legacy_frontends/menus/crafting_prompts.h"
@@ -63,6 +66,7 @@
 #include "itype.h"
 #include "iuse.h"
 #include "line.h"
+#include "lua_platform_content.h"
 #include "lua_platform_hooks.h"
 #include "lua_platform_runtime.h"
 #include "magic.h"
@@ -381,4 +385,88 @@ std::pair<std::vector<const recipe *>, bool> recipes_from_cat( const recipe_subs
         return std::make_pair( available_recipes.in_category( cat, subcat != "CSC_ALL" ? subcat : "" ),
                                false );
     }
+}
+
+namespace
+{
+
+generic_factory<crafting_category> craft_cat_list( "recipe_category" );
+
+std::string get_cat_unprefixed( std::string_view prefixed_name )
+{
+    return std::string( prefixed_name.substr( 3, prefixed_name.size() - 3 ) );
+}
+
+} // namespace
+
+generic_factory<crafting_category> &cata::lua_platform::detail::crafting_category_registry()
+{
+    return craft_cat_list;
+}
+
+template<>
+const crafting_category &string_id<crafting_category>::obj() const
+{
+    return craft_cat_list.obj( *this );
+}
+
+template<>
+bool string_id<crafting_category>::is_valid() const
+{
+    return craft_cat_list.is_valid( *this );
+}
+
+void load_recipe_category( const JsonObject &jsobj, const std::string &src )
+{
+    craft_cat_list.load( jsobj, src );
+}
+
+void crafting_category::finalize_all()
+{
+    craft_cat_list.finalize();
+}
+
+void crafting_category::load( const JsonObject &jo, std::string_view )
+{
+    // Ensure id is correct
+    if( id.str().find( "CC_" ) != 0 ) {
+        jo.throw_error( "Crafting category id has to be prefixed with 'CC_'" );
+    }
+
+    optional( jo, was_loaded, "is_hidden", is_hidden, false );
+    optional( jo, was_loaded, "is_practice", is_practice, false );
+    optional( jo, was_loaded, "is_building", is_building, false );
+    optional( jo, was_loaded, "is_wildcard", is_wildcard, false );
+    mandatory( jo, was_loaded, "recipe_subcategories", subcategories,
+               auto_flags_reader<> {} );
+
+    // Ensure subcategory ids are correct and remove dupes
+    std::string cat_name = get_cat_unprefixed( id.str() );
+    std::unordered_set<std::string> known;
+    for( auto it = subcategories.begin(); it != subcategories.end(); ) {
+        const std::string &subcat_id = *it;
+        if( subcat_id.find( "CSC_" + cat_name + "_" ) != 0 && subcat_id != "CSC_ALL" ) {
+            jo.throw_error( "Crafting sub-category id has to be prefixed with CSC_<category_name>_" );
+        }
+        if( known.find( subcat_id ) != known.end() ) {
+            it = subcategories.erase( it );
+            continue;
+        }
+        known.emplace( subcat_id );
+        ++it;
+    }
+}
+
+void reset_recipe_categories()
+{
+    craft_cat_list.reset();
+}
+
+const std::vector<std::string> *subcategories_for_category( const std::string &category )
+{
+    crafting_category_id cat( category );
+    if( !cat.is_valid() ) {
+        return nullptr;
+    }
+    return &cat->subcategories;
 }

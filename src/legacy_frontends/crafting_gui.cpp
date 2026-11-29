@@ -89,8 +89,6 @@ static constexpr int crafting_batch_quick_max = 50;
 namespace
 {
 
-generic_factory<crafting_category> craft_cat_list( "recipe_category" );
-
 constexpr std::array character_requirement_display_order = { STAT_STR, STAT_DEX, STAT_INT, STAT_PER };
 
 std::string character_stat_name( const scaling_stat stat )
@@ -122,23 +120,6 @@ std::string character_requirement_text( const scaling_stat stat, const int requi
 }
 
 } // namespace
-
-generic_factory<crafting_category> &cata::lua_platform::detail::crafting_category_registry()
-{
-    return craft_cat_list;
-}
-
-template<>
-const crafting_category &string_id<crafting_category>::obj() const
-{
-    return craft_cat_list.obj( *this );
-}
-
-template<>
-bool string_id<crafting_category>::is_valid() const
-{
-    return craft_cat_list.is_valid( *this );
-}
 
 /**
  * return index of newly chosen crafter.
@@ -196,49 +177,6 @@ static std::string get_cat_unprefixed( std::string_view prefixed_name )
     return std::string( prefixed_name.substr( 3, prefixed_name.size() - 3 ) );
 }
 
-// Ceil-rounded human-readable craft time.  Input is game turns (seconds).
-
-void load_recipe_category( const JsonObject &jsobj, const std::string &src )
-{
-    craft_cat_list.load( jsobj, src );
-}
-
-void crafting_category::finalize_all()
-{
-    craft_cat_list.finalize();
-}
-
-void crafting_category::load( const JsonObject &jo, std::string_view )
-{
-    // Ensure id is correct
-    if( id.str().find( "CC_" ) != 0 ) {
-        jo.throw_error( "Crafting category id has to be prefixed with 'CC_'" );
-    }
-
-    optional( jo, was_loaded, "is_hidden", is_hidden, false );
-    optional( jo, was_loaded, "is_practice", is_practice, false );
-    optional( jo, was_loaded, "is_building", is_building, false );
-    optional( jo, was_loaded, "is_wildcard", is_wildcard, false );
-    mandatory( jo, was_loaded, "recipe_subcategories", subcategories,
-               auto_flags_reader<> {} );
-
-    // Ensure subcategory ids are correct and remove dupes
-    std::string cat_name = get_cat_unprefixed( id.str() );
-    std::unordered_set<std::string> known;
-    for( auto it = subcategories.begin(); it != subcategories.end(); ) {
-        const std::string &subcat_id = *it;
-        if( subcat_id.find( "CSC_" + cat_name + "_" ) != 0 && subcat_id != "CSC_ALL" ) {
-            jo.throw_error( "Crafting sub-category id has to be prefixed with CSC_<category_name>_" );
-        }
-        if( known.find( subcat_id ) != known.end() ) {
-            it = subcategories.erase( it );
-            continue;
-        }
-        known.emplace( subcat_id );
-        ++it;
-    }
-}
-
 static std::string get_subcat_unprefixed( std::string_view cat,
         const std::string &prefixed_name )
 {
@@ -249,11 +187,6 @@ static std::string get_subcat_unprefixed( std::string_view cat,
     }
 
     return prefixed_name == "CSC_ALL" ? translate_marker( "ALL" ) : translate_marker( "NONCRAFT" );
-}
-
-void reset_recipe_categories()
-{
-    craft_cat_list.reset();
 }
 
 
@@ -616,8 +549,10 @@ crafting_ui_impl::crafting_ui_impl( Character *crafter, const recipe_id &goto_re
     result_info = std::make_unique<recipe_result_info_cache>( *crafter );
 
     // Build category list (non-hidden categories that have known recipes)
-    crafting_cats.reserve( craft_cat_list.size() );
-    for( const crafting_category &cat : craft_cat_list.get_all() ) {
+    const generic_factory<crafting_category> &craft_cats =
+        cata::lua_platform::detail::crafting_category_registry();
+    crafting_cats.reserve( craft_cats.size() );
+    for( const crafting_category &cat : craft_cats.get_all() ) {
         if( !cat.is_hidden && !available_recipes->in_category( cat.id ).empty() ) {
             crafting_cats.emplace_back( cat.id.str() );
         }
@@ -3317,15 +3252,4 @@ static void deprioritize_components( const recipe &recipe )
         popup( string_format( _( "Did not find anything to remove from the priority filter.\nFilter: %s" ),
                               uistate.list_item_priority ) );
     }
-}
-
-
-
-const std::vector<std::string> *subcategories_for_category( const std::string &category )
-{
-    crafting_category_id cat( category );
-    if( !cat.is_valid() ) {
-        return nullptr;
-    }
-    return &cat->subcategories;
 }

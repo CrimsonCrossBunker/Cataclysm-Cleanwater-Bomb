@@ -155,12 +155,20 @@ int catacurses::getcury( const window &win )
     return ::getcury( win.get<::WINDOW>() );
 }
 
+static int to_ncurses_attr( const nc_color &attrs )
+{
+    return COLOR_PAIR( attrs.to_color_pair_index() ) |
+           ( attrs.is_bold() ? A_BOLD : 0 ) |
+           ( attrs.is_blink() ? A_BLINK : 0 );
+}
+
 void catacurses::wattroff( const window &win, const nc_color attrs )
 {
     if( !win ) {
         return;
     }
-    curses_check_result( ::wattroff( win.get<::WINDOW>(), attrs.to_int() ), OK, "wattroff" );
+    curses_check_result( ::wattroff( win.get<::WINDOW>(), to_ncurses_attr( attrs ) ), OK,
+                         "wattroff" );
 }
 
 void catacurses::wattron( const window &win, const nc_color &attrs )
@@ -168,7 +176,8 @@ void catacurses::wattron( const window &win, const nc_color &attrs )
     if( !win ) {
         return;
     }
-    curses_check_result( ::wattron( win.get<::WINDOW>(), attrs.to_int() ), OK, "wattron" );
+    curses_check_result( ::wattron( win.get<::WINDOW>(), to_ncurses_attr( attrs ) ), OK,
+                         "wattron" );
 }
 
 void catacurses::wmove( const window &win, const point &p )
@@ -593,36 +602,6 @@ void input_manager::set_timeout( const int delay )
     timeout( delay );
     // Use this to determine when curses should return a input_event_t::timeout event.
     input_timeout = delay;
-}
-
-nc_color nc_color::from_color_pair_index( const int index )
-{
-    return nc_color( COLOR_PAIR( index ), index );
-}
-
-int nc_color::to_color_pair_index() const
-{
-    return ( attribute_value & 0x03fe0000 ) >> 17;
-}
-
-nc_color nc_color::bold() const
-{
-    return nc_color( attribute_value | A_BOLD, index );
-}
-
-bool nc_color::is_bold() const
-{
-    return attribute_value & A_BOLD;
-}
-
-nc_color nc_color::blink() const
-{
-    return nc_color( attribute_value | A_BLINK, index );
-}
-
-bool nc_color::is_blink() const
-{
-    return attribute_value & A_BLINK;
 }
 
 void ensure_term_size(); // NOLINT(cata-static-declarations,misc-use-internal-linkage)
