@@ -113,8 +113,8 @@
     "type": "vehicle",
     "name": "Beetle",
     "grid_scale": 8,
-    "curb_mass": "820 kg",
-    "//": "Classic rear-engine Type 1, using the 1975 Beetle mass in https://library2.nics.gov.uk/pdf/drd/2016/0478.pdf (table 8.5), rather than the front-engine New Beetle.",
+    "curb_mass": "900 kg",
+    "//": "Classic rear-engine Type 1: 820 kg stock reference (https://library2.nics.gov.uk/pdf/drd/2016/0478.pdf, table 8.5), with an allowance for this prototype's generic engine and modern HVAC. Its installed base items already weigh about 879 kg.",
     "blueprint": [
       [ "o+o-" ],
       [ "|=|=" ],
