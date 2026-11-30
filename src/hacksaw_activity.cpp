@@ -14,7 +14,7 @@
 #include "item_location.h"
 #include "item_source.h"
 #include "itype.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "map.h"
 #include "messages.h"
 #include "output.h"
@@ -90,7 +90,7 @@ bool query_hacksaw_work( Character &who, const item &tool, const tripoint_abs_ms
                           string_format( _( "This will require %d kJ." ), charges ) :
                           string_format( _( "This will require %d %s." ), charges, tool.ammo_current()->nname( charges ) ) );
     }
-    if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+    if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
             who, "hacksaw_activity::confirm", query ) ) {
         who.add_msg_if_player( m_info, _( "You decide not to cut up this metal." ) );
         return false;

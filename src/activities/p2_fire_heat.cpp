@@ -20,7 +20,7 @@
 #include "liquid_transfer.h"
 #include "vpart_position.h"
 #include "game_inventory.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
@@ -318,13 +318,15 @@ void fire_start_activity_actor::do_turn( player_activity &act, Character &who )
             act.execution() != activity_execution::authoritative ) {
             // Compatibility for an old single-player save that had not yet
             // displayed its tinder picker. New activities select before start.
-            const item_location tinder = ccb::legacy_frontends::menus::prompt_item_pick_nearby(
-                                             who,
+            item_location tinder;
+            ccb::sim::prompts::prompt_item_pick_nearby_into(
+                who,
             []( const item_location & loc ) {
                 return loc->has_flag( flag_TINDER );
             },
             _( "Select tinder to use for lighting a fire" ),
-            pickup_range );
+            pickup_range,
+            tinder );
             if( !still_working() ) {
                 return;
             }

@@ -24,7 +24,7 @@
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "creature.h"
 #include "debug.h"
 #include "dialogue.h"
@@ -417,18 +417,18 @@ void player_activity::do_turn( Character &you )
 
         auto_resume = true;
         if( you.capabilities().requires_prompts && !ignoreQuery ) {
-            ccb::legacy_frontends::menus::item_menu_config cfg;
+            ccb::sim::prompts::PromptMenuConfig cfg;
             cfg.title = _( "You struggle to continue.  Keep trying?" );
-            cfg.desc = _( "You struggle to continue.  Keep trying?" );
-            const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+            cfg.text = _( "You struggle to continue.  Keep trying?" );
+            const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
                 { 1, "continue", _( "Continue after a break." ), true, 'c', {}, {} },
                 { 2, "maybe_later", _( "Maybe later." ), true, 'm', {}, {} },
                 { 3, "finish_it", _( "Finish it." ), true, 'f', {}, {} },
             };
-            const int tired_choice = ccb::legacy_frontends::menus::choose_item_menu(
+            const int tired_choice = ccb::sim::prompts::choose_item_menu(
                                          "player_activity::stamina_check", cfg, options );
             switch( tired_choice ) {
-                case ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL:
+                case ccb::sim::prompts::PROMPT_CANCEL:
                 case 2:
                     auto_resume = false;
                     if( travel_activity ) {

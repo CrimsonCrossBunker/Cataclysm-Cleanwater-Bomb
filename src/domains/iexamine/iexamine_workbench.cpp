@@ -75,7 +75,7 @@
 #include "item_unload.h"
 #include "itype.h"
 #include "sim/prompts/iexamine_prompt_port.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "tool_activity_target.h"
 #include "terrain_examine.h"
 #include "iuse.h"
@@ -255,7 +255,7 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
         case ledge_fall_down: {
             choice.action = "ledge_fall";
             const std::string fall_prompt = _( "Climbing might be safer.  Really fall from the ledge?" );
-            choice.choices.allow_one_way = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            choice.choices.allow_one_way = ccb::sim::prompts::confirm_actor_yn_or_decline(
                                                you, "iexamine::ledge_fall", fall_prompt );
             if( lifetime ) {
                 execute_vertical_move( you, here, choice );

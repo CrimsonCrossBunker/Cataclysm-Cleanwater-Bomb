@@ -7,7 +7,7 @@
 #include "activities/activity_helpers.h"
 #include "activity_item_handling.h"
 #include "activity_liquid_handling.h"
-#include "legacy_frontends/menus/advanced_inv.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "avatar_action.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
@@ -257,7 +257,7 @@ void pickup_activity_actor::do_turn( player_activity &, Character &who )
             // The user canceled the activity, so we're done
             // AIM might have more pickup activities pending, also cancel them.
             // TODO: Move this to advanced inventory instead of hacking it in here
-            cancel_aim_processing();
+            ccb::sim::prompts::cancel_aim_processing();
         }
     }
 }

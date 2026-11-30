@@ -1,4 +1,5 @@
 #include "item_consumption.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "handle_liquid.h"
 
 #include <algorithm>
@@ -311,8 +312,8 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
         static_cast<int>( menu_opts.size() ), "container", _( "Pour into a container" ), true, 'c'
     } );
     actions.emplace_back( [&]() {
-        target.item_loc = game_menus::inv::container_for( player_character, liquid,
-            radius, /*avoid=*/source );
+        target.item_loc = item_location();
+        ccb::sim::prompts::inv_container_for_into( player_character, liquid, radius, /*avoid=*/source, target.item_loc );
         item *const cont = target.item_loc.get_item();
 
         if( cont == nullptr || cont->is_null() ) {
@@ -711,8 +712,8 @@ liquid_dest_opt select_liquid_target( item &liquid, const int radius )
         static_cast<int>( menu_opts.size() ), "container", _( "Select a container" ), true, 'c'
     } );
     actions.emplace_back( [&]() {
-        target.item_loc = game_menus::inv::container_for( player_character, liquid,
-            radius );
+        target.item_loc = item_location();
+        ccb::sim::prompts::inv_container_for_into( player_character, liquid, radius, nullptr, target.item_loc );
         item *const cont = target.item_loc.get_item();
 
         if( cont == nullptr || cont->is_null() ) {

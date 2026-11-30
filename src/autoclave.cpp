@@ -13,7 +13,7 @@
 #include "item_uid.h"
 #include "json.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "line.h"
 #include "map.h"
 #include "mapdata.h"
@@ -189,7 +189,7 @@ bool confirm_start( Character &who, command &choice )
             "autoclave::missing_requirements", requirements.list_missing() );
         return false;
     }
-    if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+    if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
             who, "autoclave::start", _( "Start the autoclave?" ) ) ||
         !lifetime || !context ||
         who.pos_abs() != choice.origin ) {

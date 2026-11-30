@@ -1,4 +1,5 @@
 #include "radio_car_control.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "talker.h"
 #include "dialogue.h"
 #include "iuse.h"
@@ -49,7 +50,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -206,21 +207,23 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
         item_location edevice = used_edevice;
         if( p->capabilities().requires_prompts ) {
             if( edevice_selection ) {
-                drop_locations edevices = game_menus::inv::edevice_select( *p, used_edevice, true, false, true,
-                    efile_action::EF_READ );
+                drop_locations edevices;
+                ccb::sim::prompts::inv_edevice_select_into( *p, used_edevice, true, false, true,
+                    efile_action::EF_READ, [&edevices]( const item_location & loc, const int qty ) { edevices.emplace_back( loc, qty ); } );
                 if( edevices.empty() ) {
                     return;
                 }
                 edevice = edevices.front().first;
             }
-            const drop_locations &efiles = game_menus::inv::efile_select( *p, edevice, {},
-                efile_action::EF_READ, false );
+            drop_locations efiles;
+            ccb::sim::prompts::inv_efile_select_into( *p, edevice, {},
+                efile_action::EF_READ, false, [&efiles]( const item_location & loc, const int qty ) { efiles.emplace_back( loc, qty ); } );
             if( !efiles.empty() ) {
                 item_location current_efile = efiles.back().first;
                 p->use( current_efile );
             } else {
                 const std::string msg = _( "This device has no files!" );
-                if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                if( ccb::sim::prompts::notify_item_popup(
                         "iuse::manage_efiles_empty", msg ) ) {
                     add_msg( m_info, msg );
                 }
@@ -278,17 +281,17 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
         menu_opts.push_back( { efd_wipe, true, 'W', _( "Wipe files from devices" ) } );
     }
 
-    ccb::legacy_frontends::menus::item_menu_config efile_cfg;
+    ccb::sim::prompts::PromptMenuConfig efile_cfg;
     efile_cfg.title = _( "Select operation:" );
-    efile_cfg.desc = efile_cfg.title;
-    std::vector<ccb::legacy_frontends::menus::item_menu_option> efile_options;
+    efile_cfg.text = efile_cfg.title;
+    std::vector<ccb::sim::prompts::PromptMenuOption> efile_options;
     efile_options.reserve( menu_opts.size() );
     for( const efile_menu_opt &opt : menu_opts ) {
         efile_options.push_back( {
-            opt.retval, std::to_string( opt.retval ), opt.label, opt.enabled, opt.hotkey, {}, {}, {}
+            opt.retval, std::to_string( opt.retval ), opt.label, opt.enabled, opt.hotkey
         } );
     }
-    int choice = ccb::legacy_frontends::menus::choose_item_menu(
+    int choice = ccb::sim::prompts::choose_item_menu(
                      "iuse::manage_efiles", efile_cfg, efile_options );
     bool valid_efile_choice = false;
     for( const efile_menu_opt &opt : menu_opts ) {
@@ -298,7 +301,7 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
         }
     }
     if( !valid_efile_choice ) {
-        choice = ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL;
+        choice = ccb::sim::prompts::PROMPT_CANCEL;
     }
 
     efile_action new_action = efile_action::EF_INVALID;
@@ -347,8 +350,10 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
     bool not_browsing = new_action != efile_action::EF_BROWSE;
 
     //gets nearby storage devices
-    const drop_locations &processed_devices = game_menus::inv::edevice_select( *p, used_edevice,
-        not_browsing, auto_include_used_device, false, new_action );
+    drop_locations processed_devices;
+    ccb::sim::prompts::inv_edevice_select_into( *p, used_edevice,
+        not_browsing, auto_include_used_device, false, new_action,
+        [&processed_devices]( const item_location & loc, const int qty ) { processed_devices.emplace_back( loc, qty ); } );
     if( processed_devices.empty() ) {
         return std::nullopt;
     }
@@ -364,8 +369,10 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
     std::vector<item_location> selected_efiles;
     item_location external_transfer_edevice;
     if( not_browsing ) {
-        drop_locations efiles = game_menus::inv::efile_select( *p, used_edevice, processed_edevices_locs,
-            new_action, efile_activity_actor::efile_action_is_from( new_action ) );
+        drop_locations efiles;
+        ccb::sim::prompts::inv_efile_select_into( *p, used_edevice, processed_edevices_locs,
+            new_action, efile_activity_actor::efile_action_is_from( new_action ),
+            [&efiles]( const item_location & loc, const int qty ) { efiles.emplace_back( loc, qty ); } );
         if( efiles.empty() ) {
             return std::nullopt;
         }
@@ -457,7 +464,7 @@ static bool show_photo_selection( Character &p, item &it, const std::string &var
         menu_labels.push_back( std::move( menu_str ) );
     }
 
-    ccb::legacy_frontends::menus::browse_item_descriptions(
+    ccb::sim::prompts::browse_item_descriptions(
         "iuse::show_photo_selection", "iuse::show_photo_selection_desc",
         _( "Photos saved on camera:" ), menu_labels, descriptions );
     return true;
@@ -467,14 +474,14 @@ std::optional<int> iuse::view_photos( Character *p, item *it, const tripoint_bub
 {
     enum { c_photos, c_monsters };
 
-    ccb::legacy_frontends::menus::item_menu_config view_cfg;
+    ccb::sim::prompts::PromptMenuConfig view_cfg;
     view_cfg.title = _( "View which photos?" );
-    view_cfg.desc = view_cfg.title;
-    const std::vector<ccb::legacy_frontends::menus::item_menu_option> view_options = {
-        { c_photos, "general", _( "General" ), true, 'g', {}, {}, {} },
-        { c_monsters, "monsters", _( "Monsters" ), true, 'm', {}, {}, {} },
+    view_cfg.text = view_cfg.title;
+    const std::vector<ccb::sim::prompts::PromptMenuOption> view_options = {
+        { c_photos, "general", _( "General" ), true, 'g' },
+        { c_monsters, "monsters", _( "Monsters" ), true, 'm' },
     };
-    const int choice = ccb::legacy_frontends::menus::choose_item_menu(
+    const int choice = ccb::sim::prompts::choose_item_menu(
                            "iuse::view_photos", view_cfg, view_options );
 
     if( c_photos == choice ) {
@@ -513,7 +520,7 @@ std::optional<int> iuse::view_photos( Character *p, item *it, const tripoint_bub
             menu_labels.push_back( std::move( menu_str ) );
         }
 
-        ccb::legacy_frontends::menus::browse_item_descriptions(
+        ccb::sim::prompts::browse_item_descriptions(
             "iuse::view_monster_photos", "iuse::view_monster_photo_desc",
             _( "Your collection of monsters:" ), menu_labels, descriptions );
         return std::nullopt;

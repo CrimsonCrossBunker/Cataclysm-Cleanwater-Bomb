@@ -48,7 +48,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -539,7 +539,7 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
 {
     if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         const std::string msg = _( "The device doesn't have enough power to function!" );
-        if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+        if( ccb::sim::prompts::notify_item_popup(
                 "iuse::measure_resonance_no_power", msg ) ) {
             p->add_msg_if_player( m_info, msg );
         }
@@ -552,7 +552,7 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     }
 
     // Get a list of resonant artifacts to show the player.
-    std::vector<ccb::legacy_frontends::menus::item_menu_option> scan_options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> scan_options;
     std::vector<item_location> artifacts;
     int i = 0;
     for( const item_location &item_loc : p->all_items_loc() ) {
@@ -569,7 +569,7 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
             if( is_resonant_artifact ) {
                 // Return tname, should handle renamed artifacts?
                 scan_options.push_back( {
-                    i, std::to_string( i ), item_loc.get_item()->tname(), true, i + 49, {}, {}, {}
+                    i, std::to_string( i ), item_loc.get_item()->tname(), true, i + 49
                 } );
                 artifacts.emplace_back( item_loc );
                 i++;
@@ -580,7 +580,7 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     if( artifacts.empty() ) {
         const std::string msg =
             _( "The device indicates none of the items on your person resonate with registered nether phenomena." );
-        if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+        if( ccb::sim::prompts::notify_item_popup(
                 "iuse::measure_resonance_none", msg ) ) {
             p->add_msg_if_player( m_info, msg );
         }
@@ -589,7 +589,7 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     }
     const std::string scan_title =
         _( "The device found these items have resonant properties.\nChoose one to scan." );
-    const int choice = ccb::legacy_frontends::menus::choose_item_menu(
+    const int choice = ccb::sim::prompts::choose_item_menu(
                            "iuse::measure_resonance_select", scan_title, scan_options, true );
 
     if( choice < 0 || static_cast<size_t>( choice ) >= artifacts.size() ) {
@@ -597,9 +597,9 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
         return std::nullopt;
     }
 
-    ccb::legacy_frontends::menus::notify_item_popup(
+    ccb::sim::prompts::notify_item_popup(
         "iuse::measure_resonance_calc_1", _( "Calculating." ) );
-    ccb::legacy_frontends::menus::notify_item_popup(
+    ccb::sim::prompts::notify_item_popup(
         "iuse::measure_resonance_calc_2", _( "Calculating…" ) );
     int actual_resonance = 0;
     // Add up the resonance of all the enchantments on the selected item to get the item's total resonance
@@ -614,7 +614,7 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     {
         const std::string msg = string_format(
                                     _( "Detected resonance approximately equal to %i units." ), detected_resonance );
-        if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+        if( ccb::sim::prompts::notify_item_popup(
                 "iuse::measure_resonance_result", msg ) ) {
             p->add_msg_if_player( m_info, msg );
         }

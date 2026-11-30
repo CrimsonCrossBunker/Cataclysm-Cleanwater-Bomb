@@ -18,7 +18,7 @@
 #include "debug.h"
 #include "enums.h"
 #include "flag.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "item_components.h"
 #include "item_contents.h"
 #include "item_stack.h"
@@ -964,7 +964,7 @@ void inventory::assign_empty_invlet( item &it, const Character &p, const bool fo
                 // don't overwrite assigned keys
                 continue;
             }
-            if( ccb::legacy_frontends::menus::is_inventory_key_bound_for_avatar( inv_char ) ) {
+            if( ccb::sim::prompts::is_inventory_key_bound_for_avatar( inv_char ) ) {
                 // don't auto-assign bound keys
                 continue;
             }

@@ -13,7 +13,7 @@
 #include "item_uid.h"
 #include "json.h"
 #include "itype.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "line.h"
 #include "map.h"
 #include "map_selector.h"
@@ -204,7 +204,7 @@ bool query_oxytorch_work( Character &who, const item &tool, const tripoint_abs_m
     const bool resume = !who.mind().backlog.empty() && who.mind().backlog.front().can_resume_with( proposed, who );
     const int moves = resume ? who.mind().backlog.front().moves_left : to_moves<int>( duration );
     return ccb::domains::items::ammo_sufficient( tool,  &who, moves / 100 ) ||
-           ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+           ccb::sim::prompts::confirm_actor_yn_or_decline(
                who, "tool_activity_target::insufficient_charges",
                string_format( _( "Your %1$s doesn't have enough charges to complete the job.  Continue anyway?" ),
                               tool.tname() ) );

@@ -1,5 +1,5 @@
 #include "map_internal.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "domains/items/item_firearm_ops.h"
 
 
@@ -162,7 +162,7 @@ std::list<item> map::use_amount( const std::vector<tripoint_bub_ms> &reachable_p
             for( const item_location &loc : locs ) {
                 labels.push_back( loc->display_name() + " (" + loc.describe() + ")" );
             }
-            const int choice = ccb::legacy_frontends::menus::choose_item_label(
+            const int choice = ccb::sim::prompts::choose_item_label(
                                    "map::use_amount", title, labels, true );
             if( choice < 0 || static_cast<size_t>( choice ) >= locs.size() ) {
                 break;

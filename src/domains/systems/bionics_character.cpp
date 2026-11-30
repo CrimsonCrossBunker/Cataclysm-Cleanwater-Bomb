@@ -1,4 +1,5 @@
 #include "bionics.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "domains/systems/systems_internal.h"
 
 #include "radio_car_control.h"
@@ -287,7 +288,7 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
         return character_reference && find_bionic_by_uid( bio_uid ).has_value();
     };
 
-    const char invlet = bionic_type->activated ? get_free_invlet( *this ) : ' ';
+    const char invlet = bionic_type->activated ? ccb::sim::prompts::get_free_bionic_invlet( *this ) : ' ';
     body_state_.my_bionics->emplace_back( bionic_type, invlet, bio_uid, parent_uid, source_item );
     bionic &bio = body_state_.my_bionics->back();
     if( bio.id->activated_on_install ) {

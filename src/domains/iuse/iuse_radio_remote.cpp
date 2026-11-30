@@ -1,4 +1,5 @@
 #include "radio_car_control.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "talker.h"
 #include "dialogue.h"
 #include "iuse.h"
@@ -49,7 +50,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -158,11 +159,11 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
     } );
     const std::string title = _( "Using RC car:" );
     const std::string second_opt = bomb_it == nullptr ? _( "Put a bomb to car" ) : bomb_it->tname();
-    const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
-        { 0, "turn_on", _( "Turn on" ), true, -1, {}, {}, {} },
-        { 1, bomb_it == nullptr ? "put_bomb" : "bomb_item", second_opt, true, -1, {}, {}, {} },
+    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
+        { 0, "turn_on", _( "Turn on" ), true, -1 },
+        { 1, bomb_it == nullptr ? "put_bomb" : "bomb_item", second_opt, true, -1 },
     };
-    choice = ccb::legacy_frontends::menus::choose_item_menu( "iuse::radiocar", title, options, true );
+    choice = ccb::sim::prompts::choose_item_menu( "iuse::radiocar", title, options, true );
     if( choice < 0 ) {
         return std::nullopt;
     }
@@ -193,9 +194,9 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
 
             item_location loc;
             if( p->capabilities().requires_prompts ) {
-                loc = game_menus::inv::titled_filter_menu( []( const item & it ) {
+                ccb::sim::prompts::inv_titled_filter_item_into( []( const item & it ) {
                     return it.has_flag( flag_RADIOCARITEM );
-                }, *p, _( "Arm what?" ) );
+                }, *p, _( "Arm what?" ), -1, {}, loc );
             }
             if( !loc ) {
                 p->add_msg_if_player( m_info, _( "You don't have that item!" ) );
@@ -327,13 +328,13 @@ int iuse::query_radiocontrol( const item &controller )
         car_action,
         _( "Press red button" ), _( "Press blue button" ), _( "Press green button" )
     };
-    const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
-        { 0, controller.active ? "stop_car" : "control_car", rc_opts[0], true, -1, {}, {}, {} },
-        { 1, "red_button", rc_opts[1], true, -1, {}, {}, {} },
-        { 2, "blue_button", rc_opts[2], true, -1, {}, {}, {} },
-        { 3, "green_button", rc_opts[3], true, -1, {}, {}, {} },
+    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
+        { 0, controller.active ? "stop_car" : "control_car", rc_opts[0], true, -1 },
+        { 1, "red_button", rc_opts[1], true, -1 },
+        { 2, "blue_button", rc_opts[2], true, -1 },
+        { 3, "green_button", rc_opts[3], true, -1 },
     };
-    return ccb::legacy_frontends::menus::choose_item_menu(
+    return ccb::sim::prompts::choose_item_menu(
                "iuse::radiocontrol", title, options, true );
 
 }

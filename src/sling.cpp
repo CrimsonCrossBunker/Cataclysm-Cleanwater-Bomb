@@ -1,4 +1,5 @@
 #include "sling.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <mp_firearm.h>
 #include <algorithm>
@@ -264,8 +265,8 @@ void aim_sling( avatar &who )
         return loc->typeId() != ammo->typeId();
     } );
     if( multiple_types ) {
-        ammo = game_menus::inv::titled_filter_menu( is_sling_ammunition, who,
-                _( "Select sling ammunition" ) );
+        ammo = item_location();
+        ccb::sim::prompts::inv_titled_filter_item_into( is_sling_ammunition, who, _( "Select sling ammunition" ), -1, {}, ammo );
     }
     if( !ammo ) {
         return;

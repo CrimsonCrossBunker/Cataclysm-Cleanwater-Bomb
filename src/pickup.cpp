@@ -21,7 +21,7 @@
 #include "cata_scope_helpers.h"
 #include "crafting.h"
 #include "contents_change_handler.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "debug.h"
 #include "enums.h"
 #include "faction.h"
@@ -99,10 +99,10 @@ static pickup_answer handle_problematic_pickup( Character &u, const item &it,
     empty_it.get_contents().clear_items();
     const bool can_pickup = ccb::domains::character::can_stash( u,  empty_it ) && ccb::domains::character::can_pickWeight( u,  empty_it );
 
-    ccb::legacy_frontends::menus::item_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = explain;
-    cfg.desc = explain;
-    std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+    cfg.text = explain;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     if( ccb::domains::items::is_bucket_nonempty( it ) ) {
         options.push_back( {
             WIELD, "WIELD", string_format( _( "Wield %s" ), it.display_name() ), true, 'w', {}, {}
@@ -113,10 +113,10 @@ static pickup_answer handle_problematic_pickup( Character &u, const item &it,
             can_pickup, 's', {}, {}
         } );
     }
-    const int chosen = ccb::legacy_frontends::menus::choose_item_menu(
+    const int chosen = ccb::sim::prompts::choose_item_menu(
                            "pickup::problematic_pickup", cfg, options );
     const bool valid = std::any_of( options.begin(), options.end(),
-    [&chosen]( const ccb::legacy_frontends::menus::item_menu_option & opt ) {
+    [&chosen]( const ccb::sim::prompts::PromptMenuOption & opt ) {
         return opt.enabled && opt.retval == chosen;
     } );
     const int choice = valid ? chosen : CANCEL;
@@ -134,7 +134,7 @@ bool Pickup::query_thief( const item &it )
     const std::string stealing_prompt = string_format(
                                             _( "Picking up %s will be considered stealing from %s, continue?" ), it.display_name(),
                                             ccb::domains::items::get_owner_name( it ) );
-    const std::string answer = ccb::legacy_frontends::menus::prompt_yes_no_always_never(
+    const std::string answer = ccb::sim::prompts::prompt_yes_no_always_never(
                                    "pickup::query_thief", stealing_prompt, force_uc );
     // Get faction info for item so we can set steal persist
     const faction_id owner = it.get_owner();

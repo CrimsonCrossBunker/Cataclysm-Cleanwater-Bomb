@@ -1,4 +1,5 @@
 #include "iuse_actor.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <cstdint>
 
@@ -38,7 +39,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -613,7 +614,7 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
     item *internal_item = nullptr;
     if( opts.size() > 1 ) {
         const std::string title = string_format( _( "Use %s" ), it.tname() );
-        int ret = ccb::legacy_frontends::menus::choose_item_label(
+        int ret = ccb::sim::prompts::choose_item_label(
                       "iuse_actor::holster", title, opts, true );
         if( ret < 0 || static_cast<size_t>( ret ) >= opts.size() ) {
             pos = -2;
@@ -662,7 +663,7 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
 
         // iuse_actor really needs to work with item_location
         item_location item_loc = form_loc( *you, here, p, it );
-        game_menus::inv::insert_items( item_loc );
+        ccb::sim::prompts::inv_insert_items( item_loc );
     }
 
     return 0;

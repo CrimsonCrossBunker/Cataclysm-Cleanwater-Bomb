@@ -1,4 +1,5 @@
 #include <cata_scope_helpers.h>
+#include "sim/prompts/inventory_prompt_port.h"
 #include <item_uid.h>
 #include <ret_val.h>
 #include <safe_reference.h>
@@ -537,7 +538,8 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
             }
             break;
         case 2: {
-            const drop_locations selected = game_menus::inv::smoke_food( you, capacity, f_volume );
+            drop_locations selected;
+            ccb::sim::prompts::inv_smoke_food_into( you, units::to_milliliter<std::int64_t>( capacity ), units::to_milliliter<std::int64_t>( f_volume ), [&selected]( const item_location & loc, const int qty ) { selected.emplace_back( loc, qty ); } );
             if( !still_at_rack() ) {
                 return;
             }
@@ -560,7 +562,8 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
             }
             item pseudo( type );
             item_location target( map_cursor( observed.target.position ), &pseudo );
-            const item::reload_option selected = game_menus::inv::select_ammo( you, target );
+            item::reload_option selected;
+            ccb::sim::prompts::inv_select_ammo_into( you, target, true, false, selected );
             if( !still_at_rack() || !selected || selected.ammo->typeId() != itype_charcoal ) {
                 return;
             }

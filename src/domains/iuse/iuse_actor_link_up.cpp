@@ -1,4 +1,5 @@
 #include "iuse_actor.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <cstdint>
 
@@ -39,7 +40,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -220,10 +221,10 @@ int link_up_actor::query_link_action( Character &who, const item &it ) const
     vehicle *t_veh = ccb::domains::items::has_link_data( it ) ? ccb::domains::items::link( it ).t_veh.get() : nullptr;
 
     std::string prompt_text;
-    std::vector<ccb::legacy_frontends::menus::item_menu_option> prompt_options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> prompt_options;
     const auto add_link_option = [&prompt_options]( int retval, bool enabled,
     const std::string & label ) {
-        prompt_options.push_back( { retval, std::to_string( retval ), label, enabled, -1, {}, {}, {} } );
+        prompt_options.push_back( { retval, std::to_string( retval ), label, enabled, -1 } );
     };
 
     if( !is_cable_item || ccb::domains::items::has_no_links( it ) ) {
@@ -371,15 +372,15 @@ int link_up_actor::query_link_action( Character &who, const item &it ) const
     if( targets.size() == 1 ) {
         return prompt_options.front().retval;
     }
-    ccb::legacy_frontends::menus::item_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = prompt_text;
-    cfg.desc = prompt_text;
-    const int chosen = ccb::legacy_frontends::menus::choose_item_menu(
+    cfg.text = prompt_text;
+    const int chosen = ccb::sim::prompts::choose_item_menu(
                            "iuse_actor::link_up_action", cfg, prompt_options );
     if( chosen < 0 ) {
         return -1;
     }
-    for( const ccb::legacy_frontends::menus::item_menu_option &opt : prompt_options ) {
+    for( const ccb::sim::prompts::PromptMenuOption &opt : prompt_options ) {
         if( opt.enabled && opt.retval == chosen ) {
             return chosen;
         }
@@ -444,13 +445,17 @@ item_location link_up_actor::query_supply_device( Character &who, link_state sup
         return {};
     }
     if( supply == link_state::ups ) {
-        return game_menus::inv::titled_filter_menu( []( const item & device ) {
+        item_location selected;
+        ccb::sim::prompts::inv_titled_filter_item_into( []( const item & device ) {
             return device.has_flag( flag_IS_UPS );
-        }, who, _( "Choose UPS:" ), -1, _( "You need an active UPS." ) );
+        }, who, _( "Choose UPS:" ), -1, _( "You need an active UPS." ), selected );
+        return selected;
     }
-    return game_menus::inv::titled_filter_menu( [&who]( const item & device ) {
+    item_location selected;
+    ccb::sim::prompts::inv_titled_filter_item_into( [&who]( const item & device ) {
         return device.has_flag( flag_SOLARPACK_ON ) && who.is_worn( device );
-    }, who, _( "Choose solar pack:" ), -1, _( "You need an unfolded solar pack." ) );
+    }, who, _( "Choose solar pack:" ), -1, _( "You need an unfolded solar pack." ), selected );
+    return selected;
 }
 
 bool link_up_actor::can_attach_supply( Character &who, const item &cable, link_state supply,

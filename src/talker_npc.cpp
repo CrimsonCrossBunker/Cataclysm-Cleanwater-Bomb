@@ -1,4 +1,5 @@
 #include <type_id.h>
+#include "sim/prompts/inventory_prompt_port.h"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -576,8 +577,8 @@ std::string talker_npc::give_item_to( const bool to_use )
     if( me_npc->is_hallucination() ) {
         return me_npc->chat_snippets().snip_give_to_hallucination.translated();
     }
-    item_location loc = game_menus::inv::titled_menu( player_character, _( "Offer what?" ),
-                        _( "You have no items to offer." ) );
+    item_location loc;
+    ccb::sim::prompts::inv_titled_menu_into( player_character, _( "Offer what?" ), _( "You have no items to offer." ), loc );
     if( !loc ) {
         return me_npc->chat_snippets().snip_give_cancel.translated();
     }

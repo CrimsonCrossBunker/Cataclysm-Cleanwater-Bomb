@@ -1,4 +1,5 @@
 #include "iuse_actor.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <cstdint>
 
@@ -38,7 +39,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -321,10 +322,12 @@ item_location link_up_actor::query_cable_extension( Character &who,
         return {};
     }
     const bool spool = cable->has_flag( flag_CABLE_SPOOL );
-    return game_menus::inv::titled_filter_menu( [&]( const item & candidate ) {
+    item_location selected;
+    ccb::sim::prompts::inv_titled_filter_item_into( [&]( const item & candidate ) {
         return cable && compatible_extension( *cable, candidate );
     }, who, spool ? _( "Extend which cable?" ) : _( "Extend with which cable?" ), -1,
-    _( "You don't have a compatible cable." ) );
+    _( "You don't have a compatible cable." ), selected );
+    return selected;
 }
 
 namespace
@@ -394,7 +397,7 @@ bool link_up_actor::confirm_cable_extension( Character &who, item_location cable
                                            _( "The %1$s can't contain the %2$s with the %3$s attached.  Continue?" ),
                                            work->receiver.parent_item()->type_name(), work->receiver->type_name(),
                                            work->extension->type_name() );
-        allow_spill = ccb::legacy_frontends::menus::confirm_actor_item_yn(
+        allow_spill = ccb::sim::prompts::confirm_actor_item_yn(
                           who, "iuse_actor::cable_extension_spill", prompt_msg );
     } else {
         allow_spill = false;

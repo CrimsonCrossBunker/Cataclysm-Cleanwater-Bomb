@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "game_inventory.h"
 #include "domains/character/char_bionics_ops.h"
 
@@ -184,7 +185,8 @@ void talk_function::do_disassembly( npc &p )
 
 static void bionic_install_common( npc &p, Character &patron, Character &patient )
 {
-    item_location bionic = game_menus::inv::install_bionic( p, patron, patient, true );
+    item_location bionic;
+    ccb::sim::prompts::inv_install_bionic_into( p, patron, patient, true, bionic );
 
     if( !bionic ) {
         return;

@@ -16,7 +16,7 @@
 #include "itype.h"
 #include "iuse.h"
 #include "iuse_actor.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "map.h"
 #include "line.h"
 #include "mp_gamestate.h"
@@ -132,7 +132,7 @@ void select_client_healing( Character &healer, const item_location &source,
             }
         }
         if( candidates.size() > 1 ) {
-            const int picked = ccb::legacy_frontends::menus::choose_item_label(
+            const int picked = ccb::sim::prompts::choose_item_label(
                                    "item_healing::treat_whom", _( "Treat whom?" ), labels, true );
             if( picked < 0 || static_cast<size_t>( picked ) >= candidates.size() ||
                 !candidates[picked] ) {

@@ -1,4 +1,5 @@
 #include "avatar.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <coordinates.h>
 #include <kill_statistics.h>
@@ -651,7 +652,9 @@ item::reload_option avatar::select_ammo( const item_location &base, bool prompt,
         return item::reload_option();
     }
 
-    return game_menus::inv::select_ammo( *this, base, prompt, empty );
+    item::reload_option selected;
+    ccb::sim::prompts::inv_select_ammo_into( *this, base, prompt, empty, selected );
+    return selected;
 }
 
 bool avatar::invoke_item( item *used, const tripoint_bub_ms &pt, int pre_obtain_moves )

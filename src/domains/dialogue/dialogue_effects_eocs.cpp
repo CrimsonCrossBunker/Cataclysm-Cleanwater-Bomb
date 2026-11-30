@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "game_inventory.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
@@ -109,10 +110,14 @@ talk_effect_fun_t::func f_run_inv_eocs( const JsonObject &jo,
         Character *guy = d.actor( is_npc )->get_character();
         if( guy ) {
             const auto f = [d, guy, title]( const item_location_filter & filter ) {
-                return game_menus::inv::titled_filter_menu( filter, *guy, title.evaluate( d ).translated() );
+                item_location selected;
+                ccb::sim::prompts::inv_titled_filter_loc_into( filter, *guy, title.evaluate( d ).translated(), -1, {}, selected );
+                return selected;
             };
             const auto f_mul = [d, guy, title]( const item_location_filter & filter ) {
-                return game_menus::inv::titled_multi_filter_menu( filter, *guy, title.evaluate( d ).translated() );
+                drop_locations selected;
+                ccb::sim::prompts::inv_titled_multi_filter_into( filter, *guy, title.evaluate( d ).translated(), -1, {}, [&selected]( const item_location & loc, const int qty ) { selected.emplace_back( loc, qty ); } );
+                return selected;
             };
             run_item_eocs( d, is_npc, guy->all_items_loc(), option.evaluate( d ), true_eocs, false_eocs, data,
                            f, f_mul );

@@ -1,4 +1,5 @@
 #include "domains/multiplayer/mp_internal.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "mp_inventory_activity.h"
 
 #include <algorithm>
@@ -219,8 +220,9 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
             // filter/cursor, but discard locations into the previous replica.
             uistate.consume_uistate.consume_menu_selected_items.clear();
             uistate.open_menu = []() {
-                avatar_action::eat_or_use( get_avatar(),
-                                           game_menus::inv::consume( uistate.consume_uistate.consume_menu_comestype ) );
+                item_location consume_loc;
+            ccb::sim::prompts::inv_consume_into( uistate.consume_uistate.consume_menu_comestype, nullptr, consume_loc );
+            avatar_action::eat_or_use( get_avatar(), consume_loc );
             };
         }
     }

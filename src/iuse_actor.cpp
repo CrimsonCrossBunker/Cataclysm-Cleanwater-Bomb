@@ -1,4 +1,5 @@
 #include "iuse_actor.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <cstdint>
 
@@ -68,7 +69,7 @@
 #include "item_pocket.h"
 #include "item_transformation.h"
 #include "itype.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "localized_comparator.h"
 #include "magic.h"
 #include "magic_enchantment.h"
@@ -191,11 +192,11 @@ bool inscribe_actor::item_inscription( item &tool, item &cut ) const
     };
 
     const std::string meaning_title = string_format( _( "%s meaning?" ), verb );
-    const std::vector<ccb::legacy_frontends::menus::item_menu_option> meaning_options = {
+    const std::vector<ccb::sim::prompts::PromptMenuOption> meaning_options = {
         { INSCRIPTION_LABEL, "label", _( "It's a label" ), true },
         { INSCRIPTION_NOTE, "note", _( "It's a note" ), true },
     };
-    const int inscription_ret = ccb::legacy_frontends::menus::choose_item_menu(
+    const int inscription_ret = ccb::sim::prompts::choose_item_menu(
                                     "iuse_actor::inscribe_meaning", meaning_title, meaning_options, true );
 
     std::string carving;
@@ -221,7 +222,7 @@ bool inscribe_actor::item_inscription( item &tool, item &cut ) const
 
     const std::string default_text = hasnote ? cut.get_var( carving ) : std::string();
     const std::string prompt_label = string_format( _( "%s what?" ), verb );
-    const std::optional<std::string> input = ccb::legacy_frontends::menus::prompt_item_text_imgui(
+    const std::optional<std::string> input = ccb::sim::prompts::prompt_item_text(
                 "iuse_actor::inscribe_item", 50, default_text, prompt_label,
                 messageprefix, "inscribe_item" );
     if( !input.has_value() ) {
@@ -257,11 +258,11 @@ std::optional<int> inscribe_actor::use( Character *p, item &it, map *here,
     int choice = INT_MAX;
     if( on_terrain && on_items ) {
         const std::string target_title = string_format( _( "%s on what?" ), verb );
-        const std::vector<ccb::legacy_frontends::menus::item_menu_option> target_options = {
+        const std::vector<ccb::sim::prompts::PromptMenuOption> target_options = {
             { 0, "terrain", _( "The terrain" ), true },
             { 1, "item", _( "An item" ), true },
         };
-        choice = ccb::legacy_frontends::menus::choose_item_menu(
+        choice = ccb::sim::prompts::choose_item_menu(
                      "iuse_actor::inscribe_target", target_title, target_options, true );
     } else if( on_terrain ) {
         choice = 0;
@@ -282,7 +283,8 @@ std::optional<int> inscribe_actor::use( Character *p, item &it, map *here,
                                              here, dest_.value() );
     }
 
-    item_location loc = game_menus::inv::titled_menu( get_avatar(), _( "Inscribe which item?" ) );
+    item_location loc;
+    ccb::sim::prompts::inv_titled_menu_into( get_avatar(), _( "Inscribe which item?" ), {}, loc );
     if( !loc ) {
         p->add_msg_if_player( m_info, _( "Never mind." ) );
         return std::nullopt;
@@ -371,13 +373,13 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         p->add_msg_if_player( m_bad, _( "What's the point of studying?  (Your morale is too low!)" ) );
         return std::nullopt;
     }
-    std::vector<ccb::legacy_frontends::menus::item_menu_option> spell_options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> spell_options;
     spell_options.reserve( spells.size() );
     bool know_it_all = true;
     for( size_t i = 0; i < spells.size(); ++i ) {
         const std::string &sp_id_str = spells[i];
         const spell_id sp_id( sp_id_str );
-        ccb::legacy_frontends::menus::item_menu_option opt;
+        ccb::sim::prompts::PromptMenuOption opt;
         opt.retval = static_cast<int>( i );
         opt.id = sp_id_str;
         opt.label = sp_id.obj().name.translated();
@@ -408,7 +410,7 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         return std::nullopt;
     }
 
-    const int action = ccb::legacy_frontends::menus::choose_spellbook_spell(
+    const int action = ccb::sim::prompts::choose_spellbook_spell(
                            "iuse_actor::learn_spell", _( "Study a spell:" ), spells, spell_options );
     if( action < 0 || static_cast<size_t>( action ) >= spells.size() ||
         !spell_options[action].enabled ) {
@@ -427,7 +429,7 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
             to_string( ui_times[4] ),
             _( "Until you gain a spell level" )
         };
-        const int ui_index = ccb::legacy_frontends::menus::choose_item_label(
+        const int ui_index = ccb::sim::prompts::choose_item_label(
                                  "iuse_actor::learn_spell_duration", _( "Spend how long studying?" ),
                                  ui_entries, true );
         if( ui_index < 0 || static_cast<size_t>( ui_index ) >= ui_entries.size() ) {

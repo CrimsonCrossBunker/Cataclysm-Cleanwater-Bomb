@@ -18,7 +18,7 @@
 #include "item_pocket.h"
 #include "item_uid.h"
 #include "json.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "line.h"
 #include "liquid_transfer.h"
 #include "map.h"
@@ -116,7 +116,7 @@ std::optional<unload_selection> query_unload_selection( const item_location &roo
         for( const item_location &target : targets ) {
             labels.push_back( target->tname() );
         }
-        picked = ccb::legacy_frontends::menus::choose_item_label(
+        picked = ccb::sim::prompts::choose_item_label(
                      "item_unload::select_target", _( "Unload what?" ), labels, true );
         if( picked < 0 || static_cast<size_t>( picked ) >= targets.size() ) {
             return std::nullopt;
@@ -130,7 +130,7 @@ std::optional<unload_selection> query_unload_selection( const item_location &roo
             labels.push_back( source.label );
         }
         labels.emplace_back( _( "All" ) );
-        picked = ccb::legacy_frontends::menus::choose_item_label(
+        picked = ccb::sim::prompts::choose_item_label(
                      "item_unload::select_source", _( "Unload which source?" ), labels, true );
         if( picked < 0 || static_cast<size_t>( picked ) > sources.size() ) {
             return std::nullopt;

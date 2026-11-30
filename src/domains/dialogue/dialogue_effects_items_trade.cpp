@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "sim/prompts/dialogue_prompt_port.h"
 #include "game_inventory.h"
 #include "domains/items/item_crafting_ops.h"
@@ -580,7 +581,9 @@ talk_effect_fun_t::func f_pickup_items( const JsonObject &jo, std::string_view m
         Character *c = d.actor( is_npc )->get_character();
         Pickup::pick_info info = Pickup::pick_info( extra_moves_per_item, max_volume, max_mass );
         if( c ) {
-            ( *c ).pick_up( game_menus::inv::pickup( {target_pos}, {}, info ) );
+            drop_locations picked;
+            ccb::sim::prompts::inv_pickup_into( { { target_pos.x(), target_pos.y(), target_pos.z() } }, {}, &info, [&picked]( const item_location & loc, const int qty ) { picked.emplace_back( loc, qty ); } );
+            ( *c ).pick_up( picked );
         }
     };
 }

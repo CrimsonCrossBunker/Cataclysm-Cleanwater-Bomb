@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -342,23 +342,23 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
             } );
         } );
 
-        ccb::legacy_frontends::menus::item_menu_config game_cfg;
+        ccb::sim::prompts::PromptMenuConfig game_cfg;
         game_cfg.title = _( "What do you want to play?" );
-        game_cfg.desc = game_cfg.title;
-        std::vector<ccb::legacy_frontends::menus::item_menu_option> game_options = {
-            { 1, "robotfindskitten", _( "robotfindskitten" ), true, '1', {}, {}, {} },
-            { 2, "snake", _( "S N A K E" ), true, '2', {}, {}, {} },
-            { 3, "sokoban", _( "Sokoban" ), true, '3', {}, {}, {} },
-            { 4, "minesweeper", _( "Minesweeper" ), true, '4', {}, {}, {} },
-            { 5, "lightson", _( "Lights on!" ), true, '5', {}, {}, {} },
+        game_cfg.text = game_cfg.title;
+        std::vector<ccb::sim::prompts::PromptMenuOption> game_options = {
+            { 1, "robotfindskitten", _( "robotfindskitten" ), true, '1' },
+            { 2, "snake", _( "S N A K E" ), true, '2' },
+            { 3, "sokoban", _( "Sokoban" ), true, '3' },
+            { 4, "minesweeper", _( "Minesweeper" ), true, '4' },
+            { 5, "lightson", _( "Lights on!" ), true, '5' },
         };
         if( friends_w_game.empty() ) {
-            game_options.push_back( { 6, "play_anything", _( "Play anything for a while" ), true, '6', {}, {}, {} } );
+            game_options.push_back( { 6, "play_anything", _( "Play anything for a while" ), true, '6' } );
         } else {
-            game_options.push_back( { 6, "play_friends", _( "Play something with friends" ), true, '6', {}, {}, {} } );
-            game_options.push_back( { 7, "play_alone", _( "Play something alone" ), true, '7', {}, {}, {} } );
+            game_options.push_back( { 6, "play_friends", _( "Play something with friends" ), true, '6' } );
+            game_options.push_back( { 7, "play_alone", _( "Play something alone" ), true, '7' } );
         }
-        const int game_choice = ccb::legacy_frontends::menus::choose_item_menu(
+        const int game_choice = ccb::sim::prompts::choose_item_menu(
                                     "iuse::portable_game", game_cfg, game_options );
 
         bool w_friends = false;
@@ -508,7 +508,7 @@ std::optional<int> iuse::fitness_check( Character *p, item *it, const tripoint_b
                                    p->get_daily_spent_kcal( true ) ) );
         //TODO add whatever else makes sense (steps, sleep quality, health level approximation?)
         p->add_msg_if_player( m_neutral, msg );
-        ccb::legacy_frontends::menus::notify_item_popup( "iuse::fitness_check", msg );
+        ccb::sim::prompts::notify_item_popup( "iuse::fitness_check", msg );
     }
     return 1;
 }
@@ -632,7 +632,7 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
     if( w_friends ) {
         const char *qstr = fcount > 1 ? _( "Play the %s with your friends?" ) :
                            _( "Play the %s with your friend?" );
-        const std::string res = ccb::legacy_frontends::menus::prompt_friends_me_cancel(
+        const std::string res = ccb::sim::prompts::prompt_friends_me_cancel(
                                     "iuse::entertain_friends", string_format( qstr, it->tname() ) );
         if( res == "FRIENDS" ) {
             if( fcount > 1 ) {
@@ -659,7 +659,7 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
     } // else, fall through to playing alone
 
     const std::string play_prompt = string_format( _( "Play a game with the %s?" ), it->tname() );
-    if( ccb::legacy_frontends::menus::confirm_item_yn( "iuse::entertain_alone", play_prompt ) ) {
+    if( ccb::sim::prompts::confirm_item_yn( "iuse::entertain_alone", play_prompt ) ) {
         p->add_msg_if_player( _( "You start playing." ) );
         assign_game_activity( p );
     } else {

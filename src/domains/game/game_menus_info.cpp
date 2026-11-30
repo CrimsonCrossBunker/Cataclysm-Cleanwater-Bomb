@@ -1,5 +1,6 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <algorithm>
 #include <optional>
@@ -359,7 +360,8 @@ bool game::npc_menu( npc &who )
                    actor->healing_head_power() >= 0 &&
                    actor->healing_torso_power() >= 0;
         };
-        item_location loc = game_menus::inv::titled_filter_menu( will_accept, u, _( "Use which item?" ) );
+        item_location loc;
+        ccb::sim::prompts::inv_titled_filter_item_into( will_accept, u, _( "Use which item?" ), -1, {}, loc );
 
         if( !loc ) {
             add_msg( _( "Never mind" ) );
@@ -382,7 +384,7 @@ bool game::npc_menu( npc &who )
         if( who.is_hallucination() ) {
             who.say( SNIPPET.random_from_category( "<no>" ).value_or( translation() ).translated() );
         } else {
-            who.inventory_state().worn.sort_armor( who );
+            ccb::sim::prompts::sort_armor_ui( who );
             u.mod_moves( -100 );
         }
     } else if( choice == attack ) {

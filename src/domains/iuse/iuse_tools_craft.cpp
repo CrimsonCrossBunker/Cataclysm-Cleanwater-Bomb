@@ -1,4 +1,5 @@
 #include "radio_car_control.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "talker.h"
 #include "dialogue.h"
 #include "iuse.h"
@@ -49,7 +50,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -167,7 +168,7 @@ std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms
     if( !bionic.get_item()->faults.empty() ) {
         const std::string prompt_msg =
             _( "This CBM is faulty.  You should mend it first.  Do you want to try?" );
-        if( ccb::legacy_frontends::menus::confirm_actor_item_yn(
+        if( ccb::sim::prompts::confirm_actor_item_yn(
                 *p, "iuse::pack_cbm_mend", prompt_msg ) ) {
             ccb::domains::character::mend_item( *(p),  std::move( bionic ) );
         }
@@ -353,9 +354,10 @@ std::optional<int> iuse::gun_repair( Character *p, item *it, const tripoint_bub_
         p->add_msg_if_player( m_info, _( "You need a mechanics skill of 2 to use this repair kit." ) );
         return std::nullopt;
     }
-    item_location loc = game_menus::inv::titled_filter_menu( []( const item_location & loc ) {
+    item_location loc;
+    ccb::sim::prompts::inv_titled_filter_loc_into( []( const item_location & loc ) {
         return ccb::domains::items::is_firearm( *(loc) ) && !loc->has_flag( flag_NO_REPAIR );
-    }, get_avatar(), _( "Select the firearm to repair:" ) );
+    }, get_avatar(), _( "Select the firearm to repair:" ), -1, {}, loc );
     if( !loc ) {
         p->add_msg_if_player( m_info, _( "You don't have that item!" ) );
         return std::nullopt;
@@ -404,7 +406,8 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
     }
 
     do {
-        item_location loc = game_menus::inv::gun_to_modify( *p, *it );
+        item_location loc;
+        ccb::sim::prompts::inv_gun_to_modify_into( *p, *it, loc );
 
         if( !loc ) {
             add_msg( m_info, _( "Never mind." ) );
@@ -420,7 +423,7 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
 
         modded_gun.put_in( mod_copy, pocket_type::MOD );
 
-        if( !game_menus::inv::confirm_compare_items( *loc, modded_gun, _( "Attach modification?" ) ) ) {
+        if( !ccb::sim::prompts::inv_confirm_compare_items( *loc, modded_gun, _( "Attach modification?" ) ) ) {
             continue;
         }
 
@@ -522,7 +525,7 @@ static item *wield_before_use( Character *const p, item *const it, const std::st
         bool proceed = !p->is_armed();
         if( !proceed ) {
             const std::string prompt_msg = string_format( msg.c_str(), it->tname() );
-            proceed = ccb::legacy_frontends::menus::confirm_item_yn(
+            proceed = ccb::sim::prompts::confirm_item_yn(
                           "iuse::wield_before_use", prompt_msg );
         }
         if( proceed ) {

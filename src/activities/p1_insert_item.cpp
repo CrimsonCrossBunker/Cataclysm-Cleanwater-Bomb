@@ -12,7 +12,7 @@
 #include "bodypart.h"
 #include "contents_change_handler.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "craft_command.h"
 #include "crafting.h"
 #include "debug.h"
@@ -205,7 +205,7 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
                 const std::string prompt_msg = string_format(
                                                    _( "The parent container does not have enough space to fit more items.  Would you like to first wield %s to fit more?" ),
                                                    holster->tname() );
-                if( ccb::legacy_frontends::menus::confirm_item_yn(
+                if( ccb::sim::prompts::confirm_item_yn(
                         "p1_insert_item::wield_to_fit", prompt_msg ) &&
                     // wield the container
                     carrier->wield( *holster.get_item() ) ) {
@@ -292,7 +292,7 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
         const std::string prompt_msg = string_format(
                                            _( "The parent container does not have enough space to fit more than %i %s.  Would you like to first wield %s to fit more?" ),
                                            max_parent_charges.value(), it.tname( max_parent_charges.value() ), holster->tname() );
-        if( ccb::legacy_frontends::menus::confirm_item_yn(
+        if( ccb::sim::prompts::confirm_item_yn(
                 "p1_insert_item::wield_to_fit_charges", prompt_msg ) &&
             // wield the container
             carrier->wield( *holster.get_item() ) ) {

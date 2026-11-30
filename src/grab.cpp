@@ -13,7 +13,7 @@
 #include "flag.h"
 #include "item_uid.h"
 #include "json.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "line.h"
 #include "mapdata.h"
 #include "pathfinding.h"
@@ -273,7 +273,7 @@ std::optional<grab_selection> query_grab( Character &who, map &here,
         // Keep values across modal UI, never a vehicle/part reference that a
         // network refresh may replace while the player is choosing.
         if( foreign_owner ) {
-            choice.allow_theft = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            choice.allow_theft = ccb::sim::prompts::confirm_actor_yn_or_decline(
                                      who, "grab::foreign_vehicle",
                                      string_format(
                                          _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
@@ -283,14 +283,14 @@ std::optional<grab_selection> query_grab( Character &who, map &here,
             }
         }
         if( needs_split ) {
-            choice.separate_grid = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            choice.separate_grid = ccb::sim::prompts::confirm_actor_yn_or_decline(
                                        who, "grab::separate_grid",
                                        _( "That's part of a power grid.  Separate it from the grid so you can move it?" ) );
             if( !lifetime || !choice.separate_grid ) {
                 return std::nullopt;
             }
         }
-        if( loaded.is_valid() && ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+        if( loaded.is_valid() && ccb::sim::prompts::confirm_actor_yn_or_decline(
                 who, "grab::loaded_furniture",
                 string_format( _( "Grab %1$s on %2$s?" ),
                                loaded->name(), vehicle_name ) ) ) {
@@ -305,7 +305,7 @@ std::optional<grab_selection> query_grab( Character &who, map &here,
         choice.furniture = here.furn( *position ).id();
         const std::string warning = g->local_faction_action_warning( who );
         if( !warning.empty() ) {
-            choice.allow_theft = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            choice.allow_theft = ccb::sim::prompts::confirm_actor_yn_or_decline(
                                      who, "grab::faction_warning", warning );
             if( !lifetime || !choice.allow_theft ) {
                 return std::nullopt;

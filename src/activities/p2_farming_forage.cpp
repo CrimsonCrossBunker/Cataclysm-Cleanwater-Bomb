@@ -7,7 +7,7 @@
 
 #include "character_action_guard.h"
 #include "character_id.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "craft_reservation.h"
 #include "crafting.h"
 #include "debug.h"
@@ -361,14 +361,14 @@ std::optional<itype_id> multi_farm_activity_actor::query_fertilizer( Character &
     // Choose fertilizer from list
     int f_index = 0;
     if( f_types.size() > 1 ) {
-        std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+        std::vector<ccb::sim::prompts::PromptMenuOption> options;
         options.reserve( f_names.size() );
         for( std::size_t i = 0; i < f_names.size(); ++i ) {
             options.push_back( {
                 static_cast<int>( i ), f_types[i].str(), f_names[i], true, -1, {}, {}
             } );
         }
-        f_index = ccb::legacy_frontends::menus::choose_item_menu(
+        f_index = ccb::sim::prompts::choose_item_menu(
                       "p2_farming_forage::choose_fertilizer",
                       _( "Use which fertilizer?" ), options, true );
     }

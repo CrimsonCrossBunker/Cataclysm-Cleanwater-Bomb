@@ -43,7 +43,7 @@
 #include "iuse_actor.h"
 #include "json.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
 #include "map_selector.h"
@@ -104,7 +104,7 @@ bool confirm_yn_or_headless( const char *source, const std::string &msg )
 bool character_confirm_yn_or_headless( const Character &who, const char *source,
                                        const std::string &msg )
 {
-    return ccb::legacy_frontends::menus::confirm_actor_yn_or_decline( who, source, msg );
+    return ccb::sim::prompts::confirm_actor_yn_or_decline( who, source, msg );
 }
 
 } // namespace ccb::internal::game_split

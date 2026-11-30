@@ -1,4 +1,5 @@
 #include <algorithm>
+#include "sim/prompts/inventory_prompt_port.h"
 #include <array>
 #include <climits>
 #include <cmath>
@@ -2091,7 +2092,14 @@ void spell_effect::pickup( const spell &sp, Creature &caster,
     int extra_moves_per_pickup = sp.damage( caster );
     Pickup::pick_info pickup_info = Pickup::pick_info( extra_moves_per_pickup >= 0 ?
         extra_moves_per_pickup : 0, -1_ml, -1_gram );
-    ( *c ).pick_up( game_menus::inv::pickup( valid_targets, {}, pickup_info ), pickup_info );
+    std::vector<ccb::protocol::world_coord> target_coords;
+    target_coords.reserve( valid_targets.size() );
+    for( const tripoint_bub_ms &pt : valid_targets ) {
+        target_coords.push_back( { pt.x(), pt.y(), pt.z() } );
+    }
+    drop_locations picked;
+    ccb::sim::prompts::inv_pickup_into( target_coords, {}, &pickup_info, [&picked]( const item_location & loc, const int qty ) { picked.emplace_back( loc, qty ); } );
+    ( *c ).pick_up( picked, pickup_info );
 
 }
 

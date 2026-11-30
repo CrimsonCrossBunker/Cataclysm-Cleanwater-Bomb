@@ -2,6 +2,7 @@
 
 
 #include "combat_internal.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <coordinates.h>
 #include <creature.h>
@@ -142,7 +143,8 @@ namespace ccb::internal::combat_split
 void action_wear()
 {
     avatar &player_character = get_avatar();
-    item_location loc = game_menus::inv::wear( player_character );
+    item_location loc;
+    ccb::sim::prompts::inv_wear_into( player_character, {}, loc );
 
     if( loc ) {
 #ifdef MP_ENABLED
@@ -160,7 +162,8 @@ void action_wear()
 void action_takeoff()
 {
     avatar &player_character = get_avatar();
-    item_location loc = game_menus::inv::take_off();
+    item_location loc;
+    ccb::sim::prompts::inv_take_off_into( loc );
 
     if( loc ) {
 #ifdef MP_ENABLED
@@ -179,7 +182,8 @@ void action_read()
 {
     avatar &player_character = get_avatar();
     // Can read items from inventory or within one tile (including in vehicles)
-    item_location loc = game_menus::inv::read( player_character );
+    item_location loc;
+    ccb::sim::prompts::inv_read_into( player_character, loc );
 
     if( loc ) {
         item the_book = *loc.get_item();
@@ -531,7 +535,9 @@ void game::open_consume_item_menu()
         const std::array<std::string, 3> comestype_strings = { "FOOD", "DRINK", "MED" };
         const std::string &selected_comestype = comestype_strings[query_returned_index];
         uistate.open_menu = [selected_comestype = selected_comestype]() {
-            avatar_action::eat_or_use( get_avatar(), game_menus::inv::consume( selected_comestype ) );
+            item_location eat_loc;
+            ccb::sim::prompts::inv_consume_into( selected_comestype, nullptr, eat_loc );
+            avatar_action::eat_or_use( get_avatar(), eat_loc );
         };
     }
 }

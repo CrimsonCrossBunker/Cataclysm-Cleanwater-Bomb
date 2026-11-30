@@ -42,7 +42,7 @@
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "lua_platform_content.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -328,7 +328,7 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
 
     auto deconstruct_query = [&]( const std::string & info ) {
         cancel_construction = !( owned_confirm.has_value() ? *owned_confirm :
-                                 ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                                 ccb::sim::prompts::confirm_actor_yn_or_decline(
                                      who, "construction::deconstruct",
                                      string_format( _( "%s\nConfirm deconstruct?" ), info ) ) );
     };
@@ -374,7 +374,7 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
                 who.mind().activity.actor->owned_construction_confirmation( "exhume" ) :
                 std::nullopt;
             const bool proceed = owned_confirm.has_value() ? *owned_confirm :
-                                 ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                                 ccb::sim::prompts::confirm_actor_yn_or_decline(
                                      who, "construction::exhume",
                                      _( "Would you really touch the sacred resting place of the dead?" ) );
             if( proceed ) {

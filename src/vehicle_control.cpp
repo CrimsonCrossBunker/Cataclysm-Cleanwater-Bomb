@@ -24,7 +24,7 @@
 #include "vehicle_uid.h"
 #include "input_enums.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "veh_type.h"
 #include "character_action_guard.h"
 #include "cata_scope_helpers.h"
@@ -803,7 +803,7 @@ std::optional<vehicle_control_selection> query_vehicle_control( Character &who, 
                              action == "tool_use" || action == "turret" || action == "harness" || action == "fold" ||
                              autopilot_action( action );
     if( theft_check && target.has_owner() && !target.is_owned_by( who ) ) {
-        selection.allow_theft = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+        selection.allow_theft = ccb::sim::prompts::confirm_actor_yn_or_decline(
                                     who, "vehicle_control::ownership",
                                     string_format(
                                         _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
@@ -1425,7 +1425,7 @@ bool cata_mp::client_manage_vehicle( Character &who, map &here, vehicle &target,
     const auto context = here.get_context_reference();
     const auto vehicle_ref = target.get_safe_reference();
     if( choice.operation != "hide_wiring" && target.has_owner() && !target.is_owned_by( who ) ) {
-        request.allow_theft = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+        request.allow_theft = ccb::sim::prompts::confirm_actor_yn_or_decline(
                                   who, "vehicle_control::management_ownership",
                                   string_format(
                                       _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),

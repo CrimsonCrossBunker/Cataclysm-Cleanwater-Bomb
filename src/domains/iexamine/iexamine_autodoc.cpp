@@ -1,4 +1,5 @@
 #include <cata_scope_helpers.h>
+#include "sim/prompts/inventory_prompt_port.h"
 #include <item_uid.h>
 #include <ret_val.h>
 #include <safe_reference.h>
@@ -293,7 +294,8 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
 
     switch( step.action ) {
         case ccb::domains::iexamine::autodoc_action::install_cbm: {
-            item_location bionic = game_menus::inv::install_bionic( you, you, patient );
+            item_location bionic;
+            ccb::sim::prompts::inv_install_bionic_into( you, you, patient, false, bionic );
 
             if( !bionic ) {
                 return;

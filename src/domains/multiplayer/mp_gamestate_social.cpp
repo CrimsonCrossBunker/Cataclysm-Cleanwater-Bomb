@@ -1,4 +1,5 @@
 #include "domains/multiplayer/mp_internal.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "mp_gamestate.h"
 
 #include <algorithm>
@@ -365,8 +366,8 @@ void mp_handle_pass_item( character_id target )
     if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
         return;
     }
-    item_location source = game_menus::inv::titled_menu( giver,
-        _( "Pass what?" ), _( "You have no items to pass." ) );
+    item_location source;
+    ccb::sim::prompts::inv_titled_menu_into( giver, _( "Pass what?" ), _( "You have no items to pass." ), source );
     if( !source ) {
         return;
     }

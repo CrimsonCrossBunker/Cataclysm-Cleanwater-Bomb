@@ -38,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -175,7 +175,7 @@ std::optional<RGBColor> paint_vehicle_select_color()
     for( const auto &entry : colors ) {
         labels.push_back( entry.second );
     }
-    const int ret = ccb::legacy_frontends::menus::choose_item_label(
+    const int ret = ccb::sim::prompts::choose_item_label(
                         "iuse_actor::paint_vehicle_color", _( "Choose paint color" ), labels, true );
     if( ret < 0 || ret >= static_cast<int>( colors.size() ) ) {
         return std::nullopt;
@@ -218,7 +218,7 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
     const RGBColor color = chosen.value();
 
     // Two-corner rectangular area selection (mirrors debug_menu.cpp kill_area()).
-    ccb::legacy_frontends::menus::scoped_item_banner corner_banner( _( "Select first corner." ) );
+    ccb::sim::prompts::ScopedItemBanner corner_banner( _( "Select first corner." ) );
 
     tripoint_bub_ms center = pos;
     const look_around_result first = g->look_around( false, center, center, false, true, false );

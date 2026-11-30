@@ -1,5 +1,6 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <algorithm>
 #include <optional>
@@ -126,13 +127,18 @@ void game::pickup()
         return;
     }
     // Pick up items only from the selected tile
-    u.pick_up( game_menus::inv::pickup( {where_.value()} ) );
+    const tripoint_bub_ms wp = where_.value();
+    drop_locations picked;
+    ccb::sim::prompts::inv_pickup_into( { { wp.x(), wp.y(), wp.z() } }, {}, nullptr, [&picked]( const item_location & loc, const int qty ) { picked.emplace_back( loc, qty ); } );
+    u.pick_up( picked );
 }
 
 void game::pickup_all()
 {
     // Pick up items from current and all adjacent tiles
-    u.pick_up( game_menus::inv::pickup() );
+    drop_locations picked;
+    ccb::sim::prompts::inv_pickup_into( {}, {}, nullptr, [&picked]( const item_location & loc, const int qty ) { picked.emplace_back( loc, qty ); } );
+    u.pick_up( picked );
 }
 
 void game::pickup( const tripoint_bub_ms &p )
@@ -146,7 +152,9 @@ void game::pickup( const tripoint_bub_ms &p )
     add_draw_callback( hilite_cb );
 
     // Pick up items only from the selected tile
-    u.pick_up( game_menus::inv::pickup( {p} ) );
+    drop_locations picked;
+    ccb::sim::prompts::inv_pickup_into( { { p.x(), p.y(), p.z() } }, {}, nullptr, [&picked]( const item_location & loc, const int qty ) { picked.emplace_back( loc, qty ); } );
+    u.pick_up( picked );
 }
 void game::insert_item( drop_locations &targets )
 {
@@ -183,7 +191,7 @@ void game::insert_item()
         return;
     }
 
-    game_menus::inv::insert_items( item_loc );
+    ccb::sim::prompts::inv_insert_items( item_loc );
 }
 
 void game::unload_container( const std::optional<tripoint_bub_ms> &p )
@@ -193,13 +201,17 @@ void game::unload_container( const std::optional<tripoint_bub_ms> &p )
         pnt = choose_adjacent( _( "Unload where?" ) );
     }
     if( pnt ) {
-        u.drop( game_menus::inv::unload_container(), *pnt );
+        drop_locations dropped;
+        ccb::sim::prompts::inv_unload_container_into( [&dropped]( const item_location & loc, const int qty ) { dropped.emplace_back( loc, qty ); } );
+        u.drop( dropped, *pnt );
     }
 }
 
 void game::drop_in_direction( const tripoint_bub_ms &pnt )
 {
-    u.drop( game_menus::inv::multidrop( u ), pnt );
+    drop_locations dropped;
+    ccb::sim::prompts::inv_multidrop_into( u, [&dropped]( const item_location & loc, const int qty ) { dropped.emplace_back( loc, qty ); } );
+    u.drop( dropped, pnt );
 }
 static item::reload_option favorite_ammo_or_select( avatar &u, item_location &loc, bool empty,
         bool prompt )

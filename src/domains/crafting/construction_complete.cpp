@@ -28,7 +28,7 @@
 #include "construction_group.h"
 #include "coordinates.h"
 #include "sim/prompts/crafting_prompt_port.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "craft_reservation.h"
 #include "crafting.h"
 #include "creature.h"
@@ -282,7 +282,7 @@ void construct::complete_wiring( const tripoint_bub_ms &p, Character &who,
     ccb::domains::maps::partial_con_remove( here,  p );
 
     place_appliance( here, p, vpart_from_item( itype_wall_wiring ), who );
-    if( reveal ? *reveal : ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+    if( reveal ? *reveal : ccb::sim::prompts::confirm_actor_yn_or_decline(
             who, "construction::complete_wiring",
             _( "Also reveal all nearby wirings?" ) ) ) {
         // This is a *really* terrible check to ensure we iterate the current OMT and nothing else.

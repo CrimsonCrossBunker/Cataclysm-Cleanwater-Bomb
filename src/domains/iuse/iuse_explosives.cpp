@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -565,7 +565,7 @@ std::optional<int> iuse::mininuke( Character *p, item *it, const tripoint_bub_ms
 
     int time = 0;
     const std::string prompt_msg = _( "Set the timer to how many seconds (0 to cancel)?" );
-    const std::optional<int> timer_opt = ccb::legacy_frontends::menus::prompt_item_query_int(
+    const std::optional<int> timer_opt = ccb::sim::prompts::prompt_item_query_int(
             "iuse::mininuke_timer", prompt_msg, false );
     if( !timer_opt || *timer_opt <= 0 ) {
         p->add_msg_if_player( _( "Never mind." ) );
@@ -633,7 +633,7 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
     if( foe != nullptr && !foe->is_enemy() ) {
         const std::string prompt_msg = string_format( _( "Do you really want to shock %s?" ),
             target->disp_name() );
-        if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+        if( !ccb::sim::prompts::confirm_actor_item_yn(
                 *p, "iuse::tazer_friendly", prompt_msg ) ) {
             return std::nullopt;
         }

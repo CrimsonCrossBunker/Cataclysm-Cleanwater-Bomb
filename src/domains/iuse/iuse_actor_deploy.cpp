@@ -38,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -357,7 +357,7 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
         const std::string prompt_msg = string_format(
                                            _( "Deploying %s there will make it fall down %i stories.  Do you still want to deploy it?" ),
                                            it.tname(), height );
-        if( !ccb::legacy_frontends::menus::confirm_item_yn(
+        if( !ccb::sim::prompts::confirm_item_yn(
                 "iuse_actor::deploy_furn_height", prompt_msg ) ) {
             return ret_val<tripoint_bub_ms>::make_failure( pos );
         }

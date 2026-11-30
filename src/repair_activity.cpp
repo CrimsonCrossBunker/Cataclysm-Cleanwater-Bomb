@@ -1,4 +1,5 @@
 #include "repair_activity.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <algorithm>
 #include <cmath>
@@ -564,7 +565,8 @@ std::optional<repair_activity_choice> repair_activity_actor::query_choice( Chara
                              repair_repeat::INIT;
     while( true ) {
         if( !target ) {
-            target = game_menus::inv::repair( who, tool->action, tool->tool );
+            target = item_location();
+            ccb::sim::prompts::inv_repair_into( who, tool->action, tool->tool, target );
         }
         if( !target ) {
             return std::nullopt;

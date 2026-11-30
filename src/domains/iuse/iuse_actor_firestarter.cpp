@@ -38,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -196,7 +196,7 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     }
     if( target_is_firewood && !confirmed ) {
         const std::string prompt_msg = _( "Do you really want to burn your firewood source?" );
-        if( !ccb::legacy_frontends::menus::confirm_item_yn(
+        if( !ccb::sim::prompts::confirm_item_yn(
                 "iuse_actor::firestarter_firewood", prompt_msg ) ) {
             return start_type::NONE;
         }
@@ -216,7 +216,7 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
             if( here->has_flag_ter_or_furn( "FIRE_CONTAINER", query ) ) {
                 const std::string prompt_msg =
                     _( "Are you sure you want to start fire here?  There's a much more appropriate spot adjacent." );
-                if( !ccb::legacy_frontends::menus::confirm_item_yn(
+                if( !ccb::sim::prompts::confirm_item_yn(
                         "iuse_actor::firestarter_adjacent_container", prompt_msg ) ) {
                     return start_type::NONE;
                 } else {
@@ -236,7 +236,7 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     if( !confirmed && has_unactivated_brazier ) {
         const std::string prompt_msg =
             _( "There's a brazier there but you haven't set it up to contain the fire.  Continue?" );
-        if( !ccb::legacy_frontends::menus::confirm_item_yn(
+        if( !ccb::sim::prompts::confirm_item_yn(
                 "iuse_actor::firestarter_unactivated_brazier", prompt_msg ) ) {
             return start_type::NONE;
         }
@@ -385,12 +385,13 @@ bool firestarter_actor::query_fire_choices( Character &who, const item &tool, ma
     }
     choices.fire_target = tool_activity_target::capture( here, here.get_abs( position ) );
     if( needs_tinder ) {
-        const item_location tinder = ccb::legacy_frontends::menus::prompt_item_pick_nearby(
-                                         who,
+        item_location tinder;
+        ccb::sim::prompts::prompt_item_pick_nearby_into(
+            who,
         []( const item_location & loc ) {
             return loc->has_flag( flag_TINDER );
         },
-        _( "Select tinder to use for lighting a fire" ), pickup_range );
+        _( "Select tinder to use for lighting a fire" ), pickup_range, tinder );
         if( !lifetime || !context || who.pos_abs() != origin || !tinder ||
             !choices.fire_target->matches( here ) ) {
             return false;

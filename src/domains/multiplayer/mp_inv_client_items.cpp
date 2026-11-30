@@ -47,7 +47,7 @@
 #include "item_source.h"
 #include "itype.h"
 #include "iuse.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "sim/prompts/dialogue_prompt_port.h"
 #include "magic.h"
 #include "martialarts.h"
@@ -128,7 +128,7 @@ static bool client_activate_item_impl( const item_location &source, std::string 
     if( wet ) {
         const std::string wet_msg =
             _( "This item is still wet and it will break if you turn it on.  Proceed?" );
-        if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 who, "mp_inventory_activity::activate_wet_item", wet_msg ) ) {
             return true;
         }
@@ -187,7 +187,7 @@ static bool client_activate_item_impl( const item_location &source, std::string 
     if( action == adjacent_tool_action::tree ) {
         const std::string warning = g->local_faction_action_warning( who );
         if( !warning.empty() ) {
-            if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                     who, "mp_inventory_activity::activate_tree_warning", warning ) ) {
                 return true;
             }

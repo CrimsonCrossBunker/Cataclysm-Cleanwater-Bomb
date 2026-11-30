@@ -1,4 +1,5 @@
 #include "activity_actor.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include <mounted_charge.h>
 #include <spell_casting_choice.h>
 #include <tool_activity_target.h>
@@ -16,7 +17,7 @@
 #include "charcoal_kiln.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "craft_command.h"
 #include "debug.h"
 #include "event.h"
@@ -212,7 +213,8 @@ bool target_practice_activity_actor::check_character( Character &who )
 
 bool target_practice_activity_actor::get_gun( Character &who )
 {
-    const item_location g = game_menus::inv::pick_target_practice_gun( who );
+    item_location g;
+    ccb::sim::prompts::inv_pick_target_practice_gun_into( who, g );
 
     // check if location is valid
     if( !g ) {
@@ -277,7 +279,7 @@ bool target_practice_activity_actor::check_character_and_gun( Character &who )
 
 bool target_practice_activity_actor::get_round_qty()
 {
-    const std::optional<int> choice = ccb::legacy_frontends::menus::prompt_item_int(
+    const std::optional<int> choice = ccb::sim::prompts::prompt_item_int(
             "p1_fish_target::round_qty", _( "How many rounds to fire?" ), 45, 0,
             _( "Enter the number of rounds (500 max):" ) );
     if( !choice ) {

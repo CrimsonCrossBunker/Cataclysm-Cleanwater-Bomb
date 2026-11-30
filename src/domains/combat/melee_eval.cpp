@@ -1,4 +1,5 @@
 #include "melee.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include "combat_internal.h"
 
@@ -354,7 +355,8 @@ void steal_from_npc( Character &actor, npc &target )
         return;
     }
 
-    item_location loc = game_menus::inv::steal( target );
+    item_location loc;
+    ccb::sim::prompts::inv_steal_into( target, loc );
     if( !loc ) {
         return;
     }

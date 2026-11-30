@@ -36,7 +36,7 @@
 #include "construction.h"
 #include "coordinates.h"
 #include "sim/prompts/iexamine_prompt_port.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -195,7 +195,7 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
                                _( "There's a vat of %s set to ferment there." ), input->tname() );
         if( remaining <= 0_turns ) {
             const std::string finish_prompt = compost ? _( "Finish fermenting?" ) : _( "Finish brewing?" );
-            if( ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            if( ccb::sim::prompts::confirm_actor_yn_or_decline(
                     who, "iexamine::ferment_finish", finish_prompt ) && still_there() ) {
                 submit_vessel_command( who, here, command );
             }
@@ -217,7 +217,7 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
             }
             if( compost && fermentation_vessel::gas_days_available( *input ) > 0 ) {
                 const std::string biogas_prompt = _( "Gather biogas?  Can't stop once releasing started." );
-                if( ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                if( ccb::sim::prompts::confirm_actor_yn_or_decline(
                         who, "iexamine::ferment_biogas", biogas_prompt ) && still_there() ) {
                     command.action = operation::gather_gas;
                     submit_vessel_command( who, here, command );
@@ -345,7 +345,7 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
             const std::string set_prompt = string_format(
                                                compost ? _( "Set %s in the tank?" ) : _( "Set %s in the vat?" ),
                                                names.front() );
-            if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                     who, "iexamine::ferment_set_input", set_prompt ) ) {
                 return;
             }
@@ -357,7 +357,7 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
     }
     const std::string start_prompt = compost ? _( "Start anaerobic digestion?" ) :
                                      _( "Start fermenting cycle?" );
-    command.start_after_deposit = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+    command.start_after_deposit = ccb::sim::prompts::confirm_actor_yn_or_decline(
                                       who, "iexamine::ferment_start_after_deposit", start_prompt );
     if( still_there() ) {
         submit_vessel_command( who, here, command );
@@ -474,7 +474,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
         } else if( !batch ) {
             const std::string fill_prompt = string_format(
                                                 _( "Fill the %1$s with %2$s?" ), name, item::nname( selected->first ) );
-            if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                     you, "iexamine::keg_fill", fill_prompt ) ) {
                 return;
             }

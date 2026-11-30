@@ -64,7 +64,7 @@
 #include "itype.h"
 #include "iuse.h"
 #include "sim/prompts/combat_prompt_port.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "level_cache.h"
 #include "magic.h"
 #include "magic_enchantment.h"
@@ -282,11 +282,16 @@ void action_haul()
             choice.action = "all";
             break;
         case 2: {
-            const drop_locations result = ccb::legacy_frontends::menus::prompt_haul_items(
-                                              player_character, player_character.pos_bub(),
-                                              player_character.inventory_state().haul_list,
-                                              _( "Select items to haul" ),
-                                              _( "To select items, type a number before selecting." ) );
+            const tripoint_bub_ms haul_pos = player_character.pos_bub();
+            drop_locations result;
+            ccb::sim::prompts::prompt_haul_items_into(
+                player_character, { haul_pos.x(), haul_pos.y(), haul_pos.z() },
+                player_character.inventory_state().haul_list,
+                _( "Select items to haul" ),
+                _( "To select items, type a number before selecting." ),
+            [&result]( const item_location & loc, const int qty ) {
+                result.emplace_back( loc, qty );
+            } );
             choice.action = "select";
             for( const drop_location &entry : result ) {
                 choice.items.push_back( { capture_item_source( player_character, entry.first ), entry.second } );

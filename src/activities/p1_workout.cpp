@@ -14,7 +14,7 @@
 #include "craft_command.h"
 #include "craft_result_state.h"
 #include "crafting.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "debug.h"
 #include "event.h"
 #include "field_type.h"
@@ -102,11 +102,11 @@ void workout_activity_actor::start( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    ccb::legacy_frontends::menus::item_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.desc_enabled = true;
-    cfg.desc = _( "Physical effort determines workout efficiency, but also rate of exhaustion." );
+    cfg.text = _( "Physical effort determines workout efficiency, but also rate of exhaustion." );
     cfg.title = _( "Choose training intensity:" );
-    const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
         {
             1, "light", pgettext( "training intensity", "Light" ), true, 'l',
             _( "Light exercise comparable in intensity to walking, but more focused and methodical." ), {}
@@ -124,10 +124,10 @@ void workout_activity_actor::start( player_activity &act, Character &who )
             _( "High intensity exercise with maximum effort and full power.  Exhausting in the long run." ), {}
         },
     };
-    const int intensity_choice = ccb::legacy_frontends::menus::choose_item_menu(
+    const int intensity_choice = ccb::sim::prompts::choose_item_menu(
                                      "p1_workout::intensity", cfg, options );
     switch( intensity_choice ) {
-        case ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL:
+        case ccb::sim::prompts::PROMPT_CANCEL:
             act.set_to_null();
             act_id = activity_id::NULL_ID();
             return;
@@ -149,7 +149,7 @@ void workout_activity_actor::start( player_activity &act, Character &who )
             intensity_modifier = 1;
             break;
     }
-    const int length = ccb::legacy_frontends::menus::prompt_item_query_int(
+    const int length = ccb::sim::prompts::prompt_item_query_int(
                            "p1_workout::start_duration", _( "Train for how long (minutes): " ),
                            false ).value_or( 0 );
     if( length > 0 ) {
@@ -233,18 +233,18 @@ bool workout_activity_actor::query_keep_training( player_activity &act, Characte
         return true;
     }
     int length = 0;
-    ccb::legacy_frontends::menus::item_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = _( "You have finished your training cycle, keep training?" );
-    cfg.desc = _( "You have finished your training cycle, keep training?" );
-    const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+    cfg.text = _( "You have finished your training cycle, keep training?" );
+    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
         { 1, "stop", _( "Stop training." ), true, 'S', {}, {} },
         { 2, "continue", _( "Continue training." ), true, 'c', {}, {} },
         { 3, "continue_always", _( "Continue training and don't ask again." ), true, 'C', {}, {} },
     };
-    const int keep_choice = ccb::legacy_frontends::menus::choose_item_menu(
+    const int keep_choice = ccb::sim::prompts::choose_item_menu(
                                 "p1_workout::keep_training", cfg, options );
     switch( keep_choice ) {
-        case ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL:
+        case ccb::sim::prompts::PROMPT_CANCEL:
         case 1:
             act_id = activity_id::NULL_ID();
             act.set_to_null();
@@ -257,7 +257,7 @@ bool workout_activity_actor::query_keep_training( player_activity &act, Characte
             return true;
         case 2:
         default:
-            length = ccb::legacy_frontends::menus::prompt_item_query_int(
+            length = ccb::sim::prompts::prompt_item_query_int(
                          "p1_workout::continue_duration", _( "Train for how long (minutes): " ),
                          false ).value_or( 0 );
             elapsed += act.moves_total - act.moves_left;

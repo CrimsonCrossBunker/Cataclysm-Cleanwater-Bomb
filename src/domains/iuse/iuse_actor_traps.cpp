@@ -38,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -282,7 +282,7 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
     bool bury = false;
     if( could_bury && has_shovel && is_diggable ) {
         const std::string bury_msg = bury_question.translated();
-        bury = ccb::legacy_frontends::menus::confirm_item_yn(
+        bury = ccb::sim::prompts::confirm_item_yn(
                    "iuse_actor::place_trap_bury", bury_msg );
     }
     const place_trap_actor::data &data = bury ? buried_data : unburied_data;

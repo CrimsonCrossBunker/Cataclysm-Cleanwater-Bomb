@@ -1,4 +1,5 @@
 #include "iuse_actor.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <cstdint>
 
@@ -38,7 +39,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -170,8 +171,8 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
                ccb::domains::items::made_of_any( itm,  materials ) && !itm.has_flag( flag_INTEGRATED );
     };
     // note: if !p.is_npc() then p is avatar.
-    item_location loc = game_menus::inv::titled_filter_menu(
-                            filter, *p, _( "Enhance which clothing?" ) );
+    item_location loc;
+    ccb::sim::prompts::inv_titled_filter_item_into( filter, *p, _( "Enhance which clothing?" ), -1, {}, loc );
     if( !loc ) {
         p->add_msg_if_player( m_info, _( "You don't have that item!" ) );
         return std::nullopt;
@@ -299,18 +300,18 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
         mod_entries.push_back( { index++, enab, std::move( prompt ), std::move( desc ) } );
     }
 
-    ccb::legacy_frontends::menus::item_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = _( "How do you want to modify it?" );
-    cfg.desc = cfg.title;
+    cfg.text = cfg.title;
     cfg.desc_enabled = true;
-    std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( mod_entries.size() );
     for( const sew_mod_entry &entry : mod_entries ) {
         options.push_back( {
             entry.index, std::to_string( entry.index ), entry.prompt, entry.enab, -1, entry.desc, {}
         } );
     }
-    const int choice = ccb::legacy_frontends::menus::choose_item_menu(
+    const int choice = ccb::sim::prompts::choose_item_menu(
                            "iuse_actor::sew_advanced", cfg, options );
 
     if( choice < 0 || choice >= static_cast<int>( clothing_mods.size() ) ||
@@ -324,7 +325,7 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
     // If the picked mod already exists, player wants to destroy it
     if( mod.has_own_flag( the_mod ) ) {
         const std::string prompt_msg = _( "Are you sure?  You will not gain any materials back." );
-        if( ccb::legacy_frontends::menus::confirm_item_yn(
+        if( ccb::sim::prompts::confirm_item_yn(
                 "iuse_actor::sew_advanced_destroy", prompt_msg ) ) {
             mod.unset_flag( the_mod );
         }

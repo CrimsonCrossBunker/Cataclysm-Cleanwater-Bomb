@@ -1,4 +1,5 @@
 #include "radio_car_control.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "talker.h"
 #include "dialogue.h"
 #include "iuse.h"
@@ -48,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -174,17 +175,17 @@ std::optional<int> iuse::view_recipes( Character *p, item *it, const tripoint_bu
 {
     p->mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
 
-    ccb::legacy_frontends::menus::item_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = _( "Recipe list:" );
-    cfg.desc = cfg.title;
+    cfg.text = cfg.title;
     const std::set<recipe_id> &saved = ccb::domains::items::get_saved_recipes( *(it) );
-    std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( saved.size() );
     int idx = 0;
     for( const recipe_id &rid : saved ) {
-        options.push_back( { idx++, rid.str(), rid->result_name( /* decorated = */ true ), true, 0, {}, {}, {} } );
+        options.push_back( { idx++, rid.str(), rid->result_name( /* decorated = */ true ), true, 0 } );
     }
-    ccb::legacy_frontends::menus::choose_item_menu( "iuse::view_recipes", cfg, options );
+    ccb::sim::prompts::choose_item_menu( "iuse::view_recipes", cfg, options );
     return std::nullopt;
 }
 
@@ -227,7 +228,8 @@ std::optional<int> iuse::ebooksave( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
     item_location ereader = item_location( *p, it );
-    const drop_locations to_scan = game_menus::inv::ebooksave( *p, ereader );
+    drop_locations to_scan;
+    ccb::sim::prompts::inv_ebooksave_into( *p, ereader, [&to_scan]( const item_location & loc, const int qty ) { to_scan.emplace_back( loc, qty ); } );
     if( to_scan.empty() ) {
         return std::nullopt;
     }
@@ -315,12 +317,12 @@ std::optional<int> iuse::binder_add_recipe( Character *p, item *binder, const tr
         p->add_msg_if_player( m_info, _( "You do not have any recipes you can copy." ) );
         return std::nullopt;
     }
-    ccb::legacy_frontends::menus::item_menu_config copy_cfg;
+    ccb::sim::prompts::PromptMenuConfig copy_cfg;
     copy_cfg.title = _( "Choose recipe to copy" );
-    copy_cfg.desc = copy_cfg.title;
+    copy_cfg.text = copy_cfg.title;
     copy_cfg.hilight_disabled = true;
     copy_cfg.desc_enabled = true;
-    std::vector<ccb::legacy_frontends::menus::item_menu_option> copy_options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> copy_options;
     copy_options.reserve( binder_opts.size() );
     for( size_t i = 0; i < binder_opts.size(); ++i ) {
         copy_options.push_back( {
@@ -330,11 +332,10 @@ std::optional<int> iuse::binder_add_recipe( Character *p, item *binder, const tr
             binder_opts[i].enabled,
             0,
             binder_opts[i].desc,
-            {},
             binder_opts[i].pages_str
         } );
     }
-    int selected_idx = ccb::legacy_frontends::menus::choose_item_menu(
+    int selected_idx = ccb::sim::prompts::choose_item_menu(
                            "iuse::binder_add_recipe", copy_cfg, copy_options );
     if( selected_idx < 0 || static_cast<size_t>( selected_idx ) >= recipes.size() ||
         !binder_opts[selected_idx].enabled ) {
@@ -379,17 +380,17 @@ std::optional<int> iuse::binder_manage_recipe( Character *p, item *binder,
         recipe_pages.push_back( string_format( n_gettext( "%1$d page", "%1$d pages", pages ), pages ) );
     }
 
-    ccb::legacy_frontends::menus::item_menu_config manage_cfg;
+    ccb::sim::prompts::PromptMenuConfig manage_cfg;
     manage_cfg.title = _( "Manage recipes" );
-    manage_cfg.desc = manage_cfg.title;
-    std::vector<ccb::legacy_frontends::menus::item_menu_option> manage_options;
+    manage_cfg.text = manage_cfg.title;
+    std::vector<ccb::sim::prompts::PromptMenuOption> manage_options;
     manage_options.reserve( recipes.size() );
     for( size_t i = 0; i < recipes.size(); ++i ) {
         manage_options.push_back( {
-            static_cast<int>( i ), recipes[i].str(), recipe_labels[i], true, ' ', {}, {}, recipe_pages[i]
+            static_cast<int>( i ), recipes[i].str(), recipe_labels[i], true, ' ', {}, recipe_pages[i]
         } );
     }
-    const int selected_idx = ccb::legacy_frontends::menus::choose_item_menu(
+    const int selected_idx = ccb::sim::prompts::choose_item_menu(
                                  "iuse::binder_manage_recipe", manage_cfg, manage_options );
 
     if( selected_idx < 0 || static_cast<size_t>( selected_idx ) >= recipes.size() ) {
@@ -398,7 +399,7 @@ std::optional<int> iuse::binder_manage_recipe( Character *p, item *binder,
     const recipe_id &rec = recipes[selected_idx];
     const std::string remove_prompt = string_format( _( "Remove the recipe for %1$s?" ),
         rec->result_name() );
-    if( !ccb::legacy_frontends::menus::confirm_item_yn(
+    if( !ccb::sim::prompts::confirm_item_yn(
             "iuse::binder_remove_recipe", remove_prompt ) ) {
         return std::nullopt;
     }

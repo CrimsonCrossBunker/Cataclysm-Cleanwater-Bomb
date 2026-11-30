@@ -1,4 +1,5 @@
 #include "npc_internal.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -235,14 +236,14 @@ void npc::do_npc_read( bool ebook )
     item_location ereader;
 
     if( !ebook ) {
-        book = game_menus::inv::read( *this );
+        ccb::sim::prompts::inv_read_into( *this, book );
     } else {
-        ereader = game_menus::inv::ereader_to_use( *this );
+        ccb::sim::prompts::inv_ereader_to_use_into( *this, ereader );
         if( !ereader ) {
             add_msg( _( "Never mind." ) );
             return;
         }
-        book = game_menus::inv::ebookread( *this, ereader );
+        ccb::sim::prompts::inv_ebookread_into( *this, ereader, book );
     }
 
     if( !book ) {

@@ -1,4 +1,5 @@
 #include "activities/repair_item_activity.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <utility>
 
@@ -252,7 +253,8 @@ void repair_item_activity_actor::finish( player_activity &act, Character &who )
 
     // target selection and validation.
     while( fix_loc == item_location::nowhere ) {
-        item_location item_loc = game_menus::inv::repair( who, actor, main_tool );
+        item_location item_loc;
+        ccb::sim::prompts::inv_repair_into( who, actor, main_tool, item_loc );
 
         if( item_loc == item_location::nowhere ) {
             who.add_msg_if_player( m_info, _( "Never mind." ) );

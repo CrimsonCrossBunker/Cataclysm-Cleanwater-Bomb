@@ -48,7 +48,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -469,12 +469,14 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
                ( ( soft_items && ccb::domains::items::is_soft( *(location) ) ) || ( hard_items && !ccb::domains::items::is_soft( *(location) ) ) );
     };
     auto make_raw_stats = [available_water,
-                           available_cleanser]( const std::vector<std::pair<item_location, int>> &locs
+                           available_cleanser]( const std::vector<ccb::sim::prompts::SelectedItemLocationRef> &locs
     ) -> std::vector<std::pair<std::string, std::string>> {
         units::volume total_volume = 0_ml;
-        for( const auto &pair : locs )
+        for( const ccb::sim::prompts::SelectedItemLocationRef &entry : locs )
         {
-            total_volume += pair.first->volume( false, true, pair.second );
+            if( entry.loc != nullptr ) {
+                total_volume += ( *entry.loc )->volume( false, true, entry.count );
+            }
         }
         washing_requirements required = washing_requirements_for_volume( total_volume );
         const std::string time = colorize( to_string( time_duration::from_moves( required.time ), true ),
@@ -486,9 +488,9 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
             }
             return string_format( "%3d", val );
         };
-        const std::string water = ccb::legacy_frontends::menus::format_item_stat_ratio(
+        const std::string water = ccb::sim::prompts::format_item_stat_ratio(
                                       required.water, available_water, to_string );
-        const std::string cleanser = ccb::legacy_frontends::menus::format_item_stat_ratio(
+        const std::string cleanser = ccb::sim::prompts::format_item_stat_ratio(
                                          required.cleanser, available_cleanser, to_string );
         return {
             { _( "Water" ), water },
@@ -496,10 +498,14 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
             { _( "Estimated time" ), time }
         };
     };
-    const drop_locations to_clean = ccb::legacy_frontends::menus::prompt_item_multiselect_nearby(
-                                        *p, filter, make_raw_stats, _( "ITEMS TO CLEAN" ), _( "Multiclean" ),
-                                        _( "To clean x items, type a number before selecting." ),
-                                        "iuse::clean_nothing", _( "You have nothing to clean." ), pickup_range );
+    drop_locations to_clean;
+    ccb::sim::prompts::prompt_item_multiselect_nearby_into(
+        *p, filter, make_raw_stats, _( "ITEMS TO CLEAN" ), _( "Multiclean" ),
+        _( "To clean x items, type a number before selecting." ),
+        "iuse::clean_nothing", _( "You have nothing to clean." ), pickup_range,
+    [&to_clean]( const item_location & loc, const int qty ) {
+        to_clean.emplace_back( loc, qty );
+    } );
     if( to_clean.empty() ) {
         return std::nullopt;
     }

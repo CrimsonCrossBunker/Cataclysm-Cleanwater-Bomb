@@ -8,7 +8,7 @@
 #include "butchery_requirements.h"
 #include "character_action_guard.h"
 #include "character_id.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "craft_command.h"
 #include "debug.h"
 #include "enums.h"
@@ -157,7 +157,7 @@ bool pulp_activity_actor::can_pulp( item &corpse, Character &you )
         }
         const std::string prompt_msg =
             _( "Pulping one or more corpses in this pile would take too much time.  Continue?" );
-        if( ccb::legacy_frontends::menus::confirm_actor_item_yn(
+        if( ccb::sim::prompts::confirm_actor_item_yn(
                 you, "p2_butcher_pulp::can_pulp", prompt_msg ) ) {
             too_long_to_pulp = true;
         } else {

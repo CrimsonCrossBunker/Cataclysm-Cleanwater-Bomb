@@ -1,4 +1,5 @@
 #include "character_attire.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <body_part_set.h>
 #include <bodypart.h>
@@ -2944,5 +2945,5 @@ std::vector<item_pocket *> outfit::grab_drop_pockets( const bodypart_id &bp )
 
 void outfit::organize_items_menu( Character &guy )
 {
-    pocket_management_menu( _( "Inventory Organization" ), top_items_loc( guy ) );
+    ccb::sim::prompts::pocket_management_menu( _( "Inventory Organization" ), top_items_loc( guy ) );
 }

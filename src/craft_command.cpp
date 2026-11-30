@@ -34,7 +34,7 @@
 #include "itype.h"
 #include "json.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "line.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -341,7 +341,7 @@ bool craft_command::prepare_owned_start()
         allow_nonempty = true;
     }
     if( const char *warning = spoilage_warning( preview ) ) {
-        if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 *crafter, "craft_command::spoilage", warning ) ) {
             return false;
         }
@@ -1306,7 +1306,7 @@ item craft_command::create_in_progress_craft()
     }
     if( const char *warning = spoilage_warning( preview ) ) {
         if( placement ? !allow_spoilage : crafter->capabilities().requires_prompts &&
-            !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 *crafter, "craft_command::spoilage_after", warning ) ) {
             return item();
         }

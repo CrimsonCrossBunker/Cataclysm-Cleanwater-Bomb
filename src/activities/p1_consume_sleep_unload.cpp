@@ -1,4 +1,5 @@
 #include "activity_actor.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include <item_source.h>
 #include <item_unload.h>
 #include <mp_firearm.h>
@@ -18,7 +19,7 @@
 #include "smoking_rack.h"
 #include "contents_change_handler.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "creature.h"
 #include "enums.h"
 #include "event.h"
@@ -183,8 +184,9 @@ void consume_activity_actor::finish( player_activity &act, Character &who )
     }
     if( !avatar_action::eat_here( who ) && reprompt ) {
         uistate.open_menu = []() {
-            avatar_action::eat_or_use( get_avatar(),
-                                       game_menus::inv::consume( uistate.consume_uistate.consume_menu_comestype ) );
+            item_location consume_loc;
+            ccb::sim::prompts::inv_consume_into( uistate.consume_uistate.consume_menu_comestype, nullptr, consume_loc );
+            avatar_action::eat_or_use( get_avatar(), consume_loc );
         };
     }
 }
@@ -322,18 +324,18 @@ void try_sleep_activity_actor::query_keep_trying( player_activity &act, Characte
         return;
     }
 
-    ccb::legacy_frontends::menus::item_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = _( "You have trouble sleeping, keep trying?" );
-    cfg.desc = _( "You have trouble sleeping, keep trying?" );
-    const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+    cfg.text = _( "You have trouble sleeping, keep trying?" );
+    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
         { 1, "stop", _( "Stop trying to fall asleep and get up." ), true, 'S', {}, {} },
         { 2, "continue", _( "Continue trying to fall asleep." ), true, 'c', {}, {} },
         { 3, "continue_always", _( "Continue trying to fall asleep and don't ask again." ), true, 'C', {}, {} },
     };
-    const int sleep_choice = ccb::legacy_frontends::menus::choose_item_menu(
+    const int sleep_choice = ccb::sim::prompts::choose_item_menu(
                                  "p1_consume_sleep_unload::keep_trying_sleep", cfg, options );
     switch( sleep_choice ) {
-        case ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL:
+        case ccb::sim::prompts::PROMPT_CANCEL:
         case 1:
             act.set_to_null();
             who.set_movement_mode( move_mode_walk );

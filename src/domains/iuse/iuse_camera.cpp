@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -494,16 +494,16 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
 
     const bool has_photos = edevice_photos != nullptr;
     const std::string view_label = has_photos ? _( "View photos" ) : _( "No photos in memory" );
-    ccb::legacy_frontends::menus::item_menu_config cam_cfg;
+    ccb::sim::prompts::PromptMenuConfig cam_cfg;
     cam_cfg.title = _( "What to do with camera?" );
-    cam_cfg.desc = cam_cfg.title;
-    const std::vector<ccb::legacy_frontends::menus::item_menu_option> cam_options = {
-        { c_shot, "take_photo", _( "Take a photo" ), true, 't', {}, {}, {} },
-        { c_view, "view_photos", view_label, has_photos, 'v', {}, {}, {} },
+    cam_cfg.text = cam_cfg.title;
+    const std::vector<ccb::sim::prompts::PromptMenuOption> cam_options = {
+        { c_shot, "take_photo", _( "Take a photo" ), true, 't' },
+        { c_view, "view_photos", view_label, has_photos, 'v' },
     };
-    int choice = ccb::legacy_frontends::menus::choose_item_menu( "iuse::camera", cam_cfg, cam_options );
+    int choice = ccb::sim::prompts::choose_item_menu( "iuse::camera", cam_cfg, cam_options );
     if( choice != c_shot && !( choice == c_view && has_photos ) ) {
-        choice = ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL;
+        choice = ccb::sim::prompts::PROMPT_CANCEL;
     }
 
     if( choice < 0 ) {

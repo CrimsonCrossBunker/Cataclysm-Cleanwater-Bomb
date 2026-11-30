@@ -1,4 +1,5 @@
 #include "activity_actor.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "activity_actor_definitions.h"
 
 #include <list>
@@ -258,8 +259,9 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
 
     if( !owned && who.capabilities().requires_prompts && patient->capabilities().requires_prompts ) {
         uistate.open_menu = []() {
-            avatar_action::eat_or_use( get_avatar(),
-                                       game_menus::inv::consume( uistate.consume_uistate.consume_menu_comestype ) );
+            item_location consume_loc;
+            ccb::sim::prompts::inv_consume_into( uistate.consume_uistate.consume_menu_comestype, nullptr, consume_loc );
+            avatar_action::eat_or_use( get_avatar(), consume_loc );
         };
     }
 }

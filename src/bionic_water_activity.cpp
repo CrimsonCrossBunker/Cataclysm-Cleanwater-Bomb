@@ -15,7 +15,7 @@
 #include "item_uid.h"
 #include "item_unload.h"
 #include "json.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "map.h"
 #include "map_selector.h"
 #include "player_activity.h"
@@ -68,7 +68,7 @@ std::optional<item_source> query_bionic_water_source( Character &who )
     }
     for( const item_source &source : sources ) {
         item_location target = resolve_bionic_water_source( who, source );
-        if( target && ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+        if( target && ccb::sim::prompts::confirm_actor_yn_or_decline(
                 who, "bionic_water_activity::extract",
                 string_format( _( "Extract water from the %s" ),
                                colorize( target->tname(), ccb::domains::items::color_in_inventory( *(target) ) ) ) ) ) {

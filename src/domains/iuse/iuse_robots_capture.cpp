@@ -48,7 +48,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -177,6 +177,11 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
         _( "Set friendly robots to passive mode" ),
         _( "Set friendly robots to combat mode" )
     };
+    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
+        { 0, "iff_override", rc_opts[0], true, -1 },
+        { 1, "passive", rc_opts[1], true, -1 },
+        { 2, "combat", rc_opts[2], true, -1 },
+    };
     if( isComputer ) {
         if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
             p->add_msg_if_player( _( "The %s's batteries are dead." ), it->tname() );
@@ -207,24 +212,14 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
             return std::nullopt;
         }
 
-        const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
-            { 0, "iff_override", rc_opts[0], true, -1, {}, {}, {} },
-            { 1, "passive", rc_opts[1], true, -1, {}, {}, {} },
-            { 2, "combat", rc_opts[2], true, -1, {}, {}, {} },
-        };
-        choice = ccb::legacy_frontends::menus::choose_item_menu(
+        choice = ccb::sim::prompts::choose_item_menu(
                      "iuse::robotcontrol_computer", _( "Welcome to hackPRO!" ), options, true );
     } else {
         if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
             p->add_msg_if_player( _( "The %s lacks charge to function." ), it->tname() );
             return std::nullopt;
         }
-        const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
-            { 0, "iff_override", rc_opts[0], true, -1, {}, {}, {} },
-            { 1, "passive", rc_opts[1], true, -1, {}, {}, {} },
-            { 2, "combat", rc_opts[2], true, -1, {}, {}, {} },
-        };
-        choice = ccb::legacy_frontends::menus::choose_item_menu(
+        choice = ccb::sim::prompts::choose_item_menu(
                      "iuse::robotcontrol_magic", _( "You prepare to manipulate nearby robots!" ),
                      options, true );
     }
@@ -237,14 +232,8 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
             for( const monster &candidate : g->all_monsters() ) {
                 if( robotcontrol_can_target( *p, candidate ) ) {
                     mons.push_back( g->shared_from( candidate ) );
-                    tripoint_bub_ms seen_loc;
                     // Show locations of seen robots, center on player if robot is not seen
-                    if( p->sees( here, candidate ) ) {
-                        seen_loc = candidate.pos_bub();
-                    } else {
-                        seen_loc = p->pos_bub();
-                    }
-                    locations.push_back( seen_loc );
+                    locations.push_back( p->sees( here, candidate ) ? candidate.pos_bub() : p->pos_bub() );
                 }
             }
             if( mons.empty() ) {
@@ -256,9 +245,14 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
             for( const shared_ptr_fast<monster> &m : mons ) {
                 mon_names.push_back( m->name() );
             }
-            const int picked_idx = ccb::legacy_frontends::menus::choose_item_at_points(
+            std::vector<ccb::protocol::world_coord> loc_coords;
+            loc_coords.reserve( locations.size() );
+            for( const tripoint_bub_ms &pt : locations ) {
+                loc_coords.push_back( { pt.x(), pt.y(), pt.z() } );
+            }
+            const int picked_idx = ccb::sim::prompts::choose_item_at_points(
                                        "iuse::robotcontrol_pick_robot",
-                                       _( "Choose an endpoint to hack." ), mon_names, locations );
+                                       _( "Choose an endpoint to hack." ), mon_names, loc_coords );
             if( picked_idx < 0 || static_cast<size_t>( picked_idx ) >= mons.size() ) {
                 p->add_msg_if_player( m_info, _( "Never mind" ) );
                 return 1;

@@ -21,7 +21,7 @@
 #include "itype.h"
 #include "json.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "line.h"
 #include "map.h"
 #include "player_activity.h"
@@ -490,7 +490,7 @@ void remote_vehicle_activity_actor::run_local( Character &who )
     if( security_roll ) {
         const character_action_guard lifetime( who );
         const auto generation = who.mind().activity.identity_generation();
-        const bool consent = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+        const bool consent = ccb::sim::prompts::confirm_actor_yn_or_decline(
                                  who, "remote_vehicle_activity::security_async",
                                  _( "Try to hack this car's security system?" ) );
         if( lifetime && who.mind().activity.identity_generation() == generation &&
@@ -622,7 +622,7 @@ std::optional<int> begin_remote_vehicle_access( Character &who, item &controller
         }
         bool granted = scanned.authorized;
         if( scanned.roll ) {
-            const bool consent = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            const bool consent = ccb::sim::prompts::confirm_actor_yn_or_decline(
                                      who, "remote_vehicle_activity::security_async",
                                      _( "Try to hack this car's security system?" ) );
             if( !lifetime ) {

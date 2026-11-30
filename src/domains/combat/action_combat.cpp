@@ -2,6 +2,7 @@
 
 
 #include "combat_internal.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <coordinates.h>
 #include <creature.h>
@@ -164,7 +165,9 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 
         case ACTION_EAT:
             if( !avatar_action::eat_here( player_character ) ) {
-                avatar_action::eat_or_use( player_character, game_menus::inv::consume() );
+                item_location eat_loc;
+                ccb::sim::prompts::inv_consume_into( {}, nullptr, eat_loc );
+                avatar_action::eat_or_use( player_character, eat_loc );
             }
             break;
 
@@ -174,7 +177,8 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
             break;
 
         case ACTION_WIELD: {
-            item_location loc = game_menus::inv::wield();
+            item_location loc;
+            ccb::sim::prompts::inv_wield_into( loc );
             if( loc ) {
 #ifdef MP_ENABLED
                 if( cata_mp::is_client_mode() ) {
@@ -393,7 +397,7 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
             break;
 
         case ACTION_SORT_ARMOR:
-            player_character.inventory_state().worn.sort_armor( player_character );
+            ccb::sim::prompts::sort_armor_ui( player_character );
             break;
 
         case ACTION_WAIT:

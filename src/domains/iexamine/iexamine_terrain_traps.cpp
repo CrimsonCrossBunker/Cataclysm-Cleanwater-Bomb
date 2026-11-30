@@ -1,4 +1,5 @@
 #include <cata_scope_helpers.h>
+#include "sim/prompts/inventory_prompt_port.h"
 #include <item_uid.h>
 #include <ret_val.h>
 #include <safe_reference.h>
@@ -167,11 +168,12 @@ void iexamine::pit( Character &you, const tripoint_bub_ms &examp )
                                       here.get_abs( examp ), here.ter( examp ).id(), std::nullopt };
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
-    const item_location plank = game_menus::inv::titled_filter_menu(
+    item_location plank;
+    ccb::sim::prompts::inv_titled_filter_loc_into(
     [&]( const item_location & loc ) {
         return lifetime && context && can_use_pit_plank( you, here, loc );
     }, you, _( "Use which plank to cover the pit?" ), pickup_range,
-    _( "You have no usable plank nearby." ) );
+    _( "You have no usable plank nearby." ), plank );
     if( lifetime && context && plank && you.pos_abs() == choice.origin ) {
         choice.plank = capture_item_source( you, plank );
         submit_terrain_examine( you, here, choice );

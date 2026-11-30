@@ -17,7 +17,7 @@
 #include "charcoal_kiln.h"
 #include "smoking_rack.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "craft_command.h"
 #include "debug.h"
 #include "event.h"
@@ -287,14 +287,14 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
         // remote operation opening a menu on the host.
         reload_ret = 2;
     } else {
-        ccb::legacy_frontends::menus::item_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.title = prompt_text;
-        cfg.desc = prompt_text;
-        const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+        cfg.text = prompt_text;
+        const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
             { 1, "wield", wield_label, wield_check, 'w', {}, {} },
             { 2, "drop", drop_label, true, 'd', {}, {} },
         };
-        const int chosen = ccb::legacy_frontends::menus::choose_item_menu(
+        const int chosen = ccb::sim::prompts::choose_item_menu(
                                "p1_reload::overflow", cfg, options );
         reload_ret = ( chosen == 1 && wield_check ) ? 1 : 2;
     }

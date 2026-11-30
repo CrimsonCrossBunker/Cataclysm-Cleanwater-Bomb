@@ -74,7 +74,7 @@
 #include "item_unload.h"
 #include "itype.h"
 #include "sim/prompts/iexamine_prompt_port.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "tool_activity_target.h"
 #include "terrain_examine.h"
 #include "iuse.h"
@@ -263,7 +263,7 @@ static void examine_stook( Character &who, const tripoint_bub_ms &tile, stook::o
     const auto context = here.get_context_reference();
     if( action == stook::operation::stand ) {
         const std::string prompt_msg = _( "Stand the grain up to dry?" );
-        if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 who, "iexamine::stook_stand", prompt_msg ) ) {
             return;
         }

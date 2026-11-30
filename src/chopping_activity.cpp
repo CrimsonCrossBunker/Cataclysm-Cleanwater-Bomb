@@ -1,4 +1,5 @@
 #include "chopping_activity.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "mp_client_conn.h"
 
 #include <algorithm>
@@ -394,9 +395,10 @@ bool query_lumber_choices( Character &who, item_activation_choices &choices )
         }
     }
     if( !selected ) {
-        selected = game_menus::inv::titled_filter_menu( []( const item & value ) {
+        selected = item_location();
+        ccb::sim::prompts::inv_titled_filter_item_into( []( const item & value ) {
             return value.typeId() == itype_id( "log" );
-        }, who, _( "Cut up what?" ) );
+        }, who, _( "Cut up what?" ), -1, {}, selected );
     }
     if( !lifetime || !context || !available_log( who, selected ) ||
         !query_consumption_ownership( *selected, who ) || !lifetime || !context ||

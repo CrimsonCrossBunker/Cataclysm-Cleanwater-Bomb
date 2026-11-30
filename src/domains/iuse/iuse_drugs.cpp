@@ -48,7 +48,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -247,7 +247,7 @@ std::optional<int> iuse::mycus( Character *person, item *food, const tripoint_bu
 std::optional<int> iuse::sewage( Character *p, item *, const tripoint_bub_ms & )
 {
     const std::string prompt_msg = _( "Are you sure you want to drink… this?" );
-    if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+    if( !ccb::sim::prompts::confirm_actor_item_yn(
             *p, "iuse::sewage", prompt_msg ) ) {
         return std::nullopt;
     }
@@ -480,13 +480,13 @@ std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & 
     // TODO: Add more effects?
     if( it->made_of( phase_id::LIQUID ) ) {
         const std::string prompt_msg = _( "This looks unhealthy, sure you want to drink it?" );
-        if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+        if( !ccb::sim::prompts::confirm_actor_item_yn(
                 *p, "iuse::blech_drink", prompt_msg ) ) {
             return std::nullopt;
         }
     } else { //Assume that if a blech consumable isn't a drink, it will be eaten.
         const std::string prompt_msg = _( "This looks unhealthy, sure you want to eat it?" );
-        if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+        if( !ccb::sim::prompts::confirm_actor_item_yn(
                 *p, "iuse::blech_eat", prompt_msg ) ) {
             return std::nullopt;
         }
@@ -527,13 +527,13 @@ std::optional<int> iuse::blech_because_unclean( Character *p, item *it, const tr
         }
         if( it->made_of( phase_id::LIQUID ) ) {
             const std::string prompt_msg = _( "This looks unclean; are you sure you want to drink it?" );
-            if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+            if( !ccb::sim::prompts::confirm_actor_item_yn(
                     *p, "iuse::blech_unclean_drink", prompt_msg ) ) {
                 return std::nullopt;
             }
         } else { //Assume that if a blech consumable isn't a drink, it will be eaten.
             const std::string prompt_msg = _( "This looks unclean; are you sure you want to eat it?" );
-            if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+            if( !ccb::sim::prompts::confirm_actor_item_yn(
                     *p, "iuse::blech_unclean_eat", prompt_msg ) ) {
                 return std::nullopt;
             }
@@ -590,12 +590,12 @@ std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bu
         return std::nullopt;
     }
 
-    std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( valid_names.size() );
     for( size_t i = 0; i < valid_names.size(); ++i ) {
-        options.push_back( { static_cast<int>( i ), valid[i].str(), valid_names[i], true, -1, {}, {}, {} } );
+        options.push_back( { static_cast<int>( i ), valid[i].str(), valid_names[i], true, -1 } );
     }
-    const int mutation_index = ccb::legacy_frontends::menus::choose_item_menu(
+    const int mutation_index = ccb::sim::prompts::choose_item_menu(
                                    "iuse::purify_smart", _( "Choose a mutation to purify: " ), options, true );
     // Because valid_names doesn't start with a space,
     // include one here to prettify the output

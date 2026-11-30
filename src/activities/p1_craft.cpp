@@ -9,7 +9,7 @@
 #include <vector>
 #include "activity_actor_definitions.h"
 #include "calendar.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "craft_command.h"
 #include "crafting.h"
 #include "debug.h"
@@ -571,7 +571,7 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
         if( rec.is_practice() && !is_long && ccb::domains::items::get_making_batch_size( craft ) == 1 ) {
             if( crafter.capabilities().requires_prompts ) {
                 const std::string prompt_msg = _( "Keep practicing until proficiency increases?" );
-                if( ccb::legacy_frontends::menus::confirm_item_yn(
+                if( ccb::sim::prompts::confirm_item_yn(
                         "p1_craft::keep_practicing", prompt_msg ) ) {
                     is_long = true;
                     *( crafter.inventory_state().last_craft ) = craft_command( &ccb::domains::items::get_making( craft ), 1, is_long, &crafter, location );
@@ -596,7 +596,7 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
                 return;
             } else if( crafter.capabilities().requires_prompts ) {
                 const std::string prompt_msg = _( "Your proficiency has increased.  Stop practicing?" );
-                if( ccb::legacy_frontends::menus::confirm_item_yn(
+                if( ccb::sim::prompts::confirm_item_yn(
                         "p1_craft::stop_practicing", prompt_msg ) ) {
                     crafter.cancel_activity();
                     return;

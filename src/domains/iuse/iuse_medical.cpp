@@ -48,7 +48,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -429,7 +429,7 @@ std::optional<int> iuse::poison( Character *p, item *it, const tripoint_bub_ms &
             return std::nullopt;
         }
         const std::string prompt_msg = _( "Are you sure you want to eat this?  It looks poisonous…" );
-        if( !ccb::legacy_frontends::menus::confirm_item_yn( "iuse::poison", prompt_msg ) ) {
+        if( !ccb::sim::prompts::confirm_item_yn( "iuse::poison", prompt_msg ) ) {
             return std::nullopt;
         }
     }
@@ -526,7 +526,7 @@ std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_
     bool vampire = false;
     units::temperature blood_temp = units::from_kelvin( -1.0f ); //kelvins
     const std::string draw_prompt = _( "Draw your own blood?" );
-    if( ccb::legacy_frontends::menus::confirm_item_yn(
+    if( ccb::sim::prompts::confirm_item_yn(
             "iuse::vacutainer_draw_blood", draw_prompt ) ) {
         p->add_msg_if_player( m_info, _( "You drew your own blood…" ) );
         drew_blood = true;

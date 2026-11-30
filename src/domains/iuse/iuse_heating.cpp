@@ -48,7 +48,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -168,7 +168,7 @@ std::optional<int> iuse::heat_food( Character *p, item *it, const tripoint_bub_m
     } else if( ccb::domains::character::has_active_bionic( *(p),  bio_tools ) && p->get_power_level() > 10_kJ ) {
         const std::string prompt_msg =
             _( "There is no fire around; use your integrated toolset instead?" );
-        if( ccb::legacy_frontends::menus::confirm_item_yn(
+        if( ccb::sim::prompts::confirm_item_yn(
                 "iuse::heat_food_bionic", prompt_msg ) ) {
             if( heat_solid_items( p, it, p->pos_bub() ) ) {
                 ccb::domains::character::mod_power_level( *(p),  -10_kJ );
@@ -283,18 +283,18 @@ static std::optional<std::pair<tripoint_bub_ms, itype_id>> appliance_heater_sele
                     p->add_msg_if_player( m_info, _( "The appliance doesn't have enough power." ) );
                     return std::nullopt;
                 }
-                ccb::legacy_frontends::menus::item_menu_config cfg;
+                ccb::sim::prompts::PromptMenuConfig cfg;
                 cfg.title = _( "Select a built-in heater." );
                 cfg.initial_selected = static_cast<int>( std::distance( available.begin(), first_available ) );
-                std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+                std::vector<ccb::sim::prompts::PromptMenuOption> options;
                 options.reserve( pseudo_tools.size() );
                 for( const auto &[n, i] : pseudo_tools ) {
                     options.push_back( { n, std::to_string( n ), i->nname( 1 ), available[n], -1, {}, {} } );
                 }
-                int ret = ccb::legacy_frontends::menus::choose_item_menu(
+                int ret = ccb::sim::prompts::choose_item_menu(
                               "iuse::mounted_heating", cfg, options );
                 if( ret >= 0 && ( static_cast<size_t>( ret ) >= pseudo_tools.size() || !available[ret] ) ) {
-                    ret = ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL;
+                    ret = ccb::sim::prompts::PROMPT_CANCEL;
                 }
                 if( ret < 0 || static_cast<size_t>( ret ) >= pseudo_tools.size() ) {
                     p->add_msg_if_player( m_info, _( "You haven't selected any heater." ) );
@@ -447,24 +447,28 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
                      ( solid_items && !location->made_of_from_type( phase_id::LIQUID ) ) );
         };
         auto make_raw_stats = [available_volume,
-                               heater_data]( const std::vector<std::pair<item_location, int>> &locs
+                               heater_data]( const std::vector<ccb::sim::prompts::SelectedItemLocationRef> &locs
         ) -> std::vector<std::pair<std::string, std::string>> {
             units::volume used_volume = 0_ml;
             units::mass frozen_weight = 0_gram;
             units::mass not_frozen_weight = 0_gram;
-            for( const auto &pair : locs )
+            for( const ccb::sim::prompts::SelectedItemLocationRef &entry : locs )
             {
-                used_volume +=  pair.first->volume( false, true, pair.second );
+                if( entry.loc == nullptr ) {
+                    continue;
+                }
+                const item_location &loc = *entry.loc;
+                used_volume +=  loc->volume( false, true, entry.count );
                 units::mass item_weight = 0_gram;
-                if( pair.first->count_by_charges() ) {
-                    const int charges_in_item = pair.first->charges;
+                if( loc->count_by_charges() ) {
+                    const int charges_in_item = loc->charges;
                     if( charges_in_item > 0 ) {
-                        item_weight = pair.first->weight( false, false ) / charges_in_item * pair.second;
+                        item_weight = loc->weight( false, false ) / charges_in_item * entry.count;
                     }
                 } else {
-                    item_weight = pair.first->weight( false, false ) * pair.second;
+                    item_weight = loc->weight( false, false ) * entry.count;
                 }
-                if( pair.first->has_own_flag( flag_FROZEN ) && !pair.first->has_own_flag( flag_EATEN_COLD ) ) {
+                if( loc->has_own_flag( flag_FROZEN ) && !loc->has_own_flag( flag_EATEN_COLD ) ) {
                     frozen_weight += item_weight;
                 } else {
                     not_frozen_weight += item_weight;
@@ -481,9 +485,9 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
                 }
                 return string_format( "%3d", val );
             };
-            const std::string volume = ccb::legacy_frontends::menus::format_item_stat_ratio(
+            const std::string volume = ccb::sim::prompts::format_item_stat_ratio(
                                            used_volume.value(), available_volume.value(), to_string );
-            const std::string ammo = ccb::legacy_frontends::menus::format_item_stat_ratio(
+            const std::string ammo = ccb::sim::prompts::format_item_stat_ratio(
                                          required.ammo * heater_data.heating_effect, heater_data.available_heater, to_string );
             return {
                 { _( "Container" ), volume },
@@ -491,10 +495,13 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
                 { _( "Estimated time" ), time }
             };
         };
-        to_heat = ccb::legacy_frontends::menus::prompt_item_multiselect_nearby(
-                      *p, filter, make_raw_stats, _( "ITEMS TO HEAT" ), _( "Heat menu" ),
-                      _( "To heat x items, type a number before selecting." ),
-                      "iuse::heat_nothing", _( "You have nothing to heat." ), pickup_range );
+        ccb::sim::prompts::prompt_item_multiselect_nearby_into(
+            *p, filter, make_raw_stats, _( "ITEMS TO HEAT" ), _( "Heat menu" ),
+            _( "To heat x items, type a number before selecting." ),
+            "iuse::heat_nothing", _( "You have nothing to heat." ), pickup_range,
+        [&to_heat]( const item_location & loc, const int qty ) {
+            to_heat.emplace_back( loc, qty );
+        } );
         if( to_heat.empty() ) {
             return {};
         }

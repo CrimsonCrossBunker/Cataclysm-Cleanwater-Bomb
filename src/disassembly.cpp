@@ -16,7 +16,7 @@
 #include "item_location.h"
 #include "json.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "map.h"
 #include "mp_gamestate.h"
 #include "options.h"
@@ -162,19 +162,19 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
         target->count_by_charges() ? target->charges : 1 );
     const bool player = who.capabilities().requires_prompts;
     if( target->is_favorite && ( !player ||
-                                 !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                                 !ccb::sim::prompts::confirm_actor_yn_or_decline(
                                      who, "disassembly::favorite",
                                      _( "You're going to disassemble favorited item.\nAre you sure?" ) ) ) ) {
         return std::nullopt;
     }
     if( who.is_worn( *target ) && ( !player ||
-                                    !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                                    !ccb::sim::prompts::confirm_actor_yn_or_decline(
                                         who, "disassembly::worn",
                                         _( "You're going to disassemble worn item.\nAre you sure?" ) ) ) ) {
         return std::nullopt;
     }
     if( !target->is_owned_by( who, true ) && ( !player ||
-            !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 who, "disassembly::theft",
                 string_format( _( "Disassembling the %s may anger the people who own it, continue?" ),
                                target->tname() ) ) ) ) {
@@ -194,7 +194,7 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
             ccb::domains::character::can_decomp_learn( who,  rec ) ) {
             list += _( "You feel you may be able to understand this object's construction.\n" );
         }
-        if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 who, "disassembly::confirm",
                 string_format( _( "Disassembling the %s may yield:\n%s\nReally disassemble?" ),
                                target->tname(), list ) ) ) {

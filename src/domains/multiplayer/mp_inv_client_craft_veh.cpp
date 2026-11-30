@@ -45,7 +45,7 @@
 #include "item_disposition.h"
 #include "item_repair.h"
 #include "item_source.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "sim/prompts/dialogue_prompt_port.h"
 #include "sim/prompts/prompt_port_registry.h"
 #include "martialarts.h"
@@ -142,7 +142,7 @@ void client_resume_craft( const item_location &source )
             return;
         }
         if( who.is_armed() ) {
-            const bool proceed = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            const bool proceed = ccb::sim::prompts::confirm_actor_yn_or_decline(
                                      who, "mp_inventory_activity::resume_craft_wield",
                                      string_format( _( "Wield the %s and start working?" ), source->tname() ) );
             if( !proceed ) {
@@ -269,7 +269,7 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
         return actor && context && vehicle_ref && who.pos_abs() == selection.origin;
     };
     if( target.has_owner() && !target.is_owned_by( who ) ) {
-        const bool proceed = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+        const bool proceed = ccb::sim::prompts::confirm_actor_yn_or_decline(
                                  who, "mp_inventory_activity::vehicle_work_theft",
                                  string_format(
                                      _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
@@ -352,7 +352,7 @@ void client_start_smash( const tripoint_bub_ms &position )
     const std::string owner = !pulping && at && at->vehicle().has_owner() &&
                               !at->vehicle().is_owned_by( who ) ? at->vehicle().get_owner_name() : std::string();
     if( !warning.empty() ) {
-        if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 who, "mp_inventory_activity::smash_faction_warning", warning ) ) {
             return;
         }
@@ -361,7 +361,7 @@ void client_start_smash( const tripoint_bub_ms &position )
         return;
     }
     if( !owner.empty() ) {
-        const bool proceed = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+        const bool proceed = ccb::sim::prompts::confirm_actor_yn_or_decline(
                                  who, "mp_inventory_activity::smash_vehicle_owner",
                                  string_format(
                                      _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),

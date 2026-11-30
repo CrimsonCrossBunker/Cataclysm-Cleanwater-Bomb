@@ -1,4 +1,5 @@
 #include "crafting.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <item_wakeup.h>
 
@@ -327,7 +328,9 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
 
 bool ccb::domains::character::disassemble( Character &char_self )
 {
-    return ccb::domains::character::disassemble( char_self,  game_menus::inv::disassemble( char_self ), false );
+    item_location target;
+    ccb::sim::prompts::inv_disassemble_into( char_self, target );
+    return ccb::domains::character::disassemble( char_self, target, false );
 }
 
 bool ccb::domains::character::disassemble( Character &char_self,  item_location target, bool interactive, bool all_charges )

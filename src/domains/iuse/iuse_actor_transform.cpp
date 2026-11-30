@@ -38,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -241,7 +241,7 @@ bool iuse_transform::query_activation_choices( item_activation_choices &choices 
         return true;
     }
     const std::string prompt_msg = _( "Set the timer to how many seconds (0 to cancel)?" );
-    const std::optional<int> seconds = ccb::legacy_frontends::menus::prompt_item_query_int(
+    const std::optional<int> seconds = ccb::sim::prompts::prompt_item_query_int(
                                            "iuse_actor::iuse_transform_timer", prompt_msg, false );
     if( !seconds || *seconds <= 0 ) {
         return false;

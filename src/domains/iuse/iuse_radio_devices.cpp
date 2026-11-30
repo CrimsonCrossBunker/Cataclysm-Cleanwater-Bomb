@@ -1,4 +1,5 @@
 #include "radio_car_control.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "talker.h"
 #include "dialogue.h"
 #include "iuse.h"
@@ -49,7 +50,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -181,8 +182,8 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
     };
 
     // note: if !p->is_npc() then p is avatar
-    item_location loc = game_menus::inv::titled_filter_menu(
-                            filter, *p, _( "Modify what?" ) );
+    item_location loc;
+    ccb::sim::prompts::inv_titled_filter_item_into( filter, *p, _( "Modify what?" ), -1, {}, loc );
 
     if( !loc ) {
         p->add_msg_if_player( _( "You don't have that item!" ) );
@@ -190,17 +191,17 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
     }
     item &modded = *loc;
 
-    int choice = ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL;
+    int choice = ccb::sim::prompts::PROMPT_CANCEL;
     const std::string title = _( "Which signal should activate the item?" );
     const std::vector<std::string> signal_labels = {
         _( "\"Red\"" ), _( "\"Blue\"" ), _( "\"Green\"" )
     };
-    const std::vector<ccb::legacy_frontends::menus::item_menu_option> signal_options = {
-        { 0, "red", signal_labels[0], true, -1, {}, {}, {} },
-        { 1, "blue", signal_labels[1], true, -1, {}, {}, {} },
-        { 2, "green", signal_labels[2], true, -1, {}, {}, {} },
+    const std::vector<ccb::sim::prompts::PromptMenuOption> signal_options = {
+        { 0, "red", signal_labels[0], true, -1 },
+        { 1, "blue", signal_labels[1], true, -1 },
+        { 2, "green", signal_labels[2], true, -1 },
     };
-    choice = ccb::legacy_frontends::menus::choose_item_menu(
+    choice = ccb::sim::prompts::choose_item_menu(
                  "iuse::radio_mod", title, signal_options, true );
 
     flag_id newtag;
@@ -422,7 +423,7 @@ std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms 
     std::vector<radio_tower_reference> options = overmap_buffer.find_all_radio_stations();
     if( options.empty() ) {
         const std::string msg = SNIPPET.random_from_category( "radio_scan_no_stations" )->translated();
-        if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+        if( ccb::sim::prompts::notify_item_popup(
                 "iuse::radio_scan_no_stations", msg ) ) {
             add_msg( m_info, msg );
         }
@@ -449,17 +450,17 @@ std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms 
         add_msg_debug( debugmode::DF_RADIO, "  %d: %d at (%d %d) str [%d/%d]", i + 1, tref.tower->frequency,
                        dbgpos.x(), dbgpos.y(), tref.signal_strength, tref.tower->strength );
     }
-    ccb::legacy_frontends::menus::item_menu_config scan_cfg;
+    ccb::sim::prompts::PromptMenuConfig scan_cfg;
     scan_cfg.title = scan_title;
     scan_cfg.desc_enabled = true;
-    std::vector<ccb::legacy_frontends::menus::item_menu_option> prompt_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> prompt_opts;
     prompt_opts.reserve( station_names.size() );
     for( size_t i = 0; i < station_names.size(); ++i ) {
         prompt_opts.push_back( {
-            static_cast<int>( i ), std::to_string( i ), station_names[i], true, -1, station_descs[i], {}, {}
+            static_cast<int>( i ), std::to_string( i ), station_names[i], true, -1, station_descs[i]
         } );
     }
-    const int sel = ccb::legacy_frontends::menus::choose_item_menu(
+    const int sel = ccb::sim::prompts::choose_item_menu(
                         "iuse::radio_scan", scan_cfg, prompt_opts );
     if( sel >= 0 && static_cast<size_t>( sel ) < options.size() ) {
         it->frequency = options[sel].tower->frequency;

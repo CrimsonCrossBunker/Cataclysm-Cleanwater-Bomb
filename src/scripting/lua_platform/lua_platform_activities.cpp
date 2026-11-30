@@ -1,6 +1,7 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
 #include "lua_platform_activities.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <activity_actor.h>
 #include <calendar.h>
@@ -66,7 +67,14 @@ void install_activity_api(
     if( !pickup_selector ) {
         pickup_selector = []( const std::set<tripoint_bub_ms> &targets,
         Pickup::pick_info & info ) {
-            return game_menus::inv::pickup( targets, {}, info );
+            std::vector<ccb::protocol::world_coord> target_coords;
+            target_coords.reserve( targets.size() );
+            for( const tripoint_bub_ms &pt : targets ) {
+                target_coords.push_back( { pt.x(), pt.y(), pt.z() } );
+            }
+            drop_locations picked;
+            ccb::sim::prompts::inv_pickup_into( target_coords, {}, &info, [&picked]( const item_location & loc, const int qty ) { picked.emplace_back( loc, qty ); } );
+            return picked;
         };
     }
 

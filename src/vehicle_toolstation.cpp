@@ -1,4 +1,5 @@
 #include "vehicle_toolstation.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <algorithm>
 #include <set>
@@ -195,8 +196,14 @@ std::optional<vehicle_control_selection> query_vehicle_toolstation( Character &w
     vehicle_tool_selection choice;
     choice.part_id = station.get_base().uid().get_value();
     if( attach ) {
-        const item_location tool = game_menus::inv::veh_tool_attach( who, station.name( false ),
-                                   available_types( target, station ) );
+        const std::set<itype_id> allowed_set = available_types( target, station );
+        std::vector<std::string> allowed_ids;
+        allowed_ids.reserve( allowed_set.size() );
+        for( const itype_id &tid : allowed_set ) {
+            allowed_ids.push_back( tid.str() );
+        }
+        item_location tool;
+        ccb::sim::prompts::inv_veh_tool_attach_into( who, station.name( false ), allowed_ids, tool );
         if( !tool ) {
             return std::nullopt;
         }

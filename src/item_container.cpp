@@ -7,6 +7,7 @@
 */
 
 #include <string_formatter.h>
+#include "sim/prompts/inventory_prompt_port.h"
 #include <translations.h>
 #include <algorithm>
 #include <cmath>
@@ -1242,7 +1243,8 @@ const item &ccb::domains::items::legacy_front( const item &item_self )
 
 void ccb::domains::items::favorite_settings_menu( item &item_self,  item_location il )
 {
-    item_self.get_contents().favorite_settings_menu( std::move( il ) );
+    ( void )item_self;
+    ccb::sim::prompts::favorite_settings_menu( il );
 }
 
 void ccb::domains::items::combine( item &item_self,  const item_contents &read_input, bool convert )

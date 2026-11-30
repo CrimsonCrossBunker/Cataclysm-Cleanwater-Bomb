@@ -10,7 +10,7 @@
 #include "itype.h"
 #include "iuse_actor.h"
 #include "json.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "map.h"
 #include "messages.h"
 #include "player_activity.h"
@@ -123,7 +123,7 @@ bool confirm_vehicle_cable_endpoint( Character &who, map &here, vehicle_cable_en
     }
     const vehicle &veh = at->vehicle();
     if( veh.has_owner() && !veh.is_owned_by( who ) ) {
-        endpoint.allow_theft = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+        endpoint.allow_theft = ccb::sim::prompts::confirm_actor_yn_or_decline(
                                    who, "vehicle_power_connection::ownership",
                                    string_format(
                                        _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),

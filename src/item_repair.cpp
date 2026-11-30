@@ -14,7 +14,7 @@
 #include "itype.h"
 #include "iuse_actor.h"
 #include "json.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "map.h"
 #ifdef MP_ENABLED
     #include "mp_client_conn.h"
@@ -204,7 +204,7 @@ bool confirm_target_ownership( Character &who, const item_location &target,
             const std::string prompt_msg = string_format(
                                                _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
                                                veh.get_owner_name() );
-            if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+            if( !ccb::sim::prompts::confirm_actor_item_yn(
                     who, "item_repair::vehicle_theft", prompt_msg ) ) {
                 return false;
             }

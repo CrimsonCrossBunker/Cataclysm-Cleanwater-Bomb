@@ -87,7 +87,7 @@
 #include "itype.h"
 #include "json.h"
 #include "json_loader.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "line.h"
 #include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
@@ -133,7 +133,7 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "type_id.h"
 #include "units.h"
 #include "units_utility.h"
@@ -163,7 +163,7 @@ std::optional<int> iuse::manage_exosuit( Character *p, item *it, const tripoint_
         add_msg( m_warning, _( "Your %s does not have any pockets to contain modules." ), it->tname() );
         return std::nullopt;
     }
-    p->mod_moves( -ccb::legacy_frontends::menus::run_exosuit_interact_ui( it ) );
+    p->mod_moves( -ccb::sim::prompts::run_exosuit_interact_ui( it ) );
     return 0;
 }
 
@@ -191,7 +191,7 @@ std::optional<int> iuse::handle_ground_graffiti( Character &p, item *it, const s
 {
     const std::string default_text = ccb::domains::maps::has_graffiti_at( *(here),  where ) ? ccb::domains::maps::graffiti_at( *(here), 
                                          where ) : std::string();
-    const std::optional<std::string> input = ccb::legacy_frontends::menus::prompt_item_text_imgui(
+    const std::optional<std::string> input = ccb::sim::prompts::prompt_item_text(
             "iuse::graffiti", 50, default_text, {},
             prefix + " " + _( "(To delete, clear the text and confirm)" ), "graffiti" );
     if( !input ) {

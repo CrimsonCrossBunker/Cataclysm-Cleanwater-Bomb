@@ -1,4 +1,5 @@
 #include <cata_scope_helpers.h>
+#include "sim/prompts/inventory_prompt_port.h"
 #include <item_uid.h>
 #include <ret_val.h>
 #include <safe_reference.h>
@@ -272,7 +273,8 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
         }
     }
     const item_location pseudo( map_cursor( choice.target.position ), &tool );
-    const item::reload_option selected = game_menus::inv::select_ammo( you, pseudo );
+    item::reload_option selected;
+    ccb::sim::prompts::inv_select_ammo_into( you, pseudo, true, false, selected );
     if( !selected || !still_there() ) {
         return;
     }

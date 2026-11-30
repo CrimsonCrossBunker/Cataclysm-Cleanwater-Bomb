@@ -1,4 +1,5 @@
 #include "iuse_actor.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <cstdint>
 
@@ -38,7 +39,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -153,7 +154,8 @@ bool salvage_actor::query_salvage_choices( Character &who, const item &tool,
     const character_action_guard lifetime( who );
     map &here = get_map();
     const auto context = here.get_context_reference();
-    item_location selected = game_menus::inv::salvage( who, this );
+    item_location selected;
+    ccb::sim::prompts::inv_salvage_into( who, this, selected );
     if( !lifetime || !context || !selected || selected.get_item() == &tool ) {
         return false;
     }
@@ -189,7 +191,7 @@ bool salvage_actor::confirm_salvage_choices( Character &who, const item &tool,
     if( theft ) {
         const std::string prompt_msg =
             _( "Cutting these items may anger the people who own them, continue?" );
-        if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+        if( !ccb::sim::prompts::confirm_actor_item_yn(
                 who, "iuse_actor::salvage_theft", prompt_msg ) ) {
             return false;
         }
@@ -380,11 +382,11 @@ bool salvage_actor::valid_to_cut_up( const Character *const p, const item &it ) 
         // Softer warnings at the end so we don't ask permission and then tell them no.
         if( &it == p->get_wielded_item().get_item() ) {
             const std::string prompt_msg = _( "You are wielding that, are you sure?" );
-            return ccb::legacy_frontends::menus::confirm_item_yn(
+            return ccb::sim::prompts::confirm_item_yn(
                        "iuse_actor::salvage_wielded", prompt_msg );
         } else if( p->is_worn( it ) ) {
             const std::string prompt_msg = _( "You're wearing that, are you sure?" );
-            return ccb::legacy_frontends::menus::confirm_item_yn(
+            return ccb::sim::prompts::confirm_item_yn(
                        "iuse_actor::salvage_worn", prompt_msg );
         }
     }

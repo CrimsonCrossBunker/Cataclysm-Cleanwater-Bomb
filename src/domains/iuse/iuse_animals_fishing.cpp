@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -521,7 +521,7 @@ std::optional<int> iuse::seed( Character *p, item *it, const tripoint_bub_ms & )
     const std::string prompt_msg = string_format(
                                        _( "Are you sure you want to eat the %s?  You could plant it in a mound of dirt." ),
                                        colorize( it->tname(), ccb::domains::items::color_in_inventory( *(it) ) ) );
-    if( ccb::legacy_frontends::menus::confirm_item_yn( "iuse::seed_eat", prompt_msg ) ) {
+    if( ccb::sim::prompts::confirm_item_yn( "iuse::seed_eat", prompt_msg ) ) {
         return 1; //This eats the seed object.
     }
     return std::nullopt;

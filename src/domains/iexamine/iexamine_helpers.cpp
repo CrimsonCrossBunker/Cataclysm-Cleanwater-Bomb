@@ -75,7 +75,7 @@
 #include "item_unload.h"
 #include "itype.h"
 #include "sim/prompts/iexamine_prompt_port.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "tool_activity_target.h"
 #include "terrain_examine.h"
 #include "iuse.h"
@@ -401,7 +401,7 @@ Character &best_installer( Character &you, Character &null_player, int difficult
                                                      //~ %1$s is the name of the ally
                                                      _( "<color_white>%1$s is asleep, but has a <color_green>%2$d<color_white> chance of success compared to your <color_red>%3$d<color_white> chance of success.  Continue with a higher risk of failure?</color>" ),
                                                      ally.disp_name(), ally_chances[i].first, player_cos );
-                if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                         player_character, "iexamine::autodoc_asleep_operator", sleep_prompt ) ) {
                     return null_player;
                 } else {

@@ -1,4 +1,5 @@
 #include "iuse_actor.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <cstdint>
 
@@ -38,7 +39,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -143,7 +144,8 @@ std::optional<int> saw_barrel_actor::use( Character *p, item &it, map *,
         return std::nullopt;
     }
 
-    item_location loc = game_menus::inv::saw_barrel( *p, it );
+    item_location loc;
+    ccb::sim::prompts::inv_saw_barrel_into( *p, it, loc );
 
     if( !loc ) {
         p->add_msg_if_player( _( "Never mind." ) );
@@ -204,7 +206,8 @@ std::optional<int> saw_stock_actor::use( Character *p, item &it, map *,
         return std::nullopt;
     }
 
-    item_location loc = game_menus::inv::saw_stock( *p, it );
+    item_location loc;
+    ccb::sim::prompts::inv_saw_stock_into( *p, it, loc );
 
     if( !loc ) {
         p->add_msg_if_player( _( "Never mind." ) );
@@ -280,7 +283,8 @@ std::optional<int> molle_attach_actor::use( Character *p, item &it,
         return std::nullopt;
     }
 
-    item_location loc = game_menus::inv::molle_attach( *p, it );
+    item_location loc;
+    ccb::sim::prompts::inv_molle_attach_into( *p, it, loc );
 
     if( !loc ) {
         p->add_msg_if_player( _( "Never mind." ) );
@@ -308,17 +312,17 @@ std::optional<int> molle_detach_actor::use( Character *p, item &it,
 {
 
     std::vector<const item *> items_attached = it.get_contents().get_added_pockets();
-    ccb::legacy_frontends::menus::item_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = _( "Remove which accessory?" );
-    cfg.desc = cfg.title;
-    std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+    cfg.text = cfg.title;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( items_attached.size() );
     for( size_t i = 0; i != items_attached.size(); ++i ) {
         options.push_back( {
             static_cast<int>( i ), std::to_string( i ), items_attached[i]->tname(), true, -1, {}, {}
         } );
     }
-    const int ret = ccb::legacy_frontends::menus::choose_item_menu(
+    const int ret = ccb::sim::prompts::choose_item_menu(
                         "iuse_actor::molle_detach", cfg, options );
 
     if( ret >= 0 && static_cast<size_t>( ret ) < items_attached.size() ) {
@@ -432,7 +436,8 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
     filter_irremovable( mods );
     filter_irremovable( mods_copy );
 
-    item_location mod_loc = game_menus::inv::gunmod_to_remove( *p, it );
+    item_location mod_loc;
+    ccb::sim::prompts::inv_gunmod_to_remove_into( *p, it, mod_loc );
 
     if( !mod_loc ) {
         p->add_msg_if_player( _( "Never mind." ) );
@@ -456,11 +461,11 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
         if( !confirmed ) {
             const std::string prompt_msg =
                 _( "Are you sure?  You may be lacking the skills needed to reattach this modification." );
-            confirmed = ccb::legacy_frontends::menus::confirm_item_yn(
+            confirmed = ccb::sim::prompts::confirm_item_yn(
                             "iuse_actor::detach_gunmod_skill", prompt_msg );
         }
         if( confirmed ) {
-            if( game_menus::inv::confirm_compare_items( it, gun_copy, _( "Remove modification?" ) ) ) {
+            if( ccb::sim::prompts::inv_confirm_compare_items( it, gun_copy, _( "Remove modification?" ) ) ) {
                 ccb::domains::character::gunmod_remove( *(p),  it, *mods[mod_index] );
                 return 0;
             }
@@ -521,10 +526,10 @@ std::optional<int> modify_gunmods_actor::use( Character *p, item &it,
         }
     }
 
-    ccb::legacy_frontends::menus::item_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = _( "Modify which part" );
-    cfg.desc = cfg.title;
-    std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+    cfg.text = cfg.title;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( mods.size() );
     for( size_t i = 0; i != mods.size(); ++i ) {
         options.push_back( {
@@ -535,7 +540,7 @@ std::optional<int> modify_gunmods_actor::use( Character *p, item &it,
             true, -1, {}, {}
         } );
     }
-    const int ret = ccb::legacy_frontends::menus::choose_item_menu(
+    const int ret = ccb::sim::prompts::choose_item_menu(
                         "iuse_actor::modify_gunmods", cfg, options );
 
     if( ret >= 0 && static_cast<size_t>( ret ) < mods.size() ) {

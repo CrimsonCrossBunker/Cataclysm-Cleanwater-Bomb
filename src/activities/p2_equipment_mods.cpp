@@ -1,4 +1,5 @@
 #include "activity_actor.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "activity_actor_definitions.h"
 
 #include <cata_scope_helpers.h>
@@ -8,7 +9,7 @@
 
 #include "avatar_action.h"
 #include "character_action_guard.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "craft_command.h"
 #include "debug.h"
 #include "enums.h"
@@ -173,11 +174,11 @@ void haircut_activity_actor::finish( player_activity &act, Character &who )
     who.add_msg_if_player( _( "You give your hair a trim." ) );
     who.add_morale( morale_haircut, 3, 3, 480_minutes, 3_minutes );
     if( who.capabilities().requires_prompts ) {
-        const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+        const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
             { 0, "hair", _( "Change hairstyle" ), true, -1, {}, {} },
             { 1, "facial_hair", _( "Change facial hairstyle" ), true, -1, {}, {} },
         };
-        const int choice = ccb::legacy_frontends::menus::choose_item_menu(
+        const int choice = ccb::sim::prompts::choose_item_menu(
                                "p2_equipment_mods::haircut_finish",
                                _( "Change what?" ), options, true );
         if( choice == 0 ) {
@@ -478,7 +479,7 @@ void gunmod_add_activity_actor::finish( player_activity &act, Character &who )
     if( !tool.is_empty() && qty > 0 && !who.has_charges( tool, qty ) ) {
         add_msg( m_info, _( "The installation tool no longer has enough charges." ) );
         if( show_menu ) {
-            gunmod_ui::show( who, gun_location, true );
+            ccb::sim::prompts::show_gunmod_ui( who, gun_location, true );
         }
         return;
     }
@@ -518,7 +519,7 @@ void gunmod_add_activity_actor::finish( player_activity &act, Character &who )
         add_msg( m_info, _( "You failed at installing the %s." ), mod.tname() );
     }
     if( show_menu ) {
-        gunmod_ui::show( who, gun_location, true );
+        ccb::sim::prompts::show_gunmod_ui( who, gun_location, true );
     }
 }
 

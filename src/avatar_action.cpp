@@ -1,4 +1,5 @@
 #include <coordinates.h>
+#include "sim/prompts/inventory_prompt_port.h"
 #include <cstdint>
 #include <input_enums.h>
 #include <item_disposition.h>
@@ -841,8 +842,7 @@ void avatar_action::plthrow( avatar &you, item_location loc,
     }
 
     if( !loc ) {
-        loc = game_menus::inv::titled_menu( you,  _( "Throw item" ),
-                                            _( "You don't have any items to throw." ) );
+        ccb::sim::prompts::inv_titled_menu_into( you, _( "Throw item" ), _( "You don't have any items to throw." ), loc );
     }
 
     if( !loc ) {
@@ -1039,7 +1039,7 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
     bool use_in_place = false;
 
     if( !loc ) {
-        loc = game_menus::inv::use();
+        ccb::sim::prompts::inv_use_into( loc );
 
         if( !loc ) {
             add_msg( _( "Never mind." ) );
@@ -1065,7 +1065,7 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
         }
         if( manage ) {
             if( avatar_action::check_stealing( get_player_character(), *loc.get_item() ) ) {
-                gunmod_ui::show( you, loc );
+                ccb::sim::prompts::show_gunmod_ui( you, loc );
             }
             return;
         }
@@ -1178,7 +1178,8 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
 
 void avatar_action::unload( avatar &you )
 {
-    std::pair<item_location, bool> ret = game_menus::inv::unload( you );
+    std::pair<item_location, bool> ret;
+    ret.second = ccb::sim::prompts::inv_unload_into( you, ret.first );
     if( !ret.first ) {
         add_msg( _( "Never mind." ) );
         return;

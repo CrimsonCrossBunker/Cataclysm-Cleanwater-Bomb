@@ -40,7 +40,7 @@
 #include "mtype.h"
 #include "output.h"
 #include "pathfinding.h"
-#include "pet_inventory_ui.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "pet_slot.h"
 #include "point.h"
 #include "rng.h"
@@ -137,7 +137,9 @@ item_location tack_loc()
         return it.has_flag( json_flag_TACK );
     };
 
-    return game_menus::inv::titled_filter_menu( filter, get_avatar(), _( "Tack" ) );
+    item_location selected;
+    ccb::sim::prompts::inv_titled_filter_item_into( filter, get_avatar(), _( "Tack" ), -1, {}, selected );
+    return selected;
 }
 
 void attach_saddle_to( monster &z )
@@ -270,8 +272,8 @@ void attach_bag_to( monster &z )
     };
 
     avatar &player_character = get_avatar();
-    item_location loc = game_menus::inv::titled_filter_menu( filter, player_character,
-        _( "Bag item" ) );
+    item_location loc;
+    ccb::sim::prompts::inv_titled_filter_item_into( filter, player_character, _( "Bag item" ), -1, {}, loc );
 
     if( !loc ) {
         add_msg( _( "Never mind." ) );
@@ -352,7 +354,8 @@ bool give_items_to( monster &z )
     units::volume max_volume = ccb::domains::items::get_volume_capacity( storage ) - z.get_carried_volume();
     units::length max_length = ccb::domains::items::max_containable_length( storage );
     avatar &player_character = get_avatar();
-    drop_locations items = game_menus::inv::multidrop( player_character );
+    drop_locations items;
+    ccb::sim::prompts::inv_multidrop_into( player_character, [&items]( const item_location & loc, const int qty ) { items.emplace_back( loc, qty ); } );
     drop_locations to_move;
     for( const drop_location &itq : items ) {
         const item &it = *itq.first;
@@ -403,7 +406,9 @@ item_location pet_armor_loc( monster &z )
                z.get_volume() <= ccb::domains::items::get_pet_armor_max_vol( it );
     };
 
-    return game_menus::inv::titled_filter_menu( filter, get_avatar(), _( "Pet armor" ) );
+    item_location selected;
+    ccb::sim::prompts::inv_titled_filter_item_into( filter, get_avatar(), _( "Pet armor" ), -1, {}, selected );
+    return selected;
 }
 
 bool add_armor( monster &z )
@@ -935,11 +940,11 @@ bool monexamine::pet_menu( monster &z )
             break;
         case manage_equipment:
             selected_entry = "manage_equipment";
-            pet_inventory_ui::show_equipment( z );
+            ccb::sim::prompts::show_pet_equipment( z );
             break;
         case transfer_items:
             selected_entry = "transfer_items";
-            pet_inventory_ui::show_transfer( z );
+            ccb::sim::prompts::show_pet_transfer( z );
             break;
         case attach_bag:
             selected_entry = "attach_bag";

@@ -38,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -312,7 +312,7 @@ std::optional<int> weigh_self_actor::use( Character *p, item &, map *,
     if( weight > convert_weight( max_weight ) ) {
         const std::string msg = string_format( _( "ERROR: Max weight of %.0f %s exceeded" ),
                                                convert_weight( max_weight ), weight_units() );
-        if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+        if( ccb::sim::prompts::notify_item_popup(
                 "iuse_actor::weigh_self_overweight", msg ) ) {
             add_msg( m_info, msg );
         }
@@ -321,7 +321,7 @@ std::optional<int> weigh_self_actor::use( Character *p, item &, map *,
         p->set_value( "last_weighting_time", to_turn<int>( calendar::turn ) );
 
         const std::string msg = string_format( "%.0f %s", weight, weight_units() );
-        if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+        if( ccb::sim::prompts::notify_item_popup(
                 "iuse_actor::weigh_self_result", msg ) ) {
             add_msg( m_info, msg );
         }

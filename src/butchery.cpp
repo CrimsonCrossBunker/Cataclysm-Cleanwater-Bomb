@@ -56,7 +56,7 @@
 #include "translation.h"
 #include "translations.h"
 #include "sim/prompts/crafting_prompt_port.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "sim/prompts/item_prompt_port.h"
 #include "units.h"
 #include "weakpoint.h"
 #include "domains/character/char_crafting_ops.h"
@@ -270,7 +270,7 @@ static bool check_anger_empathetic_npcs_with_cannibalism( const Character &you,
     }
     const std::string prompt = butchery_empathy_prompt( you, monster );
     if( !prompt.empty() && !( consent ? *consent :
-                              ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                              ccb::sim::prompts::confirm_actor_yn_or_decline(
                                   you, "butchery::empathy", prompt ) ) ) {
         return false;
     }
@@ -350,7 +350,7 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
         selection.type = ccb::domains::items::get_mtype( *(corpse) )->id;
         selection.action = action;
         selection.allow_theft = !corpse->is_owned_by( who, true );
-        if( selection.allow_theft && !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+        if( selection.allow_theft && !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 who, "butchery::theft",
                 string_format( _( "Butchering the %s may anger the people who own it, continue?" ),
                                corpse->tname() ) ) ) {
@@ -361,7 +361,7 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
         }
         if( butchery_needs_empathy_check( who, action ) && confirmed.insert( selection.type ).second ) {
             const std::string prompt = butchery_empathy_prompt( who, selection.type );
-            if( !prompt.empty() && !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            if( !prompt.empty() && !ccb::sim::prompts::confirm_actor_yn_or_decline(
                     who, "butchery::empathy", prompt ) ) {
                 return false;
             }

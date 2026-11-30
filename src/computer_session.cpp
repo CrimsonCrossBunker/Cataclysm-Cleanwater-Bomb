@@ -1,4 +1,5 @@
 #include "computer_session.h"
+#include "sim/prompts/inventory_prompt_port.h"
 
 #include <algorithm>
 #include <array>
@@ -345,8 +346,8 @@ static item *pick_estorage( units::ememory can_hold_ememory, avatar &you )
         return ccb::domains::items::is_estorage( it ) && ccb::domains::items::remaining_ememory( it ) >= can_hold_ememory;
     };
 
-    item_location loc = game_menus::inv::titled_filter_menu( filter, you,
-        _( "Choose device:" ) );
+    item_location loc;
+    ccb::sim::prompts::inv_titled_filter_item_into( filter, you, _( "Choose device:" ), -1, {}, loc );
     if( loc ) {
         return &*loc;
     }
