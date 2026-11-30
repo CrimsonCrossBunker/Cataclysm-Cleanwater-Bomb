@@ -14882,7 +14882,8 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
             }
             const temp_crafting_inventory &inv = you.crafting_inventory();
             const requirement_data reqs = vpinfo.install_requirements();
-            if( !reqs.can_make_with_inventory( &you, inv, is_crafting_component, 1, craft_flags::none,
+            if( !reqs.can_make_with_inventory( &you, inv, veh_utils::is_installable_component, 1,
+                                               craft_flags::none,
                                                false ) ) {
                 you.add_msg_player_or_npc( m_info,
                                            _( "You don't meet the requirements to install the %s." ),
@@ -14897,10 +14898,10 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                 base = item( vpinfo.base_item );
             } else {
                 for( const std::vector<item_comp> &e : reqs.get_components() ) {
-                    for( item &obj : you.consume_items( e, 1, is_crafting_component,
+                    for( item &obj : you.consume_items( e, 1, veh_utils::is_installable_component,
                     [&vpinfo]( const itype_id & itm ) {
                     return itm == vpinfo.base_item;
-                }, false, true ) ) {
+                }, false, true, true ) ) {
                         if( obj.typeId() == vpinfo.base_item ) {
                             base = obj;
                         } else {
