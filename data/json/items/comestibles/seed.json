@@ -1388,7 +1388,7 @@
     "description": "A pile of dry soybeans.  These are intended for planting, but there's no reason they couldn't be made into food.",
     "price": "90 cent",
     "plant_name": "soybean",
-    "fruit": "soybean",
+    "fruit": "soybean_pod",
     "seeds": false,
     "byproducts": [ "withered" ],
     "crop_climate": {
@@ -1401,7 +1401,7 @@
       "growing_days": 126,
       "water_peak": 0.68,
       "root_zone_water_mm": 120,
-      "harvest_yield_g_per_m2": 340
+      "harvest_yield_g_per_m2": 510
     },
     "growth_stages": [
       { "GROWTH_SEED": "23 days" },

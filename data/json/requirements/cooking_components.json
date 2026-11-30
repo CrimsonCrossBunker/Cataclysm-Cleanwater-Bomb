@@ -1296,7 +1296,8 @@
         [ "japanese_knotweed_stem", 1 ],
         [ "any_cauliflower", 1, "LIST" ],
         [ "any_kale", 1, "LIST" ],
-        [ "pea_pods", 1 ]
+        [ "pea_pods", 1 ],
+        [ "edamame", 3 ]
       ]
     ]
   },
@@ -1313,6 +1314,7 @@
         [ "groundnut_prepared", 1 ],
         [ "veggy_any_uncooked", 1, "LIST" ],
         [ "veggy_canned", 1 ],
+        [ "can_edamame", 1 ],
         [ "veggy_salted", 1 ]
       ]
     ]
@@ -1486,6 +1488,7 @@
         [ "tofu", 1 ],
         [ "dry_tofu", 1 ],
         [ "soybean", 1 ],
+        [ "edamame", 3 ],
         [ "dry_soybean", 1 ],
         [ "dry_lentils", 1 ]
       ],

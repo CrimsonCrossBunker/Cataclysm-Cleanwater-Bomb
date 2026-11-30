@@ -1571,6 +1571,7 @@
         [ "dry_beans", 1 ],
         [ "dry_lentils", 1 ],
         [ "soybean", 1 ],
+        [ "edamame", 3 ],
         [ "dry_soybean", 1 ]
       ],
       [ [ "water", 1 ], [ "water_clean", 1 ] ],
@@ -1606,6 +1607,7 @@
         [ "dry_beans", 1 ],
         [ "dry_lentils", 1 ],
         [ "soybean", 1 ],
+        [ "edamame", 3 ],
         [ "dry_soybean", 1 ]
       ],
       [
