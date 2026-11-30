@@ -36,7 +36,7 @@
 #include "line.h"
 #include "lua_platform_hooks.h"
 #include "lua_platform_runtime.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/iexamine_prompt_port.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -107,7 +107,7 @@ void appliance_convert_examine_actor::call( Character &you, const tripoint_bub_m
     const auto still_there = [&]() {
         return lifetime && context && you.pos_abs() == choice.origin && choice.target.matches( here );
     };
-    if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+    if( !ccb::sim::prompts::confirm_gameplay_yn(
             "iexamine_actors::connect_appliance",
             string_format( _( "Connect %s to grid?" ), item::nname( appliance_item ) ) ) ||
         !still_there() ) {
@@ -230,15 +230,15 @@ void cardreader_examine_actor::consume_card( const std::vector<item_location> &c
         return;
     }
 
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( opts.size() );
     for( size_t i = 0; i < opts.size(); ++i ) {
         options.emplace_back( static_cast<int>( i ), std::to_string( i ), opts[i]->tname() );
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = _( "Use which item?" );
     cfg.allow_cancel = false;
-    const int chosen = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int chosen = ccb::sim::prompts::choose_gameplay_menu(
                            "iexamine_actors::consume_card", cfg, options );
     if( chosen >= 0 && static_cast<size_t>( chosen ) < opts.size() ) {
         opts[chosen].remove_item();
@@ -324,7 +324,7 @@ void cardreader_examine_actor::call( Character &you, const tripoint_bub_ms &exam
 
     std::vector<item_location> cards = get_cards( you, examp );
 
-    if( !cards.empty() && ccb::legacy_frontends::menus::confirm_gameplay_yn(
+    if( !cards.empty() && ccb::sim::prompts::confirm_gameplay_yn(
             "iexamine_actors::cardreader", _( query_msg ) ) ) {
         you.mod_moves( -to_moves<int>( 1_seconds ) );
         open = apply( examp );
@@ -347,7 +347,7 @@ void cardreader_examine_actor::call( Character &you, const tripoint_bub_ms &exam
             add_msg( _( redundant_msg ) );
         }
     } else if( allow_hacking && iexamine::can_hack( you ) &&
-               ccb::legacy_frontends::menus::confirm_gameplay_yn(
+               ccb::sim::prompts::confirm_gameplay_yn(
                    "iexamine_actors::cardreader_hack", _( "Attempt to hack this card-reader?" ) ) ) {
         iexamine::try_start_hacking( you, examp );
     } else if( !allow_hacking && iexamine::can_hack( you ) ) {

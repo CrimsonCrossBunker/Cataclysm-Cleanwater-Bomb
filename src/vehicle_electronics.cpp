@@ -11,7 +11,7 @@
 #include "game.h"
 #include "item.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "map.h"
 #include "string_formatter.h"
 #include "translations.h"
@@ -253,10 +253,10 @@ std::optional<vehicle_control_selection> query_vehicle_electronics( Character &w
     if( options.empty() ) {
         return std::nullopt;
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = submenu == "doors" ? _( "Select door to toggle" ) :
                 submenu == "reactors" ? _( "Toggle which?" ) : _( "Vehicle electronics" );
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     menu_opts.reserve( options.size() );
     std::vector<tripoint_bub_ms> points;
     points.reserve( options.size() );
@@ -265,10 +265,17 @@ std::optional<vehicle_control_selection> query_vehicle_electronics( Character &w
                                options[i].enabled, -1 } );
         points.push_back( here.get_bub( options[i].position.value_or( who.pos_abs() ) ) );
     }
+    std::vector<ccb::protocol::world_coord> pt_coords;
+    if( submenu == "doors" ) {
+        pt_coords.reserve( points.size() );
+        for( const tripoint_bub_ms &pt : points ) {
+            pt_coords.push_back( { pt.x(), pt.y(), pt.z() } );
+        }
+    }
     const int ret = submenu == "doors"
-                    ? ccb::legacy_frontends::menus::choose_gameplay_point_menu(
-                        "vehicle_electronics::query_vehicle_electronics", cfg, menu_opts, points )
-                    : ccb::legacy_frontends::menus::choose_gameplay_menu(
+                    ? ccb::sim::prompts::choose_gameplay_point_menu(
+                        "vehicle_electronics::query_vehicle_electronics", cfg, menu_opts, pt_coords )
+                    : ccb::sim::prompts::choose_gameplay_menu(
                         "vehicle_electronics::query_vehicle_electronics", cfg, menu_opts );
     if( ret < 0 || static_cast<size_t>( ret ) >= options.size() ) {
         return std::nullopt;

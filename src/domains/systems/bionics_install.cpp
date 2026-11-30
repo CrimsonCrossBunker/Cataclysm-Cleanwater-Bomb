@@ -101,6 +101,9 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/prompts/item_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
 
 static const bionic_id bio_painkiller( "bio_painkiller" );
 static const efftype_id effect_assisted( "assisted" );
@@ -347,7 +350,7 @@ bool ccb::domains::character::can_install_bionics( const Character &char_self,  
     }
 
     if( !conflicting_muts.empty() &&
-        !ccb::internal::bionics_split::character_confirm_yn_or_headless(
+        !ccb::sim::prompts::confirm_actor_yn_or_decline(
             char_self, "bionics::install_conflicts",
             string_format(
                 _( "Installing this bionic will remove the conflicting traits: %s.  Continue anyway?" ),
@@ -365,21 +368,24 @@ bool ccb::domains::character::can_install_bionics( const Character &char_self,  
                                             body_part_name_as_heading( elem.first, 1 ),
                                             elem.second );
         }
-        ccb::internal::bionics_split::notify_popup_or_headless(
-            "bionics::install_no_space",
-            string_format( _( "Not enough space for bionic installation!%s" ), detailed_info ) );
+        { const std::string popup_msg_ = string_format( _( "Not enough space for bionic installation!%s" ), detailed_info );
+        if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+            ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
+            add_msg( m_info, "%s", popup_msg_ );
+        }
+        ccb::sim::prompts::notify_gameplay_popup( "bionics::install_no_space", popup_msg_ ); }
         return false;
     }
 
     Character &player_character = get_player_character();
     if( chance_of_success >= 100 ) {
-        if( !ccb::internal::bionics_split::character_confirm_yn_or_headless(
+        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 player_character, "bionics::install_confirm",
                 _( "Are you sure you wish to install the selected bionic?" ) ) ) {
             return false;
         }
     } else {
-        if( !ccb::internal::bionics_split::character_confirm_yn_or_headless(
+        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 player_character, "bionics::install_risk",
                 string_format(
                     _( "WARNING: %i percent chance of failure that may result in damage, pain, or a faulty installation!  Continue anyway?" ),

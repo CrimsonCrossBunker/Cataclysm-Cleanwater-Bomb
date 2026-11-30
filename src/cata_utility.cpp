@@ -24,7 +24,7 @@
 #include "flexbuffer_json.h"
 #include "json.h"
 #include "json_loader.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "ofstream_wrapper.h"
 #include "native_file_path.h"
 #include "options.h"
@@ -311,7 +311,7 @@ bool write_to_file( const std::string &path, const std::function<void( std::ostr
             if( test_mode ) {
                 DebugLog( D_ERROR, DC_ALL ) << msg;
             } else {
-                ccb::legacy_frontends::menus::notify_gameplay_popup( "cata_utility::write_to_file_str", msg );
+                ccb::sim::prompts::notify_gameplay_popup( "cata_utility::write_to_file_str", msg );
             }
         }
         return false;
@@ -341,7 +341,7 @@ bool write_to_file( const cata_path &path, const std::function<void( std::ostrea
             if( test_mode ) {
                 DebugLog( D_ERROR, DC_ALL ) << msg;
             } else {
-                ccb::legacy_frontends::menus::notify_gameplay_popup( "cata_utility::write_to_file_str", msg );
+                ccb::sim::prompts::notify_gameplay_popup( "cata_utility::write_to_file_str", msg );
             }
         }
         return false;

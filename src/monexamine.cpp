@@ -31,7 +31,7 @@
 #include "itype.h"
 #include "iuse.h"
 #include "iuse_actor.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "lua_platform_hooks.h"
 #include "map.h"
 #include "mapdata.h"
@@ -55,6 +55,7 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/prompts/prompt_port_registry.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_controlled( "controlled" );
@@ -94,15 +95,17 @@ struct menu_entry_spec {
     std::string label;
 };
 
-int choose_menu_or_headless( const char *source, const std::string &title,
-                             const std::vector<menu_entry_spec> &entries,
-                             const int default_selected = 0 )
+int choose_monexamine_menu( const char *source, const std::string &title,
+                            const std::vector<menu_entry_spec> &entries,
+                            const int default_selected = 0 )
 {
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( entries.size() );
-    const bool is_headless = ccb::legacy_frontends::menus::is_gameplay_prompt_headless();
+    const bool non_interactive =
+        ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr;
     for( size_t i = 0; i < entries.size(); ++i ) {
-        const int effective_retval = ( entries[i].enabled && entries[i].retval == -1 && is_headless )
+        const int effective_retval = ( entries[i].enabled && entries[i].retval == -1 && non_interactive )
                                      ? static_cast<int>( i )
                                      : entries[i].retval;
         options.emplace_back(
@@ -112,23 +115,10 @@ int choose_menu_or_headless( const char *source, const std::string &title,
             entries[i].enabled,
             entries[i].hotkey );
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = title;
     cfg.initial_selected = default_selected;
-    return ccb::legacy_frontends::menus::choose_gameplay_menu( source, cfg, options );
-}
-
-bool confirm_yn_or_headless( const char *source, const std::string &msg )
-{
-    return ccb::legacy_frontends::menus::confirm_gameplay_yn( source, msg );
-}
-
-void notify_popup_or_headless( const char *source, const std::string &msg )
-{
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-        add_msg( m_info, "%s", msg );
-    }
-    ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg );
+    return ccb::sim::prompts::choose_gameplay_menu( source, cfg, options );
 }
 
 item_location tack_loc()
@@ -257,7 +247,7 @@ void push( monster &z )
 void rename_pet( monster &z )
 {
     if( const std::optional<std::string> unique_name =
-            ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+            ccb::sim::prompts::prompt_gameplay_text_imgui(
                 "monexamine::rename_pet", 55, z.unique_name, _( "Enter new pet name:" ) ) ) {
         z.unique_name = *unique_name;
     }
@@ -495,12 +485,12 @@ void add_leash( monster &z )
     for( const item_location &iter : rope_inv ) {
         entries.push_back( { i++, true, -1, string_format( _( "Use %s" ), iter->tname() ) } );
     }
-    const int index = choose_menu_or_headless(
+    const int index = choose_monexamine_menu(
                           "monexamine::add_leash",
                           string_format( _( "Select an item to leash your %s with." ), z.get_name() ),
                           entries,
                           1 );
-    if( index == 0 || index == ccb::legacy_frontends::menus::GAMEPLAY_PROMPT_CANCEL || index < 0 ||
+    if( index == 0 || index == ccb::sim::prompts::PROMPT_CANCEL || index < 0 ||
         index > static_cast<int>( rope_inv.size() ) ) {
         return;
     }
@@ -688,12 +678,12 @@ void insert_battery( monster &z )
     for( const item_location &iter : bat_inv ) {
         entries.push_back( { i++, true, -1, string_format( _( "Use %s" ), iter->tname() ) } );
     }
-    const int index = choose_menu_or_headless(
+    const int index = choose_monexamine_menu(
                           "monexamine::insert_battery",
                           string_format( _( "Select an battery to insert into your %s." ), z.get_name() ),
                           entries,
                           1 );
-    if( index == 0 || index == ccb::legacy_frontends::menus::GAMEPLAY_PROMPT_CANCEL || index < 0 ||
+    if( index == 0 || index == ccb::sim::prompts::PROMPT_CANCEL || index < 0 ||
         index > static_cast<int>( bat_inv.size() ) ) {
         return;
     }
@@ -908,7 +898,7 @@ bool monexamine::pet_menu( monster &z )
         ++next_script_choice;
     }
 
-    int choice = choose_menu_or_headless( "monexamine::pet_menu", menu_text, entries );
+    int choice = choose_monexamine_menu( "monexamine::pet_menu", menu_text, entries );
     std::string selected_entry;
     const auto notify_menu_entry = [&]( const std::string & entry ) {
         cata::lua_platform::native_callback_arguments payload = menu_payload;
@@ -977,7 +967,7 @@ bool monexamine::pet_menu( monster &z )
             remove_armor( z );
             break;
         case play_with_pet:
-            if( confirm_yn_or_headless(
+            if( ccb::sim::prompts::confirm_gameplay_yn(
                     "monexamine::play_with_pet",
                     string_format( _( "Spend a few minutes to play with your %s?" ), pet_name ) ) ) {
                 selected_entry = "play_with_pet";
@@ -985,7 +975,7 @@ bool monexamine::pet_menu( monster &z )
             }
             break;
         case cull_pet:
-            if( confirm_yn_or_headless(
+            if( ccb::sim::prompts::confirm_gameplay_yn(
                     "monexamine::cull_pet",
                     string_format( _( "Really slaughter your %s?" ), pet_name ) ) ) {
                 notify_menu_entry( "cull_pet" );
@@ -1044,7 +1034,7 @@ bool monexamine::pet_menu( monster &z )
             selected_entry = "check_bat";
             break;
         case attack:
-            if( confirm_yn_or_headless(
+            if( ccb::sim::prompts::confirm_gameplay_yn(
                     "monexamine::pet_attack",
                     _( "You may be attacked!  Proceed?" ) ) ) {
                 notify_menu_entry( "attack" );
@@ -1078,7 +1068,7 @@ bool monexamine::mech_hack( monster &z )
     Character &player_character = get_player_character();
     itype_id card_type = itype_id_military;
     if( player_character.has_amount( card_type, 1 ) ) {
-        if( confirm_yn_or_headless(
+        if( ccb::sim::prompts::confirm_gameplay_yn(
                 "monexamine::mech_hack",
                 _( "Swipe your ID card into the mech's security port?" ) ) ) {
             player_character.mod_moves( -100 );
@@ -1096,7 +1086,7 @@ bool monexamine::mech_hack( monster &z )
 
 static int prompt_for_amount( const char *const msg, const int max )
 {
-    if( const std::optional<int> val = ccb::legacy_frontends::menus::prompt_gameplay_int(
+    if( const std::optional<int> val = ccb::sim::prompts::prompt_gameplay_int(
             "monexamine::prompt_for_amount", string_format( msg, max ), max ) ) {
         return clamp( *val, 0, max );
     }
@@ -1122,7 +1112,7 @@ bool monexamine::pay_bot( monster &z )
             _( "Sadly you're not currently able to extend your friendship.  - Quit menu" )
         } );
     }
-    const int bot_ret = choose_menu_or_headless( "monexamine::pay_bot", menu_text, entries );
+    const int bot_ret = choose_monexamine_menu( "monexamine::pay_bot", menu_text, entries );
     switch( bot_ret ) {
         case 1:
             amount = prompt_for_amount(
@@ -1134,11 +1124,14 @@ bool monexamine::pay_bot( monster &z )
                 z.add_effect( effect_pet, time_bought );
                 z.add_effect( effect_paid, time_bought, true );
                 z.friendly = -1;
-                notify_popup_or_headless(
-                    "monexamine::pay_bot",
-                    string_format( _( "Your friendship grows stronger!\n This %s will follow you for %s." ),
-                                   z.get_name(),
-                                   to_string( z.get_effect_dur( effect_pet ) ) ) );
+                const std::string msg = string_format(
+                    _( "Your friendship grows stronger!\n This %s will follow you for %s." ),
+                    z.get_name(), to_string( z.get_effect_dur( effect_pet ) ) );
+                if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+                    ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
+                    add_msg( m_info, "%s", msg );
+                }
+                ccb::sim::prompts::notify_gameplay_popup( "monexamine::pay_bot", msg );
                 return true;
             }
             break;
@@ -1175,7 +1168,7 @@ bool monexamine::mfriend_menu( monster &z )
     if( !z.type->chat_topics.empty() ) {
         entries.push_back( { talk_to, true, 'c', string_format( _( "Talk to %s" ), pet_name ) } );
     }
-    const int choice = choose_menu_or_headless( "monexamine::mfriend_menu", menu_text, entries );
+    const int choice = choose_monexamine_menu( "monexamine::mfriend_menu", menu_text, entries );
 
     switch( choice ) {
         case swap_pos:
@@ -1188,7 +1181,7 @@ bool monexamine::mfriend_menu( monster &z )
             rename_pet( z );
             break;
         case attack:
-            if( confirm_yn_or_headless(
+            if( ccb::sim::prompts::confirm_gameplay_yn(
                     "monexamine::mfriend_attack",
                     _( "You may be attacked!  Proceed?" ) ) ) {
                 get_player_character().melee_attack( z, true );

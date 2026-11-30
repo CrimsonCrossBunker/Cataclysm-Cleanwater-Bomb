@@ -45,7 +45,7 @@
 #include "itype.h"
 #include "json.h"
 #include "json_loader.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "localized_comparator.h"
 #include "lua_platform_content.h"
 #include "map.h"
@@ -71,6 +71,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
 
 static const faction_id faction_your_followers( "your_followers" );
 
@@ -117,21 +118,6 @@ static const std::unordered_map< std::string, zone_type_id> legacy_zone_types = 
     {"zone_strip", zone_type_STRIP_CORPSES},
     {"zone_unload_all", zone_type_UNLOAD_ALL}
 };
-
-namespace
-{
-
-bool confirm_yn_or_headless( const char *source, const std::string &msg )
-{
-    return ccb::legacy_frontends::menus::confirm_gameplay_yn( source, msg );
-}
-
-void notify_popup_or_headless( const char *source, const std::string &msg )
-{
-    ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg );
-}
-
-} // namespace
 
 zone_manager::zone_manager()
 {
@@ -428,7 +414,7 @@ blueprint_options::query_con_result blueprint_options::query_con()
 
 ignorable_options::query_ignorable_result ignorable_options::query_ignorable()
 {
-    ignore_contents = confirm_yn_or_headless(
+    ignore_contents = ccb::sim::prompts::confirm_gameplay_yn(
                           "clzones::query_ignorable",
                           _( "Ignore items in this area when sorting?" ) );
     return changed;
@@ -437,12 +423,12 @@ ignorable_options::query_ignorable_result ignorable_options::query_ignorable()
 loot_options::query_loot_result loot_options::query_loot()
 {
     const std::optional<std::string> input =
-        ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+        ccb::sim::prompts::prompt_gameplay_text_imgui(
             "clzones::query_loot", 55, mark, _( "Filter:" ),
             item_filter_rule_string( item_filter_type::FILTER ) + "\n\n",
             "item_filter", 0, false, true );
     if( !input.has_value() ) {
-        return ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ? canceled : changed;
+        return ( ccb::sim::prompts::gameplay_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ? canceled : changed;
     }
     mark = *input;
     return changed;
@@ -450,19 +436,19 @@ loot_options::query_loot_result loot_options::query_loot()
 
 unload_options::query_unload_result unload_options::query_unload()
 {
-    molle = confirm_yn_or_headless(
+    molle = ccb::sim::prompts::confirm_gameplay_yn(
                 "clzones::unload_molle",
                 _( "Detach MOLLE attached pouches?" ) );
-    mods = confirm_yn_or_headless(
+    mods = ccb::sim::prompts::confirm_gameplay_yn(
                "clzones::unload_mods",
                _( "Detach mods from weapons?  (Be careful as you may not have the skills to reattach them)" ) );
-    sparse_only = confirm_yn_or_headless(
+    sparse_only = ccb::sim::prompts::confirm_gameplay_yn(
                       "clzones::unload_sparse",
                       _( "Avoid unloading items stacks (not charges) greater than a certain amount?  (Amount defined in next window)" ) );
     if( sparse_only ) {
         int threshold = 20;
         const std::string threshold_msg = _( "What is the maximum stack size to unload?" );
-        const std::optional<int> val = ccb::legacy_frontends::menus::prompt_gameplay_int(
+        const std::optional<int> val = ccb::sim::prompts::prompt_gameplay_int(
                                            "clzones::unload_sparse_threshold", threshold_msg, threshold );
         if( val.has_value() ) {
             if( sparse_threshold < 1 ) {
@@ -474,7 +460,7 @@ unload_options::query_unload_result unload_options::query_unload()
             return canceled;
         }
     }
-    always_unload = confirm_yn_or_headless(
+    always_unload = ccb::sim::prompts::confirm_gameplay_yn(
                         "clzones::unload_always",
                         _( "Always unload?  (Unload even if the container has a valid sorting location)" ) );
     return changed;
@@ -850,7 +836,7 @@ void study_zone_options::set_skill_preferences( const Character &who,
 
 std::optional<std::string> zone_manager::query_name( const std::string &default_name ) const
 {
-    return ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+    return ccb::sim::prompts::prompt_gameplay_text_imgui(
                "clzones::query_name", 55, default_name, _( "Zone name:" ) );
 }
 
@@ -878,7 +864,7 @@ std::optional<zone_type_id> zone_manager::query_type( bool personal ) const
         return localized_compare( lhs.second.name(), rhs.second.name() );
     } );
 
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( types_vec.size() );
     for( size_t i = 0; i < types_vec.size(); ++i ) {
         const zone_type &type = types_vec[i].second;
@@ -886,10 +872,10 @@ std::optional<zone_type_id> zone_manager::query_type( bool personal ) const
             static_cast<int>( i ), types_vec[i].first.str(),
             type.name(), true, -1, wrap60( type.desc() ) );
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = _( "Select zone type:" );
     cfg.desc_enabled = true;
-    const int selected_ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int selected_ret = ccb::sim::prompts::choose_gameplay_menu(
                                  "clzones::query_type", cfg, options );
     if( selected_ret < 0 || static_cast<size_t>( selected_ret ) >= types_vec.size() ) {
         return {};
@@ -1073,7 +1059,7 @@ void zone_data::refresh_display() const
         return;
     }
     if( this->is_vehicle ) {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "clzones::refresh_display_vehicle",
             colorize( _( "Zones tied to vehicles cannot be displayed" ), c_magenta ) );
         return;
@@ -1136,7 +1122,7 @@ void zone_data::refresh_display() const
 void zone_data::toggle_display()
 {
     if( this->is_vehicle ) {
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "clzones::toggle_display_vehicle",
             colorize( _( "Zones tied to vehicles cannot be displayed" ), c_magenta ) );
         return;
@@ -2026,13 +2012,13 @@ zone_data *zone_manager::add( const std::string &name, const zone_type_id &type,
         if( vp && vp->vehicle().get_owner() == fac && vp.cargo() ) {
             // TODO:Allow for loot zones on vehicles to be larger than 1x1
             if( start == end &&
-                ( silent || confirm_yn_or_headless(
+                ( silent || ccb::sim::prompts::confirm_gameplay_yn(
                       "clzones::bind_vehicle_cargo",
                       _( "Bind this zone to the cargo part here?" ) ) ) ) {
                 // TODO: refactor zone options for proper validation code
                 if( !silent &&
                     ( type == zone_type_FARM_PLOT || type == zone_type_CONSTRUCTION_BLUEPRINT ) ) {
-                    notify_popup_or_headless(
+                    ccb::sim::prompts::notify_gameplay_popup(
                         "clzones::invalid_vehicle_zone",
                         _( "You cannot add that type of zone to a vehicle." ) );
                     return nullptr;
@@ -2139,7 +2125,7 @@ void zone_manager::swap( zone_data &a, zone_data &b )
     if( a.get_is_vehicle() || b.get_is_vehicle() ) {
         //Current swap mechanic will change which vehicle the zone is on
         // TODO: track and update vehicle zone priorities?
-        notify_popup_or_headless(
+        ccb::sim::prompts::notify_gameplay_popup(
             "clzones::swap_vehicle_zone",
             _( "You cannot change the order of vehicle loot zones." ) );
         return;

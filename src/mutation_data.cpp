@@ -32,7 +32,7 @@
 #include "json.h"
 #include "localized_comparator.h"
 #include "lua_platform_content.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "lua_platform_loader.h"
 #include "magic_enchantment.h"
 #include "memory_fast.h"
@@ -948,7 +948,7 @@ const mutation_variant *mutation_branch::pick_variant_menu() const
     if( variants.empty() ) {
         return nullptr;
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.allow_cancel = false;
     cfg.desc_enabled = true;
     cfg.text = string_format( _( "Pick variant for: %s" ), name() );
@@ -957,14 +957,14 @@ const mutation_variant *mutation_branch::pick_variant_menu() const
     for( const std::pair<const std::string, mutation_variant> &var : variants ) {
         options.emplace_back( &var.second );
     }
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     menu_opts.reserve( options.size() );
     for( size_t i = 0; i < options.size(); ++i ) {
         menu_opts.push_back( { static_cast<int>( i ), options[i]->id,
                                name( options[i]->id ), true, -1,
                                desc( options[i]->id ) } );
     }
-    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int ret = ccb::sim::prompts::choose_gameplay_menu(
                         "mutation_branch::pick_variant_menu", cfg, menu_opts );
     if( ret < 0 || static_cast<size_t>( ret ) >= options.size() ) {
         return options.front();

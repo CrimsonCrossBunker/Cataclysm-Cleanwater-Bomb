@@ -24,7 +24,7 @@
 #include "itype.h"
 #include "iuse_actor.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "map.h"
 #include "mp_inventory_activity.h"
 #include "mp_client_conn.h"
@@ -71,11 +71,11 @@ constexpr I operator-( const repair_repeat &lhs, const repair_repeat &rhs )
 repair_repeat repeat_menu( const std::string &title, repair_repeat last_selection,
                            const bool can_refit )
 {
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = title;
     cfg.initial_selected = last_selection - repair_repeat::ONCE;
 
-    const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> opts = {
+    const std::vector<ccb::sim::prompts::PromptMenuOption> opts = {
         {
             static_cast<int>( repair_repeat::ONCE ), "once",
             can_refit ? _( "Attempt to refit or repair once" ) : _( "Attempt to repair once" ), true, '1'
@@ -104,7 +104,7 @@ repair_repeat repeat_menu( const std::string &title, repair_repeat last_selectio
         }
     };
 
-    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int ret = ccb::sim::prompts::choose_gameplay_menu(
                         "repair_activity::repeat_menu", cfg, opts );
 
     if( ret >= repair_repeat::INIT && ret <= repair_repeat::REFIT_FULL ) {
@@ -744,9 +744,9 @@ std::optional<vehicle_control_selection> query_vehicle_repair( Character &who, m
     }
     int selected = 0;
     if( options.size() > 1 ) {
-        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.title = _( "Select a repair tool" );
-        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+        std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
         menu_opts.reserve( options.size() );
         for( size_t i = 0; i < options.size(); ++i ) {
             menu_opts.push_back( {
@@ -756,7 +756,7 @@ std::optional<vehicle_control_selection> query_vehicle_repair( Character &who, m
                 true, -1
             } );
         }
-        selected = ccb::legacy_frontends::menus::choose_gameplay_menu(
+        selected = ccb::sim::prompts::choose_gameplay_menu(
                        "repair_activity::query_vehicle_repair", cfg, menu_opts );
     }
     if( selected < 0 || static_cast<size_t>( selected ) >= options.size() ) {

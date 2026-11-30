@@ -32,7 +32,7 @@
 #include "game.h"
 #include "item.h"
 #include "itype.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "lua_platform_hooks.h"
 #include "magic.h"
 #include "magic_enchantment.h"
@@ -1476,10 +1476,10 @@ bool ccb::domains::character::mutation_selector( Character &char_self,  const st
     }
 
     // Setup menu
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text =
         _( "As your body transforms, you realize that by asserting your willpower, you can guide these changes to an extent." );
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     auto make_entries = [&char_self, &menu_opts]( const std::vector<trait_id> &traits ) {
         const size_t iterations = traits.size();
         menu_opts.reserve( iterations );
@@ -1631,7 +1631,7 @@ bool ccb::domains::character::mutation_selector( Character &char_self,  const st
     make_entries( traits );
 
     // Display menu and handle selection
-    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int ret = ccb::sim::prompts::choose_gameplay_menu(
                         "mutation::mutate", cfg, menu_opts );
     if( ret >= 0 && static_cast<size_t>( ret ) < traits.size() ) {
         if( traits[ret]->threshold ) {
@@ -2673,9 +2673,9 @@ std::string Character::mutation_desc( const trait_id &mut ) const
 
 void ccb::domains::character::customize_appearance( Character &char_self,  customize_appearance_choice choice )
 {
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     trait_id current_trait;
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
 
     auto make_entries = [&char_self, &menu_opts, &current_trait]( const std::vector<trait_id> &traits ) {
         const size_t iterations = traits.size();
@@ -2729,13 +2729,13 @@ void ccb::domains::character::customize_appearance( Character &char_self,  custo
     } ), traits.end() );
 
     if( traits.empty() ) {
-        ccb::legacy_frontends::menus::notify_gameplay_popup(
+        ccb::sim::prompts::notify_gameplay_popup(
             "mutation::customize_appearance", _( "No traits found." ) );
     }
 
     make_entries( traits );
 
-    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int ret = ccb::sim::prompts::choose_gameplay_menu(
                         "mutation::customize_appearance_pick", cfg, menu_opts );
     if( ret >= 0 && static_cast<size_t>( ret ) < traits.size() ) {
         const trait_id &trait_selected = traits[ret];

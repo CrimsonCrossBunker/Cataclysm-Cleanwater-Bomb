@@ -19,7 +19,7 @@
 #include "filesystem.h"
 #include "flexbuffer_json.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "output.h"
 #include "string_formatter.h"
 #include "translations.h"
@@ -417,7 +417,7 @@ menu_selection query_snapshot_menu( const cata_path &world_dir,
 {
     const std::vector<snapshot_info> snaps = list_snapshots( world_dir );
 
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.emplace_back( 0, "new_snapshot", _( "Save a new snapshot…" ), true, 'n' );
 
     int idx = 1;
@@ -426,19 +426,19 @@ menu_selection query_snapshot_menu( const cata_path &world_dir,
         ++idx;
     }
 
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = title;
     cfg.text = _( "Snapshots capture the entire world.  Restoring overwrites the "
                   "world's current save with the snapshot." );
     cfg.allow_cancel = true;
-    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int ret = ccb::sim::prompts::choose_gameplay_menu(
                         "save_snapshot::menu", cfg, options );
     if( ret < 0 ) {
         return menu_selection{};
     }
 
     if( ret == 0 ) {
-        const std::string name = ccb::legacy_frontends::menus::prompt_gameplay_text(
+        const std::string name = ccb::sim::prompts::prompt_gameplay_text(
                                      "save_snapshot::new_name", _( "Snapshot name:" ),
                                      {}, 30, {}, 60 ).value_or( std::string() );
         if( name.empty() ) {
@@ -447,7 +447,7 @@ menu_selection query_snapshot_menu( const cata_path &world_dir,
         // Warn if this name would silently overwrite an existing slot — including
         // the case where a different display name sanitizes to the same folder.
         if( snapshot_exists( world_dir, name ) &&
-            !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            !ccb::sim::prompts::confirm_gameplay_yn(
                 "save_snapshot::overwrite",
                 _( "A snapshot with this name already exists.  Overwrite it?" ) ) ) {
             return menu_selection{};
@@ -464,14 +464,14 @@ menu_selection query_snapshot_menu( const cata_path &world_dir,
     }
     const snapshot_info &chosen = snaps[i];
 
-    const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> action_options = {
+    const std::vector<ccb::sim::prompts::PromptMenuOption> action_options = {
         { 0, "load", restore_verb, true, 'l' },
         { 1, "delete", _( "Delete this snapshot" ), true, 'd' }
     };
-    ccb::legacy_frontends::menus::gameplay_menu_config action_cfg;
+    ccb::sim::prompts::PromptMenuConfig action_cfg;
     action_cfg.title = chosen.name;
     action_cfg.allow_cancel = true;
-    const int action_ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int action_ret = ccb::sim::prompts::choose_gameplay_menu(
                                "save_snapshot::action", action_cfg, action_options );
 
     menu_selection sel;

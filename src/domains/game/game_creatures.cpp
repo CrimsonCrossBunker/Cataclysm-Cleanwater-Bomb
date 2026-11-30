@@ -106,6 +106,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 
 static const efftype_id effect_downed( "downed" );
 static const string_id<npc_template> npc_template_cyborg_rescued( "cyborg_rescued" );
@@ -360,7 +361,7 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
         const std::string warn_msg = string_format(
                                          _( "WARNING: Patient's body is damaged.  Difficulty of the procedure is increased by %s." ),
                                          dmg_lvl );
-        if( ccb::internal::game_split::notify_popup_or_headless( "game::save_cyborg_damage", warn_msg ) ) {
+        if( ccb::sim::prompts::notify_gameplay_popup( "game::save_cyborg_damage", warn_msg ) ) {
             add_msg( m_warning, "%s", warn_msg );
         }
 
@@ -371,7 +372,7 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
     int chance_of_success = bionic_success_chance( true, -1, difficulty, installer );
     int success = chance_of_success - rng( 1, 100 );
 
-    if( !ccb::internal::game_split::confirm_yn_or_headless(
+    if( !ccb::sim::prompts::confirm_gameplay_yn(
             "game::save_cyborg",
             string_format(
                 _( "WARNING: %i percent chance of SEVERE damage to all body parts!  Continue anyway?" ),

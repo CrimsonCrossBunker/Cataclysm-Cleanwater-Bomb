@@ -22,7 +22,6 @@
 #include "creature_tracker.h"
 #include "cuboid_rectangle.h"
 #include "debug.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "enums.h"
 #include "field.h"
 #include "flood_fill.h"
@@ -46,6 +45,7 @@
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/prompts/gameplay_bridge_port.h"
 
 /*
  * This file contains code that allows a vehicle to be driven by an in-game character (most
@@ -1391,8 +1391,8 @@ std::optional<navigation_step> vehicle::autodrive_controller::compute_next_step(
 
 std::vector<std::tuple<point_rel_ms, int, std::string>> ccb::domains::vehicles::autopilot::get_debug_overlay_data( const vehicle &veh_self )
 {
-    using ccb::legacy_frontends::menus::autodrive_overlay_color;
-    using ccb::legacy_frontends::menus::autodrive_overlay_color_code;
+    using autodrive_overlay_color = ccb::sim::prompts::AutodriveOverlayColor;
+    using ccb::sim::prompts::autodrive_overlay_color_code;
     static const std::vector<std::string> debug_what = { "valid_position", "omt" };
     std::vector<std::tuple<point_rel_ms, int, std::string>> ret;
     ret.reserve( veh_self.collision_check_points.size() );

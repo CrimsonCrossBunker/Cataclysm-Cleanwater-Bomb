@@ -73,7 +73,7 @@
 #include "protocol/zeus_commands.h"
 #include "session/live_sim_session.h"
 #include "sim/prompts/prompt_types.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "type_id.h"
 #include "units.h"
 #include "worldfactory.h"
@@ -223,7 +223,7 @@ void write_status_fields( JsonOut &js )
                ( world_generator != nullptr && world_generator->active_world != nullptr )
                ? world_generator->active_world->world_name
                : "" );
-    js.member( "ui_stack_depth", ccb::legacy_frontends::menus::gameplay_ui_stack_depth() );
+    js.member( "ui_stack_depth", ccb::sim::prompts::gameplay_ui_stack_depth() );
     js.member( "turn", ready ? to_turn<int>( calendar::turn ) : 0 );
     js.member( "mods", cata::lua_platform::loaded_mod_ids() );
     js.member( "debug_error_count", static_cast<std::uint64_t>( debugmsg_count() ) );
@@ -515,7 +515,7 @@ std::string handle_snapshot( const JsonObject &params )
     js.member( "ok", true );
     js.member( "turn", to_turn<int>( calendar::turn ) );
     js.member( "world_name", world_generator->active_world->world_name );
-    js.member( "ui_stack_depth", ccb::legacy_frontends::menus::gameplay_ui_stack_depth() );
+    js.member( "ui_stack_depth", ccb::sim::prompts::gameplay_ui_stack_depth() );
 
     if( want_mods ) {
         js.member( "mods", cata::lua_platform::loaded_mod_ids() );

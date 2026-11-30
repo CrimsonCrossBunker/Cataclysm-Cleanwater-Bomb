@@ -24,7 +24,7 @@
 #include "field_type.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "lua_platform_content.h"
 #include "map.h"
 #include "map_extras.h"
@@ -372,7 +372,7 @@ std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
         }
     }
     // Should never happen, if it does we messed up.
-    ccb::legacy_frontends::menus::notify_gameplay_popup(
+    ccb::sim::prompts::notify_gameplay_popup(
         "start_location::find_player_initial_location_rad",
         string_format(
             _( "Unable to generate a valid starting location %s [%s] in a radius of %d overmaps, please report this failure." ),
@@ -408,7 +408,7 @@ std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
         return std::make_pair( project_combine( origin.pos_om, omtstart ), random_valid.second.parameters );
     }
     // Should never happen, if it does we messed up.
-    ccb::legacy_frontends::menus::notify_gameplay_popup(
+    ccb::sim::prompts::notify_gameplay_popup(
         "start_location::find_player_initial_location_city",
         string_format(
             _( "Unable to generate a valid starting location %s [%s] in a city [%s], please report this failure." ),

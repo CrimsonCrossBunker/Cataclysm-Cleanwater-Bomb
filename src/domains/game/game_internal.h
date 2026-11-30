@@ -28,10 +28,6 @@ struct climb_down_option_entry {
     std::string text;
 };
 
-bool notify_popup_or_headless( const char *source, const std::string &msg );
-bool confirm_yn_or_headless( const char *source, const std::string &msg );
-bool character_confirm_yn_or_headless( const Character &who, const char *source,
-                                       const std::string &msg );
 bool cancel_auto_move( Character &you, const std::string &text );
 hint_rating rate_action_insert( const avatar &you, const item_location &loc );
 

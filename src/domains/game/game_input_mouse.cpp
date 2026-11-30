@@ -105,6 +105,7 @@
 #include "worldfactory.h"
 #include "domains/character/char_movement_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #if defined(__ANDROID__)
 #endif
 #ifdef MP_ENABLED
@@ -297,7 +298,7 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
                 break;
             }
             actions.push_back( selected_action );
-            if( !ccb::internal::game_split::confirm_yn_or_headless( "game::android_queue_action",
+            if( !ccb::sim::prompts::confirm_gameplay_yn( "game::android_queue_action",
                     _( "Queue another action for this tile?" ) ) ) {
                 break;
             }

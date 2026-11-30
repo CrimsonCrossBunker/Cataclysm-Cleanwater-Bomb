@@ -54,7 +54,6 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "sim/prompts/movement_prompt_port.h"
 #include "line.h"
 #include "loading_ui.h"
@@ -115,6 +114,9 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
+#include "sim/prompts/gameplay_bridge_port.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 static const efftype_id effect_gliding( "gliding" );
@@ -143,7 +145,7 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
     }
 
     const std::string action =
-        ccb::legacy_frontends::menus::prompt_cancel_activity_or_ignore(
+        ccb::sim::prompts::prompt_cancel_activity_or_ignore(
             text, u.mind().activity.get_stop_phrase() );
 
     if( action == "YES" ) {
@@ -158,13 +160,14 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
     }
     if( action == "MANAGER" ) {
         u.cancel_activity();
-        if( !ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+        if( ccb::sim::prompts::gameplay_prompt_port() != nullptr &&
+            ccb::sim::prompts::active_scripted_prompt_driver() == nullptr ) {
             get_distraction_manager().show();
         }
         return true;
     }
 
-    ccb::legacy_frontends::menus::redraw_gameplay_ui();
+    ccb::sim::prompts::redraw_gameplay_ui();
     refresh_display();
 
     return false;
@@ -184,7 +187,7 @@ bool game::portal_storm_query( const distraction_type type, const std::string &t
         return false;
     }
 
-    ccb::legacy_frontends::menus::prompt_portal_storm_ack( text );
+    ccb::sim::prompts::prompt_portal_storm_ack( text );
 
     // ensure it never happens again during this activity - shouldn't be an issue anyway
     u.mind().activity.ignore_distraction( type );
@@ -192,7 +195,7 @@ bool game::portal_storm_query( const distraction_type type, const std::string &t
         activity.ignore_distraction( type );
     }
 
-    ccb::legacy_frontends::menus::redraw_gameplay_ui();
+    ccb::sim::prompts::redraw_gameplay_ui();
     refresh_display();
 
     return false;
@@ -212,7 +215,7 @@ bool game::cancel_activity_query( const std::string &text )
         return false;
     }
     invalidate_main_ui_adaptor();
-    if( ccb::internal::game_split::confirm_yn_or_headless( "game::cancel_activity_query",
+    if( ccb::sim::prompts::confirm_gameplay_yn( "game::cancel_activity_query",
             string_format( "%s %s", text, u.mind().activity.get_stop_phrase() ) ) ) {
         u.cancel_activity();
         ccb::domains::character::abort_automove( u );
@@ -493,7 +496,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
 
     if( who.has_flag( json_flag_WEB_RAPPEL ) ) {
         if( choices ? choices->drop_aid == "web" : local_input &&
-            ccb::internal::game_split::confirm_yn_or_headless(
+            ccb::sim::prompts::confirm_gameplay_yn(
                 "game::stairs_web_descend",
                 _( "There is a sheer drop halfway down.  Web-descend?" ) ) ) {
             rope_ladder = true;
@@ -509,12 +512,12 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
         }
     } else if( who.has_trait( trait_VINES2 ) || who.has_trait( trait_VINES3 ) ) {
         if( choices ? choices->drop_aid == "vines" : local_input &&
-            ccb::internal::game_split::confirm_yn_or_headless(
+            ccb::sim::prompts::confirm_gameplay_yn(
                 "game::stairs_vines_descend",
                 _( "There is a sheer drop halfway down.  Use your vines to descend?" ) ) ) {
             if( who.has_trait( trait_VINES2 ) ) {
                 if( choices ? choices->detach_vine : local_input &&
-                    ccb::internal::game_split::confirm_yn_or_headless(
+                    ccb::sim::prompts::confirm_gameplay_yn(
                         "game::stairs_detach_vine",
                         _( "Detach a vine?  It'll hurt, but you'll be able to climb back up…" ) ) ) {
                     rope_ladder = true;
@@ -542,7 +545,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
         }
     } else if( who.has_amount( itype_grapnel, 1 ) ) {
         if( choices ? choices->drop_aid == "grapnel" : local_input &&
-            ccb::internal::game_split::confirm_yn_or_headless(
+            ccb::sim::prompts::confirm_gameplay_yn(
                 "game::stairs_grapnel_descend",
                 _( "There is a sheer drop halfway down.  Climb your grappling hook down?" ) ) ) {
             rope_ladder = true;
@@ -554,7 +557,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
         }
     } else if( who.has_amount( itype_rope_30, 1 ) ) {
         if( choices ? choices->drop_aid == "rope" : local_input &&
-            ccb::internal::game_split::confirm_yn_or_headless(
+            ccb::sim::prompts::confirm_gameplay_yn(
                 "game::stairs_rope_descend",
                 _( "There is a sheer drop halfway down.  Climb your rope down?" ) ) ) {
             rope_ladder = true;
@@ -565,7 +568,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
             return std::nullopt;
         }
     } else if( !( choices ? choices->drop_aid == "jump" : local_input &&
-                  ccb::internal::game_split::confirm_yn_or_headless(
+                  ccb::sim::prompts::confirm_gameplay_yn(
                       "game::stairs_jump",
                       _( "There is a sheer drop halfway down.  Jump?" ) ) ) ) {
         return std::nullopt;
@@ -579,10 +582,10 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
 // Redraw window and show spinner, so cata window doesn't look frozen while pathfinding on overmap
 void game::display_om_pathfinding_progress( size_t /* open_set */, size_t /* known_size */ )
 {
-    ccb::legacy_frontends::menus::show_gameplay_wait_spinner( _( "Hang on a bit…" ) );
+    ccb::sim::prompts::show_gameplay_wait_spinner( _( "Hang on a bit…" ) );
 }
 
 void game::wait_popup_reset()
 {
-    ccb::legacy_frontends::menus::reset_gameplay_wait_popup( *this );
+    ccb::sim::prompts::reset_gameplay_wait_popup();
 }

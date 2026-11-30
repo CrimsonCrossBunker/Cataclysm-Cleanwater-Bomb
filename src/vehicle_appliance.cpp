@@ -14,7 +14,7 @@
 #include "item_stack.h"
 #include "itype.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "map.h"
 #include "mp_inventory_activity.h"
 #include "pocket_type.h"
@@ -263,7 +263,7 @@ std::optional<vehicle_control_selection> query_vehicle_appliance( Character &who
                 choices.push_back( part.part().get_base().uid().get_value() );
             }
         }
-        const int chosen = ccb::legacy_frontends::menus::choose_gameplay_label(
+        const int chosen = ccb::sim::prompts::choose_gameplay_label(
                                "vehicle_appliance::select", _( "Use installed appliance" ), labels );
         if( chosen < 0 || static_cast<size_t>( chosen ) >= choices.size() ) {
             return std::nullopt;
@@ -295,15 +295,15 @@ std::optional<vehicle_control_selection> query_vehicle_appliance( Character &who
             }
             size_t selected = 0;
             if( types.size() > 1 ) {
-                std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> det_opts;
+                std::vector<ccb::sim::prompts::PromptMenuOption> det_opts;
                 det_opts.reserve( types.size() );
                 for( size_t i = 0; i < types.size(); ++i ) {
                     det_opts.emplace_back( static_cast<int>( i ), types[i].str(), item::nname( types[i] ) );
                 }
-                ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+                ccb::sim::prompts::PromptMenuConfig cfg;
                 cfg.text = _( "Use what detergent?" );
                 cfg.allow_cancel = true;
-                const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                const int ret = ccb::sim::prompts::choose_gameplay_menu(
                                     "vehicle_appliance::detergent", cfg, det_opts );
                 if( ret < 0 || static_cast<size_t>( ret ) >= types.size() ) {
                     return std::nullopt;

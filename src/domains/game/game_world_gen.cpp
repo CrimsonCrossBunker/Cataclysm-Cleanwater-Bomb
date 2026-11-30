@@ -62,7 +62,6 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "level_cache.h"
 #include "line.h"
 #include "lua_platform_hooks.h"
@@ -132,6 +131,7 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -164,7 +164,7 @@ bool game::start_game()
     overmapbuffer &omb = overmap_buffer;
     omb.init_region_layout();
 
-    ccb::legacy_frontends::menus::scoped_gameplay_world_gen_wait world_gen_wait(
+    ccb::sim::prompts::ScopedGameplayWorldGenWait world_gen_wait(
         _( "Please wait as we build your world" ) );
 
     load_master();
@@ -223,7 +223,7 @@ bool game::start_game()
             omb.clear();
             omb.init_region_layout();
 
-            if( !ccb::internal::game_split::confirm_yn_or_headless(
+            if( !ccb::sim::prompts::confirm_gameplay_yn(
                     "game::start_game_retry_loc",
                     _( "Try again?\n\nIt may require several attempts until the game finds a valid starting location." ) ) ) {
                 return false;

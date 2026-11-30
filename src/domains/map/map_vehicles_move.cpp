@@ -4,7 +4,7 @@
 #include "mp_gamestate.h"
 #include "sim/vehicles/vehicle_ops.h"
 #include "sim/world/world_mutation_log.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
@@ -699,7 +699,7 @@ vehicle *ccb::domains::maps::move_vehicle( map &map_self,  vehicle &veh, const t
     // the vehicle was seen before or after the move.
     if( !player_character.mind().activity && ( seen || sees_veh( player_character, veh, true ) ) ) {
         g->invalidate_main_ui_adaptor();
-        ccb::legacy_frontends::menus::redraw_invalidated_gameplay_ui();
+        ccb::sim::prompts::redraw_invalidated_gameplay_ui();
         handle_key_blocking_activity();
     }
     return &veh;

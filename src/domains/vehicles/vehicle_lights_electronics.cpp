@@ -109,7 +109,7 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 
@@ -331,7 +331,7 @@ void ccb::domains::vehicles::power_grid::disable_smart_controller_if_needed( veh
                       force_stop_option );
         }
         const std::string msg = _( "Smart controller engine may turn on engine back.  Disable it?" );
-        return ccb::legacy_frontends::menus::confirm_gameplay_yn(
+        return ccb::sim::prompts::confirm_gameplay_yn(
                    "vehicle::disable_smart_controller", msg );
     };
 

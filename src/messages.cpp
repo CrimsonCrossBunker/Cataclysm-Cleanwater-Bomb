@@ -26,12 +26,12 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "options.h"
 #include "output.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "string_formatter.h"
 #include "translation.h"
 #include "translations.h"
@@ -549,12 +549,12 @@ static const std::vector<std::pair<game_message_type, const char *>> &msg_type_a
 
 void Messages::display_messages()
 {
-    std::vector<ccb::legacy_frontends::menus::gameplay_message_entry> entries;
+    std::vector<ccb::sim::prompts::GameplayMessageView> entries;
     const size_t msg_count = size();
     entries.reserve( msg_count );
     for( size_t i = 0; i < msg_count; ++i ) {
         const game_message &msg = player_messages.history( static_cast<int>( i ) );
-        ccb::legacy_frontends::menus::gameplay_message_entry entry;
+        ccb::sim::prompts::GameplayMessageView entry;
         entry.text_with_count = msg.get_with_count();
         entry.elapsed_clipped = to_string_clipped(
                                     calendar::turn - msg.timestamp_in_turns, clipped_align::right );
@@ -565,7 +565,7 @@ void Messages::display_messages()
     for( const auto &p : msg_type_and_names() ) {
         msg_types.emplace_back( static_cast<int>( p.first ), p.second );
     }
-    ccb::legacy_frontends::menus::show_messages_dialog_ui( entries, msg_types, log_from_top );
+    ccb::sim::prompts::show_messages_dialog_view( entries, msg_types, log_from_top );
     player_messages.curmes = calendar::turn;
 }
 

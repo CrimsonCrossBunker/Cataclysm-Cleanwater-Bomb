@@ -36,7 +36,7 @@
 #include "dev_bridge.h"
 #include "filesystem.h"
 #include "get_version.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_bridge_port.h"
 #include "mod_manager.h"
 #include "mp_gamestate.h"
 #include "options.h"
@@ -313,7 +313,7 @@ static void debug_error_prompt(
     const char *text,
     bool force )
 {
-    cata_assert( ccb::legacy_frontends::menus::has_curses_screen_bridge() );
+    cata_assert( ccb::sim::prompts::has_curses_screen_bridge() );
     cata_assert( filename != nullptr );
     cata_assert( line != nullptr );
     cata_assert( funcname != nullptr );
@@ -371,7 +371,7 @@ static void debug_error_prompt(
                                          , _( "Press <color_white>C</color> (or <color_white>c</color>) to copy this message to the clipboard." )
 #endif // TILES
                                      );
-    if( ccb::legacy_frontends::menus::show_debug_error_prompt_ui(
+    if( ccb::sim::prompts::show_debug_error_prompt_ui(
             formatted_report, error_message, instructions ) ) {
         ignored_messages.insert( msg_key );
     }
@@ -379,7 +379,7 @@ static void debug_error_prompt(
 
 void replay_buffered_debugmsg_prompts()
 {
-    if( buffered_prompts().empty() || !ccb::legacy_frontends::menus::has_curses_screen_bridge() ) {
+    if( buffered_prompts().empty() || !ccb::sim::prompts::has_curses_screen_bridge() ) {
         return;
     }
     for( const buffered_prompt_info &prompt : buffered_prompts() ) {
@@ -609,7 +609,7 @@ void realDebugmsg( const char *filename, const char *line, const char *funcname,
     // Show excessive repetition prompt once per excessive set
     bool excess_repetition = rep_folder.repeat_count == repetition_folder::repetition_threshold;
 
-    if( !ccb::legacy_frontends::menus::has_curses_screen_bridge() ) {
+    if( !ccb::sim::prompts::has_curses_screen_bridge() ) {
         buffered_prompts().push_back( {filename, line, funcname, contextual_text, false } );
         if( excess_repetition ) {
             // prepend excessive error repetition to original text then prompt

@@ -42,7 +42,6 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "sim/prompts/item_prompt_port.h"
 #include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
@@ -81,6 +80,7 @@
 #include "weather.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -90,33 +90,13 @@
 
 namespace ccb::internal::game_split
 {
-
-bool notify_popup_or_headless( const char *source, const std::string &msg )
-{
-    return ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg );
-}
-
-bool confirm_yn_or_headless( const char *source, const std::string &msg )
-{
-    return ccb::legacy_frontends::menus::confirm_gameplay_yn( source, msg );
-}
-
-bool character_confirm_yn_or_headless( const Character &who, const char *source,
-                                       const std::string &msg )
-{
-    return ccb::sim::prompts::confirm_actor_yn_or_decline( who, source, msg );
-}
-
-} // namespace ccb::internal::game_split
-namespace ccb::internal::game_split
-{
 bool cancel_auto_move( Character &you, const std::string &text )
 {
     if( !you.has_destination() ) {
         return false;
     }
     g->invalidate_main_ui_adaptor();
-    if( confirm_yn_or_headless( "game::cancel_auto_move",
+    if( ccb::sim::prompts::confirm_gameplay_yn( "game::cancel_auto_move",
                                 string_format( _( "%s Cancel auto move?" ), text ) ) ) {
         add_msg( m_warning, _( "%s Auto move canceled." ), text );
         ccb::domains::character::abort_automove( you );

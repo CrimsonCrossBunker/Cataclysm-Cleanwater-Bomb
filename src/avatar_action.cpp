@@ -52,7 +52,6 @@
 #include "item_location.h"
 #include "item_pocket.h"
 #include "itype.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "line.h"
 #include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
@@ -108,6 +107,7 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 
 static const efftype_id effect_amigara( "amigara" );
 static const efftype_id effect_berserk( "berserk" );
@@ -148,16 +148,6 @@ static const trait_id trait_SHELL2( "SHELL2" );
 static const trait_id trait_SHELL3( "SHELL3" );
 
 #define dbg(x) DebugLog((x),D_SDL) << __FILE__ << ":" << __LINE__ << ": "
-
-namespace
-{
-
-bool confirm_yn_or_headless( const char *source, const std::string &msg )
-{
-    return ccb::legacy_frontends::menus::confirm_gameplay_yn( source, msg );
-}
-
-} // namespace
 
 bool avatar_action::confirm_non_hostile_melee_attack( Character &you, const monster &critter )
 {
@@ -507,7 +497,7 @@ void avatar_action::active_technique( avatar &you, map &m )
         return;
     }
 
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( available.size() );
     for( size_t i = 0; i < available.size(); ++i ) {
         const matec_id technique = available[i];
@@ -532,11 +522,11 @@ void avatar_action::active_technique( avatar &you, map &m )
             -1,
             description );
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = _( "Use which active technique?" );
     cfg.desc_enabled = true;
     cfg.hilight_disabled = true;
-    const int selected_ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int selected_ret = ccb::sim::prompts::choose_gameplay_menu(
                                  "avatar_action::use_active_technique", cfg, options );
     if( selected_ret < 0 || static_cast<size_t>( selected_ret ) >= available.size() ) {
         return;
@@ -618,7 +608,7 @@ void avatar_action::active_technique( avatar &you, map &m )
     }
     if( const npc *const person = target->as_npc();
         person && !person->is_enemy() &&
-        !confirm_yn_or_headless(
+        !ccb::sim::prompts::confirm_gameplay_yn(
             "avatar_action::use_active_technique_npc",
             string_format( _( "Really use %1$s on the non-hostile %2$s?" ),
                            technique->name.translated(), person->disp_name() ) ) ) {
@@ -1058,13 +1048,13 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
     if( loc->is_gun() && !loc->is_gunmod() && method.empty() ) {
         bool manage = true;
         if( loc->type->has_use() || ccb::domains::items::has_relic_activation( *(loc) ) ) {
-            const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options = {
+            const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
                 { 0, "manage", _( "Manage gun modifications" ), true, 'm' },
                 { 1, "activate", _( "Activate item" ), true, 'a' }
             };
-            ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+            ccb::sim::prompts::PromptMenuConfig cfg;
             cfg.text = loc->tname();
-            const int chosen = ccb::legacy_frontends::menus::choose_gameplay_menu(
+            const int chosen = ccb::sim::prompts::choose_gameplay_menu(
                                    "avatar_action::use_item_gun", cfg, options );
             if( chosen < 0 || ( chosen != 0 && chosen != 1 ) ) {
                 return;
@@ -1107,7 +1097,7 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
     loc.overflow( here );
 
     if( loc->wetness && loc->has_flag( flag_WATER_BREAK_ACTIVE ) ) {
-        if( confirm_yn_or_headless(
+        if( ccb::sim::prompts::confirm_gameplay_yn(
                 "avatar_action::use_item_wet",
                 _( "This item is still wet and it will break if you turn it on.  Proceed?" ) ) ) {
             loc->deactivate();

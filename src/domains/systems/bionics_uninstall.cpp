@@ -97,6 +97,9 @@
 #include "weather_gen.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/prompts/item_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
 
 static const efftype_id effect_narcosis( "narcosis" );
 static const efftype_id effect_operating( "operating" );
@@ -290,8 +293,16 @@ bool ccb::domains::character::can_uninstall_bionic( const Character &char_self, 
 
     Character &player_character = get_player_character();
 
+    const auto notify_uninstall_popup = []( const char *source, const std::string &msg ) {
+        if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+            ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
+            add_msg( m_info, "%s", msg );
+        }
+        ccb::sim::prompts::notify_gameplay_popup( source, msg );
+    };
+
     if( bio.is_included() ) {
-        ccb::internal::bionics_split::notify_popup_or_headless(
+        notify_uninstall_popup(
             "bionics::uninstall_parent",
             string_format( _( "%s must remove the parent bionic to remove the %s." ),
                            installer.disp_name(), bio.id->name ) );
@@ -300,7 +311,7 @@ bool ccb::domains::character::can_uninstall_bionic( const Character &char_self, 
 
     for( const bionic_id &bid : ccb::domains::character::get_bionics( char_self ) ) {
         if( bid->required_bionic && bid->required_bionic == bio.id ) {
-            ccb::internal::bionics_split::notify_popup_or_headless(
+            notify_uninstall_popup(
                 "bionics::uninstall_required",
                 string_format( _( "%s cannot be removed because installed bionic %s requires it." ),
                                bio.id->name, bid->name ) );
@@ -309,7 +320,7 @@ bool ccb::domains::character::can_uninstall_bionic( const Character &char_self, 
     }
 
     if( bio.id->cant_remove_reason.has_value() ) {
-        ccb::internal::bionics_split::notify_popup_or_headless(
+        notify_uninstall_popup(
             "bionics::uninstall_cant_remove",
             string_format( bio.id->cant_remove_reason.value().translated(), char_self.disp_name( true ),
                            char_self.disp_name() ) );
@@ -333,7 +344,7 @@ bool ccb::domains::character::can_uninstall_bionic( const Character &char_self, 
     }
 
     if( !dependent_bionics.empty() ) {
-        if( !ccb::internal::bionics_split::character_confirm_yn_or_headless(
+        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 player_character, "bionics::uninstall_dependent",
                 string_format( _( "Removing %s will also remove: %s" ), bio.id->name.translated(),
                                string_join( dependent_bionics, ", " ) ) ) ) {
@@ -346,13 +357,13 @@ bool ccb::domains::character::can_uninstall_bionic( const Character &char_self, 
         installer );
 
     if( chance_of_success >= 100 ) {
-        if( !ccb::internal::bionics_split::character_confirm_yn_or_headless(
+        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 player_character, "bionics::uninstall_confirm",
                 _( "Are you sure you wish to uninstall the selected bionic?" ) ) ) {
             return false;
         }
     } else {
-        if( !ccb::internal::bionics_split::character_confirm_yn_or_headless(
+        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 player_character, "bionics::uninstall_risk",
                 string_format(
                     _( "WARNING: %i percent chance of SEVERE damage to all body parts!  Continue anyway?" ),

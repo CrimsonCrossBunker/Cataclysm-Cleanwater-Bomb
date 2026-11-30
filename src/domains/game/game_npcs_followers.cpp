@@ -55,7 +55,7 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "level_cache.h"
 #include "line.h"
 #include "lua_platform_hooks.h"
@@ -117,6 +117,7 @@
 #include "zzip.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/prompts/item_prompt_port.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -447,7 +448,7 @@ void game::disp_NPC_epilogues()
         if( !guy ) {
             continue;
         }
-        ccb::legacy_frontends::menus::show_gameplay_scrollable_text(
+        ccb::sim::prompts::show_gameplay_scrollable_text(
             guy->disp_name(), guy->get_epilogue() );
     }
 }
@@ -458,7 +459,7 @@ void game::display_faction_epilogues()
         if( elem.second.known_by_u ) {
             const std::vector<std::string> epilogue = elem.second.epilogue();
             if( !epilogue.empty() ) {
-                ccb::legacy_frontends::menus::show_gameplay_scrollable_text(
+                ccb::sim::prompts::show_gameplay_scrollable_text(
                     elem.second.get_name(),
                     std::accumulate( epilogue.begin() + 1, epilogue.end(), epilogue.front(),
                 []( std::string lhs, const std::string & rhs ) -> std::string {
@@ -534,7 +535,7 @@ bool game::warn_character_maybe_anger_local_faction( Character &who, bool really
     if( !owner ) {
         return true;
     }
-    if( !( consent ? *consent : ccb::internal::game_split::character_confirm_yn_or_headless( who,
+    if( !( consent ? *consent : ccb::sim::prompts::confirm_actor_yn_or_decline( who,
             "game::warn_local_faction",
             local_faction_action_warning( who, public_goods ) ) ) ) {
         return false;

@@ -20,7 +20,7 @@
 #include "item_activation.h"
 #include "itype.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
 #include "line.h"
 #include "map.h"
@@ -186,7 +186,7 @@ bool query_remote_vehicle_choices( Character &who, const item &controller,
     choices = {};
     map &here = get_map();
     const bool controlling = controller.active && resolve_remote_vehicle( who, here );
-    const int choice = ccb::legacy_frontends::menus::choose_gameplay_label(
+    const int choice = ccb::sim::prompts::choose_gameplay_label(
                            "remote_vehicle_activity::action",
     _( "What to do with the remote vehicle control:" ), {
         controlling ? _( "Stop controlling the vehicle." ) : _( "Take control of a vehicle." ),
@@ -218,9 +218,14 @@ bool query_remote_vehicle_choices( Character &who, const item &controller,
     }
     int selected = 0;
     if( targets.size() > 1 ) {
-        selected = ccb::legacy_frontends::menus::choose_gameplay_point_menu(
+        std::vector<ccb::protocol::world_coord> loc_coords;
+        loc_coords.reserve( locations.size() );
+        for( const tripoint_bub_ms &pt : locations ) {
+            loc_coords.push_back( { pt.x(), pt.y(), pt.z() } );
+        }
+        selected = ccb::sim::prompts::choose_gameplay_point_menu(
                        "remote_vehicle_activity::select_vehicle",
-                       _( "Select vehicle to access" ), labels, locations );
+                       _( "Select vehicle to access" ), labels, loc_coords );
     }
     if( selected < 0 || static_cast<size_t>( selected ) >= targets.size() ) {
         return false;

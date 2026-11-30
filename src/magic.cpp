@@ -16,7 +16,6 @@
 #include "creature.h"
 #include "debug.h"
 #include "enums.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "messages.h"
 #include "npc.h"
@@ -25,6 +24,8 @@
 #include "ranged.h"
 #include "string_formatter.h"
 #include "translations.h"
+#include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
 
 namespace ccb::internal::magic_split
 {
@@ -34,55 +35,48 @@ const std::set<int> &reserved_spell_invlets()
     return reserved;
 }
 
-bool confirm_yn_or_headless( const char *source, const std::string &msg )
-{
-    return ccb::legacy_frontends::menus::confirm_gameplay_yn( source, msg );
-}
-
-void notify_popup_or_headless( const char *source, const std::string &msg )
-{
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-        add_msg( m_info, "%s", msg );
-    }
-    ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg );
-}
-
 void blood_magic( Character *you, int cost )
 {
     std::vector<bodypart_id> parts;
     for( const bodypart_id &bp : you->get_all_body_parts( get_body_part_flags::only_main ) ) {
         parts.push_back( bp );
     }
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( parts.size() );
     for( size_t idx = 0; idx < parts.size(); ++idx ) {
         const bodypart_id &bp = parts[idx];
         const int hp_cur = you->get_part_hp_cur( bp );
         const std::pair<std::string, nc_color> &hp = get_hp_bar( hp_cur, you->get_part_hp_max( bp ) );
-        ccb::legacy_frontends::menus::gameplay_menu_option opt(
+        ccb::sim::prompts::PromptMenuOption opt(
             static_cast<int>( idx ),
             bp.id().str(),
             body_part_hp_bar_ui_text( bp ),
             hp_cur > cost,
             static_cast<int>( idx ) + 49 );
-        if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+        const bool non_interactive =
+            ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+            ccb::sim::prompts::active_scripted_prompt_driver() != nullptr;
+        if( non_interactive ) {
             opt.label = string_format( "%s (%s)", body_part_hp_bar_ui_text( bp ), hp.first );
         } else {
             opt.col2 = colorize( hp.first, hp.second );
         }
         options.push_back( std::move( opt ) );
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    const bool non_interactive =
+        ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = _( "Choose part\nto draw blood from." );
-    cfg.allow_cancel = ccb::legacy_frontends::menus::is_gameplay_prompt_headless();
-    int action = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    cfg.allow_cancel = non_interactive;
+    int action = ccb::sim::prompts::choose_gameplay_menu(
                      "magic::blood_magic", cfg, options );
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() &&
+    if( non_interactive &&
         ( action < 0 || static_cast<size_t>( action ) >= parts.size() ) ) {
         return;
     }
     while( action < 0 || static_cast<size_t>( action ) >= parts.size() ) {
-        action = ccb::legacy_frontends::menus::choose_gameplay_menu(
+        action = ccb::sim::prompts::choose_gameplay_menu(
                      "magic::blood_magic", cfg, options );
     }
     you->mod_part_hp_cur( parts[action], -cost );
@@ -100,7 +94,7 @@ std::optional<tripoint_bub_ms> spell::select_target( Creature *source )
         !has_flag( spell_flag::RANDOM_TARGET ) ) {
         if( Character *source_char = source->as_character();
             source_char != nullptr && source_char->capabilities().requires_prompts ) {
-            int headless_tries = 0;
+            int retry_tries = 0;
             do {
                 std::vector<tripoint_bub_ms> trajectory = target_handler::mode_spell( *source_char, *this, true,
                     true );
@@ -114,11 +108,13 @@ std::optional<tripoint_bub_ms> spell::select_target( Creature *source )
                     target_is_valid = false;
                 }
                 if( !target_is_valid ) {
-                    if( ccb::internal::magic_split::confirm_yn_or_headless( "magic::stop_targeting",
+                    if( ccb::sim::prompts::confirm_gameplay_yn( "magic::stop_targeting",
                             _( "Stop targeting?  Time spent will be lost." ) ) ) {
                         return std::nullopt;
                     }
-                    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() && ++headless_tries >= 8 ) {
+                    if( ( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+                          ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) &&
+                        ++retry_tries >= 8 ) {
                         return std::nullopt;
                     }
                 }

@@ -57,7 +57,6 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "line.h"
 #include "lua_platform_hooks.h"
 #include "lua_platform_loader.h"
@@ -117,6 +116,7 @@
 #include "worldfactory.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -212,15 +212,15 @@ bool game::npc_menu( npc &who )
         entries.push_back( { trade, true, 'b', "trade", _( "Trade" ) } );
     }
 
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( entries.size() );
     for( const npc_menu_entry &entry : entries ) {
         options.emplace_back( entry.retval, entry.id, entry.label, entry.enabled, entry.hotkey );
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = title;
     cfg.allow_cancel = true;
-    const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int choice = ccb::sim::prompts::choose_gameplay_menu(
                            "game::npc_menu", cfg, options );
 #ifdef MP_ENABLED
     const bool mp_partner = cata_mp::is_client_mode() &&
@@ -257,7 +257,7 @@ bool game::npc_menu( npc &who )
         }
     } else if( choice == push ) {
         if( !obeys ) {
-            if( !ccb::internal::game_split::confirm_yn_or_headless( "game::npc_push",
+            if( !ccb::sim::prompts::confirm_gameplay_yn( "game::npc_push",
                     string_format( _( "%s may be upset by this.  Continue?" ),
                                    who.identity().name ) ) ) {
                 return true;
@@ -388,7 +388,7 @@ bool game::npc_menu( npc &who )
             u.mod_moves( -100 );
         }
     } else if( choice == attack ) {
-        if( who.is_enemy() || ccb::internal::game_split::confirm_yn_or_headless( "game::npc_attack",
+        if( who.is_enemy() || ccb::sim::prompts::confirm_gameplay_yn( "game::npc_attack",
                 _( "You may be attacked!  Proceed?" ) ) ) {
             if( cata_mp::is_client_mode() ) {
                 cata_mp::client_request_melee( who.pos_bub(), cata_mp::melee_action::strike );
@@ -398,11 +398,11 @@ bool game::npc_menu( npc &who )
             }
         }
     } else if( choice == disarm ) {
-        if( who.is_enemy() || ccb::internal::game_split::confirm_yn_or_headless( "game::npc_disarm",
+        if( who.is_enemy() || ccb::sim::prompts::confirm_gameplay_yn( "game::npc_disarm",
                 _( "You may be attacked!  Proceed?" ) ) ) {
             ccb::domains::character::disarm_npc( u, who );
         }
-    } else if( choice == steal && ccb::internal::game_split::confirm_yn_or_headless( "game::npc_steal",
+    } else if( choice == steal && ccb::sim::prompts::confirm_gameplay_yn( "game::npc_steal",
             _( "You may be attacked!  Proceed?" ) ) ) {
         ccb::domains::character::steal_from_npc( u, who );
     } else if( choice == trade ) {

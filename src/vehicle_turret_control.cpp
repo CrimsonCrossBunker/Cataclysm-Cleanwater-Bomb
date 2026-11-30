@@ -24,7 +24,7 @@
 #include "item.h"
 #include "item_uid.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "map.h"
 #include "memory_fast.h"
 #include "mp_client_conn.h"
@@ -370,15 +370,15 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
             { "aim_auto", _( "Aim automatic turrets" ) },
             { "aim_single", _( "Aim individual turret" ) }
         };
-        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+        std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
         menu_opts.reserve( options.size() );
         for( std::size_t i = 0; i < options.size(); ++i ) {
             menu_opts.emplace_back( static_cast<int>( i ), options[i].first, options[i].second );
         }
-        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.title = _( "Turret controls" );
         cfg.allow_cancel = true;
-        const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+        const int ret = ccb::sim::prompts::choose_gameplay_menu(
                             "vehicle_turret_control::menu", cfg, menu_opts );
         if( ret < 0 || static_cast<std::size_t>( ret ) >= options.size() ) {
             return std::nullopt;
@@ -405,12 +405,12 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
         auto desired = original;
         int current = 0;
         while( !desired.empty() ) {
-            ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+            ccb::sim::prompts::PromptMenuConfig cfg;
             cfg.text = selected_operation == "targeting" ? _( "Set turret targeting" ) :
                        _( "Set turret firing modes" );
             cfg.initial_selected = current;
             cfg.allow_cancel = true;
-            std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+            std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
             menu_opts.reserve( desired.size() );
             for( std::size_t i = 0; i < desired.size(); ++i ) {
                 vehicle_part *part = find_turret( target, desired[i] );
@@ -433,8 +433,13 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
                     menu_opts.emplace_back( static_cast<int>( i ), std::to_string( i ), label );
                 }
             }
-            const int ret = ccb::legacy_frontends::menus::choose_gameplay_point_menu(
-                                "vehicle_turret_control::mode", cfg, menu_opts, locations );
+            std::vector<ccb::protocol::world_coord> loc_coords;
+            loc_coords.reserve( locations.size() );
+            for( const tripoint_bub_ms &pt : locations ) {
+                loc_coords.push_back( { pt.x(), pt.y(), pt.z() } );
+            }
+            const int ret = ccb::sim::prompts::choose_gameplay_point_menu(
+                                "vehicle_turret_control::mode", cfg, menu_opts, loc_coords );
             if( ret < 0 || static_cast<std::size_t>( ret ) >= desired.size() ) {
                 break;
             }
@@ -470,7 +475,7 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
             for( const vehicle_part *part : options ) {
                 names.push_back( part->name() );
             }
-            const int index = ccb::legacy_frontends::menus::choose_gameplay_label(
+            const int index = ccb::sim::prompts::choose_gameplay_label(
                                   "vehicle_turret_control::aim_single", _( "Aim which turret?" ), names );
             if( index < 0 || static_cast<std::size_t>( index ) >= options.size() ) {
                 return std::nullopt;

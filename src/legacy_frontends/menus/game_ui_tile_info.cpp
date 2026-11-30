@@ -1584,7 +1584,7 @@ void game::reload_tileset()
         tilecontext = closetilecontext;
     } catch( const std::exception &err ) {
         const std::string msg = string_format( _( "Loading the tileset failed: %s" ), err.what() );
-        if( ccb::internal::game_split::notify_popup_or_headless( "game::reload_tileset", msg ) ) {
+        if( ccb::legacy_frontends::menus::notify_gameplay_popup( "game::reload_tileset", msg ) ) {
             add_msg( m_bad, "%s", msg );
         }
     }
@@ -1599,7 +1599,7 @@ void game::reload_tileset()
         } catch( const std::exception &err ) {
             const std::string msg = string_format( _( "Loading the zoomed out tileset failed: %s" ),
                                                    err.what() );
-            if( ccb::internal::game_split::notify_popup_or_headless( "game::reload_tileset_far", msg ) ) {
+            if( ccb::legacy_frontends::menus::notify_gameplay_popup( "game::reload_tileset_far", msg ) ) {
                 add_msg( m_bad, "%s", msg );
             }
         }
@@ -1611,7 +1611,7 @@ void game::reload_tileset()
         overmap_tilecontext->do_tile_loading_report();
     } catch( const std::exception &err ) {
         const std::string msg = string_format( _( "Loading the overmap tileset failed: %s" ), err.what() );
-        if( ccb::internal::game_split::notify_popup_or_headless( "game::reload_tileset_overmap", msg ) ) {
+        if( ccb::legacy_frontends::menus::notify_gameplay_popup( "game::reload_tileset_overmap", msg ) ) {
             add_msg( m_bad, "%s", msg );
         }
     }
@@ -1917,13 +1917,13 @@ bool game::take_screenshot() const
     if( take_screenshot( current_file_path.generic_u8string() ) ) {
         const std::string msg = string_format( _( "Successfully saved your screenshot to: %s" ),
                                                map_directory );
-        if( ccb::internal::game_split::notify_popup_or_headless( "game::take_screenshot_ok", msg ) ) {
+        if( ccb::legacy_frontends::menus::notify_gameplay_popup( "game::take_screenshot_ok", msg ) ) {
             add_msg( m_info, "%s", msg );
         }
         return true;
     } else {
         const std::string msg = _( "An error occurred while trying to save the screenshot." );
-        if( ccb::internal::game_split::notify_popup_or_headless( "game::take_screenshot_err", msg ) ) {
+        if( ccb::legacy_frontends::menus::notify_gameplay_popup( "game::take_screenshot_err", msg ) ) {
             add_msg( m_bad, "%s", msg );
         }
         return false;
@@ -1938,7 +1938,7 @@ bool game::take_screenshot( std::string_view /*path*/ ) const
 bool game::take_screenshot() const
 {
     const std::string msg = _( "This binary was not compiled with tiles support." );
-    if( ccb::internal::game_split::notify_popup_or_headless( "game::take_screenshot_no_tiles", msg ) ) {
+    if( ccb::legacy_frontends::menus::notify_gameplay_popup( "game::take_screenshot_no_tiles", msg ) ) {
         add_msg( m_info, "%s", msg );
     }
     return false;

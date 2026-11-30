@@ -29,7 +29,8 @@
 #include "item_stack.h"
 #include "itype.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_bridge_port.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "map.h"
 #include "map_selector.h"
 #include "material.h"
@@ -44,6 +45,7 @@
 #include "worldfactory.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/prompts/prompt_port_registry.h"
 
 using namespace auto_pickup;
 
@@ -334,8 +336,9 @@ void rule::test_pattern() const
         return;
     }
 
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-        ccb::legacy_frontends::menus::notify_gameplay_popup( "auto_pickup::test_pattern", sRule );
+    if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
+        ccb::sim::prompts::notify_gameplay_popup( "auto_pickup::test_pattern", sRule );
         return;
     }
 
@@ -350,7 +353,7 @@ void rule::test_pattern() const
         vMatchingItems.push_back( sItemName );
     }
 
-    ccb::legacy_frontends::menus::show_auto_pickup_rule_matches_ui( sRule, vMatchingItems );
+    ccb::sim::prompts::show_auto_pickup_rule_matches_ui( sRule, vMatchingItems );
 }
 
 bool player_settings::has_rule( const item *it )
@@ -371,7 +374,7 @@ void player_settings::add_rule( const item *it, bool include )
 
     if( !get_option<bool>( "AUTO_PICKUP" ) ) {
         const std::string enable_msg = _( "Auto pickup is not enabled in the options.  Enable it now?" );
-        if( ccb::legacy_frontends::menus::confirm_gameplay_yn(
+        if( ccb::sim::prompts::confirm_gameplay_yn(
                 "auto_pickup::enable_option", enable_msg ) ) {
             get_options().get_option( "AUTO_PICKUP" ).setNext();
             get_options().save();

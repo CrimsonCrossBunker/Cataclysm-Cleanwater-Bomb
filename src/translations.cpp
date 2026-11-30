@@ -18,7 +18,7 @@ int detail::get_current_language_version()
 }
 
 #if defined(LOCALIZE)
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "options.h"
 #include "system_locale.h"
 
@@ -35,16 +35,16 @@ std::string select_language()
         return {};
     }
 
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.allow_cancel = false;
     cfg.text = _( "Select your language" );
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> opts;
     opts.reserve( languages.size() );
     for( size_t i = 0; i < languages.size(); i++ ) {
         opts.push_back( { static_cast<int>( i ), languages[i].first,
                           languages[i].second.translated(), true, -1 } );
     }
-    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int ret = ccb::sim::prompts::choose_gameplay_menu(
                         "translations::select_language", cfg, opts );
     if( ret < 0 || static_cast<size_t>( ret ) >= languages.size() ) {
         return languages.front().first;

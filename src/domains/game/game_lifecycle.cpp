@@ -60,7 +60,6 @@
 #include "json.h"
 #include "kill_tracker.h"
 #include "line.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "loading_ui.h"
 #include "lua_platform_hooks.h"
 #include "lua_platform_loader.h"
@@ -126,6 +125,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
 #if defined(__ANDROID__)
     #include "android_hud.h"
 #endif
@@ -189,7 +190,7 @@ bool game::setup()
     // previous world's Platform states while their world and native content
     // are still valid, before load_core_data() unloads those registries.
     cata::lua_platform::shutdown();
-    ccb::legacy_frontends::menus::with_gameplay_static_popup(
+    ccb::sim::prompts::with_gameplay_static_popup(
         _( "Please wait while the world data loads…\nLoading core data" ),
     [&]() {
         load_core_data();
@@ -417,7 +418,7 @@ bool game::is_game_over()
         if( get_option<std::string>( "DEATHCAM" ) == "always" ) {
             uquit = QUIT_WATCH;
         } else if( get_option<std::string>( "DEATHCAM" ) == "ask" ) {
-            uquit = ccb::internal::game_split::confirm_yn_or_headless( "game::deathcam",
+            uquit = ccb::sim::prompts::confirm_gameplay_yn( "game::deathcam",
                 _( "Watch the last moments of your life…?" ) ) ?
                     QUIT_WATCH : QUIT_DIED;
         } else if( get_option<std::string>( "DEATHCAM" ) == "never" ) {
@@ -434,7 +435,8 @@ bool game::is_game_over()
 
 void game::bury_screen() const
 {
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+    if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
         const bool is_suicide = uquit == QUIT_SUICIDE;
         get_event_bus().send<event_type::game_avatar_death>( u.getID(), u.identity().name, is_suicide,
                 std::string() );
@@ -453,7 +455,8 @@ void game::bury_screen() const
 void game::death_screen()
 {
     gamemode->game_over();
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+    if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
         return;
     }
     Messages::display_messages();

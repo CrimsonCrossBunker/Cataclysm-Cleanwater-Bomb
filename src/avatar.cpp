@@ -47,7 +47,7 @@
 #include "item_location.h"
 #include "itype.h"
 #include "iuse.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "level_cache.h"
 #include "lua_platform_hooks.h"
 #include "lua_platform_runtime.h"
@@ -86,6 +86,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "sim/prompts/prompt_port_registry.h"
 
 static const bionic_id bio_cloak( "bio_cloak" );
 
@@ -196,13 +197,14 @@ void avatar::control_npc_menu( const bool debug )
     }
     if( followers.empty() ) {
         const std::string msg = _( "There's no one to take control of!" );
-        if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+        if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+            ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
             add_msg( m_info, msg );
         }
-        ccb::legacy_frontends::menus::notify_gameplay_popup( "avatar::control_npc_menu", msg );
+        ccb::sim::prompts::notify_gameplay_popup( "avatar::control_npc_menu", msg );
         return;
     }
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( followers.size() );
     for( size_t i = 0; i < followers.size(); ++i ) {
         options.emplace_back(
@@ -212,9 +214,9 @@ void avatar::control_npc_menu( const bool debug )
             true
         );
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = _( "Take control of follower" );
-    const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int choice = ccb::sim::prompts::choose_gameplay_menu(
                            "avatar::control_npc_menu", cfg, options );
     if( choice < 0 || static_cast<size_t>( choice ) >= followers.size() ) {
         return;
@@ -677,7 +679,7 @@ bool avatar::invoke_item( item *used, const tripoint_bub_ms &pt, int pre_obtain_
     }
 
     const std::string prompt_text = string_format( _( "What to do with your %s?" ), used->tname() );
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( num_methods + ( lua_only ? 1 : 0 ) + ( has_relic ? 1 : 0 ) );
     int idx = 0;
     bool any_desc = false;
@@ -697,11 +699,11 @@ bool avatar::invoke_item( item *used, const tripoint_bub_ms &pt, int pre_obtain_
         options.emplace_back( idx++, "use_relic", _( "Use relic" ), true, -1,
                               _( "Activate this relic." ) );
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = prompt_text;
     cfg.hilight_disabled = true;
     cfg.desc_enabled = any_desc;
-    const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int choice = ccb::sim::prompts::choose_gameplay_menu(
                            "avatar::invoke_item", cfg, options );
     // Use the relic
     if( choice == num_methods + ( lua_only ? 1 : 0 ) ) {

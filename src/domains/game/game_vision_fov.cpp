@@ -49,7 +49,6 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "level_cache.h"
 #include "lightmap.h"
 #include "legacy_frontends/menus/live_view.h"
@@ -90,6 +89,8 @@
 #include "walking.h"
 #include "weather.h"
 #include "domains/map/map_vision_ops.h"
+#include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/prompts/gameplay_bridge_port.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -310,9 +311,12 @@ void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_
         if( visibility == visibility_type::CLEAR ) {
             const Creature *const creature = get_creature_tracker().creature_at( lp, true );
             if( creature != nullptr && u.sees( here, *creature ) ) {
-                ccb::legacy_frontends::menus::draw_terrain_creature( *this, *creature, view_center, true );
+                ccb::sim::prompts::draw_terrain_creature_3d(
+                    *creature, { view_center.x(), view_center.y(), view_center.z() }, true );
             } else {
-                ccb::legacy_frontends::menus::draw_terrain_highlight_tile( *this, here, lp, view_center );
+                ccb::sim::prompts::draw_terrain_highlight_tile(
+                    here, { lp.x(), lp.y(), lp.z() },
+                    ccb::protocol::world_coord{ view_center.x(), view_center.y(), view_center.z() } );
             }
         } else {
             std::string visibility_indicator;
@@ -341,8 +345,10 @@ void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_
             }
 
             const tripoint_rel_ms screen_pos = point_rel_ms( POSX, POSY ) + lp - view_center;
-            ccb::legacy_frontends::menus::draw_terrain_putch(
-                *this, screen_pos.raw().xy(), visibility_indicator_color, visibility_indicator );
+            ccb::sim::prompts::draw_terrain_putch(
+                { screen_pos.x(), screen_pos.y() },
+                { visibility_indicator_color.to_color_pair_index(), visibility_indicator_color.is_bold(), visibility_indicator_color.is_blink() },
+                visibility_indicator );
         }
     }
 }
@@ -366,20 +372,21 @@ void game::display_scent()
         int div = 0;
         const std::string prompt_msg = _( "Set scent map sensitivity to?" );
         const std::optional<int> chosen_div =
-            ccb::legacy_frontends::menus::prompt_gameplay_query_int(
+            ccb::sim::prompts::prompt_gameplay_query_int(
                 "game::display_scent", prompt_msg, false );
         if( !chosen_div || *chosen_div != 0 ) {
             return;
         }
         div = *chosen_div;
         shared_ptr_fast<game::draw_callback_t> scent_cb = make_shared_fast<game::draw_callback_t>( [&]() {
-            ccb::legacy_frontends::menus::draw_scent_map_on_terrain(
-                *this, scent, div * 2, u.pos_bub() + u.mind().view_offset );
+            const tripoint_bub_ms center = u.pos_bub() + u.mind().view_offset;
+            ccb::sim::prompts::draw_scent_map_on_terrain(
+                scent, div * 2, { center.x(), center.y(), center.z() } );
         } );
         add_draw_callback( scent_cb );
 
-        ccb::legacy_frontends::menus::redraw_gameplay_ui();
-        ccb::legacy_frontends::menus::wait_gameplay_any_key();
+        ccb::sim::prompts::redraw_gameplay_ui();
+        ccb::sim::prompts::wait_gameplay_any_key();
     }
 }
 
@@ -400,16 +407,21 @@ void game::display_visibility()
                 locations.emplace_back( critter.pos_bub() );
             }
 
-            const int chosen_ret = ccb::legacy_frontends::menus::choose_gameplay_point_menu(
+            std::vector<ccb::protocol::world_coord> loc_coords;
+            loc_coords.reserve( locations.size() );
+            for( const tripoint_bub_ms &pt : locations ) {
+                loc_coords.push_back( { pt.x(), pt.y(), pt.z() } );
+            }
+            const int chosen_ret = ccb::sim::prompts::choose_gameplay_point_menu(
                                        "game::display_visibility", _( "Display visibility" ),
-                                       labels, locations );
+                                       labels, loc_coords );
             if( chosen_ret >= 0 && static_cast<size_t>( chosen_ret ) < locations.size() ) {
                 Creature *creature = get_creature_tracker().creature_at<Creature>( locations[chosen_ret] );
                 displaying_visibility_creature = creature;
             }
         } else {
             const std::string msg = _( "No support for curses mode" );
-            if( ccb::internal::game_split::notify_popup_or_headless( "game::display_visibility_curses",
+            if( ccb::sim::prompts::notify_gameplay_popup( "game::display_visibility_curses",
                     msg ) ) {
                 add_msg( m_info, "%s", msg );
             }
@@ -428,7 +440,7 @@ void game::display_lighting()
             "Global lighting conditions"
         };
 
-        const int chosen_ret = ccb::legacy_frontends::menus::choose_gameplay_label(
+        const int chosen_ret = ccb::sim::prompts::choose_gameplay_label(
                                    "game::display_lighting", _( "Display lighting" ),
                                    lighting_menu_strings, {}, true );
         if( ( chosen_ret >= 0 ) &&
@@ -437,7 +449,7 @@ void game::display_lighting()
         }
     } else {
         const std::string msg = _( "No support for curses mode" );
-        if( ccb::internal::game_split::notify_popup_or_headless( "game::display_lighting_curses", msg ) ) {
+        if( ccb::sim::prompts::notify_gameplay_popup( "game::display_lighting_curses", msg ) ) {
             add_msg( m_info, "%s", msg );
         }
     }

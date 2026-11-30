@@ -79,6 +79,7 @@
 #include "vpart_position.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 
 static const efftype_id effect_magic_channeling( "magic_channeling" );
 static const json_character_flag json_flag_ALLOW_ADVANCED_SPELLS( "ALLOW_ADVANCED_SPELLS" );
@@ -243,7 +244,7 @@ void known_magic::learn_spell( const spell_type *sp, Character &guy, bool force 
                                               _( "Learning this spell will make you a\n\n%s: %s\n\nand lock you out of\n\n%s\n\nContinue?" ),
                                               sp->spell_class->name(), guy.mutation_desc( sp->spell_class ), trait_cancel );
             if( !guy.capabilities().requires_prompts ||
-                ccb::internal::magic_split::confirm_yn_or_headless( "magic::learn_spell", learn_msg ) ) {
+                ccb::sim::prompts::confirm_gameplay_yn( "magic::learn_spell", learn_msg ) ) {
                 guy.set_mutation( sp->spell_class );
                 ccb::domains::character::on_mutation_gain( guy,  sp->spell_class );
                 guy.add_msg_if_player( guy.mutation_desc( sp->spell_class ) );

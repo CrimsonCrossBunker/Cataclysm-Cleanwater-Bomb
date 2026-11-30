@@ -29,7 +29,7 @@
 #include "item_location.h"
 #include "itype.h"
 #include "iuse.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "magic.h"
 #include "map.h"
 #include "martialarts.h"
@@ -52,6 +52,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "sim/prompts/prompt_port_registry.h"
 
 static const itype_id itype_guidebook( "guidebook" );
 static const itype_id itype_mut_longpull( "mut_longpull" );
@@ -186,7 +187,7 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
                                   string_format( _( "Reading %1$s (can train %2$s from %3$d to %4$d)" ), book->type_name(),
                                       skill_name, type->req, type->level );
         const int lvl = actor.get_knowledge_level( skill );
-        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+        std::vector<ccb::sim::prompts::PromptMenuOption> options;
         options.emplace_back( 0, "read_once", _( "Read once" ), true, '0' );
         options.emplace_back(
             2 + actor.getID().get_value(),
@@ -195,7 +196,8 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
             lvl < type->level,
             '1'
         );
-        if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+        if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+            ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
             for( const std::pair<Character *const, std::string> &elem : learners ) {
                 const int elvl = elem.first->get_knowledge_level( skill );
                 const std::string lvl_text = skill ? string_format( _( " | current level: %d" ), elvl ) : "";
@@ -228,7 +230,9 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
             };
             auto add_header = [&options]( const std::string & str ) {
                 options.emplace_back( -1, "", "", false, -1 );
-                options.emplace_back( -1, "", str, false, -1, "", "", false, true );
+                ccb::sim::prompts::PromptMenuOption hdr( -1, "", str, false, -1 );
+                hdr.header_yellow = true;
+                options.push_back( std::move( hdr ) );
             };
             if( !learners.empty() ) {
                 add_header( _( "Read until this character gains a level:" ) );
@@ -254,14 +258,14 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
                 }
             }
         }
-        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.title = title;
         if( lvl < type->level ) {
             cfg.initial_selected = 1;
         }
-        const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+        const int choice = ccb::sim::prompts::choose_gameplay_menu(
                                "avatar::read_book", cfg, options );
-        if( choice < 0 || choice == ccb::legacy_frontends::menus::GAMEPLAY_PROMPT_CANCEL ) {
+        if( choice < 0 || choice == ccb::sim::prompts::PROMPT_CANCEL ) {
             actor.add_msg_if_player( m_info, _( "Never mind." ) );
             return false;
         } else if( choice >= 2 ) {
@@ -278,13 +282,13 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
 
         const std::string title = string_format( _( "Train %s from manual:" ),
             martial_art_learned_from( *book->type )->name );
-        const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options = {
+        const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
             { 1, "train_once", _( "Train once" ), true, '1' },
             { 2, "train_until_tired", _( "Train until tired or success" ), true, '0' }
         };
-        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.title = title;
-        const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+        const int choice = ccb::sim::prompts::choose_gameplay_menu(
                                "avatar::read_martial_arts", cfg, options );
         if( choice != 1 && choice != 2 ) {
             actor.add_msg_if_player( m_info, _( "Never mind." ) );

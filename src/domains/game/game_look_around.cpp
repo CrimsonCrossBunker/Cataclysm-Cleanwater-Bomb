@@ -33,7 +33,6 @@
 #include "damage.h"
 #include "debug.h"
 #include "debug_capture.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "enums.h"
 #include "event_bus.h"
 #include "flexbuffer_json-inl.h"
@@ -55,7 +54,6 @@
 #include "json.h"
 #include "level_cache.h"
 #include "line.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "loading_ui.h"
 #include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
@@ -109,6 +107,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "sim/prompts/gameplay_bridge_port.h"
 #if defined(__ANDROID__)
 #endif
 #ifdef MP_ENABLED
@@ -202,13 +201,15 @@ void draw_trail( const tripoint_bub_ms &start, const tripoint_bub_ms &end, const
         } else if( end.z() < center.z() ) {
             sym = 'v';
         }
+        const ccb::sim::prompts::ColorAttrView fg{
+            c_white.to_color_pair_index(), c_white.is_bold(), c_white.is_blink()
+        };
         if( pts.empty() ) {
-            ccb::legacy_frontends::menus::draw_terrain_putch( *g, point( POSX, POSY ), c_white, sym );
+            ccb::sim::prompts::draw_terrain_putch( { POSX, POSY }, fg, sym );
         } else {
-            ccb::legacy_frontends::menus::draw_terrain_putch(
-                *g, pts.back().raw().xy() - player_character.mind().view_offset.xy().raw() +
-                point( POSX - pos.x(), POSY - pos.y() ),
-                c_white, sym );
+            const point sp = pts.back().raw().xy() - player_character.mind().view_offset.xy().raw() +
+                             point( POSX - pos.x(), POSY - pos.y() );
+            ccb::sim::prompts::draw_terrain_putch( { sp.x, sp.y }, fg, sym );
         }
     }
 }

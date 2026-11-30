@@ -37,7 +37,7 @@
 #include "mapdata.h"
 #include "mapgen.h"
 #include "mapgen_functions.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "mapgendata.h"
 #include "omdata.h"
 #include "overmap.h"
@@ -1280,7 +1280,7 @@ void debug_spawn_test()
     std::vector<std::string> mx_names;
     const region_settings_map_extras &settings_map_extras =
         region_settings_default->get_settings_map_extras();
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> mx_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> mx_opts;
     for( const map_extra_collection_id &region_extra : settings_map_extras.extras ) {
         const std::string &mx_name = region_extra.str();
         mx_opts.push_back( {
@@ -1289,10 +1289,10 @@ void debug_spawn_test()
         mx_names.push_back( mx_name );
     }
 
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = _( "Test which map extra list?" );
     while( true ) {
-        const int index = ccb::legacy_frontends::menus::choose_gameplay_menu(
+        const int index = ccb::sim::prompts::choose_gameplay_menu(
                               "map_extras::debug_spawn_test", cfg, mx_opts );
         if( index >= static_cast<int>( mx_names.size() ) || index < 0 ) {
             break;
@@ -1323,19 +1323,19 @@ void debug_spawn_test()
         for( std::pair<const map_extra_id, int> &e : results ) {
             sorted_results.emplace( e.second, e.first );
         }
-        ccb::legacy_frontends::menus::gameplay_menu_config res_cfg;
+        ccb::sim::prompts::PromptMenuConfig res_cfg;
         res_cfg.text = _( "Result of 32400 selections:" );
-        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> res_opts;
+        std::vector<ccb::sim::prompts::PromptMenuOption> res_opts;
         res_opts.reserve( sorted_results.size() );
         for( std::pair<const int, map_extra_id> &r : sorted_results ) {
-            ccb::legacy_frontends::menus::gameplay_menu_option opt;
+            ccb::sim::prompts::PromptMenuOption opt;
             opt.retval = static_cast<int>( res_opts.size() );
             opt.id = std::to_string( opt.retval );
             opt.label = string_format( "%d x %s", r.first, r.second.str() );
             opt.use_empty_input_event = true;
             res_opts.push_back( std::move( opt ) );
         }
-        ccb::legacy_frontends::menus::choose_gameplay_menu(
+        ccb::sim::prompts::choose_gameplay_menu(
             "map_extras::debug_spawn_test_results", res_cfg, res_opts );
     }
 }

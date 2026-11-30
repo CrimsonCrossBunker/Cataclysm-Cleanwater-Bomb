@@ -14,7 +14,7 @@
 #include "item_location.h"
 #include "item_uid.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "map.h"
 #include "mp_inventory_activity.h"
 #include "ret_val.h"
@@ -155,7 +155,7 @@ std::optional<vehicle_control_selection> query_vehicle_toolstation( Character &w
         return std::nullopt;
     }
     std::vector<std::pair<int, bool>> options;
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     for( const vpart_reference &part : target.get_all_parts() ) {
         if( part.pos_abs() != position || !toolstation( part.part() ) ||
             ( part_id && part.part().get_base().uid().get_value() != part_id ) ) {
@@ -182,10 +182,10 @@ std::optional<vehicle_control_selection> query_vehicle_toolstation( Character &w
     }
     int picked = 0;
     if( options.size() > 1 ) {
-        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.title = _( "Attached vehicle tools" );
         cfg.allow_cancel = true;
-        picked = ccb::legacy_frontends::menus::choose_gameplay_menu(
+        picked = ccb::sim::prompts::choose_gameplay_menu(
                      "vehicle_toolstation::select", cfg, menu_opts );
     }
     if( picked < 0 || static_cast<size_t>( picked ) >= options.size() ) {
@@ -218,7 +218,7 @@ std::optional<vehicle_control_selection> query_vehicle_toolstation( Character &w
         if( identities.empty() ) {
             return std::nullopt;
         }
-        const int chosen_tool = ccb::legacy_frontends::menus::choose_gameplay_label(
+        const int chosen_tool = ccb::sim::prompts::choose_gameplay_label(
                                     "vehicle_toolstation::detach_tool",
                                     station_label( station, false ), tool_labels );
         if( chosen_tool < 0 || static_cast<size_t>( chosen_tool ) >= identities.size() ) {

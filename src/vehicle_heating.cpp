@@ -18,7 +18,7 @@
 #include "itype.h"
 #include "iuse.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "liquid_transfer.h"
 #include "map.h"
 #include "mapdata.h"
@@ -548,9 +548,9 @@ std::optional<vehicle_control_selection> query_vehicle_heating( Character &who, 
     const std::vector<std::pair<itype_id, std::string>> options( found.begin(), found.end() );
     int selected = 0;
     if( options.size() > 1 ) {
-        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.title = _( "Select a heater" );
-        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+        std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
         menu_opts.reserve( options.size() );
         for( size_t i = 0; i < options.size(); ++i ) {
             menu_opts.push_back( {
@@ -560,7 +560,7 @@ std::optional<vehicle_control_selection> query_vehicle_heating( Character &who, 
                 true, -1
             } );
         }
-        selected = ccb::legacy_frontends::menus::choose_gameplay_menu(
+        selected = ccb::sim::prompts::choose_gameplay_menu(
                        "vehicle_heating::query_vehicle_heating", cfg, menu_opts );
     }
     if( selected < 0 || static_cast<size_t>( selected ) >= options.size() ) {

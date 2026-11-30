@@ -56,7 +56,7 @@
 #include "legacy_frontends/input/input_context.h"
 #include "input_replay.h"
 #include "item_wakeup.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "magic_enchantment.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -105,6 +105,8 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
+#include "sim/prompts/gameplay_bridge_port.h"
 
 class Creature;
 
@@ -146,7 +148,7 @@ bool cleanup_at_end()
     avatar &u = get_avatar();
     const std::string &client_exit_reason = g->multiplayer_session().client_turn.exit_reason;
     if( cata_mp::is_client_mode() && !client_exit_reason.empty() ) {
-        ccb::legacy_frontends::menus::notify_gameplay_popup(
+        ccb::sim::prompts::notify_gameplay_popup(
             "turn_handler::cleanup_at_end", client_exit_reason );
     }
     if( g->uquit == QUIT_DIED || g->uquit == QUIT_SUICIDE ) {
@@ -211,17 +213,17 @@ bool cleanup_at_end()
                                         "Are you sure you wish to keep this world?"
                                       );
 
-                const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options = {
+                const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
                     { 0, "reset", _( "Reset world" ), true, 'r' },
                     { 1, "delete", _( "Delete world" ), true, 'd' },
                     { 2, "keep", _( "Keep world" ), true, 'k' },
                 };
-                ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+                ccb::sim::prompts::PromptMenuConfig cfg;
                 cfg.title = _( "World end" );
                 cfg.allow_cancel = false;
 
                 while( !decided ) {
-                    const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                    const int choice = ccb::sim::prompts::choose_gameplay_menu(
                                            "turn_handler::cleanup_at_end", cfg, options );
                     switch( choice ) {
                         case 0:
@@ -233,14 +235,16 @@ bool cleanup_at_end()
                             decided = true;
                             break;
                         case 2:
-                            if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ||
-                                ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                            if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+                                ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ||
+                                ccb::sim::prompts::confirm_gameplay_yn(
                                     "turn_handler::cleanup_at_end_keep", buffer ) ) {
                                 decided = true;
                             }
                             break;
                         default:
-                            if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+                            if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+                                ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
                                 decided = true;
                             }
                             break;
@@ -262,7 +266,7 @@ bool cleanup_at_end()
             }
             const std::string retained_msg = string_format( _( "World retained.  Characters remaining:%s" ),
                 tmpmessage );
-            ccb::legacy_frontends::menus::notify_gameplay_popup(
+            ccb::sim::prompts::notify_gameplay_popup(
                 "turn_handler::cleanup_at_end", retained_msg );
         }
         if( g->gamemode ) {
@@ -319,7 +323,8 @@ struct headless_turn_scope {
 void handle_key_blocking_activity( int timeout )
 {
     if( test_mode || g_in_headless_turn ||
-        ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+        ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
         return;
     }
     avatar &u = get_avatar();
@@ -375,7 +380,7 @@ void handle_key_blocking_activity( int timeout )
             refresh = false;
         }
         if( refresh ) {
-            ccb::legacy_frontends::menus::redraw_gameplay_ui();
+            ccb::sim::prompts::redraw_gameplay_ui();
             refresh_display();
         }
     } else {
@@ -859,17 +864,16 @@ void game::handle_progress_ui()
                               calendar::once_every( std::min( 1_minutes, wait_refresh_rate ) ) ) ) ) {
             if( ff_redraw_due || first_redraw_since_waiting_started ||
                 calendar::once_every( wait_refresh_rate ) ) {
-                ccb::legacy_frontends::menus::redraw_gameplay_ui();
+                ccb::sim::prompts::redraw_gameplay_ui();
             }
 
             // Avoid redrawing the main UI every time due to invalidation
             // If an ImGui window just closed and cleared the buffer, do a full
             // redraw now before blocking UIs below.
-            if( ccb::legacy_frontends::menus::is_imgui_clear_pending() ) {
-                ccb::legacy_frontends::menus::redraw_gameplay_ui();
+            if( ccb::sim::prompts::is_imgui_clear_pending() ) {
+                ccb::sim::prompts::redraw_gameplay_ui();
             }
-            ccb::legacy_frontends::menus::show_gameplay_wait_overlay(
-                *this, wait_message );
+            ccb::sim::prompts::show_gameplay_wait_overlay( wait_message );
             first_redraw_since_waiting_started = false;
         }
     } else {
@@ -1417,7 +1421,7 @@ void game::present_turn()
     CATA_PROFILE_SCOPE();
 
     if( u.get_moves() < 0 && get_option<bool>( "FORCE_REDRAW" ) ) {
-        ccb::legacy_frontends::menus::redraw_gameplay_ui();
+        ccb::sim::prompts::redraw_gameplay_ui();
         refresh_display();
     }
 
@@ -1464,7 +1468,7 @@ void game::render_mid_step( avatar &u, map &m, tripoint_bub_ms &last_memorized_p
         if( input_owns_redraw && !queue_screenshot ) {
             invalidate_main_ui_adaptor();
         } else {
-            ccb::legacy_frontends::menus::redraw_gameplay_ui();
+            ccb::sim::prompts::redraw_gameplay_ui();
         }
     }
 

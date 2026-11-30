@@ -20,7 +20,7 @@
 #include "json_loader.h"
 #include "memorial_logger.h"
 #include "output.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "path_info.h"
 #include "stats_tracker.h"
 #include "string_formatter.h"
@@ -111,7 +111,7 @@ void past_games_info::ensure_loaded( bool show_popup )
 
     // TODO: Had to guard UI refresh because it corrupted imgui window stack
     if( show_popup ) {
-        ccb::legacy_frontends::menus::scoped_gameplay_status_popup status_popup;
+        ccb::sim::prompts::ScopedGameplayStatusPopup status_popup;
         status_popup.update( _( "Please wait while past game data loads…" ) );
     }
 

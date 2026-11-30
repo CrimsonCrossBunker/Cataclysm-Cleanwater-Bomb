@@ -33,7 +33,7 @@
 #include "game.h"
 #include "json.h"
 #include "json_loader.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "messages.h"
 #include "mp_client_conn.h"
 #include "mp_server.h"
@@ -443,7 +443,7 @@ void client_process_incoming()
         const std::chrono::steady_clock::time_point r0 = std::chrono::steady_clock::now();
         g->invalidate_main_ui_adaptor();
         const std::chrono::steady_clock::time_point r1 = std::chrono::steady_clock::now();
-        ccb::legacy_frontends::menus::redraw_gameplay_ui();
+        ccb::sim::prompts::redraw_gameplay_ui();
         const std::chrono::steady_clock::time_point r2 = std::chrono::steady_clock::now();
         refresh_display();
         const std::chrono::steady_clock::time_point r3 = std::chrono::steady_clock::now();

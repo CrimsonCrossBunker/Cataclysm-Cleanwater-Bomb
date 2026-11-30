@@ -67,7 +67,6 @@
 #include "item_location.h"
 #include "itype.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "sim/prompts/item_prompt_port.h"
 #include "lua_platform_content.h"
 #include "lua_platform_hooks.h"
@@ -106,6 +105,8 @@
 #include "weather_gen.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
 
 static const bionic_id bio_painkiller( "bio_painkiller" );
 static const bionic_id bio_remote( "bio_remote" );
@@ -116,28 +117,26 @@ static const trait_id trait_DEBUG_BIONICS( "DEBUG_BIONICS" );
 
 namespace ccb::internal::bionics_split
 {
-void notify_popup_or_headless( const char *source, const std::string &msg )
-{
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-        add_msg( m_info, "%s", msg );
-    }
-    ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg );
-}
-
-bool character_confirm_yn_or_headless( const Character &who, const char *source,
-                                       const std::string &msg )
-{
-    return ccb::sim::prompts::confirm_actor_yn_or_decline( who, source, msg );
-}
-
 int prompt_bio_remote_choice()
 {
     const std::vector<std::string> labels = { _( "Control vehicle" ), _( "RC radio" ) };
     const std::vector<std::string> ids = { "control_vehicle", "rc_radio" };
-    return ccb::legacy_frontends::menus::choose_gameplay_label(
+    return ccb::sim::prompts::choose_gameplay_label(
                "bionics::bio_remote", _( "Perform which function:" ), labels, ids );
 }
 } // namespace ccb::internal::bionics_split
+
+namespace
+{
+void notify_bionic_req_popup( const char *source, const std::string &msg )
+{
+    if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
+        add_msg( m_info, "%s", msg );
+    }
+    ccb::sim::prompts::notify_gameplay_popup( source, msg );
+}
+} // namespace
 
 bool ccb::domains::character::has_enough_anesth( const Character &char_self,  const itype &cbm )
 {
@@ -153,10 +152,7 @@ bool ccb::domains::character::has_enough_anesth( const Character &char_self,  co
         std::string buffer = _( "You don't have enough anesthetic to perform the installation." );
         buffer += "\n";
         buffer += req_anesth.list_missing();
-        if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-            add_msg( m_info, "%s", buffer );
-        }
-        ccb::legacy_frontends::menus::notify_gameplay_popup( "bionics::has_enough_anesth", buffer );
+        notify_bionic_req_popup( "bionics::has_enough_anesth", buffer );
         return false;
     }
     return true;
@@ -173,11 +169,7 @@ bool ccb::domains::character::has_installation_requirement( const Character &cha
         std::string buffer = _( "You don't have the required components to perform the installation." );
         buffer += "\n";
         buffer += bid->installation_requirement->list_missing();
-        if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-            add_msg( m_info, "%s", buffer );
-        }
-        ccb::legacy_frontends::menus::notify_gameplay_popup(
-            "bionics::has_installation_requirement", buffer );
+        notify_bionic_req_popup( "bionics::has_installation_requirement", buffer );
         return false;
     }
 
@@ -187,7 +179,7 @@ bool ccb::domains::character::has_installation_requirement( const Character &cha
 void bionic::toggle_safe_fuel_mod()
 {
     if( !info().fuel_opts.empty() || info().is_remote_fueled ) {
-        const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options = {
+        const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
             { 1, "100", _( "100 %%" ), true, '1' },
             { 2, "90", _( "90 %%" ), true, '2' },
             { 3, "70", _( "70 %%" ), true, '3' },
@@ -196,9 +188,9 @@ void bionic::toggle_safe_fuel_mod()
             { 6, "10", _( "10 %%" ), true, '6' },
             { 7, "disabled", _( "Disabled" ), true, 'd' }
         };
-        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.text = _( "Stop power generation at" );
-        const int tmenu_ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+        const int tmenu_ret = ccb::sim::prompts::choose_gameplay_menu(
                                   "bionics::toggle_safe_fuel_mod", cfg, options );
 
         switch( tmenu_ret ) {

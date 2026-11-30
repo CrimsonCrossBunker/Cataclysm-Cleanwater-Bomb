@@ -1,6 +1,6 @@
 #include "domains/creatures/mon_internal.h"
 
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/map/map_vision_ops.h"
@@ -47,7 +47,7 @@ bool mattack::fungus_fortify( monster *z )
         add_msg( m_info, _( "The %s spreads its tendrils.  It seems as though it's expecting you…" ),
                  z->name() );
         if( rl_dist( z->pos_bub(), player_character.pos_bub() ) < 3 ) {
-            if( ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            if( ccb::sim::prompts::confirm_gameplay_yn(
                     "mattack::fungus_fortify",
                     _( "The tower extends and aims several tendrils from its depths.  Hold still?" ) ) ) {
                 add_msg( m_warning,
@@ -230,10 +230,10 @@ bool mattack::riotbot( monster *z )
         enum {ur_arrest, ur_resist, ur_trick};
 
         // Arrest!
-        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.allow_cancel = false;
         cfg.text = _( "The robot orders you to present your hands and be cuffed." );
-        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts = {
+        std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts = {
             { ur_arrest, "arrest", _( "Allow yourself to be arrested." ), true, 'a' },
             { ur_resist, "resist", _( "Resist arrest!" ), true, 'r' }
         };
@@ -242,7 +242,7 @@ bool mattack::riotbot( monster *z )
             menu_opts.push_back( { ur_trick, "trick", _( "Feign death." ), true, 't' } );
         }
 
-        const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+        const int choice = ccb::sim::prompts::choose_gameplay_menu(
                                "mattack::robot_arrest", cfg, menu_opts );
 
         if( choice == ur_arrest ) {

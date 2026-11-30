@@ -18,7 +18,7 @@
 #include "flag.h"
 #include "item.h"
 #include "item_pocket.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "martialarts.h"
@@ -284,7 +284,7 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
                                            _( "As you struggle to escape the grab something comes loose and falls to the ground!" ),
                                            _( "As <npcname> struggles to escape the grab something comes loose and falls to the ground!" ) );
                     if( char_self.capabilities().requires_prompts ) {
-                        ccb::legacy_frontends::menus::notify_gameplay_popup(
+                        ccb::sim::prompts::notify_gameplay_popup(
                             "character_escape::torn_pocket",
                             _( "As you struggle to escape the grab something comes loose and falls to the ground!" ) );
                     }

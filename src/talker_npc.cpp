@@ -24,7 +24,7 @@
 #include "game.h"
 #include "game_inventory.h"
 #include "item.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "item_location.h"
 #include "item_source.h"
 #include "map.h"
@@ -734,7 +734,7 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
             return { fits.str(), true };
         }
         const bool replace = replace_armor ? *replace_armor :
-                             ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                             ccb::sim::prompts::confirm_gameplay_yn(
                                  "talker_npc::replace_armor",
                                  fits.str() + _( " Should I take something off?" ) );
         if( !replace ) {

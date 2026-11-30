@@ -23,7 +23,7 @@
 #include "veh_utils.h"
 #include "vehicle_uid.h"
 #include "input_enums.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
 #include "veh_type.h"
 #include "character_action_guard.h"
@@ -845,7 +845,7 @@ std::optional<vehicle_control_selection> query_vehicle_engines( Character &who, 
     }
     bool changed = false;
     while( true ) {
-        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+        std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
         menu_opts.emplace_back( 0, "finish", _( "Finish engine configuration" ), true, 'q' );
         std::vector<std::pair<size_t, itype_id>> options;
         for( size_t i = 0; i < choices.size(); ++i ) {
@@ -863,10 +863,10 @@ std::optional<vehicle_control_selection> query_vehicle_engines( Character &who, 
                     enabled );
             }
         }
-        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.title = _( "Toggle which?" );
         cfg.allow_cancel = true;
-        const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+        const int ret = ccb::sim::prompts::choose_gameplay_menu(
                             "vehicle_control::engines", cfg, menu_opts );
         if( ret <= 0 || static_cast<size_t>( ret ) > options.size() ) {
             break;
@@ -922,7 +922,7 @@ std::optional<vehicle_control_selection> query_owned_vehicle_menu( Character &wh
         { "harness", _( "Harness an animal" ) },
         { "fold", _( "Fold vehicle" ) }
     };
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     menu_opts.reserve( options.size() );
     for( size_t i = 0; i < options.size(); ++i ) {
         const auto &action = options[i].first;
@@ -932,10 +932,10 @@ std::optional<vehicle_control_selection> query_owned_vehicle_menu( Character &wh
                                      autopilot ? "autopilot_stop" : action, remote_source );
         menu_opts.emplace_back( static_cast<int>( i ), action, options[i].second, enabled );
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = _( "Vehicle controls" );
     cfg.allow_cancel = true;
-    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int ret = ccb::sim::prompts::choose_gameplay_menu(
                         "vehicle_control::menu", cfg, menu_opts );
     if( ret < 0 || static_cast<size_t>( ret ) >= options.size() ) {
         return std::nullopt;
@@ -960,16 +960,18 @@ std::optional<vehicle_control_selection> query_owned_vehicle_menu( Character &wh
 std::optional<vehicle_control_selection> query_vehicle_autopilot( Character &who, map &here,
         vehicle &target, const tripoint_abs_ms &position, const item_location *remote_source )
 {
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     const auto add_choice = [&]( const std::string & binding, const std::string & label,
     const std::string & description ) {
         std::string full_desc = description;
         if( target.is_locked ) {
             full_desc += "\n" + std::string( _( "Vehicle is locked." ) );
         }
-        menu_opts.emplace_back(
+        ccb::sim::prompts::PromptMenuOption opt(
             static_cast<int>( menu_opts.size() ), binding, label, !target.is_locked,
-            -1, full_desc, std::string(), false, false, binding );
+            -1, full_desc );
+        opt.binding = binding;
+        menu_opts.push_back( std::move( opt ) );
     };
     add_choice( "CONTROL_AUTOPILOT_PATROL", _( "Patrol…" ),
                 _( "Program the autopilot to patrol a nearby vehicle patrol zone.  If no zones are nearby, you will be prompted to create one." ) );
@@ -980,13 +982,13 @@ std::optional<vehicle_control_selection> query_vehicle_autopilot( Character &who
     add_choice( "CONTROL_AUTOPILOT_CAS", target.precollision_on ?
                 _( "Disable pre-collision system" ) : _( "Enable pre-collision system" ),
                 _( "Toggle pre-collision system" ) );
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = _( "Choose action for the autopilot" );
     cfg.input_category = "VEHICLE";
     cfg.hilight_disabled = true;
     cfg.desc_enabled = true;
     cfg.allow_cancel = true;
-    const int selected = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int selected = ccb::sim::prompts::choose_gameplay_menu(
                              "vehicle_control::autopilot", cfg, menu_opts );
     if( selected < 0 ) {
         return std::nullopt;

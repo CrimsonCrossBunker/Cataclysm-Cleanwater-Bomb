@@ -10,7 +10,7 @@
 
 #include "coordinates.h"
 #include "game.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "overmapbuffer.h"
 #include "overmap_noise.h"
 #include "point.h"
@@ -37,14 +37,14 @@ void print_noise_maps( const tripoint_abs_omt &curs )
         {&lake, _( "Lake" ) },
         {&ocean, _( "Ocean" ) }
     };
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = _( "Which noise map?  (Centered at the cursor)" );
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     menu_opts.reserve( layers.size() );
     for( size_t i = 0; i < layers.size(); ++i ) {
         menu_opts.push_back( { static_cast<int>( i ), std::to_string( i ), layers[i].second, true, -1 } );
     }
-    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int ret = ccb::sim::prompts::choose_gameplay_menu(
                         "overmap_debug::print_noise_maps", cfg, menu_opts );
 
     if( ret < 0 || ret >= static_cast<int>( layers.size() ) ) {
@@ -72,7 +72,7 @@ void print_noise_maps( const tripoint_abs_omt &curs )
 
     export_raw_noise( raw_name, *layers[ret].first, 900, 900 );
     export_interpreted_noise( interp_name, *layers[ret].first, 900, 900, threshold, invert );
-    ccb::legacy_frontends::menus::notify_gameplay_popup(
+    ccb::sim::prompts::notify_gameplay_popup(
         "overmap_debug::print_noise_maps_done",
         string_format( _( "Exported noise to %s (raw) and %s." ), raw_name, interp_name ) );
 }

@@ -55,6 +55,7 @@
 #include "map_iterator.h"
 #include "math_parser_jmath.h"
 #include "messages.h"
+#include "output.h"
 #include "mongroup.h"
 #include "monster.h"
 #include "mtype.h"

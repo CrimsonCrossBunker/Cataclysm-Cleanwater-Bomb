@@ -25,7 +25,7 @@
 #include "item_location.h"
 #include "item_pocket.h"
 #include "itype.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "map.h"
 #include "map_selector.h"
 #include "player_activity.h"
@@ -269,7 +269,7 @@ void ccb::domains::character::gunmod_add( Character &char_self,  item &gun, item
     int qty = 0;
 
     if( ccb::domains::items::is_irremovable( moved_mod ) ) {
-        if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+        if( !ccb::sim::prompts::confirm_gameplay_yn(
                 "character_guns::gunmod_add",
                 string_format( _( "Permanently install your %1$s in your %2$s?" ),
                                colorize( moved_mod.tname(), ccb::domains::items::color_in_inventory( moved_mod ) ),
@@ -291,12 +291,12 @@ void ccb::domains::character::gunmod_add( Character &char_self,  item &gun, item
         }
         option_index = std::distance( options.begin(), found );
     } else if( options.size() > 1 ) {
-        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.text = string_format( _( "Attach your %1$s to your %2$s?" ), moved_mod.tname(),
                                   wielded_gun->tname() );
 
         const std::vector<int> hotkeys = { 'w', 'f', 'g' };
-        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+        std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
         menu_opts.reserve( options.size() );
         for( size_t index = 0; index < options.size(); ++index ) {
             const gunmod_ui::installation_option &option = options[index];
@@ -308,7 +308,7 @@ void ccb::domains::character::gunmod_add( Character &char_self,  item &gun, item
             } );
         }
 
-        const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+        const int ret = ccb::sim::prompts::choose_gameplay_menu(
                             "character_guns::gunmod_add_tool", cfg, menu_opts );
         if( ret < 0 || static_cast<size_t>( ret ) >= options.size() ) {
             char_self.add_msg_if_player( _( "Never mind." ) );

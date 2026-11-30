@@ -8,7 +8,7 @@
 #include "item_location.h"
 #include "item_uid.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "map.h"
 #include "npc.h"
 #include "options.h"
@@ -409,10 +409,10 @@ std::optional<npc_trade_choice> choose_npc_trade( const npc_trade_prompt &prompt
     constexpr int back = -27;
     constexpr int close = -28;
 
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = string_format( _( "%1$s with %2$s" ), prompt.title, prompt.merchant );
     cfg.text = prompt.status;
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     if( prompt.reviewing ) {
         if( !prompt.free_exchange ) {
             cfg.text = string_format( _( "Trade balance: %1$s. Remaining credit: %2$s. Bank payment: %3$s." ),
@@ -466,7 +466,7 @@ std::optional<npc_trade_choice> choose_npc_trade( const npc_trade_prompt &prompt
             } );
         }
     }
-    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int ret = ccb::sim::prompts::choose_gameplay_menu(
                         "mp_npc_trade::query_npc_trade_choice", cfg, menu_opts );
     switch( ret ) {
         case switch_side:
@@ -501,7 +501,7 @@ std::optional<npc_trade_choice> choose_npc_trade( const npc_trade_prompt &prompt
     if( row.available == 1 ) {
         quantity = row.quantity == 0 ? 1 : 0;
     } else {
-        const std::optional<int> chosen = ccb::legacy_frontends::menus::prompt_gameplay_query_int(
+        const std::optional<int> chosen = ccb::sim::prompts::prompt_gameplay_query_int(
                                               "mp_npc_trade::query_npc_trade_quantity",
                                               string_format( _( "%1$s: choose 0 to %2$d (0 removes it)." ),
                                                              row.name, row.available ),

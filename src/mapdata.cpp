@@ -33,7 +33,7 @@
 #include "item.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "lua_platform_content.h"
 #include "mod_manager.h"
 #include "options.h"
@@ -863,9 +863,9 @@ void map_data_common_t::examine( Character &you, const tripoint_bub_ms &examp ) 
         return;
     }
 
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = string_format( _( "What to do with the %s?" ), name() );
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     menu_opts.reserve( examine_func.size() + examine_actor.size() );
 
     for( const iexamine_functions &func : examine_func ) {
@@ -882,7 +882,7 @@ void map_data_common_t::examine( Character &you, const tripoint_bub_ms &examp ) 
         } );
     }
 
-    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int ret = ccb::sim::prompts::choose_gameplay_menu(
                         "mapdata::examine", cfg, menu_opts );
 
     if( ret < 0 || static_cast<size_t>( ret ) >= menu_opts.size() ) {

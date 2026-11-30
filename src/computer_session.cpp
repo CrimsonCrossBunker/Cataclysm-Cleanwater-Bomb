@@ -35,7 +35,7 @@
 #include "input_enums.h"
 #include "item.h"
 #include "item_location.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "line.h"
 #include "localized_comparator.h"
 #include "map.h"
@@ -73,6 +73,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/prompts/prompt_port_registry.h"
 
 static const efftype_id effect_amigara( "amigara" );
 
@@ -264,19 +265,20 @@ void computer_session::use()
                 break;
 
             case ccb::domains::computer::computer_step_kind::choose_menu: {
-                if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+                if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+                    ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
                     ++fsm_state.headless_iters;
                 }
-                std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+                std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
                 menu_opts.reserve( step.menu_options.size() );
                 for( const auto &opt : step.menu_options ) {
                     menu_opts.emplace_back( opt.index, std::to_string( opt.index ),
                                             opt.label, opt.activatable );
                 }
-                ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+                ccb::sim::prompts::PromptMenuConfig cfg;
                 cfg.text = string_format( _( "%s - Root Menu" ), comp.name );
                 cfg.initial_selected = fsm_state.selected;
-                const int menu_ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                const int menu_ret = ccb::sim::prompts::choose_gameplay_menu(
                                          "computer_session::use", cfg, menu_opts );
                 if( menu_ret < 0 || static_cast<size_t>( menu_ret ) >= comp.options.size() ) {
                     reply = ccb::domains::computer::computer_reply_choice::cancel;
@@ -763,7 +765,7 @@ void computer_session::action_miss_disarm( map &here, avatar &you )
 {
     // TODO: stop the nuke from creating radioactive clouds.
     const std::string prompt_msg = _( "Disarm missile." );
-    if( ccb::legacy_frontends::menus::confirm_gameplay_yn(
+    if( ccb::sim::prompts::confirm_gameplay_yn(
             "computer_session::action_miss_disarm", prompt_msg ) ) {
         get_event_bus().send<event_type::disarms_nuke>();
         add_msg( m_info, _( "Nuclear missile disarmed!" ) );
@@ -779,8 +781,8 @@ void computer_session::action_miss_disarm( map &here, avatar &you )
 void computer_session::action_miss_launch( map &here, avatar &you )
 {
     // Target Acquisition.
-    const std::optional<tripoint_abs_omt> target_opt =
-        ccb::legacy_frontends::menus::prompt_gameplay_omt_point(
+    const std::optional<ccb::protocol::world_coord> target_opt =
+        ccb::sim::prompts::prompt_gameplay_omt_point(
             _( "Choose a target for the nuclear missile." ), 0 );
     if( !target_opt ) {
         add_msg( m_info, _( "Target acquisition canceled." ) );
@@ -788,7 +790,7 @@ void computer_session::action_miss_launch( map &here, avatar &you )
     }
 
     const std::string confirm_msg = _( "Confirm nuclear missile launch." );
-    if( ccb::legacy_frontends::menus::confirm_gameplay_yn(
+    if( ccb::sim::prompts::confirm_gameplay_yn(
             "computer_session::action_miss_launch", confirm_msg ) ) {
         add_msg( m_info, _( "Nuclear missile launched!" ) );
         //Remove the option to fire another missile.
@@ -824,8 +826,9 @@ void computer_session::action_miss_launch( map &here, avatar &you )
         tmpmap.save();
     }
 
-    overmap_buffer.place_special( *overmap_special_Crater, *target_opt, om_direction::type::north,
-                                  false, true );
+    overmap_buffer.place_special( *overmap_special_Crater,
+                                  tripoint_abs_omt( target_opt->x, target_opt->y, target_opt->z ),
+                                  om_direction::type::north, false, true );
 
     activate_failure( COMPFAIL_SHUTDOWN, here, you );
 }
@@ -874,16 +877,16 @@ void computer_session::action_list_mutations( map & /*here*/, avatar & /*you*/ )
     }
     const std::string ss_title = _( "Choose mutation category" );
     std::sort( mutation_categories_list.begin(), mutation_categories_list.end(), localized_compare );
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> ss_options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> ss_options;
     ss_options.reserve( mutation_categories_list.size() );
     int menu_ind = 0;
     for( const std::pair<std::string, mutation_category_id> &mut_cat : mutation_categories_list ) {
         ss_options.emplace_back( menu_ind, std::to_string( menu_ind ), mut_cat.first, true );
         ++menu_ind;
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config ss_cfg;
+    ccb::sim::prompts::PromptMenuConfig ss_cfg;
     ss_cfg.text = ss_title;
-    const int ss_ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int ss_ret = ccb::sim::prompts::choose_gameplay_menu(
                            "computer_session::action_list_mutations_cat", ss_cfg, ss_options );
 
     if( ss_ret >= 0 && ss_ret < static_cast< int >( mutation_categories_list.size() ) ) {
@@ -912,21 +915,23 @@ void computer_session::action_list_mutations( map & /*here*/, avatar & /*you*/ )
             }
         };
 
-        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> item_options;
+        std::vector<ccb::sim::prompts::PromptMenuOption> item_options;
         item_options.reserve( category_mutations.size() );
         for( size_t i = 0; i < category_mutations.size(); ++i ) {
             const std::string name = category_mutations[i].obj().name();
             item_options.emplace_back(
                 static_cast<int>( i ), std::to_string( i ), name, true, -2 );
         }
-        const bool is_headless = ccb::legacy_frontends::menus::is_gameplay_prompt_headless();
+        const bool non_interactive =
+            ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
+            ccb::sim::prompts::active_scripted_prompt_driver() != nullptr;
         int iters = 0;
-        while( !is_headless || iters++ < 32 ) {
-            ccb::legacy_frontends::menus::gameplay_menu_config item_cfg;
-            if( is_headless ) {
+        while( !non_interactive || iters++ < 32 ) {
+            ccb::sim::prompts::PromptMenuConfig item_cfg;
+            if( non_interactive ) {
                 item_cfg.text = category.id.str();
             }
-            const int chosen = ccb::legacy_frontends::menus::choose_gameplay_menu(
+            const int chosen = ccb::sim::prompts::choose_gameplay_menu(
                                    "computer_session::action_list_mutations_item",
                                    item_cfg, item_options );
             if( chosen < 0 || static_cast<size_t>( chosen ) >= category_mutations.size() ) {
@@ -1483,7 +1488,7 @@ void computer_session::action_shutters( map &here, avatar &you )
 void computer_session::action_extract_rad_source( map &here, avatar &you )
 {
     const std::string prompt_msg = _( "Operation irreversible.  Extract radioactive material?" );
-    if( ccb::legacy_frontends::menus::confirm_gameplay_yn(
+    if( ccb::sim::prompts::confirm_gameplay_yn(
             "computer_session::action_extract_rad_source", prompt_msg ) ) {
         you.mod_moves( -to_moves<int>( 3_seconds ) );
         tripoint_bub_ms platform;
@@ -1757,17 +1762,17 @@ bool computer_session::query_any( const std::string &text, Args &&... args )
 {
     const std::string msg = string_format( text, std::forward<Args>( args )... );
     print_indented_line( 0, width, "%s", msg );
-    return ccb::legacy_frontends::menus::wait_terminal_any_key(
+    return ccb::sim::prompts::wait_terminal_any_key(
     "computer_session::query_any", msg, []() {
-        ccb::legacy_frontends::menus::redraw_gameplay_ui();
+        ccb::sim::prompts::redraw_gameplay_ui();
     } );
 }
 
 bool computer_session::query_any()
 {
-    return ccb::legacy_frontends::menus::wait_terminal_any_key(
+    return ccb::sim::prompts::wait_terminal_any_key(
     "computer_session::query_any", "", []() {
-        ccb::legacy_frontends::menus::redraw_gameplay_ui();
+        ccb::sim::prompts::redraw_gameplay_ui();
     } );
 }
 
@@ -1775,13 +1780,13 @@ template<typename ...Args>
 computer_session::ynq computer_session::prompt_ynq( const std::string &text, Args &&... args )
 {
     const std::string formatted_text = string_format( text, std::forward<Args>( args )... );
-    const int res = ccb::legacy_frontends::menus::prompt_terminal_ynq(
+    const int res = ccb::sim::prompts::prompt_terminal_ynq(
                         "computer_session::prompt_ynq", formatted_text,
     [this]( const std::string & line ) {
         print_indented_line( 0, width, "%s", line );
     },
     []() {
-        ccb::legacy_frontends::menus::redraw_gameplay_ui();
+        ccb::sim::prompts::redraw_gameplay_ui();
     } );
     if( res == 0 ) {
         return ynq::yes;

@@ -17,7 +17,7 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
@@ -32,7 +32,7 @@ bool teleporter_list::activate_teleporter( const tripoint_abs_omt &omt_pt, const
 {
     std::string point_name;
     if( const std::optional<std::string> input =
-            ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+            ccb::sim::prompts::prompt_gameplay_text_imgui(
                 "magic_teleporter_list::activate_teleporter", -1, "", _( "Name this gate." ) ) ) {
         point_name = *input;
     }

@@ -53,7 +53,7 @@
 #include "item_tname.h"
 #include "item_unload.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "itype.h"
 #include "iuse.h"
 #include "iuse_actor.h"
@@ -532,7 +532,7 @@ bool ccb::domains::character::wield_contents( Character &char_self,  item &conta
             return elem->display_name();
         } );
         if( opts.size() > 1 ) {
-            const int pos = ccb::legacy_frontends::menus::choose_gameplay_label(
+            const int pos = ccb::sim::prompts::choose_gameplay_label(
                                 "avatar::wield_contents", _( "Wield what?" ), opts );
             if( pos < 0 || static_cast<size_t>( pos ) >= opts.size() ) {
                 return false;

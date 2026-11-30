@@ -33,7 +33,7 @@
 #include "item_pocket.h"
 #include "itype.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
 #include "line.h"
 #include "map.h"
@@ -181,14 +181,14 @@ bool craft_command::select_components( bool only_cache_comps )
     if( need_selections ) {
         if( !crafter->can_make( rec, batch_size ) ) {
             if( crafter->can_start_craft( rec, recipe_filter_flags::none, batch_size ) ) {
-                if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                if( !ccb::sim::prompts::confirm_gameplay_yn(
                         "craft_command::insufficient_charges",
                         string_format( _( "You don't have enough charges to complete the %s.\n"
                                           "Start crafting anyway?" ), rec->result_name() ) ) ) {
                     return false;
                 }
             } else if( !rec->character_has_required_proficiencies( *crafter ) ) {
-                ccb::legacy_frontends::menus::notify_gameplay_popup(
+                ccb::sim::prompts::notify_gameplay_popup(
                     "craft_command::missing_proficiencies",
                     _( "You don't have the required proficiencies to craft this!" ) );
                 return false;
@@ -201,7 +201,7 @@ bool craft_command::select_components( bool only_cache_comps )
         flags = recipe_filter_flags::no_rotten;
 
         if( !crafter->can_start_craft( rec, flags, batch_size ) ) {
-            if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            if( !ccb::sim::prompts::confirm_gameplay_yn(
                     "craft_command::rotten_components",
                     _( "This craft will use rotten components.\n"
                        "Start crafting anyway?" ) ) ) {
@@ -212,7 +212,7 @@ bool craft_command::select_components( bool only_cache_comps )
 
         flags |= recipe_filter_flags::no_favorite;
         if( !crafter->can_start_craft( rec, flags, batch_size ) ) {
-            if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            if( !ccb::sim::prompts::confirm_gameplay_yn(
                     "craft_command::favorite_components",
                     _( "This craft will use favorited components.\n"
                        "Start crafting anyway?" ) ) ) {
@@ -457,7 +457,7 @@ bool craft_command::query_continue( const std::vector<comp_selection<item_comp>>
         ss += component_list_string( missing_tools );
     }
 
-    return ccb::legacy_frontends::menus::confirm_gameplay_yn( "craft_command::query_continue", ss );
+    return ccb::sim::prompts::confirm_gameplay_yn( "craft_command::query_continue", ss );
 }
 
 bool craft_command::continue_prompt_liquids( const std::function<bool( const item & )> &filter,
@@ -483,7 +483,7 @@ bool craft_command::continue_prompt_liquids( const std::function<bool( const ite
     for( const item_components::type_vector_pair &group : *preview ) {
         for( const item &container : group.second ) {
             if( !ccb::domains::items::empty_container( container ) &&
-                ( no_prompt || !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                ( no_prompt || !ccb::sim::prompts::confirm_gameplay_yn(
                       "craft_command::nonempty_liquid_container",
                       string_format( _( "%1$s is not empty.  Continue anyway?" ),
                                      container.tname( 1U, true ) ) ) ) ) {

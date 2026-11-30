@@ -37,7 +37,7 @@
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "magic.h"
 #include "map.h"
 #include "math_parser_diag_value.h"
@@ -859,7 +859,7 @@ double num_input_eval( const_dialogue const & d, char /*scope*/,
                        std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
     double dv = params[1].dbl( d );
-    const std::optional<int> chosen = ccb::legacy_frontends::menus::prompt_gameplay_int_labeled(
+    const std::optional<int> chosen = ccb::sim::prompts::prompt_gameplay_int_labeled(
                                           "math_parser_diag::num_input", 55, static_cast<int>( dv ),
                                           _( "Input a value:" ), params[0].str( d ) );
     if( !chosen ) {

@@ -75,6 +75,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "worldfactory.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 
 //The one and only game instance
 std::unique_ptr<game> g;
@@ -112,7 +113,7 @@ void achievement_attained( const achievement *a, bool achievements_enabled )
             message += "\n";
             message += colorize( _( "Achievement completion popups can be\nconfigured via the "
                                     "Interface options" ), c_dark_gray );
-            ( void )ccb::internal::game_split::notify_popup_or_headless( "game::achievement_attained",
+            ( void )ccb::sim::prompts::notify_gameplay_popup( "game::achievement_attained",
                     message );
         }
     }

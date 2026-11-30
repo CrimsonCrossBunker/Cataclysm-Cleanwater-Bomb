@@ -27,7 +27,7 @@
 #include "get_version.h"
 #include "legacy_frontends/input/input_context.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "localized_comparator.h"
 #include "lua_platform_loader.h"
 #include "output.h"
@@ -267,7 +267,7 @@ static void show_lua_execution_notice()
     if( !test_mode ) {
         // The manager is constructed before load_static_data initializes
         // keybindings. Accept a raw key instead of requiring CONFIRM/QUIT.
-        ccb::legacy_frontends::menus::notify_gameplay_popup_getkey(
+        ccb::sim::prompts::notify_gameplay_popup_getkey(
             "mod_manager::execution_notice",
             message + "\n\n" + _( "Press any key to continue." ) );
         return;
@@ -1061,7 +1061,7 @@ bool mod_manager::check_mods_list( WORLD *world ) const
                                            "Choose Yes only to ignore this warning, permanently remove the listed mods "
                                            "and their dependents from this world's mod list, and continue loading." ),
                                         string_join( descriptions, "\n\n" ), PATH_INFO::user_moddir() );
-        if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+        if( !ccb::sim::prompts::confirm_gameplay_yn(
                 "mod_manager::remove_misplaced_mods", warning ) ) {
             return false;
         }
@@ -1102,13 +1102,13 @@ bool mod_manager::check_mods_list( WORLD *world ) const
             const std::string cancel_option_name = dummy_ctxt.get_action_name( "QUIT" );
             int res = 1;
             if( const auto it = removed_mods.find( *check_it ); it != removed_mods.end() ) {
-                res = ccb::legacy_frontends::menus::confirm_gameplay_ynq(
+                res = ccb::sim::prompts::confirm_gameplay_ynq(
                           "mod_manager::removed_mod",
                           string_format(
                               _( "Mod %s has been removed with reason: %s\nRemove it from this world's active mods?  (%s aborts load)" ),
                               check_it->c_str(), it->second.translated(), cancel_option_name ) );
             } else {
-                res = ccb::legacy_frontends::menus::confirm_gameplay_ynq(
+                res = ccb::sim::prompts::confirm_gameplay_ynq(
                           "mod_manager::missing_mod",
                           string_format(
                               _( "Mod %s not found in mods folder, remove it from this world's active mods?  (%s aborts load)" ),

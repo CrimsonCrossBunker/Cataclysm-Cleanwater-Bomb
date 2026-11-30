@@ -77,7 +77,7 @@
 #include "pimpl.h"
 #include "pocket_type.h"
 #include "profession.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "requirements.h"
 #include "ret_val.h"
 #include "rng.h"
@@ -245,7 +245,7 @@ void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,
     std::vector<drop_or_stash_item_info> items;
     for( drop_location item_pair : what ) {
         if( capabilities().requires_prompts && vp.has_value() && ccb::domains::items::is_bucket_nonempty( *(item_pair.first) ) &&
-            !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            !ccb::sim::prompts::confirm_gameplay_yn(
                 "character_inventory::spill_contents",
                 string_format( _( "The %s would spill if stored there.  Remove its contents first?" ),
                                item_pair.first->tname() ) ) ) {
@@ -503,7 +503,7 @@ std::optional<item_disposition> query_item_disposition( Character &who, item_loc
     if( test_mode || !obj ) {
         return std::nullopt;
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     std::string header_text = prompt.empty() ? string_format( _( "Dispose of %s" ),
                               obj->tname() ) : prompt;
     auto opts = item_disposition_options( who, obj );
@@ -525,7 +525,7 @@ std::optional<item_disposition> query_item_disposition( Character &who, item_loc
     int min_moves = INT_MAX;
     int min_moves_i = 0;
     int index = 0;
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     menu_opts.reserve( opts.size() );
     for( const native_disposition &candidate : opts ) {
         const dispose_option &e = candidate.option;
@@ -543,7 +543,7 @@ std::optional<item_disposition> query_item_disposition( Character &who, item_loc
 
     cfg.initial_selected = min_moves_i;
 
-    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int ret = ccb::sim::prompts::choose_gameplay_menu(
                         "character_inventory::query_item_disposition", cfg, menu_opts );
     if( ret >= 0 && static_cast<size_t>( ret ) < opts.size() ) {
         return opts[ret].choice;
@@ -593,7 +593,7 @@ void ccb::domains::character::toolmod_add( Character &char_self,  item_location 
     }
 
     if( ccb::domains::items::is_irremovable( *(mod) ) ) {
-        if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+        if( !ccb::sim::prompts::confirm_gameplay_yn(
                 "character_inventory::toolmod_add",
                 string_format( _( "Permanently install your %1$s in your %2$s?" ),
                                colorize( mod->tname(), ccb::domains::items::color_in_inventory( *(mod) ) ),

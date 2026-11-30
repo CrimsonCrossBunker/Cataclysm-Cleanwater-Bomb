@@ -46,7 +46,7 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/movement_prompt_port.h"
 #include "line.h"
 #include "lua_platform_hooks.h"
@@ -609,7 +609,7 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
         if( animate && ( seen || u.sees( here,  *c ) ) ) {
             invalidate_main_ui_adaptor();
             inp_mngr.pump_events();
-            ccb::legacy_frontends::menus::redraw_invalidated_gameplay_ui();
+            ccb::sim::prompts::redraw_invalidated_gameplay_ui();
             refresh_display();
         }
     }

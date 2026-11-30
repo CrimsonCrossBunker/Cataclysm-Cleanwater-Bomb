@@ -31,7 +31,7 @@
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "line.h"
 #include "liquid_transfer.h"
 #include "map.h"
@@ -264,7 +264,7 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
         }
     }
 
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
 
     map &here = get_map();
     const std::string liquid_name = liquid.display_name( liquid.charges );
@@ -295,7 +295,7 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
         //~ %s: liquid name
         cfg.text = string_format( pgettext( "liquid", "What to do with the %s?" ), liquid_name );
     }
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     std::vector<std::function<void()>> actions;
     // Allow consuming freshly crafted liquids (no vehicle/map source), matching CBN;
     // still exclude liquids obtained from monsters.
@@ -431,7 +431,7 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
     }
 
     while( target.dest_opt == LD_NULL ) {
-        const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+        const int ret = ccb::sim::prompts::choose_gameplay_menu(
                             "handle_liquid::handle_liquid", cfg, menu_opts );
         if( ret < 0 || static_cast<size_t>( ret ) >= actions.size() ) {
             add_msg( _( "Never mind." ) );
@@ -702,14 +702,14 @@ liquid_dest_opt select_liquid_target( item &liquid, const int radius )
 
     Character &player_character = get_player_character();
 
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
 
     map &here = get_map();
     const std::string liquid_name = liquid.display_name( liquid.charges );
     //~ %s: liquid name
     cfg.text = string_format( pgettext( "liquid", "What to do with the %s?" ), liquid_name );
 
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     std::vector<std::function<void()>> actions;
     // This handles containers found anywhere near the player, including on the map and in vehicle storage.
     menu_opts.push_back( {
@@ -748,7 +748,7 @@ liquid_dest_opt select_liquid_target( item &liquid, const int radius )
     }
 
     while( target.dest_opt == LD_NULL ) {
-        const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+        const int ret = ccb::sim::prompts::choose_gameplay_menu(
                             "handle_liquid::select_liquid_target", cfg, menu_opts );
         if( ret < 0 || static_cast<size_t>( ret ) >= actions.size() ) {
             add_msg( _( "Never mind." ) );

@@ -77,7 +77,6 @@
 #include "text_snippets.h"
 #include "translation.h"
 #include "translations.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "type_id.h"
 #include "uistate.h"
 #include "units.h"
@@ -95,6 +94,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "sim/prompts/gameplay_bridge_port.h"
 
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
@@ -329,7 +329,12 @@ void Character::conduct_blood_analysis()
         return;
     }
 
-    ccb::legacy_frontends::menus::show_blood_test_results( effect_descriptions, colors );
+    std::vector<ccb::sim::prompts::ColorAttrView> color_views;
+    color_views.reserve( colors.size() );
+    for( const nc_color &c : colors ) {
+        color_views.push_back( { c.to_color_pair_index(), c.is_bold(), c.is_blink() } );
+    }
+    ccb::sim::prompts::show_blood_test_results( effect_descriptions, color_views );
 }
 
 int ccb::domains::character::get_standard_stamina_cost( const Character &char_self,  const item *thrown_item )

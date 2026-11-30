@@ -208,17 +208,12 @@ struct Character::bionic_fuels {
 
 namespace ccb::internal::bionics_split
 {
-void notify_popup_or_headless( const char *source, const std::string &msg );
-bool character_confirm_yn_or_headless( const Character &who, const char *source,
-                                       const std::string &msg );
 int prompt_bio_remote_choice();
 const std::vector<bionic_id> &faulty_bionics_list();
 } // namespace ccb::internal::bionics_split
 
 namespace ccb::internal::magic_split
 {
-bool confirm_yn_or_headless( const char *source, const std::string &msg );
-void notify_popup_or_headless( const char *source, const std::string &msg );
 void blood_magic( Character *you, int cost );
 std::string moves_to_string( int moves );
 std::string target_to_string( spell_target data );

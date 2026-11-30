@@ -15,7 +15,7 @@
 #include "item.h"
 #include "item_location.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
 #include "map.h"
 #include "mp_gamestate.h"
@@ -203,7 +203,7 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
     }
     if( player && target->typeId() != itype_disassembly && target->count_by_charges() &&
         !all_charges && target->charges > 1 ) {
-        const std::optional<int> qty = ccb::legacy_frontends::menus::prompt_gameplay_int_labeled(
+        const std::optional<int> qty = ccb::sim::prompts::prompt_gameplay_int_labeled(
                                            "disassembly::quantity", 0, target->charges,
                                            string_format( _( "Disassemble how many %s [MAX: %d]: " ),
                                                    target->type_name( 1 ), target->charges ) );

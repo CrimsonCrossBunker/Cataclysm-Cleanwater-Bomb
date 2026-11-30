@@ -11,7 +11,7 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "generic_factory.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "lua_platform_content.h"
 #include "map_iterator.h"
 #include "output.h"
@@ -278,7 +278,7 @@ void overmapbuffer::print_region_layout()
     }
 
     //copy to clipboard
-    ccb::legacy_frontends::menus::copy_text_to_clipboard( total_output );
-    ccb::legacy_frontends::menus::notify_gameplay_popup(
+    ccb::sim::prompts::copy_text_to_clipboard( total_output );
+    ccb::sim::prompts::notify_gameplay_popup(
         "overmap_worldgen::copy_legend", _( "Copied world region map to clipboard!" ) );
 }

@@ -34,7 +34,7 @@
 #include "overmap_types.h"
 #include "overmapbuffer.h"
 #include "path_info.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "point.h"
 #include "profiling.h"
 #include "std_hash_fs_path.h"
@@ -313,7 +313,7 @@ void mapbuffer::save( bool delete_after_save,
     int num_saved_submaps = 0;
     int num_total_submaps = submaps.size();
 
-    ccb::legacy_frontends::menus::scoped_gameplay_status_popup status_popup;
+    ccb::sim::prompts::ScopedGameplayStatusPopup status_popup;
 
     // A set of already-saved submaps, in global overmap coordinates.
     std::set<tripoint_abs_omt> saved_submaps;

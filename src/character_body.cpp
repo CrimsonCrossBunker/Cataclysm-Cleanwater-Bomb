@@ -25,7 +25,7 @@
 #include "flag.h"
 #include "game.h"
 #include "game_constants.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "math_parser_diag_value.h"
@@ -1201,11 +1201,11 @@ bodypart_id ccb::domains::character::body_window( const Character &char_self,  c
         max_bp_name_len = std::max( max_bp_name_len, utf8_width( e.name ) );
     }
 
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.desc_enabled = true;
     cfg.text = menu_header;
     cfg.hilight_disabled = true;
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     menu_opts.reserve( parts.size() );
     bool is_valid_choice = false;
     int default_selection_idx = 0;
@@ -1413,7 +1413,7 @@ bodypart_id ccb::domains::character::body_window( const Character &char_self,  c
         cfg.initial_selected = default_selection_idx;
     }
 
-    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+    const int ret = ccb::sim::prompts::choose_gameplay_menu(
                         "character_body::body_window", cfg, menu_opts );
     if( ret >= 0 && static_cast<size_t>( ret ) < parts.size() &&
         parts[ret].allowed ) {

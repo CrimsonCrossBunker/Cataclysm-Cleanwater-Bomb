@@ -48,6 +48,8 @@
 #include "weather.h"
 #include "weather_type.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/prompts/gameplay_bridge_port.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/sdl_gamepad.h"
@@ -160,7 +162,8 @@ input_context game::get_player_input( std::string &action )
 
         //x% of the Viewport, only shown on visible areas
         const weather_animation_t weather_info = weather.weather_id->weather_animation;
-        const point terrain_dims = ccb::legacy_frontends::menus::gameplay_terrain_window_dims();
+        const ccb::sim::prompts::ScreenDims2D td = ccb::sim::prompts::gameplay_terrain_window_dims();
+        const point terrain_dims( td.width, td.height );
         point offset( u.mind().view_offset.xy().raw() + point( -terrain_dims.x / 2 + pos.x(),
                 -terrain_dims.y / 2 + pos.y() ) );
 
@@ -279,19 +282,19 @@ input_context game::get_player_input( std::string &action )
                 ccb::internal::combat_split::advance_sct_animations( here, creatures, u );
             }
 
-            if( pixel_minimap_option && ccb::legacy_frontends::menus::has_gameplay_pixel_minimap() ) {
+            if( pixel_minimap_option && ccb::sim::prompts::has_gameplay_pixel_minimap() ) {
                 if( liveview.is_enabled() ) {
                     // Mouse View overlaps the minimap; a direct wnoutrefresh
                     // ignores ui_adaptor z-order and paints over it.
                     invalidate_main_ui_adaptor();
                 } else {
                     // Mark minimap dirty so beacon colors keep cycling
-                    ccb::legacy_frontends::menus::refresh_gameplay_pixel_minimap(
+                    ccb::sim::prompts::refresh_gameplay_pixel_minimap(
                         ccb::legacy_frontends::has_blinking_minimap_bridge() );
                 }
             }
 
-            std::optional<ccb::legacy_frontends::menus::scoped_gameplay_deathcam_popup> deathcam_msg_popup;
+            std::optional<ccb::sim::prompts::ScopedGameplayDeathcamPopup> deathcam_msg_popup;
             if( uquit == QUIT_WATCH ) {
                 deathcam_msg_popup.emplace(
                     string_format( _( "Press %s to accept your fate…" ), ctxt.get_desc( "QUIT" ) ) );
@@ -349,7 +352,7 @@ input_context game::get_player_input( std::string &action )
 
             {
                 CATA_PROFILE_SCOPE_NAMED( "game.input_redraw" );
-                ccb::legacy_frontends::menus::redraw_invalidated_gameplay_ui();
+                ccb::sim::prompts::redraw_invalidated_gameplay_ui();
             }
 #ifdef MP_ENABLED
             // Client: when the avatar has an active multi-turn activity,

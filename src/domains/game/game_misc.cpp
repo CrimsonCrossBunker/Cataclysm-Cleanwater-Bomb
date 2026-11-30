@@ -30,7 +30,6 @@
 #include "debug.h"
 #include "debug_menu.h"
 #include "dialogue.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "end_screen.h"
 #include "enums.h"
 #include "event_bus.h"
@@ -102,6 +101,7 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "sim/prompts/gameplay_bridge_port.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -144,7 +144,8 @@ void game::calc_driving_offset( vehicle *veh )
     // The maximal offset will leave at least this many tiles
     // between the PC and the edge of the main window.
     static const int border_range = 2;
-    const point terrain_dims = ccb::legacy_frontends::menus::gameplay_terrain_window_dims();
+    const ccb::sim::prompts::ScreenDims2D td = ccb::sim::prompts::gameplay_terrain_window_dims();
+    const point terrain_dims( td.width, td.height );
     point_rel_ms max_offset( ( terrain_dims.x + 1 ) / 2 - border_range - 1,
                              ( terrain_dims.y + 1 ) / 2 - border_range - 1 );
 
@@ -255,7 +256,8 @@ void game::draw_async_anim_curses()
         const std::string ncstr = anim.second.first;
         const nc_color nccol = anim.second.second;
 
-        ccb::legacy_frontends::menus::draw_terrain_printz( *this, p.xy().raw(), nccol, ncstr );
+        ccb::sim::prompts::draw_terrain_printz(
+            { p.x(), p.y() }, { nccol.to_color_pair_index(), nccol.is_bold(), nccol.is_blink() }, ncstr );
     }
 }
 
@@ -289,7 +291,8 @@ void game::draw_blink_curses()
         const std::string ncstr = anim.second.first;
         const nc_color nccol = anim.second.second;
 
-        ccb::legacy_frontends::menus::draw_terrain_printz( *this, p.raw().xy(), nccol, ncstr );
+        ccb::sim::prompts::draw_terrain_printz(
+            { p.x(), p.y() }, { nccol.to_color_pair_index(), nccol.is_bold(), nccol.is_blink() }, ncstr );
     }
 }
 
@@ -456,8 +459,9 @@ void game::draw_vehicle_guidance()
             draw_highlight( p );
         } else {
             const point screen = p.xy().raw() - center.xy().raw() + point( POSX, POSY );
-            ccb::legacy_frontends::menus::draw_terrain_putch(
-                *this, screen, estimate.count( p ) ? c_yellow : c_light_cyan,
+            const nc_color col = estimate.count( p ) ? c_yellow : c_light_cyan;
+            ccb::sim::prompts::draw_terrain_putch(
+                { screen.x, screen.y }, { col.to_color_pair_index(), col.is_bold(), col.is_blink() },
                 estimate.count( p ) ? '?' : '+' );
         }
     }
@@ -490,8 +494,7 @@ void game::draw_critter( const Creature &critter, const tripoint_bub_ms &center 
         return;
     }
     if( u.sees( here, critter ) || &critter == &u ) {
-        ccb::legacy_frontends::menus::draw_terrain_creature(
-            *this, critter, point_bub_ms( center.xy() ), false );
+        ccb::sim::prompts::draw_terrain_creature_2d( critter, { center.x(), center.y() }, false );
         return;
     }
     const_dialogue d( get_const_talker_for( u ), get_const_talker_for( critter ) );
@@ -499,8 +502,10 @@ void game::draw_critter( const Creature &critter, const tripoint_bub_ms &center 
     if( !sees_with_special.is_empty() ) {
         const enchant_cache::special_vision_descriptions special_vis_desc =
             u.enchantment_cache->get_vision_description_struct( sees_with_special, d );
-        ccb::legacy_frontends::menus::draw_terrain_putch(
-            *this, point( mx, my ), special_vis_desc.color, special_vis_desc.symbol );
+        const nc_color col = special_vis_desc.color;
+        ccb::sim::prompts::draw_terrain_putch(
+            { mx, my }, { col.to_color_pair_index(), col.is_bold(), col.is_blink() },
+            special_vis_desc.symbol );
     }
 }
 
@@ -548,9 +553,9 @@ void game::draw_veh_dir_indicator( bool next )
     if( const std::optional<tripoint_rel_ms> indicator_offset = get_veh_dir_indicator_location(
             next ) ) {
         nc_color col = next ? c_white : c_dark_gray;
-        ccb::legacy_frontends::menus::draw_terrain_putch(
-            *this, indicator_offset->raw().xy() - u.mind().view_offset.xy().raw() + point( POSX, POSY ),
-            col, 'X' );
+        const point sp = indicator_offset->raw().xy() - u.mind().view_offset.xy().raw() + point( POSX, POSY );
+        ccb::sim::prompts::draw_terrain_putch(
+            { sp.x, sp.y }, { col.to_color_pair_index(), col.is_bold(), col.is_blink() }, 'X' );
     }
 }
 void game::toggle_debug_hour_timer()

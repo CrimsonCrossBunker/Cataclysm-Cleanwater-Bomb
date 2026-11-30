@@ -21,7 +21,7 @@
 #include "flexbuffer_json-inl.h"
 #include "flexbuffer_json.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "sim/prompts/gameplay_bridge_port.h"
 #include "output.h"
 #include "path_info.h"
 #include "point.h"
@@ -389,7 +389,7 @@ void color_manager::load_default()
                def_c_light_cyan_cyan );
 
     // Allow real dark gray for terminals that support it
-    if( ccb::legacy_frontends::menus::supports_256_colors_bridge() ) {
+    if( ccb::sim::prompts::supports_256_colors_bridge() ) {
         add_color( def_c_dark_gray, "c_dark_gray", color_pair( 72 ), def_i_dark_gray );
         add_color( def_h_dark_gray, "h_dark_gray", color_pair( 75 ), def_c_light_blue );
         add_color( def_i_dark_gray, "i_dark_gray", color_pair( 79 ).blink(), def_c_dark_gray );
@@ -399,7 +399,7 @@ void color_manager::load_default()
         add_color( def_c_dark_gray_yellow, "c_dark_gray_yellow", color_pair( 78 ), def_c_yellow );
         add_color( def_c_dark_gray_magenta, "c_dark_gray_magenta", color_pair( 77 ), def_c_pink );
         add_color( def_c_dark_gray_cyan, "c_dark_gray_cyan", color_pair( 76 ), def_c_light_cyan );
-        ccb::legacy_frontends::menus::set_imgui_alloced_pair_count_bridge( 79 );
+        ccb::sim::prompts::set_imgui_alloced_pair_count_bridge( 79 );
     } else {
         add_color( def_c_dark_gray, "c_dark_gray", color_pair( 30 ).bold(), def_i_dark_gray );
         add_color( def_h_dark_gray, "h_dark_gray", color_pair( 20 ).bold(), def_c_light_blue );
@@ -410,13 +410,13 @@ void color_manager::load_default()
         add_color( def_c_dark_gray_yellow, "c_dark_gray_yellow", color_pair( 48 ).bold(), def_c_yellow );
         add_color( def_c_dark_gray_magenta, "c_dark_gray_magenta", color_pair( 56 ).bold(), def_c_pink );
         add_color( def_c_dark_gray_cyan, "c_dark_gray_cyan", color_pair( 64 ).bold(), def_c_light_cyan );
-        ccb::legacy_frontends::menus::set_imgui_alloced_pair_count_bridge( 71 );
+        ccb::sim::prompts::set_imgui_alloced_pair_count_bridge( 71 );
     }
 }
 
 void init_colors()
 {
-    ccb::legacy_frontends::menus::init_curses_color_pairs_bridge();
+    ccb::sim::prompts::init_curses_color_pairs_bridge();
 
     all_colors.load_default();
     all_colors.load_custom( {} );
