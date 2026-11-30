@@ -1179,6 +1179,11 @@
       { "x": -6, "y": -4, "parts": [ "frame#cross", "seat_back#left", "seatbelt", "roof", "light_red" ] },
       { "x": -6, "y": 4, "parts": [ "frame#cross", "seat_back#right", "seatbelt", "roof", "light_blue" ] },
       { "x": -6, "y": 7, "parts": [ "frame_narrow#vertical", "door_subtile#se", "atlas_roll_down_window" ] },
+      { "x": -12, "y": -4, "parts": [ "frame#cross", "trunk", "roof" ] },
+      { "x": -12, "y": 4, "parts": [ "frame#cross", "trunk", "roof" ] },
+      { "x": -12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
+      { "x": -12, "y": -6, "parts": [ "frame_narrow#vertical", "halfboard#vertical_left" ] },
+      { "x": -12, "y": 6, "parts": [ "frame_narrow#vertical", "halfboard#vertical_right" ] },
       {
         "x": -18,
         "y": -6,

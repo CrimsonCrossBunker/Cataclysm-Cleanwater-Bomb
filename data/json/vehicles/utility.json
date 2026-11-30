@@ -278,8 +278,8 @@
       }
     ],
     "items": [
-      { "x": 0, "y": -3, "chance": 5, "items": [ "hat_hard" ] },
-      { "x": 0, "y": -3, "chance": 8, "items": [ "vest" ] },
+      { "x": 0, "y": 0, "chance": 5, "items": [ "hat_hard" ] },
+      { "x": 0, "y": 0, "chance": 8, "items": [ "vest" ] },
       { "x": 12, "y": -3, "chance": 10, "items": [ "2x4" ] },
       { "x": 12, "y": 3, "chance": 10, "items": [ "2x4" ] }
     ]

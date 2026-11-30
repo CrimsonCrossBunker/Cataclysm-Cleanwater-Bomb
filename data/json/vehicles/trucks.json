@@ -893,7 +893,7 @@
     ],
     "items": [
       { "x": 0, "y": -5, "chance": 6, "items": [ "vodka" ] },
-      { "x": 0, "y": 0, "chance": 2, "items": [ "ax" ] },
+      { "x": 0, "y": -5, "chance": 2, "items": [ "ax" ] },
       { "x": 0, "y": 5, "chance": 2, "items": [ "jumper_cable" ] }
     ]
   },

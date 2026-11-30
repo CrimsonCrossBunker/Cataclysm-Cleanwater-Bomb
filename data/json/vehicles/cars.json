@@ -787,8 +787,7 @@
       { "x": 5, "y": 3, "parts": [ "engine_electric" ] },
       { "x": -5, "y": -3, "parts": [ { "part": "tank_medium", "fuel": "gasoline" }, "muffler" ] },
       { "x": -5, "y": 3, "parts": [ "medium_storage_battery" ] },
-      { "x": 5, "y": 0, "parts": [ "alternator_truck" ] },
-      { "x": -5, "y": 0, "parts": [ "engine_vtwin" ] }
+      { "x": -5, "y": 0, "parts": [ "engine_vtwin", "alternator_truck" ] }
     ]
   },
   {
