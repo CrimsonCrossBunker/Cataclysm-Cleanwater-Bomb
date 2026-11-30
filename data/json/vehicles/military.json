@@ -683,12 +683,12 @@
       {
         "x": 12,
         "y": -7,
-        "parts": [ "frame_narrow#vertical", "hdhalfboard#nw", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
+        "parts": [ "frame_narrow#vertical", "hdhood#nw", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
       },
       {
         "x": 12,
         "y": -5,
-        "parts": [ "hdframe#horizontal_2", "hdhalfboard#horizontal", "plating_military", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_2", "hdhood#horizontal", "plating_military", "headlight_reinforced" ]
       },
       {
         "x": 12,
@@ -705,12 +705,12 @@
       {
         "x": 12,
         "y": 5,
-        "parts": [ "hdframe#horizontal_2", "hdhalfboard#horizontal", "plating_military", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_2", "hdhood#horizontal", "plating_military", "headlight_reinforced" ]
       },
       {
         "x": 12,
         "y": 7,
-        "parts": [ "frame_narrow#vertical", "hdhalfboard#ne", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
+        "parts": [ "frame_narrow#vertical", "hdhood#ne", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
       },
       { "x": 18, "y": -7, "parts": [ "frame_narrow#vertical", "plating_military" ] },
       { "x": 18, "y": -5, "parts": [ "hdframe#horizontal_front", "plating_military" ] },
@@ -807,12 +807,12 @@
       {
         "x": 12,
         "y": -7,
-        "parts": [ "frame_narrow#vertical", "hdhalfboard#nw", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
+        "parts": [ "frame_narrow#vertical", "hdhood#nw", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
       },
       {
         "x": 12,
         "y": -5,
-        "parts": [ "hdframe#horizontal_2", "hdhalfboard#horizontal", "plating_military", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_2", "hdhood#horizontal", "plating_military", "headlight_reinforced" ]
       },
       {
         "x": 12,
@@ -829,12 +829,12 @@
       {
         "x": 12,
         "y": 5,
-        "parts": [ "hdframe#horizontal_2", "hdhalfboard#horizontal", "plating_military", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_2", "hdhood#horizontal", "plating_military", "headlight_reinforced" ]
       },
       {
         "x": 12,
         "y": 7,
-        "parts": [ "frame_narrow#vertical", "hdhalfboard#ne", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
+        "parts": [ "frame_narrow#vertical", "hdhood#ne", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
       },
       { "x": 18, "y": -7, "parts": [ "frame_narrow#vertical", "plating_military" ] },
       { "x": 18, "y": -5, "parts": [ "hdframe#horizontal_front", "plating_military" ] },
@@ -930,12 +930,12 @@
       {
         "x": 12,
         "y": -7,
-        "parts": [ "frame_narrow#vertical", "hdhalfboard#nw", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
+        "parts": [ "frame_narrow#vertical", "hdhood#nw", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
       },
       {
         "x": 12,
         "y": -5,
-        "parts": [ "hdframe#horizontal_2", "hdhalfboard#horizontal", "plating_military", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_2", "hdhood#horizontal", "plating_military", "headlight_reinforced" ]
       },
       {
         "x": 12,
@@ -952,12 +952,12 @@
       {
         "x": 12,
         "y": 5,
-        "parts": [ "hdframe#horizontal_2", "hdhalfboard#horizontal", "plating_military", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_2", "hdhood#horizontal", "plating_military", "headlight_reinforced" ]
       },
       {
         "x": 12,
         "y": 7,
-        "parts": [ "frame_narrow#vertical", "hdhalfboard#ne", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
+        "parts": [ "frame_narrow#vertical", "hdhood#ne", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
       },
       { "x": 18, "y": -7, "parts": [ "frame_narrow#vertical", "plating_military" ] },
       { "x": 18, "y": -5, "parts": [ "hdframe#horizontal_front", "plating_military" ] },
@@ -1052,12 +1052,12 @@
       {
         "x": 12,
         "y": -7,
-        "parts": [ "frame_narrow#vertical", "hdhalfboard#nw", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
+        "parts": [ "frame_narrow#vertical", "hdhood#nw", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
       },
       {
         "x": 12,
         "y": -5,
-        "parts": [ "hdframe#horizontal_2", "hdhalfboard#horizontal_front", "plating_military", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_2", "hdhood#horizontal_front", "plating_military", "headlight_reinforced" ]
       },
       {
         "x": 12,
@@ -1074,12 +1074,12 @@
       {
         "x": 12,
         "y": 5,
-        "parts": [ "hdframe#horizontal_2", "hdhalfboard#horizontal_front", "plating_military", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_2", "hdhood#horizontal_front", "plating_military", "headlight_reinforced" ]
       },
       {
         "x": 12,
         "y": 7,
-        "parts": [ "frame_narrow#vertical", "hdhalfboard#ne", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
+        "parts": [ "frame_narrow#vertical", "hdhood#ne", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
       },
       { "x": 18, "y": -7, "parts": [ "frame_narrow#vertical", "plating_military" ] },
       { "x": 18, "y": -5, "parts": [ "hdframe#horizontal_front", "plating_military" ] },
@@ -1189,12 +1189,12 @@
       {
         "x": 12,
         "y": -7,
-        "parts": [ "frame_narrow#vertical", "hdhalfboard#nw", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
+        "parts": [ "frame_narrow#vertical", "hdhood#nw", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
       },
       {
         "x": 12,
         "y": -5,
-        "parts": [ "hdframe#horizontal_2", "hdhalfboard#horizontal_front", "plating_military", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_2", "hdhood#horizontal_front", "plating_military", "headlight_reinforced" ]
       },
       {
         "x": 12,
@@ -1211,12 +1211,12 @@
       {
         "x": 12,
         "y": 5,
-        "parts": [ "hdframe#horizontal_2", "hdhalfboard#horizontal_front", "plating_military", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_2", "hdhood#horizontal_front", "plating_military", "headlight_reinforced" ]
       },
       {
         "x": 12,
         "y": 7,
-        "parts": [ "frame_narrow#vertical", "hdhalfboard#ne", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
+        "parts": [ "frame_narrow#vertical", "hdhood#ne", "plating_military", "wheel_mount_heavy_steerable", "wheel_armor" ]
       },
       { "x": 18, "y": -7, "parts": [ "frame_narrow#vertical", "plating_military" ] },
       { "x": 18, "y": -5, "parts": [ "hdframe#horizontal_front", "plating_military" ] },

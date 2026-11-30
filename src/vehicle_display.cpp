@@ -99,10 +99,6 @@ std::vector<vehicle_part_sprite> vehicle::get_subtile_sprites( const tripoint_re
         const point size = effective_sub_size( vp );
         entry.scale_x = visual_scale( size.y );
         entry.scale_y = visual_scale( size.x );
-        if( info.has_flag( "ENGINE_HOOD" ) ) {
-            entry.scale_x = static_cast<float>( size.y ) / 6.0f;
-            entry.scale_y = static_cast<float>( size.x ) / 6.0f;
-        }
         if( info.location == vpart_location_engine_block ) {
             entry.scale_x = std::min( entry.scale_x, 0.72f );
             entry.scale_y = std::min( entry.scale_y, 0.72f );

@@ -38,8 +38,8 @@
       { "x": 6, "y": 4, "parts": [ "frame#horizontal_2", "windshield#cover_right" ] },
       { "x": 6, "y": 6, "parts": [ "frame_narrow#vertical", "wheel_mount_medium_steerable", "wheel" ] },
       { "x": 12, "y": -6, "parts": [ "frame_narrow#vertical", "headlight" ] },
-      { "x": 12, "y": -4, "parts": [ "frame#horizontal_front", "halfboard#cover_left", "battery_car" ] },
-      { "x": 12, "y": 4, "parts": [ "frame#horizontal_front", "halfboard#cover_right" ] },
+      { "x": 12, "y": -4, "parts": [ "frame#horizontal_front", "hood#cover_left", "battery_car" ] },
+      { "x": 12, "y": 4, "parts": [ "frame#horizontal_front", "hood#cover_right" ] },
       { "x": 12, "y": 6, "parts": [ "frame_narrow#vertical", "headlight" ] },
       { "x": -6, "y": -6, "parts": [ "frame_narrow#vertical", "board#nw_edge", "roof" ] },
       { "x": -6, "y": -4, "parts": [ "frame#vertical_2", "windshield#horizontal_rear", "roof" ] },
@@ -124,8 +124,8 @@
       { "x": 6, "y": 4, "parts": [ "frame#horizontal_2", "windshield#cover_right", "rebar_plate" ] },
       { "x": 6, "y": 6, "parts": [ "frame_narrow#vertical", "rebar_plate", "wheel_mount_medium_steerable", "wheel" ] },
       { "x": 12, "y": -6, "parts": [ "frame_narrow#vertical", "spring_plate", "headlight" ] },
-      { "x": 12, "y": -4, "parts": [ "frame#horizontal_front", "halfboard#cover_left", "battery_car" ] },
-      { "x": 12, "y": 4, "parts": [ "frame#horizontal_front", "halfboard#cover_right" ] },
+      { "x": 12, "y": -4, "parts": [ "frame#horizontal_front", "hood#cover_left", "battery_car" ] },
+      { "x": 12, "y": 4, "parts": [ "frame#horizontal_front", "hood#cover_right" ] },
       { "x": 12, "y": 6, "parts": [ "frame_narrow#vertical", "spring_plate", "headlight" ] },
       { "x": 17, "y": -6, "parts": [ "ram_spiked" ] },
       { "x": 17, "y": -4, "parts": [ "ram_spiked" ] },
@@ -450,12 +450,12 @@
       {
         "x": 12,
         "y": -7,
-        "parts": [ "frame_narrow#vertical", "hdhalfboard#nw", "plating_steel", "wheel_mount_heavy_steerable", "wheel_armor" ]
+        "parts": [ "frame_narrow#vertical", "hdhood#nw", "plating_steel", "wheel_mount_heavy_steerable", "wheel_armor" ]
       },
       {
         "x": 12,
         "y": -5,
-        "parts": [ "hdframe#horizontal_2", "hdhalfboard#horizontal", "plating_steel", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_2", "hdhood#horizontal", "plating_steel", "headlight_reinforced" ]
       },
       {
         "x": 12,
@@ -465,12 +465,12 @@
       {
         "x": 12,
         "y": 5,
-        "parts": [ "hdframe#horizontal_2", "hdhalfboard#horizontal", "plating_steel", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_2", "hdhood#horizontal", "plating_steel", "headlight_reinforced" ]
       },
       {
         "x": 12,
         "y": 7,
-        "parts": [ "frame_narrow#vertical", "hdhalfboard#ne", "plating_steel", "wheel_mount_heavy_steerable", "wheel_armor" ]
+        "parts": [ "frame_narrow#vertical", "hdhood#ne", "plating_steel", "wheel_mount_heavy_steerable", "wheel_armor" ]
       },
       { "x": 18, "y": -7, "parts": [ "frame_narrow#vertical", "plating_steel" ] },
       { "x": 18, "y": -5, "parts": [ "hdframe#horizontal_front", "plating_steel" ] },

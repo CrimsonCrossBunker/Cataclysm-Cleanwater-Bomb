@@ -132,6 +132,15 @@ bool valid_vehicle_management( Character &who, map &here, vehicle &target,
         const point size = target.effective_sub_size( selected );
         const int reach = 1 + ( target.is_subtile() ?
                                 ( std::max( size.x, size.y ) + 15 ) / 16 : 0 );
+        if( opening ) {
+            for( const std::vector<int> &panels : target.find_lines_of_parts( part, "OPENABLE" ) ) {
+                for( const int panel : panels ) {
+                    if( target.part( panel ).locked && target.part_has_lock( panel ) ) {
+                        return false;
+                    }
+                }
+            }
+        }
         return selected.info().has_flag( "ENGINE_HOOD" ) && selected.is_available() &&
                selected.open != opening &&
                rl_dist( who.pos_abs(), position ) <= reach &&
