@@ -68,6 +68,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -204,9 +205,9 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
                 return;
             }
             if( zone_action_menu ) {
-                zone_manager_ui::display_zone_actions( zone_editor );
+                ccb::sim::prompts::display_zone_actions_ui( zone_editor );
             } else {
-                zone_manager_ui::display_zone_manager( zone_editor );
+                ccb::sim::prompts::display_zone_manager_ui( zone_editor );
             }
             return;
         }
@@ -248,13 +249,11 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
         }
     } else if( view.tree_direction_prompt && !is_client_waiting_for_ack() &&
                who.get_moves() > 0 ) {
-        const std::optional<tripoint_rel_ms> direction =
-            ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ?
-            std::nullopt :
-            choose_direction( _( "Select a direction for the tree to fall in." ) );
+        const std::optional<ccb::protocol::world_coord> direction =
+            ccb::sim::prompts::choose_direction_delta( _( "Select a direction for the tree to fall in." ) );
         if( direction ) {
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
-                out.member( "tree_direction", *direction );
+                out.member( "tree_direction", tripoint_rel_ms( direction->x, direction->y, direction->z ) );
             } );
         } else {
             view.cancel_requested = true;

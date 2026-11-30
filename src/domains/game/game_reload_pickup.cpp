@@ -107,6 +107,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -119,7 +120,8 @@ void game::pickup()
     map &here = get_map();
 
     // Prompt for which adjacent/current tile to pick up items from
-    const std::optional<tripoint_bub_ms> where_ = choose_adjacent_highlight(
+    const std::optional<ccb::protocol::world_coord> where_ =
+        ccb::sim::prompts::choose_adjacent_highlight_action(
             here, _( "Pick up items where?" ),
             _( "There is nothing to pick up nearby." ),
             ACTION_PICKUP, false );
@@ -127,7 +129,7 @@ void game::pickup()
         return;
     }
     // Pick up items only from the selected tile
-    const tripoint_bub_ms wp = where_.value();
+    const tripoint_bub_ms wp( where_->x, where_->y, where_->z );
     drop_locations picked;
     ccb::sim::prompts::inv_pickup_into( { { wp.x(), wp.y(), wp.z() } }, {}, nullptr, [&picked]( const item_location & loc, const int qty ) { picked.emplace_back( loc, qty ); } );
     u.pick_up( picked );
@@ -198,7 +200,10 @@ void game::unload_container( const std::optional<tripoint_bub_ms> &p )
 {
     std::optional<tripoint_bub_ms> pnt = p;
     if( !pnt ) {
-        pnt = choose_adjacent( _( "Unload where?" ) );
+        if( const std::optional<ccb::protocol::world_coord> wc =
+                ccb::sim::prompts::choose_adjacent_tile( _( "Unload where?" ) ) ) {
+            pnt = tripoint_bub_ms( wc->x, wc->y, wc->z );
+        }
     }
     if( pnt ) {
         drop_locations dropped;

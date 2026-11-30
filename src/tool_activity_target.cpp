@@ -32,6 +32,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 adjacent_tool_action adjacent_tool_method( const std::string &method )
 {
@@ -152,9 +153,16 @@ std::optional<tripoint_abs_ms> query_adjacent_tool_target( adjacent_tool_action 
     const auto valid = [&]( const tripoint_bub_ms & pos ) {
         return valid_adjacent_tool_target( action, who, here, tool, here.get_abs( pos ) );
     };
-    const auto target = choose_adjacent_highlight( here, prompt,
-                        _( "There is no suitable target nearby." ), valid, false );
-    return target && valid( *target ) ? std::make_optional( here.get_abs( *target ) ) : std::nullopt;
+    const std::optional<ccb::protocol::world_coord> target_wc =
+        ccb::sim::prompts::choose_adjacent_highlight_pred( here, prompt,
+            _( "There is no suitable target nearby." ),
+            [&valid]( const ccb::protocol::world_coord c ) { return valid( tripoint_bub_ms( c.x, c.y, c.z ) ); },
+            false );
+    if( !target_wc ) {
+        return std::nullopt;
+    }
+    const tripoint_bub_ms target( target_wc->x, target_wc->y, target_wc->z );
+    return valid( target ) ? std::make_optional( here.get_abs( target ) ) : std::nullopt;
 }
 
 item_location locate_cutting_tool( Character &who, item &tool )

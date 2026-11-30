@@ -120,6 +120,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 enum class direction : unsigned int;
 
@@ -347,11 +348,14 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
             return true;
         }
 
-        if( const point_rel_ms delta = get_delta_from_movement_action( act, iso_rotate::no );
-            delta != point_rel_ms::zero ) {
+        const ccb::protocol::world_coord delta_wc =
+            ccb::sim::prompts::get_delta_from_movement_action( act, iso_rotate::no );
+        if( const point_rel_ms delta( delta_wc.x, delta_wc.y ); delta != point_rel_ms::zero ) {
             map &here = get_map();
             if( has_radio_car_binding( player_character ) ) {
-                cata_mp::client_drive_radio_car( get_delta_from_movement_action( act, iso_rotate::yes ) );
+                const ccb::protocol::world_coord rd =
+                    ccb::sim::prompts::get_delta_from_movement_action( act, iso_rotate::yes );
+                cata_mp::client_drive_radio_car( point_rel_ms( rd.x, rd.y ) );
                 return true;
             }
             // Vehicle control mode: route movement to pldrive instead of walk.
@@ -372,7 +376,9 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
             if( mp_locked || cata_mp::is_client_waiting_for_ack() || player_character.mind().activity ) {
                 return false;
             }
-            const tripoint_rel_ms direction( get_delta_from_movement_action( act, iso_rotate::yes ), 0 );
+            const ccb::protocol::world_coord dir_wc =
+                ccb::sim::prompts::get_delta_from_movement_action( act, iso_rotate::yes );
+            const tripoint_rel_ms direction( dir_wc.x, dir_wc.y, 0 );
             const tripoint_bub_ms target_pos = player_character.pos_bub( here ) + direction;
             if( !here.inbounds( target_pos ) ) {
                 return false;
@@ -440,14 +446,14 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
             return true;
         }
         if( act == ACTION_OPEN ) {
-            const std::optional<tripoint_bub_ms> doorpos =
-                choose_adjacent( _( "Open where?" ), false );
+            const std::optional<ccb::protocol::world_coord> doorpos =
+                ccb::sim::prompts::choose_adjacent_tile( _( "Open where?" ), false );
             if( !doorpos ) {
                 return true;
             }
             // Submit the target; only the server mutates the door and charges
             // the action. Prediction must not duplicate sounds or gameplay RNG.
-            const tripoint_abs_ms abs_target = get_map().get_abs( *doorpos );
+            const tripoint_abs_ms abs_target = get_map().get_abs( tripoint_bub_ms( doorpos->x, doorpos->y, doorpos->z ) );
             const std::string json =
                 R"({"type":"action","action":"open","x":)" + std::to_string( abs_target.x() ) +
                 ",\"y\":" + std::to_string( abs_target.y() ) +
@@ -456,13 +462,13 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
             return true;
         }
         if( act == ACTION_CLOSE ) {
-            const std::optional<tripoint_bub_ms> doorpos =
-                choose_adjacent( _( "Close where?" ), false );
+            const std::optional<ccb::protocol::world_coord> doorpos =
+                ccb::sim::prompts::choose_adjacent_tile( _( "Close where?" ), false );
             if( !doorpos ) {
                 return true;
             }
             // Closing, like opening, is settled by the server only.
-            const tripoint_abs_ms abs_target = get_map().get_abs( *doorpos );
+            const tripoint_abs_ms abs_target = get_map().get_abs( tripoint_bub_ms( doorpos->x, doorpos->y, doorpos->z ) );
             const std::string json =
                 R"({"type":"action","action":"close","x":)" + std::to_string( abs_target.x() ) +
                 ",\"y\":" + std::to_string( abs_target.y() ) +
@@ -521,7 +527,8 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
                              std::vector<tripoint_bub_ms> &destination_preview )
 {
     const int pre_walk_moves = player_character.get_moves();
-    point_rel_ms dest_delta = get_delta_from_movement_action( act, iso_rotate::yes );
+    const ccb::protocol::world_coord dest_wc = ccb::sim::prompts::get_delta_from_movement_action( act, iso_rotate::yes );
+    point_rel_ms dest_delta( dest_wc.x, dest_wc.y );
     if( auto_travel_mode && !player_character.is_auto_moving() ) {
         const bool use_grab_routing =
             has_grabbed_single_tile_vehicle( player_character, here );
@@ -544,7 +551,8 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
             }
         }
         act = ccb::domains::character::get_next_auto_move_direction( player_character );
-        const point_rel_ms dest_next = get_delta_from_movement_action( act, iso_rotate::yes );
+        const ccb::protocol::world_coord next_wc = ccb::sim::prompts::get_delta_from_movement_action( act, iso_rotate::yes );
+        const point_rel_ms dest_next( next_wc.x, next_wc.y );
         if( dest_next == point_rel_ms::zero ) {
             add_msg_debug( debugmode::DF_ACTIVITY,
                            "auto_move: get_next returned zero, aborting.  pos=(%d,%d)",

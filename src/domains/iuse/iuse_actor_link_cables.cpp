@@ -121,6 +121,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const itype_id itype_power_cord( "power_cord" );
 
@@ -136,14 +137,16 @@ std::optional<int> link_up_actor::link_to_veh_app( Character *p, item &it,
         const optional_vpart_position ovp = here.veh_at( point );
         return ovp && ovp->vehicle().avail_linkable_part( ovp->mount_pos3(), to_ports ) != -1;
     };
-    const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight(
-            here, _( "Attach the cable where?" ),
-            "", can_link, false, false );
+    const std::optional<ccb::protocol::world_coord> pnt_ =
+        ccb::sim::prompts::choose_adjacent_highlight_pred(
+            here, _( "Attach the cable where?" ), "",
+            [&can_link]( const ccb::protocol::world_coord c ) { return can_link( tripoint_bub_ms( c.x, c.y, c.z ) ); },
+            false, false );
     if( !pnt_ ) {
         p->add_msg_if_player( _( "Never mind." ) );
         return std::nullopt;
     }
-    const tripoint_bub_ms &selection = *pnt_;
+    const tripoint_bub_ms selection( pnt_->x, pnt_->y, pnt_->z );
     const optional_vpart_position sel_vp = here.veh_at( selection );
     if( !sel_vp ) {
         p->add_msg_if_player( _( "There's no vehicle there." ) );
@@ -247,14 +250,17 @@ std::optional<int> link_up_actor::link_tow_cable( Character *p, item &it,
         return ovp && ccb::domains::vehicles::topology::is_external_part( ovp->vehicle(),  &here,  point );
     };
 
-    const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight(
+    const std::optional<ccb::protocol::world_coord> pnt_ =
+        ccb::sim::prompts::choose_adjacent_highlight_pred(
             here, to_towing ? _( "Attach cable to the vehicle that will do the towing." ) :
-            _( "Attach cable to the vehicle that will be towed." ), "", can_link, false, false );
+            _( "Attach cable to the vehicle that will be towed." ), "",
+            [&can_link]( const ccb::protocol::world_coord c ) { return can_link( tripoint_bub_ms( c.x, c.y, c.z ) ); },
+            false, false );
     if( !pnt_ ) {
         p->add_msg_if_player( _( "Never mind." ) );
         return std::nullopt;
     }
-    const tripoint_bub_ms &selection = *pnt_;
+    const tripoint_bub_ms selection( pnt_->x, pnt_->y, pnt_->z );
     const optional_vpart_position sel_vp = here.veh_at( selection );
     if( !sel_vp ) {
         p->add_msg_if_player( _( "There's no vehicle there." ) );

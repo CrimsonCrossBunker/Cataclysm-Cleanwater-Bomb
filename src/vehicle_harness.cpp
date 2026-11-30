@@ -22,6 +22,7 @@
 #include "vehicle.h"
 #include "vehicle_control.h"
 #include "vpart_range.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 namespace
 {
@@ -135,12 +136,15 @@ std::optional<vehicle_control_selection> query_vehicle_harness( Character &who, 
         return std::nullopt;
     }
     const int64_t identity = harness->get_base().uid().get_value();
-    const auto selected = choose_adjacent( who.pos_bub(), _( "Where is the creature to harness?" ) );
+    const tripoint_bub_ms origin = who.pos_bub();
+    const std::optional<ccb::protocol::world_coord> selected =
+        ccb::sim::prompts::choose_adjacent_tile_from(
+            { origin.x(), origin.y(), origin.z() }, _( "Where is the creature to harness?" ) );
     live = vehicle::find_vehicle_by_uid( here, vehicle_id );
     if( !selected || !lifetime || !live ) {
         return std::nullopt;
     }
-    const auto animal = get_creature_tracker().find( here.get_abs( *selected ) );
+    const auto animal = get_creature_tracker().find( here.get_abs( tripoint_bub_ms( selected->x, selected->y, selected->z ) ) );
     if( !animal ) {
         who.add_msg_if_player( m_info, _( "No creature there." ) );
         return std::nullopt;

@@ -52,6 +52,7 @@
 #include "weather_type.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const furn_str_id furn_f_crate_o( "f_crate_o" );
 static const furn_str_id furn_f_safe_c( "f_safe_c" );
@@ -128,9 +129,12 @@ void open_tile_activity_actor::start( player_activity &act, Character &who )
     act.moves_left = act.moves_total;
     map &here = get_map();
     if( !tile_location ) {
-        tile_location = choose_adjacent_highlight( here, _( "Open where?" ),
-            pgettext( "no door, gate, curtain, etc.", "There is nothing that can be opened nearby." ),
-            ACTION_OPEN, false );
+        if( const std::optional<ccb::protocol::world_coord> wc =
+                ccb::sim::prompts::choose_adjacent_highlight_action( here, _( "Open where?" ),
+                    pgettext( "no door, gate, curtain, etc.", "There is nothing that can be opened nearby." ),
+                    ACTION_OPEN, false ) ) {
+            tile_location = tripoint_bub_ms( wc->x, wc->y, wc->z );
+        }
     }
     if( !tile_location ) {
         act.set_to_null();

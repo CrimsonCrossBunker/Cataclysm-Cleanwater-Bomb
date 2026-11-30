@@ -148,6 +148,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const itype_id itype_splinter( "splinter" );
 static const itype_id itype_stick( "stick" );
@@ -641,8 +642,11 @@ std::optional<int> iuse::post_up( Character *p, item *it, const tripoint_bub_ms 
         return here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_WALL, pnt ) && here.i_at( pnt ).size() < 10;
     };
 
-    const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight(
-            here, _( "Post to which wall?" ), _( "There is no applicable wall nearby." ), f, false );
+    const std::optional<ccb::protocol::world_coord> pnt_ =
+        ccb::sim::prompts::choose_adjacent_highlight_pred(
+            here, _( "Post to which wall?" ), _( "There is no applicable wall nearby." ),
+            [&f]( const ccb::protocol::world_coord c ) { return f( tripoint_bub_ms( c.x, c.y, c.z ) ); },
+            false );
     if( !pnt_ ) {
         return std::nullopt;
     }
@@ -650,7 +654,7 @@ std::optional<int> iuse::post_up( Character *p, item *it, const tripoint_bub_ms 
     //copy and place used item and remove the used item from inventory
     item_location original_item( *p, it );
     item copy_item( *original_item );
-    here.add_item( *pnt_, copy_item );
+    here.add_item( tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z ), copy_item );
     original_item.remove_item();
     p->add_msg_if_player( m_good, _( "You put up the %s." ), copy_item.tname() );
 

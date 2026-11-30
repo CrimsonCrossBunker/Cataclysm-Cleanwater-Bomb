@@ -123,6 +123,7 @@
 #include "npc.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 enum class direction : unsigned int;
 
@@ -171,11 +172,12 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         if( act == ACTION_DROP || act == ACTION_DIR_DROP ) {
             tripoint_bub_ms drop_pos = player_character.pos_bub();
             if( act == ACTION_DIR_DROP ) {
-                const std::optional<tripoint_bub_ms> pnt = choose_adjacent( _( "Drop where?" ) );
+                const std::optional<ccb::protocol::world_coord> pnt =
+                    ccb::sim::prompts::choose_adjacent_tile( _( "Drop where?" ) );
                 if( !pnt ) {
                     return true;
                 }
-                drop_pos = *pnt;
+                drop_pos = tripoint_bub_ms( pnt->x, pnt->y, pnt->z );
             }
             drop_in_direction( drop_pos );
             if( player_character.mind().activity ) {
@@ -311,15 +313,18 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         case ACTION_MOVE_FORTH_LEFT:
             if( has_radio_car_binding( player_character ) ) {
                 if( const auto binding = read_radio_car_binding( player_character, here ) ) {
-                    drive_radio_car( player_character, here,
-                                     get_delta_from_movement_action( act, iso_rotate::yes ), *binding );
+                    const ccb::protocol::world_coord d =
+                        ccb::sim::prompts::get_delta_from_movement_action( act, iso_rotate::yes );
+                    drive_radio_car( player_character, here, point_rel_ms( d.x, d.y ), *binding );
                 } else {
                     disconnect_radio_car( player_character );
                 }
             } else if( has_vehicle_control( player_character ) ) {
                 // vehicle control uses x for steering and y for ac/deceleration,
                 // so no rotation needed
-                action_pldrive( get_delta_from_movement_action( act, iso_rotate::no ) );
+                const ccb::protocol::world_coord d =
+                    ccb::sim::prompts::get_delta_from_movement_action( act, iso_rotate::no );
+                action_pldrive( point_rel_ms( d.x, d.y ) );
             } else {
                 if( run_avatar_walk_action( act, player_character, here, desired_move_mode_cost,
                                             weapon, auto_travel_mode, destination_preview ) ) {
@@ -445,12 +450,12 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
 
         case ACTION_ZONES:
             if( !cata_mp::client_query_zones() ) {
-                zone_manager_ui::display_zone_manager();
+                ccb::sim::prompts::display_zone_manager_ui();
             }
             break;
 
         case ACTION_LOOT:
-            zone_manager_ui::display_zone_actions();
+            ccb::sim::prompts::display_zone_actions_ui();
             break;
 
         case ACTION_INVENTORY:
@@ -496,7 +501,10 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         case ACTION_DIR_DROP: {
             std::optional<tripoint_bub_ms> pnt = mouse_target;
             if( !pnt ) {
-                pnt = choose_adjacent( _( "Drop where?" ) );
+                if( const std::optional<ccb::protocol::world_coord> wc =
+                        ccb::sim::prompts::choose_adjacent_tile( _( "Drop where?" ) ) ) {
+                    pnt = tripoint_bub_ms( wc->x, wc->y, wc->z );
+                }
             }
             if( pnt ) {
                 if( *pnt != player_character.pos_bub() && in_shell ) {

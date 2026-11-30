@@ -150,6 +150,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const bionic_id bio_tools( "bio_tools" );
 static const itype_id itype_afs_atompot( "afs_atompot" );
@@ -250,9 +251,13 @@ heater find_vehicle_heater( const tripoint_bub_ms &position, const item &tool )
 static std::optional<std::pair<tripoint_bub_ms, itype_id>> appliance_heater_selector( Character *p )
 {
     map &here = get_map();
-    const std::optional<tripoint_bub_ms> pt = choose_adjacent_highlight( here,
-        _( "Select an appliance." ),
-        _( "There is no appliance nearby." ), ACTION_EXAMINE, false );
+    const std::optional<ccb::protocol::world_coord> pt_wc =
+        ccb::sim::prompts::choose_adjacent_highlight_action( here,
+            _( "Select an appliance." ),
+            _( "There is no appliance nearby." ), ACTION_EXAMINE, false );
+    const std::optional<tripoint_bub_ms> pt = pt_wc
+        ? std::optional<tripoint_bub_ms>( tripoint_bub_ms( pt_wc->x, pt_wc->y, pt_wc->z ) )
+        : std::nullopt;
     if( !pt ) {
         p->add_msg_if_player( m_info, _( "You haven't selected any appliance." ) );
         return std::nullopt;

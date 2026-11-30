@@ -29,7 +29,7 @@
 #include "construction.h"
 #include "creature_tracker.h"
 #include "current_map.h"
-#include "legacy_frontends/menus/editmap.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "enums.h"
 #include "event_bus.h"
 #include "flexbuffer_json-inl.h"
@@ -214,10 +214,12 @@ void game::peek()
 {
     map &here = get_map();
     const tripoint_abs_ms origin = u.pos_abs();
-    const std::optional<tripoint_rel_ms> p = choose_direction( _( "Peek where?" ), true );
-    if( !p || u.pos_abs() != origin ) {
+    const std::optional<ccb::protocol::world_coord> p_wc =
+        ccb::sim::prompts::choose_direction_delta( _( "Peek where?" ), true );
+    if( !p_wc || u.pos_abs() != origin ) {
         return;
     }
+    const std::optional<tripoint_rel_ms> p( tripoint_rel_ms( p_wc->x, p_wc->y, p_wc->z ) );
     if( p->z() != 0 ) {
         if( cata_mp::client_query_peek( p->z() ) ) {
             return;
@@ -283,8 +285,7 @@ void game::peek( const tripoint_bub_ms &p )
 ////////////////////////////////////////////////////////////////////////////////////////////
 std::optional<tripoint_bub_ms> game::look_debug()
 {
-    editmap_ui editmap;
-    editmap.handle_action();
+    ccb::sim::prompts::run_editmap_handle_action();
     return std::nullopt;
 }
 ////////////////////////////////////////////////////////////////////////////////////////////

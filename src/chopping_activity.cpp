@@ -50,6 +50,7 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 int chopping_work_moves( Character &who, const item &tool )
 {
@@ -291,12 +292,13 @@ void chop_tree_activity_actor::do_turn( player_activity &act, Character &who )
         const character_action_guard lifetime( who );
         const auto context = get_map().get_context_reference();
         const auto generation = act.identity_generation();
-        const auto selected = choose_direction( _( "Select a direction for the tree to fall in." ) );
+        const std::optional<ccb::protocol::world_coord> selected =
+            ccb::sim::prompts::choose_direction_delta( _( "Select a direction for the tree to fall in." ) );
         if( !lifetime || !context || who.mind().activity.identity_generation() != generation ) {
             return;
         }
         if( selected ) {
-            apply_direction( who, *selected );
+            apply_direction( who, tripoint_rel_ms( selected->x, selected->y, selected->z ) );
         } else {
             who.cancel_activity();
         }

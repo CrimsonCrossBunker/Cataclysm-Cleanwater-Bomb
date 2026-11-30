@@ -22,6 +22,7 @@
 #include "vpart_position.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 namespace
 {
@@ -257,18 +258,21 @@ std::optional<appliance_connection_selection> query_appliance_connection( Charac
     const auto current = [&]() {
         return actor && context && source_ref && who.pos_abs() == origin;
     };
-    const auto position = choose_adjacent_highlight( here, who.pos_bub( here ),
-    _( "Attach the cable where?" ), "", [&]( const tripoint_bub_ms & candidate ) {
+    const tripoint_bub_ms start_bub = who.pos_bub( here );
+    const std::optional<ccb::protocol::world_coord> position =
+        ccb::sim::prompts::choose_adjacent_highlight_from_pred( here,
+            { start_bub.x(), start_bub.y(), start_bub.z() },
+            _( "Attach the cable where?" ), "", [&]( const ccb::protocol::world_coord c ) {
         if( !current() ) {
             return false;
         }
-        const auto destination = vehicle_cable_endpoint_at( here, here.get_abs( candidate ) );
+        const auto destination = vehicle_cable_endpoint_at( here, here.get_abs( tripoint_bub_ms( c.x, c.y, c.z ) ) );
         return destination && destination->vehicle().uid().get_value() != selection.source.vehicle_id;
     }, false, false );
     if( !position || !current() ) {
         return std::nullopt;
     }
-    const auto port_at_destination = vehicle_cable_endpoint_at( here, here.get_abs( *position ) );
+    const auto port_at_destination = vehicle_cable_endpoint_at( here, here.get_abs( tripoint_bub_ms( position->x, position->y, position->z ) ) );
     if( !port_at_destination || &port_at_destination->vehicle() == source_ref.get() ) {
         return std::nullopt;
     }
@@ -447,19 +451,22 @@ std::optional<cable_link_selection> query_cable_link( Character &who, map &here,
     const std::string prompt = kind != link_state::vehicle_tow ? _( "Attach the cable where?" ) :
                                selection.to_towing ? _( "Attach cable to the vehicle that will do the towing." ) :
                                _( "Attach cable to the vehicle that will be towed." );
-    const auto chosen = choose_adjacent_highlight( here, who.pos_bub( here ),
-    prompt, "", [&]( const tripoint_bub_ms & candidate ) {
+    const tripoint_bub_ms start_bub = who.pos_bub( here );
+    const std::optional<ccb::protocol::world_coord> chosen =
+        ccb::sim::prompts::choose_adjacent_highlight_from_pred( here,
+            { start_bub.x(), start_bub.y(), start_bub.z() },
+            prompt, "", [&]( const ccb::protocol::world_coord c ) {
         if( !current() ) {
             return false;
         }
-        const auto port = vehicle_cable_endpoint_at( here, here.get_abs( candidate ), kind );
+        const auto port = vehicle_cable_endpoint_at( here, here.get_abs( tripoint_bub_ms( c.x, c.y, c.z ) ), kind );
         return port && ( !selection.first ||
                          port->vehicle().uid().get_value() != selection.first->vehicle_id );
     }, false, false );
     if( !chosen || !current() ) {
         return std::nullopt;
     }
-    const auto port = vehicle_cable_endpoint_at( here, here.get_abs( *chosen ), kind );
+    const auto port = vehicle_cable_endpoint_at( here, here.get_abs( tripoint_bub_ms( chosen->x, chosen->y, chosen->z ) ), kind );
     if( !port ) {
         return std::nullopt;
     }

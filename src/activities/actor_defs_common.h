@@ -53,7 +53,7 @@
 #include "uistate.h"
 #include "units.h"
 #include "units_fwd.h"
-#include "legacy_frontends/menus/veh_interact.h"
+#include "domains/vehicles/vehicle_work_types.h"
 #include "vehicle.h"
 #include "vehicle_tool_use.h"
 

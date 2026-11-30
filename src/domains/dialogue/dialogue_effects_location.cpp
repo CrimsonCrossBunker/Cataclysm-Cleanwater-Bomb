@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -387,13 +388,16 @@ talk_effect_fun_t::func f_choose_adjacent_highlight( const JsonObject &jo, std::
             return cond( d );
         };
 
-        std::optional < tripoint_bub_ms > picked_coord = choose_adjacent_highlight(
-                here, target_pos, message.evaluate( d ).translated(),
-                failure_message.evaluate( d ).translated(), f, allow_vertical, allow_autoselect );
+        const std::optional<ccb::protocol::world_coord> picked_coord =
+            ccb::sim::prompts::choose_adjacent_highlight_from_pred(
+                here, { target_pos.x(), target_pos.y(), target_pos.z() },
+                message.evaluate( d ).translated(), failure_message.evaluate( d ).translated(),
+                [&f]( const ccb::protocol::world_coord c ) { return f( tripoint_bub_ms( c.x, c.y, c.z ) ); },
+                allow_vertical, allow_autoselect );
 
         if( picked_coord.has_value() ) {
             write_var_value( output_var.type, output_var.name, &d,
-                             here.get_abs( picked_coord.value() ) );
+                             here.get_abs( tripoint_bub_ms( picked_coord->x, picked_coord->y, picked_coord->z ) ) );
         } else {
             run_eoc_vector( false_eocs, d );
         }

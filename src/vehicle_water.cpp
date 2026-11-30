@@ -25,7 +25,7 @@
 #include "string_formatter.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
-#include "legacy_frontends/menus/veh_interact.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "veh_type.h"
 #include "veh_utils.h"
 #include "vehicle.h"
@@ -465,12 +465,13 @@ std::optional<vehicle_control_selection> query_vehicle_water( Character &who, ma
     choice.tool = target.part( tool ).get_base().uid().get_value();
     int tank = -1;
     if( purify ) {
-        const auto selected = veh_interact::select_part( here, target,
+        const std::optional<int> selected = ccb::sim::prompts::select_vehicle_part_index(
+            here, target,
         []( const map &, const vehicle_part & part ) {
             return part.is_tank() && part.ammo_current() == water;
         }, _( "Select tank to purify" ) );
         if( selected ) {
-            tank = selected->part_index();
+            tank = *selected;
         }
     } else {
         tank = preferred_water_tank( target );

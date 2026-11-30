@@ -104,6 +104,7 @@
 #include "weather.h"
 #include "worldfactory.h"
 #include "domains/character/char_movement_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #if defined(__ANDROID__)
 #endif
 #ifdef MP_ENABLED
@@ -290,7 +291,8 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
 
         std::vector<action_id> actions;
         while( true ) {
-            const action_id selected_action = handle_interact( here, mouse_target );
+            const action_id selected_action = ccb::sim::prompts::handle_interact_menu_ui(
+                here, { mouse_target.x(), mouse_target.y(), mouse_target.z() } );
             if( selected_action == ACTION_NULL ) {
                 break;
             }

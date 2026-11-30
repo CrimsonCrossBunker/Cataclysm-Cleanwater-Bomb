@@ -51,6 +51,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const efftype_id effect_bite( "bite" );
 static const efftype_id effect_bleed( "bleed" );
@@ -1323,10 +1324,9 @@ std::string display::colorized_overmap_text( const avatar &u, const int width, c
             oter_display_args args( overmap_buffer.seen( omt ) );
             args.edge_tile = ( row == top || row == bottom || col == left || col == right );
 
-            std::pair<std::string, nc_color> sym_color = oter_symbol_and_color( omt, args, opts );
-
             // Append the colorized symbol for this point to the map
-            overmap_text += colorize( sym_color.first, sym_color.second );
+            overmap_text += ccb::sim::prompts::query_oter_colorized_symbol(
+                                { omt.x(), omt.y(), omt.z() }, args, opts );
         }
         overmap_text += "\n";
     }

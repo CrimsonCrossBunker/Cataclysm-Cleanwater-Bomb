@@ -58,7 +58,7 @@
 #include "remote_vehicle_activity.h"
 #include "repair_activity.h"
 #include "units.h"
-#include "legacy_frontends/menus/veh_interact.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "veh_type.h"
 #include "vehicle_control.h"
 #include "vpart_position.h"
@@ -314,8 +314,10 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
             if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
                 return;
             }
-            selection.direction = units::to_degrees( query_vehicle_part_direction(
-                    here, here.get_bub( selection.position ), info, target.face.dir() ) );
+            const tripoint_bub_ms part_pos = here.get_bub( selection.position );
+            selection.direction = ccb::sim::prompts::query_vehicle_part_direction_at_pos_deg(
+                                      here, { part_pos.x(), part_pos.y(), part_pos.z() }, info,
+                                      units::to_degrees( target.face.dir() ) );
         }
     }
     if( !current() ) {

@@ -145,6 +145,7 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const bionic_id bio_shock( "bio_shock" );
 static const furn_str_id furn_f_translocator_buoy( "f_translocator_buoy" );
@@ -482,12 +483,13 @@ std::optional<int> iuse::afs_translocator( Character *p, item *it, const tripoin
         return std::nullopt;
     }
 
-    const std::optional<tripoint_bub_ms> dest_ = choose_adjacent( _( "Create buoy where?" ) );
+    const std::optional<ccb::protocol::world_coord> dest_ =
+        ccb::sim::prompts::choose_adjacent_tile( _( "Create buoy where?" ) );
     if( !dest_ ) {
         return std::nullopt;
     }
 
-    tripoint_bub_ms dest = *dest_;
+    tripoint_bub_ms dest( dest_->x, dest_->y, dest_->z );
 
     p->mod_moves( -to_moves<int>( 2_seconds ) );
 

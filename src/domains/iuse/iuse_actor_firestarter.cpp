@@ -119,6 +119,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const itype_id itype_brazier( "brazier" );
 static const skill_id skill_survival( "survival" );
@@ -152,8 +153,9 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     }
     // checks for fuel are handled by use and the activity, not here
     if( pos == p.pos_bub( *here ) ) {
-        if( const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent( _( "Light where?" ) ) ) {
-            pos = *pnt_;
+        if( const std::optional<ccb::protocol::world_coord> pnt_ =
+                ccb::sim::prompts::choose_adjacent_tile( _( "Light where?" ) ) ) {
+            pos = tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z );
         } else {
             return start_type::NONE;
         }

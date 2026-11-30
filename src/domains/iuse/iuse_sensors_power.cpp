@@ -148,6 +148,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const ammotype ammo_battery( "battery" );
 static const efftype_id effect_docile( "docile" );
@@ -191,12 +192,15 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
                 return creatures.creature_at<Character>( pnt ) != nullptr;
             };
 
-            const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight( here,  _( "Scan whom?" ),
-                _( "There is no one to scan nearby." ), f, false );
+            const std::optional<ccb::protocol::world_coord> pnt_ =
+                ccb::sim::prompts::choose_adjacent_highlight_pred( here, _( "Scan whom?" ),
+                    _( "There is no one to scan nearby." ),
+                    [&f]( const ccb::protocol::world_coord c ) { return f( tripoint_bub_ms( c.x, c.y, c.z ) ); },
+                    false );
             if( !pnt_ ) {
                 return std::nullopt;
             }
-            const tripoint_bub_ms &pnt = *pnt_;
+            const tripoint_bub_ms pnt( pnt_->x, pnt_->y, pnt_->z );
             if( pnt == p->pos_bub() ) {
                 p->add_msg_if_player( m_info, _( "Your radiation level: %d mSv (%d mSv from items)" ), p->get_rad(),
                                       static_cast<int>( ccb::domains::character::get_leak_level( *(p) ) ) );
@@ -555,14 +559,15 @@ std::optional<int> iuse::directional_hologram( Character *p, item *it, const tri
                               it->tname() );
         return std::nullopt;
     }
-    const std::optional<tripoint_bub_ms> posp = choose_adjacent(
-            _( "Choose hologram direction." ) );
+    const std::optional<ccb::protocol::world_coord> posp =
+        ccb::sim::prompts::choose_adjacent_tile( _( "Choose hologram direction." ) );
     if( !posp ) {
         return std::nullopt;
     }
-    const tripoint_rel_ms delta = *posp - get_player_character().pos_bub();
+    const tripoint_bub_ms pos_bub( posp->x, posp->y, posp->z );
+    const tripoint_rel_ms delta = pos_bub - get_player_character().pos_bub();
 
-    monster *const hologram = g->place_critter_at( mon_hologram, *posp );
+    monster *const hologram = g->place_critter_at( mon_hologram, pos_bub );
     if( !hologram ) {
         p->add_msg_if_player( m_info, _( "Can't create a hologram there." ) );
         return std::nullopt;
@@ -581,12 +586,13 @@ std::optional<int> iuse::voltmeter( Character *p, item *it, const tripoint_bub_m
 {
     map &here = get_map();
 
-    const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent( _( "Check voltage where?" ) );
+    const std::optional<ccb::protocol::world_coord> pnt_ =
+        ccb::sim::prompts::choose_adjacent_tile( _( "Check voltage where?" ) );
     if( !pnt_ ) {
         return std::nullopt;
     }
 
-    const optional_vpart_position vp = here.veh_at( *pnt_ );
+    const optional_vpart_position vp = here.veh_at( tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z ) );
 
     if( !vp ) {
         p->add_msg_if_player( _( "There's nothing to measure there." ) );

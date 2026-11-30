@@ -44,6 +44,7 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 namespace veh_utils
 {
@@ -365,4 +366,68 @@ void veh_menu::reset( bool keep_last_selected )
 {
     last_selected = keep_last_selected ? last_selected : std::nullopt;
     items.clear();
+}
+
+bool veh_menu::query()
+{
+    if( items.empty() ) {
+        debugmsg( "veh_menu::query() called with empty items" );
+        return false;
+    }
+    ccb::sim::prompts::VehMenuPromptSpec spec;
+    spec.title = title;
+    spec.last_selected = last_selected;
+    spec.entries.reserve( items.size() );
+    for( const veh_menu_item &it : items ) {
+        ccb::sim::prompts::VehMenuEntrySpec entry;
+        entry.text = it._text;
+        entry.desc = it._desc;
+        entry.symbol = it._symbol;
+        entry.symbol_color = { it._symbol_color.to_color_pair_index(), it._symbol_color.is_bold(), it._symbol_color.is_blink() };
+        entry.text_color = { it._text_color.to_color_pair_index(), it._text_color.is_bold(), it._text_color.is_blink() };
+        if( it._location.has_value() ) {
+            entry.location = ccb::protocol::world_coord{ it._location->x, it._location->y, it._location->z };
+        }
+        entry.enabled = it._enabled;
+        entry.selected = it._selected;
+        entry.hotkey_char = it._hotkey_char;
+        entry.hotkey_action = it._hotkey_action;
+        if( it._check_locked && veh.is_locked ) {
+            entry.enabled = false;
+            if( !entry.desc.empty() ) {
+                entry.desc += "\n";
+            }
+            entry.desc += _( "Vehicle is locked." );
+        }
+        spec.entries.push_back( std::move( entry ) );
+    }
+    spec.on_highlight_index = [this]( const int idx ) {
+        if( idx >= 0 && static_cast<size_t>( idx ) < items.size() && items[idx]._on_select ) {
+            items[idx]._on_select();
+        }
+    };
+    const ccb::sim::prompts::VehMenuPromptResult res =
+        ccb::sim::prompts::choose_veh_menu_index( spec );
+    if( res.highlighted_index >= 0 ) {
+        last_selected = res.highlighted_index;
+    }
+    if( res.selected_index < 0 || static_cast<size_t>( res.selected_index ) >= items.size() ) {
+        return false;
+    }
+    const veh_menu_item &chosen = items[static_cast<size_t>( res.selected_index )];
+    if( chosen._check_theft && !veh.handle_potential_theft( get_player_character() ) ) {
+        return false;
+    }
+    if( !chosen._on_submit ) {
+        debugmsg( "selected veh_menu_item has no attached std::function" );
+        return false;
+    }
+    chosen._on_submit();
+    if( !g->swapping_dimensions ) {
+        map &here = get_map();
+        veh.refresh();
+        here.invalidate_visibility_cache();
+        here.invalidate_map_cache( here.get_abs_sub().z() );
+    }
+    return chosen._keep_menu_open;
 }

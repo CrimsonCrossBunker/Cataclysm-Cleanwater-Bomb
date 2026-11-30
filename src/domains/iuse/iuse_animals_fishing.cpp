@@ -147,6 +147,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const damage_type_id damage_cut( "cut" );
 static const efftype_id effect_docile( "docile" );
@@ -165,15 +166,14 @@ std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms 
         return std::nullopt;
     }
 
-    const std::optional<tripoint_bub_ms> pnt = choose_adjacent( string_format(
-            _( "Tame which animal with %s?" ),
-            it->tname() ) );
+    const std::optional<ccb::protocol::world_coord> pnt =
+        ccb::sim::prompts::choose_adjacent_tile( string_format( _( "Tame which animal with %s?" ), it->tname() ) );
     if( !pnt ) {
         return std::nullopt;
     }
 
     creature_tracker &creatures = get_creature_tracker();
-    monster *const mon = creatures.creature_at<monster>( *pnt, true );
+    monster *const mon = creatures.creature_at<monster>( tripoint_bub_ms( pnt->x, pnt->y, pnt->z ), true );
 
     if( mon != nullptr && !mon->type->petfood.food.empty() ) {
         p->mod_moves( -to_moves<int>( 1_seconds ) );
@@ -319,11 +319,12 @@ std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent( _( "Put fish trap where?" ) );
+    const std::optional<ccb::protocol::world_coord> pnt_ =
+        ccb::sim::prompts::choose_adjacent_tile( _( "Put fish trap where?" ) );
     if( !pnt_ ) {
         return std::nullopt;
     }
-    const tripoint_bub_ms pnt = *pnt_;
+    const tripoint_bub_ms pnt( pnt_->x, pnt_->y, pnt_->z );
 
     if( !here.has_flag( ter_furn_flag::TFLAG_FISHABLE, pnt ) ) {
         p->add_msg_if_player( m_info, _( "You can't fish there!" ) );

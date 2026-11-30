@@ -102,7 +102,6 @@ class veh_menu
         std::string title;
         vehicle &veh;
 
-        std::vector<uilist_entry> get_uilist_entries() const;
         std::vector<tripoint> get_locations() const;
 
         std::optional<int> last_selected = std::nullopt;

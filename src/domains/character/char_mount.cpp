@@ -144,6 +144,7 @@
 #include "worldfactory.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 
 static const damage_type_id damage_bash( "bash" );
@@ -545,7 +546,9 @@ void ccb::domains::character::dismount( Character &char_self )
         add_msg_debug( debugmode::DF_CHARACTER, "dismount called when not riding" );
         return;
     }
-    if( const std::optional<tripoint_bub_ms> pnt = choose_adjacent( _( "Dismount where?" ) ) ) {
+    if( const std::optional<ccb::protocol::world_coord> pnt_wc =
+            ccb::sim::prompts::choose_adjacent_tile( _( "Dismount where?" ) ) ) {
+        const std::optional<tripoint_bub_ms> pnt( tripoint_bub_ms( pnt_wc->x, pnt_wc->y, pnt_wc->z ) );
         if( !g->is_empty( *pnt ) ) {
             add_msg( m_warning, _( "You cannot dismount there!" ) );
             return;

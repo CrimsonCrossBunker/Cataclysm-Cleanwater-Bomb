@@ -59,6 +59,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const bionic_id bio_lockpick( "bio_lockpick" );
 static const furn_str_id furn_f_gunsafe_mj( "f_gunsafe_mj" );
@@ -578,9 +579,14 @@ std::optional<tripoint_bub_ms> lockpick_activity_actor::select_location( avatar 
                ( vpart && ccb::domains::vehicles::interaction::next_part_to_unlock( vpart->vehicle(),  vpart->part_index() ) >= 0 );
     };
 
-    std::optional<tripoint_bub_ms> target = choose_adjacent_highlight(
-            here, _( "Use your lockpick where?" ), _( "There is nothing to lockpick nearby." ), is_pickable,
+    const std::optional<ccb::protocol::world_coord> target_wc =
+        ccb::sim::prompts::choose_adjacent_highlight_pred(
+            here, _( "Use your lockpick where?" ), _( "There is nothing to lockpick nearby." ),
+            [&is_pickable]( const ccb::protocol::world_coord c ) { return is_pickable( tripoint_bub_ms( c.x, c.y, c.z ) ); },
             false );
+    std::optional<tripoint_bub_ms> target = target_wc
+        ? std::optional<tripoint_bub_ms>( tripoint_bub_ms( target_wc->x, target_wc->y, target_wc->z ) )
+        : std::nullopt;
     if( !target ) {
         return std::nullopt;
     }

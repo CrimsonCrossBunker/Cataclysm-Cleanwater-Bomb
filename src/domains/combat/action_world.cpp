@@ -120,6 +120,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 enum class direction : unsigned int;
 
@@ -144,10 +145,13 @@ void action_close( const std::optional<tripoint_bub_ms> &p )
 
     std::optional<tripoint_bub_ms> pnt = p;
     if( !pnt ) {
-        pnt = choose_adjacent_highlight(
-                  here, _( "Close where?" ),
-                  pgettext( "no door, gate, etc.", "There is nothing that can be closed nearby." ),
-                  ACTION_CLOSE, false );
+        if( const std::optional<ccb::protocol::world_coord> wc =
+                ccb::sim::prompts::choose_adjacent_highlight_action(
+                    here, _( "Close where?" ),
+                    pgettext( "no door, gate, etc.", "There is nothing that can be closed nearby." ),
+                    ACTION_CLOSE, false ) ) {
+            pnt = tripoint_bub_ms( wc->x, wc->y, wc->z );
+        }
     }
 
     if( pnt ) {
@@ -186,7 +190,10 @@ void action_grab( const std::optional<tripoint_bub_ms> &p )
     if( who.get_grab_type() != object_type::NONE ) {
         target = who.pos_bub();
     } else if( !target ) {
-        target = choose_adjacent( _( "Grab where?" ) );
+        if( const std::optional<ccb::protocol::world_coord> wc =
+                ccb::sim::prompts::choose_adjacent_tile( _( "Grab where?" ) ) ) {
+            target = tripoint_bub_ms( wc->x, wc->y, wc->z );
+        }
     }
     if( !target ) {
         return;
@@ -340,8 +347,10 @@ void action_smash( const std::optional<tripoint_bub_ms> &p )
     const bool allow_floor_bash = debug_mode && !cata_mp::is_client_mode();
     std::optional<tripoint_bub_ms> smashp_ = p;
     if( !smashp_ ) {
-        smashp_ = choose_adjacent( _( "Smash where?" ),
-                                   allow_floor_bash );
+        if( const std::optional<ccb::protocol::world_coord> wc =
+                ccb::sim::prompts::choose_adjacent_tile( _( "Smash where?" ), allow_floor_bash ) ) {
+            smashp_ = tripoint_bub_ms( wc->x, wc->y, wc->z );
+        }
     }
     if( !smashp_ ) {
         return;

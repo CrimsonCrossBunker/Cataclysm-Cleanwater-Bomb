@@ -38,6 +38,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const itype_id itype_duffelbag( "duffelbag" );
 static const itype_id itype_log( "log" );
@@ -216,18 +217,19 @@ tripoint_abs_omt om_target_tile( const tripoint_abs_omt &omt_pos, int min_range,
     bool errors = false;
     const std::unordered_set<oter_type_str_id> bounce_locations = { oter_type_faction_hide_site_0 };
 
-    tripoint_abs_omt where;
-    ui::omap::range_mark( omt_pos, range );
-    ui::omap::range_mark( omt_pos, min_range, true, "Y;X: MIN RANGE" );
+    const ccb::protocol::world_coord omt_wc{ omt_pos.x(), omt_pos.y(), omt_pos.z() };
+    ccb::sim::prompts::omap_range_mark( omt_wc, range, true, "Y;X: MAX RANGE" );
+    ccb::sim::prompts::omap_range_mark( omt_wc, min_range, true, "Y;X: MIN RANGE" );
     const std::string &real_message = string_format(
                                           message ? *message : _( "Select a location from %d to %d tiles away." ), min_range, range );
-    if( source.is_invalid() ) {
-        where = ui::omap::choose_point( real_message );
-    } else {
-        where = ui::omap::choose_point( real_message, source );
-    }
-    ui::omap::range_mark( omt_pos, range, false );
-    ui::omap::range_mark( omt_pos, min_range, false, "Y;X: MIN RANGE" );
+    const std::optional<ccb::protocol::world_coord> where_wc = source.is_invalid()
+        ? ccb::sim::prompts::omap_choose_point( real_message, false, INT_MAX )
+        : ccb::sim::prompts::omap_choose_point_from( real_message, { source.x(), source.y(), source.z() }, false, INT_MAX );
+    const tripoint_abs_omt where = where_wc
+        ? tripoint_abs_omt( where_wc->x, where_wc->y, where_wc->z )
+        : tripoint_abs_omt::invalid;
+    ccb::sim::prompts::omap_range_mark( omt_wc, range, false, "Y;X: MAX RANGE" );
+    ccb::sim::prompts::omap_range_mark( omt_wc, min_range, false, "Y;X: MIN RANGE" );
 
     if( where.is_invalid() ) {
         return where;
@@ -259,10 +261,11 @@ tripoint_abs_omt om_target_tile( const tripoint_abs_omt &omt_pos, int min_range,
                 if( ccb::sim::prompts::confirm_gameplay_yn(
                         "om_target_tile",
                         _( "Do you want to bounce off this location to extend range?" ) ) ) {
-                    ui::omap::line_mark( omt_pos, omt_tgt );
+                    const ccb::protocol::world_coord tgt_wc{ omt_tgt.x(), omt_tgt.y(), omt_tgt.z() };
+                    ccb::sim::prompts::omap_line_mark( omt_wc, tgt_wc, true, "R;X: PATH" );
                     tripoint_abs_omt dest =
                         om_target_tile( omt_tgt, 2, range * .75, possible_om_types, true, omt_tgt, true );
-                    ui::omap::line_mark( omt_pos, omt_tgt, false );
+                    ccb::sim::prompts::omap_line_mark( omt_wc, tgt_wc, false, "R;X: PATH" );
                     return dest;
                 }
             }
@@ -374,7 +377,14 @@ pf::simple_path<tripoint_abs_omt> om_companion_path( const tripoint_abs_omt &sta
             if( scout_segments.empty() ) {
                 return {};
             }
-            ui::omap::path_mark( scout_segments.back().points, false );
+            {
+                std::vector<ccb::protocol::world_coord> pts;
+                pts.reserve( scout_segments.back().points.size() );
+                for( const tripoint_abs_omt &pt : scout_segments.back().points ) {
+                    pts.push_back( { pt.x(), pt.y(), pt.z() } );
+                }
+                ccb::sim::prompts::omap_path_mark( pts, false, "R;X: PATH" );
+            }
             range += scout_segments.back().cost / 24;
             scout_segments.pop_back();
             if( scout_segments.empty() ) {
@@ -393,10 +403,17 @@ pf::simple_path<tripoint_abs_omt> om_companion_path( const tripoint_abs_omt &sta
             debugmsg( "Got empty travel path during mission planning." );
             continue;
         }
-        ui::omap::path_mark( note_pts.points );
+        std::vector<ccb::protocol::world_coord> note_wc;
+        note_wc.reserve( note_pts.points.size() );
+        for( const tripoint_abs_omt &pt : note_pts.points ) {
+            note_wc.push_back( { pt.x(), pt.y(), pt.z() } );
+        }
+        ccb::sim::prompts::omap_path_mark( note_wc, true, "R;X: PATH" );
         if( note_pts.cost / 24 > range ) {
-            ui::omap::choose_point( _( "This path is too far, continue to undo and try again." ), spt );
-            ui::omap::path_mark( note_pts.points, false );
+            ccb::sim::prompts::omap_choose_point_from(
+                _( "This path is too far, continue to undo and try again." ),
+                { spt.x(), spt.y(), spt.z() }, false, INT_MAX );
+            ccb::sim::prompts::omap_path_mark( note_wc, false, "R;X: PATH" );
             continue;
         }
         scout_segments.emplace_back( note_pts );
@@ -411,7 +428,12 @@ pf::simple_path<tripoint_abs_omt> om_companion_path( const tripoint_abs_omt &sta
         }
     }
     for( const pf::simple_path<tripoint_abs_omt> &scout_segment : scout_segments ) {
-        ui::omap::path_mark( scout_segment.points, false );
+        std::vector<ccb::protocol::world_coord> pts;
+        pts.reserve( scout_segment.points.size() );
+        for( const tripoint_abs_omt &pt : scout_segment.points ) {
+            pts.push_back( { pt.x(), pt.y(), pt.z() } );
+        }
+        ccb::sim::prompts::omap_path_mark( pts, false, "R;X: PATH" );
     }
     return std::accumulate( scout_segments.begin(), scout_segments.end(),
                             pf::simple_path<tripoint_abs_omt>(), []( pf::simple_path<tripoint_abs_omt> a,
@@ -479,7 +501,7 @@ bool basecamp::set_sort_points()
     ccb::sim::prompts::notify_gameplay_popup(
         "basecamp::set_sort_points",
         _( "Please create some sorting zones.  You must create a camp food zone, and a camp storage zone." ) );
-    zone_manager_ui::display_zone_manager();
+    ccb::sim::prompts::display_zone_manager_ui();
     return validate_sort_points();
 }
 

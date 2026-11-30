@@ -123,6 +123,7 @@
 #include "weather.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const material_id material_bone( "bone" );
 static const material_id material_chitin( "chitin" );
@@ -275,12 +276,13 @@ std::optional<int> inscribe_actor::use( Character *p, item &it, map *here,
     }
 
     if( choice == 0 ) {
-        const std::optional<tripoint_bub_ms> dest_ = choose_adjacent( _( "Write where?" ) );
+        const std::optional<ccb::protocol::world_coord> dest_ =
+            ccb::sim::prompts::choose_adjacent_tile( _( "Write where?" ) );
         if( !dest_ ) {
             return std::nullopt;
         }
         return iuse::handle_ground_graffiti( *p, &it, string_format( _( "%s what?" ), verb ),
-                                             here, dest_.value() );
+                                             here, tripoint_bub_ms( dest_->x, dest_->y, dest_->z ) );
     }
 
     item_location loc;

@@ -148,6 +148,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_blind( "blind" );
@@ -169,11 +170,12 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
     }
     // If anyone other than the player wants to use one of these,
     // they're going to need to figure out how to aim it.
-    const std::optional<tripoint_bub_ms> dest_ = choose_adjacent( _( "Spray where?" ) );
+    const std::optional<ccb::protocol::world_coord> dest_ =
+        ccb::sim::prompts::choose_adjacent_tile( _( "Spray where?" ) );
     if( !dest_ ) {
         return std::nullopt;
     }
-    tripoint_bub_ms dest = *dest_;
+    tripoint_bub_ms dest( dest_->x, dest_->y, dest_->z );
 
     p->mod_moves( -to_moves<int>( 2_seconds ) );
 
@@ -231,11 +233,12 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
     }
     // If anyone other than the player wants to use one of these,
     // they're going to need to figure out how to aim it.
-    const std::optional<tripoint_bub_ms> dest_ = choose_adjacent( _( "Spray where?" ) );
+    const std::optional<ccb::protocol::world_coord> dest_ =
+        ccb::sim::prompts::choose_adjacent_tile( _( "Spray where?" ) );
     if( !dest_ ) {
         return std::nullopt;
     }
-    tripoint_bub_ms dest = *dest_;
+    tripoint_bub_ms dest( dest_->x, dest_->y, dest_->z );
 
     p->mod_moves( -to_moves<int>( 2_seconds ) );
 
@@ -605,11 +608,12 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
 
     tripoint_bub_ms pnt = pos;
     if( pos == p->pos_bub() ) {
-        const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent( _( "Shock where?" ) );
+        const std::optional<ccb::protocol::world_coord> pnt_ =
+            ccb::sim::prompts::choose_adjacent_tile( _( "Shock where?" ) );
         if( !pnt_ ) {
             return std::nullopt;
         }
-        pnt = *pnt_;
+        pnt = tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z );
     }
 
     if( pnt == p->pos_bub() ) {

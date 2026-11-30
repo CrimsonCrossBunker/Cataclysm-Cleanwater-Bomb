@@ -87,8 +87,7 @@
 #include "trap.h"
 #include "units.h"
 #include "veh_appliance.h"
-#include "legacy_frontends/menus/veh_appliance_ui.h"
-#include "legacy_frontends/menus/veh_interact.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "veh_type.h"
 #include "vehicle_control.h"
 #include "vertical_movement.h"
@@ -180,7 +179,7 @@ void game::use_computer( const tripoint_bub_ms &p )
 void game::exam_appliance( vehicle &veh, const point_rel_ms &c )
 {
     map &here = get_map();
-    veh_app_interact::run( here, veh, c );
+    ccb::sim::prompts::run_veh_appliance_ui( here, veh, { c.x(), c.y(), 0 } );
 }
 
 void game::exam_vehicle( vehicle &veh, const point_rel_ms &c, int deck )
@@ -191,7 +190,7 @@ void game::exam_vehicle( vehicle &veh, const point_rel_ms &c, int deck )
         add_msg( m_info, _( "This is your %s" ), veh.name );
         return;
     }
-    veh_interact::run( here, veh, c, deck );
+    ccb::sim::prompts::run_veh_interact( here, veh, { c.x(), c.y(), 0 }, deck );
 }
 
 void game::open_gate( const tripoint_bub_ms &p )
@@ -337,11 +336,12 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
             add_msg( _( "No vehicle controls found." ) );
             return;
         } else if( num_valid_controls > 1 ) {
-            const std::optional<tripoint_bub_ms> temp = choose_adjacent( _( "Control vehicle where?" ) );
+            const std::optional<ccb::protocol::world_coord> temp =
+                ccb::sim::prompts::choose_adjacent_tile( _( "Control vehicle where?" ) );
             if( !temp ) {
                 return;
             }
-            vehicle_position = temp.value();
+            vehicle_position = tripoint_bub_ms( temp->x, temp->y, temp->z );
             const optional_vpart_position vp = here.veh_at( *vehicle_position );
             if( vp ) {
                 vehicle_controls = vp.value().part_with_feature( "CONTROLS", true );
@@ -388,24 +388,27 @@ void game::examine( bool with_pickup )
         return;
     }
 
-    std::optional<tripoint_bub_ms> examp;
+    std::optional<ccb::protocol::world_coord> examp_wc;
     if( with_pickup ) {
         // Examine and/or pick up items
-        examp = choose_adjacent_highlight( here, _( "Examine terrain, furniture, or items where?" ),
-                                           _( "There is nothing that can be examined nearby." ),
-                                           ACTION_EXAMINE_AND_PICKUP, false );
+        examp_wc = ccb::sim::prompts::choose_adjacent_highlight_action(
+                       here, _( "Examine terrain, furniture, or items where?" ),
+                       _( "There is nothing that can be examined nearby." ),
+                       ACTION_EXAMINE_AND_PICKUP, false );
     } else {
         // Examine but do not pick up items
-        examp = choose_adjacent_highlight( here, _( "Examine terrain or furniture where?" ),
-                                           _( "There is nothing that can be examined nearby." ),
-                                           ACTION_EXAMINE, false );
+        examp_wc = ccb::sim::prompts::choose_adjacent_highlight_action(
+                       here, _( "Examine terrain or furniture where?" ),
+                       _( "There is nothing that can be examined nearby." ),
+                       ACTION_EXAMINE, false );
     }
 
-    if( !examp ) {
+    if( !examp_wc ) {
         return;
     }
+    const tripoint_bub_ms examp( examp_wc->x, examp_wc->y, examp_wc->z );
     u.mind().manual_examine = true;
-    examine( *examp, with_pickup );
+    examine( examp, with_pickup );
     u.mind().manual_examine = false;
 }
 

@@ -150,6 +150,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const flag_id json_flag_NO_MANUAL_ACTIVATION( "NO_MANUAL_ACTIVATION" );
 static const ter_str_id ter_t_grave_new( "t_grave_new" );
@@ -171,7 +172,8 @@ std::optional<int> iuse::spray_can( Character *p, item *it, const tripoint_bub_m
 {
     map &here = get_map();
 
-    const std::optional<tripoint_bub_ms> dest_ = choose_adjacent( _( "Spray where?" ) );
+    const std::optional<ccb::protocol::world_coord> dest_ =
+        ccb::sim::prompts::choose_adjacent_tile( _( "Spray where?" ) );
     if( !dest_ ) {
         return std::nullopt;
     }
@@ -183,7 +185,7 @@ std::optional<int> iuse::spray_can( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    return handle_ground_graffiti( *p, it, _( "Spray what?" ), &here, dest_.value() );
+    return handle_ground_graffiti( *p, it, _( "Spray what?" ), &here, tripoint_bub_ms( dest_->x, dest_->y, dest_->z ) );
 }
 
 std::optional<int> iuse::handle_ground_graffiti( Character &p, item *it, const std::string &prefix,

@@ -27,6 +27,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/vehicles/vehicle_work_types.h"
 
 static const efftype_id effect_currently_busy( "currently_busy" );
 static const furn_str_id furn_f_counter( "f_counter" );
@@ -173,9 +174,9 @@ bool vehicle_part_install_service_activity_actor::can_install_order( map &here,
         const vehicle_part_install_service_entry &entry = entries.front();
         return !entry.reserved_part.is_null() &&
                entry.reserved_part.typeId() == part_id->base_item &&
-               !veh_interact::service_installation_position_denial( here, target, entry.mount,
+               !vehicle_service_installation_position_denial( here, target, entry.mount,
                        part_id.obj(), entry.mount_level ) &&
-               !veh_interact::service_installation_denial( target, entry.mount, part_id.obj(),
+               !vehicle_service_installation_denial( target, entry.mount, part_id.obj(),
                        entry.mount_level );
     }
 
@@ -200,11 +201,11 @@ bool vehicle_part_install_service_activity_actor::can_install_order( map &here,
         if( entry.reserved_part.is_null() || entry.reserved_part.typeId() != part_id->base_item ) {
             return false;
         }
-        if( veh_interact::service_installation_position_denial( here, target, entry.mount,
+        if( vehicle_service_installation_position_denial( here, target, entry.mount,
                 part_id.obj(), entry.mount_level ) ) {
             return false;
         }
-        if( veh_interact::service_installation_denial( preview, entry.mount, part_id.obj(),
+        if( vehicle_service_installation_denial( preview, entry.mount, part_id.obj(),
                 entry.mount_level ) ) {
             return false;
         }
@@ -479,13 +480,14 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
     vehicle *target = ovp ? &ovp->vehicle() : nullptr;
     const diag_value *marker = target ? target->maybe_get_value( "vehicle_part_repair_target" ) :
                                nullptr;
+    avatar &player_character = get_avatar();
     const bool valid_target = target != nullptr && target->pos_abs() == vehicle_pos &&
                               marker != nullptr && marker->is_str() && marker->str() == "yes" &&
-                              target->is_owned_by( get_avatar() ) &&
-                              !target->player_in_control( here, get_avatar() ) &&
+                              target->is_owned_by( player_character ) &&
+                              !target->player_in_control( here, player_character ) &&
                               talk_function::vehicle_service_state_snapshot( *target ) == vehicle_snapshot;
     const bool valid_part = valid_target && part_index >= 0 && part_index < target->part_count() &&
-                            !veh_interact::service_removal_denial( *target, part_index );
+                            !vehicle_service_removal_denial( *target, part_index );
     const faction_id mechanic_faction = mechanic != nullptr ? mechanic->get_fac_id() : faction_id();
     const tripoint_bub_ms output_bub = here.get_bub( output_pos );
     const bool valid_output = mechanic != nullptr && here.inbounds( output_bub ) &&

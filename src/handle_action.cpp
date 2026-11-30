@@ -47,6 +47,7 @@
 #include "uistate.h"
 #include "weather.h"
 #include "weather_type.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/sdl_gamepad.h"
@@ -515,7 +516,7 @@ bool game::handle_action()
 #ifdef MP_ENABLED
             cata_mp::mp_log( "[cdda-mp] MAIN-MENU: enter" );
 #endif
-            act = handle_main_menu();
+            act = ccb::sim::prompts::handle_main_menu_ui();
 #ifdef MP_ENABLED
             cata_mp::mp_log( "[cdda-mp] MAIN-MENU: exit, act=" + std::to_string( static_cast<int>( act ) ) );
 #endif
@@ -559,7 +560,7 @@ bool game::handle_action()
             // No auto-move actions have or can be set at this point.
             ccb::domains::character::clear_destination( player_character );
             destination_preview.clear();
-            act = handle_action_menu( here );
+            act = ccb::sim::prompts::handle_action_menu_ui( here );
             if( act == ACTION_NULL ) {
                 return false;
             }
@@ -574,7 +575,7 @@ bool game::handle_action()
             if( !mouse_target ) {
                 mouse_target = player_character.pos_bub();
             }
-            act = handle_interact( here, *mouse_target );
+            act = ccb::sim::prompts::handle_interact_menu_ui( here, { mouse_target->x(), mouse_target->y(), mouse_target->z() } );
             if( act == ACTION_NULL ) {
                 return false;
             }

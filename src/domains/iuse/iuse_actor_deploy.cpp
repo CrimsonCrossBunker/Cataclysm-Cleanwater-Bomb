@@ -121,6 +121,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const efftype_id effect_pet( "pet" );
 static const itype_id itype_char_smoker( "char_smoker" );
@@ -172,12 +173,13 @@ std::optional<int> place_monster_iuse::use( Character *p, item &it, map *here,
         }
     } else {
         const std::string query = string_format( _( "Place the %s where?" ), newmon.name() );
-        const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent( query );
+        const std::optional<ccb::protocol::world_coord> pnt_ =
+            ccb::sim::prompts::choose_adjacent_tile( query );
         if( !pnt_ ) {
             return std::nullopt;
         }
         // place_critter_at returns the same pointer as its parameter (or null)
-        if( !g->place_critter_at( newmon_ptr, *pnt_ ) ) {
+        if( !g->place_critter_at( newmon_ptr, tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z ) ) ) {
             p->add_msg_if_player( m_info, _( "You can't place a %s there." ), newmon.name() );
             return std::nullopt;
         }
@@ -250,9 +252,14 @@ void place_npc_iuse::load( const JsonObject &obj, const std::string & )
 std::optional<int> place_npc_iuse::use( Character *p, item &, map *here,
                                         const tripoint_bub_ms & ) const
 {
-    const tripoint_range<tripoint_bub_ms> target_range = place_randomly ?
-        points_in_radius( p->pos_bub( *here ), radius ) :
-        points_in_radius( choose_adjacent( _( "Place NPC where?" ) ).value_or( p->pos_bub( *here ) ), 0 );
+    tripoint_bub_ms npc_origin = p->pos_bub( *here );
+    if( !place_randomly ) {
+        if( const std::optional<ccb::protocol::world_coord> wc =
+                ccb::sim::prompts::choose_adjacent_tile( _( "Place NPC where?" ) ) ) {
+            npc_origin = tripoint_bub_ms( wc->x, wc->y, wc->z );
+        }
+    }
+    const tripoint_range<tripoint_bub_ms> target_range = points_in_radius( npc_origin, place_randomly ? radius : 0 );
 
     const std::optional<tripoint_bub_ms> target_pos =
     random_point( target_range, [here]( const tripoint_bub_ms & t ) {
@@ -333,8 +340,9 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
     tripoint_bub_ms pnt( pos );
     if( pos == p->pos_bub( *here ) ) {
         // TODO: Use map aware 'choose_adjacent' when available, or reject operation if not reality bubble map
-        if( const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent( _( "Deploy where?" ) ) ) {
-            pnt = *pnt_;
+        if( const std::optional<ccb::protocol::world_coord> pnt_ =
+                ccb::sim::prompts::choose_adjacent_tile( _( "Deploy where?" ) ) ) {
+            pnt = tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z );
         } else {
             return ret_val<tripoint_bub_ms>::make_failure( pos );
         }

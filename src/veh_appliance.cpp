@@ -20,7 +20,7 @@
 #include "translations.h"
 #include "type_id.h"
 #include "units.h"
-#include "legacy_frontends/menus/veh_interact.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "veh_type.h"
 #include "vehicle.h"
 #include "vpart_position.h"
@@ -119,7 +119,7 @@ bool place_appliance( map &here, const tripoint_bub_ms &p, const vpart_id &vpart
         if( direction ) {
             veh->part( partnum ).direction = *direction;
         } else {
-            orient_part( here, veh, vpinfo, partnum );
+            ccb::sim::prompts::orient_vehicle_part( here, veh, vpinfo, partnum );
         }
     }
     veh->set_owner( owner );

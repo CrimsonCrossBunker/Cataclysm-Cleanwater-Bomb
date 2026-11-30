@@ -118,6 +118,7 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 enum class direction : unsigned int;
 
@@ -428,7 +429,7 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
             if( player_character.body_state().in_vehicle ) {
                 add_msg( m_info, _( "You can't construct while in a vehicle." ) );
             } else {
-                construction_menu( false );
+                ccb::sim::prompts::construction_menu_ui( false );
             }
             break;
 

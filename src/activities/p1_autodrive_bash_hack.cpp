@@ -60,6 +60,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
@@ -135,7 +136,7 @@ void autodrive_activity_actor::canceled( player_activity &act, Character &who )
     if( player_vehicle ) {
         ccb::domains::vehicles::autopilot::stop_autodriving( *(player_vehicle),  false );
     }
-    ui::omap::force_quit();
+    ccb::sim::prompts::omap_force_quit();
     act.set_to_null();
 }
 
@@ -143,7 +144,7 @@ void autodrive_activity_actor::finish( player_activity &act, Character &who )
 {
     who.add_msg_if_player( m_info, _( "You have reached your destination." ) );
     ccb::domains::vehicles::autopilot::stop_autodriving( *(player_vehicle),  false );
-    ui::omap::force_quit();
+    ccb::sim::prompts::omap_force_quit();
     act.set_to_null();
 }
 

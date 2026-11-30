@@ -1,6 +1,6 @@
 #include "dialogue_internal.h"
 #include "sim/prompts/dialogue_prompt_port.h"
-#include "legacy_frontends/menus/veh_interact.h"
+#include "domains/vehicles/vehicle_work_types.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
@@ -505,7 +505,7 @@ void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_char
         vehicle &veh, const std::string &vehicle_snapshot, int part_index )
 {
     if( part_index < 0 || part_index >= veh.part_count() ||
-        veh_interact::service_removal_denial( veh, part_index ) ) {
+        vehicle_service_removal_denial( veh, part_index ) ) {
         p.set_value( vehicle_part_service_status, "invalidated" );
         notify_or_popup_funcs( "npctalk_funcs::select_vehicle_part_service",
                                _( "The selected vehicle part cannot be removed by the mechanic." ) );
@@ -552,7 +552,7 @@ void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_char
     const bool order_valid = marked_vehicle_part_repair_target( here ) == &veh &&
                              talk_function::vehicle_service_state_snapshot( veh ) == vehicle_snapshot &&
                              part_index < veh.part_count() &&
-                             !veh_interact::service_removal_denial( veh, part_index ) &&
+                             !vehicle_service_removal_denial( veh, part_index ) &&
                              vehicle_service_output_is_valid( here, p, *output );
     if( !order_valid ) {
         p.op_of_u.owed += cost;

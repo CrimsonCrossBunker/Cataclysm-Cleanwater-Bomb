@@ -130,7 +130,7 @@
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
-#include "legacy_frontends/menus/veh_interact.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "vehicle_control.h"
 #include "viewer.h"
 #include "vitamin.h"
@@ -188,9 +188,17 @@ std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms 
         return false;
     };
 
-    const std::optional<tripoint_bub_ms> pnt_ = ( pos != p->pos_bub( here ) ) ?
-        pos : choose_adjacent_highlight(
-            here, _( "Pry where?" ), _( "There is nothing to pry nearby." ), f, false );
+    std::optional<tripoint_bub_ms> pnt_;
+    if( pos != p->pos_bub( here ) ) {
+        pnt_ = pos;
+    } else if( const std::optional<ccb::protocol::world_coord> wc =
+                   ccb::sim::prompts::choose_adjacent_highlight_pred(
+                       here, _( "Pry where?" ), _( "There is nothing to pry nearby." ),
+    [&f]( const ccb::protocol::world_coord c ) {
+        return f( tripoint_bub_ms( c.x, c.y, c.z ) );
+    }, false ) ) {
+        pnt_ = tripoint_bub_ms( wc->x, wc->y, wc->z );
+    }
     if( !pnt_ ) {
         return std::nullopt;
     }
@@ -280,7 +288,7 @@ std::optional<int> iuse::dig( Character *p, item *it, const tripoint_bub_ms & )
         return it.id == construction_constr_pit_shallow;
     } );
 
-    place_construction( { build->group, build_shallow->group } );
+    ccb::sim::prompts::place_construction_ui( { build->group.str(), build_shallow->group.str() } );
 
     return 0;
 }
@@ -301,7 +309,7 @@ std::optional<int> iuse::dig_channel( Character *p, item *it, const tripoint_bub
         return it.id == construction_constr_water_channel;
     } );
 
-    place_construction( { build->group } );
+    ccb::sim::prompts::place_construction_ui( { build->group.str() } );
     return 0;
 }
 
@@ -321,7 +329,7 @@ std::optional<int> iuse::fill_pit( Character *p, item *it, const tripoint_bub_ms
         return it.id == construction_constr_fill_pit;
     } );
 
-    place_construction( { build->group } );
+    ccb::sim::prompts::place_construction_ui( { build->group.str() } );
     return 0;
 }
 
@@ -341,7 +349,7 @@ std::optional<int> iuse::clear_rubble( Character *p, item *it, const tripoint_bu
         return it.id == construction_constr_clear_rubble;
     } );
 
-    place_construction( { build->group } );
+    ccb::sim::prompts::place_construction_ui( { build->group.str() } );
     return 0;
 }
 
@@ -376,12 +384,16 @@ std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
         }
     }
     if( found_more_than_one ) {
-        std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight(
-                here, _( "Siphon from where?" ), _( "There is nothing to siphon from nearby." ), f, false );
+        const std::optional<ccb::protocol::world_coord> pnt_ =
+            ccb::sim::prompts::choose_adjacent_highlight_pred(
+                here, _( "Siphon from where?" ), _( "There is nothing to siphon from nearby." ),
+        [&f]( const ccb::protocol::world_coord c ) {
+            return f( tripoint_bub_ms( c.x, c.y, c.z ) );
+        }, false );
         if( !pnt_ ) {
             return std::nullopt;
         }
-        const optional_vpart_position vp = here.veh_at( *pnt_ );
+        const optional_vpart_position vp = here.veh_at( tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z ) );
         if( vp ) {
             v = &vp->vehicle();
         }
@@ -391,7 +403,7 @@ std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
         p->add_msg_if_player( m_info, _( "There's no vehicle there." ) );
         return std::nullopt;
     }
-    act_vehicle_siphon( here, v );
+    ccb::sim::prompts::act_vehicle_siphon( here, v );
     return 1;
 }
 
@@ -413,23 +425,24 @@ static std::optional<int> dig_tool( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
+    map &here = get_map();
     if( p->mind().activity.execution() == activity_execution::authoritative &&
         !valid_adjacent_tool_target( activity == ACT_PICKAXE ? adjacent_tool_action::mine :
-                                     adjacent_tool_action::drill, *p, get_map(), *it,
-                                     get_map().get_abs( target ) ) ) {
+                                     adjacent_tool_action::drill, *p, here, *it,
+                                     here.get_abs( target ) ) ) {
         return std::nullopt;
     }
     tripoint_bub_ms pnt( target );
     // This should only be true when called through activating the item directly. That is, the player activated it.
     if( target == p->pos_bub() ) {
-        const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent( prompt );
+        const std::optional<ccb::protocol::world_coord> pnt_ =
+            ccb::sim::prompts::choose_adjacent_tile( prompt );
         if( !pnt_ ) {
             return std::nullopt;
         }
-        pnt = *pnt_;
+        pnt = tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z );
     }
 
-    map &here = get_map();
     if( ccb::domains::maps::impassable_field_at( here,  pnt ) ) {
         std::optional<field_entry> null_zone = ccb::domains::maps::get_impassable_field_at( here,  pnt );
         p->add_msg_if_player( m_warning, _( "You can't make it through the %s there." ),

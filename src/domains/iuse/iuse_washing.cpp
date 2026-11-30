@@ -147,6 +147,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const efftype_id effect_bile_irritant( "bile_irritant" );
 static const efftype_id effect_boomered( "boomered" );
@@ -265,8 +266,14 @@ std::optional<int> iuse::mop( Character *p, item *it, const tripoint_bub_ms & )
         return ccb::domains::maps::terrain_moppable( here,  pnt );
     };
 
-    const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight(
-            here, _( "Mop where?" ), _( "There is nothing to mop nearby." ), f, false );
+    const std::optional<ccb::protocol::world_coord> pnt_wc =
+        ccb::sim::prompts::choose_adjacent_highlight_pred(
+            here, _( "Mop where?" ), _( "There is nothing to mop nearby." ),
+            [&f]( const ccb::protocol::world_coord c ) { return f( tripoint_bub_ms( c.x, c.y, c.z ) ); },
+            false );
+    const std::optional<tripoint_bub_ms> pnt_ = pnt_wc
+        ? std::optional<tripoint_bub_ms>( tripoint_bub_ms( pnt_wc->x, pnt_wc->y, pnt_wc->z ) )
+        : std::nullopt;
     if( !pnt_ ) {
         return std::nullopt;
     }

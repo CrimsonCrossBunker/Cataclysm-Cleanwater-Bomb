@@ -104,6 +104,7 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 class Creature;
 
@@ -357,7 +358,7 @@ void handle_key_blocking_activity( int timeout )
             g->zoom_out();
             g->mark_main_ui_adaptor_resize();
         } else if( action == "map" ) {
-            ui::omap::display();
+            ccb::sim::prompts::omap_display();
         } else if( action == "player_data" ) {
             u.disp_info( true );
         } else if( action == "morale" ) {

@@ -17,6 +17,7 @@
 #include "type_id.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const activity_id ACT_TRAVELLING( "ACT_TRAVELLING" );
 
@@ -38,7 +39,7 @@ void travel_activity_actor::do_turn( player_activity &act, Character &who )
         if( who.mind().omt_path.empty() ) {
             who.add_msg_if_player( m_info, _( "You have reached your destination." ) );
             act.set_to_null();
-            ui::omap::force_quit();
+            ccb::sim::prompts::omap_force_quit();
             return;
         }
         const tripoint_abs_omt next_omt = who.mind().omt_path.back();
@@ -65,11 +66,11 @@ void travel_activity_actor::do_turn( player_activity &act, Character &who )
             ccb::domains::character::set_destination( who,  route_to, player_activity( travel_activity_actor() ) );
         } else {
             who.add_msg_if_player( m_warning, _( "You cannot reach that destination." ) );
-            ui::omap::force_quit();
+            ccb::sim::prompts::omap_force_quit();
         }
     } else {
         who.add_msg_if_player( m_info, _( "You have reached your destination." ) );
-        ui::omap::force_quit();
+        ccb::sim::prompts::omap_force_quit();
     }
     act.set_to_null();
 }

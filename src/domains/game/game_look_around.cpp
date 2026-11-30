@@ -89,7 +89,7 @@
 #include "sounds.h"
 #include "start_location.h"
 #include "string_formatter.h"
-#include "legacy_frontends/menus/surroundings_menu.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "talker.h"
 #include "temp_crafting_inventory.h"
 #include "tool_activity_target.h"
@@ -120,19 +120,6 @@
 
 static void draw_trail( const tripoint_bub_ms &start, const tripoint_bub_ms &end, bool bDrawX );
 
-static shared_ptr_fast<game::draw_callback_t> create_trail_callback(
-    const std::optional<tripoint_bub_ms> &trail_start,
-    const std::optional<tripoint_bub_ms> &trail_end,
-    const bool &trail_end_x
-)
-{
-    return make_shared_fast<game::draw_callback_t>(
-    [&]() {
-        if( trail_start && trail_end ) {
-            draw_trail( trail_start.value(), trail_end.value(), trail_end_x );
-        }
-    } );
-}
 std::optional<std::vector<tripoint_bub_ms>> game::safe_route_to( Character &who,
         const tripoint_bub_ms &target, int threshold,
         const std::function<void( const std::string &msg )> &report, bool observed_destination ) const
@@ -234,12 +221,25 @@ std::optional<view_action> game::list_surroundings( bool defer_action )
 {
     defer_action = defer_action || ccb::domains::maps::observer_viewpoint( m,  u ).has_value();
     temp_exit_fullscreen();
-    std::optional<tripoint_bub_ms> path_start = ccb::domains::maps::observer_position( m,  u );
-    std::optional<tripoint_bub_ms> path_end = std::nullopt;
-    surroundings_menu vmenu( u, m, path_end, 55 );
-    shared_ptr_fast<draw_callback_t> trail_cb = create_trail_callback( path_start, path_end, true );
-    add_draw_callback( trail_cb );
-    auto selection = vmenu.execute( defer_action );
+    const std::optional<tripoint_bub_ms> path_start = ccb::domains::maps::observer_position( m,  u );
+    std::optional<view_action> selection;
+    shared_ptr_fast<draw_callback_t> trail_cb;
+    ccb::sim::prompts::run_surroundings_menu(
+        u, m, defer_action, 55,
+    [this, &path_start, &trail_cb](
+        const std::function<std::optional<ccb::protocol::world_coord>()> &get_end ) {
+        trail_cb = make_shared_fast<draw_callback_t>( [path_start, get_end]() {
+            if( path_start && get_end ) {
+                if( const std::optional<ccb::protocol::world_coord> wc = get_end() ) {
+                    draw_trail( *path_start, tripoint_bub_ms( wc->x, wc->y, wc->z ), true );
+                }
+            }
+        } );
+        add_draw_callback( trail_cb );
+    },
+    [&selection]( const view_action &sel ) {
+        selection = sel;
+    } );
     reenter_fullscreen();
     return selection;
 }

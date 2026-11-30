@@ -77,7 +77,7 @@
 #include "requirements.h"
 #include "ret_val.h"
 #include "rng.h"
-#include "legacy_frontends/menus/smart_controller_ui.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "sounds.h"
 #include "string_formatter.h"
 #include "temp_crafting_inventory.h"
@@ -1413,13 +1413,17 @@ static void place_carried_furniture( map &here, vehicle_part &part )
     std::string fail_msg =
         _( "Can't put furniture there.  There is a vehicle or another furniture in the way." );
 
-    std::optional<tripoint_bub_ms> selected_tile = choose_adjacent_highlight( here,
-        string_format( _( "Select where to place the %s." ), tied_down_furniture->name() ),
-        fail_msg,
-        tile_without_furniture_obstruction, false, false );
+    const std::optional<ccb::protocol::world_coord> selected_tile =
+        ccb::sim::prompts::choose_adjacent_highlight_pred( here,
+            string_format( _( "Select where to place the %s." ), tied_down_furniture->name() ),
+            fail_msg,
+    [&tile_without_furniture_obstruction]( const ccb::protocol::world_coord c ) {
+        return tile_without_furniture_obstruction( tripoint_bub_ms( c.x, c.y, c.z ) );
+    }, false, false );
 
     if( selected_tile ) {
-        part.unload_furniture( here, *selected_tile );
+        part.unload_furniture( here, tripoint_bub_ms( selected_tile->x, selected_tile->y,
+                               selected_tile->z ) );
     } else {
         add_msg( fail_msg ); // user cancelled or picked invalid tile
     }
@@ -1427,21 +1431,20 @@ static void place_carried_furniture( map &here, vehicle_part &part )
 
 static void pickup_furniture_for_carry( map &here, vehicle_part &part )
 {
-    const std::function<bool( const tripoint_bub_ms & )> tile_with_furniture =
-    [&here]( const tripoint_bub_ms & target ) {
-        return here.has_furn( target );
-    };
-
-    std::optional<tripoint_bub_ms> selected_tile = choose_adjacent_highlight( here,
-        _( "Select a furniture to load into the vehicle." ),
-        _( "No adjacent furniture." ),
-        tile_with_furniture, false, true );
+    const std::optional<ccb::protocol::world_coord> selected_tile =
+        ccb::sim::prompts::choose_adjacent_highlight_pred( here,
+            _( "Select a furniture to load into the vehicle." ),
+            _( "No adjacent furniture." ),
+    [&here]( const ccb::protocol::world_coord c ) {
+        return here.has_furn( tripoint_bub_ms( c.x, c.y, c.z ) );
+    }, false, true );
 
     if( !selected_tile ) {
         return; // no adjacent furniture (they got msg) or they cancelled on purpose, so just return
     }
 
-    const furn_str_id picked_up_furn = here.furn( *selected_tile )->id;
+    const tripoint_bub_ms tile_bub( selected_tile->x, selected_tile->y, selected_tile->z );
+    const furn_str_id picked_up_furn = here.furn( tile_bub )->id;
 
     const Character &you = get_player_character();
     // FURNITURE_LIFT_ASSIST gives 5 bonus strength for the lift check
@@ -1465,7 +1468,7 @@ static void pickup_furniture_for_carry( map &here, vehicle_part &part )
         return;
     }
 
-    part.load_furniture( here, *selected_tile );
+    part.load_furniture( here, tile_bub );
 }
 
 void ccb::domains::vehicles::interaction::use_tiedown_furniture( vehicle &veh_self,  int part, map *here, const tripoint_bub_ms & )
@@ -2205,14 +2208,12 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
             veh_self.smart_controller_cfg = smart_controller_config();
             }
 
-            smart_controller_settings cfg_view = smart_controller_settings(
+            ccb::sim::prompts::run_smart_controller_ui(
                 veh_self.has_enabled_smart_controller,
-                veh_self.smart_controller_cfg -> battery_lo,
-                veh_self.smart_controller_cfg -> battery_hi );
-            smart_controller_ui( cfg_view ).control();
-for( const vpart_reference &vp : veh_self.get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
-            {
-                vp.part().enabled = cfg_view.enabled;
+                veh_self.smart_controller_cfg->battery_lo,
+                veh_self.smart_controller_cfg->battery_hi );
+            for( const vpart_reference &vp : veh_self.get_avail_parts( "SMART_ENGINE_CONTROLLER" ) ) {
+                vp.part().enabled = veh_self.has_enabled_smart_controller;
             }
         } );
     }

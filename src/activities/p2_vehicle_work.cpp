@@ -25,7 +25,7 @@
 #include "skill.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
-#include "veh_shape.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "veh_type.h"
 #include "veh_utils.h"
 #include "vpart_range.h"
@@ -367,11 +367,12 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                 }
             } else {
                 if( vp_new.info().variants.size() > 1 ) {
-                    veh_shape( here, veh ).change_part_shape( vpart_reference( veh, partnum ) );
+                    ccb::sim::prompts::change_vehicle_part_shape( here, veh, partnum );
                 }
                 if( vpinfo.has_flag( VPFLAG_CONE_LIGHT ) || vpinfo.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
                     vpinfo.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
-                    orient_part( here, &veh, vpinfo, partnum, q );
+                    ccb::sim::prompts::orient_vehicle_part(
+                        here, &veh, vpinfo, partnum, ccb::protocol::world_coord{ q.x(), q.y(), 0 } );
                 }
             }
 

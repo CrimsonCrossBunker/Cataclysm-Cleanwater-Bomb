@@ -70,6 +70,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const faction_id faction_your_followers( "your_followers" );
 
@@ -400,7 +401,8 @@ construction_id blueprint_options::get_final_construction(
 
 blueprint_options::query_con_result blueprint_options::query_con()
 {
-    construction_id con_index = construction_menu( true );
+    const std::optional<std::string> con_str = ccb::sim::prompts::construction_menu_ui( true );
+    construction_id con_index = con_str ? construction_str_id( *con_str ).id() : construction_id( -1 );
     if( con_index.is_valid() ) {
         const std::vector<construction> &list_constructions = get_constructions();
         std::set<construction_id> skip_index;
@@ -768,7 +770,7 @@ void unload_options::deserialize( const JsonObject &jo_zone )
 
 study_zone_options::query_study_result study_zone_options::query_study_skills()
 {
-    study_zone_ui_result result = query_study_zone_skills( *this );
+    study_zone_ui_result result = ccb::sim::prompts::query_study_zone_skills_ui( *this );
     switch( result ) {
         case study_zone_ui_result::canceled:
             return query_study_result::canceled;

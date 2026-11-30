@@ -120,6 +120,7 @@
 #include "mp_melee.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 enum class direction : unsigned int;
 
@@ -216,7 +217,7 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
                 uistate.overmap_visible_weather = false;
             }
             if( you_know_where_you_are() ) {
-                ui::omap::display();
+                ccb::sim::prompts::omap_display();
             } else {
                 add_msg( m_info, _( "You have no idea where you are." ) );
             }
@@ -224,7 +225,7 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
 
         case ACTION_SKY:
             if( here.is_outside( player_character.pos_bub() ) ) {
-                ui::omap::display_visible_weather();
+                ccb::sim::prompts::omap_display_visible_weather();
             } else {
                 add_msg( m_info, _( "You can't see the sky from here." ) );
             }

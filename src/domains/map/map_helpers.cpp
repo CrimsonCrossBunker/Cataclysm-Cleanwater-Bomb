@@ -3,6 +3,7 @@
 #include "output.h"
 #include "profile.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const trap_str_id tr_unfinished_construction( "tr_unfinished_construction" );
 
@@ -136,8 +137,10 @@ void memorize_vpart_at( map &here, avatar &you, const tripoint_bub_ms &p,
         return;
     }
     const vehicle &veh = ovp->vehicle();
-    const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile( veh,  ovp->mount_pos3() );
-    if( vd.id.is_null() ) {
+    const tripoint_rel_ms mpos = ovp->mount_pos3();
+    const ccb::sim::prompts::VehicleTileDecorationInfo vd =
+        ccb::sim::prompts::query_vehicle_tile_decoration( veh, { mpos.x(), mpos.y(), mpos.z() } );
+    if( !vd.has_part ) {
         return;
     }
     const int subtile = vd.is_open ? open_ : vd.is_broken ? broken : 0;
@@ -146,7 +149,7 @@ void memorize_vpart_at( map &here, avatar &you, const tripoint_bub_ms &p,
         && !( you.get_grab_type() == object_type::VEHICLE
               && veh.get_points().count( ( you.pos_abs() + you.body_state().grab_point ) ) )
         && ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ) {
-        you.memorize_decoration( here.get_abs( p ), vd.get_tileset_id(), subtile, rotation );
+        you.memorize_decoration( here.get_abs( p ), vd.tileset_id, subtile, rotation );
     }
 }
 

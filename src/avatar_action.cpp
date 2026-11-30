@@ -107,6 +107,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const efftype_id effect_amigara( "amigara" );
 static const efftype_id effect_berserk( "berserk" );
@@ -554,9 +555,14 @@ void avatar_action::active_technique( avatar &you, map &m )
         const auto eligible_position = [&you, &technique]( const tripoint_bub_ms & position ) {
             return ccb::domains::character::can_use_active_technique_at( you,  position, technique );
         };
-        const std::optional<tripoint_bub_ms> position = choose_adjacent_highlight(
+        const std::optional<ccb::protocol::world_coord> pos_wc =
+            ccb::sim::prompts::choose_adjacent_highlight_pred(
                 m, _( "Use the technique where?" ), _( "No eligible position is adjacent." ),
-                eligible_position, false, false );
+                [&eligible_position]( const ccb::protocol::world_coord c ) { return eligible_position( tripoint_bub_ms( c.x, c.y, c.z ) ); },
+                false, false );
+        const std::optional<tripoint_bub_ms> position = pos_wc
+            ? std::optional<tripoint_bub_ms>( tripoint_bub_ms( pos_wc->x, pos_wc->y, pos_wc->z ) )
+            : std::nullopt;
         if( position && eligible_position( *position ) &&
             ccb::domains::character::try_break_relax_gas( you,  _( "Your willpower asserts itself, and so do you!" ),
                                      _( "You're too pacified to strike anything." ) ) &&
@@ -591,10 +597,12 @@ void avatar_action::active_technique( avatar &you, map &m )
         if( !trajectory.empty() ) {
             target_pos = trajectory.back();
         }
-    } else {
-        target_pos = choose_adjacent_highlight(
-                         m, _( "Use the technique on whom?" ), _( "No eligible creature is adjacent." ),
-                         eligible_target, false, false );
+    } else if( const std::optional<ccb::protocol::world_coord> wc =
+                   ccb::sim::prompts::choose_adjacent_highlight_pred(
+                       m, _( "Use the technique on whom?" ), _( "No eligible creature is adjacent." ),
+                       [&eligible_target]( const ccb::protocol::world_coord c ) { return eligible_target( tripoint_bub_ms( c.x, c.y, c.z ) ); },
+                       false, false ) ) {
+        target_pos = tripoint_bub_ms( wc->x, wc->y, wc->z );
     }
     if( !target_pos || !eligible_target( *target_pos ) ) {
         return;

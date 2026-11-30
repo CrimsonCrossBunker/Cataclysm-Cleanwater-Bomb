@@ -118,6 +118,7 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const proficiency_id proficiency_prof_traps( "prof_traps" );
 static const proficiency_id proficiency_prof_trapsetting( "prof_trapsetting" );
@@ -247,13 +248,12 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    const std::optional<tripoint_bub_ms> pos_ = choose_adjacent( string_format(
-            _( "Place %s where?" ),
-            it.tname() ) );
+    const std::optional<ccb::protocol::world_coord> pos_ =
+        ccb::sim::prompts::choose_adjacent_tile( string_format( _( "Place %s where?" ), it.tname() ) );
     if( !pos_ ) {
         return std::nullopt;
     }
-    tripoint_bub_ms pos = *pos_;
+    tripoint_bub_ms pos( pos_->x, pos_->y, pos_->z );
 
     if( !is_allowed( *p, pos, it.tname() ) ) {
         return std::nullopt;
@@ -352,12 +352,13 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    const std::optional<tripoint_rel_ms> dir = choose_direction( string_format(
+    const std::optional<ccb::protocol::world_coord> dir =
+        ccb::sim::prompts::choose_direction_delta( string_format(
             _( "Put up the %s where (%dx%d clear area)?" ), it.tname(), diam, diam ) );
     if( !dir ) {
         return std::nullopt;
     }
-    const tripoint_rel_ms direction = *dir;
+    const tripoint_rel_ms direction( dir->x, dir->y, dir->z );
 
     // We place the center of the structure (radius + 1)
     // spaces away from the player.

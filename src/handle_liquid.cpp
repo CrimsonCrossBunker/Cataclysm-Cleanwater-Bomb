@@ -45,7 +45,7 @@
 #include "translations.h"
 #include "type_id.h"
 #include "units.h"
-#include "legacy_frontends/menus/veh_interact.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "vehicle.h"
 #include "vehicle_selector.h"
 #include "vpart_position.h"
@@ -403,11 +403,12 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
 
         const std::string liqstr = string_format( _( "Pour %s where?" ), liquid_name );
 
-        const std::optional<tripoint_bub_ms> target_pos_ = choose_adjacent( liqstr );
+        const std::optional<ccb::protocol::world_coord> target_pos_ =
+            ccb::sim::prompts::choose_adjacent_tile( liqstr );
         if( !target_pos_ ) {
             return;
         }
-        target.pos = *target_pos_;
+        target.pos = tripoint_bub_ms( target_pos_->x, target_pos_->y, target_pos_->z );
 
         if( source_pos != nullptr && *source_pos == target.pos ) {
             add_msg( m_info, _( "That's where you took it from!" ) );
@@ -491,7 +492,10 @@ static bool prepare_liquid_transfer( Character &who, item &liquid, liquid_dest_o
         const std::string title = string_format( _( "Select target tank for <color_%s>%.1fL %s</color>" ),
             get_all_colors().get_name( liquid.color() ),
             round_up( to_liter( liquid.charges * stack ), 1 ), liquid.tname() );
-        tank = veh_interact::select_part( get_map(), *target.veh, accepts, title );
+        if( const std::optional<int> idx = ccb::sim::prompts::select_vehicle_part_index(
+                get_map(), *target.veh, accepts, title ) ) {
+            tank = vpart_reference( *target.veh, static_cast<size_t>( *idx ) );
+        }
         if( !tank ) {
             return false;
         }

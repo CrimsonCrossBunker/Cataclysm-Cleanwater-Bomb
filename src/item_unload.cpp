@@ -10,7 +10,7 @@
 #include "avatar.h"
 #include "cata_scope_helpers.h"
 #include "rng.h"
-#include "legacy_frontends/menus/veh_interact.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "vpart_position.h"
 #include "flag.h"
 #include "game_constants.h"
@@ -219,19 +219,21 @@ unload_liquid_choice query_liquid_destination( const item &liquid, const item *t
     choice.source = identity;
     choice.kind = selected.dest_opt;
     choice.container = capture_item_source( get_avatar(), selected.item_loc );
+    map &here = get_map();
     if( selected.dest_opt == LD_VEH && selected.veh ) {
-        const auto tank = veh_interact::select_part( get_map(), *selected.veh,
+        const std::optional<int> tank_idx = ccb::sim::prompts::select_vehicle_part_index(
+            here, *selected.veh,
         [&preview, target]( const map &, const vehicle_part & part ) {
             return part.is_tank() && &part.get_base() != target && part.can_reload( preview );
         }, _( "Select target tank" ) );
-        if( tank ) {
+        if( tank_idx ) {
             choice.vehicle = selected.veh->uid().get_value();
-            choice.tank = tank->part().get_base().uid().get_value();
+            choice.tank = selected.veh->part( *tank_idx ).get_base().uid().get_value();
         } else {
             choice.kind = LD_NULL;
         }
     } else if( selected.dest_opt == LD_GROUND || selected.dest_opt == LD_KEG ) {
-        choice.position = get_map().get_abs( selected.pos );
+        choice.position = here.get_abs( selected.pos );
     }
     return choice;
 }

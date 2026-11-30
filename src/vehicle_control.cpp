@@ -61,6 +61,7 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 namespace
 {
@@ -995,7 +996,7 @@ std::optional<vehicle_control_selection> query_vehicle_autopilot( Character &who
                 MAX_VIEW_DISTANCE, who.get_faction()->id ) ) {
         // Preserve the local zone editor. A remote request uses server zones;
         // it must never open the host's editor while processing an action.
-        zone_manager_ui::display_zone_manager();
+        ccb::sim::prompts::display_zone_manager_ui();
         return std::nullopt;
     }
     const std::string action = selected == 0 ? "autopilot_patrol" :

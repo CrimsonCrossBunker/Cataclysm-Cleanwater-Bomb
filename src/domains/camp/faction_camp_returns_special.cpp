@@ -30,6 +30,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const oter_str_id oter_field( "field" );
 static const skill_id skill_combat( "combat" );
@@ -408,11 +409,13 @@ bool basecamp::survey_field_return( const mission_id &miss_id )
     tripoint_abs_omt where( get_player_character().pos_abs_omt() );
 
     while( true ) {
-        where = ui::omap::choose_point( string_format(
-                                            _( "Select a tile up to %d tiles away." ), 1 ) );
-        if( where.is_invalid() ) {
+        const std::optional<ccb::protocol::world_coord> where_wc =
+            ccb::sim::prompts::omap_choose_point(
+                string_format( _( "Select a tile up to %d tiles away." ), 1 ), false, INT_MAX );
+        if( !where_wc ) {
             return false;
         }
+        where = tripoint_abs_omt( where_wc->x, where_wc->y, where_wc->z );
 
         int dist = rl_dist( where.xy(), omt_pos.xy() );
         if( dist != 1 ) {
@@ -499,11 +502,13 @@ bool basecamp::survey_return( const mission_id &miss_id )
     tripoint_abs_omt where( get_player_character().pos_abs_omt() );
 
     while( true ) {
-        where = ui::omap::choose_point( string_format(
-                                            _( "Select a tile up to %d tiles away." ), 1 ) );
-        if( where.is_invalid() ) {
+        const std::optional<ccb::protocol::world_coord> where_wc =
+            ccb::sim::prompts::omap_choose_point(
+                string_format( _( "Select a tile up to %d tiles away." ), 1 ), false, INT_MAX );
+        if( !where_wc ) {
             return false;
         }
+        where = tripoint_abs_omt( where_wc->x, where_wc->y, where_wc->z );
 
         int dist = rl_dist( where.xy(), omt_pos.xy() );
         if( dist != 1 ) {

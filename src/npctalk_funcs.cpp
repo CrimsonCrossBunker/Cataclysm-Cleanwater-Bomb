@@ -4,7 +4,8 @@
 
 #include "sim/prompts/dialogue_prompt_port.h"
 #include "sim/prompts/prompt_port_registry.h"
-#include "legacy_frontends/menus/veh_interact.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/vehicles/vehicle_work_types.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
@@ -285,33 +286,35 @@ void talk_function::select_vehicle_part_service( npc &p )
             available_base_items.insert( location->typeId() );
         }
     }
-    if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
-        return;
+    std::vector<std::string> base_item_ids;
+    base_item_ids.reserve( available_base_items.size() );
+    for( const itype_id &id : available_base_items ) {
+        base_item_ids.push_back( id.str() );
     }
-    const std::optional<veh_interact::service_selection> selection =
-        veh_interact::select_service_action_at_grid( here, *veh, available_base_items,
+    vehicle_service_selection selection;
+    if( !ccb::sim::prompts::select_vehicle_service_action(
+            here, *veh, base_item_ids,
     []( const map &, const vehicle_part & part ) {
         return vehicle_part_repair_is_selectable( part );
-    } );
-    if( !selection ) {
+    }, selection ) ) {
         return;
     }
 
     const std::string vehicle_snapshot = vehicle_service_state_snapshot( *veh );
-    if( selection->action == veh_interact::service_action::repair ) {
+    if( selection.action == vehicle_service_action::repair ) {
         execute_vehicle_part_repair_service(
-            here, p, player_character, *veh, vehicle_snapshot, selection->part_index );
+            here, p, player_character, *veh, vehicle_snapshot, selection.part_index );
         return;
     }
-    if( selection->action == veh_interact::service_action::remove ) {
+    if( selection.action == vehicle_service_action::remove ) {
         execute_vehicle_part_remove_service(
-            here, p, player_character, *veh, vehicle_snapshot, selection->part_index );
+            here, p, player_character, *veh, vehicle_snapshot, selection.part_index );
         return;
     }
-    const bool batch = selection->action == veh_interact::service_action::install_batch;
+    const bool batch = selection.action == vehicle_service_action::install_batch;
     execute_vehicle_part_install_service(
-        here, p, player_character, *veh, vehicle_snapshot, trade_items, selection->part_id, batch,
-        selection->mount, selection->mounts, selection->mount_level );
+        here, p, player_character, *veh, vehicle_snapshot, trade_items, selection.part_id, batch,
+        selection.mount, selection.mounts, selection.mount_level );
 }
 
 void talk_function::goto_location( npc &p )

@@ -60,6 +60,7 @@
 #include "translations.h"
 #include "vehicle.h"
 #include "worldfactory.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 enum class ot_match_type : int;
 
@@ -2232,10 +2233,9 @@ std::string overmapbuffer::get_description_at( const tripoint_abs_sm &where, boo
     nc_color ter_color = oter->get_color( vision );
     std::string ter_name = colorize( oter->get_name( vision ), ter_color );
     if( oter->blends_adjacent( vision ) ) {
-        oter_vision::blended_omt blended = oter_vision::get_blended_omt_info(
-                                               project_to<coords::omt>( where ), vision );
-        ter_color = blended.color;
-        ter_name = colorize( blended.name, ter_color );
+        const tripoint_abs_omt omt_pos = project_to<coords::omt>( where );
+        ter_name = ccb::sim::prompts::query_blended_omt_colorized_name(
+                       { omt_pos.x(), omt_pos.y(), omt_pos.z() }, vision );
     }
 
     if( where.z() != 0 ) {

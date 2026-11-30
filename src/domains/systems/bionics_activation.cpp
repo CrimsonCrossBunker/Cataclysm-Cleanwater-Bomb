@@ -101,6 +101,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const bionic_id bio_blood_anal( "bio_blood_anal" );
 static const bionic_id bio_cqb( "bio_cqb" );
@@ -495,9 +496,13 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         add_msg_activate();
         add_msg_if_player( m_info, _( "You can now run faster, assisted by joint servomotors." ) );
     } else if( bio.id == bio_lighter ) {
-        const std::optional<tripoint_bub_ms> pnt = choices ?
-            std::make_optional( here.get_bub( *choices->target ) ) :
-            choose_adjacent( _( "Start a fire where?" ) );
+        std::optional<tripoint_bub_ms> pnt;
+        if( choices ) {
+            pnt = here.get_bub( *choices->target );
+        } else if( const std::optional<ccb::protocol::world_coord> wc =
+                       ccb::sim::prompts::choose_adjacent_tile( _( "Start a fire where?" ) ) ) {
+            pnt = tripoint_bub_ms( wc->x, wc->y, wc->z );
+        }
         if( pnt && ccb::domains::maps::is_flammable( here,  *pnt ) && !here.get_field( *pnt, fd_fire ) ) {
             add_msg_activate();
             here.add_field( *pnt, fd_fire, 1, 0_turns, true, effect_source( this ) );
@@ -524,9 +529,14 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             set_rad( 0 );
         }
     } else if( bio.id == bio_emp ) {
-        if( const std::optional<tripoint_bub_ms> pnt = choices ?
-            std::make_optional( here.get_bub( *choices->target ) ) :
-            choose_adjacent( _( "Create an EMP where?" ) ) ) {
+        std::optional<tripoint_bub_ms> pnt;
+        if( choices ) {
+            pnt = here.get_bub( *choices->target );
+        } else if( const std::optional<ccb::protocol::world_coord> wc =
+                       ccb::sim::prompts::choose_adjacent_tile( _( "Create an EMP where?" ) ) ) {
+            pnt = tripoint_bub_ms( wc->x, wc->y, wc->z );
+        }
+        if( pnt ) {
             add_msg_activate();
             explosion_handler::emp_blast( *pnt );
             if( !lifetime ) {

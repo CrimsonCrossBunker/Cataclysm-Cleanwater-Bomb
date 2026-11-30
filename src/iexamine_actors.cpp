@@ -60,7 +60,7 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
-#include "legacy_frontends/menus/veh_interact.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "veh_type.h"
 #include "vpart_position.h"
 #include "domains/character/char_movement_ops.h"
@@ -116,8 +116,8 @@ void appliance_convert_examine_actor::call( Character &you, const tripoint_bub_m
     const vpart_id part = vpart_appliance_from_item( appliance_item );
     if( part.is_valid() && part->has_flag( "HALF_CIRCLE_LIGHT" ) ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
-        choice.direction = units::to_degrees( query_vehicle_part_direction( here, examp, part.obj(),
-            0_degrees ) );
+        choice.direction = ccb::sim::prompts::query_vehicle_part_direction_at_pos_deg(
+                               here, { examp.x(), examp.y(), examp.z() }, part.obj(), 0.0 );
     }
     if( still_there() && ( !you.capabilities().requires_prompts || !cata_mp::client_appliance_conversion( choice ) ) ) {
         execute( you, here, choice );
@@ -499,11 +499,13 @@ void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) 
 
     const int aim_range = range / 24;
     const tripoint_abs_omt pos_omt = project_to<coords::omt>( here.get_abs( examp ) );
-    tripoint_abs_omt target = ui::omap::choose_point( "Pick a target.", pos_omt, false, aim_range );
-
-    if( target == tripoint_abs_omt::invalid ) {
+    const std::optional<ccb::protocol::world_coord> target_wc =
+        ccb::sim::prompts::omap_choose_point_from(
+            "Pick a target.", { pos_omt.x(), pos_omt.y(), pos_omt.z() }, false, aim_range );
+    if( !target_wc ) {
         return;
     }
+    const tripoint_abs_omt target( target_wc->x, target_wc->y, target_wc->z );
 
     if( rl_dist( you.pos_abs_omt(), target ) <=
         std::ceil( static_cast<float>( MAX_VIEW_DISTANCE ) / ( 2 * SEEX ) ) ) {

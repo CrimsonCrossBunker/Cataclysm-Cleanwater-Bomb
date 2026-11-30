@@ -27,6 +27,7 @@
 #include "translations.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 bool bionic_requires_adjacent_target( const bionic_id &id )
 {
@@ -172,9 +173,12 @@ std::optional<bionic_activation_choices> query_bionic_activation_choices(
                         query_adjacent_tool_target( adjacent_tool_action::lockpick, who, get_map(),
                                 null_item_reference() ) :
     [&]() -> std::optional<tripoint_abs_ms> {
-        const auto selected = choose_adjacent( who.pos_bub(), type == bionic_id( "bio_lighter" ) ?
-                                               _( "Start a fire where?" ) : _( "Create an EMP where?" ) );
-        return selected ? std::make_optional( get_map().get_abs( *selected ) ) : std::nullopt;
+        const tripoint_bub_ms origin = who.pos_bub();
+        const std::optional<ccb::protocol::world_coord> selected =
+            ccb::sim::prompts::choose_adjacent_tile_from(
+                { origin.x(), origin.y(), origin.z() },
+                type == bionic_id( "bio_lighter" ) ? _( "Start a fire where?" ) : _( "Create an EMP where?" ) );
+        return selected ? std::make_optional( get_map().get_abs( tripoint_bub_ms( selected->x, selected->y, selected->z ) ) ) : std::nullopt;
     }();
     return target ? std::make_optional( bionic_activation_choices{ target } ) : std::nullopt;
 }

@@ -145,6 +145,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_docile( "docile" );
@@ -386,11 +387,12 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
             return std::nullopt;
         } else {
             const std::string query = string_format( _( "Place the %s where?" ), contained_name );
-            const std::optional<tripoint_bub_ms> pos_ = choose_adjacent( query );
+            const std::optional<ccb::protocol::world_coord> pos_ =
+                ccb::sim::prompts::choose_adjacent_tile( query );
             if( !pos_ ) {
                 return std::nullopt;
             }
-            if( ccb::domains::items::release_monster( *(it),  *pos_ ) ) {
+            if( ccb::domains::items::release_monster( *(it), tripoint_bub_ms( pos_->x, pos_->y, pos_->z ) ) ) {
                 p->add_msg_if_player( _( "You release the %s." ), contained_name );
                 p->invalidate_weight_carried_cache();
                 return 0;
@@ -416,13 +418,16 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
         };
         const std::string query = string_format( _( "Grab which creature to place in the %s?" ),
             it->tname() );
-        const std::optional<tripoint_bub_ms> target_ = choose_adjacent_highlight( here, query,
-            _( "There is no creature nearby you can capture." ), adjacent_capturable, false );
+        const std::optional<ccb::protocol::world_coord> target_ =
+            ccb::sim::prompts::choose_adjacent_highlight_pred( here, query,
+                _( "There is no creature nearby you can capture." ),
+                [&adjacent_capturable]( const ccb::protocol::world_coord c ) { return adjacent_capturable( tripoint_bub_ms( c.x, c.y, c.z ) ); },
+                false );
         if( !target_ ) {
             p->add_msg_if_player( m_info, _( "You can't use a %s there." ), it->tname() );
             return std::nullopt;
         }
-        const tripoint_bub_ms target = *target_;
+        const tripoint_bub_ms target( target_->x, target_->y, target_->z );
 
         // Capture the thing, if it's on the target square.
         if( const monster *const mon_ptr = get_creature_tracker().creature_at<monster>( target ) ) {
