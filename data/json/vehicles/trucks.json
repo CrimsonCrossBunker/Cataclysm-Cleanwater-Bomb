@@ -782,7 +782,7 @@
       {
         "x": 0,
         "y": 0,
-        "parts": [ "hdframe#cross", "seat#windshield_front", "seatbelt", "hdroof", { "part": "tank", "fuel": "diesel" } ]
+        "parts": [ "hdframe#cross", "hdhood#cover", "diesel_engine_v12", "alternator_truck", "battery_car" ]
       },
       {
         "x": 0,
@@ -820,29 +820,35 @@
         "y": 7,
         "parts": [ "frame_narrow#vertical", "windshield#wheel_right", "wheel_mount_medium_steerable", "wheel_wide" ]
       },
-      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "hdhood#nw" ] },
+      { "x": 12, "y": -7, "parts": ["frame_narrow#vertical", "hdhalfboard#nw"] },
       {
         "x": 12,
         "y": -5,
-        "parts": [ "hdframe#horizontal_front", "hdhood#horizontal_front", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_front", "hdhalfboard#horizontal_front", "headlight_reinforced" ]
       },
-      {
-        "x": 12,
-        "y": 0,
-        "parts": [ "hdframe#horizontal_front", "hdhood#horizontal_front", "diesel_engine_v12", "alternator_truck", "battery_car" ]
-      },
+      { "x": 12, "y": 0, "parts": ["hdframe#horizontal_front", "hdhalfboard#horizontal_front"] },
       {
         "x": 12,
         "y": 5,
-        "parts": [ "hdframe#horizontal_front", "hdhood#horizontal_front", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_front", "hdhalfboard#horizontal_front", "headlight_reinforced" ]
       },
-      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "hdhood#ne" ] },
+      { "x": 12, "y": 7, "parts": ["frame_narrow#vertical", "hdhalfboard#ne"] },
       { "x": 18, "y": -5, "parts": [ "hdframe#nw" ] },
       { "x": 18, "y": 0, "parts": [ "hdframe#horizontal_front" ] },
       { "x": 18, "y": 5, "parts": [ "hdframe#ne" ] },
       { "x": -6, "y": -7, "parts": [ "frame_narrow#vertical", "windshield#sw", "muffler" ] },
       { "x": -6, "y": -5, "parts": [ "hdframe#cross", "windshield#horizontal_rear", "roof" ] },
-      { "x": -6, "y": 0, "parts": [ "hdframe#cross", "windshield#horizontal_rear", "roof", "shell_commercial" ] },
+      {
+        "x": -6,
+        "y": 0,
+        "parts": [
+          "hdframe#cross",
+          "windshield#horizontal_rear",
+          "roof",
+          "shell_commercial",
+          { "part": "tank", "fuel": "diesel" }
+        ]
+      },
       { "x": -6, "y": 5, "parts": [ "hdframe#cross", "windshield#horizontal_rear", "roof" ] },
       { "x": -6, "y": 7, "parts": [ "frame_narrow#vertical", "windshield#se", "muffler" ] },
       { "x": -12, "y": -7, "parts": [ "frame_narrow#vertical", "clothboard#nw_edge" ] },
