@@ -293,7 +293,8 @@ class veh_interact
 
         /** Format list of requirements returning true if all are met */
         bool format_reqs( std::string &msg, const requirement_data &reqs,
-                          const std::map<skill_id, int> &skills, time_duration time ) const;
+                          const std::map<skill_id, int> &skills, time_duration time,
+                          bool installing = false ) const;
 
         int part_at( const point_rel_ms &d );
         void move_cursor( map &here, const point_rel_ms &d, int dstart_at = 0 );

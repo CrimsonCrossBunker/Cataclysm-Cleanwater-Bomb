@@ -150,5 +150,245 @@
     "name": "3.5 L V6 Crew Cab Pickup",
     "curb_mass": "2480 kg",
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35_road" } ]
+  },
+  {
+    "id": "car_hatch_i4_20t",
+    "copy-from": "car_hatch",
+    "type": "vehicle",
+    "name": "2.0 L Turbo I4 Hatchback",
+    "curb_mass": "1420 kg",
+    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_20t_road" } ]
+  },
+  {
+    "id": "car_hatch_i4_20td",
+    "copy-from": "car_hatch_diesel",
+    "type": "vehicle",
+    "name": "2.0 L Turbo Diesel I4 Hatchback",
+    "curb_mass": "1460 kg",
+    "replace_parts": [ { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" } ]
+  },
+  {
+    "id": "car_sedan_i4_20t",
+    "copy-from": "car_sedan",
+    "type": "vehicle",
+    "name": "2.0 L Turbo I4 Sedan",
+    "curb_mass": "1550 kg",
+    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_20t_road" } ]
+  },
+  {
+    "id": "car_sedan_i4_23t",
+    "copy-from": "car_sedan",
+    "type": "vehicle",
+    "name": "2.3 L Turbo I4 Sedan",
+    "curb_mass": "1620 kg",
+    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_23t_road" } ]
+  },
+  {
+    "id": "car_sedan_i4_20td",
+    "copy-from": "car_sedan_diesel_i4",
+    "type": "vehicle",
+    "name": "2.0 L Turbo Diesel I4 Sedan",
+    "curb_mass": "1600 kg",
+    "replace_parts": [ { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" } ]
+  },
+  {
+    "id": "car_sedan_i6_30t",
+    "copy-from": "car_sedan_sports_v6",
+    "type": "vehicle",
+    "name": "3.0 L Turbo I6 Sports Sedan",
+    "curb_mass": "1750 kg",
+    "replace_parts": [ { "from": "engine_v6", "to": "engine_i6_30t_road" } ]
+  },
+  {
+    "id": "car_sedan_i6_30td",
+    "copy-from": "car_sedan_diesel_v6",
+    "type": "vehicle",
+    "name": "3.0 L Turbo Diesel I6 Sedan",
+    "curb_mass": "1790 kg",
+    "replace_parts": [ { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" } ]
+  },
+  {
+    "id": "car_sedan_v8_46",
+    "copy-from": "car_sedan_v8",
+    "type": "vehicle",
+    "name": "4.6 L SOHC V8 Sedan",
+    "curb_mass": "1880 kg",
+    "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_46_road" } ]
+  },
+  {
+    "id": "car_sedan_luxury_v8_40tt",
+    "copy-from": "car_sedan_luxury_v6",
+    "type": "vehicle",
+    "name": "4.0 L Twin-Turbo V8 Luxury Sedan",
+    "curb_mass": "2040 kg",
+    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_40tt_road" } ]
+  },
+  {
+    "id": "car_sedan_luxury_i6_30td",
+    "copy-from": "car_town_diesel",
+    "type": "vehicle",
+    "name": "3.0 L Turbo Diesel I6 Luxury Sedan",
+    "curb_mass": "1980 kg",
+    "replace_parts": [ { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" } ]
+  },
+  {
+    "id": "car_coupe_i4_23t",
+    "copy-from": "car_coupe",
+    "type": "vehicle",
+    "name": "2.3 L Turbo I4 Coupe",
+    "curb_mass": "1650 kg",
+    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_23t_road" } ]
+  },
+  {
+    "id": "car_coupe_v8_62_ohv",
+    "copy-from": "car_coupe_muscle",
+    "type": "vehicle",
+    "name": "6.2 L OHV V8 Muscle Coupe",
+    "curb_mass": "1700 kg",
+    "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_62_ohv_road" } ]
+  },
+  {
+    "id": "car_coupe_v8_62sc",
+    "copy-from": "car_coupe_muscle",
+    "type": "vehicle",
+    "name": "6.2 L Supercharged V8 Muscle Coupe",
+    "curb_mass": "1850 kg",
+    "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_62sc_road" } ]
+  },
+  {
+    "id": "car_sports_i6_30t",
+    "copy-from": "car_sports",
+    "type": "vehicle",
+    "name": "3.0 L Turbo I6 Sports Car",
+    "curb_mass": "1530 kg",
+    "replace_parts": [ { "from": "engine_v12", "to": "engine_i6_30t_road" } ]
+  },
+  {
+    "id": "car_sports_v8_62_ohv",
+    "copy-from": "car_sports",
+    "type": "vehicle",
+    "name": "6.2 L OHV V8 Sports Car",
+    "curb_mass": "1550 kg",
+    "replace_parts": [ { "from": "engine_v12", "to": "engine_v8_62_ohv_road" } ]
+  },
+  {
+    "id": "car_sports_v8_62sc",
+    "copy-from": "car_sports",
+    "type": "vehicle",
+    "name": "6.2 L Supercharged V8 Sports Car",
+    "curb_mass": "1650 kg",
+    "replace_parts": [ { "from": "engine_v12", "to": "engine_v8_62sc_road" } ]
+  },
+  {
+    "id": "suv_v6_35tt",
+    "copy-from": "suv",
+    "type": "vehicle",
+    "name": "3.5 L Twin-Turbo V6 SUV",
+    "curb_mass": "2600 kg",
+    "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35tt_road" } ]
+  },
+  {
+    "id": "suv_v8_40tt",
+    "copy-from": "suv",
+    "type": "vehicle",
+    "name": "4.0 L Twin-Turbo V8 SUV",
+    "curb_mass": "2220 kg",
+    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_40tt_road" } ]
+  },
+  {
+    "id": "suv_i6_30td",
+    "copy-from": "4x4_car_diesel",
+    "type": "vehicle",
+    "name": "3.0 L Turbo Diesel I6 SUV",
+    "curb_mass": "2350 kg",
+    "replace_parts": [ { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" } ]
+  },
+  {
+    "id": "suv_v8_62_ohv",
+    "copy-from": "suv",
+    "type": "vehicle",
+    "name": "6.2 L OHV V8 SUV",
+    "curb_mass": "2650 kg",
+    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_62_ohv_road" } ]
+  },
+  {
+    "id": "car_i4_20t",
+    "copy-from": "car",
+    "type": "vehicle",
+    "name": "2.0 L Turbo I4 Station Wagon",
+    "curb_mass": "1640 kg",
+    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_20t_road" } ]
+  },
+  {
+    "id": "car_i4_20td",
+    "copy-from": "car_diesel",
+    "type": "vehicle",
+    "name": "2.0 L Turbo Diesel I4 Station Wagon",
+    "curb_mass": "1690 kg",
+    "replace_parts": [ { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" } ]
+  },
+  {
+    "id": "car_town_v8_46",
+    "copy-from": "car_town",
+    "type": "vehicle",
+    "name": "4.6 L SOHC V8 Town Car",
+    "curb_mass": "1900 kg",
+    "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_46_road" } ]
+  },
+  {
+    "id": "car_shootingbrake_i6_30t",
+    "copy-from": "car_shootingbrake_v8",
+    "type": "vehicle",
+    "name": "3.0 L Turbo I6 Shooting Brake",
+    "curb_mass": "1790 kg",
+    "replace_parts": [ { "from": "engine_v8", "to": "engine_i6_30t_road" } ]
+  },
+  {
+    "id": "car_shootingbrake_v8_40tt",
+    "copy-from": "car_shootingbrake_v8",
+    "type": "vehicle",
+    "name": "4.0 L Twin-Turbo V8 Shooting Brake",
+    "curb_mass": "1980 kg",
+    "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_40tt_road" } ]
+  },
+  {
+    "id": "pickup_v6_35tt",
+    "copy-from": "pickup",
+    "type": "vehicle",
+    "name": "3.5 L Twin-Turbo V6 Pickup",
+    "curb_mass": "2350 kg",
+    "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35tt_road" } ]
+  },
+  {
+    "id": "pickup_v8_62_ohv",
+    "copy-from": "pickup",
+    "type": "vehicle",
+    "name": "6.2 L OHV V8 Pickup",
+    "curb_mass": "2450 kg",
+    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_62_ohv_road" } ]
+  },
+  {
+    "id": "4seat_pickup_v6_35tt",
+    "copy-from": "4seat_pickup",
+    "type": "vehicle",
+    "name": "3.5 L Twin-Turbo V6 Crew Cab Pickup",
+    "curb_mass": "2550 kg",
+    "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35tt_road" } ]
+  },
+  {
+    "id": "4seat_pickup_v8_62_ohv",
+    "copy-from": "4seat_pickup",
+    "type": "vehicle",
+    "name": "6.2 L OHV V8 Crew Cab Pickup",
+    "curb_mass": "2600 kg",
+    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_62_ohv_road" } ]
+  },
+  {
+    "id": "car_super_v12_60",
+    "copy-from": "car_super_v12",
+    "type": "vehicle",
+    "name": "6.0 L High-Revving V12 Supercar",
+    "curb_mass": "1520 kg",
+    "replace_parts": [ { "from": "engine_v12", "to": "engine_v12_60_road" } ]
   }
 ]

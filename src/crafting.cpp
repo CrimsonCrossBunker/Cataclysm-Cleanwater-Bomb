@@ -5047,7 +5047,8 @@ std::optional < item_components > Character::preview_crafting_components(
 }
 
 std::list < item > Character::consume_items( const comp_selection < item_comp > &is, int batch,
-        const std::function < bool( const item & ) > &filter, bool select_ind, bool disable_preference )
+        const std::function < bool( const item & ) > &filter, bool select_ind, bool disable_preference,
+        bool preserve_contents )
 {
     map &m = get_map();
     std::list < item > ret;
@@ -5058,14 +5059,15 @@ std::list < item > Character::consume_items( const comp_selection < item_comp > 
     // populate a grid of spots that can be reached
     const std::vector < tripoint_bub_ms > &reachable_pts = m.reachable_item_points( pos_bub(),
             pickup_range, 1, 100 );
-    return consume_items( m, is, batch, filter, reachable_pts, select_ind, disable_preference );
+    return consume_items( m, is, batch, filter, reachable_pts, select_ind, disable_preference,
+                          preserve_contents );
 }
 
 std::list < item > Character::consume_items( map &m, const comp_selection < item_comp > &is,
         int batch,
         const std::function < bool( const item & ) > &filter,
         const std::vector < tripoint_bub_ms > &reachable_pts,
-        bool select_ind, bool disable_preference )
+        bool select_ind, bool disable_preference, bool preserve_contents )
 {
     // Selection stores itype_id, and consumption re-resolves it. So a free instance
     // could be cleared and a reserved one destroyed in its place.
@@ -5093,6 +5095,12 @@ std::list < item > Character::consume_items( map &m, const comp_selection < item
         return ret;
     }
 
+    const auto prepare_components = [this, preserve_contents]( std::list<item> &components ) {
+        if( !preserve_contents ) {
+            remove_ammo( components, *this );
+        }
+    };
+
     item_comp selected_comp = is.comp;
 
     const bool by_charges = item::count_by_charges( selected_comp.type ) && selected_comp.count > 0;
@@ -5109,7 +5117,7 @@ std::list < item > Character::consume_items( map &m, const comp_selection < item
         } else {
             std::list < item > tmp = m.use_amount( reachable_pts, selected_comp.type, real_count,
                                                    map_preferred_filter, select_ind );
-            remove_ammo( tmp, *this );
+            prepare_components( tmp );
             ret.splice( ret.end(), tmp );
         }
     }
@@ -5124,7 +5132,7 @@ std::list < item > Character::consume_items( map &m, const comp_selection < item
         } else {
             std::list < item > tmp = use_amount( selected_comp.type, real_count, preferred_filter, select_ind );
             real_count -= tmp.size();  // The use_amount operation above doesn't deduct what's been used...
-            remove_ammo( tmp, *this );
+            prepare_components( tmp );
             ret.splice( ret.end(), tmp );
         }
     }
@@ -5138,7 +5146,7 @@ std::list < item > Character::consume_items( map &m, const comp_selection < item
             } else {
                 std::list < item > tmp = m.use_amount( reachable_pts, selected_comp.type, real_count, map_filter,
                                                        select_ind );
-                remove_ammo( tmp, *this );
+                prepare_components( tmp );
                 ret.splice( ret.end(), tmp );
             }
         }
@@ -5150,7 +5158,7 @@ std::list < item > Character::consume_items( map &m, const comp_selection < item
             } else {
                 std::list < item > tmp = use_amount( selected_comp.type, real_count, filter, select_ind );
                 // The use_amount operation above doesn't deduct what's been used, but we're not going to use real_count again.
-                remove_ammo( tmp, *this );
+                prepare_components( tmp );
                 ret.splice( ret.end(), tmp );
             }
         }
@@ -5167,6 +5175,10 @@ std::list < item > Character::consume_items( map &m, const comp_selection < item
                 }
             }
         }
+    }
+    // Installation transfers the item intact, including gunmods and loaded magazines.
+    if( preserve_contents ) {
+        return ret;
     }
     for( item &it : ret ) {
         // leave battery/liquids/gases in their containers, spill out solids
@@ -5186,13 +5198,14 @@ to consume_items */
 std::list < item > Character::consume_items( const std::vector < item_comp > &components, int batch,
         const std::function < bool( const item & ) > &filter,
         const std::function < bool( const itype_id & ) > &select_ind,
-        const bool can_cancel, const bool disable_preference )
+        const bool can_cancel, const bool disable_preference, const bool preserve_contents )
 {
     temp_crafting_inventory map_inv;
     map_inv.form_from_map( pos_bub(), pickup_range, this );
     comp_selection < item_comp > sel = select_item_component( components, batch, map_inv, can_cancel,
                                        filter );
-    return consume_items( sel, batch, filter, select_ind( sel.comp.type ), disable_preference );
+    return consume_items( sel, batch, filter, select_ind( sel.comp.type ), disable_preference,
+                          preserve_contents );
 }
 
 bool Character::consume_software_container( const itype_id &software_id )

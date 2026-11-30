@@ -865,20 +865,30 @@
           { "part": "turret_m134", "ammo": 80, "ammo_types": [ "762_51", "762_51_m993" ], "ammo_qty": [ 0, 500 ] }
         ]
       },
-      {
-        "x": -18,
-        "y": 0,
-        "parts": [ "frame#cross", "engine_turbine_medium", "alternator_car", "plating_military", "hdhood#cover" ]
-      },
+      { "x": -18, "y": 0, "parts": [ "frame#cross", "plating_military" ] },
       {
         "x": -18,
         "y": 6,
-        "parts": [ "frame#nw", { "part": "tank_55gal_drum", "fuel": "jp8" }, "board#vertical_right", "plating_military" ]
+        "parts": [
+          "frame#nw",
+          { "part": "tank_55gal_drum", "fuel": "jp8" },
+          "plating_military",
+          "hdhood#cover",
+          "engine_turbine_medium",
+          "alternator_car"
+        ]
       },
       {
         "x": -18,
         "y": -6,
-        "parts": [ "frame#ne", { "part": "tank_55gal_drum", "fuel": "jp8" }, "board#vertical_left", "plating_military" ]
+        "parts": [
+          "frame#ne",
+          { "part": "tank_55gal_drum", "fuel": "jp8" },
+          "plating_military",
+          "hdhood#cover",
+          "engine_turbine_medium",
+          "alternator_car"
+        ]
       },
       {
         "x": -18,
@@ -901,11 +911,7 @@
         "parts": [ "frame#se", { "part": "tank_55gal_drum", "fuel": "jp8" }, "board#se", "plating_military" ]
       },
       { "x": -24, "y": 6, "parts": [ "frame#vertical", "plating_military", "board#vertical_right" ] },
-      {
-        "x": -24,
-        "y": 0,
-        "parts": [ "frame#vertical", "engine_turbine_medium", "alternator_car", "hdhood#cover", "plating_military" ]
-      },
+      { "x": -24, "y": 0, "parts": [ "frame#vertical", "plating_military" ] },
       { "x": -24, "y": -6, "parts": [ "frame#vertical", "plating_military", "board#vertical_left" ] },
       { "x": -24, "y": -12, "parts": [ "frame#sw", "board#sw", "plating_military" ] },
       { "x": -24, "y": 12, "parts": [ "frame#se", "board#se", "plating_military" ] },
@@ -1011,7 +1017,7 @@
       {
         "x": -18,
         "y": 6,
-        "parts": [ "frame#cross", "engine_turbine_medium", "alternator_car", "plating_military", "hdhood#cover" ]
+        "parts": [ "frame#cross", "plating_military", "hdhood#cover", "engine_turbine_medium", "alternator_car" ]
       },
       {
         "x": -18,
@@ -1021,18 +1027,21 @@
       {
         "x": -18,
         "y": -6,
-        "parts": [ "frame#horizontal", "plating_military", "board#vertical_left", { "part": "tank_55gal_drum", "fuel": "jp8" } ]
+        "parts": [
+          "frame#horizontal",
+          "plating_military",
+          { "part": "tank_55gal_drum", "fuel": "jp8" },
+          "hdhood#cover",
+          "engine_turbine_medium",
+          "alternator_car"
+        ]
       },
       {
         "x": -18,
         "y": -12,
         "parts": [ "frame#sw", { "part": "tank_55gal_drum", "fuel": "jp8" }, "board#sw", "plating_military" ]
       },
-      {
-        "x": -24,
-        "y": 6,
-        "parts": [ "frame#vertical", "engine_turbine_medium", "alternator_car", "hdhood#cover", "plating_military" ]
-      },
+      { "x": -24, "y": 6, "parts": [ "frame#vertical", "plating_military" ] },
       { "x": -24, "y": 0, "parts": [ "frame#vertical", "plating_military", "board#vertical" ] },
       { "x": -24, "y": -6, "parts": [ "frame#sw", "board#sw", "plating_military" ] },
       { "x": -30, "y": 6, "parts": [ "frame#horizontal", "plating_military", "board#horizontal" ] },
@@ -1144,24 +1153,24 @@
           { "part": "turret_m134", "ammo": 80, "ammo_types": [ "762_51", "762_51_m993" ], "ammo_qty": [ 0, 500 ] }
         ]
       },
-      { "x": -18, "y": -6, "parts": [ "frame#ne", "board#vertical", "plating_military" ] },
-      { "x": -18, "y": -12, "parts": [ "frame#horizontal", "plating_military", "board#horizontal" ] },
-      { "x": -18, "y": -18, "parts": [ "frame#sw", "board#sw", "plating_military" ] },
       {
         "x": -18,
-        "y": 0,
-        "parts": [ "frame#cross", "engine_turbine_medium", "alternator_car", "plating_military", "hdhood#cover" ]
+        "y": -6,
+        "parts": [ "frame#ne", "plating_military", "hdhood#cover", "engine_turbine_medium", "alternator_car" ]
       },
-      { "x": -18, "y": 6, "parts": [ "frame#nw", "board#vertical", "plating_military" ] },
+      { "x": -18, "y": -12, "parts": [ "frame#horizontal", "plating_military", "board#horizontal" ] },
+      { "x": -18, "y": -18, "parts": [ "frame#sw", "board#sw", "plating_military" ] },
+      { "x": -18, "y": 0, "parts": [ "frame#cross", "plating_military" ] },
+      {
+        "x": -18,
+        "y": 6,
+        "parts": [ "frame#nw", "plating_military", "hdhood#cover", "engine_turbine_medium", "alternator_car" ]
+      },
       { "x": -18, "y": 12, "parts": [ "frame#horizontal", "plating_military", "board#horizontal" ] },
       { "x": -18, "y": 18, "parts": [ "frame#se", "board#se", "plating_military" ] },
       { "x": -24, "y": -6, "parts": [ "frame#vertical", "plating_military", "board#vertical" ] },
       { "x": -24, "y": -12, "parts": [ "frame#sw", "board#sw", "plating_military" ] },
-      {
-        "x": -24,
-        "y": 0,
-        "parts": [ "frame#vertical", "engine_turbine_medium", "alternator_car", "hdhood#cover", "plating_military" ]
-      },
+      { "x": -24, "y": 0, "parts": [ "frame#vertical", "plating_military" ] },
       { "x": -24, "y": 6, "parts": [ "frame#vertical", "plating_military", "board#vertical" ] },
       { "x": -24, "y": 12, "parts": [ "frame#se", "board#se", "plating_military" ] },
       { "x": -30, "y": -6, "parts": [ "frame#sw", "board#sw", "plating_military" ] },

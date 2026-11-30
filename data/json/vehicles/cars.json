@@ -114,7 +114,7 @@
     "name": "Beetle",
     "grid_scale": 8,
     "curb_mass": "900 kg",
-    "//": "Classic rear-engine Type 1: 820 kg stock reference (https://library2.nics.gov.uk/pdf/drd/2016/0478.pdf, table 8.5), with an allowance for this prototype's generic engine and modern HVAC. Its installed base items already weigh about 879 kg.",
+    "//": "Classic rear-engine Type 1, with a centered air-cooled H4. The 900 kg target allows for this equipped prototype above the 820 kg stock reference in https://library2.nics.gov.uk/pdf/drd/2016/0478.pdf (table 8.5).",
     "blueprint": [
       [ "o+o-" ],
       [ "|=|=" ],
@@ -151,14 +151,21 @@
       { "x": 10, "y": 3, "parts": [ "frame#horizontal_front", "trunk", { "part": "tank", "fuel": "gasoline" } ] },
       { "x": 10, "y": 5, "parts": [ "frame_narrow#vertical", "halfboard#ne", "headlight" ] },
       { "x": -5, "y": -5, "parts": [ "frame_narrow#vertical", "wheel_mount_medium", "wheel" ] },
-      {
-        "x": -5,
-        "y": -3,
-        "parts": [ "frame#horizontal_rear", "hood#horizontal_2_rear", "engine_inline4", "alternator_car", "battery_car" ]
-      },
+      { "x": -5, "y": -3, "parts": [ "frame#horizontal_rear", "halfboard#horizontal_2_rear" ] },
       { "x": -5, "y": 3, "parts": [ "frame#horizontal_rear", "halfboard#horizontal_2_rear" ] },
       { "x": -5, "y": 5, "parts": [ "frame_narrow#vertical", "wheel_mount_medium", "wheel" ] },
-      { "x": -5, "y": 0, "parts": [ "frame_narrow#vertical", "shell_compact" ] },
+      {
+        "x": -5,
+        "y": 0,
+        "parts": [
+          "frame#horizontal_rear",
+          "shell_compact",
+          "hood#horizontal_rear",
+          "engine_h4_16_air_road",
+          "alternator_car",
+          "battery_car"
+        ]
+      },
       { "x": 5, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": 10, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": 14, "y": -3, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
@@ -747,7 +754,7 @@
         "y": 5,
         "parts": [ "frame_narrow#vertical", "halfboard#hatch_wheel_right", "wheel_mount_medium", "wheel" ]
       },
-      { "x": -5, "y": 0, "parts": [ "frame_narrow#vertical" ] },
+      { "x": -5, "y": 0, "parts": [ "frame#horizontal_rear", "hood#horizontal_rear" ] },
       { "x": 5, "y": 0, "parts": [ "frame#horizontal_front", "hood#horizontal_front" ] }
     ],
     "items": [
@@ -764,7 +771,8 @@
     "parts": [
       { "x": 5, "y": -3, "parts": [ "battery_car" ] },
       { "x": -5, "y": -3, "parts": [ { "part": "tank_medium", "fuel": "gasoline" }, "muffler" ] },
-      { "x": 5, "y": 0, "parts": [ "engine_inline4", "alternator_car" ] }
+      { "x": 5, "y": 0, "parts": [] },
+      { "x": -5, "y": 0, "parts": [ "engine_inline4", "alternator_car" ] }
     ]
   },
   {
@@ -779,7 +787,7 @@
       { "x": 5, "y": 3, "parts": [ "engine_electric" ] },
       { "x": -5, "y": -3, "parts": [ { "part": "tank_medium", "fuel": "gasoline" }, "muffler" ] },
       { "x": -5, "y": 3, "parts": [ "medium_storage_battery" ] },
-      { "x": 5, "y": 0, "parts": [ "engine_vtwin", "alternator_truck" ] }
+      { "x": -5, "y": 0, "parts": [ "engine_vtwin", "alternator_truck" ] }
     ]
   },
   {
@@ -792,7 +800,8 @@
     "parts": [
       { "x": -5, "y": -3, "parts": [ "storage_battery" ] },
       { "x": -5, "y": 3, "parts": [ "storage_battery" ] },
-      { "x": 5, "y": 0, "parts": [ "engine_electric" ] }
+      { "x": 5, "y": 0, "parts": [] },
+      { "x": -5, "y": 0, "parts": [ "engine_electric" ] }
     ]
   },
   {
@@ -2249,7 +2258,10 @@
       { "x": 6, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": 12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": 16, "y": -4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
-      { "x": 16, "y": 4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] }
+      { "x": 16, "y": 4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
+      { "x": -8, "y": -4, "parts": [ "xlframe#cross", "xlhood#cover" ] },
+      { "x": -8, "y": 0, "parts": [ "xlframe#cross", "xlhood#cover" ] },
+      { "x": -8, "y": 4, "parts": [ "xlframe#cross", "xlhood#cover" ] }
     ],
     "items": [
       { "x": 0, "y": -4, "chance": 90, "item_groups": [ "car_misc" ] },
@@ -2266,8 +2278,10 @@
     "name": "V12 Super Car",
     "curb_mass": "1520 kg",
     "parts": [
-      { "x": -12, "y": -4, "parts": [ "engine_v12", "alternator_car" ] },
-      { "x": -12, "y": 4, "parts": [ "battery_car", { "part": "tank", "fuel": "gasoline" } ] }
+      { "x": -12, "y": -4, "parts": [] },
+      { "x": -12, "y": 4, "parts": [] },
+      { "x": -8, "y": 0, "parts": [ "engine_v12", "alternator_car" ] },
+      { "x": -8, "y": 4, "parts": [ "battery_car", { "part": "tank", "fuel": "gasoline" } ] }
     ],
     "items": [
       { "x": 0, "y": -4, "chance": 10, "item_groups": [ "snacks_fancy" ] },
@@ -2282,11 +2296,12 @@
     "name": "Electric Super Car",
     "curb_mass": "1790 kg",
     "parts": [
-      { "x": -12, "y": -4, "parts": [ "engine_electric_super" ] },
+      { "x": -12, "y": -4, "parts": [] },
       { "x": 0, "y": -4, "parts": [ "storage_battery" ] },
       { "x": 0, "y": 4, "parts": [ "storage_battery" ] },
       { "x": -6, "y": -4, "parts": [ "storage_battery" ] },
-      { "x": -6, "y": 4, "parts": [ "storage_battery" ] }
+      { "x": -6, "y": 4, "parts": [ "storage_battery" ] },
+      { "x": -12, "y": 0, "parts": [ "engine_electric_super" ] }
     ],
     "items": [
       { "x": 0, "y": -4, "chance": 10, "item_groups": [ "snacks_fancy" ] },
@@ -2359,11 +2374,7 @@
       { "x": 6, "y": 6, "parts": [ "frame_narrow#vertical", "wheel_mount_medium_steerable", "wheel_slick" ] },
       { "x": 12, "y": -6, "parts": [ "frame_narrow#vertical", "xlhood#nw", "headlight" ] },
       { "x": 12, "y": -4, "parts": [ "xlframe#horizontal_front", "xlhood#horizontal_front" ] },
-      {
-        "x": 12,
-        "y": 4,
-        "parts": [ "xlframe#horizontal_front", "engine_electric_enhanced", "xlhood#horizontal_front" ]
-      },
+      { "x": 12, "y": 4, "parts": [ "xlframe#horizontal_front", "xlhood#horizontal_front" ] },
       { "x": 12, "y": 6, "parts": [ "frame_narrow#vertical", "xlhood#ne", "headlight" ] },
       { "x": -6, "y": -6, "parts": [ "frame_narrow#vertical", "xlhalfboard#vertical_left" ] },
       { "x": -6, "y": -4, "parts": [ "xlframe#cross", "storage_battery", "trunk", "roof" ] },
@@ -2381,14 +2392,10 @@
         "y": 6,
         "parts": [ "frame_narrow#vertical", "xlhalfboard#se", "wheel_mount_medium", "wheel_slick" ]
       },
-      { "x": -12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
+      { "x": -12, "y": 0, "parts": [ "xlframe#cross", "xlhood#cover", "engine_electric_enhanced" ] },
       { "x": -6, "y": 0, "parts": [ "frame_narrow#vertical", "shell_aerodynamic" ] },
-      { "x": 6, "y": 0, "parts": [ "frame_narrow#vertical" ] },
-      {
-        "x": 12,
-        "y": 0,
-        "parts": [ "xlframe#horizontal_front", "engine_electric_enhanced", "xlhood#horizontal_front" ]
-      }
+      { "x": 6, "y": 0, "parts": [ "xlframe#cross", "xlhood#cover", "engine_electric_enhanced" ] },
+      { "x": 12, "y": 0, "parts": [ "xlframe#horizontal_front", "xlhood#horizontal_front" ] }
     ],
     "items": [
       { "x": -6, "y": -4, "chance": 8, "items": [ "sm_extinguisher" ] },
@@ -2454,10 +2461,10 @@
         "y": 6,
         "parts": [ "frame_narrow#vertical", "xlhalfboard#se", "wheel_mount_medium", "wheel_slick" ]
       },
-      { "x": -12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
+      { "x": -12, "y": 0, "parts": [ "xlframe#cross", "xlhood#cover", "engine_electric_super" ] },
       { "x": -6, "y": 0, "parts": [ "frame_narrow#vertical", "shell_aerodynamic" ] },
       { "x": 6, "y": 0, "parts": [ "frame_narrow#vertical" ] },
-      { "x": 12, "y": 0, "parts": [ "xlframe#horizontal_front", "engine_electric_super", "xlhood#horizontal_front" ] }
+      { "x": 12, "y": 0, "parts": [ "xlframe#horizontal_front", "xlhood#horizontal_front" ] }
     ],
     "items": [
       { "x": -6, "y": -4, "chance": 8, "items": [ "sm_extinguisher" ] },
@@ -2537,8 +2544,8 @@
       { "x": -18, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -6, "y": 0, "parts": [ "frame_narrow#vertical", "shell_sedan" ] },
-      { "x": 6, "y": 0, "parts": [ "frame_narrow#vertical" ] },
-      { "x": 12, "y": 0, "parts": [ "xlframe#horizontal_front", "engine_electric_large", "xlhood#horizontal_front" ] }
+      { "x": 6, "y": 0, "parts": [ "frame#cross", "xlhood#cover", "engine_electric_large" ] },
+      { "x": 12, "y": 0, "parts": [ "xlframe#horizontal_front", "xlhood#horizontal_front" ] }
     ],
     "items": [ { "x": -12, "y": 4, "chance": 10, "item_groups": [ "spare_tire_kit_small_jack" ] } ]
   },
@@ -2792,8 +2799,8 @@
       { "x": -18, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -6, "y": 0, "parts": [ "frame_narrow#vertical", "shell_aerodynamic" ] },
-      { "x": 6, "y": 0, "parts": [ "frame_narrow#vertical" ] },
-      { "x": 12, "y": 0, "parts": [ "xlframe#horizontal_front", "engine_electric_large", "xlhood#horizontal_front" ] }
+      { "x": 6, "y": 0, "parts": [ "frame#cross", "xlhood#cover", "engine_electric_large" ] },
+      { "x": 12, "y": 0, "parts": [ "xlframe#horizontal_front", "xlhood#horizontal_front" ] }
     ],
     "items": [
       { "x": 0, "y": -4, "chance": 16, "items": [ "cig" ] },
@@ -2923,23 +2930,20 @@
     "curb_mass": "120 kg",
     "blueprint": [ "o>o" ],
     "parts": [
+      { "x": 0, "y": 0, "parts": [ "frame_handle", "seat", "controls", "seatbelt", "controls_electronic" ] },
+      { "x": 4, "y": 0, "parts": [ "xlframe#vertical", "wheel_mount_medium_steerable", "wheel_slick" ] },
+      { "x": -4, "y": 0, "parts": [ "xlframe#vertical", "wheel_mount_medium", "wheel_slick", "muffler" ] },
       {
-        "x": 0,
-        "y": 0,
+        "x": -2,
+        "y": 3,
         "parts": [
-          "frame_handle",
-          "seat",
-          "controls",
-          "seatbelt",
-          "controls_electronic",
+          "xlframe#cross",
           "engine_1cyl",
           "alternator_motorbike",
           "battery_motorbike",
           { "part": "tank_small", "fuel": "gasoline" }
         ]
-      },
-      { "x": 4, "y": 0, "parts": [ "xlframe#vertical", "wheel_mount_medium_steerable", "wheel_slick" ] },
-      { "x": -4, "y": 0, "parts": [ "xlframe#vertical", "wheel_mount_medium", "wheel_slick", "muffler" ] }
+      }
     ]
   }
 ]

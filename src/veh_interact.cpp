@@ -493,9 +493,12 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
         default:
             return std::nullopt;
     }
+    const std::function<bool( const item & )> component_filter =
+        action == VEHICLE_INSTALL || ( action == VEHICLE_REPAIR && part && part->is_broken() ) ?
+        veh_utils::is_installable_component : is_crafting_component;
     if( !debug && ( ( !appliance_removal && !who.meets_skill_requirements( *skills ) ) ||
                     !requirements.can_make_with_inventory( &who, who.crafting_inventory(),
-                            is_crafting_component, 1, craft_flags::none, false ) ||
+                            component_filter, 1, craft_flags::none, false ) ||
                     ( needs_lifting && !vehicle_work_can_lift( who, here, target, info,
                             here.get_bub( selection.position ) ) ) ) ) {
         return std::nullopt;
@@ -922,12 +925,14 @@ void veh_interact::allocate_windows()
 }
 
 bool veh_interact::format_reqs( std::string &msg, const requirement_data &reqs,
-                                const std::map<skill_id, int> &skills, time_duration time ) const
+                                const std::map<skill_id, int> &skills, time_duration time, bool installing ) const
 {
     Character &player_character = get_player_character();
     const temp_crafting_inventory &inv = player_character.crafting_inventory();
     scoped_provider_quality_cache qualities( inv );
-    bool ok = reqs.can_make_with_inventory( &player_character, inv, is_crafting_component, 1,
+    const std::function<bool( const item & )> component_filter = installing ?
+            veh_utils::is_installable_component : is_crafting_component;
+    bool ok = reqs.can_make_with_inventory( &player_character, inv, component_filter, 1,
                                             craft_flags::none, false );
 
     msg += _( "<color_white>Time required:</color>\n" );
@@ -949,7 +954,7 @@ bool veh_interact::format_reqs( std::string &msg, const requirement_data &reqs,
     }
 
     auto comps = reqs.get_folded_components_list( &player_character, getmaxx( w_msg ) - 2, c_white, inv,
-                 is_crafting_component );
+                 component_filter );
     for( const std::string &line : comps ) {
         msg += line + "\n";
     }
@@ -1697,7 +1702,7 @@ bool veh_interact::update_part_requirements( map &here )
     avatar &player_character = get_avatar();
     std::string nmsg;
     bool ok = format_reqs( nmsg, reqs, sel_vpart_info->install_skills,
-                           sel_vpart_info->install_time( player_character ) );
+                           sel_vpart_info->install_time( player_character ), true );
 
     nmsg += _( "<color_white>Additional requirements:</color>\n" );
 
@@ -1993,7 +1998,7 @@ void veh_interact::do_repair( map &here )
             ok = false;
         } else if( pt.is_broken() ) {
             ok = format_reqs( nmsg, vp.install_requirements(), vp.install_skills,
-                              vp.install_time( player_character ) );
+                              vp.install_time( player_character ), true );
 
             if( pt.info().has_flag( "NEEDS_JACKING" ) ) {
 
@@ -3094,7 +3099,7 @@ std::map<const vpart_info *, bool> veh_interact::installation_requirement_availa
     // from one snapshot before walking thousands of items for every part.
     std::set<itype_id> component_types;
     inv.visit_items( [&component_types]( item * it, item * ) {
-        if( is_crafting_component( *it ) ) {
+        if( veh_utils::is_installable_component( *it ) ) {
             component_types.insert( it->typeId() );
         }
         return VisitResponse::NEXT;
@@ -3112,7 +3117,7 @@ std::map<const vpart_info *, bool> veh_interact::installation_requirement_availa
             } );
         } );
         result.emplace( &vpart, possible && requirements.can_make_with_inventory(
-                            &actor, inv, is_crafting_component, 1, craft_flags::none, false ) );
+                            &actor, inv, veh_utils::is_installable_component, 1, craft_flags::none, false ) );
     }
     return result;
 }

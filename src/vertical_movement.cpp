@@ -751,6 +751,8 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
                 }
                 return prompt;
             }
+            prompt.title = _( "You can't go down here!" );
+            return prompt;
         }
         const tripoint_bub_ms vertical( pos.xy(), pos.z() + direction );
         if( !here.inbounds( vertical ) ) {
