@@ -2340,7 +2340,7 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
             const point local = span.at( ( span.low + span.high ) / 2 + exit_side * local_distance );
             if( !in_outer_ring && !span.services ) {
                 if( const std::optional<point> target = rural_ramp_road( local, smeta.a, origin, side,
-                                                       network, water ); target && *target != local ) {
+                                                        network, water ); target && *target != local ) {
                     span.connections.push_back( { local, *target, 2, false, 8 } );
                 }
             }
