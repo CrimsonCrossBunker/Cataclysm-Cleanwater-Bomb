@@ -47,11 +47,11 @@
         "y": 7,
         "parts": [ "frame_narrow#vertical", "windshield#wheel_right", "wheel_mount_medium_steerable", "wheel_wide" ]
       },
-      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "halfboard#nw", "headlight" ] },
-      { "x": 12, "y": -5, "parts": [ "hdframe#horizontal_front", "halfboard#cover_left" ] },
+      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "hood#nw", "headlight" ] },
+      { "x": 12, "y": -5, "parts": [ "hdframe#horizontal_front", "hood#cover_left" ] },
       { "x": 12, "y": 0, "parts": [ "hdframe#cover", "hood#cover", "engine_v6", "alternator_truck", "battery_car" ] },
-      { "x": 12, "y": 5, "parts": [ "hdframe#horizontal_front", "halfboard#cover_right" ] },
-      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "halfboard#ne", "headlight" ] },
+      { "x": 12, "y": 5, "parts": [ "hdframe#horizontal_front", "hood#cover_right" ] },
+      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "hood#ne", "headlight" ] },
       {
         "x": -6,
         "y": -7,
@@ -159,8 +159,8 @@
       { "x": 6, "y": 4, "parts": [ "frame#horizontal_2", "windshield#cover_right" ] },
       { "x": 6, "y": 6, "parts": [ "frame_narrow#vertical", "wheel_mount_medium_steerable", "wheel" ] },
       { "x": 12, "y": -6, "parts": [ "frame_narrow#vertical", "headlight" ] },
-      { "x": 12, "y": -4, "parts": [ "frame#horizontal_front", "halfboard#cover_left", "battery_car" ] },
-      { "x": 12, "y": 4, "parts": [ "frame#horizontal_front", "halfboard#cover_right" ] },
+      { "x": 12, "y": -4, "parts": [ "frame#horizontal_front", "hood#cover_left", "battery_car" ] },
+      { "x": 12, "y": 4, "parts": [ "frame#horizontal_front", "hood#cover_right" ] },
       { "x": 12, "y": 6, "parts": [ "frame_narrow#vertical", "headlight" ] },
       { "x": -6, "y": -6, "parts": [ "frame_narrow#vertical" ] },
       { "x": -6, "y": -4, "parts": [ "frame#cross", "windshield#horizontal_rear", "roof" ] },
@@ -257,8 +257,8 @@
       { "x": 12, "y": 4, "parts": [ "frame#horizontal_2", "windshield#cover_right" ] },
       { "x": 12, "y": 6, "parts": [ "frame_narrow#vertical", "wheel_mount_medium_steerable", "wheel" ] },
       { "x": 18, "y": -6, "parts": [ "frame_narrow#vertical", "headlight" ] },
-      { "x": 18, "y": -4, "parts": [ "frame#horizontal_front", "halfboard#cover_left", "battery_car" ] },
-      { "x": 18, "y": 4, "parts": [ "frame#horizontal_front", "halfboard#cover_right" ] },
+      { "x": 18, "y": -4, "parts": [ "frame#horizontal_front", "hood#cover_left", "battery_car" ] },
+      { "x": 18, "y": 4, "parts": [ "frame#horizontal_front", "hood#cover_right" ] },
       { "x": 18, "y": 6, "parts": [ "frame_narrow#vertical", "headlight" ] },
       { "x": -6, "y": -6, "parts": [ "frame_narrow#vertical" ] },
       { "x": -6, "y": -4, "parts": [ "frame#cross", "windshield#horizontal_rear", "roof" ] },
@@ -361,8 +361,8 @@
       { "x": 12, "y": 4, "parts": [ "frame#horizontal_2", "windshield#cover_right" ] },
       { "x": 12, "y": 6, "parts": [ "frame_narrow#vertical", "wheel_mount_medium_steerable", "wheel" ] },
       { "x": 18, "y": -6, "parts": [ "frame_narrow#vertical", "headlight" ] },
-      { "x": 18, "y": -4, "parts": [ "frame#horizontal_front", "halfboard#cover_left", "battery_car" ] },
-      { "x": 18, "y": 4, "parts": [ "frame#horizontal_front", "halfboard#cover_right" ] },
+      { "x": 18, "y": -4, "parts": [ "frame#horizontal_front", "hood#cover_left", "battery_car" ] },
+      { "x": 18, "y": 4, "parts": [ "frame#horizontal_front", "hood#cover_right" ] },
       { "x": 18, "y": 6, "parts": [ "frame_narrow#vertical", "headlight" ] },
       { "x": -6, "y": -6, "parts": [ "frame_narrow#vertical" ] },
       { "x": -6, "y": -4, "parts": [ "frame#cross", "windshield#horizontal_rear", "roof" ] },
@@ -469,15 +469,15 @@
         "parts": [ "frame_narrow#vertical", "windshield#wheel_right", "wheel_mount_medium_steerable", "wheel_wide" ]
       },
       { "x": 6, "y": 9, "parts": [ "wing_mirror#right" ] },
-      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "halfboard#nw", "headlight" ] },
-      { "x": 12, "y": -5, "parts": [ "hdframe#horizontal_2", "halfboard#cover_left" ] },
+      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "hood#nw", "headlight" ] },
+      { "x": 12, "y": -5, "parts": [ "hdframe#horizontal_2", "hood#cover_left" ] },
       {
         "x": 12,
         "y": 0,
         "parts": [ "hdframe#cover", "hood#horizontal_front", "diesel_engine_v8", "alternator_truck", "battery_car" ]
       },
-      { "x": 12, "y": 5, "parts": [ "hdframe#horizontal_2", "halfboard#cover_right" ] },
-      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "halfboard#ne", "headlight" ] },
+      { "x": 12, "y": 5, "parts": [ "hdframe#horizontal_2", "hood#cover_right" ] },
+      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "hood#ne", "headlight" ] },
       { "x": -6, "y": -7, "parts": [ "frame_narrow#vertical", "board#nw", { "part": "tank", "fuel": "diesel" } ] },
       { "x": -6, "y": -5, "parts": [ "hdframe#cross", "board#horizontal_front", "roof" ] },
       { "x": -6, "y": 0, "parts": [ "hdframe#cross", "door_internal#front", "roof" ] },
@@ -579,15 +579,15 @@
         "parts": [ "frame_narrow#vertical", "windshield#wheel_right", "wheel_mount_medium_steerable", "wheel_wide" ]
       },
       { "x": 6, "y": 9, "parts": [ "wing_mirror#right" ] },
-      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "halfboard#nw", "headlight" ] },
-      { "x": 12, "y": -5, "parts": [ "hdframe#horizontal_2", "halfboard#cover_left" ] },
+      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "hood#nw", "headlight" ] },
+      { "x": 12, "y": -5, "parts": [ "hdframe#horizontal_2", "hood#cover_left" ] },
       {
         "x": 12,
         "y": 0,
         "parts": [ "hdframe#cover", "hood#horizontal_front", "diesel_engine_v8", "alternator_truck", "battery_car" ]
       },
-      { "x": 12, "y": 5, "parts": [ "hdframe#horizontal_2", "halfboard#cover_right" ] },
-      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "halfboard#ne", "headlight" ] },
+      { "x": 12, "y": 5, "parts": [ "hdframe#horizontal_2", "hood#cover_right" ] },
+      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "hood#ne", "headlight" ] },
       { "x": -6, "y": -7, "parts": [ "frame_narrow#vertical", "board#nw", { "part": "tank", "fuel": "diesel" } ] },
       { "x": -6, "y": -5, "parts": [ "hdframe#cross", "board#horizontal_front", "roof" ] },
       { "x": -6, "y": 0, "parts": [ "hdframe#cross", "door_internal#front", "roof" ] },
@@ -820,11 +820,11 @@
         "y": 7,
         "parts": [ "frame_narrow#vertical", "windshield#wheel_right", "wheel_mount_medium_steerable", "wheel_wide" ]
       },
-      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "hdhalfboard#nw" ] },
+      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "hdhood#nw" ] },
       {
         "x": 12,
         "y": -5,
-        "parts": [ "hdframe#horizontal_front", "hdhalfboard#horizontal_front", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_front", "hdhood#horizontal_front", "headlight_reinforced" ]
       },
       {
         "x": 12,
@@ -834,9 +834,9 @@
       {
         "x": 12,
         "y": 5,
-        "parts": [ "hdframe#horizontal_front", "hdhalfboard#horizontal_front", "headlight_reinforced" ]
+        "parts": [ "hdframe#horizontal_front", "hdhood#horizontal_front", "headlight_reinforced" ]
       },
-      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "hdhalfboard#ne" ] },
+      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "hdhood#ne" ] },
       { "x": 18, "y": -5, "parts": [ "hdframe#nw" ] },
       { "x": 18, "y": 0, "parts": [ "hdframe#horizontal_front" ] },
       { "x": 18, "y": 5, "parts": [ "hdframe#ne" ] },
@@ -930,8 +930,8 @@
       { "x": 6, "y": 4, "parts": [ "frame#horizontal_2", "windshield#cover_right" ] },
       { "x": 6, "y": 6, "parts": [ "frame_narrow#vertical", "wheel_mount_medium_steerable", "wheel" ] },
       { "x": 12, "y": -6, "parts": [ "frame_narrow#vertical", "headlight" ] },
-      { "x": 12, "y": -4, "parts": [ "frame#horizontal_front", "halfboard#cover_left", "battery_car" ] },
-      { "x": 12, "y": 4, "parts": [ "frame#horizontal_front", "halfboard#cover_right" ] },
+      { "x": 12, "y": -4, "parts": [ "frame#horizontal_front", "hood#cover_left", "battery_car" ] },
+      { "x": 12, "y": 4, "parts": [ "frame#horizontal_front", "hood#cover_right" ] },
       { "x": 12, "y": 6, "parts": [ "frame_narrow#vertical", "headlight" ] },
       { "x": -6, "y": -6, "parts": [ "frame_narrow#vertical", "board#nw" ] },
       { "x": -6, "y": -4, "parts": [ "frame#cross", "stowboard#horizontal_front", "roof" ] },
@@ -1046,15 +1046,15 @@
         "parts": [ "frame_narrow#vertical", "windshield#wheel_right", "wheel_mount_medium_steerable", "wheel_wide" ]
       },
       { "x": 6, "y": 9, "parts": [ "wing_mirror#right" ] },
-      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "halfboard#nw", "headlight" ] },
-      { "x": 12, "y": -5, "parts": [ "frame#horizontal_front", "halfboard#cover_left" ] },
+      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "hood#nw", "headlight" ] },
+      { "x": 12, "y": -5, "parts": [ "frame#horizontal_front", "hood#cover_left" ] },
       {
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "hood#cover", "engine_v8", "alternator_truck", "battery_car" ]
       },
-      { "x": 12, "y": 5, "parts": [ "frame#horizontal_front", "halfboard#cover_right" ] },
-      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "halfboard#ne", "headlight" ] },
+      { "x": 12, "y": 5, "parts": [ "frame#horizontal_front", "hood#cover_right" ] },
+      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "hood#ne", "headlight" ] },
       { "x": -6, "y": -7, "parts": [ "frame_narrow#vertical", "board#nw", { "part": "tank", "fuel": "gasoline" } ] },
       { "x": -6, "y": -5, "parts": [ "frame#horizontal", "windshield#full_horizontal_front", "light_red" ] },
       {
@@ -1155,15 +1155,15 @@
         "parts": [ "frame_narrow#vertical", "windshield#wheel_right", "wheel_mount_medium_steerable" ]
       },
       { "x": 6, "y": 9, "parts": [ "wing_mirror#right" ] },
-      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "halfboard#nw", "headlight" ] },
-      { "x": 12, "y": -5, "parts": [ "frame#horizontal_front", "halfboard#cover_left" ] },
+      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "hood#nw", "headlight" ] },
+      { "x": 12, "y": -5, "parts": [ "frame#horizontal_front", "hood#cover_left" ] },
       {
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "hood#cover", "engine_v8", "alternator_truck", "battery_car" ]
       },
-      { "x": 12, "y": 5, "parts": [ "frame#horizontal_front", "halfboard#cover_right" ] },
-      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "halfboard#ne", "headlight" ] },
+      { "x": 12, "y": 5, "parts": [ "frame#horizontal_front", "hood#cover_right" ] },
+      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "hood#ne", "headlight" ] },
       { "x": -6, "y": -7, "parts": [ "frame_narrow#vertical", "board#nw", { "part": "tank", "fuel": "gasoline" } ] },
       { "x": -6, "y": -5, "parts": [ "frame#horizontal", "windshield#full_horizontal_front", "light_red" ] },
       {

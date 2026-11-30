@@ -29,6 +29,7 @@
 #include "character_action_guard.h"
 #include "cata_scope_helpers.h"
 #include "game.h"
+#include "gates.h"
 #include "game_constants.h"
 #include "flag.h"
 #include "item.h"
@@ -126,6 +127,25 @@ bool valid_vehicle_management( Character &who, map &here, vehicle &target,
         return false;
     }
     const vehicle_part &selected = target.part( part );
+    if( choice.operation == "open_hood" || choice.operation == "close_hood" ) {
+        const bool opening = choice.operation == "open_hood";
+        const point size = target.effective_sub_size( selected );
+        const int reach = 1 + ( target.is_subtile() ?
+                                ( std::max( size.x, size.y ) + 15 ) / 16 : 0 );
+        if( opening ) {
+            for( const std::vector<int> &panels : target.find_lines_of_parts( part, "OPENABLE" ) ) {
+                for( const int panel : panels ) {
+                    if( target.part( panel ).locked && target.part_has_lock( panel ) ) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return selected.info().has_flag( "ENGINE_HOOD" ) && selected.is_available() &&
+               selected.open != opening &&
+               rl_dist( who.pos_abs(), position ) <= reach &&
+               ( !opening || !selected.locked || !target.part_has_lock( part ) );
+    }
     if( choice.operation == "relabel" ) {
         return valid_vehicle_text( choice.text );
     }
@@ -185,6 +205,24 @@ bool execute_vehicle_management( Character &who, map &here, vehicle &target,
         return false;
     }
     vehicle_part &selected = target.part( current_part );
+    if( choice.operation == "open_hood" || choice.operation == "close_hood" ) {
+        if( !valid_vehicle_management( who, here, target, request.position, choice, current_part ) ) {
+            return false;
+        }
+        const bool opening = choice.operation == "open_hood";
+        if( opening ) {
+            target.open( here, current_part );
+        } else {
+            if( !target.can_close( current_part, who ) ) {
+                return false;
+            }
+            target.close( here, current_part );
+        }
+        if( actor && context ) {
+            who.mod_moves( -doors::opening_moves() );
+        }
+        return true;
+    }
     if( choice.operation == "relabel" ) {
         vpart_position( target, current_part ).set_label( choice.text );
     } else if( choice.operation == "crew" ) {
@@ -821,6 +859,44 @@ std::optional<vehicle_control_selection> query_vehicle_control( Character &who, 
         }
     }
     return selection;
+}
+
+std::optional<vehicle_control_selection> query_vehicle_hood( Character &who, map &here,
+        vehicle &target, int part_index )
+{
+    if( part_index < 0 || part_index >= target.part_count() ) {
+        return std::nullopt;
+    }
+    const vehicle_part &hood = target.part( part_index );
+    auto request = query_vehicle_control( who, here, target, target.abs_part_pos( hood ),
+                                          "management" );
+    if( !request ) {
+        return std::nullopt;
+    }
+    vehicle_management_selection choice;
+    choice.operation = hood.open ? "close_hood" : "open_hood";
+    choice.origin = who.pos_abs();
+    choice.owner = target.get_owner();
+    choice.part_id = hood.get_base().uid().get_value();
+    if( !valid_vehicle_management( who, here, target, request->position, choice, part_index ) ) {
+        return std::nullopt;
+    }
+    const character_action_guard actor( who );
+    const auto context = here.get_context_reference();
+    const auto vehicle_ref = target.get_safe_reference();
+    if( target.has_owner() && !target.is_owned_by( who ) ) {
+        request->allow_theft = who.query_yn(
+                                   _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                                   target.get_owner_name() );
+        if( !request->allow_theft ) {
+            return std::nullopt;
+        }
+    }
+    if( !actor || !context || !vehicle_ref || who.pos_abs() != choice.origin ) {
+        return std::nullopt;
+    }
+    request->management = std::move( choice );
+    return request;
 }
 
 std::optional<vehicle_control_selection> query_vehicle_engines( Character &who, map &here,

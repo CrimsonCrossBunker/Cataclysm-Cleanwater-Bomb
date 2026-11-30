@@ -103,6 +103,8 @@ std::optional<vehicle_control_selection> query_vehicle_control( Character &who, 
         const item_location *remote_source = nullptr );
 std::optional<vehicle_control_selection> query_vehicle_engines( Character &who, map &here,
         vehicle &target, const tripoint_abs_ms &position, const item_location *remote_source = nullptr );
+std::optional<vehicle_control_selection> query_vehicle_hood( Character &who, map &here,
+        vehicle &target, int part_index );
 std::optional<vehicle_control_selection> query_vehicle_autopilot( Character &who, map &here,
         vehicle &target, const tripoint_abs_ms &position, const item_location *remote_source = nullptr );
 std::optional<vehicle_control_selection> query_vehicle_electronics( Character &who, map &here,

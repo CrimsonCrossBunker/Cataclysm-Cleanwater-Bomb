@@ -44,15 +44,15 @@
         "y": 7,
         "parts": [ "frame_narrow#vertical", "windshield#right", "wheel_mount_medium_steerable", "wheel_wide" ]
       },
-      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "halfboard#nw", "metal_boat_hull" ] },
-      { "x": 12, "y": -5, "parts": [ "frame#horizontal", "halfboard#horizontal", "headlight", "metal_boat_hull" ] },
+      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "hood#nw", "metal_boat_hull" ] },
+      { "x": 12, "y": -5, "parts": [ "frame#horizontal", "hood#horizontal", "headlight", "metal_boat_hull" ] },
       {
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal", "hood#cover", "metal_boat_hull", "engine_v6", "alternator_truck", "battery_car" ]
       },
-      { "x": 12, "y": 5, "parts": [ "frame#horizontal", "halfboard#horizontal", "headlight", "metal_boat_hull" ] },
-      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "halfboard#ne", "metal_boat_hull" ] },
+      { "x": 12, "y": 5, "parts": [ "frame#horizontal", "hood#horizontal", "headlight", "metal_boat_hull" ] },
+      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "hood#ne", "metal_boat_hull" ] },
       {
         "x": -6,
         "y": -7,

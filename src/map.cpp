@@ -1278,6 +1278,11 @@ void map::on_vehicle_moved( const int smz )
 
 void map::on_vehicle_opening_changed( vehicle &veh, const tripoint_abs_ms &part )
 {
+    for( const tripoint_abs_ms &position : veh.get_points() ) {
+        if( inbounds( position ) ) {
+            memory_cache_dec_set_dirty( get_bub( position ), true );
+        }
+    }
     set_transparency_cache_dirty( veh.sm_pos.z() );
     set_seen_cache_dirty( get_bub( part ) );
     refresh_vehicle_in_shared_views( veh, veh.sm_pos, nullptr );

@@ -841,12 +841,73 @@ If your tileset already draws a sprite pre-proportioned inside its tile canvas f
 #### 4. Z-Order, Occlusion & Tinting
 * Parts with `location->z_order < 0` (`on_ground`, etc.) are skipped on the vehicle sprite pass.
 * Parts render in ascending `(location->z_order, screen_y)` order; `LIGHT` parts render at `>= 6`.
-* Engine blocks and alternators are hidden when covered at the same mount by either a closed non-openable `HALF_BOARD`/`FULL_BOARD` part or a closed `ENGINE_HOOD` part (`hood`, `hdhood`, `xlhood`).
+* Engine blocks and alternators remain hidden beneath non-openable body boards at their mount. A closed, working engine hood also hides engines, alternators, batteries, tanks, reactors, security devices, and cargo whose mount centers fall inside its footprint on the same deck. Opening or breaking the hood exposes those components.
 * **Trunk lids & Engine hoods (`door_trunk`, `hddoor_trunk`, `hatchback_trunk`, `hood`, `hdhood`, `xlhood`)**:
   * **Trunk lids** already exist in vanilla (`vp_door_trunk`, `vp_hddoor_trunk`, `vp_hatchback_trunk`) and support `"multitile": true` with an `"open"` sub-tile in `additional_tiles`.
   * **Engine hoods** (`vp_hood`, `vp_hdhood`, `vp_xlhood`, or sub-tile overrides `vp_subtile_hood` / `vp_subtile_hdhood` / `vp_subtile_xlhood`, with variant lookup e.g. `_horizontal_front` / `_cover`) fall back via `looks_like` (`halfboard` / `hdhalfboard` / `xlhalfboard`) when closed. When opened (`open`), if a tileset defines an `"open"` sub-tile on `vp_subtile_<id>` or `vp_<id>`, that open-hood sprite renders over the exposed `engine_block` and `ALTERNATOR`; otherwise the closed fallback sprite is omitted while open so the engine compartment underneath is cleanly visible.
 * Parts with `z_order >= on_roof` (such as roofs and roof-mounted racks/rotors) are hidden when the player is boarded inside the vehicle.
 * `default_tint_color` and instance vehicle paint tint are applied automatically when `VEHICLE_PART_COLOR` is enabled.
+
+#### Engine Hood Artwork
+
+| Part ID | Dedicated sub-tile ID | Standard ID | Closed fallback | Base footprint `[length, width]` |
+| --- | --- | --- | --- | --- |
+| `hood` | `vp_subtile_hood` | `vp_hood` | `halfboard` | `[5, 5]` |
+| `hdhood` | `vp_subtile_hdhood` | `vp_hdhood` | `hdhalfboard` | `[5, 5]` |
+| `xlhood` | `vp_subtile_xlhood` | `vp_xlhood` | `xlhalfboard` | `[4, 4]` |
+
+Hoods inherit the corresponding quarterpanel's footprint, mounting requirements, `OBSTACLE` and `HALF_BOARD` flags, variants, and closed `looks_like` artwork. They use the same footprint orientation, narrow-sill thickness adjustment, and sprite scaling described above. Draw them as quarterpanel-sized pieces at their own mounting pivots, rather than one enlarged sprite spanning the whole engine bay. Front-engine road vehicle templates replace the old front quarterpanels with matching hood panels, preserving their coordinates and variants. Connected hood panels in the same transverse mounting row open and close together through one vehicle-examine action. The underlying quarterpanel barrier remains in place when the cover is raised: it blocks movement and provides the same low-posture sight coverage as the quarterpanel, while the exposed engine-bay components become visible.
+
+Provide the closed appearance in the main tile entry and the `open` and `broken` appearances in `additional_tiles`. For example, a compositing tileset can define the following entry.
+
+```jsonc
+{
+  "id": "vp_subtile_hood",
+  "fg": "hood_closed_north",
+  "rotates": true,
+  "multitile": true,
+  "subtile_scale": true,
+  "additional_tiles": [
+    { "id": "open", "fg": "hood_open_north", "subtile_scale": true },
+    { "id": "broken", "fg": "hood_broken_north", "subtile_scale": true }
+  ]
+}
+```
+
+Variant IDs such as `vp_subtile_hood_horizontal_front` and `vp_hood_cover` follow the same rules. For an open or broken hood, the renderer searches variant entries, progressively shorter variant names, and the base entry for that state. It searches the dedicated sub-tile family first, followed by the standard family. An open hood with no explicit `open` artwork exposes the engine bay with the cover omitted. A broken hood can use the existing damaged fallback artwork.
+
+Keep the open sprite's center at the mounting pivot. Its visible lid can extend toward the hinge through transparent canvas padding, while the bay area stays transparent so the exposed components remain visible. Both states receive the part's paint tint and continuous chassis rotation. Body palettes match `hood` and `shell_` IDs. Manual area painting colors eligible parts individually and spends paint per part. Parts flagged `NO_PAINT` retain their own colors.
+
+#### Body Shell Artwork
+
+Body shells already expose dedicated `vp_subtile_<part_id>` and standard `vp_<part_id>` hooks. The dedicated family takes priority. Shells render only when one of these IDs is explicitly present; their inherited `looks_like: roof` does not draw a generic roof over the cabin. The same renderer is used for visible vehicles and their map-memory snapshots.
+
+| Part ID | Dedicated ID | Standard ID | Base footprint `[length, width]` |
+| --- | --- | --- | --- |
+| `shell_motorcycle_fairing` | `vp_subtile_shell_motorcycle_fairing` | `vp_shell_motorcycle_fairing` | `[14, 5]` |
+| `shell_micro` | `vp_subtile_shell_micro` | `vp_shell_micro` | `[22, 12]` |
+| `shell_compact` | `vp_subtile_shell_compact` | `vp_shell_compact` | `[30, 13]` |
+| `shell_sedan` | `vp_subtile_shell_sedan` | `vp_shell_sedan` | `[36, 15]` |
+| `shell_aerodynamic` | `vp_subtile_shell_aerodynamic` | `vp_shell_aerodynamic` | `[36, 15]` |
+| `shell_suv` | `vp_subtile_shell_suv` | `vp_shell_suv` | `[40, 16]` |
+| `shell_commercial` | `vp_subtile_shell_commercial` | `vp_shell_commercial` | `[48, 18]` |
+| `shell_long_body` | `vp_subtile_shell_long_body` | `vp_shell_long_body` | `[72, 19]` |
+| `shell_armored_hull` | `vp_subtile_shell_armored_hull` | `vp_shell_armored_hull` | `[46, 18]` |
+
+Draw shell artwork North-up around the shell's mounting pivot. Use transparent cabin/window openings to preserve the visibility of occupants, seats, and the independently rendered hood panels. A shell is an outer-body overlay; keep engine-bay lid artwork in the hood entries so opening a hood can reveal the components underneath. For a shell pre-drawn to its full vehicle dimensions, set `"subtile_scale": false`; otherwise it uses the ordinary per-axis scaling and its `1.5` cap. Shells receive the normal continuous vehicle rotation and body paint tint. Define damaged artwork with the usual `broken` entry in `additional_tiles`.
+
+```jsonc
+{
+  "id": "vp_subtile_shell_sedan",
+  "fg": "sedan_shell_north",
+  "rotates": true,
+  "multitile": true,
+  "subtile_scale": false,
+  "additional_tiles": [
+    { "id": "broken", "fg": "sedan_shell_broken_north", "subtile_scale": false }
+  ]
+}
+```
 
 ### decompose.py
 
