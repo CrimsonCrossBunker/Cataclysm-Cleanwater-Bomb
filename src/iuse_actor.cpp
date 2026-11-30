@@ -122,6 +122,7 @@
 #include "value_ptr.h"
 #include "veh_appliance.h"
 #include "veh_type.h"
+#include "vehicle_part_location.h"
 #include "vehicle.h"
 #include "vehicle_selector.h"
 #include "vfx_emit.h"
@@ -804,6 +805,8 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
     const int ammo = it.ammo_remaining();
     float charges_used = 0.0f;
     int painted = 0;
+    std::unordered_set<int64_t> visited_parts;
+    std::unordered_set<vehicle *> painted_vehicles;
     for( const tripoint_bub_ms &pt : here->points_in_rectangle( first.position.value(),
             second.position.value() ) ) {
         if( charges_used + charge_cost > static_cast<float>( ammo ) ) {
@@ -816,22 +819,30 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
         if( target != nullptr && &ovp->vehicle() != target ) {
             continue;
         }
-        const std::optional<vpart_reference> vpr = ovp->part_displayed();
-        if( !vpr.has_value() ) {
-            continue;
+        vehicle &veh = ovp->vehicle();
+        std::vector<int> candidates;
+        if( veh.is_subtile() ) {
+            candidates = veh.parts_at_world_tile( veh.part( ovp->part_index() ).precalc[0] );
+        } else if( const std::optional<vpart_reference> displayed = ovp->part_displayed() ) {
+            candidates.push_back( static_cast<int>( displayed->part_index() ) );
         }
-        vehicle_part &vp = vpr->part();
-        // NO_PAINT parts keep their own art (set_color would no-op); skip so we
-        // neither count them nor spend paint on them.
-        if( vp.info().has_flag( "NO_PAINT" ) ) {
-            continue;
+        for( int index : candidates ) {
+            if( charges_used + charge_cost > static_cast<float>( ammo ) ) {
+                break;
+            }
+            vehicle_part &vp = veh.part( index );
+            const vpart_info &info = vp.info();
+            if( vp.removed || vp.is_fake || vp.hidden || info.has_flag( "NO_PAINT" ) ||
+                info.location->z_order < 0 || veh.part_hidden_by_hood( index ) ||
+                !visited_parts.insert( vp.get_base().uid().get_value() ).second ||
+                ( vp.has_custom_color() && vp.get_color().fg == color ) ) {
+                continue;
+            }
+            vp.set_color( color, color );
+            painted_vehicles.insert( &veh );
+            charges_used += charge_cost;
+            painted += 1;
         }
-        if( vp.has_custom_color() && vp.get_color().fg == color ) {
-            continue;
-        }
-        vp.set_color( color, color );
-        charges_used += charge_cost;
-        painted += 1;
     }
 
     if( painted == 0 ) {
@@ -839,6 +850,13 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
         return 0;
     }
 
+    for( vehicle *veh : painted_vehicles ) {
+        for( const tripoint_abs_ms &position : veh->get_points() ) {
+            if( here->inbounds( position ) ) {
+                here->memory_cache_dec_set_dirty( here->get_bub( position ), true );
+            }
+        }
+    }
     p->mod_moves( -to_moves<int>( 30_seconds ) * painted );
     p->add_msg_if_player( m_info, _( "You paint %d vehicle part(s) %s." ), painted,
                           color.friendly_name() );
@@ -1794,7 +1812,8 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
         }
     }
     // Don't check if we're setting a fire on top of a fireplace
-    if( !confirmed && !here->has_flag_furn( "FIRE_CONTAINER", pos ) && !has_wood_boiler( *here, pos ) ) {
+    if( !confirmed && !here->has_flag_furn( "FIRE_CONTAINER", pos ) &&
+        !has_wood_boiler( *here, pos ) ) {
         // Check for an adjacent fire container
         for( const tripoint_bub_ms &query : here->points_in_radius( pos, 1 ) ) {
             // Skip the position we're trying to light on fire

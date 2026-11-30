@@ -1458,16 +1458,12 @@ bool vehicle::is_part_locked_or_covered( int part_index, const Character *who,
     }
     const bool protect_door_lock = vp.info().has_flag( "DOOR_LOCKING" ) ||
                                    vp.info().has_flag( "DOOR_ELOCKING" );
-    const bool is_underhood_item = vp.is_engine() || vp.is_battery() || vp.is_tank() ||
-                                   vp.is_fuel_store() || vp.is_reactor() ||
-                                   vp.info().has_flag( "ALTERNATOR" ) ||
-                                   vp.info().has_flag( "SECURITY" );
     for( int i = 0; i < part_count(); ++i ) {
         if( i == part_index ) {
             continue;
         }
         const vehicle_part &cover = parts[i];
-        if( cover.removed || cover.is_fake || !cover.is_available() || cover.open || !cover.locked ||
+        if( cover.removed || cover.is_fake || !cover.is_available() || cover.open ||
             cover.mount_level != vp.mount_level ) {
             continue;
         }
@@ -1476,10 +1472,12 @@ bool vehicle::is_part_locked_or_covered( int part_index, const Character *who,
             continue;
         }
         if( cvpi.has_flag( "ENGINE_HOOD" ) ) {
-            if( is_underhood_item &&
-                ( cover.mount == vp.mount || ( is_subtile() && sub_footprints_touch( cover, vp ) ) ) ) {
+            if( hood_covers_part( cover, vp ) ) {
                 return true;
             }
+            continue;
+        }
+        if( !cover.locked ) {
             continue;
         }
         if( protect_door_lock && cover.mount == vp.mount ) {
@@ -4417,7 +4415,7 @@ int vehicle::part_displayed_at( const tripoint_rel_ms &dp, bool include_fake, bo
     for( size_t index = 0; index < parts_in_square.size(); index++ ) {
         int test_index = parts_in_square[index];
         const vehicle_part &vp = parts.at( test_index );
-        if( !vp.is_real_or_active_fake() ) {
+        if( !vp.is_real_or_active_fake() || part_hidden_by_hood( test_index ) ) {
             continue;
         }
         int test_z_order = vp.info().location->z_order;
@@ -4483,10 +4481,22 @@ point_rel_ms vehicle::rotate_mount_to_tile( const int grid_scale, const units::a
 }
 
 point vehicle::effective_sub_size( const point_rel_ms &mount, const vpart_info &vpi,
-                                   const std::string &variant ) const
+                                   const std::string &variant, int mount_level ) const
 {
     point sz = vpi.sub_size;
     if( !is_subtile() || vpi.has_flag( "PROTRUSION" ) ) {
+        return sz;
+    }
+    if( vpi.has_flag( "ENGINE_HOOD" ) ) {
+        for( const vehicle_part &frame : parts ) {
+            if( frame.removed || frame.is_fake || frame.mount.x() != mount.x() ||
+                frame.mount_level != mount_level ||
+                frame.info().location != vpart_location_structure ) {
+                continue;
+            }
+            sz.y = std::max( sz.y, 2 * std::abs( frame.mount.y() - mount.y() ) +
+                             effective_sub_size( frame ).y );
+        }
         return sz;
     }
     if( sz.x != sz.y ) {
@@ -4534,7 +4544,42 @@ point vehicle::effective_sub_size( const point_rel_ms &mount, const vpart_info &
 
 point vehicle::effective_sub_size( const vehicle_part &vp ) const
 {
-    return effective_sub_size( vp.mount, vp.info(), vp.variant );
+    return effective_sub_size( vp.mount, vp.info(), vp.variant, vp.mount_level );
+}
+
+static bool engine_bay_component( const vehicle_part &component )
+{
+    const vpart_info &info = component.info();
+    return component.is_engine() || component.is_battery() || component.is_tank() ||
+           component.is_fuel_store() || component.is_reactor() ||
+           info.has_flag( "ALTERNATOR" ) || info.has_flag( "SECURITY" ) ||
+           info.has_flag( VPFLAG_CARGO );
+}
+
+bool vehicle::hood_covers_part( const vehicle_part &hood, const vehicle_part &component ) const
+{
+    if( !hood.info().has_flag( "ENGINE_HOOD" ) || !engine_bay_component( component ) ||
+        hood.mount_level != component.mount_level ) {
+        return false;
+    }
+    if( !is_subtile() ) {
+        return hood.mount == component.mount;
+    }
+    const point size = effective_sub_size( hood );
+    return 2 * std::abs( hood.mount.x() - component.mount.x() ) < size.x &&
+           2 * std::abs( hood.mount.y() - component.mount.y() ) < size.y;
+}
+
+bool vehicle::part_hidden_by_hood( int part_index ) const
+{
+    const vehicle_part &component = part( part_index );
+    if( !engine_bay_component( component ) ) {
+        return false;
+    }
+    return std::any_of( parts.begin(), parts.end(), [this, &component]( const vehicle_part & hood ) {
+        return !hood.removed && !hood.is_fake && hood.is_available() && !hood.open &&
+               hood_covers_part( hood, component );
+    } );
 }
 
 point_rel_ms vehicle::coord_translate( const point_rel_ms &p ) const
@@ -5153,7 +5198,7 @@ bool vehicle::has_adjacent_structure( const tripoint_rel_ms &dp, const vpart_inf
         }
         return false;
     }
-    const point target_sz = effective_sub_size( dp.xy(), vpi, std::string{} );
+    const point target_sz = effective_sub_size( dp.xy(), vpi, std::string{}, dp.z() );
     for( const vehicle_part &vp : parts ) {
         if( vp.removed || vp.is_fake ) {
             continue;

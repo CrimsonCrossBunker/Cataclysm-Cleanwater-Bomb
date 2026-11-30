@@ -216,13 +216,28 @@ bool has_direct_vpart_tile( const tileset &ts, const std::string &prefix_id,
     return find_direct_vpart_tile( ts, prefix_id, variant ) != nullptr;
 }
 
-bool has_direct_vpart_subtile( const tileset &ts, const std::string &prefix_id,
-                               const std::string &variant, const std::string &subtile_name )
+std::optional<std::string> find_direct_vpart_subtile( const tileset &ts,
+        const std::string &prefix_id,
+        const std::string &variant, const std::string &subtile_name )
 {
-    const tile_type *tt = find_direct_vpart_tile( ts, prefix_id, variant );
-    return tt != nullptr &&
-           std::find( tt->available_subtiles.begin(), tt->available_subtiles.end(),
-                      subtile_name ) != tt->available_subtiles.end();
+    const auto matches = [&ts, &subtile_name]( const std::string & id ) {
+        const tile_type *tt = ts.find_tile_type( id );
+        return tt && std::find( tt->available_subtiles.begin(), tt->available_subtiles.end(),
+                                subtile_name ) != tt->available_subtiles.end();
+    };
+    std::string chunk = variant;
+    while( !chunk.empty() ) {
+        const std::string id = prefix_id + "_" + chunk;
+        if( matches( id ) ) {
+            return id;
+        }
+        const size_t underscore = chunk.rfind( '_' );
+        if( underscore == std::string::npos ) {
+            break;
+        }
+        chunk.erase( underscore );
+    }
+    return matches( prefix_id ) ? std::optional<std::string>( prefix_id ) : std::nullopt;
 }
 
 } // namespace
@@ -4923,12 +4938,24 @@ bool cata_tiles::draw_subtile_vpart_entry(
             !has_direct_vpart_tile( *tileset_ptr, "vp_" + entry.id.str(), entry.variant ) ) ) ) {
         return false;
     }
-    if( info.has_flag( "ENGINE_HOOD" ) && entry.subtile == open_ &&
-        ( !tileset_ptr ||
-          ( !has_direct_vpart_subtile( *tileset_ptr, "vp_subtile_" + entry.id.str(), entry.variant,
-                                       "open" ) &&
-            !has_direct_vpart_subtile( *tileset_ptr, "vp_" + entry.id.str(), entry.variant, "open" ) ) ) ) {
-        return false;
+    const std::string subtile_tile_id = "vp_subtile_" + entry.id.str();
+    const std::string standard_tile_id = "vp_" + entry.id.str();
+    std::string tile_id = has_direct_vpart_tile( *tileset_ptr, subtile_tile_id, entry.variant ) ?
+                          subtile_tile_id : standard_tile_id;
+    std::string variant = entry.variant;
+    if( info.has_flag( "ENGINE_HOOD" ) && ( entry.subtile == open_ || entry.subtile == broken ) ) {
+        const std::string state = entry.subtile == open_ ? "open" : "broken";
+        if( const auto resolved = find_direct_vpart_subtile( *tileset_ptr, subtile_tile_id,
+                                  entry.variant, state ) ) {
+            tile_id = *resolved;
+            variant.clear();
+        } else if( const auto resolved = find_direct_vpart_subtile( *tileset_ptr, standard_tile_id,
+                                         entry.variant, state ) ) {
+            tile_id = *resolved;
+            variant.clear();
+        } else if( entry.subtile == open_ ) {
+            return false;
+        }
     }
     const int tw = tileset_ptr->get_tile_width();
     const int th = tileset_ptr->get_tile_height();
@@ -4944,17 +4971,12 @@ bool cata_tiles::draw_subtile_vpart_entry(
                                   static_cast<int>( std::lround( entry.offset_y * th ) ) );
     pending_part_scale_x_ = entry.scale_x;
     pending_part_scale_y_ = entry.scale_y;
-    const std::string subtile_tile_id = "vp_subtile_" + entry.id.str();
-    const std::string tile_id =
-        ( tileset_ptr && has_direct_vpart_tile( *tileset_ptr, subtile_tile_id, entry.variant ) )
-        ? subtile_tile_id
-        : "vp_" + entry.id.str();
     const bool ret = draw_from_id_string(
                          tile_id,
                          TILE_CATEGORY::VEHICLE_PART, empty_string, p,
                          entry.subtile, entry.rotation, ll,
                          nv_goggles_activated, local_height, 0,
-                         entry.variant );
+                         variant );
     if( ret ) {
         pending_part_exact_angle_deg_.reset();
         pending_part_scale_x_ = 1.0f;

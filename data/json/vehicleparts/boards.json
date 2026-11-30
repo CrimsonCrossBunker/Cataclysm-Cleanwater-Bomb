@@ -132,7 +132,7 @@
     "looks_like": "halfboard",
     "name": { "str": "hood" },
     "description": "A hinged metal engine cover.  Open it to inspect and expose the engine bay, or close it to shield the engine and keep aerodynamics streamlined.",
-    "sub_size": [ 5, 5 ],
+    "sub_size": [ 8, 12 ],
     "hardness": 20,
     "extend": { "flags": [ "OPENABLE", "ENGINE_HOOD", "LOCKABLE_DOOR", "SIMPLE_PART" ] }
   },
@@ -267,7 +267,7 @@
     "looks_like": "hdhalfboard",
     "name": { "str": "heavy-duty hood" },
     "description": "A heavy-duty hinged steel engine cover.  Open it to inspect and expose the engine bay, or close it to armor the engine compartment.",
-    "sub_size": [ 5, 5 ],
+    "sub_size": [ 8, 14 ],
     "hardness": 44,
     "extend": { "flags": [ "OPENABLE", "ENGINE_HOOD", "LOCKABLE_DOOR", "SIMPLE_PART" ] }
   },
@@ -342,7 +342,7 @@
     "looks_like": "xlhalfboard",
     "name": { "str": "extra-light hood" },
     "description": "A hinged lightweight engine cover.  Open it to inspect and expose the engine bay, or close it to shield the engine and keep aerodynamics streamlined.",
-    "sub_size": [ 4, 4 ],
+    "sub_size": [ 8, 10 ],
     "hardness": 14,
     "extend": { "flags": [ "OPENABLE", "ENGINE_HOOD", "LOCKABLE_DOOR", "SIMPLE_PART" ] }
   },

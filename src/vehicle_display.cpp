@@ -55,13 +55,13 @@ std::vector<vehicle_part_sprite> vehicle::get_subtile_sprites( const tripoint_re
         bool include_roof ) const
 {
     const std::vector<int> &tile_parts = parts_at_world_tile( world_rel );
-    const auto covered_by_hood = [this, &tile_parts]( const point_rel_ms & mount ) {
+    const auto covered_by_board = [this, &tile_parts]( const point_rel_ms & mount ) {
         return std::any_of( tile_parts.begin(), tile_parts.end(), [this, mount]( int index ) {
             const vehicle_part &cover = part( index );
             const vpart_info &info = cover.info();
             return !cover.removed && !cover.is_fake && !cover.is_broken() && cover.mount == mount &&
-                   ( info.has_flag( VPFLAG_OPENABLE ) ? info.has_flag( "ENGINE_HOOD" ) && !cover.open :
-                     info.has_flag( "HALF_BOARD" ) || info.has_flag( "FULL_BOARD" ) );
+                   !info.has_flag( VPFLAG_OPENABLE ) &&
+                   ( info.has_flag( "HALF_BOARD" ) || info.has_flag( "FULL_BOARD" ) );
         } );
     };
     const auto visual_scale = []( int dimension ) {
@@ -80,9 +80,10 @@ std::vector<vehicle_part_sprite> vehicle::get_subtile_sprites( const tripoint_re
         const vpart_info &info = vp.info();
         const bool roof = info.location->z_order >= vpart_location_on_roof->z_order;
         if( vp.removed || vp.is_fake || vp.hidden || info.location->z_order < 0 ||
+            part_hidden_by_hood( index ) ||
             ( roof && !include_roof ) ||
             ( ( info.location == vpart_location_engine_block || info.has_flag( "ALTERNATOR" ) ) &&
-              covered_by_hood( vp.mount ) ) ) {
+              covered_by_board( vp.mount ) ) ) {
             continue;
         }
         vehicle_part_sprite entry;
@@ -98,6 +99,10 @@ std::vector<vehicle_part_sprite> vehicle::get_subtile_sprites( const tripoint_re
         const point size = effective_sub_size( vp );
         entry.scale_x = visual_scale( size.y );
         entry.scale_y = visual_scale( size.x );
+        if( info.has_flag( "ENGINE_HOOD" ) ) {
+            entry.scale_x = static_cast<float>( size.y ) / 6.0f;
+            entry.scale_y = static_cast<float>( size.x ) / 6.0f;
+        }
         if( info.location == vpart_location_engine_block ) {
             entry.scale_x = std::min( entry.scale_x, 0.72f );
             entry.scale_y = std::min( entry.scale_y, 0.72f );
@@ -218,7 +223,8 @@ vpart_display vehicle::get_display_of_tile( const tripoint_rel_ms &dp, bool rota
 
     // if cargo has items color is inverted
     const int cargo_part = part_with_feature( dp, VPFLAG_CARGO, true );
-    if( cargo_part >= 0 && !get_items( part( cargo_part ) ).empty() ) {
+    if( cargo_part >= 0 && !part_hidden_by_hood( cargo_part ) &&
+        !get_items( part( cargo_part ) ).empty() ) {
         ret.has_cargo = true;
         ret.color = invert_color( ret.color );
     }
@@ -246,7 +252,7 @@ int vehicle::part_displayed_at_world_tile( const tripoint_rel_ms &precalc_pos,
 
     for( const int test_index : parts_in_tile ) {
         const vehicle_part &vp = parts[test_index];
-        if( vp.removed || ( !include_fake && vp.is_fake ) ) {
+        if( vp.removed || ( !include_fake && vp.is_fake ) || part_hidden_by_hood( test_index ) ) {
             continue;
         }
         const vpart_info &vpi = vp.info();
@@ -346,7 +352,7 @@ vpart_display vehicle::get_display_of_world_tile( const tripoint_rel_ms &precalc
     int max_blood = vp.blood;
     for( const int idx : tile_parts ) {
         const vehicle_part &tp = parts[idx];
-        if( tp.removed || ( !include_fake && tp.is_fake ) ) {
+        if( tp.removed || ( !include_fake && tp.is_fake ) || part_hidden_by_hood( idx ) ) {
             continue;
         }
         const vpart_info &tvpi = tp.info();

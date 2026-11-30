@@ -2105,6 +2105,31 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
         .on_submit( [this] { display_effects(); } );
     }
 
+    if( menu.remote_controller == nullptr ) {
+        for( const vpart_reference &entry : get_avail_parts( "ENGINE_HOOD" ) ) {
+            const int index = static_cast<int>( entry.part_index() );
+            const vehicle_part &hood = entry.part();
+            const point size = effective_sub_size( hood );
+            const int reach = 1 + ( is_subtile() ? ( std::max( size.x, size.y ) + 15 ) / 16 : 0 );
+            if( hood.is_fake || entry.pos_abs().z() != get_player_character().pos_abs().z() ||
+                rl_dist( entry.pos_abs(), get_player_character().pos_abs() ) > reach ) {
+                continue;
+            }
+            menu.add( string_format( hood.open ? _( "Close %s" ) : _( "Open %s" ), hood.name() ) )
+            .skip_theft_check()
+            .skip_locked_check()
+            .enable( !is_moving() && ( hood.open || !hood.locked || !part_has_lock( index ) ) )
+            .on_submit( [this, here, index] {
+                Character &who = get_player_character();
+                const auto request = query_vehicle_hood( who, *here, *this, index );
+                if( request && !cata_mp::client_vehicle_control( *request ) )
+                {
+                    execute_vehicle_control( who, *here, *request );
+                }
+            } );
+        }
+    }
+
     bool has_immobilizer = false;
     for( const vehicle_part *vp : vp_parts ) {
         if( vp->has_fault_flag( "IMMOBILIZER" ) ) {

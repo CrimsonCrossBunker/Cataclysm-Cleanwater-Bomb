@@ -1551,8 +1551,10 @@ class vehicle
             return grid_scale > 1;
         }
         point effective_sub_size( const point_rel_ms &mount, const vpart_info &vpi,
-                                  const std::string &variant ) const;
+                                  const std::string &variant, int mount_level = 0 ) const;
         point effective_sub_size( const vehicle_part &vp ) const;
+        bool hood_covers_part( const vehicle_part &hood, const vehicle_part &component ) const;
+        bool part_hidden_by_hood( int part_index ) const;
         double metric_length() const;
         double metric_width() const;
         double aerodynamic_cd() const;

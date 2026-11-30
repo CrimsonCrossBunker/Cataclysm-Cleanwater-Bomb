@@ -306,7 +306,7 @@ std::optional<std::string> vehicle_part_removal_denial( const vehicle &target,
         return _( "This vehicle cannot be modified in this way.\n" );
     }
     if( target.is_part_locked_or_covered( target.index_of_part( &part ) ) ) {
-        return _( "You must unlock this compartment before removing this part.\n" );
+        return _( "You must open or unlock this compartment before removing this part.\n" );
     }
     if( info.has_flag( "NO_UNINSTALL" ) ) {
         return _( "This part cannot be uninstalled.\n" );
@@ -786,7 +786,7 @@ std::optional<std::string> veh_interact::service_removal_denial( const vehicle &
         return _( "This vehicle cannot be modified in this way." );
     }
     if( veh.is_part_locked_or_covered( part_index ) ) {
-        return _( "You must unlock this compartment before removing this part." );
+        return _( "You must open or unlock this compartment before removing this part." );
     }
     if( info.has_flag( "NO_UNINSTALL" ) ) {
         return _( "This part cannot be uninstalled." );
@@ -1987,8 +1987,9 @@ void veh_interact::do_repair( map &here )
         // this will always be set, but the gcc thinks that sometimes it won't be
         bool ok = true;
         if( veh->is_part_locked_or_covered( parts_here[need_repair[pos]], &player_character ) ) {
-            nmsg += colorize( _( "You must unlock the door, hood, or trunk covering this part before repairing it.\n" ),
-                              c_light_red );
+            nmsg += colorize(
+                        _( "You must open or unlock the door, hood, or trunk covering this part before repairing it.\n" ),
+                        c_light_red );
             ok = false;
         } else if( pt.is_broken() ) {
             ok = format_reqs( nmsg, vp.install_requirements(), vp.install_skills,
