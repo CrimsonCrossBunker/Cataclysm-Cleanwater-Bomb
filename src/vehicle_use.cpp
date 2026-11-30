@@ -2118,7 +2118,7 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
             menu.add( string_format( hood.open ? _( "Close %s" ) : _( "Open %s" ), hood.name() ) )
             .skip_theft_check()
             .skip_locked_check()
-            .enable( !is_moving() && ( hood.open || !hood.locked || !part_has_lock( index ) ) )
+            .enable( hood.open || !hood.locked || !part_has_lock( index ) )
             .on_submit( [this, here, index] {
                 Character &who = get_player_character();
                 const auto request = query_vehicle_hood( who, *here, *this, index );
