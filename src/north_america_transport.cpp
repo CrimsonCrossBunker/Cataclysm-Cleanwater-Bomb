@@ -1439,6 +1439,58 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
 }
 } // namespace
 
+static std::optional<point> rural_ramp_road( point terminal, const wide_route &highway,
+        point_abs_omt origin, int width, const std::vector<road_cell> &network,
+        const std::vector<terrain> &water )
+{
+    const highway_stroke axis = make_highway_stroke( highway );
+    const point terminal_offset = terminal - highway.begin;
+    const double terminal_side = terminal_offset.y * axis.east - terminal_offset.x * axis.south;
+    const point tile = project_to<coords::omt>( point_abs_ms( terminal ) ).raw() - origin.raw();
+    constexpr int radius = 16;
+    const double clearance = axis.half_width + highway_shoulder + road_span;
+    double best_distance = radius * road_span;
+    std::optional<point> target;
+    for( int y = std::max( 0, tile.y - radius ); y <= std::min( width - 1, tile.y + radius ); ++y ) {
+        for( int x = std::max( 0, tile.x - radius ); x <= std::min( width - 1, tile.x + radius ); ++x ) {
+            const road_cell &cell = network[y * width + x];
+            if( cell.mapped_connections == 0 || cell.mapped_wide_connections != 0 ||
+                water[y * width + x] != terrain::land ) {
+                continue;
+            }
+            const point candidate = ( origin.raw() + point( x, y ) ) * road_span + point( SEEX, SEEY );
+            const point offset = candidate - highway.begin;
+            const double candidate_side = offset.y * axis.east - offset.x * axis.south;
+            const double distance = std::hypot( candidate.x - terminal.x, candidate.y - terminal.y );
+            if( candidate_side * terminal_side <= 0 || std::abs( candidate_side ) < clearance ||
+                distance >= best_distance ) {
+                continue;
+            }
+            const int steps = std::max( 1, static_cast<int>( std::ceil( distance / ( SEEX / 2.0 ) ) ) );
+            bool clear = true;
+            for( int step = 1; step <= steps; ++step ) {
+                const double fraction = static_cast<double>( step ) / steps;
+                const point sample( std::lround( terminal.x + fraction * ( candidate.x - terminal.x ) ),
+                                    std::lround( terminal.y + fraction * ( candidate.y - terminal.y ) ) );
+                const point local = project_to<coords::omt>( point_abs_ms( sample ) ).raw() - origin.raw();
+                const point from_highway = sample - highway.begin;
+                if( local.x < 0 || local.y < 0 || local.x >= width || local.y >= width ||
+                    water[local.y * width + local.x] != terrain::land ||
+                    network[local.y * width + local.x].mapped_wide_connections != 0 ||
+                    highway_distance( axis, from_highway.x, from_highway.y ) < clearance ) {
+                    clear = false;
+                    break;
+                }
+            }
+            if( clear ) {
+                best_distance = distance;
+                target = candidate;
+            }
+        }
+    }
+    return target;
+}
+
 void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_omt bucket,
                                 bool city_streets )
 {
@@ -2277,15 +2329,21 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
             continue;
         }
         const int sides_mask = smeta.local_sides;
-        for( const int side : {
+        for( const int exit_side : {
                  -1, 1
                  } ) {
-            if( !span.services && ( side < 0 ? ( sides_mask & 1 ) == 0 : ( sides_mask & 2 ) == 0 ) ) {
+            if( !span.services && ( exit_side < 0 ? ( sides_mask & 1 ) == 0 : ( sides_mask & 2 ) == 0 ) ) {
                 continue;
             }
             const double local_distance = ( span.high - span.low ) / 2 +
-                                          ( side < 0 ? span.low_approach : span.high_approach ) + 34;
-            const point local = span.at( ( span.low + span.high ) / 2 + side * local_distance );
+                                          ( exit_side < 0 ? span.low_approach : span.high_approach ) + 34;
+            const point local = span.at( ( span.low + span.high ) / 2 + exit_side * local_distance );
+            if( !in_outer_ring && !span.services ) {
+                if( const std::optional<point> target = rural_ramp_road( local, smeta.a, origin, side,
+                                                        network, water ); target && *target != local ) {
+                    span.connections.push_back( { local, *target, 2, false, 8 } );
+                }
+            }
             const int normal_side = ( ( local.y - center.y ) * main.east - ( local.x - center.x ) * main.south )
                                     < 0 ? -1 : 1;
             const double local_station = ( local.x - center.x ) * main.east + ( local.y - center.y ) *

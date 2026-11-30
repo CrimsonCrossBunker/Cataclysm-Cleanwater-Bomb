@@ -68,6 +68,13 @@
     "type": "uncraft",
     "activity_level": "NO_EXERCISE",
     "time": "30 s",
+    "components": [ [ [ "edamame", 1 ] ] ]
+  },
+  {
+    "result": "soybean_pod",
+    "type": "uncraft",
+    "activity_level": "NO_EXERCISE",
+    "time": "30 s",
     "components": [ [ [ "soybean", 1 ] ] ]
   },
   {

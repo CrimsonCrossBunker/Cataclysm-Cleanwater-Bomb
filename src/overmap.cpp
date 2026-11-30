@@ -2515,8 +2515,9 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                                           generate_city_streets ) : highway_footprint ) :
                               std::vector<north_america::wide_bridge_cell>();
     const auto on_highway = [&]( const tripoint_om_omt & p ) {
+        // Slip ramps use three-lane footprints and must remain reachable by local roads.
         return !highway_footprint.empty() &&
-               highway_footprint[( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1] >= 6;
+               highway_footprint[( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1] >= 8;
     };
     const auto has_grade_separation = [&]( const tripoint_om_omt & p ) {
         return !halo_bridges.empty() &&

@@ -65,7 +65,7 @@
     "batch_time_factors": [ 80, 1 ],
     "qualities": [ { "id": "COOK", "level": 1 } ],
     "tools": [ [ [ "surface_heat", 5, "LIST" ] ] ],
-    "components": [ [ [ "raw_edamame", 1 ] ] ]
+    "components": [ [ [ "raw_edamame", 7 ], [ "edamame", 7 ] ] ]
   },
   {
     "type": "recipe",
